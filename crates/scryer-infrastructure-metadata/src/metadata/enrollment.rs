@@ -65,7 +65,7 @@ pub fn generate_pq_auth_nonce() -> Result<String, String> {
 /// Returned when SMG reports a version compatibility issue.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct VersionIncompatible {
-    pub status: String,
+    pub status: VersionCompatibilityStatus,
     pub minimum_version: String,
     pub your_version: String,
     pub message: String,
@@ -134,66 +134,9 @@ pub(crate) enum VersionCompatibilityErrorCode {
     Other,
 }
 
-/// SMG's compatibility verdict for this Scryer version. Read without regard
-/// to ASCII case; a value this release does not know keeps its text.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum VersionCompatibilityStatus {
-    Supported,
-    Deprecated,
-    Blocked,
-    Unknown,
-    Unrecognized(String),
-}
-
-impl VersionCompatibilityStatus {
-    fn from_wire(value: &str) -> Self {
-        const KNOWN: [(&str, VersionCompatibilityStatus); 4] = [
-            ("supported", VersionCompatibilityStatus::Supported),
-            ("deprecated", VersionCompatibilityStatus::Deprecated),
-            ("blocked", VersionCompatibilityStatus::Blocked),
-            ("unknown", VersionCompatibilityStatus::Unknown),
-        ];
-        KNOWN
-            .into_iter()
-            .find(|(wire, _)| value.eq_ignore_ascii_case(wire))
-            .map_or_else(
-                || Self::Unrecognized(value.to_owned()),
-                |(_, status)| status,
-            )
-    }
-
-    /// The wire text: the lower-case name of a known verdict, or the text
-    /// SMG sent for one this release does not know.
-    pub(crate) fn into_wire(self) -> String {
-        match self {
-            Self::Supported => "supported".to_owned(),
-            Self::Deprecated => "deprecated".to_owned(),
-            Self::Blocked => "blocked".to_owned(),
-            Self::Unknown => "unknown".to_owned(),
-            Self::Unrecognized(text) => text,
-        }
-    }
-}
-
-impl<'de> Deserialize<'de> for VersionCompatibilityStatus {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct StatusVisitor;
-
-        impl serde::de::Visitor<'_> for StatusVisitor {
-            type Value = VersionCompatibilityStatus;
-
-            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                f.write_str("a compatibility status string")
-            }
-
-            fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Self::Value, E> {
-                Ok(VersionCompatibilityStatus::from_wire(value))
-            }
-        }
-
-        deserializer.deserialize_str(StatusVisitor)
-    }
-}
+/// SMG's compatibility verdict for this Scryer version, shared with the
+/// stored notice the application reads back.
+pub use scryer_application::SmgVersionCompatibilityStatus as VersionCompatibilityStatus;
 
 /// `/api/register-challenge` request body.
 #[derive(Serialize)]
@@ -951,10 +894,7 @@ pub async fn registration_response_error(
         && parsed.error == Some(VersionCompatibilityErrorCode::VersionIncompatible)
     {
         return EnrollmentError::VersionIncompatible(VersionIncompatible {
-            status: parsed
-                .status
-                .unwrap_or(VersionCompatibilityStatus::Blocked)
-                .into_wire(),
+            status: parsed.status.unwrap_or(VersionCompatibilityStatus::Blocked),
             minimum_version: parsed
                 .minimum_version
                 .unwrap_or_else(|| "unknown".to_string()),
@@ -1257,6 +1197,47 @@ mod tests {
     use std::time::Duration;
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    /// The stored notice keeps the status text byte for byte, known or not,
+    /// and the application reads back the same verdict.
+    #[test]
+    fn stored_compatibility_notice_round_trips_its_status() {
+        use super::{VersionCompatibilityStatus, VersionIncompatible};
+        use scryer_application::SmgVersionCompatibilityNotice;
+
+        for (status, wire) in [
+            (VersionCompatibilityStatus::Blocked, "blocked"),
+            (VersionCompatibilityStatus::Deprecated, "deprecated"),
+            (VersionCompatibilityStatus::Unknown, "unknown"),
+            (
+                VersionCompatibilityStatus::Unrecognized("Sunset-Soon".to_string()),
+                "Sunset-Soon",
+            ),
+        ] {
+            let notice = VersionIncompatible {
+                status: status.clone(),
+                minimum_version: "0.14.2".to_string(),
+                your_version: "0.14.1".to_string(),
+                message: String::new(),
+                upgrade_deadline: None,
+            };
+            let stored = scryer_codec::json::to_string(&notice).unwrap();
+            assert!(
+                stored.contains(&format!("\"status\":\"{wire}\"")),
+                "{stored}"
+            );
+            let read: SmgVersionCompatibilityNotice =
+                scryer_codec::json::from_str(&stored).unwrap();
+            assert_eq!(read.status, status);
+            assert_eq!(read.status.as_wire(), wire);
+            assert_eq!(scryer_codec::json::to_string(&read).unwrap(), stored);
+        }
+        // SMG's wire is read without regard to case.
+        assert_eq!(
+            VersionCompatibilityStatus::from_wire("BLOCKED"),
+            VersionCompatibilityStatus::Blocked
+        );
+    }
 
     /// System settings held in memory, keyed by setting name.
     #[derive(Default)]

@@ -359,7 +359,7 @@ impl VersionCompatibilityDecisionPayload {
         }
 
         Some(smg_enrollment::VersionIncompatible {
-            status: self.status.into_wire(),
+            status: self.status,
             minimum_version: self.minimum_version,
             your_version: self.your_version,
             message: self.message,
@@ -5435,7 +5435,10 @@ mod tests {
         let check = parse_version_compatibility_success(body).expect("parse deprecated response");
         let notice = check.compatibility_notice.expect("deprecated notice");
 
-        assert_eq!(notice.status, "deprecated");
+        assert_eq!(
+            notice.status,
+            crate::smg_enrollment::VersionCompatibilityStatus::Deprecated
+        );
         assert_eq!(notice.minimum_version, "0.12.1");
         assert_eq!(notice.your_version, "0.12.0");
         assert_eq!(notice.message, "Upgrade recommended soon.");
@@ -5525,7 +5528,10 @@ mod tests {
         let notice = check.compatibility_notice.expect("compatibility notice");
         let update = check.update_notice.expect("update notice");
 
-        assert_eq!(notice.status, "blocked");
+        assert_eq!(
+            notice.status,
+            crate::smg_enrollment::VersionCompatibilityStatus::Blocked
+        );
         assert_eq!(notice.minimum_version, "0.16.1");
         assert_eq!(notice.your_version, "0.15.0");
         assert_eq!(notice.message, "Upgrade required.");

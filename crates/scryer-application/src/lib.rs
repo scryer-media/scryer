@@ -1057,7 +1057,9 @@ pub use types::{
     is_external_import_monitor_apply_session_id, library_scan_file_full_path_key,
     library_scan_file_leaf_key, library_scan_folder_full_path_key, library_scan_folder_leaf_key,
 };
-pub use types::{SmgScryerUpdateNotice, SmgVersionCompatibilityNotice};
+pub use types::{
+    SmgScryerUpdateNotice, SmgVersionCompatibilityNotice, SmgVersionCompatibilityStatus,
+};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AutoEligibilityReason {

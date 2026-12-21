@@ -5495,11 +5495,94 @@ pub struct SystemHealth {
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct SmgVersionCompatibilityNotice {
-    pub status: String,
+    pub status: SmgVersionCompatibilityStatus,
     pub minimum_version: String,
     pub your_version: String,
     pub message: String,
     pub upgrade_deadline: Option<String>,
+}
+
+/// SMG's compatibility verdict for this Scryer version, as SMG sends it and
+/// as the stored notice keeps it. Read without regard to ASCII case; a value
+/// this release does not know keeps its text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SmgVersionCompatibilityStatus {
+    Supported,
+    Deprecated,
+    Blocked,
+    Unknown,
+    Unrecognized(String),
+}
+
+impl SmgVersionCompatibilityStatus {
+    pub fn from_wire(value: &str) -> Self {
+        const KNOWN: [(&str, SmgVersionCompatibilityStatus); 4] = [
+            ("supported", SmgVersionCompatibilityStatus::Supported),
+            ("deprecated", SmgVersionCompatibilityStatus::Deprecated),
+            ("blocked", SmgVersionCompatibilityStatus::Blocked),
+            ("unknown", SmgVersionCompatibilityStatus::Unknown),
+        ];
+        KNOWN
+            .into_iter()
+            .find(|(wire, _)| value.eq_ignore_ascii_case(wire))
+            .map_or_else(
+                || Self::Unrecognized(value.to_owned()),
+                |(_, status)| status,
+            )
+    }
+
+    /// The wire text: the lower-case name of a known verdict, or the text
+    /// sent for one this release does not know.
+    pub fn as_wire(&self) -> &str {
+        match self {
+            Self::Supported => "supported",
+            Self::Deprecated => "deprecated",
+            Self::Blocked => "blocked",
+            Self::Unknown => "unknown",
+            Self::Unrecognized(text) => text,
+        }
+    }
+
+    pub fn into_wire(self) -> String {
+        match self {
+            Self::Unrecognized(text) => text,
+            known @ (Self::Supported | Self::Deprecated | Self::Blocked | Self::Unknown) => {
+                known.as_wire().to_owned()
+            }
+        }
+    }
+}
+
+impl std::fmt::Display for SmgVersionCompatibilityStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_wire())
+    }
+}
+
+impl Serialize for SmgVersionCompatibilityStatus {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_wire())
+    }
+}
+
+impl<'de> Deserialize<'de> for SmgVersionCompatibilityStatus {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct StatusVisitor;
+
+        impl serde::de::Visitor<'_> for StatusVisitor {
+            type Value = SmgVersionCompatibilityStatus;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a compatibility status string")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                Ok(SmgVersionCompatibilityStatus::from_wire(value))
+            }
+        }
+
+        deserializer.deserialize_str(StatusVisitor)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
