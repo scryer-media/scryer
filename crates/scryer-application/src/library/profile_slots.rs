@@ -828,12 +828,23 @@ impl AppUseCase {
                     .iter()
                     .find(|choice| choice.profile_slot == slot.profile_slot)
             };
-            let Some(slot) = library_slots.iter().find(|slot| {
+            let holds_profile = |slot: &&scryer_domain::LibraryProfileSlot| {
                 choice_for(slot)
                     .and_then(|choice| choice.quality_profile_id.as_deref())
                     .unwrap_or(slot.quality_profile_id.as_str())
                     == quality_profile_id
-            }) else {
+            };
+            // A key turned off may save the same profile as one that is on:
+            // turning the profile off turns off the key that is on.
+            let switched_on = (!enabled)
+                .then(|| {
+                    library_slots.iter().find(|slot| {
+                        holds_profile(slot) && choice_for(slot).is_none_or(|choice| choice.enabled)
+                    })
+                })
+                .flatten();
+            let Some(slot) = switched_on.or_else(|| library_slots.iter().find(holds_profile))
+            else {
                 let reason = if library_slots
                     .iter()
                     .any(|slot| slot.quality_profile_id == quality_profile_id)
