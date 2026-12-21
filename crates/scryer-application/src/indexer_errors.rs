@@ -292,7 +292,7 @@ mod tests {
         CapturedIndexerHttpResponse {
             status,
             headers: Vec::new(),
-            body: body.as_ref().to_vec(),
+            body: body.as_ref().to_vec().into(),
         }
     }
 
@@ -391,7 +391,7 @@ mod tests {
                     value: b"10".to_vec(),
                 },
             ],
-            body: vec![0, 255],
+            body: vec![0, 255].into(),
         };
         redact_indexer_response_headers(&mut response);
         assert!(response.headers[0].value.is_empty());

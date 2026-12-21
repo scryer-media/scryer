@@ -6521,6 +6521,7 @@ name = "scryer-mock-apis"
 version = "0.24.0"
 dependencies = [
  "axum",
+ "scryer-codec",
  "serde",
  "serde_json",
  "tokio",
@@ -6532,6 +6533,7 @@ dependencies = [
 name = "scryer-nab"
 version = "3.2.3"
 dependencies = [
+ "bytes",
  "http",
  "httpdate",
  "quick-xml",
@@ -6598,6 +6600,7 @@ dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
  "blake3",
+ "bytes",
  "chrono",
  "crc-turbo",
  "futures-util",

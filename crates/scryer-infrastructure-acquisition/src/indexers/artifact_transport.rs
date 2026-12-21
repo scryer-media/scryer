@@ -1023,7 +1023,7 @@ impl IndexerArtifactTransport {
                         },
                     )
                     .collect(),
-                body: Vec::new(),
+                body: Default::default(),
             };
             if !response.status().is_success() {
                 tally.note_response(&captured);
@@ -1090,9 +1090,7 @@ impl IndexerArtifactTransport {
                     "Scryer could not read the download artifact.".into(),
                 )
             })?;
-            captured
-                .body
-                .extend_from_slice(&bytes[..bytes.len().min(64 * 1024)]);
+            captured.body = bytes[..bytes.len().min(64 * 1024)].to_vec().into();
             tally.note_response(&captured);
             return Ok((bytes, headers, final_url));
         }
@@ -1149,7 +1147,7 @@ impl IndexerArtifactTransport {
                 tally.note_response(&CapturedIndexerHttpResponse {
                     status: response.status().as_u16(),
                     headers: Vec::new(),
-                    body: Vec::new(),
+                    body: Default::default(),
                 });
             }
             if response.status().is_redirection() {
@@ -1424,7 +1422,7 @@ pub(crate) fn classify(
     let captured = CapturedIndexerHttpResponse {
         status: 200,
         headers: Vec::new(),
-        body: bytes[..bytes.len().min(64 * 1024)].to_vec(),
+        body: bytes[..bytes.len().min(64 * 1024)].to_vec().into(),
     };
     if let Some(error) = scryer_application::classify_indexer_http_response(&captured) {
         match error.provider_error_code {

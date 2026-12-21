@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use bytes::Bytes;
 use scryer_application::{
     CALL_SOLVER, CapturedIndexerHttpHeader, CapturedIndexerHttpResponse, IndexerRequestResult,
     IndexerRequestTally, challenge_solver as solver, classify_indexer_http_response,
@@ -295,7 +296,7 @@ impl ComponentHost {
     /// Prowlarr's refusal of an indexer it has disabled is kept as a cooldown
     /// with its reason, so both waits can be lifted once Prowlarr has the
     /// indexer working again. Every other answer is left to the search client.
-    async fn keep_prowlarr_refusal(&self, response: &HttpResponse) {
+    async fn keep_prowlarr_refusal(&self, response: &HostHttpResponse) {
         let Some(destination) = self.inner.destination_cooldown_key.as_ref() else {
             return;
         };
@@ -508,7 +509,7 @@ impl ComponentHost {
         ));
     }
 
-    async fn http(&self, request: HttpRequest) -> Result<HttpResponse, TransportError> {
+    async fn http(&self, request: HttpRequest) -> Result<HostHttpResponse, TransportError> {
         if self.inner.endpoint_resolution {
             return Err(TransportError::ForbiddenOrigin);
         }
@@ -571,7 +572,7 @@ impl ComponentHost {
             let transported = self
                 .send_transport_proxied_request(policy, &request, &extra_ca_bundle_pem)
                 .await?;
-            self.capture_indexer_response(transported.captured_response.clone());
+            self.capture_indexer_response(transported.captured_response);
             return Ok(transported.response);
         }
 
@@ -630,7 +631,7 @@ impl ComponentHost {
             let direct = self
                 .send_direct_request(&target_client, &target_url, &request, &[])
                 .await?;
-            self.capture_indexer_response(direct.captured_response.clone());
+            self.capture_indexer_response(direct.captured_response);
             return Ok(direct.response);
         };
 
@@ -663,7 +664,7 @@ impl ComponentHost {
                 solver::SolvedSessionCache::shared()
                     .invalidate(&solver::solved_session_scope(&policy.config), &request.url);
             } else {
-                self.capture_indexer_response(direct.captured_response.clone());
+                self.capture_indexer_response(direct.captured_response);
                 return Ok(direct.response);
             }
         }
@@ -680,7 +681,7 @@ impl ComponentHost {
                 &extra_ca_bundle_pem,
             )
             .await?;
-        self.capture_indexer_response(solved.captured_response.clone());
+        self.capture_indexer_response(solved.captured_response);
         Ok(solved.response)
     }
 
@@ -975,7 +976,7 @@ impl ComponentHost {
             });
         }
         let headers = solver::safe_solution_response_headers(solution.headers.as_ref());
-        let body = solution.response.clone().unwrap_or_default().into_bytes();
+        let body = Bytes::from(solution.response.clone().unwrap_or_default());
         if body.len() > self.inner.max_response_bytes {
             return Err(TransportError::ResponseTooLarge);
         }
@@ -1017,7 +1018,7 @@ impl ComponentHost {
                 headers: captured_headers,
                 body: body.clone(),
             },
-            response: HttpResponse {
+            response: HostHttpResponse {
                 status,
                 headers,
                 body,
@@ -1027,14 +1028,8 @@ impl ComponentHost {
 
     async fn read_raw_response(
         &self,
-        mut response: reqwest::Response,
-    ) -> Result<(u16, Vec<Header>, Vec<CapturedIndexerHttpHeader>, Vec<u8>), TransportError> {
-        if response
-            .content_length()
-            .is_some_and(|length| length > self.inner.max_response_bytes as u64)
-        {
-            return Err(TransportError::ResponseTooLarge);
-        }
+        response: reqwest::Response,
+    ) -> Result<(u16, Vec<Header>, Vec<CapturedIndexerHttpHeader>, Bytes), TransportError> {
         let status = response.status().as_u16();
         let headers = response
             .headers()
@@ -1054,25 +1049,17 @@ impl ComponentHost {
                 value: value.as_bytes().to_vec(),
             })
             .collect();
-        let mut body = Vec::new();
-        loop {
-            let cancellation = self.cancellation();
-            let chunk = tokio::select! {
-                _ = cancellation.cancelled() => return Err(TransportError::Cancelled),
-                result = response.chunk() => result.map_err(component_transport_error)?,
-            };
-            let Some(chunk) = chunk else {
-                break;
-            };
-            if body
-                .len()
-                .checked_add(chunk.len())
-                .is_none_or(|length| length > self.inner.max_response_bytes)
-            {
-                return Err(TransportError::ResponseTooLarge);
-            }
-            body.extend_from_slice(&chunk);
-        }
+        // A read stopped by the cancellation drops the connection and what
+        // was read of the body.
+        let cancellation = self.cancellation();
+        let body = tokio::select! {
+            _ = cancellation.cancelled() => return Err(TransportError::Cancelled),
+            result = scryer_outbound_http::read_body_bounded(
+                response,
+                self.inner.max_response_bytes,
+            ) => result.map_err(component_body_error)?,
+        };
+        let body = Bytes::from(body);
         Ok((status, headers, captured_headers, body))
     }
 
@@ -1196,6 +1183,9 @@ impl ComponentHost {
         })
     }
 
+    /// Keep `response` as the operation's last, sharing its body with the
+    /// caller. A success is recorded only if the operation fails; a failure is
+    /// recorded now.
     fn capture_indexer_response(&self, response: CapturedIndexerHttpResponse) {
         let immediate_capture = match self.inner.indexer_error_capture.lock() {
             Ok(mut capture) => {
@@ -1364,11 +1354,12 @@ impl ComponentHost {
     }
 
     /// One HTTP attempt through [`ComponentHost::http`]. Repeated response
-    /// fields keep their last value, as the plugin runtime merges them.
+    /// fields keep their last value, as the plugin runtime merges them. The
+    /// body is the buffer error capture keeps.
     pub(crate) async fn native_http(
         &self,
         request: scryer_plugin_sdk::host::PluginHttpRequest,
-    ) -> Result<scryer_plugin_sdk::host::PluginHttpResponse, scryer_nab::TransportError> {
+    ) -> Result<scryer_nab::SharedHttpResponse, scryer_nab::TransportError> {
         let response = self
             .http(HttpRequest {
                 method: request.method.unwrap_or_else(|| "GET".to_string()),
@@ -1382,7 +1373,7 @@ impl ComponentHost {
             })
             .await
             .map_err(native_transport_error)?;
-        Ok(scryer_plugin_sdk::host::PluginHttpResponse {
+        Ok(scryer_nab::SharedHttpResponse {
             status: response.status,
             headers: response
                 .headers
@@ -1433,6 +1424,36 @@ impl ComponentHost {
     pub(crate) fn native_is_cancelled(&self) -> bool {
         self.cancellation().is_cancelled()
     }
+
+    /// What ends the current operation, owned, so a read running away from
+    /// the operation's task can stop itself: the operation's cancellation
+    /// and its deadline.
+    pub(crate) fn native_read_stop(&self) -> NativeReadStop {
+        NativeReadStop {
+            cancellation: self.cancellation(),
+            deadline: self
+                .inner
+                .operation_deadline
+                .lock()
+                .map(|deadline| *deadline)
+                .unwrap_or_else(|poisoned| *poisoned.into_inner()),
+        }
+    }
+}
+
+/// The cancellation and deadline of one operation, for a read that outlives
+/// its hold on the host.
+#[derive(Clone)]
+pub(crate) struct NativeReadStop {
+    cancellation: tokio_util::sync::CancellationToken,
+    deadline: Instant,
+}
+
+impl NativeReadStop {
+    /// Whether the operation was cancelled or is past its deadline.
+    pub(crate) fn should_stop(&self) -> bool {
+        self.cancellation.is_cancelled() || Instant::now() >= self.deadline
+    }
 }
 
 fn native_transport_error(error: TransportError) -> scryer_nab::TransportError {
@@ -1447,9 +1468,37 @@ fn native_transport_error(error: TransportError) -> scryer_nab::TransportError {
     }
 }
 
+/// One answered attempt. The body is the buffer it was read into, shared with
+/// the captured response, so a caller that keeps it shared holds no copy.
+#[derive(Debug)]
+struct HostHttpResponse {
+    status: u16,
+    headers: Vec<Header>,
+    body: Bytes,
+}
+
+impl From<HostHttpResponse> for HttpResponse {
+    /// The component interface hands a guest an owned list: the one copy of
+    /// the body, made only while error capture still holds it.
+    fn from(response: HostHttpResponse) -> Self {
+        Self {
+            status: response.status,
+            headers: response.headers,
+            body: response.body.into(),
+        }
+    }
+}
+
 struct ComponentHttpResult {
-    response: HttpResponse,
+    response: HostHttpResponse,
     captured_response: CapturedIndexerHttpResponse,
+}
+
+fn component_body_error(error: scryer_outbound_http::BoundedBodyError) -> TransportError {
+    match error {
+        scryer_outbound_http::BoundedBodyError::TooLarge { .. } => TransportError::ResponseTooLarge,
+        scryer_outbound_http::BoundedBodyError::Read(error) => component_transport_error(error),
+    }
 }
 
 fn component_transport_error(error: reqwest::Error) -> TransportError {
@@ -1540,7 +1589,7 @@ fn component_merged_cookie(
 fn component_solved_response(
     status: u16,
     headers: BTreeMap<String, String>,
-    body: Vec<u8>,
+    body: Bytes,
 ) -> ComponentHttpResult {
     let headers: Vec<_> = headers
         .into_iter()
@@ -1559,7 +1608,7 @@ fn component_solved_response(
             headers: captured_headers,
             body: body.clone(),
         },
-        response: HttpResponse {
+        response: HostHttpResponse {
             status,
             headers,
             body,
@@ -1700,7 +1749,7 @@ impl HostWithStore<ComponentCtx> for HasSelf<ComponentCtx> {
         request: HttpRequest,
     ) -> impl std::future::Future<Output = Result<HttpResponse, TransportError>> + Send {
         let host = accessor.with(|mut access| access.get().host.clone());
-        async move { host.http(request).await }
+        async move { host.http(request).await.map(HttpResponse::from) }
     }
 
     fn sleep(
@@ -1750,7 +1799,7 @@ impl contract_v1_1::scryer::indexer::host::HostWithStore<ComponentCtx> for HasSe
                                 value: header.value,
                             })
                             .collect(),
-                        body: response.body,
+                        body: response.body.into(),
                     },
                 )
                 .map_err(v1_1_transport_error)
@@ -2126,6 +2175,89 @@ mod tests {
         );
         host.finish_indexer_error_capture(true);
         assert_eq!(recorder.0.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_response_is_held_once_natively_and_copied_once_for_a_component() {
+        use wiremock::matchers::path;
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        #[derive(Default)]
+        struct Recorder(Mutex<Vec<scryer_application::NewIndexerError>>);
+        impl scryer_application::IndexerErrorRecorder for Recorder {
+            fn record(
+                &self,
+                error: scryer_application::NewIndexerError,
+            ) -> scryer_application::AppResult<()> {
+                self.0.lock().unwrap().push(error);
+                Ok(())
+            }
+        }
+
+        // The mock server answers from its own thread; this thread holds only
+        // what the host reads and keeps.
+        const BODY_BYTES: usize = 8 * 1024 * 1024 + 4_321;
+        let server = MockServer::start().await;
+        Mock::given(path("/api"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(vec![b'x'; BODY_BYTES]))
+            .mount(&server)
+            .await;
+        let host = ComponentHost::for_indexer(
+            BTreeMap::new(),
+            vec!["127.0.0.1".to_string()],
+            None,
+            Duration::from_mins(1),
+            None,
+        )
+        .expect("component host should build");
+        let recorder = Arc::new(Recorder::default());
+        host.begin_indexer_error_capture(IndexerErrorCaptureContext {
+            indexer_id: "memory-fixture".into(),
+            indexer_name: "Fixture".into(),
+            operation: scryer_application::IndexerErrorOperation::InteractiveSearch,
+            recorder: recorder.clone(),
+            stats: Arc::new(scryer_application::NullIndexerStatsTracker),
+        });
+
+        let baseline = crate::test_alloc::live_bytes();
+        crate::test_alloc::reset_peak();
+        let response = host
+            .http(HttpRequest {
+                method: "GET".into(),
+                url: format!("{}/api", server.uri()),
+                headers: Vec::new(),
+                body: Vec::new(),
+            })
+            .await
+            .expect("the body is answered");
+        assert_eq!(response.body.len(), BODY_BYTES);
+
+        // Natively the caller and error capture read one buffer, allocated
+        // at the declared length: one body, and the transport's own buffers.
+        let body = isize::try_from(BODY_BYTES).unwrap();
+        let native = crate::test_alloc::peak_bytes() - baseline;
+        assert!(
+            (body..body * 5 / 4).contains(&native),
+            "held {native} bytes for a {BODY_BYTES}-byte body"
+        );
+
+        // A component is handed an owned list, which is the one copy.
+        let response = HttpResponse::from(response);
+        assert_eq!(response.body.len(), BODY_BYTES);
+        let component = crate::test_alloc::peak_bytes() - baseline;
+        assert!(
+            (body * 2..body * 9 / 4).contains(&component),
+            "held {component} bytes for a {BODY_BYTES}-byte body handed to a component"
+        );
+
+        // Capture still keeps the whole body: a failed operation records it.
+        drop(response);
+        host.finish_indexer_error_capture(true);
+        let errors = recorder.0.lock().unwrap();
+        assert_eq!(errors.len(), 1);
+        let recorded = errors[0].response.as_ref().expect("the response is kept");
+        assert_eq!(recorded.status, 200);
+        assert_eq!(recorded.body.len(), BODY_BYTES);
     }
 
     #[test]
@@ -2931,7 +3063,7 @@ mod tests {
             .expect("the proxied component request should succeed");
 
         assert_eq!(response.status, 200);
-        assert_eq!(response.body, b"<rss>through</rss>");
+        assert_eq!(response.body.as_ref(), b"<rss>through</rss>");
         let seen = seen.lock().expect("proxy recorder lock").clone();
         assert_eq!(seen.len(), 1, "expected one proxied request: {seen:?}");
         assert!(
@@ -3226,9 +3358,9 @@ mod tests {
             .expect("cached solver clearance should replay the origin");
 
         assert_eq!(first.status, 200);
-        assert_eq!(first.body, br#"{"origin":true}"#);
+        assert_eq!(first.body.as_ref(), br#"{"origin":true}"#);
         assert_eq!(second.status, 200);
-        assert_eq!(second.body, br#"{"origin":true}"#);
+        assert_eq!(second.body.as_ref(), br#"{"origin":true}"#);
         assert_eq!(
             server
                 .received_requests()
@@ -3373,7 +3505,7 @@ mod tests {
                 .await
                 .expect("the routed solver should replay the origin through the route");
             assert_eq!(response.status, 200);
-            assert_eq!(response.body, br#"{"origin":true}"#);
+            assert_eq!(response.body.as_ref(), br#"{"origin":true}"#);
         }
 
         let requests = route.received_requests().await.expect("recorded requests");
@@ -3510,8 +3642,8 @@ mod tests {
             .await
             .expect("the challenged search should invoke the solver");
 
-        assert_eq!(connection.body, b"connection origin");
-        assert_eq!(search.body, b"search origin");
+        assert_eq!(connection.body.as_ref(), b"connection origin");
+        assert_eq!(search.body.as_ref(), b"search origin");
         assert_eq!(
             server
                 .received_requests()
@@ -3597,9 +3729,9 @@ mod tests {
             .expect("the refreshed clearance should be cached");
 
         assert_eq!(recovered.status, 200);
-        assert_eq!(recovered.body, b"fresh origin response");
+        assert_eq!(recovered.body.as_ref(), b"fresh origin response");
         assert_eq!(cached.status, 200);
-        assert_eq!(cached.body, b"fresh origin response");
+        assert_eq!(cached.body.as_ref(), b"fresh origin response");
         assert_eq!(
             server
                 .received_requests()
@@ -3731,7 +3863,10 @@ mod tests {
             .expect("terminal solver response should remain supported");
 
         assert_eq!(response.status, 200);
-        assert_eq!(response.body, b"<rss>terminal-solver-response</rss>");
+        assert_eq!(
+            response.body.as_ref(),
+            b"<rss>terminal-solver-response</rss>"
+        );
         assert_eq!(
             server
                 .received_requests()
@@ -3842,7 +3977,7 @@ mod tests {
             .expect("origin rate limit should be returned to the guest");
 
         assert_eq!(response.status, 429);
-        assert_eq!(response.body, b"Request limit reached");
+        assert_eq!(response.body.as_ref(), b"Request limit reached");
         assert!(response.headers.iter().any(|header| {
             header.name.eq_ignore_ascii_case("retry-after") && header.value == "120"
         }));
@@ -3890,6 +4025,6 @@ mod tests {
             .expect("origin failure should be returned to the guest");
 
         assert_eq!(response.status, 502);
-        assert_eq!(response.body, b"origin unavailable");
+        assert_eq!(response.body.as_ref(), b"origin unavailable");
     }
 }

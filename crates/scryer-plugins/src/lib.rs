@@ -22,6 +22,8 @@ mod seeding_trust;
 mod socket_host;
 mod subtitle_adapter;
 mod subtitle_sync_adapter;
+#[cfg(test)]
+mod test_alloc;
 mod types;
 mod wasmtime_host;
 #[cfg(test)]

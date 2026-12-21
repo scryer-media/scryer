@@ -366,7 +366,7 @@ fn invalid_utf8_is_replaced_rather_than_refused() {
     let mut bytes = b"<rss><channel><item><title>Example.".to_vec();
     bytes.push(0xff);
     bytes.extend_from_slice(b"</title></item></channel></rss>");
-    let body = body_text(bytes);
+    let body = FeedBody::from(bytes::Bytes::from(bytes));
     let page = page(&body);
     assert_eq!(page.results[0].title, "Example.\u{fffd}");
 }
@@ -375,7 +375,7 @@ fn invalid_utf8_is_replaced_rather_than_refused() {
 fn valid_utf8_is_kept_without_a_copy() {
     let bytes = "<rss><channel/></rss>".as_bytes().to_vec();
     let pointer = bytes.as_ptr();
-    let body = body_text(bytes);
+    let body = FeedBody::from(bytes::Bytes::from(bytes));
     assert_eq!(body.as_ptr(), pointer);
 }
 
@@ -512,4 +512,199 @@ fn json_duplicate_keys_and_null_values_keep_their_outcomes() {
         FeedFailureDetail::MissingJsonChannel
     ));
     assert_eq!(page(r#"{"channel":{"item":null}}"#).item_count, 0);
+}
+
+#[test]
+fn a_feed_past_the_feed_limit_is_refused_before_it_is_read() {
+    let max = crate::codec::FEED_MAX_BYTES;
+    assert_eq!(max, 50 * 1024 * 1024);
+    // Valid documents in each format, padded with whitespace to one byte
+    // past the limit: refused by size, not by their content.
+    let item = "<item><title>Example.Result</title></item>";
+    let mut xml = format!("<rss><channel>{item}</channel></rss>");
+    xml.push_str(&" ".repeat(max + 1 - xml.len()));
+    let mut json = r#"{"channel":{"item":[{"title":"Example.Result"}]}}"#.to_owned();
+    json.push_str(&" ".repeat(max + 1 - json.len()));
+    for body in [&xml, &json] {
+        assert_eq!(body.len(), max + 1);
+        let failure = failure(body);
+        assert_eq!(
+            failure.kind,
+            IndexerSearchInvalidResponseKind::MalformedBody
+        );
+        assert!(
+            matches!(
+                failure.detail,
+                FeedFailureDetail::TooLarge { bytes, max_bytes }
+                    if bytes == max + 1 && max_bytes == max
+            ),
+            "{:?}",
+            failure.detail
+        );
+    }
+    // The same documents within the limit read as one result.
+    xml.truncate(max);
+    json.truncate(max);
+    for body in [&xml, &json] {
+        assert_eq!(page(body).results.len(), 1);
+    }
+}
+
+/// An RSS page of `items` items, each with the fields and attributes a
+/// Newznab result carries.
+fn wide_xml_page(items: usize) -> String {
+    let mut body = String::from(
+        r#"<rss xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/"><channel>"#,
+    );
+    for item in 0..items {
+        body.push_str(&format!(
+            "<item><title>Example.Result.{item}.1080p &amp; More</title><guid>release-{item}</guid>\
+             <link>https://indexer.invalid/{item}</link><pubDate>Sun, 20 Dec 2026 10:00:00 +0000</pubDate>\
+             <category>Movies &gt; HD</category>\
+             <enclosure url=\"https://indexer.invalid/get/{item}\" length=\"1000\" type=\"application/x-nzb\"/>\
+             <newznab:attr name=\"category\" value=\"2040\"/><newznab:attr name=\"size\" value=\"1000\"/>\
+             <newznab:attr name=\"grabs\" value=\"{item}\"/><newznab:attr name=\"imdb\" value=\"1234567\"/></item>"
+        ));
+    }
+    body.push_str("</channel></rss>");
+    body
+}
+
+#[test]
+fn xml_items_past_the_limit_are_counted_without_decoding_their_fields() {
+    let small = wide_xml_page(100);
+    let large = wide_xml_page(10_000);
+    let measure = |body: &str, options: FeedOptions<'_>| {
+        let before = crate::test_alloc::allocations();
+        let parsed = parse_feed(body, options);
+        (crate::test_alloc::allocations() - before, parsed)
+    };
+
+    let (small_allocations, small_parsed) = measure(&small, options(100));
+    let (large_allocations, large_parsed) = measure(&large, options(100));
+    let small_page = small_parsed.page.expect("complete small page");
+    let large_page = large_parsed.page.expect("complete large page");
+
+    // Every item is still read and counted, and the kept page is the same.
+    assert_eq!(small_page.item_count, 100);
+    assert_eq!(large_page.item_count, 10_000);
+    assert_eq!(large_page.results.len(), 100);
+    assert_eq!(
+        serde_json::to_value(&large_page.results).expect("results encode"),
+        serde_json::to_value(&small_page.results).expect("results encode")
+    );
+    // The 9,900 items past the limit cost less than one allocation each,
+    // where decoding their text and attributes cost over a hundred.
+    assert!(
+        large_allocations - small_allocations < 9_900,
+        "{large_allocations} allocations for 10,000 items against {small_allocations} for 100"
+    );
+
+    // A read that keeps the overflow still builds every release.
+    let overflow = parse_feed(
+        &large,
+        FeedOptions {
+            keep_overflow: true,
+            ..options(100)
+        },
+    )
+    .page
+    .expect("complete page with overflow");
+    assert_eq!(overflow.item_count, 10_000);
+    assert_eq!(overflow.results.len(), 100);
+    assert_eq!(overflow.overflow.len(), 9_900);
+    assert_eq!(
+        overflow.overflow[0].title,
+        "Example.Result.100.1080p & More"
+    );
+
+    // A malformed item past the limit still fails the page.
+    let mut broken = wide_xml_page(200);
+    broken.insert_str(
+        broken.len() - "</channel></rss>".len(),
+        "<item><title>Cut</item>",
+    );
+    assert!(parse_feed(&broken, options(100)).page.is_err());
+}
+
+fn wide_json_page(items: usize) -> String {
+    let items = (0..items)
+        .map(|item| format!(r#"{{"title":"Example.Result.{item}","guid":"release-{item}"}}"#))
+        .collect::<Vec<_>>()
+        .join(",");
+    format!(r#"{{"channel":{{"item":[{items}]}}}}"#)
+}
+
+/// Says stop at its `stop_at`th check, and counts the checks it was asked.
+struct StopAtCheck {
+    stop_at: usize,
+    checks: std::cell::Cell<usize>,
+}
+
+impl StopAtCheck {
+    fn new(stop_at: usize) -> Self {
+        Self {
+            stop_at,
+            checks: std::cell::Cell::new(0),
+        }
+    }
+}
+
+impl ReadProbe for StopAtCheck {
+    type Stop = usize;
+
+    fn check(&self) -> Result<(), usize> {
+        let checks = self.checks.get() + 1;
+        self.checks.set(checks);
+        if checks >= self.stop_at {
+            Err(checks)
+        } else {
+            Ok(())
+        }
+    }
+}
+
+#[test]
+fn a_read_is_asked_every_256_items_and_stops_when_told() {
+    for body in [wide_xml_page(1_000), wide_json_page(1_000)] {
+        // Asked after items 256, 512 and 768; never told to stop.
+        let probe = StopAtCheck::new(usize::MAX);
+        let parsed = parse_feed_probed(&body, options(100), &probe).expect("not stopped");
+        assert_eq!(probe.checks.get(), 3);
+        let page = parsed.page.expect("complete feed");
+        assert_eq!(page.item_count, 1_000);
+        assert_eq!(page.results.len(), 100);
+
+        // Told to stop at the second check: the read ends there, past the
+        // limit, with nothing kept.
+        let probe = StopAtCheck::new(2);
+        assert_eq!(
+            parse_feed_probed(&body, options(100), &probe).map(|_| ()),
+            Err(2)
+        );
+        assert_eq!(probe.checks.get(), 2);
+
+        // Told before the limit is reached.
+        let probe = StopAtCheck::new(1);
+        assert_eq!(
+            parse_feed_probed(&body, options(1_000), &probe).map(|_| ()),
+            Err(1)
+        );
+    }
+
+    // A page shorter than one interval is never asked.
+    let probe = StopAtCheck::new(1);
+    let parsed = parse_feed_probed(&wide_xml_page(255), options(100), &probe).expect("not asked");
+    assert_eq!(parsed.page.expect("complete feed").item_count, 255);
+    assert_eq!(probe.checks.get(), 0);
+}
+
+#[test]
+fn a_stop_closure_ends_the_read_as_cancelled() {
+    let told = std::cell::Cell::new(false);
+    let stop = || told.replace(true);
+    assert_eq!(
+        parse_feed_probed(&wide_json_page(600), options(100), &StopWhen(&stop)).map(|_| ()),
+        Err(ReadCancelled)
+    );
 }

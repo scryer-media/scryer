@@ -13,13 +13,15 @@ const PAGE_SIZE: usize = 2;
 /// requests have been answered.
 struct CancellingIndexer {
     cancel_after: usize,
+    /// Items on every feed page.
+    page_items: usize,
     feed_requests: Cell<usize>,
     urls: RefCell<Vec<String>>,
 }
 
-fn full_page(offset: usize) -> String {
+fn full_page(offset: usize, items: usize) -> String {
     let mut body = String::from("<rss><channel>");
-    for index in offset..offset + PAGE_SIZE {
+    for index in offset..offset + items {
         body.push_str(&format!(
             "<item><title>Example.Release.{index}</title><guid>guid-{index}</guid>\
              <pubDate>Mon, 01 Jan 2024 00:{:02}:00 +0000</pubDate></item>",
@@ -52,7 +54,7 @@ impl NabContext for CancellingIndexer {
             body: if caps {
                 Vec::new()
             } else {
-                full_page(offset).into_bytes()
+                full_page(offset, self.page_items).into_bytes()
             },
         }))
     }
@@ -136,6 +138,7 @@ fn rss_catch_up() -> SearchRequest {
 fn an_uncancelled_catch_up_reads_further_pages() {
     let indexer = CancellingIndexer {
         cancel_after: usize::MAX,
+        page_items: PAGE_SIZE,
         feed_requests: Cell::new(0),
         urls: RefCell::new(Vec::new()),
     };
@@ -152,6 +155,7 @@ fn an_uncancelled_catch_up_reads_further_pages() {
 fn a_cancel_between_pages_sends_no_further_request() {
     let indexer = CancellingIndexer {
         cancel_after: 1,
+        page_items: PAGE_SIZE,
         feed_requests: Cell::new(0),
         urls: RefCell::new(Vec::new()),
     };
@@ -176,6 +180,7 @@ fn a_cancel_between_pages_sends_no_further_request() {
 fn a_cancel_before_the_first_request_sends_nothing() {
     let indexer = CancellingIndexer {
         cancel_after: 0,
+        page_items: PAGE_SIZE,
         feed_requests: Cell::new(0),
         urls: RefCell::new(Vec::new()),
     };
@@ -197,5 +202,57 @@ fn a_cancel_before_the_first_request_sends_nothing() {
             error.to_string(),
             error.as_plugin_error().map(|e| e.debug_message.clone())
         ))
+    );
+}
+
+#[test]
+fn a_cancel_during_a_long_page_ends_its_read() {
+    let request = SearchRequest {
+        query: "Example".to_string(),
+        limit: 1,
+        ..SearchRequest::default()
+    };
+    // Cancelled once the page is answered. A page too short to be asked
+    // during its read is read whole and answers the search.
+    let short = CancellingIndexer {
+        cancel_after: 1,
+        page_items: PAGE_SIZE,
+        feed_requests: Cell::new(0),
+        urls: RefCell::new(Vec::new()),
+    };
+    let outcome = run(&short, &request);
+    assert!(
+        outcome.is_ok(),
+        "{:?}",
+        outcome.err().map(|e| e.to_string())
+    );
+
+    // A long page is asked during its read and stops there.
+    let long = CancellingIndexer {
+        cancel_after: 1,
+        page_items: 600,
+        feed_requests: Cell::new(0),
+        urls: RefCell::new(Vec::new()),
+    };
+    let outcome = run(&long, &request);
+    assert_eq!(long.feed_requests.get(), 1, "{:?}", long.urls.borrow());
+    assert!(
+        matches!(outcome, Err(Error::Cancelled)),
+        "{:?}",
+        outcome.err().map(|e| e.to_string())
+    );
+
+    // Not cancelled, the same long page answers the search.
+    let uncancelled = CancellingIndexer {
+        cancel_after: usize::MAX,
+        page_items: 600,
+        feed_requests: Cell::new(0),
+        urls: RefCell::new(Vec::new()),
+    };
+    let outcome = run(&uncancelled, &request);
+    assert!(
+        outcome.is_ok(),
+        "{:?}",
+        outcome.err().map(|e| e.to_string())
     );
 }

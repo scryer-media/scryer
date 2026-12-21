@@ -14,14 +14,14 @@ pub(super) fn pending_explanation_for(
     explanation: &crate::ReleaseDecisionExplanation,
 ) -> Option<String> {
     match candidate.extra.get("external_announcement") {
-        Some(announcement) => scryer_codec::json::to_string(
-            &explanation.clone().with_announcement(
+        Some(announcement) => {
+            scryer_codec::json::to_string(&explanation.clone().with_announcement(
                 crate::acquisition::decision_explanation::RecordedAnnouncement::from_extra(
                     announcement,
                 ),
-            ),
-        )
-        .ok(),
+            ))
+            .ok()
+        }
         None => scryer_codec::json::to_string(explanation).ok(),
     }
 }

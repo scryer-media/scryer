@@ -11,6 +11,8 @@ use std::future::Future;
 use scryer_plugin_sdk::PluginNewznabProfile;
 use scryer_plugin_sdk::host::{PluginHttpRequest, PluginHttpResponse};
 
+use crate::body::{FeedBody, SharedHttpResponse};
+
 /// Severity of one engine diagnostic.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum LogLevel {
@@ -71,6 +73,18 @@ pub trait NabContext {
         request: PluginHttpRequest,
     ) -> impl Future<Output = Result<PluginHttpResponse, TransportError>>;
 
+    /// [`NabContext::http`], answering with a body the host may still hold.
+    /// This is what the engine calls. The default moves the body `http`
+    /// returned; a host that keeps a response of its own overrides it so both
+    /// read one buffer.
+    fn http_shared(
+        &self,
+        request: PluginHttpRequest,
+    ) -> impl Future<Output = Result<SharedHttpResponse, TransportError>> {
+        let response = self.http(request);
+        async move { response.await.map(SharedHttpResponse::from) }
+    }
+
     /// Yield until `duration_ms` of monotonic time has passed.
     fn sleep(&self, duration_ms: u64) -> impl Future<Output = ()>;
 
@@ -104,10 +118,21 @@ pub trait NabContext {
         false
     }
 
-    /// Run one read of a response body of `response_bytes` bytes. A host
-    /// that measures parsing wraps `read` here; the default only runs it.
-    fn observe_feed_read<T>(&self, response_bytes: usize, read: impl FnOnce() -> T) -> T {
-        let _ = response_bytes;
-        read()
+    /// Run one read of a response body and return what it found, or `None`
+    /// when the host ended the read before it finished.
+    ///
+    /// `read` gets the body, the indexer's provider profile, and a check it
+    /// asks as it goes that answers true once the operation is abandoned or
+    /// past its deadline; the read then stops. A host that can runs a large
+    /// read where it does not hold the caller's task, moving `body` there,
+    /// and may measure it. The default runs it here, stopping it on
+    /// [`NabContext::is_cancelled`].
+    fn read_feed_body<T: Send + 'static>(
+        &self,
+        body: FeedBody,
+        read: impl FnOnce(&str, Option<&PluginNewznabProfile>, &dyn Fn() -> bool) -> T + Send + 'static,
+    ) -> impl Future<Output = Option<T>> {
+        let profile = self.provider_profile().ok().flatten();
+        std::future::ready(Some(read(&body, profile, &|| self.is_cancelled())))
     }
 }

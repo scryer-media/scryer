@@ -492,7 +492,7 @@ mod tests {
         CapturedIndexerHttpResponse {
             status,
             headers: Vec::new(),
-            body: body.as_bytes().to_vec(),
+            body: body.as_bytes().to_vec().into(),
         }
     }
 

@@ -60,8 +60,9 @@ pub async fn stage_or_buffer_nzb_response(
                 },
             )
             .collect(),
-        body: Vec::new(),
+        body: Default::default(),
     };
+    let mut captured_body = Vec::new();
     let mut body_failed = false;
     let result = async {
         let status = response.status();
@@ -72,10 +73,8 @@ pub async fn stage_or_buffer_nzb_response(
         }
         let mut stream = response.bytes_stream().inspect(|chunk| match chunk {
             Ok(bytes) => {
-                let remaining = (64 * 1024usize).saturating_sub(captured.body.len());
-                captured
-                    .body
-                    .extend_from_slice(&bytes[..remaining.min(bytes.len())]);
+                let remaining = (64 * 1024usize).saturating_sub(captured_body.len());
+                captured_body.extend_from_slice(&bytes[..remaining.min(bytes.len())]);
             }
             Err(_) => body_failed = true,
         });
@@ -120,6 +119,7 @@ pub async fn stage_or_buffer_nzb_response(
         } else if body_failed {
             tally.note_result(scryer_application::IndexerRequestResult::NoResponse);
         } else {
+            captured.body = captured_body.into();
             tally.note_response(&captured);
         }
     }
