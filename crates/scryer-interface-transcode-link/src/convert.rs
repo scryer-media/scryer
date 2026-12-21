@@ -316,6 +316,7 @@ pub fn disc_read_spec(
                 })
                 .collect(),
         }),
+        title_read: None,
         stills: None,
         preview_clip: None,
     }

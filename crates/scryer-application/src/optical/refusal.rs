@@ -334,6 +334,9 @@ impl PassReason {
             | PassEnd::PassWorkerPanicked
             | PassEnd::PassStopTimedOut
             | PassEnd::PassFieldScanTimedOut
+            | PassEnd::PassReaderDriveUnresolved
+            | PassEnd::PassTitleNotMapped
+            | PassEnd::PassTitleTooLarge
             | PassEnd::Unknown => Self::ReadIncomplete,
         })
     }
@@ -469,6 +472,13 @@ mod tests {
                 Some(R::ReadIncomplete),
                 false,
             ),
+            (
+                PassEnd::PassReaderDriveUnresolved,
+                Some(R::ReadIncomplete),
+                false,
+            ),
+            (PassEnd::PassTitleNotMapped, Some(R::ReadIncomplete), false),
+            (PassEnd::PassTitleTooLarge, Some(R::ReadIncomplete), false),
             (PassEnd::Unknown, Some(R::ReadIncomplete), false),
         ];
         assert_eq!(expected.len(), PassEnd::ALL.len(), "every end is listed");

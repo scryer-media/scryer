@@ -84,6 +84,7 @@ fn pass(job: &str) -> Push {
             length_us: None,
             compare: None,
             disc_read: None,
+            title_read: None,
             stills: None,
             preview_clip: None,
         }),
