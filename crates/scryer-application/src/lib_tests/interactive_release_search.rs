@@ -3435,11 +3435,24 @@ async fn download_enrichment_unlinked_grab_invalidates_before_filename_persisten
 
 #[tokio::test]
 async fn a_title_search_no_indexer_answered_keeps_the_reason_and_the_delay() {
+    // The scripted client answers for the indexers a routing plan names.
+    let settings = Arc::new(StoredSettingsRepo::default());
+    settings
+        .set_scoped_value(
+            SETTINGS_SCOPE_SYSTEM,
+            INDEXER_ROUTING_SETTINGS_KEY,
+            "movie",
+            &serde_json::json!({
+                "idx-deferred": { "enabled": true, "categories": ["2000"], "priority": 1 }
+            })
+            .to_string(),
+        )
+        .await;
     let client = ScriptedIndexerClient::default()
         .with_deferral("idx-deferred", Duration::from_secs(90))
         .await;
     let (app, user) = bootstrap_search(
-        Arc::new(StoredSettingsRepo::default()),
+        settings,
         client,
         vec![synthetic_direct_nab_indexer_config(
             "idx-deferred",
