@@ -272,6 +272,9 @@ fn report(end: PassEnd) -> PassReport {
         hashes_unverified: false,
         carried: None,
         fields: None,
+        title_scan: None,
+        titles: Vec::new(),
+        read_cause: None,
     }
 }
 
