@@ -2687,6 +2687,7 @@ impl ImportRepository for TrackingImportRepo {
         &self,
         import_id: &str,
         disc_title_id: Option<&str>,
+        _accepted_by: &str,
         at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<u64> {
         let mut accepted = 0;

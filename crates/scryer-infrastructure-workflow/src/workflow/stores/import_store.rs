@@ -351,9 +351,17 @@ impl ImportRepository for ImportStore {
         &self,
         import_id: &str,
         disc_title_id: Option<&str>,
+        accepted_by: &str,
         at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<u64> {
-        disc_import_titles::accept_unreadable(&self.datastore, import_id, disc_title_id, at).await
+        disc_import_titles::accept_unreadable(
+            &self.datastore,
+            import_id,
+            disc_title_id,
+            accepted_by,
+            at,
+        )
+        .await
     }
 
     async fn note_optical_disc_eject(

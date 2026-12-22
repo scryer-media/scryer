@@ -15,7 +15,7 @@ use scryer_domain::{
 use scryer_domain::{
     DiscImportTitleChange, DiscImportTitleState, OpticalReadPhase, OpticalSelectionPhase,
 };
-use tracing::warn;
+use tracing::{info, warn};
 
 use super::{OPTICAL_SOURCE_SYSTEM, folder, refusal};
 use crate::import::workflow::disc_import::OpticalImportPayload;
@@ -265,8 +265,9 @@ impl AppUseCase {
     /// for every title held because it plays a file the read could not
     /// read whole when it is `None`. Places nothing itself: the titles go
     /// back to the import's own flow, and are not held for those files
-    /// again. Refuses with `OPTICAL_READ_NOT_ACCEPTABLE` when no such title
-    /// is held.
+    /// again. Accepting what is accepted already changes nothing. Refuses
+    /// with `OPTICAL_READ_NOT_ACCEPTABLE` when no such title is held or was
+    /// accepted.
     pub async fn accept_optical_read(
         &self,
         actor: &User,
@@ -286,14 +287,30 @@ impl AppUseCase {
         let import_id = row.import_id.clone().ok_or_else(not_ready)?;
         let imports = &self.services.workflow.imports;
         let accepted = imports
-            .accept_unreadable_disc_import_titles(&import_id, disc_title_id, Utc::now())
+            .accept_unreadable_disc_import_titles(&import_id, disc_title_id, &actor.id, Utc::now())
             .await?;
         if accepted == 0 {
+            let already = imports
+                .disc_import_titles(&import_id)
+                .await?
+                .iter()
+                .any(|title| {
+                    title.unreadable_accepted
+                        && disc_title_id.is_none_or(|id| id == title.disc_title_id)
+                });
+            if already {
+                return Ok(row);
+            }
             return Err(AppError::validation_refused(
                 refusal::READ_NOT_ACCEPTABLE,
                 "No chosen title is held for a file the disc's read could not read whole.",
             ));
         }
+        info!(
+            optical_import_id = %row.id,
+            titles = accepted,
+            "the disc's read was accepted for titles with unreadable files"
+        );
         self.optical_import_record_runs_again(&import_id).await?;
         self.announce_optical_import(&row.id).await;
         self.queue_optical_titles_if_ready(&row.id).await;

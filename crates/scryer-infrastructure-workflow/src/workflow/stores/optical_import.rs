@@ -424,7 +424,8 @@ const NOTE_REPORT: &str = "UPDATE optical_imports SET reader_kind = {},
 /// that are not in the library yet: this read's files may be damaged where
 /// those were not.
 const CLEAR_ACCEPTED: &str = "UPDATE disc_import_titles
-    SET unreadable_accepted = {}, updated_at = {}
+    SET unreadable_accepted = {}, unreadable_accepted_by = NULL,
+        unreadable_accepted_at = NULL, updated_at = {}
     WHERE import_id = {} AND state <> 'placed' AND unreadable_accepted";
 
 pub(super) async fn note_read_report(
@@ -1089,6 +1090,7 @@ mod tests {
             SQLITE_PROFILE,
             &titles,
             SQLITE_UNREADABLE,
+            SQLITE_ACCEPTED_BY,
         ] {
             sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
                 .execute(pool)
@@ -1127,6 +1129,9 @@ mod tests {
 
     const SQLITE_UNREADABLE: &str =
         include_str!("../../../../scryer/src/db/migrations/0405_optical_unreadable_files.sql");
+
+    const SQLITE_ACCEPTED_BY: &str =
+        include_str!("../../../../scryer/src/db/migrations/0408_disc_read_accepted_by.sql");
 
     const SQLITE_PROFILE: &str =
         include_str!("../../../../scryer/src/db/migrations/0402_optical_quality_profile.sql");

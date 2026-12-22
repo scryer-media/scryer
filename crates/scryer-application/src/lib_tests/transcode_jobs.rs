@@ -9906,10 +9906,22 @@ async fn a_title_playing_an_unreadable_file_is_held_with_the_file_named_until_it
             held("00002"),
         ]
     );
-    // Nothing is left to accept for that title.
+    // Accepting it again changes nothing; a title that is neither held nor
+    // accepted is refused.
+    f.app
+        .accept_optical_read(&f.admin, FREE, Some("00001"))
+        .await
+        .expect("accepted already");
+    assert_eq!(
+        disc_title_holds(&imports, &import).await,
+        [
+            ("00001".to_string(), Pending, None, None, true),
+            held("00002"),
+        ]
+    );
     let refused = f
         .app
-        .accept_optical_read(&f.admin, FREE, Some("00001"))
+        .accept_optical_read(&f.admin, FREE, Some("00009"))
         .await
         .expect_err("no such hold");
     assert_eq!(
@@ -9945,7 +9957,6 @@ async fn a_title_playing_an_unreadable_file_is_held_with_the_file_named_until_it
 #[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
 async fn only_a_caller_resolving_imports_in_the_titles_library_may_accept_a_read() {
-    use crate::optical::refusal;
     use scryer_domain::{DiscImportTitleState, OpticalReaderKind};
     const ID: &str = "6c1e3a49-8d5f-4b0c-93e7-2a9f4d1b5c83";
     let mut f = fixture();
@@ -10034,15 +10045,12 @@ async fn only_a_caller_resolving_imports_in_the_titles_library_may_accept_a_read
             .all(|title| title.4),
         "both accepted"
     );
-    let ended = f
-        .app
+    // Asked again, as by a second click, nothing changes.
+    f.app
         .accept_optical_read(&f.admin, ID, None)
         .await
-        .expect_err("nothing left to accept");
-    assert_eq!(
-        ended.validation_reason(),
-        Some(refusal::READ_NOT_ACCEPTABLE)
-    );
+        .expect("accepted already");
+    assert_eq!(held().await, 0);
 }
 
 /// A navigation frame of a synthetic disc whose index file holds `marker`,

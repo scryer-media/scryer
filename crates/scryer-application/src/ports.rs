@@ -10827,12 +10827,13 @@ pub trait ImportRepository: Send + Sync {
 
     /// Return the titles of a disc import held because they play a file
     /// its read could not read whole to pending, accepted so they are not
-    /// held for that again: `disc_title_id`'s, or every one. Returns how
-    /// many.
+    /// held for that again: `disc_title_id`'s, or every one. Keeps which
+    /// user accepted and when. Returns how many.
     async fn accept_unreadable_disc_import_titles(
         &self,
         _import_id: &str,
         _disc_title_id: Option<&str>,
+        _accepted_by: &str,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<u64> {
         Err(AppError::Repository(
