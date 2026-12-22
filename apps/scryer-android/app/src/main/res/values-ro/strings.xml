@@ -32,4 +32,17 @@
     <string name="heading_recent_log">Ultimele rânduri de la server</string>
     <string name="link_no_app">Nicio aplicație de pe acest dispozitiv nu deschide acel link.</string>
     <string name="qr_caption">Scanează pentru a deschide Scryer pe alt dispozitiv</string>
+
+    <string name="storage_title">Permiteți ca Scryer să vă gestioneze fișierele</string>
+    <string name="storage_body">Pentru o bibliotecă pe acest dispozitiv sau pe o unitate conectată, Scryer are nevoie de acces la toate fișierele. O bibliotecă aflată pe o partajare de rețea nu are nevoie de el.</string>
+    <string name="storage_without">Fără acest acces, Scryer își poate folosi doar propriul dosar, iar Android șterge acel dosar când Scryer este dezinstalat.</string>
+    <string name="storage_no_setting">Acest dispozitiv nu are o setare pentru acest acces.</string>
+    <string name="storage_on_title">Scryer vă poate gestiona fișierele</string>
+    <string name="storage_on_body">Biblioteca poate fi în orice dosar de pe acest dispozitiv sau de pe o unitate conectată.</string>
+    <string name="action_allow_storage">Permiteți accesul</string>
+    <string name="action_skip_storage">Nu acum</string>
+    <string name="action_continue">Continuați</string>
+    <string name="row_storage">Acces la fișiere</string>
+    <string name="value_storage_all">Toate fișierele</string>
+    <string name="value_storage_own">Doar dosarul Scryer</string>
 </resources>

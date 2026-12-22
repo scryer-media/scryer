@@ -32,4 +32,17 @@
     <string name="heading_recent_log">Palvelimen viimeiset rivit</string>
     <string name="link_no_app">Mikään tämän laitteen sovellus ei avaa tätä linkkiä.</string>
     <string name="qr_caption">Skannaa avataksesi Scryerin toisella laitteella</string>
+
+    <string name="storage_title">Anna Scryerin hallita tiedostojasi</string>
+    <string name="storage_body">Jotta kirjasto voi olla tässä laitteessa tai siihen liitetyllä asemalla, Scryer tarvitsee pääsyn kaikkiin tiedostoihin. Verkkojaossa oleva kirjasto ei tarvitse sitä.</string>
+    <string name="storage_without">Ilman pääsyä Scryer voi käyttää vain omaa kansiotaan, ja Android poistaa sen kansion, kun Scryer poistetaan.</string>
+    <string name="storage_no_setting">Tässä laitteessa ei ole asetusta tälle pääsylle.</string>
+    <string name="storage_on_title">Scryer voi hallita tiedostojasi</string>
+    <string name="storage_on_body">Kirjastosi voi olla missä tahansa kansiossa tässä laitteessa tai siihen liitetyllä asemalla.</string>
+    <string name="action_allow_storage">Salli pääsy</string>
+    <string name="action_skip_storage">Ei nyt</string>
+    <string name="action_continue">Jatka</string>
+    <string name="row_storage">Tiedostojen käyttö</string>
+    <string name="value_storage_all">Kaikki tiedostot</string>
+    <string name="value_storage_own">Vain Scryerin kansio</string>
 </resources>

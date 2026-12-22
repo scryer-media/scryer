@@ -32,4 +32,17 @@
     <string name="heading_recent_log">Laatste regels van de server</string>
     <string name="link_no_app">Geen app op dit apparaat opent die link.</string>
     <string name="qr_caption">Scan om Scryer op een ander apparaat te openen</string>
+
+    <string name="storage_title">Laat Scryer je bestanden beheren</string>
+    <string name="storage_body">Voor een bibliotheek op dit apparaat of op een aangesloten schijf heeft Scryer toegang tot alle bestanden nodig. Een bibliotheek op een netwerkshare heeft die niet nodig.</string>
+    <string name="storage_without">Zonder die toegang kan Scryer alleen zijn eigen map gebruiken, en Android verwijdert die map wanneer Scryer wordt verwijderd.</string>
+    <string name="storage_no_setting">Dit apparaat heeft geen instelling voor deze toegang.</string>
+    <string name="storage_on_title">Scryer kan je bestanden beheren</string>
+    <string name="storage_on_body">Je bibliotheek kan in elke map op dit apparaat of op een aangesloten schijf staan.</string>
+    <string name="action_allow_storage">Toegang toestaan</string>
+    <string name="action_skip_storage">Niet nu</string>
+    <string name="action_continue">Doorgaan</string>
+    <string name="row_storage">Bestandstoegang</string>
+    <string name="value_storage_all">Alle bestanden</string>
+    <string name="value_storage_own">Alleen de map van Scryer</string>
 </resources>

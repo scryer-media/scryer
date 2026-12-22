@@ -32,4 +32,17 @@
     <string name="heading_recent_log">Ostatnie wiersze z serwera</string>
     <string name="link_no_app">Żadna aplikacja na tym urządzeniu nie otwiera tego linku.</string>
     <string name="qr_caption">Zeskanuj, aby otworzyć Scryer na innym urządzeniu</string>
+
+    <string name="storage_title">Pozwól Scryerowi zarządzać plikami</string>
+    <string name="storage_body">Aby biblioteka mogła być na tym urządzeniu lub na podłączonym dysku, Scryer potrzebuje dostępu do wszystkich plików. Biblioteka w udziale sieciowym go nie wymaga.</string>
+    <string name="storage_without">Bez tego dostępu Scryer może używać tylko własnego folderu, a Android usuwa ten folder po odinstalowaniu Scryera.</string>
+    <string name="storage_no_setting">To urządzenie nie ma ustawienia dla tego dostępu.</string>
+    <string name="storage_on_title">Scryer może zarządzać plikami</string>
+    <string name="storage_on_body">Biblioteka może być w dowolnym folderze na tym urządzeniu lub na podłączonym dysku.</string>
+    <string name="action_allow_storage">Zezwól na dostęp</string>
+    <string name="action_skip_storage">Nie teraz</string>
+    <string name="action_continue">Dalej</string>
+    <string name="row_storage">Dostęp do plików</string>
+    <string name="value_storage_all">Wszystkie pliki</string>
+    <string name="value_storage_own">Tylko folder Scryera</string>
 </resources>

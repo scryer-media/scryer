@@ -32,4 +32,17 @@
     <string name="heading_recent_log">Senaste raderna från servern</string>
     <string name="link_no_app">Ingen app på den här enheten öppnar den länken.</string>
     <string name="qr_caption">Skanna för att öppna Scryer på en annan enhet</string>
+
+    <string name="storage_title">Låt Scryer hantera dina filer</string>
+    <string name="storage_body">För att ha ett bibliotek på den här enheten eller på en ansluten disk behöver Scryer åtkomst till alla filer. Ett bibliotek på en nätverksresurs behöver det inte.</string>
+    <string name="storage_without">Utan åtkomsten kan Scryer bara använda sin egen mapp, och Android raderar den mappen när Scryer avinstalleras.</string>
+    <string name="storage_no_setting">Den här enheten har ingen inställning för den här åtkomsten.</string>
+    <string name="storage_on_title">Scryer kan hantera dina filer</string>
+    <string name="storage_on_body">Ditt bibliotek kan ligga i vilken mapp som helst på den här enheten eller på en ansluten disk.</string>
+    <string name="action_allow_storage">Tillåt åtkomst</string>
+    <string name="action_skip_storage">Inte nu</string>
+    <string name="action_continue">Fortsätt</string>
+    <string name="row_storage">Filåtkomst</string>
+    <string name="value_storage_all">Alla filer</string>
+    <string name="value_storage_own">Bara Scryers mapp</string>
 </resources>

@@ -32,4 +32,17 @@
     <string name="heading_recent_log">服务器的最后几行输出</string>
     <string name="link_no_app">此设备上没有可打开该链接的应用。</string>
     <string name="qr_caption">扫码在其他设备上打开 Scryer</string>
+
+    <string name="storage_title">允许 Scryer 管理您的文件</string>
+    <string name="storage_body">要将媒体库放在此设备或接入的驱动器上，Scryer 需要访问所有文件。位于网络共享上的媒体库不需要此权限。</string>
+    <string name="storage_without">没有此权限，Scryer 只能使用自己的文件夹，而卸载 Scryer 时 Android 会删除该文件夹。</string>
+    <string name="storage_no_setting">此设备没有用于此权限的设置。</string>
+    <string name="storage_on_title">Scryer 可以管理您的文件</string>
+    <string name="storage_on_body">媒体库可以放在此设备或接入的驱动器上的任意文件夹中。</string>
+    <string name="action_allow_storage">允许访问</string>
+    <string name="action_skip_storage">暂不</string>
+    <string name="action_continue">继续</string>
+    <string name="row_storage">文件访问</string>
+    <string name="value_storage_all">所有文件</string>
+    <string name="value_storage_own">仅 Scryer 的文件夹</string>
 </resources>

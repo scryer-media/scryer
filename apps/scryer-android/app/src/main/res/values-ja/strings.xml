@@ -32,4 +32,17 @@
     <string name="heading_recent_log">サーバーの最後の出力</string>
     <string name="link_no_app">このデバイスにはそのリンクを開けるアプリがありません。</string>
     <string name="qr_caption">スキャンして別のデバイスで Scryer を開く</string>
+
+    <string name="storage_title">Scryer にファイルの管理を許可</string>
+    <string name="storage_body">このデバイスまたは接続したドライブにライブラリを置くには、Scryer にすべてのファイルへのアクセスが必要です。ネットワーク共有上のライブラリには必要ありません。</string>
+    <string name="storage_without">許可しない場合、Scryer は専用フォルダしか使えません。このフォルダは Scryer をアンインストールすると Android によって削除されます。</string>
+    <string name="storage_no_setting">このデバイスには、このアクセスの設定がありません。</string>
+    <string name="storage_on_title">Scryer がファイルを管理できます</string>
+    <string name="storage_on_body">ライブラリは、このデバイスまたは接続したドライブの任意のフォルダに置けます。</string>
+    <string name="action_allow_storage">アクセスを許可</string>
+    <string name="action_skip_storage">今はしない</string>
+    <string name="action_continue">続ける</string>
+    <string name="row_storage">ファイルへのアクセス</string>
+    <string name="value_storage_all">すべてのファイル</string>
+    <string name="value_storage_own">Scryer のフォルダのみ</string>
 </resources>

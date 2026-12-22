@@ -55,7 +55,7 @@ android {
 
     defaultConfig {
         applicationId = "media.scryer.app"
-        minSdk = 29
+        minSdk = 30
         targetSdk = 36
         versionName = serverVersion
         versionCode = serverVersionCode

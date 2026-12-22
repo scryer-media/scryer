@@ -32,4 +32,17 @@
     <string name="heading_recent_log">Poslední řádky ze serveru</string>
     <string name="link_no_app">Žádná aplikace v tomto zařízení tento odkaz neotevře.</string>
     <string name="qr_caption">Naskenujte a otevřete Scryer na jiném zařízení</string>
+
+    <string name="storage_title">Povolte Scryeru spravovat soubory</string>
+    <string name="storage_body">Aby mohla být knihovna v tomto zařízení nebo na připojeném disku, potřebuje Scryer přístup ke všem souborům. Knihovna na síťové složce ho nepotřebuje.</string>
+    <string name="storage_without">Bez něj může Scryer používat jen vlastní složku a tu Android při odinstalování Scryeru smaže.</string>
+    <string name="storage_no_setting">Toto zařízení nemá pro tento přístup žádné nastavení.</string>
+    <string name="storage_on_title">Scryer může spravovat soubory</string>
+    <string name="storage_on_body">Knihovna může být v libovolné složce v tomto zařízení nebo na připojeném disku.</string>
+    <string name="action_allow_storage">Povolit přístup</string>
+    <string name="action_skip_storage">Teď ne</string>
+    <string name="action_continue">Pokračovat</string>
+    <string name="row_storage">Přístup k souborům</string>
+    <string name="value_storage_all">Všechny soubory</string>
+    <string name="value_storage_own">Jen složka Scryeru</string>
 </resources>

@@ -32,4 +32,17 @@
     <string name="heading_recent_log">Sunucudan son satırlar</string>
     <string name="link_no_app">Bu cihazdaki hiçbir uygulama bu bağlantıyı açmıyor.</string>
     <string name="qr_caption">Scryer’ı başka bir cihazda açmak için tarayın</string>
+
+    <string name="storage_title">Scryer\'ın dosyalarınızı yönetmesine izin verin</string>
+    <string name="storage_body">Bu cihazda veya takılı bir sürücüde kitaplık tutmak için Scryer\'ın tüm dosyalara erişmesi gerekir. Ağ paylaşımındaki bir kitaplık için bu gerekmez.</string>
+    <string name="storage_without">Bu erişim olmadan Scryer yalnızca kendi klasörünü kullanabilir ve Scryer kaldırıldığında Android bu klasörü siler.</string>
+    <string name="storage_no_setting">Bu cihazda bu erişim için bir ayar yok.</string>
+    <string name="storage_on_title">Scryer dosyalarınızı yönetebilir</string>
+    <string name="storage_on_body">Kitaplığınız bu cihazdaki veya takılı bir sürücüdeki herhangi bir klasörde olabilir.</string>
+    <string name="action_allow_storage">Erişime izin ver</string>
+    <string name="action_skip_storage">Şimdi değil</string>
+    <string name="action_continue">Devam</string>
+    <string name="row_storage">Dosya erişimi</string>
+    <string name="value_storage_all">Tüm dosyalar</string>
+    <string name="value_storage_own">Yalnızca Scryer klasörü</string>
 </resources>

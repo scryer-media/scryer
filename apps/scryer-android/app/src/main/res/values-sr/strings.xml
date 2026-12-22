@@ -32,4 +32,17 @@
     <string name="heading_recent_log">Последњи редови са сервера</string>
     <string name="link_no_app">Ниједна апликација на овом уређају не отвара ту везу.</string>
     <string name="qr_caption">Скенирајте да бисте отворили Scryer на другом уређају</string>
+
+    <string name="storage_title">Дозволите да Scryer управља датотекама</string>
+    <string name="storage_body">Да би библиотека била на овом уређају или на прикљученом диску, Scryer-у је потребан приступ свим датотекама. Библиотеци на мрежном дељеном фолдеру он није потребан.</string>
+    <string name="storage_without">Без тог приступа Scryer може да користи само сопствени фолдер, а Android брише тај фолдер када се Scryer деинсталира.</string>
+    <string name="storage_no_setting">Овај уређај нема подешавање за овај приступ.</string>
+    <string name="storage_on_title">Scryer може да управља датотекама</string>
+    <string name="storage_on_body">Библиотека може бити у било ком фолдеру на овом уређају или на прикљученом диску.</string>
+    <string name="action_allow_storage">Дозволи приступ</string>
+    <string name="action_skip_storage">Не сада</string>
+    <string name="action_continue">Настави</string>
+    <string name="row_storage">Приступ датотекама</string>
+    <string name="value_storage_all">Све датотеке</string>
+    <string name="value_storage_own">Само фолдер Scryer-а</string>
 </resources>

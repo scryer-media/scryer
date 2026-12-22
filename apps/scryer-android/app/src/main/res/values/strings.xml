@@ -41,4 +41,17 @@
     <string name="qr_caption">Scan to open Scryer on another device</string>
 
     <string name="link_no_app">No app on this device opens that link.</string>
+
+    <string name="storage_title">Let Scryer manage your files</string>
+    <string name="storage_body">To keep a library on this device or on a drive plugged into it, Scryer needs access to all files. A library on a network share does not need it.</string>
+    <string name="storage_without">Without it, Scryer can only use its own folder, and Android deletes that folder when Scryer is uninstalled.</string>
+    <string name="storage_no_setting">This device has no setting for this access.</string>
+    <string name="storage_on_title">Scryer can manage your files</string>
+    <string name="storage_on_body">Your library can be in any folder on this device or on a drive plugged into it.</string>
+    <string name="action_allow_storage">Allow access</string>
+    <string name="action_skip_storage">Not now</string>
+    <string name="action_continue">Continue</string>
+    <string name="row_storage">File access</string>
+    <string name="value_storage_all">All files</string>
+    <string name="value_storage_own">Scryer\'s folder only</string>
 </resources>

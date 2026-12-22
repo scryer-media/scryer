@@ -1,5 +1,6 @@
 package media.scryer.app.ui
 
+import android.content.ActivityNotFoundException
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -13,6 +14,8 @@ import media.scryer.app.ScryerApplication
 import media.scryer.app.server.ScryerService
 import media.scryer.app.server.ServerModel
 import media.scryer.app.server.ServerState
+import media.scryer.app.server.Storage
+import media.scryer.app.server.StorageAccess
 
 /**
  * The app's one window. It shows the welcome screen once, then the server's
@@ -27,7 +30,16 @@ class MainActivity : ComponentActivity() {
     /** Scryer's interface opens by itself the first time the server answers, and not again after the person leaves it. */
     private var openedOnce = false
 
+    /** The storage screen, opened again from the status screen. */
+    private var storageOpen = false
+
+    /** Set when the device turned out to have no screen that grants the access. */
+    private var noStorageSetting = false
+
     private val listener = ServerModel.Listener(::render)
+    private val leaveStorage = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = closeStorage()
+    }
     private val leaveWeb = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             if (web?.back() != true) closeWeb()
@@ -46,6 +58,7 @@ class MainActivity : ComponentActivity() {
         }
         setContentView(root)
         onBackPressedDispatcher.addCallback(this, leaveWeb)
+        onBackPressedDispatcher.addCallback(this, leaveStorage)
     }
 
     override fun onStart() {
@@ -54,6 +67,13 @@ class MainActivity : ComponentActivity() {
         if (app.settings.firstRunDone && app.settings.wantsRunning && !state.running) ScryerService.start(this)
         if (state.ready) ScryerService.probe(this)
         app.model.observe(listener)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The system's access panel only covers this window, so the answer
+        // given there is read here and not when the window starts.
+        if (!app.settings.storageDecided || storageOpen) render(app.model.state)
     }
 
     override fun onStop() {
@@ -72,6 +92,23 @@ class MainActivity : ComponentActivity() {
             show(Screens.welcome(kit, ::finishWelcome), Screens.KEY_START)
             return
         }
+        if (!app.settings.storageDecided || storageOpen) {
+            val access = Storage.access()
+            show(
+                Screens.storage(
+                    kit,
+                    access,
+                    canAsk = !noStorageSetting,
+                    onAllow = ::askForStorage,
+                    onDone = ::closeStorage,
+                ),
+                when (access) {
+                    StorageAccess.ALL_FILES -> Screens.KEY_CONTINUE
+                    StorageAccess.OWN_FOLDER -> Screens.KEY_ALLOW
+                },
+            )
+            return
+        }
         if (web != null) {
             if (state.ready) return
             closeWeb()
@@ -87,6 +124,12 @@ class MainActivity : ComponentActivity() {
                 kit,
                 state,
                 startOnBoot = app.settings.startOnBoot,
+                access = Storage.access(),
+                onStorage = {
+                    storageOpen = true
+                    leaveStorage.isEnabled = true
+                    render(app.model.state)
+                },
                 onOpen = { openWeb(app.model.state) },
                 onStart = { ScryerService.start(this) },
                 onStop = { ScryerService.stop(this) },
@@ -102,6 +145,27 @@ class MainActivity : ComponentActivity() {
     private fun finishWelcome() {
         app.settings.firstRunDone = true
         ScryerService.start(this)
+        render(app.model.state)
+    }
+
+    /** Opens the system screen that grants the access. The answer is read when this window comes back. */
+    private fun askForStorage() {
+        for (intent in Storage.settingsIntents(this)) {
+            try {
+                startActivity(intent)
+                return
+            } catch (_: ActivityNotFoundException) {
+                // Try the next screen.
+            }
+        }
+        noStorageSetting = true
+        render(app.model.state)
+    }
+
+    private fun closeStorage() {
+        app.settings.storageDecided = true
+        storageOpen = false
+        leaveStorage.isEnabled = false
         render(app.model.state)
     }
 
@@ -131,7 +195,7 @@ class MainActivity : ComponentActivity() {
         root.removeAllViews()
         root.addView(screen, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         // The platform returns null for a tag no view carries, whatever its signature says.
-        val target = listOf(focusKey, Screens.KEY_SERVER, Screens.KEY_BOOT)
+        val target = listOf(focusKey, Screens.KEY_OPEN, Screens.KEY_SKIP, Screens.KEY_SERVER, Screens.KEY_BOOT)
             .firstNotNullOfOrNull { screen.findViewWithTag<View?>(it) }
         target?.requestFocus()
     }

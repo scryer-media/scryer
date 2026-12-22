@@ -32,4 +32,17 @@
     <string name="heading_recent_log">Seneste linjer fra serveren</string>
     <string name="link_no_app">Ingen app på denne enhed kan åbne det link.</string>
     <string name="qr_caption">Scan for at åbne Scryer på en anden enhed</string>
+
+    <string name="storage_title">Lad Scryer administrere dine filer</string>
+    <string name="storage_body">For at have et bibliotek på denne enhed eller på et tilsluttet drev skal Scryer have adgang til alle filer. Et bibliotek på et netværksdrev kræver det ikke.</string>
+    <string name="storage_without">Uden adgangen kan Scryer kun bruge sin egen mappe, og Android sletter den mappe, når Scryer afinstalleres.</string>
+    <string name="storage_no_setting">Denne enhed har ingen indstilling for denne adgang.</string>
+    <string name="storage_on_title">Scryer kan administrere dine filer</string>
+    <string name="storage_on_body">Dit bibliotek kan ligge i en hvilken som helst mappe på denne enhed eller på et tilsluttet drev.</string>
+    <string name="action_allow_storage">Tillad adgang</string>
+    <string name="action_skip_storage">Ikke nu</string>
+    <string name="action_continue">Fortsæt</string>
+    <string name="row_storage">Filadgang</string>
+    <string name="value_storage_all">Alle filer</string>
+    <string name="value_storage_own">Kun Scryers mappe</string>
 </resources>

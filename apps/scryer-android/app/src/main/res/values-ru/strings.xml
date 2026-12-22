@@ -32,4 +32,17 @@
     <string name="heading_recent_log">Последние строки сервера</string>
     <string name="link_no_app">На этом устройстве нет приложения, которое открывает эту ссылку.</string>
     <string name="qr_caption">Отсканируйте, чтобы открыть Scryer на другом устройстве</string>
+
+    <string name="storage_title">Разрешите Scryer управлять файлами</string>
+    <string name="storage_body">Чтобы хранить библиотеку на этом устройстве или на подключённом диске, Scryer нужен доступ ко всем файлам. Библиотеке в сетевой папке он не нужен.</string>
+    <string name="storage_without">Без этого доступа Scryer может использовать только собственную папку, а Android удаляет её при удалении Scryer.</string>
+    <string name="storage_no_setting">На этом устройстве нет настройки для этого доступа.</string>
+    <string name="storage_on_title">Scryer может управлять файлами</string>
+    <string name="storage_on_body">Библиотека может находиться в любой папке на этом устройстве или на подключённом диске.</string>
+    <string name="action_allow_storage">Разрешить доступ</string>
+    <string name="action_skip_storage">Не сейчас</string>
+    <string name="action_continue">Продолжить</string>
+    <string name="row_storage">Доступ к файлам</string>
+    <string name="value_storage_all">Все файлы</string>
+    <string name="value_storage_own">Только папка Scryer</string>
 </resources>

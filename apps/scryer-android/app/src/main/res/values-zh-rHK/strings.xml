@@ -32,4 +32,17 @@
     <string name="heading_recent_log">伺服器的最後幾行輸出</string>
     <string name="link_no_app">此裝置上沒有可開啟該連結的應用程式。</string>
     <string name="qr_caption">掃描以在其他裝置上開啟 Scryer</string>
+
+    <string name="storage_title">允許 Scryer 管理你的檔案</string>
+    <string name="storage_body">要將媒體庫放在此裝置或已連接的磁碟機上，Scryer 需要存取所有檔案。位於網絡共享上的媒體庫則不需要。</string>
+    <string name="storage_without">沒有此權限，Scryer 只能使用自己的資料夾，而解除安裝 Scryer 時 Android 會刪除該資料夾。</string>
+    <string name="storage_no_setting">此裝置沒有此權限的設定。</string>
+    <string name="storage_on_title">Scryer 可以管理你的檔案</string>
+    <string name="storage_on_body">媒體庫可以放在此裝置或已連接磁碟機上的任何資料夾。</string>
+    <string name="action_allow_storage">允許存取</string>
+    <string name="action_skip_storage">暫時不要</string>
+    <string name="action_continue">繼續</string>
+    <string name="row_storage">檔案存取</string>
+    <string name="value_storage_all">所有檔案</string>
+    <string name="value_storage_own">只限 Scryer 的資料夾</string>
 </resources>

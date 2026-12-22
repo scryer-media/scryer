@@ -32,4 +32,17 @@
     <string name="heading_recent_log">A kiszolgáló utolsó sorai</string>
     <string name="link_no_app">Ezen az eszközön egyetlen alkalmazás sem nyitja meg ezt a hivatkozást.</string>
     <string name="qr_caption">Olvasd be a Scryer megnyitásához egy másik eszközön</string>
+
+    <string name="storage_title">Engedélyezze, hogy a Scryer kezelje a fájljait</string>
+    <string name="storage_body">Ahhoz, hogy a könyvtár ezen az eszközön vagy egy csatlakoztatott meghajtón legyen, a Scryernek hozzá kell férnie az összes fájlhoz. A hálózati megosztáson lévő könyvtárhoz erre nincs szükség.</string>
+    <string name="storage_without">Enélkül a Scryer csak a saját mappáját használhatja, és az Android törli ezt a mappát a Scryer eltávolításakor.</string>
+    <string name="storage_no_setting">Ezen az eszközön nincs beállítás ehhez a hozzáféréshez.</string>
+    <string name="storage_on_title">A Scryer kezelheti a fájljait</string>
+    <string name="storage_on_body">A könyvtár az eszköz vagy egy csatlakoztatott meghajtó bármelyik mappájában lehet.</string>
+    <string name="action_allow_storage">Hozzáférés engedélyezése</string>
+    <string name="action_skip_storage">Most nem</string>
+    <string name="action_continue">Tovább</string>
+    <string name="row_storage">Fájlhozzáférés</string>
+    <string name="value_storage_all">Minden fájl</string>
+    <string name="value_storage_own">Csak a Scryer mappája</string>
 </resources>

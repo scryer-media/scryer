@@ -42,13 +42,13 @@ class StorageProbeReceiver : BroadcastReceiver() {
      */
     private fun probe(context: Context, keep: Boolean, only: String?) {
         say("android ${Build.VERSION.RELEASE} api ${Build.VERSION.SDK_INT} model ${Build.MODEL}")
-        say("all files access: ${Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()}")
+        say("all files access: ${Environment.isExternalStorageManager()}")
         val manager = context.getSystemService(StorageManager::class.java)
         @Suppress("DEPRECATION")
         val mediaDirs = context.externalMediaDirs.filterNotNull()
         say("app media folders: " + mediaDirs.joinToString { it.path })
         for (volume in manager.storageVolumes) {
-            val root = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) volume.directory else null
+            val root = volume.directory
             say("volume '${volume.getDescription(context)}' state=${volume.state} removable=${volume.isRemovable} primary=${volume.isPrimary} uuid=${volume.uuid} root=$root")
             if (root == null) continue
             say("  can read=${root.canRead()} can write=${root.canWrite()} entries=${root.list()?.size} total bytes=${root.totalSpace}")

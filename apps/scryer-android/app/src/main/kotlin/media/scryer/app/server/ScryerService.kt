@@ -17,6 +17,7 @@ import java.util.concurrent.RejectedExecutionException
 import media.scryer.app.ScryerApplication
 import media.scryer.app.core.Addresses
 import media.scryer.app.core.CrashBackoff
+import media.scryer.app.core.StorageRoots
 
 /**
  * Runs the Scryer server as a child process for as long as the person wants
@@ -127,6 +128,7 @@ class ScryerService : Service() {
         env["TMPDIR"] = cacheDir.path
         env["SCRYER_OPEN_BROWSER"] = "false"
         env["SSL_CERT_FILE"] = TrustStore.snapshot(filesDir).toString()
+        StorageRoots.encode(Storage.roots(this)).takeIf { it.isNotEmpty() }?.let { env[StorageRoots.ENVIRONMENT] = it }
         return builder.start()
     }
 

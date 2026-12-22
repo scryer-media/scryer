@@ -13,6 +13,7 @@ import media.scryer.app.core.QrCode
 import media.scryer.app.server.Phase
 import media.scryer.app.server.ServerFault
 import media.scryer.app.server.ServerState
+import media.scryer.app.server.StorageAccess
 
 /** The native screens. Each is built whole from the state it shows. */
 object Screens {
@@ -20,6 +21,10 @@ object Screens {
     const val KEY_OPEN = "open"
     const val KEY_SERVER = "server"
     const val KEY_BOOT = "boot"
+    const val KEY_STORAGE = "storage"
+    const val KEY_ALLOW = "allow"
+    const val KEY_SKIP = "skip"
+    const val KEY_CONTINUE = "continue"
 
     fun welcome(kit: Kit, onStart: () -> Unit): View {
         val c = kit.context
@@ -31,10 +36,46 @@ object Screens {
         return page(kit, column)
     }
 
+    /**
+     * Asks for the access a library on this device needs, and says what is
+     * lost without it. With the access already given it only confirms it.
+     */
+    fun storage(
+        kit: Kit,
+        access: StorageAccess,
+        canAsk: Boolean,
+        onAllow: () -> Unit,
+        onDone: () -> Unit,
+    ): View {
+        val c = kit.context
+        val column = column(kit)
+        column.addView(kit.brand())
+        when (access) {
+            StorageAccess.ALL_FILES -> {
+                column.addView(kit.headline(c.getString(R.string.storage_on_title)), top(kit, 56))
+                column.addView(kit.body(c.getString(R.string.storage_on_body)), top(kit, 14))
+                column.addView(kit.actions(kit.primaryButton(c.getString(R.string.action_continue), KEY_CONTINUE, onDone)), top(kit, 22))
+            }
+            StorageAccess.OWN_FOLDER -> {
+                column.addView(kit.headline(c.getString(R.string.storage_title)), top(kit, 56))
+                column.addView(kit.body(c.getString(R.string.storage_body)), top(kit, 14))
+                column.addView(kit.text(c.getString(R.string.storage_without), 15f, Kit.WARNING).apply { setLineSpacing(0f, 1.35f) }, top(kit, 12))
+                val buttons = ArrayList<View>()
+                if (canAsk) buttons += kit.primaryButton(c.getString(R.string.action_allow_storage), KEY_ALLOW, onAllow)
+                buttons += kit.quietButton(c.getString(R.string.action_skip_storage), KEY_SKIP, onDone)
+                column.addView(kit.actions(*buttons.toTypedArray()), top(kit, 22))
+                if (!canAsk) column.addView(kit.text(c.getString(R.string.storage_no_setting), 13f, Kit.MUTED), top(kit, 14))
+            }
+        }
+        return page(kit, column)
+    }
+
     fun status(
         kit: Kit,
         state: ServerState,
         startOnBoot: Boolean,
+        access: StorageAccess,
+        onStorage: () -> Unit,
         onOpen: () -> Unit,
         onStart: () -> Unit,
         onStop: () -> Unit,
@@ -69,6 +110,19 @@ object Screens {
             )
         }
         rows.addView(kit.row(c.getString(R.string.row_version), BuildConfig.VERSION_NAME, mono = true))
+        rows.addView(
+            kit.row(
+                c.getString(R.string.row_storage),
+                c.getString(
+                    when (access) {
+                        StorageAccess.ALL_FILES -> R.string.value_storage_all
+                        StorageAccess.OWN_FOLDER -> R.string.value_storage_own
+                    },
+                ),
+                key = KEY_STORAGE,
+                onClick = onStorage,
+            ),
+        )
         rows.addView(
             kit.row(
                 c.getString(R.string.row_start_on_boot),

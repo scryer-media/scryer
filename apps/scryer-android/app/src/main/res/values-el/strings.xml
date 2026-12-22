@@ -32,4 +32,17 @@
     <string name="heading_recent_log">Τελευταίες γραμμές από τον διακομιστή</string>
     <string name="link_no_app">Καμία εφαρμογή σε αυτή τη συσκευή δεν ανοίγει αυτόν τον σύνδεσμο.</string>
     <string name="qr_caption">Σαρώστε για να ανοίξετε το Scryer σε άλλη συσκευή</string>
+
+    <string name="storage_title">Επιτρέψτε στο Scryer να διαχειρίζεται τα αρχεία σας</string>
+    <string name="storage_body">Για μια βιβλιοθήκη σε αυτήν τη συσκευή ή σε συνδεδεμένο δίσκο, το Scryer χρειάζεται πρόσβαση σε όλα τα αρχεία. Μια βιβλιοθήκη σε κοινόχρηστο φάκελο δικτύου δεν τη χρειάζεται.</string>
+    <string name="storage_without">Χωρίς αυτήν, το Scryer μπορεί να χρησιμοποιεί μόνο τον δικό του φάκελο, και το Android διαγράφει αυτόν τον φάκελο όταν απεγκατασταθεί το Scryer.</string>
+    <string name="storage_no_setting">Αυτή η συσκευή δεν έχει ρύθμιση για αυτήν την πρόσβαση.</string>
+    <string name="storage_on_title">Το Scryer μπορεί να διαχειρίζεται τα αρχεία σας</string>
+    <string name="storage_on_body">Η βιβλιοθήκη σας μπορεί να βρίσκεται σε οποιονδήποτε φάκελο αυτής της συσκευής ή συνδεδεμένου δίσκου.</string>
+    <string name="action_allow_storage">Να επιτρέπεται η πρόσβαση</string>
+    <string name="action_skip_storage">Όχι τώρα</string>
+    <string name="action_continue">Συνέχεια</string>
+    <string name="row_storage">Πρόσβαση σε αρχεία</string>
+    <string name="value_storage_all">Όλα τα αρχεία</string>
+    <string name="value_storage_own">Μόνο ο φάκελος του Scryer</string>
 </resources>

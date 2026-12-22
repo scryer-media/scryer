@@ -32,4 +32,17 @@
     <string name="heading_recent_log">서버의 마지막 출력</string>
     <string name="link_no_app">이 기기에는 해당 링크를 여는 앱이 없습니다.</string>
     <string name="qr_caption">스캔하여 다른 기기에서 Scryer 열기</string>
+
+    <string name="storage_title">Scryer가 파일을 관리하도록 허용</string>
+    <string name="storage_body">이 기기나 연결된 드라이브에 라이브러리를 두려면 Scryer에 모든 파일에 대한 액세스 권한이 필요합니다. 네트워크 공유에 있는 라이브러리에는 필요하지 않습니다.</string>
+    <string name="storage_without">권한이 없으면 Scryer는 자체 폴더만 사용할 수 있으며, Scryer를 제거하면 Android가 이 폴더를 삭제합니다.</string>
+    <string name="storage_no_setting">이 기기에는 이 액세스에 대한 설정이 없습니다.</string>
+    <string name="storage_on_title">Scryer가 파일을 관리할 수 있습니다</string>
+    <string name="storage_on_body">라이브러리는 이 기기나 연결된 드라이브의 어느 폴더에나 둘 수 있습니다.</string>
+    <string name="action_allow_storage">액세스 허용</string>
+    <string name="action_skip_storage">나중에</string>
+    <string name="action_continue">계속</string>
+    <string name="row_storage">파일 액세스</string>
+    <string name="value_storage_all">모든 파일</string>
+    <string name="value_storage_own">Scryer 폴더만</string>
 </resources>
