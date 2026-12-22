@@ -1,4 +1,5 @@
 import { useTranslate } from "@/lib/context/translate-context";
+import { TV_SETUP_RESUME_KEY, tvSetupResumePath } from "@/lib/utils/tv-setup";
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
 import {
   lazy,
@@ -750,6 +751,16 @@ export default function HomePage() {
   // Check if setup wizard needs to run (first-run detection).
   useEffect(() => {
     if (serviceRestarting || authLoading || !user || setupChecked) return;
+    // Setup on a television left for Weaver's approval: its answer goes back.
+    const resume = tvSetupResumePath(
+      window.sessionStorage.getItem(TV_SETUP_RESUME_KEY) != null,
+      window.location.search,
+    );
+    if (resume) {
+      window.sessionStorage.removeItem(TV_SETUP_RESUME_KEY);
+      navigate(resume, { replace: true });
+      return;
+    }
     (async () => {
       try {
         const { data } = await import("@/lib/graphql/urql-client").then((mod) =>

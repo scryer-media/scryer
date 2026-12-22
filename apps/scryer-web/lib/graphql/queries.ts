@@ -5858,6 +5858,16 @@ export const browsePathQuery = `query BrowsePath($path: String!, $includeFiles: 
   }
 }`;
 
+// The places the folder browser starts from, with what each is and its room.
+export const storageLocationsQuery = `query StorageLocations($path: String!) {
+  browsePath(path: $path) {
+    path
+    storageKind
+    availableBytes
+    totalBytes
+  }
+}`;
+
 export const SCRIPT_SCHEDULE_FIELDS = `
       kind
       everySeconds

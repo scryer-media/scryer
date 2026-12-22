@@ -5,46 +5,20 @@ import { TotpQrCode } from "@/components/common/totp-qr-code";
 import { Button } from "@/components/ui/button";
 import { useTranslate } from "@/lib/context/translate-context";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
+import { removePairedDeviceMutation } from "@/lib/graphql/mutations";
+import { devicePairingModeQuery } from "@/lib/graphql/queries";
 import {
-  closeDevicePairingMutation,
-  removePairedDeviceMutation,
-  showDevicePairingMutation,
-} from "@/lib/graphql/mutations";
-import {
-  devicePairingModeQuery,
-  pairedDevicesQuery,
-} from "@/lib/graphql/queries";
+  useDevicePairingOffer,
+  type PairedBrowser,
+  type PairedDevice,
+  type PairedPlatform,
+} from "@/lib/hooks/use-device-pairing-offer";
 import {
   countdownText,
   groupPairingCode,
   pairingLink,
 } from "@/lib/utils/device-pairing-refusal-keys";
 import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
-
-type PairingOffer = {
-  state: "CODE" | "PAUSED";
-  code: string | null;
-  expiresInSeconds: number | null;
-  resumesInSeconds: number | null;
-  addresses: string[];
-};
-
-type PairedBrowser = "CHROME" | "EDGE" | "FIREFOX" | "SAFARI" | "OTHER";
-type PairedPlatform =
-  | "ANDROID"
-  | "CHROME_OS"
-  | "IOS"
-  | "LINUX"
-  | "MAC_OS"
-  | "WINDOWS"
-  | "OTHER";
-
-type PairedDevice = {
-  id: string;
-  browser: PairedBrowser;
-  platform: PairedPlatform;
-  createdAt: string;
-};
 
 // Product names: the same in every language.
 const BROWSER_NAMES: Record<Exclude<PairedBrowser, "OTHER">, string> = {
@@ -61,9 +35,6 @@ const PLATFORM_NAMES: Record<Exclude<PairedPlatform, "OTHER">, string> = {
   MAC_OS: "macOS",
   WINDOWS: "Windows",
 };
-
-/** How often the screen asks whether a device used the code. */
-const REFRESH_MS = 4000;
 
 function deviceLabel(
   device: PairedDevice,
@@ -88,12 +59,7 @@ export function PairedDevicesPanel() {
   const client = useClient();
   const t = useTranslate();
   const [ownScreen, setOwnScreen] = React.useState(false);
-  const [offer, setOffer] = React.useState<PairingOffer | null>(null);
-  /** When the offer on screen runs out or the pause ends, on the page's monotonic clock. */
-  const [deadline, setDeadline] = React.useState<number | null>(null);
-  const [remaining, setRemaining] = React.useState(0);
-  const [devices, setDevices] = React.useState<PairedDevice[] | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  const [removeError, setRemoveError] = React.useState<string | null>(null);
   const [removing, setRemoving] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -106,82 +72,22 @@ export function PairedDevicesPanel() {
       )
       .toPromise()
       .then(({ data }) => {
-        if (!cancelled) setOwnScreen(data?.authRuntimeState.deviceSession === true);
+        if (!cancelled)
+          setOwnScreen(data?.authRuntimeState.deviceSession === true);
       });
     return () => {
       cancelled = true;
     };
   }, [client]);
 
-  const refresh = React.useCallback(async () => {
-    const [shown, listed] = await Promise.all([
-      client
-        .mutation<{ showDevicePairing: PairingOffer }>(
-          showDevicePairingMutation,
-          {},
-        )
-        .toPromise(),
-      client
-        .query<{ pairedDevices: PairedDevice[] }>(
-          pairedDevicesQuery,
-          {},
-          { requestPolicy: "network-only" },
-        )
-        .toPromise(),
-    ]);
-    const failure = shown.error ?? listed.error;
-    if (failure || !shown.data || !listed.data) {
-      setError(userFacingGraphQlErrorMessage(failure, t("pairing.failed"), t));
-      return;
-    }
-    setError(null);
-    const next = shown.data.showDevicePairing;
-    setOffer(next);
-    setDeadline(
-      performance.now() +
-        (next.expiresInSeconds ?? next.resumesInSeconds ?? 0) * 1000,
-    );
-    setDevices(listed.data.pairedDevices);
-  }, [client, t]);
-
-  React.useEffect(() => {
-    if (!ownScreen) return;
-    let timer: number | null = null;
-    const stop = () => {
-      if (timer != null) window.clearInterval(timer);
-      timer = null;
-    };
-    const start = () => {
-      stop();
-      void refresh();
-      timer = window.setInterval(() => void refresh(), REFRESH_MS);
-    };
-    const onVisibility = () => {
-      if (document.hidden) stop();
-      else start();
-    };
-    if (!document.hidden) start();
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      stop();
-      document.removeEventListener("visibilitychange", onVisibility);
-      // The screen was left: the code is withdrawn.
-      void client.mutation(closeDevicePairingMutation, {}).toPromise();
-    };
-  }, [client, ownScreen, refresh]);
-
-  React.useEffect(() => {
-    if (deadline == null) return;
-    const tick = () => {
-      const left = (deadline - performance.now()) / 1000;
-      setRemaining(left);
-      // The code ran out or the pause ended: show the next one at once.
-      if (left <= 0) void refresh();
-    };
-    tick();
-    const timer = window.setInterval(tick, 1000);
-    return () => window.clearInterval(timer);
-  }, [deadline, refresh]);
+  const {
+    offer,
+    remaining,
+    devices,
+    error: offerError,
+    refresh,
+  } = useDevicePairingOffer(ownScreen);
+  const error = removeError ?? offerError;
 
   const remove = async (id: string) => {
     setRemoving(id);
@@ -190,9 +96,12 @@ export function PairedDevicesPanel() {
         .mutation(removePairedDeviceMutation, { id })
         .toPromise();
       if (failure) throw failure;
+      setRemoveError(null);
       await refresh();
     } catch (failure) {
-      setError(userFacingGraphQlErrorMessage(failure, t("pairing.failed"), t));
+      setRemoveError(
+        userFacingGraphQlErrorMessage(failure, t("pairing.failed"), t),
+      );
     } finally {
       setRemoving(null);
     }
@@ -210,7 +119,9 @@ export function PairedDevicesPanel() {
           {devices == null ? null : devices.length === 0 ? (
             <p className="text-[var(--scry-ink3)]">{t("pairing.noDevices")}</p>
           ) : (
-            <ul className={`${PANEL_INSET_CLASS} divide-y divide-[var(--scry-border)]`}>
+            <ul
+              className={`${PANEL_INSET_CLASS} divide-y divide-[var(--scry-border)]`}
+            >
               {devices.map((device) => (
                 <li
                   key={device.id}

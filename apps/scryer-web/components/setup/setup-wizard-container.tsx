@@ -7,12 +7,10 @@ import { useClient } from "urql";
 import {
   browsePathQuery,
   librariesQuery,
-  qualityProfilesInitQuery,
   setupStatusQuery,
   setupWizardProviderTypesInitQuery,
 } from "@/lib/graphql/queries";
 import {
-  saveQualityProfileSettingsMutation,
   updateLibraryMutation,
   completeSetupMutation,
 } from "@/lib/graphql/mutations";
@@ -46,13 +44,9 @@ import {
   type SetupMediaRoots,
   type SetupRoot,
 } from "@/lib/utils/setup-media-paths";
-import {
-  qualityProfileSettingsToEntries,
-  qualityProfileEntryToMutationInput,
-} from "@/lib/utils/quality-profiles";
+import { saveSetupQualityPrefs } from "@/lib/utils/setup-quality";
 import type {
   FacetQualityPrefs,
-  QualityTargetId,
   ViewCategoryId,
 } from "@/lib/types/quality-profiles";
 import type { ProviderTypeInfo } from "@/lib/types";
@@ -86,18 +80,6 @@ interface SetupWizardContainerProps {
     values?: Record<string, string | number | boolean | null | undefined>,
   ) => string;
   isReentry?: boolean;
-}
-
-function formatQualityTarget(target: QualityTargetId): string {
-  switch (target) {
-    case "8k":
-      return "8K";
-    case "4k":
-      return "4K";
-    case "1080p":
-      return "1080P";
-  }
-  return target;
 }
 
 export function SetupWizardContainer({
@@ -417,60 +399,7 @@ export function SetupWizardContainer({
     async (nextStep: number) => {
       setPersonaSaving(true);
       try {
-        const { data } = await client
-          .query(qualityProfilesInitQuery, {})
-          .toPromise();
-        const existingProfiles = qualityProfileSettingsToEntries(
-          data?.qualityProfileSettings,
-        );
-
-        // Build per-facet profiles from templates
-        const WIZARD_FACETS: { facet: ViewCategoryId; name: string }[] = [
-          { facet: "MOVIE", name: "Movies" },
-          { facet: "SERIES", name: "Series" },
-          { facet: "ANIME", name: "Anime" },
-        ];
-        const wizardProfileIds = WIZARD_FACETS.map((f) => `wizard-${f.facet}`);
-        const builtinProfileIds = ["8k", "4k", "1080p"];
-        const keptProfiles = existingProfiles.filter(
-          (p) =>
-            !wizardProfileIds.includes(p.id) &&
-            !builtinProfileIds.includes(p.id),
-        );
-
-        for (const { facet, name } of WIZARD_FACETS) {
-          const prefs = facetPrefs[facet];
-          const template = existingProfiles.find((p) => p.id === prefs.quality);
-          if (template) {
-            const profileName = `${name} (${formatQualityTarget(prefs.quality)})`;
-            keptProfiles.push({
-              id: `wizard-${facet}`,
-              name: profileName,
-              criteria: { ...template.criteria },
-            });
-          }
-        }
-
-        await client
-          .mutation(saveQualityProfileSettingsMutation, {
-            input: {
-              profiles: keptProfiles.map(qualityProfileEntryToMutationInput),
-              globalProfileId: null,
-              globalScoringPersona: null,
-              categorySelections: WIZARD_FACETS.map(({ facet }) => ({
-                scope: facet,
-                profileId: `wizard-${facet}`,
-                inheritGlobal: false,
-              })),
-              categoryPersonaSelections: WIZARD_FACETS.map(({ facet }) => ({
-                scope: facet,
-                persona: facetPrefs[facet].persona,
-                inheritGlobal: false,
-              })),
-              replaceExisting: true,
-            },
-          })
-          .toPromise();
+        await saveSetupQualityPrefs(client, facetPrefs);
 
         goToStep(nextStep);
       } catch (err) {

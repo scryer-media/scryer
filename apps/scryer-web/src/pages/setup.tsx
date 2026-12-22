@@ -4,6 +4,8 @@ import { useAuth } from "@/lib/hooks/use-auth";
 import { useLanguage } from "@/lib/hooks/use-language";
 import { ScryerGraphqlProvider } from "@/lib/graphql/urql-provider";
 import { SetupWizardContainer } from "@/components/setup/setup-wizard-container";
+import { TvSetupContainer } from "@/components/setup/tv/tv-setup-container";
+import { isTvShell } from "@/lib/utils/tv-setup";
 import { useBackendRestarting } from "@/lib/hooks/use-backend-restarting";
 import { BackendRestartOverlay } from "@/components/common/backend-restart-overlay";
 import { SetupIntroLoading } from "@/components/setup/setup-intro";
@@ -42,6 +44,15 @@ export default function SetupPage() {
   }
 
   if (!user) return null;
+
+  // On a television the whole of setup is drawn for a remote.
+  if (isTvShell(window.navigator.userAgent)) {
+    return (
+      <ScryerGraphqlProvider language={uiLanguage}>
+        <TvSetupContainer language={uiLanguage} />
+      </ScryerGraphqlProvider>
+    );
+  }
 
   return (
     <ScryerGraphqlProvider language={uiLanguage}>

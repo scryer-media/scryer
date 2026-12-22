@@ -1,0 +1,342 @@
+import * as React from "react";
+import { Check, type LucideIcon } from "lucide-react";
+
+import { useSetupIntroTarget } from "@/components/setup/setup-intro";
+import { useTranslate } from "@/lib/context/translate-context";
+import { publicAssetUrl } from "@/lib/runtime-config";
+import {
+  nextFocusIndex,
+  TV_SETUP_PROGRESS,
+  TV_SETUP_PROGRESS_KEYS,
+  type FocusDirection,
+} from "@/lib/utils/tv-setup";
+
+/** What a remote can land on. Everything the flow offers is one of these. */
+const FOCUSABLE = "button[data-tvf]";
+
+const DIRECTIONS: Readonly<Record<string, FocusDirection>> = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+};
+
+function focusables(stage: HTMLElement): HTMLElement[] {
+  return Array.from(stage.querySelectorAll<HTMLElement>(FOCUSABLE));
+}
+
+function land(target: HTMLElement) {
+  target.focus({ preventScroll: true });
+  // A long folder list scrolls inside its own box; nothing else moves.
+  if (target.closest("[data-tvf-scroll]")) {
+    target.scrollIntoView({ block: "nearest" });
+  }
+}
+
+/** Put the remote on the screen's first choice unless it is already on one. */
+export function focusFirst(stage: HTMLElement | null, fresh = false) {
+  if (!stage) return;
+  const active = document.activeElement;
+  // A screen that just opened lands on its own first choice, even when the
+  // remote was left on a control the new screen happens to reuse.
+  if (!fresh && active instanceof HTMLElement && stage.contains(active)) {
+    if (active.matches(FOCUSABLE)) return;
+  }
+  const target =
+    stage.querySelector<HTMLElement>(`${FOCUSABLE}[data-tvf-auto]`) ??
+    stage.querySelector<HTMLElement>(FOCUSABLE);
+  if (target) land(target);
+}
+
+/**
+ * The remote's arrows move between the choices on the stage by where they
+ * are drawn, so a screen needs no focus order of its own.
+ */
+export function useRemoteFocus(stage: React.RefObject<HTMLElement | null>) {
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const direction = DIRECTIONS[event.key];
+      const root = stage.current;
+      if (!direction || !root) return;
+      event.preventDefault();
+      const items = focusables(root);
+      const from = items.indexOf(document.activeElement as HTMLElement);
+      if (from < 0) {
+        focusFirst(root);
+        return;
+      }
+      const next = nextFocusIndex(
+        items.map((item) => item.getBoundingClientRect()),
+        from,
+        direction,
+      );
+      if (next != null) land(items[next]);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [stage]);
+}
+
+const StageContext = React.createContext<React.RefObject<HTMLElement | null>>({
+  current: null,
+});
+export const TvStageProvider = StageContext.Provider;
+
+/** How long a screen is given to become able to take the remote, in frames. */
+const LANDING_FRAMES = 600;
+
+/**
+ * Land the remote on this screen's first choice whenever `key` changes. The
+ * screen may not take focus yet (its choices are still loading, or the
+ * opening animation holds it), so this tries each frame until it does.
+ */
+export function useLanding(key: unknown) {
+  const stage = React.useContext(StageContext);
+  React.useEffect(() => {
+    let frame = 0;
+    let left = LANDING_FRAMES;
+    let fresh = true;
+    const attempt = () => {
+      const root = stage.current;
+      focusFirst(root, fresh);
+      fresh = false;
+      const active = document.activeElement;
+      const landed =
+        root != null && active instanceof HTMLElement && root.contains(active);
+      left -= 1;
+      if (!landed && left > 0) frame = window.requestAnimationFrame(attempt);
+    };
+    frame = window.requestAnimationFrame(attempt);
+    return () => window.cancelAnimationFrame(frame);
+  }, [key, stage]);
+}
+
+type ChoiceProps = Omit<
+  React.ButtonHTMLAttributes<HTMLButtonElement>,
+  "disabled" | "type"
+> & {
+  /** Where the remote starts on this screen. */
+  first?: boolean;
+  /** Shown, but pressing it does nothing; it keeps the remote's place. */
+  unavailable?: boolean;
+};
+
+/** One thing the remote can choose. */
+export function Choice({
+  first,
+  unavailable,
+  onClick,
+  children,
+  ...rest
+}: ChoiceProps) {
+  return (
+    <button
+      type="button"
+      data-tvf=""
+      data-tvf-auto={first ? "" : undefined}
+      aria-disabled={unavailable ? true : undefined}
+      onClick={unavailable ? undefined : onClick}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}
+
+type ButtonKind = "plain" | "primary" | "solid";
+
+export function TvButton({
+  kind = "plain",
+  icon: Icon,
+  className,
+  children,
+  ...rest
+}: ChoiceProps & { kind?: ButtonKind; icon?: LucideIcon }) {
+  const kindClass =
+    kind === "primary" ? " is-primary" : kind === "solid" ? " is-solid" : "";
+  return (
+    <Choice
+      className={`tvs-btn${kindClass}${className ? ` ${className}` : ""}`}
+      {...rest}
+    >
+      {Icon ? <Icon size={26} aria-hidden="true" /> : null}
+      {children}
+    </Choice>
+  );
+}
+
+export function TvRow({
+  icon: Icon,
+  name,
+  note,
+  end,
+  endTone,
+  chosen,
+  ...rest
+}: ChoiceProps & {
+  icon: LucideIcon;
+  name: string;
+  note: string;
+  end?: string;
+  endTone?: "warn" | "ok";
+  chosen?: boolean;
+}) {
+  return (
+    <Choice className={`tvs-row${chosen ? " is-chosen" : ""}`} {...rest}>
+      <span className="tvs-row-icon">
+        <Icon size={40} strokeWidth={1.7} aria-hidden="true" />
+      </span>
+      <span className="tvs-row-text">
+        <span className="tvs-row-name">{name}</span>
+        <span className="tvs-row-sub">{note}</span>
+      </span>
+      {end ? (
+        <span className={`tvs-row-end${endTone ? ` is-${endTone}` : ""}`}>
+          {end}
+        </span>
+      ) : null}
+    </Choice>
+  );
+}
+
+export function Bullet({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="tvs-bullet">
+      <span className="tvs-dot">
+        <Check size={20} strokeWidth={2.6} aria-hidden="true" />
+      </span>
+      <span>{children}</span>
+    </div>
+  );
+}
+
+function Brand() {
+  // Where the opening animation's logo comes to rest.
+  const mark = useSetupIntroTarget<HTMLImageElement>();
+  return (
+    <div className="tvs-brand">
+      <img ref={mark} src={publicAssetUrl("/scryer-icon-192.png")} alt="" />
+      <span>SCRYER</span>
+    </div>
+  );
+}
+
+function Progress({ index }: { index: number }) {
+  const t = useTranslate();
+  return (
+    <ol className="tvs-progress">
+      {TV_SETUP_PROGRESS.map((step, i) => {
+        const name = t(TV_SETUP_PROGRESS_KEYS[step]);
+        if (i < index) {
+          return (
+            <li key={step} className="is-done">
+              <Check size={20} strokeWidth={2.8} aria-hidden="true" />
+              {name}
+            </li>
+          );
+        }
+        if (i === index) {
+          return (
+            <li key={step} className="is-now" aria-current="step">
+              <span>{i + 1}</span>
+              {name}
+            </li>
+          );
+        }
+        return (
+          <li key={step} className="is-next" aria-label={name}>
+            {i + 1}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export type RemoteHint = {
+  keys: "ok" | "back" | "sides" | "updown" | "right";
+  does: string;
+};
+
+const ARROWS: Record<Exclude<RemoteHint["keys"], "ok" | "back">, string> = {
+  sides: "◀ ▶",
+  updown: "▲ ▼",
+  right: "▶",
+};
+
+/** What the remote does on this screen. */
+export function Hints({ hints }: { hints: RemoteHint[] }) {
+  const t = useTranslate();
+  return (
+    <div className="tvs-hints">
+      {hints.map((hint) => (
+        <span key={hint.keys}>
+          <span className="tvs-key">
+            {hint.keys === "ok"
+              ? t("tvSetup.keyOk")
+              : hint.keys === "back"
+                ? t("tvSetup.keyBack")
+                : ARROWS[hint.keys]}
+          </span>
+          {hint.does}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The frame every step shares: the brand and the progress track on top, the
+ * step in the middle, what the remote does along the bottom.
+ */
+export function Frame({
+  progress,
+  top,
+  hints,
+  children,
+}: {
+  /** The step in hand on the track; null for a screen off it. */
+  progress: number | null;
+  /** Shown in the track's place on a screen off it. */
+  top?: React.ReactNode;
+  hints: RemoteHint[];
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      <div className="tvs-glow" aria-hidden="true" />
+      <main className="tvs-main">
+        <div className="tvs-head">
+          <Brand />
+          {progress != null ? <Progress index={progress} /> : top}
+        </div>
+        {children}
+        <div className="tvs-grow" />
+        <Hints hints={hints} />
+      </main>
+    </>
+  );
+}
+
+export function Title({
+  children,
+  sub,
+}: {
+  children: React.ReactNode;
+  sub?: React.ReactNode;
+}) {
+  return (
+    <>
+      <h1 className="tvs-h" style={{ marginTop: 40 }}>
+        {children}
+      </h1>
+      {sub ? (
+        <p className="tvs-p" style={{ marginTop: 16, maxWidth: 1300 }}>
+          {sub}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+export { Brand as TvBrand };
