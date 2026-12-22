@@ -9379,6 +9379,48 @@ mod tests {
             }
 
             #[test]
+            fn a_key_in_a_providers_error_never_reaches_the_debug_text() {
+                for text in [
+                    "Invalid apikey=MARKER-SECRET",
+                    "Bad request /api?t=tvsearch&amp;r=MARKER-SECRET",
+                    "See https://user:MARKER-SECRET@nab.example.invalid/api?t=tvsearch&amp;passkey=MARKER-SECRET",
+                ] {
+                    let xml = format!(r#"<error code="100" description="{text}"/>"#);
+                    let json = format!(
+                        r#"{{"error":{{"@attributes":{{"code":"100","description":"{}"}}}}}}"#,
+                        text.replace("&amp;", "&")
+                    );
+                    for body in [xml, json] {
+                        let (outcome, _) = episode_search_answered(&body);
+                        let error = outcome.expect_err("a provider error").into_plugin_error();
+                        assert_eq!(error.code, PluginErrorCode::from(Code::InvalidApiKey));
+                        let debug = error.debug_message.expect("the provider's text");
+                        assert!(debug.starts_with("Newznab API key error 100: "), "{debug}");
+                        assert!(debug.contains("<redacted>"), "{debug}");
+                        assert!(!debug.contains("MARKER-SECRET"), "{debug}");
+                        assert!(!error.public_message.contains("MARKER-SECRET"));
+                    }
+                }
+            }
+
+            #[test]
+            fn a_failure_that_quotes_a_url_is_redacted_in_the_debug_text() {
+                let error = plugin_error(PluginErrorCode::UpstreamUnavailable, "unreachable")
+                    .debug(
+                        "error sending request for url \
+                         (https://user:MARKER-SECRET@nab.example.invalid/api?t=search&apikey=MARKER-SECRET)",
+                    )
+                    .build();
+                assert_eq!(
+                    error.debug_message.as_deref(),
+                    Some(
+                        "error sending request for url \
+                         (https://<redacted>@nab.example.invalid/api?t=<redacted>&apikey=<redacted>)"
+                    )
+                );
+            }
+
+            #[test]
             fn an_ampersand_is_sent_spelled_out() {
                 install_script();
                 one_short_page("search");
