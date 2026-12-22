@@ -1,6 +1,9 @@
 use std::error::Error as StdError;
 use std::fmt;
 use std::io;
+use std::str::Utf8Error;
+
+use super::cause::{JsonCause, before_position};
 
 /// Why a JSON decode or encode failed. Closed: match it exhaustively.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -90,6 +93,11 @@ impl StreamShape {
 ///
 /// Branch on [`kind`](Self::kind). Position and limit facts have their own
 /// accessors; `Display` is for logs and people only.
+///
+/// Nothing in it comes from the input: not in `Display`, `Debug` or the
+/// source chain. The parsers' own errors quote the text around a fault and
+/// the value they refused, so none of them is kept; [`cause`](Self::cause)
+/// says what was wrong instead. An error is safe to log and to show.
 #[derive(Debug)]
 pub struct JsonError {
     kind: JsonErrorKind,
@@ -100,15 +108,17 @@ pub struct JsonError {
     actual: Option<usize>,
     count_limit: Option<CountLimit>,
     stream_shape: Option<StreamShape>,
+    cause: Option<JsonCause>,
     source: Option<Source>,
 }
 
-/// The underlying error, kept typed where a caller can use it.
+/// The underlying error, for the two that hold nothing of the input.
 #[derive(Debug)]
 enum Source {
     /// The writer's own error, for [`JsonErrorKind::Io`] from an encode.
     Io(io::Error),
-    Other(Box<dyn StdError + Send + Sync + 'static>),
+    /// Positions only, for [`JsonErrorKind::InvalidUtf8`].
+    Utf8(Utf8Error),
 }
 
 impl JsonError {
@@ -122,6 +132,7 @@ impl JsonError {
             actual: None,
             count_limit: None,
             stream_shape: None,
+            cause: None,
             source: None,
         }
     }
@@ -169,12 +180,18 @@ impl JsonError {
         self.stream_shape
     }
 
+    /// What the parser found wrong at the position, when it is known. Holds
+    /// no part of the input.
+    pub fn cause(&self) -> Option<&JsonCause> {
+        self.cause.as_ref()
+    }
+
     /// The writer's own error, for a [`JsonErrorKind::Io`] failure while
     /// encoding into a writer.
     pub fn io_error(&self) -> Option<&io::Error> {
         match &self.source {
             Some(Source::Io(error)) => Some(error),
-            Some(Source::Other(_)) | None => None,
+            Some(Source::Utf8(_)) | None => None,
         }
     }
 
@@ -272,18 +289,28 @@ impl JsonError {
     /// the codec corrected by checking the input itself.
     pub(crate) fn reclassified(mut self, kind: JsonErrorKind) -> Self {
         self.kind = kind;
+        self.with_cause_for_kind()
+    }
+
+    /// A data error always has a cause: a type's own message is not kept, so
+    /// what is left to say is that the type refused the value.
+    fn with_cause_for_kind(mut self) -> Self {
+        if self.kind == JsonErrorKind::Data && self.cause.is_none() {
+            self.cause = Some(JsonCause::Refused);
+        }
         self
     }
 
-    pub(crate) fn invalid_utf8(error: std::str::Utf8Error) -> Self {
+    pub(crate) fn invalid_utf8(error: Utf8Error) -> Self {
         Self {
             offset: Some(error.valid_up_to()),
-            source: Some(Source::Other(Box::new(error))),
+            source: Some(Source::Utf8(error)),
             ..Self::bare(JsonErrorKind::InvalidUtf8)
         }
     }
 
-    /// The one conversion from a `sonic-rs` error.
+    /// The one conversion from a `sonic-rs` error. Its text, which quotes
+    /// the input, is read for the cause and dropped.
     pub(crate) fn from_sonic(error: sonic_rs::Error) -> Self {
         let kind = match error.classify() {
             sonic_rs::error::Category::Syntax => JsonErrorKind::Syntax,
@@ -302,16 +329,19 @@ impl JsonError {
         } else {
             None
         };
+        let sentence = error.to_string();
         Self {
             line,
             column,
             offset: line.map(|_| error.offset()),
-            source: Some(Source::Other(Box::new(error))),
+            cause: JsonCause::read(before_position(&sentence, error.line(), error.column())),
             ..Self::bare(kind)
         }
+        .with_cause_for_kind()
     }
 
-    /// The one conversion from a `serde_json` error.
+    /// The one conversion from a `serde_json` error. Its text, which can
+    /// quote a refused value, is read for the cause and dropped.
     pub(crate) fn from_serde_json(error: serde_json::Error) -> Self {
         let kind = match error.classify() {
             serde_json::error::Category::Syntax => JsonErrorKind::Syntax,
@@ -325,12 +355,14 @@ impl JsonError {
         } else {
             None
         };
+        let sentence = error.to_string();
         Self {
             line,
             column,
-            source: Some(Source::Other(Box::new(error))),
+            cause: JsonCause::read(before_position(&sentence, error.line(), error.column())),
             ..Self::bare(kind)
         }
+        .with_cause_for_kind()
     }
 }
 
@@ -376,9 +408,12 @@ impl fmt::Display for JsonError {
             (_, _, Some(offset)) => write!(f, " at byte {offset}")?,
             _ => {}
         }
+        if let Some(cause) = &self.cause {
+            write!(f, ": {cause}")?;
+        }
         match &self.source {
             Some(Source::Io(source)) => write!(f, ": {source}")?,
-            Some(Source::Other(source)) => write!(f, ": {source}")?,
+            Some(Source::Utf8(source)) => write!(f, ": {source}")?,
             None => {}
         }
         Ok(())
@@ -389,7 +424,7 @@ impl StdError for JsonError {
     fn source(&self) -> Option<&(dyn StdError + 'static)> {
         match &self.source {
             Some(Source::Io(source)) => Some(source),
-            Some(Source::Other(source)) => Some(source.as_ref()),
+            Some(Source::Utf8(source)) => Some(source),
             None => None,
         }
     }
@@ -403,7 +438,7 @@ impl From<JsonError> for io::Error {
     fn from(error: JsonError) -> Self {
         match error.source {
             Some(Source::Io(source)) => source,
-            Some(Source::Other(_)) | None => io::Error::new(io::ErrorKind::InvalidData, error),
+            Some(Source::Utf8(_)) | None => io::Error::new(io::ErrorKind::InvalidData, error),
         }
     }
 }

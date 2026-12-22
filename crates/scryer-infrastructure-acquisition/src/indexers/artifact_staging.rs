@@ -901,6 +901,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             }
             Ok(_) => {}
             Err(error) => {
+                let error = scryer_codec::xml::XmlError::from(error);
                 return Err(AppError::validation_refused(
                     crate::error_reasons::ACQUISITION_NZB_XML_INVALID,
                     format!("nzb download payload was not valid xml: {error}"),

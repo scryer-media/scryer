@@ -112,6 +112,16 @@ fn blake3_digest(input: &str) -> String {
     format!("blake3:{}", blake3::hash(input.as_bytes()).to_hex())
 }
 
+/// The text of a persisted query's variables or extensions, as the caches
+/// key on it.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the variables and extensions text keys the ETag cache and the edge cache; one request must always encode to one key"
+)]
+fn apq_key_text(value: &impl Serialize) -> serde_json::Result<String> {
+    serde_json::to_string(value)
+}
+
 fn apq_cache_key(operation_name: &str, hash: &str, variables_str: &str) -> String {
     format!("{operation_name}:{hash}:{}", blake3_digest(variables_str))
 }
@@ -1122,10 +1132,6 @@ impl MetadataGatewayClient {
     ///    Sends `If-None-Match` if we have a cached ETag; on 304 returns cached body.
     /// 2. If the server returns `PersistedQueryNotFound`, POST with full query + hash to register.
     /// 3. Subsequent GETs for the same hash will hit Cloudflare edge cache.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the variables and extensions text keys the ETag cache and the edge cache; one request must always encode to one key"
-    )]
     async fn execute_graphql_apq<T: serde::de::DeserializeOwned + Send + 'static>(
         &self,
         operation_name: &'static str,
@@ -1136,12 +1142,10 @@ impl MetadataGatewayClient {
         let extensions = PersistedQueryExtensions::new(hash);
 
         // The variables text keys the local ETag cache and, with the
-        // extensions text, forms the GET URL the edge caches by: these bytes
-        // stay on serde_json so one request always encodes to one key.
-        let variables_str = serde_json::to_string(variables)
+        // extensions text, forms the GET URL the edge caches by.
+        let variables_str = apq_key_text(variables)
             .map_err(|e| AppError::Repository(format!("failed to serialize variables: {e}")))?;
-        // Part of the edge cache key; see `variables_str`.
-        let extensions_str = serde_json::to_string(&extensions)
+        let extensions_str = apq_key_text(&extensions)
             .map_err(|e| AppError::Repository(format!("failed to serialize extensions: {e}")))?;
 
         let cache_key = apq_cache_key(operation_name, hash, &variables_str);

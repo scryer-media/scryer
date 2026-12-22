@@ -60,6 +60,7 @@
 //! [`Limits::max_nodes`] the error is `TooLarge`, `TooDeep` or `TooMany`
 //! whatever else is wrong.
 
+mod cause;
 mod depth;
 mod error;
 pub mod legacy;
@@ -70,6 +71,7 @@ mod write;
 use serde::Deserialize;
 use serde::de::{DeserializeSeed, IgnoredAny};
 
+pub use cause::{DeclaredName, ExpectedValue, FoundValue, JsonCause};
 pub use error::{CountLimit, JsonError, JsonErrorKind, StreamShape};
 pub use stream::{ArrayItems, array_items, array_items_at};
 pub use write::{to_string, to_string_pretty, to_vec, to_vec_pretty, to_writer, to_writer_pretty};
@@ -252,7 +254,8 @@ fn decode_seed_within<'a, S: DeserializeSeed<'a>>(
 }
 
 /// A failed decode's error as [`JsonErrorKind::Data`] when `text` is
-/// well-formed JSON, else the first fault in `text`. Failure path only.
+/// well-formed JSON, else the first fault in `text`. The rescan runs on the
+/// failure path only and is bounded by the body size.
 pub(crate) fn classified(text: &str, error: JsonError) -> JsonError {
     match sonic_rs::from_str::<IgnoredAny>(text) {
         Ok(IgnoredAny) => error.reclassified(JsonErrorKind::Data),

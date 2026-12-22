@@ -4313,10 +4313,10 @@ struct PluginSdkSchemaDocument {
     list_health_result: PluginResult<ListPluginHealthResponse>,
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "plugin wire contract: the SDK is compiled into plugins, which do not link the codec"
-)]
+// Plugin wire contract: the SDK is compiled into plugins, which do not link
+// the codec. An `allow`, not an `expect`: a build outside this workspace has no
+// such ban, and an `expect` with nothing to expect is itself reported.
+#[allow(clippy::disallowed_methods)]
 pub fn plugin_sdk_schema_json() -> String {
     serde_json::to_string_pretty(&schema_for!(PluginSdkSchemaDocument)).unwrap() + "\n"
 }

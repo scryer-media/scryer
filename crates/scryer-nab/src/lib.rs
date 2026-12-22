@@ -48,7 +48,9 @@ mod redact;
 mod test_alloc;
 
 pub use body::{FeedBody, SharedHttpResponse};
-pub use context::{InvalidProviderProfile, LogLevel, NabContext, TransportError};
+pub use context::{
+    InvalidProviderProfile, LogLevel, NabContext, ReadFailure, ReadStop, TransportError,
+};
 pub use error::{NabError, NabErrorCode, StateError};
 pub use gates::{
     CooldownGate, DeadlineExceeded, StartRateGate, deadline_deferred_error, sleep_until_deadline,
@@ -57,8 +59,8 @@ pub use gates::{
 use error::plugin_error;
 use error::{NabError as Error, NabErrorCode as Code};
 use feed::{
-    ApiLimits, FeedFailure, FeedFormat, FeedOptions, FeedPage, ParsedFeed, ProviderError,
-    ReadCancelled, StopWhen, parse_feed, parse_feed_probed, provider_error_of,
+    ApiLimits, FeedFailure, FeedFormat, FeedOptions, FeedPage, ParsedFeed, ProviderError, StopWhen,
+    parse_feed, parse_feed_probed, provider_error_of,
 };
 
 /// Emit one diagnostic through the operation's context.
@@ -753,8 +755,9 @@ async fn read_search_page<C: NabContext>(
 }
 
 /// Read one response body once, through the context: it may run the read
-/// off the caller's task, and a read it stops partway is
-/// [`Error::Cancelled`]. The body is moved in and released with the read.
+/// off the caller's task. A read stopped partway is [`Error::Cancelled`] or
+/// [`Error::ReadTimedOut`], and one that panicked there is
+/// [`Error::ReadPanicked`]. The body is moved in and released with the read.
 async fn read_feed<C: NabContext>(
     ctx: &C,
     body: FeedBody,
@@ -769,18 +772,18 @@ async fn read_feed<C: NabContext>(
     // The profile travels with the read from the context; a caller that
     // read without one still does.
     let with_profile = profile.is_some();
-    ctx.read_feed_body(body, move |body, profile, cancelled| {
+    ctx.read_feed_body(body, move |body, profile, stop| {
         let options = FeedOptions {
             limit,
             extract,
             profile: profile.filter(|_| with_profile),
             keep_overflow,
         };
-        parse_feed_probed(body, options, &StopWhen(cancelled))
+        parse_feed_probed(body, options, &StopWhen(stop))
     })
     .await
-    .ok_or(Error::Cancelled)?
-    .map_err(|ReadCancelled| Error::Cancelled)
+    .map_err(Error::from)?
+    .map_err(Error::from)
 }
 
 /// Decide a search page that was already read.
@@ -1162,8 +1165,8 @@ async fn search_with_paging<C: NabContext>(
                     error.to_string(),
                 ));
             }
-            // A cancel is the caller's, not the indexer's: never a partial.
-            Err(Error::Cancelled) => return Err(Error::Cancelled),
+            // Not the indexer's failure: never a partial.
+            Err(error) if error.ends_operation() => return Err(error),
             Err(error) => {
                 return Err(incomplete_newznab_search_error(
                     newznab_search_response(all_results, &last_limits),
@@ -1385,8 +1388,8 @@ async fn raw_search_with_paging<C: NabContext>(
                     error.to_string(),
                 ));
             }
-            // A cancel is the caller's, not the indexer's: never a partial.
-            Err(Error::Cancelled) => return Err(Error::Cancelled),
+            // Not the indexer's failure: never a partial.
+            Err(error) if error.ends_operation() => return Err(error),
             Err(error) => {
                 return Err(incomplete_newznab_search_error(
                     newznab_search_response(all_results, &last_limits),
@@ -1660,8 +1663,8 @@ async fn execute_rss_search<C: NabContext>(
                         error.to_string(),
                     ));
                 }
-                // A cancel is the caller's, not the indexer's: never a partial.
-                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                // Not the indexer's failure: never a partial.
+                Err(error) if error.ends_operation() => return Err(error),
                 Err(error) => {
                     return Err(incomplete_newznab_search_error(
                         newznab_search_response(all_results, &last_limits),
@@ -4747,9 +4750,8 @@ async fn resolve_search_caps<C: NabContext>(
             );
             Ok(caps.searching)
         }
-        Err(error @ (Error::Plugin(_) | Error::HitBudgetExhausted(_) | Error::Cancelled)) => {
-            Err(error)
-        }
+        Err(error @ (Error::Plugin(_) | Error::HitBudgetExhausted(_))) => Err(error),
+        Err(error) if error.ends_operation() => Err(error),
         Err(error) => {
             log!(
                 ctx,
@@ -4781,7 +4783,8 @@ async fn resolve_search_caps_for_search<C: NabContext>(
 ) -> Result<Option<NewznabSearchCaps>, Error> {
     match resolve_search_caps(ctx, config, endpoint).await {
         Ok(caps) => Ok(caps),
-        Err(error @ (Error::Plugin(_) | Error::Cancelled)) => Err(error),
+        Err(error @ Error::Plugin(_)) => Err(error),
+        Err(error) if error.ends_operation() => Err(error),
         Err(error) => {
             let rate_limited = is_hit_budget_exhausted_error(&error);
             let retry_after_seconds = if rate_limited {

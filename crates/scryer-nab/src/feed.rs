@@ -10,6 +10,8 @@ use std::borrow::Cow;
 use std::fmt;
 
 use quick_xml::events::Event;
+use scryer_codec::json::JsonError;
+use scryer_codec::xml::XmlError;
 use serde::Deserialize;
 use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
 
@@ -58,23 +60,14 @@ impl ReadProbe for Unstoppable {
     }
 }
 
-/// A read stopped partway because its operation was abandoned or ran past
-/// its deadline. Nothing it read is kept.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct ReadCancelled;
-
-/// A read that stops once `0` answers true.
-pub(crate) struct StopWhen<'a>(pub(crate) &'a dyn Fn() -> bool);
+/// A read that stops once `0` names a reason to. Nothing it read is kept.
+pub(crate) struct StopWhen<'a>(pub(crate) &'a dyn Fn() -> Option<ReadStop>);
 
 impl ReadProbe for StopWhen<'_> {
-    type Stop = ReadCancelled;
+    type Stop = ReadStop;
 
     fn check(&self) -> Result<(), Self::Stop> {
-        if (self.0)() {
-            Err(ReadCancelled)
-        } else {
-            Ok(())
-        }
+        (self.0)().map_or(Ok(()), Err)
     }
 }
 
@@ -171,11 +164,11 @@ pub(crate) enum FeedFailureDetail {
     /// The XML document ended without its `rss` and `channel` elements.
     MissingXmlStructure,
     /// The XML reader rejected the document.
-    Xml(quick_xml::Error),
+    Xml(XmlError),
     /// The JSON document has no `channel`.
     MissingJsonChannel,
     /// The JSON decoder rejected the document.
-    Json(String),
+    Json(JsonError),
     /// The body is larger than a feed read accepts; nothing of it was read.
     TooLarge { bytes: usize, max_bytes: usize },
 }
@@ -607,7 +600,11 @@ fn read_xml<P: ReadProbe>(
             Ok(event) => event,
             Err(error) => {
                 if failure.is_none() {
-                    failure = Some(FeedFailureDetail::Xml(error));
+                    let at = reader.error_position();
+                    failure = Some(FeedFailureDetail::Xml(XmlError::from_quick_xml(
+                        error,
+                        Some(at),
+                    )));
                 }
                 break;
             }
@@ -1229,7 +1226,7 @@ fn read_json<P: ReadProbe>(
     }
     let parts = match decoded {
         Ok(parts) => parts,
-        Err(error) => return Ok((None, Err(FeedFailureDetail::Json(error.to_string())))),
+        Err(error) => return Ok((None, Err(FeedFailureDetail::Json(error)))),
     };
     let JsonEnvelopeParts {
         channel,
