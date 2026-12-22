@@ -11,7 +11,9 @@ import type { InstanceFeatures } from "@/lib/types/settings";
  * Until the query resolves, experimental surfaces stay hidden and personalized
  * discovery is assumed on. Those are the shipped defaults, so nothing flashes
  * open on a fresh install and no false "personalized discovery is off" hint
- * appears on an instance that has it on.
+ * appears on an instance that has it on. Hidden subsystems are the exception:
+ * none is assumed hidden, so an instance that shows them all never sees one
+ * drop out of the menus when a read is slow or fails.
  */
 export const DEFAULT_INSTANCE_FEATURES: InstanceFeatures = {
   apiExplorerEnabled: false,

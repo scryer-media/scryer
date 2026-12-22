@@ -899,6 +899,7 @@ async fn list_download_queue_reads_cached_observed_items_without_client_calls() 
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: None,
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: None,
         last_updated_at: None,
@@ -991,6 +992,7 @@ async fn list_download_queue_uses_live_queue_only_for_all_activity() {
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: None,
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: None,
         last_updated_at: Some("100".to_string()),
@@ -1110,6 +1112,7 @@ async fn list_download_queue_for_title_filters_the_shared_cache() {
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: None,
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: None,
         last_updated_at: None,
@@ -2272,6 +2275,7 @@ struct SharedTorrentGrabs {
     third: scryer_domain::Title,
     first_grab: scryer_domain::download_identity::DownloadId,
     second_grab: scryer_domain::download_identity::DownloadId,
+    completed: CompletedDownload,
     _source_dir: tempfile::TempDir,
 }
 
@@ -2294,6 +2298,9 @@ impl SharedTorrentGrabs {
             services
                 .with_download_registry(registry.clone())
                 .with_imports(import_repo.clone())
+                .with_acquisition_scope_states(Arc::new(
+                    TrackingAcquisitionScopeStateRepo::default(),
+                ))
         });
         // A queued manual import reads its requester from the store.
         app.services
@@ -2360,7 +2367,7 @@ impl SharedTorrentGrabs {
         completed.client_type = "qbittorrent".to_string();
         completed.download_id = Some(SHARED_TORRENT_HASH.to_string());
         completed.parameters.clear();
-        *download_client.completed_downloads.lock().await = vec![completed];
+        *download_client.completed_downloads.lock().await = vec![completed.clone()];
         let [first, second, third] = <[_; 3]>::try_from(titles).expect("three titles");
         Self {
             app,
@@ -2373,6 +2380,7 @@ impl SharedTorrentGrabs {
             third,
             first_grab: grabs[0],
             second_grab: grabs[1],
+            completed,
             _source_dir: source_dir,
         }
     }
@@ -2411,6 +2419,77 @@ impl SharedTorrentGrabs {
         let tracked = tracker.get_all();
         assert_eq!(tracked.len(), 1);
         tracked[0].title_id.clone()
+    }
+
+    /// The completed job as tracked while `grab` owns it, ready to import.
+    async fn tracked_as(
+        &self,
+        grab: scryer_domain::download_identity::DownloadId,
+    ) -> crate::tracked_downloads::TrackedDownload {
+        self.registry.bind(Self::job(), grab).await;
+        // A grab tells the observation cache the job has a new owner.
+        self.app
+            .runtime
+            .acquisition
+            .invalidate_download_registry_observations();
+        let mut item =
+            queue_history_fixture_item(SHARED_TORRENT_HASH, DownloadQueueState::Completed, 100);
+        item.title_id = None;
+        item.title_name = self.completed.name.clone();
+        item.client_id = "qbit-primary".to_string();
+        item.client_type = "qbittorrent".to_string();
+        item.download_id = Some(SHARED_TORRENT_HASH.to_string());
+        let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+        tracker
+            .track(&self.app, item)
+            .await
+            .expect("the job is tracked");
+        let mut tracked = tracker.get_all()[0].clone();
+        assert_eq!(tracked.download_id, grab);
+        tracked.state = TrackedDownloadState::ImportPending;
+        tracked
+    }
+
+    /// One automatic import pass. The job holds no video, so an import that
+    /// runs leaves its record pending.
+    async fn import(&self, tracked: &mut crate::tracked_downloads::TrackedDownload) {
+        let lookup =
+            crate::import::completed_download::CompletedDownloadLookup::from_recent_downloads(
+                vec![self.completed.clone()],
+            );
+        crate::import::completed_download::import_with_lookup(
+            &self.app, &self.user, tracked, &lookup,
+        )
+        .await;
+    }
+
+    /// The id of the one import recorded under `grab`.
+    async fn import_of(&self, grab: scryer_domain::download_identity::DownloadId) -> String {
+        let records = self
+            .import_repo
+            .list_imports_for_canonical_download(&grab)
+            .await
+            .expect("imports of the grab");
+        assert_eq!(records.len(), 1, "{records:?}");
+        records[0].id.clone()
+    }
+
+    async fn record(&self, id: &str) -> ImportRecord {
+        self.import_repo
+            .get_import_by_id(id)
+            .await
+            .expect("read the import")
+            .expect("the import exists")
+    }
+
+    async fn activity(
+        &self,
+        title: &scryer_domain::Title,
+    ) -> crate::lifecycle_rules::safety::LifecycleActivityCheck {
+        self.app
+            .title_has_active_acquisition(&title.id)
+            .await
+            .expect("activity")
     }
 
     async fn resolve(&self, title: &scryer_domain::Title) -> AppResult<CompletedDownload> {
@@ -2503,6 +2582,139 @@ impl SharedTorrentGrabs {
             .expect("parse result");
         (status, result)
     }
+}
+
+/// The first grab's import waits when its download is ignored and the torrent
+/// is grabbed for a second title. The second import has its own record, and
+/// the first title is no longer held by an import nothing will finish.
+#[tokio::test]
+async fn a_second_grab_of_an_ignored_torrent_gets_an_import_of_its_own() {
+    use crate::lifecycle_rules::safety::LifecycleActivityCheck;
+    let shared = SharedTorrentGrabs::new().await;
+    let mut first = shared.tracked_as(shared.first_grab).await;
+    shared.import(&mut first).await;
+    let first_import = shared.import_of(shared.first_grab).await;
+    assert_eq!(
+        shared.record(&first_import).await.status,
+        ImportStatus::Pending
+    );
+    assert!(
+        shared
+            .import_repo
+            .record_library_holds_download_payload(&first_import)
+            .await
+            .expect("mark the first import")
+    );
+    let first_payload = shared.record(&first_import).await.payload_json;
+    assert_eq!(
+        shared.activity(&shared.first).await,
+        LifecycleActivityCheck::Active
+    );
+    shared
+        .import_repo
+        .ended_downloads
+        .lock()
+        .await
+        .insert(shared.first_grab);
+
+    let mut second = shared.tracked_as(shared.second_grab).await;
+    shared.import(&mut second).await;
+
+    let second_import = shared.import_of(shared.second_grab).await;
+    assert_ne!(second_import, first_import);
+    assert_eq!(
+        crate::lifecycle_rules::safety::queued_import_title_id(
+            &shared.record(&second_import).await
+        ),
+        Some(shared.second.id.clone())
+    );
+    let settled = shared.record(&first_import).await;
+    assert_eq!(settled.status, ImportStatus::Failed);
+    assert_eq!(settled.payload_json, first_payload);
+    assert_eq!(
+        shared.activity(&shared.first).await,
+        LifecycleActivityCheck::Clear
+    );
+    assert_eq!(
+        shared.activity(&shared.second).await,
+        LifecycleActivityCheck::Active
+    );
+    assert!(
+        shared
+            .import_repo
+            .record_library_holds_download_payload(&second_import)
+            .await
+            .expect("mark the second import")
+    );
+    assert!(
+        shared
+            .import_repo
+            .download_import_sources(Some(&shared.second_grab), &SharedTorrentGrabs::job())
+            .await
+            .expect("the second download's sources")
+            .library_holds_payload
+    );
+}
+
+/// While the first grab's import runs, the second waits its turn: nothing is
+/// recorded for it, no attempt is counted, and a later pass imports it.
+#[tokio::test]
+async fn a_second_grab_waits_while_the_first_grabs_import_runs() {
+    let shared = SharedTorrentGrabs::new().await;
+    let mut first = shared.tracked_as(shared.first_grab).await;
+    shared.import(&mut first).await;
+    let first_import = shared.import_of(shared.first_grab).await;
+    shared
+        .import_repo
+        .update_import_status(&first_import, ImportStatus::Running, None)
+        .await
+        .expect("the first import runs");
+
+    let mut second = shared.tracked_as(shared.second_grab).await;
+    for _ in 0..2 {
+        shared.import(&mut second).await;
+
+        assert_eq!(second.state, TrackedDownloadState::ImportPending);
+        assert_eq!(second.status, scryer_domain::TrackedDownloadStatus::Warning);
+        assert!(!second.import_attempted);
+        assert_eq!(second.stalled_import_passes, 0);
+        let retry = second
+            .import_execution_retry
+            .clone()
+            .expect("a later pass is due");
+        assert_eq!(retry.attempts, 0);
+        assert!(!second.import_retry_deferred(retry.next_retry_at));
+        assert_eq!(shared.import_repo.records.lock().await.len(), 1);
+        let running = shared.record(&first_import).await;
+        assert_eq!(running.status, ImportStatus::Running);
+        assert_eq!(running.result_json, None);
+    }
+
+    shared
+        .import_repo
+        .update_import_status(&first_import, ImportStatus::Completed, None)
+        .await
+        .expect("the first import finishes");
+    shared.import(&mut second).await;
+
+    let second_import = shared.import_of(shared.second_grab).await;
+    assert_ne!(second_import, first_import);
+    assert!(second.import_attempted);
+    assert_eq!(
+        shared.record(&first_import).await.status,
+        ImportStatus::Completed
+    );
+}
+
+#[tokio::test]
+async fn a_download_imported_again_keeps_its_import_record() {
+    let shared = SharedTorrentGrabs::new().await;
+    for _ in 0..2 {
+        let mut tracked = shared.tracked_as(shared.first_grab).await;
+        shared.import(&mut tracked).await;
+    }
+    shared.import_of(shared.first_grab).await;
+    assert_eq!(shared.import_repo.records.lock().await.len(), 1);
 }
 
 /// A torrent grabbed for two titles is imported by hand into the title of the
@@ -3725,9 +3937,11 @@ async fn list_download_import_page_uses_runtime_tracked_snapshot_cache() {
                 state: TrackedDownloadState::ImportBlocked,
                 status: scryer_domain::TrackedDownloadStatus::Warning,
                 status_messages: vec!["moving files to nas".to_string()],
+                stalled: None,
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
                 import_retry_at: None,
+                waits_for_running_import: false,
             },
         );
     let mut projected_item = history_item;
@@ -3872,9 +4086,11 @@ async fn download_import_page_renders_importing_state_from_runtime_snapshot() {
                 state: TrackedDownloadState::Importing,
                 status: scryer_domain::TrackedDownloadStatus::Ok,
                 status_messages: vec!["Moving files to library.".to_string()],
+                stalled: None,
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
                 import_retry_at: None,
+                waits_for_running_import: false,
             },
         );
     history_item.tracked_state = Some(TrackedDownloadState::Importing);
@@ -5733,6 +5949,8 @@ async fn external_weaver_idless_bad_observed_item_blocks_after_history_retry() {
 struct HeldSourceCase {
     /// An import of the download holds its sources.
     held: bool,
+    /// That import was recorded for another grab of the same client job.
+    other_grab: bool,
     /// The cleanup runs in a reconcile tick.
     tick: bool,
 }
@@ -5752,7 +5970,11 @@ async fn run_unclaimed_failed_tracked_cleanup(
     String,
     HeldSourceReads,
 ) {
-    let HeldSourceCase { held, tick } = case;
+    let HeldSourceCase {
+        held,
+        other_grab,
+        tick,
+    } = case;
     let download_client = Arc::new(StubDownloadClient::default());
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
@@ -5807,11 +6029,14 @@ async fn run_unclaimed_failed_tracked_cleanup(
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         });
-        import_repo
-            .canonical_ids
-            .lock()
-            .await
-            .insert("held-import".to_string(), download_id);
+        import_repo.canonical_ids.lock().await.insert(
+            "held-import".to_string(),
+            if other_grab {
+                scryer_domain::download_identity::DownloadId::new()
+            } else {
+                download_id
+            },
+        );
     }
     let source_root = tempfile::tempdir().expect("source root");
     let absent_payload = source_root.path().join("Failed.Cleanup");
@@ -5918,20 +6143,31 @@ async fn failed_tracked_cleanup_uses_facet_routing_and_exact_client_id() {
 /// A download without a cleanup claim of its own waits, as a claimed one
 /// does, while an import of it still holds its sources: nothing is removed
 /// from the client, and the cleanup is tried again later. Each attempt reads
-/// that one download's sources, right before its cleanup, in a tick or not.
+/// that one client job's sources, right before its cleanup, in a tick or not,
+/// and an import recorded for another grab of the job holds them the same way.
 #[tokio::test]
 async fn unclaimed_tracked_cleanup_waits_while_an_import_holds_the_sources() {
     use crate::import::import::TerminalDownloadCleanupOutcome::{Removed, RetryableFailure};
 
     for tick in [false, true] {
-        let (outcome, deleted, _, reads) =
-            run_unclaimed_failed_tracked_cleanup(HeldSourceCase { held: true, tick }).await;
-        assert_eq!(outcome, RetryableFailure);
-        assert!(deleted.is_empty(), "{deleted:?}");
-        assert_eq!(reads, 1);
+        for other_grab in [false, true] {
+            let (outcome, deleted, _, reads) =
+                run_unclaimed_failed_tracked_cleanup(HeldSourceCase {
+                    held: true,
+                    other_grab,
+                    tick,
+                })
+                .await;
+            assert_eq!(outcome, RetryableFailure, "other grab: {other_grab}");
+            assert!(deleted.is_empty(), "{deleted:?}");
+            assert_eq!(reads, 1);
+        }
 
-        let (outcome, _, _, reads) =
-            run_unclaimed_failed_tracked_cleanup(HeldSourceCase { held: false, tick }).await;
+        let (outcome, _, _, reads) = run_unclaimed_failed_tracked_cleanup(HeldSourceCase {
+            tick,
+            ..Default::default()
+        })
+        .await;
         assert_eq!(outcome, Removed);
         assert_eq!(reads, 1);
     }
@@ -16403,9 +16639,11 @@ async fn list_download_history_page_includes_tracked_terminal_rows_when_client_h
                 state: TrackedDownloadState::Imported,
                 status: scryer_domain::TrackedDownloadStatus::Ok,
                 status_messages: Vec::new(),
+                stalled: None,
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
                 import_retry_at: None,
+                waits_for_running_import: false,
             },
         );
     tracked_history_item.facet = Some("movie".to_string());
@@ -16688,6 +16926,7 @@ async fn download_queue_subscription_bootstraps_from_runtime_cache_without_clien
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: None,
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: None,
         last_updated_at: None,
@@ -19086,7 +19325,14 @@ async fn a_history_retry_whose_cleanup_finds_the_library_file_is_imported_and_ke
         .expect("the retried import carries the download's identity");
     let sources = fixture
         .import_repo
-        .download_import_sources(&download_id)
+        .download_import_sources(
+            Some(&download_id),
+            &ClientJobLocator::new(
+                Some(&fixture.completed.client_id),
+                &fixture.completed.client_type,
+                &fixture.completed.download_client_item_id,
+            ),
+        )
         .await
         .expect("sources read");
     assert!(sources.library_holds_payload, "{sources:?}");
@@ -25964,6 +26210,7 @@ pub(super) fn foreign_client_history_item(item_id: &str) -> DownloadQueueItem {
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: None,
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: None,
         last_updated_at: None,
@@ -33546,6 +33793,63 @@ async fn operator_removal_refuses_to_delete_files_a_client_cannot_delete() {
             Some(crate::error_reasons::integration::DOWNLOAD_FILES_DELETE_UNSUPPORTED)
         );
     }
+}
+
+/// The torrent was grabbed twice, and the other grab's import left its file in
+/// the library: the operator's removal may not take the files.
+#[tokio::test]
+async fn operator_removal_keeps_files_another_grab_left_in_the_library() {
+    let mut fixture = operator_removal_fixture("client-qbit", "qbittorrent").await;
+    let imports = Arc::new(TrackingImportRepo::default());
+    let import_id = imports
+        .queue_import_request_with_identity_for_download(
+            ClientJobLocator::new(Some("client-qbit"), "qbittorrent", OPERATOR_REMOVAL_JOB),
+            "movie_download".into(),
+            "{}".into(),
+            None,
+            Some(&scryer_domain::download_identity::DownloadId::new()),
+        )
+        .await
+        .expect("the other grab's import");
+    assert!(
+        imports
+            .record_library_holds_download_payload(&import_id)
+            .await
+            .expect("mark the import")
+    );
+    fixture.app.services.workflow.imports = imports;
+
+    let error = fixture
+        .remove("client-qbit", "qbittorrent", true)
+        .await
+        .expect_err("the library's files are not deleted");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::integration::DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES)
+    );
+    assert!(fixture.commands.queued.lock().await.is_empty());
+
+    // One queued before the mark was made removes the entry alone.
+    let id = fixture
+        .commands
+        .seed_pending(
+            Some("client-qbit"),
+            "qbittorrent",
+            OPERATOR_REMOVAL_JOB,
+            false,
+        )
+        .await;
+    fixture
+        .commands
+        .queued
+        .lock()
+        .await
+        .iter_mut()
+        .for_each(|record| record.remove_data = true);
+    assert_eq!(
+        fixture.run_queued(&id).await,
+        vec![(OPERATOR_REMOVAL_JOB.to_string(), false)]
+    );
 }
 
 #[tokio::test]

@@ -4017,6 +4017,8 @@ const pl: LocaleDictionary = {
     "Interwał odpytywania pozyskiwania musi wynosić co najmniej 1 sekundę.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Progi pozyskiwania nie mogą być ujemne.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Limit czasu dla zablokowanych torrentów musi wynosić od 1 do 720 godzin.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Interwał przeglądu pozyskiwania musi wynosić co najmniej 1 sekundę.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4717,6 +4719,8 @@ const pl: LocaleDictionary = {
     "Ścieżka pliku leży poza wszystkimi skonfigurowanymi folderami głównymi biblioteki. Popraw foldery główne lub folder tytułu i ponownie wyświetl podgląd.",
   "queue.attention.downloadPasswordRetry":
     "Ponowna próba pobierania z hasłem czeka na uzgodnienie. Usuń to pobieranie, jeśli klient nie ma już tego zadania.",
+  "queue.attention.importWaitsForOther":
+    "Inny import tego samego zadania klienta jeszcze się nie zakończył. Ten import rozpocznie się potem samoczynnie.",
   "titleDelete.refusal.recycle":
     "Tytuł usunięto, ale nie udało się wyczyścić niektórych wpisów kosza.",
   "titleDelete.refusal.retry":
@@ -4792,6 +4796,10 @@ const pl: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox zgłasza, że to pobieranie się nie powiodło.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox nie ma już tego pobierania.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Ten torrent utknął: przez ustawiony czas pobieranie nie postąpiło.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Ten torrent przestał się pobierać i nigdy się nie ukończył. Pozostaje w kliencie pobierania z częściowo pobranymi danymi, ponieważ jego profil seedowania nigdy nie usuwa albo klient zgłasza go jako prywatny. Usuń go tam samodzielnie, jeśli już go nie chcesz.",
   "error.reason.TORBOX_STALLED": "To pobieranie utknęło w TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Nazw plików z tego pobierania TorBox nie można zapisać w tym systemie.",
@@ -5075,6 +5083,7 @@ const pl: LocaleDictionary = {
   "label.createEnabled": "Utwórz włączone",
   "label.createDisabled": "Utwórz wyłączone",
   "unit.seconds": "sekundy",
+  "unit.hours": "godz.",
   "unit.days": "dni",
   "label.enable": "Włącz",
   "label.disable": "Wyłącz",
@@ -6036,6 +6045,12 @@ const pl: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Pozycje na jedno wyszukiwanie",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Maksymalna liczba poszukiwanych pozycji, które przegląda jedno wyszukiwanie w bibliotece. To limity indeksatorów decydują, ile wyszukiwań faktycznie zostanie wysłanych.",
+  "settings.stalledTorrentRecovery": "Odzyskiwanie zablokowanych torrentów",
+  "settings.stalledTorrentRecoveryHelp":
+    "Gdy torrent pobrany przez Scryera przez poniższy czas niczego nie pobierze, Scryer oznacza go jako nieudany, blokuje to wydanie i szuka innego. Gdy ustawienie klienta pobierania „Usuwaj nieudane” jest włączone, torrent jest usuwany razem z częściowo pobranymi danymi, chyba że jego profil seedowania nigdy nie usuwa albo klient zgłasza torrent jako prywatny.",
+  "settings.stalledTorrentTimeout": "Oznacz torrent jako nieudany po",
+  "settings.stalledTorrentTimeoutHelp":
+    "Czas bez żadnego postępu pobierania, od 1 do 720 godzin.",
   "settings.acquisitionReconvergeDays": "Wyszukaj ponownie po",
   "settings.acquisitionReconvergeDaysHelp":
     "Gdy pozycja została wyszukana we wszystkich indeksatorach, nowych wydań pilnują kanały RSS. Ustaw liczbę dni, po której mimo to ma być wyszukana ponownie, na wypadek gdyby kanał coś pominął. 0 wyłącza tę funkcję.",
@@ -10519,6 +10534,20 @@ const pl: LocaleDictionary = {
     "Wybierz styl i kolory dla swojego konta. Możesz je zmienić w dowolnym momencie w swoim profilu.",
   "setup.stepVisibility": "Co widzisz",
   "setup.visibilityTitle": "Wybierz, co widzisz",
+  "setup.visibilityNote":
+    "Wszystko, co tutaj wyłączysz, można później włączyć w Ustawieniach.",
+  "setup.visibilitySubtitles":
+    "Wyszukuje i pobiera napisy w wybranych językach.",
+  "setup.visibilityOverlays":
+    "Dodaje do plakatów na serwerze multimediów znaczniki, takie jak rozdzielczość i dźwięk.",
+  "setup.visibilityTranscoding":
+    "Konwertuje pliki do formatów i rozmiarów, które odtworzą Twoje urządzenia.",
+  "setup.visibilityPostProcessing":
+    "Uruchamia Twoje własne skrypty po zaimportowaniu pobranego pliku.",
+  "setup.visibilityLists":
+    "Śledzi publiczne listy i rankingi oraz automatycznie dodaje ich tytuły.",
+  "setup.visibilityProxies":
+    "Kieruje ruch indekserów i pobierania przez skonfigurowane serwery proxy.",
   "setup.stepPrivacy": "Prywatność",
   "setup.privacyTitle": "Twoja prywatność",
   "setup.privacyDescription":

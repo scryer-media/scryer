@@ -735,6 +735,7 @@ mod download_queue_snapshot_cache_tests {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: Some(index as i64),
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,

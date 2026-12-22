@@ -187,9 +187,9 @@ fn import_holds_sources(record: &ImportRecord) -> bool {
         })
 }
 
-/// Whether `record` is a disc import that placed, or will place, a file
-/// copied from its download, and still holds it. A payload that does not read
-/// counts as one.
+/// Whether `record` holds its download for a disc import that placed, or will
+/// place, a file copied from it: this one, or another of the client job. A
+/// payload that does not read counts as one.
 pub(crate) fn import_keeps_disc_download(record: &ImportRecord) -> bool {
     serde_json::from_str::<serde_json::Value>(&record.payload_json)
         .map_or(true, |payload| crate::disc_download_held(&payload))

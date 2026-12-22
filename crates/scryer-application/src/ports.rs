@@ -8705,8 +8705,32 @@ pub struct DownloadPasswordRetryObservation {
     pub confirmed: bool,
 }
 
+/// How long a download had been observed without progress, and where it
+/// stood, when that was last written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DownloadStallRecord {
+    pub stalled_seconds: i64,
+    pub bytes_done: i64,
+}
+
 #[async_trait]
 pub trait DownloadSubmissionRepository: Send + Sync {
+    /// The stall records of these submissions; one without a record is absent.
+    async fn list_download_stall_records(
+        &self,
+        _download_ids: &[DownloadId],
+    ) -> AppResult<std::collections::HashMap<DownloadId, DownloadStallRecord>> {
+        Ok(std::collections::HashMap::new())
+    }
+
+    /// Store or clear each submission's stall record, all in one transaction.
+    async fn save_download_stall_records(
+        &self,
+        _records: &[(DownloadId, Option<DownloadStallRecord>)],
+    ) -> AppResult<()> {
+        Ok(())
+    }
+
     async fn claim_password_retry(
         &self,
         _claim: &DownloadPasswordRetryClaim,
@@ -10402,10 +10426,30 @@ pub const DISC_DOWNLOAD_KEPT_PAYLOAD_KEY: &str = "disc_download_kept";
 /// copy of the import drops it, which holds the download again.
 pub const DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY: &str = "disc_download_released";
 
-/// Whether an import payload holds a disc download against every cleanup.
+/// Import payload key set when the client job's data is kept because another
+/// import of the job keeps a disc download. It holds the download as
+/// [`DISC_DOWNLOAD_KEPT_PAYLOAD_KEY`] does and outlives the import it came
+/// from, but does not make this import a disc import. Nothing clears it.
+pub const CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY: &str = "client_job_keeps_disc_download";
+
+/// Whether an import payload holds a disc download against every cleanup:
+/// for the import's own disc copy, or for another import of the client job.
+/// Every decision to keep or remove a download asks this one.
 pub fn disc_download_held(payload: &serde_json::Value) -> bool {
+    own_disc_download_held(payload) || client_job_keeps_disc(payload)
+}
+
+/// Whether the import is a disc import that still holds its download for its
+/// own copy. Says nothing about whether the download may be removed; that is
+/// [`disc_download_held`].
+pub fn own_disc_download_held(payload: &serde_json::Value) -> bool {
     payload[DISC_DOWNLOAD_KEPT_PAYLOAD_KEY].as_bool() == Some(true)
         && payload[DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY].as_bool() != Some(true)
+}
+
+/// Whether the import carries [`CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY`].
+pub fn client_job_keeps_disc(payload: &serde_json::Value) -> bool {
+    payload[CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY].as_bool() == Some(true)
 }
 
 /// Import payload key set when the download's file turned out to be the
@@ -10463,7 +10507,7 @@ impl UnsettledLibraryFile {
     }
 }
 
-/// What the imports of one download say about its sources.
+/// What the imports of one client job say about its files.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DownloadImportSources {
     /// An import still holds the download's sources, so nothing is removed.
@@ -10474,6 +10518,20 @@ pub struct DownloadImportSources {
     /// Download files an import left on library files without telling
     /// whether each is the library file itself.
     pub library_file_unsettled: Vec<UnsettledLibraryFile>,
+}
+
+impl DownloadImportSources {
+    /// Add what one import's payload says. An answer only ever holds more.
+    pub fn add_payload(&mut self, payload: &serde_json::Value) {
+        self.held |= payload["archive_processing_pending"].as_bool() == Some(true)
+            || disc_download_held(payload);
+        self.library_holds_payload |= payload[LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true);
+        for file in UnsettledLibraryFile::from_payload(payload) {
+            if !self.library_file_unsettled.contains(&file) {
+                self.library_file_unsettled.push(file);
+            }
+        }
+    }
 }
 
 /// One import's new status and result, for
@@ -10578,20 +10636,31 @@ pub trait ImportRepository: Send + Sync {
         Ok(false)
     }
 
-    /// Whether an import holds `download_id`'s sources, and whether one found
-    /// that the download's file is the library file, in one read. A store
-    /// that keeps no such mark answers the hold alone.
+    /// What every import of the client job `job` says about its files, in one
+    /// read, with those of `download_id` when it is known. Two grabs of one
+    /// torrent are two downloads over one set of files, so an import of either
+    /// answers for both, whatever its status.
     async fn download_import_sources(
         &self,
-        download_id: &DownloadId,
+        download_id: Option<&DownloadId>,
+        job: &ClientJobLocator,
     ) -> AppResult<DownloadImportSources> {
-        Ok(DownloadImportSources {
-            held: self
+        let mut answer = DownloadImportSources::default();
+        for record in self
+            .list_imports_for_identities(std::slice::from_ref(job))
+            .await?
+        {
+            match serde_json::from_str(&record.payload_json) {
+                Ok(payload) => answer.add_payload(&payload),
+                Err(_) => answer.held = true,
+            }
+        }
+        if let Some(download_id) = download_id {
+            answer.held |= self
                 .archive_processing_pending_for_download(download_id)
-                .await?,
-            library_holds_payload: false,
-            library_file_unsettled: Vec::new(),
-        })
+                .await?;
+        }
+        Ok(answer)
     }
 
     /// Mark the import `import_id` as one whose download's file is the

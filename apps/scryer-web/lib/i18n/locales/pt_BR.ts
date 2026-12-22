@@ -3500,6 +3500,8 @@ const pt_BR: LocaleDictionary = {
     "O intervalo de consulta da aquisição deve ser de pelo menos 1 segundo.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Os limites da aquisição não podem ser negativos.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "O tempo limite para torrents parados deve ser de 1 a 720 horas.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "O intervalo de varredura da aquisição deve ser de pelo menos 1 segundo.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4131,6 +4133,8 @@ const pt_BR: LocaleDictionary = {
     "O caminho do arquivo está fora de todas as raízes de biblioteca configuradas. Corrija as raízes da biblioteca ou a pasta do título e gere outra prévia.",
   "queue.attention.downloadPasswordRetry":
     "Uma nova tentativa de senha do download aguarda reconciliação. Remova este download se o cliente não tiver mais a tarefa.",
+  "queue.attention.importWaitsForOther":
+    "Outra importação da mesma tarefa do cliente ainda não terminou. Esta importação começará sozinha em seguida.",
   "titleDelete.refusal.recycle":
     "O título foi excluído, mas algumas entradas da lixeira não puderam ser removidas.",
   "titleDelete.refusal.retry":
@@ -4207,6 +4211,10 @@ const pt_BR: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "O TorBox informa que este download falhou.",
   "error.reason.TORBOX_ITEM_MISSING": "O TorBox não tem mais este download.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Este torrent está parado: não houve progresso de download durante o tempo configurado.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Este torrent parou de baixar e nunca foi concluído. Ele permanece no cliente de download com seus dados parciais porque o perfil de semeadura nunca remove ou o cliente informa que ele é privado. Remova-o lá manualmente se não o quiser mais.",
   "error.reason.TORBOX_STALLED": "Este download está parado no TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Os nomes de arquivo deste download do TorBox não podem ser salvos neste sistema.",
@@ -4769,6 +4777,7 @@ const pt_BR: LocaleDictionary = {
   "label.createEnabled": "Criar habilitada",
   "label.createDisabled": "Criar desabilitada",
   "unit.seconds": "segundos",
+  "unit.hours": "horas",
   "unit.days": "dias",
   "label.enable": "Habilitar",
   "label.disable": "Desabilitar",
@@ -5818,6 +5827,12 @@ const pt_BR: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Itens verificados por pesquisa",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "O máximo de itens procurados que uma pesquisa na biblioteca examina. Os limites de taxa dos indexadores decidem quantas pesquisas são realmente enviadas.",
+  "settings.stalledTorrentRecovery": "Recuperação de torrents parados",
+  "settings.stalledTorrentRecoveryHelp":
+    "Quando um torrent obtido pelo Scryer não baixa nada durante o tempo abaixo, o Scryer o marca como falho, bloqueia esse lançamento e procura outro. Quando a configuração \"Remover com falha\" do cliente de download está ativada, o torrent e seus dados parciais são removidos, a menos que o perfil de semeadura nunca remova ou o cliente informe que o torrent é privado.",
+  "settings.stalledTorrentTimeout": "Marcar um torrent como falho após",
+  "settings.stalledTorrentTimeoutHelp":
+    "Tempo sem nenhum progresso de download, de 1 a 720 horas.",
   "settings.acquisitionReconvergeDays": "Pesquisar de novo após",
   "settings.acquisitionReconvergeDaysHelp":
     "Depois que um item foi pesquisado em todos os indexadores, os feeds RSS ficam de olho em novos lançamentos. Defina um número de dias para pesquisá-lo de novo mesmo assim, caso um feed deixe algo passar. 0 desativa isso.",
@@ -10383,6 +10398,20 @@ const pt_BR: LocaleDictionary = {
     "Escolha um estilo e cores para sua conta. Você pode alterá-los a qualquer momento no seu perfil.",
   "setup.stepVisibility": "O que você vê",
   "setup.visibilityTitle": "Escolha o que você vê",
+  "setup.visibilityNote":
+    "Tudo o que você desativar aqui pode ser ativado depois em Configurações.",
+  "setup.visibilitySubtitles":
+    "Encontra e baixa legendas nos idiomas que você escolher.",
+  "setup.visibilityOverlays":
+    "Adiciona selos, como resolução e áudio, aos pôsteres do seu servidor de mídia.",
+  "setup.visibilityTranscoding":
+    "Converte arquivos para formatos e tamanhos que seus dispositivos conseguem reproduzir.",
+  "setup.visibilityPostProcessing":
+    "Executa seus próprios scripts depois que um download é importado.",
+  "setup.visibilityLists":
+    "Segue listas e rankings públicos e adiciona os títulos deles automaticamente.",
+  "setup.visibilityProxies":
+    "Envia o tráfego de indexadores e downloads pelos proxies que você configurar.",
   "setup.stepPrivacy": "Privacidade",
   "setup.privacyTitle": "Sua privacidade",
   "setup.privacyDescription":

@@ -3977,6 +3977,8 @@ const fi: LocaleDictionary = {
     "Hankinnan kyselyvälin on oltava vähintään 1 sekunti.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Hankinnan kynnysarvot eivät voi olla negatiivisia.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Jumiutuneiden torrentien aikarajan on oltava 1–720 tuntia.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Hankinnan läpikäyntivälin on oltava vähintään 1 sekunti.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4675,6 +4677,8 @@ const fi: LocaleDictionary = {
     "Tiedostopolku on kaikkien määritettyjen kirjaston juurten ulkopuolella. Korjaa kirjaston juuret tai nimikkeen kansio ja esikatsele uudelleen.",
   "queue.attention.downloadPasswordRetry":
     "Latauksen salasanan uudelleenyritys odottaa täsmäytystä. Poista tämä lataus, jos latauspalvelulla ei enää ole tehtävää.",
+  "queue.attention.importWaitsForOther":
+    "Saman latauspalvelun tehtävän toinen tuonti on vielä kesken. Tämä tuonti alkaa sen jälkeen itsestään.",
   "titleDelete.refusal.recycle":
     "Nimike poistettiin, mutta joitakin roskakorin merkintöjä ei voitu tyhjentää.",
   "titleDelete.refusal.retry":
@@ -4749,6 +4753,10 @@ const fi: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox ilmoittaa, että tämä lataus epäonnistui.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBoxilla ei ole enää tätä latausta.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Tämä torrent on jumissa: lataus ei edennyt asetettuna aikana.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Tämän torrentin lataus pysähtyi eikä koskaan valmistunut. Se jää latausohjelmaan keskeneräisine tietoineen, koska sen jakoprofiili ei koskaan poista tai ohjelma ilmoittaa sen olevan yksityinen. Poista se sieltä itse, jos et enää tarvitse sitä.",
   "error.reason.TORBOX_STALLED": "Tämä lataus on jumissa TorBoxissa.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Tämän TorBox-latauksen tiedostonimiä ei voi tallentaa tässä järjestelmässä.",
@@ -5034,6 +5042,7 @@ const fi: LocaleDictionary = {
   "label.createEnabled": "Luo käytössä olevana",
   "label.createDisabled": "Luo pois käytöstä olevana",
   "unit.seconds": "sekuntia",
+  "unit.hours": "tuntia",
   "unit.days": "päivää",
   "label.enable": "Ota käyttöön",
   "label.disable": "Poista käytöstä",
@@ -5970,6 +5979,13 @@ const fi: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Kohteita hakua kohti",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Suurin määrä haettavia kohteita, jotka yksi kirjastohaku käy läpi. Hakupalveluiden nopeusrajat ratkaisevat, montako hakua todella lähetetään.",
+  "settings.stalledTorrentRecovery": "Jumiutuneiden torrentien palautus",
+  "settings.stalledTorrentRecoveryHelp":
+    "Kun Scryerin noutama torrent ei lataa mitään alla asetettuna aikana, Scryer merkitsee sen epäonnistuneeksi, estää julkaisun ja etsii toisen. Kun latausohjelman asetus ”Poista epäonnistuneet” on käytössä, torrent ja sen keskeneräiset tiedot poistetaan, ellei sen jakoprofiili estä poistamista kokonaan tai ohjelma ilmoita torrentin olevan yksityinen.",
+  "settings.stalledTorrentTimeout":
+    "Merkitse torrent epäonnistuneeksi, kun on kulunut",
+  "settings.stalledTorrentTimeoutHelp":
+    "Aika ilman mitään latauksen edistymistä, 1–720 tuntia.",
   "settings.acquisitionReconvergeDays": "Hae uudelleen kun on kulunut",
   "settings.acquisitionReconvergeDaysHelp":
     "Kun kohdetta on haettu jokaisesta hakupalvelusta, RSS-syötteet vahtivat uusia julkaisuja. Aseta päivien määrä, jonka jälkeen kohde haetaan silti uudelleen siltä varalta, että syöte jättää jotain huomaamatta. 0 poistaa tämän käytöstä.",
@@ -10394,6 +10410,20 @@ const fi: LocaleDictionary = {
     "Valitse tilillesi tyyli ja värit. Voit vaihtaa ne milloin tahansa profiilissasi.",
   "setup.stepVisibility": "Mitä näet",
   "setup.visibilityTitle": "Valitse, mitä näet",
+  "setup.visibilityNote":
+    "Kaiken, minkä poistat käytöstä tässä, voi ottaa myöhemmin käyttöön Asetuksissa.",
+  "setup.visibilitySubtitles":
+    "Etsii ja lataa tekstitykset valitsemillasi kielillä.",
+  "setup.visibilityOverlays":
+    "Lisää mediapalvelimesi julisteisiin merkkejä, kuten tarkkuuden ja äänen.",
+  "setup.visibilityTranscoding":
+    "Muuntaa tiedostot muotoihin ja kokoihin, joita laitteesi voivat toistaa.",
+  "setup.visibilityPostProcessing":
+    "Suorittaa omat skriptisi, kun lataus on tuotu.",
+  "setup.visibilityLists":
+    "Seuraa julkisia listoja ja ranking-listoja ja lisää niiden nimikkeet automaattisesti.",
+  "setup.visibilityProxies":
+    "Ohjaa indeksoijien ja latausten liikenteen määrittämiesi välityspalvelimien kautta.",
   "setup.stepPrivacy": "Yksityisyys",
   "setup.privacyTitle": "Yksityisyytesi",
   "setup.privacyDescription":

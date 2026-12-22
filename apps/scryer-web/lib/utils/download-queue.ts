@@ -499,6 +499,8 @@ const IMPORT_ATTENTION_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN",
   IMPORT_DOWNLOAD_NO_LONGER_TRACKED:
     "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED",
+  // On a queue row the download waits for another grab of its client job.
+  IMPORT_DOWNLOAD_ALREADY_BEING_IMPORTED: "queue.attention.importWaitsForOther",
   IMPORT_RETRY_LIMIT_REACHED: "error.reason.IMPORT_RETRY_LIMIT_REACHED",
   IMPORT_UPGRADE_PREPARATION_FAILED:
     "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED",
@@ -557,11 +559,19 @@ export function importHoldReasonKey(code: string): string | null {
     : null;
 }
 
+/** Scryer's own verdicts on a download that has not been imported. */
+const DOWNLOAD_FAILURE_KEYS: Readonly<Record<string, string>> = {
+  DOWNLOAD_FAILURE_STALLED: "error.reason.DOWNLOAD_FAILURE_STALLED",
+  DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT:
+    "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT",
+};
+
 const QUEUE_ATTENTION_REASON_KEYS: Readonly<Record<string, string>> = {
   ...HTTP_RELEASE_REFUSAL_KEYS,
   ...TORBOX_REFUSAL_KEYS,
   ...MEDIA_REFUSAL_KEYS,
   ...IMPORT_ATTENTION_REFUSAL_KEYS,
+  ...DOWNLOAD_FAILURE_KEYS,
   download_password_retry: "queue.attention.downloadPasswordRetry",
 };
 
@@ -587,6 +597,7 @@ export function buildQueueStatusDetail(
     (Object.hasOwn(HTTP_RELEASE_REFUSAL_KEYS, code) ||
       Object.hasOwn(TORBOX_REFUSAL_KEYS, code) ||
       Object.hasOwn(MEDIA_REFUSAL_KEYS, code) ||
+      Object.hasOwn(DOWNLOAD_FAILURE_KEYS, code) ||
       Object.hasOwn(IMPORT_ATTENTION_REFUSAL_KEYS, code))
       ? []
       : (queueItem.trackedStatusMessages ?? [])),

@@ -1689,10 +1689,14 @@ pub(super) struct TrackingImportRepo {
     pub(super) retry_finished_states: Arc<Mutex<Vec<TrackedDownloadState>>>,
     /// Held-source reads of one download.
     pub(super) held_reads_per_download: Arc<std::sync::atomic::AtomicUsize>,
+    /// Fail every held-source read, as an unavailable store would.
+    pub(super) sources_read_fails: Arc<std::sync::atomic::AtomicBool>,
     /// Refuse to mark a disc download kept, as a store that cannot would.
     pub(super) keep_disc_download_fails: Arc<std::sync::atomic::AtomicBool>,
     /// The imports whose download the store reports as no longer tracked.
     pub(super) untracked: Arc<Mutex<HashSet<String>>>,
+    /// The downloads the store reads as over: ignored, removed or superseded.
+    pub(super) ended_downloads: Arc<Mutex<HashSet<scryer_domain::download_identity::DownloadId>>>,
 }
 
 fn tracking_payload_has_hold(record: &ImportRecord) -> bool {
@@ -1928,25 +1932,28 @@ impl ImportRepository for TrackingImportRepo {
 
     async fn download_import_sources(
         &self,
-        download_id: &scryer_domain::download_identity::DownloadId,
+        download_id: Option<&scryer_domain::download_identity::DownloadId>,
+        job: &ClientJobLocator,
     ) -> AppResult<crate::DownloadImportSources> {
         self.held_reads_per_download
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if self
+            .sources_read_fails
+            .load(std::sync::atomic::Ordering::Relaxed)
+        {
+            return Err(AppError::Repository("import sources unavailable".into()));
+        }
         let canonical_ids = self.canonical_ids.lock().await;
         let mut answer = crate::DownloadImportSources::default();
         for record in self.records.lock().await.iter() {
-            if canonical_ids.get(&record.id) != Some(download_id) {
-                continue;
-            }
-            let payload =
-                serde_json::from_str::<serde_json::Value>(&record.payload_json).unwrap_or_default();
-            answer.held |= payload["archive_processing_pending"] == true
-                || crate::disc_download_held(&payload);
-            answer.library_holds_payload |= payload[crate::LIBRARY_HOLDS_PAYLOAD_KEY] == true;
-            for file in crate::UnsettledLibraryFile::from_payload(&payload) {
-                if !answer.library_file_unsettled.contains(&file) {
-                    answer.library_file_unsettled.push(file);
-                }
+            let of_download = download_id.is_some() && canonical_ids.get(&record.id) == download_id;
+            let of_job = ClientJobLocator::new(
+                record.source_client_id.as_deref(),
+                &record.source_system,
+                &record.source_ref,
+            ) == *job;
+            if of_download || of_job {
+                answer.add_payload(&serde_json::from_str(&record.payload_json).unwrap_or_default());
             }
         }
         Ok(answer)
@@ -2037,11 +2044,44 @@ impl ImportRepository for TrackingImportRepo {
         canonical: Option<&scryer_domain::download_identity::DownloadId>,
     ) -> AppResult<String> {
         // As the store: an import found by its download id only takes an id
-        // it lacks; one queued by its source takes a supplied id, and keeps
-        // what it holds when none is supplied.
-        let by_download_id = identity
+        // it lacks, and one of another download is settled when that download
+        // is over or else refuses; one queued by its source takes a supplied
+        // id, and keeps what it holds when none is supplied.
+        let download_id = identity
             .as_ref()
-            .is_some_and(|identity| identity.download_id.is_some());
+            .and_then(|identity| identity.download_id.clone());
+        let by_download_id = download_id.is_some();
+        if let (Some(download_id), Some(canonical)) = (download_id, canonical) {
+            let canonical_ids = self.canonical_ids.lock().await;
+            let ended = self.ended_downloads.lock().await;
+            let mut records = self.records.lock().await;
+            if let Some((record, held)) = records.iter_mut().rev().find_map(|record| {
+                let held = *canonical_ids.get(&record.id)?;
+                (record.status.is_active()
+                    && record.source_client_id.as_deref().unwrap_or("")
+                        == source.client_id_or_empty()
+                    && record.source_system == source.client_type
+                    && record.download_id.as_deref() == Some(download_id.trim())
+                    && held != *canonical)
+                    .then_some((record, held))
+            }) {
+                if record.status != ImportStatus::Pending || !ended.contains(&held) {
+                    return Err(AppError::validation_refused(
+                        crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
+                        "another download of the same client job is still being imported",
+                    ));
+                }
+                let now = Utc::now();
+                record.result_json = Some(
+                    crate::ended_import(record, now)
+                        .map_err(|error| AppError::Repository(error.to_string()))?
+                        .result_json,
+                );
+                record.status = ImportStatus::Failed;
+                record.finished_at = Some(now.to_rfc3339());
+                record.updated_at = now.to_rfc3339();
+            }
+        }
         let id = self
             .queue_import_request_with_identity(source, kind, payload, identity)
             .await?;

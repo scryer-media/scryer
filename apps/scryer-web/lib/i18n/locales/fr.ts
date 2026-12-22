@@ -4015,6 +4015,8 @@ const fr: LocaleDictionary = {
     "Le chemin du fichier est en dehors de toutes les racines de bibliothèque configurées. Corrigez les racines de bibliothèque ou le dossier du titre et actualisez l’aperçu.",
   "queue.attention.downloadPasswordRetry":
     "Une nouvelle tentative de mot de passe du téléchargement attend sa réconciliation. Supprimez ce téléchargement si le client n’a plus la tâche.",
+  "queue.attention.importWaitsForOther":
+    "Une autre importation de la même tâche du client n’est pas terminée. Cette importation démarrera ensuite d’elle-même.",
   "titleDelete.refusal.recycle":
     "Le titre a été supprimé, mais certaines entrées de la corbeille n’ont pas pu être purgées.",
   "titleDelete.refusal.retry":
@@ -4093,6 +4095,10 @@ const fr: LocaleDictionary = {
     "TorBox indique que ce téléchargement a échoué.",
   "error.reason.TORBOX_ITEM_MISSING":
     "TorBox ne détient plus ce téléchargement.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Ce torrent est bloqué : le téléchargement n'a pas progressé pendant la durée configurée.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Ce torrent a cessé de télécharger et ne s'est jamais terminé. Il reste dans le client de téléchargement avec ses données partielles, car son profil de partage ne retire jamais ou le client le signale comme privé. Retirez-le vous-même si vous n'en voulez plus.",
   "error.reason.TORBOX_STALLED": "Ce téléchargement est bloqué sur TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Les noms de fichiers de ce téléchargement TorBox ne peuvent pas être enregistrés sur ce système.",
@@ -4507,6 +4513,8 @@ const fr: LocaleDictionary = {
     "L'intervalle d'interrogation de l'acquisition doit être d'au moins 1 seconde.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Les seuils d'acquisition ne peuvent pas être négatifs.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Le délai pour les torrents bloqués doit être compris entre 1 et 720 heures.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "L'intervalle de parcours de l'acquisition doit être d'au moins 1 seconde.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4775,6 +4783,7 @@ const fr: LocaleDictionary = {
   "label.createEnabled": "Créer activée",
   "label.createDisabled": "Créer désactivée",
   "unit.seconds": "secondes",
+  "unit.hours": "heures",
   "unit.days": "jours",
   "label.enable": "Activer",
   "label.disable": "Désactiver",
@@ -5835,6 +5844,12 @@ const fr: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Éléments examinés par recherche",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Nombre maximal d'éléments recherchés qu'examine une recherche dans la bibliothèque. Les limites de débit des indexeurs décident du nombre de recherches réellement envoyées.",
+  "settings.stalledTorrentRecovery": "Récupération des torrents bloqués",
+  "settings.stalledTorrentRecoveryHelp":
+    "Lorsqu'un torrent récupéré par Scryer ne télécharge rien pendant la durée ci-dessous, Scryer le marque comme échoué, bloque cette release et en cherche une autre. Si le réglage « Supprimer les échoués » du client de téléchargement est activé, le torrent et ses données partielles sont supprimés, sauf si son profil de partage ne retire jamais ou si le client signale le torrent comme privé.",
+  "settings.stalledTorrentTimeout": "Marquer un torrent comme échoué après",
+  "settings.stalledTorrentTimeoutHelp":
+    "Durée sans aucune progression du téléchargement, de 1 à 720 heures.",
   "settings.acquisitionReconvergeDays": "Rechercher de nouveau après",
   "settings.acquisitionReconvergeDaysHelp":
     "Une fois qu'un élément a été recherché sur chaque indexeur, les flux RSS guettent les nouvelles releases. Indiquez un nombre de jours pour le rechercher quand même de nouveau, au cas où un flux manquerait quelque chose. 0 désactive cette option.",
@@ -10482,6 +10497,20 @@ const fr: LocaleDictionary = {
     "Choisissez un style et des couleurs pour votre compte. Vous pourrez les modifier à tout moment dans votre profil.",
   "setup.stepVisibility": "Ce que vous voyez",
   "setup.visibilityTitle": "Choisissez ce que vous voyez",
+  "setup.visibilityNote":
+    "Tout ce que vous désactivez ici peut être réactivé plus tard dans les Paramètres.",
+  "setup.visibilitySubtitles":
+    "Trouve et télécharge les sous-titres dans les langues que vous choisissez.",
+  "setup.visibilityOverlays":
+    "Ajoute des badges, comme la résolution et l'audio, aux affiches de votre serveur multimédia.",
+  "setup.visibilityTranscoding":
+    "Convertit les fichiers dans des formats et tailles que vos appareils peuvent lire.",
+  "setup.visibilityPostProcessing":
+    "Exécute vos propres scripts après l'import d'un téléchargement.",
+  "setup.visibilityLists":
+    "Suit des listes et classements publics et ajoute leurs titres automatiquement.",
+  "setup.visibilityProxies":
+    "Fait passer le trafic des indexeurs et des téléchargements par les proxys que vous configurez.",
   "setup.stepPrivacy": "Confidentialité",
   "setup.privacyTitle": "Votre vie privée",
   "setup.privacyDescription":

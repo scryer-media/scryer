@@ -18,6 +18,7 @@ import {
   recoverFromViteImportError,
 } from "@/lib/utils/vite-import-recovery";
 import { buildAppUrl } from "@/lib/runtime-config";
+import { installShiftClickRange } from "@/lib/utils/shift-click-range";
 
 import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
@@ -80,6 +81,7 @@ async function bootstrap() {
   );
 
   registerServiceWorker();
+  installShiftClickRange();
 }
 
 void bootstrap();

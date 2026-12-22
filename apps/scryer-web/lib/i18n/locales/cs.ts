@@ -1558,6 +1558,8 @@ const cs: LocaleDictionary = {
     "Cesta k souboru leží mimo všechny nakonfigurované kořenové složky knihoven. Opravte kořenové složky nebo složku titulu a vytvořte náhled znovu.",
   "queue.attention.downloadPasswordRetry":
     "Čeká se na vyřešení opakovaného pokusu s heslem stahování. Pokud klient tuto úlohu už nemá, odeberte toto stahování.",
+  "queue.attention.importWaitsForOther":
+    "Jiný import téže úlohy klienta ještě neskončil. Tento import se pak spustí sám.",
   "titleDelete.refusal.recycle":
     "Titul byl smazán, ale některé záznamy v koši se nepodařilo vyprázdnit.",
   "titleDelete.refusal.retry":
@@ -1631,6 +1633,10 @@ const cs: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox hlásí, že toto stahování selhalo.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox už toto stahování nemá.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Tento torrent uvázl: po nastavenou dobu se nic nestáhlo.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Tento torrent se přestal stahovat a nikdy se nedokončil. Zůstává v klientovi pro stahování i s částečně staženými daty, protože jeho profil seedování nikdy neodebírá nebo ho klient hlásí jako soukromý. Pokud ho už nechcete, odeberte ho tam sami.",
   "error.reason.TORBOX_STALLED": "Toto stahování na TorBoxu uvázlo.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Názvy souborů tohoto stahování TorBox nelze v tomto systému uložit.",
@@ -1911,6 +1917,7 @@ const cs: LocaleDictionary = {
   "label.createEnabled": "Vytvořit zapnuté",
   "label.createDisabled": "Vytvořit vypnuté",
   "unit.seconds": "sekund",
+  "unit.hours": "hodin",
   "unit.days": "dní",
   "label.enable": "Zapnout",
   "label.disable": "Vypnout",
@@ -2844,6 +2851,12 @@ const cs: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Položek na jedno hledání",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Nejvyšší počet hledaných položek, které jedno hledání v knihovně projde. Kolik hledání se skutečně odešle, určují limity indexerů.",
+  "settings.stalledTorrentRecovery": "Obnova uvázlých torrentů",
+  "settings.stalledTorrentRecoveryHelp":
+    "Když torrent, který Scryer získal, po níže nastavenou dobu nic nestáhne, Scryer jej označí za neúspěšný, přidá vydání na seznam blokovaných a hledá jiné. Když je v klientovi pro stahování zapnuté nastavení „Odebrat neúspěšné“, torrent se odebere i s částečně staženými daty, pokud jeho profil seedování odebírání nezakazuje nebo klient nehlásí torrent jako soukromý.",
+  "settings.stalledTorrentTimeout": "Označit torrent za neúspěšný po",
+  "settings.stalledTorrentTimeoutHelp":
+    "Doba bez jakéhokoli postupu stahování, od 1 do 720 hodin.",
   "settings.acquisitionReconvergeDays": "Hledat znovu po",
   "settings.acquisitionReconvergeDaysHelp":
     "Jakmile byla položka hledána u všech indexerů, hlídají nová vydání RSS kanály. Nastavte počet dní, po kterém se má přesto hledat znovu, pro případ, že kanál něco vynechá. 0 tuto funkci vypne.",
@@ -7407,6 +7420,20 @@ const cs: LocaleDictionary = {
     "Vyberte styl a barvy pro svůj účet. Kdykoli je můžete změnit ve svém profilu.",
   "setup.stepVisibility": "Co uvidíte",
   "setup.visibilityTitle": "Vyberte, co uvidíte",
+  "setup.visibilityNote":
+    "Vše, co zde vypnete, lze později zapnout v Nastavení.",
+  "setup.visibilitySubtitles":
+    "Vyhledává a stahuje titulky v jazycích, které si zvolíte.",
+  "setup.visibilityOverlays":
+    "Přidává na plakáty ve vašem mediálním serveru odznaky, například rozlišení a zvuk.",
+  "setup.visibilityTranscoding":
+    "Převádí soubory do formátů a velikostí, které vaše zařízení přehrají.",
+  "setup.visibilityPostProcessing":
+    "Po importu staženého souboru spouští vaše vlastní skripty.",
+  "setup.visibilityLists":
+    "Sleduje veřejné seznamy a žebříčky a automaticky přidává jejich tituly.",
+  "setup.visibilityProxies":
+    "Posílá provoz indexerů a stahování přes proxy, které nastavíte.",
   "setup.stepPrivacy": "Soukromí",
   "setup.privacyTitle": "Vaše soukromí",
   "setup.privacyDescription":
@@ -13756,6 +13783,8 @@ const cs: LocaleDictionary = {
     "Interval dotazování získávání musí být alespoň 1 sekunda.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Prahy získávání nesmí být záporné.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Časový limit pro uvázlé torrenty musí být od 1 do 720 hodin.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Interval procházení získávání musí být alespoň 1 sekunda.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":

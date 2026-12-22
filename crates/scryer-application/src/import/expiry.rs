@@ -174,6 +174,60 @@ fn expired_result(
     result
 }
 
+/// The stored result of a pending import that ends because Scryer no longer
+/// tracks its download.
+fn untracked_import_result_json(
+    record: &ImportRecord,
+    now: DateTime<Utc>,
+) -> Result<String, serde_json::Error> {
+    serde_json::to_string(&expired_result(
+        record,
+        ImportExpiryReason::DownloadNoLongerTracked,
+        now,
+    ))
+}
+
+/// How an import ends when its download is over and another grab of the same
+/// client job takes its place.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EndedImport {
+    /// The result to store with it.
+    pub result_json: String,
+    /// The last attempt left open whether the download's file is the library
+    /// file, so the client must keep the job's data.
+    pub library_may_hold_payload: bool,
+}
+
+/// An attempt that placed its files and could not remove their sources, or
+/// that waits for the operator, keeps its result as it is: that, and not the
+/// end of its download, is what became of the import.
+pub fn ended_import(
+    record: &ImportRecord,
+    now: DateTime<Utc>,
+) -> Result<EndedImport, serde_json::Error> {
+    if let Some(stored) = record.result_json.as_deref() {
+        match serde_json::from_str::<StoredHolds>(stored) {
+            Ok(holds) if holds.needs_reconciliation || holds.source_cleanup_failed => {
+                return Ok(EndedImport {
+                    result_json: stored.to_string(),
+                    library_may_hold_payload: true,
+                });
+            }
+            Ok(_) => {}
+            Err(_) => {
+                return Ok(EndedImport {
+                    result_json: untracked_import_result_json(record, now)?,
+                    library_may_hold_payload: true,
+                });
+            }
+        }
+    }
+    Ok(EndedImport {
+        result_json: untracked_import_result_json(record, now)?,
+        library_may_hold_payload: false,
+    })
+}
+
 impl AppUseCase {
     /// Mark failed every automatic import that is past `retention_days` and
     /// whose download is proven to be no longer tracked. Returns how many.
@@ -216,9 +270,7 @@ impl AppUseCase {
                 if is_tracked(record) || import_is_held(record) {
                     continue;
                 }
-                let result =
-                    expired_result(record, ImportExpiryReason::DownloadNoLongerTracked, now);
-                match serde_json::to_string(&result) {
+                match untracked_import_result_json(record, now) {
                     Ok(result_json) => expired.push(ExpiredImport {
                         import_id: record.id.clone(),
                         result_json,

@@ -33,6 +33,12 @@ pub enum TrackedStatusMessageKind {
     IdOnlyConfirmation,
     IdOnlyConflict,
     WarningTimeout,
+    /// The torrent made no download progress for the configured time. Failure
+    /// handling reads this kind to name the failure.
+    DownloadStalled,
+    /// The stalled torrent never finished, and its entry stays in the client
+    /// for good.
+    StalledEntryKept,
     PasswordRetryReconciliation,
     TitleUnmatched,
     PathWaiting,
@@ -232,6 +238,16 @@ pub struct NoVideoImportRetryState {
 pub struct ImportExecutionRetryState {
     pub attempts: u32,
     pub next_retry_at: DateTime<Utc>,
+    pub cause: RetryCause,
+}
+
+/// Why a download waits for its next automatic attempt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RetryCause {
+    /// The last attempt failed, or could not find what it needs.
+    Failure,
+    /// Another import holds the client job; nothing of this one was tried.
+    RunningImport,
 }
 
 /// Consecutive passes that import nothing new, each ending in an outcome a
@@ -258,6 +274,44 @@ pub struct NoVideoImportSourceSignature {
     pub latest_mtime: Option<DateTime<Utc>>,
 }
 
+/// What the queue says about a download the stall clock failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StalledAttention {
+    /// It made no download progress for the configured time.
+    Failed(String),
+    /// It never finished, and its entry stays in the client for good.
+    EntryKept(String),
+}
+
+impl StalledAttention {
+    /// The latest word on the download: that its entry stays comes after the
+    /// failure itself.
+    fn of(messages: &[TrackedStatusMessage]) -> Option<Self> {
+        let text = |kind| {
+            messages
+                .iter()
+                .find(|message| message.kind == kind)
+                .map(|message| message.text.clone())
+        };
+        text(TrackedStatusMessageKind::StalledEntryKept)
+            .map(Self::EntryKept)
+            .or_else(|| text(TrackedStatusMessageKind::DownloadStalled).map(Self::Failed))
+    }
+
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Failed(_) => crate::error_reasons::download_failure::STALLED,
+            Self::EntryKept(_) => crate::error_reasons::download_failure::STALLED_ENTRY_KEPT,
+        }
+    }
+
+    pub fn text(&self) -> &str {
+        match self {
+            Self::Failed(text) | Self::EntryKept(text) => text,
+        }
+    }
+}
+
 /// `Eq` is not derivable: the client item carries an observed seed ratio
 /// (`f64`).
 #[derive(Clone, Debug, PartialEq)]
@@ -271,11 +325,15 @@ pub struct TrackedDownloadQueueMetadata {
     pub state: TrackedDownloadState,
     pub status: TrackedDownloadStatus,
     pub status_messages: Vec<String>,
+    /// What became of a download the stall clock failed.
+    pub stalled: Option<StalledAttention>,
     pub match_type: TitleMatchType,
     pub import_hold: Option<ImportHold>,
     /// When the next automatic import attempt is due, while one waits out its
     /// backoff.
     pub import_retry_at: Option<DateTime<Utc>>,
+    /// The import waits for another import of its client job.
+    pub waits_for_running_import: bool,
 }
 
 impl From<&TrackedDownload> for TrackedDownloadQueueMetadata {
@@ -294,9 +352,12 @@ impl From<&TrackedDownload> for TrackedDownloadQueueMetadata {
                 .iter()
                 .map(|message| message.text.clone())
                 .collect(),
+            stalled: StalledAttention::of(&value.status_messages),
             match_type: value.match_type,
             import_hold: value.import_hold,
             import_retry_at: value.import_retry_at(),
+            waits_for_running_import: value.state == TrackedDownloadState::ImportPending
+                && value.waits_for_running_import(),
         }
     }
 }
@@ -418,6 +479,7 @@ impl TrackedDownload {
         self.import_execution_retry = Some(ImportExecutionRetryState {
             attempts,
             next_retry_at,
+            cause: RetryCause::Failure,
         });
         self.state = TrackedDownloadState::ImportPending;
         self.waiting_for_completed_history = false;
@@ -426,6 +488,35 @@ impl TrackedDownload {
             message(attempts, next_retry_at),
         )];
         attempts
+    }
+
+    /// Puts the import off until the one holding its client job is done. No
+    /// attempt is counted: the wait is always the shortest retry delay.
+    pub(crate) fn wait_for_running_import(&mut self, now: DateTime<Utc>) {
+        let attempts = self
+            .import_execution_retry
+            .as_ref()
+            .map_or(0, |retry| retry.attempts);
+        let next_retry_at = now + import_execution_retry_delay(0);
+        self.import_execution_retry = Some(ImportExecutionRetryState {
+            attempts,
+            next_retry_at,
+            cause: RetryCause::RunningImport,
+        });
+        self.state = TrackedDownloadState::ImportPending;
+        self.waiting_for_completed_history = false;
+        self.status = TrackedDownloadStatus::Warning;
+        self.status_messages = vec![TrackedStatusMessage::from(format!(
+            "Another import of this client job is not finished. Checking again at {}.",
+            next_retry_at.to_rfc3339()
+        ))];
+    }
+
+    /// Whether the last attempt found another import holding the client job.
+    pub(crate) fn waits_for_running_import(&self) -> bool {
+        self.import_execution_retry
+            .as_ref()
+            .is_some_and(|retry| retry.cause == RetryCause::RunningImport)
     }
 
     pub(crate) fn clear_import_execution_retry(&mut self) {
@@ -503,6 +594,9 @@ pub(crate) const MANUAL_FAILURE_CLEANUP_REASON: &str = "manual_blocklist_remove_
 pub(crate) const MANUAL_FAILURE_NO_REACQUIRE_REASON: &str =
     "manual_blocklist_remove_data_no_reacquire";
 pub(crate) const WARNING_TIMEOUT_TRACKED_STATE_REASON: &str = "warning_timeout";
+/// A torrent that made no download progress for the configured time. Cleanup
+/// tells one that never finished from one that has all of its data.
+pub(crate) const DOWNLOAD_STALLED_TRACKED_STATE_REASON: &str = "download_stalled";
 pub(crate) const WARNING_TIMEOUT_STATUS_MESSAGE_PREFIX: &str =
     "download client warning persisted for 24h:";
 
@@ -604,6 +698,9 @@ pub struct TrackedDownloadService {
     cache: HashMap<DownloadId, TrackedDownload>,
     last_seen_at: HashMap<DownloadId, DateTime<Utc>>,
     warning_since: HashMap<DownloadId, DateTime<Utc>>,
+    /// How long each downloading torrent has gone without progress. An entry
+    /// outlives its row by at most one pass, which clears its stored record.
+    pub(crate) stall_clocks: HashMap<DownloadId, crate::integration::stall_clock::StallClock>,
     /// The catalog generation each download's title was last resolved against.
     /// A newer generation is what the dirty-matcher flag used to say: the
     /// catalog has changed, so an unmatched or parse-matched download is worth
@@ -1874,6 +1971,16 @@ impl TrackedDownloadService {
             && let Some(failure) = password_failure
         {
             (Some(failure.code()), Some(failure.message()))
+        } else if state == TrackedDownloadState::Failed
+            && let Some(stalled) = td
+                .status_messages
+                .iter()
+                .find(|message| message.kind == TrackedStatusMessageKind::DownloadStalled)
+        {
+            (
+                Some(DOWNLOAD_STALLED_TRACKED_STATE_REASON),
+                Some(stalled.text.as_str()),
+            )
         } else if state == TrackedDownloadState::Failed && td.burned_by_import_gate {
             let warning_timeout = td
                 .status_messages
@@ -2140,7 +2247,9 @@ impl TrackedDownloadService {
                         | WARNING_TIMEOUT_TRACKED_STATE_REASON
                 )
             });
-            if state == TrackedDownloadState::Failed && td.burned_by_import_gate {
+            let stalled =
+                terminal_failure_reason.as_deref() == Some(DOWNLOAD_STALLED_TRACKED_STATE_REASON);
+            if state == TrackedDownloadState::Failed && (td.burned_by_import_gate || stalled) {
                 let detail = app
                     .services
                     .workflow
@@ -2154,7 +2263,9 @@ impl TrackedDownloadService {
                     .ok()
                     .flatten();
                 td.status = TrackedDownloadStatus::Error;
-                let kind = if terminal_failure_reason.as_deref()
+                let kind = if stalled {
+                    TrackedStatusMessageKind::DownloadStalled
+                } else if terminal_failure_reason.as_deref()
                     == Some(WARNING_TIMEOUT_TRACKED_STATE_REASON)
                 {
                     TrackedStatusMessageKind::WarningTimeout
@@ -5063,6 +5174,7 @@ mod tests {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,
@@ -5261,6 +5373,7 @@ mod tests {
         let execution_retry = ImportExecutionRetryState {
             attempts: 3,
             next_retry_at: Utc::now() + Duration::minutes(5),
+            cause: RetryCause::Failure,
         };
         finished.import_execution_retry = Some(execution_retry.clone());
 
@@ -5295,6 +5408,7 @@ mod tests {
         tracked.import_execution_retry = Some(ImportExecutionRetryState {
             attempts: 2,
             next_retry_at: Utc::now() + Duration::minutes(2),
+            cause: RetryCause::Failure,
         });
         tracked.skip_reacquire_on_failure = true;
 
@@ -5364,6 +5478,28 @@ mod tests {
         tracked.no_video_import_retry = Some(no_video_retry_state(1, now + Duration::seconds(30)));
         assert!(tracked.import_retry_deferred(now));
         assert!(!tracked.import_retry_deferred(now + Duration::seconds(30)));
+    }
+
+    #[test]
+    fn the_queue_snapshot_says_when_an_import_waits_for_another_one() {
+        let mut tracked = build_tracked_download("dl-waits");
+        let now = Utc::now();
+        let waits = |tracked: &TrackedDownload| {
+            TrackedDownloadQueueMetadata::from(tracked).waits_for_running_import
+        };
+        assert!(!waits(&tracked));
+
+        tracked.wait_for_running_import(now);
+        assert!(waits(&tracked));
+
+        // The next attempt runs, and still knows what the last one found.
+        tracked.state = TrackedDownloadState::Importing;
+        assert!(!waits(&tracked));
+        assert!(tracked.waits_for_running_import());
+
+        tracked.schedule_import_execution_retry(now, |_, _| String::new());
+        assert!(!waits(&tracked));
+        assert!(!tracked.waits_for_running_import());
     }
 
     #[test]
@@ -8316,6 +8452,7 @@ mod tests {
             tracked.import_execution_retry = Some(ImportExecutionRetryState {
                 attempts: 1,
                 next_retry_at: Utc::now() + chrono::Duration::minutes(5),
+                cause: RetryCause::Failure,
             });
             tracked_ids.push(tracked.id.clone());
             tracker.cache.insert(tracked.download_id, tracked);
