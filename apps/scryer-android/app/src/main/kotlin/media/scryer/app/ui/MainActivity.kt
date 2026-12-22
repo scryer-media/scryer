@@ -1,16 +1,21 @@
 package media.scryer.app.ui
 
 import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import media.scryer.app.R
 import media.scryer.app.ScryerApplication
+import media.scryer.app.core.WeaverLink
 import media.scryer.app.server.ScryerService
 import media.scryer.app.server.ServerModel
 import media.scryer.app.server.ServerState
@@ -36,6 +41,15 @@ class MainActivity : ComponentActivity() {
 
     /** Set when the device turned out to have no screen that grants the access. */
     private var noStorageSetting = false
+
+    /** A link with Weaver the page asked for, until the Weaver app has answered. */
+    private var weaverLink: PendingWeaverLink? = null
+    private val weaverOrigin = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        weaverSaidWhereItRuns(WeaverLink.Answer.of(result.resultCode), result.data?.getStringExtra(WeaverLink.EXTRA_ORIGIN))
+    }
+    private val weaverConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        weaverAnswered(WeaverLink.Answer.of(result.resultCode), result.data?.getStringExtra(WeaverLink.EXTRA_REDIRECT_URL))
+    }
 
     private val listener = ServerModel.Listener(::render)
     private val leaveStorage = object : OnBackPressedCallback(false) {
@@ -177,7 +191,7 @@ class MainActivity : ComponentActivity() {
         if (!state.ready) return
         openedOnce = true
         reopenWhenReady = false
-        val screen = WebScreen(this, origin, app.model.deviceSecret, app.isTv, onLost = ::closeWeb)
+        val screen = WebScreen(this, origin, app.model.deviceSecret, app.isTv, onLost = ::closeWeb, onWeaverLink = ::linkWeaver)
         web = screen
         leaveWeb.isEnabled = true
         root.removeAllViews()
@@ -185,9 +199,68 @@ class MainActivity : ComponentActivity() {
         screen.view.requestFocus()
     }
 
+    /**
+     * The page is on its way to an authorize address. Weaver is first asked
+     * where its server runs: only a request for that server is handed to it.
+     */
+    private fun linkWeaver(target: String, query: String) {
+        val origin = app.model.state.origin ?: return
+        weaverLink = PendingWeaverLink(origin, target, query)
+        try {
+            weaverOrigin.launch(Intent(WeaverLink.ACTION).setPackage(WeaverLink.PACKAGE))
+        } catch (_: ActivityNotFoundException) {
+            // No Weaver app here: the address is for a Weaver somewhere else.
+            weaverLink = null
+            web?.openElsewhere(target)
+        }
+    }
+
+    private fun weaverSaidWhereItRuns(answer: WeaverLink.Answer, origin: String?) {
+        val link = weaverLink ?: return
+        if (answer == WeaverLink.Answer.OK && origin != null && WeaverLink.isAt(origin, link.target)) {
+            try {
+                weaverConsent.launch(
+                    Intent(WeaverLink.ACTION).setPackage(WeaverLink.PACKAGE).putExtra(WeaverLink.EXTRA_AUTHORIZE_QUERY, link.query),
+                )
+                return
+            } catch (_: ActivityNotFoundException) {
+                // Weaver went away between the two questions.
+            }
+        }
+        weaverLink = null
+        when (answer) {
+            // Weaver runs, at another address than the page asked for.
+            WeaverLink.Answer.OK -> web?.openElsewhere(link.target)
+            else -> explain(answer)
+        }
+    }
+
+    private fun weaverAnswered(answer: WeaverLink.Answer, redirectUrl: String?) {
+        val link = weaverLink ?: return
+        weaverLink = null
+        if (answer != WeaverLink.Answer.OK) {
+            explain(answer)
+            return
+        }
+        if (redirectUrl == null || !WeaverLink.isAnswerTo(link.origin, link.query, redirectUrl)) return
+        if (app.model.state.origin == link.origin) web?.show(redirectUrl)
+    }
+
+    private fun explain(answer: WeaverLink.Answer) {
+        val text = when (answer) {
+            WeaverLink.Answer.NOT_RECOGNISED -> R.string.weaver_link_not_recognised
+            WeaverLink.Answer.NOT_STARTED -> R.string.weaver_link_not_started
+            WeaverLink.Answer.OK, WeaverLink.Answer.BACKED_OUT -> return
+        }
+        Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+    }
+
+    private class PendingWeaverLink(val origin: String, val target: String, val query: String)
+
     private fun closeWeb() {
         val screen = web ?: return
         web = null
+        weaverLink = null
         leaveWeb.isEnabled = false
         root.removeAllViews()
         screen.destroy()

@@ -31,6 +31,8 @@
     <string name="action_stop_server">Oprește serverul</string>
     <string name="heading_recent_log">Ultimele rânduri de la server</string>
     <string name="link_no_app">Nicio aplicație de pe acest dispozitiv nu deschide acel link.</string>
+    <string name="weaver_link_not_recognised">Weaver nu acceptă cereri de la această copie Scryer.</string>
+    <string name="weaver_link_not_started">Pornește mai întâi Weaver, apoi încearcă din nou.</string>
     <string name="qr_caption">Scanează pentru a deschide Scryer pe alt dispozitiv</string>
 
     <string name="storage_title">Permiteți ca Scryer să vă gestioneze fișierele</string>

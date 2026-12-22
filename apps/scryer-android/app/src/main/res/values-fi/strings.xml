@@ -31,6 +31,8 @@
     <string name="action_stop_server">Pysäytä palvelin</string>
     <string name="heading_recent_log">Palvelimen viimeiset rivit</string>
     <string name="link_no_app">Mikään tämän laitteen sovellus ei avaa tätä linkkiä.</string>
+    <string name="weaver_link_not_recognised">Weaver ei hyväksy pyyntöjä tältä Scryerin kopiolta.</string>
+    <string name="weaver_link_not_started">Käynnistä ensin Weaver ja yritä sitten uudelleen.</string>
     <string name="qr_caption">Skannaa avataksesi Scryerin toisella laitteella</string>
 
     <string name="storage_title">Anna Scryerin hallita tiedostojasi</string>

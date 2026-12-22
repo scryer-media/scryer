@@ -31,6 +31,8 @@
     <string name="action_stop_server">Parar servidor</string>
     <string name="heading_recent_log">Últimas linhas do servidor</string>
     <string name="link_no_app">Nenhum app neste dispositivo abre esse link.</string>
+    <string name="weaver_link_not_recognised">O Weaver não aceita solicitações desta cópia do Scryer.</string>
+    <string name="weaver_link_not_started">Inicie o Weaver primeiro e tente novamente.</string>
     <string name="qr_caption">Escaneie para abrir o Scryer em outro dispositivo</string>
 
     <string name="storage_title">Permita que o Scryer gerencie seus arquivos</string>

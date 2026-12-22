@@ -31,6 +31,8 @@
     <string name="action_stop_server">Kiszolgáló leállítása</string>
     <string name="heading_recent_log">A kiszolgáló utolsó sorai</string>
     <string name="link_no_app">Ezen az eszközön egyetlen alkalmazás sem nyitja meg ezt a hivatkozást.</string>
+    <string name="weaver_link_not_recognised">A Weaver nem fogad kéréseket a Scryer ezen példányától.</string>
+    <string name="weaver_link_not_started">Előbb indítsa el a Weavert, majd próbálja újra.</string>
     <string name="qr_caption">Olvasd be a Scryer megnyitásához egy másik eszközön</string>
 
     <string name="storage_title">Engedélyezze, hogy a Scryer kezelje a fájljait</string>

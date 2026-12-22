@@ -31,6 +31,8 @@
     <string name="action_stop_server">停止伺服器</string>
     <string name="heading_recent_log">伺服器的最後幾行輸出</string>
     <string name="link_no_app">此裝置上沒有可開啟該連結的應用程式。</string>
+    <string name="weaver_link_not_recognised">Weaver 不接受來自此 Scryer 的要求。</string>
+    <string name="weaver_link_not_started">請先啟動 Weaver，然後再試一次。</string>
     <string name="qr_caption">掃描以在其他裝置上開啟 Scryer</string>
 
     <string name="storage_title">允許 Scryer 管理你的檔案</string>

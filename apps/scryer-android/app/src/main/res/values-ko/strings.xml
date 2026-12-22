@@ -31,6 +31,8 @@
     <string name="action_stop_server">서버 중지</string>
     <string name="heading_recent_log">서버의 마지막 출력</string>
     <string name="link_no_app">이 기기에는 해당 링크를 여는 앱이 없습니다.</string>
+    <string name="weaver_link_not_recognised">Weaver가 이 Scryer의 요청을 받지 않습니다.</string>
+    <string name="weaver_link_not_started">먼저 Weaver를 시작한 다음 다시 시도하세요.</string>
     <string name="qr_caption">스캔하여 다른 기기에서 Scryer 열기</string>
 
     <string name="storage_title">Scryer가 파일을 관리하도록 허용</string>

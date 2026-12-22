@@ -31,6 +31,8 @@
     <string name="action_stop_server">Заустави сервер</string>
     <string name="heading_recent_log">Последњи редови са сервера</string>
     <string name="link_no_app">Ниједна апликација на овом уређају не отвара ту везу.</string>
+    <string name="weaver_link_not_recognised">Weaver не прихвата захтеве од ове копије апликације Scryer.</string>
+    <string name="weaver_link_not_started">Прво покрените Weaver, па покушајте поново.</string>
     <string name="qr_caption">Скенирајте да бисте отворили Scryer на другом уређају</string>
 
     <string name="storage_title">Дозволите да Scryer управља датотекама</string>

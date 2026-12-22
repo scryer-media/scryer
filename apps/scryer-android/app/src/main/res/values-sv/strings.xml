@@ -31,6 +31,8 @@
     <string name="action_stop_server">Stoppa servern</string>
     <string name="heading_recent_log">Senaste raderna från servern</string>
     <string name="link_no_app">Ingen app på den här enheten öppnar den länken.</string>
+    <string name="weaver_link_not_recognised">Weaver tar inte emot förfrågningar från den här kopian av Scryer.</string>
+    <string name="weaver_link_not_started">Starta Weaver först och försök sedan igen.</string>
     <string name="qr_caption">Skanna för att öppna Scryer på en annan enhet</string>
 
     <string name="storage_title">Låt Scryer hantera dina filer</string>

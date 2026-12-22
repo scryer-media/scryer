@@ -12,11 +12,13 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import androidx.core.net.toUri
 import media.scryer.app.BuildConfig
 import media.scryer.app.R
 import media.scryer.app.core.DeviceSecret
 import media.scryer.app.core.LinkTarget
 import media.scryer.app.core.Origins
+import media.scryer.app.core.WeaverLink
 
 /**
  * Scryer's own interface, served by the server on this device. The page
@@ -31,6 +33,8 @@ class WebScreen(
     isTv: Boolean,
     /** The page could not be shown: its process ended, or the server stopped answering. */
     private val onLost: () -> Unit,
+    /** The page asked to link with Weaver: the address it was going to, and the request in it. */
+    private val onWeaverLink: (target: String, query: String) -> Unit,
 ) {
     val view: WebView = WebView(context)
     private var lost = false
@@ -87,7 +91,8 @@ class WebScreen(
             return when (Origins.classify(origin, target.toString())) {
                 LinkTarget.SERVER -> false
                 LinkTarget.OTHER_APP -> {
-                    open(view.context, target)
+                    val query = WeaverLink.authorizeQuery(origin, target.toString())
+                    if (query != null) onWeaverLink(target.toString(), query) else open(view.context, target)
                     true
                 }
                 LinkTarget.REFUSED -> true
@@ -103,6 +108,14 @@ class WebScreen(
             return true
         }
     }
+
+    /** Shows a page of this app's server. */
+    fun show(url: String) {
+        if (Origins.classify(origin, url) == LinkTarget.SERVER) view.loadUrl(url)
+    }
+
+    /** Hands an address to whichever app on the device opens it. */
+    fun openElsewhere(target: String) = open(view.context, target.toUri())
 
     private fun open(context: Context, target: Uri) {
         val intent = Intent(Intent.ACTION_VIEW, target).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

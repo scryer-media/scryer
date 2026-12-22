@@ -31,6 +31,8 @@
     <string name="action_stop_server">サーバーを停止</string>
     <string name="heading_recent_log">サーバーの最後の出力</string>
     <string name="link_no_app">このデバイスにはそのリンクを開けるアプリがありません。</string>
+    <string name="weaver_link_not_recognised">Weaver はこの Scryer からのリクエストを受け付けません。</string>
+    <string name="weaver_link_not_started">先に Weaver を起動してから、もう一度お試しください。</string>
     <string name="qr_caption">スキャンして別のデバイスで Scryer を開く</string>
 
     <string name="storage_title">Scryer にファイルの管理を許可</string>

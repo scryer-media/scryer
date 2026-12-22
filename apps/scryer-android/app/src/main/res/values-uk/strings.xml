@@ -31,6 +31,8 @@
     <string name="action_stop_server">Зупинити сервер</string>
     <string name="heading_recent_log">Останні рядки сервера</string>
     <string name="link_no_app">На цьому пристрої немає застосунку, який відкриває це посилання.</string>
+    <string name="weaver_link_not_recognised">Weaver не приймає запити від цієї копії Scryer.</string>
+    <string name="weaver_link_not_started">Спершу запустіть Weaver, а потім спробуйте ще раз.</string>
     <string name="qr_caption">Відскануйте, щоб відкрити Scryer на іншому пристрої</string>
 
     <string name="storage_title">Дозвольте Scryer керувати файлами</string>

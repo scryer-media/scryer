@@ -42,6 +42,10 @@
 
     <string name="link_no_app">No app on this device opens that link.</string>
 
+    <string name="weaver_link_not_recognised">Weaver does not accept requests from this copy of Scryer.</string>
+
+    <string name="weaver_link_not_started">Start Weaver first, then try again.</string>
+
     <string name="storage_title">Let Scryer manage your files</string>
     <string name="storage_body">To keep a library on this device or on a drive plugged into it, Scryer needs access to all files. A library on a network share does not need it.</string>
     <string name="storage_without">Without it, Scryer can only use its own folder, and Android deletes that folder when Scryer is uninstalled.</string>
