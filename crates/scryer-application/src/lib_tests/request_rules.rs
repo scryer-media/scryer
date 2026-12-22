@@ -1063,12 +1063,8 @@ async fn an_enforced_approval_creates_the_title_with_the_policy_tags_and_a_dorma
     let titles = harness.titles.store.lock().await;
     assert_eq!(titles.len(), 1, "the enforced approval created the title");
     let title = &titles[0];
-    assert!(
-        title.tags.iter().any(|tag| tag == "auto-approved"),
-        "policy tags land on the title as plain labels: {:?}",
-        title.tags
-    );
-    assert!(title.tags.iter().any(|tag| tag.starts_with("scryer:")));
+    assert_eq!(title.tags, vec!["auto-approved"]);
+    assert_eq!(title.options.quality_profile_id.as_deref(), Some("1080p"));
     let title_id = title.id.clone();
     drop(titles);
 
