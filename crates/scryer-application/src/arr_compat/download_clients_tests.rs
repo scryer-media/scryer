@@ -29,6 +29,7 @@ fn a_client_reports_its_address_and_no_secret() {
             r#"{"host":" infinidysk ","port":"8080","use_ssl":true,"url_base":"/dysk","api_key":"secret-key","password":"secret-pass"}"#,
         ),
         ArrQueueProtocol::Usenet,
+        3,
         default_download_client_routing_entry(),
         "series",
     );
@@ -51,6 +52,7 @@ fn the_category_is_the_routing_entrys_else_the_default() {
         1,
         config("sabnzbd", "{}"),
         ArrQueueProtocol::Usenet,
+        3,
         routing,
         "series",
     );
@@ -60,6 +62,7 @@ fn the_category_is_the_routing_entrys_else_the_default() {
         1,
         config("sabnzbd", "{}"),
         ArrQueueProtocol::Usenet,
+        3,
         default_download_client_routing_entry(),
         "films-default",
     );
@@ -74,6 +77,7 @@ fn a_client_off_for_the_facet_is_reported_disabled() {
         1,
         config("nzbget", r#"{"host":"nzbget","port":6789}"#),
         ArrQueueProtocol::Usenet,
+        3,
         routing,
         "series",
     );
@@ -88,6 +92,7 @@ fn unreadable_settings_report_no_address() {
         1,
         config("weaver", "not json"),
         ArrQueueProtocol::Unknown,
+        3,
         default_download_client_routing_entry(),
         "series",
     );
@@ -107,6 +112,7 @@ fn a_client_saved_with_a_base_url_reports_its_parts() {
             r#"{"base_url":"https://downloads.invalid:8443/sab/?apikey=secret-key"}"#,
         ),
         ArrQueueProtocol::Usenet,
+        3,
         default_download_client_routing_entry(),
         "series",
     );
@@ -139,4 +145,19 @@ fn a_client_the_routing_does_not_name_is_off_only_in_library_scope() {
     }
     assert!(ArrClientRouting::parse(ArrRoutingScope::Library, "[]").is_none());
     assert!(ArrClientRouting::parse(ArrRoutingScope::Library, "not json").is_none());
+}
+
+#[test]
+fn a_client_reports_the_place_a_grab_gives_it() {
+    let raw = r#"{"client-late":{"enabled":true},"client-early":{"enabled":false}}"#;
+    for scope in [ArrRoutingScope::Library, ArrRoutingScope::Facet] {
+        let routing = ArrClientRouting::parse(scope, raw).unwrap();
+        assert_eq!(routing.priority("client-late", 9), 1, "{scope:?}");
+        assert_eq!(routing.priority("client-early", 1), 2, "{scope:?}");
+        assert_eq!(routing.priority("client-unnamed", 1), 3, "{scope:?}");
+
+        // Routing that names no client leaves each its own priority.
+        let empty = ArrClientRouting::parse(scope, "{}").unwrap();
+        assert_eq!(empty.priority("client-late", 9), 9, "{scope:?}");
+    }
 }

@@ -376,6 +376,40 @@ async fn arr_compat_download_clients_follow_the_routing_a_grab_uses() {
         // Library routing that cannot be read is passed over for the facet's.
         set("download_client.routing", &series.id, "[]".to_string()).await;
         assert_eq!(clients(library_uri()).await, from_facet);
+
+        // The routing's order is the order a grab tries clients in, whatever
+        // priority the clients themselves carry.
+        let order = async || {
+            let (status, body) = get(&router, &key, &facet_uri()).await;
+            assert_eq!(status, axum::http::StatusCode::OK, "{body}");
+            body.as_array()
+                .unwrap()
+                .iter()
+                .map(|client| {
+                    (
+                        client["name"].as_str().unwrap().to_string(),
+                        client["priority"].as_i64().unwrap(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        let place = |name: &str, priority: i64| (name.to_string(), priority);
+        let spare_first = format!(
+            r#"{{"{}":{{"enabled":true}},"{}":{{"enabled":true}}}}"#,
+            client_ids[1], client_ids[0]
+        );
+        set("download_client.routing", "series", spare_first).await;
+        assert_eq!(
+            order().await,
+            [place("Fixture Spare", 1), place("Fixture Dysk", 2)]
+        );
+
+        // Facet routing that cannot be read leaves each client its own.
+        set("download_client.routing", "series", "[]".to_string()).await;
+        assert_eq!(
+            order().await,
+            [place("Fixture Dysk", 1), place("Fixture Spare", 2)]
+        );
     })
     .await
     .expect("bounded download client routing");
