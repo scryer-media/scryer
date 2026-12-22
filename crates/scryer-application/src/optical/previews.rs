@@ -52,10 +52,10 @@ pub const MAX_IMPORT_PREVIEW_BYTES: u64 = 2 << 30;
 pub const MAX_OPEN_PREVIEWS_PER_IMPORT: usize = 4;
 /// The most previews Scryer has waiting or running at once.
 pub const MAX_OPEN_PREVIEWS: usize = 32;
-/// How long a preview may wait and run before it is ended.
 /// Most times one preview is refused by a worker busy with another job
 /// before it ends. Each waits for the worker to report that job gone.
 pub const MOST_PREVIEW_REFUSALS: u32 = 50;
+/// How long a preview may wait and run before it is ended.
 pub const PREVIEW_DEADLINE: Duration = Duration::from_secs(15 * 60);
 /// The finished previews, in `previews/`.
 pub const PREVIEW_INDEX_FILE: &str = "previews.json";
