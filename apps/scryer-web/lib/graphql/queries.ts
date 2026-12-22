@@ -4260,6 +4260,7 @@ export const authRuntimeStateQuery = `query AuthRuntimeState {
     effectiveFormLoginEnabled
     skipLoginForLocalIps
     deviceSession
+    pairsDevices
     passkeyEnabled
     defaultPersistSession
     envOverrideActive
@@ -7392,4 +7393,20 @@ export const oidcLinkedAccountCountQuery = `query OidcLinkedAccountCount {
 
 export const singleSignOnSignOutUrlQuery = `query SingleSignOnSignOutUrl {
   singleSignOnSignOutUrl
+}`;
+
+export const devicePairingModeQuery = `query DevicePairingMode {
+  authRuntimeState {
+    deviceSession
+    pairsDevices
+  }
+}`;
+
+export const pairedDevicesQuery = `query PairedDevices {
+  pairedDevices {
+    id
+    browser
+    platform
+    createdAt
+  }
 }`;

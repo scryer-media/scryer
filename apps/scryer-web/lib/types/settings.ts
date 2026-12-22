@@ -569,6 +569,8 @@ export type AuthRuntimeState = {
   skipLoginForLocalIps: boolean;
   /** This is the screen of the app that runs the instance; it never signs in. */
   deviceSession?: boolean;
+  /** An app runs this instance; other devices pair with a code instead of signing in. */
+  pairsDevices?: boolean;
   passkeyEnabled: boolean;
   defaultPersistSession: boolean;
   envOverrideActive: boolean;

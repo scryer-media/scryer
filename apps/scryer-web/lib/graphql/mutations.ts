@@ -4096,3 +4096,30 @@ export const startOidcClaimMutation = `mutation StartOidcClaim($token: String!) 
 export const startOidcStepUpMutation = `mutation StartOidcStepUp($returnTo: String) {
   startOidcStepUp(returnTo: $returnTo)
 }`;
+
+export const showDevicePairingMutation = `mutation ShowDevicePairing {
+  showDevicePairing {
+    state
+    code
+    expiresInSeconds
+    resumesInSeconds
+    addresses
+  }
+}`;
+
+export const closeDevicePairingMutation = `mutation CloseDevicePairing {
+  closeDevicePairing
+}`;
+
+export const pairDeviceMutation = `mutation PairDevice($input: PairDeviceInput!) {
+  pairDevice(input: $input) {
+${LOGIN_PAYLOAD_FIELDS}
+  }
+}`;
+
+export const removePairedDeviceMutation = `mutation RemovePairedDevice($id: ID!) {
+  removePairedDevice(id: $id) {
+    id
+    removed
+  }
+}`;
