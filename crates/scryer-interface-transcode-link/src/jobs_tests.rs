@@ -518,6 +518,33 @@ async fn an_empty_side_stream_finishes_as_an_empty_piece() {
 }
 
 #[tokio::test]
+async fn an_empty_side_stream_that_found_no_room_is_taken_when_its_finish_is_sent_again() {
+    let fixture = Fixture::new("side-no-room", 10);
+    fixture.grant();
+    fixture.jobs.leases().allow_run(WORKER, JOB, 2);
+    let upload = fixture.upload_lease(Target::Side { run: 2 });
+    let finish = || {
+        fixture.jobs.finish(
+            &fixture.sink,
+            WORKER,
+            &upload,
+            UploadFinish {
+                blake3: None,
+                size: 0,
+                crc: crc64(&[]),
+            },
+        )
+    };
+    fixture.sink.no_room.store(true, Ordering::Relaxed);
+    assert_eq!(finish().await.unwrap_err().kind(), ErrorKind::Busy);
+    assert!(!fixture.job_folder().exists());
+    fixture.sink.no_room.store(false, Ordering::Relaxed);
+    finish().await.unwrap();
+    assert_eq!(fixture.sink.pieces.lock().unwrap().len(), 1);
+    assert!(fixture.job_folder().join("r2-side.mkv").exists());
+}
+
+#[tokio::test]
 async fn an_upload_whose_job_ends_while_it_asks_for_room_creates_nothing() {
     let fixture = Fixture::new("room-ended", 10);
     fixture.grant();

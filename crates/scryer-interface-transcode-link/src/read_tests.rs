@@ -634,7 +634,10 @@ impl HeldChecks {
             waiting: Semaphore::new(0),
         });
         let on_check = held.clone();
-        *jobs.on_check.lock().unwrap() = Some(Arc::new(move || on_check.chunk()));
+        *jobs.on_check.lock().unwrap() = Some(Arc::new(move || {
+            on_check.chunk();
+            Ok(())
+        }));
         held
     }
 
@@ -802,4 +805,102 @@ async fn long_checks_do_not_hold_up_another_jobs_blocks() {
     while let Some(checked) = bounded(checks.join_next()).await {
         checked.unwrap().unwrap();
     }
+}
+
+fn files_in(folder: &Path) -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = std::fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    files.sort();
+    files
+}
+
+#[tokio::test]
+async fn a_finish_scryer_could_not_check_is_checked_when_it_is_sent_again() {
+    let drives = Drives::new("disc-check-io", 1);
+    let worker = worker(0);
+    let files = stream_files(7, &[2 * BLOCK + 9, BLOCK]);
+    let start = read_start("read-io", 1, &files);
+    assert!(drives.jobs.start_optical_read(&worker, &start));
+    let mut uploads = Vec::new();
+    for (index, bytes) in files.iter().enumerate() {
+        uploads.push(
+            drives
+                .send(&worker, &start, index as u32, bytes, 0, bytes.len())
+                .await
+                .map_err(|refusal| refusal.error)
+                .unwrap(),
+        );
+    }
+    let fail = |failing: bool| {
+        *drives.jobs.on_check.lock().unwrap() = failing.then(|| -> Arc<OnCheck> {
+            Arc::new(|| Err(LinkError::new(ErrorKind::Io, "synthetic read failure")))
+        });
+    };
+    fail(true);
+    for (upload, bytes) in uploads.iter().zip(&files) {
+        for _ in 0..2 {
+            let refused = bounded(drives.finish(&worker, upload, bytes, digest(bytes)))
+                .await
+                .unwrap_err();
+            assert_eq!(refused.kind(), ErrorKind::Io);
+        }
+    }
+    fail(false);
+    bounded(drives.finish(&worker, &uploads[0], &files[0], digest(&files[0])))
+        .await
+        .unwrap();
+    assert_eq!(
+        std::fs::read(drives.piece("read-io", 1, 0)).unwrap(),
+        files[0]
+    );
+    // Another finish than the one that was sealed is still a mismatch, and a
+    // final one.
+    for digest in [[0; 32], digest(&files[1])] {
+        let refused = bounded(drives.finish(&worker, &uploads[1], &files[1], digest))
+            .await
+            .unwrap_err();
+        assert_eq!(refused.kind(), ErrorKind::UploadMismatch);
+    }
+    assert!(!drives.piece("read-io", 1, 1).exists());
+}
+
+#[tokio::test]
+async fn an_upload_that_could_not_be_renamed_is_renamed_when_its_finish_is_sent_again() {
+    let drives = Drives::new("disc-rename-io", 1);
+    let worker = worker(0);
+    let files = stream_files(8, &[2 * BLOCK]);
+    let bytes = &files[0];
+    let start = read_start("read-rename", 1, &files);
+    assert!(drives.jobs.start_optical_read(&worker, &start));
+    let upload = drives
+        .send(&worker, &start, 0, bytes, 0, bytes.len())
+        .await
+        .map_err(|refusal| refusal.error)
+        .unwrap();
+    // A folder with a file in it is in the way of the piece.
+    let piece = drives.piece("read-rename", 1, 0);
+    let neighbour = piece.join("synthetic neighbour");
+    std::fs::create_dir(&piece).unwrap();
+    std::fs::write(&neighbour, b"keep").unwrap();
+    let checks = HeldChecks::install(&drives.jobs, usize::MAX);
+    for _ in 0..2 {
+        let refused = bounded(drives.finish(&worker, &upload, bytes, digest(bytes)))
+            .await
+            .unwrap_err();
+        assert_eq!(refused.kind(), ErrorKind::Io);
+        assert!(drives.sink.pieces.lock().unwrap().is_empty());
+        assert_eq!(std::fs::read(&neighbour).unwrap(), b"keep");
+    }
+    let chunks = checks.chunks();
+    std::fs::remove_file(&neighbour).unwrap();
+    std::fs::remove_dir(&piece).unwrap();
+    bounded(drives.finish(&worker, &upload, bytes, digest(bytes)))
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read(&piece).unwrap(), *bytes);
+    assert_eq!(files_in(piece.parent().unwrap()), [piece.clone()]);
+    assert_eq!(drives.sink.pieces.lock().unwrap().len(), 1);
+    assert_eq!(checks.chunks(), chunks, "it was verified once");
 }

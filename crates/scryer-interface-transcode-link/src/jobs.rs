@@ -61,7 +61,7 @@ use scryer_application::{AppResult, AppUseCase};
 use scryer_transcode_command::Fields;
 use scryer_transcode_command::field_scan::{FieldClass, FieldScan};
 use scryer_transcode_link::accept::{
-    JobGrant, Leases, PassLease, SourceLease, UploadLease, UploadLimits,
+    JobGrant, Leases, PassLease, Sealed, SourceLease, UploadLease, UploadLimits,
 };
 use scryer_transcode_link::api::{MAX_OUTPUT_BYTES, Target, UNIT};
 use scryer_transcode_link::mapped as link_mapped;
@@ -308,6 +308,49 @@ impl Lease {
         }
         Ok(file)
     }
+
+    /// Rename the verified upload file `part` to `piece`. The piece name is
+    /// this job's own: a piece an earlier finish left under it is replaced,
+    /// as a rename does. Blocking file work.
+    fn place(&self, part: &Path, piece: &Path) -> Result<(), LinkError> {
+        let mut created = self.created();
+        self.still()?;
+        Disk::process()
+            .move_replacing_blocking(part, piece)
+            .map_err(|error| io_error("rename an upload", &error.into()))?;
+        created.remove(part);
+        Ok(())
+    }
+}
+
+/// A finish whose upload could not be checked, for a fault of Scryer's own:
+/// the target stays sealed, and the same finish sent again checks it anew.
+struct Unchecked {
+    sealed: Sealed,
+    finish: UploadFinish,
+}
+
+/// A verified upload and where its file is, so a finish sent again is
+/// answered alike.
+struct Taken {
+    piece: TranscodePiece,
+    place: Place,
+}
+
+enum Place {
+    /// Its file is being renamed to the piece's name.
+    Moving,
+    /// The rename failed: the file is still at this upload path, and the
+    /// finish sent again renames it.
+    Waiting(PathBuf),
+    /// At the piece's path.
+    Done,
+}
+
+/// Whether a refusal is for a fault of Scryer's own, so the worker sends the
+/// request again.
+fn sent_again(kind: ErrorKind) -> bool {
+    matches!(kind, ErrorKind::Busy | ErrorKind::Io)
 }
 
 /// What a running check is for: the job's lease, and the finish that asked.
@@ -400,8 +443,8 @@ struct Served {
     files: HashMap<PathBuf, Arc<File>>,
     units: ServedUnits,
     parts: HashMap<Target, Part>,
-    /// Pieces renamed into place, so a finish sent again is answered alike.
-    committed: HashMap<Target, TranscodePiece>,
+    unchecked: HashMap<Target, Unchecked>,
+    taken: HashMap<Target, Taken>,
     /// The grant that last gave the job, in the order grants were made.
     granted: u64,
     /// Watched by the job's file work, which stops once it ends.
@@ -435,6 +478,9 @@ impl From<LinkError> for BlockRefusal {
     }
 }
 
+#[cfg(test)]
+type OnCheck = dyn Fn() -> Result<(), LinkError> + Send + Sync;
+
 pub struct LinkJobs {
     leases: Leases,
     registry: Arc<Registry>,
@@ -443,9 +489,9 @@ pub struct LinkJobs {
     io: Arc<Semaphore>,
     checks: Arc<Semaphore>,
     inner: Mutex<Inner>,
-    /// Called before each chunk a check reads.
+    /// Called before each chunk a check reads; its error ends the check.
     #[cfg(test)]
-    on_check: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
+    on_check: Mutex<Option<Arc<OnCheck>>>,
 }
 
 fn unknown() -> LinkError {
@@ -861,7 +907,7 @@ impl LinkJobs {
             verify_upload(&part, target, &finish, || {
                 #[cfg(test)]
                 if let Some(on_check) = &on_check {
-                    on_check();
+                    on_check()?;
                 }
                 wanted.still()
             })?;
@@ -919,7 +965,8 @@ impl LinkJobs {
                         files: HashMap::new(),
                         units: ServedUnits::default(),
                         parts: HashMap::new(),
-                        committed: HashMap::new(),
+                        unchecked: HashMap::new(),
+                        taken: HashMap::new(),
                         granted,
                         lease: Arc::default(),
                     },
@@ -1220,7 +1267,8 @@ impl LinkJobs {
                     files: HashMap::new(),
                     units: ServedUnits::default(),
                     parts: HashMap::new(),
-                    committed: HashMap::new(),
+                    unchecked: HashMap::new(),
+                    taken: HashMap::new(),
                     granted,
                     lease: Arc::default(),
                 });
@@ -1691,8 +1739,132 @@ impl LinkJobs {
         Ok(())
     }
 
+    /// The seal of an upload whose earlier finish, the same as this one,
+    /// could not be checked. A different finish fails the target.
+    fn take_unchecked(
+        &self,
+        worker_id: &str,
+        upload: &UploadLease,
+        finish: &UploadFinish,
+    ) -> Option<Sealed> {
+        let held = self
+            .lock()
+            .jobs
+            .get_mut(upload.job())
+            .filter(|served| served.worker == worker_id)
+            .and_then(|served| served.unchecked.remove(&upload.target()))?;
+        (held.finish == *finish && held.sealed.upload() == upload).then_some(held.sealed)
+    }
+
+    /// Open and check the upload a finish sealed. When Scryer itself could
+    /// not, the seal is kept for the finish the worker sends again.
+    async fn checked(
+        &self,
+        sink: &dyn JobSink,
+        worker_id: &str,
+        upload: &UploadLease,
+        finish: UploadFinish,
+        sealed: Sealed,
+    ) -> Result<(Sealed, Part, Duration), LinkError> {
+        let checked: Result<(Part, Duration), LinkError> = async {
+            // An empty side stream is sealed without a block, so it has no
+            // file yet.
+            let part = self.part(sink, worker_id, upload).await?;
+            let took = self.check(worker_id, upload, part.clone(), finish).await?;
+            Ok((part, took))
+        }
+        .await;
+        match checked {
+            Ok((part, took)) => Ok((sealed, part, took)),
+            Err(error) => {
+                if sent_again(error.kind())
+                    && let Some(served) = self
+                        .lock()
+                        .jobs
+                        .get_mut(upload.job())
+                        .filter(|served| served.worker == worker_id)
+                {
+                    served
+                        .unchecked
+                        .insert(upload.target(), Unchecked { sealed, finish });
+                }
+                Err(error)
+            }
+        }
+    }
+
+    /// Rename a verified upload to its piece's name, committing its target
+    /// first when `sealed`. A failed rename leaves the target committed and
+    /// its file where it is, for the finish the worker sends again.
+    async fn place(
+        &self,
+        upload: &UploadLease,
+        lease: &Arc<Lease>,
+        sealed: Option<Sealed>,
+        part: PathBuf,
+        piece: PathBuf,
+    ) -> Result<(), LinkError> {
+        let (leases, on_lease, from) = (self.leases.clone(), lease.clone(), part.clone());
+        let placed = self
+            .blocking(move || match sealed {
+                Some(sealed) => leases.commit(sealed, || Ok(on_lease.place(&from, &piece))),
+                None => Ok(on_lease.place(&from, &piece)),
+            })
+            .await
+            .flatten();
+        let mut inner = self.lock();
+        if let Some(taken) = inner
+            .jobs
+            .get_mut(upload.job())
+            .filter(|served| Arc::ptr_eq(&served.lease, lease))
+            .and_then(|served| served.taken.get_mut(&upload.target()))
+        {
+            taken.place = match placed {
+                Ok(()) => Place::Done,
+                Err(_) => Place::Waiting(part),
+            };
+        }
+        placed
+    }
+
+    /// A finish sent again after its upload was taken: its piece, once its
+    /// file is in place. `None` when the job no longer wants the piece.
+    async fn taken_again(
+        &self,
+        worker_id: &str,
+        upload: &UploadLease,
+    ) -> Result<Option<TranscodePiece>, LinkError> {
+        let (piece, part, lease) = {
+            let mut inner = self.lock();
+            let Some(served) = inner
+                .jobs
+                .get_mut(upload.job())
+                .filter(|served| served.worker == worker_id)
+            else {
+                return Ok(None);
+            };
+            let Some(taken) = served.taken.get_mut(&upload.target()) else {
+                return Ok(None);
+            };
+            match std::mem::replace(&mut taken.place, Place::Moving) {
+                Place::Done => {
+                    taken.place = Place::Done;
+                    return Ok(Some(taken.piece.clone()));
+                }
+                Place::Moving => return Err(busy()),
+                Place::Waiting(part) => (taken.piece.clone(), part, served.lease.clone()),
+            }
+        };
+        self.place(upload, &lease, None, part, PathBuf::from(&piece.path))
+            .await?;
+        Ok(Some(piece))
+    }
+
     /// `POST /v1/up/.../finish`: check the upload, rename it into a piece and
     /// record it on the job. Answers the source byte to keep from.
+    ///
+    /// A finish refused for a fault of Scryer's own keeps what it had
+    /// reached, so the same finish sent again goes on from there.
     pub async fn finish(
         &self,
         sink: &dyn JobSink,
@@ -1704,27 +1876,22 @@ impl LinkJobs {
         if matches!(target, Target::Navigation { .. }) {
             return self.finish_navigation(worker_id, upload, finish).await;
         }
-        let sealed = match self.leases.seal(upload, &finish) {
-            Ok(sealed) => sealed,
-            Err(error) if error.kind() == ErrorKind::UploadCommitted => {
-                let piece = self
-                    .lock()
-                    .jobs
-                    .get(upload.job())
-                    .filter(|served| served.worker == worker_id)
-                    .and_then(|served| served.committed.get(&target).cloned());
-                return match piece {
-                    Some(piece) => self.record(sink, worker_id, upload, piece).await,
-                    None => Err(error),
-                };
-            }
-            Err(error) => return Err(error),
+        let sealed = match self.take_unchecked(worker_id, upload, &finish) {
+            Some(sealed) => sealed,
+            None => match self.leases.seal(upload, &finish) {
+                Ok(sealed) => sealed,
+                Err(error) if error.kind() == ErrorKind::UploadCommitted => {
+                    return match self.taken_again(worker_id, upload).await? {
+                        Some(piece) => self.record(sink, worker_id, upload, piece).await,
+                        None => Err(error),
+                    };
+                }
+                Err(error) => return Err(error),
+            },
         };
-        // An empty side stream is sealed without a block, so it has no file.
-        let part = self.part(sink, worker_id, upload).await?;
-        let size = finish.size;
-        let expected = finish.crc;
-        let verified_in = self.check(worker_id, upload, part.clone(), finish).await?;
+        let (sealed, part, verified_in) = self
+            .checked(sink, worker_id, upload, finish, sealed)
+            .await?;
         let half = CompareHalf::of_target(target);
         let piece_path = part.path.with_extension(match (half, target) {
             (Some(_), _) | (None, Target::Clip { .. }) => "mp4",
@@ -1744,56 +1911,32 @@ impl LinkJobs {
                 _ => None,
             },
             path: piece_path.to_string_lossy().into_owned(),
-            size,
-            crc: Some(expected),
+            size: finish.size,
+            crc: Some(finish.crc),
         };
         // The file is closed before it is renamed. The piece is known before
         // the lease calls the upload committed, so a finish sent again at any
         // moment is answered as busy or with the piece, never in between.
-        {
+        let lease = {
             let mut inner = self.lock();
-            if let Some(served) = inner
+            let served = inner
                 .jobs
                 .get_mut(upload.job())
                 .filter(|served| served.worker == worker_id)
-            {
-                served.parts.remove(&target);
-                served.committed.insert(target, piece.clone());
-            }
-        }
+                .ok_or_else(unknown)?;
+            served.parts.remove(&target);
+            served.taken.insert(
+                target,
+                Taken {
+                    piece: piece.clone(),
+                    place: Place::Moving,
+                },
+            );
+            served.lease.clone()
+        };
         drop(part.file);
-        let leases = self.leases.clone();
-        let (from, to) = (part.path.clone(), piece_path.clone());
-        let committed = self
-            .blocking(move || {
-                leases.commit(sealed, || {
-                    // The piece name is this job's own: a piece an earlier finish
-                    // left under it is replaced, as a rename does.
-                    Disk::process()
-                        .move_replacing_blocking(&from, &to)
-                        .map(|_| ())
-                        .map_err(|error| io_error("rename an upload", &error.into()))
-                })
-            })
-            .await;
-        {
-            let mut inner = self.lock();
-            if let Some(served) = inner
-                .jobs
-                .get_mut(upload.job())
-                .filter(|served| served.worker == worker_id)
-            {
-                match &committed {
-                    Ok(()) => {
-                        served.lease.created().remove(&part.path);
-                    }
-                    Err(_) => {
-                        served.committed.remove(&target);
-                    }
-                }
-            }
-        }
-        committed?;
+        self.place(upload, &lease, Some(sealed), part.path, piece_path)
+            .await?;
         let keep_from = self.record(sink, worker_id, upload, piece).await?;
         let facts = target_facts(target);
         debug!(
@@ -1802,7 +1945,7 @@ impl LinkJobs {
             target_kind = facts.kind,
             run = facts.run,
             target_index = facts.index,
-            size,
+            size = finish.size,
             verify_ms = u64::try_from(verified_in.as_millis()).unwrap_or(u64::MAX),
             "a transcode worker's upload was verified and taken"
         );
@@ -1849,7 +1992,7 @@ impl LinkJobs {
                     .get_mut(upload.job())
                     .filter(|served| served.worker == worker_id)
                 {
-                    served.committed.remove(&upload.target());
+                    served.taken.remove(&upload.target());
                 }
                 delete_parts(self.scratch.as_deref(), vec![PathBuf::from(&piece.path)]);
                 Err(unknown())
