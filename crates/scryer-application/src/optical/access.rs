@@ -638,7 +638,11 @@ impl AppUseCase {
             .await;
         let code = match ejected {
             Ok(()) => {
-                if let Some((id, _, OpticalReadPhase::Ready)) = open {
+                if let Some((id, _, OpticalReadPhase::Ready)) = open
+                    && self
+                        .disc_is_the_reads_own(&id, drive.drive.generation)
+                        .await
+                {
                     self.note_disc_eject(&id, OpticalDiscEject::Ejected, None)
                         .await;
                 }
@@ -651,6 +655,37 @@ impl AppUseCase {
             "The disc was not ejected.",
             vec![RefusalFact::new("driveId", drive_id)],
         ))
+    }
+
+    /// Whether the disc at `generation` in the drive is the one the files
+    /// of import `id` came from. A disc that cannot be told is not: the
+    /// import then says its disc can be removed, as before.
+    async fn disc_is_the_reads_own(&self, id: &str, generation: u64) -> bool {
+        let read_job = match self
+            .services
+            .workflow
+            .imports
+            .optical_import_summary(id)
+            .await
+        {
+            Ok(row) => row.and_then(|row| row.read_job_id),
+            Err(error) => {
+                tracing::warn!(optical_import_id = id, error = %error, "could not read an import whose drive was ejected");
+                return false;
+            }
+        };
+        let Some(read_job) = read_job else {
+            return false;
+        };
+        match self.services.config.transcode_jobs.get(&read_job).await {
+            Ok(job) => job
+                .and_then(|job| job.optical)
+                .is_some_and(|read| read.read_generation == Some(generation)),
+            Err(error) => {
+                tracing::warn!(optical_import_id = id, error = %error, "could not read the read of an import whose drive was ejected");
+                false
+            }
+        }
     }
 
     /// Eject the disc at `generation` in the drive, and wait for the worker

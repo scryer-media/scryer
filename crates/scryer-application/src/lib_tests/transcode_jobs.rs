@@ -10456,6 +10456,43 @@ async fn a_disc_is_never_ejected_while_its_drive_is_busy_or_holds_another_disc()
     assert!(imports.disc_ejects.lock().await.is_empty());
 }
 
+/// The operator ejecting a drive marks the import read from it as ejected
+/// only when the disc is the one its files came from: another disc put in
+/// since is ejected, and the import still says its own can be removed.
+#[tokio::test]
+async fn ejecting_a_drive_marks_only_the_import_its_disc_was_read_for() {
+    use scryer_transcode_link::checkin::DriveState;
+    let (f, imports, worker) = read_once_for_eject(false).await;
+    {
+        let mut rows = imports.optical_rows.lock().await;
+        rows[0].worker_id = worker.clone();
+        rows[0].read_job_id = Some("read-job".into());
+    }
+    let drive = f.app.optical_drives(&f.admin).await.expect("drives")[0]
+        .id
+        .clone();
+    set_disc_drive(&f, &worker, 5, DriveState::Ready, None);
+    f.app
+        .eject_optical_disc(&f.admin, &drive)
+        .await
+        .expect("another disc is ejected");
+    assert!(imports.disc_ejects.lock().await.is_empty());
+
+    set_disc_drive(&f, &worker, 4, DriveState::Ready, None);
+    f.app
+        .eject_optical_disc(&f.admin, &drive)
+        .await
+        .expect("the import's disc is ejected");
+    assert_eq!(
+        *imports.disc_ejects.lock().await,
+        [(
+            "optical-1".to_string(),
+            scryer_domain::OpticalDiscEject::Ejected,
+            None
+        )]
+    );
+}
+
 /// An eject the worker refuses is kept on the import with its code; the
 /// import goes on.
 #[tokio::test]

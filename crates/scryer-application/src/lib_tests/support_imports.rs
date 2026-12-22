@@ -2436,6 +2436,25 @@ impl ImportRepository for TrackingImportRepo {
 
     /// The store's rule for a read whose unreadable files wait for the
     /// operator, over what this double holds.
+    async fn open_optical_import_on_drive(
+        &self,
+        worker_id: &str,
+        drive_id: &str,
+    ) -> AppResult<Option<(String, String, scryer_domain::OpticalReadPhase)>> {
+        Ok(self
+            .optical_rows
+            .lock()
+            .await
+            .iter()
+            .filter(|row| {
+                row.state == scryer_domain::OpticalImportState::Open
+                    && row.worker_id == worker_id
+                    && row.drive_id == drive_id
+            })
+            .max_by_key(|row| row.created_at)
+            .map(|row| (row.id.clone(), row.created_by.clone(), row.read_phase)))
+    }
+
     async fn optical_import_summary(
         &self,
         id: &str,
