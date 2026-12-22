@@ -1130,8 +1130,10 @@ impl Disk {
     /// The entries of `dir`. On a configured root the listing seeds a reading
     /// for each entry and forgets cached entries it no longer holds.
     pub fn list_blocking(&self, dir: &Path) -> Result<Vec<Listed>, DiskError> {
-        let (epoch, raw) = self.open_listing_blocking(dir)?;
-        self.read_listing_blocking(dir, epoch, raw)
+        let listed = self
+            .open_listing_blocking(dir)
+            .and_then(|(epoch, raw)| self.read_listing_blocking(dir, epoch, raw));
+        self.with_share_folders(dir, listed)
     }
 
     /// Open `dir` for a listing, with the cache epoch from before the open.
@@ -1194,6 +1196,11 @@ impl Disk {
     /// large directory is never refused for taking long to read.
     pub async fn list(&self, dir: impl Into<PathBuf>) -> Result<Vec<Listed>, DiskError> {
         let dir = dir.into();
+        let listed = self.list_stored(dir.clone()).await;
+        self.with_share_folders(&dir, listed)
+    }
+
+    async fn list_stored(&self, dir: PathBuf) -> Result<Vec<Listed>, DiskError> {
         let timeout = self.traits(&dir).probe_timeout;
         let (epoch, raw) = self
             .run(DiskVerb::List, dir.clone(), timeout, |disk, dir| {

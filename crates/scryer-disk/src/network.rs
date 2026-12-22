@@ -265,6 +265,46 @@ impl Disk {
         root.starts_with(NETWORK_ROOT) && self.mounted_roots().iter().any(|at| at == root)
     }
 
+    /// A listing of `dir` with the folders that lead to a mounted share
+    /// added: `smb` under the filesystem's root, then each server, then each
+    /// share. Those folders exist only here, so a `dir` that holds nothing
+    /// else, or cannot be read at all, lists them alone. Reads the mounts
+    /// only.
+    pub(crate) fn with_share_folders(
+        &self,
+        dir: &Path,
+        listed: Result<Vec<super::Listed>, super::DiskError>,
+    ) -> Result<Vec<super::Listed>, super::DiskError> {
+        let mut leading: Vec<PathBuf> = self
+            .network_share_roots()
+            .iter()
+            .filter_map(|root| root.strip_prefix(dir).ok()?.components().next())
+            .map(|next| dir.join(next))
+            .collect();
+        leading.dedup();
+        if leading.is_empty() {
+            return listed;
+        }
+        let mut listed = listed.unwrap_or_default();
+        let observed_at = self.inner.clock.now();
+        for path in leading {
+            if listed.iter().all(|entry| entry.path != path) {
+                listed.push(super::Listed {
+                    path,
+                    reading: super::PathReading::Known {
+                        kind: super::EntryKind::Directory,
+                        len: None,
+                        modified: None,
+                        identity: None,
+                        links: None,
+                        observed_at,
+                    },
+                });
+            }
+        }
+        Ok(listed)
+    }
+
     /// The folders of the mounted shares.
     pub fn network_share_roots(&self) -> Vec<PathBuf> {
         let mut roots = self.mounted_roots();

@@ -698,3 +698,62 @@ fn only_a_folder_under_the_network_root_is_a_network_share() {
     assert!(!fx.disk.is_on_network_share(&root.join("Movies/a.mkv")));
     assert!(fx.disk.network_share_roots().is_empty());
 }
+
+#[test]
+fn the_folders_that_lead_to_a_share_are_listed_like_any_folder() {
+    let fx = fixture();
+    let listed = |dir: &str| -> Vec<PathBuf> {
+        let mut paths: Vec<PathBuf> = fx
+            .disk
+            .list_blocking(Path::new(dir))
+            .unwrap_or_else(|error| panic!("list {dir}: {error}"))
+            .into_iter()
+            .filter(|entry| entry.reading.kind() == Some(EntryKind::Directory))
+            .map(|entry| entry.path)
+            .collect();
+        paths.sort();
+        paths
+    };
+    // With no share under it, a folder that is not there is still an error.
+    assert!(fx.disk.list_blocking(Path::new("/smb")).is_err());
+
+    for root in ["/smb/nas/media", "/smb/nas/tv", "/smb/other:4450/films"] {
+        let root = PathBuf::from(root);
+        let link =
+            ShareLink::with_clock(Arc::clone(&fx.memory) as Arc<dyn Connect>, timings(), now);
+        fx.disk.mount(
+            root.clone(),
+            Arc::new(ShareBackend::over(root.clone(), link)),
+        );
+    }
+
+    assert_eq!(
+        listed("/smb"),
+        [PathBuf::from("/smb/nas"), PathBuf::from("/smb/other:4450")]
+    );
+    assert_eq!(
+        listed("/smb/nas"),
+        [
+            PathBuf::from("/smb/nas/media"),
+            PathBuf::from("/smb/nas/tv")
+        ]
+    );
+    let top = listed("/");
+    assert_eq!(
+        top.iter().filter(|path| *path == Path::new("/smb")).count(),
+        1
+    );
+    assert!(top.len() > 1, "the real folders are still listed: {top:?}");
+
+    // The share itself is listed from the share.
+    fx.disk
+        .create_dir_blocking(Path::new("/smb/nas/media/Movies"), Parents::Create)
+        .expect("a folder on the share");
+    assert_eq!(
+        listed("/smb/nas/media"),
+        [PathBuf::from("/smb/nas/media/Movies")]
+    );
+
+    // A folder beside the servers is not invented.
+    assert!(fx.disk.list_blocking(Path::new("/smb/absent")).is_err());
+}
