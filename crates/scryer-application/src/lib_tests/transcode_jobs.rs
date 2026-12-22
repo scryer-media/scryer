@@ -3,6 +3,9 @@
 //! stand-in for the worker link. Each dispatch pass is run by the test, so
 //! nothing races a background dispatcher.
 
+#[cfg(feature = "runtime-media-analysis")]
+mod resumed_reads;
+
 use std::sync::Mutex as StdMutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering as AtomicOrdering};
 use std::time::Duration;
@@ -58,6 +61,13 @@ struct RecordingLink {
     navigating: StdMutex<std::collections::HashSet<String>>,
     /// Every eject asked for: the drive and its generation.
     ejects: StdMutex<Vec<(String, u64)>>,
+    /// Bytes of a disc read its import holds, as the link counts them.
+    optical_held: std::sync::atomic::AtomicU64,
+    /// Every import whose reads were let go of, and whether its folder was
+    /// there then.
+    optical_released: StdMutex<Vec<(String, bool)>>,
+    /// Scryer's scratch, for `optical_released`.
+    scratch: StdMutex<Option<std::path::PathBuf>>,
     /// The code the worker refuses an eject with; `None` ejects.
     eject_refusal: StdMutex<Option<scryer_domain::OpticalEjectCode>>,
 }
@@ -105,6 +115,26 @@ impl TranscodeWorkerConnections for RecordingLink {
             .unwrap()
             .push((worker_id.to_string(), start.clone()));
         true
+    }
+
+    async fn held_optical_bytes(&self, _start: &crate::transcoding::jobs::OpticalReadStart) -> u64 {
+        self.optical_held.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    async fn release_optical_reads(&self, optical_import_id: &str) {
+        let there = self
+            .scratch
+            .lock()
+            .unwrap()
+            .as_deref()
+            .is_some_and(|scratch| {
+                crate::optical::folder::import_folder(scratch, optical_import_id)
+                    .is_some_and(|folder| folder.exists())
+            });
+        self.optical_released
+            .lock()
+            .unwrap()
+            .push((optical_import_id.to_owned(), there));
     }
 
     async fn eject_optical_disc(
@@ -8598,6 +8628,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
                     cause: None,
                     titles: Vec::new(),
                 },
+                None,
             )
             .await
             .expect("answered")
@@ -8692,6 +8723,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
                 ],
                 ..Default::default()
             },
+            None,
         )
         .await
         .expect("answered");
@@ -8959,6 +8991,7 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
                     cause: None,
                     titles: Vec::new(),
                 },
+                None,
             )
             .await
             .expect("answered");
@@ -10273,6 +10306,7 @@ async fn end_read_with_disc_gone(
                 cause: None,
                 titles: Vec::new(),
             },
+            None,
         )
         .await
         .expect("answered");
@@ -10762,6 +10796,7 @@ async fn a_read_with_reader_progress_and_no_received_bytes_reports_that_progress
                 cause: None,
                 titles: Vec::new(),
             },
+            None,
         )
         .await
         .expect("answered");
@@ -10889,6 +10924,7 @@ impl RunningRead {
                 pass_end(outcome, code),
                 reason,
                 &report,
+                None,
             )
             .await
             .expect("answered");

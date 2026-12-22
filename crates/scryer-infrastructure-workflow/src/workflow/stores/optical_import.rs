@@ -352,16 +352,15 @@ const RESERVED: &str = "SELECT CAST(COALESCE(SUM(
     FROM optical_imports
     WHERE state = 'open' AND reserved_bytes > 0 AND id <> {}";
 
-/// Run after [`read_target_sql`] in the same transaction, which checked the
-/// phase.
-/// Queue a read. What an earlier read left ready is kept beside it: its
+/// Queue a read, run after [`read_target_sql`] in the same transaction, which
+/// checked the phase. What an earlier read left ready is kept beside it: its
 /// files are replaced only once this read has delivered its own.
 const QUEUE: &str = "UPDATE optical_imports
     SET earlier_read_job_id = CASE WHEN read_phase = 'ready' THEN read_job_id END,
         earlier_copy_mode = CASE WHEN read_phase = 'ready' THEN copy_mode END,
         earlier_received_bytes = CASE WHEN read_phase = 'ready' THEN received_bytes END,
         earlier_read_kept = {},
-        read_phase = 'queued', read_job_id = {}, reserved_bytes = {}, received_bytes = 0,
+        read_phase = 'queued', read_job_id = {}, reserved_bytes = {}, received_bytes = {},
         reader_read_bytes = NULL, reader_total_bytes = NULL, read_detail = NULL,
         read_cause_json = NULL,
         attention_code = NULL, attention_facts_json = NULL, attempt = 0,
@@ -489,9 +488,11 @@ pub(super) async fn queue_read(
 ) -> AppResult<OpticalReadQueued> {
     let reservation = reservation.clone();
     let required = byte_arg(reservation.required_bytes)?;
+    let received = byte_arg(reservation.held_bytes)?;
     SqlRuntime::run_in_transaction(db, "queue_optical_read", move |tx| {
         let reservation = reservation.clone();
         let required = required.clone();
+        let received = received.clone();
         Box::pin(async move {
             let id = SqlArg::Text(reservation.id.clone());
             let Some(target) =
@@ -521,9 +522,12 @@ pub(super) async fn queue_read(
             let available = reservation
                 .free_bytes
                 .saturating_sub(u64::try_from(held).unwrap_or(0));
-            if available < reservation.required_bytes {
+            let needed = reservation
+                .required_bytes
+                .saturating_sub(reservation.held_bytes);
+            if available < needed {
                 return Ok(OpticalReadQueued::Short {
-                    required: reservation.required_bytes,
+                    required: needed,
                     available,
                 });
             }
@@ -534,6 +538,7 @@ pub(super) async fn queue_read(
                     SqlArg::Bool(false),
                     SqlArg::Text(reservation.job_id.clone()),
                     required,
+                    received,
                     SqlArg::Text(reservation.title_id.clone()),
                     SqlArg::Text(reservation.library_id.clone()),
                     SqlArg::Text(reservation.quality_profile_id.clone()),
@@ -611,6 +616,35 @@ pub(super) async fn change_read(
             SqlArg::Timestamp(change.at),
             SqlArg::Text(change.id.clone()),
             SqlArg::Text(change.job_id.clone()),
+        ],
+    )
+    .await?;
+    Ok(changed == 1)
+}
+
+/// Keep that a failed read left more bytes than its last run told.
+const NOTE_READ_HELD: &str = "UPDATE optical_imports SET received_bytes = {}, updated_at = {}
+    WHERE id = {} AND read_job_id = {} AND state = 'open' AND read_phase = 'failed'
+      AND received_bytes < {}";
+
+pub(super) async fn note_read_held(
+    db: &StoreDatastore,
+    id: &str,
+    job_id: &str,
+    held_bytes: u64,
+    at: chrono::DateTime<chrono::Utc>,
+) -> AppResult<bool> {
+    let held = byte_arg(held_bytes)?;
+    let changed = SqlRuntime::execute_write(
+        db,
+        "note_optical_read_held",
+        NOTE_READ_HELD,
+        vec![
+            held.clone(),
+            SqlArg::Timestamp(at),
+            SqlArg::Text(id.to_owned()),
+            SqlArg::Text(job_id.to_owned()),
+            held,
         ],
     )
     .await?;
@@ -1789,6 +1823,7 @@ mod tests {
                 quality_profile_id: "profile".into(),
                 copy_mode: OpticalCopyMode::WholeDisc,
                 required_bytes: 1,
+                held_bytes: 0,
                 free_bytes: 100,
                 at: now,
             };
@@ -1938,6 +1973,7 @@ mod tests {
                         quality_profile_id: "profile".into(),
                         copy_mode: OpticalCopyMode::SelectedTitles,
                         required_bytes: 1,
+                held_bytes: 0,
                         free_bytes: 100,
                         at: now,
                     })
@@ -2037,6 +2073,15 @@ mod tests {
             assert_eq!(read.read_job_id.as_deref(), Some("job-5"));
             assert_eq!(read.reader_kind, Some(OpticalReaderKind::MakeMkv));
             assert!(!read.earlier_read_kept);
+            // What it left is held for the next one, and only grows.
+            for (job, held, noted) in [("job-1", 9, false), ("job-5", 9, true), ("job-5", 7, false)] {
+                assert_eq!(
+                    store.note_optical_read_held("disc", job, held, now).await.unwrap(),
+                    noted,
+                    "{job} {held}"
+                );
+            }
+            assert_eq!(store.optical_import("disc").await.unwrap().unwrap().received_bytes, 9);
 
             // With no earlier read, one never queued leaves no job named.
             queue("job-6").await;
@@ -2115,6 +2160,7 @@ mod tests {
                         stage: scryer_domain::OpticalUploadStage::Finish,
                         kind: scryer_domain::OpticalUploadFaultKind::TimedOut,
                         status: Some(504),
+                        refusal: Some(scryer_domain::OpticalUploadRefusal::StoreFailed),
                     }),
                     ..scryer_domain::OpticalReadCause::new(
                         scryer_domain::OpticalReadCauseKind::UploadFailed,
@@ -2292,6 +2338,7 @@ mod tests {
                 quality_profile_id: "profile".into(),
                 copy_mode: OpticalCopyMode::WholeDisc,
                 required_bytes: required,
+                held_bytes: 0,
                 free_bytes: free,
                 at: now,
             };
@@ -2317,6 +2364,18 @@ mod tests {
                     .unwrap(),
                 OpticalReadQueued::Short {
                     required: 60,
+                    available: 40
+                }
+            );
+            // What a read already has takes no more room.
+            let resumed = OpticalReadReservation {
+                held_bytes: 40,
+                ..reserve("second", 90, 100)
+            };
+            assert_eq!(
+                store.queue_optical_read(&resumed).await.unwrap(),
+                OpticalReadQueued::Short {
+                    required: 50,
                     available: 40
                 }
             );
@@ -2486,6 +2545,7 @@ mod tests {
                     quality_profile_id: format!("profile-{id}"),
                     copy_mode: OpticalCopyMode::WholeDisc,
                     required_bytes: 1,
+                held_bytes: 0,
                     free_bytes: 100,
                     at: base,
                 };

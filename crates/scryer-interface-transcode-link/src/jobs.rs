@@ -276,7 +276,7 @@ impl JobSink for AppUseCase {
                 "a disc read went on from what its worker kept"
             );
         }
-        self.optical_read_pass_ended(worker_id, job_id, run, end, reason, &report)
+        self.optical_read_pass_ended(worker_id, job_id, run, end, reason, &report, kept)
             .await
     }
 

@@ -386,6 +386,8 @@ pub struct OpticalReadReservation {
     pub copy_mode: OpticalCopyMode,
     /// Bytes the read needs on Scryer's scratch volume.
     pub required_bytes: u64,
+    /// Bytes of those already there from an earlier read of the disc.
+    pub held_bytes: u64,
     /// Bytes free on that volume now.
     pub free_bytes: u64,
     pub at: DateTime<Utc>,

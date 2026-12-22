@@ -166,6 +166,9 @@ pub struct TranscodeWorkerView {
     pub takes_jobs: bool,
     /// Whether the link holds a connection from it now.
     pub connected: bool,
+    /// Bytes of disc reads a connected worker keeps on its scratch to go on
+    /// with; they make way for a job that needs the room.
+    pub scratch_kept_bytes: u64,
     /// How many parked jobs Scryer holds for it, released ones not counted;
     /// `None` when they were not counted for this view.
     pub parked_jobs: Option<usize>,
@@ -710,6 +713,9 @@ fn view(
     // A revoked worker's connection is ending; it is not shown as live.
     let live = live.filter(|_| worker.revoked_at.is_none());
     let connected = live.is_some();
+    let scratch_kept_bytes = live
+        .and_then(|live| live.status.as_ref())
+        .map_or(0, |status| status.scratch_kept_bytes);
     let worker = match live {
         Some(live) => with_live(worker, live),
         None => worker,
@@ -747,6 +753,7 @@ fn view(
         problems,
         takes_jobs,
         connected,
+        scratch_kept_bytes,
         worker,
         parked_jobs: None,
         parked_for_failures: false,

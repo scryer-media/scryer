@@ -176,6 +176,16 @@ impl ImportRepository for ImportStore {
         optical_import::change_read(&self.datastore, change).await
     }
 
+    async fn note_optical_read_held(
+        &self,
+        id: &str,
+        job_id: &str,
+        held_bytes: u64,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::note_read_held(&self.datastore, id, job_id, held_bytes, at).await
+    }
+
     async fn unqueue_optical_read(
         &self,
         id: &str,

@@ -2653,6 +2653,27 @@ impl ImportRepository for TrackingImportRepo {
         Ok(true)
     }
 
+    async fn note_optical_read_held(
+        &self,
+        id: &str,
+        job_id: &str,
+        held_bytes: u64,
+        _at: chrono::DateTime<Utc>,
+    ) -> AppResult<bool> {
+        let mut rows = self.optical_rows.lock().await;
+        let Some(row) = rows.iter_mut().find(|row| {
+            row.id == id
+                && row.state == scryer_domain::OpticalImportState::Open
+                && row.read_phase == scryer_domain::OpticalReadPhase::Failed
+                && row.read_job_id.as_deref() == Some(job_id)
+                && row.received_bytes < held_bytes
+        }) else {
+            return Ok(false);
+        };
+        row.received_bytes = held_bytes;
+        Ok(true)
+    }
+
     async fn change_optical_read(
         &self,
         change: &scryer_domain::OpticalReadChange,

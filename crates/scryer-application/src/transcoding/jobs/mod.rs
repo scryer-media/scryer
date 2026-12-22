@@ -489,9 +489,32 @@ pub struct OpticalRead {
     /// read's files came from. Only that disc is ejected after the read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub read_generation: Option<u64>,
+    /// Bytes of the disc's files its import holds from earlier runs, as last
+    /// counted: the next run goes on from them.
+    #[serde(default, skip_serializing_if = "is_no_bytes")]
+    pub held_bytes: u64,
+    /// Set once every file was delivered and they go into the import's disc
+    /// folder: a start that finds it finishes that instead of reading again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placement: Option<OpticalPlacement>,
     /// The resource the read holds on its worker, `drive:<drive id>`.
     #[serde(skip)]
     resource: String,
+}
+
+/// How far a delivered read's files are on their way into its import's disc
+/// folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OpticalPlacement {
+    /// Some may be there already, the others where they were accepted.
+    Moving,
+    /// All are there.
+    Moved,
+}
+
+fn is_no_bytes(bytes: &u64) -> bool {
+    *bytes == 0
 }
 
 fn is_zero(count: &u32) -> bool {
@@ -578,48 +601,6 @@ pub struct OpticalReadKept {
     pub chunks_held: u64,
 }
 
-impl crate::AppUseCase {
-    /// [`Self::record_transcode_piece`] for the files of a disc read's run
-    /// that were held before it: false, and the rest not recorded, when the
-    /// job's current run on this worker is not theirs.
-    pub async fn record_transcode_pieces(
-        &self,
-        worker_id: &str,
-        job_id: &str,
-        pieces: Vec<TranscodePiece>,
-    ) -> AppResult<bool> {
-        for piece in pieces {
-            if !self
-                .record_transcode_piece(worker_id, job_id, piece)
-                .await?
-            {
-                return Ok(false);
-            }
-        }
-        Ok(true)
-    }
-
-    /// The accepted file recorded as segment `segment` of run `run` is being
-    /// sent again with other bytes, so it is no piece of the job until it is
-    /// recorded again.
-    pub async fn withdraw_transcode_piece(
-        &self,
-        worker_id: &str,
-        job_id: &str,
-        run: u32,
-        segment: u32,
-    ) -> AppResult<()> {
-        tracing::debug!(
-            worker_id,
-            job_id,
-            run,
-            segment,
-            "an accepted file of a disc read is in progress again"
-        );
-        Ok(())
-    }
-}
-
 impl OpticalReadStart {
     /// The most bytes the run uploads: every stream file once, or every
     /// title at its largest.
@@ -630,9 +611,19 @@ impl OpticalReadStart {
 
 impl OpticalRead {
     /// The run `run` of this read of job `job_id`, at the drive's current
-    /// `generation`. `None` when the stored fingerprint is not a BLAKE3
-    /// digest in hex.
-    pub fn start(&self, job_id: &str, run: u32, generation: u64) -> Option<OpticalReadStart> {
+    /// `generation`. What a read of the whole disc sends is kept for the
+    /// import `import_id` until that expires, which every change of a read
+    /// puts off from `now`. A chosen title's length is known only once it
+    /// was read, so titles are kept for their run alone. `None` when the
+    /// stored fingerprint is not a BLAKE3 digest in hex.
+    pub fn start(
+        &self,
+        job_id: &str,
+        import_id: &str,
+        run: u32,
+        generation: u64,
+        now: DateTime<Utc>,
+    ) -> Option<OpticalReadStart> {
         let mut fingerprint = [0u8; 32];
         if self.fingerprint.len() != 64 {
             return None;
@@ -652,7 +643,10 @@ impl OpticalRead {
             readers: self.readers.clone(),
             files: self.files.clone(),
             titles: self.titles.clone(),
-            keep: None,
+            keep: (!self.reads_titles()).then(|| OpticalReadKeep {
+                import_id: import_id.to_owned(),
+                expires_at: scryer_domain::optical_copy_expires_at(now),
+            }),
         })
     }
 
@@ -703,6 +697,8 @@ impl OpticalRead {
             disc_returns: 0,
             refused_runs: 0,
             read_generation: None,
+            held_bytes: 0,
+            placement: None,
             resource,
         }
     }
@@ -759,6 +755,20 @@ impl OpticalRead {
     /// titles may.
     pub fn total_bytes(&self) -> u64 {
         self.files.iter().map(|file| file.length).sum()
+    }
+}
+
+impl TranscodeJob {
+    /// The current run of the disc read this job is, at the drive's current
+    /// `generation`; `None` for any other job.
+    pub fn optical_start(&self, generation: u64) -> Option<OpticalReadStart> {
+        self.optical.as_ref()?.start(
+            &self.id,
+            self.subject.optical_import_id()?,
+            self.run,
+            generation,
+            Utc::now(),
+        )
     }
 }
 

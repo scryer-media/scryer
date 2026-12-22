@@ -2,8 +2,9 @@
 //! types.
 use scryer_domain::{
     OpticalReadCause, OpticalReadCauseKind, OpticalUploadFault, OpticalUploadFaultKind,
-    OpticalUploadStage,
+    OpticalUploadRefusal, OpticalUploadStage,
 };
+use scryer_transcode_link::ErrorKind;
 use scryer_transcode_link::read_cause::{ReadCause, ReadCauseKind, UploadFaultKind, UploadStage};
 
 /// `cause` with its file named by `path`, which gives the path of the file
@@ -29,6 +30,7 @@ pub fn read_cause(
             stage: upload_stage(fault.stage),
             kind: upload_fault(fault.kind),
             status: fault.status,
+            refusal: fault.reason.and_then(upload_refusal),
         }),
     }
 }
@@ -98,9 +100,26 @@ fn upload_fault(kind: UploadFaultKind) -> OpticalUploadFaultKind {
     }
 }
 
+/// The refusals an operator can act on or tell apart; any other is told by
+/// the kind of its fault.
+fn upload_refusal(kind: ErrorKind) -> Option<OpticalUploadRefusal> {
+    match kind {
+        ErrorKind::StoreFull => Some(OpticalUploadRefusal::StoreFull),
+        ErrorKind::StoreFailed => Some(OpticalUploadRefusal::StoreFailed),
+        ErrorKind::ChunkMismatch | ErrorKind::UploadMismatch => {
+            Some(OpticalUploadRefusal::ChunkMismatch)
+        }
+        ErrorKind::UploadIncomplete => Some(OpticalUploadRefusal::Incomplete),
+        // The link's enum is open to other crates, so the rest cannot be
+        // listed for the compiler to check.
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use scryer_transcode_link::read_cause::UploadFault;
 
     #[test]
     fn a_workers_cause_keeps_its_code_and_facts() {
@@ -129,6 +148,24 @@ mod tests {
                 actual_bytes: Some(12),
                 ..OpticalReadCause::new(OpticalReadCauseKind::FileLength)
             }
+        );
+        let refused = ReadCause {
+            upload: Some(UploadFault {
+                stage: UploadStage::Block,
+                kind: UploadFaultKind::Refused,
+                status: Some(507),
+                reason: Some(ErrorKind::StoreFull),
+            }),
+            ..ReadCause::new(ReadCauseKind::UploadFailed)
+        };
+        assert_eq!(
+            read_cause(&refused, |_| None).upload,
+            Some(OpticalUploadFault {
+                stage: OpticalUploadStage::Block,
+                kind: OpticalUploadFaultKind::Refused,
+                status: Some(507),
+                refusal: Some(OpticalUploadRefusal::StoreFull),
+            })
         );
         let past = ReadCause {
             file: Some(9),

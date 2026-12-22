@@ -176,8 +176,25 @@ impl AppUseCase {
                     .await?
             }
         };
-        self.ensure_worker_scratch(&row.worker_id, planned.read.total_bytes())
-            .await?;
+        let now = Utc::now();
+        let mut read = planned.read;
+        let total = read.total_bytes();
+        if let Some(start) = read
+            .start("", &row.id, 1, 0, now)
+            .filter(|start| start.keep.is_some())
+        {
+            read.held_bytes = self
+                .services
+                .config
+                .transcode_worker_connections
+                .held_optical_bytes(&start)
+                .await
+                .min(total);
+        }
+        let held = read.held_bytes;
+        if held < total {
+            self.ensure_worker_scratch(&row.worker_id, total).await?;
+        }
         self.ensure_facet_enabled(&title.facet, "Importing a disc")
             .await?;
         let required = planned.required;
@@ -191,7 +208,6 @@ impl AppUseCase {
                 "reading the transcode scratch's free space: {error}"
             ))
         })?;
-        let now = Utc::now();
         let job = TranscodeJob {
             id: scryer_domain::Id::new().0,
             subject: TranscodeSubject::OpticalDisc {
@@ -211,7 +227,7 @@ impl AppUseCase {
             plan: TranscodePlan::optical_read(),
             ledger: TranscodeLedger::default(),
             disc: None,
-            optical: Some(planned.read),
+            optical: Some(read),
             source_path: String::new(),
             source_size: 0,
             output_path: None,
@@ -239,6 +255,7 @@ impl AppUseCase {
             library_id,
             quality_profile_id: quality_profile_id.to_string(),
             required_bytes: required,
+            held_bytes: held,
             free_bytes: free,
             copy_mode: mode,
             at: now,
@@ -564,14 +581,15 @@ impl AppUseCase {
     }
 
     /// Refuse a read the drive's worker has too little scratch for, when it
-    /// reported its free space.
+    /// reported its free space. What it keeps of earlier reads counts as
+    /// free: it makes way for a job that needs the room.
     async fn ensure_worker_scratch(&self, worker_id: &str, disc_bytes: u64) -> AppResult<()> {
-        let free = self
-            .transcode_worker_view(worker_id)
-            .await?
+        let view = self.transcode_worker_view(worker_id).await?;
+        let free = view
             .worker
             .check_in
-            .and_then(|check_in| check_in.scratch_free_bytes);
+            .and_then(|check_in| check_in.scratch_free_bytes)
+            .map(|free| free.saturating_add(view.scratch_kept_bytes));
         match free {
             Some(free) if free < disc_bytes => Err(short(
                 refusal::WORKER_SCRATCH_INSUFFICIENT,

@@ -317,6 +317,66 @@ impl<'de> Deserialize<'de> for OpticalUploadFaultKind {
     }
 }
 
+/// Why Scryer did not take a file of a disc read, where the operator can
+/// tell the reasons apart. Its wire and stored form is its code;
+/// [`Self::code`] and [`Self::parse`] are the one conversion each way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum OpticalUploadRefusal {
+    /// Scryer's transcode scratch folder is full.
+    StoreFull,
+    /// Scryer's transcode scratch folder could not be read or written.
+    StoreFailed,
+    /// A part of the file did not arrive as it was sent.
+    ChunkMismatch,
+    /// Parts of the file were missing when the worker said it was sent.
+    Incomplete,
+    /// A reason this version does not know.
+    Unknown,
+}
+
+impl OpticalUploadRefusal {
+    /// Every one, `Unknown` last.
+    pub const ALL: [Self; 5] = [
+        Self::StoreFull,
+        Self::StoreFailed,
+        Self::ChunkMismatch,
+        Self::Incomplete,
+        Self::Unknown,
+    ];
+
+    /// The stable code.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::StoreFull => "UPLOAD_STORE_FULL",
+            Self::StoreFailed => "UPLOAD_STORE_FAILED",
+            Self::ChunkMismatch => "UPLOAD_CHUNK_MISMATCH",
+            Self::Incomplete => "UPLOAD_INCOMPLETE",
+            Self::Unknown => "UNKNOWN",
+        }
+    }
+
+    /// The one a code names; [`Self::Unknown`] for a code this version does
+    /// not know.
+    pub fn parse(code: &str) -> Self {
+        Self::ALL
+            .into_iter()
+            .find(|one| one.code() == code)
+            .unwrap_or(Self::Unknown)
+    }
+}
+
+impl Serialize for OpticalUploadRefusal {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.code())
+    }
+}
+
+impl<'de> Deserialize<'de> for OpticalUploadRefusal {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer).map(|code| Self::parse(&code))
+    }
+}
+
 /// Where and how a file's upload to Scryer failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpticalUploadFault {
@@ -325,6 +385,9 @@ pub struct OpticalUploadFault {
     /// The HTTP status Scryer answered.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<u16>,
+    /// Why Scryer did not take it, where that has a name of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refusal: Option<OpticalUploadRefusal>,
 }
 
 /// A cause and its facts; [`OpticalReadCauseKind`] says which go with which
@@ -397,6 +460,11 @@ mod tests {
         for fault in OpticalUploadFaultKind::ALL {
             assert_eq!(OpticalUploadFaultKind::parse(fault.code()), fault);
         }
+        let mut refusals = std::collections::HashSet::new();
+        for refusal in OpticalUploadRefusal::ALL {
+            assert!(refusals.insert(refusal.code()), "{refusal:?}");
+            assert_eq!(OpticalUploadRefusal::parse(refusal.code()), refusal);
+        }
         assert_eq!(
             OpticalReadCauseKind::parse("READ_SOMETHING_NEWER"),
             OpticalReadCauseKind::Unknown
@@ -407,6 +475,7 @@ mod tests {
                 stage: OpticalUploadStage::Finish,
                 kind: OpticalUploadFaultKind::TimedOut,
                 status: None,
+                refusal: None,
             }),
             ..OpticalReadCause::new(OpticalReadCauseKind::UploadFailed)
         };

@@ -10583,6 +10583,21 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
+    /// Note that `held_bytes` of the failed read `job_id` of the open import
+    /// `id` are held for its next one, when that is more than it shows.
+    /// Returns whether it was written.
+    async fn note_optical_read_held(
+        &self,
+        _id: &str,
+        _job_id: &str,
+        _held_bytes: u64,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
     /// Take back the read `job_id` of `id`, whose job was never queued: the
     /// import goes back to the earlier read it was started over, or has no
     /// read, and names the job no more. Returns whether it was taken back.

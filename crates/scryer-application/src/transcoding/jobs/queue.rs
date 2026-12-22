@@ -3059,6 +3059,7 @@ impl AppUseCase {
         for job_id in assemble {
             self.spawn_transcode_assembly(job_id);
         }
+        self.resume_optical_placements(state);
         Ok(())
     }
 
@@ -4877,10 +4878,14 @@ impl AppUseCase {
                 run: job.run,
                 source: transcode_source(job),
                 drive_read: job.optical.is_some(),
-                drive: job.optical.as_ref().and_then(|read| {
-                    let generation = self.optical_drive_generation(worker_id, &read.drive_id)?;
-                    read.start(&job.id, job.run, generation)
-                }),
+                // One whose files had all come is finished, not given.
+                drive: job
+                    .optical
+                    .as_ref()
+                    .filter(|read| read.placement.is_none())
+                    .and_then(|read| {
+                        job.optical_start(self.optical_drive_generation(worker_id, &read.drive_id)?)
+                    }),
             })
             .collect();
         drop(state);
@@ -4994,6 +4999,18 @@ impl AppUseCase {
         job_id: &str,
         piece: TranscodePiece,
     ) -> AppResult<bool> {
+        self.record_transcode_pieces(worker_id, job_id, vec![piece])
+            .await
+    }
+
+    /// [`Self::record_transcode_piece`] for several pieces of one run, in one
+    /// write: all of them are kept or none.
+    pub async fn record_transcode_pieces(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        pieces: Vec<TranscodePiece>,
+    ) -> AppResult<bool> {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
@@ -5002,27 +5019,91 @@ impl AppUseCase {
         };
         if job.state != TranscodeJobState::Running
             || job.worker_id.as_deref() != Some(worker_id)
-            || job.run != piece.run
+            || pieces.iter().any(|piece| piece.run != job.run)
         {
             return Ok(false);
         }
-        let mut piece = piece;
-        if let Some(disc) = job.disc.as_ref().filter(|_| in_remux_stage(&job)) {
-            piece.item = u32::try_from(disc.next_item()).ok();
-        }
-        if let Some(held) = job
+        let item = job
+            .disc
+            .as_ref()
+            .filter(|_| in_remux_stage(&job))
+            .map(|disc| u32::try_from(disc.next_item()).ok());
+        let mut held: HashMap<Option<u32>, usize> = job
             .ledger
             .pieces
-            .iter_mut()
-            .find(|held| held.run == piece.run && held.segment == piece.segment)
-        {
-            if *held == piece {
-                return Ok(true);
+            .iter()
+            .enumerate()
+            .filter(|(_, held)| held.run == job.run)
+            .map(|(at, held)| (held.segment, at))
+            .collect();
+        let mut changed = false;
+        for mut piece in pieces {
+            if let Some(item) = item {
+                piece.item = item;
             }
-            *held = piece;
-        } else {
-            job.ledger.pieces.push(piece);
+            match held.get(&piece.segment) {
+                Some(&at) if job.ledger.pieces[at] == piece => {}
+                Some(&at) => {
+                    job.ledger.pieces[at] = piece;
+                    changed = true;
+                }
+                None => {
+                    held.insert(piece.segment, job.ledger.pieces.len());
+                    job.ledger.pieces.push(piece);
+                    changed = true;
+                }
+            }
         }
+        if !changed {
+            return Ok(true);
+        }
+        self.store_transcode_pieces(&mut state, job).await?;
+        Ok(true)
+    }
+
+    /// The accepted file recorded as segment `segment` of run `run` is being
+    /// sent again with other bytes, so it is no piece of the job until it is
+    /// recorded again.
+    pub async fn withdraw_transcode_piece(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        run: u32,
+        segment: u32,
+    ) -> AppResult<()> {
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        let Some(mut job) = state.jobs.get(job_id).cloned() else {
+            return Ok(());
+        };
+        if job.state != TranscodeJobState::Running
+            || job.worker_id.as_deref() != Some(worker_id)
+            || job.run != run
+        {
+            return Ok(());
+        }
+        let Some(at) = job
+            .ledger
+            .pieces
+            .iter()
+            .position(|piece| piece.run == run && piece.segment == Some(segment))
+        else {
+            return Ok(());
+        };
+        let piece = job.ledger.pieces.remove(at);
+        if let Some(read) = job.optical.as_mut() {
+            read.held_bytes = read.held_bytes.saturating_sub(piece.size);
+        }
+        self.store_transcode_pieces(&mut state, job).await
+    }
+
+    /// Store `job`, whose accepted pieces changed.
+    async fn store_transcode_pieces(
+        &self,
+        state: &mut QueueState,
+        mut job: TranscodeJob,
+    ) -> AppResult<()> {
         job.confirmed_segments = job.ledger.held_segments().len() as u32;
         job.updated_at = Utc::now();
         self.services
@@ -5030,13 +5111,13 @@ impl AppUseCase {
             .transcode_jobs
             .update_ledger(&job)
             .await?;
-        // The uploaded piece fills part of the room the run holds.
-        queue.note_run_scratch(&job);
+        // The uploaded pieces fill part of the room the run holds.
+        self.transcode_queue().note_run_scratch(&job);
         if job.optical.is_some() {
-            self.optical_piece_recorded(&mut state, &job).await;
+            self.optical_piece_recorded(state, &job).await;
         }
         state.put(job);
-        Ok(true)
+        Ok(())
     }
 
     /// How much media time a worker's running pass has encoded: the output
@@ -5115,7 +5196,9 @@ impl AppUseCase {
     /// import's reason for how it ended: `None` for a read that ended well.
     /// What `report` says of the readers and of the files they could not
     /// read is kept on the import first, for the read's current run alone: a
-    /// report sent again, or of an earlier run, changes nothing.
+    /// report sent again, or of an earlier run, changes nothing. `kept` is
+    /// what a worker that went on from an earlier run says of it; a kept
+    /// read's run without it had every file held and reached no worker.
     pub async fn optical_read_pass_ended(
         &self,
         worker_id: &str,
@@ -5124,13 +5207,18 @@ impl AppUseCase {
         end: TranscodePassEnd,
         reason: Option<crate::optical::refusal::PassReason>,
         report: &scryer_domain::OpticalReadReport,
+        kept: Option<super::OpticalReadKept>,
     ) -> AppResult<TranscodeRunAnswer> {
         self.transcode_pass_ended_as(
             worker_id,
             job_id,
             run,
             end,
-            Some(optical_read::OpticalPassEnd { reason, report }),
+            Some(optical_read::OpticalPassEnd {
+                reason,
+                report,
+                kept,
+            }),
         )
         .await
     }

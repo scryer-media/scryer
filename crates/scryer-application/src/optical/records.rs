@@ -343,6 +343,13 @@ impl AppUseCase {
         let _folder = self.optical_previews_state().folders.lock(id).await;
         self.end_optical_previews_of(id, refusal::IMPORT_ENDED)
             .await;
+        // Nothing more is received into its reads, and the workers drop what
+        // they kept of them.
+        self.services
+            .config
+            .transcode_worker_connections
+            .release_optical_reads(id)
+            .await;
         let Some(scratch) = self.transcode_scratch().map(Path::to_path_buf) else {
             self.forget_optical_previews(id).await;
             return;
