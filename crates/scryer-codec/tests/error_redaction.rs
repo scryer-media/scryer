@@ -144,7 +144,18 @@ fn a_refused_field_name_is_not_repeated() {
         json::from_str::<Closed>(&text).unwrap_err(),
         json::legacy::from_str::<Closed>(&text).unwrap_err(),
     ] {
-        assert_eq!(error.cause(), Some(&JsonCause::UnknownField));
+        assert_eq!(
+            error.cause(),
+            Some(&JsonCause::UnknownField {
+                accepted: &["port"]
+            })
+        );
+        assert!(
+            error
+                .to_string()
+                .ends_with(": unknown field, accepted: `port`"),
+            "{error}"
+        );
         assert_clean("unknown field", &error);
     }
 }
@@ -358,7 +369,9 @@ fn both_parsers_name_the_same_shape_faults() {
         ),
         (
             login(r#"{"password":"a","mode":"b"}"#),
-            Some(JsonCause::UnknownVariant),
+            Some(JsonCause::UnknownVariant {
+                accepted: &["Plain"],
+            }),
         ),
         (
             login(r#"{"password":"a","checked":"b"}"#),
@@ -417,26 +430,125 @@ fn a_missing_field_is_named() {
     }
 }
 
-/// Only a name spelled as a field is taken for one, and only when nothing
-/// follows it.
+/// A type may word its refusal like one of serde's own, with the refused
+/// value in it. Only serde's typed calls name a field, so none of it is kept,
+/// not even when the wording is exactly serde's.
+#[derive(Debug)]
+struct Quoting;
+
+impl<'de> Deserialize<'de> for Quoting {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let message = String::deserialize(deserializer)?;
+        Err(serde::de::Error::custom(message))
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[allow(dead_code)]
+struct Holder {
+    quoting: Quoting,
+}
+
+fn holder_errors(message: &str) -> [JsonError; 4] {
+    let bare = format!(r#""{message}""#);
+    let held = format!(r#"{{"quoting":"{message}"}}"#);
+    [
+        json::from_str::<Quoting>(&bare).unwrap_err(),
+        json::legacy::from_str::<Quoting>(&bare).unwrap_err(),
+        json::from_str::<Holder>(&held).unwrap_err(),
+        json::legacy::from_str::<Holder>(&held).unwrap_err(),
+    ]
+}
+
 #[test]
-fn a_message_that_only_looks_like_a_missing_field_is_not_kept() {
-    #[derive(Debug)]
-    struct Quoting;
-    impl<'de> Deserialize<'de> for Quoting {
-        fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-            let value = String::deserialize(deserializer)?;
-            Err(serde::de::Error::custom(format!(
-                "missing field `password` in {value}"
-            )))
+fn a_message_that_reads_like_serdes_own_is_not_kept() {
+    for message in [
+        format!("missing field `password` in {SECRET}"),
+        format!("missing field `{SECRET}`"),
+        format!("duplicate field `{SECRET}`"),
+        format!("unknown field `{SECRET}`, expected `{SECRET}`"),
+        format!("unknown variant `{SECRET}`, expected `{SECRET}`"),
+        format!("invalid type: string {SECRET}, expected a string"),
+        "invalid length 7, expected 3".to_owned(),
+        "trailing comma".to_owned(),
+    ] {
+        for error in holder_errors(&message) {
+            assert_eq!(error.kind(), JsonErrorKind::Data, "{message}");
+            assert_eq!(error.cause(), Some(&JsonCause::Refused), "{message}");
+            assert_clean(&message, &error);
         }
     }
-    let text = format!(r#""{SECRET}""#);
-    for error in [
-        json::from_str::<Quoting>(&text).unwrap_err(),
-        json::legacy::from_str::<Quoting>(&text).unwrap_err(),
-    ] {
-        assert_eq!(error.cause(), Some(&JsonCause::Refused));
-        assert_clean("quoting", &error);
+}
+
+/// Both parsers read a position back out of a custom message's text. A type's
+/// message never reaches them, so it cannot move the error.
+#[test]
+fn a_message_cannot_choose_the_position() {
+    let [bare, legacy_bare, held, legacy_held] = holder_errors("no at line 9 column 7");
+    for error in [bare, legacy_bare] {
+        assert_eq!((error.line(), error.column()), (None, None));
     }
+    for error in [held, legacy_held] {
+        assert_eq!(error.line(), Some(1));
+        assert_ne!(error.column(), Some(7));
+    }
+}
+
+/// Reads two members, dropping any error from the first.
+#[derive(Debug)]
+struct Forgiving;
+
+impl<'de> Deserialize<'de> for Forgiving {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Members;
+        impl<'de> serde::de::Visitor<'de> for Members {
+            type Value = Forgiving;
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("two members")
+            }
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<Forgiving, A::Error> {
+                map.next_key::<String>()?;
+                map.next_value::<Mode>().unwrap_err();
+                map.next_key::<String>()?;
+                map.next_value::<String>()?;
+                Ok(Forgiving)
+            }
+        }
+        deserializer.deserialize_map(Members)
+    }
+}
+
+/// What a type said about a value it then let go is not said about a later
+/// one.
+#[test]
+fn a_dropped_error_leaves_no_cause_behind() {
+    let wanted = Some(JsonCause::WrongType {
+        found: Some(FoundValue::Integer),
+        expected: Some(ExpectedValue::String),
+    });
+    assert_eq!(
+        causes::<Forgiving>(r#"{"mode":"b","name":7}"#),
+        [wanted, wanted]
+    );
+}
+
+#[test]
+fn a_long_list_of_accepted_names_is_cut_short() {
+    let cause = JsonCause::UnknownVariant {
+        accepted: &[
+            "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n",
+        ],
+    };
+    assert_eq!(
+        cause.to_string(),
+        "unknown name for an enum, accepted: `a`, `b`, `c`, `d`, `e`, `f`, `g`, `h`, `i`, `j`, \
+         `k`, `l` and 2 more"
+    );
+    assert_eq!(
+        JsonCause::UnknownField { accepted: &[] }.to_string(),
+        "unknown field"
+    );
 }

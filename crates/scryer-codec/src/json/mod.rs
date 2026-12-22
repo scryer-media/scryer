@@ -63,6 +63,7 @@
 mod cause;
 mod depth;
 mod error;
+mod fault;
 pub mod legacy;
 pub mod lenient;
 mod stream;
@@ -242,7 +243,7 @@ fn decode_seed_within<'a, S: DeserializeSeed<'a>>(
     let value = match seed.deserialize(Guarded::new(&mut de, budget)) {
         Ok(value) => value,
         Err(error) => {
-            let error = JsonError::from_sonic(error);
+            let error = JsonError::from_fault(error, JsonError::from_sonic);
             if let Some(refusal) = budget.refusal(error.line(), error.column(), error.offset()) {
                 return Err(refusal);
             }
