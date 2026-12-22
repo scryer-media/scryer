@@ -308,6 +308,7 @@ fn report(end: PassEnd) -> PassReport {
         carried: None,
         fields: None,
         title_scan: None,
+        menu_text: None,
         titles: Vec::new(),
         read_cause: None,
         kept: None,

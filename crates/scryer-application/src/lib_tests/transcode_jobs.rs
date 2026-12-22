@@ -765,6 +765,7 @@ fn pass_end(outcome: TranscodePassOutcome, code: &str) -> TranscodePassEnd {
     TranscodePassEnd {
         ran: None,
         fields_found: None,
+        menu_text: None,
         outcome,
         code: code.to_string(),
         facts: Vec::new(),

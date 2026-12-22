@@ -1109,6 +1109,7 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         | PassEnd::PassReaderAuthRefused
         | PassEnd::PassReaderDriveUnresolved
         | PassEnd::PassFieldScanTimedOut
+        | PassEnd::PassMenuTextTimedOut
         | PassEnd::PassTitleNotMapped
         | PassEnd::PassTitleTooLarge => TranscodePassOutcome::Failed,
         // An end a newer worker sends that this version does not know.
@@ -1134,6 +1135,7 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         carried: report.carried,
         exit_code: report.exit_code,
         fields_found: report.fields.as_ref().and_then(fields_found),
+        menu_text: report.menu_text,
         ran: report.ran.map(|ran| {
             let fields = report
                 .fields

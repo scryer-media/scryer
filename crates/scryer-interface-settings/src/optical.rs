@@ -592,11 +592,14 @@ impl OpticalQueries {
         .map_err(to_gql_error)
     }
 
-    /// TheDiscDB's episode suggestions for the titles of a series import's
-    /// disc, in disc title order. Sends nothing while the TheDiscDB lookup
-    /// is off (`OFF`). An answer is kept for a while; an outage is not, so
-    /// asking again retries. Refused as `opticalDiscTitles` is. Visible to
-    /// whoever may see the import.
+    /// The episode suggestions for the titles of a series import's disc,
+    /// from TheDiscDB and from the text of the disc's menu buttons, in disc
+    /// title order. A title the two place on different episodes gets none.
+    /// Sends TheDiscDB nothing while its lookup is off (`OFF`). Its answer
+    /// is kept for a while; an outage is not, so asking again retries. A
+    /// menu whose text was not read yet is given to a connected worker, and
+    /// `menuText` says when to ask again. Refused as `opticalDiscTitles` is.
+    /// Visible to whoever may see the import.
     async fn optical_episode_suggestions(
         &self,
         ctx: &Context<'_>,

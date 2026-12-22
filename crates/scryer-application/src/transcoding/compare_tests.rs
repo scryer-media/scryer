@@ -37,6 +37,7 @@ fn end(outcome: TranscodePassOutcome, code: &str, guard: Option<&str>) -> Transc
         exit_code: None,
         ran: None,
         fields_found: None,
+        menu_text: None,
     }
 }
 

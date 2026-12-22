@@ -2235,9 +2235,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Scryer did not take a file adds OpticalUploadRefusal: 1454. A key file
     // without a record adds OpticalKeyFileState: 1455. Where a MakeMKV
     // registration comes from adds OpticalReaderRegistration: 1456.
+    // What a DVD's navigation holds back adds MediaDvdNavigationWarningValue:
+    // 1457. Suggestions from a menu's text add
+    // OpticalEpisodeSuggestionSource and OpticalMenuTextStatus: 1459.
     assert_eq!(
         public_types.len(),
-        1456,
+        1459,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2582,7 +2585,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalCopyMode, OpticalTitleScan and OpticalTitleReason: 346->349.
     // OpticalUploadRefusal and OpticalKeyFileState: 349->351.
     // OpticalReaderRegistration: 351->352.
-    assert_eq!(kind_count("ENUM"), 352);
+    // MediaDvdNavigationWarningValue: 352->353.
+    // OpticalEpisodeSuggestionSource and OpticalMenuTextStatus: 353->355.
+    assert!(public_type_names.contains(&"OpticalMenuTextStatus"));
+    assert_eq!(kind_count("ENUM"), 355);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

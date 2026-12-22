@@ -468,11 +468,13 @@ impl PassReason {
                 Self::WorkerFailed
             }
             PassEnd::PassRefused => Self::WorkerRefused,
-            // A pass stopped on request, and ends only a transcode has.
+            // A pass stopped on request, and ends only a transcode or a
+            // menu text pass has.
             PassEnd::PassCancelled
             | PassEnd::PassFfmpegFailed
             | PassEnd::PassSourceFailed
             | PassEnd::PassFieldScanTimedOut
+            | PassEnd::PassMenuTextTimedOut
             | PassEnd::Unknown => Self::ReadIncomplete,
         })
     }
@@ -719,6 +721,11 @@ mod tests {
             ),
             (
                 PassEnd::PassFieldScanTimedOut,
+                Some(R::ReadIncomplete),
+                false,
+            ),
+            (
+                PassEnd::PassMenuTextTimedOut,
                 Some(R::ReadIncomplete),
                 false,
             ),

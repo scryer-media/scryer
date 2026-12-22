@@ -196,6 +196,8 @@ impl crate::ImportRepository for OneImport {
 #[derive(Default)]
 pub(crate) struct PreviewLink {
     pub(crate) workers: Mutex<Vec<String>>,
+    /// The workers it reports as reading menu text.
+    pub(crate) menu_text_workers: Mutex<Vec<String>>,
     pub(crate) started: Mutex<Vec<(String, crate::optical::OpticalPreviewStart)>>,
     /// The jobs it was told to stop, with their workers.
     pub(crate) stopped: Mutex<Vec<(String, String)>>,
@@ -216,6 +218,10 @@ impl TranscodeWorkerConnections for PreviewLink {
 
     fn preview_workers(&self) -> Vec<String> {
         self.workers.lock().unwrap().clone()
+    }
+
+    fn menu_text_workers(&self) -> Vec<String> {
+        self.menu_text_workers.lock().unwrap().clone()
     }
 
     fn start_optical_preview(
@@ -301,8 +307,13 @@ impl Harness {
         crate::media::language::two_letter_language_code(&self.app.metadata_language().await)
     }
 
-    /// The import's folder, made with its `nav/` and `tree/`.
+    /// The import's folder, made with its `nav/` and `tree/` when it is not
+    /// there yet.
     pub(crate) fn import_folder(&self) -> PathBuf {
+        let folder = crate::optical::folder::import_folder(self.scratch(), IMPORT_ID).unwrap();
+        if folder.is_dir() {
+            return folder;
+        }
         crate::optical::folder::create_import_folder_blocking(self.scratch(), IMPORT_ID).unwrap()
     }
 }
