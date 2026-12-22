@@ -2449,7 +2449,11 @@ async fn notification_dispatcher_delivers_subtitle_downloaded() {
         payload.file,
         Some(NotificationFilePayload {
             primary_path: Some("/library/Subtitle Show/S01E01.en.srt".to_string()),
-            media_updates: Vec::new(),
+            // Media servers refresh the subtitle's own path.
+            media_updates: vec![NotificationMediaUpdatePayload {
+                path: "/library/Subtitle Show/S01E01.en.srt".to_string(),
+                update_type: NotificationMediaUpdateTypePayload::Created,
+            }],
         })
     );
     // A subtitle path is not a media file, so nothing is looked up on disk for it.
