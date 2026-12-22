@@ -809,6 +809,12 @@ pub struct TranscodePlan {
     /// for every plan composed whole.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scan_pending: Option<u32>,
+    /// The revision of the analysis the plan was composed from. One below
+    /// [`scryer_media_types::ANALYSIS_REVISION`] is provisional: the plan is
+    /// composed again, from a current analysis, before the job's first
+    /// start. A plan stored without it reads as the oldest.
+    #[serde(default)]
+    pub analysis_revision: u32,
     /// An Expert profile's audio arguments, which encode every
     /// [`PlannedTrack::Audio`] track; empty when the profile's audio is
     /// modelled or copied.
@@ -844,6 +850,16 @@ fn is_zero(value: &u32) -> bool {
 }
 
 impl TranscodePlan {
+    /// Whether an analysis of an older revision left nothing to plan from,
+    /// so what the job writes is known only once its source is read again
+    /// ([`compose_scan_later`]).
+    pub fn is_unread(&self) -> bool {
+        self.analysis_revision < scryer_media_types::ANALYSIS_REVISION
+            && self.video.is_none()
+            && self.tracks.is_empty()
+            && self.remux.is_none()
+    }
+
     /// Whether an Expert profile's arguments encode a side of the plan.
     pub fn is_expert(&self) -> bool {
         self.video
@@ -1321,6 +1337,8 @@ pub struct CapabilityKey {
     pub video: Option<EncoderNeeds>,
     pub streams: StreamDemands,
     pub fixes: FixNeeds,
+    /// [`TranscodePlan::is_unread`]: any worker may take it.
+    pub unread: bool,
 }
 
 impl CapabilityKey {
@@ -1329,6 +1347,7 @@ impl CapabilityKey {
             video: plan.video.as_ref().map(EncoderNeeds::of),
             streams: StreamDemands::of_plan(plan),
             fixes: FixNeeds::of(plan),
+            unread: plan.is_unread(),
         }
     }
 }
@@ -1389,6 +1408,51 @@ pub fn stored_source(file: &crate::TitleMediaFile) -> std::borrow::Cow<'_, Analy
     }
 }
 
+/// Whether a stored file is a disc, whose analysis is the library refresh's
+/// to renew.
+fn is_disc(file: &crate::TitleMediaFile) -> bool {
+    file.analysis_details.disc.is_some()
+        || scryer_domain::is_disc_image(std::path::Path::new(&file.file_path))
+}
+
+/// Whether a stored file's analysis is from an older revision, so facts a
+/// plan rests on (object audio, Dolby Vision, the picture scan) may be
+/// missing from it.
+fn analysis_outdated(file: &crate::TitleMediaFile) -> bool {
+    file.analysis_details.revision < scryer_media_types::ANALYSIS_REVISION && !is_disc(file)
+}
+
+/// Whether a stored file is analysed again before anything is planned from
+/// it: its analysis is outdated, or found no streams.
+pub fn needs_analysis(file: &crate::TitleMediaFile) -> bool {
+    analysis_outdated(file) || (file.analysis_details.streams.is_empty() && !is_disc(file))
+}
+
+/// The analysis of the file a stored file was made from, as its source
+/// snapshot keeps it.
+fn produced_from(file: &crate::TitleMediaFile) -> Option<&AnalysisDetails> {
+    file.source
+        .as_deref()
+        .and_then(|source| source.analysis.as_ref())
+        .map(|analysis| &analysis.details)
+}
+
+/// [`compose_from`] for a stored file, from the analysis it has now. A file
+/// made from another is planned with what its source had, so a stereo track
+/// an earlier encode added is not added again.
+pub fn compose_file(
+    profile: &TranscodeProfile,
+    file: &crate::TitleMediaFile,
+    keep_languages: &[String],
+) -> AppResult<TranscodePlan> {
+    compose_from(
+        profile,
+        &stored_source(file),
+        produced_from(file),
+        keep_languages,
+    )
+}
+
 /// Make the plan for `source` with `profile`.
 ///
 /// `keep_languages` holds the normalized audio languages a profile that
@@ -1427,39 +1491,63 @@ pub fn compose_expert(
     compose_scanned(profile, source, None, &[], false, Some(expert))
 }
 
-/// [`compose_from`] for a job queued with others, whose source a re-read
-/// must settle before it starts: a video the analysis cannot say is
+/// [`compose_file`] for a job queued with others, whose source is read
+/// again, when it must be, only as the job is about to start: the whole plan
+/// is then composed anew. Until then a video the analysis cannot say is
 /// progressive ([`refusal::SOURCE_SCAN_UNKNOWN`]) is planned as the rest,
-/// and the plan's [`TranscodePlan::scan_pending`] names it. Its pictures
-/// are read again when the job is about to start ([`settle_picture_scan`]).
+/// and the plan's [`TranscodePlan::scan_pending`] names it. What an outdated
+/// analysis refuses is not held against the file: the job is queued with a
+/// plan that writes nothing yet ([`TranscodePlan::is_unread`]).
 pub fn compose_scan_later(
     profile: &TranscodeProfile,
-    source: &AnalysisDetails,
-    produced_from: Option<&AnalysisDetails>,
+    file: &crate::TitleMediaFile,
     keep_languages: &[String],
 ) -> AppResult<TranscodePlan> {
-    compose_scanned(profile, source, produced_from, keep_languages, true, None)
+    let source = stored_source(file);
+    match compose_scanned(
+        profile,
+        &source,
+        produced_from(file),
+        keep_languages,
+        true,
+        None,
+    ) {
+        Err(error) if analysis_outdated(file) && error.validation_reason().is_some() => {
+            Ok(compose_unread(profile, &source))
+        }
+        composed => composed,
+    }
 }
 
-/// What a re-read of a [`TranscodePlan::scan_pending`] source settles: the
-/// plan with the scan's notice, if any, and the stream no longer pending;
-/// or the refusal that holds the job.
-pub fn settle_picture_scan(
-    mut plan: TranscodePlan,
-    source: &AnalysisDetails,
-) -> AppResult<TranscodePlan> {
-    let Some(index) = plan.scan_pending.take() else {
-        return Ok(plan);
-    };
-    let stream = source.streams.get(index as usize).ok_or_else(|| {
-        AppError::validation_refused_with_facts(
-            refusal::SOURCE_SCAN_UNKNOWN,
-            "The source no longer has the video stream its plan was made for.",
-            vec![RefusalFact::new(refusal::STREAM_FACT, index.to_string())],
-        )
-    })?;
-    plan.notices.extend(picture_scan_check(index, stream)?);
-    Ok(plan)
+fn compose_unread(profile: &TranscodeProfile, source: &AnalysisDetails) -> TranscodePlan {
+    TranscodePlan {
+        profile: crate::transcoding::record::ProfileSnapshot::of(profile),
+        source_format: source
+            .container_format
+            .as_deref()
+            .and_then(PlannedSourceFormat::from_container)
+            .unwrap_or(PlannedSourceFormat::Matroska),
+        video: None,
+        tracks: Vec::new(),
+        attachments: 0,
+        covers: 0,
+        covers_convertible: false,
+        carry_covers: false,
+        videotoolbox_hdr: false,
+        variance_boost: false,
+        hardware_quality: false,
+        scryer_ffmpeg: false,
+        content: None,
+        stream_ids: BTreeMap::new(),
+        notices: Vec::new(),
+        duration_us: duration_us(source),
+        remux: None,
+        source_timing: None,
+        scan_pending: None,
+        analysis_revision: source.revision,
+        audio_arguments: Vec::new(),
+        keep_languages: Vec::new(),
+    }
 }
 
 fn compose_scanned(
@@ -1667,6 +1755,7 @@ fn compose_scanned(
         remux: None,
         source_timing: Some(source_timing),
         scan_pending,
+        analysis_revision: source.revision,
         audio_arguments,
         keep_languages: Vec::new(),
     })
@@ -3172,7 +3261,8 @@ pub fn deep_depth_needed(video: &PlannedVideo) -> Option<u8> {
 
 /// The encoder a worker would run the plan's video on, or `None` when it
 /// cannot run it. A plan with no video encode runs anywhere, except on a
-/// worker that takes hardware jobs only.
+/// worker that takes hardware jobs only. One not read yet
+/// ([`TranscodePlan::is_unread`]) may go to any worker, to be read.
 ///
 /// `depths` are what the worker's encoders list; a worker that reported
 /// none passes an empty set. `None` leaves the bit depth out of the choice,
@@ -3183,6 +3273,9 @@ pub fn choose_encoder(
     check_in: &WorkerCheckIn,
     depths: Option<&EncoderDepths>,
 ) -> Option<Option<PlannedEncoder>> {
+    if plan.is_unread() {
+        return Some(None);
+    }
     choose_encoder_for(
         plan.video.as_ref().map(EncoderNeeds::of).as_ref(),
         check_in,
@@ -3539,6 +3632,7 @@ pub fn compose_disc(
         remux: Some(PlanRemux { lpcm }),
         source_timing: None,
         scan_pending: None,
+        analysis_revision: scryer_media_types::ANALYSIS_REVISION,
         audio_arguments: Vec::new(),
         keep_languages: Vec::new(),
     })
@@ -4059,6 +4153,7 @@ mod tests {
                 remux: None,
                 source_timing: None,
                 scan_pending: None,
+                analysis_revision: scryer_media_types::ANALYSIS_REVISION,
                 profile: super::tests_snapshot(),
                 source_format: PlannedSourceFormat::Matroska,
                 video: Some(video),
@@ -4202,6 +4297,7 @@ mod tests {
             remux: None,
             source_timing: None,
             scan_pending: None,
+            analysis_revision: scryer_media_types::ANALYSIS_REVISION,
             profile: super::tests_snapshot(),
             source_format: PlannedSourceFormat::Matroska,
             video,
@@ -4656,6 +4752,7 @@ mod tests {
             remux: None,
             source_timing: None,
             scan_pending: None,
+            analysis_revision: scryer_media_types::ANALYSIS_REVISION,
             profile: super::tests_snapshot(),
             source_format: PlannedSourceFormat::Matroska,
             video: Some(video),
@@ -6658,6 +6755,7 @@ mod tests {
             remux: None,
             source_timing: None,
             scan_pending: None,
+            analysis_revision: scryer_media_types::ANALYSIS_REVISION,
             profile: super::tests_snapshot(),
             source_format: PlannedSourceFormat::Matroska,
             video: Some(video),

@@ -15,7 +15,8 @@ pub const PROFILE_NOT_FOUND: &str = "TRANSCODE_JOB_PROFILE_NOT_FOUND";
 pub const ALREADY_QUEUED: &str = "TRANSCODE_JOB_ALREADY_QUEUED";
 /// The queue holds as many jobs that have not ended as it takes.
 pub const QUEUE_FULL: &str = "TRANSCODE_JOB_QUEUE_FULL";
-/// The media file has not been analyzed, so its streams are not known.
+/// The media file has not been analyzed, or its analysis is from an older
+/// revision and it could not be analyzed again, so its streams are not known.
 pub const SOURCE_NOT_ANALYZED: &str = "TRANSCODE_JOB_SOURCE_NOT_ANALYZED";
 /// The media file's container is not one a transcode reads.
 pub const SOURCE_FORMAT_UNSUPPORTED: &str = "TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED";

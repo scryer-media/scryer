@@ -35,11 +35,11 @@ mod ends_at_once;
 mod fix_level;
 mod imported;
 mod output_check;
-mod picture_rescan;
 mod placement_wait;
 mod resume;
 mod retry;
 mod run_losses;
+mod source_analysis;
 #[cfg(test)]
 pub(crate) use run_losses::{LOST_RUN_LIMIT, SCRYER_DEATHS_ALLOWED};
 mod scratch_start;
@@ -371,9 +371,9 @@ struct ProofWanted {
     job_id: String,
     worker_id: String,
     source_path: String,
-    /// The job's plan waits on a re-read of its source's pictures: that,
-    /// not a proof, is taken.
-    pictures: bool,
+    /// The job's plan waits on a current analysis of its source: that, not a
+    /// proof, is taken.
+    analysis: bool,
 }
 
 impl TranscodeQueue {
@@ -1756,7 +1756,7 @@ impl AppUseCase {
         origin: TranscodeJobOrigin,
     ) -> AppResult<TranscodeJob> {
         self.ensure_transcoding_allowed()?;
-        let mut file = self
+        let file = self
             .services
             .library
             .media_files
@@ -1820,34 +1820,11 @@ impl AppUseCase {
                 "A Remux profile copies Blu-ray discs only; it leaves a media file as it is.",
             ));
         }
-        // A file made from another is planned with what its source had, so a
-        // stereo track an earlier encode added is not added again.
-        let compose = |file: &crate::TitleMediaFile| {
-            let produced_from = file
-                .source
-                .as_deref()
-                .and_then(|source| source.analysis.as_ref())
-                .map(|analysis| &analysis.details);
-            plan::compose_from(
-                &profile,
-                &plan::stored_source(file),
-                produced_from,
-                &keep_languages,
-            )
-        };
-        // An analysis from before the picture scan is read again once.
-        let mut plan = match compose(&file) {
-            Err(error) if error.validation_reason() == Some(refusal::SOURCE_SCAN_UNKNOWN) => {
-                match self.read_pictures_again(&file).await? {
-                    Some(read) => {
-                        file = read;
-                        compose(&file)?
-                    }
-                    None => return Err(error),
-                }
-            }
-            planned => planned?,
-        };
+        let (file, mut plan) = self
+            .plan_from_current_analysis(file, |file| {
+                plan::compose_file(&profile, file, &keep_languages)
+            })
+            .await?;
         plan.content = content;
         let job = new_transcode_job(&file, facet, &profile, plan, &origin, Utc::now());
         if let Some(taken) = super::place::destination_taken_before_encode(
@@ -2377,21 +2354,9 @@ impl AppUseCase {
             let languages = keep_languages
                 .get(&file.title_id)
                 .map_or(&[][..], Vec::as_slice);
-            // As for one file: a file made from another is planned with what
-            // its source had, which the files' read already carries.
-            let produced_from = file
-                .source
-                .as_deref()
-                .and_then(|source| source.analysis.as_ref())
-                .map(|analysis| &analysis.details);
-            // A file whose pictures need a re-read is read when its job is
+            // A file whose analysis must be renewed is read when its job is
             // about to start, not here.
-            match plan::compose_scan_later(
-                profile,
-                &plan::stored_source(file),
-                produced_from,
-                languages,
-            ) {
+            match plan::compose_scan_later(profile, file, languages) {
                 Ok(mut plan) => {
                     plan.content = known.map(|(_, classification)| classification.clone());
                     let facet = known.map(|(facet, _)| facet.clone());
@@ -3539,8 +3504,8 @@ impl AppUseCase {
             }
             // Each pair is read once, so the rounds end.
             for wanted in wanted {
-                if wanted.pictures {
-                    self.settle_transcode_picture_scan(&wanted.job_id).await;
+                if wanted.analysis {
+                    self.settle_transcode_plan(&wanted.job_id).await?;
                 } else {
                     self.prepare_transcode_proof(wanted).await;
                 }
@@ -3917,13 +3882,13 @@ impl AppUseCase {
                 // and taken together with the lock released, so a start does
                 // not wait one pass per read.
                 let mut pending = false;
-                let pictures = job.plan.scan_pending.is_some();
-                if pictures || needs_proof(&queue, &job, &worker_id) {
+                let analysis = source_analysis::plan_is_provisional(&job);
+                if analysis || needs_proof(&queue, &job, &worker_id) {
                     wanted.push(ProofWanted {
                         job_id: job.id.clone(),
                         worker_id: worker_id.clone(),
                         source_path: job.source_path.clone(),
-                        pictures,
+                        analysis,
                     });
                     pending = true;
                 }
@@ -4499,7 +4464,7 @@ impl AppUseCase {
                     job_id: job.id.clone(),
                     worker_id: worker_id.to_string(),
                     source_path: job.source_path.clone(),
-                    pictures: false,
+                    analysis: false,
                 })
             })
         };
