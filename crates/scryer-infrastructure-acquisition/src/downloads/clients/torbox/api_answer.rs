@@ -704,16 +704,16 @@ impl<'de, T: Deserialize<'de> + Default> Deserialize<'de> for Envelope<T> {
                     // struct does.
                     match key.0.as_ref() {
                         "success" if success.is_some() => {
-                            return Err(A::Error::duplicate_field("success"));
+                            return Err(serde::de::Error::duplicate_field("success"));
                         }
                         "error" if error.is_some() => {
-                            return Err(A::Error::duplicate_field("error"));
+                            return Err(serde::de::Error::duplicate_field("error"));
                         }
                         "detail" if detail.is_some() => {
-                            return Err(A::Error::duplicate_field("detail"));
+                            return Err(serde::de::Error::duplicate_field("detail"));
                         }
                         "data" if data.is_some() => {
-                            return Err(A::Error::duplicate_field("data"));
+                            return Err(serde::de::Error::duplicate_field("data"));
                         }
                         "success" => success = Some(Some(map.next_value()?)),
                         "error" => error = Some(Some(map.next_value()?)),
