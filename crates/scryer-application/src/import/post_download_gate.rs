@@ -1083,9 +1083,19 @@ fn finalize_post_download_rule_scores(
     blocking_codes
 }
 
+/// What is known of a `.strm` file's streams: nothing, at the current
+/// revision. The file only points at a stream, so reading it again never
+/// tells more, and it is never stale.
+fn stream_pointer_details() -> scryer_media_types::AnalysisDetails {
+    scryer_media_types::AnalysisDetails {
+        revision: scryer_media_types::ANALYSIS_REVISION,
+        ..Default::default()
+    }
+}
+
 pub(crate) fn build_stream_pointer_media_file_analysis() -> crate::MediaFileAnalysis {
     crate::MediaFileAnalysis {
-        details: Default::default(),
+        details: stream_pointer_details(),
         video_codec: None,
         video_width: None,
         video_height: None,
@@ -1112,6 +1122,9 @@ pub(crate) fn build_stream_pointer_media_file_analysis() -> crate::MediaFileAnal
     }
 }
 
+/// An analysis derived from the release name, for a file whose streams were
+/// not read. It has no revision, so a real file it stands in for is still
+/// analysed later.
 fn build_synthetic_media_file_analysis(
     parsed: &crate::ParsedReleaseMetadata,
     container_format: Option<String>,
@@ -1146,11 +1159,15 @@ fn build_synthetic_media_file_analysis(
     }
 }
 
-#[cfg(feature = "runtime-media-analysis")]
+/// [`build_stream_pointer_media_file_analysis`] with the picture size the
+/// release name gives.
 fn build_stream_pointer_media_file_analysis_from_parsed(
     parsed: &crate::ParsedReleaseMetadata,
 ) -> crate::MediaFileAnalysis {
-    build_synthetic_media_file_analysis(parsed, Some("strm".to_string()))
+    crate::MediaFileAnalysis {
+        details: stream_pointer_details(),
+        ..build_synthetic_media_file_analysis(parsed, Some("strm".to_string()))
+    }
 }
 
 fn infer_video_dimensions(quality: Option<&str>) -> (Option<i32>, Option<i32>) {
@@ -1816,11 +1833,12 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
         );
     }
     let mut analysis = if handling == Some(MediaHandling::StreamLink) {
-        build_synthetic_media_file_analysis(parsed, inferred_container_format_for_path(path))
+        build_stream_pointer_media_file_analysis_from_parsed(parsed)
     } else {
-        let mut analysis = build_stream_pointer_media_file_analysis();
-        analysis.container_format = inferred_container_format_for_path(path);
-        analysis
+        crate::MediaFileAnalysis {
+            container_format: inferred_container_format_for_path(path),
+            ..Default::default()
+        }
     };
     analysis.details.report.status = scryer_media_types::ProbeStatus::Unsupported;
     evaluate_import_analysis(
@@ -3733,6 +3751,24 @@ mod tests {
 
         assert_eq!(input.profile.required_audio_languages, vec!["jpn"]);
         assert_eq!(input.release.languages_audio, vec!["jpn"]);
+    }
+
+    #[test]
+    fn a_stream_pointer_is_current_and_a_stand_in_for_a_real_file_is_not() {
+        let parsed = crate::parse_release_metadata("Pointer.Gate.2024.1080p.WEB-DL.H.264-GRP");
+        let imported = build_stream_pointer_media_file_analysis_from_parsed(&parsed);
+        assert_eq!(
+            imported.details.revision,
+            scryer_media_types::ANALYSIS_REVISION
+        );
+        assert_eq!(imported.video_height, Some(1080));
+        assert_eq!(imported.container_format.as_deref(), Some("strm"));
+        assert_eq!(
+            build_stream_pointer_media_file_analysis().details,
+            imported.details
+        );
+        let stand_in = build_synthetic_media_file_analysis(&parsed, Some("mkv".to_string()));
+        assert_eq!(stand_in.details.revision, 0);
     }
 
     /// The gate's blocking-rule pass for one file, from the persisted listing
