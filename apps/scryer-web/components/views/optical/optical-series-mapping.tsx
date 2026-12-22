@@ -17,10 +17,15 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  SECTION_FRAME_CLASS,
+  SECTION_TABLE_HEAD_ROW_CLASS,
+  SECTION_TABLE_ROW_CLASS,
+  SectionTableHead,
+} from "@/components/views/settings/transcoding/transcode-section-card";
 import type { OpticalPreviews } from "@/components/containers/optical-disc-menu";
 import {
   DiscMenuPanel,
@@ -64,6 +69,7 @@ import {
   undoSuggestions,
 } from "@/lib/utils/optical-episode-suggestions";
 import type { PreviewsUnavailable } from "@/lib/utils/optical-previews";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 import {
   type OpticalEpisodeAssignments,
   type OpticalMappingRefusal,
@@ -109,6 +115,13 @@ export type OpticalSuggestionsView = {
 };
 
 const ALL_SEASONS = "__all__";
+
+/**
+ * The menu's column and the titles' beside it: the table takes the width it
+ * needs, the menu gets the rest.
+ */
+export const OPTICAL_MAPPING_COLUMNS_CLASS =
+  "lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,38rem)]";
 
 /** The table of disc titles and the episodes each holds. */
 export function OpticalMappingTable({
@@ -224,16 +237,20 @@ export function OpticalMappingTable({
   };
 
   const table = (
-    <Table id={id} className="min-w-[32rem]">
-      <TableHeader>
-        <TableRow>
-          <TableHead>{t("optical.mapping.discTitle")}</TableHead>
-          <TableHead>{t("label.duration")}</TableHead>
-          <TableHead>{t("optical.mapping.episodes")}</TableHead>
-          <TableHead />
+    // On a phone each row stacks: the title and its length, then the episode
+    // picker beside the preview button.
+    <Table id={id} className="max-sm:block sm:min-w-[30rem]">
+      <TableHeader className="max-sm:sr-only">
+        <TableRow className={SECTION_TABLE_HEAD_ROW_CLASS}>
+          <SectionTableHead>{t("optical.mapping.discTitle")}</SectionTableHead>
+          <SectionTableHead>{t("label.duration")}</SectionTableHead>
+          <SectionTableHead>{t("optical.mapping.episodes")}</SectionTableHead>
+          <SectionTableHead>
+            <span className="sr-only">{t("label.actions")}</span>
+          </SectionTableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>
+      <TableBody className="max-sm:block">
         {rows.map((title, index) => {
           const rowId = selectorId(id, "title", index);
           const chosen = assignments.get(title.id) ?? [];
@@ -256,12 +273,19 @@ export function OpticalMappingTable({
                 id={rowId}
                 data-highlighted={highlighted.has(title.id) || undefined}
                 className={cn(
+                  SECTION_TABLE_ROW_CLASS,
+                  "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-start max-sm:gap-2 max-sm:p-3",
                   thumbnail && "border-b-0",
                   highlighted.has(title.id) &&
                     "bg-[rgba(var(--scry-accent-rgb),0.1)]",
                 )}
               >
-                <TableCell className={cn("align-top", title.partOf && "pl-8")}>
+                <TableCell
+                  className={cn(
+                    "align-top max-sm:p-0 sm:min-w-[11rem]",
+                    title.partOf && "sm:pl-8",
+                  )}
+                >
                   <div className="font-medium whitespace-nowrap text-[var(--scry-ink2)]">
                     {title.label}
                   </div>
@@ -293,11 +317,11 @@ export function OpticalMappingTable({
                     </div>
                   ) : null}
                 </TableCell>
-                <TableCell className="align-top whitespace-nowrap tabular-nums">
+                <TableCell className="align-top whitespace-nowrap tabular-nums max-sm:p-0 max-sm:text-right">
                   {formatDiscDuration(title.durationSeconds) ??
                     t("label.unknown")}
                 </TableCell>
-                <TableCell className="w-full min-w-[11rem] max-w-0 align-top">
+                <TableCell className="align-top max-sm:min-w-0 max-sm:p-0 sm:w-full sm:max-w-0 sm:min-w-[11rem]">
                   {title.playAll ? (
                     <div
                       id={selectorId(rowId, "play-all")}
@@ -406,7 +430,7 @@ export function OpticalMappingTable({
                     </p>
                   ) : null}
                 </TableCell>
-                <TableCell className="align-top">
+                <TableCell className="text-right align-top whitespace-nowrap max-sm:p-0">
                   <Button
                     id={selectorId(rowId, "clip")}
                     type="button"
@@ -430,7 +454,7 @@ export function OpticalMappingTable({
                     <Eye aria-hidden="true" />
                     {/* Beside the menu the column is narrow: the icon alone
                         until the dialog is wide enough for the word. */}
-                    <span className="sr-only xl:not-sr-only">
+                    <span className="lg:max-xl:sr-only">
                       {isPlaying
                         ? t("optical.preview.hide")
                         : t("optical.preview.show")}
@@ -443,13 +467,17 @@ export function OpticalMappingTable({
                 // the title column and push the others out of the table.
                 <TableRow
                   className={cn(
+                    "max-sm:block",
                     highlighted.has(title.id) &&
                       "bg-[rgba(var(--scry-accent-rgb),0.1)]",
                   )}
                 >
                   <TableCell
                     colSpan={4}
-                    className={cn("max-w-0 pt-0", title.partOf && "pl-8")}
+                    className={cn(
+                      "pt-0 max-sm:block sm:max-w-0",
+                      title.partOf && "sm:pl-8",
+                    )}
                   >
                     <MenuButtonThumbnail
                       id={selectorId(rowId, "button")}
@@ -462,10 +490,13 @@ export function OpticalMappingTable({
                 </TableRow>
               ) : null}
               {isPlaying ? (
-                <TableRow id={selectorId(rowId, "previews")}>
+                <TableRow
+                  id={selectorId(rowId, "previews")}
+                  className="max-sm:block"
+                >
                   {/* The frames scroll inside the cell; they never widen
                       the table past its column. */}
-                  <TableCell colSpan={4} className="max-w-0">
+                  <TableCell colSpan={4} className="max-sm:block sm:max-w-0">
                     {/* Without previews the row still opens and says why,
                         as the line over a long table may be out of view. */}
                     {previewsUnavailable ? (
@@ -498,7 +529,7 @@ export function OpticalMappingTable({
           reason={previewsUnavailable}
         />
       ) : null}
-      <div className="overflow-x-auto">{table}</div>
+      <div className={SECTION_FRAME_CLASS}>{table}</div>
     </div>
   );
 }
@@ -935,14 +966,11 @@ export function OpticalSeriesMapping({
   return (
     <div
       id={id}
-      className={cn(
-        "grid gap-4",
-        // The table takes the width it needs; the menu gets the rest.
-        showMenu && "lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]",
-      )}
+      className={cn("grid gap-4", showMenu && OPTICAL_MAPPING_COLUMNS_CLASS)}
     >
       {showMenu ? (
-        <div className="min-w-0 space-y-2">
+        // The menu stays in view while a long title list scrolls past it.
+        <div className="min-w-0 space-y-2 lg:sticky lg:top-0 lg:self-start">
           {assigning ? (
             <div id={selectorId(id, "linking")}>
               <div className="flex items-end gap-2">
@@ -1037,7 +1065,7 @@ export function OpticalSeriesMapping({
                   role="status"
                   aria-live="polite"
                   // One height whatever it says, so nothing under it moves.
-                  className="flex h-20 items-start gap-2 overflow-y-auto text-xs sm:h-14"
+                  className="flex h-12 items-start gap-2 overflow-y-auto text-xs sm:h-14"
                 >
                   {notice ? (
                     <>
@@ -1087,66 +1115,68 @@ export function OpticalSeriesMapping({
         </div>
       ) : null}
       <div className="min-w-0 space-y-3">
-        {locked ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-muted-foreground">
-              {t("optical.mapping.confirmed")}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          {locked ? (
+            <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">
+                {t("optical.mapping.confirmed")}
+              </p>
+              {onChangeConfirmed ? (
+                <Button
+                  id={selectorId(id, "change")}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onChangeConfirmed}
+                >
+                  {t("optical.mapping.change")}
+                </Button>
+              ) : null}
+            </div>
+          ) : (
+            <p className="min-w-[14rem] flex-1 text-xs text-muted-foreground">
+              {t("optical.mapping.intro")}
             </p>
-            {onChangeConfirmed ? (
-              <Button
-                id={selectorId(id, "change")}
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={onChangeConfirmed}
+          )}
+          {seasons.length > 1 && !locked ? (
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor={selectorId(id, "season")}
+                className="text-xs font-medium text-muted-foreground"
               >
-                {t("optical.mapping.change")}
-              </Button>
-            ) : null}
-          </div>
-        ) : (
-          <p className="text-xs text-muted-foreground">
-            {t("optical.mapping.intro")}
-          </p>
-        )}
-        {seasons.length > 1 && !locked ? (
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor={selectorId(id, "season")}
-              className="text-xs font-medium text-muted-foreground"
-            >
-              {t("optical.mapping.season")}
-            </label>
-            <Select
-              value={season ?? ALL_SEASONS}
-              onValueChange={(value) =>
-                setSeason(value === ALL_SEASONS ? null : value)
-              }
-            >
-              <SelectTrigger
-                id={selectorId(id, "season")}
-                size="compact"
-                className="w-44"
+                {t("optical.mapping.season")}
+              </label>
+              <Select
+                value={season ?? ALL_SEASONS}
+                onValueChange={(value) =>
+                  setSeason(value === ALL_SEASONS ? null : value)
+                }
               >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_SEASONS}>
-                  {t("optical.mapping.allSeasons")}
-                </SelectItem>
-                {seasons.map((label) => (
-                  <SelectItem key={label} value={label}>
-                    {label}
+                <SelectTrigger
+                  id={selectorId(id, "season")}
+                  size="compact"
+                  className="w-44"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_SEASONS}>
+                    {t("optical.mapping.allSeasons")}
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        ) : null}
+                  {seasons.map((label) => (
+                    <SelectItem key={label} value={label}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
+        </div>
         {suggestionStatus !== null ? (
           <div
             id={selectorId(id, "suggestions")}
-            className="space-y-1 rounded-md border border-dashed border-[var(--scry-border2)] p-2 text-xs"
+            className={cn(PANEL_INSET_CLASS, "space-y-1 px-3 py-2 text-xs")}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p

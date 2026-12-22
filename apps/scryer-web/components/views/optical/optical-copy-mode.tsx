@@ -9,9 +9,11 @@ import type {
   OpticalImport,
   OpticalTitleReason,
 } from "@/lib/graphql/optical";
+import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { opticalAttentionMessage } from "@/lib/utils/optical-import-status";
 import { opticalRefusalMessage } from "@/lib/utils/optical-error-message";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 const MODES: readonly {
   mode: OpticalCopyMode;
@@ -170,10 +172,7 @@ export function OpticalTitlesNotOffered({
   const t = useTranslate();
   if (titles.length === 0) return null;
   return (
-    <section
-      id={id}
-      className="space-y-1 rounded-md border border-[var(--scry-border3)] p-3 text-xs"
-    >
+    <section id={id} className={cn(PANEL_INSET_CLASS, "space-y-1 p-3 text-xs")}>
       <h3 className="font-medium text-[var(--scry-ink2)]">
         {t("optical.copy.notOffered")}
       </h3>

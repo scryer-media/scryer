@@ -259,7 +259,7 @@ export function DiscMenuPageView({
   return (
     <div
       id={idPrefix}
-      className="relative w-full overflow-hidden rounded-md border border-[var(--scry-border2)] bg-black"
+      className="relative w-full overflow-hidden rounded-[12px] border border-[var(--scry-border2)] bg-black"
       style={{ aspectRatio: `${page.width} / ${page.height}` }}
     >
       {backgroundPath ? (
@@ -681,6 +681,9 @@ export function DiscMenuPanel({
         badge={tags || suggestedTags ? badgesOf : undefined}
         onChoose={choose}
       />
+      <p className="text-xs text-muted-foreground">
+        {hint ?? t("optical.menu.hint")}
+      </p>
       {status}
       {stopped ? (
         <p
@@ -693,9 +696,6 @@ export function DiscMenuPanel({
             : stopped.message}
         </p>
       ) : null}
-      <p className="text-xs text-muted-foreground">
-        {hint ?? t("optical.menu.hint")}
-      </p>
     </div>
   );
 }
