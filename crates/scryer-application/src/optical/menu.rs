@@ -510,10 +510,12 @@ pub(super) mod reading {
 
     /// For each index title that plays pages of the menu, the page it
     /// shows: the first of its pages that offers a choice, or its first
-    /// page when every one passes on.
+    /// page when every one passes on. A pop-up page is a title's own menu,
+    /// shown over the title as it plays: its title is not a menu, and a
+    /// button that leads to it plays the title.
     fn title_pages(pages: &[MenuPage]) -> Vec<(u32, u32)> {
         let mut shown: Vec<(u32, u32, bool)> = Vec::new();
-        for (number, page) in pages.iter().enumerate() {
+        for (number, page) in pages.iter().enumerate().filter(|(_, page)| !page.pop_up) {
             let choice = !passes_on(page);
             for title in &page.titles {
                 match shown.iter_mut().find(|(known, ..)| known == title) {
@@ -714,7 +716,12 @@ pub(super) mod reading {
     ) -> Result<Option<OpticalDiscMenu>, &'static str> {
         let page_ids: Vec<u8> = pages.iter().map(|page| page.id).collect();
         let title_pages = title_pages(pages);
-        let menu_playlists: Vec<u32> = pages.iter().filter_map(|page| page.playlist).collect();
+        // A playlist with only a pop-up menu is a title, and counts in a run.
+        let menu_playlists: Vec<u32> = pages
+            .iter()
+            .filter(|page| !page.pop_up)
+            .filter_map(|page| page.playlist)
+            .collect();
         let metadata = disc;
         let disc = MenuDisc::new(metadata);
         let disk = Disk::process();

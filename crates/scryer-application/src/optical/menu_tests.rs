@@ -391,6 +391,74 @@ mod drawn {
         assert_eq!(std::fs::read(&beside).unwrap(), b"kept");
     }
 
+    /// A title with a pop-up menu of its own is still a title: a button of
+    /// the main menu that leads to it plays it, whether or not the pop-up's
+    /// pages were read.
+    #[tokio::test]
+    async fn a_button_to_a_title_with_a_pop_up_menu_leads_to_the_title() {
+        use scryer_media_types::{DiscSegment, DiscTitle, MenuTarget, MenuTargetKind};
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        store_navigation(&harness, None);
+        finish_read(&harness);
+        let base = synthetic_menu().pages.remove(0);
+        let mut top = base.clone();
+        top.titles = vec![0];
+        top.playlist = Some(0);
+        // Index title 3 plays playlist 10.
+        top.buttons[0].targets = vec![MenuTarget {
+            kind: MenuTargetKind::Playlist,
+            number: Some(10),
+            title: Some(3),
+            ..Default::default()
+        }];
+        let mut pop_up = base.clone();
+        pop_up.id = 1;
+        pop_up.titles = vec![3];
+        pop_up.playlist = Some(10);
+        pop_up.pop_up = true;
+        let disc = DiscMetadata {
+            disc_type: "bluray".into(),
+            titles: vec![DiscTitle {
+                id: "00010".into(),
+                segments: vec![DiscSegment {
+                    path: "BDMV/STREAM/00010.m2ts".into(),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let leads_to = |pages: Vec<MenuPage>| {
+            let menu = DiscMenu {
+                status: DiscMenuStatus::Available,
+                pages,
+            };
+            let kept = cache_menu_blocking(
+                &harness.previews(),
+                harness.scratch(),
+                IMPORT_ID,
+                &menu,
+                &disc,
+                None,
+            )
+            .unwrap();
+            kept.pages[0].buttons[0].targets[0].resolved.clone()
+        };
+        let title = ResolvedMenuTarget::Titles {
+            title_ids: vec!["00010".into()],
+            chapter: None,
+            play_all: false,
+        };
+        assert_eq!(leads_to(vec![top.clone()]), title);
+        assert_eq!(leads_to(vec![top.clone(), pop_up.clone()]), title);
+        // The same pages always on show are a menu the button opens.
+        pop_up.pop_up = false;
+        assert_eq!(
+            leads_to(vec![top, pop_up]),
+            ResolvedMenuTarget::Page { page: 1 }
+        );
+    }
+
     #[tokio::test]
     async fn a_title_that_plays_menu_pages_leads_to_its_first_page_with_a_choice() {
         let harness = Harness::new(OpticalReadPhase::Ready);
