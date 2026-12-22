@@ -14395,13 +14395,24 @@ async fn external_intake_delay_survives_reconstruction_without_indexer_polling()
     replace_delay_profiles(&app, serde_json::json!([]))
         .await
         .unwrap();
-    assert_eq!(app.process_external_pending_releases().await.unwrap(), 1);
+    assert_eq!(
+        app.process_external_pending_releases()
+            .await
+            .unwrap()
+            .submitted,
+        1
+    );
     assert_eq!(submissions.store.lock().await.len(), 1);
     assert_eq!(
         submissions.store.lock().await[0].source_title.as_deref(),
         Some(better_name.as_str())
     );
-    assert_eq!(app.process_external_pending_releases().await.unwrap(), 0);
+    assert!(
+        !app.process_external_pending_releases()
+            .await
+            .unwrap()
+            .did_work()
+    );
 }
 
 #[tokio::test]
@@ -20317,12 +20328,13 @@ async fn staged_nzb_prune_with_old_artifacts_or_manual_trigger_is_recorded() {
     );
 }
 
-/// The gate is about work, not about the job: once something is parked, the
-/// scheduled tick is recorded exactly as before.
+/// A release an indexer observed is re-evaluated by the RSS cycle, so one
+/// waiting out its delay is not work for the pending-release job.
 #[tokio::test]
-async fn scheduled_pending_release_tick_with_parked_work_is_recorded() {
+async fn a_parked_indexer_release_leaves_the_pending_release_tick_idle() {
     let (app, _) = bootstrap();
     let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let domain_events = Arc::new(MockDomainEventRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
     let mut parked = series_pack_anchor_standby(
         &make_due_hydration_title("title-parked", MediaFacet::Series, 1),
@@ -20334,6 +20346,7 @@ async fn scheduled_pending_release_tick_with_parked_work_is_recorded() {
     let app = app.with_test_overrides(|builder| {
         builder
             .with_job_runs(job_runs.clone())
+            .with_domain_events(domain_events.clone())
             .with_pending_releases(pending_releases.clone())
     });
 
@@ -20342,15 +20355,135 @@ async fn scheduled_pending_release_tick_with_parked_work_is_recorded() {
         JobTriggerSource::ScheduledInterval,
     )
     .await
-    .expect("a tick with parked work should run");
+    .expect("an idle pending-release tick is not a failure");
 
-    let runs = job_runs.runs.lock().await;
+    assert!(job_runs.runs.lock().await.is_empty());
+    assert!(domain_events.events.lock().await.is_empty());
     assert_eq!(
-        runs.len(),
-        1,
-        "a tick with work to describe still records its run"
+        app.next_parked_announcement_check(Utc::now())
+            .await
+            .expect("next check"),
+        None,
+        "and the job is not scheduled for it"
     );
+}
+
+/// A parked announcement arms the job for when its delay ends. Looking at it
+/// before then writes no run; the pass that submits it is recorded, start
+/// event first.
+#[tokio::test]
+async fn a_parked_announcement_schedules_the_job_and_records_only_its_submission() {
+    let pending = Arc::new(TrackingPendingReleaseRepo::default());
+    let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let wanted = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let (app, user) = bootstrap_with_acquisition_tracking_and_indexer(
+        Arc::new(StubDownloadClient::default()),
+        submissions.clone(),
+        pending.clone(),
+        wanted.clone(),
+        Arc::new(MockIndexerClient),
+    );
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let domain_events = Arc::new(MockDomainEventRepo::default());
+    let app = app.with_test_overrides(|builder| {
+        builder
+            .with_job_runs(job_runs.clone())
+            .with_domain_events(domain_events.clone())
+    });
+    add_rss_target_movie(&app, &user, &wanted, "Convergent Skyline").await;
+    let hold = |minutes: u32| {
+        serde_json::json!([{
+            "id": "external-delay",
+            "name": "Hold announcements",
+            "usenet_delay_minutes": minutes,
+        }])
+    };
+    replace_delay_profiles(&app, hold(120)).await.unwrap();
+    let mut input = external_test_input();
+    input.name = "Convergent.Skyline.2024.720p.WEB-DL-GRP".into();
+    input.published_at = Some(Utc::now());
+    let held = app
+        .submit_external_release(&user, input, &[])
+        .await
+        .unwrap();
+    assert_eq!(held.status, crate::ExternalReleaseStatus::Held, "{held:?}");
+
+    // Parking it left a signal for the scheduler.
+    tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        app.runtime.acquisition.parked_announcement_wake.notified(),
+    )
+    .await
+    .expect("parking an announcement rings the scheduler");
+
+    let delay_until =
+        chrono::DateTime::parse_from_rfc3339(&pending.store.lock().await[0].delay_until)
+            .unwrap()
+            .with_timezone(&Utc);
+    let recheck =
+        chrono::Duration::from_std(crate::acquisition::rss::external::PARKED_ANNOUNCEMENT_RECHECK)
+            .unwrap();
+    let far_from_due = delay_until - chrono::Duration::hours(1);
+    assert_eq!(
+        app.next_parked_announcement_check(far_from_due)
+            .await
+            .unwrap(),
+        Some(far_from_due + recheck),
+        "a long delay is still looked at within the recheck bound"
+    );
+    let nearly_due = delay_until - chrono::Duration::minutes(1);
+    assert_eq!(
+        app.next_parked_announcement_check(nearly_due)
+            .await
+            .unwrap(),
+        Some(delay_until),
+        "a delay about to end is looked at when it does"
+    );
+    let overdue = delay_until + chrono::Duration::minutes(1);
+    assert_eq!(
+        app.next_parked_announcement_check(overdue).await.unwrap(),
+        Some(overdue + recheck),
+        "one something else holds back does not spin"
+    );
+
+    let job_events = |events: &[DomainEvent]| {
+        events
+            .iter()
+            .filter(|event| {
+                matches!(
+                    event.payload,
+                    DomainEventPayload::JobRunStarted(_) | DomainEventPayload::JobRunCompleted(_)
+                )
+            })
+            .map(|event| matches!(event.payload, DomainEventPayload::JobRunStarted(_)))
+            .collect::<Vec<_>>()
+    };
+    let tick = || {
+        app.run_scheduled_job_now(
+            JobKey::PendingReleaseProcessing,
+            JobTriggerSource::ScheduledInterval,
+        )
+    };
+    tick().await.expect("a tick over a held release");
+    assert!(
+        job_runs.runs.lock().await.is_empty(),
+        "nothing was submitted, so nothing is recorded"
+    );
+    assert!(job_events(&domain_events.events.lock().await).is_empty());
+
+    replace_delay_profiles(&app, serde_json::json!([]))
+        .await
+        .unwrap();
+    tick().await.expect("a tick that submits");
+    assert_eq!(submissions.store.lock().await.len(), 1);
+    let runs = job_runs.runs.lock().await;
+    assert_eq!(runs.len(), 1);
     assert_eq!(runs[0].job_key, JobKey::PendingReleaseProcessing);
+    assert_eq!(
+        job_events(&domain_events.events.lock().await),
+        vec![true, false],
+        "started, then completed"
+    );
 }
 
 /// Every search subject used to buy its own client snapshot: on the 12k-title

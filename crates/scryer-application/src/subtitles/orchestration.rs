@@ -1524,9 +1524,9 @@ impl AppUseCase {
         Ok(())
     }
 
-    pub(crate) async fn run_subtitle_search_job(&self) -> AppResult<String> {
-        run_subtitle_search_cycle(self).await?;
-        Ok("Subtitle search cycle completed".to_string())
+    /// One automatic subtitle cycle. Returns whether any file was due.
+    pub(crate) async fn run_subtitle_search_job(&self) -> AppResult<bool> {
+        run_subtitle_search_cycle(self).await
     }
 }
 
@@ -1891,7 +1891,7 @@ async fn schedule_subtitle_poller(
         JobTriggerSource::ScheduledStartup => Utc::now() + chrono::Duration::seconds(120),
         _ => Utc::now() + chrono::Duration::hours(settings.search_interval_hours.max(1) as i64),
     };
-    app.set_job_next_run_at(JobKey::SubtitleSearch, next_run_at)
+    app.advertise_job_next_run_at(JobKey::SubtitleSearch, next_run_at)
         .await;
     Some(next_run_at)
 }
@@ -3418,10 +3418,10 @@ async fn record_subtitle_upgrade_candidate(
 /// Rows of the stored missing list one cycle page covers.
 const SUBTITLE_CYCLE_PAGE: usize = 200;
 
-async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<()> {
+async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<bool> {
     let settings = app.subtitle_settings().await?;
     if !settings.enabled {
-        return Ok(());
+        return Ok(false);
     }
     // Resolve once before walking the list. An unavailable provider must not
     // repeat initialization for every file in a periodic cycle.
@@ -3429,7 +3429,7 @@ async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<()> {
         Ok(providers) => providers,
         Err(error) => {
             warn!(%error, "skipping subtitle cycle: providers unavailable");
-            return Ok(());
+            return Ok(false);
         }
     };
     let circuit = SubtitleProviderCircuit::with_probation(std::mem::take(
@@ -3452,8 +3452,10 @@ async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<()> {
         ..Default::default()
     };
     let mut result = walk_due_subtitle_rows(app, &mut search).await;
-    if result.is_ok() {
-        result = run_subtitle_upgrade_pass(app, &mut search).await;
+    if let Ok(searched) = result {
+        result = run_subtitle_upgrade_pass(app, &mut search)
+            .await
+            .map(|upgraded| searched || upgraded);
     }
     *app.runtime
         .plugins
@@ -3467,14 +3469,15 @@ async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<()> {
 /// facet. A facet turned off for the instance is frozen: no subtitles are
 /// fetched for its titles. Each page's titles are worked out again after it,
 /// which moves the rows of files still missing a language past their new
-/// backoff.
+/// backoff. Returns whether any row was due.
 async fn walk_due_subtitle_rows(
     app: &AppUseCase,
     search: &mut AutomaticSubtitleSearch,
-) -> AppResult<()> {
+) -> AppResult<bool> {
     let disabled_facets = app.disabled_facets().await?;
     let repo = app.services.workflow.subtitle_wanted.clone();
     let now = app.runtime.environment.now();
+    let mut any_due = false;
     for facet in [
         scryer_domain::MediaFacet::Movie,
         scryer_domain::MediaFacet::Series,
@@ -3491,6 +3494,7 @@ async fn walk_due_subtitle_rows(
             let Some(last) = rows.last() else {
                 break;
             };
+            any_due = true;
             after = Some(last.into());
             let mut title_ids = rows
                 .iter()
@@ -3531,7 +3535,7 @@ async fn walk_due_subtitle_rows(
             let mut stopped = false;
             for row in &rows {
                 if app.restore_coordinator().shutdown_workers.is_cancelled() {
-                    return Ok(());
+                    return Ok(any_due);
                 }
                 if search.providers.as_ref().is_some_and(|providers| {
                     providers
@@ -3555,14 +3559,14 @@ async fn walk_due_subtitle_rows(
             }
             app.recompute_subtitle_missing(&title_ids).await?;
             if stopped {
-                return Ok(());
+                return Ok(any_due);
             }
             if rows.len() < SUBTITLE_CYCLE_PAGE {
                 break;
             }
         }
     }
-    Ok(())
+    Ok(any_due)
 }
 
 /// What became of one subtitle searched again for a better one.
@@ -3627,15 +3631,15 @@ impl SubtitleUpgradePass {
 
 /// Search again for the subtitles Scryer chose below a full match that are
 /// due, and replace one only with a clearly better subtitle. One bounded read
-/// when nothing is due, and no write.
+/// when nothing is due, and no write. Returns whether any was due.
 async fn run_subtitle_upgrade_pass(
     app: &AppUseCase,
     search: &mut AutomaticSubtitleSearch,
-) -> AppResult<()> {
+) -> AppResult<bool> {
     use crate::subtitles::upgrade;
     let settings = search.settings(app).await?;
     if !settings.enabled || !settings.upgrade_enabled {
-        return Ok(());
+        return Ok(false);
     }
     let repo = app.services.workflow.subtitle_wanted.clone();
     let now = app.runtime.environment.now();
@@ -3643,7 +3647,7 @@ async fn run_subtitle_upgrade_pass(
         .list_due_subtitle_upgrades(now, upgrade::SUBTITLE_UPGRADE_PASS_LIMIT)
         .await?;
     if due.is_empty() {
-        return Ok(());
+        return Ok(false);
     }
     let disabled_facets = app.disabled_facets().await?;
     let mut media_file_ids = due
@@ -3738,7 +3742,7 @@ async fn run_subtitle_upgrade_pass(
     repo.delete_subtitle_upgrades(&dropped).await?;
     repo.reschedule_subtitle_upgrades(&later, upgrade::next_upgrade_due(now))
         .await?;
-    Ok(())
+    Ok(true)
 }
 
 /// Search once more for a clearly better subtitle than `download` and, when

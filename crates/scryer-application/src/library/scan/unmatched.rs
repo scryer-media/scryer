@@ -405,9 +405,9 @@ fn unmatched_item_write_changes_row(
 pub(crate) async fn persist_changed_library_scan_unmatched_items(
     app: &AppUseCase,
     items: Vec<LibraryScanUnmatchedItem>,
-) -> AppResult<()> {
+) -> AppResult<usize> {
     if items.is_empty() {
-        return Ok(());
+        return Ok(0);
     }
     let repo = &app.services.library.library_scan_unmatched_items;
     let ids: Vec<String> = items.iter().map(|item| item.id.clone()).collect();
@@ -436,7 +436,8 @@ pub(crate) async fn persist_changed_library_scan_unmatched_items(
                 items
             }
         };
-    repo.upsert_library_scan_unmatched_items(&changed).await
+    repo.upsert_library_scan_unmatched_items(&changed).await?;
+    Ok(changed.len())
 }
 
 pub(crate) async fn clear_library_scan_unmatched_item(

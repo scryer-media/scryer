@@ -902,7 +902,7 @@ async fn schedule_auto_backup_job(
                 return None;
             }
         };
-    app.set_job_next_run_at(JobKey::AutoBackup, next_run_at)
+    app.advertise_job_next_run_at(JobKey::AutoBackup, next_run_at)
         .await;
     Some(next_run_at)
 }

@@ -8,6 +8,12 @@
 //! [`PROGRESS_PERSIST_INTERVAL`]. A handle dropped before its run ended (an
 //! early return, a panic) ends the run, so no run is left active by work that
 //! is gone.
+//!
+//! A run registered to be recorded only when it does work
+//! ([`JobRunRegistration::recorded_only_with_work`]) is in the tracker from
+//! its start, so it shows as active and can be controlled, but its row and its
+//! started event are written when it ends. One that found nothing to do ends
+//! with [`JobRunHandle::finish_idle`] and writes nothing.
 
 use super::*;
 use crate::domain_events::{DomainEventActor, new_job_run_domain_event};
@@ -36,6 +42,7 @@ pub struct JobRunRegistration {
     pausable: bool,
     cancellation: Option<CancellationToken>,
     run_id: Option<String>,
+    recorded_only_with_work: bool,
 }
 
 impl JobRunRegistration {
@@ -59,6 +66,7 @@ impl JobRunRegistration {
             pausable: false,
             cancellation: None,
             run_id: None,
+            recorded_only_with_work: false,
         }
     }
 
@@ -128,6 +136,14 @@ impl JobRunRegistration {
     /// Use a run id chosen before registration.
     pub fn run_id(mut self, run_id: impl Into<String>) -> Self {
         self.run_id = Some(run_id.into());
+        self
+    }
+
+    /// Hold the run's row and started event until it ends, so a scheduled run
+    /// that finds nothing to do leaves no trace in the database. A process
+    /// that dies during such a run leaves no record of it.
+    pub(crate) fn recorded_only_with_work(mut self) -> Self {
+        self.recorded_only_with_work = true;
         self
     }
 
@@ -246,6 +262,24 @@ pub struct JobRunHandle {
     event_actor: DomainEventActor,
     progress_persisted_at: Option<Instant>,
     armed: bool,
+    /// The run's row and started event are not written yet.
+    unrecorded: bool,
+}
+
+/// The event that announces `record`'s start, dated when it started.
+fn job_run_started_event(record: &JobRunRecord, actor: DomainEventActor) -> NewDomainEvent {
+    let mut event = new_job_run_domain_event(
+        actor,
+        record.id.clone(),
+        DomainEventPayload::JobRunStarted(JobRunStartedEventData {
+            run_id: record.id.clone(),
+            job_key: record.job_key.as_str().to_string(),
+            operation_type: record.operation_type.clone(),
+            trigger_source: record.trigger_source.as_str().to_string(),
+        }),
+    );
+    event.occurred_at = record.started_at;
+    event
 }
 
 impl std::fmt::Debug for JobRunHandle {
@@ -264,7 +298,13 @@ impl AppUseCase {
         &self,
         registration: JobRunRegistration,
     ) -> AppResult<JobRunHandle> {
+        let unrecorded = registration.recorded_only_with_work;
         let (record, controls) = registration.into_record();
+        if unrecorded {
+            let mut handle = self.attach_job_run(record, controls, false).await;
+            handle.unrecorded = true;
+            return Ok(handle);
+        }
         let record = self
             .services
             .events
@@ -297,16 +337,7 @@ impl AppUseCase {
         let mut events = Vec::with_capacity(records.len());
         let mut handles = Vec::with_capacity(records.len());
         for (record, controls) in records.into_iter().zip(controls) {
-            events.push(new_job_run_domain_event(
-                controls.event_actor.clone(),
-                record.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: record.id.clone(),
-                    job_key: record.job_key.as_str().to_string(),
-                    operation_type: record.operation_type.clone(),
-                    trigger_source: record.trigger_source.as_str().to_string(),
-                }),
-            ));
+            events.push(job_run_started_event(&record, controls.event_actor.clone()));
             handles.push(self.attach_job_run(record, controls, false).await);
         }
         let _ = self.append_domain_events(events).await;
@@ -342,16 +373,7 @@ impl AppUseCase {
             .await;
         if announce {
             let _ = self
-                .append_domain_event(new_job_run_domain_event(
-                    controls.event_actor.clone(),
-                    record.id.clone(),
-                    DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                        run_id: record.id.clone(),
-                        job_key: record.job_key.as_str().to_string(),
-                        operation_type: record.operation_type.clone(),
-                        trigger_source: record.trigger_source.as_str().to_string(),
-                    }),
-                ))
+                .append_domain_event(job_run_started_event(&record, controls.event_actor.clone()))
                 .await;
         }
         JobRunHandle {
@@ -362,7 +384,21 @@ impl AppUseCase {
             event_actor: controls.event_actor,
             progress_persisted_at: None,
             armed: true,
+            unrecorded: false,
         }
+    }
+
+    /// Write the row and the started event a run held back while it ran. Its
+    /// end follows and is what reports a store that refuses the run: the end
+    /// must reach the tracker whether or not this row was written.
+    async fn record_held_job_run_start(&self, record: &JobRunRecord, actor: DomainEventActor) {
+        if let Err(error) = self.services.events.job_runs.create_job_run(record).await {
+            tracing::warn!(run_id = %record.id, error = %error, "could not store a job run that did work");
+            return;
+        }
+        let _ = self
+            .append_domain_event(job_run_started_event(record, actor))
+            .await;
     }
 }
 
@@ -403,6 +439,9 @@ impl JobRunHandle {
             .job_run_tracker
             .set_progress(&self.record.id, progress.clone())
             .await;
+        if self.unrecorded {
+            return;
+        }
         let due = self
             .progress_persisted_at
             .is_none_or(|at| at.elapsed() >= PROGRESS_PERSIST_INTERVAL);
@@ -460,6 +499,10 @@ impl JobRunHandle {
         let app = self.app.clone();
         let mut record = self.record.clone();
         let event_actor = self.event_actor.clone();
+        if self.unrecorded {
+            app.record_held_job_run_start(&record, event_actor.clone())
+                .await;
+        }
         match outcome {
             JobRunOutcome::Finished {
                 summary_text,
@@ -499,6 +542,26 @@ impl JobRunHandle {
         }
     }
 
+    /// Whether this run may end with [`Self::finish_idle`].
+    pub(crate) fn is_recorded_only_with_work(&self) -> bool {
+        self.unrecorded
+    }
+
+    /// End a run that found nothing to do. It leaves the tracker like any
+    /// other finished run, and the jobs view shows it as an idle check.
+    /// `summary_text` reaches live subscribers only: no row and no event is
+    /// written. A run already recorded cannot end this
+    /// way, so it is left to its drop, which ends it.
+    pub(crate) async fn finish_idle(mut self, summary_text: Option<String>) {
+        if !self.unrecorded {
+            return;
+        }
+        self.armed = false;
+        self.record.summary_text = summary_text;
+        let app = self.app.clone();
+        app.end_idle_job_run(self.record.clone()).await;
+    }
+
     /// Hand the end of the run to code that stores it itself (a run whose
     /// lifetime is held by durable state elsewhere, or a job that writes its
     /// own terminal row). The run keeps its controls until that end.
@@ -523,12 +586,17 @@ impl Drop for JobRunHandle {
         let mut record = self.record.clone();
         let event_actor = self.event_actor.clone();
         let cancelled = self.is_cancel_requested();
+        let unrecorded = self.unrecorded;
         runtime.spawn(async move {
             let tracker = &app.runtime.jobs.job_run_tracker;
             if tracker.active_run(&record.id).await.is_none()
                 && tracker.control_entry(&record.id).await.is_none()
             {
                 return;
+            }
+            if unrecorded {
+                app.record_held_job_run_start(&record, event_actor.clone())
+                    .await;
             }
             let result = if cancelled {
                 record.activity.outcome_reason =

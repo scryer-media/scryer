@@ -3072,20 +3072,6 @@ impl PendingReleaseRepository for PendingReleaseStore {
         .await
     }
 
-    async fn has_waiting_pending_releases(&self) -> AppResult<bool> {
-        // Seeks `idx_pending_releases_status`; no row is decoded.
-        Ok(SqlRuntime::fetch_optional(
-            self.datastore.read_exec(),
-            "SELECT 1 AS present
-               FROM pending_releases
-              WHERE status IN ('waiting', 'standby')
-              LIMIT 1",
-            &[],
-        )
-        .await?
-        .is_some())
-    }
-
     async fn has_expired_pending_releases(&self, now: &str) -> AppResult<bool> {
         // The predicate of `list_expired_pending_releases`, as an existence
         // check: seeks the waiting rows through `idx_pending_releases_status`.

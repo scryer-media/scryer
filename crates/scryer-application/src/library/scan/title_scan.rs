@@ -78,9 +78,9 @@ pub(super) async fn adopt_title_folder_links(
     folder: &Path,
     linked: Vec<PathBuf>,
     links: TitleFolderLinks<'_>,
-) -> AppResult<()> {
+) -> AppResult<bool> {
     if linked.is_empty() {
-        return Ok(());
+        return Ok(false);
     }
     let recorded = title
         .folder_path
@@ -90,7 +90,7 @@ pub(super) async fn adopt_title_folder_links(
     if !recorded.is_some_and(|recorded| {
         crate::stored_paths::folder_paths_match(recorded, &path_to_stored_string(folder))
     }) {
-        return Ok(());
+        return Ok(false);
     }
     let linked = linked
         .into_iter()
@@ -101,7 +101,7 @@ pub(super) async fn adopt_title_folder_links(
         })
         .collect::<Vec<_>>();
     if linked.is_empty() {
-        return Ok(());
+        return Ok(false);
     }
     if !links.asked {
         let boundary =
@@ -115,7 +115,7 @@ pub(super) async fn adopt_title_folder_links(
         .await
         .is_empty()
         {
-            return Ok(());
+            return Ok(false);
         }
     }
     let adopted = super::scan_refresh::adopt_owned(

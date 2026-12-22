@@ -472,7 +472,7 @@ async fn schedule_subtitle_ocr_job(app: &AppUseCase) -> Option<DateTime<Utc>> {
     .await;
     match next {
         Ok(Some(next)) => {
-            app.set_job_next_run_at(JobKey::SubtitleOcrBacklog, next)
+            app.advertise_job_next_run_at(JobKey::SubtitleOcrBacklog, next)
                 .await;
             Some(next)
         }

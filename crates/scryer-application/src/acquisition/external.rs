@@ -3,12 +3,34 @@ use super::*;
 #[path = "arr_compat_bridge.rs"]
 mod arr_compat_bridge;
 
-/// The explanation a parked release stores. `explanation` is the text the
-/// decision row records, `release_decision_explanation_for(candidate,
-/// decision_code)`; a parked external release also carries its announcement.
 /// Rows one page of the external pending-release read takes.
 const EXTERNAL_PENDING_PAGE_SIZE: usize = 500;
 
+/// The longest a parked announcement waits to be looked at again. A delay that
+/// runs out sooner is looked at when it does; this bounds how long one held by
+/// something else (no download client, a full queue, a changed delay profile)
+/// goes unnoticed.
+pub(crate) const PARKED_ANNOUNCEMENT_RECHECK: std::time::Duration =
+    std::time::Duration::from_mins(5);
+
+/// What one pass over the parked announcements did.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ParkedAnnouncementRun {
+    /// Handed to a download client.
+    pub(crate) submitted: usize,
+    /// Closed because the same release had already been submitted.
+    pub(crate) settled: usize,
+}
+
+impl ParkedAnnouncementRun {
+    pub(crate) fn did_work(self) -> bool {
+        self.submitted > 0 || self.settled > 0
+    }
+}
+
+/// The explanation a parked release stores. `explanation` is the text the
+/// decision row records, `release_decision_explanation_for(candidate,
+/// decision_code)`; a parked external release also carries its announcement.
 pub(super) fn pending_explanation_for(
     candidate: &IndexerSearchResult,
     decision_code: ReleaseAutoDecisionCode,
@@ -404,8 +426,14 @@ impl AppUseCase {
         }
         let report = self
             .evaluate_external_title_releases(title, std::slice::from_ref(&candidate), actor)
-            .await?;
-        let outcome = report
+            .await;
+        // Whatever the answer, a row may have been parked: the scheduler looks
+        // for the next one that comes due.
+        self.runtime
+            .acquisition
+            .parked_announcement_wake
+            .notify_one();
+        let outcome = report?
             .external_outcome
             .expect("external acquisition retains its outcome");
         if outcome.status == ExternalReleaseStatus::Rejected
@@ -509,10 +537,12 @@ impl AppUseCase {
         Ok(report)
     }
 
-    pub(crate) async fn process_external_pending_releases(&self) -> AppResult<usize> {
+    /// The rows an external announcement parked, earliest delay first, each
+    /// with the candidate it was announced as.
+    async fn parked_announcements(&self) -> AppResult<Vec<(PendingRelease, IndexerSearchResult)>> {
         // Only rows no indexer observed can carry an announcement; they are
         // read in pages rather than with every active row.
-        let mut pending = Vec::new();
+        let mut parked = Vec::new();
         let mut after_id: Option<String> = None;
         loop {
             let page = self
@@ -526,25 +556,54 @@ impl AppUseCase {
                 .await?;
             let full = page.len() >= EXTERNAL_PENDING_PAGE_SIZE;
             after_id = page.last().map(|row| row.id.clone());
-            pending.extend(page);
+            parked.extend(page.into_iter().filter_map(|row| {
+                let candidate = pending_release_as_rss_result(&row);
+                candidate
+                    .extra
+                    .contains_key("external_announcement")
+                    .then_some((row, candidate))
+            }));
             if !full || after_id.is_none() {
                 break;
             }
         }
         // The order the full read gave: earliest delay first.
-        pending.sort_by(|left, right| left.delay_until.cmp(&right.delay_until));
+        parked.sort_by(|(left, _), (right, _)| left.delay_until.cmp(&right.delay_until));
+        Ok(parked)
+    }
+
+    /// When the parked announcements next need looking at: when the earliest
+    /// delay still running ends, and no later than the recheck bound. `None`
+    /// with nothing parked, so an idle instance has no timer at all.
+    pub(crate) async fn next_parked_announcement_check(
+        &self,
+        now: DateTime<Utc>,
+    ) -> AppResult<Option<DateTime<Utc>>> {
+        let parked = self.parked_announcements().await?;
+        if parked.is_empty() {
+            return Ok(None);
+        }
+        let recheck = now + PARKED_ANNOUNCEMENT_RECHECK;
+        let next_delay = parked
+            .iter()
+            .filter_map(|(row, _)| DateTime::parse_from_rfc3339(&row.delay_until).ok())
+            .map(|delay_until| delay_until.with_timezone(&Utc))
+            .filter(|delay_until| *delay_until > now)
+            .min();
+        Ok(Some(next_delay.map_or(recheck, |delay| delay.min(recheck))))
+    }
+
+    pub(crate) async fn process_external_pending_releases(
+        &self,
+    ) -> AppResult<ParkedAnnouncementRun> {
         let mut grouped = HashMap::<String, Vec<(PendingRelease, IndexerSearchResult)>>::new();
-        for pending in pending {
-            let candidate = pending_release_as_rss_result(&pending);
-            if !candidate.extra.contains_key("external_announcement") {
-                continue;
-            }
+        for (pending, candidate) in self.parked_announcements().await? {
             grouped
                 .entry(pending.title_id.clone())
                 .or_default()
                 .push((pending, candidate));
         }
-        let mut grabbed = 0;
+        let mut run = ParkedAnnouncementRun::default();
         // A facet turned off for the instance is frozen: its announcements
         // stay waiting until the facet is turned back on.
         let disabled_facets = self.disabled_facets().await?;
@@ -562,7 +621,8 @@ impl AppUseCase {
                     .await?
                     .is_some()
                 {
-                    self.services
+                    let settled = self
+                        .services
                         .workflow
                         .pending_releases
                         .compare_and_set_pending_release_status(
@@ -572,18 +632,19 @@ impl AppUseCase {
                             Some(&Utc::now().to_rfc3339()),
                         )
                         .await?;
+                    run.settled += usize::from(settled);
                 } else {
                     candidates.push(candidate);
                 }
             }
             if !candidates.is_empty() {
-                grabbed += self
+                run.submitted += self
                     .evaluate_external_title_releases(&title, &candidates, None)
                     .await?
                     .releases_grabbed;
             }
         }
-        Ok(grabbed)
+        Ok(run)
     }
 }
 

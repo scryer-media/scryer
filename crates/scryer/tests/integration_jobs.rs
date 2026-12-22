@@ -18,7 +18,7 @@ use scryer_domain::{
     ConfigurationChangeAction, DomainEventFilter, DomainEventPayload, DomainEventType, ExternalId,
     Id, Library, LibraryPermissionMask, MediaFacet, Title, User,
 };
-use scryer_infrastructure_sql::types::SettingDefinitionSeed;
+use scryer_infrastructure_sql::{runtime::SqlRuntime, types::SettingDefinitionSeed};
 use scryer_infrastructure_workflow::workflow::stores::WorkflowOperationStore;
 
 async fn seed_media_path_settings(ctx: &TestContext) {
@@ -123,6 +123,73 @@ async fn default_library_root_id(ctx: &TestContext, facet: &MediaFacet) -> Strin
         .or_else(|| library.roots.first())
         .map(|root| root.id.clone())
         .expect("default library should have a root")
+}
+
+/// Rows in the tables a job run writes to.
+async fn job_table_counts(ctx: &TestContext) -> (i64, i64) {
+    let mut counts = [0i64; 2];
+    for (count, table) in counts
+        .iter_mut()
+        .zip(["workflow_operations", "domain_events"])
+    {
+        let row = SqlRuntime::fetch_optional(
+            ctx.db.datastore().read_exec(),
+            &format!("SELECT COUNT(*) AS total FROM {table}"),
+            &[],
+        )
+        .await
+        .expect("count rows")
+        .expect("a count row");
+        *count = row.i64("total").expect("count value");
+    }
+    (counts[0], counts[1])
+}
+
+/// An instance with nothing to do writes nothing, however often its scheduled
+/// jobs come round. The ticks are triggered here, not waited for.
+#[tokio::test]
+async fn idle_scheduled_jobs_leave_the_job_and_event_tables_alone() {
+    let ctx = TestContext::new().await;
+    seed_media_path_settings(&ctx).await;
+    let mut roots = Vec::new();
+    for key_name in ["movies.path", "series.path", "anime.path"] {
+        let root = tempfile::tempdir().expect("library root");
+        set_media_path(&ctx, key_name, root.path().to_string_lossy().as_ref()).await;
+        roots.push(root);
+    }
+    let jobs = [
+        JobKey::PendingReleaseProcessing,
+        JobKey::RssSync,
+        JobKey::ProwlarrSync,
+        JobKey::StagedNzbPrune,
+        JobKey::ListSync,
+        JobKey::SubtitleSearch,
+        JobKey::LifecycleRuleEvaluation,
+        JobKey::MediaServerSignalSync,
+        JobKey::BackgroundLibraryRefreshMovies,
+        JobKey::BackgroundLibraryRefreshSeries,
+        JobKey::BackgroundLibraryRefreshAnime,
+    ];
+
+    for job_key in jobs {
+        let before = job_table_counts(&ctx).await;
+        for _ in 0..2 {
+            timeout(
+                common::WAIT_UNTIL_TIMEOUT,
+                ctx.app
+                    .run_scheduled_job_now(job_key, JobTriggerSource::ScheduledInterval),
+            )
+            .await
+            .expect("an idle tick ends")
+            .expect("an idle tick is not a failure");
+        }
+        assert_eq!(
+            job_table_counts(&ctx).await,
+            before,
+            "{} wrote while idle",
+            job_key.as_str()
+        );
+    }
 }
 
 #[tokio::test]
@@ -291,6 +358,20 @@ async fn scheduled_background_refresh_creates_one_job_run_per_library() {
     .await
     .expect("create second movie library");
 
+    // Two empty libraries: the refresh visits both and has nothing to record.
+    let before = job_table_counts(&ctx).await;
+    ctx.app
+        .run_scheduled_job_now(
+            JobKey::BackgroundLibraryRefreshMovies,
+            JobTriggerSource::ScheduledInterval,
+        )
+        .await
+        .expect("an idle refresh should succeed");
+    assert_eq!(job_table_counts(&ctx).await, before);
+
+    // A library whose folder is gone is something to report, once each.
+    default_root.close().expect("remove default root");
+    second_root.close().expect("remove second root");
     ctx.app
         .run_scheduled_job_now(
             JobKey::BackgroundLibraryRefreshMovies,

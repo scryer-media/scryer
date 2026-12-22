@@ -1045,6 +1045,10 @@ pub(crate) struct CachedCutoffUnmetItems {
 pub struct AppRuntimeAcquisitionState {
     pub(crate) titles_in_deletion: Arc<std::sync::RwLock<HashSet<String>>>,
     pub acquisition_wake: Arc<tokio::sync::Notify>,
+    /// Signalled when an external announcement may have been parked, and when
+    /// a pass over the parked ones ends, so the scheduler works out when the
+    /// next one comes due instead of polling for it.
+    pub(crate) parked_announcement_wake: Arc<tokio::sync::Notify>,
     /// Signalled when a queue delete is queued, so the delete poller runs it
     /// without polling the command table while nothing is queued.
     pub(crate) download_delete_wake: Arc<tokio::sync::Notify>,
@@ -3065,6 +3069,7 @@ impl AppRuntimeState {
             acquisition: AppRuntimeAcquisitionState {
                 titles_in_deletion: Arc::default(),
                 acquisition_wake: Arc::new(tokio::sync::Notify::new()),
+                parked_announcement_wake: Arc::new(tokio::sync::Notify::new()),
                 download_delete_wake: Arc::new(tokio::sync::Notify::new()),
                 scope_reopened_since_walk: Arc::new(std::sync::atomic::AtomicBool::new(false)),
                 process_started_at: chrono::Utc::now(),

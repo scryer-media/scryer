@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 use scryer_domain::{
     DomainEvent, DomainEventPayload, LibraryScanCanceledEventData, LibraryScanCompletedEventData,
     LibraryScanDeltaRecordedEventData, LibraryScanFailedEventData, LibraryScanProgressedEventData,
-    LibraryScanStartedEventData, LibraryScanTitleDiscoveredEventData, MediaFacet,
+    LibraryScanStartedEventData, LibraryScanTitleDiscoveredEventData, MediaFacet, NewDomainEvent,
 };
 use std::collections::HashMap;
 use std::pin::Pin;
@@ -406,6 +406,39 @@ pub struct LibraryScanTracker {
     state: Arc<Mutex<LibraryScanRuntimeState>>,
     broadcast: broadcast::Sender<LibraryScanTrackerEvent>,
     job_run_tracker: Arc<Mutex<Option<JobRunTracker>>>,
+    held_events: HeldEventMap,
+}
+
+/// Events kept out of the log for now, by scan session.
+type HeldEventMap = Arc<std::sync::Mutex<HashMap<String, Vec<NewDomainEvent>>>>;
+
+/// The events of one scan session, held until its caller knows whether the
+/// scan did anything. Counter deltas merge in the tracker while events are
+/// held, so the list stays short. Dropping this forgets the events.
+pub(crate) struct HeldLibraryScanEvents {
+    session_id: String,
+    held: HeldEventMap,
+}
+
+impl HeldLibraryScanEvents {
+    /// Stop holding and hand over what was held, in order.
+    pub(crate) fn release(self) -> Vec<NewDomainEvent> {
+        self.remove()
+    }
+
+    fn remove(&self) -> Vec<NewDomainEvent> {
+        self.held
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&self.session_id)
+            .unwrap_or_default()
+    }
+}
+
+impl Drop for HeldLibraryScanEvents {
+    fn drop(&mut self) {
+        self.remove();
+    }
 }
 
 impl Default for LibraryScanTracker {
@@ -421,6 +454,47 @@ impl LibraryScanTracker {
             state: Arc::new(Mutex::new(LibraryScanRuntimeState::default())),
             broadcast,
             job_run_tracker: Arc::new(Mutex::new(None)),
+            held_events: HeldEventMap::default(),
+        }
+    }
+
+    /// Hold every event the session's coordinator would append, until the
+    /// returned guard releases or drops them. Live progress is unaffected.
+    pub(crate) fn hold_events(&self, session_id: &str) -> HeldLibraryScanEvents {
+        self.held_events
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(session_id.to_string(), Vec::new());
+        HeldLibraryScanEvents {
+            session_id: session_id.to_string(),
+            held: self.held_events.clone(),
+        }
+    }
+
+    pub(crate) fn holds_events(&self, session_id: &str) -> bool {
+        self.held_events
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains_key(session_id)
+    }
+
+    /// Keep `events` when the session's events are held; otherwise hand them
+    /// back to be appended.
+    pub(crate) fn hold_or_return(
+        &self,
+        session_id: &str,
+        events: Vec<NewDomainEvent>,
+    ) -> Option<Vec<NewDomainEvent>> {
+        let mut held = self
+            .held_events
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        match held.get_mut(session_id) {
+            Some(kept) => {
+                kept.extend(events);
+                None
+            }
+            None => Some(events),
         }
     }
 
@@ -1452,6 +1526,7 @@ fn apply_library_scan_delta_fields(
             arr_files_direct: non_negative_usize(summary.arr_files_direct),
             arr_files_from_history: non_negative_usize(summary.arr_files_from_history),
             arr_files_conflicted: non_negative_usize(summary.arr_files_conflicted),
+            other_changes: 0,
         };
         if data.summary_is_delta {
             session
@@ -1500,6 +1575,7 @@ fn apply_library_scan_completed(
         arr_files_direct: summary.arr_files_direct.max(0) as usize,
         arr_files_from_history: summary.arr_files_from_history.max(0) as usize,
         arr_files_conflicted: summary.arr_files_conflicted.max(0) as usize,
+        other_changes: 0,
     });
     session.warning_message = data.warning_message.clone();
 
@@ -1554,6 +1630,7 @@ fn apply_library_scan_canceled(
             arr_files_direct: non_negative_usize(summary.arr_files_direct),
             arr_files_from_history: non_negative_usize(summary.arr_files_from_history),
             arr_files_conflicted: non_negative_usize(summary.arr_files_conflicted),
+            other_changes: 0,
         });
     }
 
@@ -2194,6 +2271,7 @@ mod tests {
                     arr_files_direct: 0,
                     arr_files_from_history: 0,
                     arr_files_conflicted: 0,
+                    other_changes: 0,
                 },
             )
             .await
@@ -2212,6 +2290,7 @@ mod tests {
                     arr_files_direct: 0,
                     arr_files_from_history: 0,
                     arr_files_conflicted: 0,
+                    other_changes: 0,
                 },
             )
             .await
@@ -2229,6 +2308,7 @@ mod tests {
                 arr_files_direct: 0,
                 arr_files_from_history: 0,
                 arr_files_conflicted: 0,
+                other_changes: 0,
             })
         );
     }
@@ -2262,6 +2342,7 @@ mod tests {
                     arr_files_direct: 0,
                     arr_files_from_history: 0,
                     arr_files_conflicted: 0,
+                    other_changes: 0,
                 });
                 session.warning_message = Some(
                     "Imported Sonarr/Radarr monitored state could not be applied after this scan."
@@ -2349,6 +2430,7 @@ mod tests {
                 arr_files_direct: 0,
                 arr_files_from_history: 0,
                 arr_files_conflicted: 0,
+                other_changes: 0,
             })
         );
     }

@@ -5657,6 +5657,39 @@ pub struct HousekeepingReport {
     pub ran_at: String,
 }
 
+impl HousekeepingReport {
+    /// Whether the pass removed or settled anything.
+    pub fn did_work(&self) -> bool {
+        let Self {
+            orphaned_media_files,
+            stale_release_decisions,
+            stale_release_attempts,
+            stale_indexer_errors,
+            stale_history_events,
+            stale_history_records,
+            staged_nzb_artifacts_pruned,
+            recycled_purged,
+            recycled_pending_reconciled,
+            discovery_pruned_runs,
+            ran_at: _,
+        } = self;
+        [
+            orphaned_media_files,
+            stale_release_decisions,
+            stale_release_attempts,
+            stale_indexer_errors,
+            stale_history_events,
+            stale_history_records,
+            staged_nzb_artifacts_pruned,
+            recycled_purged,
+            recycled_pending_reconciled,
+            discovery_pruned_runs,
+        ]
+        .into_iter()
+        .any(|count| *count > 0)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum UiTheme {
     Light,

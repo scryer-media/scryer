@@ -2398,7 +2398,20 @@ impl AppUseCase {
             .await;
 
         match result {
-            Ok(summary) => {
+            Ok(mut summary) => {
+                // A refresh that ends with a warning has something to show.
+                if self
+                    .runtime
+                    .library
+                    .library_scan_tracker
+                    .get_session(&session.session_id)
+                    .await
+                    .is_some_and(|session| {
+                        session.completion_status() == crate::LibraryScanStatus::Warning
+                    })
+                {
+                    summary.other_changes += 1;
+                }
                 self.finalize_started_library_scan_session(&session.session_id, &summary)
                     .await;
                 Ok(summary)

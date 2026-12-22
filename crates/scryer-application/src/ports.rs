@@ -12953,11 +12953,6 @@ pub trait PendingReleaseRepository: Send + Sync {
     ) -> AppResult<String>;
     async fn list_expired_pending_releases(&self, now: &str) -> AppResult<Vec<PendingRelease>>;
     async fn list_waiting_pending_releases(&self) -> AppResult<Vec<PendingRelease>>;
-    /// Whether [`Self::list_waiting_pending_releases`] would return any row,
-    /// answered without reading one.
-    async fn has_waiting_pending_releases(&self) -> AppResult<bool> {
-        Ok(!self.list_waiting_pending_releases().await?.is_empty())
-    }
     /// Whether [`Self::list_expired_pending_releases`] would return any row for
     /// `now`: a waiting row whose delay has run out, answered without reading
     /// one.
