@@ -8958,6 +8958,23 @@ mod tests {
     use scryer_domain::CanonicalMediaTag;
     use sqlx::sqlite::SqlitePoolOptions;
 
+    /// The compiler cannot see a value list that fell out of step with its
+    /// columns, and every title insert fails when it does.
+    #[test]
+    fn a_title_write_binds_one_value_per_column() {
+        let title = catalog_order_tests::fixture_title("title-heron", "Heron Lane", None);
+        let binds = title_write_args(&title, None, 0).len();
+        for sql in [TITLE_INSERT_SQL, TITLE_UPSERT_SQL] {
+            let (columns, rest) = sql
+                .split_once('(')
+                .and_then(|(_, list)| list.split_once(") VALUES ("))
+                .expect("an insert names its columns");
+            let values = rest.split_once(')').expect("the values end").0;
+            assert_eq!(columns.split(',').count(), binds);
+            assert_eq!(values.matches("{}").count(), binds);
+        }
+    }
+
     #[test]
     fn catalog_projection_omits_columns_without_changing_filters_or_sorting() {
         let full = TitleListProjection::default();
