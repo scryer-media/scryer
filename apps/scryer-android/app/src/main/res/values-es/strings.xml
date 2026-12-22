@@ -31,4 +31,5 @@
     <string name="action_stop_server">Detener servidor</string>
     <string name="heading_recent_log">Últimas líneas del servidor</string>
     <string name="link_no_app">Ninguna aplicación de este dispositivo abre ese enlace.</string>
+    <string name="qr_caption">Escanea para abrir Scryer en otro dispositivo</string>
 </resources>

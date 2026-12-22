@@ -31,4 +31,5 @@
     <string name="action_stop_server">Kiszolgáló leállítása</string>
     <string name="heading_recent_log">A kiszolgáló utolsó sorai</string>
     <string name="link_no_app">Ezen az eszközön egyetlen alkalmazás sem nyitja meg ezt a hivatkozást.</string>
+    <string name="qr_caption">Olvasd be a Scryer megnyitásához egy másik eszközön</string>
 </resources>

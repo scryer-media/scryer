@@ -31,4 +31,5 @@
     <string name="action_stop_server">Pysäytä palvelin</string>
     <string name="heading_recent_log">Palvelimen viimeiset rivit</string>
     <string name="link_no_app">Mikään tämän laitteen sovellus ei avaa tätä linkkiä.</string>
+    <string name="qr_caption">Skannaa avataksesi Scryerin toisella laitteella</string>
 </resources>

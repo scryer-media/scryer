@@ -31,4 +31,5 @@
     <string name="action_stop_server">Oprește serverul</string>
     <string name="heading_recent_log">Ultimele rânduri de la server</string>
     <string name="link_no_app">Nicio aplicație de pe acest dispozitiv nu deschide acel link.</string>
+    <string name="qr_caption">Scanează pentru a deschide Scryer pe alt dispozitiv</string>
 </resources>

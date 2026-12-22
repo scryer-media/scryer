@@ -31,4 +31,5 @@
     <string name="action_stop_server">서버 중지</string>
     <string name="heading_recent_log">서버의 마지막 출력</string>
     <string name="link_no_app">이 기기에는 해당 링크를 여는 앱이 없습니다.</string>
+    <string name="qr_caption">스캔하여 다른 기기에서 Scryer 열기</string>
 </resources>

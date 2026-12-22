@@ -31,4 +31,5 @@
     <string name="action_stop_server">Zastavit server</string>
     <string name="heading_recent_log">Poslední řádky ze serveru</string>
     <string name="link_no_app">Žádná aplikace v tomto zařízení tento odkaz neotevře.</string>
+    <string name="qr_caption">Naskenujte a otevřete Scryer na jiném zařízení</string>
 </resources>

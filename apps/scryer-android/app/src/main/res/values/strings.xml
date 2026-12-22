@@ -38,5 +38,7 @@
     <string name="action_stop_server">Stop server</string>
     <string name="heading_recent_log">Last lines from the server</string>
 
+    <string name="qr_caption">Scan to open Scryer on another device</string>
+
     <string name="link_no_app">No app on this device opens that link.</string>
 </resources>

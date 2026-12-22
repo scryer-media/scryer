@@ -9,6 +9,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import media.scryer.app.BuildConfig
 import media.scryer.app.R
+import media.scryer.app.core.QrCode
 import media.scryer.app.server.Phase
 import media.scryer.app.server.ServerFault
 import media.scryer.app.server.ServerState
@@ -85,7 +86,24 @@ object Screens {
                 top(kit, 10),
             )
         }
-        return page(kit, column)
+        return page(kit, column, state.networkOrigin?.let { scan(kit, it) })
+    }
+
+    /** The address as a code a phone's camera opens, for the screens a remote is slow on. */
+    private fun scan(kit: Kit, address: String): View? {
+        val code = QrCode.encode(address) ?: return null
+        val c = kit.context
+        return LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(
+                QrView(c, code, kit.dp(14).toFloat()).apply { contentDescription = address },
+                LinearLayout.LayoutParams(kit.dp(150), kit.dp(150)),
+            )
+            addView(
+                kit.text(c.getString(R.string.qr_caption), 13f, Kit.MUTED).apply { setLineSpacing(0f, 1.3f) },
+                LinearLayout.LayoutParams(kit.dp(150), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(12) },
+            )
+        }
     }
 
     private fun title(phase: Phase): Int = when (phase) {
@@ -118,10 +136,13 @@ object Screens {
         }
 
     /** One column from the start edge, as wide as a paragraph reads well, that scrolls when the screen is short. */
-    private fun page(kit: Kit, column: LinearLayout): View {
+    private fun page(kit: Kit, column: LinearLayout, aside: View? = null): View {
         val c = kit.context
         val width = c.resources.displayMetrics.widthPixels
-        val side = kit.dp(if (width >= kit.dp(840)) 58 else 20)
+        val wide = width >= kit.dp(840)
+        val side = kit.dp(if (wide) 58 else 20)
+        // Beside the column where there is room, under it where there is not.
+        if (aside != null && !wide) column.addView(aside, top(kit, 26))
         val frame = FrameLayout(c).apply {
             clipChildren = false
             clipToPadding = false
@@ -130,6 +151,15 @@ object Screens {
                 column,
                 FrameLayout.LayoutParams(kit.dp(520).coerceAtMost(width - 2 * side), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START or Gravity.TOP),
             )
+            if (aside != null && wide) {
+                addView(
+                    aside,
+                    FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply {
+                        topMargin = kit.dp(74)
+                        marginEnd = kit.dp(60)
+                    },
+                )
+            }
         }
         return ScrollView(c).apply {
             isFillViewport = true

@@ -31,4 +31,5 @@
     <string name="action_stop_server">Sunucuyu durdur</string>
     <string name="heading_recent_log">Sunucudan son satırlar</string>
     <string name="link_no_app">Bu cihazdaki hiçbir uygulama bu bağlantıyı açmıyor.</string>
+    <string name="qr_caption">Scryer’ı başka bir cihazda açmak için tarayın</string>
 </resources>

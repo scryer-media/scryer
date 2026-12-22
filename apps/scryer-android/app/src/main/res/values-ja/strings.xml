@@ -31,4 +31,5 @@
     <string name="action_stop_server">サーバーを停止</string>
     <string name="heading_recent_log">サーバーの最後の出力</string>
     <string name="link_no_app">このデバイスにはそのリンクを開けるアプリがありません。</string>
+    <string name="qr_caption">スキャンして別のデバイスで Scryer を開く</string>
 </resources>

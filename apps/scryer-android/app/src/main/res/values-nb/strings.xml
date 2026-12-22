@@ -31,4 +31,5 @@
     <string name="action_stop_server">Stopp serveren</string>
     <string name="heading_recent_log">Siste linjer fra serveren</string>
     <string name="link_no_app">Ingen app på denne enheten åpner den lenken.</string>
+    <string name="qr_caption">Skann for å åpne Scryer på en annen enhet</string>
 </resources>

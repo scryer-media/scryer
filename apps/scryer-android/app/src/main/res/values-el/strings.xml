@@ -31,4 +31,5 @@
     <string name="action_stop_server">Διακοπή διακομιστή</string>
     <string name="heading_recent_log">Τελευταίες γραμμές από τον διακομιστή</string>
     <string name="link_no_app">Καμία εφαρμογή σε αυτή τη συσκευή δεν ανοίγει αυτόν τον σύνδεσμο.</string>
+    <string name="qr_caption">Σαρώστε για να ανοίξετε το Scryer σε άλλη συσκευή</string>
 </resources>
