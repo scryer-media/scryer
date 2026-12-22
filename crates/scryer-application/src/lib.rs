@@ -618,8 +618,7 @@ pub use media_servers::{
 };
 pub use plugins::plugins::{
     ManualPluginPreview, PluginCatalogStatus, RegistryPlugin, RulePackRegistryEntry,
-    RulePackTemplate, VerifiedRulePack, disabled_builtin_provider_types,
-    is_indexer_plugin_type,
+    RulePackTemplate, VerifiedRulePack, disabled_builtin_provider_types, is_indexer_plugin_type,
 };
 pub use ports::{MediaServerCatalogItem, MediaServerCatalogItemKind, RuleSetHistoryChange};
 pub use request_rules::{

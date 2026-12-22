@@ -400,7 +400,9 @@ async fn batched_provider_blockers_match_the_per_provider_lookup() {
     let h = bootstrap_plugins(None);
     let providers = ["beta", "  ALPHA  ", "gamma", "alpha", "", "delta"];
     assert_eq!(
-        h.app.plugin_component_blockers_for_providers(&providers).await,
+        h.app
+            .plugin_component_blockers_for_providers(&providers)
+            .await,
         vec![None; providers.len()],
         "no blockers means no reasons"
     );
@@ -423,7 +425,9 @@ async fn batched_provider_blockers_match_the_per_provider_lookup() {
         expected.push(h.app.plugin_component_blocker_for_provider(provider).await);
     }
     assert_eq!(
-        h.app.plugin_component_blockers_for_providers(&providers).await,
+        h.app
+            .plugin_component_blockers_for_providers(&providers)
+            .await,
         expected
     );
     assert_eq!(
@@ -646,7 +650,10 @@ async fn uninstalling_an_override_reverts_to_the_builtin_and_keeps_its_indexers(
             assert_eq!(stored_indexers(&h).await, indexers);
             let expected: &[&str] = if enabled { &["alpha"] } else { &[] };
             assert_eq!(
-                h.plugin_provider.as_ref().unwrap().available_provider_types(),
+                h.plugin_provider
+                    .as_ref()
+                    .unwrap()
+                    .available_provider_types(),
                 expected
             );
         }
@@ -679,7 +686,10 @@ async fn uninstalling_another_plugin_for_a_builtin_provider_leaves_the_builtin_r
     );
     assert_eq!(stored_indexers(&h).await, indexers);
     assert_eq!(
-        h.plugin_provider.as_ref().unwrap().available_provider_types(),
+        h.plugin_provider
+            .as_ref()
+            .unwrap()
+            .available_provider_types(),
         ["alpha"]
     );
 }
@@ -730,6 +740,9 @@ fn only_a_provider_nothing_enabled_serves_is_held_back() {
         Vec::<String>::new(),
         "turning off a second plugin leaves the enabled built-in running"
     );
-    assert_eq!(held_back(&[override_build("alpha", true)]), Vec::<String>::new());
+    assert_eq!(
+        held_back(&[override_build("alpha", true)]),
+        Vec::<String>::new()
+    );
     assert_eq!(held_back(&[unrelated]), Vec::<String>::new());
 }
