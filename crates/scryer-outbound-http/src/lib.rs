@@ -2693,6 +2693,24 @@ pub fn no_redirect_reqwest_client() -> Client {
     CLIENT.clone()
 }
 
+/// Client for single-shot calls such as OAuth token exchanges: it never
+/// follows a redirect and never retries, with the caller's deadlines and
+/// user agent. Certificates are checked against the platform roots the same
+/// way as for every other client here.
+pub fn single_shot_reqwest_client(
+    timeout: Duration,
+    connect_timeout: Duration,
+    user_agent: &str,
+) -> Result<Client, reqwest::Error> {
+    reqwest_client_builder()
+        .timeout(timeout)
+        .connect_timeout(connect_timeout)
+        .redirect(reqwest::redirect::Policy::none())
+        .retry(reqwest::retry::never())
+        .user_agent(user_agent)
+        .build()
+}
+
 /// Client that never follows a redirect and trusts the operator's private CA
 /// bundle on top of the platform roots. An empty bundle gives the platform
 /// roots alone. For services the operator names, such as an identity
