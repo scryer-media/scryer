@@ -300,7 +300,7 @@ async fn prepare_notification_component(
 /// request→response exchange.
 pub(crate) async fn process_notification_component(
     spec: &PluginInstanceSpec,
-    request: &PluginCommandRequest,
+    request: PluginCommandRequest,
     invocation: NotificationComponentInvocation<'_>,
 ) -> AppResult<PluginCommandResponse> {
     let span = tracing::info_span!(
@@ -320,16 +320,19 @@ pub(crate) async fn process_notification_component(
 
 async fn instrumented_notification_component(
     spec: &PluginInstanceSpec,
-    request: &PluginCommandRequest,
+    request: PluginCommandRequest,
     invocation: NotificationComponentInvocation<'_>,
 ) -> AppResult<PluginCommandResponse> {
     let started = Instant::now();
-    let request_bytes = scryer_codec::json::to_vec(request).map_err(|error| {
+    let request_bytes = scryer_codec::json::to_vec(&request).map_err(|error| {
         AppError::Repository(format!(
             "failed to serialize notification plugin command: {error}"
         ))
     })?;
     let request_len = request_bytes.len();
+    // The encoded copy is the one the guest reads; holding the typed one
+    // beside it for the whole call would double a payload-bearing request.
+    drop(request);
 
     let runtime = prepare_notification_component(Arc::clone(&spec.wasm), spec.timeout)
         .await
@@ -371,6 +374,7 @@ async fn instrumented_notification_component(
     };
 
     let call_result = plugin.call_process(&mut store, &request_bytes).await;
+    drop(request_bytes);
     let denied = store.data().limits.memory_denied;
     let stderr_tail = tail_of(&stderr);
 
@@ -1044,7 +1048,7 @@ pub(crate) mod tests {
             command_host_for(&descriptor),
         );
 
-        let response = process_notification_component(&spec, &send_request(), invocation())
+        let response = process_notification_component(&spec, send_request(), invocation())
             .await
             .expect("the fixture component must complete one process exchange");
         // Dropping the host closes the guest's socket, which releases the listener.
@@ -1076,7 +1080,7 @@ pub(crate) mod tests {
             command_host_for(&ungranted),
         );
 
-        let response = process_notification_component(&spec, &send_request(), invocation())
+        let response = process_notification_component(&spec, send_request(), invocation())
             .await
             .expect("a denied socket must not fail the invocation itself");
         drop(listener);
@@ -1108,7 +1112,7 @@ pub(crate) mod tests {
         .expect("fixture notification component WAT must assemble");
         let spec = test_spec(wasm, command_host_for(&descriptor));
 
-        let response = process_notification_component(&spec, &send_request(), invocation())
+        let response = process_notification_component(&spec, send_request(), invocation())
             .await
             .expect("the fixture component must still complete the exchange");
         drop(listener);
@@ -1136,7 +1140,7 @@ pub(crate) mod tests {
             CommandHost::disabled(),
         );
 
-        let response = process_notification_component(&spec, &send_request(), invocation())
+        let response = process_notification_component(&spec, send_request(), invocation())
             .await
             .expect("a disabled host must not fail the invocation itself");
         drop(listener);
@@ -1167,7 +1171,7 @@ pub(crate) mod tests {
             ),
         );
 
-        let response = process_notification_component(&spec, &send_request(), invocation())
+        let response = process_notification_component(&spec, send_request(), invocation())
             .await
             .expect("an absent socket service must not fail the invocation itself");
         drop(listener);
@@ -1197,7 +1201,7 @@ pub(crate) mod tests {
         .expect("fixture notification component WAT must assemble");
         let spec = test_spec(wasm, command_host_for(&descriptor));
 
-        let error = process_notification_component(&spec, &send_request(), invocation())
+        let error = process_notification_component(&spec, send_request(), invocation())
             .await
             .expect_err("a malformed response document must fail the invocation");
 

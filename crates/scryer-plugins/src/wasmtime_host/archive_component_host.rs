@@ -396,7 +396,7 @@ async fn prepare_archive_component(
 #[cfg(test)]
 pub(crate) async fn process_archive_component(
     spec: &PluginInstanceSpec,
-    request_json: &str,
+    request_json: &[u8],
     invocation: ArchiveInvocation<'_>,
 ) -> AppResult<ArchivePluginProcessResponse> {
     process_archive_component_with_limits(
@@ -410,7 +410,7 @@ pub(crate) async fn process_archive_component(
 
 pub(crate) async fn process_archive_component_with_limits(
     spec: &PluginInstanceSpec,
-    request_json: &str,
+    request_json: &[u8],
     invocation: ArchiveInvocation<'_>,
     filesystem_limits: ArchiveExtractionLimits,
 ) -> AppResult<ArchivePluginProcessResponse> {
@@ -431,13 +431,12 @@ pub(crate) async fn process_archive_component_with_limits(
 
 async fn instrumented_archive_component(
     spec: &PluginInstanceSpec,
-    request_json: &str,
+    request_json: &[u8],
     invocation: ArchiveInvocation<'_>,
     filesystem_limits: ArchiveExtractionLimits,
 ) -> AppResult<ArchivePluginProcessResponse> {
     let started = Instant::now();
-    let request_bytes = request_json.as_bytes().to_vec();
-    let request_len = request_bytes.len();
+    let request_len = request_json.len();
 
     let runtime = prepare_archive_component(Arc::clone(&spec.wasm), spec.timeout)
         .await
@@ -473,7 +472,7 @@ async fn instrumented_archive_component(
         }
     };
 
-    let call_result = plugin.call_process(&mut store, &request_bytes).await;
+    let call_result = plugin.call_process(&mut store, request_json).await;
     // A guest may return while retaining a nonblocking file stream. Finish
     // admitted writes before output validation or publication observes it.
     let remaining = spec.timeout.saturating_sub(started.elapsed());
@@ -1204,7 +1203,7 @@ mod tests {
         let spec = test_spec(fixture_component());
         let response = process_archive_component(
             &spec,
-            &inspect_request_json(),
+            inspect_request_json().as_bytes(),
             ArchiveInvocation {
                 plugin_id: "fixture-archive",
                 plugin_version: "1.0.0",
@@ -1231,7 +1230,7 @@ mod tests {
         let spec = test_spec(fixture_component_for(Contract::V1_1));
         let response = process_archive_component(
             &spec,
-            &inspect_request_json(),
+            inspect_request_json().as_bytes(),
             ArchiveInvocation {
                 plugin_id: "fixture-archive",
                 plugin_version: "1.0.0",
@@ -1264,7 +1263,7 @@ mod tests {
 
         let error = process_archive_component(
             &spec,
-            &inspect_request_json(),
+            inspect_request_json().as_bytes(),
             ArchiveInvocation {
                 plugin_id: "fixture-archive",
                 plugin_version: "1.0.0",

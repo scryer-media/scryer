@@ -21,7 +21,6 @@ use std::time::{Duration, Instant};
 use scryer_application::{AppError, AppResult};
 use scryer_plugin_sdk::PluginDescriptor;
 use scryer_plugin_sdk::command::{PluginCommandRequest, PluginCommandResponse};
-use scryer_plugin_sdk::host::PluginHttpRequest as SdkPluginHttpRequest;
 use tracing::Instrument;
 use wasmtime::component::{Component, HasSelf, Linker, ResourceTable};
 use wasmtime::{Engine, Store};
@@ -32,6 +31,7 @@ use crate::wasmtime_host::command_host::CommandHost;
 use crate::wasmtime_host::family_component_host::{
     DESCRIBE_TIMEOUT, HostCallError, HostCallFailure, stderr_suffix, tail_of,
 };
+use crate::wasmtime_host::host_call_wire::GuestHttpRequest;
 use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
 use crate::wasmtime_host::{engine, error, family_component_host, module_cache};
 
@@ -183,7 +183,7 @@ impl runtime_host::HostWithStore<ListComponentCtx> for HasSelf<ListComponentCtx>
         let command_host = accessor.with(|mut access| access.get().command_host.clone());
         let response = family_component_host::dispatch_http_request(
             &command_host,
-            SdkPluginHttpRequest {
+            GuestHttpRequest {
                 url: request.url,
                 method: Some(request.method),
                 headers: request
@@ -191,7 +191,7 @@ impl runtime_host::HostWithStore<ListComponentCtx> for HasSelf<ListComponentCtx>
                     .into_iter()
                     .map(|header| (header.name, header.value))
                     .collect(),
-                body: request.body,
+                body: request.body.into(),
             },
         )
         .await
@@ -203,7 +203,8 @@ impl runtime_host::HostWithStore<ListComponentCtx> for HasSelf<ListComponentCtx>
                 .into_iter()
                 .map(|(name, value)| Header { name, value })
                 .collect(),
-            body: response.body,
+            // Moves the response buffer: nothing else holds it by now.
+            body: response.body.into(),
         })
     }
 
@@ -373,7 +374,7 @@ async fn prepare_list_component(
 /// exchange.
 pub(crate) async fn process_list_component(
     spec: &PluginInstanceSpec,
-    request: &PluginCommandRequest,
+    request: PluginCommandRequest,
     invocation: ListComponentInvocation<'_>,
 ) -> AppResult<PluginCommandResponse> {
     let span = tracing::info_span!(
@@ -389,14 +390,17 @@ pub(crate) async fn process_list_component(
 
 async fn instrumented_list_component(
     spec: &PluginInstanceSpec,
-    request: &PluginCommandRequest,
+    request: PluginCommandRequest,
     invocation: ListComponentInvocation<'_>,
 ) -> AppResult<PluginCommandResponse> {
     let started = Instant::now();
-    let request_bytes = scryer_codec::json::to_vec(request).map_err(|error| {
+    let request_bytes = scryer_codec::json::to_vec(&request).map_err(|error| {
         AppError::Repository(format!("failed to serialize list plugin command: {error}"))
     })?;
     let request_len = request_bytes.len();
+    // The encoded copy is the one the guest reads; holding the typed one
+    // beside it for the whole call would double a payload-bearing request.
+    drop(request);
 
     let runtime = prepare_list_component(Arc::clone(&spec.wasm), spec.timeout)
         .await

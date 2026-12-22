@@ -225,7 +225,7 @@ impl WasmListClient {
     ) -> AppResult<PluginListCommandResult> {
         let response = process_list_component(
             spec,
-            &PluginCommandRequest::new(PluginCommand::List(command)),
+            PluginCommandRequest::new(PluginCommand::List(command)),
             ListComponentInvocation {
                 plugin_id: &self.descriptor.id,
                 plugin_version: &self.descriptor.version,
@@ -462,14 +462,13 @@ impl WasmListPluginProvider {
             .filter(|(key, _)| key.as_str() == "client_id" || declared.contains(key.as_str()))
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect::<BTreeMap<_, _>>();
-        let config_json = scryer_codec::json::to_string(&plugin_config).unwrap_or_default();
         let base_url = loaded
             .descriptor
             .list_provider()
             .and_then(|provider| provider.default_base_url.as_deref());
         let allowed_hosts =
-            allowed_hosts_for_descriptor(&loaded.descriptor, base_url, Some(&config_json));
-        let egress_policy = operator_egress_policy_for_descriptor(None, Some(&config_json));
+            allowed_hosts_for_descriptor(&loaded.descriptor, base_url, plugin_config.values());
+        let egress_policy = operator_egress_policy_for_descriptor(None, plugin_config.values());
 
         loaded.bind_settings(&mut plugin_config);
         let command_host = CommandHost::with_archive_provider(
@@ -483,7 +482,7 @@ impl WasmListPluginProvider {
         );
         let mut client = WasmListClient::new(
             PluginInstanceSpec {
-                wasm: Arc::new(wasm_bytes),
+                wasm: wasm_bytes,
                 // List providers have no filesystem authority.
                 preopens: Vec::new(),
                 timeout: LIST_PLUGIN_TIMEOUT,

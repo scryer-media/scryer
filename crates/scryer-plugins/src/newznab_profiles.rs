@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 
 use chrono::NaiveDate;
@@ -9,7 +9,7 @@ use scryer_plugin_sdk::{
 };
 use url::Url;
 
-use scryer_codec::json::lenient::{Fields, IntegerRule};
+use scryer_codec::json::lenient::{Fields, IntegerRule, Scalar};
 
 const SUPPORTED_PROFILE_SCHEMA_VERSION: u32 = 1;
 const CUSTOM_PROFILE_ID: &str = "custom";
@@ -54,11 +54,10 @@ impl<'a> NewznabProfileCatalog<'a> {
     fn resolve(
         &self,
         provider_type: &str,
-        config_json: Option<&str>,
+        config: &Fields<'_>,
     ) -> Result<PluginNewznabProfile, NewznabProfileError> {
-        let config = parse_config_json(config_json)?;
-        let configured_base_url = config_string(&config, "base_url");
-        let configured_api_path = config_string(&config, "api_path");
+        let configured_base_url = config_string(config, "base_url");
+        let configured_api_path = config_string(config, "api_path");
         let endpoint_candidates = configured_endpoint_candidates(
             configured_base_url.as_deref(),
             configured_api_path.as_deref(),
@@ -85,7 +84,7 @@ impl<'a> NewznabProfileCatalog<'a> {
             });
         }
 
-        let selected = if let Some(profile_id) = config_string(&config, "profile_id") {
+        let selected = if let Some(profile_id) = config_string(config, "profile_id") {
             let key = normalize_provider_key(&profile_id);
             if key == CUSTOM_PROFILE_ID {
                 None
@@ -115,7 +114,7 @@ impl<'a> NewznabProfileCatalog<'a> {
             matches.pop_first()
         };
 
-        self.resolve_effective(selected, &config, configured_base_url, configured_api_path)
+        self.resolve_effective(selected, config, configured_base_url, configured_api_path)
     }
 
     fn resolve_effective(
@@ -335,7 +334,23 @@ pub fn resolve_newznab_profile(
     provider_type: &str,
     config_json: Option<&str>,
 ) -> Result<PluginNewznabProfile, NewznabProfileError> {
-    NewznabProfileCatalog::from_descriptor(descriptor)?.resolve(provider_type, config_json)
+    let catalog = NewznabProfileCatalog::from_descriptor(descriptor)?;
+    catalog.resolve(provider_type, &parse_config_json(config_json)?)
+}
+
+/// [`resolve_newznab_profile`] for settings the host already holds as text.
+pub(crate) fn resolve_newznab_profile_from_entries(
+    descriptor: &IndexerDescriptor,
+    provider_type: &str,
+    entries: &HashMap<String, String>,
+) -> Result<PluginNewznabProfile, NewznabProfileError> {
+    let config = Fields::Object(
+        entries
+            .iter()
+            .map(|(key, value)| (key.as_str().into(), Scalar::Str(value.as_str().into())))
+            .collect(),
+    );
+    NewznabProfileCatalog::from_descriptor(descriptor)?.resolve(provider_type, &config)
 }
 
 pub fn resolve_newznab_profile_bytes(
@@ -961,6 +976,26 @@ mod tests {
         let resolved = resolve_newznab_profile(indexer, &indexer.provider_type, Some(&config))
             .expect("profile");
         assert_eq!(resolved.canonical_base_url, "https://proxy.example");
+        // The same settings, held as text, say the same.
+        let entries = [
+            ("profile_id", profile.profile_id.as_str()),
+            ("base_url", "https://proxy.example"),
+            ("api_path", "/nabapi"),
+            ("request_interval_ms", "750"),
+            ("page_size", "50"),
+            ("max_pages", "4"),
+            ("additional_params", "extended=0&attrs=poster"),
+        ]
+        .map(|(key, value)| (key.to_string(), value.to_string()))
+        .into();
+        assert_eq!(
+            serde_json::to_value(
+                resolve_newznab_profile_from_entries(indexer, &indexer.provider_type, &entries)
+                    .expect("profile")
+            )
+            .expect("a profile encodes"),
+            serde_json::to_value(&resolved).expect("a profile encodes")
+        );
         assert_eq!(resolved.api_path, "/nabapi");
         assert_eq!(resolved.request_interval_ms, 750);
         assert_eq!(resolved.page_size, 50);

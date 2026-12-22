@@ -70,7 +70,7 @@ pub struct WasmSubtitleClient {
 impl WasmSubtitleClient {
     #[cfg(test)]
     fn new_with_archive_provider(
-        wasm_bytes: Vec<u8>,
+        wasm_bytes: impl Into<Arc<Vec<u8>>>,
         descriptor: PluginDescriptor,
         config: SubtitleProviderConfig,
         host_bindings: HashMap<PluginHostBindingId, String>,
@@ -87,13 +87,14 @@ impl WasmSubtitleClient {
     }
 
     pub(crate) fn new_with_plugin_settings(
-        wasm_bytes: Vec<u8>,
+        wasm_bytes: impl Into<Arc<Vec<u8>>>,
         descriptor: PluginDescriptor,
         config: SubtitleProviderConfig,
         host_bindings: HashMap<PluginHostBindingId, String>,
         archive_provider: Option<Arc<dyn ArchiveExtractorPluginProvider>>,
         settings: std::collections::BTreeMap<String, String>,
     ) -> Result<Self, AppError> {
+        let wasm_bytes = wasm_bytes.into();
         let missing_host_bindings = missing_host_bindings(&descriptor, &host_bindings);
         let spec = build_subtitle_spec(
             &wasm_bytes,
@@ -115,7 +116,7 @@ impl WasmSubtitleClient {
 
         Ok(Self {
             spec,
-            wasm_bytes: Arc::new(wasm_bytes),
+            wasm_bytes,
             descriptor,
             provider_name: config.provider_type,
             config_name: config.name,
@@ -163,7 +164,7 @@ impl WasmSubtitleClient {
     ) -> AppResult<PluginSubtitleCommandResult> {
         let response = process_subtitle_component(
             spec,
-            &PluginCommandRequest::new(PluginCommand::Subtitle(command)),
+            PluginCommandRequest::new(PluginCommand::Subtitle(command)),
             SubtitleComponentInvocation {
                 plugin_id: &self.descriptor.id,
                 plugin_version: &self.descriptor.version,
@@ -387,7 +388,7 @@ impl SubtitleProviderClient for WasmSubtitleClient {
             allowed_paths.push((dir.as_path(), GUEST_RESOURCE_ROOT));
         }
         let spec = build_subtitle_spec(
-            self.wasm_bytes.as_slice(),
+            &self.wasm_bytes,
             &self.descriptor,
             &self.config_json,
             &self.host_bindings,
@@ -502,7 +503,7 @@ impl SubtitleProviderClient for WasmSubtitleClient {
             },
         };
         let spec = build_subtitle_spec(
-            self.wasm_bytes.as_slice(),
+            &self.wasm_bytes,
             &self.descriptor,
             &self.config_json,
             &self.host_bindings,
@@ -609,7 +610,7 @@ fn sdk_image_codec(
 
 #[allow(clippy::too_many_arguments)]
 fn build_subtitle_spec(
-    wasm_bytes: &[u8],
+    wasm_bytes: &Arc<Vec<u8>>,
     descriptor: &PluginDescriptor,
     config_json: &str,
     host_bindings: &HashMap<PluginHostBindingId, String>,
@@ -618,8 +619,6 @@ fn build_subtitle_spec(
     settings: &std::collections::BTreeMap<String, String>,
     timeout: std::time::Duration,
 ) -> AppResult<PluginInstanceSpec> {
-    let allowed_hosts = allowed_hosts_for_descriptor(descriptor, None, Some(config_json));
-
     let mut config = std::collections::BTreeMap::new();
     match parse_config_json_entries(config_json) {
         Ok(entries) => {
@@ -634,6 +633,8 @@ fn build_subtitle_spec(
             ));
         }
     }
+
+    let allowed_hosts = allowed_hosts_for_descriptor(descriptor, None, config.values());
 
     for field in descriptor.config_fields() {
         if let Some(binding) = field.host_binding
@@ -650,7 +651,7 @@ fn build_subtitle_spec(
     }
 
     Ok(PluginInstanceSpec {
-        wasm: Arc::new(wasm_bytes.to_vec()),
+        wasm: Arc::clone(wasm_bytes),
         preopens,
         timeout,
         memory_max_bytes: None,

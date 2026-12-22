@@ -6,7 +6,6 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 
 use scryer_plugin_sdk::host::{PluginProcessExecRequest, PluginProcessExecResponse};
@@ -68,10 +67,7 @@ impl ProcessHost {
             args: request.args,
             env: request.env,
             working_directory: request.cwd,
-            // Re-encoding rather than shortcutting past `decode_stdin` is
-            // deliberate: the 64 KiB stdin cap lives there, so the host-call
-            // door cannot enforce a different one by accident.
-            stdin_base64: Some(STANDARD.encode(request.stdin)),
+            stdin: request.stdin,
             timeout_ms: request.timeout_ms,
         };
         Ok(match self.execute(inner)? {
@@ -83,8 +79,8 @@ impl ProcessHost {
                 // run) rather than discarding stdout and stderr to signal the
                 // kill some other way.
                 exit_code: response.status_code.unwrap_or(-1),
-                stdout: decode_output(&response.stdout_base64),
-                stderr: decode_output(&response.stderr_base64),
+                stdout: response.stdout,
+                stderr: response.stderr,
             }),
             Err(error) => PluginResult::Err(process_plugin_error(&error)),
         })
@@ -133,7 +129,12 @@ impl ProcessHostState {
             ));
         }
 
-        let stdin = decode_stdin(request.stdin_base64.as_deref())?;
+        if request.stdin.len() > MAX_STDIN_BYTES {
+            return Err(process_error(
+                ProcessErrorCode::ProtocolError,
+                format!("process stdin exceeds {MAX_STDIN_BYTES} bytes"),
+            ));
+        }
         let timeout = request
             .timeout_ms
             .filter(|value| *value > 0)
@@ -165,7 +166,7 @@ impl ProcessHostState {
         })?;
 
         if let Some(mut child_stdin) = child.stdin.take() {
-            let input = stdin.clone();
+            let input = request.stdin;
             thread::spawn(move || {
                 let _ = child_stdin.write_all(&input);
             });
@@ -181,14 +182,14 @@ impl ProcessHostState {
             .map(|stderr| thread::spawn(move || read_limited(stderr)));
 
         let deadline = Instant::now() + timeout;
-        let (status_code, timed_out) = loop {
+        let status_code = loop {
             match child.try_wait() {
-                Ok(Some(status)) => break (status.code(), false),
+                Ok(Some(status)) => break status.code(),
                 Ok(None) => {
                     if Instant::now() >= deadline {
                         let _ = child.kill();
                         let _ = child.wait();
-                        break (None, true);
+                        break None;
                     }
                     thread::sleep(POLL_INTERVAL);
                 }
@@ -204,9 +205,8 @@ impl ProcessHostState {
         let reader_deadline = Instant::now() + OUTPUT_READER_JOIN_TIMEOUT;
         Ok(ProcessExecResponse {
             status_code,
-            stdout_base64: join_reader(stdout_handle, reader_deadline)?,
-            stderr_base64: join_reader(stderr_handle, reader_deadline)?,
-            timed_out,
+            stdout: join_reader(stdout_handle, reader_deadline)?,
+            stderr: join_reader(stderr_handle, reader_deadline)?,
         })
     }
 
@@ -217,27 +217,21 @@ impl ProcessHostState {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug)]
 struct ProcessExecRequest {
     command: String,
-    #[serde(default)]
     args: Vec<String>,
-    #[serde(default)]
     env: BTreeMap<String, String>,
-    #[serde(default)]
     working_directory: Option<String>,
-    #[serde(default)]
-    stdin_base64: Option<String>,
-    #[serde(default)]
+    stdin: Vec<u8>,
     timeout_ms: Option<u64>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug)]
 struct ProcessExecResponse {
     status_code: Option<i32>,
-    stdout_base64: String,
-    stderr_base64: String,
-    timed_out: bool,
+    stdout: Vec<u8>,
+    stderr: Vec<u8>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -363,25 +357,6 @@ fn validate_request(request: &ProcessExecRequest) -> Result<(), ProcessError> {
     Ok(())
 }
 
-fn decode_stdin(stdin_base64: Option<&str>) -> Result<Vec<u8>, ProcessError> {
-    let Some(stdin_base64) = stdin_base64 else {
-        return Ok(Vec::new());
-    };
-    let bytes = STANDARD.decode(stdin_base64.as_bytes()).map_err(|error| {
-        process_error(
-            ProcessErrorCode::ProtocolError,
-            format!("failed to decode process stdin: {error}"),
-        )
-    })?;
-    if bytes.len() > MAX_STDIN_BYTES {
-        return Err(process_error(
-            ProcessErrorCode::ProtocolError,
-            format!("process stdin exceeds {MAX_STDIN_BYTES} bytes"),
-        ));
-    }
-    Ok(bytes)
-}
-
 fn same_command_path(left: &str, right: &str) -> bool {
     let left = left.trim();
     let right = right.trim();
@@ -417,9 +392,9 @@ fn read_limited(mut reader: impl Read) -> io::Result<Vec<u8>> {
 fn join_reader(
     handle: Option<thread::JoinHandle<io::Result<Vec<u8>>>>,
     deadline: Instant,
-) -> Result<String, ProcessError> {
+) -> Result<Vec<u8>, ProcessError> {
     let Some(handle) = handle else {
-        return Ok(String::new());
+        return Ok(Vec::new());
     };
     while !handle.is_finished() {
         if Instant::now() >= deadline {
@@ -430,7 +405,7 @@ fn join_reader(
         }
         thread::sleep(POLL_INTERVAL);
     }
-    let bytes = handle
+    handle
         .join()
         .map_err(|_| process_error(ProcessErrorCode::IoFailed, "process output reader panicked"))?
         .map_err(|error| {
@@ -438,14 +413,7 @@ fn join_reader(
                 ProcessErrorCode::IoFailed,
                 format!("failed to read process output: {error}"),
             )
-        })?;
-    Ok(STANDARD.encode(bytes))
-}
-
-/// Base64 the host produced itself, so a decode failure is a host bug rather
-/// than something a guest can provoke; an empty payload is the safe reading.
-fn decode_output(encoded: &str) -> Vec<u8> {
-    STANDARD.decode(encoded.as_bytes()).unwrap_or_default()
+        })
 }
 
 /// Project a process failure onto the SDK's error shape.
@@ -579,16 +547,13 @@ mod tests {
             args: vec![],
             env,
             working_directory: None,
-            stdin_base64: None,
+            stdin: Vec::new(),
             timeout_ms: Some(MAX_TIMEOUT.as_millis() as u64),
         };
 
         let state = ProcessHostState::new(vec!["/usr/bin/env".to_string()]);
         let response = state.execute(request).expect("env should execute");
-        let stdout_bytes = STANDARD
-            .decode(response.stdout_base64.as_bytes())
-            .expect("stdout base64");
-        let stdout = String::from_utf8_lossy(&stdout_bytes);
+        let stdout = String::from_utf8_lossy(&response.stdout);
 
         for line in stdout.lines() {
             assert!(
