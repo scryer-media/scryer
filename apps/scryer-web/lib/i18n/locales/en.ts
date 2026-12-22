@@ -16045,6 +16045,7 @@ const en: LocaleDictionary = {
   "transcoding.workers.memory": "Memory",
   "transcoding.workers.scratch": "Scratch space",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} free of {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} kept from disc reads",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Not found",
   "transcoding.workers.ffmpegNoRelease": "No release number",
@@ -16884,6 +16885,8 @@ const en: LocaleDictionary = {
     "Reading the disc on the worker: {{read}} of {{total}}",
   "optical.progress.copyOf": "Copying to Scryer: {{received}} of {{total}}",
   "optical.progress.copySoFar": "Copying to Scryer: {{received}} so far",
+  "optical.progress.resuming":
+    "Going on with the earlier read: {{received}} of {{total}} already received",
   "optical.action.view": "View",
   "optical.action.review": "Review",
   "optical.action.tryMakemkv": "Try MakeMKV",
@@ -17114,6 +17117,12 @@ const en: LocaleDictionary = {
     "The worker could not read the file it was sending.",
   "optical.upload.sourceDamaged":
     "The file the worker kept to send had changed since it was read from the disc.",
+  "optical.upload.storeFull": "Scryer's transcode scratch folder is full.",
+  "optical.upload.storeFailed":
+    "Scryer could not write to its transcode scratch folder.",
+  "optical.upload.chunkMismatch":
+    "Part of the file did not arrive as it was sent.",
+  "optical.upload.incomplete": "Parts of the file did not arrive.",
   "optical.upload.stopped": "The worker stopped sending.",
   "optical.upload.workerFailed": "The worker had an internal error.",
   "optical.fact.file": "File: {{file}}",

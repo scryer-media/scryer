@@ -16521,6 +16521,7 @@ const ru: LocaleDictionary = {
   "transcoding.workers.memory": "Память",
   "transcoding.workers.scratch": "Рабочее пространство",
   "transcoding.workers.scratchFreeOfTotal": "Свободно {{free}} из {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} сохранено от чтения дисков",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Не найден",
   "transcoding.workers.ffmpegNoRelease": "Без номера версии",
@@ -17371,6 +17372,8 @@ const ru: LocaleDictionary = {
     "Чтение диска на воркере: {{read}} из {{total}}",
   "optical.progress.copyOf": "Копирование в Scryer: {{received}} из {{total}}",
   "optical.progress.copySoFar": "Копирование в Scryer: пока {{received}}",
+  "optical.progress.resuming":
+    "Продолжение предыдущего чтения: уже получено {{received}} из {{total}}",
   "optical.action.view": "Открыть",
   "optical.action.review": "Проверить",
   "optical.action.tryMakemkv": "Попробовать MakeMKV",
@@ -17609,6 +17612,13 @@ const ru: LocaleDictionary = {
     "Обработчик не смог прочитать отправляемый файл.",
   "optical.upload.sourceDamaged":
     "Файл, который обработчик сохранил для отправки, изменился с момента чтения с диска.",
+  "optical.upload.storeFull":
+    "Временная папка Scryer для перекодирования заполнена.",
+  "optical.upload.storeFailed":
+    "Scryer не смог записать в свою временную папку для перекодирования.",
+  "optical.upload.chunkMismatch":
+    "Часть файла пришла не такой, какой была отправлена.",
+  "optical.upload.incomplete": "Части файла не были получены.",
   "optical.upload.stopped": "Обработчик прекратил отправку.",
   "optical.upload.workerFailed": "В обработчике произошла внутренняя ошибка.",
   "optical.fact.file": "Файл: {{file}}",

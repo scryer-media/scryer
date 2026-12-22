@@ -31,6 +31,7 @@ mutation AcceptOpticalRead($importId: ID!, $discTitleId: ID) {
         uploadStage
         uploadFault
         uploadStatus
+        uploadRefusal
       }
     }
     readDetail
@@ -47,6 +48,7 @@ mutation AcceptOpticalRead($importId: ID!, $discTitleId: ID) {
       uploadStage
       uploadFault
       uploadStatus
+      uploadRefusal
     }
     readerChoice
     hashesUnverified

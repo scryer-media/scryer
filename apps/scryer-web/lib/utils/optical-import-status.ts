@@ -173,10 +173,11 @@ export function opticalImportPresentation(
 }
 
 /**
- * The stage a running read is in: the worker's reader reading the disc, or
- * Scryer receiving what it read.
+ * The stage a running read is in: going on with an earlier read whose files
+ * Scryer still holds, the worker's reader reading the disc, or Scryer
+ * receiving what it read.
  */
-export type OpticalReadStage = "WORKER_READ" | "COPY_TO_SCRYER";
+export type OpticalReadStage = "RESUMING" | "WORKER_READ" | "COPY_TO_SCRYER";
 
 export type OpticalReadProgress = {
   stage: OpticalReadStage;
@@ -189,8 +190,9 @@ export type OpticalReadProgress = {
 
 /**
  * How far the read has come, while it runs. Null when no read is running.
- * The worker's reader stage while its reader says it has more to read,
- * then the copy to Scryer: one stage at a time, never their sum.
+ * What an earlier read left until the worker's reader says how far it is,
+ * then the reader's stage while it has more to read, then the copy to
+ * Scryer: one stage at a time, never their sum.
  */
 export function opticalReadProgress(
   facts: Pick<
@@ -219,7 +221,9 @@ export function opticalReadProgress(
     };
   }
   return {
-    stage: "COPY_TO_SCRYER",
+    // Every reader reports before its first byte is sent, so bytes held
+    // without a report are an earlier read's.
+    stage: reader === null && received > 0 ? "RESUMING" : "COPY_TO_SCRYER",
     fraction: Math.min(received / facts.totalBytes, 1),
     doneBytes: received,
     totalBytes: facts.totalBytes,
@@ -233,6 +237,11 @@ export function opticalReadProgressLabel(
 ): string {
   const done = formatByteCount(progress.doneBytes);
   switch (progress.stage) {
+    case "RESUMING":
+      return t("optical.progress.resuming", {
+        received: done,
+        total: formatByteCount(progress.totalBytes ?? 0),
+      });
     case "WORKER_READ":
       return t("optical.progress.workerReadOf", {
         read: done,

@@ -16426,6 +16426,8 @@ const nl: LocaleDictionary = {
   "transcoding.workers.memory": "Geheugen",
   "transcoding.workers.scratch": "Werkruimte",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} vrij van {{total}}",
+  "transcoding.workers.scratchKept":
+    "{{kept}} bewaard van het lezen van schijven",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Niet gevonden",
   "transcoding.workers.ffmpegNoRelease": "Geen versienummer",
@@ -17291,6 +17293,8 @@ const nl: LocaleDictionary = {
     "Schijf wordt gelezen op de worker: {{read}} van {{total}}",
   "optical.progress.copyOf": "Kopiëren naar Scryer: {{received}} van {{total}}",
   "optical.progress.copySoFar": "Kopiëren naar Scryer: tot nu toe {{received}}",
+  "optical.progress.resuming":
+    "De eerdere leesbeurt wordt voortgezet: {{received}} van {{total}} al ontvangen",
   "optical.action.view": "Bekijken",
   "optical.action.review": "Beoordelen",
   "optical.action.tryMakemkv": "MakeMKV proberen",
@@ -17531,6 +17535,12 @@ const nl: LocaleDictionary = {
     "De worker kon het bestand dat hij verzond niet lezen.",
   "optical.upload.sourceDamaged":
     "Het bestand dat de worker had bewaard om te verzenden, was veranderd sinds het van de schijf werd gelezen.",
+  "optical.upload.storeFull": "De tijdelijke transcodeermap van Scryer is vol.",
+  "optical.upload.storeFailed":
+    "Scryer kon niet naar zijn tijdelijke transcodeermap schrijven.",
+  "optical.upload.chunkMismatch":
+    "Een deel van het bestand kwam niet aan zoals het was verzonden.",
+  "optical.upload.incomplete": "Delen van het bestand zijn niet aangekomen.",
   "optical.upload.stopped": "De worker is gestopt met verzenden.",
   "optical.upload.workerFailed": "De worker had een interne fout.",
   "optical.fact.file": "Bestand: {{file}}",

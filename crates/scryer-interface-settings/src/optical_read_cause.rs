@@ -1,7 +1,8 @@
 //! Why a disc read did not end well, as GraphQL shows it.
 use async_graphql::{Enum, SimpleObject};
 use scryer_domain::{
-    OpticalReadCause, OpticalReadCauseKind, OpticalUploadFaultKind, OpticalUploadStage,
+    OpticalReadCause, OpticalReadCauseKind, OpticalUploadFaultKind, OpticalUploadRefusal,
+    OpticalUploadStage,
 };
 use scryer_interface_media::types::Long;
 
@@ -245,6 +246,39 @@ impl From<OpticalUploadFaultKind> for OpticalUploadFaultKindValue {
     }
 }
 
+/// Why Scryer did not take a file of a disc read.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalUploadRefusal")]
+pub enum OpticalUploadRefusalValue {
+    /// Scryer's transcode scratch folder is full.
+    #[graphql(name = "UPLOAD_STORE_FULL")]
+    StoreFull,
+    /// Scryer's transcode scratch folder could not be read or written.
+    #[graphql(name = "UPLOAD_STORE_FAILED")]
+    StoreFailed,
+    /// A part of the file did not arrive as it was sent.
+    #[graphql(name = "UPLOAD_CHUNK_MISMATCH")]
+    ChunkMismatch,
+    /// Parts of the file were missing when the worker said it was sent.
+    #[graphql(name = "UPLOAD_INCOMPLETE")]
+    Incomplete,
+    /// A reason this version does not know.
+    #[graphql(name = "UNKNOWN")]
+    Unknown,
+}
+
+impl From<OpticalUploadRefusal> for OpticalUploadRefusalValue {
+    fn from(value: OpticalUploadRefusal) -> Self {
+        match value {
+            OpticalUploadRefusal::StoreFull => Self::StoreFull,
+            OpticalUploadRefusal::StoreFailed => Self::StoreFailed,
+            OpticalUploadRefusal::ChunkMismatch => Self::ChunkMismatch,
+            OpticalUploadRefusal::Incomplete => Self::Incomplete,
+            OpticalUploadRefusal::Unknown => Self::Unknown,
+        }
+    }
+}
+
 /// What ended a disc read, or one of its readers, and its facts. A fact is
 /// null when it does not apply or is not known.
 #[derive(SimpleObject)]
@@ -277,6 +311,10 @@ pub struct OpticalReadCausePayload {
     /// With `READ_UPLOAD_FAILED`: the HTTP status Scryer answered. With another
     /// kind: that of an earlier upload that was not made good.
     upload_status: Option<i32>,
+    /// With `READ_UPLOAD_FAILED`: why Scryer did not take the file, where
+    /// that has a name of its own. With another kind: that of an earlier
+    /// upload that was not made good.
+    upload_refusal: Option<OpticalUploadRefusalValue>,
 }
 
 fn long(value: impl TryInto<i64>) -> Long {
@@ -298,6 +336,7 @@ impl From<OpticalReadCause> for OpticalReadCausePayload {
             upload_stage: cause.upload.map(|fault| fault.stage.into()),
             upload_fault: cause.upload.map(|fault| fault.kind.into()),
             upload_status: cause.upload.and_then(|fault| fault.status).map(i32::from),
+            upload_refusal: cause.upload.and_then(|fault| fault.refusal).map(Into::into),
         }
     }
 }

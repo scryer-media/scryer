@@ -162,13 +162,19 @@ keeps it as it is.
    still reading the disc (MakeMKV reads it all on the worker before
    Scryer receives a byte); then follow `receivedBytes` of `totalBytes`,
    the copy to Scryer. Both are written about once a minute, and a read that
-   `FAILED` keeps them as they were when it stopped. `readersTried` lists each reader's
+   `FAILED` keeps them as they were when it stopped. What reached Scryer of
+   a whole-disc read is kept with the import: reading the same disc again
+   (`StartOpticalImport.graphql` with the same import) goes on from there,
+   so `receivedBytes` can start above 0. `readersTried` lists each reader's
    `endCode`. `readDetail` holds the worker's own words on a read that did
    not end well, untranslated: quote it to the operator beside the reason,
    and decide nothing from it. Each reader's `cause`, or `readCause` when no
    reader took part, gives the same as data: a `kind` and its facts, such as
    the first `file` affected, `expectedBytes` and `actualBytes`, or for
-   `READ_UPLOAD_FAILED` the `uploadFault` and `uploadStatus`. A reader with
+   `READ_UPLOAD_FAILED` the `uploadFault`, `uploadStatus` and
+   `uploadRefusal` (`UPLOAD_STORE_FULL`: Scryer's transcode scratch folder
+   needs room; `UPLOAD_STORE_FAILED`: Scryer could not read or write there;
+   the others: read again). A reader with
    `READ_READER_NOT_STARTED` was never run. `hashesUnverified: true` means the disc's checksums could not
    be checked on this read. `discRelease` says whether the disc can leave
    the drive: `NEEDED` while the import may still read it, `REMOVABLE`

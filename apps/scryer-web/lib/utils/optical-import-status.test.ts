@@ -180,6 +180,7 @@ test("progress is bytes read of the disc's size, while the read runs", () => {
     readPhase: "READING",
     totalBytes: 40_000_000_000,
     receivedBytes: 10_000_000_000,
+    readerProgress: { readBytes: 40_000_000_000, totalBytes: 40_000_000_000 },
   });
   const progress = opticalReadProgress(reading);
   assert.equal(progress?.fraction, 0.25);
@@ -228,6 +229,34 @@ test("a reader reading on the worker shows its stage, then the copy", () => {
   });
   assert.equal(copy?.stage, "COPY_TO_SCRYER");
   assert.equal(copy?.fraction, 0.5);
+});
+
+test("a read going on with an earlier one says so until its reader reports", () => {
+  const reading = facts({
+    readPhase: "READING",
+    totalBytes: 40_000_000_000,
+    receivedBytes: 30_000_000_000,
+    readerProgress: null,
+  });
+  const resuming = opticalReadProgress(reading);
+  assert.equal(resuming?.stage, "RESUMING");
+  assert.equal(resuming?.fraction, 0.75);
+  assert.match(
+    opticalReadProgressLabel(resuming!, t),
+    /^Going on with the earlier read: \S+ \S+ of \S+ \S+ already received$/,
+  );
+  // Nothing held: a read that begins from nothing.
+  assert.equal(
+    opticalReadProgress({ ...reading, receivedBytes: 0 })?.stage,
+    "COPY_TO_SCRYER",
+  );
+  assert.equal(
+    opticalReadProgress({
+      ...reading,
+      readerProgress: { readBytes: 1, totalBytes: 2 },
+    })?.stage,
+    "WORKER_READ",
+  );
 });
 
 test("titles without an episode and episodes held twice are flagged", () => {

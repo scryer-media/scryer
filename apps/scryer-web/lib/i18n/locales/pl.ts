@@ -16491,6 +16491,7 @@ const pl: LocaleDictionary = {
   "transcoding.workers.memory": "Pamięć",
   "transcoding.workers.scratch": "Miejsce robocze",
   "transcoding.workers.scratchFreeOfTotal": "wolne: {{free}} z {{total}}",
+  "transcoding.workers.scratchKept": "zachowane z odczytów płyt: {{kept}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Nie znaleziono",
   "transcoding.workers.ffmpegNoRelease": "Brak numeru wydania",
@@ -17340,6 +17341,8 @@ const pl: LocaleDictionary = {
     "Odczyt płyty na workerze: {{read}} z {{total}}",
   "optical.progress.copyOf": "Kopiowanie do Scryera: {{received}} z {{total}}",
   "optical.progress.copySoFar": "Kopiowanie do Scryera: dotąd {{received}}",
+  "optical.progress.resuming":
+    "Wznowienie wcześniejszego odczytu: odebrano już {{received}} z {{total}}",
   "optical.action.view": "Pokaż",
   "optical.action.review": "Przejrzyj",
   "optical.action.tryMakemkv": "Spróbuj MakeMKV",
@@ -17579,6 +17582,13 @@ const pl: LocaleDictionary = {
     "Proces roboczy nie mógł odczytać przesyłanego pliku.",
   "optical.upload.sourceDamaged":
     "Plik zachowany przez proces roboczy do wysłania zmienił się od czasu odczytania go z płyty.",
+  "optical.upload.storeFull":
+    "Folder roboczy transkodowania Scryera jest pełny.",
+  "optical.upload.storeFailed":
+    "Scryer nie mógł zapisać w swoim folderze roboczym transkodowania.",
+  "optical.upload.chunkMismatch":
+    "Część pliku nie dotarła w takiej postaci, w jakiej została wysłana.",
+  "optical.upload.incomplete": "Niektóre części pliku nie dotarły.",
   "optical.upload.stopped": "Proces roboczy przestał przesyłać.",
   "optical.upload.workerFailed":
     "W procesie roboczym wystąpił błąd wewnętrzny.",

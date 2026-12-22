@@ -16371,6 +16371,7 @@ const sr: LocaleDictionary = {
   "transcoding.workers.memory": "Меморија",
   "transcoding.workers.scratch": "Радни простор",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} слободно од {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} сачувано од читања дискова",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Није пронађен",
   "transcoding.workers.ffmpegNoRelease": "Нема броја издања",
@@ -17209,6 +17210,8 @@ const sr: LocaleDictionary = {
     "Читање диска на воркеру: {{read}} од {{total}}",
   "optical.progress.copyOf": "Копирање у Scryer: {{received}} од {{total}}",
   "optical.progress.copySoFar": "Копирање у Scryer: до сада {{received}}",
+  "optical.progress.resuming":
+    "Наставља се раније читање: већ примљено {{received}} од {{total}}",
   "optical.action.view": "Прикажи",
   "optical.action.review": "Прегледај",
   "optical.action.tryMakemkv": "Пробај MakeMKV",
@@ -17441,6 +17444,13 @@ const sr: LocaleDictionary = {
     "Радник није могао да прочита датотеку коју је слао.",
   "optical.upload.sourceDamaged":
     "Датотека коју је радник задржао за слање променила се откако је прочитана са диска.",
+  "optical.upload.storeFull":
+    "Радна фасцикла за транскодирање у Scryer-у је пуна.",
+  "optical.upload.storeFailed":
+    "Scryer није могао да упише у своју радну фасциклу за транскодирање.",
+  "optical.upload.chunkMismatch":
+    "Део датотеке није стигао онако како је послат.",
+  "optical.upload.incomplete": "Делови датотеке нису стигли.",
   "optical.upload.stopped": "Радник је престао да шаље.",
   "optical.upload.workerFailed": "Радник је имао унутрашњу грешку.",
   "optical.fact.file": "Датотека: {{file}}",

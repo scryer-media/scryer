@@ -16401,6 +16401,7 @@ const sv: LocaleDictionary = {
   "transcoding.workers.memory": "Minne",
   "transcoding.workers.scratch": "Arbetsutrymme",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} ledigt av {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} behållet från skivläsningar",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Hittades inte",
   "transcoding.workers.ffmpegNoRelease": "Inget utgåvenummer",
@@ -17243,6 +17244,8 @@ const sv: LocaleDictionary = {
     "Läser skivan på arbetaren: {{read}} av {{total}}",
   "optical.progress.copyOf": "Kopierar till Scryer: {{received}} av {{total}}",
   "optical.progress.copySoFar": "Kopierar till Scryer: {{received}} hittills",
+  "optical.progress.resuming":
+    "Fortsätter den tidigare läsningen: {{received}} av {{total}} redan mottaget",
   "optical.action.view": "Visa",
   "optical.action.review": "Granska",
   "optical.action.tryMakemkv": "Prova MakeMKV",
@@ -17476,6 +17479,13 @@ const sv: LocaleDictionary = {
     "Arbetaren kunde inte läsa filen den skickade.",
   "optical.upload.sourceDamaged":
     "Filen som arbetaren hade behållit för att skicka hade ändrats sedan den lästes från skivan.",
+  "optical.upload.storeFull":
+    "Scryers mellanlagringsmapp för omkodning är full.",
+  "optical.upload.storeFailed":
+    "Scryer kunde inte skriva till sin mellanlagringsmapp för omkodning.",
+  "optical.upload.chunkMismatch":
+    "En del av filen kom inte fram som den skickades.",
+  "optical.upload.incomplete": "Delar av filen kom inte fram.",
   "optical.upload.stopped": "Arbetaren slutade skicka.",
   "optical.upload.workerFailed": "Arbetaren fick ett internt fel.",
   "optical.fact.file": "Fil: {{file}}",

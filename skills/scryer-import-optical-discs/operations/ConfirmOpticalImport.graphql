@@ -29,6 +29,7 @@ mutation ConfirmOpticalImport($importId: ID!, $titles: [OpticalSelectedTitleInpu
         uploadStage
         uploadFault
         uploadStatus
+        uploadRefusal
       }
     }
     readDetail
@@ -45,6 +46,7 @@ mutation ConfirmOpticalImport($importId: ID!, $titles: [OpticalSelectedTitleInpu
       uploadStage
       uploadFault
       uploadStatus
+      uploadRefusal
     }
     readerChoice
     hashesUnverified

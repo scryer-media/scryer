@@ -14717,6 +14717,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.memory": "内存",
   "transcoding.workers.scratch": "临时工作空间",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 中可用 {{free}}",
+  "transcoding.workers.scratchKept": "保留了光盘读取的 {{kept}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "未找到",
   "transcoding.workers.ffmpegNoRelease": "无版本号",
@@ -15474,6 +15475,8 @@ const zh_CN: LocaleDictionary = {
   "optical.progress.workerReadOf": "正在工作节点上读取光碟：{{read}} / {{total}}",
   "optical.progress.copyOf": "正在复制到 Scryer：{{received}} / {{total}}",
   "optical.progress.copySoFar": "正在复制到 Scryer：已复制 {{received}}",
+  "optical.progress.resuming":
+    "正在继续之前的读取：已接收 {{received}} / {{total}}",
   "optical.action.view": "查看",
   "optical.action.review": "审核",
   "optical.action.tryMakemkv": "尝试 MakeMKV",
@@ -15679,6 +15682,10 @@ const zh_CN: LocaleDictionary = {
   "optical.upload.sourceUnreadable": "工作节点无法读取正在发送的文件。",
   "optical.upload.sourceDamaged":
     "工作节点保留待发送的文件在从光盘读取后已发生变化。",
+  "optical.upload.storeFull": "Scryer 的转码临时文件夹已满。",
+  "optical.upload.storeFailed": "Scryer 无法写入其转码临时文件夹。",
+  "optical.upload.chunkMismatch": "文件的一部分到达时与发送的内容不一致。",
+  "optical.upload.incomplete": "文件的部分内容未送达。",
   "optical.upload.stopped": "工作节点停止了发送。",
   "optical.upload.workerFailed": "工作节点发生内部错误。",
   "optical.fact.file": "文件：{{file}}",

@@ -15955,6 +15955,7 @@ const ko: LocaleDictionary = {
   "transcoding.workers.memory": "메모리",
   "transcoding.workers.scratch": "작업 공간",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 중 {{free}} 여유",
+  "transcoding.workers.scratchKept": "디스크 읽기에서 {{kept}} 보관 중",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "찾을 수 없음",
   "transcoding.workers.ffmpegNoRelease": "버전 번호 없음",
@@ -16794,6 +16795,8 @@ const ko: LocaleDictionary = {
   "optical.progress.workerReadOf": "워커에서 디스크 읽는 중: {{total}} 중 {{read}}",
   "optical.progress.copyOf": "Scryer로 복사 중: {{total}} 중 {{received}}",
   "optical.progress.copySoFar": "Scryer로 복사 중: 지금까지 {{received}}",
+  "optical.progress.resuming":
+    "이전 읽기를 이어서 진행 중: {{total}} 중 {{received}} 이미 수신됨",
   "optical.action.view": "보기",
   "optical.action.review": "검토",
   "optical.action.tryMakemkv": "MakeMKV 시도",
@@ -17021,6 +17024,12 @@ const ko: LocaleDictionary = {
   "optical.upload.sourceUnreadable": "워커가 보내던 파일을 읽지 못했습니다.",
   "optical.upload.sourceDamaged":
     "워커가 보내려고 보관한 파일이 디스크에서 읽은 뒤에 변경되었습니다.",
+  "optical.upload.storeFull": "Scryer의 트랜스코딩 임시 폴더가 가득 찼습니다.",
+  "optical.upload.storeFailed":
+    "Scryer가 트랜스코딩 임시 폴더에 쓰지 못했습니다.",
+  "optical.upload.chunkMismatch":
+    "파일의 일부가 보낸 내용과 다르게 도착했습니다.",
+  "optical.upload.incomplete": "파일의 일부가 도착하지 않았습니다.",
   "optical.upload.stopped": "워커가 전송을 중지했습니다.",
   "optical.upload.workerFailed": "워커에서 내부 오류가 발생했습니다.",
   "optical.fact.file": "파일: {{file}}",

@@ -16574,6 +16574,7 @@ const de: LocaleDictionary = {
   "transcoding.workers.memory": "Arbeitsspeicher",
   "transcoding.workers.scratch": "Arbeitsbereich",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} frei von {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} vom Lesen von Discs aufbewahrt",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Nicht gefunden",
   "transcoding.workers.ffmpegNoRelease": "Keine Versionsnummer",
@@ -17448,6 +17449,8 @@ const de: LocaleDictionary = {
     "Disc wird auf dem Worker gelesen: {{read}} von {{total}}",
   "optical.progress.copyOf": "Kopieren nach Scryer: {{received}} von {{total}}",
   "optical.progress.copySoFar": "Kopieren nach Scryer: bisher {{received}}",
+  "optical.progress.resuming":
+    "Das frühere Lesen wird fortgesetzt: {{received}} von {{total}} bereits empfangen",
   "optical.action.view": "Anzeigen",
   "optical.action.review": "Prüfen",
   "optical.action.tryMakemkv": "MakeMKV versuchen",
@@ -17692,6 +17695,13 @@ const de: LocaleDictionary = {
     "Der Worker konnte die Datei, die er sendete, nicht lesen.",
   "optical.upload.sourceDamaged":
     "Die Datei, die der Worker zum Senden behalten hatte, hatte sich seit dem Lesen von der Disc verändert.",
+  "optical.upload.storeFull":
+    "Der Arbeitsordner von Scryer für die Transkodierung ist voll.",
+  "optical.upload.storeFailed":
+    "Scryer konnte nicht in seinen Arbeitsordner für die Transkodierung schreiben.",
+  "optical.upload.chunkMismatch":
+    "Ein Teil der Datei kam nicht so an, wie er gesendet wurde.",
+  "optical.upload.incomplete": "Teile der Datei sind nicht angekommen.",
   "optical.upload.stopped": "Der Worker hat das Senden beendet.",
   "optical.upload.workerFailed":
     "Beim Worker ist ein interner Fehler aufgetreten.",

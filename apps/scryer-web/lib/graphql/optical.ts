@@ -219,6 +219,14 @@ export type OpticalUploadFaultKind =
   | "UPLOAD_WORKER_FAILED"
   | "UNKNOWN";
 
+/** Why Scryer did not take a file; UNKNOWN is one the server cannot name. */
+export type OpticalUploadRefusal =
+  | "UPLOAD_STORE_FULL"
+  | "UPLOAD_STORE_FAILED"
+  | "UPLOAD_CHUNK_MISMATCH"
+  | "UPLOAD_INCOMPLETE"
+  | "UNKNOWN";
+
 /** A cause and its facts; a fact is null when it does not apply. */
 export type OpticalReadCause = {
   kind: OpticalReadCauseKind;
@@ -234,6 +242,7 @@ export type OpticalReadCause = {
   exitStatus: number | null;
   uploadFault: OpticalUploadFaultKind | null;
   uploadStatus: number | null;
+  uploadRefusal: OpticalUploadRefusal | null;
 };
 
 /** Whether an import still needs its disc in the drive. */
@@ -302,7 +311,7 @@ export type OpticalImport = {
   updatedAt: string;
 };
 
-const CAUSE_FIELDS = `kind file count of expectedBytes actualBytes message error exitStatus uploadFault uploadStatus`;
+const CAUSE_FIELDS = `kind file count of expectedBytes actualBytes message error exitStatus uploadFault uploadStatus uploadRefusal`;
 
 const IMPORT_FIELDS = `
     id

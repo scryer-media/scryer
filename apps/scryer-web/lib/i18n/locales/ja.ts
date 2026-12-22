@@ -16353,6 +16353,8 @@ const ja: LocaleDictionary = {
   "transcoding.workers.memory": "メモリ",
   "transcoding.workers.scratch": "作業領域",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 中 {{free}} 空き",
+  "transcoding.workers.scratchKept":
+    "ディスクの読み取り分として {{kept}} を保持",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "見つかりません",
   "transcoding.workers.ffmpegNoRelease": "バージョン番号なし",
@@ -17208,6 +17210,8 @@ const ja: LocaleDictionary = {
   "optical.progress.workerReadOf": "ワーカーでディスクを読み取り中: {{total}} 中 {{read}}",
   "optical.progress.copyOf": "Scryer へコピー中: {{total}} 中 {{received}}",
   "optical.progress.copySoFar": "Scryer へコピー中: これまでに {{received}}",
+  "optical.progress.resuming":
+    "前回の読み取りを再開しています: {{total}} 中 {{received}} を受信済み",
   "optical.action.view": "表示",
   "optical.action.review": "確認",
   "optical.action.tryMakemkv": "MakeMKV を試す",
@@ -17450,6 +17454,13 @@ const ja: LocaleDictionary = {
     "ワーカーが送信中のファイルを読み取れませんでした。",
   "optical.upload.sourceDamaged":
     "ワーカーが送信用に残していたファイルが、ディスクから読み取った時点から変わっていました。",
+  "optical.upload.storeFull":
+    "Scryer のトランスコード用一時フォルダーがいっぱいです。",
+  "optical.upload.storeFailed":
+    "Scryer がトランスコード用一時フォルダーに書き込めませんでした。",
+  "optical.upload.chunkMismatch":
+    "ファイルの一部が送信時と異なる内容で届きました。",
+  "optical.upload.incomplete": "ファイルの一部が届きませんでした。",
   "optical.upload.stopped": "ワーカーが送信を停止しました。",
   "optical.upload.workerFailed": "ワーカーで内部エラーが発生しました。",
   "optical.fact.file": "ファイル: {{file}}",

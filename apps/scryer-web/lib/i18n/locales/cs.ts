@@ -16153,6 +16153,7 @@ const cs: LocaleDictionary = {
   "transcoding.workers.memory": "Paměť",
   "transcoding.workers.scratch": "Pracovní prostor",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} volných z {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} uchováno ze čtení disků",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Nenalezen",
   "transcoding.workers.ffmpegNoRelease": "Bez čísla verze",
@@ -16992,6 +16993,8 @@ const cs: LocaleDictionary = {
     "Čtení disku na pracovním uzlu: {{read}} z {{total}}",
   "optical.progress.copyOf": "Kopírování do Scryeru: {{received}} z {{total}}",
   "optical.progress.copySoFar": "Kopírování do Scryeru: zatím {{received}}",
+  "optical.progress.resuming":
+    "Pokračuje se v dřívějším čtení: {{received}} z {{total}} už přijato",
   "optical.action.view": "Zobrazit",
   "optical.action.review": "Zkontrolovat",
   "optical.action.tryMakemkv": "Zkusit MakeMKV",
@@ -17221,6 +17224,13 @@ const cs: LocaleDictionary = {
     "Worker nemohl přečíst soubor, který odesílal.",
   "optical.upload.sourceDamaged":
     "Soubor, který si worker ponechal k odeslání, se od přečtení z disku změnil.",
+  "optical.upload.storeFull":
+    "Pracovní složka Scryeru pro překódování je plná.",
+  "optical.upload.storeFailed":
+    "Scryer nemohl zapisovat do své pracovní složky pro překódování.",
+  "optical.upload.chunkMismatch":
+    "Část souboru nedorazila tak, jak byla odeslána.",
+  "optical.upload.incomplete": "Některé části souboru nedorazily.",
   "optical.upload.stopped": "Worker přestal odesílat.",
   "optical.upload.workerFailed": "Worker narazil na vnitřní chybu.",
   "optical.fact.file": "Soubor: {{file}}",

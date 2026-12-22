@@ -16390,6 +16390,7 @@ const uk: LocaleDictionary = {
   "transcoding.workers.memory": "Пам'ять",
   "transcoding.workers.scratch": "Тимчасове місце",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} вільно з {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} збережено від читання дисків",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Не знайдено",
   "transcoding.workers.ffmpegNoRelease": "Без номера випуску",
@@ -17236,6 +17237,8 @@ const uk: LocaleDictionary = {
     "Читання диска на воркері: {{read}} з {{total}}",
   "optical.progress.copyOf": "Копіювання до Scryer: {{received}} з {{total}}",
   "optical.progress.copySoFar": "Копіювання до Scryer: поки {{received}}",
+  "optical.progress.resuming":
+    "Продовження попереднього читання: уже отримано {{received}} з {{total}}",
   "optical.action.view": "Відкрити",
   "optical.action.review": "Переглянути",
   "optical.action.tryMakemkv": "Спробувати MakeMKV",
@@ -17472,6 +17475,13 @@ const uk: LocaleDictionary = {
     "Обробник не зміг прочитати файл, який надсилав.",
   "optical.upload.sourceDamaged":
     "Файл, який обробник зберіг для надсилання, змінився після читання з диска.",
+  "optical.upload.storeFull":
+    "Тимчасова папка транскодування Scryer заповнена.",
+  "optical.upload.storeFailed":
+    "Scryer не зміг записати до своєї тимчасової папки транскодування.",
+  "optical.upload.chunkMismatch":
+    "Частина файлу надійшла не такою, якою її надіслали.",
+  "optical.upload.incomplete": "Частини файлу не надійшли.",
   "optical.upload.stopped": "Обробник припинив надсилання.",
   "optical.upload.workerFailed": "В обробнику сталася внутрішня помилка.",
   "optical.fact.file": "Файл: {{file}}",

@@ -16100,6 +16100,7 @@ const tr: LocaleDictionary = {
   "transcoding.workers.memory": "Bellek",
   "transcoding.workers.scratch": "Geçici alan",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} boş / {{total}}",
+  "transcoding.workers.scratchKept": "Disk okumalarından {{kept}} saklanıyor",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Bulunamadı",
   "transcoding.workers.ffmpegNoRelease": "Sürüm numarası yok",
@@ -16938,6 +16939,8 @@ const tr: LocaleDictionary = {
   "optical.progress.copyOf": "Scryer'a kopyalanıyor: {{received}} / {{total}}",
   "optical.progress.copySoFar":
     "Scryer'a kopyalanıyor: şu ana kadar {{received}}",
+  "optical.progress.resuming":
+    "Önceki okuma sürdürülüyor: {{received}} / {{total}} zaten alındı",
   "optical.action.view": "Görüntüle",
   "optical.action.review": "İncele",
   "optical.action.tryMakemkv": "MakeMKV'yi dene",
@@ -17165,6 +17168,11 @@ const tr: LocaleDictionary = {
   "optical.upload.sourceUnreadable": "Çalışan, gönderdiği dosyayı okuyamadı.",
   "optical.upload.sourceDamaged":
     "Çalışanın göndermek için sakladığı dosya, diskten okunduğundan beri değişmişti.",
+  "optical.upload.storeFull": "Scryer'ın dönüştürme geçici klasörü dolu.",
+  "optical.upload.storeFailed": "Scryer, dönüştürme geçici klasörüne yazamadı.",
+  "optical.upload.chunkMismatch":
+    "Dosyanın bir bölümü gönderildiği gibi ulaşmadı.",
+  "optical.upload.incomplete": "Dosyanın bazı bölümleri ulaşmadı.",
   "optical.upload.stopped": "Çalışan göndermeyi durdurdu.",
   "optical.upload.workerFailed": "Çalışanda dahili bir hata oluştu.",
   "optical.fact.file": "Dosya: {{file}}",

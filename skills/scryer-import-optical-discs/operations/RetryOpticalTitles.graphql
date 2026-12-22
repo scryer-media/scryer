@@ -29,6 +29,7 @@ mutation RetryOpticalTitles($importId: ID!, $discTitleId: ID) {
         uploadStage
         uploadFault
         uploadStatus
+        uploadRefusal
       }
     }
     readDetail
@@ -45,6 +46,7 @@ mutation RetryOpticalTitles($importId: ID!, $discTitleId: ID) {
       uploadStage
       uploadFault
       uploadStatus
+      uploadRefusal
     }
     readerChoice
     hashesUnverified

@@ -3,6 +3,7 @@ import type {
   OpticalReadCause,
   OpticalReadCauseKind,
   OpticalUploadFaultKind,
+  OpticalUploadRefusal,
 } from "../graphql/optical.ts";
 import { formatByteCount } from "./byte-size.ts";
 
@@ -64,6 +65,20 @@ export const OPTICAL_UPLOAD_FAULT_KEYS: Readonly<
   UNKNOWN: null,
 };
 
+/**
+ * Why Scryer did not take a file, where that has a name of its own; null for
+ * a reason this client cannot name.
+ */
+export const OPTICAL_UPLOAD_REFUSAL_KEYS: Readonly<
+  Record<OpticalUploadRefusal, string | null>
+> = {
+  UPLOAD_STORE_FULL: "optical.upload.storeFull",
+  UPLOAD_STORE_FAILED: "optical.upload.storeFailed",
+  UPLOAD_CHUNK_MISMATCH: "optical.upload.chunkMismatch",
+  UPLOAD_INCOMPLETE: "optical.upload.incomplete",
+  UNKNOWN: null,
+};
+
 /** Bytes the cause names, formatted; null when it names none. */
 function size(value: number | string | null): string | null {
   return value === null ? null : formatByteCount(Number(value));
@@ -82,8 +97,12 @@ export function opticalReadCauseText(
   const key = cause && (OPTICAL_READ_CAUSE_KEYS[cause.kind] ?? null);
   if (!cause || !key) return null;
   const sentences = [t(key)];
+  // The reason Scryer gave says more than that the upload was refused.
   const fault =
-    cause.uploadFault && (OPTICAL_UPLOAD_FAULT_KEYS[cause.uploadFault] ?? null);
+    (cause.uploadRefusal &&
+      (OPTICAL_UPLOAD_REFUSAL_KEYS[cause.uploadRefusal] ?? null)) ||
+    (cause.uploadFault &&
+      (OPTICAL_UPLOAD_FAULT_KEYS[cause.uploadFault] ?? null));
   if (fault) sentences.push(t(fault));
 
   const facts: string[] = [];

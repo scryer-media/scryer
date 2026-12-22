@@ -16380,6 +16380,7 @@ const hu: LocaleDictionary = {
   "transcoding.workers.memory": "Memória",
   "transcoding.workers.scratch": "Munkaterület",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} szabad / {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} megőrizve lemezolvasásokból",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Nem található",
   "transcoding.workers.ffmpegNoRelease": "Nincs kiadási szám",
@@ -17236,6 +17237,8 @@ const hu: LocaleDictionary = {
     "A lemez olvasása a workeren: {{read}} / {{total}}",
   "optical.progress.copyOf": "Másolás a Scryerbe: {{received}} / {{total}}",
   "optical.progress.copySoFar": "Másolás a Scryerbe: eddig {{received}}",
+  "optical.progress.resuming":
+    "A korábbi olvasás folytatása: {{received}} / {{total}} már megérkezett",
   "optical.action.view": "Megtekintés",
   "optical.action.review": "Áttekintés",
   "optical.action.tryMakemkv": "MakeMKV kipróbálása",
@@ -17471,6 +17474,12 @@ const hu: LocaleDictionary = {
     "A feldolgozó nem tudta beolvasni a küldött fájlt.",
   "optical.upload.sourceDamaged":
     "A feldolgozó által küldésre megtartott fájl megváltozott a lemezről való beolvasása óta.",
+  "optical.upload.storeFull": "A Scryer átkódolási ideiglenes mappája megtelt.",
+  "optical.upload.storeFailed":
+    "A Scryer nem tudott írni az átkódolási ideiglenes mappájába.",
+  "optical.upload.chunkMismatch":
+    "A fájl egy része nem úgy érkezett meg, ahogy elküldték.",
+  "optical.upload.incomplete": "A fájl egyes részei nem érkeztek meg.",
   "optical.upload.stopped": "A feldolgozó abbahagyta a küldést.",
   "optical.upload.workerFailed": "A feldolgozóban belső hiba történt.",
   "optical.fact.file": "Fájl: {{file}}",

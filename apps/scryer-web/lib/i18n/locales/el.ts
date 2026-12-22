@@ -16719,6 +16719,8 @@ const el: LocaleDictionary = {
   "transcoding.workers.memory": "Μνήμη",
   "transcoding.workers.scratch": "Προσωρινός χώρος",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} ελεύθερα από {{total}}",
+  "transcoding.workers.scratchKept":
+    "{{kept}} κρατούνται από αναγνώσεις δίσκων",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Δεν βρέθηκε",
   "transcoding.workers.ffmpegNoRelease": "Χωρίς αριθμό έκδοσης",
@@ -17593,6 +17595,8 @@ const el: LocaleDictionary = {
   "optical.progress.copyOf": "Αντιγραφή στο Scryer: {{received}} από {{total}}",
   "optical.progress.copySoFar":
     "Αντιγραφή στο Scryer: {{received}} μέχρι στιγμής",
+  "optical.progress.resuming":
+    "Συνέχεια της προηγούμενης ανάγνωσης: {{received}} από {{total}} έχουν ήδη ληφθεί",
   "optical.action.view": "Προβολή",
   "optical.action.review": "Έλεγχος",
   "optical.action.tryMakemkv": "Δοκιμή MakeMKV",
@@ -17837,6 +17841,13 @@ const el: LocaleDictionary = {
     "Ο εργάτης δεν μπόρεσε να διαβάσει το αρχείο που έστελνε.",
   "optical.upload.sourceDamaged":
     "Το αρχείο που είχε κρατήσει ο εργάτης για αποστολή είχε αλλάξει από τότε που διαβάστηκε από τον δίσκο.",
+  "optical.upload.storeFull":
+    "Ο προσωρινός φάκελος διακωδικοποίησης του Scryer είναι γεμάτος.",
+  "optical.upload.storeFailed":
+    "Το Scryer δεν μπόρεσε να γράψει στον προσωρινό φάκελο διακωδικοποίησης.",
+  "optical.upload.chunkMismatch":
+    "Ένα μέρος του αρχείου δεν έφτασε όπως στάλθηκε.",
+  "optical.upload.incomplete": "Ορισμένα μέρη του αρχείου δεν έφτασαν.",
   "optical.upload.stopped": "Ο εργάτης σταμάτησε την αποστολή.",
   "optical.upload.workerFailed": "Ο εργάτης παρουσίασε εσωτερικό σφάλμα.",
   "optical.fact.file": "Αρχείο: {{file}}",

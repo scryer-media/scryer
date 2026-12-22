@@ -7,6 +7,7 @@ import {
   OPTICAL_READ_CAUSE_KEYS,
   OPTICAL_UPLOAD_FAULT_KEYS,
   opticalReadCauseText,
+  OPTICAL_UPLOAD_REFUSAL_KEYS,
 } from "./optical-read-cause.ts";
 
 const t = (key: string, values?: Record<string, unknown>) =>
@@ -24,10 +25,15 @@ const cause: OpticalReadCause = {
   exitStatus: null,
   uploadFault: null,
   uploadStatus: null,
+  uploadRefusal: null,
 };
 
 test("every cause and upload fault but the unknown one has its text", () => {
-  for (const table of [OPTICAL_READ_CAUSE_KEYS, OPTICAL_UPLOAD_FAULT_KEYS]) {
+  for (const table of [
+    OPTICAL_READ_CAUSE_KEYS,
+    OPTICAL_UPLOAD_FAULT_KEYS,
+    OPTICAL_UPLOAD_REFUSAL_KEYS,
+  ]) {
     for (const [code, key] of Object.entries(table)) {
       if (code === "UNKNOWN") assert.equal(key, null);
       else assert.ok(key && Object.hasOwn(en, key), code);
@@ -69,6 +75,24 @@ test("a cause says what happened and the facts it has", () => {
       sentences: ["optical.cause.upload", "optical.upload.timedOut"],
       facts: ["optical.fact.code HTTP 504"],
     },
+  );
+});
+
+test("the reason Scryer gave stands in for the refusal it explains", () => {
+  const refused: OpticalReadCause = {
+    ...cause,
+    kind: "READ_UPLOAD_FAILED",
+    uploadFault: "UPLOAD_REFUSED",
+    uploadRefusal: "UPLOAD_STORE_FULL",
+  };
+  assert.deepEqual(opticalReadCauseText(refused, t)?.sentences, [
+    "optical.cause.upload",
+    "optical.upload.storeFull",
+  ]);
+  assert.deepEqual(
+    opticalReadCauseText({ ...refused, uploadRefusal: "UNKNOWN" }, t)
+      ?.sentences,
+    ["optical.cause.upload", "optical.upload.refused"],
   );
 });
 

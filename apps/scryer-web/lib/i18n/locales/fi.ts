@@ -16313,6 +16313,7 @@ const fi: LocaleDictionary = {
   "transcoding.workers.memory": "Muisti",
   "transcoding.workers.scratch": "Työtila",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} vapaana / {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} säilytetty levyjen luvuista",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Ei löytynyt",
   "transcoding.workers.ffmpegNoRelease": "Ei julkaisunumeroa",
@@ -17167,6 +17168,8 @@ const fi: LocaleDictionary = {
   "optical.progress.copyOf": "Kopioidaan Scryeriin: {{received}} / {{total}}",
   "optical.progress.copySoFar":
     "Kopioidaan Scryeriin: tähän mennessä {{received}}",
+  "optical.progress.resuming":
+    "Jatketaan aiempaa lukua: {{received}} / {{total}} on jo vastaanotettu",
   "optical.action.view": "Näytä",
   "optical.action.review": "Tarkista",
   "optical.action.tryMakemkv": "Kokeile MakeMKV:tä",
@@ -17399,6 +17402,12 @@ const fi: LocaleDictionary = {
     "Työntekijä ei voinut lukea lähettämäänsä tiedostoa.",
   "optical.upload.sourceDamaged":
     "Tiedosto, jonka työntekijä oli säilyttänyt lähetettäväksi, oli muuttunut levyltä lukemisen jälkeen.",
+  "optical.upload.storeFull": "Scryerin transkoodauksen työkansio on täynnä.",
+  "optical.upload.storeFailed":
+    "Scryer ei voinut kirjoittaa transkoodauksen työkansioonsa.",
+  "optical.upload.chunkMismatch":
+    "Osa tiedostosta ei saapunut sellaisena kuin se lähetettiin.",
+  "optical.upload.incomplete": "Osia tiedostosta ei saapunut.",
   "optical.upload.stopped": "Työntekijä lopetti lähettämisen.",
   "optical.upload.workerFailed": "Työntekijässä tapahtui sisäinen virhe.",
   "optical.fact.file": "Tiedosto: {{file}}",

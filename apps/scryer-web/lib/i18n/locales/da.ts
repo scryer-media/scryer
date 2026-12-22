@@ -16345,6 +16345,7 @@ const da: LocaleDictionary = {
   "transcoding.workers.memory": "Hukommelse",
   "transcoding.workers.scratch": "Arbejdsplads",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} ledig af {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} beholdt fra disklæsninger",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Ikke fundet",
   "transcoding.workers.ffmpegNoRelease": "Intet udgivelsesnummer",
@@ -17195,6 +17196,8 @@ const da: LocaleDictionary = {
     "Læser disken på arbejderen: {{read}} af {{total}}",
   "optical.progress.copyOf": "Kopierer til Scryer: {{received}} af {{total}}",
   "optical.progress.copySoFar": "Kopierer til Scryer: {{received}} indtil nu",
+  "optical.progress.resuming":
+    "Fortsætter den tidligere læsning: {{received}} af {{total}} er allerede modtaget",
   "optical.action.view": "Vis",
   "optical.action.review": "Gennemse",
   "optical.action.tryMakemkv": "Prøv MakeMKV",
@@ -17425,6 +17428,13 @@ const da: LocaleDictionary = {
     "Workeren kunne ikke læse den fil, den var ved at sende.",
   "optical.upload.sourceDamaged":
     "Den fil, workeren havde beholdt til afsendelse, var ændret, siden den blev læst fra disken.",
+  "optical.upload.storeFull":
+    "Scryers midlertidige mappe til transkodning er fuld.",
+  "optical.upload.storeFailed":
+    "Scryer kunne ikke skrive til sin midlertidige mappe til transkodning.",
+  "optical.upload.chunkMismatch":
+    "En del af filen nåede ikke frem, som den blev sendt.",
+  "optical.upload.incomplete": "Dele af filen nåede ikke frem.",
   "optical.upload.stopped": "Workeren holdt op med at sende.",
   "optical.upload.workerFailed": "Workeren fik en intern fejl.",
   "optical.fact.file": "Fil: {{file}}",

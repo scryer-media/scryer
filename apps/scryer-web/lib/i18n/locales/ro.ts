@@ -16673,6 +16673,7 @@ const ro: LocaleDictionary = {
   "transcoding.workers.memory": "Memorie",
   "transcoding.workers.scratch": "Spațiu de lucru",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} liber din {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} păstrați din citiri de discuri",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Negăsit",
   "transcoding.workers.ffmpegNoRelease": "Fără număr de versiune",
@@ -17540,6 +17541,8 @@ const ro: LocaleDictionary = {
     "Se citește discul pe worker: {{read}} din {{total}}",
   "optical.progress.copyOf": "Se copiază în Scryer: {{received}} din {{total}}",
   "optical.progress.copySoFar": "Se copiază în Scryer: {{received}} până acum",
+  "optical.progress.resuming":
+    "Se continuă citirea anterioară: {{received}} din {{total}} deja primiți",
   "optical.action.view": "Vezi",
   "optical.action.review": "Revizuiește",
   "optical.action.tryMakemkv": "Încearcă MakeMKV",
@@ -17777,6 +17780,13 @@ const ro: LocaleDictionary = {
     "Lucrătorul nu a putut citi fișierul pe care îl trimitea.",
   "optical.upload.sourceDamaged":
     "Fișierul păstrat de lucrător pentru trimitere se modificase de când fusese citit de pe disc.",
+  "optical.upload.storeFull":
+    "Folderul de lucru pentru transcodare al Scryer este plin.",
+  "optical.upload.storeFailed":
+    "Scryer nu a putut scrie în folderul său de lucru pentru transcodare.",
+  "optical.upload.chunkMismatch":
+    "O parte din fișier nu a ajuns așa cum a fost trimisă.",
+  "optical.upload.incomplete": "Unele părți ale fișierului nu au ajuns.",
   "optical.upload.stopped": "Lucrătorul a oprit trimiterea.",
   "optical.upload.workerFailed": "Lucrătorul a avut o eroare internă.",
   "optical.fact.file": "Fișier: {{file}}",

@@ -28655,6 +28655,12 @@ type OpticalReadCause {
 	kind: that of an earlier upload that was not made good.
 	"""
 	uploadStatus: Int
+	"""
+	With `READ_UPLOAD_FAILED`: why Scryer did not take the file, where
+	that has a name of its own. With another kind: that of an earlier
+	upload that was not made good.
+	"""
+	uploadRefusal: OpticalUploadRefusal
 }
 
 """
@@ -29115,6 +29121,32 @@ enum OpticalUploadFaultKind {
 	UPLOAD_WORKER_FAILED
 	"""
 	A fault this version does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+Why Scryer did not take a file of a disc read.
+"""
+enum OpticalUploadRefusal {
+	"""
+	Scryer's transcode scratch folder is full.
+	"""
+	UPLOAD_STORE_FULL
+	"""
+	Scryer's transcode scratch folder could not be read or written.
+	"""
+	UPLOAD_STORE_FAILED
+	"""
+	A part of the file did not arrive as it was sent.
+	"""
+	UPLOAD_CHUNK_MISMATCH
+	"""
+	Parts of the file were missing when the worker said it was sent.
+	"""
+	UPLOAD_INCOMPLETE
+	"""
+	A reason this version does not know.
 	"""
 	UNKNOWN
 }
@@ -47401,6 +47433,12 @@ type TranscodeWorker {
 	Whether it is connected to Scryer now.
 	"""
 	connected: Boolean!
+	"""
+	Bytes of disc reads it keeps in its scratch folder, so that a read
+	started again does not begin from nothing. They make way for a job
+	that needs the room. 0 while it is not connected.
+	"""
+	scratchKeptBytes: Long!
 	"""
 	The version it reported.
 	"""
