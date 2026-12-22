@@ -15720,6 +15720,11 @@ const sv: LocaleDictionary = {
   "transcoding.localWorker.heading": "Den här datorns arbetare",
   "transcoding.localWorker.notStarted": "Inte startad än",
   "transcoding.localWorker.restartingAt": "Startar igen kl. {{time}}.",
+  "transcoding.localWorker.restart": "Starta om arbetaren",
+  "transcoding.localWorker.restartStarted": "Arbetaren startas om.",
+  "transcoding.localWorker.restartConfirmTitle": "Starta om arbetaren?",
+  "transcoding.localWorker.restartConfirm":
+    "Den arbetar med ett jobb. Jobbet går tillbaka till kön och börjar om från början.",
   "transcoding.localWorker.exit.ended": "Den stoppades.",
   "transcoding.localWorker.exit.usage":
     "Den stoppades: den avvisade argumenten som Scryer startade den med.",
@@ -15832,6 +15837,10 @@ const sv: LocaleDictionary = {
     "Worker {{installed}} är äldre än {{required}}, den version som den här versionen av Scryer behöver, så den startas inte. Installera {{required}} för att omkoda på den här datorn.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Omkodningsworkern är inte installerad.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Omkodning på den här datorn är avstängd, så det finns ingen arbetare att starta om.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer har ingen arbetsmapp för omkodning, så den här datorns arbetare kan inte köras.",
   "transcoding.refusal.managedWorkerInstallInProgress":
     "En installation eller uppdatering av omkodningsworkern pågår redan.",
   "transcoding.refusal.managedWorkerAlreadyInstalled":

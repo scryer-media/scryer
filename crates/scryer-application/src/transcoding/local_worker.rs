@@ -302,6 +302,49 @@ impl StartedWorkerExit for LocalWorkerExit {
     }
 }
 
+/// Why the local worker cannot be started again on request, beyond the
+/// codes of a missing install and of transcoding turned off by the host.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LocalWorkerRestartRefusal {
+    /// Transcoding on this machine is switched off, so it does not run.
+    SwitchedOff,
+    /// Scryer has no transcode scratch folder to give it.
+    NoScratch,
+}
+
+impl LocalWorkerRestartRefusal {
+    pub const ALL: &'static [Self] = &[Self::SwitchedOff, Self::NoScratch];
+
+    /// Every code, for the registry of reasons.
+    pub const CODES: &'static [&'static str] = &[Self::SwitchedOff.code(), Self::NoScratch.code()];
+
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::SwitchedOff => "TRANSCODE_LOCAL_WORKER_SWITCHED_OFF",
+            Self::NoScratch => "TRANSCODE_LOCAL_WORKER_NO_SCRATCH",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|refusal| refusal.code() == code)
+    }
+
+    fn error(self) -> crate::AppError {
+        let message = match self {
+            Self::SwitchedOff => {
+                "Transcoding on this machine is switched off, so there is no worker to restart."
+            }
+            Self::NoScratch => {
+                "Scryer has no transcode scratch folder, so its own worker cannot run."
+            }
+        };
+        crate::AppError::validation_refused(self.code(), message)
+    }
+}
+
 /// What the local worker's supervisor knows besides its record: how the
 /// last process ended and when the next start is due. In memory only.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -363,6 +406,15 @@ impl LocalWorker {
 
     fn set_task(&self, task: JoinHandle<()>) {
         *self.task.lock().unwrap_or_else(|p| p.into_inner()) = Some(task);
+    }
+
+    /// Whether the newest change is still being carried out.
+    fn is_replacing(&self) -> bool {
+        self.task
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .as_ref()
+            .is_some_and(|task| !task.is_finished())
     }
 
     /// Rung whenever the local worker's state or record may have changed.
@@ -476,11 +528,21 @@ impl AppUseCase {
         &self,
         wanted: Option<LocalWorkerWanted>,
     ) -> Option<tokio::sync::oneshot::Receiver<()>> {
+        self.replace_local_worker(wanted, false)
+    }
+
+    /// [`Self::sync_local_worker`]; with `again`, also when nothing changed.
+    /// A replacement still being carried out is not made a second time.
+    fn replace_local_worker(
+        &self,
+        wanted: Option<LocalWorkerWanted>,
+        again: bool,
+    ) -> Option<tokio::sync::oneshot::Receiver<()>> {
         let queue = self.transcode_queue();
         let wanted = wanted.filter(|_| !queue.stopping.load(std::sync::atomic::Ordering::SeqCst));
         let supervisor = queue.local.worker.clone();
         let mut kept = supervisor.lock();
-        if *kept == wanted {
+        if *kept == wanted && (!again || wanted.is_none() || supervisor.is_replacing()) {
             return None;
         }
         match &wanted {
@@ -499,7 +561,9 @@ impl AppUseCase {
             match wanted {
                 Some(wanted) => {
                     let threads = app.local_worker_threads().await;
-                    let key = launch_key(&wanted);
+                    // A supervision of its own, so a worker started again on
+                    // the same settings is replaced too.
+                    let key = format!("{generation}\n{}", launch_key(&wanted));
                     let runner = Arc::new(LocalWorkerRunner {
                         app: app.clone(),
                         wanted,
@@ -532,6 +596,43 @@ impl AppUseCase {
             warn!("the local transcode worker did not stop in time");
         }
         Ok(())
+    }
+
+    /// Stop Scryer's own worker and start it again at once, whatever wait
+    /// its last end left. The stop and start are carried out in the
+    /// background, as a change of its settings is, and what the worker was
+    /// running goes back to the queue with no loss counted.
+    pub async fn restart_transcode_local_worker(
+        &self,
+        actor: &crate::User,
+    ) -> crate::AppResult<crate::transcoding::workers::LocalWorkerStatus> {
+        self.require_transcode_worker_admin(actor).await?;
+        self.ensure_transcoding_allowed()?;
+        let Some(wanted) = self.local_worker_wanted().await? else {
+            return Err(self.local_worker_not_wanted_refusal());
+        };
+        let _ = self.replace_local_worker(Some(wanted), true);
+        self.transcode_local_worker(actor).await
+    }
+
+    /// Why [`Self::local_worker_wanted`] found none.
+    fn local_worker_not_wanted_refusal(&self) -> crate::AppError {
+        use crate::transcoding::local_ffmpeg::refusal;
+        if self.managed_worker().is_none() {
+            crate::AppError::validation_refused(
+                refusal::worker::NOT_INSTALLED,
+                "No managed transcode worker is installed.",
+            )
+        } else if self.managed_ffmpeg().is_none() {
+            crate::AppError::validation_refused(
+                refusal::NOT_INSTALLED,
+                "No managed ffmpeg is installed.",
+            )
+        } else if self.transcode_scratch().is_none() {
+            LocalWorkerRestartRefusal::NoScratch.error()
+        } else {
+            LocalWorkerRestartRefusal::SwitchedOff.error()
+        }
     }
 
     /// Stop the local worker and wait for it to end. For Scryer's own
@@ -970,6 +1071,20 @@ mod tests {
         let mut own = exit_reason::ALL.to_vec();
         own.push(exit_reason::REVOKED);
         assert_eq!(codes, own);
+    }
+
+    #[test]
+    fn a_restart_refusal_is_read_back_from_its_code() {
+        for refusal in LocalWorkerRestartRefusal::ALL {
+            assert_eq!(
+                LocalWorkerRestartRefusal::from_code(refusal.code()),
+                Some(*refusal)
+            );
+        }
+        assert_eq!(
+            LocalWorkerRestartRefusal::from_code("SOMETHING_NEWER"),
+            None
+        );
     }
 
     #[test]

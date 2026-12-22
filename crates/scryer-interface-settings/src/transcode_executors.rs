@@ -643,6 +643,23 @@ impl TranscodeExecutorMutations {
         .map_err(to_gql_error)
     }
 
+    /// Stop Scryer's own transcode worker and start it again at once. It is
+    /// carried out in the background; `localTranscodeWorkerChanged` rings as
+    /// it goes. A job the worker is running goes back to the queue and
+    /// starts over. Refused when the managed worker or ffmpeg is not
+    /// installed, or transcoding on this machine is off.
+    async fn restart_transcode_local_worker(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<TranscodeLocalWorkerPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.restart_transcode_local_worker(&actor)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
     /// Install Scryer's ffmpeg: download the default release of the
     /// scryer-ffmpeg fork from its GitHub releases, verify its signature and
     /// digests, and keep the binary in Scryer's managed folder. It runs in

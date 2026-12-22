@@ -15623,6 +15623,12 @@ const fi: LocaleDictionary = {
   "transcoding.localWorker.heading": "Tämän koneen työntekijä",
   "transcoding.localWorker.notStarted": "Ei vielä käynnistetty",
   "transcoding.localWorker.restartingAt": "Käynnistyy uudelleen klo {{time}}.",
+  "transcoding.localWorker.restart": "Käynnistä työntekijä uudelleen",
+  "transcoding.localWorker.restartStarted": "Työntekijä käynnistyy uudelleen.",
+  "transcoding.localWorker.restartConfirmTitle":
+    "Käynnistetäänkö työntekijä uudelleen?",
+  "transcoding.localWorker.restartConfirm":
+    "Sillä on työ kesken. Työ palaa jonoon ja alkaa uudelleen alusta.",
   "transcoding.localWorker.exit.ended": "Se pysähtyi.",
   "transcoding.localWorker.exit.usage":
     "Se pysähtyi: se hylkäsi argumentit, joilla Scryer sen käynnisti.",
@@ -15736,6 +15742,10 @@ const fi: LocaleDictionary = {
     "Työntekijä {{installed}} on vanhempi kuin {{required}}, jota tämä Scryerin versio tarvitsee, joten sitä ei käynnistetä. Asenna {{required}}, jotta voit transkoodata tällä koneella.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Transkoodaustyöntekijää ei ole asennettu.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Transkoodaus tällä koneella on pois päältä, joten uudelleenkäynnistettävää työntekijää ei ole.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryerillä ei ole työkansiota transkoodaukseen, joten tämän koneen työntekijä ei voi toimia.",
   "transcoding.refusal.managedWorkerInstallInProgress":
     "Transkoodaustyöntekijän asennus tai päivitys on jo käynnissä.",
   "transcoding.refusal.managedWorkerAlreadyInstalled":

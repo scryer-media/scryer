@@ -15880,6 +15880,11 @@ const de: LocaleDictionary = {
   "transcoding.localWorker.heading": "Worker dieses Rechners",
   "transcoding.localWorker.notStarted": "Noch nicht gestartet",
   "transcoding.localWorker.restartingAt": "Startet erneut um {{time}}.",
+  "transcoding.localWorker.restart": "Worker neu starten",
+  "transcoding.localWorker.restartStarted": "Der Worker wird neu gestartet.",
+  "transcoding.localWorker.restartConfirmTitle": "Worker neu starten?",
+  "transcoding.localWorker.restartConfirm":
+    "Er bearbeitet gerade einen Auftrag. Der Auftrag geht zurück in die Warteschlange und beginnt von vorn.",
   "transcoding.localWorker.exit.ended": "Er wurde beendet.",
   "transcoding.localWorker.exit.usage":
     "Er wurde beendet: Er hat die Argumente abgelehnt, mit denen Scryer ihn gestartet hat.",
@@ -15993,6 +15998,10 @@ const de: LocaleDictionary = {
     "Worker {{installed}} ist älter als {{required}}, die Version, die diese Scryer-Version benötigt, und wird daher nicht gestartet. Installiere {{required}}, um auf diesem Rechner zu transkodieren.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Der Transcode-Worker ist nicht installiert.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Die Transkodierung auf diesem Rechner ist ausgeschaltet, es gibt also keinen Worker zum Neustarten.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer hat keinen Arbeitsordner für die Transkodierung, daher kann der Worker dieses Rechners nicht laufen.",
   "transcoding.refusal.managedWorkerInstallInProgress":
     "Eine Installation oder Aktualisierung des Transcode-Workers läuft bereits.",
   "transcoding.refusal.managedWorkerAlreadyInstalled":

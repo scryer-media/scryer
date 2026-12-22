@@ -173,7 +173,7 @@ impl AppUseCase {
         self.sync_started_worker(LOCAL_EXECUTOR_ID, threads).await
     }
 
-    async fn store_local_ffmpeg_setting(
+    pub(crate) async fn store_local_ffmpeg_setting(
         &self,
         actor: &User,
         key: &str,

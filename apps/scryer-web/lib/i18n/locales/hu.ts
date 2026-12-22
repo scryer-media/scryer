@@ -15688,6 +15688,11 @@ const hu: LocaleDictionary = {
   "transcoding.localWorker.heading": "A gép feldolgozója",
   "transcoding.localWorker.notStarted": "Még nem indult el",
   "transcoding.localWorker.restartingAt": "Újraindul ekkor: {{time}}.",
+  "transcoding.localWorker.restart": "Feldolgozó újraindítása",
+  "transcoding.localWorker.restartStarted": "A feldolgozó újraindul.",
+  "transcoding.localWorker.restartConfirmTitle": "Újraindítja a feldolgozót?",
+  "transcoding.localWorker.restartConfirm":
+    "Éppen egy feladaton dolgozik. A feladat visszakerül a sorba, és elölről kezdődik.",
   "transcoding.localWorker.exit.ended": "Leállt.",
   "transcoding.localWorker.exit.usage":
     "Leállt: elutasította az argumentumokat, amelyekkel a Scryer elindította.",
@@ -15801,6 +15806,10 @@ const hu: LocaleDictionary = {
     "A(z) {{installed}} worker régebbi, mint a(z) {{required}}, amelyre a Scryer ezen verziójának szüksége van, ezért nem indul el. Telepítse a(z) {{required}} verziót az ezen a gépen történő átkódoláshoz.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Az átkódoló worker nincs telepítve.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Az átkódolás ezen a gépen ki van kapcsolva, így nincs újraindítható feldolgozó.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "A Scryernek nincs munkamappája az átkódoláshoz, ezért a gép feldolgozója nem futhat.",
   "transcoding.refusal.managedWorkerInstallInProgress":
     "Az átkódoló worker telepítése vagy frissítése már folyamatban van.",
   "transcoding.refusal.managedWorkerAlreadyInstalled":

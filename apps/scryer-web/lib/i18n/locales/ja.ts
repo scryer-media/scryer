@@ -15668,6 +15668,11 @@ const ja: LocaleDictionary = {
   "transcoding.localWorker.heading": "このマシンのワーカー",
   "transcoding.localWorker.notStarted": "まだ起動していません",
   "transcoding.localWorker.restartingAt": "{{time}} に再起動します。",
+  "transcoding.localWorker.restart": "ワーカーを再起動",
+  "transcoding.localWorker.restartStarted": "ワーカーを再起動しています。",
+  "transcoding.localWorker.restartConfirmTitle": "ワーカーを再起動しますか？",
+  "transcoding.localWorker.restartConfirm":
+    "ジョブを処理中です。ジョブはキューに戻り、最初からやり直されます。",
   "transcoding.localWorker.exit.ended": "停止しました。",
   "transcoding.localWorker.exit.usage":
     "停止しました: Scryer が起動時に渡した引数を拒否しました。",
@@ -15780,6 +15785,10 @@ const ja: LocaleDictionary = {
     "ワーカー {{installed}} は、このバージョンの Scryer が必要とする {{required}} より古いため、起動されません。このマシンでトランスコードするには {{required}} をインストールしてください。",
   "transcoding.refusal.managedWorkerNotInstalled":
     "トランスコードワーカーはインストールされていません。",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "このマシンでのトランスコードがオフのため、再起動するワーカーはありません。",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer にトランスコード用の作業フォルダーがないため、このマシンのワーカーは実行できません。",
   "transcoding.refusal.managedWorkerInstallInProgress":
     "トランスコードワーカーのインストールまたは更新がすでに実行中です。",
   "transcoding.refusal.managedWorkerAlreadyInstalled":

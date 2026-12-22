@@ -15877,6 +15877,11 @@ const it: LocaleDictionary = {
   "transcoding.localWorker.heading": "Worker di questa macchina",
   "transcoding.localWorker.notStarted": "Non ancora avviato",
   "transcoding.localWorker.restartingAt": "Si riavvia alle {{time}}.",
+  "transcoding.localWorker.restart": "Riavvia worker",
+  "transcoding.localWorker.restartStarted": "Il worker si sta riavviando.",
+  "transcoding.localWorker.restartConfirmTitle": "Riavviare il worker?",
+  "transcoding.localWorker.restartConfirm":
+    "Sta elaborando un lavoro. Il lavoro torna in coda e ricomincia dall'inizio.",
   "transcoding.localWorker.exit.ended": "Si è fermato.",
   "transcoding.localWorker.exit.usage":
     "Si è fermato: ha rifiutato gli argomenti con cui Scryer lo ha avviato.",
@@ -15990,6 +15995,10 @@ const it: LocaleDictionary = {
     "Il worker {{installed}} è precedente a {{required}}, la versione richiesta da questa versione di Scryer, quindi non viene avviato. Installa {{required}} per transcodificare su questa macchina.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Il worker di transcodifica non è installato.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "La transcodifica su questa macchina è disattivata, quindi non c'è alcun worker da riavviare.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer non ha una cartella di lavoro per la transcodifica, quindi il worker di questa macchina non può funzionare.",
   "transcoding.refusal.managedWorkerInstallInProgress":
     "Un'installazione o un aggiornamento del worker di transcodifica è già in corso.",
   "transcoding.refusal.managedWorkerAlreadyInstalled":

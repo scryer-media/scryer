@@ -15420,6 +15420,12 @@ const tr: LocaleDictionary = {
   "transcoding.localWorker.notStarted": "Henüz başlatılmadı",
   "transcoding.localWorker.restartingAt":
     "{{time}} itibarıyla yeniden başlayacak.",
+  "transcoding.localWorker.restart": "Çalışanı yeniden başlat",
+  "transcoding.localWorker.restartStarted": "Çalışan yeniden başlatılıyor.",
+  "transcoding.localWorker.restartConfirmTitle":
+    "Çalışan yeniden başlatılsın mı?",
+  "transcoding.localWorker.restartConfirm":
+    "Bir iş üzerinde çalışıyor. İş kuyruğa geri döner ve baştan başlar.",
   "transcoding.localWorker.exit.ended": "Durdu.",
   "transcoding.localWorker.exit.usage":
     "Durdu: Scryer'ın onu başlattığı bağımsız değişkenleri reddetti.",
@@ -15533,6 +15539,10 @@ const tr: LocaleDictionary = {
     "{{installed}} worker'ı, Scryer'ın bu sürümünün ihtiyaç duyduğu {{required}} sürümünden eski olduğu için başlatılmıyor. Bu makinede dönüştürme yapmak için {{required}} sürümünü yükleyin.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Dönüştürme worker'ı yüklü değil.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Bu makinede dönüştürme kapalı, bu nedenle yeniden başlatılacak çalışan yok.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer'ın dönüştürme için çalışma klasörü yok, bu nedenle bu makinenin çalışanı çalışamaz.",
   "transcoding.refusal.managedWorkerInstallInProgress":
     "Dönüştürme worker'ının bir yüklemesi veya güncellemesi zaten çalışıyor.",
   "transcoding.refusal.managedWorkerAlreadyInstalled":

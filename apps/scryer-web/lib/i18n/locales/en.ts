@@ -15366,6 +15366,11 @@ const en: LocaleDictionary = {
   "transcoding.localWorker.heading": "This machine's worker",
   "transcoding.localWorker.notStarted": "Not started yet",
   "transcoding.localWorker.restartingAt": "Starting again at {{time}}.",
+  "transcoding.localWorker.restart": "Restart worker",
+  "transcoding.localWorker.restartStarted": "The worker is restarting.",
+  "transcoding.localWorker.restartConfirmTitle": "Restart the worker?",
+  "transcoding.localWorker.restartConfirm":
+    "It is working on a job. The job goes back to the queue and starts over from the beginning.",
   "transcoding.localWorker.exit.ended": "It stopped.",
   "transcoding.localWorker.exit.usage":
     "It stopped: it refused the arguments Scryer started it with.",
@@ -15478,6 +15483,10 @@ const en: LocaleDictionary = {
     "Worker {{installed}} is older than {{required}}, the release this version of Scryer needs, so it is not started. Install {{required}} to transcode on this machine.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "The transcode worker is not installed.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Transcoding on this machine is switched off, so there is no worker to restart.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer has no work folder for transcoding, so this machine's worker cannot run.",
   "transcoding.refusal.managedWorkerInstallInProgress":
     "An install or update of the transcode worker is already running.",
   "transcoding.refusal.managedWorkerAlreadyInstalled":

@@ -15275,6 +15275,11 @@ const ko: LocaleDictionary = {
   "transcoding.localWorker.heading": "이 컴퓨터의 워커",
   "transcoding.localWorker.notStarted": "아직 시작되지 않음",
   "transcoding.localWorker.restartingAt": "{{time}}에 다시 시작합니다.",
+  "transcoding.localWorker.restart": "워커 다시 시작",
+  "transcoding.localWorker.restartStarted": "워커를 다시 시작하는 중입니다.",
+  "transcoding.localWorker.restartConfirmTitle": "워커를 다시 시작할까요?",
+  "transcoding.localWorker.restartConfirm":
+    "작업을 처리하는 중입니다. 작업은 대기열로 돌아가 처음부터 다시 시작됩니다.",
   "transcoding.localWorker.exit.ended": "중지되었습니다.",
   "transcoding.localWorker.exit.usage":
     "중지되었습니다: Scryer가 시작할 때 준 인수를 거부했습니다.",
@@ -15387,6 +15392,10 @@ const ko: LocaleDictionary = {
     "워커 {{installed}}은(는) 이 버전의 Scryer에 필요한 {{required}}보다 오래되어 시작되지 않습니다. 이 컴퓨터에서 트랜스코딩하려면 {{required}}을(를) 설치하세요.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "트랜스코딩 워커가 설치되어 있지 않습니다.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "이 컴퓨터에서의 트랜스코딩이 꺼져 있어 다시 시작할 워커가 없습니다.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer에 트랜스코딩용 작업 폴더가 없어 이 컴퓨터의 워커를 실행할 수 없습니다.",
   "transcoding.refusal.managedWorkerInstallInProgress":
     "트랜스코딩 워커의 설치 또는 업데이트가 이미 진행 중입니다.",
   "transcoding.refusal.managedWorkerAlreadyInstalled":

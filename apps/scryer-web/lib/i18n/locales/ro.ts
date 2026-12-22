@@ -15982,6 +15982,11 @@ const ro: LocaleDictionary = {
   "transcoding.localWorker.heading": "Lucrătorul acestui calculator",
   "transcoding.localWorker.notStarted": "Încă nepornit",
   "transcoding.localWorker.restartingAt": "Pornește din nou la {{time}}.",
+  "transcoding.localWorker.restart": "Repornește lucrătorul",
+  "transcoding.localWorker.restartStarted": "Lucrătorul repornește.",
+  "transcoding.localWorker.restartConfirmTitle": "Reporniți lucrătorul?",
+  "transcoding.localWorker.restartConfirm":
+    "Lucrează la o sarcină. Sarcina revine în coadă și o ia de la început.",
   "transcoding.localWorker.exit.ended": "S-a oprit.",
   "transcoding.localWorker.exit.usage":
     "S-a oprit: a refuzat argumentele cu care l-a pornit Scryer.",
@@ -16095,6 +16100,10 @@ const ro: LocaleDictionary = {
     "Workerul {{installed}} este mai vechi decât {{required}}, versiunea de care are nevoie această versiune Scryer, așa că nu este pornit. Instalează {{required}} pentru a transcoda pe acest calculator.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Workerul de transcodare nu este instalat.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Transcodarea pe acest calculator este oprită, deci nu există niciun lucrător de repornit.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer nu are un folder de lucru pentru transcodare, deci lucrătorul acestui calculator nu poate rula.",
   "transcoding.refusal.managedWorkerInstallInProgress":
     "O instalare sau actualizare a workerului de transcodare rulează deja.",
   "transcoding.refusal.managedWorkerAlreadyInstalled":

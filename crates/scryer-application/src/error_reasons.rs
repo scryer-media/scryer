@@ -7578,6 +7578,10 @@ mod tests {
                 crate::transcoding::local_worker::exit_reason::ALL,
             ),
             (
+                "TRANSCODE_LOCAL_WORKER_",
+                crate::transcoding::local_worker::LocalWorkerRestartRefusal::CODES,
+            ),
+            (
                 "TRANSCODE_TEST_",
                 crate::transcode_profiles::arguments_test::refusal::ALL,
             ),

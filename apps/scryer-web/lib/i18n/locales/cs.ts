@@ -15471,6 +15471,11 @@ const cs: LocaleDictionary = {
   "transcoding.localWorker.heading": "Worker tohoto počítače",
   "transcoding.localWorker.notStarted": "Zatím nespuštěn",
   "transcoding.localWorker.restartingAt": "Znovu se spustí v {{time}}.",
+  "transcoding.localWorker.restart": "Restartovat worker",
+  "transcoding.localWorker.restartStarted": "Worker se restartuje.",
+  "transcoding.localWorker.restartConfirmTitle": "Restartovat worker?",
+  "transcoding.localWorker.restartConfirm":
+    "Pracuje na úloze. Úloha se vrátí do fronty a začne znovu od začátku.",
   "transcoding.localWorker.exit.ended": "Zastavil se.",
   "transcoding.localWorker.exit.usage":
     "Zastavil se: odmítl argumenty, se kterými ho Scryer spustil.",
@@ -15583,6 +15588,10 @@ const cs: LocaleDictionary = {
     "Worker {{installed}} je starší než {{required}}, verze, kterou tato verze Scryeru potřebuje, a proto se nespouští. Pro transkódování na tomto počítači nainstalujte {{required}}.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Transkódovací worker není nainstalován.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Překódování na tomto počítači je vypnuté, takže není žádný worker k restartování.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer nemá pracovní složku pro překódování, takže worker tohoto počítače nemůže běžet.",
   "transcoding.refusal.managedWorkerInstallInProgress":
     "Instalace nebo aktualizace transkódovacího workeru už probíhá.",
   "transcoding.refusal.managedWorkerAlreadyInstalled":

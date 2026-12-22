@@ -15735,6 +15735,11 @@ const nl: LocaleDictionary = {
   "transcoding.localWorker.heading": "Worker van deze machine",
   "transcoding.localWorker.notStarted": "Nog niet gestart",
   "transcoding.localWorker.restartingAt": "Start opnieuw om {{time}}.",
+  "transcoding.localWorker.restart": "Worker herstarten",
+  "transcoding.localWorker.restartStarted": "De worker wordt herstart.",
+  "transcoding.localWorker.restartConfirmTitle": "De worker herstarten?",
+  "transcoding.localWorker.restartConfirm":
+    "Hij is met een taak bezig. De taak gaat terug naar de wachtrij en begint opnieuw.",
   "transcoding.localWorker.exit.ended": "Hij is gestopt.",
   "transcoding.localWorker.exit.usage":
     "Hij is gestopt: hij weigerde de argumenten waarmee Scryer hem startte.",
@@ -15848,6 +15853,10 @@ const nl: LocaleDictionary = {
     "Worker {{installed}} is ouder dan {{required}}, de release die deze versie van Scryer nodig heeft, en wordt daarom niet gestart. Installeer {{required}} om op deze machine te transcoderen.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "De transcodeerworker is niet geïnstalleerd.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Transcoderen op deze machine staat uit, dus er is geen worker om te herstarten.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer heeft geen werkmap voor transcoderen, dus de worker van deze machine kan niet draaien.",
   "transcoding.refusal.managedWorkerInstallInProgress":
     "Er loopt al een installatie of update van de transcodeerworker.",
   "transcoding.refusal.managedWorkerAlreadyInstalled":

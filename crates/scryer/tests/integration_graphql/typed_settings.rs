@@ -2426,6 +2426,13 @@ async fn graphql_local_ffmpeg_switch_needs_system_settings_and_round_trips() {
     assert_graphql_field_denied(&denied, "transcodeManagedWorker");
     let denied = schema_exec(
         &ctx,
+        "mutation { restartTranscodeLocalWorker { restartingAt } }",
+        Some(viewer.clone()),
+    )
+    .await;
+    assert_graphql_field_denied(&denied, "restartTranscodeLocalWorker");
+    let denied = schema_exec(
+        &ctx,
         "mutation { installTranscodeManagedWorker { installedVersion } }",
         Some(viewer),
     )

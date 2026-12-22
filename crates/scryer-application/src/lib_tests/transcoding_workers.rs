@@ -994,3 +994,136 @@ async fn removing_a_worker_drops_its_parked_jobs() {
         .expect("removed");
     assert!(f.workers.parked_job_counts().await.unwrap().is_empty());
 }
+
+/// A fixture whose managed worker and ffmpeg are installed, with a scratch
+/// folder. The link gives no fingerprint, so each start of the worker fails
+/// before any process is spawned.
+fn local_worker_fixture() -> (Fixture, tempfile::TempDir) {
+    use crate::transcoding::local_ffmpeg::InMemoryManagedBinary;
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    let config = &mut f.app.services.config;
+    config.managed_worker = Arc::new(InMemoryManagedBinary::new(Some("worker".into())));
+    config.managed_ffmpeg = Arc::new(InMemoryManagedBinary::new(Some("ffmpeg".into())));
+    config.transcode_scratch = Some(scratch.path().to_path_buf());
+    (f, scratch)
+}
+
+/// Wait until the local worker's state answers `when`.
+async fn local_worker_state(
+    f: &Fixture,
+    mut when: impl FnMut(crate::transcoding::local_worker::LocalWorkerState) -> bool,
+) {
+    let worker = f.app.transcode_queue().local.worker.clone();
+    let mut changed = worker.subscribe();
+    tokio::time::timeout(std::time::Duration::from_secs(3600), async {
+        while !when(worker.state()) {
+            changed.changed().await.expect("the worker is kept");
+        }
+    })
+    .await
+    .expect("the local worker's state");
+}
+
+/// A restart does not wait for the time the worker's last end left, and is
+/// made although nothing the worker depends on changed.
+#[tokio::test(start_paused = true)]
+async fn restarting_the_local_worker_starts_it_at_once_and_forgets_its_wait() {
+    use crate::transcoding::local_worker::LocalWorkerExit;
+    let (f, _scratch) = local_worker_fixture();
+    let wanted = crate::transcoding::local_worker::LocalWorkerWanted {
+        executable: "worker".into(),
+        ffmpeg: "ffmpeg".into(),
+        scratch: f.app.transcode_scratch().expect("scratch").to_path_buf(),
+        optical: false,
+    };
+    // Written directly: turning it on through the action looks for a release
+    // to install.
+    f.app
+        .store_local_ffmpeg_setting(
+            &f.admin,
+            crate::transcoding::local_ffmpeg::LOCAL_FFMPEG_ENABLED_KEY,
+            "true".to_string(),
+        )
+        .await
+        .expect("enabled");
+    assert_eq!(
+        f.app.local_worker_wanted().await.expect("read"),
+        Some(wanted.clone())
+    );
+    let _ = f.app.sync_local_worker(Some(wanted.clone()));
+    // Each failed start doubles the wait: by the fifth it is 16 seconds.
+    let mut waits = std::collections::HashSet::new();
+    local_worker_state(&f, |state| {
+        waits.extend(state.restarting_at);
+        waits.len() == 5
+    })
+    .await;
+
+    let before = tokio::time::Instant::now();
+    let status = f
+        .app
+        .restart_transcode_local_worker(&f.admin)
+        .await
+        .expect("restarted");
+    assert_eq!(status.restarting_at, None);
+    local_worker_state(&f, |state| {
+        state.last_exit == Some(LocalWorkerExit::StartFailed)
+    })
+    .await;
+    assert!(
+        before.elapsed() < std::time::Duration::from_secs(1),
+        "started without the wait"
+    );
+    f.app.stop_local_worker().await;
+}
+
+#[tokio::test]
+async fn restarting_the_local_worker_is_refused_with_why_there_is_none() {
+    use crate::transcoding::local_ffmpeg::{NoManagedBinary, refusal};
+    use crate::transcoding::local_worker::LocalWorkerRestartRefusal;
+    let restart = |f: &Fixture| {
+        let (app, admin) = (f.app.clone(), f.admin.clone());
+        async move {
+            app.restart_transcode_local_worker(&admin)
+                .await
+                .map(|_| ())
+                .expect_err("refused")
+        }
+    };
+    // Installed, and never switched on.
+    let (mut f, _scratch) = local_worker_fixture();
+    assert_eq!(
+        restart(&f).await.validation_reason(),
+        Some(LocalWorkerRestartRefusal::SwitchedOff.code())
+    );
+    f.app.services.config.transcode_scratch = None;
+    assert_eq!(
+        restart(&f).await.validation_reason(),
+        Some(LocalWorkerRestartRefusal::NoScratch.code())
+    );
+    f.app.services.config.managed_ffmpeg = Arc::new(NoManagedBinary);
+    assert_eq!(
+        restart(&f).await.validation_reason(),
+        Some(refusal::NOT_INSTALLED)
+    );
+    f.app.services.config.managed_worker = Arc::new(NoManagedBinary);
+    assert_eq!(
+        restart(&f).await.validation_reason(),
+        Some(refusal::worker::NOT_INSTALLED)
+    );
+    assert!(!f.app.transcode_queue().local.worker.is_wanted());
+
+    let mut stranger = f.admin.clone();
+    stranger.authorization.app = scryer_domain::AppPermissionMask::NONE;
+    let denied = f
+        .app
+        .restart_transcode_local_worker(&stranger)
+        .await
+        .map(|_| ())
+        .expect_err("denied");
+    assert!(matches!(
+        denied,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
+    ));
+}

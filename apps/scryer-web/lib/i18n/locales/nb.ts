@@ -15693,6 +15693,11 @@ const nb: LocaleDictionary = {
   "transcoding.localWorker.heading": "Denne maskinens arbeider",
   "transcoding.localWorker.notStarted": "Ikke startet ennå",
   "transcoding.localWorker.restartingAt": "Starter igjen kl. {{time}}.",
+  "transcoding.localWorker.restart": "Start arbeideren på nytt",
+  "transcoding.localWorker.restartStarted": "Arbeideren starter på nytt.",
+  "transcoding.localWorker.restartConfirmTitle": "Starte arbeideren på nytt?",
+  "transcoding.localWorker.restartConfirm":
+    "Den arbeider med en jobb. Jobben går tilbake i køen og begynner på nytt.",
   "transcoding.localWorker.exit.ended": "Den stoppet.",
   "transcoding.localWorker.exit.usage":
     "Den stoppet: den avviste argumentene Scryer startet den med.",
@@ -15806,6 +15811,10 @@ const nb: LocaleDictionary = {
     "Worker {{installed}} er eldre enn {{required}}, utgivelsen denne versjonen av Scryer trenger, så den startes ikke. Installer {{required}} for å transkode på denne maskinen.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Transkodingsworkeren er ikke installert.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Omkoding på denne maskinen er slått av, så det finnes ingen arbeider å starte på nytt.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer har ingen arbeidsmappe for omkoding, så denne maskinens arbeider kan ikke kjøre.",
   "transcoding.refusal.managedWorkerInstallInProgress":
     "En installasjon eller oppdatering av transkodingsworkeren pågår allerede.",
   "transcoding.refusal.managedWorkerAlreadyInstalled":

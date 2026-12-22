@@ -15833,6 +15833,11 @@ const ru: LocaleDictionary = {
   "transcoding.localWorker.heading": "Обработчик этого компьютера",
   "transcoding.localWorker.notStarted": "Ещё не запущен",
   "transcoding.localWorker.restartingAt": "Перезапуск в {{time}}.",
+  "transcoding.localWorker.restart": "Перезапустить обработчик",
+  "transcoding.localWorker.restartStarted": "Обработчик перезапускается.",
+  "transcoding.localWorker.restartConfirmTitle": "Перезапустить обработчик?",
+  "transcoding.localWorker.restartConfirm":
+    "Он выполняет задание. Задание вернётся в очередь и начнётся заново.",
   "transcoding.localWorker.exit.ended": "Он остановился.",
   "transcoding.localWorker.exit.usage":
     "Он остановился: он отклонил аргументы, с которыми его запустил Scryer.",
@@ -15944,6 +15949,10 @@ const ru: LocaleDictionary = {
     "Воркер {{installed}} старше {{required}} — версии, которая нужна этой версии Scryer, поэтому он не запускается. Установите {{required}}, чтобы перекодировать на этом компьютере.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Воркер перекодирования не установлен.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Перекодирование на этом компьютере выключено, поэтому перезапускать нечего.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "У Scryer нет рабочей папки для перекодирования, поэтому обработчик этого компьютера не может работать.",
   "transcoding.refusal.managedWorkerInstallInProgress":
     "Установка или обновление воркера перекодирования уже выполняется.",
   "transcoding.refusal.managedWorkerAlreadyInstalled":

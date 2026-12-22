@@ -15799,6 +15799,13 @@ const pl: LocaleDictionary = {
   "transcoding.localWorker.heading": "Proces roboczy tego komputera",
   "transcoding.localWorker.notStarted": "Jeszcze nieuruchomiony",
   "transcoding.localWorker.restartingAt": "Uruchomi się ponownie o {{time}}.",
+  "transcoding.localWorker.restart": "Uruchom ponownie proces roboczy",
+  "transcoding.localWorker.restartStarted":
+    "Proces roboczy uruchamia się ponownie.",
+  "transcoding.localWorker.restartConfirmTitle":
+    "Uruchomić ponownie proces roboczy?",
+  "transcoding.localWorker.restartConfirm":
+    "Pracuje nad zadaniem. Zadanie wróci do kolejki i zacznie się od początku.",
   "transcoding.localWorker.exit.ended": "Zatrzymał się.",
   "transcoding.localWorker.exit.usage":
     "Zatrzymał się: odrzucił argumenty, z którymi Scryer go uruchomił.",
@@ -15912,6 +15919,10 @@ const pl: LocaleDictionary = {
     "Worker {{installed}} jest starszy niż {{required}}, wydanie wymagane przez tę wersję Scryera, więc nie jest uruchamiany. Zainstaluj {{required}}, aby transkodować na tym komputerze.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Worker transkodowania nie jest zainstalowany.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Transkodowanie na tym komputerze jest wyłączone, więc nie ma procesu roboczego do ponownego uruchomienia.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer nie ma folderu roboczego do transkodowania, więc proces roboczy tego komputera nie może działać.",
   "transcoding.refusal.managedWorkerInstallInProgress":
     "Instalacja lub aktualizacja workera transkodowania już trwa.",
   "transcoding.refusal.managedWorkerAlreadyInstalled":

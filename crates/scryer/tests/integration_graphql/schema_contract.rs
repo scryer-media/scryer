@@ -1302,8 +1302,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Accepting a disc read a title waits on because it plays files the read
     // could not read whole adds `acceptOpticalRead`: 420->421.
     assert!(mutation_field_names.contains(&"acceptOpticalRead"));
+    // Restarting Scryer's own transcode worker adds
+    // `restartTranscodeLocalWorker`: 421->422.
+    assert!(mutation_field_names.contains(&"restartTranscodeLocalWorker"));
     assert_eq!(
-        mutation_field_count, 421,
+        mutation_field_count, 422,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title

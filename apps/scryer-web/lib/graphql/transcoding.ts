@@ -829,6 +829,15 @@ export const transcodeLocalWorkerQuery = `query TranscodeLocalWorker {
   }
 }`;
 
+export const restartTranscodeLocalWorkerMutation = `mutation RestartTranscodeLocalWorker {
+  restartTranscodeLocalWorker {
+    worker {${TRANSCODE_WORKER_FIELDS}
+    }
+    lastExitReason
+    restartingAt
+  }
+}`;
+
 export const localTranscodeWorkerChangedSubscription = `subscription LocalTranscodeWorkerChanged {
   localTranscodeWorkerChanged
 }`;

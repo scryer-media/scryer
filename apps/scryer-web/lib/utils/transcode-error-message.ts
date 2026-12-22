@@ -229,6 +229,10 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.managedFfmpegNewBinaryDidNotRun",
   TRANSCODE_LOCAL_FFMPEG_VERIFICATION_NOT_COMPILED:
     "transcoding.refusal.managedFfmpegVerificationNotCompiled",
+  // Restarting Scryer's own worker (`transcoding/local_worker.rs`).
+  TRANSCODE_LOCAL_WORKER_SWITCHED_OFF:
+    "transcoding.refusal.localWorkerSwitchedOff",
+  TRANSCODE_LOCAL_WORKER_NO_SCRATCH: "transcoding.refusal.localWorkerNoScratch",
   // The managed transcode worker (`transcoding/local_ffmpeg/refusal.rs`).
   TRANSCODE_MANAGED_WORKER_NOT_INSTALLED:
     "transcoding.refusal.managedWorkerNotInstalled",

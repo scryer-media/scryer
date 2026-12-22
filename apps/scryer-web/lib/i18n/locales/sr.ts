@@ -15692,6 +15692,11 @@ const sr: LocaleDictionary = {
   "transcoding.localWorker.heading": "Радник овог рачунара",
   "transcoding.localWorker.notStarted": "Још није покренут",
   "transcoding.localWorker.restartingAt": "Поново се покреће у {{time}}.",
+  "transcoding.localWorker.restart": "Поново покрени радника",
+  "transcoding.localWorker.restartStarted": "Радник се поново покреће.",
+  "transcoding.localWorker.restartConfirmTitle": "Поново покренути радника?",
+  "transcoding.localWorker.restartConfirm":
+    "Ради на послу. Посао се враћа у ред и почиње испочетка.",
   "transcoding.localWorker.exit.ended": "Зауставио се.",
   "transcoding.localWorker.exit.usage":
     "Зауставио се: одбио је аргументе с којима га је Scryer покренуо.",
@@ -15804,6 +15809,10 @@ const sr: LocaleDictionary = {
     "Worker {{installed}} je stariji od {{required}}, izdanja koje ova verzija Scryera zahteva, pa se ne pokreće. Instalirajte {{required}} da biste transkodovali na ovom računaru.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Worker za transkodovanje nije instaliran.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Транскодирање на овом рачунару је искључено, па нема радника за поновно покретање.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer нема радни простор за транскодирање, па радник овог рачунара не може да ради.",
   "transcoding.refusal.managedWorkerInstallInProgress":
     "Instalacija ili ažuriranje workera za transkodovanje je već u toku.",
   "transcoding.refusal.managedWorkerAlreadyInstalled":

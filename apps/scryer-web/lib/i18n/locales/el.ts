@@ -16017,6 +16017,11 @@ const el: LocaleDictionary = {
   "transcoding.localWorker.heading": "Εργάτης αυτού του υπολογιστή",
   "transcoding.localWorker.notStarted": "Δεν έχει ξεκινήσει ακόμη",
   "transcoding.localWorker.restartingAt": "Θα ξεκινήσει ξανά στις {{time}}.",
+  "transcoding.localWorker.restart": "Επανεκκίνηση εργάτη",
+  "transcoding.localWorker.restartStarted": "Ο εργάτης επανεκκινείται.",
+  "transcoding.localWorker.restartConfirmTitle": "Επανεκκίνηση του εργάτη;",
+  "transcoding.localWorker.restartConfirm":
+    "Εκτελεί μια εργασία. Η εργασία επιστρέφει στην ουρά και ξεκινά πάλι από την αρχή.",
   "transcoding.localWorker.exit.ended": "Σταμάτησε.",
   "transcoding.localWorker.exit.usage":
     "Σταμάτησε: απέρριψε τα ορίσματα με τα οποία τον ξεκίνησε το Scryer.",
@@ -16130,6 +16135,10 @@ const el: LocaleDictionary = {
     "Ο worker {{installed}} είναι παλαιότερος από την {{required}}, την έκδοση που χρειάζεται αυτή η έκδοση του Scryer, οπότε δεν εκκινείται. Εγκαταστήστε την {{required}} για μετακωδικοποίηση σε αυτό το μηχάνημα.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Ο worker μετακωδικοποίησης δεν είναι εγκατεστημένος.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Η διακωδικοποίηση σε αυτόν τον υπολογιστή είναι απενεργοποιημένη, οπότε δεν υπάρχει εργάτης για επανεκκίνηση.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Το Scryer δεν έχει φάκελο εργασίας για διακωδικοποίηση, οπότε ο εργάτης αυτού του υπολογιστή δεν μπορεί να εκτελεστεί.",
   "transcoding.refusal.managedWorkerInstallInProgress":
     "Μια εγκατάσταση ή ενημέρωση του worker μετακωδικοποίησης εκτελείται ήδη.",
   "transcoding.refusal.managedWorkerAlreadyInstalled":

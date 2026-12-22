@@ -14124,6 +14124,11 @@ const zh_TW: LocaleDictionary = {
   "transcoding.localWorker.heading": "本機的工作節點",
   "transcoding.localWorker.notStarted": "尚未啟動",
   "transcoding.localWorker.restartingAt": "將於 {{time}} 重新啟動。",
+  "transcoding.localWorker.restart": "重新啟動工作節點",
+  "transcoding.localWorker.restartStarted": "工作節點正在重新啟動。",
+  "transcoding.localWorker.restartConfirmTitle": "重新啟動工作節點？",
+  "transcoding.localWorker.restartConfirm":
+    "它正在處理一個工作。該工作會回到佇列並從頭開始。",
   "transcoding.localWorker.exit.ended": "已停止。",
   "transcoding.localWorker.exit.usage":
     "已停止：它拒絕了 Scryer 啟動它時使用的參數。",
@@ -14232,6 +14237,10 @@ const zh_TW: LocaleDictionary = {
     "工作程序 {{installed}} 比此版本 Scryer 所需的 {{required}} 舊，因此不會啟動。請安裝 {{required}} 以在本機轉碼。",
   "transcoding.refusal.managedWorkerNotInstalled":
     "轉碼工作程序尚未安裝。",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "本機轉碼已關閉，因此沒有可重新啟動的工作節點。",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer 沒有用於轉碼的暫存資料夾，因此本機的工作節點無法執行。",
   "transcoding.refusal.managedWorkerInstallInProgress":
     "轉碼工作程序的安裝或更新已在進行中。",
   "transcoding.refusal.managedWorkerAlreadyInstalled":

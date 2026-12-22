@@ -15707,6 +15707,11 @@ const uk: LocaleDictionary = {
   "transcoding.localWorker.heading": "Обробник цього комп'ютера",
   "transcoding.localWorker.notStarted": "Ще не запущено",
   "transcoding.localWorker.restartingAt": "Перезапуск о {{time}}.",
+  "transcoding.localWorker.restart": "Перезапустити обробник",
+  "transcoding.localWorker.restartStarted": "Обробник перезапускається.",
+  "transcoding.localWorker.restartConfirmTitle": "Перезапустити обробник?",
+  "transcoding.localWorker.restartConfirm":
+    "Він виконує завдання. Завдання повернеться до черги й почнеться спочатку.",
   "transcoding.localWorker.exit.ended": "Він зупинився.",
   "transcoding.localWorker.exit.usage":
     "Він зупинився: він відхилив аргументи, з якими його запустив Scryer.",
@@ -15818,6 +15823,10 @@ const uk: LocaleDictionary = {
     "Воркер {{installed}} старіший за {{required}} — випуск, потрібний цій версії Scryer, тому він не запускається. Встановіть {{required}}, щоб перекодовувати на цьому комп’ютері.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Воркер перекодування не встановлено.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Перекодування на цьому комп'ютері вимкнено, тому перезапускати нічого.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer не має робочої теки для перекодування, тому обробник цього комп'ютера не може працювати.",
   "transcoding.refusal.managedWorkerInstallInProgress":
     "Встановлення або оновлення воркера перекодування вже виконується.",
   "transcoding.refusal.managedWorkerAlreadyInstalled":
