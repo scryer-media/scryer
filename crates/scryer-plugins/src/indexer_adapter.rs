@@ -1611,7 +1611,7 @@ fn decode_grab_result(
                 .filter(|value| !is_password_protection_marker(value)),
         );
         return Ok(Some(ResolvedDownloadArtifact::Nzb {
-            bytes: body.into(),
+            bytes: body,
             file_name: payload.file_name,
             content_type: payload.content_type,
             password_candidates,
@@ -1619,7 +1619,7 @@ fn decode_grab_result(
     }
 
     Ok(Some(ResolvedDownloadArtifact::TorrentFile {
-        bytes: body.into(),
+        bytes: body,
         file_name: payload.file_name,
         content_type: payload.content_type,
         info_hash_hint: payload.info_hash_hint,
@@ -6481,7 +6481,7 @@ mod tests {
 
     fn torrent_bytes(artifact: Option<ResolvedDownloadArtifact>) -> bytes::Bytes {
         match artifact {
-            Some(ResolvedDownloadArtifact::TorrentFile { bytes, .. }) => bytes.into(),
+            Some(ResolvedDownloadArtifact::TorrentFile { bytes, .. }) => bytes,
             _ => panic!("a torrent file"),
         }
     }
@@ -6732,14 +6732,12 @@ mod tests {
         ] {
             let payloads = HeldPayloads::default();
             decode_grab_result(action_reply(payload.clone()).unwrap(), &payloads)
-                .err()
-                .expect("nothing is held");
+                .expect_err("nothing is held");
             if payload.get("body").is_some() {
                 let payloads = HeldPayloads::open(8);
                 payloads.supply(TORRENT[..4].into()).expect("it fits");
                 decode_grab_result(action_reply(payload).unwrap(), &payloads)
-                    .err()
-                    .expect("two bodies");
+                    .expect_err("two bodies");
             }
         }
     }
