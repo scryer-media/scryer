@@ -715,7 +715,7 @@ fn request_with_resolved_nzb(
     request.staged_nzb = None;
     request.resolved_download_artifact = Some(scryer_application::ResolvedDownloadArtifact::Nzb {
         password_candidates: Default::default(),
-        bytes,
+        bytes: bytes.into(),
         file_name: None,
         content_type: Some("application/x-nzb".into()),
     });

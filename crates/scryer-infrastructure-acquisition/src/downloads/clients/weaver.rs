@@ -3776,7 +3776,7 @@ mod tests {
             staged_nzb: None,
             resolved_download_artifact: Some(ResolvedDownloadArtifact::Nzb {
                 password_candidates: Default::default(),
-                bytes: b"<nzb></nzb>".to_vec(),
+                bytes: b"<nzb></nzb>".to_vec().into(),
                 file_name: Some("Test Release.nzb".to_string()),
                 content_type: Some("application/x-nzb".to_string()),
             }),
@@ -6195,7 +6195,7 @@ mod tests {
     fn torrent_file_request() -> DownloadClientAddRequest {
         let mut request = test_add_request(TORRENT_DOWNLOAD_ID);
         request.resolved_download_artifact = Some(ResolvedDownloadArtifact::TorrentFile {
-            bytes: b"d4:infod4:name9:syntheticee".to_vec(),
+            bytes: b"d4:infod4:name9:syntheticee".to_vec().into(),
             file_name: Some("Synthetic Release.torrent".to_string()),
             content_type: Some("application/x-bittorrent".to_string()),
             info_hash_hint: Some(SYNTHETIC_INFOHASH.to_string()),

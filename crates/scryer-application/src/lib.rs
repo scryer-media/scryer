@@ -501,7 +501,7 @@ pub use catalog::workflow::{
 pub use contracts::{
     AcquisitionScopeCoordinates, AcquisitionScopeKey, AcquisitionScopeStatesQuery,
     AcquisitionScopeStatusTally, ActivityWindowCounts, ArrFileEvidence, ArrFileOrigin,
-    ArrFileReleaseType, ArrReleaseRevision, AudioStreamDetail, BlocklistMatch,
+    ArrFileReleaseType, ArrReleaseRevision, ArtifactBytes, AudioStreamDetail, BlocklistMatch,
     CanonicalDownloadIdentityDisposition, ClaimedMediaFile, ClientJobLocator, CollectionUpdate,
     ConfirmMediaIssue, DashboardActivityStats, DeleteExecutionConfirmation,
     DownloadClientAddRequest, DownloadClientBindingRecord, DownloadClientConfigUpdate,

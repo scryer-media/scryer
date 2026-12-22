@@ -77,7 +77,7 @@ fn nzb_request() -> DownloadClientAddRequest {
     );
     request.resolved_download_artifact = Some(ResolvedDownloadArtifact::Nzb {
         password_candidates: Default::default(),
-        bytes: NZB.to_vec(),
+        bytes: NZB.to_vec().into(),
         file_name: Some("synthetic.nzb".to_string()),
         content_type: None,
     });

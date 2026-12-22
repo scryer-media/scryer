@@ -12,7 +12,7 @@ use scryer_application::grabbed_file_names::{
     GrabbedFileName, long_file_names_from_nzb, long_file_names_from_torrent,
 };
 use scryer_application::{
-    AppError, AppResult, DownloadClient, DownloadClientAddRequest,
+    AppError, AppResult, ArtifactBytes, DownloadClient, DownloadClientAddRequest,
     DownloadClientCategorySnapshotStore, DownloadClientConfigRepository,
     DownloadClientFeedbackScope, DownloadClientListing, DownloadClientPluginProvider,
     DownloadClientRemotePathMapping, DownloadClientSnapshotOutcome, DownloadClientStatus,
@@ -67,14 +67,31 @@ pub(super) async fn read_staged_nzb_bytes(staged_nzb: &StagedNzbRef) -> AppResul
                 error.words()
             ))
         })?;
-    let mut decoder =
+    // A record without a size is held to what staging accepts for one NZB.
+    let limit = match staged_nzb.raw_size_bytes {
+        0 => crate::indexers::artifact_staging::MAX_NZB_BYTES,
+        recorded => recorded,
+    };
+    let decoder =
         async_compression::tokio::bufread::ZstdDecoder::new(tokio::io::BufReader::new(input));
-    let mut bytes = Vec::with_capacity(usize::try_from(staged_nzb.raw_size_bytes).unwrap_or(0));
+    let mut decoder = tokio::io::AsyncReadExt::take(decoder, limit.saturating_add(1));
+    // The recorded size saves regrowing; it does not get to reserve more than an
+    // NZB can take.
+    let expected = staged_nzb
+        .raw_size_bytes
+        .min(crate::indexers::artifact_staging::MAX_NZB_BYTES);
+    let mut bytes = Vec::with_capacity(usize::try_from(expected).unwrap_or(0));
     tokio::io::AsyncReadExt::read_to_end(&mut decoder, &mut bytes)
         .await
         .map_err(|error| {
             AppError::Repository(format!("staged nzb decompression failed: {error}"))
         })?;
+    if bytes.len() as u64 > limit {
+        return Err(AppError::Repository(format!(
+            "staged nzb {} decompresses to more than {limit} bytes",
+            staged_nzb.id
+        )));
+    }
     Ok(bytes)
 }
 
@@ -85,8 +102,8 @@ pub(super) async fn read_staged_nzb_bytes(staged_nzb: &StagedNzbRef) -> AppResul
 /// stays as the client wrote it.
 async fn grabbed_long_file_names(request: &DownloadClientAddRequest) -> Vec<GrabbedFileName> {
     enum Artifact {
-        Nzb(Vec<u8>),
-        Torrent(Vec<u8>),
+        Nzb(ArtifactBytes),
+        Torrent(ArtifactBytes),
     }
     let artifact = match request.resolved_download_artifact.as_ref() {
         Some(ResolvedDownloadArtifact::Nzb { bytes, .. }) => Artifact::Nzb(bytes.clone()),
@@ -95,7 +112,7 @@ async fn grabbed_long_file_names(request: &DownloadClientAddRequest) -> Vec<Grab
         }
         _ => match request.staged_nzb.as_ref() {
             Some(staged_nzb) => match read_staged_nzb_bytes(staged_nzb).await {
-                Ok(bytes) => Artifact::Nzb(bytes),
+                Ok(bytes) => Artifact::Nzb(bytes.into()),
                 Err(error) => {
                     debug!(error = %error, "could not read the staged nzb for its file names");
                     return Vec::new();
@@ -2495,7 +2512,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                     .await;
                 Ok(ResolvedDownloadArtifact::Nzb {
                     password_candidates: Default::default(),
-                    bytes: bytes?,
+                    bytes: bytes?.into(),
                     file_name: None,
                     content_type: None,
                 })
@@ -4508,6 +4525,34 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
 
+    /// A staged NZB is read back whole, and never past the size recorded for it.
+    #[tokio::test]
+    async fn a_staged_nzb_is_read_back_up_to_its_recorded_size() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let path = folder.path().join("staged.nzb.zst");
+        let nzb = b"<nzb></nzb>".repeat(1000);
+        std::fs::write(
+            &path,
+            zstd::stream::encode_all(nzb.as_slice(), 1).expect("the fixture compresses"),
+        )
+        .expect("the fixture is written");
+        let staged = |raw_size_bytes| StagedNzbRef {
+            password_candidates: Default::default(),
+            id: "staged-1".to_string(),
+            compressed_path: path.clone(),
+            raw_size_bytes,
+        };
+        for recorded in [0, nzb.len() as u64] {
+            let read = read_staged_nzb_bytes(&staged(recorded))
+                .await
+                .expect("the staged file reads");
+            assert!(read == nzb, "{recorded}");
+        }
+        read_staged_nzb_bytes(&staged(nzb.len() as u64 - 1))
+            .await
+            .expect_err("the file is longer than recorded");
+    }
+
     #[test]
     fn history_timestamps_support_seconds_milliseconds_and_rfc3339() {
         assert_eq!(
@@ -4630,7 +4675,7 @@ mod tests {
     fn resolved_nzb_fixture() -> ResolvedDownloadArtifact {
         ResolvedDownloadArtifact::Nzb {
             password_candidates: Default::default(),
-            bytes: b"<nzb></nzb>".to_vec(),
+            bytes: b"<nzb></nzb>".to_vec().into(),
             file_name: Some("fixture.nzb".to_string()),
             content_type: Some("application/x-nzb".to_string()),
         }
@@ -7117,7 +7162,7 @@ mod tests {
                 source_hint: None,
                 staged_nzb: None,
                 resolved_download_artifact: Some(ResolvedDownloadArtifact::TorrentFile {
-                    bytes: b"d4:infod4:name4:testee".to_vec(),
+                    bytes: b"d4:infod4:name4:testee".to_vec().into(),
                     file_name: Some("file.torrent".to_string()),
                     content_type: Some("application/x-bittorrent".to_string()),
                     info_hash_hint: None,
@@ -7408,7 +7453,7 @@ mod tests {
             staged_nzb: None,
             resolved_download_artifact: Some(ResolvedDownloadArtifact::Nzb {
                 password_candidates: Default::default(),
-                bytes: ANIME_CATEGORY_NZB.to_vec(),
+                bytes: ANIME_CATEGORY_NZB.to_vec().into(),
                 file_name: Some("release.nzb".to_string()),
                 content_type: Some("application/x-nzb".to_string()),
             }),
@@ -7521,7 +7566,7 @@ mod tests {
                 source_hint: None,
                 staged_nzb: None,
                 resolved_download_artifact: Some(ResolvedDownloadArtifact::TorrentFile {
-                    bytes: b"d4:infod4:name4:testee".to_vec(),
+                    bytes: b"d4:infod4:name4:testee".to_vec().into(),
                     file_name: Some("file.torrent".to_string()),
                     content_type: Some("application/x-bittorrent".to_string()),
                     info_hash_hint: None,
@@ -7591,7 +7636,7 @@ mod tests {
                 source_hint: None,
                 staged_nzb: None,
                 resolved_download_artifact: Some(ResolvedDownloadArtifact::TorrentFile {
-                    bytes: b"d4:infod4:name4:testee".to_vec(),
+                    bytes: b"d4:infod4:name4:testee".to_vec().into(),
                     file_name: Some("file.torrent".to_string()),
                     content_type: Some("application/x-bittorrent".to_string()),
                     info_hash_hint: None,
@@ -7663,7 +7708,7 @@ mod tests {
                 source_hint: None,
                 staged_nzb: None,
                 resolved_download_artifact: Some(ResolvedDownloadArtifact::TorrentFile {
-                    bytes: b"d4:infod4:name4:testee".to_vec(),
+                    bytes: b"d4:infod4:name4:testee".to_vec().into(),
                     file_name: Some("file.torrent".to_string()),
                     content_type: Some("application/x-bittorrent".to_string()),
                     info_hash_hint: None,
@@ -8210,7 +8255,7 @@ mod tests {
             source_hint: None,
             staged_nzb: None,
             resolved_download_artifact: Some(ResolvedDownloadArtifact::TorrentFile {
-                bytes: b"d4:infod4:name4:testee".to_vec(),
+                bytes: b"d4:infod4:name4:testee".to_vec().into(),
                 file_name: Some("file.torrent".to_string()),
                 content_type: Some("application/x-bittorrent".to_string()),
                 info_hash_hint: None,

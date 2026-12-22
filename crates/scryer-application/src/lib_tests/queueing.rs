@@ -1609,7 +1609,7 @@ async fn torrent_bilingual_release_names_are_not_archive_passwords() {
             info_hash_hint: None,
         },
         crate::ResolvedDownloadArtifact::TorrentFile {
-            bytes: vec![],
+            bytes: Default::default(),
             file_name: None,
             content_type: None,
             info_hash_hint: None,

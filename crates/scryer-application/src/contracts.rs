@@ -2325,11 +2325,15 @@ impl DownloadClientAddRequest {
     }
 }
 
+/// The bytes of a resolved torrent or NZB. Submission, routing and client
+/// failover each keep their own request, so a clone shares the one buffer.
+pub type ArtifactBytes = bytes::Bytes;
+
 #[derive(Clone)]
 pub enum ResolvedDownloadArtifact {
     Nzb {
         password_candidates: DownloadPasswordCandidates,
-        bytes: Vec<u8>,
+        bytes: ArtifactBytes,
         file_name: Option<String>,
         content_type: Option<String>,
     },
@@ -2338,7 +2342,7 @@ pub enum ResolvedDownloadArtifact {
         info_hash_hint: Option<String>,
     },
     TorrentFile {
-        bytes: Vec<u8>,
+        bytes: ArtifactBytes,
         file_name: Option<String>,
         content_type: Option<String>,
         info_hash_hint: Option<String>,

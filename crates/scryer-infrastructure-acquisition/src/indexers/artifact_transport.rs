@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use scryer_application::challenge_solver as solver;
 use scryer_application::transport_proxy;
 use scryer_application::{
-    AppError, AppResult, CONNECTION_TEST_INDEXER_ID, CapturedIndexerHttpResponse,
+    AppError, AppResult, ArtifactBytes, CONNECTION_TEST_INDEXER_ID, CapturedIndexerHttpResponse,
     IndexerConfigRepository, IndexerErrorOperation, IndexerPluginProvider, IndexerRequestResult,
     IndexerRequestTally, IndexerStatsTracker, NullIndexerStatsTracker, ProxyConfigRepository,
     RateLimitCooldownAction, ResolvedDownloadArtifact, extract_magnet_info_hash,
@@ -1402,9 +1402,10 @@ pub(crate) fn classify(
     name: &str,
     final_url: Option<&str>,
     headers: Option<&serde_json::Value>,
-    bytes: Vec<u8>,
+    bytes: impl Into<ArtifactBytes>,
     hint: Option<String>,
 ) -> AppResult<ResolvedDownloadArtifact> {
+    let bytes: ArtifactBytes = bytes.into();
     if final_url.is_some_and(is_valid_magnet_uri)
         || std::str::from_utf8(&bytes)
             .ok()
@@ -1422,7 +1423,7 @@ pub(crate) fn classify(
     let captured = CapturedIndexerHttpResponse {
         status: 200,
         headers: Vec::new(),
-        body: bytes[..bytes.len().min(64 * 1024)].to_vec().into(),
+        body: bytes.slice(..bytes.len().min(64 * 1024)),
     };
     if let Some(error) = scryer_application::classify_indexer_http_response(&captured) {
         match error.provider_error_code {
@@ -1922,7 +1923,7 @@ mod tests {
                 else {
                     panic!("expected buffered NZB")
                 };
-                Ok(bytes)
+                Ok(bytes.to_vec())
             }
         })
         .await
@@ -2122,7 +2123,7 @@ mod tests {
         else {
             panic!("expected NZB")
         };
-        assert_eq!(bytes, body);
+        assert_eq!(bytes.as_ref(), body);
         assert_eq!(
             password_candidates
                 .iter()
@@ -2902,7 +2903,7 @@ mod tests {
             let ResolvedDownloadArtifact::Nzb { bytes, .. } = resolved else {
                 panic!("expected buffered NZB");
             };
-            assert_eq!(bytes, b"<nzb></nzb>");
+            assert_eq!(bytes.as_ref(), b"<nzb></nzb>");
         }
 
         let connect = "CONNECT api.routed-fixture.test:443 HTTP/1.1".to_string();
@@ -3868,7 +3869,7 @@ mod tests {
         let client = Arc::new(ResolvingIndexerClient {
             calls: std::sync::Mutex::new(Vec::new()),
             artifact: Some(ResolvedDownloadArtifact::TorrentFile {
-                bytes: b"torrent bytes".to_vec(),
+                bytes: b"torrent bytes".to_vec().into(),
                 file_name: Some("release.torrent".to_string()),
                 content_type: Some("application/x-bittorrent".to_string()),
                 info_hash_hint: Some("0123456789012345678901234567890123456789".to_string()),
@@ -3899,7 +3900,7 @@ mod tests {
             matches!(response, Some(ArtifactFetchResponse::Resolved(ResolvedDownloadArtifact::TorrentFile {
                 ref bytes,
                 ..
-            })) if bytes == b"torrent bytes")
+            })) if bytes.as_ref() == b"torrent bytes")
         );
     }
 

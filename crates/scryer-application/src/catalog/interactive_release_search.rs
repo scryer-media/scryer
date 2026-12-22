@@ -72,7 +72,7 @@ pub struct InteractiveSearchArtifactTarget {
 pub struct InteractiveSearchArtifactBundle {
     pub file_name: String,
     pub content_type: String,
-    pub bytes: Vec<u8>,
+    pub bytes: crate::ArtifactBytes,
 }
 
 /// Summarises the payload rather than dumping it: a bundle carries megabytes.
@@ -2522,7 +2522,7 @@ impl AppUseCase {
                 InteractiveSearchArtifactBundle {
                     file_name: format!("scryer-releases-{}.tar.gz", now.format("%Y%m%d-%H%M%S")),
                     content_type: "application/gzip".to_string(),
-                    bytes: build_release_artifact_archive(&artifacts, now)?,
+                    bytes: build_release_artifact_archive(&artifacts, now)?.into(),
                 }
             };
             Ok::<_, AppError>((artifacts, bundle))
@@ -2737,7 +2737,7 @@ impl AppUseCase {
 struct FetchedSearchArtifact {
     file_name: String,
     content_type: String,
-    bytes: Vec<u8>,
+    bytes: crate::ArtifactBytes,
     stand_in_title: Title,
     source_title: String,
     source_hint: String,
@@ -2841,7 +2841,7 @@ fn build_release_artifact_archive(
         header.set_mtime(mtime);
         header.set_cksum();
         archive
-            .append(&header, artifact.bytes.as_slice())
+            .append(&header, artifact.bytes.as_ref())
             .map_err(|error| {
                 AppError::Repository(format!("failed to archive {file_name}: {error}"))
             })?;
