@@ -32,6 +32,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IconButton } from "@/components/ui/icon-button";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
+import { joinMenuGroups } from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import {
   Input,
   integerInputProps,
@@ -764,6 +771,19 @@ function PreviewFacts({ facts }: { facts: Record<string, unknown> }) {
   );
 }
 
+const ruleSetId = (record: LifecycleRuleSetRecord) => record.id;
+
+/** The states a rule can be put in, for the row's field and its menu. */
+function ruleStateChoices(
+  record: LifecycleRuleSetRecord,
+  t: ReturnType<typeof useTranslate>,
+) {
+  return ruleStateOptionsFor(record).map((state) => {
+    const key = ruleStateLabelKey(state);
+    return { value: state, label: key ? t(key) : state };
+  });
+}
+
 export function SettingsLifecycleRulesSection({
   isEditorOpen,
   editingRuleSetId,
@@ -831,6 +851,77 @@ export function SettingsLifecycleRulesSection({
     [ruleSetRecords, ruleSort],
   );
   const rulePage = lifecycleRulePage(sortedRules, rulePageIndex);
+
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: ruleSetRecords,
+    recordId: ruleSetId,
+    contents: (record) => {
+      const mutating = mutatingRuleSetId === record.id;
+      const states = ruleStateChoices(record, t);
+      const state: ItemMenuEntry = {
+        kind: "choice",
+        id: "state",
+        label: t("settings.lifecycleRuleState"),
+        disabled: mutating,
+        current: record.state,
+        options: states,
+        onSelect: (value) => {
+          const next = states.find((option) => option.value === value);
+          if (next) setRuleState(record, next.value);
+        },
+      };
+      if (record.systemOwned) {
+        return {
+          name: record.name,
+          entries: [
+            state,
+            {
+              kind: "action",
+              id: "view",
+              label: t("settings.lifecycleRuleView"),
+              icon: Eye,
+              onSelect: () => editRuleSet(record),
+            },
+          ],
+        };
+      }
+      return {
+        name: record.name,
+        entries: joinMenuGroups([
+          [
+            state,
+            {
+              kind: "action",
+              id: "copy",
+              label: t("settings.lifecycleRuleCopy"),
+              icon: CopyPlus,
+              onSelect: () => copyRuleSet(record),
+            },
+            {
+              kind: "action",
+              id: "edit",
+              label: t("label.edit"),
+              icon: Edit,
+              onSelect: () => editRuleSet(record),
+            },
+          ],
+          [
+            {
+              kind: "action",
+              id: "delete",
+              label: t("label.delete"),
+              icon: Trash2,
+              tone: "danger",
+              disabled: mutating,
+              onSelect: () => void deleteRuleSet(record),
+            },
+          ],
+        ]),
+      };
+    },
+  });
 
   // Starter templates and the input reference slide out from the right edge
   // of the page, closed until clicked.
@@ -934,7 +1025,7 @@ export function SettingsLifecycleRulesSection({
           flush
         >
           <div className="overflow-x-auto">
-            <Table className="min-w-[min(900px,100%)]">
+            <Table className="min-w-[min(900px,100%)]" {...menuGesture}>
               <TableHeader>
                 <TableRow>
                   {(
@@ -994,6 +1085,8 @@ export function SettingsLifecycleRulesSection({
                       data-ui="settings-table-row"
                       key={record.id}
                       id={selectorId("settings-lifecycle-rule-row", record.id)}
+                      {...recordMenuItem(record.id)}
+                      className={RECORD_MENU_CLASS}
                     >
                       <TableCell className="font-medium">
                         <span
@@ -1049,15 +1142,11 @@ export function SettingsLifecycleRulesSection({
                             onValueChange={(value) =>
                               setRuleState(record, value as LifecycleRuleState)
                             }
-                            options={ruleStateOptionsFor(record).map(
-                              (state) => {
-                                const key = ruleStateLabelKey(state);
-                                return {
-                                  value: state,
-                                  ariaLabel: state,
-                                  label: key ? t(key) : state,
-                                };
-                              },
+                            options={ruleStateChoices(record, t).map(
+                              (option) => ({
+                                ...option,
+                                ariaLabel: option.value,
+                              }),
                             )}
                           />
                           {record.editedSinceEnabled ? (
@@ -1440,6 +1529,7 @@ export function SettingsLifecycleRulesSection({
       >
         <LifecycleContextReference />
       </GutterPanel>
+      {itemMenu.element}
     </div>
   );
 }

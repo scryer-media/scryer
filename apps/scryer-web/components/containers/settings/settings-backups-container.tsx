@@ -46,6 +46,16 @@ import {
 } from "@/components/ui/table";
 import { TimePicker } from "@/components/ui/time-picker";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
+import {
+  joinMenuGroups,
+  selectMenuEntry,
+} from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { selectorId } from "@/lib/utils/dom-ids";
@@ -270,6 +280,8 @@ function BackupStatusBadge({
     </span>
   );
 }
+
+const backupFilename = (backup: BackupInfoRecord) => backup.filename;
 
 export function SettingsBackupsContainer() {
   const client = useClient();
@@ -841,6 +853,77 @@ export function SettingsBackupsContainer() {
     setResetBackupPathConfirmOpen(false);
   };
 
+  const askDeleteSelected = () =>
+    setPendingDeleteFilenames(selectedBackups.map((backup) => backup.filename));
+
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: backups,
+    recordId: backupFilename,
+    contents: (backup) => {
+      const name = backup.filename;
+      const isDeleting = deletingFilenames.has(name);
+      const disabled = backup.status === "creating" || isDeleting;
+      const selected = selectedBackups.includes(backup);
+      const select = selectMenuEntry(t, selected, disabled, () =>
+        toggleBackupSelection([name], !selected),
+      );
+      if (selected) {
+        return {
+          name,
+          heading: t("settings.recycleBinSelectedCount", {
+            count: selectedBackups.length,
+          }),
+          entries: [
+            select,
+            { kind: "separator" },
+            {
+              kind: "action",
+              id: "delete-selected",
+              label: t("settings.backupsDeleteSelected"),
+              icon: Trash2,
+              tone: "danger",
+              onSelect: () => askDeleteSelected(),
+            },
+          ],
+        };
+      }
+      if (selectedBackups.length > 0) return { name, entries: [select] };
+      const download: ItemMenuEntry[] =
+        backup.status === "ready"
+          ? [
+              {
+                kind: "action",
+                id: "download",
+                label: t("settings.backupsDownload"),
+                icon: FileDown,
+                disabled: downloadingFilename === name || isDeleting,
+                onSelect: () => void handleDownloadBackup(backup),
+              },
+            ]
+          : [];
+      return {
+        name,
+        entries: joinMenuGroups([
+          download,
+          [select],
+          [
+            {
+              kind: "action",
+              id: "delete",
+              label: t("settings.backupsDelete"),
+              icon: Trash2,
+              tone: "danger",
+              disabled: disabled,
+              onSelect: () => setPendingDeleteFilenames([name]),
+            },
+          ],
+        ]),
+      };
+    },
+  });
+
   if (pageLoading) {
     return (
       <div
@@ -1093,11 +1176,7 @@ export function SettingsBackupsContainer() {
                   type="button"
                   variant="outline"
                   className="text-[var(--scry-danger-text-soft)] hover:text-[var(--scry-danger-text)]"
-                  onClick={() =>
-                    setPendingDeleteFilenames(
-                      selectedBackups.map((backup) => backup.filename),
-                    )
-                  }
+                  onClick={askDeleteSelected}
                 >
                   <Trash2 className="h-4 w-4" />
                   {t("settings.backupsDeleteSelected")}
@@ -1127,7 +1206,7 @@ export function SettingsBackupsContainer() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <Table>
+              <Table {...menuGesture}>
                 <TableHeader>
                   <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
                     <TableCheckboxHead>
@@ -1197,7 +1276,8 @@ export function SettingsBackupsContainer() {
                           "created-at",
                           backup.createdAt,
                         )}
-                        className="border-[var(--scry-border3)] hover:bg-[var(--scry-rowHover)]"
+                        {...recordMenuItem(backup.filename)}
+                        className={`${RECORD_MENU_CLASS} border-[var(--scry-border3)] hover:bg-[var(--scry-rowHover)]`}
                       >
                         <TableCheckboxCell>
                           <Checkbox
@@ -1333,6 +1413,8 @@ export function SettingsBackupsContainer() {
           )}
         </Panel>
       </div>
+
+      {itemMenu.element}
 
       <FolderBrowserDialog
         open={folderBrowserOpen}

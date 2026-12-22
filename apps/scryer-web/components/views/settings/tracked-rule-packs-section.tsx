@@ -1,3 +1,14 @@
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+} from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
+import { cn } from "@/lib/utils";
 import { useTranslate } from "@/lib/context/translate-context";
 import * as React from "react";
 import { ChevronRight, RefreshCw, CopyPlus, PackageMinus } from "lucide-react";
@@ -134,6 +145,27 @@ function ChangeSummary({ preview }: { preview: TrackedRulePackPreview }) {
   );
 }
 
+/** A pack's row, or one of its rules' rows, which sit inside the same table. */
+type PackMenuRecord =
+  | { kind: "pack"; pack: TrackedRulePackRecord }
+  | {
+      kind: "member";
+      pack: TrackedRulePackRecord;
+      member: TrackedRulePackMember;
+    };
+
+const packRecordId = (packId: string) => `pack:${packId}`;
+const memberRecordId = (packId: string, templateId: string) =>
+  `member:${packId}:${templateId}`;
+const packMenuRecordId = (record: PackMenuRecord) =>
+  record.kind === "pack"
+    ? packRecordId(record.pack.packId)
+    : memberRecordId(record.pack.packId, record.member.templateId);
+
+/** Whether the rule a pack member stands for is not installed. */
+const isRuleMissing = (member: TrackedRulePackMember) =>
+  member.enabled === null || member.priority === null || member.name === null;
+
 export function TrackedRulePacksSection({
   packs,
   canManage,
@@ -178,6 +210,113 @@ export function TrackedRulePacksSection({
     setTestingMember(null);
   }, [packs]);
 
+  const togglePack = (packId: string) =>
+    setExpandedPackIds((current) => {
+      const next = new Set(current);
+      if (next.has(packId)) next.delete(packId);
+      else next.add(packId);
+      return next;
+    });
+  const checkPack = (pack: TrackedRulePackRecord) =>
+    void onPreviewUpdate(pack).then((changes) => {
+      if (changes) setPreview({ pack, changes });
+    });
+  const isTesting = (packId: string, member: TrackedRulePackMember) =>
+    testingMember?.packId === packId &&
+    testingMember.templateId === member.templateId;
+  const toggleTest = (packId: string, member: TrackedRulePackMember) =>
+    setTestingMember(
+      isTesting(packId, member)
+        ? null
+        : {
+            packId,
+            templateId: member.templateId,
+            ruleSetId: member.ruleSetId,
+          },
+    );
+
+  const itemMenu = useItemMenu();
+  const menuRecords = React.useMemo(
+    () =>
+      packs.flatMap((pack): PackMenuRecord[] => [
+        { kind: "pack", pack },
+        ...pack.members.map((member): PackMenuRecord => ({
+          kind: "member",
+          pack,
+          member,
+        })),
+      ]),
+    [packs],
+  );
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: menuRecords,
+    recordId: packMenuRecordId,
+    contents: (record) => {
+      const { pack } = record;
+      const busy = mutatingPackId === pack.packId;
+      if (record.kind === "pack") {
+        return {
+          name: pack.name,
+          entries: joinMenuGroups([
+            openMenuEntries(t, expandedPackIds.has(pack.packId), () =>
+              togglePack(pack.packId),
+            ),
+            canManage
+              ? [
+                  {
+                    kind: "action",
+                    id: "check",
+                    label: t("uiText.check"),
+                    icon: RefreshCw,
+                    disabled: busy,
+                    onSelect: () => checkPack(pack),
+                  },
+                ]
+              : [],
+            canManage
+              ? [
+                  {
+                    kind: "action",
+                    id: "uninstall",
+                    label: t("uiAttr.Uninstall"),
+                    icon: PackageMinus,
+                    tone: "danger",
+                    disabled: busy,
+                    onSelect: () => setPendingUninstall(pack),
+                  },
+                ]
+              : [],
+          ]),
+        };
+      }
+      const { member } = record;
+      const memberBusy = busy || mutatingRuleSetId === member.ruleSetId;
+      const missingRule = isRuleMissing(member);
+      const entries: ItemMenuEntry[] = [
+        {
+          kind: "action",
+          id: "test",
+          label: t("settings.proxyTest"),
+          disabled:
+            member.removed || missingRule || !member.ruleSetId || memberBusy,
+          onSelect: () => toggleTest(pack.packId, member),
+        },
+      ];
+      if (canManage && pack.customizable !== false) {
+        entries.push({
+          kind: "action",
+          id: "copy",
+          label: t("settings.ruleCopyAsCustom"),
+          icon: CopyPlus,
+          disabled: missingRule || memberBusy,
+          onSelect: () => onCopyMember(member),
+        });
+      }
+      return { name: member.name ?? member.templateId, entries };
+    },
+  });
+
   if (packs.length === 0) return null;
 
   return (
@@ -192,6 +331,7 @@ export function TrackedRulePacksSection({
           layout="fixed"
           className="min-w-[1080px]"
           aria-label={t("uiAttr.Installed_rule_packs")}
+          {...menuGesture}
         >
           <TableHeader>
             <TableRow>
@@ -226,7 +366,11 @@ export function TrackedRulePacksSection({
                 <React.Fragment key={pack.packId}>
                   <TableRow
                     data-ui="settings-table-row"
-                    className="hover:bg-[var(--scry-rowHover)]"
+                    {...recordMenuItem(packRecordId(pack.packId))}
+                    className={cn(
+                      "hover:bg-[var(--scry-rowHover)]",
+                      RECORD_MENU_CLASS,
+                    )}
                   >
                     <TableCell className="py-0">
                       <button
@@ -238,14 +382,7 @@ export function TrackedRulePacksSection({
                         className="flex w-full items-center gap-2 py-3 text-left"
                         aria-expanded={expanded}
                         aria-controls={detailId}
-                        onClick={() =>
-                          setExpandedPackIds((current) => {
-                            const next = new Set(current);
-                            if (next.has(pack.packId)) next.delete(pack.packId);
-                            else next.add(pack.packId);
-                            return next;
-                          })
-                        }
+                        onClick={() => togglePack(pack.packId)}
                       >
                         <ChevronRight
                           className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${expanded ? "rotate-90" : ""}`}
@@ -327,11 +464,7 @@ export function TrackedRulePacksSection({
                             )}
                             tone="accent"
                             disabled={busy}
-                            onClick={() =>
-                              void onPreviewUpdate(pack).then((changes) => {
-                                if (changes) setPreview({ pack, changes });
-                              })
-                            }
+                            onClick={() => checkPack(pack)}
                             leadingIcon={<RefreshCw className="h-4 w-4" />}
                           >
                             {t("uiText.check")}
@@ -392,16 +525,20 @@ export function TrackedRulePacksSection({
                             {pack.members.map((member) => {
                               const memberBusy =
                                 busy || mutatingRuleSetId === member.ruleSetId;
-                              const missingRule =
-                                member.enabled === null ||
-                                member.priority === null ||
-                                member.name === null;
-                              const testing =
-                                testingMember?.packId === pack.packId &&
-                                testingMember.templateId === member.templateId;
+                              const missingRule = isRuleMissing(member);
+                              const testing = isTesting(pack.packId, member);
                               return (
                                 <React.Fragment key={member.templateId}>
-                                  <TableRow data-ui="settings-table-row">
+                                  <TableRow
+                                    data-ui="settings-table-row"
+                                    {...recordMenuItem(
+                                      memberRecordId(
+                                        pack.packId,
+                                        member.templateId,
+                                      ),
+                                    )}
+                                    className={RECORD_MENU_CLASS}
+                                  >
                                     <TableCell className="font-medium">
                                       {member.name ?? member.templateId}
                                       {member.removed ? (
@@ -481,16 +618,7 @@ export function TrackedRulePacksSection({
                                             memberBusy
                                           }
                                           onClick={() =>
-                                            setTestingMember(
-                                              testing
-                                                ? null
-                                                : {
-                                                    packId: pack.packId,
-                                                    templateId:
-                                                      member.templateId,
-                                                    ruleSetId: member.ruleSetId,
-                                                  },
-                                            )
+                                            toggleTest(pack.packId, member)
                                           }
                                         >
                                           {t("settings.proxyTest")}
@@ -589,6 +717,7 @@ export function TrackedRulePacksSection({
           setPendingUninstall(null);
         }}
       />
+      {itemMenu.element}
     </section>
   );
 }

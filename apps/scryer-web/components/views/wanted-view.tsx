@@ -7,7 +7,10 @@ import {
   type ReactNode,
 } from "react";
 import { PageHeader } from "@/components/common/page-header";
-import { StandbyDownloadButton } from "@/components/common/standby-download-button";
+import {
+  StandbyDownloadButton,
+  useStandbyDownload,
+} from "@/components/common/standby-download-button";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { TitleAutocompletePicker } from "@/components/common/title-autocomplete-picker";
 import type {
@@ -376,17 +379,103 @@ function isSeasonPackRelease(title: string) {
   );
 }
 
+function StandbyReleaseItem({
+  release,
+  rank,
+  onQueued,
+  onOpenItemMenu,
+}: {
+  release: PendingReleaseItem;
+  rank: number;
+  onQueued: () => Promise<void>;
+  onOpenItemMenu?: OpenItemMenu;
+}) {
+  const t = useTranslate();
+  const dateTimeFormat = useUiDateTimeFormat();
+  const download = useStandbyDownload({ release, onQueued });
+  const menuGesture = useItemMenuGesture((ask: ItemMenuAsk) => {
+    onOpenItemMenu?.({
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      heading: release.releaseTitle,
+      label: t("title.menuActionsFor", { name: release.releaseTitle }),
+      entries: [
+        {
+          kind: "action",
+          id: "download-standby",
+          label: t("wanted.downloadStandby"),
+          icon: Download,
+          disabled: download.busy,
+          onSelect: () => void download.queue("CHECK"),
+        },
+      ],
+      opener: ask.opener,
+    });
+  });
+
+  return (
+    <div
+      className={cn(
+        "rounded-lg border border-border bg-background/40 p-3",
+        onOpenItemMenu && ITEM_MENU_HOLD_CLASS,
+      )}
+      {...(onOpenItemMenu ? menuGesture : undefined)}
+    >
+      <div className="flex flex-wrap items-start gap-2">
+        <span className="rounded bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+          {t("wanted.standbyRank", { rank })}
+        </span>
+        {isSeasonPackRelease(release.releaseTitle) ? (
+          <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+            {t("wanted.seasonPack")}
+          </span>
+        ) : null}
+        <p className="min-w-0 flex-1 break-words text-xs font-medium text-foreground">
+          {release.releaseTitle}
+        </p>
+        <StandbyDownloadButton
+          release={release}
+          onQueued={onQueued}
+          download={download}
+        />
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-muted-foreground sm:grid-cols-3">
+        <span>
+          {t("wanted.standbyIndexer")}: {release.indexerSource ?? "—"}
+        </span>
+        <span>
+          {t("wanted.standbySize")}: {formatBytes(release.releaseSizeBytes)}
+        </span>
+        {release.seeders == null ? null : (
+          <span>
+            {t("wanted.standbySeeders")}: {release.seeders}
+          </span>
+        )}
+        <span>
+          {t("wanted.standbyScore")}:{" "}
+          <ScoreValue score={release.releaseScore} />
+        </span>
+        <span>
+          {t("wanted.standbyAge")}:{" "}
+          {formatDate(release.publishedAt ?? release.addedAt, dateTimeFormat)}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function StandbyReleasesList({
   items,
   loading,
   onQueued,
+  onOpenItemMenu,
 }: {
   items: PendingReleaseItem[];
   loading: boolean;
   onQueued: () => Promise<void>;
+  onOpenItemMenu?: OpenItemMenu;
 }) {
   const t = useTranslate();
-  const dateTimeFormat = useUiDateTimeFormat();
 
   if (loading) {
     return (
@@ -406,50 +495,13 @@ function StandbyReleasesList({
       </h4>
       <div className="space-y-2">
         {items.map((release, index) => (
-          <div
+          <StandbyReleaseItem
             key={release.id}
-            className="rounded-lg border border-border bg-background/40 p-3"
-          >
-            <div className="flex flex-wrap items-start gap-2">
-              <span className="rounded bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                {t("wanted.standbyRank", { rank: index + 1 })}
-              </span>
-              {isSeasonPackRelease(release.releaseTitle) ? (
-                <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                  {t("wanted.seasonPack")}
-                </span>
-              ) : null}
-              <p className="min-w-0 flex-1 break-words text-xs font-medium text-foreground">
-                {release.releaseTitle}
-              </p>
-              <StandbyDownloadButton release={release} onQueued={onQueued} />
-            </div>
-            <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-muted-foreground sm:grid-cols-3">
-              <span>
-                {t("wanted.standbyIndexer")}: {release.indexerSource ?? "—"}
-              </span>
-              <span>
-                {t("wanted.standbySize")}:{" "}
-                {formatBytes(release.releaseSizeBytes)}
-              </span>
-              {release.seeders == null ? null : (
-                <span>
-                  {t("wanted.standbySeeders")}: {release.seeders}
-                </span>
-              )}
-              <span>
-                {t("wanted.standbyScore")}:{" "}
-                <ScoreValue score={release.releaseScore} />
-              </span>
-              <span>
-                {t("wanted.standbyAge")}:{" "}
-                {formatDate(
-                  release.publishedAt ?? release.addedAt,
-                  dateTimeFormat,
-                )}
-              </span>
-            </div>
-          </div>
+            release={release}
+            rank={index + 1}
+            onQueued={onQueued}
+            onOpenItemMenu={onOpenItemMenu}
+          />
         ))}
       </div>
     </section>
@@ -1049,6 +1101,7 @@ function WantedItemsCard({
                         items={standbyReleases}
                         loading={standbyLoading}
                         onQueued={refreshStandby}
+                        onOpenItemMenu={onOpenItemMenu}
                       />
                       {decisionsLoading ? (
                         <p className="text-sm text-muted-foreground">
@@ -1363,6 +1416,7 @@ function WantedItemsCard({
                             items={standbyReleases}
                             loading={standbyLoading}
                             onQueued={refreshStandby}
+                            onOpenItemMenu={onOpenItemMenu}
                           />
                           {decisionsLoading ? (
                             <p className="text-sm text-muted-foreground">

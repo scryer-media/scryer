@@ -30,6 +30,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SingleSelectField } from "@/components/ui/select";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { AuthUser } from "@/lib/hooks/use-auth";
 import { withMfaStepUp } from "@/lib/utils/with-mfa-step-up";
@@ -109,6 +115,8 @@ function apiKeyStatus(
 function formatTimestamp(value: string, dateTimeFormat: UiDateTimeFormat) {
   return formatUiDateTime(value, dateTimeFormat, { fallback: value });
 }
+
+const apiKeyId = (key: ApiKeySummary) => key.id;
 
 export function ApiKeysPanel({
   adoptSession,
@@ -414,6 +422,47 @@ export function ApiKeysPanel({
     [client, load, t],
   );
 
+  const editKeyAccess = (key: ApiKeySummary) =>
+    setAccessEdit({
+      key,
+      limit: false,
+      draft: draftFromApiKey(key),
+      mcpAccess: key.mcpAccess,
+    });
+
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: keys,
+    recordId: apiKeyId,
+    contents: (key) => ({
+      name: key.label,
+      entries:
+        key.provisioningSource === "environment" || key.revokedAt
+          ? []
+          : [
+              {
+                kind: "action",
+                id: "edit-access",
+                label: t("apiKeys.permissions.editAccess"),
+                icon: Edit,
+                disabled: savingAccess || owner === null,
+                onSelect: () => editKeyAccess(key),
+              },
+              { kind: "separator" },
+              {
+                kind: "action",
+                id: "revoke",
+                label: t("apiKeys.ui.Revoke"),
+                icon: ShieldX,
+                tone: "danger",
+                disabled: revokingId === key.id,
+                onSelect: () => setPendingRevoke(key),
+              },
+            ],
+    }),
+  });
+
   return (
     <>
       <Dialog
@@ -630,13 +679,14 @@ export function ApiKeysPanel({
             {t("uiText.noAPIKeysYet")}
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-3" {...menuGesture}>
             {keys.map((key) => {
               const keyStatus = apiKeyStatus(key, canCreate, t);
               return (
                 <div
                   key={key.id}
-                  className={`${PANEL_INSET_CLASS} flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between`}
+                  {...recordMenuItem(key.id)}
+                  className={`${PANEL_INSET_CLASS} ${RECORD_MENU_CLASS} flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between`}
                 >
                   <div className="min-w-0 flex-1 space-y-3">
                     <div className="flex flex-wrap items-center gap-2">
@@ -710,14 +760,7 @@ export function ApiKeysPanel({
                         type="button"
                         variant="outline"
                         disabled={savingAccess || owner === null}
-                        onClick={() =>
-                          setAccessEdit({
-                            key,
-                            limit: false,
-                            draft: draftFromApiKey(key),
-                            mcpAccess: key.mcpAccess,
-                          })
-                        }
+                        onClick={() => editKeyAccess(key)}
                         className="w-fit"
                       >
                         <Edit aria-hidden="true" />
@@ -851,6 +894,7 @@ export function ApiKeysPanel({
           }
         }}
       />
+      {itemMenu.element}
     </>
   );
 }

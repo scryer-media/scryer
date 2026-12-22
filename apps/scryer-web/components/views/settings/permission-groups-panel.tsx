@@ -19,6 +19,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
+import { joinMenuGroups } from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MultiSelectDropdown } from "@/components/ui/multi-select-dropdown";
@@ -41,6 +48,7 @@ import type {
   PermissionGroupRecord,
   UserRecord,
 } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 
 /** What the group editor saves. */
@@ -288,6 +296,10 @@ function PermissionGroupEditorDialog({
   );
 }
 
+const groupEntryId = (entry: PermissionGroupListEntry) => entry.group.id;
+const memberId = (member: PermissionGroupMember) => member.userId;
+const NO_MEMBERS: readonly PermissionGroupMember[] = [];
+
 function PermissionGroupMembersDialog({
   view,
   users,
@@ -315,6 +327,28 @@ function PermissionGroupMembersDialog({
   }, [groupId]);
   const memberIds = new Set(view?.members.map((member) => member.userId));
   const candidates = users.filter((user) => !memberIds.has(user.id));
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: view?.members ?? NO_MEMBERS,
+    recordId: memberId,
+    contents: (member) => ({
+      name: member.username,
+      entries: view
+        ? [
+            {
+              kind: "action",
+              id: "remove-member",
+              label: t("settings.groups.removeMember"),
+              icon: CircleMinus,
+              tone: "danger",
+              disabled: busy,
+              onSelect: () => void onRemoveMember(view.group.id, member.userId),
+            },
+          ]
+        : [],
+    }),
+  });
   return (
     <Dialog
       open={view !== null}
@@ -374,6 +408,7 @@ function PermissionGroupMembersDialog({
               <ul
                 id="settings-group-members-list"
                 className="divide-y divide-[var(--scry-line2)]"
+                {...menuGesture}
               >
                 {view.members.map((member) => {
                   const fromSso = member.sources.some(
@@ -382,11 +417,18 @@ function PermissionGroupMembersDialog({
                   const manual = member.sources.some(
                     (source) => source.kind === "MANUAL",
                   );
+                  const removable = canEdit && manual;
                   return (
                     <li
                       key={member.userId}
                       id={selectorId("settings-group-member", member.username)}
-                      className="flex items-center justify-between gap-2 py-1.5"
+                      {...(removable
+                        ? recordMenuItem(member.userId)
+                        : undefined)}
+                      className={cn(
+                        "flex items-center justify-between gap-2 py-1.5",
+                        removable && RECORD_MENU_CLASS,
+                      )}
                     >
                       <span className="flex items-center gap-2">
                         <span>{member.username}</span>
@@ -399,7 +441,7 @@ function PermissionGroupMembersDialog({
                           </span>
                         ) : null}
                       </span>
-                      {canEdit && manual ? (
+                      {removable ? (
                         <IconButton
                           id={selectorId(
                             "settings-group-member-remove",
@@ -442,6 +484,7 @@ function PermissionGroupMembersDialog({
             ) : null}
           </div>
         ) : null}
+        {itemMenu.element}
       </DialogContent>
     </Dialog>
   );
@@ -471,6 +514,50 @@ export function PermissionGroupsPanel({
   } | null>(null);
   const [pendingDelete, setPendingDelete] =
     React.useState<PermissionGroupListEntry | null>(null);
+  const startEdit = (group: PermissionGroupRecord) =>
+    setEditor({ groupId: group.id, initial: permissionGroupDraftFrom(group) });
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: groups,
+    recordId: groupEntryId,
+    contents: (entry) => {
+      const actions: ItemMenuEntry[] = [
+        {
+          kind: "action",
+          id: "members",
+          label: t("settings.groups.members"),
+          icon: Users,
+          disabled: busy,
+          onSelect: () => void onOpenMembers(entry.group),
+        },
+      ];
+      const remove: ItemMenuEntry[] = [];
+      if (canEdit) {
+        actions.push({
+          kind: "action",
+          id: "edit",
+          label: t("settings.groups.edit"),
+          icon: Edit,
+          disabled: busy,
+          onSelect: () => startEdit(entry.group),
+        });
+        remove.push({
+          kind: "action",
+          id: "delete",
+          label: t("settings.groups.delete"),
+          icon: Trash2,
+          tone: "danger",
+          disabled: busy,
+          onSelect: () => setPendingDelete(entry),
+        });
+      }
+      return {
+        name: entry.group.name,
+        entries: joinMenuGroups([actions, remove]),
+      };
+    },
+  });
   return (
     <Panel
       id="settings-groups-panel"
@@ -490,7 +577,7 @@ export function PermissionGroupsPanel({
         ) : null
       }
     >
-      <Table id="settings-groups-table">
+      <Table id="settings-groups-table" {...menuGesture}>
         <TableHeader>
           <TableRow>
             <TableHead className="w-56">{t("label.name")}</TableHead>
@@ -516,6 +603,8 @@ export function PermissionGroupsPanel({
                 key={entry.group.id}
                 id={selectorId("settings-group-row", entry.group.name)}
                 data-ui="settings-group-table-row"
+                {...recordMenuItem(entry.group.id)}
+                className={RECORD_MENU_CLASS}
               >
                 <TableCell className="align-middle">
                   <div className="font-semibold text-[var(--scry-ink2)]">
@@ -559,12 +648,7 @@ export function PermissionGroupsPanel({
                           type="button"
                           label={t("settings.groups.edit")}
                           disabled={busy}
-                          onClick={() =>
-                            setEditor({
-                              groupId: entry.group.id,
-                              initial: permissionGroupDraftFrom(entry.group),
-                            })
-                          }
+                          onClick={() => startEdit(entry.group)}
                         >
                           <Edit className="h-4 w-4" />
                         </IconButton>
@@ -653,6 +737,7 @@ export function PermissionGroupsPanel({
         }}
         onCancel={() => setPendingDelete(null)}
       />
+      {itemMenu.element}
     </Panel>
   );
 }

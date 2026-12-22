@@ -1,12 +1,14 @@
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
+import { joinMenuGroups } from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import { Panel } from "@/components/common/panel";
 import * as React from "react";
-import {
-  Copy,
-  Plus,
-  Trash2,
-  Edit,
-} from "lucide-react";
+import { Copy, Plus, Trash2, Edit } from "lucide-react";
 import { useClient } from "urql";
 import { toast } from "@/components/ui/sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -80,6 +82,8 @@ function draftFromClient(client: OAuthClientRegistration): OAuthClientDraft {
     enabled: client.enabled,
   };
 }
+
+const oauthClientId = (client: OAuthClientRegistration) => client.clientId;
 
 export function OAuthClientRegistrationsPanel() {
   const t = useTranslate();
@@ -454,6 +458,71 @@ export function OAuthClientRegistrationsPanel() {
     jellyfinConnections,
   );
 
+  const editClient = (registeredClient: OAuthClientRegistration) => {
+    setEditingClientId(registeredClient.clientId);
+    setDraft(draftFromClient(registeredClient));
+  };
+
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: clients,
+    recordId: oauthClientId,
+    contents: (registeredClient) => {
+      const copy: ItemMenuEntry[] = [
+        {
+          kind: "action",
+          id: "copy-id",
+          label: t("uiAttr.Copy_OAuth_client_ID"),
+          icon: Copy,
+          onSelect: () => void copyClientId(registeredClient.clientId),
+        },
+      ];
+      if (registeredClient.source !== "CUSTOM") {
+        return { name: registeredClient.displayName, entries: copy };
+      }
+      const callbackUrl = jellyfinPluginClientRegistrations([
+        registeredClient,
+      ])[0]?.callbackUrl;
+      if (callbackUrl) {
+        copy.push({
+          kind: "action",
+          id: "copy-callback",
+          label: t("uiAttr.Copy_Jellyfin_plugin_callback_URL"),
+          icon: Copy,
+          onSelect: () => void copyJellyfinCallback(callbackUrl),
+        });
+      }
+      return {
+        name: registeredClient.displayName,
+        entries: joinMenuGroups([
+          copy,
+          [
+            {
+              kind: "action",
+              id: "edit",
+              label: t("label.edit"),
+              icon: Edit,
+              disabled: busy,
+              onSelect: () => editClient(registeredClient),
+            },
+          ],
+          [
+            {
+              kind: "action",
+              id: "delete",
+              label: t("label.delete"),
+              icon: Trash2,
+              tone: "danger",
+              disabled: busy,
+              onSelect: () => setDeleteTarget(registeredClient),
+            },
+          ],
+        ]),
+      };
+    },
+  });
+
   return (
     <Panel
       title={t("uiText.oAuthApplications")}
@@ -464,7 +533,7 @@ export function OAuthClientRegistrationsPanel() {
       }
       flush
     >
-      <div className="space-y-5 p-4">
+      <div className="space-y-5 p-4" {...menuGesture}>
         <section
           className={`${PANEL_INSET_CLASS} space-y-3 p-3`}
           aria-labelledby="jellyfin-plugin-oauth-title"
@@ -550,7 +619,8 @@ export function OAuthClientRegistrationsPanel() {
               {jellyfinPluginClients.map((registeredClient) => (
                 <div
                   key={registeredClient.clientId}
-                  className="space-y-2 rounded-[10px] border border-[var(--scry-line2)] p-3"
+                  {...recordMenuItem(registeredClient.clientId)}
+                  className={`${RECORD_MENU_CLASS} space-y-2 rounded-[10px] border border-[var(--scry-line2)] p-3`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1">
@@ -573,10 +643,7 @@ export function OAuthClientRegistrationsPanel() {
                         variant="outline"
                         size="sm"
                         disabled={busy}
-                        onClick={() => {
-                          setEditingClientId(registeredClient.clientId);
-                          setDraft(draftFromClient(registeredClient));
-                        }}
+                        onClick={() => editClient(registeredClient)}
                       >
                         <Edit className="h-3.5 w-3.5" aria-hidden="true" />
                         {t("label.edit")}
@@ -730,7 +797,8 @@ export function OAuthClientRegistrationsPanel() {
             {managedClients.map((registeredClient) => (
               <div
                 key={registeredClient.clientId}
-                className={`${PANEL_INSET_CLASS} space-y-2 p-3`}
+                {...recordMenuItem(registeredClient.clientId)}
+                className={`${PANEL_INSET_CLASS} ${RECORD_MENU_CLASS} space-y-2 p-3`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium text-[var(--scry-ink2)]">
@@ -773,7 +841,8 @@ export function OAuthClientRegistrationsPanel() {
               id={`oauth-client-${registeredClient.clientId}`}
               data-ui="oauth-client-registration"
               data-client-name={registeredClient.displayName}
-              className={`${PANEL_INSET_CLASS} space-y-3 p-3 ${registeredClient.enabled ? "" : "opacity-70"}`}
+              {...recordMenuItem(registeredClient.clientId)}
+              className={`${PANEL_INSET_CLASS} ${RECORD_MENU_CLASS} space-y-3 p-3 ${registeredClient.enabled ? "" : "opacity-70"}`}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 space-y-1">
@@ -797,10 +866,7 @@ export function OAuthClientRegistrationsPanel() {
                     variant="outline"
                     size="sm"
                     disabled={busy}
-                    onClick={() => {
-                      setEditingClientId(registeredClient.clientId);
-                      setDraft(draftFromClient(registeredClient));
-                    }}
+                    onClick={() => editClient(registeredClient)}
                   >
                     <Edit className="h-3.5 w-3.5" aria-hidden="true" />
                     {t("label.edit")}
@@ -940,6 +1006,7 @@ export function OAuthClientRegistrationsPanel() {
         onConfirm={deleteClient}
         onCancel={() => setDeleteTarget(null)}
       />
+      {itemMenu.element}
     </Panel>
   );
 }

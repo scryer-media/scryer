@@ -5,6 +5,12 @@ import { AddNewButton } from "@/components/common/add-new-button";
 import { InfoHelp } from "@/components/common/info-help";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { RenderBooleanIcon } from "@/components/common/boolean-icon";
 import { FacetSelect, FacetTags } from "@/components/common/facet-select";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
@@ -27,6 +33,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useTranslate } from "@/lib/context/translate-context";
+import { cn } from "@/lib/utils";
 import type { LibraryRecord } from "@/lib/types";
 import type {
   DelayProfileDraft,
@@ -58,6 +65,8 @@ type SettingsDelayProfilesSectionProps = {
   editorMode: "create" | "edit";
   startCreateProfile: () => void;
 };
+
+const delayProfileId = (profile: ParsedDelayProfile) => profile.id;
 
 const DELAY_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 const DELAY_TABLE_HEADER_CELL_CLASS =
@@ -148,6 +157,35 @@ export function SettingsDelayProfilesSection({
     setDraft((prev) => applyDelayProfileProtocolMode(prev, mode));
   }
 
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: profiles,
+    recordId: delayProfileId,
+    contents: (profile) => ({
+      name: profile.name,
+      entries: [
+        {
+          kind: "action",
+          id: "edit",
+          label: t("label.edit"),
+          icon: Edit,
+          onSelect: () => loadProfileById(profile.id),
+        },
+        { kind: "separator" },
+        {
+          kind: "action",
+          id: "delete",
+          label: t("label.delete"),
+          icon: Trash2,
+          tone: "danger",
+          disabled: saving,
+          onSelect: () => deleteProfile(profile.id),
+        },
+      ],
+    }),
+  });
+
   return (
     <div id="settings-delay-profiles-section" className="space-y-4 text-sm">
       {parseError && (
@@ -187,7 +225,12 @@ export function SettingsDelayProfilesSection({
             </p>
           ) : (
             <div className="overflow-hidden">
-              <Table overflow="clip" layout="fixed" density="dense">
+              <Table
+                overflow="clip"
+                layout="fixed"
+                density="dense"
+                {...menuGesture}
+              >
                 <TableHeader>
                   <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
                     <TableHead
@@ -251,7 +294,11 @@ export function SettingsDelayProfilesSection({
                       data-ui="settings-table-row"
                       key={profile.id}
                       id={selectorId("settings-delay-profile-row", profile.id)}
-                      className="border-[var(--scry-border3)] hover:bg-[var(--scry-rowHover)]"
+                      {...recordMenuItem(profile.id)}
+                      className={cn(
+                        "border-[var(--scry-border3)] hover:bg-[var(--scry-rowHover)]",
+                        RECORD_MENU_CLASS,
+                      )}
                     >
                       <TableCell className="truncate font-medium text-[var(--scry-ink2)]">
                         {profile.name}
@@ -635,6 +682,7 @@ export function SettingsDelayProfilesSection({
           </Panel>
         </>
       ) : null}
+      {itemMenu.element}
     </div>
   );
 }

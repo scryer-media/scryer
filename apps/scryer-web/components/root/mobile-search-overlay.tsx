@@ -10,6 +10,8 @@ import {
 import { HorizontalRail } from "@/components/common/horizontal-scroll-fade";
 import { UnderlineFilterButton } from "@/components/common/underline-filter-button";
 import { IconButton } from "@/components/ui/icon-button";
+import { useItemMenu } from "@/components/ui/item-menu";
+import { useRecordMenuGesture } from "@/components/views/settings/record-menu";
 import {
   SearchCatalogResultCard,
   SearchEmptyState,
@@ -17,6 +19,9 @@ import {
   SearchMetadataPosterButton,
   SearchRouteCommandButton,
   SearchSectionLoading,
+  catalogResultId,
+  searchCatalogResultMenuEntries,
+  type SearchCatalogResultActions,
 } from "@/components/root/global-search-parts";
 import type { LibraryRecord } from "@/lib/types/titles";
 import {
@@ -38,6 +43,7 @@ import {
   getMetadataSectionFacetsForFilters,
   getVisibleCatalogFacetsForFilters,
   getVisibleCatalogResultsForFilters,
+  type VisibleCatalogResult,
   getVisibleMetadataResultsForFilters,
   getVisibleRouteCommandResultsForFilters,
   isGlobalSearchFilterSelected,
@@ -93,6 +99,7 @@ export function MobileSearchOverlay({
     searching,
   } = searchState;
   const t = useTranslate();
+  const itemMenu = useItemMenu();
   const searchOverlayPlaceholder = canViewCatalog
     ? t("search.overlayPlaceholder")
     : t("search.overlayPlaceholderNoLibrary");
@@ -535,6 +542,13 @@ export function MobileSearchOverlay({
       if (isNestedSearchDialogOpen) {
         return;
       }
+      // A result's menu handles its own keys.
+      if (
+        event.target instanceof Element &&
+        event.target.closest("[data-slot='dropdown-menu-content']")
+      ) {
+        return;
+      }
 
       if (event.key === "Escape") {
         event.preventDefault();
@@ -748,14 +762,8 @@ export function MobileSearchOverlay({
     [handleMobileSearchResultKeyDown, handleRouteCommandSelect],
   );
 
-  const renderCatalogItem = React.useCallback(
-    (
-      title: import("@/lib/types").TitleRecord,
-      facet: "MOVIE" | "SERIES" | "ANIME",
-    ) => {
-      const targetView: ViewId =
-        facet === "SERIES" ? "series" : facet === "ANIME" ? "anime" : "movies";
-      const posterUrl = selectPosterVariantUrl(title.posterUrl, "w70");
+  const catalogResultActions = React.useCallback(
+    ({ facet, title }: VisibleCatalogResult): SearchCatalogResultActions => {
       const facetLabel = sectionLabelForFacet(t, facet);
       const presentation = buildCatalogResultPresentation({
         title,
@@ -793,11 +801,61 @@ export function MobileSearchOverlay({
             }
           : null;
 
+      return {
+        action,
+        libraries: presentation.members.map((member) => ({
+          titleId: member.id,
+          libraryId: member.libraryId,
+          libraryName: member.libraryName?.trim() || facetLabel,
+        })),
+        onView: (library) => {
+          const member =
+            presentation.members.find(
+              (candidate) => candidate.id === library.titleId,
+            ) ?? title;
+          resetGlobalSearch();
+          onOpenOverview?.(viewFromFacet(facet), {
+            id: member.id,
+            slug: member.slug ?? null,
+            libraryId: member.libraryId,
+            librarySlug: member.librarySlug ?? null,
+          });
+        },
+      };
+    },
+    [
+      catalogLibraryMembers,
+      catalogQualityProfileOptions.length,
+      handleOpenAddDialog,
+      librariesByFacet,
+      onOpenOverview,
+      requestableLibrariesByFacet,
+      resetGlobalSearch,
+      t,
+    ],
+  );
+  const catalogMenuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: visibleCatalogResults,
+    recordId: catalogResultId,
+    contents: (result) => ({
+      name: result.title.name,
+      entries: searchCatalogResultMenuEntries(t, catalogResultActions(result)),
+    }),
+  });
+
+  const renderCatalogItem = React.useCallback(
+    (
+      title: import("@/lib/types").TitleRecord,
+      facet: "MOVIE" | "SERIES" | "ANIME",
+    ) => {
+      const posterUrl = selectPosterVariantUrl(title.posterUrl, "w70");
+      const facetLabel = sectionLabelForFacet(t, facet);
       return (
         <SearchCatalogResultCard
           id={selectorId("global-search-catalog-result", facet, title.id)}
           key={title.id}
-          action={action}
+          {...catalogResultActions({ facet, title })}
           chooseLibraryLabel={t("search.chooseLibraryToView", {
             name: title.name,
           })}
@@ -806,30 +864,12 @@ export function MobileSearchOverlay({
           externalIds={title.externalIds}
           facet={facet}
           facetLabel={facetLabel}
-          libraries={presentation.members.map((member) => ({
-            titleId: member.id,
-            libraryId: member.libraryId,
-            libraryName: member.libraryName?.trim() || facetLabel,
-          }))}
           metadataFetchedAt={title.metadataFetchedAt}
           monitored={title.monitored}
           monitoredLabel={
             title.monitored ? t("search.monitored") : t("search.unmonitored")
           }
           onKeyDown={handleMobileSearchResultKeyDown}
-          onView={(library) => {
-            const member =
-              presentation.members.find(
-                (candidate) => candidate.id === library.titleId,
-              ) ?? title;
-            resetGlobalSearch();
-            onOpenOverview?.(targetView, {
-              id: member.id,
-              slug: member.slug ?? null,
-              libraryId: member.libraryId,
-              librarySlug: member.librarySlug ?? null,
-            });
-          }}
           posterAlt={t("media.posterAlt", { name: title.name })}
           posterUrl={posterUrl}
           resultAttribute="data-mobile-global-search-result"
@@ -841,17 +881,7 @@ export function MobileSearchOverlay({
         />
       );
     },
-    [
-      catalogLibraryMembers,
-      catalogQualityProfileOptions.length,
-      handleMobileSearchResultKeyDown,
-      handleOpenAddDialog,
-      librariesByFacet,
-      onOpenOverview,
-      requestableLibrariesByFacet,
-      resetGlobalSearch,
-      t,
-    ],
+    [catalogResultActions, handleMobileSearchResultKeyDown, t],
   );
 
   const renderMetadataItem = React.useCallback(
@@ -1192,7 +1222,7 @@ export function MobileSearchOverlay({
                         : t("search.noCatalogMatches")}
                     </p>
                   ) : (
-                    <div className="space-y-2">
+                    <div className="space-y-2" {...catalogMenuGesture}>
                       {visibleCatalogResults.map(({ facet, title }) =>
                         renderCatalogItem(title, facet),
                       )}
@@ -1337,6 +1367,7 @@ export function MobileSearchOverlay({
         qualityProfileOptions={catalogQualityProfileOptions}
         onRequest={handleRequestDialogSubmit}
       />
+      {itemMenu.element}
     </div>
   );
 }

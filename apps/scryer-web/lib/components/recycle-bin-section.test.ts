@@ -81,6 +81,22 @@ function mountSection(
     "@/lib/utils/date-format": { formatUiDateTime: (value: string) => value },
     "@/lib/utils/panel-styles": require("../utils/panel-styles.ts"),
     "./recycle-bin-history": { RecycleBinHistory: "recycle-history" },
+    "@/lib/utils": {
+      cn: (...parts: unknown[]) => parts.filter(Boolean).join(" "),
+    },
+    "@/components/ui/item-menu": {
+      useItemMenu: () => ({
+        open: () => {},
+        close: () => {},
+        isOpen: false,
+        element: null,
+      }),
+    },
+    "@/components/views/settings/record-menu": {
+      RECORD_MENU_CLASS: "",
+      recordMenuItem: () => ({}),
+      useRecordMenuGesture: () => ({}),
+    },
   };
   const source = readFileSync(
     new URL(

@@ -54,6 +54,12 @@ import { FilteredPluginList } from "@/components/views/settings/filtered-plugin-
 import { INDEXER_NARROW_CELL_CLASS as NARROW_CELL } from "@/components/views/settings/settings-indexers-section";
 import { cn } from "@/lib/utils";
 import { SETTINGS_REFERENCE_SLOT_ID } from "@/components/containers/settings/settings-container";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { useAuth, type AuthUser } from "@/lib/hooks/use-auth";
@@ -170,6 +176,9 @@ type MutationData = {
   createIndexerClient?: { apiKey: string; client: { id: string } };
   rotateIndexerClientKey?: { apiKey: string; client: { id: string } };
 };
+
+const indexerClientId = (client: IndexerClientRecord) => client.id;
+const NO_CLIENTS: readonly IndexerClientRecord[] = [];
 
 export function SettingsIndexerClientsContainer() {
   const api = useClient();
@@ -463,6 +472,44 @@ export function SettingsIndexerClientsContainer() {
     setDraft(configurationOf(client));
     setEditorOpen(true);
   };
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: sortedClients ?? NO_CLIENTS,
+    recordId: indexerClientId,
+    contents: (client) => ({
+      name: client.name,
+      entries: [
+        {
+          kind: "action",
+          id: "edit",
+          label: t("indexerClients.edit"),
+          icon: Edit,
+          disabled: busy,
+          onSelect: () => startEdit(client),
+        },
+        {
+          kind: "action",
+          id: "rotate",
+          label: t("indexerClients.rotate"),
+          icon: KeyRound,
+          disabled: busy,
+          onSelect: () => setConfirmation({ client, operation: "rotate" }),
+        },
+        { kind: "separator" },
+        {
+          kind: "action",
+          id: "revoke",
+          label: t("indexerClients.revoke"),
+          icon: ShieldX,
+          tone: "danger",
+          disabled: busy || !client.keyActive,
+          onSelect: () => setConfirmation({ client, operation: "revoke" }),
+        },
+      ],
+    }),
+  });
+
   const toggleEnabled = (client: IndexerClientRecord, enabled: boolean) =>
     void mutate(updateIndexerClientMutation, {
       id: client.id,
@@ -590,6 +637,7 @@ export function SettingsIndexerClientsContainer() {
         ) : (
           <Table
             id="settings-indexer-clients-table"
+            {...menuGesture}
             overflow="clip"
             layout="fixed"
             density="dense"
@@ -621,7 +669,8 @@ export function SettingsIndexerClientsContainer() {
                 <Fragment key={client.id}>
                   <TableRow
                     id={selectorId("settings-indexer-client-row", client.id)}
-                    className={NARROW_ROW}
+                    {...recordMenuItem(client.id)}
+                    className={cn(NARROW_ROW, RECORD_MENU_CLASS)}
                     data-ui="settings-table-row"
                     data-client-name={client.name}
                   >
@@ -1212,6 +1261,7 @@ export function SettingsIndexerClientsContainer() {
           ) : null}
         </DialogContent>
       </Dialog>
+      {itemMenu.element}
     </div>
   );
 }
