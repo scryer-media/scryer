@@ -616,11 +616,9 @@ impl OpticalReadStart {
 
 impl OpticalRead {
     /// The run `run` of this read of job `job_id`, at the drive's current
-    /// `generation`. What a read of the whole disc sends is kept for the
-    /// import `import_id` until that expires, which every change of a read
-    /// puts off from `now`. A chosen title's length is known only once it
-    /// was read, so titles are kept for their run alone. `None` when the
-    /// stored fingerprint is not a BLAKE3 digest in hex.
+    /// `generation`. What it sends is kept for the import `import_id` until
+    /// that expires, which every change of a read puts off from `now`.
+    /// `None` when the stored fingerprint is not a BLAKE3 digest in hex.
     pub fn start(
         &self,
         job_id: &str,
@@ -648,7 +646,7 @@ impl OpticalRead {
             readers: self.readers.clone(),
             files: self.files.clone(),
             titles: self.titles.clone(),
-            keep: (!self.reads_titles()).then(|| OpticalReadKeep {
+            keep: Some(OpticalReadKeep {
                 import_id: import_id.to_owned(),
                 expires_at: scryer_domain::optical_copy_expires_at(now),
             }),

@@ -16,12 +16,14 @@
 //! never read for the import. A run started for the returned disc is not
 //! one of the automatic runs.
 //!
-//! What a read of the whole disc sent is its import's until that is over:
-//! a new run, and a read started again after one that failed, go on from it,
-//! and one that finds every file held reaches no worker. Only the ledger
-//! forgets an earlier run's files then; the new run records those it finds.
-//! A worker that cannot resume reads, and a read of chosen titles, send
-//! everything again.
+//! What a read sent is its import's until that is over: a new run, and a
+//! read started again after one that failed, go on from it, and one that
+//! finds every file held reaches no worker. Only the ledger forgets an
+//! earlier run's files then; the new run records those it finds. A worker
+//! that cannot resume reads sends everything again. Of chosen titles, those
+//! that arrived whole are held, and a run that could not send the others is
+//! followed by one that does, before what arrived is placed: a read of the
+//! others alone would be another read, and need the disc.
 
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
@@ -155,15 +157,18 @@ pub(super) fn run_received(job: &TranscodeJob) -> u64 {
 /// Whether every file of the job's current run was held before it, so no
 /// worker looked at the disc in the drive.
 fn found_all_held(job: &TranscodeJob, scratch: Option<&Path>, said: &OpticalPassEnd<'_>) -> bool {
-    said.kept.is_none()
-        && every_file_accepted(job)
-        && scratch.is_some_and(|scratch| {
-            job.ledger
-                .pieces
-                .iter()
-                .filter(|piece| piece.run == job.run)
-                .all(|piece| folder::is_kept_read(scratch, Path::new(&piece.path)))
-        })
+    said.kept.is_none() && every_file_accepted(job) && run_is_kept(job, scratch)
+}
+
+/// Whether what the job's current run sent is kept for its next one.
+fn run_is_kept(job: &TranscodeJob, scratch: Option<&Path>) -> bool {
+    scratch.is_some_and(|scratch| {
+        job.ledger
+            .pieces
+            .iter()
+            .filter(|piece| piece.run == job.run)
+            .all(|piece| folder::is_kept_read(scratch, Path::new(&piece.path)))
+    })
 }
 
 /// The run's progress: the reader's on the worker until it has read all,
@@ -179,10 +184,16 @@ fn run_progress(
     }
 }
 
-/// The next run of a waiting read that has every byte of its files held.
+/// The next run of a waiting read that has every byte of its files held, or
+/// may have: how long a chosen title is, only what is held of it says.
 fn whole_read_start(job: &TranscodeJob) -> Option<OpticalReadStart> {
     let read = job.optical.as_ref()?;
-    if job.state != TranscodeJobState::Queued || read.held_bytes < read.total_bytes() {
+    let least = if read.reads_titles() {
+        1
+    } else {
+        read.total_bytes()
+    };
+    if job.state != TranscodeJobState::Queued || read.held_bytes < least {
         return None;
     }
     let start = job.optical_start(0).filter(|start| start.keep.is_some())?;
@@ -913,6 +924,16 @@ impl AppUseCase {
                 titles_of_run(&job, ends).map(|_| ends.to_vec())
             })
             .flatten();
+        // Some titles arrived and the worker kept the others for a run of
+        // the same read.
+        let sends_the_rest = titles.is_some()
+            && reason == Some(PassReason::UploadFailed)
+            && run_is_kept(&job, self.transcode_scratch())
+            && job
+                .optical
+                .as_ref()
+                .is_some_and(|read| read.may_start(job.run + 1));
+        let titles = titles.filter(|_| !sends_the_rest);
         // Whether the run's files become the import's: only then do they
         // take the place of an earlier read's.
         let delivered = if reads_titles(&job) {
@@ -961,6 +982,11 @@ impl AppUseCase {
                 read.readers = readers;
             }
             self.store_transcode_job(state, job).await?;
+            self.requeue_optical_read(state, &job_id, false).await?;
+            return Ok(drop);
+        }
+        if sends_the_rest {
+            info!(job_id = %job_id, run = job.run, "chosen titles that could not be sent are sent again");
             self.requeue_optical_read(state, &job_id, false).await?;
             return Ok(drop);
         }
@@ -1804,10 +1830,11 @@ fn read_progress(done: u64, total: u64) -> JobRunProgress {
 }
 
 /// The accepted piece of each of `files`, in their order: `None` unless
-/// every file has one of its own length.
+/// every file has one whose size `fits` its length.
 fn piece_of_each<'a>(
     files: &[super::super::OpticalReadFile],
     pieces: impl Iterator<Item = &'a TranscodePiece>,
+    fits: fn(u64, u64) -> bool,
 ) -> Option<Vec<&'a TranscodePiece>> {
     let mut of_item: HashMap<u32, &TranscodePiece> = HashMap::new();
     for piece in pieces {
@@ -1822,7 +1849,7 @@ fn piece_of_each<'a>(
             of_item
                 .get(&u32::try_from(index).ok()?)
                 .copied()
-                .filter(|piece| piece.size == file.length)
+                .filter(|piece| fits(piece.size, file.length))
         })
         .collect()
 }
@@ -1891,7 +1918,13 @@ fn every_file_accepted(job: &TranscodeJob) -> bool {
     let run = job.run;
     job.optical.as_ref().is_some_and(|read| {
         let pieces = job.ledger.pieces.iter().filter(|piece| piece.run == run);
-        piece_of_each(&read.files, pieces).is_some()
+        // A title's length is the most it may be.
+        let fits: fn(u64, u64) -> bool = if read.reads_titles() {
+            |size, most| size <= most
+        } else {
+            |size, length| size == length
+        };
+        piece_of_each(&read.files, pieces, fits).is_some()
     })
 }
 
@@ -1909,7 +1942,8 @@ fn promote_blocking(
 ) -> Result<(), &'static str> {
     let tree =
         folder::tree_folder(scratch, optical_import_id).ok_or(optical_refusal::READ_INCOMPLETE)?;
-    let accepted = piece_of_each(files, pieces.iter()).ok_or(optical_refusal::READ_INCOMPLETE)?;
+    let accepted = piece_of_each(files, pieces.iter(), |size, length| size == length)
+        .ok_or(optical_refusal::READ_INCOMPLETE)?;
     let mut moves: Vec<(PathBuf, PathBuf, u64)> = Vec::with_capacity(files.len());
     for (file, piece) in files.iter().zip(accepted) {
         if !folder::valid_disc_path(&file.path) {

@@ -493,6 +493,85 @@ fn placed_title(read: &RunningRead, id: &str) -> PathBuf {
     crate::optical::chosen_titles::title_path(read.scratch.path(), RUNNING_READ, id).unwrap()
 }
 
+const SKIPPED: Option<scryer_domain::OpticalTitleReason> =
+    Some(scryer_domain::OpticalTitleReason::Skipped);
+
+/// Titles of which one could not be sent are not placed yet: the same read
+/// runs again, as its worker kept that title and needs no disc to send it.
+#[tokio::test]
+async fn a_title_that_could_not_be_sent_is_sent_by_the_next_run() {
+    let read = kept_titles_read().await;
+    let first = accept_kept_title(&read, 1, 0).await;
+    let report = read.titles_report(&[("00001", None), ("00002", SKIPPED)]);
+    end(&read, 1, Some(PassReason::UploadFailed), report, KEPT).await;
+    assert_eq!(
+        read.f.job("read-job").await.state,
+        TranscodeJobState::Queued
+    );
+    assert!(!placed_title(&read, "00001").exists());
+    read.f.pass().await;
+    scratch_tidied(&read.f.app).await;
+    assert_eq!(std::fs::read_to_string(&first).unwrap(), title_bytes(0));
+    {
+        let started = read.f.link.optical_started.lock().unwrap();
+        let [(_, one), (_, two)] = started.as_slice() else {
+            panic!("two runs: {started:?}");
+        };
+        assert_eq!((one.run, two.run), (1, 2));
+        assert_eq!((&one.titles, &one.files), (&two.titles, &two.files));
+        let import = |start: &crate::transcoding::jobs::OpticalReadStart| {
+            start.keep.as_ref().map(|keep| keep.import_id.clone())
+        };
+        assert_eq!(import(two).as_deref(), Some(RUNNING_READ));
+    }
+    for item in 0..2 {
+        accept_kept_title(&read, 2, item).await;
+    }
+    let report = read.titles_report(&[("00001", None), ("00002", None)]);
+    end(&read, 2, Some(PassReason::DiscUnreadable), report, KEPT).await;
+    assert_eq!(
+        read.f.job("read-job").await.state,
+        TranscodeJobState::Placed
+    );
+    for (item, id) in [(0, "00001"), (1, "00002")] {
+        assert_eq!(
+            std::fs::read_to_string(placed_title(&read, id)).unwrap(),
+            title_bytes(item)
+        );
+    }
+}
+
+/// The runs that send the rest are bounded, and after them what arrived is
+/// the import's. A run whose files are its own alone has nothing to go on
+/// from, so what arrived is placed at once.
+#[tokio::test]
+async fn titles_that_arrived_are_placed_when_no_run_can_send_the_rest() {
+    let failed = [("00001", None), ("00002", SKIPPED)];
+    let read = kept_titles_read().await;
+    let last = 1 + crate::transcoding::jobs::OpticalRead::MOST_AUTOMATIC_RUNS;
+    for run in 1..=last {
+        accept_kept_title(&read, run, 0).await;
+        let report = read.titles_report(&failed);
+        end(&read, run, Some(PassReason::UploadFailed), report, KEPT).await;
+        read.f.pass().await;
+    }
+    assert_eq!(disc_read_runs(&read.f, &read.worker).len(), last as usize);
+
+    let alone = kept_titles_read().await;
+    alone.accept_title(0).await;
+    let report = alone.titles_report(&failed);
+    end(&alone, 1, Some(PassReason::UploadFailed), report, None).await;
+
+    for read in [&read, &alone] {
+        assert_eq!(
+            read.f.job("read-job").await.state,
+            TranscodeJobState::Placed
+        );
+        assert!(placed_title(read, "00001").exists());
+        assert!(!placed_title(read, "00002").exists());
+    }
+}
+
 /// Scryer stopped while the titles moved: the next start finishes that by
 /// what the worker had said of them, and gives the read to no worker.
 #[tokio::test]
