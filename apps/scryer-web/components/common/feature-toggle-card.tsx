@@ -14,6 +14,8 @@ type FeatureToggleCardProps = {
   lockedReason?: string;
   /** Identity colors for the icon tile; the accent when omitted. */
   tone?: { color: string; background: string; border: string };
+  /** `row` is one compact line: icon, name, switch. `tile` when omitted. */
+  layout?: "tile" | "row";
   onChange: (checked: boolean) => void;
 };
 
@@ -36,8 +38,53 @@ export function FeatureToggleCard({
   disabled,
   lockedReason,
   tone = ACCENT_TONE,
+  layout = "tile",
   onChange,
 }: FeatureToggleCardProps) {
+  if (layout === "row") {
+    return (
+      <label
+        htmlFor={id}
+        data-slot="feature-toggle-card"
+        data-state={checked ? "on" : "off"}
+        title={lockedReason}
+        className={cn(
+          "flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 text-card-foreground transition-colors",
+          disabled ? "cursor-default" : "cursor-pointer hover:border-ring/50",
+          !checked && "bg-transparent",
+        )}
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "flex size-9 shrink-0 items-center justify-center rounded-lg border transition-opacity",
+            !checked && "opacity-50 grayscale",
+          )}
+          style={{
+            color: tone.color,
+            backgroundColor: tone.background,
+            borderColor: tone.border,
+          }}
+        >
+          <Icon className="size-5" strokeWidth={1.75} />
+        </span>
+        <span
+          className={cn(
+            "min-w-0 flex-1 text-sm font-medium leading-tight",
+            !checked && "text-muted-foreground",
+          )}
+        >
+          {label}
+        </span>
+        <Switch
+          id={id}
+          checked={checked}
+          disabled={disabled}
+          onCheckedChange={onChange}
+        />
+      </label>
+    );
+  }
   return (
     <div
       data-slot="feature-toggle-card"
