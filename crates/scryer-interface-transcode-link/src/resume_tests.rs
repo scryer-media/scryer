@@ -1225,7 +1225,7 @@ async fn an_accepted_file_sent_with_other_bytes_is_withdrawn() {
     assert!(!core.accepted(IMPORT, &second, 0).exists());
     // The read does not end well without it.
     bounded(core.end_pass(&worker(0), &second, report(PassEnd::PassDone))).await;
-    assert_eq!(core.ended().1, Some(PassReason::ReadIncomplete.code()));
+    assert_eq!(core.ended().1, Some(PassReason::UploadFailed.code()));
     core.end(&worker(0), &second).await;
 
     let third = next_run(&second);

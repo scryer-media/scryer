@@ -1734,6 +1734,7 @@ fn a_rename_that_panics_leaves_its_upload_to_be_finished_again() {
                     path: String::new(),
                     size: 1,
                     crc: None,
+                    blake3: None,
                 },
                 place: Place::Moving,
             },
