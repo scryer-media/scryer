@@ -3975,6 +3975,8 @@ const fi: LocaleDictionary = {
     "Hankinnan kyselyvälin on oltava vähintään 1 sekunti.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Hankinnan kynnysarvot eivät voi olla negatiivisia.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Jumiutuneiden torrentien aikarajan on oltava 1–720 tuntia.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Hankinnan läpikäyntivälin on oltava vähintään 1 sekunti.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4747,6 +4749,8 @@ const fi: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox ilmoittaa, että tämä lataus epäonnistui.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBoxilla ei ole enää tätä latausta.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Tämä torrent on jumissa: lataus ei edennyt asetettuna aikana.",
   "error.reason.TORBOX_STALLED": "Tämä lataus on jumissa TorBoxissa.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Tämän TorBox-latauksen tiedostonimiä ei voi tallentaa tässä järjestelmässä.",
@@ -5032,6 +5036,7 @@ const fi: LocaleDictionary = {
   "label.createEnabled": "Luo käytössä olevana",
   "label.createDisabled": "Luo pois käytöstä olevana",
   "unit.seconds": "sekuntia",
+  "unit.hours": "tuntia",
   "unit.days": "päivää",
   "label.enable": "Ota käyttöön",
   "label.disable": "Poista käytöstä",
@@ -5968,6 +5973,13 @@ const fi: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Kohteita hakua kohti",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Suurin määrä haettavia kohteita, jotka yksi kirjastohaku käy läpi. Hakupalveluiden nopeusrajat ratkaisevat, montako hakua todella lähetetään.",
+  "settings.stalledTorrentRecovery": "Jumiutuneiden torrentien palautus",
+  "settings.stalledTorrentRecoveryHelp":
+    "Kun Scryerin noutama torrent ei lataa mitään alla asetettuna aikana, Scryer merkitsee sen epäonnistuneeksi, estää julkaisun ja etsii toisen. Latausohjelman asetus ”Poista epäonnistuneet” määrää, poistetaanko torrent.",
+  "settings.stalledTorrentTimeout":
+    "Merkitse torrent epäonnistuneeksi, kun on kulunut",
+  "settings.stalledTorrentTimeoutHelp":
+    "Aika ilman mitään latauksen edistymistä, 1–720 tuntia.",
   "settings.acquisitionReconvergeDays": "Hae uudelleen kun on kulunut",
   "settings.acquisitionReconvergeDaysHelp":
     "Kun kohdetta on haettu jokaisesta hakupalvelusta, RSS-syötteet vahtivat uusia julkaisuja. Aseta päivien määrä, jonka jälkeen kohde haetaan silti uudelleen siltä varalta, että syöte jättää jotain huomaamatta. 0 poistaa tämän käytöstä.",

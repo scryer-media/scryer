@@ -4015,6 +4015,8 @@ const pl: LocaleDictionary = {
     "Interwał odpytywania pozyskiwania musi wynosić co najmniej 1 sekundę.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Progi pozyskiwania nie mogą być ujemne.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Limit czasu dla zablokowanych torrentów musi wynosić od 1 do 720 godzin.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Interwał przeglądu pozyskiwania musi wynosić co najmniej 1 sekundę.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4790,6 +4792,8 @@ const pl: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox zgłasza, że to pobieranie się nie powiodło.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox nie ma już tego pobierania.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Ten torrent utknął: przez ustawiony czas pobieranie nie postąpiło.",
   "error.reason.TORBOX_STALLED": "To pobieranie utknęło w TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Nazw plików z tego pobierania TorBox nie można zapisać w tym systemie.",
@@ -5073,6 +5077,7 @@ const pl: LocaleDictionary = {
   "label.createEnabled": "Utwórz włączone",
   "label.createDisabled": "Utwórz wyłączone",
   "unit.seconds": "sekundy",
+  "unit.hours": "godz.",
   "unit.days": "dni",
   "label.enable": "Włącz",
   "label.disable": "Wyłącz",
@@ -6034,6 +6039,12 @@ const pl: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Pozycje na jedno wyszukiwanie",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Maksymalna liczba poszukiwanych pozycji, które przegląda jedno wyszukiwanie w bibliotece. To limity indeksatorów decydują, ile wyszukiwań faktycznie zostanie wysłanych.",
+  "settings.stalledTorrentRecovery": "Odzyskiwanie zablokowanych torrentów",
+  "settings.stalledTorrentRecoveryHelp":
+    "Gdy torrent pobrany przez Scryera przez poniższy czas niczego nie pobierze, Scryer oznacza go jako nieudany, blokuje to wydanie i szuka innego. O usunięciu torrenta decyduje ustawienie klienta pobierania „Usuwaj nieudane”.",
+  "settings.stalledTorrentTimeout": "Oznacz torrent jako nieudany po",
+  "settings.stalledTorrentTimeoutHelp":
+    "Czas bez żadnego postępu pobierania, od 1 do 720 godzin.",
   "settings.acquisitionReconvergeDays": "Wyszukaj ponownie po",
   "settings.acquisitionReconvergeDaysHelp":
     "Gdy pozycja została wyszukana we wszystkich indeksatorach, nowych wydań pilnują kanały RSS. Ustaw liczbę dni, po której mimo to ma być wyszukana ponownie, na wypadek gdyby kanał coś pominął. 0 wyłącza tę funkcję.",

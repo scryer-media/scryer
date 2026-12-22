@@ -149,6 +149,18 @@ test("TorBox queue reasons translate the code instead of the client's status lin
   );
 });
 
+test("a stalled torrent translates its code instead of the tracked sentence", () => {
+  const item = queueItem({
+    attentionReasonCode: "DOWNLOAD_FAILURE_STALLED",
+    attentionReason: "changed server wording",
+    trackedStatusMessages: ["changed server wording"],
+  });
+  assert.equal(
+    downloadQueue.buildQueueStatusDetail(item, (key) => key),
+    "error.reason.DOWNLOAD_FAILURE_STALLED",
+  );
+});
+
 test("import blocks translate the code and suppress duplicated server prose", () => {
   for (const code of [
     "IMPORT_DESTINATION_IS_SOURCE",

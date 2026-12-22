@@ -247,6 +247,11 @@ its code and sentence; a kept path is named only in the sentence.
 `passwordFailureCode`: ARCHIVE_PASSWORD_REQUIRED,
 ARCHIVE_PASSWORD_OR_CORRUPTION.
 
+DOWNLOAD_FAILURE_STALLED: a torrent Scryer grabbed made no download progress
+for the configured hours, so Scryer marked it FAILED, blocklisted the release
+and searched again (an operator's own grab is only recorded). Happens only
+while stalled torrent recovery is on: Settings → Acquisition, off by default.
+
 `importErrorCode` → likely cause:
 
 - FILE_NOT_FOUND: Scryer cannot see the client's output path: remote path

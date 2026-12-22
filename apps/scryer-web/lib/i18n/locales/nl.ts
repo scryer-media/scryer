@@ -3479,6 +3479,8 @@ const nl: LocaleDictionary = {
     "Het pollinterval voor verwerving moet minstens 1 seconde zijn.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Drempels voor verwerving kunnen niet negatief zijn.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "De time-out voor vastgelopen torrents moet tussen 1 en 720 uur liggen.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Het doorloopinterval voor verwerving moet minstens 1 seconde zijn.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4160,6 +4162,8 @@ const nl: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox meldt dat deze download is mislukt.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox heeft deze download niet meer.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Deze torrent is vastgelopen: er was geen downloadvoortgang gedurende de ingestelde tijd.",
   "error.reason.TORBOX_STALLED": "Deze download staat stil bij TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "De bestandsnamen in deze TorBox-download kunnen op dit systeem niet worden opgeslagen.",
@@ -4686,6 +4690,7 @@ const nl: LocaleDictionary = {
   "label.createEnabled": "Ingeschakeld aanmaken",
   "label.createDisabled": "Uitgeschakeld aanmaken",
   "unit.seconds": "seconden",
+  "unit.hours": "uren",
   "unit.days": "dagen",
   "label.enable": "Inschakelen",
   "label.disable": "Uitschakelen",
@@ -5687,6 +5692,12 @@ const nl: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Items per zoekopdracht",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Het maximale aantal gezochte items dat één bibliotheekzoekopdracht bekijkt. De limieten van de indexers bepalen hoeveel zoekopdrachten echt worden verstuurd.",
+  "settings.stalledTorrentRecovery": "Herstel van vastgelopen torrents",
+  "settings.stalledTorrentRecoveryHelp":
+    "Als een torrent die Scryer heeft opgehaald gedurende de onderstaande tijd niets downloadt, markeert Scryer die als mislukt, blokkeert de release en zoekt een andere. De instelling ‘Mislukte verwijderen’ van de downloadclient bepaalt of de torrent wordt verwijderd.",
+  "settings.stalledTorrentTimeout": "Torrent als mislukt markeren na",
+  "settings.stalledTorrentTimeoutHelp":
+    "Tijd zonder enige downloadvoortgang, van 1 tot 720 uur.",
   "settings.acquisitionReconvergeDays": "Opnieuw zoeken na",
   "settings.acquisitionReconvergeDaysHelp":
     "Zodra een item bij elke indexer is gezocht, letten RSS-feeds op nieuwe releases. Stel een aantal dagen in om het toch opnieuw te zoeken, voor het geval een feed iets mist. 0 schakelt dit uit.",

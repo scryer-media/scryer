@@ -205,6 +205,8 @@ const ru: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox сообщает, что эта загрузка завершилась ошибкой.",
   "error.reason.TORBOX_ITEM_MISSING": "У TorBox больше нет этой загрузки.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Этот торрент остановился: за заданное время загрузка не продвинулась.",
   "error.reason.TORBOX_STALLED": "Эта загрузка остановилась на TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Имена файлов этой загрузки TorBox нельзя сохранить в этой системе.",
@@ -374,6 +376,7 @@ const ru: LocaleDictionary = {
   "label.createEnabled": "Создать включённым",
   "label.createDisabled": "Создать отключённым",
   "unit.seconds": "секунды",
+  "unit.hours": "ч.",
   "unit.days": "дн.",
   "label.enable": "Включить",
   "label.disable": "Отключить",
@@ -1032,6 +1035,12 @@ const ru: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Элементов за один поиск",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Наибольшее число разыскиваемых элементов, которое просматривает один поиск по библиотеке. Сколько запросов отправляется на самом деле, решают лимиты индексаторов.",
+  "settings.stalledTorrentRecovery": "Восстановление остановившихся торрентов",
+  "settings.stalledTorrentRecoveryHelp":
+    "Если торрент, полученный Scryer, ничего не загружает в течение указанного ниже времени, Scryer помечает его как неудачный, блокирует этот релиз и ищет другой. Будет ли торрент удалён, определяет настройка клиента загрузки «Удалять неудачные».",
+  "settings.stalledTorrentTimeout": "Считать торрент неудачным через",
+  "settings.stalledTorrentTimeoutHelp":
+    "Время без какого-либо прогресса загрузки, от 1 до 720 часов.",
   "settings.acquisitionReconvergeDays": "Искать снова через",
   "settings.acquisitionReconvergeDaysHelp":
     "Когда элемент найден у всех индексаторов, за новыми релизами следят RSS-ленты. Укажите число дней, через которое всё равно искать снова, на случай если лента что-то пропустит. 0 отключает это.",
@@ -11129,6 +11138,8 @@ const ru: LocaleDictionary = {
     "Интервал опроса для получения контента должен составлять не менее 1 секунды.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Пороговые значения получения контента не могут быть отрицательными.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Тайм-аут для остановившихся торрентов должен быть от 1 до 720 часов.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Интервал обхода для получения контента должен составлять не менее 1 секунды.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":

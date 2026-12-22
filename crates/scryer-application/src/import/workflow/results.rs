@@ -567,7 +567,11 @@ pub(crate) enum TerminalFailureOrigin {
 /// client is asked to remove it (or stop it, or hand it off, as the profile
 /// says). With no goal it is removed at once. A download that failed in the
 /// client, a warning that outlasted its timeout, and every Usenet download
-/// keep following "Remove failed".
+/// keep following "Remove failed". So does a torrent that stalled: no import
+/// refused it, and an unfinished torrent has nothing to seed on its own
+/// account, so it is cleaned up as a failure in the client. "Remove failed"
+/// decides whether its entry and partial data go, and the seeding gate still
+/// has to release it.
 pub(crate) fn rejected_torrent_goes_to_seeding_gate(
     app: &AppUseCase,
     tracked: &crate::tracked_downloads::TrackedDownload,

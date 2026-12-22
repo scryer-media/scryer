@@ -1194,6 +1194,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.TORBOX_NO_VIDEO_FILE": "此 TorBox 下載中沒有影片檔案。",
   "error.reason.TORBOX_REMOTE_FAILED": "TorBox 回報此下載失敗。",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox 中已不再有此下載。",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "此種子已停滯：在設定的時間內沒有下載進度。",
   "error.reason.TORBOX_STALLED": "此下載在 TorBox 上停滯。",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "此 TorBox 下載中的檔案名稱無法在此系統上儲存。",
@@ -1569,6 +1571,7 @@ const zh_HK: LocaleDictionary = {
   "label.createEnabled": "創建並啓用",
   "label.createDisabled": "創建但不啓用",
   "unit.seconds": "秒",
+  "unit.hours": "小時",
   "unit.days": "天",
   "label.enable": "啓用",
   "label.disable": "禁用",
@@ -2427,6 +2430,12 @@ const zh_HK: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "每次搜尋檢查的項目數",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "一次媒體庫搜尋最多查看的需要項目數。實際發出多少次搜尋由索引器的速率限制決定。",
+  "settings.stalledTorrentRecovery": "停滯種子復原",
+  "settings.stalledTorrentRecoveryHelp":
+    "當 Scryer 抓取的種子在下方設定的時間內沒有下載任何內容時，Scryer 會將其判定為失敗，把該發佈加入封鎖清單，並尋找其他發佈。是否移除該種子由下載客戶端的「移除失敗項」設定決定。",
+  "settings.stalledTorrentTimeout": "多久後判定種子失敗",
+  "settings.stalledTorrentTimeoutHelp":
+    "完全沒有下載進度的時間，1 至 720 小時。",
   "settings.acquisitionReconvergeDays": "多久後再次搜尋",
   "settings.acquisitionReconvergeDaysHelp":
     "某個項目在所有索引器上搜尋過之後，由 RSS 訂閱源留意新的發佈。設定天數，以便屆時仍然再次搜尋，以防訂閱源漏掉內容。設為 0 即關閉。",
@@ -12475,6 +12484,8 @@ const zh_HK: LocaleDictionary = {
     "取得輪詢間隔至少必須為 1 秒。",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "取得門檻不能為負數。",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "停滯種子逾時必須在 1 至 720 小時之間。",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "取得巡查間隔至少必須為 1 秒。",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":

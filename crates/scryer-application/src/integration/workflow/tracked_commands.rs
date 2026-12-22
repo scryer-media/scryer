@@ -279,6 +279,11 @@ fn apply_tracked_download_queue_metadata(
     item.tracked_state = Some(tracked.state);
     item.tracked_status = Some(tracked.status);
     item.tracked_status_messages.clone_from(&tracked.status_messages);
+    if let Some(reason) = tracked.stalled_reason.as_ref() {
+        item.attention_reason = Some(reason.clone());
+        item.attention_reason_code =
+            Some(crate::error_reasons::download_failure::STALLED.to_string());
+    }
     item.tracked_match_type = Some(tracked.match_type);
     item.tracked_import_retry_at = tracked.import_retry_at.map(|at| at.to_rfc3339());
     if let Some(source_title) = tracked
@@ -1336,6 +1341,16 @@ async fn process_tracked_download_snapshot(
             }
         }
     }
+
+    // Only downloads whose client answered are in `seen_order`, so one whose
+    // client is down keeps its clock as it was.
+    crate::integration::stall_clock::observe_stalled_torrents(
+        app,
+        &mut runtime.tracker,
+        &seen_order,
+        cycle_started_at,
+    )
+    .await;
 
     reconcile_retired_tracked_downloads(app, runtime).await;
 
@@ -4589,11 +4604,15 @@ async fn apply_terminal_cleanup_outcome(
         if state == TrackedDownloadState::Failed
             && tracker
                 .get_by_download_id(download_id)
-                .is_some_and(|tracked| tracked.burned_by_import_gate)
+                .is_some_and(|tracked| {
+                    tracked.burned_by_import_gate
+                        || crate::integration::stall_clock::failed_by_stall(tracked)
+                })
         {
-            // Keep the burned release visibly failed while its torrent remains
-            // under the same seeding obligation as an imported download; it
-            // deliberately records no seeding history while it is held.
+            // Keep the burned or stalled release visibly failed while its
+            // torrent remains under the same seeding obligation as an imported
+            // download; it deliberately records no seeding history while it is
+            // held. Neither was imported, so neither may graduate to it.
             const HELD_BURNED_TORRENT_MESSAGE: &str = "Kept in the download client until its seeding goal is met; the entry and its data are removed then.";
             if let Some(tracked) = tracker.get_mut_by_download_id(download_id)
                 && !tracked

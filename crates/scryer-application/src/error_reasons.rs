@@ -3969,6 +3969,9 @@ pub mod settings {
     /// Acquisition walk interval must be at least 1 second.
     pub const ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE: &str =
         "SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE";
+    /// The stalled torrent timeout must be between 1 and 720 hours.
+    pub const STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE: &str =
+        "SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE";
     /// Convergence per-cycle scope ceiling must be at least 1.
     pub const CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE: &str =
         "SETTINGS_CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE";
@@ -4201,6 +4204,7 @@ pub mod settings {
         ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE,
         ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE,
         ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE,
+        STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE,
         CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE,
         RE_CONVERGE_BACKSTOP_CANNOT_NEGATIVE,
         QUALITY_PROFILE_ID_AMBIGUOUS_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE,
@@ -6079,7 +6083,10 @@ pub mod download_failure {
     /// extracted. It is failed so it seeds to its goal and is removed, and its
     /// scope is searched again.
     pub const IMPORT_REFUSED: &str = "DOWNLOAD_FAILURE_IMPORT_REFUSED";
-    pub const ALL: &[&str] = &[UNWANTED_EXECUTABLES, IMPORT_REFUSED];
+    /// A torrent of Scryer's own grab made no download progress for the
+    /// configured time.
+    pub const STALLED: &str = "DOWNLOAD_FAILURE_STALLED";
+    pub const ALL: &[&str] = &[UNWANTED_EXECUTABLES, IMPORT_REFUSED, STALLED];
 }
 
 /// Why Scryer itself wrote a blocklist entry. Stored as the entry's reason.

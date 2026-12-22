@@ -4091,6 +4091,8 @@ const fr: LocaleDictionary = {
     "TorBox indique que ce téléchargement a échoué.",
   "error.reason.TORBOX_ITEM_MISSING":
     "TorBox ne détient plus ce téléchargement.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Ce torrent est bloqué : le téléchargement n'a pas progressé pendant la durée configurée.",
   "error.reason.TORBOX_STALLED": "Ce téléchargement est bloqué sur TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Les noms de fichiers de ce téléchargement TorBox ne peuvent pas être enregistrés sur ce système.",
@@ -4505,6 +4507,8 @@ const fr: LocaleDictionary = {
     "L'intervalle d'interrogation de l'acquisition doit être d'au moins 1 seconde.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Les seuils d'acquisition ne peuvent pas être négatifs.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Le délai pour les torrents bloqués doit être compris entre 1 et 720 heures.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "L'intervalle de parcours de l'acquisition doit être d'au moins 1 seconde.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4773,6 +4777,7 @@ const fr: LocaleDictionary = {
   "label.createEnabled": "Créer activée",
   "label.createDisabled": "Créer désactivée",
   "unit.seconds": "secondes",
+  "unit.hours": "heures",
   "unit.days": "jours",
   "label.enable": "Activer",
   "label.disable": "Désactiver",
@@ -5833,6 +5838,12 @@ const fr: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Éléments examinés par recherche",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Nombre maximal d'éléments recherchés qu'examine une recherche dans la bibliothèque. Les limites de débit des indexeurs décident du nombre de recherches réellement envoyées.",
+  "settings.stalledTorrentRecovery": "Récupération des torrents bloqués",
+  "settings.stalledTorrentRecoveryHelp":
+    "Lorsqu'un torrent récupéré par Scryer ne télécharge rien pendant la durée ci-dessous, Scryer le marque comme échoué, bloque cette release et en cherche une autre. Le réglage « Supprimer les échoués » du client de téléchargement détermine si le torrent est supprimé.",
+  "settings.stalledTorrentTimeout": "Marquer un torrent comme échoué après",
+  "settings.stalledTorrentTimeoutHelp":
+    "Durée sans aucune progression du téléchargement, de 1 à 720 heures.",
   "settings.acquisitionReconvergeDays": "Rechercher de nouveau après",
   "settings.acquisitionReconvergeDaysHelp":
     "Une fois qu'un élément a été recherché sur chaque indexeur, les flux RSS guettent les nouvelles releases. Indiquez un nombre de jours pour le rechercher quand même de nouveau, au cas où un flux manquerait quelque chose. 0 désactive cette option.",

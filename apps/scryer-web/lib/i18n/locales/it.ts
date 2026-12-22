@@ -3485,6 +3485,8 @@ const it: LocaleDictionary = {
     "L'intervallo di polling dell'acquisizione deve essere di almeno 1 secondo.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Le soglie di acquisizione non possono essere negative.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Il limite di tempo per i torrent bloccati deve essere compreso tra 1 e 720 ore.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "L'intervallo di scansione dell'acquisizione deve essere di almeno 1 secondo.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4196,6 +4198,8 @@ const it: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox segnala che questo download non è riuscito.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox non ha più questo download.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Questo torrent è bloccato: il download non è avanzato per il tempo configurato.",
   "error.reason.TORBOX_STALLED": "Questo download è bloccato su TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "I nomi dei file di questo download TorBox non possono essere salvati su questo sistema.",
@@ -4758,6 +4762,7 @@ const it: LocaleDictionary = {
   "label.createEnabled": "Crea abilitata",
   "label.createDisabled": "Crea disabilitata",
   "unit.seconds": "secondi",
+  "unit.hours": "ore",
   "unit.days": "giorni",
   "label.enable": "Abilita",
   "label.disable": "Disabilita",
@@ -5804,6 +5809,12 @@ const it: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Elementi esaminati per ricerca",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Il numero massimo di elementi cercati che una ricerca nella libreria esamina. I limiti di frequenza degli indexer decidono quante ricerche vengono effettivamente inviate.",
+  "settings.stalledTorrentRecovery": "Recupero dei torrent bloccati",
+  "settings.stalledTorrentRecoveryHelp":
+    "Quando un torrent acquisito da Scryer non scarica nulla per il tempo indicato sotto, Scryer lo segna come non riuscito, blocca quella release e ne cerca un'altra. L'impostazione \"Rimuovi falliti\" del client di download decide se il torrent viene rimosso.",
+  "settings.stalledTorrentTimeout": "Segna un torrent come non riuscito dopo",
+  "settings.stalledTorrentTimeoutHelp":
+    "Tempo senza alcun avanzamento del download, da 1 a 720 ore.",
   "settings.acquisitionReconvergeDays": "Cerca di nuovo dopo",
   "settings.acquisitionReconvergeDaysHelp":
     "Una volta cercato un elemento su ogni indexer, i feed RSS restano in attesa di nuove release. Imposta un numero di giorni per cercarlo comunque di nuovo, nel caso un feed perda qualcosa. 0 disattiva questa opzione.",

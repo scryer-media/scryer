@@ -4044,6 +4044,8 @@ const el: LocaleDictionary = {
     "Το διάστημα ελέγχου απόκτησης πρέπει να είναι τουλάχιστον 1 δευτερόλεπτο.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Τα κατώφλια απόκτησης δεν μπορούν να είναι αρνητικά.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Το χρονικό όριο για κολλημένα torrent πρέπει να είναι από 1 έως 720 ώρες.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Το διάστημα του κύκλου απόκτησης πρέπει να είναι τουλάχιστον 1 δευτερόλεπτο.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4831,6 +4833,8 @@ const el: LocaleDictionary = {
     "Το TorBox αναφέρει ότι αυτή η λήψη απέτυχε.",
   "error.reason.TORBOX_ITEM_MISSING":
     "Το TorBox δεν διαθέτει πλέον αυτή τη λήψη.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Αυτό το torrent έχει κολλήσει: δεν υπήρξε πρόοδος λήψης για το καθορισμένο διάστημα.",
   "error.reason.TORBOX_STALLED": "Αυτή η λήψη έχει κολλήσει στο TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Τα ονόματα αρχείων αυτής της λήψης TorBox δεν μπορούν να αποθηκευτούν σε αυτό το σύστημα.",
@@ -5119,6 +5123,7 @@ const el: LocaleDictionary = {
   "label.createEnabled": "Δημιουργία ως ενεργού",
   "label.createDisabled": "Δημιουργία ως ανενεργού",
   "unit.seconds": "δευτερόλεπτα",
+  "unit.hours": "ώρες",
   "unit.days": "ημέρες",
   "label.enable": "Ενεργοποίηση",
   "label.disable": "Απενεργοποίηση",
@@ -6086,6 +6091,12 @@ const el: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Στοιχεία ανά αναζήτηση",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Ο μέγιστος αριθμός αναζητούμενων στοιχείων που εξετάζει μία αναζήτηση βιβλιοθήκης. Τα όρια ρυθμού των indexer καθορίζουν πόσες αναζητήσεις στέλνονται πραγματικά.",
+  "settings.stalledTorrentRecovery": "Αποκατάσταση κολλημένων torrent",
+  "settings.stalledTorrentRecoveryHelp":
+    "Όταν ένα torrent που πήρε το Scryer δεν κατεβάζει τίποτα για το παρακάτω διάστημα, το Scryer το σημειώνει ως αποτυχημένο, αποκλείει τη συγκεκριμένη κυκλοφορία και αναζητά άλλη. Η ρύθμιση «Αφαίρεση αποτυχημένων» του προγράμματος λήψης καθορίζει αν θα αφαιρεθεί το torrent.",
+  "settings.stalledTorrentTimeout": "Αποτυχία torrent μετά από",
+  "settings.stalledTorrentTimeoutHelp":
+    "Χρόνος χωρίς καμία πρόοδο λήψης, από 1 έως 720 ώρες.",
   "settings.acquisitionReconvergeDays": "Νέα αναζήτηση μετά από",
   "settings.acquisitionReconvergeDaysHelp":
     "Αφού ένα στοιχείο αναζητηθεί σε κάθε indexer, οι ροές RSS παρακολουθούν για νέες κυκλοφορίες. Ορίστε αριθμό ημερών για να αναζητηθεί ξανά ούτως ή άλλως, σε περίπτωση που μια ροή χάσει κάτι. Το 0 το απενεργοποιεί.",

@@ -1128,6 +1128,8 @@ export const updateAcquisitionSettingsMutation = `mutation UpdateAcquisitionSett
     walkIntensity
     longTailBackfillMaxScopesPerCycle
     longTailReconvergeDays
+    stalledTorrentRecoveryEnabled
+    stalledTorrentTimeoutHours
   }
 }`;
 

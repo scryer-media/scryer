@@ -3968,6 +3968,8 @@ const uk: LocaleDictionary = {
     "Інтервал опитування для отримання має бути не менше 1 секунди.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Пороги отримання не можуть бути від'ємними.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Тайм-аут для торентів, що застрягли, має бути від 1 до 720 годин.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Інтервал обходу для отримання має бути не менше 1 секунди.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4744,6 +4746,8 @@ const uk: LocaleDictionary = {
     "TorBox повідомляє, що це завантаження не вдалося.",
   "error.reason.TORBOX_ITEM_MISSING":
     "TorBox більше не містить цього завантаження.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Цей торент застряг: протягом заданого часу завантаження не просунулося.",
   "error.reason.TORBOX_STALLED": "Це завантаження застрягло на TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Назви файлів у цьому завантаженні TorBox неможливо зберегти в цій системі.",
@@ -5026,6 +5030,7 @@ const uk: LocaleDictionary = {
   "label.createEnabled": "Створити ввімкненим",
   "label.createDisabled": "Створити вимкненим",
   "unit.seconds": "секунд",
+  "unit.hours": "год.",
   "unit.days": "дн.",
   "label.enable": "Увімкнути",
   "label.disable": "Вимкнути",
@@ -5986,6 +5991,12 @@ const uk: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Елементів за один пошук",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Найбільша кількість розшукуваних елементів, яку переглядає один пошук у бібліотеці. Скільки запитів справді надсилається, вирішують ліміти індексаторів.",
+  "settings.stalledTorrentRecovery": "Відновлення торентів, що застрягли",
+  "settings.stalledTorrentRecoveryHelp":
+    "Якщо торент, отриманий Scryer, нічого не завантажує протягом указаного нижче часу, Scryer позначає його як невдалий, блокує цей реліз і шукає інший. Чи буде торент вилучено, визначає налаштування клієнта завантаження «Вилучати невдалі».",
+  "settings.stalledTorrentTimeout": "Вважати торент невдалим через",
+  "settings.stalledTorrentTimeoutHelp":
+    "Час без жодного поступу завантаження, від 1 до 720 годин.",
   "settings.acquisitionReconvergeDays": "Шукати знову через",
   "settings.acquisitionReconvergeDaysHelp":
     "Коли елемент шукали в усіх індексаторах, за новими релізами стежать RSS-стрічки. Вкажіть кількість днів, через яку все одно шукати знову, на випадок якщо стрічка щось пропустить. 0 вимикає це.",

@@ -1631,6 +1631,8 @@ const cs: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox hlásí, že toto stahování selhalo.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox už toto stahování nemá.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Tento torrent uvázl: po nastavenou dobu se nic nestáhlo.",
   "error.reason.TORBOX_STALLED": "Toto stahování na TorBoxu uvázlo.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Názvy souborů tohoto stahování TorBox nelze v tomto systému uložit.",
@@ -1911,6 +1913,7 @@ const cs: LocaleDictionary = {
   "label.createEnabled": "Vytvořit zapnuté",
   "label.createDisabled": "Vytvořit vypnuté",
   "unit.seconds": "sekund",
+  "unit.hours": "hodin",
   "unit.days": "dní",
   "label.enable": "Zapnout",
   "label.disable": "Vypnout",
@@ -2844,6 +2847,12 @@ const cs: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Položek na jedno hledání",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Nejvyšší počet hledaných položek, které jedno hledání v knihovně projde. Kolik hledání se skutečně odešle, určují limity indexerů.",
+  "settings.stalledTorrentRecovery": "Obnova uvázlých torrentů",
+  "settings.stalledTorrentRecoveryHelp":
+    "Když torrent, který Scryer získal, po níže nastavenou dobu nic nestáhne, Scryer jej označí za neúspěšný, přidá vydání na seznam blokovaných a hledá jiné. O odebrání torrentu rozhoduje nastavení klienta pro stahování „Odebrat neúspěšné“.",
+  "settings.stalledTorrentTimeout": "Označit torrent za neúspěšný po",
+  "settings.stalledTorrentTimeoutHelp":
+    "Doba bez jakéhokoli postupu stahování, od 1 do 720 hodin.",
   "settings.acquisitionReconvergeDays": "Hledat znovu po",
   "settings.acquisitionReconvergeDaysHelp":
     "Jakmile byla položka hledána u všech indexerů, hlídají nová vydání RSS kanály. Nastavte počet dní, po kterém se má přesto hledat znovu, pro případ, že kanál něco vynechá. 0 tuto funkci vypne.",
@@ -13714,6 +13723,8 @@ const cs: LocaleDictionary = {
     "Interval dotazování získávání musí být alespoň 1 sekunda.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Prahy získávání nesmí být záporné.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Časový limit pro uvázlé torrenty musí být od 1 do 720 hodin.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Interval procházení získávání musí být alespoň 1 sekunda.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":

@@ -7110,6 +7110,7 @@ async fn commit_scope_grab(
                         Some(failure_reason),
                         Some(format!("grab failed: {err}")),
                         source_password.clone(),
+                        None,
                     )
                     .await;
                 }
@@ -7652,6 +7653,9 @@ pub async fn start_background_acquisition_poller(
                     crate::acquisition::convergence::DEFAULT_LONG_TAIL_BACKFILL_MAX_SCOPES_PER_CYCLE
                         as i32,
                 long_tail_reconverge_days: 0,
+                stalled_torrent_recovery_enabled: false,
+                stalled_torrent_timeout_hours:
+                    crate::settings::runtime::DEFAULT_STALLED_TORRENT_TIMEOUT_HOURS,
             }
         }
     };

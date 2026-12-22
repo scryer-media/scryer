@@ -33,6 +33,9 @@ pub enum TrackedStatusMessageKind {
     IdOnlyConfirmation,
     IdOnlyConflict,
     WarningTimeout,
+    /// The torrent made no download progress for the configured time. Failure
+    /// handling reads this kind to name the failure.
+    DownloadStalled,
     PasswordRetryReconciliation,
     TitleUnmatched,
     PathWaiting,
@@ -271,6 +274,8 @@ pub struct TrackedDownloadQueueMetadata {
     pub state: TrackedDownloadState,
     pub status: TrackedDownloadStatus,
     pub status_messages: Vec<String>,
+    /// Why the stall clock failed this download, when it did.
+    pub stalled_reason: Option<String>,
     pub match_type: TitleMatchType,
     pub import_hold: Option<ImportHold>,
     /// When the next automatic import attempt is due, while one waits out its
@@ -294,6 +299,11 @@ impl From<&TrackedDownload> for TrackedDownloadQueueMetadata {
                 .iter()
                 .map(|message| message.text.clone())
                 .collect(),
+            stalled_reason: value
+                .status_messages
+                .iter()
+                .find(|message| message.kind == TrackedStatusMessageKind::DownloadStalled)
+                .map(|message| message.text.clone()),
             match_type: value.match_type,
             import_hold: value.import_hold,
             import_retry_at: value.import_retry_at(),
@@ -503,6 +513,9 @@ pub(crate) const MANUAL_FAILURE_CLEANUP_REASON: &str = "manual_blocklist_remove_
 pub(crate) const MANUAL_FAILURE_NO_REACQUIRE_REASON: &str =
     "manual_blocklist_remove_data_no_reacquire";
 pub(crate) const WARNING_TIMEOUT_TRACKED_STATE_REASON: &str = "warning_timeout";
+/// A torrent that made no download progress for the configured time. Cleanup
+/// treats it as a failure in the client.
+pub(crate) const DOWNLOAD_STALLED_TRACKED_STATE_REASON: &str = "download_stalled";
 pub(crate) const WARNING_TIMEOUT_STATUS_MESSAGE_PREFIX: &str =
     "download client warning persisted for 24h:";
 
@@ -604,6 +617,9 @@ pub struct TrackedDownloadService {
     cache: HashMap<DownloadId, TrackedDownload>,
     last_seen_at: HashMap<DownloadId, DateTime<Utc>>,
     warning_since: HashMap<DownloadId, DateTime<Utc>>,
+    /// How long each downloading torrent has gone without progress. An entry
+    /// outlives its row by at most one pass, which clears its stored record.
+    pub(crate) stall_clocks: HashMap<DownloadId, crate::integration::stall_clock::StallClock>,
     /// The catalog generation each download's title was last resolved against.
     /// A newer generation is what the dirty-matcher flag used to say: the
     /// catalog has changed, so an unmatched or parse-matched download is worth
@@ -1874,6 +1890,16 @@ impl TrackedDownloadService {
             && let Some(failure) = password_failure
         {
             (Some(failure.code()), Some(failure.message()))
+        } else if state == TrackedDownloadState::Failed
+            && let Some(stalled) = td
+                .status_messages
+                .iter()
+                .find(|message| message.kind == TrackedStatusMessageKind::DownloadStalled)
+        {
+            (
+                Some(DOWNLOAD_STALLED_TRACKED_STATE_REASON),
+                Some(stalled.text.as_str()),
+            )
         } else if state == TrackedDownloadState::Failed && td.burned_by_import_gate {
             let warning_timeout = td
                 .status_messages
@@ -2140,7 +2166,9 @@ impl TrackedDownloadService {
                         | WARNING_TIMEOUT_TRACKED_STATE_REASON
                 )
             });
-            if state == TrackedDownloadState::Failed && td.burned_by_import_gate {
+            let stalled =
+                terminal_failure_reason.as_deref() == Some(DOWNLOAD_STALLED_TRACKED_STATE_REASON);
+            if state == TrackedDownloadState::Failed && (td.burned_by_import_gate || stalled) {
                 let detail = app
                     .services
                     .workflow
@@ -2154,7 +2182,9 @@ impl TrackedDownloadService {
                     .ok()
                     .flatten();
                 td.status = TrackedDownloadStatus::Error;
-                let kind = if terminal_failure_reason.as_deref()
+                let kind = if stalled {
+                    TrackedStatusMessageKind::DownloadStalled
+                } else if terminal_failure_reason.as_deref()
                     == Some(WARNING_TIMEOUT_TRACKED_STATE_REASON)
                 {
                     TrackedStatusMessageKind::WarningTimeout
@@ -5063,6 +5093,7 @@ mod tests {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,
@@ -5093,7 +5124,6 @@ mod tests {
     fn build_tracked_download(id: &str) -> TrackedDownload {
         let mut client_item = build_client_item();
         client_item.download_client_item_id = id.to_string();
-            downloaded_bytes: None,
         client_item.title_id = None;
         client_item.facet = None;
         client_item.title_name = id.to_string();

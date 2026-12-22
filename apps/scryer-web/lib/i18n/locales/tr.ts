@@ -3907,6 +3907,8 @@ const tr: LocaleDictionary = {
     "Edinim yoklama aralığı en az 1 saniye olmalıdır.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Edinim eşikleri negatif olamaz.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Takılan torrent zaman aşımı 1 ile 720 saat arasında olmalıdır.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Edinim tarama aralığı en az 1 saniye olmalıdır.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4667,6 +4669,8 @@ const tr: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox bu indirmenin başarısız olduğunu bildiriyor.",
   "error.reason.TORBOX_ITEM_MISSING": "Bu indirme artık TorBox'ta yok.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Bu torrent takıldı: ayarlanan süre boyunca indirme ilerlemedi.",
   "error.reason.TORBOX_STALLED": "Bu indirme TorBox'ta takıldı.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Bu TorBox indirmesindeki dosya adları bu sisteme kaydedilemiyor.",
@@ -4946,6 +4950,7 @@ const tr: LocaleDictionary = {
   "label.createEnabled": "Etkin oluştur",
   "label.createDisabled": "Devre dışı oluştur",
   "unit.seconds": "saniye",
+  "unit.hours": "saat",
   "unit.days": "gün",
   "label.enable": "Etkinleştir",
   "label.disable": "Devre dışı bırak",
@@ -5872,6 +5877,12 @@ const tr: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Arama başına öğe",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Bir kitaplık aramasının incelediği en fazla aranan öğe sayısı. Gerçekte kaç arama gönderileceğine indeksleyicilerin hız sınırları karar verir.",
+  "settings.stalledTorrentRecovery": "Takılan torrentleri kurtarma",
+  "settings.stalledTorrentRecoveryHelp":
+    "Scryer'ın aldığı bir torrent aşağıdaki süre boyunca hiçbir şey indirmezse Scryer onu başarısız sayar, o sürümü engellenenler listesine ekler ve başka bir sürüm arar. Torrentin kaldırılıp kaldırılmayacağını indirme istemcisinin \"Başarısız olanları kaldır\" ayarı belirler.",
+  "settings.stalledTorrentTimeout": "Torrenti şu süreden sonra başarısız say",
+  "settings.stalledTorrentTimeoutHelp":
+    "Hiçbir indirme ilerlemesi olmadan geçen süre, 1 ile 720 saat arası.",
   "settings.acquisitionReconvergeDays": "Şu süreden sonra yeniden ara",
   "settings.acquisitionReconvergeDaysHelp":
     "Bir öğe tüm indeksleyicilerde arandıktan sonra yeni sürümleri RSS akışları izler. Bir akışın bir şeyi kaçırma ihtimaline karşı yine de yeniden aramak için gün sayısı belirleyin. 0 bunu kapatır.",

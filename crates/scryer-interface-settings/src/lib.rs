@@ -348,6 +348,8 @@ fn from_acquisition_settings(
         walk_intensity: settings.walk_intensity.into(),
         long_tail_backfill_max_scopes_per_cycle: settings.long_tail_backfill_max_scopes_per_cycle,
         long_tail_reconverge_days: settings.long_tail_reconverge_days,
+        stalled_torrent_recovery_enabled: settings.stalled_torrent_recovery_enabled,
+        stalled_torrent_timeout_hours: settings.stalled_torrent_timeout_hours,
         // Deprecated: these report the Movie facet values they moved to.
         default_movie_availability: movie_availability.default_availability,
         movie_release_market: movie_availability.release_market,
