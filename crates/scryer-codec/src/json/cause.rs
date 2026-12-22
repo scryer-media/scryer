@@ -27,10 +27,6 @@ pub enum JsonCause {
     ExpectedCommaOrObjectEnd,
     /// A quoted object key was expected.
     ExpectedKey,
-    /// A `{` was expected.
-    ExpectedObject,
-    /// A `[` was expected.
-    ExpectedArray,
     /// Something that begins no JSON value.
     InvalidValue,
     /// A misspelt `true`, `false` or `null`.
@@ -55,8 +51,6 @@ pub enum JsonCause {
     TrailingComma,
     /// Something after the end of the value.
     TrailingCharacters,
-    /// Nesting past the parser's own cap.
-    NestedTooDeep,
     /// The type needs a field the object lacks.
     MissingField(DeclaredName),
     /// The object repeats a field.
@@ -141,6 +135,13 @@ impl JsonCause {
     }
 
     /// Sentences that never vary. `sonic-rs` first, then `serde_json`.
+    ///
+    /// Only those a decode or encode through the codec can end in. Left out:
+    /// `sonic-rs`'s "'{'" and "'['", written by its lazy iterators, whose
+    /// first byte the stream module checks itself; its trailing comma, which
+    /// the checking pass reports as [`Self::ExpectedKey`] or
+    /// [`Self::InvalidValue`]; both parsers' nesting caps, which the codec's
+    /// own limit stays under; and `serde_json`'s encoder, which is not used.
     fn fixed(sentence: &str) -> Option<Self> {
         Some(match sentence {
             "Expected this character to be a ':' while parsing" | "expected `:`" => {
@@ -153,8 +154,6 @@ impl JsonCause {
             "Expected this character to be '\"' or '}'" | "Expect a quote" | "expected `\"`" => {
                 Self::ExpectedKey
             }
-            "Expected this character to be '{'" => Self::ExpectedObject,
-            "Expected this character to be '['" => Self::ExpectedArray,
             "Invalid JSON value" | "expected value" => Self::InvalidValue,
             "Invalid literal (`true`, `false`, or a `null`) while parsing" | "expected ident" => {
                 Self::InvalidLiteral
@@ -173,18 +172,16 @@ impl JsonCause {
             "Number is bigger than the maximum value of its type" | "number out of range" => {
                 Self::NumberOutOfRange
             }
-            "Float number must be finite, not be Infinity or NaN"
-            | "float key must be finite (got NaN or +/-inf)" => Self::NonFiniteNumber,
+            "Float number must be finite, not be Infinity or NaN" => Self::NonFiniteNumber,
             "key must be a string" => Self::KeyNotAString,
             "Expect a numeric key in Value"
             | "invalid value: expected key to be a number in quotes" => Self::KeyNotANumber,
-            "JSON has a comma after the last value in an array or object" | "trailing comma" => {
-                Self::TrailingComma
-            }
+            // Only `serde_json`, and only when bytes elsewhere in the input
+            // are not UTF-8: any other syntax fault is reported by the
+            // checking pass, which sees a missing value or key instead.
+            "trailing comma" => Self::TrailingComma,
             "JSON has non-whitespace trailing characters after the value"
             | "trailing characters" => Self::TrailingCharacters,
-            "Encountered nesting of JSON maps and arrays more than 128 layers deep"
-            | "recursion limit exceeded" => Self::NestedTooDeep,
             _ => return None,
         })
     }
@@ -270,8 +267,9 @@ impl ExpectedValue {
         Some(match expected {
             "unit" => Self::Null,
             "a boolean" => Self::Boolean,
-            "i8" | "i16" | "i32" | "i64" | "i128" | "isize" | "u8" | "u16" | "u32" | "u64"
-            | "u128" | "usize" => Self::Integer,
+            "i8" | "i16" | "i32" | "i64" | "isize" | "u8" | "u16" | "u32" | "u64" | "usize" => {
+                Self::Integer
+            }
             "f32" | "f64" => Self::Float,
             "a character" => Self::Character,
             "a string" | "a borrowed string" => Self::String,
@@ -280,14 +278,20 @@ impl ExpectedValue {
             "variant identifier" | "string or map" => Self::Variant,
             other if other.starts_with("a nonzero ") => Self::Integer,
             other
-                if other.starts_with("tuple ")
+                if other.starts_with("tuple struct ")
+                    || other.starts_with("tuple variant ")
                     || other.starts_with("a tuple of size ")
                     || other.starts_with("an array of length ") =>
             {
                 Self::Array
             }
-            other if other.starts_with("struct ") => Self::Object,
-            other if other.starts_with("enum ") => Self::Variant,
+            other
+                if other.starts_with("struct ")
+                    || other.starts_with("internally tagged enum ")
+                    || other.starts_with("adjacently tagged enum ") =>
+            {
+                Self::Object
+            }
             _ => return None,
         })
     }
@@ -314,8 +318,6 @@ impl fmt::Display for JsonCause {
             Self::ExpectedCommaOrArrayEnd => "expected `,` or `]`",
             Self::ExpectedCommaOrObjectEnd => "expected `,` or `}`",
             Self::ExpectedKey => "expected a quoted key",
-            Self::ExpectedObject => "expected `{`",
-            Self::ExpectedArray => "expected `[`",
             Self::InvalidValue => "expected a value",
             Self::InvalidLiteral => "expected `true`, `false` or `null`",
             Self::InvalidEscape => "invalid escape in a string",
@@ -328,7 +330,6 @@ impl fmt::Display for JsonCause {
             Self::KeyNotANumber => "an object key is not a number",
             Self::TrailingComma => "trailing comma",
             Self::TrailingCharacters => "trailing characters after the value",
-            Self::NestedTooDeep => "nested too deeply",
             Self::NoMatchingVariant => "the value has none of the accepted shapes",
             Self::Refused => "the value was refused by its type",
             Self::RefusedBecause(reason) => reason,

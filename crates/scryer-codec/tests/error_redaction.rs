@@ -1,8 +1,13 @@
 //! No error holds any part of the input: not in `Display`, not in `Debug`,
 //! not anywhere in its source chain. And each says what was wrong without it.
 
+// The parsers' own errors are read to show that each case would leak.
+#![allow(clippy::disallowed_methods)]
+
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::io;
+use std::num::NonZeroU8;
 
 use quick_xml::events::Event;
 use scryer_codec::json::lenient::{Array, OptionalObject, Scalar};
@@ -73,64 +78,105 @@ impl<'de> Deserialize<'de> for Checked {
     }
 }
 
-/// Documents no `Login` can be read from, each with the secret where a
-/// parser would quote it.
-fn refused_logins() -> Vec<String> {
+/// Whether the parsers' own words for a fault, or its source chain, hold
+/// part of the input. A case neither parser leaks proves nothing here.
+fn quotes_input(error: &(dyn Error + 'static)) -> bool {
+    let mut link = Some(error);
+    while let Some(error) = link {
+        let text = error.to_string();
+        if SECRET
+            .as_bytes()
+            .windows(PIECE)
+            .any(|piece| text.contains(std::str::from_utf8(piece).unwrap()))
+        {
+            return true;
+        }
+        link = error.source();
+    }
+    false
+}
+
+/// Documents no `Login` can be read from, each with the secret among the
+/// bytes around the fault, which `sonic-rs` quotes.
+fn logins_quoted_around_the_fault() -> Vec<String> {
     vec![
         // Beside a syntax fault, before it and after it.
         format!(r#"{{"password":"{SECRET}"x}}"#),
-        format!(r#"{{"port":x,"password":"{SECRET}"}}"#),
         format!(r#"{{"password":x{SECRET}}}"#),
         format!("{{\"password\":\"{SECRET}\n\"}}"),
         format!(r#"{{"password":"{SECRET}\q"}}"#),
         format!(r#"{{"{SECRET}" 1}}"#),
-        // Inside a value of the wrong type.
-        format!(r#"{{"password":"a","port":"{SECRET}"}}"#),
-        format!(r#"{{"password":"a","mode":"{SECRET}"}}"#),
-        format!(r#"{{"password":"a","mode":{{"{SECRET}":1}}}}"#),
+        // Just after the start of a value of the wrong type.
         format!(r#"{{"password":["{SECRET}"]}}"#),
-        format!(r#"{{"password":"a","checked":"{SECRET}"}}"#),
-        format!(r#""{SECRET}""#),
         // Cut off inside it and after it.
         format!(r#"{{"password":"{SECRET}"#),
         format!(r#"{{"password":"{SECRET}","#),
     ]
 }
 
+/// Documents no `Login` can be read from, each with the secret inside the
+/// refused value, which both parsers quote.
+fn logins_quoted_as_the_value() -> Vec<String> {
+    vec![
+        format!(r#"{{"password":"a","port":"{SECRET}"}}"#),
+        format!(r#"{{"password":"a","mode":"{SECRET}"}}"#),
+        format!(r#"{{"password":"a","mode":{{"{SECRET}":1}}}}"#),
+        format!(r#"{{"password":"a","checked":"{SECRET}"}}"#),
+        format!(r#""{SECRET}""#),
+    ]
+}
+
+fn refused_logins() -> Vec<String> {
+    let mut logins = logins_quoted_around_the_fault();
+    logins.extend(logins_quoted_as_the_value());
+    logins
+}
+
 #[test]
 fn a_json_decode_error_holds_no_input() {
     for text in refused_logins() {
-        let bytes = text.as_bytes();
+        let raw = sonic_rs::from_str::<Login>(&text).unwrap_err();
+        assert!(quotes_input(&raw), "nothing to redact: {raw}");
         let limits = Limits::DEFAULT.with_max_bytes(4096);
-        let errors: [(&str, JsonError); 8] = [
-            ("str", json::from_str::<Login>(&text).unwrap_err()),
-            ("slice", json::from_slice::<Login>(bytes).unwrap_err()),
+        for (entry, error) in [
+            ("str", json::from_str::<Login>(&text)),
+            ("slice", json::from_slice::<Login>(text.as_bytes())),
             (
                 "bounded str",
-                json::from_str_bounded::<Login>(&text, limits).unwrap_err(),
+                json::from_str_bounded::<Login>(&text, limits),
             ),
             (
                 "bounded slice",
-                json::from_slice_bounded::<Login>(bytes, limits).unwrap_err(),
+                json::from_slice_bounded::<Login>(text.as_bytes(), limits),
+            ),
+        ] {
+            let error = error.unwrap_err();
+            assert_clean(entry, &error);
+            assert_clean(entry, &io::Error::from(error));
+        }
+    }
+}
+
+#[test]
+fn a_legacy_json_decode_error_holds_no_input() {
+    for text in logins_quoted_as_the_value() {
+        let raw = serde_json::from_str::<Login>(&text).unwrap_err();
+        assert!(quotes_input(&raw), "nothing to redact: {raw}");
+        let bytes = text.as_bytes();
+        let limits = Limits::DEFAULT.with_max_bytes(4096);
+        for (entry, error) in [
+            ("str", json::legacy::from_str::<Login>(&text)),
+            ("slice", json::legacy::from_slice::<Login>(bytes)),
+            (
+                "bounded str",
+                json::legacy::from_str_bounded::<Login>(&text, limits),
             ),
             (
-                "legacy str",
-                json::legacy::from_str::<Login>(&text).unwrap_err(),
+                "bounded slice",
+                json::legacy::from_slice_bounded::<Login>(bytes, limits),
             ),
-            (
-                "legacy slice",
-                json::legacy::from_slice::<Login>(bytes).unwrap_err(),
-            ),
-            (
-                "legacy bounded str",
-                json::legacy::from_str_bounded::<Login>(&text, limits).unwrap_err(),
-            ),
-            (
-                "legacy bounded slice",
-                json::legacy::from_slice_bounded::<Login>(bytes, limits).unwrap_err(),
-            ),
-        ];
-        for (entry, error) in errors {
+        ] {
+            let error = error.unwrap_err();
             assert_clean(entry, &error);
             assert_clean(entry, &io::Error::from(error));
         }
@@ -173,14 +219,13 @@ fn a_streamed_element_error_holds_no_input() {
             .map_or_else(Some, |mut items| items.find_map(Result::err));
         assert_clean("array_items_at", &failed.expect("the element is refused"));
     }
-    // Refused before the first element, with the secret on the path.
+    // Broken before the first element, with the secret on the path.
     for text in [
-        format!(r#"{{"{SECRET}":1}}"#),
         format!(r#"{{"{SECRET}":x}}"#),
-        format!(r#"{{"result":"{SECRET}"}}"#),
         format!(r#"{{"result":"{SECRET}"#),
-        format!(r#"["{SECRET}"]"#),
     ] {
+        let raw = sonic_rs::from_str::<serde_json::Value>(&text).unwrap_err();
+        assert!(quotes_input(&raw), "nothing to redact: {raw}");
         let error = array_items_at::<Login>(text.as_bytes(), &["result"], Limits::DEFAULT)
             .map(|_| ())
             .unwrap_err();
@@ -196,6 +241,8 @@ fn a_lenient_read_error_holds_no_input() {
         format!(r#"[{{"{SECRET}":x}}]"#),
         format!(r#"["{SECRET}",1e]"#),
     ] {
+        let raw = sonic_rs::from_str::<serde_json::Value>(&text).unwrap_err();
+        assert!(quotes_input(&raw), "nothing to redact: {raw}");
         let errors: [JsonError; 3] = [
             json::from_str::<Scalar<'_>>(&text).unwrap_err(),
             json::from_str::<Array<Scalar<'_>>>(&text)
@@ -255,38 +302,41 @@ fn first_xml_error(document: &str) -> XmlError {
     }
 }
 
+/// The first error `quick-xml` itself gives for a document.
+fn raw_xml_error(document: &str) -> quick_xml::Error {
+    let mut reader = quick_xml::Reader::from_reader(document.as_bytes());
+    loop {
+        match reader.read_event() {
+            Ok(Event::Eof) => panic!("{document} should be refused"),
+            Ok(Event::Empty(element)) => {
+                for attribute in element.attributes() {
+                    let attribute = attribute.unwrap();
+                    if let Err(error) =
+                        attribute.normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                    {
+                        return error;
+                    }
+                }
+            }
+            Ok(_) => {}
+            Err(error) => return error,
+        }
+    }
+}
+
 #[test]
-fn an_xml_error_names_the_fault_and_holds_no_input() {
-    let cases = [
+fn an_xml_error_holds_no_input() {
+    for (document, cause) in [
         (format!("<a></{SECRET}>"), XmlCause::MismatchedEndTag),
         (format!("<{SECRET}></a>"), XmlCause::MismatchedEndTag),
         (format!("</{SECRET}>"), XmlCause::UnmatchedEndTag),
-        (format!("<a>&{SECRET};</a>"), XmlCause::UnknownEntity),
-        (
-            format!("<a>&#{SECRET};</a>"),
-            XmlCause::InvalidCharacterReference,
-        ),
-        (format!("<a>&{SECRET}"), XmlCause::UnclosedReference),
         (format!(r#"<a b="&{SECRET};"/>"#), XmlCause::UnknownEntity),
-        (
-            format!(r#"<a b="&{SECRET}"/>"#),
-            XmlCause::UnclosedReference,
-        ),
-    ];
-    for (document, cause) in cases {
+    ] {
+        let raw = raw_xml_error(&document);
+        assert!(quotes_input(&raw), "nothing to redact: {raw}");
         let error = first_xml_error(&document);
         assert_eq!(error.cause(), Some(&cause), "{document}");
         assert_clean(&document, &error);
-    }
-    for document in [
-        format!(r#"<a b="{SECRET}"#),
-        format!("<a b={SECRET}/>"),
-        format!("<a {SECRET}/>"),
-        format!(r#"<a {SECRET}="1" {SECRET}="2"/>"#),
-        format!("<!--{SECRET}"),
-        format!("<![CDATA[{SECRET}"),
-    ] {
-        assert_clean(&document, &first_xml_error(&document));
     }
 
     let error = xml::unescape(&format!("&{SECRET};"))
@@ -305,6 +355,38 @@ fn an_xml_error_names_the_fault_and_holds_no_input() {
     assert_clean("read_to_end", &error);
 }
 
+/// Faults whose words never held input: only that each is named.
+#[test]
+fn an_xml_error_names_the_fault() {
+    use quick_xml::errors::SyntaxError;
+    use quick_xml::events::attributes::AttrError;
+
+    for (document, cause) in [
+        ("<a>&b;</a>", XmlCause::UnknownEntity),
+        ("<a>&#b;</a>", XmlCause::InvalidCharacterReference),
+        ("<a>&b", XmlCause::UnclosedReference),
+        (r#"<a b="&c"/>"#, XmlCause::UnclosedReference),
+        (
+            r#"<a b="c"#,
+            XmlCause::Syntax(SyntaxError::UnclosedDoubleQuotedAttributeValue),
+        ),
+        ("<!--b", XmlCause::Syntax(SyntaxError::UnclosedComment)),
+        ("<![CDATA[b", XmlCause::Syntax(SyntaxError::UnclosedCData)),
+        ("<a b=c/>", XmlCause::Attribute(AttrError::UnquotedValue(4))),
+        ("<a b/>", XmlCause::Attribute(AttrError::ExpectedEq(3))),
+        (
+            r#"<a b="1" b="2"/>"#,
+            XmlCause::Attribute(AttrError::Duplicated(8, 2)),
+        ),
+    ] {
+        assert_eq!(
+            first_xml_error(document).cause(),
+            Some(&cause),
+            "{document}"
+        );
+    }
+}
+
 #[test]
 fn an_xml_namespace_error_holds_no_input() {
     let document = format!(r#"<a xmlns:xml="{SECRET}"/>"#);
@@ -316,11 +398,11 @@ fn an_xml_namespace_error_holds_no_input() {
 
 fn causes<T: for<'a> Deserialize<'a> + std::fmt::Debug>(text: &str) -> [Option<JsonCause>; 2] {
     [
-        json::from_str::<T>(text).unwrap_err().cause().cloned(),
+        json::from_str::<T>(text).unwrap_err().cause().copied(),
         json::legacy::from_str::<T>(text)
             .unwrap_err()
             .cause()
-            .cloned(),
+            .copied(),
     ]
 }
 
@@ -383,7 +465,7 @@ fn both_parsers_name_the_same_shape_faults() {
         ),
     ];
     for (index, (got, want)) in cases.into_iter().enumerate() {
-        assert_eq!(got, [want.clone(), want], "case {index}");
+        assert_eq!(got, [want, want], "case {index}");
     }
 }
 
@@ -404,12 +486,293 @@ fn both_parsers_name_the_same_syntax_faults() {
         ("{\"password\":\"a\u{1}\"}", JsonCause::ControlCharacter),
     ];
     for (text, want) in cases {
-        assert_eq!(
-            causes::<Login>(text),
-            [Some(want.clone()), Some(want)],
-            "{text}"
-        );
+        assert_eq!(causes::<Login>(text), [Some(want), Some(want)], "{text}");
     }
+}
+
+/// The kind is asserted too: a fault in well-formed JSON is the shape's.
+fn fault<T: std::fmt::Debug>(read: Result<T, JsonError>) -> (JsonErrorKind, Option<JsonCause>) {
+    let error = read.unwrap_err();
+    (error.kind(), error.cause().copied())
+}
+
+fn sonic<T: for<'a> Deserialize<'a> + std::fmt::Debug>(
+    text: &str,
+) -> (JsonErrorKind, Option<JsonCause>) {
+    fault(json::from_str::<T>(text))
+}
+
+fn legacy<T: for<'a> Deserialize<'a> + std::fmt::Debug>(
+    text: &str,
+) -> (JsonErrorKind, Option<JsonCause>) {
+    fault(json::legacy::from_str::<T>(text))
+}
+
+type Numbered = BTreeMap<u8, u8>;
+
+/// Every fixed sentence of `sonic-rs` not covered above, each from the
+/// parser itself.
+#[test]
+fn sonic_rs_sentences_are_known() {
+    use JsonErrorKind::{Data, Syntax};
+    for (text, got, kind, want) in [
+        case(r#"{a:1}"#, sonic::<Login>, Syntax, JsonCause::ExpectedKey),
+        case(
+            r#"{"a":1,}"#,
+            sonic::<Login>,
+            Syntax,
+            JsonCause::ExpectedKey,
+        ),
+        case(
+            r#"{"1x":0}"#,
+            sonic::<Numbered>,
+            Data,
+            JsonCause::ExpectedKey,
+        ),
+        case("[1,]", sonic::<Vec<u8>>, Syntax, JsonCause::InvalidValue),
+        case("x", sonic::<u8>, Syntax, JsonCause::InvalidValue),
+        case(
+            "[trux]",
+            sonic::<Vec<bool>>,
+            Syntax,
+            JsonCause::InvalidLiteral,
+        ),
+        case(
+            r#""\ud800abcdef""#,
+            sonic::<String>,
+            Data,
+            JsonCause::InvalidUnicode,
+        ),
+        case(
+            r#""\uZZZZ""#,
+            sonic::<String>,
+            Data,
+            JsonCause::InvalidUnicode,
+        ),
+        case(
+            "[01]",
+            sonic::<Vec<u8>>,
+            Syntax,
+            JsonCause::ExpectedCommaOrArrayEnd,
+        ),
+        case("[1.x]", sonic::<Vec<f64>>, Syntax, JsonCause::InvalidNumber),
+        case("-1", sonic::<u128>, Data, JsonCause::NumberOutOfRange),
+        case("1e400", sonic::<f64>, Data, JsonCause::NonFiniteNumber),
+        case(
+            r#"{"a":0}"#,
+            sonic::<Numbered>,
+            Data,
+            JsonCause::KeyNotANumber,
+        ),
+    ] {
+        assert_eq!(got, (kind, Some(want)), "{text}");
+    }
+
+    let keyed = BTreeMap::from([([1_u8, 2], 3_u8)]);
+    let error = json::to_vec(&keyed).unwrap_err();
+    assert_eq!(error.cause(), Some(&JsonCause::KeyNotAString));
+}
+
+/// The same for `serde_json`.
+#[test]
+fn serde_json_sentences_are_known() {
+    use JsonErrorKind::{Data, Syntax};
+    for (text, got, kind, want) in [
+        case(
+            r#"{a:1}"#,
+            legacy::<Login>,
+            Syntax,
+            JsonCause::KeyNotAString,
+        ),
+        case(
+            r#"{"a":1,}"#,
+            legacy::<Login>,
+            Syntax,
+            JsonCause::KeyNotAString,
+        ),
+        case(
+            r#"{"1x":0}"#,
+            legacy::<Numbered>,
+            Data,
+            JsonCause::ExpectedKey,
+        ),
+        case("[1,]", legacy::<Vec<u8>>, Syntax, JsonCause::InvalidValue),
+        case("x", legacy::<u8>, Syntax, JsonCause::InvalidValue),
+        case(
+            "[trux]",
+            legacy::<Vec<bool>>,
+            Syntax,
+            JsonCause::InvalidLiteral,
+        ),
+        case(
+            r#""\udc00""#,
+            legacy::<String>,
+            Data,
+            JsonCause::InvalidUnicode,
+        ),
+        case(
+            r#""\ud800x""#,
+            legacy::<String>,
+            Data,
+            JsonCause::InvalidUnicode,
+        ),
+        case("[01]", legacy::<Vec<u8>>, Syntax, JsonCause::InvalidNumber),
+        case("1e400", legacy::<f64>, Data, JsonCause::NumberOutOfRange),
+        case(
+            r#"{"a":0}"#,
+            legacy::<Numbered>,
+            Data,
+            JsonCause::KeyNotANumber,
+        ),
+    ] {
+        assert_eq!(got, (kind, Some(want)), "{text}");
+    }
+
+    // Bytes that are not UTF-8: the decode's own report stands.
+    let read = |bytes: &[u8]| fault(json::legacy::from_slice::<Login>(bytes)).1;
+    assert_eq!(
+        read(b"{\"password\":\"\xff\"}"),
+        Some(JsonCause::InvalidUnicode)
+    );
+    assert_eq!(
+        read(b"{\"other\":\"\xff\",\"password\":\"a\",}"),
+        Some(JsonCause::TrailingComma)
+    );
+}
+
+type Case = (
+    &'static str,
+    (JsonErrorKind, Option<JsonCause>),
+    JsonErrorKind,
+    JsonCause,
+);
+
+fn case(
+    text: &'static str,
+    read: fn(&str) -> (JsonErrorKind, Option<JsonCause>),
+    kind: JsonErrorKind,
+    want: JsonCause,
+) -> Case {
+    (text, read(text), kind, want)
+}
+
+#[derive(Debug, Deserialize)]
+#[allow(dead_code)]
+struct Pair(u8, u8);
+
+#[derive(Debug, Deserialize)]
+#[allow(dead_code)]
+enum Shape {
+    Pair(u8, u8),
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "kind")]
+#[allow(dead_code)]
+enum Tagged {
+    One { size: u8 },
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "kind", content = "value")]
+#[allow(dead_code)]
+enum Adjacent {
+    One(u8),
+}
+
+#[derive(Debug, Deserialize)]
+#[allow(dead_code)]
+struct Flattened {
+    #[serde(flatten)]
+    rest: Moded,
+}
+
+#[derive(Debug, Deserialize)]
+#[allow(dead_code)]
+struct Moded {
+    mode: Mode,
+}
+
+/// Every wording of serde's for what a type reads, and every type of value
+/// found, through both parsers.
+#[test]
+fn both_parsers_name_the_types_on_either_side() {
+    use ExpectedValue as Want;
+    use FoundValue as Got;
+
+    macro_rules! assert_mismatch {
+        ($($target:ty, $text:expr, $found:expr, $expected:expr;)+) => {$(
+            let want = Some(JsonCause::WrongType {
+                found: Some($found),
+                expected: Some($expected),
+            });
+            assert_eq!(
+                causes::<$target>($text),
+                [want, want],
+                "{} from {}",
+                stringify!($target),
+                $text
+            );
+        )+};
+    }
+    assert_mismatch! {
+        (), "1", Got::Integer, Want::Null;
+        bool, "1", Got::Integer, Want::Boolean;
+        i8, r#""a""#, Got::String, Want::Integer;
+        i16, r#""a""#, Got::String, Want::Integer;
+        i32, r#""a""#, Got::String, Want::Integer;
+        i64, r#""a""#, Got::String, Want::Integer;
+        isize, r#""a""#, Got::String, Want::Integer;
+        u8, r#""a""#, Got::String, Want::Integer;
+        u16, r#""a""#, Got::String, Want::Integer;
+        u32, r#""a""#, Got::String, Want::Integer;
+        u64, r#""a""#, Got::String, Want::Integer;
+        usize, r#""a""#, Got::String, Want::Integer;
+        NonZeroU8, r#""a""#, Got::String, Want::Integer;
+        f32, r#""a""#, Got::String, Want::Float;
+        f64, r#""a""#, Got::String, Want::Float;
+        char, "1", Got::Integer, Want::Character;
+        String, "1.5", Got::Float, Want::String;
+        String, "[1]", Got::Array, Want::String;
+        String, r#"{"a":1}"#, Got::Object, Want::String;
+        String, "null", Got::Null, Want::String;
+        String, "true", Got::Boolean, Want::String;
+        u8, "1.5", Got::Float, Want::Integer;
+        Vec<u8>, "1", Got::Integer, Want::Array;
+        (u8, u8), "1", Got::Integer, Want::Array;
+        [u8; 3], "1", Got::Integer, Want::Array;
+        Pair, r#""a""#, Got::String, Want::Array;
+        Shape, r#"{"Pair":1}"#, Got::Integer, Want::Array;
+        Numbered, "1", Got::Integer, Want::Object;
+        Moded, "1", Got::Integer, Want::Object;
+        Tagged, "1", Got::Integer, Want::Object;
+        Adjacent, "1", Got::Integer, Want::Object;
+        Tagged, r#"{"kind":[1]}"#, Got::Array, Want::Variant;
+        Flattened, r#"{"mode":1}"#, Got::Integer, Want::Variant;
+    }
+
+    let borrowed = Some(JsonCause::WrongType {
+        found: Some(Got::Integer),
+        expected: Some(Want::String),
+    });
+    assert_eq!(fault(json::from_str::<&str>("1")).1, borrowed);
+    assert_eq!(fault(json::legacy::from_str::<&str>("1")).1, borrowed);
+}
+
+#[test]
+fn both_parsers_name_a_repeated_field_and_a_value_with_no_variant() {
+    let text = r#"{"password":"a","password":"b"}"#;
+    for error in [
+        json::from_str::<Login>(text).unwrap_err(),
+        json::legacy::from_str::<Login>(text).unwrap_err(),
+    ] {
+        let Some(JsonCause::RepeatedField(name)) = error.cause() else {
+            panic!("expected a repeated field, got {:?}", error.cause());
+        };
+        assert_eq!(name.as_str(), "password");
+    }
+    let want = Some(JsonCause::NoMatchingVariant);
+    assert_eq!(causes::<EvenOrText>("[1]"), [want, want]);
 }
 
 #[test]
