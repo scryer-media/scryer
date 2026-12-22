@@ -11894,6 +11894,9 @@ async fn chosen_titles_are_offered_only_where_makemkv_reads_them() {
     let mut row = read.imports.optical_rows.lock().await[0].clone();
     row.worker_id = read.worker.clone();
     row.disc_type = Some(OpticalDiscType::BluRay);
+    // No library decides who may see it yet: its owner does.
+    row.library_id = None;
+    row.created_by = read.f.admin.id.clone();
     read.imports.optical_rows.lock().await[0] = row.clone();
     let said = |readers: Vec<Reader>, disc| {
         for worker in read.f.link.optical.lock().unwrap().iter_mut() {
