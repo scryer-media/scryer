@@ -138,6 +138,68 @@ pub fn from_delete_episode_files_preview(
     }
 }
 
+pub fn from_delete_media_files_preview(
+    preview: scryer_application::DeleteMediaFilesPreview,
+) -> DeleteMediaFilesPreviewPayload {
+    let count = |count: usize| i32::try_from(count).unwrap_or(i32::MAX);
+    DeleteMediaFilesPreviewPayload {
+        preview: from_delete_preview(preview.preview),
+        file_count: count(preview.items.len()),
+        failed_count: count(
+            preview
+                .items
+                .iter()
+                .filter(|item| item.exclusion.is_some())
+                .count(),
+        ),
+        items: preview
+            .items
+            .into_iter()
+            .map(|item| DeleteMediaFilePreviewResultPayload {
+                file_id: item.file_id.into(),
+                title_id: item.title_id.map(Into::into),
+                preview: item.preview.map(from_delete_preview),
+                exclusion_reason: item
+                    .exclusion
+                    .map(MediaFileDeletionExclusionValue::from_application),
+            })
+            .collect(),
+    }
+}
+
+pub fn from_delete_media_files_job_accepted(
+    accepted: scryer_application::DeleteMediaFilesJobAccepted,
+) -> DeleteMediaFilesPayload {
+    DeleteMediaFilesPayload {
+        job_run: crate::mappers::from_job_run(accepted.job_run),
+        accepted_file_ids: accepted
+            .accepted_file_ids
+            .into_iter()
+            .map(Into::into)
+            .collect(),
+        excluded_files: accepted
+            .excluded
+            .into_iter()
+            .map(|file| ExcludedMediaFilePayload {
+                file_id: file.file_id.into(),
+                reason: MediaFileDeletionExclusionValue::from_application(file.reason),
+            })
+            .collect(),
+    }
+}
+
+/// The application's form of a disposal choice; an omitted one is permanent.
+pub fn to_media_file_disposal(
+    disposal: Option<MediaFileDisposalValue>,
+) -> scryer_application::MediaFileDisposal {
+    match disposal {
+        Some(MediaFileDisposalValue::Recycle) => scryer_application::MediaFileDisposal::Recycle,
+        Some(MediaFileDisposalValue::Permanent) | None => {
+            scryer_application::MediaFileDisposal::Permanent
+        }
+    }
+}
+
 pub fn from_delete_episode_files_job_accepted(
     accepted: scryer_application::DeleteEpisodeFilesJobAccepted,
 ) -> DeleteEpisodeFilesPayload {

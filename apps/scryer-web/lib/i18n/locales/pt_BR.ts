@@ -9814,6 +9814,43 @@ const pt_BR: LocaleDictionary = {
   "status.episodeFilesDeleted": "{{count}} arquivos de episódio excluídos",
   "status.mediaFileDeleteQueued": "Exclusão do arquivo de mídia enfileirada",
   "status.mediaFileDeleted": "Arquivo de mídia excluído",
+  "libraryFiles.manage": "Gerenciar arquivos",
+  "libraryFiles.openTitle": "Abrir título",
+  "libraryFiles.allSeasons": "Todas as temporadas",
+  "libraryFiles.unassignedOnly": "Somente não atribuídos",
+  "libraryFiles.noMatches": "Nenhum arquivo corresponde a estes filtros.",
+  "libraryFiles.clearFilters": "Limpar filtros",
+  "libraryFiles.selectPage": "Selecionar todos os arquivos desta página",
+  "libraryFiles.deleteFiles": "Excluir arquivos",
+  "libraryFiles.deleteRecycleHint":
+    "Excluir move os arquivos para a lixeira, de onde eles podem ser restaurados. Os arquivos .nfo e de legendas deles permanecem no lugar.",
+  "libraryFiles.excludedCount": "Não excluídos: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Este arquivo é compartilhado com um filme vinculado de outro título.",
+  "libraryFiles.excluded.preview":
+    "Não foi possível verificar a exclusão deste arquivo.",
+  "libraryFiles.excluded.folderUnknown": "A pasta do título não é conhecida.",
+  "libraryFiles.excluded.outsideFolder":
+    "O arquivo ou uma de suas legendas está fora da pasta do título.",
+  "libraryFiles.excluded.outsideRoots":
+    "O arquivo ou a pasta do título não está dentro de uma raiz da biblioteca.",
+  "libraryFiles.excluded.rootUnavailable":
+    "A raiz da biblioteca que contém este arquivo está indisponível.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "A lixeira está desativada para a raiz da biblioteca deste arquivo.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Escolha um título antes de escolher uma temporada.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Um filtro tem valores demais selecionados.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Selecione pelo menos um arquivo.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Há arquivos demais selecionados para uma única exclusão.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Todos os arquivos selecionados devem ser do mesmo tipo de mídia.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Nenhum dos arquivos selecionados pode ser excluído.",
+  "status.mediaFilesDeleteQueued": "Exclusão de {{count}} arquivos enfileirada",
+  "status.mediaFilesDeleted": "{{count}} arquivos excluídos",
   "status.queuedLatest": "Último lançamento adicionado à fila para {{name}}",
   "status.nothingFound": "Nenhum resultado encontrado.",
   "status.searchingTvdb": 'Pesquisando metadados TVDB por "{{query}}".',

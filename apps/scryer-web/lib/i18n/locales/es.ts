@@ -9858,6 +9858,43 @@ const es: LocaleDictionary = {
   "status.episodeFilesDeleted": "Se eliminaron {{count}} archivos de episodios",
   "status.mediaFileDeleteQueued": "Eliminación del archivo multimedia en cola",
   "status.mediaFileDeleted": "Se eliminó el archivo multimedia",
+  "libraryFiles.manage": "Gestionar archivos",
+  "libraryFiles.openTitle": "Abrir título",
+  "libraryFiles.allSeasons": "Todas las temporadas",
+  "libraryFiles.unassignedOnly": "Solo sin asignar",
+  "libraryFiles.noMatches": "Ningún archivo coincide con estos filtros.",
+  "libraryFiles.clearFilters": "Borrar filtros",
+  "libraryFiles.selectPage": "Seleccionar todos los archivos de esta página",
+  "libraryFiles.deleteFiles": "Eliminar archivos",
+  "libraryFiles.deleteRecycleHint":
+    "Eliminar mueve los archivos a la papelera de reciclaje, desde donde se pueden restaurar. Sus archivos .nfo y de subtítulos se quedan en su lugar.",
+  "libraryFiles.excludedCount": "No se eliminan: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Este archivo se comparte con una película vinculada de otro título.",
+  "libraryFiles.excluded.preview":
+    "No se pudo comprobar la eliminación de este archivo.",
+  "libraryFiles.excluded.folderUnknown": "No se conoce la carpeta del título.",
+  "libraryFiles.excluded.outsideFolder":
+    "El archivo o uno de sus subtítulos está fuera de la carpeta del título.",
+  "libraryFiles.excluded.outsideRoots":
+    "El archivo o la carpeta de su título no está dentro de una raíz de biblioteca.",
+  "libraryFiles.excluded.rootUnavailable":
+    "La raíz de biblioteca que contiene este archivo no está disponible.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "La papelera de reciclaje está desactivada para la raíz de biblioteca de este archivo.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Elige un título antes de elegir una temporada.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Un filtro tiene demasiados valores seleccionados.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Selecciona al menos un archivo.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Hay demasiados archivos seleccionados para una sola eliminación.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Todos los archivos seleccionados deben ser del mismo tipo de contenido.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "No se puede eliminar ninguno de los archivos seleccionados.",
+  "status.mediaFilesDeleteQueued": "Eliminación de {{count}} archivos en cola",
+  "status.mediaFilesDeleted": "Se eliminaron {{count}} archivos",
   "status.queuedLatest": "Último lanzamiento puesto en cola para {{name}}",
   "status.nothingFound": "No se encontraron resultados.",
   "status.searchingTvdb": 'Buscando metadatos de TVDB para "{{query}}".',

@@ -741,14 +741,7 @@ impl LibraryMutations {
             // A confirmed delete from disk checks the recycle bin state the
             // preview recorded; an omitted disposal is permanent.
             Some(confirmation) if delete_from_disk => {
-                let disposal = match input.disposal {
-                    Some(MediaFileDisposalValue::Recycle) => {
-                        scryer_application::MediaFileDisposal::Recycle
-                    }
-                    Some(MediaFileDisposalValue::Permanent) | None => {
-                        scryer_application::MediaFileDisposal::Permanent
-                    }
-                };
+                let disposal = crate::mappers::to_media_file_disposal(input.disposal);
                 app.start_dispose_media_file_job(&actor, &file_id, confirmation, linked, disposal)
                     .await
             }
@@ -839,6 +832,49 @@ impl LibraryMutations {
             .await
             .map_err(to_gql_error)?;
         Ok(from_delete_episode_files_job_accepted(accepted))
+    }
+
+    /// Accept a background job deleting an explicit choice of media files,
+    /// which may belong to several titles of one facet.
+    ///
+    /// The aggregate preview from `deleteMediaFilesPreview` must still match
+    /// when files are removed from disk; send it the same file IDs. A file the
+    /// preview excludes is left alone and returned with its reason. Per-file
+    /// results land on the returned job run: a file that fails is recorded
+    /// there while the rest still run.
+    async fn delete_media_files(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(
+            desc = "Media-file identities, disk-deletion choice, disposal, and the aggregate preview fingerprint with optional typed confirmation."
+        )]
+        input: DeleteMediaFilesInput,
+    ) -> GqlResult<DeleteMediaFilesPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let file_ids = input
+            .file_ids
+            .into_iter()
+            .map(String::from)
+            .collect::<Vec<_>>();
+        let accepted = app
+            .start_delete_media_files_job(
+                &actor,
+                &file_ids,
+                input.delete_from_disk.unwrap_or(false),
+                input
+                    .preview_fingerprint
+                    .map(|preview_fingerprint| DeleteExecutionConfirmation {
+                        preview_fingerprint,
+                        typed_confirmation: input.typed_confirmation,
+                    }),
+                crate::mappers::to_media_file_disposal(input.disposal),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(crate::mappers::from_delete_media_files_job_accepted(
+            accepted,
+        ))
     }
 
     /// Start a background job renaming the files of the given titles.

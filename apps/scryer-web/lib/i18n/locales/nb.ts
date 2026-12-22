@@ -9807,6 +9807,43 @@ const nb: LocaleDictionary = {
   "status.episodeFilesDeleted.one": "{{count}} episodefil slettet",
   "status.mediaFileDeleteQueued": "Sletting av mediefilen lagt i kø",
   "status.mediaFileDeleted": "Mediefilen er slettet",
+  "libraryFiles.manage": "Administrer filer",
+  "libraryFiles.openTitle": "Åpne tittel",
+  "libraryFiles.allSeasons": "Alle sesonger",
+  "libraryFiles.unassignedOnly": "Bare ikke tildelte",
+  "libraryFiles.noMatches": "Ingen filer samsvarer med disse filtrene.",
+  "libraryFiles.clearFilters": "Fjern filtre",
+  "libraryFiles.selectPage": "Velg alle filene på denne siden",
+  "libraryFiles.deleteFiles": "Slett filer",
+  "libraryFiles.deleteRecycleHint":
+    "Slett flytter filene til papirkurven, der de kan gjenopprettes. .nfo- og undertekstfilene deres blir liggende der de er.",
+  "libraryFiles.excludedCount": "Slettes ikke: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Denne filen deles med en koblet film i en annen tittel.",
+  "libraryFiles.excluded.preview":
+    "Slettingen av denne filen kunne ikke kontrolleres.",
+  "libraryFiles.excluded.folderUnknown": "Mappen til tittelen er ikke kjent.",
+  "libraryFiles.excluded.outsideFolder":
+    "Filen eller en av undertekstene er utenfor tittelmappen.",
+  "libraryFiles.excluded.outsideRoots":
+    "Filen eller tittelmappen ligger ikke inne i en bibliotekrot.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Bibliotekroten som inneholder filen, er utilgjengelig.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Papirkurven er slått av for bibliotekroten til denne filen.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Velg en tittel før du velger en sesong.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Et filter har for mange valgte verdier.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Velg minst én fil.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "For mange filer er valgt for én sletting.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Alle de valgte filene må være av samme medietype.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Ingen av de valgte filene kan slettes.",
+  "status.mediaFilesDeleteQueued": "Sletting av {{count}} filer lagt i kø",
+  "status.mediaFilesDeleted": "{{count}} filer slettet",
   "status.queuedLatest": "Siste utgivelse for {{name}} lagt i kø",
   "status.nothingFound": "Fant ingen resultater.",
   "status.searchingTvdb": "Søker i TVDB-metadata etter «{{query}}».",

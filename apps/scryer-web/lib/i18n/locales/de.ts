@@ -9811,6 +9811,44 @@ const de: LocaleDictionary = {
   "status.episodeFilesDeleted": "{{count}} Folgendateien gelöscht",
   "status.mediaFileDeleteQueued": "Löschen der Mediendatei eingereiht",
   "status.mediaFileDeleted": "Mediendatei gelöscht",
+  "libraryFiles.manage": "Dateien verwalten",
+  "libraryFiles.openTitle": "Titel öffnen",
+  "libraryFiles.allSeasons": "Alle Staffeln",
+  "libraryFiles.unassignedOnly": "Nur nicht zugeordnete",
+  "libraryFiles.noMatches": "Keine Dateien entsprechen diesen Filtern.",
+  "libraryFiles.clearFilters": "Filter löschen",
+  "libraryFiles.selectPage": "Alle Dateien auf dieser Seite auswählen",
+  "libraryFiles.deleteFiles": "Dateien löschen",
+  "libraryFiles.deleteRecycleHint":
+    "Löschen verschiebt die Dateien in den Papierkorb, aus dem sie wiederhergestellt werden können. Ihre .nfo- und Untertiteldateien bleiben erhalten.",
+  "libraryFiles.excludedCount": "Nicht gelöscht: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Diese Datei wird mit einem verknüpften Film eines anderen Titels geteilt.",
+  "libraryFiles.excluded.preview":
+    "Das Löschen dieser Datei konnte nicht geprüft werden.",
+  "libraryFiles.excluded.folderUnknown":
+    "Der Ordner des Titels ist nicht bekannt.",
+  "libraryFiles.excluded.outsideFolder":
+    "Die Datei oder einer ihrer Untertitel liegt außerhalb des Titelordners.",
+  "libraryFiles.excluded.outsideRoots":
+    "Die Datei oder ihr Titelordner liegt nicht innerhalb eines Bibliotheksordners.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Der Bibliotheksordner mit dieser Datei ist nicht erreichbar.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Der Papierkorb ist für den Bibliotheksordner dieser Datei ausgeschaltet.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Vor der Staffel muss ein Titel ausgewählt werden.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "In einem Filter sind zu viele Werte ausgewählt.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Mindestens eine Datei auswählen.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Für einen Löschvorgang sind zu viele Dateien ausgewählt.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Alle ausgewählten Dateien müssen denselben Medientyp haben.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Keine der ausgewählten Dateien kann gelöscht werden.",
+  "status.mediaFilesDeleteQueued": "Löschen von {{count}} Dateien eingereiht",
+  "status.mediaFilesDeleted": "{{count}} Dateien gelöscht",
   "status.queuedLatest": "Neuestes Release für {{name}} abgerufen",
   "status.nothingFound": "Keine Ergebnisse gefunden.",
   "status.searchingTvdb": 'Suche TVDB-Metadaten für "{{query}}".',

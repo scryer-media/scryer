@@ -9901,6 +9901,44 @@ const fr: LocaleDictionary = {
   "status.mediaFileDeleteQueued":
     "Suppression du fichier multimédia mise en file d'attente",
   "status.mediaFileDeleted": "Fichier multimédia supprimé",
+  "libraryFiles.manage": "Gérer les fichiers",
+  "libraryFiles.openTitle": "Ouvrir le titre",
+  "libraryFiles.allSeasons": "Toutes les saisons",
+  "libraryFiles.unassignedOnly": "Non attribués uniquement",
+  "libraryFiles.noMatches": "Aucun fichier ne correspond à ces filtres.",
+  "libraryFiles.clearFilters": "Effacer les filtres",
+  "libraryFiles.selectPage": "Sélectionner tous les fichiers de cette page",
+  "libraryFiles.deleteFiles": "Supprimer les fichiers",
+  "libraryFiles.deleteRecycleHint":
+    "Supprimer déplace les fichiers dans la corbeille, d'où ils peuvent être restaurés. Leurs fichiers .nfo et de sous-titres restent en place.",
+  "libraryFiles.excludedCount": "Non supprimés : {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Ce fichier est partagé avec un film lié d'un autre titre.",
+  "libraryFiles.excluded.preview":
+    "La suppression de ce fichier n'a pas pu être vérifiée.",
+  "libraryFiles.excluded.folderUnknown": "Le dossier du titre est inconnu.",
+  "libraryFiles.excluded.outsideFolder":
+    "Le fichier ou l'un de ses sous-titres se trouve en dehors du dossier du titre.",
+  "libraryFiles.excluded.outsideRoots":
+    "Le fichier ou le dossier de son titre ne se trouve pas dans une racine de bibliothèque.",
+  "libraryFiles.excluded.rootUnavailable":
+    "La racine de bibliothèque qui contient ce fichier est indisponible.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "La corbeille est désactivée pour la racine de bibliothèque de ce fichier.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Choisissez un titre avant de choisir une saison.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Un filtre contient trop de valeurs sélectionnées.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Sélectionnez au moins un fichier.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Trop de fichiers sont sélectionnés pour une seule suppression.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Les fichiers sélectionnés doivent tous être du même type de média.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Aucun des fichiers sélectionnés ne peut être supprimé.",
+  "status.mediaFilesDeleteQueued":
+    "Suppression de {{count}} fichiers mise en file d'attente",
+  "status.mediaFilesDeleted": "{{count}} fichiers supprimés",
   "status.queuedLatest": "Dernière version récupérée pour {{name}}",
   "status.nothingFound": "Aucun résultat trouvé.",
   "status.searchingTvdb": "Recherche de métadonnées TVDB pour « {{query}} ».",

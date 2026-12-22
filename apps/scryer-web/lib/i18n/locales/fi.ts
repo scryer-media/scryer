@@ -9771,6 +9771,44 @@ const fi: LocaleDictionary = {
   "status.episodeFilesDeleted": "Jaksotiedostoja poistettu: {{count}}",
   "status.mediaFileDeleteQueued": "Mediatiedoston poisto lisätty jonoon",
   "status.mediaFileDeleted": "Mediatiedosto poistettu",
+  "libraryFiles.manage": "Hallitse tiedostoja",
+  "libraryFiles.openTitle": "Avaa nimike",
+  "libraryFiles.allSeasons": "Kaikki kaudet",
+  "libraryFiles.unassignedOnly": "Vain kohdistamattomat",
+  "libraryFiles.noMatches": "Mikään tiedosto ei vastaa näitä suodattimia.",
+  "libraryFiles.clearFilters": "Tyhjennä suodattimet",
+  "libraryFiles.selectPage": "Valitse kaikki tämän sivun tiedostot",
+  "libraryFiles.deleteFiles": "Poista tiedostot",
+  "libraryFiles.deleteRecycleHint":
+    "Poisto siirtää tiedostot roskakoriin, josta ne voi palauttaa. Niiden .nfo- ja tekstitystiedostot jäävät paikoilleen.",
+  "libraryFiles.excludedCount": "Ei poisteta: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Tämä tiedosto on jaettu toisen nimikkeen linkitetyn elokuvan kanssa.",
+  "libraryFiles.excluded.preview":
+    "Tämän tiedoston poistoa ei voitu tarkistaa.",
+  "libraryFiles.excluded.folderUnknown": "Nimikkeen kansio ei ole tiedossa.",
+  "libraryFiles.excluded.outsideFolder":
+    "Tiedosto tai jokin sen tekstityksistä on nimikkeen kansion ulkopuolella.",
+  "libraryFiles.excluded.outsideRoots":
+    "Tiedosto tai sen nimikkeen kansio ei ole kirjaston juuren sisällä.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Tämän tiedoston sisältävä kirjaston juuri ei ole käytettävissä.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Roskakori ei ole käytössä tämän tiedoston kirjaston juuressa.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Valitse nimike ennen kauden valitsemista.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Suodattimessa on valittuna liian monta arvoa.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Valitse vähintään yksi tiedosto.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Yhteen poistoon on valittu liian monta tiedostoa.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Kaikkien valittujen tiedostojen on oltava samaa mediatyyppiä.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Mitään valituista tiedostoista ei voi poistaa.",
+  "status.mediaFilesDeleteQueued":
+    "Tiedostojen poisto lisätty jonoon ({{count}} kpl)",
+  "status.mediaFilesDeleted": "Tiedostoja poistettu: {{count}}",
   "status.queuedLatest": "Uusin julkaisu lisätty jonoon: {{name}}",
   "status.nothingFound": "Tuloksia ei löytynyt.",
   "status.searchingTvdb": "Haetaan TVDB-metatietoja haulle ”{{query}}”.",

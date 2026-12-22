@@ -9498,6 +9498,43 @@ const ko: LocaleDictionary = {
   "status.episodeFilesDeleted": "에피소드 파일 {{count}}개를 삭제했습니다",
   "status.mediaFileDeleteQueued": "미디어 파일 삭제를 대기열에 넣었습니다",
   "status.mediaFileDeleted": "미디어 파일을 삭제했습니다",
+  "libraryFiles.manage": "파일 관리",
+  "libraryFiles.openTitle": "타이틀 열기",
+  "libraryFiles.allSeasons": "모든 시즌",
+  "libraryFiles.unassignedOnly": "할당 안 된 파일만",
+  "libraryFiles.noMatches": "이 필터와 일치하는 파일이 없습니다.",
+  "libraryFiles.clearFilters": "필터 지우기",
+  "libraryFiles.selectPage": "이 페이지의 모든 파일 선택",
+  "libraryFiles.deleteFiles": "파일 삭제",
+  "libraryFiles.deleteRecycleHint":
+    "삭제하면 파일이 휴지통으로 이동하며 휴지통에서 복원할 수 있습니다. 해당 .nfo 및 자막 파일은 그대로 남습니다.",
+  "libraryFiles.excludedCount": "삭제되지 않음: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "이 파일은 다른 타이틀의 연결된 영화와 공유됩니다.",
+  "libraryFiles.excluded.preview": "이 파일의 삭제를 확인할 수 없습니다.",
+  "libraryFiles.excluded.folderUnknown": "타이틀의 폴더를 알 수 없습니다.",
+  "libraryFiles.excluded.outsideFolder":
+    "파일 또는 해당 자막이 타이틀 폴더 밖에 있습니다.",
+  "libraryFiles.excluded.outsideRoots":
+    "파일 또는 해당 타이틀 폴더가 라이브러리 루트 안에 있지 않습니다.",
+  "libraryFiles.excluded.rootUnavailable":
+    "이 파일이 있는 라이브러리 루트에 접근할 수 없습니다.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "이 파일의 라이브러리 루트에서 휴지통이 꺼져 있습니다.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "시즌을 선택하기 전에 타이틀을 선택하세요.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "필터에 선택된 값이 너무 많습니다.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "파일을 하나 이상 선택하세요.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "한 번에 삭제하기에는 선택한 파일이 너무 많습니다.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "선택한 파일은 모두 같은 미디어 유형이어야 합니다.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "선택한 파일 중 삭제할 수 있는 파일이 없습니다.",
+  "status.mediaFilesDeleteQueued":
+    "파일 {{count}}개의 삭제를 대기열에 넣었습니다",
+  "status.mediaFilesDeleted": "파일 {{count}}개를 삭제했습니다",
   "status.queuedLatest": "{{name}}의 최신 릴리스를 대기열에 추가했습니다",
   "status.nothingFound": "결과를 찾을 수 없습니다.",
   "status.searchingTvdb":

@@ -9829,6 +9829,42 @@ const hu: LocaleDictionary = {
   "status.episodeFilesDeleted": "{{count}} epizódfájl törölve",
   "status.mediaFileDeleteQueued": "A médiafájl törlése sorba állítva",
   "status.mediaFileDeleted": "A médiafájl törölve",
+  "libraryFiles.manage": "Fájlok kezelése",
+  "libraryFiles.openTitle": "Cím megnyitása",
+  "libraryFiles.allSeasons": "Minden évad",
+  "libraryFiles.unassignedOnly": "Csak a hozzárendeletlenek",
+  "libraryFiles.noMatches": "Egyetlen fájl sem felel meg ezeknek a szűrőknek.",
+  "libraryFiles.clearFilters": "Szűrők törlése",
+  "libraryFiles.selectPage": "Az oldal összes fájljának kijelölése",
+  "libraryFiles.deleteFiles": "Fájlok törlése",
+  "libraryFiles.deleteRecycleHint":
+    "A törlés a lomtárba helyezi a fájlokat, ahonnan visszaállíthatók. A hozzájuk tartozó .nfo- és feliratfájlok a helyükön maradnak.",
+  "libraryFiles.excludedCount": "Nem törlődik: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Ez a fájl egy másik cím kapcsolt filmjével közös.",
+  "libraryFiles.excluded.preview": "A fájl törlését nem sikerült ellenőrizni.",
+  "libraryFiles.excluded.folderUnknown": "A cím mappája nem ismert.",
+  "libraryFiles.excluded.outsideFolder":
+    "A fájl vagy valamelyik felirata a címmappán kívül van.",
+  "libraryFiles.excluded.outsideRoots":
+    "A fájl vagy a címmappája nincs könyvtárgyökéren belül.",
+  "libraryFiles.excluded.rootUnavailable":
+    "A fájlt tartalmazó könyvtárgyökér nem érhető el.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "A lomtár ki van kapcsolva a fájl könyvtárgyökerénél.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Évad választása előtt válasszon címet.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Egy szűrőben túl sok érték van kiválasztva.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Jelöljön ki legalább egy fájlt.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Túl sok fájl van kijelölve egyetlen törléshez.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "A kijelölt fájloknak azonos médiatípusúaknak kell lenniük.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "A kijelölt fájlok egyike sem törölhető.",
+  "status.mediaFilesDeleteQueued": "{{count}} fájl törlése sorba állítva",
+  "status.mediaFilesDeleted": "{{count}} fájl törölve",
   "status.queuedLatest": "A legújabb kiadás sorba állítva: {{name}}",
   "status.nothingFound": "Nincs találat.",
   "status.searchingTvdb": "TVDB-metaadatok keresése: „{{query}}”.",

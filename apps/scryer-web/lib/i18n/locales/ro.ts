@@ -9984,6 +9984,44 @@ const ro: LocaleDictionary = {
   "status.mediaFileDeleteQueued":
     "Ștergerea fișierului media a fost pusă în coadă",
   "status.mediaFileDeleted": "Fișierul media a fost șters",
+  "libraryFiles.manage": "Gestionează fișierele",
+  "libraryFiles.openTitle": "Deschide titlul",
+  "libraryFiles.allSeasons": "Toate sezoanele",
+  "libraryFiles.unassignedOnly": "Doar neatribuite",
+  "libraryFiles.noMatches": "Niciun fișier nu corespunde acestor filtre.",
+  "libraryFiles.clearFilters": "Șterge filtrele",
+  "libraryFiles.selectPage": "Selectează toate fișierele de pe această pagină",
+  "libraryFiles.deleteFiles": "Șterge fișierele",
+  "libraryFiles.deleteRecycleHint":
+    "Ștergerea mută fișierele în coșul de reciclare, de unde pot fi restaurate. Fișierele lor .nfo și de subtitrare rămân pe loc.",
+  "libraryFiles.excludedCount": "Nu se șterg: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Acest fișier este folosit în comun cu un film asociat al altui titlu.",
+  "libraryFiles.excluded.preview":
+    "Ștergerea acestui fișier nu a putut fi verificată.",
+  "libraryFiles.excluded.folderUnknown": "Folderul titlului nu este cunoscut.",
+  "libraryFiles.excluded.outsideFolder":
+    "Fișierul sau una dintre subtitrările sale se află în afara folderului titlului.",
+  "libraryFiles.excluded.outsideRoots":
+    "Fișierul sau folderul titlului său nu se află în interiorul unei rădăcini de bibliotecă.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Rădăcina bibliotecii care conține acest fișier nu este disponibilă.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Coșul de reciclare este dezactivat pentru rădăcina bibliotecii acestui fișier.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Alegeți un titlu înainte de a alege un sezon.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Un filtru are prea multe valori selectate.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Selectați cel puțin un fișier.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Sunt selectate prea multe fișiere pentru o singură ștergere.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Toate fișierele selectate trebuie să fie de același tip media.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Niciunul dintre fișierele selectate nu poate fi șters.",
+  "status.mediaFilesDeleteQueued":
+    "Ștergere pusă în coadă pentru fișiere: {{count}}",
+  "status.mediaFilesDeleted": "Fișiere șterse: {{count}}",
   "status.queuedLatest":
     "Cea mai recentă lansare pentru {{name}} a fost pusă în coadă",
   "status.nothingFound": "Nu au fost găsite rezultate.",

@@ -3899,6 +3899,44 @@ impl MediaFileRepository for MediaFileStore {
         Ok(owners)
     }
 
+    async fn library_media_files_page(
+        &self,
+        request: &scryer_application::LibraryMediaFilePageRequest,
+    ) -> AppResult<scryer_application::LibraryMediaFilePage> {
+        super::library_media_file_page::page(&self.datastore, request).await
+    }
+
+    async fn library_media_file_filter_options(
+        &self,
+        scope: &scryer_application::LibraryMediaFileScope,
+        limit: usize,
+    ) -> AppResult<scryer_application::LibraryMediaFileFilterOptions> {
+        super::library_media_file_page::filter_options(&self.datastore, scope, limit).await
+    }
+
+    async fn list_media_file_episode_ids(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        if file_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (file_ids, per_statement) = self.title_id_statements(file_ids);
+        let mut links = Vec::with_capacity(file_ids.len());
+        for chunk in file_ids.chunks(per_statement) {
+            let sql = format!(
+                "SELECT fem.file_id, fem.episode_id FROM file_episode_map fem
+                  WHERE fem.file_id IN ({})",
+                placeholders(chunk.len())
+            );
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                links.push((row.text("file_id")?, row.text("episode_id")?));
+            }
+        }
+        Ok(links)
+    }
+
     async fn list_media_file_paths(&self, file_ids: &[String]) -> AppResult<Vec<(String, String)>> {
         if file_ids.is_empty() {
             return Ok(Vec::new());
@@ -4829,6 +4867,7 @@ fn media_analysis_update(
         )?)?)),
     ];
     let labels = analysis.derived_labels();
+    let audio_languages = scryer_application::stored_audio_languages(&analysis.audio_languages);
     let (arr_release_evidence, arr_video_codec) = match dialect {
         SqlDialect::Sqlite => (
             "json_remove(arr_file_evidence, '$.media', '$.atmos')",
@@ -4870,6 +4909,7 @@ fn media_analysis_update(
                 analysis_attempt_json = NULL,
                 analysis_attempt_source = NULL,
                 has_multiaudio = {{}},
+                audio_languages = {{}},
                 scan_status = 'scanned'
              WHERE id = {{}}"
         ),
@@ -4897,6 +4937,7 @@ fn media_analysis_update(
             SqlArg::I64(i64::from(analysis.details.revision)),
             SqlArg::Text(chrono::Utc::now().to_rfc3339()),
             SqlArg::Bool(analysis.has_multiaudio),
+            SqlArg::Text(audio_languages),
             SqlArg::Text(file_id.to_string()),
         ],
     })
@@ -5803,7 +5844,7 @@ fn string_array_from_json_column(row: &SqlRow, column: &str, context: &str) -> V
     }
 }
 
-fn parse_stored_video_codec(
+pub(super) fn parse_stored_video_codec(
     raw: Option<String>,
 ) -> AppResult<Option<scryer_application::VideoCodec>> {
     raw.map(|value| {

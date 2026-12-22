@@ -9633,6 +9633,43 @@ const tr: LocaleDictionary = {
   "status.episodeFilesDeleted": "{{count}} bölüm dosyası silindi",
   "status.mediaFileDeleteQueued": "Medya dosyasının silinmesi kuyruğa alındı",
   "status.mediaFileDeleted": "Medya dosyası silindi",
+  "libraryFiles.manage": "Dosyaları yönet",
+  "libraryFiles.openTitle": "Yapımı aç",
+  "libraryFiles.allSeasons": "Tüm sezonlar",
+  "libraryFiles.unassignedOnly": "Yalnızca atanmamış",
+  "libraryFiles.noMatches": "Bu filtrelerle eşleşen dosya yok.",
+  "libraryFiles.clearFilters": "Filtreleri temizle",
+  "libraryFiles.selectPage": "Bu sayfadaki tüm dosyaları seç",
+  "libraryFiles.deleteFiles": "Dosyaları sil",
+  "libraryFiles.deleteRecycleHint":
+    "Silme, dosyaları geri yüklenebilecekleri geri dönüşüm kutusuna taşır. .nfo ve altyazı dosyaları yerinde kalır.",
+  "libraryFiles.excludedCount": "Silinmeyecek: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Bu dosya başka bir yapımın bağlı filmiyle paylaşılıyor.",
+  "libraryFiles.excluded.preview": "Bu dosyanın silinmesi denetlenemedi.",
+  "libraryFiles.excluded.folderUnknown": "Yapımın klasörü bilinmiyor.",
+  "libraryFiles.excluded.outsideFolder":
+    "Dosya veya altyazılarından biri yapım klasörünün dışında.",
+  "libraryFiles.excluded.outsideRoots":
+    "Dosya veya yapım klasörü bir kitaplık kökünün içinde değil.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Bu dosyayı içeren kitaplık kökü kullanılamıyor.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Bu dosyanın kitaplık kökü için geri dönüşüm kutusu kapalı.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Sezon seçmeden önce bir yapım seçin.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Bir filtrede çok fazla değer seçili.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "En az bir dosya seçin.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Tek bir silme işlemi için çok fazla dosya seçili.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Seçilen dosyaların tümü aynı medya türünde olmalıdır.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Seçilen dosyaların hiçbiri silinemez.",
+  "status.mediaFilesDeleteQueued":
+    "{{count}} dosyanın silinmesi kuyruğa alındı",
+  "status.mediaFilesDeleted": "{{count}} dosya silindi",
   "status.queuedLatest": "En son sürüm kuyruğa alındı: {{name}}",
   "status.nothingFound": "Sonuç bulunamadı.",
   "status.searchingTvdb": "“{{query}}” için TVDB üst verisi aranıyor.",

@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
+  HardDrive,
   History,
   Search,
   Zap,
@@ -71,6 +72,7 @@ import type {
 } from "@/components/containers/series-overview-container";
 import type { ExternalSubtitleRecord } from "@/lib/types/subtitles";
 import type { DownloadQueueItem } from "@/lib/types/download-queue";
+import { seasonNumberOfCollection } from "@/lib/utils/library-files-url";
 import { sameDownloadQueueItem } from "@/lib/utils/download-queue";
 import { seasonHasSelectableEpisodes } from "@/lib/utils/season-selection";
 import {
@@ -144,6 +146,8 @@ type SeasonSectionProps = {
   onRunEpisodeSearch?: (episode: CollectionEpisode) => void;
   onOpenEpisodeHistory?: (episode: CollectionEpisode) => void;
   onOpenSeasonHistory?: (collection: TitleCollection) => void;
+  /** Opens the Files page narrowed to one season of the title. */
+  onManageSeasonFiles?: (seasonNumber: number) => void;
   onQueueFromEpisodeSearch?: (
     episode: CollectionEpisode,
     release: Release,
@@ -300,6 +304,7 @@ function SeasonSectionImpl({
   onRunEpisodeSearch,
   onOpenEpisodeHistory,
   onOpenSeasonHistory,
+  onManageSeasonFiles,
   onQueueFromEpisodeSearch,
   onQueueAdditionalFromEpisodeSearch,
   autoSearchLoadingByEpisode,
@@ -523,6 +528,7 @@ function SeasonSectionImpl({
   const scoreRefresh = useScoreRefresh();
   const scoreSelection = { seasonIds: [collection.id] };
   const seasonName = seasonHeading(collection, t);
+  const seasonNumber = seasonNumberOfCollection(collection.collectionIndex);
   const seasonMenuContents = (): Pick<
     ItemMenuRequest,
     "heading" | "entries"
@@ -550,6 +556,17 @@ function SeasonSectionImpl({
                 label: t("history.title"),
                 icon: History,
                 onSelect: () => onOpenSeasonHistory(collection),
+              } as const,
+            ]
+          : []),
+        ...(onManageSeasonFiles && seasonNumber !== null
+          ? [
+              {
+                kind: "action",
+                id: "manage-files",
+                label: t("libraryFiles.manage"),
+                icon: HardDrive,
+                onSelect: () => onManageSeasonFiles(seasonNumber),
               } as const,
             ]
           : []),
