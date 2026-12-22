@@ -80,7 +80,7 @@ type DiscoveryContainerProps = {
   canRequestMedia: boolean;
 };
 
-const DISCOVERY_HOME_LIMIT_PER_SECTION = 18;
+const DISCOVERY_HOME_LIMIT_PER_SECTION = 24;
 
 const DISCOVERY_HOME_INPUT: DiscoveryHomeInput = {
   includePublic: true,
