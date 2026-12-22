@@ -16045,7 +16045,7 @@ const pl: LocaleDictionary = {
   "transcoding.settings.saved": "Zapisano ustawienia transkodowania.",
   "transcoding.settings.schedule": "Harmonogram",
   "transcoding.settings.scheduleHelp":
-    "Transkodowanie działa tylko w tych oknach, według czasu lokalnego tej instancji.",
+    "Transkodowanie działa tylko w tych oknach, według czasu lokalnego tej instancji. Proces roboczy może mieć własny harmonogram.",
   "transcoding.settings.windowEnd": "Koniec",
   "transcoding.settings.windowHelp":
     "Okno, którego koniec nie jest po początku, trwa przez północ; ten sam początek i koniec oznacza pełne 24 godziny od początku.",
@@ -16501,6 +16501,8 @@ const pl: LocaleDictionary = {
     "Okno {{window}} ma nieprawidłową godzinę początku lub końca.",
   "transcoding.refusal.windowWithoutDays":
     "Okno {{window}} nie ma wybranych dni.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Tutaj można ustawić tylko własne okna procesu roboczego.",
   "transcoding.refusal.workerAlreadyRevoked":
     "Ten proces roboczy jest już unieważniony.",
   "transcoding.refusal.workerLimitReached":
@@ -16824,6 +16826,18 @@ const pl: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Ścieżka w Scryerze",
   "transcoding.mappings.hostPath": "Ścieżka na tym komputerze",
   "transcoding.mappings.path": "Ścieżka",
+  "transcoding.workerSchedule.title": "Harmonogram dla {{name}}",
+  "transcoding.workerSchedule.help":
+    "Kiedy ten proces roboczy może wykonywać kodowanie. Wstrzymanie transkodowania nadal zatrzymuje wszystkie procesy robocze, a odczyt płyt działa o dowolnej porze.",
+  "transcoding.workerSchedule.followInstance":
+    "Zgodnie z harmonogramem instancji",
+  "transcoding.workerSchedule.ownWindows": "Własne okna",
+  "transcoding.workerSchedule.always": "Zawsze dozwolone",
+  "transcoding.workerSchedule.noWindows":
+    "Nie ma jeszcze okien: dodaj co najmniej jedno.",
+  "transcoding.workerSchedule.outside": "Teraz poza swoim harmonogramem",
+  "transcoding.workerSchedule.outsideUntil":
+    "Poza swoim harmonogramem do {{time}}",
   "transcoding.threads.open": "Wątki CPU",
   "transcoding.threads.openCount": "Wątki CPU: {{count}}",
   "transcoding.threads.title": "Wątki CPU dla {{name}}",
@@ -17356,6 +17370,8 @@ const pl: LocaleDictionary = {
     "Trwa przesyłanie innego pliku kluczy. Spróbuj ponownie, gdy się zakończy.",
   "optical.refusal.menuPictureNotFound": "Menu płyty nie ma takiego obrazu.",
   "optical.refusal.previewNotFound": "Import nie ma takiego podglądu.",
+  "optical.refusal.previewCannotBeRemade":
+    "Tego podglądu nie można utworzyć ponownie: kopia płyty nie jest już przechowywana.",
   "optical.refusal.previewTimedOut": "Podgląd nie został utworzony na czas.",
   "optical.refusal.previewTicketInvalid":
     "Tego klipu nie można już otworzyć. Otwórz go ponownie.",
@@ -17409,6 +17425,8 @@ const pl: LocaleDictionary = {
   "optical.preview.show": "Podgląd",
   "optical.preview.hide": "Ukryj podgląd",
   "optical.preview.notReadYet": "Podglądy będą dostępne po odczytaniu płyty.",
+  "optical.preview.titleNotCopiedYet":
+    "Podgląd będzie dostępny po skopiowaniu tego tytułu z płyty.",
   "optical.preview.readFailed":
     "Nie udało się odczytać płyty, więc nie ma kopii, z której można utworzyć podglądy.",
   "optical.preview.selectedTitlesOnly":

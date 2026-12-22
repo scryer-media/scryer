@@ -1,6 +1,8 @@
 import { Disc3, Film, Tv } from "lucide-react";
 import { ManualDiscFolderSelectionControl } from "@/components/dialogs/manual-disc-selection";
 import { useTranslate } from "@/lib/context/translate-context";
+import { cn } from "@/lib/utils";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 import type {
   ManualDiscFolder,
   ManualDiscSelection,
@@ -8,12 +10,23 @@ import type {
 import {
   type OpticalImportPresentation,
   type OpticalReadProgress,
+  type OpticalStatusTone,
   opticalAttentionMessage,
 } from "@/lib/utils/optical-import-status";
 import {
   OpticalReadProgressBar,
   OpticalStatusChip,
 } from "@/components/views/optical/optical-import-row";
+
+/** The banner's surface, which follows where the import stands. */
+const BANNER_TONE_CLASS: Record<OpticalStatusTone, string> = {
+  info: "border-[var(--scry-info-border)] bg-[var(--scry-info-bg)]",
+  warning: "border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)]",
+  success: "border-[var(--scry-success-border)] bg-[var(--scry-success-bg)]",
+  danger: "border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)]",
+  accent: "border-[var(--scry-line2)] bg-[var(--scry-card2)]",
+  neutral: "border-[var(--scry-line2)] bg-[var(--scry-card2)]",
+};
 
 /** The library title a disc is read for, at the head of the import. */
 export function OpticalTargetSummary({
@@ -37,16 +50,16 @@ export function OpticalTargetSummary({
   return (
     <section
       id={id}
-      className="flex items-center gap-3 rounded-md border border-[var(--scry-border2)] bg-[var(--scry-inset)] p-3"
+      className={cn(PANEL_INSET_CLASS, "flex items-center gap-3 p-3")}
     >
       {posterUrl ? (
         <img
           src={posterUrl}
           alt=""
-          className="h-16 w-11 shrink-0 rounded-sm object-cover"
+          className="h-14 w-[2.375rem] shrink-0 rounded-sm object-cover"
         />
       ) : (
-        <div className="flex h-16 w-11 shrink-0 items-center justify-center rounded-sm bg-muted text-muted-foreground">
+        <div className="flex h-14 w-[2.375rem] shrink-0 items-center justify-center rounded-sm bg-muted text-muted-foreground">
           <Placeholder className="h-5 w-5" aria-hidden="true" />
         </div>
       )}
@@ -102,13 +115,13 @@ export function OpticalReadBanner({
     <section
       id={id}
       aria-live="polite"
-      className="space-y-2 rounded-md border border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] p-3 text-sm"
+      className={cn(
+        "flex flex-col justify-center gap-2 rounded-[12px] border p-3 text-sm",
+        BANNER_TONE_CLASS[presentation.tone],
+      )}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Disc3
-          className="h-4 w-4 text-[var(--scry-info-text)]"
-          aria-hidden="true"
-        />
+        <Disc3 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
         <OpticalStatusChip presentation={presentation} />
       </div>
       {ended ? null : (

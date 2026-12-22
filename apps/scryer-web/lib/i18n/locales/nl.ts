@@ -15979,7 +15979,7 @@ const nl: LocaleDictionary = {
   "transcoding.settings.saved": "Transcodeerinstellingen opgeslagen.",
   "transcoding.settings.schedule": "Schema",
   "transcoding.settings.scheduleHelp":
-    "Transcoderen draait alleen binnen deze tijdvakken, in de lokale tijd van deze instantie.",
+    "Transcoderen draait alleen binnen deze tijdvakken, in de lokale tijd van deze instantie. Een worker kan een eigen schema krijgen.",
   "transcoding.settings.windowEnd": "Einde",
   "transcoding.settings.windowHelp":
     "Een tijdvak waarvan het einde niet na het begin ligt, loopt over middernacht; hetzelfde begin en einde betekent volle 24 uur vanaf het begin.",
@@ -16436,6 +16436,8 @@ const nl: LocaleDictionary = {
     "Tijdvak {{window}} heeft een ongeldige begin- of eindtijd.",
   "transcoding.refusal.windowWithoutDays":
     "Voor tijdvak {{window}} zijn geen dagen gekozen.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Hier kunnen alleen eigen tijdvakken van een worker worden ingesteld.",
   "transcoding.refusal.workerAlreadyRevoked": "Deze worker is al ingetrokken.",
   "transcoding.refusal.workerLimitReached":
     "Je kunt maximaal {{max}} workers registreren.",
@@ -16759,6 +16761,16 @@ const nl: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Pad in Scryer",
   "transcoding.mappings.hostPath": "Pad op deze machine",
   "transcoding.mappings.path": "Pad",
+  "transcoding.workerSchedule.title": "Schema voor {{name}}",
+  "transcoding.workerSchedule.help":
+    "Wanneer deze worker coderingen mag uitvoeren. Transcoderen pauzeren stopt nog steeds elke worker, en schijven worden op elk moment gelezen.",
+  "transcoding.workerSchedule.followInstance": "Schema van de instantie volgen",
+  "transcoding.workerSchedule.ownWindows": "Eigen tijdvakken",
+  "transcoding.workerSchedule.always": "Altijd toegestaan",
+  "transcoding.workerSchedule.noWindows":
+    "Nog geen tijdvakken: voeg er minstens één toe.",
+  "transcoding.workerSchedule.outside": "Nu buiten het schema",
+  "transcoding.workerSchedule.outsideUntil": "Tot {{time}} buiten het schema",
   "transcoding.threads.open": "CPU-threads",
   "transcoding.threads.openCount": "CPU-threads: {{count}}",
   "transcoding.threads.title": "CPU-threads voor {{name}}",
@@ -17305,6 +17317,8 @@ const nl: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound":
     "Het schijfmenu heeft zo’n afbeelding niet.",
   "optical.refusal.previewNotFound": "De import heeft zo’n voorbeeld niet.",
+  "optical.refusal.previewCannotBeRemade":
+    "Dit voorbeeld kan niet opnieuw worden gemaakt: de kopie van de schijf wordt niet meer bewaard.",
   "optical.refusal.previewTimedOut": "Het voorbeeld is niet op tijd gemaakt.",
   "optical.refusal.previewTicketInvalid":
     "Deze clip kan niet meer worden geopend. Open hem opnieuw.",
@@ -17360,6 +17374,8 @@ const nl: LocaleDictionary = {
   "optical.preview.hide": "Voorbeeld verbergen",
   "optical.preview.notReadYet":
     "Voorbeelden zijn beschikbaar zodra de schijf is gelezen.",
+  "optical.preview.titleNotCopiedYet":
+    "Voorbeeld beschikbaar zodra deze titel van de schijf is gekopieerd.",
   "optical.preview.readFailed":
     "De schijf kon niet worden gelezen, dus er is geen kopie om voorbeelden van te maken.",
   "optical.preview.selectedTitlesOnly":

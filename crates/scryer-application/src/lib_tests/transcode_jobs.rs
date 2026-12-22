@@ -5,6 +5,7 @@
 
 #[cfg(feature = "runtime-media-analysis")]
 mod resumed_reads;
+mod worker_schedules;
 
 use std::sync::Mutex as StdMutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering as AtomicOrdering};
@@ -8624,6 +8625,8 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
                         reader,
                         end: Some(reason.code().into()),
                         cause: None,
+                        read_bytes: None,
+                        total_bytes: None,
                     }],
                     unreadable: Vec::new(),
                     hashes_unverified: false,
@@ -8715,6 +8718,8 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
                         reader: FreeMkv,
                         end: Some(reason.code().into()),
                         cause: None,
+                        read_bytes: None,
+                        total_bytes: None,
                     },
                     scryer_domain::OpticalReaderTried {
                         reader: MakeMkv,
@@ -8722,6 +8727,8 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
                         cause: Some(scryer_domain::OpticalReadCause::new(
                             scryer_domain::OpticalReadCauseKind::ReaderNotStarted,
                         )),
+                        read_bytes: None,
+                        total_bytes: None,
                     },
                 ],
                 ..Default::default()
@@ -8987,6 +8994,8 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
                         reader: scryer_domain::OpticalReaderKind::MakeMkv,
                         end: Some(reason.code().into()),
                         cause: None,
+                        read_bytes: None,
+                        total_bytes: None,
                     }],
                     unreadable: Vec::new(),
                     hashes_unverified: true,
@@ -10315,6 +10324,8 @@ async fn end_read_with_disc_gone(
                     reader: scryer_domain::OpticalReaderKind::FreeMkv,
                     end: Some(reason.code().into()),
                     cause: None,
+                    read_bytes: None,
+                    total_bytes: None,
                 }],
                 unreadable: Vec::new(),
                 hashes_unverified: false,
@@ -10734,7 +10745,8 @@ async fn an_eject_stopped_before_the_drive_was_free_is_kept_as_failed() {
 /// more often than the bytes received are; the bytes received follow.
 #[tokio::test]
 async fn a_read_with_reader_progress_and_no_received_bytes_reports_that_progress() {
-    use scryer_domain::{OpticalReadPhase, OpticalReaderProgress};
+    use scryer_domain::{OpticalReadPhase, OpticalReaderPhase, OpticalReaderProgress};
+    let said = |read, phase| OpticalReaderProgress::new(read, 8192, Some(phase));
     let mut f = fixture();
     let imports = Arc::new(TrackingImportRepo::default());
     f.app = f
@@ -10748,7 +10760,12 @@ async fn a_read_with_reader_progress_and_no_received_bytes_reports_that_progress
     let before = written().await.len();
 
     f.app
-        .optical_reader_progress(&worker, "read-job", 1, 4096, 8192)
+        .optical_reader_progress(
+            &worker,
+            "read-job",
+            1,
+            said(4096, OpticalReaderPhase::Reading),
+        )
         .await;
     let changes = written().await;
     assert_eq!(changes.len(), before + 1, "the first progress is written");
@@ -10757,25 +10774,48 @@ async fn a_read_with_reader_progress_and_no_received_bytes_reports_that_progress
     assert_eq!(last.received_bytes, 0);
     assert_eq!(
         last.reader_progress,
-        Some(OpticalReaderProgress {
-            read_bytes: 4096,
-            total_bytes: 8192
-        })
+        Some(said(4096, OpticalReaderPhase::Reading))
     );
 
     // More progress within the minute is kept, not written.
     f.app
-        .optical_reader_progress(&worker, "read-job", 1, 6144, 8192)
+        .optical_reader_progress(
+            &worker,
+            "read-job",
+            1,
+            said(6144, OpticalReaderPhase::Reading),
+        )
         .await;
     assert_eq!(written().await.len(), before + 1);
     // Progress for another run or worker is not taken.
     f.app
-        .optical_reader_progress(&worker, "read-job", 2, 8192, 8192)
+        .optical_reader_progress(
+            &worker,
+            "read-job",
+            2,
+            said(8192, OpticalReaderPhase::Finished),
+        )
         .await;
     f.app
-        .optical_reader_progress("another-worker", "read-job", 1, 8192, 8192)
+        .optical_reader_progress(
+            "another-worker",
+            "read-job",
+            1,
+            said(8192, OpticalReaderPhase::Finished),
+        )
         .await;
     assert_eq!(written().await.len(), before + 1);
+    // The reader ends short of its total: written at once.
+    let finished = said(8000, OpticalReaderPhase::Finished);
+    f.app
+        .optical_reader_progress(&worker, "read-job", 1, finished)
+        .await;
+    let changes = written().await;
+    assert_eq!(changes.len(), before + 2);
+    assert_eq!(
+        changes.last().expect("a change").reader_progress,
+        Some(finished)
+    );
 
     // The read ends: the reader's progress is cleared with its phase.
     assert!(

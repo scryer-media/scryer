@@ -35,8 +35,20 @@ type Row = Parameters<typeof opticalReadOutcome>[0];
 const row: Row = {
   attentionCode: "OPTICAL_DISC_UNREADABLE",
   readersTried: [
-    { reader: "FREE_MKV", endCode: "OPTICAL_READER_KEYS_MISSING", cause: null },
-    { reader: "MAKE_MKV", endCode: "OPTICAL_DISC_UNREADABLE", cause: damaged },
+    {
+      reader: "FREE_MKV",
+      endCode: "OPTICAL_READER_KEYS_MISSING",
+      cause: null,
+      readBytes: null,
+      totalBytes: null,
+    },
+    {
+      reader: "MAKE_MKV",
+      endCode: "OPTICAL_DISC_UNREADABLE",
+      cause: damaged,
+      readBytes: null,
+      totalBytes: null,
+    },
   ],
   readCause: null,
   readDetail: "synthetic reader ended PASS_READER_KEYS_MISSING",

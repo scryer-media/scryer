@@ -15911,7 +15911,7 @@ const ja: LocaleDictionary = {
   "transcoding.settings.saved": "トランスコード設定を保存しました。",
   "transcoding.settings.schedule": "スケジュール",
   "transcoding.settings.scheduleHelp":
-    "トランスコードは、このインスタンスの現地時間で、これらの時間帯の中でのみ実行されます。",
+    "トランスコードは、このインスタンスの現地時間で、これらの時間帯の中でのみ実行されます。ワーカーごとに独自のスケジュールを設定できます。",
   "transcoding.settings.windowEnd": "終了",
   "transcoding.settings.windowHelp":
     "終了が開始より後でない時間帯は深夜 0 時をまたぎます。開始と終了が同じ場合は、開始から丸 24 時間です。",
@@ -16363,6 +16363,8 @@ const ja: LocaleDictionary = {
     "時間帯 {{window}} の開始または終了時刻が正しくありません。",
   "transcoding.refusal.windowWithoutDays":
     "時間帯 {{window}} に曜日が選ばれていません。",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "ここで設定できるのはワーカー独自の時間帯だけです。",
   "transcoding.refusal.workerAlreadyRevoked":
     "このワーカーは既に失効しています。",
   "transcoding.refusal.workerLimitReached":
@@ -16686,6 +16688,18 @@ const ja: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Scryer でのパス",
   "transcoding.mappings.hostPath": "このマシンでのパス",
   "transcoding.mappings.path": "パス",
+  "transcoding.workerSchedule.title": "{{name}} のスケジュール",
+  "transcoding.workerSchedule.help":
+    "このワーカーがエンコードを実行できる時間です。トランスコードを一時停止すると、これまでどおりすべてのワーカーが止まります。ディスクの読み取りはいつでも実行されます。",
+  "transcoding.workerSchedule.followInstance":
+    "インスタンスのスケジュールに従う",
+  "transcoding.workerSchedule.ownWindows": "独自の時間帯",
+  "transcoding.workerSchedule.always": "常に許可",
+  "transcoding.workerSchedule.noWindows":
+    "時間帯がまだありません。1 つ以上追加してください。",
+  "transcoding.workerSchedule.outside": "現在はスケジュール外です",
+  "transcoding.workerSchedule.outsideUntil":
+    "{{time}} まではスケジュール外です",
   "transcoding.threads.open": "CPU スレッド",
   "transcoding.threads.openCount": "CPU スレッド: {{count}}",
   "transcoding.threads.title": "{{name}} の CPU スレッド",
@@ -17223,6 +17237,8 @@ const ja: LocaleDictionary = {
     "ディスクメニューにその画像はありません。",
   "optical.refusal.previewNotFound":
     "このインポートにそのプレビューはありません。",
+  "optical.refusal.previewCannotBeRemade":
+    "このプレビューは作り直せません。ディスクのコピーがすでに保存されていません。",
   "optical.refusal.previewTimedOut":
     "プレビューが時間内に作成されませんでした。",
   "optical.refusal.previewTicketInvalid":
@@ -17278,6 +17294,8 @@ const ja: LocaleDictionary = {
   "optical.preview.hide": "プレビューを隠す",
   "optical.preview.notReadYet":
     "プレビューは、ディスクの読み取りが終わると利用できます。",
+  "optical.preview.titleNotCopiedYet":
+    "プレビューは、このタイトルがディスクからコピーされると利用できます。",
   "optical.preview.readFailed":
     "ディスクを読み取れなかったため、プレビューの作成に使うコピーがありません。",
   "optical.preview.selectedTitlesOnly":

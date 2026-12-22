@@ -149,22 +149,25 @@ pub fn titles_read_blocking(scratch: &Path, id: &str) -> Result<TitlesRead, &'st
 /// Move the MKVs of `titles`, each from its upload, into the import's
 /// folder and note them as arrived, and note why each of `missing` did not.
 /// An MKV an earlier read left for the same title is replaced; one it left
-/// for a title that did not arrive this time stands.
+/// for a title that did not arrive this time stands. With `resuming`, a move
+/// cut short before goes on: an upload that is gone while a file of its
+/// length is in its title's place was moved then. What a failure leaves
+/// moved goes back, so the next read finds it where it was accepted.
 pub(crate) fn keep_titles_blocking(
     scratch: &Path,
     id: &str,
     titles: Vec<(PathBuf, ArrivedTitle)>,
     missing: Vec<(String, OpticalTitleReason)>,
+    resuming: bool,
 ) -> Result<(), &'static str> {
     let folder = folder::import_folder(scratch, id).ok_or(refusal::READ_INCOMPLETE)?;
     let listed = format!("{TITLES_FOLDER}/{ARRIVED_FILE}");
     folder::create_parents_blocking(&folder, [listed.as_str()])?;
     let mut read = titles_read_blocking(scratch, id)?;
+    let mut moves = Vec::with_capacity(titles.len());
     for (from, title) in titles {
         let to = title_path(scratch, id, &title.disc_title_id).ok_or(refusal::READ_INCOMPLETE)?;
-        Disk::process()
-            .move_replacing_blocking(&from, &to)
-            .map_err(|_| refusal::READ_INCOMPLETE)?;
+        moves.push((from, to, title.size));
         read.arrived
             .retain(|kept| kept.disc_title_id != title.disc_title_id);
         read.missing
@@ -179,7 +182,9 @@ pub(crate) fn keep_titles_blocking(
             reason: reason.as_str().to_owned(),
         });
     }
-    write_blocking(&folder.join(listed), &read)
+    folder::move_all_or_none_blocking(&moves, resuming, || {
+        write_blocking(&folder.join(listed), &read)
+    })
 }
 
 #[cfg(feature = "runtime-media-analysis")]

@@ -15949,7 +15949,7 @@ const uk: LocaleDictionary = {
   "transcoding.settings.saved": "Налаштування перекодування збережено.",
   "transcoding.settings.schedule": "Розклад",
   "transcoding.settings.scheduleHelp":
-    "Перекодування виконується лише в межах цих вікон, за місцевим часом цього екземпляра.",
+    "Перекодування виконується лише в межах цих вікон, за місцевим часом цього екземпляра. Обробнику можна задати власний розклад.",
   "transcoding.settings.windowEnd": "Кінець",
   "transcoding.settings.windowHelp":
     "Вікно, кінець якого не пізніше за початок, триває після опівночі; однакові початок і кінець означають повні 24 години від початку.",
@@ -16401,6 +16401,8 @@ const uk: LocaleDictionary = {
     "Вікно {{window}} має недійсний час початку чи кінця.",
   "transcoding.refusal.windowWithoutDays":
     "У вікні {{window}} не вибрано днів.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Тут можна задати лише власні вікна обробника.",
   "transcoding.refusal.workerAlreadyRevoked": "Цей обробник уже відкликано.",
   "transcoding.refusal.workerLimitReached":
     "Можна зареєструвати щонайбільше {{max}} обробників.",
@@ -16720,6 +16722,16 @@ const uk: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Шлях у Scryer",
   "transcoding.mappings.hostPath": "Шлях на цій машині",
   "transcoding.mappings.path": "Шлях",
+  "transcoding.workerSchedule.title": "Розклад для {{name}}",
+  "transcoding.workerSchedule.help":
+    "Коли цей обробник може виконувати кодування. Призупинення перекодування, як і раніше, зупиняє всі обробники, а читання дисків виконується будь-коли.",
+  "transcoding.workerSchedule.followInstance": "За розкладом екземпляра",
+  "transcoding.workerSchedule.ownWindows": "Власні вікна",
+  "transcoding.workerSchedule.always": "Завжди дозволено",
+  "transcoding.workerSchedule.noWindows":
+    "Вікон ще немає: додайте принаймні одне.",
+  "transcoding.workerSchedule.outside": "Зараз поза розкладом",
+  "transcoding.workerSchedule.outsideUntil": "Поза розкладом до {{time}}",
   "transcoding.threads.open": "Потоки CPU",
   "transcoding.threads.openCount": "Потоки CPU: {{count}}",
   "transcoding.threads.title": "Потоки CPU для {{name}}",
@@ -17250,6 +17262,8 @@ const uk: LocaleDictionary = {
     "У меню диска немає такого зображення.",
   "optical.refusal.previewNotFound":
     "Імпорт не має такого попереднього перегляду.",
+  "optical.refusal.previewCannotBeRemade":
+    "Цей попередній перегляд не можна створити знову: копія диска більше не зберігається.",
   "optical.refusal.previewTimedOut":
     "Попередній перегляд не було створено вчасно.",
   "optical.refusal.previewTicketInvalid":
@@ -17303,6 +17317,8 @@ const uk: LocaleDictionary = {
   "optical.preview.hide": "Сховати попередній перегляд",
   "optical.preview.notReadYet":
     "Попередній перегляд стане доступним після читання диска.",
+  "optical.preview.titleNotCopiedYet":
+    "Попередній перегляд стане доступним після копіювання цього заголовка з диска.",
   "optical.preview.readFailed":
     "Не вдалося прочитати диск, тому немає копії, з якої можна створити попередній перегляд.",
   "optical.preview.selectedTitlesOnly":

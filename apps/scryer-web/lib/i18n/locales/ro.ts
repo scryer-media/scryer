@@ -16226,7 +16226,7 @@ const ro: LocaleDictionary = {
   "transcoding.settings.saved": "Setările de transcodare au fost salvate.",
   "transcoding.settings.schedule": "Program",
   "transcoding.settings.scheduleHelp":
-    "Transcodarea rulează doar în aceste intervale, după ora locală a acestei instanțe.",
+    "Transcodarea rulează doar în aceste intervale, după ora locală a acestei instanțe. Un lucrător poate avea propriul program.",
   "transcoding.settings.windowEnd": "Sfârșit",
   "transcoding.settings.windowHelp":
     "Un interval al cărui sfârșit nu este după început trece de miezul nopții; același început și sfârșit înseamnă 24 de ore întregi de la început.",
@@ -16682,6 +16682,8 @@ const ro: LocaleDictionary = {
     "Intervalul {{window}} are o oră de început sau de sfârșit nevalidă.",
   "transcoding.refusal.windowWithoutDays":
     "Intervalul {{window}} nu are nicio zi selectată.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Aici se pot stabili doar intervalele proprii ale unui lucrător.",
   "transcoding.refusal.workerAlreadyRevoked":
     "Acest lucrător este deja revocat.",
   "transcoding.refusal.workerLimitReached":
@@ -17011,6 +17013,17 @@ const ro: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Cale în Scryer",
   "transcoding.mappings.hostPath": "Cale pe această mașină",
   "transcoding.mappings.path": "Cale",
+  "transcoding.workerSchedule.title": "Program pentru {{name}}",
+  "transcoding.workerSchedule.help":
+    "Când poate acest lucrător să ruleze codificări. Întreruperea transcodării oprește în continuare toți lucrătorii, iar citirile de discuri rulează oricând.",
+  "transcoding.workerSchedule.followInstance": "Urmează programul instanței",
+  "transcoding.workerSchedule.ownWindows": "Intervale proprii",
+  "transcoding.workerSchedule.always": "Permis întotdeauna",
+  "transcoding.workerSchedule.noWindows":
+    "Niciun interval încă: adaugă cel puțin unul.",
+  "transcoding.workerSchedule.outside": "Acum în afara programului său",
+  "transcoding.workerSchedule.outsideUntil":
+    "În afara programului său până la {{time}}",
   "transcoding.threads.open": "Fire CPU",
   "transcoding.threads.openCount": "Fire CPU: {{count}}",
   "transcoding.threads.title": "Fire CPU pentru {{name}}",
@@ -17554,6 +17567,8 @@ const ro: LocaleDictionary = {
     "Meniul discului nu are o astfel de imagine.",
   "optical.refusal.previewNotFound":
     "Importul nu are o astfel de previzualizare.",
+  "optical.refusal.previewCannotBeRemade":
+    "Această previzualizare nu poate fi creată din nou: copia discului nu mai este păstrată.",
   "optical.refusal.previewTimedOut":
     "Previzualizarea nu a fost făcută la timp.",
   "optical.refusal.previewTicketInvalid":
@@ -17608,6 +17623,8 @@ const ro: LocaleDictionary = {
   "optical.preview.hide": "Ascunde previzualizarea",
   "optical.preview.notReadYet":
     "Previzualizările sunt disponibile după ce discul a fost citit.",
+  "optical.preview.titleNotCopiedYet":
+    "Previzualizarea este disponibilă după ce acest titlu a fost copiat de pe disc.",
   "optical.preview.readFailed":
     "Discul nu a putut fi citit, așa că nu există o copie din care să se facă previzualizări.",
   "optical.preview.selectedTitlesOnly":

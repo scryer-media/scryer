@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { ActivityProgressBar } from "@/components/views/activity-progress-bar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -7,19 +8,20 @@ import {
   TableActionsHead,
   TableBody,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
 import { OpticalReadOutcomeDetails } from "@/components/views/optical/optical-read-failure";
+import {
+  SECTION_TABLE_HEAD_ROW_CLASS,
+  SECTION_TABLE_ROW_CLASS,
+  SectionTableHead,
+} from "@/components/views/settings/transcoding/transcode-section-card";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type { OpticalDiscFormat } from "@/lib/graphql/optical";
 import { cn } from "@/lib/utils";
-import {
-  getProgressBarColor,
-  queueStateClasses,
-} from "@/lib/utils/activity-utils";
+import { getProgressBarColor } from "@/lib/utils/activity-utils";
 import { formatUiDate } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { OPTICAL_DISC_FORMAT_KEYS } from "@/lib/utils/optical-drives";
@@ -34,14 +36,16 @@ import {
   opticalReadProgressLabel,
 } from "@/lib/utils/optical-import-status";
 
-/** The status chip classes, from the queue's own token classes. */
-export const OPTICAL_STATUS_TONE_CLASS: Record<OpticalStatusTone, string> = {
-  info: queueStateClasses.downloading,
-  warning: queueStateClasses.queued,
-  success: queueStateClasses.completed,
-  danger: queueStateClasses.failed,
-  accent: queueStateClasses.import_pending,
-  neutral: "border-border bg-muted text-muted-foreground",
+const BADGE_TONE: Record<
+  OpticalStatusTone,
+  ComponentProps<typeof Badge>["tone"]
+> = {
+  info: "info",
+  warning: "warning",
+  success: "positive",
+  danger: "negative",
+  accent: "accent",
+  neutral: "neutral",
 };
 
 const ACTION_KEYS: Record<Exclude<OpticalImportAction, null>, string> = {
@@ -59,15 +63,12 @@ export function OpticalStatusChip({
 }) {
   const t = useTranslate();
   return (
-    <span
+    <Badge
       data-status={presentation.status}
-      className={cn(
-        "inline-flex w-fit items-center rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
-        OPTICAL_STATUS_TONE_CLASS[presentation.tone],
-      )}
+      tone={BADGE_TONE[presentation.tone]}
     >
       {t(presentation.labelKey)}
-    </span>
+    </Badge>
   );
 }
 
@@ -89,7 +90,7 @@ export function OpticalReadProgressBar({
   );
 }
 
-/** The disc imports table: the frame its rows go in, scrolling when narrow. */
+/** The disc imports table. On a phone each row stacks, its action kept in view. */
 export function OpticalImportsTable({
   id,
   children,
@@ -99,16 +100,22 @@ export function OpticalImportsTable({
 }) {
   const t = useTranslate();
   return (
-    <Table id={id} className="min-w-[44rem]">
-      <TableHeader>
-        <TableRow>
-          <TableHead>{t("optical.import.disc")}</TableHead>
-          <TableHead>{t("label.title")}</TableHead>
-          <TableHead>{t("label.status")}</TableHead>
-          <TableActionsHead>{t("label.actions")}</TableActionsHead>
+    <Table id={id} className="max-md:block">
+      <TableHeader className="max-md:sr-only">
+        <TableRow className={SECTION_TABLE_HEAD_ROW_CLASS}>
+          <SectionTableHead className="w-1/5 ps-4">
+            {t("optical.import.disc")}
+          </SectionTableHead>
+          <SectionTableHead className="w-1/4">
+            {t("label.title")}
+          </SectionTableHead>
+          <SectionTableHead>{t("label.status")}</SectionTableHead>
+          <TableActionsHead className="pe-4 text-right font-semibold text-[var(--scry-muted3)]">
+            {t("label.actions")}
+          </TableActionsHead>
         </TableRow>
       </TableHeader>
-      <TableBody>{children}</TableBody>
+      <TableBody className="max-md:block">{children}</TableBody>
     </Table>
   );
 }
@@ -155,8 +162,15 @@ export function OpticalImportRow({
     presentation.status === "expired";
   const { action } = presentation;
   return (
-    <TableRow id={id} data-status={presentation.status}>
-      <TableCell className="align-top">
+    <TableRow
+      id={id}
+      data-status={presentation.status}
+      className={cn(
+        SECTION_TABLE_ROW_CLASS,
+        "max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-y-1.5 max-md:px-4 max-md:py-3",
+      )}
+    >
+      <TableCell className="align-top max-md:p-0 md:ps-4">
         <div className="font-medium text-[var(--scry-ink2)]">
           {discLabel ?? t("optical.import.unlabelled")}
         </div>
@@ -166,7 +180,7 @@ export function OpticalImportRow({
           </div>
         ) : null}
       </TableCell>
-      <TableCell className="align-top">
+      <TableCell className="align-top max-md:col-span-2 max-md:row-start-2 max-md:p-0">
         {libraryTitle ??
           (titleChosen ? null : (
             <span className="text-muted-foreground">
@@ -174,7 +188,7 @@ export function OpticalImportRow({
             </span>
           ))}
       </TableCell>
-      <TableCell className="space-y-1 align-top">
+      <TableCell className="space-y-1 align-top max-md:col-span-2 max-md:row-start-3 max-md:p-0">
         <OpticalStatusChip presentation={presentation} />
         {progress ? (
           <div className="max-w-xs">
@@ -203,7 +217,7 @@ export function OpticalImportRow({
           </p>
         ) : null}
       </TableCell>
-      <TableActionsCell className="align-top">
+      <TableActionsCell className="align-top text-right max-md:w-auto max-md:p-0 max-md:ps-3 md:pe-4">
         {action && onAction ? (
           <Button
             id={selectorId(id, "action")}

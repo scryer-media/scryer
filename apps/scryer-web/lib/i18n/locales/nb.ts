@@ -15937,7 +15937,7 @@ const nb: LocaleDictionary = {
   "transcoding.settings.saved": "Omkodingsinnstillingene er lagret.",
   "transcoding.settings.schedule": "Tidsplan",
   "transcoding.settings.scheduleHelp":
-    "Omkoding kjører bare innenfor disse tidsvinduene, i den lokale tiden til denne instansen.",
+    "Omkoding kjører bare innenfor disse tidsvinduene, i den lokale tiden til denne instansen. En arbeider kan få sin egen tidsplan.",
   "transcoding.settings.windowEnd": "Slutt",
   "transcoding.settings.windowHelp":
     "Et tidsvindu der slutten ikke er etter starten, går over midnatt; samme start og slutt betyr hele 24 timer fra starten.",
@@ -16383,6 +16383,8 @@ const nb: LocaleDictionary = {
     "Tidsvindu {{window}} har et start- eller sluttidspunkt som ikke er gyldig.",
   "transcoding.refusal.windowWithoutDays":
     "Tidsvindu {{window}} har ingen dager valgt.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Bare en arbeiders egne tidsvinduer kan angis her.",
   "transcoding.refusal.workerAlreadyRevoked":
     "Denne arbeideren er allerede tilbakekalt.",
   "transcoding.refusal.workerLimitReached":
@@ -16707,6 +16709,17 @@ const nb: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Sti i Scryer",
   "transcoding.mappings.hostPath": "Sti på denne maskinen",
   "transcoding.mappings.path": "Sti",
+  "transcoding.workerSchedule.title": "Tidsplan for {{name}}",
+  "transcoding.workerSchedule.help":
+    "Når denne arbeideren kan kjøre kodinger. Å sette omkoding på pause stopper fortsatt alle arbeidere, og plater leses når som helst.",
+  "transcoding.workerSchedule.followInstance": "Følg tidsplanen til instansen",
+  "transcoding.workerSchedule.ownWindows": "Egne tidsvinduer",
+  "transcoding.workerSchedule.always": "Alltid tillatt",
+  "transcoding.workerSchedule.noWindows":
+    "Ingen tidsvinduer ennå: legg til minst ett.",
+  "transcoding.workerSchedule.outside": "Utenfor tidsplanen nå",
+  "transcoding.workerSchedule.outsideUntil":
+    "Utenfor tidsplanen frem til {{time}}",
   "transcoding.threads.open": "CPU-tråder",
   "transcoding.threads.openCount": "CPU-tråder: {{count}}",
   "transcoding.threads.title": "CPU-tråder for {{name}}",
@@ -17237,6 +17250,8 @@ const nb: LocaleDictionary = {
     "En annen nøkkelfil lastes opp. Prøv igjen når den er ferdig.",
   "optical.refusal.menuPictureNotFound": "Diskmenyen har ikke det bildet.",
   "optical.refusal.previewNotFound": "Importen har ikke den forhåndsvisningen.",
+  "optical.refusal.previewCannotBeRemade":
+    "Denne forhåndsvisningen kan ikke lages på nytt: kopien av platen er ikke lenger lagret.",
   "optical.refusal.previewTimedOut": "Forhåndsvisningen ble ikke laget i tide.",
   "optical.refusal.previewTicketInvalid":
     "Dette klippet kan ikke lenger åpnes. Åpne det på nytt.",
@@ -17290,6 +17305,8 @@ const nb: LocaleDictionary = {
   "optical.preview.hide": "Skjul forhåndsvisning",
   "optical.preview.notReadYet":
     "Forhåndsvisninger er tilgjengelige når platen er lest.",
+  "optical.preview.titleNotCopiedYet":
+    "Forhåndsvisning er tilgjengelig når denne tittelen er kopiert fra platen.",
   "optical.preview.readFailed":
     "Platen kunne ikke leses, så det finnes ingen kopi å lage forhåndsvisninger av.",
   "optical.preview.selectedTitlesOnly":

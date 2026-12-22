@@ -52,6 +52,11 @@ optical_codes!(OpticalReadPhase {
     Failed => "failed",
 });
 
+optical_codes!(OpticalReaderPhase {
+    Reading => "reading",
+    Finished => "finished",
+});
+
 optical_codes!(OpticalCopyMode {
     WholeDisc => "whole_disc",
     SelectedTitles => "selected_titles",
@@ -230,6 +235,15 @@ pub struct OpticalReaderTried {
     /// What made it end so, when the worker knows more than the end says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cause: Option<crate::OpticalReadCause>,
+    /// How far it said it had read, of [`Self::total_bytes`] and never more.
+    /// `None` when it did not start to read, or the worker did not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_bytes: Option<u64>,
+    /// What there was for it to read, set with [`Self::read_bytes`]: of a
+    /// read of chosen titles the most they may take, which a reader that
+    /// ends well does not reach.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total_bytes: Option<u64>,
 }
 
 impl OpticalReaderTried {
@@ -466,7 +480,7 @@ impl OpticalTitleReason {
 }
 
 /// How one title of a read of chosen titles ended.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpticalTitleRead {
     pub disc_title_id: String,
     /// Why its file did not arrive; `None` when it did.
@@ -516,17 +530,35 @@ pub struct OpticalUnreadableFile {
 }
 
 /// How far a worker's reader has read a disc: bytes read of the bytes it
-/// will read.
+/// will read, and whether it still runs. A reader can end short of the bytes
+/// it said it would read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OpticalReaderProgress {
     pub read_bytes: u64,
     pub total_bytes: u64,
+    pub phase: OpticalReaderPhase,
 }
 
 impl OpticalReaderProgress {
-    /// Whether the reader has read all it will read.
-    pub fn done(&self) -> bool {
-        self.read_bytes >= self.total_bytes
+    /// The progress of a reader whose worker said `phase` of it. A worker
+    /// from before the phase says none: its reader has finished once it read
+    /// all it said it would.
+    pub fn new(read_bytes: u64, total_bytes: u64, phase: Option<OpticalReaderPhase>) -> Self {
+        let phase = phase.unwrap_or(if read_bytes >= total_bytes {
+            OpticalReaderPhase::Finished
+        } else {
+            OpticalReaderPhase::Reading
+        });
+        Self {
+            read_bytes,
+            total_bytes,
+            phase,
+        }
+    }
+
+    /// Whether the reader reads no more of the disc.
+    pub fn finished(&self) -> bool {
+        self.phase == OpticalReaderPhase::Finished
     }
 }
 

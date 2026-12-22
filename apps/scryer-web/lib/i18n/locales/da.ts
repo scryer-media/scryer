@@ -15907,7 +15907,7 @@ const da: LocaleDictionary = {
   "transcoding.settings.saved": "Indstillinger for transkodning gemt.",
   "transcoding.settings.schedule": "Tidsplan",
   "transcoding.settings.scheduleHelp":
-    "Transkodning kører kun inden for disse tidsrum, i denne instans' lokale tid.",
+    "Transkodning kører kun inden for disse tidsrum, i denne instans' lokale tid. En worker kan få sin egen tidsplan.",
   "transcoding.settings.windowEnd": "Slut",
   "transcoding.settings.windowHelp":
     "Et tidsrum, hvis slutning ikke ligger efter starten, løber hen over midnat; samme start og slut varer hele 24 timer fra starten.",
@@ -16353,6 +16353,8 @@ const da: LocaleDictionary = {
     "Tidsrum {{window}} har et start- eller sluttidspunkt, der ikke er gyldigt.",
   "transcoding.refusal.windowWithoutDays":
     "Tidsrum {{window}} har ingen valgte dage.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Kun en workers egne tidsrum kan angives her.",
   "transcoding.refusal.workerAlreadyRevoked":
     "Denne worker er allerede tilbagekaldt.",
   "transcoding.refusal.workerLimitReached":
@@ -16677,6 +16679,17 @@ const da: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Sti i Scryer",
   "transcoding.mappings.hostPath": "Sti på denne maskine",
   "transcoding.mappings.path": "Sti",
+  "transcoding.workerSchedule.title": "Tidsplan for {{name}}",
+  "transcoding.workerSchedule.help":
+    "Hvornår denne worker må køre kodninger. Når transkodning sættes på pause, stopper alle workere stadig, og disklæsninger kører når som helst.",
+  "transcoding.workerSchedule.followInstance": "Følg instansens tidsplan",
+  "transcoding.workerSchedule.ownWindows": "Egne tidsrum",
+  "transcoding.workerSchedule.always": "Altid tilladt",
+  "transcoding.workerSchedule.noWindows":
+    "Ingen tidsrum endnu: tilføj mindst ét.",
+  "transcoding.workerSchedule.outside": "Uden for sin tidsplan nu",
+  "transcoding.workerSchedule.outsideUntil":
+    "Uden for sin tidsplan indtil {{time}}",
   "transcoding.threads.open": "CPU-tråde",
   "transcoding.threads.openCount": "CPU-tråde: {{count}}",
   "transcoding.threads.title": "CPU-tråde for {{name}}",
@@ -17208,6 +17221,8 @@ const da: LocaleDictionary = {
     "En anden nøglefil er ved at blive uploadet. Prøv igen, når den er færdig.",
   "optical.refusal.menuPictureNotFound": "Diskmenuen har ikke det billede.",
   "optical.refusal.previewNotFound": "Importen har ikke den forhåndsvisning.",
+  "optical.refusal.previewCannotBeRemade":
+    "Denne forhåndsvisning kan ikke laves igen: diskens kopi er ikke længere gemt.",
   "optical.refusal.previewTimedOut":
     "Forhåndsvisningen blev ikke lavet i tide.",
   "optical.refusal.previewTicketInvalid":
@@ -17262,6 +17277,8 @@ const da: LocaleDictionary = {
   "optical.preview.hide": "Skjul forhåndsvisning",
   "optical.preview.notReadYet":
     "Forhåndsvisninger er tilgængelige, når disken er læst.",
+  "optical.preview.titleNotCopiedYet":
+    "Forhåndsvisning er tilgængelig, når denne titel er kopieret fra disken.",
   "optical.preview.readFailed":
     "Disken kunne ikke læses, så der er ingen kopi at lave forhåndsvisninger af.",
   "optical.preview.selectedTitlesOnly":

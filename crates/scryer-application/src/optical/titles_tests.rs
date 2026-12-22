@@ -438,3 +438,56 @@ fn a_title_is_named_with_the_unreadable_files_it_plays_and_no_others() {
         ["BDMV/STREAM/00003.m2ts"]
     );
 }
+
+#[test]
+fn an_arriving_disc_is_read_from_the_files_that_are_here() {
+    use crate::optical::test_harness::{IMPORT_ID, piece, read_job};
+    use std::time::{Duration, Instant};
+
+    const STREAM: &str = "BDMV/STREAM/00001.m2ts";
+    let scratch = tempfile::tempdir().unwrap();
+    let (files, _) = disc();
+    stored(scratch.path(), &files, &[]);
+    let stream = &files.iter().find(|(path, _)| *path == STREAM).unwrap().1;
+    let accepted = scratch.path().join("accepted");
+    std::fs::write(&accepted, stream).unwrap();
+    let mut job = read_job(&[(STREAM, stream.len() as u64)]);
+    let later = || Instant::now() + Duration::from_secs(3600);
+    let read = |job: &crate::transcoding::jobs::TranscodeJob, deadline| {
+        let arrived = ArrivedFiles::of(job, IMPORT_ID, scratch.path());
+        with_arriving_disc_blocking(scratch.path(), ID, &arrived, deadline, |disc| {
+            let mut index = [0_u8; 4];
+            let index = disc
+                .read_at("BDMV/index.bdmv", 0, &mut index)
+                .map(|_| index);
+            let mut bytes = [0_u8; 192];
+            let read = disc.read_at(STREAM, 192, &mut bytes).map(|_| bytes);
+            // Nothing is read past the first file that is not here.
+            (
+                index.is_ok(),
+                read.is_ok(),
+                disc.list("BDMV").is_ok(),
+                bytes,
+            )
+        })
+        .unwrap()
+    };
+    match read(&job, later()) {
+        ArrivingRead::Needs(path) => assert_eq!(path, STREAM),
+        ArrivingRead::Whole(_) | ArrivingRead::Lapsed => panic!("the stream is not here"),
+    }
+    job.ledger
+        .pieces
+        .push(piece(0, &accepted, stream.len() as u64));
+    match read(&job, later()) {
+        ArrivingRead::Whole((index, read, list, bytes)) => {
+            assert!(index && read && list);
+            assert_eq!(bytes[..], stream[192..384]);
+        }
+        ArrivingRead::Needs(_) | ArrivingRead::Lapsed => panic!("every file is here"),
+    }
+    assert!(matches!(read(&job, Instant::now()), ArrivingRead::Lapsed));
+    // One that moved away since is not here.
+    std::fs::remove_file(&accepted).unwrap();
+    assert!(matches!(read(&job, later()), ArrivingRead::Needs(_)));
+}

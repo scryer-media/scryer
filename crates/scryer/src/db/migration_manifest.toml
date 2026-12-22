@@ -5291,3 +5291,37 @@ kind = "sql"
 file = "postgres/migrations/0414_optical_earlier_read.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 415
+description = "optical reader phase"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0415_optical_reader_phase.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0415_optical_reader_phase.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 416
+description = "transcode worker schedules"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0416_transcode_worker_schedules.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0416_transcode_worker_schedules.sql"
+engine = "postgres"
+scope = "all"

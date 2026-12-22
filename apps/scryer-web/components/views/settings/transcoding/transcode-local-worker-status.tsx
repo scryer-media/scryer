@@ -12,6 +12,10 @@ import {
   transcodeWorkerStatus,
 } from "@/components/views/settings/transcoding/transcode-worker-detail";
 import { TranscodeWorkerParkedJobsDialog } from "@/components/views/settings/transcoding/transcode-worker-parked-jobs-dialog";
+import {
+  TranscodeWorkerScheduleDialog,
+  TranscodeWorkerScheduleStatus,
+} from "@/components/views/settings/transcoding/transcode-worker-schedule-dialog";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
@@ -22,6 +26,7 @@ import {
   type TranscodeLocalWorker,
   type TranscodeWorker,
 } from "@/lib/graphql/transcoding";
+import { useRefreshAt } from "@/lib/hooks/use-refresh-at";
 import { useRefreshOnChange } from "@/lib/hooks/use-refresh-on-change";
 import { cn } from "@/lib/utils";
 import { formatUiDateTime } from "@/lib/utils/date-format";
@@ -45,7 +50,7 @@ export function TranscodeLocalWorkerStatus() {
   const [status, setStatus] = useState<TranscodeLocalWorker | null>(null);
   const setGlobalStatus = useGlobalStatus();
   const [dialog, setDialog] = useState<
-    "capabilities" | "parked" | "restart" | null
+    "capabilities" | "parked" | "schedule" | "restart" | null
   >(null);
   const [restarting, setRestarting] = useState(false);
 
@@ -65,6 +70,9 @@ export function TranscodeLocalWorkerStatus() {
     requestKey: "localTranscodeWorkerChanged.settings",
     refresh,
   });
+
+  // Its schedule opens or closes without anything ringing.
+  useRefreshAt(status?.schedule.changesAt ?? null, refresh);
 
   const restart = async () => {
     setRestarting(true);
@@ -114,25 +122,36 @@ export function TranscodeLocalWorkerStatus() {
             <p className="text-sm font-medium text-foreground">
               {t("transcoding.localWorker.heading")}
             </p>
-            {started ? (
+            <div className="flex flex-wrap gap-2">
               <Button
-                id={`${ID}-restart`}
+                id={`${ID}-schedule`}
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={restarting}
-                onClick={() =>
-                  worker?.busy ? setDialog("restart") : void restart()
-                }
+                onClick={() => setDialog("schedule")}
               >
-                {restarting ? (
-                  <LoadingMark className="h-4 w-4" />
-                ) : (
-                  <RefreshCw className="h-4 w-4" />
-                )}
-                {t("transcoding.localWorker.restart")}
+                {t("transcoding.settings.schedule")}
               </Button>
-            ) : null}
+              {started ? (
+                <Button
+                  id={`${ID}-restart`}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={restarting}
+                  onClick={() =>
+                    worker?.busy ? setDialog("restart") : void restart()
+                  }
+                >
+                  {restarting ? (
+                    <LoadingMark className="h-4 w-4" />
+                  ) : (
+                    <RefreshCw className="h-4 w-4" />
+                  )}
+                  {t("transcoding.localWorker.restart")}
+                </Button>
+              ) : null}
+            </div>
           </div>
           <p
             id={`${ID}-status`}
@@ -143,6 +162,10 @@ export function TranscodeLocalWorkerStatus() {
           >
             {state.text}
           </p>
+          <TranscodeWorkerScheduleStatus
+            id={`${ID}-outside-schedule`}
+            schedule={status.schedule}
+          />
           {!connected && status.lastExitReason ? (
             <p
               id={`${ID}-exit`}
@@ -218,6 +241,19 @@ export function TranscodeLocalWorkerStatus() {
           onConfirm={restart}
           onCancel={() => setDialog(null)}
         />
+        {dialog === "schedule" ? (
+          <TranscodeWorkerScheduleDialog
+            workerName={worker?.name ?? t("transcoding.localWorker.heading")}
+            schedule={status.schedule}
+            canManage
+            onSaved={(schedule) =>
+              setStatus((current) =>
+                current ? { ...current, schedule } : current,
+              )
+            }
+            onClose={() => setDialog(null)}
+          />
+        ) : null}
         {worker && dialog === "capabilities" ? (
           <TranscodeWorkerCapabilitiesDialog
             worker={worker}

@@ -6,18 +6,24 @@
  * never in the URL.
  */
 
-import type { OpticalReadPhase } from "@/lib/graphql/optical";
+import type {
+  OpticalPreviewAvailability,
+  OpticalReadPhase,
+} from "@/lib/graphql/optical";
 
-/** Why an import has no previews to ask for. */
+/** Why an import, or one title of it, has no previews to ask for. */
 export type PreviewsUnavailable =
   | "NOT_READ_YET"
+  /** The disc is being copied, and the title's files are not here yet. */
+  | "TITLE_NOT_COPIED_YET"
   | "READ_FAILED"
   /** Only chosen titles are copied; previews come from the whole disc. */
   | "SELECTED_TITLES_ONLY";
 
 /**
- * Why no preview can be asked for, or null when they can: previews are made
- * from a finished copy of the whole disc.
+ * Why no title of the import can be previewed, or null when titles can be:
+ * previews are made from Scryer's copy of the whole disc. While the disc is
+ * copied each title answers for itself, in `titlePreviewsUnavailable`.
  */
 export function previewsUnavailable(
   readPhase: OpticalReadPhase,
@@ -29,21 +35,57 @@ export function previewsUnavailable(
     case "NONE":
     case "NAVIGATING":
     case "QUEUED":
-    case "READING":
     case "HELD_FOR_DISC":
     case "WAITING_FOR_WORKER":
       return "NOT_READ_YET";
     case "NAVIGATION_FAILED":
     case "FAILED":
       return "READ_FAILED";
+    case "READING":
     case "READY":
       return null;
   }
 }
 
+/**
+ * Why a title cannot be previewed, or null when it can. `importWide` is what
+ * holds for every title. `availability` is what the application says of each
+ * title while the disc is copied, and null once every title is here; a title
+ * it has not answered for yet is not here.
+ */
+export function titlePreviewsUnavailable(
+  importWide: PreviewsUnavailable | null,
+  availability: ReadonlyMap<string, OpticalPreviewAvailability> | null,
+  titleId: string,
+): PreviewsUnavailable | null {
+  if (importWide !== null || availability === null) return importWide;
+  const answer = availability.get(titleId) ?? "NOT_COPIED_YET";
+  switch (answer) {
+    // An ended import says so itself, and offers nothing then.
+    case "AVAILABLE":
+    case "IMPORT_ENDED":
+      return null;
+    case "NOT_COPIED_YET":
+      return "TITLE_NOT_COPIED_YET";
+    case "READ_FAILED":
+      return "READ_FAILED";
+    case "SELECTED_TITLES_ONLY":
+      return "SELECTED_TITLES_ONLY";
+  }
+}
+
+/** The titles still to be asked about: those not known to be here. */
+export function titlesToAskAbout(
+  titleIds: readonly string[],
+  availability: ReadonlyMap<string, OpticalPreviewAvailability>,
+): string[] {
+  return titleIds.filter((id) => availability.get(id) !== "AVAILABLE");
+}
+
 /** The sentence shown for each reason. */
 export const PREVIEWS_UNAVAILABLE_KEYS: Record<PreviewsUnavailable, string> = {
   NOT_READ_YET: "optical.preview.notReadYet",
+  TITLE_NOT_COPIED_YET: "optical.preview.titleNotCopiedYet",
   READ_FAILED: "optical.preview.readFailed",
   SELECTED_TITLES_ONLY: "optical.preview.selectedTitlesOnly",
 };
@@ -103,16 +145,19 @@ export function clipStartMs(durationSeconds: number | null): number {
 
 /**
  * Preview ends that asking again cannot undo: the import was cancelled or
- * removed, or its copy expired. Any other failed preview can be made again.
+ * removed, or its copy expired or is gone. Any other failed preview can be
+ * made again.
  */
 const PREVIEW_ENDS_FOR_GOOD = new Set([
   "OPTICAL_IMPORT_ENDED",
   "OPTICAL_COPY_EXPIRED",
+  "OPTICAL_PREVIEW_CANNOT_BE_REMADE",
 ]);
 
 /**
  * Whether a refused request for a preview holds for every preview of the
- * import: it ended, its copy expired, or the host turned transcoding off.
+ * import: it ended, its copy expired or is gone, or the host turned
+ * transcoding off.
  * Asking again would be refused the same way, so nothing more is offered.
  */
 export function previewRequestsBlocked(reason: string | null): boolean {

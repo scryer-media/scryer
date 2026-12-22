@@ -1,6 +1,7 @@
 //! Optical import policy and navigation inspection.
 
 mod access;
+mod avif;
 pub mod chosen_titles;
 #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
 mod episode_names;
@@ -22,6 +23,7 @@ mod menu_text;
 #[cfg(feature = "runtime-media-analysis")]
 mod navigation;
 mod placement;
+mod preview_availability;
 pub mod preview_tickets;
 pub mod previews;
 mod read;
@@ -52,6 +54,9 @@ pub use menu::{
 };
 pub use menu_targets::ResolvedMenuTarget;
 pub use menu_text::OpticalMenuTextStatus;
+pub use preview_availability::{
+    MAX_PREVIEW_AVAILABILITY_TITLES, OpticalPreviewAvailability, OpticalTitlePreviewAvailability,
+};
 pub use preview_tickets::{MAX_PREVIEW_TICKETS, OpticalPreviewTicket, PREVIEW_TICKET_LIFETIME};
 pub use previews::{
     OpticalPreview, OpticalPreviewFile, OpticalPreviewRequest, OpticalPreviewStart,
@@ -62,8 +67,8 @@ pub use read_cause::read_cause;
 pub use records::OpticalImportChangeFilter;
 pub use scryer_domain::{
     OpticalCopyMode, OpticalEjectCode, OpticalReadCause, OpticalReadCauseKind, OpticalReadReport,
-    OpticalReaderKind, OpticalReaderTried, OpticalTitleRead, OpticalTitleReason, OpticalTitleScan,
-    OpticalUnreadableFile,
+    OpticalReaderKind, OpticalReaderPhase, OpticalReaderProgress, OpticalReaderTried,
+    OpticalTitleRead, OpticalTitleReason, OpticalTitleScan, OpticalUnreadableFile,
 };
 pub use suggestions::{
     OpticalEpisodeSuggestion, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionSource,

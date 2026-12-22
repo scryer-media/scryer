@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   useOpticalDiscMenu,
+  useOpticalPreviewAvailability,
   useOpticalPreviews,
 } from "@/components/containers/optical-disc-menu";
 import { useOpticalCopyChoice } from "@/components/containers/optical-copy-choice";
@@ -27,6 +28,7 @@ import {
   OpticalReadFailure,
 } from "@/components/views/optical/optical-read-failure";
 import {
+  OPTICAL_MAPPING_COLUMNS_CLASS,
   OpticalSeriesMapping,
   type OpticalMappingEpisode,
   type OpticalSuggestionsView,
@@ -73,6 +75,7 @@ import {
   discFolderTitleLabel,
   discFolderTitleName,
 } from "@/lib/utils/disc-review";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 import {
   type EpisodeTargetEpisode,
   episodeTargetLabel,
@@ -126,7 +129,10 @@ import {
   opticalDiscReleaseMessage,
   opticalReadProgress,
 } from "@/lib/utils/optical-import-status";
-import { previewsUnavailable } from "@/lib/utils/optical-previews";
+import {
+  previewsUnavailable,
+  titlePreviewsUnavailable,
+} from "@/lib/utils/optical-previews";
 
 type ImportResult = { opticalImport?: OpticalImport | null };
 type TitlesResult = {
@@ -616,8 +622,12 @@ export function OpticalImportDialog({
     }
     void readImportTitles();
   }, [titlesTarget, readImportTitles, progressPoller]);
+  // Counts the import's changes: while its disc is copied each may be a file
+  // that arrived.
+  const [importChanges, setImportChanges] = useState(0);
   const refreshImport = useCallback(async () => {
     if (!importId) return;
+    setImportChanges((count) => count + 1);
     await load(importId);
     await readImportTitles();
   }, [importId, load, readImportTitles]);
@@ -630,6 +640,10 @@ export function OpticalImportDialog({
     row.readPhase !== "NAVIGATION_FAILED";
   const titlesImportId = titlesKnown ? row.id : null;
   const titlesFromRead = row?.readPhase === "READY";
+  // While the disc is copied, titles and the menu can be looked at one by
+  // one, as their files arrive.
+  const copying = row?.readPhase === "READING" && !titlesMode;
+  const arrivals = copying ? importChanges : 0;
   // Stills, clips and the menu come from a copy of the whole disc.
   const noPreviews = row
     ? previewsUnavailable(row.readPhase, titlesMode)
@@ -1057,7 +1071,11 @@ export function OpticalImportDialog({
     menu,
     drawing: menuDrawing,
     stopped: menuStopped,
-  } = useOpticalDiscMenu(titlesMode ? null : titlesImportId, titlesFromRead);
+  } = useOpticalDiscMenu(
+    titlesMode ? null : titlesImportId,
+    titlesFromRead,
+    arrivals,
+  );
   const previews = useOpticalPreviews(row?.id ?? null, noPreviews === null);
   const menuTitles = useMemo(
     () =>
@@ -1102,6 +1120,25 @@ export function OpticalImportDialog({
   const mappingChangeable =
     row !== null && !titlesMode && opticalCanConfirm(row, 1, importTitles);
   const mappingLocked = mappingConfirmed && !changingMapping;
+  // Previews help to choose: a confirmed choice offers none until it is
+  // opened again, with Change for a series or another title for a film.
+  const choosing = mapsEpisodes
+    ? !mappingLocked
+    : confirmedTitleId === null || confirmedTitleId !== chosenTitleId;
+  const listedTitleIds = useMemo(
+    () => folder?.titles.map((title) => title.id) ?? [],
+    [folder],
+  );
+  const previewAvailability = useOpticalPreviewAvailability(
+    copying && choosing ? row.id : null,
+    listedTitleIds,
+    arrivals,
+  );
+  const filmPreviewsUnavailable = titlePreviewsUnavailable(
+    noPreviews,
+    previewAvailability,
+    chosenTitleId ?? "",
+  );
   const mappingWhole = opticalMappingConfirmable(
     discTitleIds,
     mapped,
@@ -1326,7 +1363,8 @@ export function OpticalImportDialog({
           // A series maps titles beside the disc menu, which needs the room.
           // It grows and shrinks at its foot, so the menu stays where the
           // operator is clicking.
-          mapsEpisodes && "top-4 translate-y-0 lg:max-w-7xl",
+          mapsEpisodes &&
+            "top-4 translate-y-0 lg:max-w-[min(80rem,calc(100%-2rem))]",
         )}
         aria-describedby={undefined}
       >
@@ -1342,9 +1380,9 @@ export function OpticalImportDialog({
           {loadFailure !== null && loadFailure.importId === importId ? (
             <div
               id="optical-import-load-failed"
-              className="flex flex-wrap items-center justify-between gap-2 text-sm"
+              className="flex flex-col items-center gap-3 py-10 text-center text-sm"
             >
-              <p role="alert" className="text-[var(--scry-danger-text)]">
+              <p role="alert" className="text-[var(--scry-danger-text-soft)]">
                 {loadFailure.message}
               </p>
               {loadFailure.canRetry ? (
@@ -1363,37 +1401,53 @@ export function OpticalImportDialog({
               ) : null}
             </div>
           ) : row === null || presentation === null ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <div
+              role="status"
+              className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground"
+            >
               <LoadingMark className="h-4 w-4" />
               {t("label.loading")}
             </div>
           ) : (
             <div className="space-y-4 text-sm">
-              {target ? (
-                <OpticalTargetSummary
-                  id="optical-import-target"
-                  title={target.name}
-                  year={target.year}
-                  posterUrl={target.posterUrl}
-                  qualityProfile={row.qualityProfileName}
-                  episodic={mapsEpisodes}
-                />
-              ) : null}
-              {readFailed ? null : (
-                <OpticalReadBanner
-                  id="optical-import-read"
-                  presentation={presentation}
-                  progress={progress}
-                  needsTitle={choosesTitle}
-                  message={
-                    titlesMode && titleId !== null
-                      ? t("optical.copy.chosenBanner")
-                      : choosesCopy && !choosesTitle
-                        ? t("optical.copy.choose")
-                        : null
-                  }
-                />
-              )}
+              {/* What the disc is for beside where it stands, so the titles
+                  below start as high as they can. */}
+              <div
+                className={cn(
+                  "grid gap-3 lg:gap-x-4",
+                  target !== null &&
+                    !readFailed &&
+                    (mapsEpisodes
+                      ? OPTICAL_MAPPING_COLUMNS_CLASS
+                      : "sm:grid-cols-2"),
+                )}
+              >
+                {target ? (
+                  <OpticalTargetSummary
+                    id="optical-import-target"
+                    title={target.name}
+                    year={target.year}
+                    posterUrl={target.posterUrl}
+                    qualityProfile={row.qualityProfileName}
+                    episodic={mapsEpisodes}
+                  />
+                ) : null}
+                {readFailed ? null : (
+                  <OpticalReadBanner
+                    id="optical-import-read"
+                    presentation={presentation}
+                    progress={progress}
+                    needsTitle={choosesTitle}
+                    message={
+                      titlesMode && titleId !== null
+                        ? t("optical.copy.chosenBanner")
+                        : choosesCopy && !choosesTitle
+                          ? t("optical.copy.choose")
+                          : null
+                    }
+                  />
+                )}
+              </div>
               {choosesTitle ? (
                 <section id="optical-import-choose-title" className="space-y-2">
                   <OpticalTitlePicker
@@ -1508,7 +1562,7 @@ export function OpticalImportDialog({
               {canReadAgain && !readFailed ? (
                 <section
                   id="optical-import-read-again"
-                  className="space-y-3 rounded-md border border-[var(--scry-border3)] p-3 text-sm"
+                  className={cn(PANEL_INSET_CLASS, "space-y-3 p-3 text-sm")}
                 >
                   <OpticalReadAgain
                     id="optical-import-read-again"
@@ -1536,6 +1590,7 @@ export function OpticalImportDialog({
                   menuStopped={menuStopped}
                   previews={previews}
                   previewsUnavailable={noPreviews}
+                  previewAvailability={previewAvailability}
                   titles={mappingTitles}
                   episodes={episodes}
                   assignments={mapped}
@@ -1581,7 +1636,7 @@ export function OpticalImportDialog({
                   ) : null}
                   {folder && !titlesMode ? (
                     <section id="optical-import-menu" className="space-y-2">
-                      <h3 className="text-xs font-medium text-muted-foreground">
+                      <h3 className="font-semibold text-[var(--scry-ink2)]">
                         {t("optical.menu.heading")}
                       </h3>
                       <DiscMenuPanel
@@ -1592,8 +1647,12 @@ export function OpticalImportDialog({
                         titles={menuTitles}
                         selected={selectedTitles}
                         backgroundPath={previews.backgroundPath}
-                        onPageShown={previews.requestBackground}
-                        onBackgroundGone={previews.backgroundGone}
+                        onPageShown={
+                          choosing ? previews.requestBackground : undefined
+                        }
+                        onBackgroundGone={
+                          choosing ? previews.backgroundGone : undefined
+                        }
                         onChooseTitle={(titleId) =>
                           setSelection({ titleId, episodeMappings: [] })
                         }
@@ -1602,7 +1661,11 @@ export function OpticalImportDialog({
                   ) : null}
                 </>
               ) : null}
-              {!mapsEpisodes && selectedTitle && noPreviews === null ? (
+              {!mapsEpisodes &&
+              selectedTitle &&
+              choosing &&
+              row.state === "OPEN" &&
+              filmPreviewsUnavailable === null ? (
                 <OpticalTitlePreviews
                   id="optical-import-title-previews"
                   titleId={selectedTitle.id}
@@ -1612,11 +1675,12 @@ export function OpticalImportDialog({
               ) : null}
               {!mapsEpisodes &&
               selectedTitle &&
-              noPreviews !== null &&
+              choosing &&
+              filmPreviewsUnavailable !== null &&
               row.state === "OPEN" ? (
                 <OpticalPreviewsUnavailable
                   id="optical-import-previews-unavailable"
-                  reason={noPreviews}
+                  reason={filmPreviewsUnavailable}
                 />
               ) : null}
             </div>
@@ -1669,7 +1733,16 @@ export function OpticalImportDialog({
           <Button
             id="optical-import-close"
             type="button"
-            variant={confirmable || titlesReadable ? "outline" : "primary"}
+            // Only one button leads: reading the disc, while that is offered.
+            variant={
+              confirmable ||
+              titlesReadable ||
+              choosesTitle ||
+              choosesCopy ||
+              (readFailed && canReadAgain)
+                ? "outline"
+                : "primary"
+            }
             onClick={onClose}
           >
             {t("label.close")}

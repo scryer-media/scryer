@@ -5,8 +5,9 @@ use scryer_domain::{
     EndedOpticalNavigation, MAX_OPTICAL_IMPORTS_PAGE, MAX_OPTICAL_SELECTION_BYTES, OpticalCopyMode,
     OpticalDiscEject, OpticalDiscType, OpticalEjectCode, OpticalImport, OpticalImportListing,
     OpticalImportState, OpticalReadChange, OpticalReadPhase, OpticalReadQueued, OpticalReadReport,
-    OpticalReadReservation, OpticalReaderKind, OpticalReaderProgress, OpticalSelectionPhase,
-    OpticalTitleReason, OpticalTitleScan, OpticalTitleScanStart, optical_copy_expires_at,
+    OpticalReadReservation, OpticalReaderKind, OpticalReaderPhase, OpticalReaderProgress,
+    OpticalSelectionPhase, OpticalTitleReason, OpticalTitleScan, OpticalTitleScanStart,
+    optical_copy_expires_at,
 };
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
@@ -34,7 +35,7 @@ const FINISH: &str = "UPDATE optical_imports
 const COLUMNS: &str = "id, import_id, created_by, worker_id, drive_id,
     disc_fingerprint, disc_label, disc_type, state, read_phase, attempt, read_job_id,
     selection_phase, attention_code, reader_kind, reader_choice, readers_tried_json, hashes_unverified, total_bytes,
-    reserved_bytes, received_bytes, reader_read_bytes, reader_total_bytes, expires_at, title_id, library_id, quality_profile_id,
+    reserved_bytes, received_bytes, reader_read_bytes, reader_total_bytes, reader_phase, expires_at, title_id, library_id, quality_profile_id,
     attention_facts_json, disc_eject, disc_eject_code, read_detail,
     read_cause_json, copy_mode, earlier_read_kept, title_scan, title_scan_code, created_at,
     updated_at";
@@ -361,7 +362,7 @@ const QUEUE: &str = "UPDATE optical_imports
         earlier_received_bytes = CASE WHEN read_phase = 'ready' THEN received_bytes END,
         earlier_read_kept = {},
         read_phase = 'queued', read_job_id = {}, reserved_bytes = {}, received_bytes = {},
-        reader_read_bytes = NULL, reader_total_bytes = NULL, read_detail = NULL,
+        reader_read_bytes = NULL, reader_total_bytes = NULL, reader_phase = NULL, read_detail = NULL,
         read_cause_json = NULL,
         attention_code = NULL, attention_facts_json = NULL, attempt = 0,
         title_id = {}, library_id = {}, quality_profile_id = {}, copy_mode = {},
@@ -371,6 +372,7 @@ const QUEUE: &str = "UPDATE optical_imports
 const CHANGE: &str = "UPDATE optical_imports
     SET state = {}, read_phase = {}, attention_code = {}, attention_facts_json = NULL,
         attempt = {}, received_bytes = {}, reader_read_bytes = {}, reader_total_bytes = {},
+        reader_phase = {},
         disc_eject = NULL, disc_eject_code = NULL, earlier_read_kept = {},
         earlier_copy_mode = CASE WHEN {} THEN NULL ELSE earlier_copy_mode END,
         reserved_bytes = CASE WHEN {} THEN 0 ELSE reserved_bytes END,
@@ -385,7 +387,7 @@ fn restore_earlier(read: &str) -> String {
          SET read_phase = 'ready', read_job_id = earlier_read_job_id,
              copy_mode = earlier_copy_mode,
              received_bytes = COALESCE(earlier_received_bytes, 0),
-             reader_read_bytes = NULL, reader_total_bytes = NULL,
+             reader_read_bytes = NULL, reader_total_bytes = NULL, reader_phase = NULL,
              earlier_read_job_id = NULL, earlier_copy_mode = NULL,
              earlier_received_bytes = NULL, earlier_read_kept = {{}},
              attention_code = {{}}, attention_facts_json = NULL,
@@ -608,6 +610,11 @@ pub(super) async fn change_read(
             byte_arg(change.received_bytes)?,
             opt_byte_arg(change.reader_progress.map(|progress| progress.read_bytes))?,
             opt_byte_arg(change.reader_progress.map(|progress| progress.total_bytes))?,
+            SqlArg::OptText(
+                change
+                    .reader_progress
+                    .map(|progress| progress.phase.as_str().to_owned()),
+            ),
             SqlArg::Bool(false),
             // A read that is ready stands in no other's place.
             SqlArg::Bool(change.read_phase == OpticalReadPhase::Ready),
@@ -966,7 +973,7 @@ pub(super) async fn fail_reads_without_job(
         "UPDATE optical_imports
          SET read_phase = 'failed', attention_code = {{}}, attention_facts_json = NULL,
              reserved_bytes = 0, received_bytes = 0, reader_read_bytes = NULL,
-             reader_total_bytes = NULL, updated_at = {{}}
+             reader_total_bytes = NULL, reader_phase = NULL, updated_at = {{}}
          WHERE id IN ({marks}) AND {}
          RETURNING id",
         read_without_job!()
@@ -1389,10 +1396,13 @@ fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
             row.opt_i64("reader_read_bytes")?,
             row.opt_i64("reader_total_bytes")?,
         ) {
-            (Some(read), Some(total)) => Some(OpticalReaderProgress {
-                read_bytes: u64::try_from(read).map_err(|_| invalid("reader_read_bytes"))?,
-                total_bytes: u64::try_from(total).map_err(|_| invalid("reader_total_bytes"))?,
-            }),
+            (Some(read), Some(total)) => Some(OpticalReaderProgress::new(
+                u64::try_from(read).map_err(|_| invalid("reader_read_bytes"))?,
+                u64::try_from(total).map_err(|_| invalid("reader_total_bytes"))?,
+                row.opt_text("reader_phase")?
+                    .map(|v| OpticalReaderPhase::parse(&v).ok_or_else(|| invalid("reader phase")))
+                    .transpose()?,
+            )),
             _ => None,
         },
         expires_at: row.timestamp("expires_at")?,
@@ -1469,6 +1479,7 @@ mod tests {
             SQLITE_READ_DETAIL,
             SQLITE_COPY_MODE,
             SQLITE_EARLIER_READ,
+            SQLITE_READER_PHASE,
         ] {
             sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
                 .execute(pool)
@@ -1508,6 +1519,11 @@ mod tests {
     const POSTGRES_READER_PROGRESS: &str = include_str!(
         "../../../../scryer/src/db/postgres/migrations/0410_optical_reader_progress.sql"
     );
+
+    const SQLITE_READER_PHASE: &str =
+        include_str!("../../../../scryer/src/db/migrations/0415_optical_reader_phase.sql");
+    const POSTGRES_READER_PHASE: &str =
+        include_str!("../../../../scryer/src/db/postgres/migrations/0415_optical_reader_phase.sql");
 
     const SQLITE_UNREADABLE: &str =
         include_str!("../../../../scryer/src/db/migrations/0408_optical_unreadable_files.sql");
@@ -1552,6 +1568,10 @@ mod tests {
         assert_eq!(
             POSTGRES_READER_PROGRESS.replace("bigint", "INTEGER"),
             SQLITE_READER_PROGRESS
+        );
+        assert_eq!(
+            POSTGRES_READER_PHASE.replace(" text", " TEXT"),
+            SQLITE_READER_PHASE
         );
         assert_eq!(
             POSTGRES_HASHES.replace(
@@ -1895,8 +1915,7 @@ mod tests {
                 tried: vec![scryer_domain::OpticalReaderTried {
                     reader: OpticalReaderKind::MakeMkv,
                     end: None,
-                    cause: None,
-                }],
+                    cause: None, read_bytes: None, total_bytes: None }],
                 unreadable: vec![damaged("BDMV/STREAM/00001.m2ts")],
                 hashes_unverified: true,
                 detail: Some("the upload stopped".into()),
@@ -2184,9 +2203,8 @@ mod tests {
                             ..scryer_domain::OpticalReadCause::new(
                                 scryer_domain::OpticalReadCauseKind::ReaderError,
                             )
-                        }),
-                    },
-                    scryer_domain::OpticalReaderTried { reader: OpticalReaderKind::MakeMkv, end: None, cause: None },
+                        }), read_bytes: Some(1024), total_bytes: Some(4096) },
+                    scryer_domain::OpticalReaderTried { reader: OpticalReaderKind::MakeMkv, end: None, cause: None, read_bytes: None, total_bytes: None },
                 ],
                 unreadable: vec![
                     scryer_domain::OpticalUnreadableFile {
@@ -2460,7 +2478,8 @@ mod tests {
                     .unwrap()
             );
             // The reader's progress is kept beside the bytes received.
-            let reader = OpticalReaderProgress { read_bytes: 70, total_bytes: 90 };
+            let reader =
+                OpticalReaderProgress::new(70, 90, Some(OpticalReaderPhase::Finished));
             assert!(
                 store
                     .change_optical_read(&OpticalReadChange {
@@ -2472,6 +2491,16 @@ mod tests {
             );
             let read = store.optical_import("first").await.unwrap().unwrap();
             assert_eq!((read.received_bytes, read.reader_progress), (0, Some(reader)));
+            // A row from before the phase was kept goes by its bytes.
+            for (bytes, phase) in [(70, OpticalReaderPhase::Reading), (90, OpticalReaderPhase::Finished)] {
+                sqlx::query("UPDATE optical_imports SET reader_phase = NULL, reader_read_bytes = ? WHERE id = 'first'")
+                    .bind(bytes)
+                    .execute(&pool)
+                    .await
+                    .unwrap();
+                let read = store.optical_import("first").await.unwrap().unwrap();
+                assert_eq!(read.reader_progress.map(|progress| progress.phase), Some(phase));
+            }
             // Bytes received count against the reservation once.
             assert!(
                 store

@@ -410,6 +410,20 @@ mod eject_tests {
     }
 }
 
+/// What a worker says of its disc reader, as Scryer keeps it; `None` for a
+/// phase this Scryer does not know, which is as if it had said none.
+pub(crate) fn reader_phase(
+    phase: scryer_transcode_link::messages::ReaderPhase,
+) -> Option<scryer_application::optical::OpticalReaderPhase> {
+    use scryer_application::optical::OpticalReaderPhase;
+    use scryer_transcode_link::messages::ReaderPhase;
+    match phase {
+        ReaderPhase::Reading => Some(OpticalReaderPhase::Reading),
+        ReaderPhase::Finished => Some(OpticalReaderPhase::Finished),
+        ReaderPhase::Unknown => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use scryer_transcode_link::checkin::{EncoderDepths, ProbeFailure};
@@ -440,5 +454,33 @@ mod tests {
         ]);
         assert_eq!(proven, ["hevc_qsv"]);
         assert!(super::proven_quality(&[]).is_empty());
+    }
+
+    /// The worker's word stands beside any count of bytes; a worker that
+    /// says none, or what this Scryer does not know, goes by its bytes.
+    #[test]
+    fn a_readers_phase_is_the_workers_word_or_else_its_bytes() {
+        use scryer_application::optical::{OpticalReaderPhase, OpticalReaderProgress};
+        use scryer_transcode_link::messages::ReaderPhase;
+        for (read, said, kept) in [
+            (
+                97,
+                Some(ReaderPhase::Finished),
+                OpticalReaderPhase::Finished,
+            ),
+            (100, Some(ReaderPhase::Reading), OpticalReaderPhase::Reading),
+            (97, None, OpticalReaderPhase::Reading),
+            (100, None, OpticalReaderPhase::Finished),
+            (97, Some(ReaderPhase::Unknown), OpticalReaderPhase::Reading),
+            (
+                100,
+                Some(ReaderPhase::Unknown),
+                OpticalReaderPhase::Finished,
+            ),
+        ] {
+            let progress =
+                OpticalReaderProgress::new(read, 100, said.and_then(super::reader_phase));
+            assert_eq!(progress.phase, kept, "{read} {said:?}");
+        }
     }
 }

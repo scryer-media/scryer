@@ -15714,7 +15714,7 @@ const cs: LocaleDictionary = {
   "transcoding.settings.saved": "Nastavení překódování bylo uloženo.",
   "transcoding.settings.schedule": "Rozvrh",
   "transcoding.settings.scheduleHelp":
-    "Překódování běží jen v těchto oknech, v místním čase této instance.",
+    "Překódování běží jen v těchto oknech, v místním čase této instance. Worker může dostat vlastní rozvrh.",
   "transcoding.settings.windowEnd": "Konec",
   "transcoding.settings.windowHelp":
     "Okno, jehož konec není po začátku, pokračuje přes půlnoc; stejný začátek a konec znamená celých 24 hodin od začátku.",
@@ -16164,6 +16164,8 @@ const cs: LocaleDictionary = {
     "Okno {{window}} má neplatný čas začátku nebo konce.",
   "transcoding.refusal.windowWithoutDays":
     "Okno {{window}} nemá vybrané žádné dny.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Zde lze nastavit jen vlastní okna workera.",
   "transcoding.refusal.workerAlreadyRevoked": "Tento worker je již odvolán.",
   "transcoding.refusal.workerLimitReached":
     "Můžete zaregistrovat nejvýše {{max}} workerů.",
@@ -16481,6 +16483,16 @@ const cs: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Cesta ve Scryeru",
   "transcoding.mappings.hostPath": "Cesta na tomto počítači",
   "transcoding.mappings.path": "Cesta",
+  "transcoding.workerSchedule.title": "Rozvrh pro {{name}}",
+  "transcoding.workerSchedule.help":
+    "Kdy smí tento worker spouštět kódování. Pozastavení překódování nadále zastaví všechny workery a čtení disků běží kdykoli.",
+  "transcoding.workerSchedule.followInstance": "Řídit se rozvrhem instance",
+  "transcoding.workerSchedule.ownWindows": "Vlastní okna",
+  "transcoding.workerSchedule.always": "Vždy povoleno",
+  "transcoding.workerSchedule.noWindows":
+    "Zatím žádná okna: přidejte alespoň jedno.",
+  "transcoding.workerSchedule.outside": "Nyní mimo svůj rozvrh",
+  "transcoding.workerSchedule.outsideUntil": "Mimo svůj rozvrh až do {{time}}",
   "transcoding.threads.open": "Vlákna CPU",
   "transcoding.threads.openCount": "Vlákna CPU: {{count}}",
   "transcoding.threads.title": "Vlákna CPU pro {{name}}",
@@ -17008,6 +17020,8 @@ const cs: LocaleDictionary = {
     "Právě se nahrává jiný soubor s klíči. Zkuste to znovu, až nahrávání skončí.",
   "optical.refusal.menuPictureNotFound": "Nabídka disku takový obrázek nemá.",
   "optical.refusal.previewNotFound": "Import takový náhled nemá.",
+  "optical.refusal.previewCannotBeRemade":
+    "Tento náhled nelze vytvořit znovu: kopie disku už není uložená.",
   "optical.refusal.previewTimedOut": "Náhled nebyl vytvořen včas.",
   "optical.refusal.previewTicketInvalid":
     "Tento klip už nelze otevřít. Otevřete jej znovu.",
@@ -17059,6 +17073,8 @@ const cs: LocaleDictionary = {
   "optical.preview.show": "Náhled",
   "optical.preview.hide": "Skrýt náhled",
   "optical.preview.notReadYet": "Náhledy budou k dispozici po načtení disku.",
+  "optical.preview.titleNotCopiedYet":
+    "Náhled bude k dispozici, jakmile se tento titul zkopíruje z disku.",
   "optical.preview.readFailed":
     "Disk se nepodařilo načíst, takže není kopie, ze které by se daly náhledy vytvořit.",
   "optical.preview.selectedTitlesOnly":

@@ -745,6 +745,23 @@ loader!(
     }
 );
 
+loader!(
+    TranscodeWorkerScheduleLoader,
+    String,
+    scryer_application::transcoding::worker_schedule::WorkerScheduleState,
+    |ctx, keys| {
+        let schedules = ctx
+            .app
+            .transcode_worker_schedules()
+            .await
+            .map_err(to_gql_error)?;
+        Ok(keys
+            .iter()
+            .map(|worker_id| (worker_id.clone(), schedules.of(worker_id)))
+            .collect())
+    }
+);
+
 /// Everything a request needs to resolve relationships with batched reads.
 ///
 /// Build once per HTTP request; never store beyond it.
@@ -793,6 +810,7 @@ pub struct RequestLoaders {
     pub user_group_memberships: DataLoader<UserGroupMembershipsLoader>,
     pub permission_groups: DataLoader<PermissionGroupLoader>,
     pub title_quality_profiles: DataLoader<TitleQualityProfilesLoader>,
+    pub transcode_worker_schedule: DataLoader<TranscodeWorkerScheduleLoader>,
 }
 
 impl RequestLoaders {
@@ -857,6 +875,7 @@ impl RequestLoaders {
             user_group_memberships: dl!(UserGroupMembershipsLoader),
             permission_groups: dl!(PermissionGroupLoader),
             title_quality_profiles: dl!(TitleQualityProfilesLoader),
+            transcode_worker_schedule: dl!(TranscodeWorkerScheduleLoader),
         })
     }
 }

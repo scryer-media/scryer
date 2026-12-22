@@ -16262,7 +16262,7 @@ const el: LocaleDictionary = {
   "transcoding.settings.saved": "Οι ρυθμίσεις διακωδικοποίησης αποθηκεύτηκαν.",
   "transcoding.settings.schedule": "Πρόγραμμα",
   "transcoding.settings.scheduleHelp":
-    "Η διακωδικοποίηση εκτελείται μόνο μέσα σε αυτά τα παράθυρα, στην τοπική ώρα αυτής της εγκατάστασης.",
+    "Η διακωδικοποίηση εκτελείται μόνο μέσα σε αυτά τα παράθυρα, στην τοπική ώρα αυτής της εγκατάστασης. Ένας εργάτης μπορεί να έχει δικό του πρόγραμμα.",
   "transcoding.settings.windowEnd": "Τέλος",
   "transcoding.settings.windowHelp":
     "Ένα παράθυρο του οποίου το τέλος δεν είναι μετά την αρχή του συνεχίζεται μετά τα μεσάνυχτα· ίδια αρχή και τέλος σημαίνει πλήρεις 24 ώρες από την αρχή.",
@@ -16727,6 +16727,8 @@ const el: LocaleDictionary = {
     "Το παράθυρο {{window}} έχει μη έγκυρη ώρα έναρξης ή λήξης.",
   "transcoding.refusal.windowWithoutDays":
     "Το παράθυρο {{window}} δεν έχει επιλεγμένες ημέρες.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Εδώ μπορούν να οριστούν μόνο τα δικά του παράθυρα ενός εργάτη.",
   "transcoding.refusal.workerAlreadyRevoked":
     "Αυτός ο εργάτης έχει ήδη ανακληθεί.",
   "transcoding.refusal.workerLimitReached":
@@ -17058,6 +17060,18 @@ const el: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Διαδρομή στο Scryer",
   "transcoding.mappings.hostPath": "Διαδρομή σε αυτό το μηχάνημα",
   "transcoding.mappings.path": "Διαδρομή",
+  "transcoding.workerSchedule.title": "Πρόγραμμα για {{name}}",
+  "transcoding.workerSchedule.help":
+    "Πότε μπορεί αυτός ο εργάτης να εκτελεί κωδικοποιήσεις. Η παύση της διακωδικοποίησης εξακολουθεί να σταματά όλους τους εργάτες και οι αναγνώσεις δίσκων εκτελούνται οποιαδήποτε στιγμή.",
+  "transcoding.workerSchedule.followInstance":
+    "Σύμφωνα με το πρόγραμμα της εγκατάστασης",
+  "transcoding.workerSchedule.ownWindows": "Δικά του παράθυρα",
+  "transcoding.workerSchedule.always": "Επιτρέπεται πάντα",
+  "transcoding.workerSchedule.noWindows":
+    "Δεν υπάρχουν ακόμη παράθυρα: προσθέστε τουλάχιστον ένα.",
+  "transcoding.workerSchedule.outside": "Εκτός προγράμματος αυτή τη στιγμή",
+  "transcoding.workerSchedule.outsideUntil":
+    "Εκτός προγράμματος έως τις {{time}}",
   "transcoding.threads.open": "Νήματα CPU",
   "transcoding.threads.openCount": "Νήματα CPU: {{count}}",
   "transcoding.threads.title": "Νήματα CPU για {{name}}",
@@ -17602,6 +17616,8 @@ const el: LocaleDictionary = {
     "Το μενού του δίσκου δεν έχει τέτοια εικόνα.",
   "optical.refusal.previewNotFound":
     "Η εισαγωγή δεν έχει τέτοια προεπισκόπηση.",
+  "optical.refusal.previewCannotBeRemade":
+    "Αυτή η προεπισκόπηση δεν μπορεί να δημιουργηθεί ξανά: το αντίγραφο του δίσκου δεν διατηρείται πλέον.",
   "optical.refusal.previewTimedOut":
     "Η προεπισκόπηση δεν δημιουργήθηκε εγκαίρως.",
   "optical.refusal.previewTicketInvalid":
@@ -17660,6 +17676,8 @@ const el: LocaleDictionary = {
   "optical.preview.hide": "Απόκρυψη προεπισκόπησης",
   "optical.preview.notReadYet":
     "Οι προεπισκοπήσεις είναι διαθέσιμες μόλις διαβαστεί ο δίσκος.",
+  "optical.preview.titleNotCopiedYet":
+    "Η προεπισκόπηση είναι διαθέσιμη μόλις αντιγραφεί αυτός ο τίτλος από τον δίσκο.",
   "optical.preview.readFailed":
     "Δεν ήταν δυνατή η ανάγνωση του δίσκου, οπότε δεν υπάρχει αντίγραφο για τη δημιουργία προεπισκοπήσεων.",
   "optical.preview.selectedTitlesOnly":

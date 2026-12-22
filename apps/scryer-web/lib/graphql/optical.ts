@@ -168,6 +168,9 @@ export type OpticalReadPhase =
 
 export type OpticalSelectionPhase = "AWAITING" | "CONFIRMED";
 
+/** Whether the worker's reader still reads the disc of a running read. */
+export type OpticalReaderPhase = "READING" | "FINISHED";
+
 export type OpticalReaderKind = "FREE_MKV" | "MAKE_MKV";
 
 /** The kind of disc an import holds. */
@@ -283,6 +286,12 @@ export type OpticalImport = {
     endCode: string | null;
     /** What made it end so; null when the worker told nothing. */
     cause: OpticalReadCause | null;
+    /**
+     * Bytes it said it had read of those there were for it, as Long scalars;
+     * both null when it did not start to read or that is not known.
+     */
+    readBytes: number | string | null;
+    totalBytes: number | string | null;
   }[];
   /**
    * The worker's own words on a read that did not end well, untranslated;
@@ -311,6 +320,8 @@ export type OpticalImport = {
   /** Bytes the worker's reader has read and will read; null when unknown. */
   readerReadBytes: number | string | null;
   readerTotalBytes: number | string | null;
+  /** Whether that reader still reads the disc; null when unknown. */
+  readerPhase: OpticalReaderPhase | null;
   /** What the last read copied, or the next one would. */
   copyMode: OpticalCopyMode;
   titleScan: OpticalTitleScan;
@@ -341,7 +352,7 @@ const IMPORT_FIELDS = `
     readPhase
     selectionPhase
     attentionCode
-    readersTried { reader endCode cause { ${CAUSE_FIELDS} } }
+    readersTried { reader endCode cause { ${CAUSE_FIELDS} } readBytes totalBytes }
     readDetail
     readCause { ${CAUSE_FIELDS} }
     readerChoice
@@ -353,6 +364,7 @@ const IMPORT_FIELDS = `
     receivedBytes
     readerReadBytes
     readerTotalBytes
+    readerPhase
     copyMode
     titleScan
     titleScanCode
@@ -571,6 +583,26 @@ export type OpticalPreview = {
 };
 
 const opticalPreviewFields = `number kind page titleId startMs state reasonCode files { index url }`;
+
+/** Whether a title of an import's disc can be previewed, and why not. */
+export type OpticalPreviewAvailability =
+  | "AVAILABLE"
+  | "NOT_COPIED_YET"
+  | "READ_FAILED"
+  | "SELECTED_TITLES_ONLY"
+  | "IMPORT_ENDED";
+
+export type OpticalTitlePreviewAvailability = {
+  titleId: string;
+  availability: OpticalPreviewAvailability;
+};
+
+/** The most titles one `opticalPreviewAvailability` query takes. */
+export const PREVIEW_AVAILABILITY_TITLES = 200;
+
+export const opticalPreviewAvailabilityQuery = `query OpticalPreviewAvailability($importId: ID!, $ids: [String!]!) {
+  opticalPreviewAvailability(importId: $importId, ids: $ids) { titleId availability }
+}`;
 
 export const opticalPreviewsQuery = `query OpticalPreviews($importId: ID!) {
   opticalPreviews(importId: $importId) { ${opticalPreviewFields} }

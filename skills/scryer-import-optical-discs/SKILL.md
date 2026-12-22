@@ -192,15 +192,17 @@ keeps it as it is.
    read, `SelectOpticalReader.graphql` first (`null` returns to the default
    order: FreeMKV, then MakeMKV for a Blu-ray when `autoFallback` is on).
    Follow `readPhase` (`QUEUED`, `READING`, then `READY`). While
-   `readerReadBytes` is below `readerTotalBytes`, the worker's reader is
-   still reading the disc (MakeMKV reads it all on the worker before
-   Scryer receives a byte); then follow `receivedBytes` of `totalBytes`,
-   the copy to Scryer. Both are written about once a minute, and a read that
+   `readerPhase` is `READING`, the worker's reader is still reading the
+   disc, `readerReadBytes` of `readerTotalBytes` (MakeMKV reads it all on
+   the worker before Scryer receives a byte). Once it is `FINISHED`, which
+   can be short of `readerTotalBytes`, follow `receivedBytes` of
+   `totalBytes`, the copy to Scryer. Both are written about once a minute, and a read that
    `FAILED` keeps them as they were when it stopped. What reached Scryer of
    a whole-disc read is kept with the import: reading the same disc again
    (`StartOpticalImport.graphql` with the same import) goes on from there,
    so `receivedBytes` can start above 0. `readersTried` lists each reader's
-   `endCode`. `readDetail` holds the worker's own words on a read that did
+   `endCode` and how far it got, `readBytes` of `totalBytes` (both null when
+   it did not start to read or that is not known). `readDetail` holds the worker's own words on a read that did
    not end well, untranslated: quote it to the operator beside the reason,
    and decide nothing from it. Each reader's `cause`, or `readCause` when no
    reader took part, gives the same as data: a `kind` and its facts, such as
@@ -222,13 +224,19 @@ keeps it as it is.
    `OPTICAL_ANOTHER_DISC_IN_DRIVE`, or `OPTICAL_DISC_UNREADABLE` when the
    disc put back could not be checked; take it out and put it back).
 
-7. **Previews and menus, to tell titles apart** (whole disc only). Once the read is `READY`,
+7. **Previews and menus, to tell titles apart** (whole disc only). A title
+   can be previewed once every file it plays has arrived in Scryer's copy,
+   which may be before the read is `READY`:
+   `OpticalPreviewAvailability.graphql` answers `AVAILABLE` or
+   `NOT_COPIED_YET` for each title. The menu follows the same rule: it is
+   `NOT_READY` until its files are here.
    `RequestOpticalPreview.graphql` asks a worker for `chapterFrames` or
    `scrubStrip` of a title, a `clip` from `startMs`, or a menu page's
    `background`. `OpticalPreviews.graphql` shows when each is `READY`.
    Pictures and clips are for the operator's eyes: point them to the
    import in the web UI, at `/activity/optical?open=<import id>`, where the
-   disc dialog shows them. Previews are a
+   disc dialog shows them until the choice is confirmed, and again after
+   **Change** or, for a film, when another title is picked. Previews are a
    selection aid only; they change nothing. For a series, the dialog also
    links episodes from the menu: the operator picks an episode, then
    clicks through the menu to the button that plays it, and the dialog
@@ -327,7 +335,8 @@ keeps it as it is.
   `OPTICAL_TITLE_READ_FAILED`, `OPTICAL_TITLE_READ_SKIPPED`,
   `OPTICAL_TITLE_NOT_READ`.
 - Import: `OPTICAL_IMPORT_NOT_FOUND`, `OPTICAL_IMPORT_NOT_READY` (too early
-  for this step, or a read is already queued or running),
+  for this step, a preview's files have not arrived yet, or a read is
+  already queued or running),
   `OPTICAL_IMPORT_ENDED` (completed, expired or cancelled),
   `OPTICAL_IMPORT_CANCELLED`, `OPTICAL_COPY_EXPIRED` (Scryer's copy of the
   disc expired; read it again), `OPTICAL_CURSOR_INVALID`.
@@ -343,7 +352,10 @@ keeps it as it is.
   `OPTICAL_TITLE_DELETED` (the library title was deleted first).
 - Previews and menus: `OPTICAL_PREVIEW_UNAVAILABLE` (no connected worker
   makes previews), `OPTICAL_PREVIEW_LIMIT`, `OPTICAL_PREVIEW_NOT_FOUND`,
-  `OPTICAL_PREVIEW_TIMED_OUT` (ask again), `OPTICAL_MENU_TIMED_OUT`,
+  `OPTICAL_PREVIEW_TIMED_OUT` (ask again),
+  `OPTICAL_PREVIEW_CANNOT_BE_REMADE` (browsers cannot draw the kept
+  preview, and the disc's copy it is made from is gone; a new import of
+  the disc makes its own), `OPTICAL_MENU_TIMED_OUT`,
   `OPTICAL_MENU_PICTURE_NOT_FOUND`, `OPTICAL_PREVIEW_TICKET_INVALID` and
   `OPTICAL_PREVIEW_TICKET_EXPIRED` (the web player's short-lived access to
   a clip; reopening the clip asks for a new one). A failed preview's

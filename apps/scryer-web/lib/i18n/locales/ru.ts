@@ -16075,7 +16075,7 @@ const ru: LocaleDictionary = {
   "transcoding.settings.saved": "Настройки перекодирования сохранены.",
   "transcoding.settings.schedule": "Расписание",
   "transcoding.settings.scheduleHelp":
-    "Перекодирование выполняется только в этих окнах, по местному времени этого экземпляра.",
+    "Перекодирование выполняется только в этих окнах, по местному времени этого экземпляра. Обработчику можно задать собственное расписание.",
   "transcoding.settings.windowEnd": "Конец",
   "transcoding.settings.windowHelp":
     "Окно, конец которого не позже начала, переходит через полночь; одинаковые начало и конец означают полные 24 часа от начала.",
@@ -16530,6 +16530,8 @@ const ru: LocaleDictionary = {
     "У окна {{window}} недопустимое время начала или конца.",
   "transcoding.refusal.windowWithoutDays":
     "Для окна {{window}} не выбраны дни.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Здесь можно задать только собственные окна обработчика.",
   "transcoding.refusal.workerAlreadyRevoked": "Этот обработчик уже отозван.",
   "transcoding.refusal.workerLimitReached":
     "Можно зарегистрировать не более {{max}} обработчиков.",
@@ -16853,6 +16855,16 @@ const ru: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Путь в Scryer",
   "transcoding.mappings.hostPath": "Путь на этой машине",
   "transcoding.mappings.path": "Путь",
+  "transcoding.workerSchedule.title": "Расписание для {{name}}",
+  "transcoding.workerSchedule.help":
+    "Когда этому обработчику разрешено кодирование. Приостановка перекодирования по-прежнему останавливает все обработчики, а чтение дисков выполняется в любое время.",
+  "transcoding.workerSchedule.followInstance": "По расписанию экземпляра",
+  "transcoding.workerSchedule.ownWindows": "Собственные окна",
+  "transcoding.workerSchedule.always": "Разрешено всегда",
+  "transcoding.workerSchedule.noWindows":
+    "Окон пока нет: добавьте хотя бы одно.",
+  "transcoding.workerSchedule.outside": "Сейчас вне расписания",
+  "transcoding.workerSchedule.outsideUntil": "Вне расписания до {{time}}",
   "transcoding.threads.open": "Потоки CPU",
   "transcoding.threads.openCount": "Потоки CPU: {{count}}",
   "transcoding.threads.title": "Потоки CPU для {{name}}",
@@ -17384,6 +17396,8 @@ const ru: LocaleDictionary = {
     "Сейчас загружается другой файл ключей. Повторите попытку, когда загрузка завершится.",
   "optical.refusal.menuPictureNotFound": "В меню диска нет такого изображения.",
   "optical.refusal.previewNotFound": "У импорта нет такого предпросмотра.",
+  "optical.refusal.previewCannotBeRemade":
+    "Этот предпросмотр нельзя создать заново: копия диска больше не хранится.",
   "optical.refusal.previewTimedOut": "Предпросмотр не был создан вовремя.",
   "optical.refusal.previewTicketInvalid":
     "Этот фрагмент больше нельзя открыть. Откройте его снова.",
@@ -17439,6 +17453,8 @@ const ru: LocaleDictionary = {
   "optical.preview.hide": "Скрыть предпросмотр",
   "optical.preview.notReadYet":
     "Предпросмотр станет доступен после чтения диска.",
+  "optical.preview.titleNotCopiedYet":
+    "Предпросмотр станет доступен после копирования этого заголовка с диска.",
   "optical.preview.readFailed":
     "Не удалось прочитать диск, поэтому нет копии, из которой можно создать предпросмотр.",
   "optical.preview.selectedTitlesOnly":

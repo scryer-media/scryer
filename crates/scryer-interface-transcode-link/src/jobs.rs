@@ -1030,11 +1030,15 @@ fn optical_read_report(
             .tried
             .iter()
             .filter_map(|attempt| {
+                // A count means nothing without the other.
+                let bytes = attempt.read_bytes.zip(attempt.total_bytes);
                 Some(OpticalReaderTried {
                     reader: kind(attempt.reader)?,
                     end: scryer_application::optical::refusal::PassReason::of(attempt.end)
                         .map(|reason| reason.code().to_owned()),
                     cause: cause(&attempt.cause),
+                    read_bytes: bytes.map(|(read, total)| read.min(total)),
+                    total_bytes: bytes.map(|(_, total)| total),
                 })
             })
             .collect(),
@@ -2512,18 +2516,13 @@ impl LinkJobs {
             .filter(|served| served.worker == worker_id)
             .and_then(|served| {
                 let drive = served.drive.as_ref()?;
-                Some((
-                    drive.drive_id.clone(),
-                    drive.files.clone(),
-                    served.form.clone(),
-                    served.lease.clone(),
-                ))
+                Some((drive.clone(), served.form.clone(), served.lease.clone()))
             });
-        let answer = if let Some((drive_id, files, form, lease)) = drive {
+        let answer = if let Some((start, form, lease)) = drive {
             held_reads::log_read_causes(worker_id, pass.job(), pass.run(), &report);
             let report = match form {
                 Some(ReadForm::Chunks(held)) => {
-                    self.settle_report(pass.job(), held, lease, &files, report)
+                    self.settle_report(pass.job(), held, lease, &start, report)
                         .await?
                 }
                 Some(ReadForm::Blocks) | None => report,
@@ -2531,8 +2530,8 @@ impl LinkJobs {
             // The queue gives the drive's next job as soon as this one ends
             // there; the worker frees the drive only after its answer.
             self.registry
-                .drive_job_ended(worker_id, &drive_id, pass.job());
-            held_reads::read_ended(sink, worker_id, pass.job(), pass.run(), &files, report).await
+                .drive_job_ended(worker_id, &start.drive_id, pass.job());
+            held_reads::read_ended(sink, worker_id, pass.job(), pass.run(), &start.files, report).await
         } else {
             sink.pass_ended(worker_id, pass.job(), pass.run(), pass_end(report))
                 .await

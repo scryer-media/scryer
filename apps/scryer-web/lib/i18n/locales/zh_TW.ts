@@ -14359,7 +14359,7 @@ const zh_TW: LocaleDictionary = {
   "transcoding.settings.saved": "轉碼設定已儲存。",
   "transcoding.settings.schedule": "排程",
   "transcoding.settings.scheduleHelp":
-    "轉碼只在這些時段內執行，依此實例的本地時間計算。",
+    "轉碼只在這些時段內執行，依此實例的本地時間計算。可以為工作節點另設排程。",
   "transcoding.settings.windowEnd": "結束",
   "transcoding.settings.windowHelp":
     "結束時間不晚於開始時間的時段會跨過午夜；開始和結束相同表示從開始起整整 24 小時。",
@@ -14768,6 +14768,8 @@ const zh_TW: LocaleDictionary = {
   "transcoding.refusal.windowTimeInvalid":
     "時段 {{window}} 的開始或結束時間無效。",
   "transcoding.refusal.windowWithoutDays": "時段 {{window}} 未選擇任何日期。",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "這裡只能設定工作節點自己的時段。",
   "transcoding.refusal.workerAlreadyRevoked": "此工作節點已被撤銷。",
   "transcoding.refusal.workerLimitReached": "最多可註冊 {{max}} 個工作節點。",
   "transcoding.refusal.workerNameReserved":
@@ -15067,6 +15069,15 @@ const zh_TW: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Scryer 中的路徑",
   "transcoding.mappings.hostPath": "這台機器上的路徑",
   "transcoding.mappings.path": "路徑",
+  "transcoding.workerSchedule.title": "{{name}} 的排程",
+  "transcoding.workerSchedule.help":
+    "此工作節點何時可以執行編碼。暫停轉碼仍會停止所有工作節點，光碟讀取則隨時執行。",
+  "transcoding.workerSchedule.followInstance": "依照實例的排程",
+  "transcoding.workerSchedule.ownWindows": "自己的時段",
+  "transcoding.workerSchedule.always": "一律允許",
+  "transcoding.workerSchedule.noWindows": "還沒有時段：請至少新增一個。",
+  "transcoding.workerSchedule.outside": "現在不在其排程內",
+  "transcoding.workerSchedule.outsideUntil": "在 {{time}} 之前不在其排程內",
   "transcoding.threads.open": "CPU 執行緒",
   "transcoding.threads.openCount": "CPU 執行緒：{{count}}",
   "transcoding.threads.title": "{{name}} 的 CPU 執行緒",
@@ -15539,6 +15550,8 @@ const zh_TW: LocaleDictionary = {
     "正在上傳另一個金鑰檔案。請在其完成後再試一次。",
   "optical.refusal.menuPictureNotFound": "光碟選單沒有這張圖片。",
   "optical.refusal.previewNotFound": "此匯入沒有這個預覽。",
+  "optical.refusal.previewCannotBeRemade":
+    "無法重新產生此預覽：光碟的副本已不再保留。",
   "optical.refusal.previewTimedOut": "預覽未能及時產生。",
   "optical.refusal.previewTicketInvalid": "此片段已無法開啟。請重新開啟。",
   "optical.refusal.previewTicketExpired": "此片段的存取權已過期。請重新開啟。",
@@ -15584,6 +15597,7 @@ const zh_TW: LocaleDictionary = {
   "optical.preview.show": "預覽",
   "optical.preview.hide": "隱藏預覽",
   "optical.preview.notReadYet": "光碟讀取完成後即可使用預覽。",
+  "optical.preview.titleNotCopiedYet": "此標題從光碟複製完成後即可預覽。",
   "optical.preview.readFailed": "無法讀取光碟，因此沒有可用來產生預覽的副本。",
   "optical.preview.selectedTitlesOnly":
     "預覽需要整張光碟的副本。此次匯入僅複製您選擇的標題。",

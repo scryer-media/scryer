@@ -493,16 +493,21 @@ pub struct OpticalRead {
     /// counted: the next run goes on from them.
     #[serde(default, skip_serializing_if = "is_no_bytes")]
     pub held_bytes: u64,
-    /// Set once every file was delivered and they go into the import's disc
-    /// folder: a start that finds it finishes that instead of reading again.
+    /// Set once every file was delivered, or for chosen titles what will be
+    /// was, and they go into the import's folder: a start that finds it
+    /// finishes that instead of reading again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placement: Option<OpticalPlacement>,
+    /// How each chosen title ended, kept while its files are placed: what a
+    /// start that finishes the placement goes by.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub title_ends: Vec<scryer_domain::OpticalTitleRead>,
     /// The resource the read holds on its worker, `drive:<drive id>`.
     #[serde(skip)]
     resource: String,
 }
 
-/// How far a delivered read's files are on their way into its import's disc
+/// How far a delivered read's files are on their way into its import's
 /// folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -611,11 +616,9 @@ impl OpticalReadStart {
 
 impl OpticalRead {
     /// The run `run` of this read of job `job_id`, at the drive's current
-    /// `generation`. What a read of the whole disc sends is kept for the
-    /// import `import_id` until that expires, which every change of a read
-    /// puts off from `now`. A chosen title's length is known only once it
-    /// was read, so titles are kept for their run alone. `None` when the
-    /// stored fingerprint is not a BLAKE3 digest in hex.
+    /// `generation`. What it sends is kept for the import `import_id` until
+    /// that expires, which every change of a read puts off from `now`.
+    /// `None` when the stored fingerprint is not a BLAKE3 digest in hex.
     pub fn start(
         &self,
         job_id: &str,
@@ -643,7 +646,7 @@ impl OpticalRead {
             readers: self.readers.clone(),
             files: self.files.clone(),
             titles: self.titles.clone(),
-            keep: (!self.reads_titles()).then(|| OpticalReadKeep {
+            keep: Some(OpticalReadKeep {
                 import_id: import_id.to_owned(),
                 expires_at: scryer_domain::optical_copy_expires_at(now),
             }),
@@ -699,6 +702,7 @@ impl OpticalRead {
             read_generation: None,
             held_bytes: 0,
             placement: None,
+            title_ends: Vec::new(),
             resource,
         }
     }

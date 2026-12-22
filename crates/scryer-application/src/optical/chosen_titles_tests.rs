@@ -33,6 +33,7 @@ fn arrived_titles_move_into_the_imports_folder_and_leave_every_neighbour() {
         ID,
         vec![(uploads.join("r1-0.mkv"), arrived("00001", b"first"))],
         vec![("00002".into(), OpticalTitleReason::ReadError)],
+        false,
     )
     .unwrap();
     let read = titles_read_blocking(scratch.path(), ID).unwrap();
@@ -51,6 +52,7 @@ fn arrived_titles_move_into_the_imports_folder_and_leave_every_neighbour() {
         ID,
         vec![(uploads.join("r2-0.mkv"), arrived("00002", b"second"))],
         vec![("00001".into(), OpticalTitleReason::Failed)],
+        false,
     )
     .unwrap();
     let read = titles_read_blocking(scratch.path(), ID).unwrap();
@@ -62,6 +64,33 @@ fn arrived_titles_move_into_the_imports_folder_and_leave_every_neighbour() {
     assert_eq!(
         std::fs::read(uploads.join("other-job.mkv")).unwrap(),
         b"not of this read"
+    );
+}
+
+/// Titles are placed all or none: what moved before a failure goes back to
+/// where it was accepted, so the next read finds it held.
+#[test]
+fn titles_that_cannot_all_be_placed_go_back_where_they_were() {
+    let scratch = tempfile::tempdir().unwrap();
+    folder::create_import_folder_blocking(scratch.path(), ID).unwrap();
+    let first = scratch.path().join("0.done");
+    std::fs::write(&first, b"first").unwrap();
+    let kept = keep_titles_blocking(
+        scratch.path(),
+        ID,
+        vec![
+            (first.clone(), arrived("00001", b"first")),
+            (scratch.path().join("1.done"), arrived("00002", b"second")),
+        ],
+        Vec::new(),
+        true,
+    );
+    assert_eq!(kept, Err(refusal::READ_INCOMPLETE));
+    assert_eq!(std::fs::read(&first).unwrap(), b"first");
+    assert!(!title_path(scratch.path(), ID, "00001").unwrap().exists());
+    assert_eq!(
+        titles_read_blocking(scratch.path(), ID).unwrap(),
+        TitlesRead::default()
     );
 }
 

@@ -16,6 +16,8 @@ mutation SelectOpticalReader($importId: ID!, $reader: OpticalReaderKind) {
     readersTried {
       reader
       endCode
+      readBytes
+      totalBytes
       cause {
         kind
         file

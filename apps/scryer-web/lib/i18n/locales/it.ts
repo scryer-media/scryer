@@ -16122,7 +16122,7 @@ const it: LocaleDictionary = {
   "transcoding.settings.saved": "Impostazioni di transcodifica salvate.",
   "transcoding.settings.schedule": "Pianificazione",
   "transcoding.settings.scheduleHelp":
-    "La transcodifica viene eseguita solo in queste fasce, nell’ora locale di questa istanza.",
+    "La transcodifica viene eseguita solo in queste fasce, nell’ora locale di questa istanza. Un worker può avere una pianificazione propria.",
   "transcoding.settings.windowEnd": "Fine",
   "transcoding.settings.windowHelp":
     "Una fascia la cui fine non è dopo l’inizio supera la mezzanotte; lo stesso inizio e fine significano 24 ore piene dall’inizio.",
@@ -16581,6 +16581,8 @@ const it: LocaleDictionary = {
     "La fascia {{window}} ha un orario di inizio o fine non valido.",
   "transcoding.refusal.windowWithoutDays":
     "La fascia {{window}} non ha giorni selezionati.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Qui si possono impostare solo le fasce proprie di un worker.",
   "transcoding.refusal.workerAlreadyRevoked": "Questo worker è già revocato.",
   "transcoding.refusal.workerLimitReached":
     "Puoi registrare al massimo {{max}} worker.",
@@ -16909,6 +16911,18 @@ const it: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Percorso in Scryer",
   "transcoding.mappings.hostPath": "Percorso su questa macchina",
   "transcoding.mappings.path": "Percorso",
+  "transcoding.workerSchedule.title": "Pianificazione di {{name}}",
+  "transcoding.workerSchedule.help":
+    "Quando questo worker può eseguire codifiche. Mettere in pausa la transcodifica ferma comunque tutti i worker e le letture dei dischi vengono eseguite in qualsiasi momento.",
+  "transcoding.workerSchedule.followInstance":
+    "Segui la pianificazione dell’istanza",
+  "transcoding.workerSchedule.ownWindows": "Fasce proprie",
+  "transcoding.workerSchedule.always": "Sempre consentito",
+  "transcoding.workerSchedule.noWindows":
+    "Ancora nessuna fascia: aggiungine almeno una.",
+  "transcoding.workerSchedule.outside": "Ora fuori dalla sua pianificazione",
+  "transcoding.workerSchedule.outsideUntil":
+    "Fuori dalla sua pianificazione fino a {{time}}",
   "transcoding.threads.open": "Thread CPU",
   "transcoding.threads.openCount": "Thread CPU: {{count}}",
   "transcoding.threads.title": "Thread CPU di {{name}}",
@@ -17450,6 +17464,8 @@ const it: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound":
     "Il menu del disco non ha questa immagine.",
   "optical.refusal.previewNotFound": "L’importazione non ha questa anteprima.",
+  "optical.refusal.previewCannotBeRemade":
+    "Questa anteprima non può essere ricreata: la copia del disco non è più conservata.",
   "optical.refusal.previewTimedOut": "L’anteprima non è stata creata in tempo.",
   "optical.refusal.previewTicketInvalid":
     "Questa clip non può più essere aperta. Aprila di nuovo.",
@@ -17506,6 +17522,8 @@ const it: LocaleDictionary = {
   "optical.preview.hide": "Nascondi anteprima",
   "optical.preview.notReadYet":
     "Le anteprime sono disponibili dopo la lettura del disco.",
+  "optical.preview.titleNotCopiedYet":
+    "Anteprima disponibile dopo la copia di questo titolo dal disco.",
   "optical.preview.readFailed":
     "Impossibile leggere il disco, quindi non c’è una copia da cui creare le anteprime.",
   "optical.preview.selectedTitlesOnly":

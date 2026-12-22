@@ -16178,7 +16178,7 @@ const es: LocaleDictionary = {
   "transcoding.settings.saved": "Ajustes de transcodificación guardados.",
   "transcoding.settings.schedule": "Horario",
   "transcoding.settings.scheduleHelp":
-    "La transcodificación solo se ejecuta dentro de estas franjas, en la hora local de esta instancia.",
+    "La transcodificación solo se ejecuta dentro de estas franjas, en la hora local de esta instancia. Un worker puede tener su propio horario.",
   "transcoding.settings.windowEnd": "Fin",
   "transcoding.settings.windowHelp":
     "Una franja cuyo fin no es posterior a su inicio pasa de la medianoche; el mismo inicio y fin significa 24 horas completas desde el inicio.",
@@ -16635,6 +16635,8 @@ const es: LocaleDictionary = {
     "La franja {{window}} tiene una hora de inicio o fin no válida.",
   "transcoding.refusal.windowWithoutDays":
     "La franja {{window}} no tiene días seleccionados.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Aquí solo se pueden definir las franjas propias de un worker.",
   "transcoding.refusal.workerAlreadyRevoked": "Este worker ya está revocado.",
   "transcoding.refusal.workerLimitReached":
     "Puedes registrar como máximo {{max}} workers.",
@@ -16966,6 +16968,18 @@ const es: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Ruta en Scryer",
   "transcoding.mappings.hostPath": "Ruta en esta máquina",
   "transcoding.mappings.path": "Ruta",
+  "transcoding.workerSchedule.title": "Horario de {{name}}",
+  "transcoding.workerSchedule.help":
+    "Cuándo puede este worker ejecutar codificaciones. Pausar la transcodificación sigue deteniendo todos los workers, y las lecturas de discos se ejecutan en cualquier momento.",
+  "transcoding.workerSchedule.followInstance":
+    "Seguir el horario de la instancia",
+  "transcoding.workerSchedule.ownWindows": "Franjas propias",
+  "transcoding.workerSchedule.always": "Siempre permitido",
+  "transcoding.workerSchedule.noWindows":
+    "Aún no hay franjas: añade al menos una.",
+  "transcoding.workerSchedule.outside": "Fuera de su horario ahora",
+  "transcoding.workerSchedule.outsideUntil":
+    "Fuera de su horario hasta {{time}}",
   "transcoding.threads.open": "Hilos de CPU",
   "transcoding.threads.openCount": "Hilos de CPU: {{count}}",
   "transcoding.threads.title": "Hilos de CPU de {{name}}",
@@ -17511,6 +17525,8 @@ const es: LocaleDictionary = {
     "El menú del disco no tiene esa imagen.",
   "optical.refusal.previewNotFound":
     "La importación no tiene esa vista previa.",
+  "optical.refusal.previewCannotBeRemade":
+    "Esta vista previa no se puede volver a generar: la copia del disco ya no se conserva.",
   "optical.refusal.previewTimedOut": "La vista previa no se generó a tiempo.",
   "optical.refusal.previewTicketInvalid":
     "Este clip ya no se puede abrir. Vuelva a abrirlo.",
@@ -17566,6 +17582,8 @@ const es: LocaleDictionary = {
   "optical.preview.hide": "Ocultar vista previa",
   "optical.preview.notReadYet":
     "Las vistas previas están disponibles cuando el disco se ha leído.",
+  "optical.preview.titleNotCopiedYet":
+    "Vista previa disponible cuando este título se haya copiado del disco.",
   "optical.preview.readFailed":
     "No se pudo leer el disco, así que no hay ninguna copia de la que generar vistas previas.",
   "optical.preview.selectedTitlesOnly":

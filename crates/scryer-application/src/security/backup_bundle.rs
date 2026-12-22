@@ -1712,6 +1712,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "transcode_worker_schedules",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "transcode_worker_parked_jobs",
         classification: BackupTableClassification::Export,
     },

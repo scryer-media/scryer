@@ -15518,7 +15518,7 @@ const ko: LocaleDictionary = {
   "transcoding.settings.saved": "트랜스코딩 설정을 저장했습니다.",
   "transcoding.settings.schedule": "일정",
   "transcoding.settings.scheduleHelp":
-    "트랜스코딩은 이 인스턴스의 현지 시간 기준으로 이 시간대 안에서만 실행됩니다.",
+    "트랜스코딩은 이 인스턴스의 현지 시간 기준으로 이 시간대 안에서만 실행됩니다. 워커마다 자체 일정을 지정할 수 있습니다.",
   "transcoding.settings.windowEnd": "종료",
   "transcoding.settings.windowHelp":
     "종료가 시작보다 늦지 않은 시간대는 자정을 넘어 이어집니다. 시작과 종료가 같으면 시작부터 꼬박 24시간입니다.",
@@ -15966,6 +15966,8 @@ const ko: LocaleDictionary = {
     "시간대 {{window}}의 시작 또는 종료 시간이 올바르지 않습니다.",
   "transcoding.refusal.windowWithoutDays":
     "시간대 {{window}}에 선택된 요일이 없습니다.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "여기서는 워커의 자체 시간대만 설정할 수 있습니다.",
   "transcoding.refusal.workerAlreadyRevoked": "이 워커는 이미 해지되었습니다.",
   "transcoding.refusal.workerLimitReached":
     "워커는 최대 {{max}}개까지 등록할 수 있습니다.",
@@ -16285,6 +16287,16 @@ const ko: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Scryer의 경로",
   "transcoding.mappings.hostPath": "이 컴퓨터의 경로",
   "transcoding.mappings.path": "경로",
+  "transcoding.workerSchedule.title": "{{name}}의 일정",
+  "transcoding.workerSchedule.help":
+    "이 워커가 인코딩을 실행할 수 있는 시간입니다. 트랜스코딩을 일시 중지하면 여전히 모든 워커가 멈추며, 디스크 읽기는 언제든 실행됩니다.",
+  "transcoding.workerSchedule.followInstance": "인스턴스 일정 따르기",
+  "transcoding.workerSchedule.ownWindows": "자체 시간대",
+  "transcoding.workerSchedule.always": "항상 허용",
+  "transcoding.workerSchedule.noWindows":
+    "아직 시간대가 없습니다. 하나 이상 추가하세요.",
+  "transcoding.workerSchedule.outside": "지금은 일정 밖입니다",
+  "transcoding.workerSchedule.outsideUntil": "{{time}}까지 일정 밖입니다",
   "transcoding.threads.open": "CPU 스레드",
   "transcoding.threads.openCount": "CPU 스레드: {{count}}",
   "transcoding.threads.title": "{{name}}의 CPU 스레드",
@@ -16809,6 +16821,8 @@ const ko: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound":
     "디스크 메뉴에 해당 이미지가 없습니다.",
   "optical.refusal.previewNotFound": "가져오기에 해당 미리 보기가 없습니다.",
+  "optical.refusal.previewCannotBeRemade":
+    "이 미리 보기는 다시 만들 수 없습니다. 디스크의 사본이 더 이상 보관되어 있지 않습니다.",
   "optical.refusal.previewTimedOut":
     "미리 보기가 제시간에 만들어지지 않았습니다.",
   "optical.refusal.previewTicketInvalid":
@@ -16863,6 +16877,8 @@ const ko: LocaleDictionary = {
   "optical.preview.hide": "미리 보기 숨기기",
   "optical.preview.notReadYet":
     "디스크를 읽고 나면 미리 보기를 사용할 수 있습니다.",
+  "optical.preview.titleNotCopiedYet":
+    "이 타이틀이 디스크에서 복사되면 미리 보기를 사용할 수 있습니다.",
   "optical.preview.readFailed":
     "디스크를 읽지 못해 미리 보기를 만들 사본이 없습니다.",
   "optical.preview.selectedTitlesOnly":

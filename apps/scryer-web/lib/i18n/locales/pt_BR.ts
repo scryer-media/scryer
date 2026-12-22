@@ -16086,7 +16086,7 @@ const pt_BR: LocaleDictionary = {
   "transcoding.settings.saved": "Configurações de transcodificação salvas.",
   "transcoding.settings.schedule": "Agendamento",
   "transcoding.settings.scheduleHelp":
-    "A transcodificação só é executada dentro destas janelas, no horário local desta instância.",
+    "A transcodificação só é executada dentro destas janelas, no horário local desta instância. Um worker pode ter um agendamento próprio.",
   "transcoding.settings.windowEnd": "Fim",
   "transcoding.settings.windowHelp":
     "Uma janela cujo fim não é depois do início passa da meia-noite; o mesmo início e fim significa 24 horas completas a partir do início.",
@@ -16542,6 +16542,8 @@ const pt_BR: LocaleDictionary = {
     "A janela {{window}} tem um horário de início ou fim inválido.",
   "transcoding.refusal.windowWithoutDays":
     "A janela {{window}} não tem dias selecionados.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Aqui só é possível definir as janelas próprias de um worker.",
   "transcoding.refusal.workerAlreadyRevoked": "Este worker já foi revogado.",
   "transcoding.refusal.workerLimitReached":
     "Você pode registrar no máximo {{max}} workers.",
@@ -16869,6 +16871,17 @@ const pt_BR: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Caminho no Scryer",
   "transcoding.mappings.hostPath": "Caminho nesta máquina",
   "transcoding.mappings.path": "Caminho",
+  "transcoding.workerSchedule.title": "Agendamento de {{name}}",
+  "transcoding.workerSchedule.help":
+    "Quando este worker pode executar codificações. Pausar a transcodificação continua parando todos os workers, e as leituras de disco são executadas a qualquer momento.",
+  "transcoding.workerSchedule.followInstance":
+    "Seguir o agendamento da instância",
+  "transcoding.workerSchedule.ownWindows": "Janelas próprias",
+  "transcoding.workerSchedule.always": "Sempre permitido",
+  "transcoding.workerSchedule.noWindows":
+    "Ainda não há janelas: adicione pelo menos uma.",
+  "transcoding.workerSchedule.outside": "Fora do agendamento agora",
+  "transcoding.workerSchedule.outsideUntil": "Fora do agendamento até {{time}}",
   "transcoding.threads.open": "Threads de CPU",
   "transcoding.threads.openCount": "Threads de CPU: {{count}}",
   "transcoding.threads.title": "Threads de CPU de {{name}}",
@@ -17406,6 +17419,8 @@ const pt_BR: LocaleDictionary = {
     "Outro arquivo de chaves está sendo enviado. Tente novamente quando ele terminar.",
   "optical.refusal.menuPictureNotFound": "O menu do disco não tem essa imagem.",
   "optical.refusal.previewNotFound": "A importação não tem essa prévia.",
+  "optical.refusal.previewCannotBeRemade":
+    "Esta prévia não pode ser gerada novamente: a cópia do disco não está mais guardada.",
   "optical.refusal.previewTimedOut": "A prévia não foi gerada a tempo.",
   "optical.refusal.previewTicketInvalid":
     "Este clipe não pode mais ser aberto. Abra-o novamente.",
@@ -17461,6 +17476,8 @@ const pt_BR: LocaleDictionary = {
   "optical.preview.hide": "Ocultar prévia",
   "optical.preview.notReadYet":
     "As prévias ficam disponíveis depois que o disco é lido.",
+  "optical.preview.titleNotCopiedYet":
+    "Prévia disponível depois que este título for copiado do disco.",
   "optical.preview.readFailed":
     "Não foi possível ler o disco, então não há uma cópia para gerar prévias.",
   "optical.preview.selectedTitlesOnly":

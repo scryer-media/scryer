@@ -20,6 +20,7 @@ use scryer_transcode_link::chunks::{
 use scryer_transcode_link::messages::Unreadable;
 use scryer_transcode_link::messages::validate_push;
 use scryer_transcode_link::read_cause::{ReadCauseKind, UploadFaultKind, UploadStage};
+use scryer_transcode_link::titles::{TitleOutcome, TitleResult};
 
 const IMPORT: &str = "11111111-1111-4111-8111-111111111111";
 const OTHER: &str = "22222222-2222-4222-8222-222222222222";
@@ -155,14 +156,26 @@ impl Keeping {
         start: &OpticalReadStart,
         index: u32,
     ) -> Result<ChunkLease, LinkError> {
-        let size = start.files[index as usize].length;
+        self.sized_lease(worker, start, index, start.files[index as usize].length)
+    }
+
+    /// The lease of file `index`, of the `size` its worker says it has.
+    fn sized_lease(
+        &self,
+        worker: &str,
+        start: &OpticalReadStart,
+        index: u32,
+        size: u64,
+    ) -> Result<ChunkLease, LinkError> {
+        let run = start.run;
         match self.jobs.leases().authorize(
             worker,
             Route::UploadChunk {
                 job: start.job_id.clone(),
-                target: Target::Disc {
-                    run: start.run,
-                    index,
+                target: if start.titles.is_empty() {
+                    Target::Disc { run, index }
+                } else {
+                    Target::Title { run, index }
                 },
                 size,
                 index: 0,
@@ -170,6 +183,22 @@ impl Keeping {
         )? {
             Authorized::UploadChunk { file, .. } => Ok(file),
             other => panic!("not a chunk: {other:?}"),
+        }
+    }
+
+    /// The lease of file `index` as `bytes`: a disc's file has its listed
+    /// length, and a title the one it was read with.
+    fn lease_for(
+        &self,
+        worker: &str,
+        start: &OpticalReadStart,
+        index: u32,
+        bytes: &[u8],
+    ) -> Result<ChunkLease, LinkError> {
+        if start.titles.is_empty() {
+            self.chunk_lease(worker, start, index)
+        } else {
+            self.sized_lease(worker, start, index, bytes.len() as u64)
         }
     }
 
@@ -186,7 +215,7 @@ impl Keeping {
         self.jobs
             .upload_chunk(
                 worker,
-                &self.chunk_lease(worker, start, index)?,
+                &self.lease_for(worker, start, index, bytes)?,
                 chunk,
                 hash,
                 Bytes::copy_from_slice(data),
@@ -207,7 +236,7 @@ impl Keeping {
             .jobs
             .held_chunks(
                 worker,
-                &self.chunk_lease(worker, start, index).unwrap(),
+                &self.lease_for(worker, start, index, bytes).unwrap(),
                 0,
                 own.chunks(),
             )
@@ -225,7 +254,10 @@ impl Keeping {
         index: u32,
         bytes: &[u8],
     ) -> Result<(), LinkError> {
-        let upload = self.chunk_lease(worker, start, index)?.upload().clone();
+        let upload = self
+            .lease_for(worker, start, index, bytes)?
+            .upload()
+            .clone();
         self.jobs
             .finish_chunks(
                 self.sink.as_ref(),
@@ -1428,4 +1460,239 @@ async fn a_run_whose_giving_panics_is_settled_by_its_next_status() {
         core.jobs.take_settle(&worker(0)),
         Some(HashMap::from([("read-ae".to_string(), 2)]))
     );
+}
+
+/// Run `run` of a read of `count` chosen titles, each of up to four chunks.
+fn titles_start(job: &str, run: u32, count: u32) -> OpticalReadStart {
+    let most = 4 * CHUNK;
+    kept_by(
+        IMPORT,
+        OpticalReadStart {
+            readers: vec![OpticalReaderKind::MakeMkv],
+            files: (0..count)
+                .map(
+                    |index| scryer_application::transcoding::jobs::OpticalReadFile {
+                        path: format!("0000{index}"),
+                        length: most,
+                    },
+                )
+                .collect(),
+            titles: (0..count)
+                .map(|number| scryer_transcode_command::TitleRequest {
+                    source: scryer_transcode_command::TitleSource::Playlist { number },
+                    clips: vec![number],
+                    max_bytes: most,
+                })
+                .collect(),
+            ..read_start(job, run, &[])
+        },
+    )
+}
+
+/// Worker `index` connects with a MakeMKV that reads titles.
+fn connect_titles(core: &mut Keeping, index: usize) -> mpsc::Receiver<Push> {
+    use scryer_transcode_link::checkin::{Optical, Reader, ReaderMissing};
+    let (id, pushes) = core.connect(index, true);
+    let makemkv = Reader {
+        kind: scryer_transcode_command::ReaderKind::MakeMkv,
+        version: None,
+        ready: true,
+        missing: ReaderMissing::None,
+        registration: None,
+        title_read: true,
+    };
+    core.registry.note_optical(
+        id,
+        false,
+        Some(Optical {
+            resume_reads: true,
+            readers: vec![makemkv],
+            ..optical_inventory()
+        }),
+    );
+    pushes
+}
+
+/// The report of a read of titles that ended with `end`, each title with its
+/// length when it was sent. MakeMKV vouches for no title it delivers.
+fn titles_report(end: PassEnd, titles: &[Option<usize>]) -> PassReport {
+    let sent = |size: &Option<usize>| match size {
+        Some(_) => TitleOutcome::Done,
+        None => TitleOutcome::Skipped,
+    };
+    PassReport {
+        reader: Some(scryer_transcode_command::ReaderKind::MakeMkv),
+        titles: (0u32..)
+            .zip(titles)
+            .map(|(index, size)| TitleResult {
+                index,
+                outcome: sent(size),
+                unmapped: None,
+                bytes: size.map(|size| size as u64),
+                makemkv_title: None,
+                cause: None,
+            })
+            .collect(),
+        unreadable: (0u32..)
+            .zip(titles)
+            .filter(|(_, size)| size.is_some())
+            .map(|(index, _)| Unreadable { index, bytes: None })
+            .collect(),
+        ..report(end)
+    }
+}
+
+/// The titles the last ended read says arrived.
+fn titles_arrived(core: &Keeping) -> Vec<bool> {
+    let reports = core.sink.read_reports.lock().unwrap();
+    let last = reports.last().expect("a report");
+    last.titles
+        .iter()
+        .map(|title| title.reason.is_none())
+        .collect()
+}
+
+/// A read of chosen titles whose upload was cut short goes on, also after
+/// Scryer restarted: the title that arrived is not asked for again, of the
+/// other only the missing chunks are, and with both held no worker is needed.
+#[tokio::test]
+async fn a_read_of_chosen_titles_goes_on_from_what_arrived() {
+    let mut core = Keeping::new("resume-titles");
+    let mut pushes = connect_titles(&mut core, 0);
+    let titles = stream_files(21, &[MIB4 + 5, 2 * MIB4 + 1]);
+    let first = titles_start("read-titles", 1, 2);
+    core.start(&worker(0), &first).await;
+    take_resumed(&mut pushes, &first);
+    assert_eq!(
+        bounded(core.deliver(&worker(0), &first, &titles[..1])).await,
+        [(0, 0), (0, 1)]
+    );
+    bounded(core.send_chunk(&worker(0), &first, 1, &titles[1], 1))
+        .await
+        .unwrap();
+    let cut = titles_report(PassEnd::PassUploadFailed, &[Some(titles[0].len()), None]);
+    bounded(core.end_pass(&worker(0), &first, cut)).await;
+    assert_eq!(core.ended().1, Some(PassReason::UploadFailed.code()));
+    assert_eq!(titles_arrived(&core), [true, false]);
+    core.end(&worker(0), &first).await;
+
+    core.restart();
+    let mut pushes = connect_titles(&mut core, 0);
+    let second = titles_start("read-titles", 2, 2);
+    assert_eq!(
+        core.jobs.held_bytes(&second).await,
+        (titles[0].len() + MIB4) as u64
+    );
+    assert!(core.jobs.settled_read(&second).await.is_none());
+    core.start(&worker(0), &second).await;
+    take_resumed(&mut pushes, &second);
+    let held = core.recorded();
+    assert_eq!(held.len(), 1);
+    assert_eq!(
+        (held[0].run, held[0].item, held[0].size),
+        (2, Some(0), titles[0].len() as u64)
+    );
+    assert_eq!(
+        held[0].blake3.as_deref(),
+        Some(blake3::hash(&titles[0]).to_hex().as_str())
+    );
+    assert_eq!(
+        bounded(core.deliver(&worker(0), &second, &titles)).await,
+        [(1, 0), (1, 2)]
+    );
+    let sizes = [Some(titles[0].len()), Some(titles[1].len())];
+    let done = titles_report(PassEnd::PassDiscUnreadable, &sizes);
+    bounded(core.end_pass(&worker(0), &second, done)).await;
+    core.end(&worker(0), &second).await;
+    for (index, bytes) in (0u32..).zip(&titles) {
+        let path = core.accepted(IMPORT, &second, index);
+        assert_eq!(&std::fs::read(path).unwrap(), bytes);
+    }
+
+    let third = titles_start("read-titles", 3, 2);
+    let settled = core.jobs.settled_read(&third).await.expect("all is held");
+    let pieces: Vec<_> = settled
+        .pieces
+        .iter()
+        .map(|piece| (piece.run, piece.item, piece.size))
+        .collect();
+    let lengths = titles.iter().map(|title| title.len() as u64);
+    let expected: Vec<_> = (0u32..)
+        .zip(lengths)
+        .map(|(index, size)| (3, Some(index), size))
+        .collect();
+    assert_eq!(pieces, expected);
+    assert_eq!(settled.report.reader, Some(OpticalReaderKind::MakeMkv));
+    assert_eq!(settled.reason, Some(PassReason::DiscUnreadable));
+    core.start(&worker(0), &third).await;
+    assert!(pushes.try_recv().is_err(), "no worker is asked");
+    assert_eq!(titles_arrived(&core), [true, true]);
+}
+
+/// MakeMKV need not write the same file twice. A title read anew is another
+/// file: what was accepted of the one before is withdrawn, never joined to
+/// it, and the title beside it stays.
+#[tokio::test]
+async fn a_title_read_anew_is_never_joined_to_the_file_before() {
+    let mut core = Keeping::new("resume-title-anew");
+    let mut pushes = connect_titles(&mut core, 0);
+    let _others = connect_titles(&mut core, 1);
+    let before = stream_files(22, &[2 * MIB4 + 9, 7]);
+    let first = titles_start("read-anew", 1, 2);
+    core.start(&worker(0), &first).await;
+    take_resumed(&mut pushes, &first);
+    bounded(core.deliver(&worker(0), &first, &before)).await;
+    core.end(&worker(0), &first).await;
+
+    // The first chunk is the same, the length is not.
+    let mut anew = before[0].clone();
+    anew.truncate(2 * MIB4);
+    anew[MIB4] ^= 1;
+    let second = titles_start("read-anew", 2, 2);
+    core.start(&worker(1), &second).await;
+    assert_eq!(
+        bounded(core.missing(&worker(1), &second, 0, &anew)).await,
+        [0, 1],
+        "nothing of a file of another length counts"
+    );
+    bounded(core.send_chunk(&worker(1), &second, 0, &anew, 1))
+        .await
+        .unwrap();
+    let withdrawn = core.sink.withdrawn.lock().unwrap().clone();
+    assert_eq!(withdrawn, [("read-anew".to_string(), 2, 0)]);
+    assert!(!core.accepted(IMPORT, &second, 0).exists());
+    let early = bounded(core.finish(&worker(1), &second, 0, &anew)).await;
+    assert_eq!(early.unwrap_err().kind(), ErrorKind::UploadIncomplete);
+    bounded(core.send_chunk(&worker(1), &second, 0, &anew, 0))
+        .await
+        .unwrap();
+    bounded(core.finish(&worker(1), &second, 0, &anew))
+        .await
+        .unwrap();
+    for (index, bytes) in [(0, &anew), (1, &before[1])] {
+        let path = core.accepted(IMPORT, &second, index);
+        assert_eq!(&std::fs::read(path).unwrap(), bytes);
+    }
+}
+
+/// A title its worker calls sent and Scryer does not have was not sent; one
+/// the worker could not read is no reason to say so.
+#[tokio::test]
+async fn a_title_said_to_be_sent_that_did_not_arrive_ends_the_read_incomplete() {
+    let mut core = Keeping::new("resume-title-lost");
+    let mut pushes = connect_titles(&mut core, 0);
+    let titles = stream_files(23, &[9, 5]);
+    for (run, second, reason) in [
+        (1, None, PassReason::DiscUnreadable),
+        (2, Some(5), PassReason::UploadFailed),
+    ] {
+        let start = titles_start("read-lost", run, 2);
+        core.start(&worker(0), &start).await;
+        take_resumed(&mut pushes, &start);
+        bounded(core.deliver(&worker(0), &start, &titles[..1])).await;
+        let said = titles_report(PassEnd::PassDiscUnreadable, &[Some(9), second]);
+        bounded(core.end_pass(&worker(0), &start, said)).await;
+        assert_eq!(core.ended().1, Some(reason.code()));
+        core.end(&worker(0), &start).await;
+    }
 }

@@ -14322,7 +14322,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.settings.saved": "转码设置已保存。",
   "transcoding.settings.schedule": "时间表",
   "transcoding.settings.scheduleHelp":
-    "转码只在这些时段内运行，按此实例的本地时间计算。",
+    "转码只在这些时段内运行，按此实例的本地时间计算。可以为工作节点单独设置时间表。",
   "transcoding.settings.windowEnd": "结束",
   "transcoding.settings.windowHelp":
     "结束时间不晚于开始时间的时段会跨过午夜；开始和结束相同表示从开始起整整 24 小时。",
@@ -14729,6 +14729,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.windowTimeInvalid":
     "时段 {{window}} 的开始或结束时间无效。",
   "transcoding.refusal.windowWithoutDays": "时段 {{window}} 未选择任何日期。",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "这里只能设置工作节点自己的时段。",
   "transcoding.refusal.workerAlreadyRevoked": "此工作节点已被吊销。",
   "transcoding.refusal.workerLimitReached": "最多可注册 {{max}} 个工作节点。",
   "transcoding.refusal.workerNameReserved":
@@ -15026,6 +15028,15 @@ const zh_CN: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Scryer 中的路径",
   "transcoding.mappings.hostPath": "这台机器上的路径",
   "transcoding.mappings.path": "路径",
+  "transcoding.workerSchedule.title": "{{name}} 的时间表",
+  "transcoding.workerSchedule.help":
+    "此工作节点何时可以运行编码。暂停转码仍会停止所有工作节点，光盘读取则随时运行。",
+  "transcoding.workerSchedule.followInstance": "遵循实例的时间表",
+  "transcoding.workerSchedule.ownWindows": "自己的时段",
+  "transcoding.workerSchedule.always": "始终允许",
+  "transcoding.workerSchedule.noWindows": "还没有时段：请至少添加一个。",
+  "transcoding.workerSchedule.outside": "现在不在其时间表内",
+  "transcoding.workerSchedule.outsideUntil": "在 {{time}} 之前不在其时间表内",
   "transcoding.threads.open": "CPU 线程",
   "transcoding.threads.openCount": "CPU 线程：{{count}}",
   "transcoding.threads.title": "{{name}} 的 CPU 线程",
@@ -15496,6 +15507,8 @@ const zh_CN: LocaleDictionary = {
     "正在上传另一个密钥文件。请在其完成后重试。",
   "optical.refusal.menuPictureNotFound": "光盘菜单没有这张图片。",
   "optical.refusal.previewNotFound": "此导入没有这个预览。",
+  "optical.refusal.previewCannotBeRemade":
+    "无法重新生成此预览：光盘的副本已不再保留。",
   "optical.refusal.previewTimedOut": "预览未能及时生成。",
   "optical.refusal.previewTicketInvalid": "此片段已无法打开。请重新打开。",
   "optical.refusal.previewTicketExpired": "此片段的访问已过期。请重新打开。",
@@ -15541,6 +15554,7 @@ const zh_CN: LocaleDictionary = {
   "optical.preview.show": "预览",
   "optical.preview.hide": "隐藏预览",
   "optical.preview.notReadYet": "光盘读取完成后即可使用预览。",
+  "optical.preview.titleNotCopiedYet": "此标题从光盘复制完成后即可预览。",
   "optical.preview.readFailed": "无法读取光盘，因此没有可用于生成预览的副本。",
   "optical.preview.selectedTitlesOnly":
     "预览需要整张光盘的副本。此次导入仅复制您选择的标题。",

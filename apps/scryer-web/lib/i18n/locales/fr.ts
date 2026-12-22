@@ -16247,7 +16247,7 @@ const fr: LocaleDictionary = {
   "transcoding.settings.saved": "Paramètres de transcodage enregistrés.",
   "transcoding.settings.schedule": "Planning",
   "transcoding.settings.scheduleHelp":
-    "Le transcodage ne s’exécute que dans ces plages, à l’heure locale de cette instance.",
+    "Le transcodage ne s’exécute que dans ces plages, à l’heure locale de cette instance. Un worker peut avoir son propre planning.",
   "transcoding.settings.windowEnd": "Fin",
   "transcoding.settings.windowHelp":
     "Une plage dont la fin n’est pas après le début dépasse minuit ; le même début et la même fin signifient 24 heures pleines à partir du début.",
@@ -16706,6 +16706,8 @@ const fr: LocaleDictionary = {
     "La plage {{window}} a une heure de début ou de fin non valide.",
   "transcoding.refusal.windowWithoutDays":
     "Aucun jour n’est sélectionné pour la plage {{window}}.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Seules les plages propres à un worker peuvent être définies ici.",
   "transcoding.refusal.workerAlreadyRevoked": "Ce worker est déjà révoqué.",
   "transcoding.refusal.workerLimitReached":
     "Vous pouvez enregistrer au plus {{max}} workers.",
@@ -17033,6 +17035,18 @@ const fr: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Chemin dans Scryer",
   "transcoding.mappings.hostPath": "Chemin sur cette machine",
   "transcoding.mappings.path": "Chemin",
+  "transcoding.workerSchedule.title": "Planning de {{name}}",
+  "transcoding.workerSchedule.help":
+    "Quand ce worker peut exécuter des encodages. Mettre le transcodage en pause arrête toujours tous les workers, et les lectures de disques s’exécutent à tout moment.",
+  "transcoding.workerSchedule.followInstance":
+    "Suivre le planning de l’instance",
+  "transcoding.workerSchedule.ownWindows": "Ses propres plages",
+  "transcoding.workerSchedule.always": "Toujours autorisé",
+  "transcoding.workerSchedule.noWindows":
+    "Aucune plage pour l’instant : ajoutez-en au moins une.",
+  "transcoding.workerSchedule.outside": "Actuellement hors de son planning",
+  "transcoding.workerSchedule.outsideUntil":
+    "Hors de son planning jusqu’à {{time}}",
   "transcoding.threads.open": "Threads CPU",
   "transcoding.threads.openCount": "Threads CPU : {{count}}",
   "transcoding.threads.title": "Threads CPU de {{name}}",
@@ -17584,6 +17598,8 @@ const fr: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound":
     "Le menu du disque n’a pas cette image.",
   "optical.refusal.previewNotFound": "L’import n’a pas cet aperçu.",
+  "optical.refusal.previewCannotBeRemade":
+    "Cet aperçu ne peut pas être recréé : la copie du disque n’est plus conservée.",
   "optical.refusal.previewTimedOut": "L’aperçu n’a pas été créé à temps.",
   "optical.refusal.previewTicketInvalid":
     "Cet extrait ne peut plus être ouvert. Ouvrez-le à nouveau.",
@@ -17640,6 +17656,8 @@ const fr: LocaleDictionary = {
   "optical.preview.hide": "Masquer l’aperçu",
   "optical.preview.notReadYet":
     "Les aperçus sont disponibles une fois le disque lu.",
+  "optical.preview.titleNotCopiedYet":
+    "Aperçu disponible une fois ce titre copié depuis le disque.",
   "optical.preview.readFailed":
     "Le disque n’a pas pu être lu : il n’y a donc aucune copie à partir de laquelle créer des aperçus.",
   "optical.preview.selectedTitlesOnly":

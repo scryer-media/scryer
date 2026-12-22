@@ -15935,7 +15935,7 @@ const sr: LocaleDictionary = {
   "transcoding.settings.saved": "Подешавања транскодирања су сачувана.",
   "transcoding.settings.schedule": "Распоред",
   "transcoding.settings.scheduleHelp":
-    "Транскодирање ради само унутар ових прозора, по локалном времену ове инстанце.",
+    "Транскодирање ради само унутар ових прозора, по локалном времену ове инстанце. Радник може да добије сопствени распоред.",
   "transcoding.settings.windowEnd": "Крај",
   "transcoding.settings.windowHelp":
     "Прозор чији крај није после почетка траје преко поноћи; исти почетак и крај значе пуна 24 сата од почетка.",
@@ -16382,6 +16382,8 @@ const sr: LocaleDictionary = {
     "Прозор {{window}} има неважеће време почетка или краја.",
   "transcoding.refusal.windowWithoutDays":
     "Прозор {{window}} нема изабране дане.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Овде се могу подесити само сопствени прозори радника.",
   "transcoding.refusal.workerAlreadyRevoked": "Овај радник је већ опозван.",
   "transcoding.refusal.workerLimitReached":
     "Можете да региструјете највише радника: {{max}}.",
@@ -16701,6 +16703,16 @@ const sr: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Путања у Scryer-у",
   "transcoding.mappings.hostPath": "Путања на овом рачунару",
   "transcoding.mappings.path": "Путања",
+  "transcoding.workerSchedule.title": "Распоред за {{name}}",
+  "transcoding.workerSchedule.help":
+    "Када овај радник сме да покреће кодирања. Паузирање транскодирања и даље зауставља све раднике, а читање дискова ради у било које време.",
+  "transcoding.workerSchedule.followInstance": "Прати распоред инстанце",
+  "transcoding.workerSchedule.ownWindows": "Сопствени прозори",
+  "transcoding.workerSchedule.always": "Увек дозвољено",
+  "transcoding.workerSchedule.noWindows":
+    "Још нема прозора: додајте бар један.",
+  "transcoding.workerSchedule.outside": "Сада ван свог распореда",
+  "transcoding.workerSchedule.outsideUntil": "Ван свог распореда до {{time}}",
   "transcoding.threads.open": "CPU нити",
   "transcoding.threads.openCount": "CPU нити: {{count}}",
   "transcoding.threads.title": "CPU нити за {{name}}",
@@ -17226,6 +17238,8 @@ const sr: LocaleDictionary = {
     "Тренутно се отпрема друга датотека кључева. Покушајте поново када се заврши.",
   "optical.refusal.menuPictureNotFound": "Мени диска нема такву слику.",
   "optical.refusal.previewNotFound": "Увоз нема такав преглед.",
+  "optical.refusal.previewCannotBeRemade":
+    "Овај преглед не може поново да се направи: копија диска се више не чува.",
   "optical.refusal.previewTimedOut": "Преглед није направљен на време.",
   "optical.refusal.previewTicketInvalid":
     "Овај исечак више не може да се отвори. Отворите га поново.",
@@ -17276,6 +17290,8 @@ const sr: LocaleDictionary = {
   "optical.preview.show": "Преглед",
   "optical.preview.hide": "Сакриј преглед",
   "optical.preview.notReadYet": "Прегледи су доступни када се диск прочита.",
+  "optical.preview.titleNotCopiedYet":
+    "Преглед је доступан када се овај наслов копира са диска.",
   "optical.preview.readFailed":
     "Диск није могао да се прочита, па нема копије од које би се направили прегледи.",
   "optical.preview.selectedTitlesOnly":

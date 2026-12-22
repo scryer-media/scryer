@@ -1051,6 +1051,16 @@ mod tests {
         assert_eq!(tried.len(), 2);
         assert_eq!(tried[0].end.as_deref(), Some(refusal::READER_FAILED));
         assert_eq!(tried[1].end, None);
+        // An entry stored before the byte counts, or without them, has none.
+        assert_eq!((tried[0].read_bytes, tried[0].total_bytes), (None, None));
+        row.readers_tried_json =
+            r#"[{"reader":"free_mkv","end":"OPTICAL_READER_FAILED","read_bytes":0,"total_bytes":9}]"#
+                .into();
+        let tried = optical_readers_tried(&row);
+        assert_eq!(
+            (tried[0].read_bytes, tried[0].total_bytes),
+            (Some(0), Some(9))
+        );
         row.readers_tried_json = "not json".into();
         assert!(optical_readers_tried(&row).is_empty());
     }

@@ -6,8 +6,9 @@ use async_graphql::{Enum, InputObject, OneofObject, SimpleObject};
 use scryer_application::optical::{
     OpticalDiscMenu, OpticalMenuButton, OpticalMenuButtonRef, OpticalMenuButtonState,
     OpticalMenuPage, OpticalMenuPicture, OpticalMenuRect, OpticalMenuStatus, OpticalMenuTarget,
-    OpticalMenuTargetKind, OpticalMenuTitleButtons, OpticalPreview, OpticalPreviewRequest,
-    OpticalPreviewState, ResolvedMenuTarget,
+    OpticalMenuTargetKind, OpticalMenuTitleButtons, OpticalPreview, OpticalPreviewAvailability,
+    OpticalPreviewRequest, OpticalPreviewState, OpticalTitlePreviewAvailability,
+    ResolvedMenuTarget,
 };
 use scryer_interface_media::types::Long;
 
@@ -37,6 +38,56 @@ pub fn optical_menu_picture_path(
             format!("{OPTICAL_IMPORTS_PATH}/{import_id}/menu/{page}/buttons/{button}/{state}")
         }
         None => format!("{OPTICAL_IMPORTS_PATH}/{import_id}/menu/{page}/{state}"),
+    }
+}
+
+/// Whether a title of an import's disc can be previewed, and why not.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(
+    name = "OpticalPreviewAvailability",
+    rename_items = "SCREAMING_SNAKE_CASE"
+)]
+pub enum OpticalPreviewAvailabilityValue {
+    /// Every file the title plays is here.
+    Available,
+    /// A file the title plays has not arrived yet.
+    NotCopiedYet,
+    /// The disc could not be read.
+    ReadFailed,
+    /// Only chosen titles are read, so the disc's own files never arrive.
+    SelectedTitlesOnly,
+    /// The import completed, expired or was cancelled.
+    ImportEnded,
+}
+
+impl From<OpticalPreviewAvailability> for OpticalPreviewAvailabilityValue {
+    fn from(value: OpticalPreviewAvailability) -> Self {
+        match value {
+            OpticalPreviewAvailability::Available => Self::Available,
+            OpticalPreviewAvailability::NotCopiedYet => Self::NotCopiedYet,
+            OpticalPreviewAvailability::ReadFailed => Self::ReadFailed,
+            OpticalPreviewAvailability::SelectedTitlesOnly => Self::SelectedTitlesOnly,
+            OpticalPreviewAvailability::ImportEnded => Self::ImportEnded,
+        }
+    }
+}
+
+/// Whether one title of an import's disc can be previewed.
+#[derive(SimpleObject, Clone, Debug)]
+#[graphql(name = "OpticalTitlePreviewAvailability")]
+pub struct OpticalTitlePreviewAvailabilityPayload {
+    /// The disc title.
+    pub title_id: String,
+    /// Whether it can be previewed now, or why not.
+    pub availability: OpticalPreviewAvailabilityValue,
+}
+
+impl From<OpticalTitlePreviewAvailability> for OpticalTitlePreviewAvailabilityPayload {
+    fn from(title: OpticalTitlePreviewAvailability) -> Self {
+        Self {
+            title_id: title.title_id,
+            availability: title.availability.into(),
+        }
     }
 }
 

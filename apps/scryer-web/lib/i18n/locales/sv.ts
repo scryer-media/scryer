@@ -15963,7 +15963,7 @@ const sv: LocaleDictionary = {
   "transcoding.settings.saved": "Omkodningsinställningarna har sparats.",
   "transcoding.settings.schedule": "Schema",
   "transcoding.settings.scheduleHelp":
-    "Omkodning körs bara inom de här fönstren, i instansens lokala tid.",
+    "Omkodning körs bara inom de här fönstren, i instansens lokala tid. En arbetare kan få ett eget schema.",
   "transcoding.settings.windowEnd": "Slut",
   "transcoding.settings.windowHelp":
     "Ett fönster vars slut inte ligger efter dess start går över midnatt; samma start och slut betyder hela 24 timmar från starten.",
@@ -16411,6 +16411,8 @@ const sv: LocaleDictionary = {
     "Fönster {{window}} har en start- eller sluttid som inte är giltig.",
   "transcoding.refusal.windowWithoutDays":
     "Fönster {{window}} har inga valda dagar.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Här kan bara en arbetares egna fönster anges.",
   "transcoding.refusal.workerAlreadyRevoked": "Arbetaren är redan återkallad.",
   "transcoding.refusal.workerLimitReached":
     "Du kan registrera högst {{max}} arbetare.",
@@ -16731,6 +16733,17 @@ const sv: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Sökväg i Scryer",
   "transcoding.mappings.hostPath": "Sökväg på den här datorn",
   "transcoding.mappings.path": "Sökväg",
+  "transcoding.workerSchedule.title": "Schema för {{name}}",
+  "transcoding.workerSchedule.help":
+    "När den här arbetaren får köra kodningar. Att pausa omkodningen stoppar fortfarande alla arbetare, och skivor läses när som helst.",
+  "transcoding.workerSchedule.followInstance": "Följ instansens schema",
+  "transcoding.workerSchedule.ownWindows": "Egna fönster",
+  "transcoding.workerSchedule.always": "Alltid tillåten",
+  "transcoding.workerSchedule.noWindows":
+    "Inga fönster ännu: lägg till minst ett.",
+  "transcoding.workerSchedule.outside": "Utanför sitt schema nu",
+  "transcoding.workerSchedule.outsideUntil":
+    "Utanför sitt schema fram till {{time}}",
   "transcoding.threads.open": "CPU-trådar",
   "transcoding.threads.openCount": "CPU-trådar: {{count}}",
   "transcoding.threads.title": "CPU-trådar för {{name}}",
@@ -17258,6 +17271,8 @@ const sv: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound": "Skivmenyn har ingen sådan bild.",
   "optical.refusal.previewNotFound":
     "Importen har ingen sådan förhandsvisning.",
+  "optical.refusal.previewCannotBeRemade":
+    "Den här förhandsvisningen kan inte göras om: kopian av skivan finns inte längre kvar.",
   "optical.refusal.previewTimedOut": "Förhandsvisningen gjordes inte i tid.",
   "optical.refusal.previewTicketInvalid":
     "Det här klippet kan inte längre öppnas. Öppna det igen.",
@@ -17311,6 +17326,8 @@ const sv: LocaleDictionary = {
   "optical.preview.hide": "Dölj förhandsvisning",
   "optical.preview.notReadYet":
     "Förhandsvisningar är tillgängliga när skivan har lästs.",
+  "optical.preview.titleNotCopiedYet":
+    "Förhandsvisning är tillgänglig när den här titeln har kopierats från skivan.",
   "optical.preview.readFailed":
     "Skivan kunde inte läsas, så det finns ingen kopia att göra förhandsvisningar av.",
   "optical.preview.selectedTitlesOnly":

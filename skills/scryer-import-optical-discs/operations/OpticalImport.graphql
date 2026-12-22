@@ -16,6 +16,8 @@ query OpticalImport($id: ID!) {
     readersTried {
       reader
       endCode
+      readBytes
+      totalBytes
       cause {
         kind
         file
@@ -57,6 +59,7 @@ query OpticalImport($id: ID!) {
     receivedBytes
     readerReadBytes
     readerTotalBytes
+    readerPhase
     copyMode
     titleScan
     titleScanCode

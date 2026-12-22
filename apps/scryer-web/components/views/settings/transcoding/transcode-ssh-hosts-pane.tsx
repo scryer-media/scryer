@@ -50,6 +50,10 @@ import {
   workerHasProblems,
 } from "@/components/views/settings/transcoding/transcode-worker-detail";
 import { TranscodeWorkerParkedJobsDialog } from "@/components/views/settings/transcoding/transcode-worker-parked-jobs-dialog";
+import {
+  TranscodeWorkerScheduleDialog,
+  TranscodeWorkerScheduleStatus,
+} from "@/components/views/settings/transcoding/transcode-worker-schedule-dialog";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
 import {
@@ -78,10 +82,12 @@ import {
   transcodeWorkersChangedSubscription,
   type TranscodeSshProxyOption,
 } from "@/lib/graphql/transcoding";
+import { useRefreshAt } from "@/lib/hooks/use-refresh-at";
 import { useRefreshOnChange } from "@/lib/hooks/use-refresh-on-change";
 import { cn } from "@/lib/utils";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
+import { nextScheduleChange } from "@/lib/utils/transcode-schedule-week";
 import { buildViewPath } from "@/lib/utils/routing";
 import {
   TRANSCODE_REFUSAL_KEYS,
@@ -183,7 +189,7 @@ export function TranscodeSshHostsPane({
   const [removing, setRemoving] = useState<TranscodeSshHost | null>(null);
   const [resetting, setResetting] = useState<TranscodeSshHost | null>(null);
   const [dialog, setDialog] = useState<{
-    kind: "mappings" | "threads" | "capabilities" | "parked";
+    kind: "mappings" | "threads" | "schedule" | "capabilities" | "parked";
     hostId: string;
   } | null>(null);
   const dialogHost = hosts?.find((host) => host.id === dialog?.hostId) ?? null;
@@ -241,6 +247,12 @@ export function TranscodeSshHostsPane({
     requestKey: "transcodeWorkersChanged.sshHosts",
     refresh: load,
   });
+
+  // A worker's schedule opens or closes without anything ringing.
+  useRefreshAt(
+    nextScheduleChange(hosts?.map((host) => host.schedule) ?? []),
+    load,
+  );
 
   const replaceHost = (host: TranscodeSshHost) =>
     setHosts((current) =>
@@ -467,6 +479,12 @@ export function TranscodeSshHostsPane({
               : t("transcoding.threads.open"),
           onSelect: () => setDialog({ kind: "threads", hostId: host.id }),
         },
+        {
+          kind: "action",
+          id: "schedule",
+          label: t("transcoding.settings.schedule"),
+          onSelect: () => setDialog({ kind: "schedule", hostId: host.id }),
+        },
       );
       if (canManageSystem) {
         details.push({
@@ -567,6 +585,15 @@ export function TranscodeSshHostsPane({
                 count: host.cpuThreads.count ?? "?",
               })
             : t("transcoding.threads.open")}
+        </Button>
+        <Button
+          id={selectorId(idPrefix, "schedule")}
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setDialog({ kind: "schedule", hostId: host.id })}
+        >
+          {t("transcoding.settings.schedule")}
         </Button>
         {canManageSystem ? (
           <Button
@@ -806,6 +833,10 @@ export function TranscodeSshHostsPane({
                         >
                           {status.text}
                         </p>
+                        <TranscodeWorkerScheduleStatus
+                          id={selectorId(idPrefix, "outside-schedule")}
+                          schedule={host.schedule}
+                        />
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
@@ -1075,6 +1106,16 @@ export function TranscodeSshHostsPane({
           executorId={dialogHost.id}
           executorName={dialogHost.name}
           canManage
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialogHost && dialog?.kind === "schedule" ? (
+        <TranscodeWorkerScheduleDialog
+          key={dialogHost.id}
+          workerName={dialogHost.name}
+          schedule={dialogHost.schedule}
+          canManage
+          onSaved={(schedule) => replaceHost({ ...dialogHost, schedule })}
           onClose={() => setDialog(null)}
         />
       ) : null}

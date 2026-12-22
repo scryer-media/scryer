@@ -9,6 +9,10 @@ use async_trait::async_trait;
 use scryer_domain::{OpticalImport, OpticalReadPhase};
 
 use crate::optical::previews::{OpticalPreviewChange, OpticalPreviewRecord, OpticalPreviewState};
+use crate::transcoding::jobs::{
+    OpticalRead, OpticalReadFile, TranscodeExecutorKind, TranscodeJob, TranscodeJobState,
+    TranscodePiece, TranscodePlan, TranscodeSubject,
+};
 use crate::transcoding::workers::TranscodeWorkerConnections;
 use crate::{AppResult, AppUseCase, User};
 
@@ -315,6 +319,102 @@ impl Harness {
             return folder;
         }
         crate::optical::folder::create_import_folder_blocking(self.scratch(), IMPORT_ID).unwrap()
+    }
+}
+
+impl Harness {
+    /// Give the import the read `job`, as its start leaves both.
+    pub(crate) async fn start_read(&self, job: &TranscodeJob) {
+        if let Some(row) = self.imports.row.lock().unwrap().as_mut() {
+            row.read_job_id = Some(job.id.clone());
+        }
+        let jobs = &self.app.services.config.transcode_jobs;
+        assert!(jobs.insert_if_none_open(job).await.unwrap());
+    }
+
+    /// Store what the read `job` came to.
+    pub(crate) async fn store_read(&self, job: &TranscodeJob) {
+        let jobs = &self.app.services.config.transcode_jobs;
+        jobs.update(job, None).await.unwrap();
+    }
+
+    /// Set the phase of the import's read.
+    #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+    pub(crate) fn set_phase(&self, phase: OpticalReadPhase) {
+        if let Some(row) = self.imports.row.lock().unwrap().as_mut() {
+            row.read_phase = phase;
+        }
+    }
+}
+
+/// The first run of a read of the whole disc for the import, of `files`
+/// with their lengths, none delivered.
+pub(crate) fn read_job(files: &[(&str, u64)]) -> TranscodeJob {
+    let now = chrono::Utc::now();
+    TranscodeJob {
+        id: "read-job".into(),
+        subject: TranscodeSubject::OpticalDisc {
+            optical_import_id: IMPORT_ID.into(),
+        },
+        title_id: "title".into(),
+        facet: None,
+        episode_id: None,
+        profile_id: String::new(),
+        profile_revision: 0,
+        executor: TranscodeExecutorKind::RemoteWorker,
+        state: TranscodeJobState::Running,
+        worker_id: Some("worker".into()),
+        run: 1,
+        failed_runs: 0,
+        confirmed_segments: 0,
+        plan: TranscodePlan::optical_read(),
+        ledger: Default::default(),
+        disc: None,
+        optical: Some(OpticalRead::new(
+            "worker".into(),
+            "drive".into(),
+            "ab".repeat(32),
+            vec![scryer_domain::OpticalReaderKind::FreeMkv],
+            files
+                .iter()
+                .map(|(path, length)| OpticalReadFile {
+                    path: (*path).into(),
+                    length: *length,
+                })
+                .collect(),
+        )),
+        source_path: String::new(),
+        source_size: 0,
+        output_path: None,
+        output_size: None,
+        output_blake3: None,
+        reason: None,
+        reason_facts: Vec::new(),
+        detail: None,
+        failure: None,
+        job_run_id: None,
+        queued_by: None,
+        queued_at: now,
+        started_at: Some(now),
+        updated_at: now,
+        finished_at: None,
+        original: None,
+        started_by: crate::JobTriggerSource::Manual,
+        started_by_ref_id: Some(IMPORT_ID.into()),
+        placement_settle: false,
+    }
+}
+
+/// File `item` of [`read_job`]'s run, accepted at `path`.
+pub(crate) fn piece(item: u32, path: &Path, size: u64) -> TranscodePiece {
+    TranscodePiece {
+        run: 1,
+        segment: Some(item),
+        path: path.to_string_lossy().into_owned(),
+        size,
+        crc: None,
+        item: Some(item),
+        blake3: None,
     }
 }
 

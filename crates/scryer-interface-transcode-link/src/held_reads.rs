@@ -14,6 +14,9 @@
 //! with nothing left to send ends without reaching a worker, by what was
 //! said of its files when they were read ([`crate::read_record`]). If
 //! nothing was said of one of them, the worker is given the run to say it.
+//! A chosen title is as long as its worker says, up to what was asked for,
+//! and counts as held only whole: MakeMKV may write another file from the
+//! same title, so a worker that reads it anew sends what its own lacks here.
 //! A read that waits for its worker or its disc ends the same way, without
 //! either ([`LinkJobs::settled_read`]).
 //!
@@ -26,7 +29,7 @@
 //! neither waits for what the other holds. The list of released reads is
 //! locked before the jobs and the connections, never after them.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -45,13 +48,14 @@ use scryer_transcode_link::chunks::{
 };
 use scryer_transcode_link::messages::{PassEnd, PassReport, Push, UploadFinish};
 use scryer_transcode_link::read_cause::ReadCause;
+use scryer_transcode_link::titles::{TitleOutcome, TitleResult};
 use scryer_transcode_link::{ErrorKind, LinkError};
 use tracing::{debug, info, warn};
 
 use super::{
     Inner, JobSink, Lease, LinkJobs, busy, listed_index, optical_read_report, pass_end, unknown,
 };
-use crate::chunk_store::{self, HeldRead};
+use crate::chunk_store::{self, Accepted, FileLength, HeldRead};
 use crate::convert;
 use crate::read_record;
 use crate::registry::ConnectionId;
@@ -197,10 +201,7 @@ impl LinkJobs {
     }
 
     fn new_form(&self, start: &OpticalReadStart, optical: &Optical) -> Option<HeldRead> {
-        // A title's length is known only once it was read, so titles are
-        // received in blocks.
         if !optical.resume_reads
-            || !start.titles.is_empty()
             || self.sink.get().is_none()
             || tokio::runtime::Handle::try_current().is_err()
         {
@@ -460,27 +461,27 @@ impl LinkJobs {
             // and the pass ends by it.
             warn!(job_id = %start.job_id, reason = error.code(), detail = error.detail(), "could not make a disc read's folder");
         }
-        let (store, at, on, sizes) = (
+        let (store, at, on, wanted) = (
             self.store.clone(),
             held.clone(),
             lease.clone(),
-            sizes_of(&start.files),
+            Wanted::of(start),
         );
         let looked = Self::blocking_within(&self.finishes, move || {
-            let (accepted, unread) = store.accepted_blocking(&at, &sizes, || on.still())?;
-            let report = whole_report_blocking(&at, &sizes, &accepted)?;
-            Ok((accepted, unread, report))
+            let accepted = store.accepted_blocking(&at, &wanted.lengths, || on.still())?;
+            let report = whole_report_blocking(&at, &wanted, &accepted)?;
+            Ok((accepted, report))
         })
         .await;
         if lease.still().is_err() {
             return Given::Unwanted;
         }
         let report = match looked {
-            Ok((accepted, unread, report)) => {
-                if let Some((file, error)) = unread.first() {
-                    warn!(job_id = %start.job_id, files = unread.len(), file, reason = error.code(), detail = error.detail(), "could not read what is held of a disc read");
+            Ok((accepted, report)) => {
+                if let Some((file, error)) = accepted.unread.first() {
+                    warn!(job_id = %start.job_id, files = accepted.unread.len(), file, reason = error.code(), detail = error.detail(), "could not read what is held of a disc read");
                 }
-                let pieces = held_pieces(held, start, &accepted);
+                let pieces = held_pieces(held, start.run, &accepted);
                 if !pieces.is_empty() {
                     match sink.record_pieces(worker_id, &start.job_id, pieces).await {
                         Ok(true) => {}
@@ -528,27 +529,31 @@ impl LinkJobs {
 
     /// Add to a run's report what was said before of the files that are held,
     /// and keep what this run says, before anyone is told. A run that says it
-    /// sent every file and did not is incomplete. A worker that names the
-    /// accepted files forgets what it said once it is answered, so when that
-    /// cannot be kept the answer is busy and the report comes again.
+    /// sent every file, or a chosen title, and did not is incomplete. A worker
+    /// that names the accepted files forgets what it said once it is answered,
+    /// so when that cannot be kept the answer is busy and the report comes
+    /// again.
     pub(super) async fn settle_report(
         &self,
         job_id: &str,
         held: HeldRead,
         lease: Arc<Lease>,
-        files: &[OpticalReadFile],
+        start: &OpticalReadStart,
         mut report: PassReport,
     ) -> Result<PassReport, LinkError> {
-        let (store, sizes, job) = (self.store.clone(), sizes_of(files), job_id.to_owned());
+        let (store, wanted, job) = (self.store.clone(), Wanted::of(start), job_id.to_owned());
         let (own, names) = (job.clone(), !report.accepted.is_empty());
         let settled = Self::blocking_within(&self.finishes, move || {
             if let Err(error) = store.rest_blocking(&held) {
                 debug!(job_id = %job, reason = error.code(), detail = error.detail(), "chunks of a disc read were not noted and are sent again");
             }
-            let (accepted, unread) = store.accepted_blocking(&held, &sizes, || lease.still())?;
-            let unread: Vec<u32> = unread.into_iter().map(|(index, _)| index).collect();
-            if read_record::complete(report.end) && accepted.len() + unread.len() < sizes.len() {
-                warn!(job_id = %job, files = sizes.len(), accepted = accepted.len(), "a disc read ended without some of its files");
+            let accepted = store.accepted_blocking(&held, &wanted.lengths, || lease.still())?;
+            let unread: Vec<u32> = accepted.unread.iter().map(|(index, _)| *index).collect();
+            let accepted = accepted.roots;
+            let lacks = |index: &u32| !accepted.contains_key(index) && !unread.contains(index);
+            if read_record::complete(report.end) && wanted.sent(&report).any(|index| lacks(&index))
+            {
+                warn!(job_id = %job, files = wanted.lengths.len(), accepted = accepted.len(), "a disc read ended without some of its files");
                 report.end = PassEnd::PassUploadFailed;
             }
             let _turn = store.lock_folder_blocking(&held);
@@ -769,9 +774,9 @@ impl LinkJobs {
         let Some(held) = self.kept_read(start) else {
             return 0;
         };
-        let sizes = sizes_of(&start.files);
+        let wanted = Wanted::of(start);
         match self
-            .blocking(move || chunk_store::held_bytes_blocking(&held, &sizes))
+            .blocking(move || chunk_store::held_bytes_blocking(&held, &wanted.lengths))
             .await
         {
             Ok(bytes) => bytes,
@@ -834,16 +839,16 @@ impl LinkJobs {
         held: &HeldRead,
         start: &OpticalReadStart,
     ) -> Option<(Vec<TranscodePiece>, PassReport)> {
-        let (store, at, sizes) = (self.store.clone(), held.clone(), sizes_of(&start.files));
+        let (store, at, wanted) = (self.store.clone(), held.clone(), Wanted::of(start));
         let looked = Self::blocking_within(&self.finishes, move || {
-            let (accepted, _) = store.accepted_blocking(&at, &sizes, || Ok(()))?;
-            let report = whole_report_blocking(&at, &sizes, &accepted)?;
+            let accepted = store.accepted_blocking(&at, &wanted.lengths, || Ok(()))?;
+            let report = whole_report_blocking(&at, &wanted, &accepted)?;
             Ok(report.map(|report| (accepted, report)))
         })
         .await;
         match looked {
             Ok(whole) => {
-                whole.map(|(accepted, report)| (held_pieces(held, start, &accepted), report))
+                whole.map(|(accepted, report)| (held_pieces(held, start.run, &accepted), report))
             }
             Err(error) => {
                 warn!(job_id = %start.job_id, reason = error.code(), detail = error.detail(), "could not read what is held of a disc read");
@@ -983,34 +988,84 @@ fn leased_reads(inner: &Mutex<Inner>) -> HashSet<ReadId> {
         .collect()
 }
 
-fn sizes_of(files: &[OpticalReadFile]) -> Vec<u64> {
-    files.iter().map(|file| file.length).collect()
+/// The files a read is of.
+struct Wanted {
+    /// How long each may be, in the read's order.
+    lengths: Vec<FileLength>,
+    /// Whether they are chosen titles.
+    titles: bool,
 }
 
-/// What was said of the read's files when all of them, of `sizes`, are
-/// `accepted` and have their last word; `None` otherwise.
+impl Wanted {
+    fn of(start: &OpticalReadStart) -> Self {
+        let titles = !start.titles.is_empty();
+        let length = |file: &OpticalReadFile| {
+            if titles {
+                FileLength::AtMost(file.length)
+            } else {
+                FileLength::Exactly(file.length)
+            }
+        };
+        Self {
+            lengths: start.files.iter().map(length).collect(),
+            titles,
+        }
+    }
+
+    /// The files a run that ended complete with `report` says it sent: every
+    /// file of the disc, or the titles it calls done.
+    fn sent(&self, report: &PassReport) -> impl Iterator<Item = u32> {
+        let done: Option<HashSet<u32>> = self.titles.then(|| {
+            report
+                .titles
+                .iter()
+                .filter(|title| title.outcome == TitleOutcome::Done)
+                .map(|title| title.index)
+                .collect()
+        });
+        (0u32..)
+            .zip(&self.lengths)
+            .map(|(index, _)| index)
+            .filter(move |index| done.as_ref().is_none_or(|done| done.contains(index)))
+    }
+}
+
+/// What was said of the `wanted` files when all of them are `accepted` and
+/// have their last word; `None` otherwise.
 fn whole_report_blocking(
     held: &HeldRead,
-    sizes: &[u64],
-    accepted: &BTreeMap<u32, Hash>,
+    wanted: &Wanted,
+    accepted: &Accepted,
 ) -> Result<Option<PassReport>, LinkError> {
-    if sizes.is_empty() || accepted.len() != sizes.len() {
+    if wanted.lengths.is_empty() || accepted.roots.len() != wanted.lengths.len() {
         return Ok(None);
     }
-    Ok(held.record_blocking()?.report(accepted))
+    let mut report = held.record_blocking()?.report(&accepted.roots);
+    if let Some(report) = report.as_mut().filter(|_| wanted.titles) {
+        report.titles = accepted
+            .sizes
+            .iter()
+            .map(|(&index, &size)| TitleResult {
+                index,
+                outcome: TitleOutcome::Done,
+                unmapped: None,
+                bytes: Some(size),
+                makemkv_title: None,
+                cause: None,
+            })
+            .collect();
+    }
+    Ok(report)
 }
 
-/// The accepted files as pieces of run `start`.
-fn held_pieces(
-    held: &HeldRead,
-    start: &OpticalReadStart,
-    accepted: &BTreeMap<u32, Hash>,
-) -> Vec<TranscodePiece> {
+/// The accepted files as pieces of run `run`.
+fn held_pieces(held: &HeldRead, run: u32, accepted: &Accepted) -> Vec<TranscodePiece> {
     accepted
+        .roots
         .iter()
         .filter_map(|(&index, &hash)| {
-            let file = start.files.get(usize::try_from(index).ok()?)?;
-            Some(held_piece(held, start.run, index, file.length, hash))
+            let size = *accepted.sizes.get(&index)?;
+            Some(held_piece(held, run, index, size, hash))
         })
         .collect()
 }

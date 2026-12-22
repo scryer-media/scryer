@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 use scryer_disk::{Access, Disk, EntryKind, Parents, PathReading, Removal, Remove, Replace};
 use serde::{Deserialize, Serialize};
+use tracing::warn;
 use unicode_normalization::UnicodeNormalization;
 use uuid::Uuid;
 
@@ -289,6 +290,67 @@ pub fn copy_navigation_into_tree_blocking(
             Access::OwnerOnly,
         )
         .map_err(|_| refusal::READ_INCOMPLETE)?;
+    }
+    Ok(())
+}
+
+/// Move each file of `moves` (from, to, its length) into its import's own
+/// folder, over what an earlier read left there, sync the folders they came
+/// to and do `after`. With `resuming`, a move cut short before goes on: a
+/// file that is gone while one of its length is at its place was moved then.
+/// What a failure leaves moved goes back, so it stays whole where the next
+/// read looks for it.
+pub(crate) fn move_all_or_none_blocking(
+    moves: &[(PathBuf, PathBuf, u64)],
+    resuming: bool,
+    after: impl FnOnce() -> Result<(), &'static str>,
+) -> Result<(), &'static str> {
+    let mut moved = 0;
+    let done = move_all_blocking(moves, resuming, &mut moved).and_then(|()| after());
+    if done.is_err() {
+        let disk = Disk::process();
+        for (from, to, _) in moves.iter().take(moved) {
+            if let Err(error) = disk.move_replacing_blocking(to, from) {
+                warn!(
+                    reason = error.reason(),
+                    "could not put back a file of an optical read that was not placed"
+                );
+            }
+        }
+    }
+    done
+}
+
+/// Move each of `moves` and sync the folders they came to, counting in
+/// `moved` those that are at their place.
+fn move_all_blocking(
+    moves: &[(PathBuf, PathBuf, u64)],
+    resuming: bool,
+    moved: &mut usize,
+) -> Result<(), &'static str> {
+    let disk = Disk::process();
+    for (from, to, length) in moves {
+        if disk.move_replacing_blocking(from, to).is_err() {
+            let was_moved = resuming
+                && matches!(disk.uncached_blocking(from), PathReading::Missing { .. })
+                && matches!(
+                    disk.uncached_blocking(to),
+                    PathReading::Known {
+                        kind: EntryKind::File,
+                        len: Some(len),
+                        ..
+                    } if len == *length
+                );
+            if !was_moved {
+                return Err(refusal::READ_INCOMPLETE);
+            }
+        }
+        *moved += 1;
+    }
+    let folders: BTreeSet<&Path> = moves.iter().filter_map(|(_, to, _)| to.parent()).collect();
+    for folder in folders {
+        disk.sync_dir_blocking(folder)
+            .map_err(|_| refusal::READ_INCOMPLETE)?;
     }
     Ok(())
 }

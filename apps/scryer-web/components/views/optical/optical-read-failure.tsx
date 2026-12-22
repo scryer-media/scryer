@@ -81,7 +81,7 @@ export function OpticalReadFailure({
     <section
       id={id}
       aria-live="polite"
-      className="space-y-3 rounded-md border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-3 text-sm"
+      className="space-y-3 rounded-[12px] border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-3 text-sm"
     >
       <div className="space-y-1">
         <h3 className="font-medium text-[var(--scry-ink2)]">
