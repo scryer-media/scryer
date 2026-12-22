@@ -3501,6 +3501,10 @@ const nb: LocaleDictionary = {
     "Denne regelpakken er allerede installert.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Fasetten for regelpakken er ugyldig.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "En regel kan bare begrenses til medietyper som pakken dekker.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Medietypene for én regel ble angitt to ganger i samme endring.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Installasjonen av regelpakken kom i konflikt med en annen endring.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3562,6 +3566,8 @@ const nb: LocaleDictionary = {
     "Versjonen er ikke en gyldig semantisk versjon.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Antall stemmer kan ikke være negativt.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Infohash må være 40 heksadesimale sifre eller 32 base32-tegn.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Tidsplanen for skriptet er ugyldig.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -8222,6 +8228,12 @@ const nb: LocaleDictionary = {
   "settings.rulePackInstalling": "Installerer…",
   "settings.rulePackTagFilter": "Etikettfilter",
   "settings.rulePackTagFilterAll": "Alle titler",
+  "settings.rulePackFacetScopeAll": "Bruk hele pakken på",
+  "settings.rulePackFacetScopeLast":
+    "En regel må beholde minst én medietype. Slå av regelen for å stoppe den helt.",
+  "settings.rulePackFacetScopeNowhere":
+    "Denne regelen gjelder ikke for noe: pakken dekker ikke lenger medietypene den er begrenset til. Velg en for å bruke den igjen.",
+  "settings.rulePackFacetScopeRule": "Medietyper for {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Ingen regelpakker fra fellesskapet er tilgjengelige. Oppdater registeret for programtillegg for å se etter nye pakker.",
   "settings.arrImportAction": "Importer fra Arr",
@@ -8488,6 +8500,8 @@ const nb: LocaleDictionary = {
     "Tommel opp-stemmer hos indekseren. Et faktum fra indekseroppføringen, fryst da utgivelsen ble hentet; null når indekseren ikke rapporterte stemmer, og null for filer som ble skannet inn, adoptert eller importert før øyeblikksbilder av oppføringer ble tatt vare på",
   "settings.refReleaseThumbsDown":
     "Tommel ned-stemmer hos indekseren. Et faktum fra indekseroppføringen, fryst da utgivelsen ble hentet; null når indekseren ikke rapporterte stemmer, og null for filer som ble skannet inn, adoptert eller importert før øyeblikksbilder av oppføringer ble tatt vare på",
+  "settings.refReleaseInfoHash":
+    "BitTorrent v1-infohash for den oppførte torrenten, som 40 små heksadesimale sifre. Null for Usenet, for torrenter med bare v2 og når indekseren ikke oppga noen",
   "settings.refReleaseExtra":
     "Indekserspesifikke oppføringsattributter (enkle verdier og lister med verdier), lesbare som input.release.extra.<key>. Fakta fra indekseroppføringen, fryst da utgivelsen ble hentet; et tomt objekt for filer som ble skannet inn, adoptert eller importert før øyeblikksbilder av oppføringer ble tatt vare på, så hvert input.release.extra.<key>-oppslag er undefined (ikke null), og en sammenligning som == null gir ikke treff",
   "settings.refReleaseProtocol":
@@ -8516,6 +8530,7 @@ const nb: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z eller Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Tommel opp",
   "settings.ruleTestListingThumbsDown": "Tommel ned",
+  "settings.ruleTestListingInfoHash": "Infohash",
   "settings.ruleTestListingPasswordProtected": "Passordbeskyttet",
   "settings.ruleTestListingUnknown": "Ukjent",
   "settings.ruleTestListingYes": "Ja",
@@ -8526,6 +8541,8 @@ const nb: LocaleDictionary = {
     "Publisert må være en dato (2024-01-31), et RFC 3339-tidspunkt med sekunder og sone (2024-01-31T12:00:00Z) eller en RFC 2822-dato (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Stemmer må være hele tall på null eller mer.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Infohash må være 40 heksadesimale sifre eller 32 base32-tegn.",
   "settings.ruleTestListingExtraInvalid":
     "Ekstra attributter må være et JSON-objekt.",
   "settings.ruleTestResultRelease": "Utgivelse som fikk poeng",

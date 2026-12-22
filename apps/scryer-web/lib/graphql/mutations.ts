@@ -2924,6 +2924,7 @@ export const testRuleSetMutation = `mutation TestRuleSet($input: TestRuleSetInpu
       thumbsDown
       isPasswordProtected
       indexerLanguages
+      infoHash
       extra
       capturedAt
     }
@@ -3009,8 +3010,8 @@ export const updateTrackedRulePackMutation = `mutation UpdateTrackedRulePack($pa
   }
 }`;
 
-export const setTrackedRulePackSettingsMutation = `mutation SetTrackedRulePackSettings($packId: String!, $enabledTemplateIds: [String!]!, $priorities: [TrackedRulePackPriorityInput!]!, $autoUpdate: Boolean!, $expectedRevision: Long!, $tagFilters: [TrackedRulePackTagFilterInput!]) {
-  setTrackedRulePackSettings(packId: $packId, enabledTemplateIds: $enabledTemplateIds, priorities: $priorities, autoUpdate: $autoUpdate, expectedRevision: $expectedRevision, tagFilters: $tagFilters) {
+export const setTrackedRulePackSettingsMutation = `mutation SetTrackedRulePackSettings($packId: String!, $enabledTemplateIds: [String!]!, $priorities: [TrackedRulePackPriorityInput!]!, $autoUpdate: Boolean!, $expectedRevision: Long!, $tagFilters: [TrackedRulePackTagFilterInput!], $facetScopes: [TrackedRulePackFacetScopeInput!]) {
+  setTrackedRulePackSettings(packId: $packId, enabledTemplateIds: $enabledTemplateIds, priorities: $priorities, autoUpdate: $autoUpdate, expectedRevision: $expectedRevision, tagFilters: $tagFilters, facetScopes: $facetScopes) {
     packId
     revision
   }

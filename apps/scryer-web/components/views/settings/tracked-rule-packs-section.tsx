@@ -28,11 +28,24 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { FacetSelect, FacetTags } from "@/components/common/facet-select";
 import { TitleTagsPicker } from "@/components/common/title-tags-picker";
+import { useFacets } from "@/lib/facets/use-facets";
 import { useTitleTagDefinitions } from "@/lib/hooks/use-title-tag-definitions";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { formatUiDateTime } from "@/lib/utils/date-format";
+import type { Facet } from "@/lib/types/titles";
 import { selectorId } from "@/lib/utils/dom-ids";
+import {
+  declaredFacets,
+  effectiveFacets,
+  facetToggle,
+  packWideFacets,
+  packWideSelection,
+  toggledFacetScope,
+  toggledPackFacetScopes,
+  type FacetScopeChange,
+} from "@/lib/utils/rule-pack-facet-scope";
 import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 export type TrackedRulePackMember = {
@@ -44,6 +57,7 @@ export type TrackedRulePackMember = {
   name: string | null;
   description: string | null;
   appliedFacets: string[];
+  facetScope: Facet[];
   managedTagFilter: string[] | null;
   tagFilterSupported: boolean;
 };
@@ -99,22 +113,143 @@ type TrackedRulePacksSectionProps = {
     member: TrackedRulePackMember,
     tags: string[],
   ) => Promise<boolean>;
+  /** Saves the scopes; null when a rule would be left with no facet. */
+  onSetFacetScopes: (
+    pack: TrackedRulePackRecord,
+    facetScopes: FacetScopeChange[] | null,
+    member?: TrackedRulePackMember,
+  ) => Promise<boolean>;
   defaultExpandedPackIds?: string[];
 };
 
-function FacetBadges({ facets }: { facets: string[] }) {
+/**
+ * Facet chips for a scope. A facet that is not shown keeps its state, and is
+ * offered only when a saved scope already names it.
+ */
+function FacetScopeSelect({
+  declared,
+  saved,
+  selected,
+  label,
+  idPrefix,
+  disabled,
+  onToggle,
+}: {
+  declared: readonly Facet[];
+  saved: readonly Facet[];
+  selected: readonly Facet[];
+  label: string;
+  idPrefix: string;
+  disabled: boolean;
+  onToggle: (facet: Facet, selected: boolean) => void;
+}) {
+  const { values } = useFacets();
+  const offered = values([...new Set([...declared, ...saved])], saved);
+  const shown = offered.filter((facet) => selected.includes(facet));
+  return (
+    <div role="group" aria-label={label}>
+      <FacetSelect
+        values={offered}
+        selected={shown}
+        disabled={disabled}
+        idPrefix={idPrefix}
+        className="gap-1"
+        onChange={(next) => {
+          const toggle = facetToggle(shown, next);
+          if (toggle) onToggle(toggle.facet, toggle.selected);
+        }}
+      />
+    </div>
+  );
+}
+
+/** The facets one rule applies to, editable when it can be narrowed. */
+function MemberFacets({
+  member,
+  editable,
+  disabled,
+  onChange,
+}: {
+  member: TrackedRulePackMember;
+  editable: boolean;
+  disabled: boolean;
+  onChange: (facets: Facet[] | null) => void;
+}) {
   const t = useTranslate();
-  return facets.length === 0 ? (
-    <Badge tone="info" className="capitalize">
-      {t("settings.notificationScope.global")}
-    </Badge>
-  ) : (
-    <div className="flex flex-wrap gap-1">
-      {facets.map((facet) => (
-        <Badge key={facet} tone="neutral" className="capitalize">
-          {facet}
-        </Badge>
-      ))}
+  const declared = declaredFacets(member);
+  const effective = effectiveFacets(member);
+  const narrowed = member.facetScope.length > 0;
+  return (
+    <div className="space-y-1">
+      {editable && (declared.length > 1 || narrowed) ? (
+        <FacetScopeSelect
+          declared={declared}
+          saved={member.facetScope}
+          selected={narrowed ? member.facetScope : declared}
+          label={t("settings.rulePackFacetScopeRule", {
+            name: member.name ?? member.templateId,
+          })}
+          idPrefix={selectorId(
+            "settings-tracked-rule-pack-facet",
+            member.templateId,
+          )}
+          disabled={disabled}
+          onToggle={(facet, selected) =>
+            onChange(toggledFacetScope(member, facet, selected))
+          }
+        />
+      ) : effective.length > 0 ? (
+        <FacetTags
+          values={narrowed ? effective : member.appliedFacets}
+          emptyLabel={t("settings.notificationScope.global")}
+        />
+      ) : null}
+      {effective.length === 0 ? (
+        <p className="text-xs text-[var(--scry-danger-text)]">
+          {t("settings.rulePackFacetScopeNowhere")}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Narrows every rule of a pack at once when they declare the same facets. */
+function PackFacets({
+  pack,
+  disabled,
+  onChange,
+}: {
+  pack: TrackedRulePackRecord;
+  disabled: boolean;
+  onChange: (scopes: FacetScopeChange[] | null) => void;
+}) {
+  const t = useTranslate();
+  const rules = pack.members.filter(
+    (member) => !member.removed && !isRuleMissing(member),
+  );
+  const declared = packWideFacets(rules);
+  if (declared.length === 0) return null;
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-3">
+      <span className="text-sm font-medium">
+        {t("settings.rulePackFacetScopeAll")}
+      </span>
+      <FacetScopeSelect
+        declared={declared}
+        saved={declared.filter((facet) =>
+          rules.some((rule) => rule.facetScope.includes(facet)),
+        )}
+        selected={packWideSelection(rules)}
+        label={t("settings.rulePackFacetScopeRule", { name: pack.name })}
+        idPrefix={selectorId(
+          "settings-tracked-rule-pack-all-facets",
+          pack.packId,
+        )}
+        disabled={disabled}
+        onToggle={(facet, selected) =>
+          onChange(toggledPackFacetScopes(rules, facet, selected))
+        }
+      />
     </div>
   );
 }
@@ -178,6 +313,7 @@ export function TrackedRulePacksSection({
   onToggleMember,
   onCopyMember,
   onSetMemberTagFilter,
+  onSetFacetScopes,
   defaultExpandedPackIds,
 }: TrackedRulePacksSectionProps) {
   const t = useTranslate();
@@ -493,6 +629,15 @@ export function TrackedRulePacksSection({
                             {pack.lastError}
                           </p>
                         ) : null}
+                        {canManage ? (
+                          <PackFacets
+                            pack={pack}
+                            disabled={busy}
+                            onChange={(scopes) =>
+                              void onSetFacetScopes(pack, scopes)
+                            }
+                          />
+                        ) : null}
                         <Table
                           layout="fixed"
                           density="dense"
@@ -507,7 +652,7 @@ export function TrackedRulePacksSection({
                               <TableHead>
                                 {t("settings.ruleDescription")}
                               </TableHead>
-                              <TableHead className="w-32">
+                              <TableHead className="w-64">
                                 {t("system.facetLabel")}
                               </TableHead>
                               <TableHead className="w-44">
@@ -551,8 +696,26 @@ export function TrackedRulePacksSection({
                                       {member.description || "—"}
                                     </TableCell>
                                     <TableCell>
-                                      <FacetBadges
-                                        facets={member.appliedFacets}
+                                      <MemberFacets
+                                        member={member}
+                                        editable={
+                                          canManage &&
+                                          !member.removed &&
+                                          !missingRule
+                                        }
+                                        disabled={memberBusy}
+                                        onChange={(facets) =>
+                                          void onSetFacetScopes(
+                                            pack,
+                                            facets && [
+                                              {
+                                                templateId: member.templateId,
+                                                facets,
+                                              },
+                                            ],
+                                            member,
+                                          )
+                                        }
                                       />
                                     </TableCell>
                                     <TableCell>

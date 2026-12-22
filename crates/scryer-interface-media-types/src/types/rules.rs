@@ -148,6 +148,8 @@ pub struct RuleSetTestListingInput {
     pub is_password_protected: Option<bool>,
     /// Audio languages the indexer reports.
     pub indexer_languages: Option<Vec<String>>,
+    /// BitTorrent v1 info hash, as 40 hex digits or 32 base32 characters.
+    pub info_hash: Option<String>,
     /// Indexer-specific attributes as a flat JSON object. Nested values are
     /// dropped and the map is size-bounded, as for a live listing.
     pub extra: Option<Json<serde_json::Value>>,
@@ -304,6 +306,8 @@ pub struct RuleSetTestListingPayload {
     pub is_password_protected: Option<bool>,
     /// Audio languages the indexer reported.
     pub indexer_languages: Vec<String>,
+    /// BitTorrent v1 info hash as 40 lowercase hex digits, or null when unknown.
+    pub info_hash: Option<String>,
     /// Bounded indexer-specific attributes rules read as `input.release.extra`.
     pub extra: Json<serde_json::Value>,
     /// When the facts were captured: the grab for a stored file, now for a

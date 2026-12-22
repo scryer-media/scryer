@@ -3022,6 +3022,10 @@ const pt_BR: LocaleDictionary = {
     "Este pacote de regras já está instalado.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "O tipo de mídia do pacote de regras é inválido.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Uma regra só pode ser limitada a tipos de mídia que o pacote dela cobre.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Os tipos de mídia de uma regra foram definidos duas vezes na mesma alteração.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "A instalação do pacote de regras entrou em conflito com outra alteração.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3084,6 +3088,8 @@ const pt_BR: LocaleDictionary = {
     "A versão não é uma versão semântica válida.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Os votos não podem ser negativos.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "O info hash deve ter 40 dígitos hexadecimais ou 32 caracteres base32.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "O agendamento do script é inválido.",
   "error.reason.STANDBY_NOT_FOUND": "Este candidato salvo não existe mais.",
@@ -8569,6 +8575,12 @@ const pt_BR: LocaleDictionary = {
   "settings.rulePackInstalling": "Instalando…",
   "settings.rulePackTagFilter": "Filtro de tags",
   "settings.rulePackTagFilterAll": "Todos os títulos",
+  "settings.rulePackFacetScopeAll": "Aplicar o pacote inteiro a",
+  "settings.rulePackFacetScopeLast":
+    "Uma regra deve manter pelo menos um tipo de mídia. Para parar a regra por completo, desligue-a.",
+  "settings.rulePackFacetScopeNowhere":
+    "Esta regra não se aplica a nada: o pacote não cobre mais os tipos de mídia aos quais ela está limitada. Selecione um para voltar a usá-la.",
+  "settings.rulePackFacetScopeRule": "Tipos de mídia de {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Nenhum pacote de regras da comunidade disponível. Atualize o registro do plugin para verificar novos pacotes.",
   "settings.arrImportAction": "Importar do Arr",
@@ -8843,6 +8855,8 @@ const pt_BR: LocaleDictionary = {
     "Votos positivos no indexador. Um dado da listagem do indexador congelado quando o lançamento foi capturado; null quando o indexador não informou votos, e null para arquivos verificados, adotados ou importados antes de os instantâneos de listagem serem mantidos",
   "settings.refReleaseThumbsDown":
     "Votos negativos no indexador. Um dado da listagem do indexador congelado quando o lançamento foi capturado; null quando o indexador não informou votos, e null para arquivos verificados, adotados ou importados antes de os instantâneos de listagem serem mantidos",
+  "settings.refReleaseInfoHash":
+    "Info hash BitTorrent v1 do torrent listado, em 40 dígitos hexadecimais minúsculos. Nulo para Usenet, para torrents somente v2 e quando o indexador não informou nenhum",
   "settings.refReleaseExtra":
     "Atributos de listagem específicos do indexador (valores simples e listas de valores), legíveis como input.release.extra.<key>. Dados da listagem do indexador congelados quando o lançamento foi capturado; um objeto vazio para arquivos verificados, adotados ou importados antes de os instantâneos de listagem serem mantidos, então toda consulta input.release.extra.<key> é undefined (não null) e uma comparação como == null não corresponde",
   "settings.refReleaseProtocol":
@@ -8871,6 +8885,7 @@ const pt_BR: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z ou Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Votos positivos",
   "settings.ruleTestListingThumbsDown": "Votos negativos",
+  "settings.ruleTestListingInfoHash": "Info hash",
   "settings.ruleTestListingPasswordProtected": "Protegido por senha",
   "settings.ruleTestListingUnknown": "Desconhecido",
   "settings.ruleTestListingYes": "Sim",
@@ -8882,6 +8897,8 @@ const pt_BR: LocaleDictionary = {
     "Publicado em deve ser uma data (2024-01-31), um horário RFC 3339 com segundos e fuso (2024-01-31T12:00:00Z) ou uma data RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Os votos devem ser números inteiros iguais ou maiores que zero.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "O info hash deve ter 40 dígitos hexadecimais ou 32 caracteres base32.",
   "settings.ruleTestListingExtraInvalid":
     "Os atributos extras devem ser um objeto JSON.",
   "settings.ruleTestResultRelease": "Lançamento pontuado",
