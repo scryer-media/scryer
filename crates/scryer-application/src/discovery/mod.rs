@@ -265,6 +265,7 @@ use medium::*;
 use rail_labels::*;
 use records::*;
 pub(crate) use section::DiscoverySectionCache;
+use section::fill_discovery_public_rails;
 #[cfg(test)]
 use section::*;
 use watched::*;
