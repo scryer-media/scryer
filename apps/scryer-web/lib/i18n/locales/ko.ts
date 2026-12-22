@@ -5524,6 +5524,12 @@ const ko: LocaleDictionary = {
     "다운로드 {{blocked}}개가 매번 압축 풀기에 실패했습니다. 다시 시도하려면 가져오기를 재시도하세요",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "라이브러리 루트의 .scry-ex 폴더에 있는 항목 {{unmarked}}개는 Scryer가 만든 것이 아니므로 그대로 두었습니다",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver가 연결을 종료한 Weaver 다운로드 클라이언트: {{clients}}개. 다운로드 클라이언트 설정에서 다시 연결하세요.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver가 더 이상 Scryer를 인식하지 못하는 Weaver 다운로드 클라이언트: {{clients}}개. 다운로드 클라이언트 설정에서 다시 연결하세요.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "연결했던 것과 다른 Weaver를 가리키는 Weaver 다운로드 클라이언트: {{clients}}개. 다운로드 클라이언트 설정에서 다시 연결하세요.",
   "jobs.triggerSource.manual": "수동",
   "jobs.triggerSource.scheduledStartup": "시작 시 예약",
   "jobs.triggerSource.scheduledInterval": "예약 간격",
@@ -13718,6 +13724,20 @@ const ko: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "Weaver 보안 설정 열기",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "위의 Weaver URL을 완성하면 링크가 생성됩니다.",
+  "settings.weaverLinkTitle": "Weaver 연결",
+  "settings.weaverLinkConnect": "Weaver에 연결",
+  "settings.weaverLinkConnectAgain": "다시 연결",
+  "settings.weaverLinkDisconnect": "연결 해제",
+  "settings.weaverLinkLinkedAt": "{{date}}에 연결됨",
+  "settings.weaverLinkScopeRead": "읽기 전용",
+  "settings.weaverLinkScopeControl": "다운로드 관리",
+  "settings.weaverLinkScopeAdmin": "전체 액세스",
+  "settings.weaverLinkSaveFirst": "연결하기 전에 클라이언트를 저장하세요.",
+  "settings.weaverLinkConnected": "Weaver에 연결되었습니다.",
+  "settings.weaverLinkDisconnected": "Weaver 연결이 해제되었습니다.",
+  "settings.downloadClientWeaverBrowserUrl": "브라우저에서의 Weaver 주소",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "브라우저가 Scryer와 다른 주소로 Weaver에 접속할 때 설정하세요. 비워 두면 위의 주소를 사용합니다.",
   "uiText.discoveringProwlarrIndexers": "Prowlarr 인덱서를 찾는 중…",
   "uiText.sponsor": "후원",
   "uiText.social": "소셜",
@@ -16481,6 +16501,39 @@ const ko: LocaleDictionary = {
   "sso.deleteConfirm": "통합 인증 공급자를 제거할까요? 이것으로만 로그인하는 사람은 다른 로그인 방법이 필요합니다.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "대신 인증 앱이나 패스키로 확인하세요.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "로그인을 시작한 브라우저에서 마치세요.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "이 Weaver는 연결을 지원하지 않습니다. API 키를 사용하세요.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver에 연결할 수 없습니다.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "이 방법으로는 Weaver 다운로드 클라이언트만 연결할 수 있습니다.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "다운로드 클라이언트의 주소가 올바르지 않습니다.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "브라우저용 Weaver 주소가 올바르지 않습니다. 전체 http 또는 https 주소를 입력하세요.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "연결하려면 공개 URL로 Scryer를 열거나 설정에서 공개 URL을 수정하세요.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "연결이 만료되었거나 다른 브라우저에서 시작되었습니다. 다시 연결하세요.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "응답을 기다리는 연결이 너무 많습니다. 잠시 후 다시 시도하세요.",
+  "error.reason.WEAVER_LINK_DENIED": "Weaver에서 액세스가 거부되었습니다.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver가 연결 요청을 거절했습니다.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "더 이상 다운로드 클라이언트를 변경할 수 없습니다.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver가 Scryer를 등록하지 않았습니다.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver가 Scryer에서 사용할 수 없는 응답을 보냈습니다.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver가 이 연결을 종료했습니다. 다시 연결하세요.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver가 더 이상 Scryer를 인식하지 못합니다. 다시 연결하세요.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "주소가 이제 연결했던 것과 다른 Weaver를 가리킵니다. 다시 연결하세요.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver가 연결된 앱에 이 작업을 허용하지 않습니다. Weaver를 업데이트하세요.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer가 연결을 완료하지 못했습니다.",
   "sso.issuerChangeTitle": "발급자를 변경할까요?",
   "sso.issuerChangeConfirm": "새 발급자는 다른 사람들입니다. 모든 통합 인증 연결과 공급자가 부여한 모든 그룹 멤버십이 제거됩니다.",
   "sso.linkedAccountCount": "통합 인증을 잃는 사람: {{count}}",

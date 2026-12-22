@@ -4,6 +4,10 @@ use chrono::TimeZone;
 use chrono::{DateTime, Utc};
 use reqwest::multipart;
 use scryer_application::disk::{Disk, Open, PathReading};
+use scryer_application::weaver_link::{
+    WeaverLinkAccess, WeaverLinkReason, WeaverLinkToken, WeaverLinks, WeaverTokenFailure,
+    weaver_link_transport,
+};
 use scryer_application::{
     AppError, AppResult, DownloadClient, DownloadClientAddRequest, DownloadGrabResult,
     NullStagedNzbStore, PluginFailureReason, RateLimitCooldownAction, ResolvedDownloadArtifact,
@@ -40,10 +44,44 @@ use crate::graphql::weaver as graphql_docs;
 /// everything (compat fallback 200) only ever had their newest page consumed.
 const WEAVER_HISTORY_PAGE_SIZE: usize = 100;
 
+/// How long Weaver's authorization server has for each answer.
+const WEAVER_LINK_EXCHANGE_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// What every Weaver client built for one router shares.
+#[derive(Clone, Default)]
+pub struct WeaverShared {
+    /// The versions Weavers reported, so each one's is not read with every
+    /// request.
+    pub versions: Arc<WeaverVersionCache>,
+    /// The OAuth links. `None` leaves every client to its API key.
+    pub links: Option<WeaverLinks>,
+}
+
+/// What a request to Weaver carries.
+#[derive(Clone)]
+pub(super) enum WeaverCredential {
+    None,
+    ApiKey(String),
+    OAuthLink(WeaverLinkToken),
+}
+
+impl WeaverCredential {
+    pub(super) fn bearer(&self) -> Option<&str> {
+        match self {
+            Self::None => None,
+            Self::ApiKey(api_key) => Some(api_key),
+            Self::OAuthLink(token) => Some(token.expose()),
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct WeaverDownloadClient {
     graphql_url: String,
     api_key: Option<String>,
+    /// The way to this client's OAuth link. A link goes before the API key,
+    /// also when it has stopped working.
+    link: Option<WeaverLinkAccess>,
     outbound_http: OutboundHttpClient,
     staged_nzb_store: Arc<dyn StagedNzbStore>,
     staged_nzb_pipeline_limit: Arc<Semaphore>,
@@ -76,6 +114,8 @@ struct GraphqlErrorExtensions {
 enum WeaverErrorCode {
     NotFound,
     Conflict,
+    /// The credential's scope does not cover the operation.
+    Forbidden,
     Other,
 }
 
@@ -84,6 +124,7 @@ impl WeaverErrorCode {
         match code {
             Some("NOT_FOUND") => Self::NotFound,
             Some("CONFLICT") => Self::Conflict,
+            Some("FORBIDDEN") => Self::Forbidden,
             _ => Self::Other,
         }
     }
@@ -395,7 +436,9 @@ impl From<WeaverRequestError> for AppError {
                     (None, WeaverErrorCode::Conflict) => {
                         AppError::native_client_failed(PluginFailureReason::Permanent, message)
                     }
-                    (None, WeaverErrorCode::Other) => AppError::Repository(message),
+                    (None, WeaverErrorCode::Forbidden | WeaverErrorCode::Other) => {
+                        AppError::Repository(message)
+                    }
                 }
             }
             WeaverRequestError::Failed(error) => error,
@@ -1052,6 +1095,7 @@ impl WeaverDownloadClient {
         Self {
             graphql_url,
             api_key,
+            link: None,
             outbound_http: OutboundHttpClient::new(http_client.clone(), RateLimitRegistry::new()),
             staged_nzb_store,
             staged_nzb_pipeline_limit,
@@ -1081,6 +1125,28 @@ impl WeaverDownloadClient {
     /// proxy is assigned.
     pub fn with_http_client(mut self, http_client: reqwest::Client) -> Self {
         self.outbound_http = OutboundHttpClient::new(http_client, RateLimitRegistry::new());
+        self
+    }
+
+    /// Use the link the download client `client_id` has among `links`, if any.
+    /// Tokens are exchanged over the client's own route.
+    pub fn linked_through(
+        self,
+        links: &WeaverLinks,
+        client_id: &str,
+        proxy: Option<&scryer_domain::ProxyConfig>,
+    ) -> AppResult<Self> {
+        let http = weaver_link_transport(proxy, WEAVER_LINK_EXCHANGE_TIMEOUT)?;
+        let base_url = self
+            .graphql_url
+            .strip_suffix("/graphql")
+            .unwrap_or(&self.graphql_url);
+        let access = links.access(client_id, base_url, http);
+        Ok(self.with_link(access))
+    }
+
+    pub fn with_link(mut self, link: WeaverLinkAccess) -> Self {
+        self.link = Some(link);
         self
     }
 
@@ -1130,9 +1196,60 @@ impl WeaverDownloadClient {
         format!("{url}/ws")
     }
 
-    fn with_auth_headers(&self, request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
-        match self.api_key.as_deref() {
-            Some(api_key) => request.header("Authorization", format!("Bearer {api_key}")),
+    /// The credential to send now. A link that cannot give a token is an
+    /// error: its client never falls back to the saved API key by itself.
+    pub(super) async fn credential(&self) -> AppResult<WeaverCredential> {
+        if let Some(link) = &self.link
+            && let Some(token) = link
+                .token()
+                .await
+                .map_err(WeaverTokenFailure::into_app_error)?
+        {
+            return Ok(WeaverCredential::OAuthLink(token));
+        }
+        Ok(match &self.api_key {
+            Some(api_key) => WeaverCredential::ApiKey(api_key.clone()),
+            None => WeaverCredential::None,
+        })
+    }
+
+    /// The credential to repeat a request with after Weaver answered `status`
+    /// to `used`: a refreshed access token when a link's was refused. `None`
+    /// when the answer stands.
+    async fn credential_after(
+        &self,
+        status: reqwest::StatusCode,
+        used: &WeaverCredential,
+    ) -> AppResult<Option<WeaverCredential>> {
+        match (&self.link, used) {
+            (Some(link), WeaverCredential::OAuthLink(token))
+                if status == reqwest::StatusCode::UNAUTHORIZED =>
+            {
+                Ok(link
+                    .token_after(token)
+                    .await
+                    .map_err(WeaverTokenFailure::into_app_error)?
+                    .map(WeaverCredential::OAuthLink))
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// Whether `credential` is an access token at the end of its life, which
+    /// is when Weaver closes the socket opened with it.
+    pub(super) fn is_spent(&self, credential: &WeaverCredential) -> bool {
+        match (&self.link, credential) {
+            (Some(link), WeaverCredential::OAuthLink(token)) => link.is_spent(token),
+            _ => false,
+        }
+    }
+
+    fn with_auth_headers(
+        request: reqwest::RequestBuilder,
+        credential: &WeaverCredential,
+    ) -> reqwest::RequestBuilder {
+        match credential.bearer() {
+            Some(bearer) => request.header("Authorization", format!("Bearer {bearer}")),
             None => request,
         }
     }
@@ -1176,19 +1293,18 @@ impl WeaverDownloadClient {
     {
         let payload = json!({ "query": query, "variables": variables });
 
-        let response = self
-            .outbound_http
-            .send(policy, || {
-                self.with_auth_headers(
-                    self.outbound_http
-                        .client()
-                        .post(&self.graphql_url)
-                        .header("Content-Type", "application/json")
-                        .json(&payload),
-                )
-            })
-            .await
-            .map_err(|error| map_weaver_outbound_error("weaver request", error))?;
+        let mut credential = self.credential().await?;
+        let mut response = self
+            .send_graphql(policy.clone(), &payload, &credential)
+            .await?;
+        if let Some(fresh) = self
+            .credential_after(response.status(), &credential)
+            .await?
+        {
+            response = self.send_graphql(policy, &payload, &fresh).await?;
+            refuse_unaccepted_token(response.status())?;
+            credential = fresh;
+        }
 
         let status = response.status();
         let body = response
@@ -1196,15 +1312,41 @@ impl WeaverDownloadClient {
             .await
             .map_err(|err| weaver_transport_failure("weaver response read", &err))?;
 
-        self.observe_schema_refusal(Self::parse_graphql_response_typed(status, &body))
+        self.observe_refusal(
+            Self::parse_graphql_response_typed(status, &body),
+            &credential,
+        )
+    }
+
+    async fn send_graphql(
+        &self,
+        policy: RequestPolicy,
+        payload: &Value,
+        credential: &WeaverCredential,
+    ) -> AppResult<reqwest::Response> {
+        self.outbound_http
+            .send(policy, || {
+                Self::with_auth_headers(
+                    self.outbound_http
+                        .client()
+                        .post(&self.graphql_url)
+                        .header("Content-Type", "application/json")
+                        .json(payload),
+                    credential,
+                )
+            })
+            .await
+            .map_err(|error| map_weaver_outbound_error("weaver request", error))
     }
 
     /// A Weaver that refuses a torrent document no longer takes torrents
     /// (it was downgraded in place), so its remembered version is dropped
-    /// and read again before the next choice of documents.
-    fn observe_schema_refusal<T>(
+    /// and read again before the next choice of documents. A linked app that
+    /// Weaver does not allow an operation gets the link's own reason.
+    fn observe_refusal<T>(
         &self,
         result: Result<T, WeaverRequestError>,
+        credential: &WeaverCredential,
     ) -> Result<T, WeaverRequestError> {
         if let Err(WeaverRequestError::Refused(WeaverRefusal {
             schema_feature: Some(feature),
@@ -1214,7 +1356,15 @@ impl WeaverDownloadClient {
         {
             self.versions.forget(&self.graphql_url);
         }
-        result
+        match (result, credential) {
+            (Err(error), WeaverCredential::OAuthLink(_))
+                if error.refused_with(WeaverErrorCode::Forbidden) =>
+            {
+                let reason = WeaverLinkReason::AccessInsufficient;
+                Err(AppError::validation_refused(reason.code(), reason.sentence()).into())
+            }
+            (result, _) => result,
+        }
     }
 
     async fn graphql_multipart_request<T>(
@@ -1224,6 +1374,49 @@ impl WeaverDownloadClient {
     where
         T: DeserializeOwned,
     {
+        let request_label = request.request_label;
+        let mut credential = self.credential().await?;
+        let mut response = self.send_multipart(&request, &credential).await?;
+        // Weaver refuses a token before it reads the upload, so nothing was
+        // submitted yet.
+        if let Some(fresh) = self
+            .credential_after(response.status(), &credential)
+            .await?
+        {
+            response = self.send_multipart(&request, &fresh).await?;
+            refuse_unaccepted_token(response.status())?;
+            credential = fresh;
+        }
+
+        let status = response.status();
+        debug!(
+            request_label,
+            status = status.as_u16(),
+            stage = "response_headers_received",
+            "weaver submit stage"
+        );
+        let body = response
+            .text()
+            .await
+            .map_err(|err| weaver_transport_failure("weaver multipart response read", &err))?;
+        debug!(
+            request_label,
+            stage = "response_body_read",
+            "weaver submit stage"
+        );
+
+        self.observe_refusal(
+            Self::parse_graphql_response_typed(status, &body),
+            &credential,
+        )
+        .map_err(AppError::from)
+    }
+
+    async fn send_multipart(
+        &self,
+        request: &GraphqlMultipartUploadRequest<'_>,
+        credential: &WeaverCredential,
+    ) -> AppResult<reqwest::Response> {
         let GraphqlMultipartUploadRequest {
             request_label,
             query,
@@ -1233,9 +1426,8 @@ impl WeaverDownloadClient {
             upload,
             content_type,
         } = request;
-        let response = self
-            .outbound_http
-            .send_async(self.mutation_policy(request_label), || {
+        self.outbound_http
+            .send_async(self.mutation_policy(*request_label), || {
                 let filename = filename.clone();
                 let content_type = content_type.to_string();
                 let variables = variables.clone();
@@ -1253,7 +1445,7 @@ impl WeaverDownloadClient {
                             )?;
                             multipart::Part::stream_with_length(
                                 reqwest::Body::wrap_stream(ReaderStream::new(file)),
-                                len,
+                                *len,
                             )
                         }
                         MultipartUploadBody::Bytes(bytes) => multipart::Part::bytes(bytes.to_vec()),
@@ -1273,14 +1465,13 @@ impl WeaverDownloadClient {
                         .text("map", json!({ "0": [upload_variable_path] }).to_string())
                         .part("0", part);
 
-                    Ok::<reqwest::RequestBuilder, AppError>(
-                        self.with_auth_headers(
-                            self.outbound_http
-                                .client()
-                                .post(&self.graphql_url)
-                                .multipart(form),
-                        ),
-                    )
+                    Ok::<reqwest::RequestBuilder, AppError>(Self::with_auth_headers(
+                        self.outbound_http
+                            .client()
+                            .post(&self.graphql_url)
+                            .multipart(form),
+                        credential,
+                    ))
                 }
             })
             .await
@@ -1289,27 +1480,7 @@ impl WeaverDownloadClient {
                 OutboundRequestError::Http(error) => {
                     map_weaver_outbound_error("weaver multipart request", error)
                 }
-            })?;
-
-        let status = response.status();
-        debug!(
-            request_label,
-            status = status.as_u16(),
-            stage = "response_headers_received",
-            "weaver submit stage"
-        );
-        let body = response
-            .text()
-            .await
-            .map_err(|err| weaver_transport_failure("weaver multipart response read", &err))?;
-        debug!(
-            request_label,
-            stage = "response_body_read",
-            "weaver submit stage"
-        );
-
-        self.observe_schema_refusal(Self::parse_graphql_response_typed(status, &body))
-            .map_err(AppError::from)
+            })
     }
 
     #[cfg(test)]
@@ -2599,6 +2770,17 @@ fn weaver_transport_failure(operation: &str, error: &reqwest::Error) -> AppError
     )
 }
 
+/// Weaver refused an access token it had only just issued.
+fn refuse_unaccepted_token(status: reqwest::StatusCode) -> AppResult<()> {
+    if status != reqwest::StatusCode::UNAUTHORIZED {
+        return Ok(());
+    }
+    Err(AppError::native_client_failed(
+        PluginFailureReason::AuthFailed,
+        "weaver refused the link's access token",
+    ))
+}
+
 /// The one place a non-success HTTP answer from Weaver is classified. A coded
 /// body decides first; the status decides when Weaver sent no code, which an
 /// older Weaver does for a bad bearer key (a bare 401 and no body), so the
@@ -3849,6 +4031,49 @@ mod tests {
             "submitNzb request did not contain the exact expected input: {body}",
         );
         assert!(body.contains(r#"{"0":["variables.input.nzbUpload"]}"#));
+    }
+
+    #[tokio::test]
+    async fn an_upload_refused_for_its_token_is_sent_again_whole() {
+        use super::super::weaver_link_tests::{CLIENT, LinkedWeaver};
+
+        let weaver = LinkedWeaver::start().await;
+        let directory = tempfile::tempdir().unwrap();
+        let store = Arc::new(
+            FileSystemStagedNzbStore::new(directory.path())
+                .await
+                .unwrap(),
+        );
+        let mut request = test_add_request("scryer-download:00000000-0000-4000-8000-000000000024");
+        request.staged_nzb = Some(store.stage_nzb_bytes_for_test(b"<nzb/>").await.unwrap());
+        request.resolved_download_artifact = None;
+        let client = WeaverDownloadClient::with_staged_nzb_store(
+            weaver.server.uri(),
+            None,
+            store,
+            Arc::new(Semaphore::new(1)),
+        )
+        .with_reported_version(Some("0.17.5"))
+        .linked_through(&weaver.links, CLIENT, None)
+        .unwrap();
+        weaver.refuse("access-1");
+
+        client.submit_download(&request).await.unwrap();
+
+        let uploads: Vec<_> = weaver
+            .server
+            .received_requests()
+            .await
+            .unwrap()
+            .into_iter()
+            .filter(|request| String::from_utf8_lossy(&request.body).contains("mutation SubmitNzb"))
+            .collect();
+        let bearers: Vec<_> = uploads
+            .iter()
+            .map(|upload| upload.headers["authorization"].to_str().unwrap())
+            .collect();
+        assert_eq!(bearers, ["Bearer access-1", "Bearer access-2"]);
+        assert_eq!(uploads[0].body.len(), uploads[1].body.len());
     }
 
     #[tokio::test]

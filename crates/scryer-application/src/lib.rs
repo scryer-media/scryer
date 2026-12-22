@@ -288,6 +288,7 @@ pub(crate) use quality::release_parser;
 pub(crate) use quality::scoring_weights;
 pub(crate) use rules::user_rule_input;
 
+pub(crate) use download_client_config::download_client_browser_url;
 pub use download_client_config::resolve_download_client_base_url_from_config_json;
 pub use import::archive_passwords::redact_archive_diagnostic;
 pub use import::completed_download as completed_download_handler;
@@ -340,6 +341,7 @@ pub use integration::indexer_caps_cache::{
     ResolvedIndexerCaps, cached_indexer_caps,
 };
 pub use integration::tracked_downloads;
+pub use integration::weaver_link;
 pub use library::filesystem_walk;
 pub use library::leftover_title_folders::EmptyDuplicateTitleFolderReport;
 pub use library::media_file_exclusion::{ExcludedMediaFile, MediaFileDeletionExclusion};

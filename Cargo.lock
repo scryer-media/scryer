@@ -4122,6 +4122,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "oauth-client"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "aws-lc-rs",
+ "base64 0.23.1",
+ "getrandom 0.4.4",
+ "jsonwebtoken",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "objc2"
 version = "0.6.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5753,6 +5769,7 @@ dependencies = [
  "mediaprobe",
  "metrics",
  "metrics-util",
+ "oauth-client",
  "proxy-tunnels",
  "quick-xml",
  "quinn",
@@ -5766,7 +5783,6 @@ dependencies = [
  "scryer-logging",
  "scryer-matroska-join",
  "scryer-media-types",
- "scryer-oauth",
  "scryer-outbound-http",
  "scryer-plugin-sdk",
  "scryer-release-parser",
@@ -6407,35 +6423,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "scryer-oauth"
-version = "0.23.3"
-dependencies = [
- "aws-lc-rs",
- "base64 0.23.1",
- "jsonwebtoken",
- "reqwest",
- "scryer-outbound-http",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "wiremock",
-]
-
-[[package]]
 name = "scryer-outbound-http"
 version = "0.24.0"
 dependencies = [
+ "async-trait",
  "chrono",
  "governor",
  "metrics",
  "metrics-util",
+ "oauth-client",
  "reqwest",
  "rustls",
  "rustls-platform-verifier",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+ "wiremock",
 ]
 
 [[package]]

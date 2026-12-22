@@ -3633,6 +3633,21 @@ export const settingsDownloadClientsQuery = `query SettingsDownloadClients {
   }
 }`;
 
+export const weaverLinkQuery = `query WeaverLink($clientId: ID!) {
+  weaverLink(clientId: $clientId) {
+    scope
+    linkedAt
+    problem {
+      reason
+      message
+    }
+  }
+}`;
+
+export const weaverLinkAvailabilityQuery = `query WeaverLinkAvailability($clientId: ID!) {
+  weaverLinkAvailability(clientId: $clientId)
+}`;
+
 export const indexersInitQuery = `query IndexersInit($providerType: String) {
   indexers(providerType: $providerType) {${indexerFieldSelection}
   }

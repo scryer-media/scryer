@@ -1480,6 +1480,15 @@ impl TestContext {
         // nothing is reached unless a test asks for a connection test.
         .with_builtin_download_client_connection_tester(Arc::new(
             scryer_infrastructure_acquisition::downloads::clients::BuiltinDownloadClientConnectionTester,
+        ))
+        .with_weaver_links(scryer_application::weaver_link::WeaverLinks::new(
+            Arc::new(
+                scryer_infrastructure_acquisition::downloads::weaver_link_store::WeaverLinkStore::new(
+                    datastore.clone(),
+                    db.encryption_key_state(),
+                ),
+            ),
+            Arc::new(chrono::Utc::now),
         ));
         let services = if http_media_server_signals {
             services.with_media_server_signal_source(Arc::new(HttpMediaServerSignalSource::new()))

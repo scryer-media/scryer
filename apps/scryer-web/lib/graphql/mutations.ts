@@ -667,6 +667,18 @@ export const testDownloadClientConnectionMutation = `mutation TestDownloadClient
   }
 }`;
 
+export const startWeaverLinkMutation = `mutation StartWeaverLink($clientId: ID!) {
+  startWeaverLink(clientId: $clientId) {
+    authorizationUrl
+  }
+}`;
+
+export const unlinkWeaverMutation = `mutation UnlinkWeaver($clientId: ID!) {
+  unlinkWeaver(clientId: $clientId) {
+    clientId
+  }
+}`;
+
 export const deleteDownloadClientMutation = `mutation DeleteDownloadClient($id: ID!) {
   deleteDownloadClientConfig(id: $id) {
     id

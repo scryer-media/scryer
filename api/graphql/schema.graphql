@@ -26170,6 +26170,26 @@ type MutationRoot {
 		expectedRevision: Long!
 	): IndexerClientPayload!
 	"""
+	Starts linking a Weaver download client. The answer sets a cookie, so
+	only the browser that asked can finish at Weaver and return.
+	"""
+	startWeaverLink(
+		"""
+		Weaver download client to link.
+		"""
+		clientId: ID!
+	): StartWeaverLinkPayload!
+	"""
+	Removes a Weaver download client's link, here and at Weaver. A saved
+	API key is used again.
+	"""
+	unlinkWeaver(
+		"""
+		Weaver download client to unlink.
+		"""
+		clientId: ID!
+	): UnlinkWeaverPayload!
+	"""
 	Create a transcode profile.
 	"""
 	createTranscodeProfile(
@@ -32655,6 +32675,24 @@ type QueryRoot {
 	"""
 	indexerClients: [IndexerClientPayload!]!
 	"""
+	The link of a Weaver download client, or null when it has none.
+	"""
+	weaverLink(
+		"""
+		Weaver download client to read.
+		"""
+		clientId: ID!
+	): WeaverLinkPayload
+	"""
+	Asks a Weaver download client whether it can be linked.
+	"""
+	weaverLinkAvailability(
+		"""
+		Weaver download client to ask.
+		"""
+		clientId: ID!
+	): WeaverLinkAvailabilityValue!
+	"""
 	Every transcode profile, by name.
 	"""
 	transcodeProfiles: [TranscodeProfilePayload!]!
@@ -38959,6 +38997,16 @@ input StartSubtitleGenerationInput {
 	The subtitle's language code; defaults to the source's own.
 	"""
 	language: String
+}
+
+"""
+A started connection to a Weaver.
+"""
+type StartWeaverLinkPayload {
+	"""
+	Address at Weaver to open in the browser that made this request.
+	"""
+	authorizationUrl: String!
 }
 
 """
@@ -47263,6 +47311,16 @@ input UnlinkSameFilmFilesInput {
 }
 
 """
+Result of removing a Weaver link.
+"""
+type UnlinkWeaverPayload {
+	"""
+	The download client that has no link now.
+	"""
+	clientId: ID!
+}
+
+"""
 Acquisition scheduler timing and scoring thresholds.
 """
 input UpdateAcquisitionSettingsInput {
@@ -49456,6 +49514,74 @@ enum WantedStatusValue {
 	Target has completed acquisition.
 	"""
 	COMPLETED
+}
+
+"""
+Whether a Weaver download client can be linked to Scryer.
+"""
+enum WeaverLinkAvailabilityValue {
+	"""
+	The Weaver can be linked.
+	"""
+	AVAILABLE
+	"""
+	The Weaver offers no linking; use an API key.
+	"""
+	NOT_AVAILABLE
+	"""
+	The Weaver did not answer, so whether it offers linking is unknown.
+	"""
+	UNREACHABLE
+}
+
+"""
+The link of a Weaver download client, used in place of an API key.
+"""
+type WeaverLinkPayload {
+	"""
+	What the link may do at Weaver.
+	"""
+	scope: WeaverLinkScopeValue!
+	"""
+	UTC time the link was made.
+	"""
+	linkedAt: DateTime!
+	"""
+	Why the link cannot be used, or null when it works.
+	"""
+	problem: WeaverLinkProblemPayload
+}
+
+"""
+Why a link cannot be used until the operator connects again.
+"""
+type WeaverLinkProblemPayload {
+	"""
+	Stable reason code, starting with WEAVER_LINK_.
+	"""
+	reason: String!
+	"""
+	The reason as an English sentence.
+	"""
+	message: String!
+}
+
+"""
+What a link may do at Weaver. Each scope includes those before it.
+"""
+enum WeaverLinkScopeValue {
+	"""
+	Read the queue and history.
+	"""
+	READ
+	"""
+	Read, and add and manage downloads.
+	"""
+	CONTROL
+	"""
+	Everything, including settings.
+	"""
+	ADMIN
 }
 
 """

@@ -347,9 +347,7 @@ pub struct PrioritizedDownloadClientRouter {
     /// Durable per-client failure record. `None` routes without it, which is
     /// the pre-status behaviour.
     download_client_status: Option<Arc<dyn DownloadClientStatusRepository>>,
-    /// The versions Weavers reported, shared by every Weaver client built
-    /// here so each Weaver's version is not read with every request.
-    weaver_versions: Arc<super::weaver::WeaverVersionCache>,
+    weaver: super::weaver::WeaverShared,
 }
 
 #[derive(Clone)]
@@ -914,7 +912,7 @@ impl PrioritizedDownloadClientRouter {
             category_snapshot_store: DownloadClientCategorySnapshotStore::default(),
             feedback_read_backoff: Arc::new(Mutex::new(HashMap::new())),
             download_client_status: None,
-            weaver_versions: Arc::default(),
+            weaver: Default::default(),
         }
     }
 
@@ -925,6 +923,15 @@ impl PrioritizedDownloadClientRouter {
         download_client_status: Arc<dyn DownloadClientStatusRepository>,
     ) -> Self {
         self.download_client_status = Some(download_client_status);
+        self
+    }
+
+    /// Wire the OAuth links, so a linked Weaver is sent its access token.
+    pub fn with_weaver_links(
+        mut self,
+        links: scryer_application::weaver_link::WeaverLinks,
+    ) -> Self {
+        self.weaver.links = Some(links);
         self
     }
 
@@ -1219,7 +1226,7 @@ impl PrioritizedDownloadClientRouter {
                     self.plugin_provider.as_ref(),
                     self.feedback_read_timeout,
                     proxy_config.as_ref(),
-                    &self.weaver_versions,
+                    &self.weaver,
                 ) {
                     Ok(client) => client,
                     Err(error) => {
@@ -2096,7 +2103,7 @@ impl PrioritizedDownloadClientRouter {
             self.plugin_provider.as_ref(),
             self.feedback_read_timeout,
             proxy_config.as_ref(),
-            &self.weaver_versions,
+            &self.weaver,
         ) else {
             return false;
         };
@@ -2110,7 +2117,7 @@ impl PrioritizedDownloadClientRouter {
         plugin_provider: Option<&Arc<dyn DownloadClientPluginProvider>>,
         feedback_read_timeout: Duration,
         proxy_config: Option<&ProxyConfig>,
-        weaver_versions: &Arc<super::weaver::WeaverVersionCache>,
+        weaver: &super::weaver::WeaverShared,
     ) -> AppResult<Arc<dyn DownloadClient>> {
         if let Some(provider) = plugin_provider
             && let Some(client) = provider.client_for_config_with_proxy(config, proxy_config)
@@ -2186,13 +2193,16 @@ impl PrioritizedDownloadClientRouter {
                 Self::wrap_feedback_client(Arc::new(client), feedback_read_timeout)
             }
             "weaver" => {
-                let client = WeaverDownloadClient::from_config_with_staged_nzb_store(
+                let mut client = WeaverDownloadClient::from_config_with_staged_nzb_store(
                     config,
                     staged_nzb_store,
                     staged_nzb_pipeline_limit,
                 )?
                 .with_http_client(http_client)
-                .with_version_cache(weaver_versions.clone());
+                .with_version_cache(weaver.versions.clone());
+                if let Some(links) = &weaver.links {
+                    client = client.linked_through(links, &config.id, proxy_config)?;
+                }
                 Self::wrap_feedback_client(Arc::new(client), feedback_read_timeout)
             }
             "http" => {
@@ -2253,7 +2263,7 @@ impl PrioritizedDownloadClientRouter {
                 self.plugin_provider.as_ref(),
                 self.feedback_read_timeout,
                 proxy_config.as_ref(),
-                &self.weaver_versions,
+                &self.weaver,
             ) {
                 Ok(client) => clients.push((config, client)),
                 Err(error) => {
@@ -2334,7 +2344,7 @@ impl PrioritizedDownloadClientRouter {
                 self.plugin_provider.as_ref(),
                 self.feedback_read_timeout,
                 proxy_config.as_ref(),
-                &self.weaver_versions,
+                &self.weaver,
             )
             .map(Some);
         }
@@ -2369,7 +2379,7 @@ impl PrioritizedDownloadClientRouter {
                 self.plugin_provider.as_ref(),
                 self.feedback_read_timeout,
                 proxy_config.as_ref(),
-                &self.weaver_versions,
+                &self.weaver,
             )
             .map(Some);
         }
@@ -2555,7 +2565,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             self.plugin_provider.as_ref(),
             self.feedback_read_timeout,
             proxy_config.as_ref(),
-            &self.weaver_versions,
+            &self.weaver,
         )?;
         let started = Instant::now();
         let mut observation = match client.observe_download(locator, offset).await {
@@ -3049,7 +3059,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 self.plugin_provider.as_ref(),
                 self.feedback_read_timeout,
                 proxy_config.as_ref(),
-                &self.weaver_versions,
+                &self.weaver,
             ) {
                 Ok(client) => client,
                 Err(error) => {
@@ -4062,7 +4072,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             self.plugin_provider.as_ref(),
             self.feedback_read_timeout,
             proxy_config.as_ref(),
-            &self.weaver_versions,
+            &self.weaver,
         )?;
         let Some(mut payload) = client
             .get_cleanup_payload_for_source(&config.id, &config.client_type, reference)
@@ -4119,7 +4129,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             self.plugin_provider.as_ref(),
             self.feedback_read_timeout,
             proxy_config.as_ref(),
-            &self.weaver_versions,
+            &self.weaver,
         )?;
         let started_at = Instant::now();
         match client
@@ -4324,7 +4334,7 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
             self.plugin_provider.as_ref(),
             self.feedback_read_timeout,
             proxy_config.as_ref(),
-            &self.weaver_versions,
+            &self.weaver,
         )?;
         let mut status = client.get_client_status().await?;
         let mappings = download_client_remote_path_mappings(&config);

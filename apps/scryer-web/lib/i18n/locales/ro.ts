@@ -5967,6 +5967,12 @@ const ro: LocaleDictionary = {
     "Descărcări a căror extragere a eșuat la fiecare încercare: {{blocked}}; reîncercați importul lor pentru a încerca din nou",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elemente din folderele .scry-ex ale rădăcinilor bibliotecii care nu au fost create de Scryer și sunt lăsate pe loc: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Clienți de descărcare Weaver a căror conexiune a fost încheiată de Weaver: {{clients}}. Conectați-i din nou în setările clienților de descărcare.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Clienți de descărcare Weaver al căror Weaver nu mai recunoaște Scryer: {{clients}}. Conectați-i din nou în setările clienților de descărcare.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Clienți de descărcare Weaver care duc acum la alt Weaver decât cel la care au fost conectați: {{clients}}. Conectați-i din nou în setările clienților de descărcare.",
   "jobs.triggerSource.manual": "Manual",
   "jobs.triggerSource.scheduledStartup": "Programat la pornire",
   "jobs.triggerSource.scheduledInterval": "Programat la interval",
@@ -14763,6 +14769,20 @@ const ro: LocaleDictionary = {
     "deschideți setările de securitate Weaver",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "completați URL-ul Weaver de mai sus pentru a genera linkul.",
+  "settings.weaverLinkTitle": "Conexiunea la Weaver",
+  "settings.weaverLinkConnect": "Conectare la Weaver",
+  "settings.weaverLinkConnectAgain": "Conectare din nou",
+  "settings.weaverLinkDisconnect": "Deconectare",
+  "settings.weaverLinkLinkedAt": "Conectat {{date}}",
+  "settings.weaverLinkScopeRead": "Doar citire",
+  "settings.weaverLinkScopeControl": "Gestionarea descărcărilor",
+  "settings.weaverLinkScopeAdmin": "Acces complet",
+  "settings.weaverLinkSaveFirst": "Salvați clientul înainte de conectare.",
+  "settings.weaverLinkConnected": "Conectat la Weaver.",
+  "settings.weaverLinkDisconnected": "Deconectat de la Weaver.",
+  "settings.downloadClientWeaverBrowserUrl": "Adresa Weaver în browserul dvs.",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Setați-o când browserul dvs. accesează Weaver la altă adresă decât Scryer. Lăsați gol pentru a folosi adresa de mai sus.",
   "uiText.discoveringProwlarrIndexers": "Se descoperă indexatorii Prowlarr…",
   "uiText.sponsor": "Sponsorizare",
   "uiText.social": "Social",
@@ -17219,6 +17239,39 @@ const ro: LocaleDictionary = {
   "sso.deleteConfirm": "Elimini furnizorul de autentificare unică? Cei care se conectează doar prin el vor avea nevoie de altă metodă de conectare.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Confirmă mai bine cu aplicația de autentificare sau cu cheia de acces.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Finalizează conectarea în browserul în care ai început-o.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Acest Weaver nu acceptă conectarea. Folosiți o cheie API.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver nu a putut fi contactat.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Doar un client de descărcare Weaver poate fi conectat astfel.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Adresa clientului de descărcare nu este validă.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Adresa Weaver pentru browserul dvs. nu este validă. Introduceți o adresă http sau https completă.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Deschideți Scryer la adresa sa URL publică pentru conectare sau corectați adresa URL publică în setări.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Conectarea a expirat sau a fost începută în alt browser. Conectați din nou.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Prea multe conectări așteaptă un răspuns. Încercați din nou în scurt timp.",
+  "error.reason.WEAVER_LINK_DENIED": "Accesul a fost refuzat în Weaver.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver a respins cererea de conectare.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Nu mai puteți modifica clienții de descărcare.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver nu a înregistrat Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver a trimis un răspuns pe care Scryer nu îl poate folosi.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver a încheiat această conexiune. Conectați din nou.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver nu mai recunoaște Scryer. Conectați din nou.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Adresa duce acum la alt Weaver decât cel conectat. Conectați din nou.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver nu permite acest lucru unei aplicații conectate. Actualizează Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer nu a putut finaliza conectarea.",
   "sso.issuerChangeTitle": "Schimbi emitentul?",
   "sso.issuerChangeConfirm": "Un emitent nou înseamnă alte persoane. Toate legăturile de autentificare unică și toate apartenențele la grupuri date de furnizor sunt eliminate.",
   "sso.linkedAccountCount": "Persoane care pierd autentificarea unică: {{count}}",

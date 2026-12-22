@@ -5868,6 +5868,12 @@ const fi: LocaleDictionary = {
     "Latauksia, joiden purku epäonnistui joka yrityksellä: {{blocked}}; yritä niiden tuontia uudelleen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Kirjaston juurten .scry-ex-kansioissa on kohteita, joita Scryer ei tehnyt ({{unmarked}} kpl); ne jätetään paikalleen",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver-latausasiakkaat, joiden yhteyden Weaver päätti: {{clients}}. Yhdistä ne uudelleen latausasiakkaiden asetuksissa.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver-latausasiakkaat, joiden Weaver ei enää tunne Scryeria: {{clients}}. Yhdistä ne uudelleen latausasiakkaiden asetuksissa.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver-latausasiakkaat, jotka johtavat nyt eri Weaveriin kuin se, johon ne yhdistettiin: {{clients}}. Yhdistä ne uudelleen latausasiakkaiden asetuksissa.",
   "jobs.triggerSource.manual": "Manuaalinen",
   "jobs.triggerSource.scheduledStartup": "Ajastettu käynnistyksessä",
   "jobs.triggerSource.scheduledInterval": "Ajastettu välein",
@@ -14428,6 +14434,20 @@ const fi: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "avaa Weaverin suojausasetukset",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "täydennä Weaverin URL yllä luodaksesi linkin.",
+  "settings.weaverLinkTitle": "Yhteys Weaveriin",
+  "settings.weaverLinkConnect": "Yhdistä Weaveriin",
+  "settings.weaverLinkConnectAgain": "Yhdistä uudelleen",
+  "settings.weaverLinkDisconnect": "Katkaise yhteys",
+  "settings.weaverLinkLinkedAt": "Yhdistetty {{date}}",
+  "settings.weaverLinkScopeRead": "Vain luku",
+  "settings.weaverLinkScopeControl": "Latausten hallinta",
+  "settings.weaverLinkScopeAdmin": "Täydet oikeudet",
+  "settings.weaverLinkSaveFirst": "Tallenna asiakas ennen yhdistämistä.",
+  "settings.weaverLinkConnected": "Yhdistetty Weaveriin.",
+  "settings.weaverLinkDisconnected": "Yhteys Weaveriin katkaistu.",
+  "settings.downloadClientWeaverBrowserUrl": "Weaverin osoite selaimessasi",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Määritä tämä, jos selaimesi avaa Weaverin eri osoitteessa kuin Scryer. Jätä tyhjäksi, niin käytetään yllä olevaa osoitetta.",
   "uiText.discoveringProwlarrIndexers": "Etsitään Prowlarrin hakupalveluita…",
   "uiText.sponsor": "Tue",
   "uiText.social": "Some",
@@ -16854,6 +16874,39 @@ const fi: LocaleDictionary = {
   "sso.deleteConfirm": "Poistetaanko kertakirjautumisen palveluntarjoaja? Ne, jotka kirjautuvat vain sen kautta, tarvitsevat toisen tavan kirjautua.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Vahvista mieluummin todennussovelluksella tai pääsyavaimella.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Viimeistele kirjautuminen selaimessa, jossa aloitit.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Tämä Weaver ei tue yhdistämistä. Käytä API-avainta.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaveriin ei saatu yhteyttä.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Vain Weaver-latausasiakkaan voi yhdistää näin.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Latausasiakkaan osoite ei kelpaa.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Weaverin osoite selaimellesi ei kelpaa. Anna täydellinen http- tai https-osoite.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Yhdistä avaamalla Scryer sen julkisessa URL-osoitteessa tai korjaa julkinen URL asetuksissa.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Yhdistäminen vanheni tai aloitettiin toisessa selaimessa. Yhdistä uudelleen.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Liian moni yhdistäminen odottaa vastausta. Yritä pian uudelleen.",
+  "error.reason.WEAVER_LINK_DENIED": "Pääsy evättiin Weaverissa.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver hylkäsi yhdistämispyynnön.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Et voi enää muuttaa latausasiakkaita.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver ei suostunut rekisteröimään Scryeria.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver lähetti vastauksen, jota Scryer ei voi käyttää.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver päätti tämän yhteyden. Yhdistä uudelleen.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver ei enää tunne Scryeria. Yhdistä uudelleen.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Osoite johtaa nyt eri Weaveriin kuin se, johon yhdistettiin. Yhdistä uudelleen.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver ei salli tätä yhdistetylle sovellukselle. Päivitä Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer ei voinut viimeistellä yhteyttä.",
   "sso.issuerChangeTitle": "Vaihdetaanko myöntäjä?",
   "sso.issuerChangeConfirm": "Uusi myöntäjä tarkoittaa eri ihmisiä. Kaikki kertakirjautumisen linkitykset ja kaikki palveluntarjoajan antamat ryhmäjäsenyydet poistetaan.",
   "sso.linkedAccountCount": "Kertakirjautumisen menettävät henkilöt: {{count}}",

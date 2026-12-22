@@ -5882,6 +5882,12 @@ const uk: LocaleDictionary = {
     "Завантажень, які не вдалося розпакувати за жодної спроби: {{blocked}}; повторіть їхній імпорт, щоб спробувати знову",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Елементів у папках .scry-ex кореневих папок бібліотек, створених не Scryer: {{unmarked}}; їх залишено на місці",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Клієнтів завантаження Weaver, підключення яких завершив Weaver: {{clients}}. Підключіть їх знову в налаштуваннях клієнтів завантаження.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Клієнтів завантаження Weaver, у яких Weaver більше не розпізнає Scryer: {{clients}}. Підключіть їх знову в налаштуваннях клієнтів завантаження.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Клієнтів завантаження Weaver, які тепер ведуть до іншого Weaver, а не до підключеного: {{clients}}. Підключіть їх знову в налаштуваннях клієнтів завантаження.",
   "jobs.triggerSource.manual": "Вручну",
   "jobs.triggerSource.scheduledStartup": "За розкладом під час запуску",
   "jobs.triggerSource.scheduledInterval": "За розкладом з інтервалом",
@@ -14502,6 +14508,20 @@ const uk: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "відкрити налаштування безпеки Weaver",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "завершіть URL Weaver вище, щоб згенерувати посилання.",
+  "settings.weaverLinkTitle": "Підключення до Weaver",
+  "settings.weaverLinkConnect": "Підключити до Weaver",
+  "settings.weaverLinkConnectAgain": "Підключити знову",
+  "settings.weaverLinkDisconnect": "Відключити",
+  "settings.weaverLinkLinkedAt": "Підключено {{date}}",
+  "settings.weaverLinkScopeRead": "Лише читання",
+  "settings.weaverLinkScopeControl": "Керування завантаженнями",
+  "settings.weaverLinkScopeAdmin": "Повний доступ",
+  "settings.weaverLinkSaveFirst": "Збережіть клієнт перед підключенням.",
+  "settings.weaverLinkConnected": "Підключено до Weaver.",
+  "settings.weaverLinkDisconnected": "Відключено від Weaver.",
+  "settings.downloadClientWeaverBrowserUrl": "Адреса Weaver у вашому браузері",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Укажіть, якщо ваш браузер відкриває Weaver за іншою адресою, ніж Scryer. Залиште порожнім, щоб використовувати адресу вище.",
   "uiText.discoveringProwlarrIndexers": "Виявлення індексаторів Prowlarr…",
   "uiText.sponsor": "Підтримати",
   "uiText.social": "Соцмережі",
@@ -16924,6 +16944,39 @@ const uk: LocaleDictionary = {
   "sso.deleteConfirm": "Вилучити постачальника єдиного входу? Тим, хто входить лише через нього, знадобиться інший спосіб входу.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Краще підтвердьте застосунком-автентифікатором або ключем доступу.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Завершіть вхід у браузері, в якому ви його почали.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Цей Weaver не підтримує підключення. Використовуйте API-ключ.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Не вдалося зв'язатися з Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Так можна підключити лише клієнт завантаження Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Адреса клієнта завантаження недійсна.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Адреса Weaver для вашого браузера недійсна. Введіть повну адресу http або https.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Щоб підключитися, відкрийте Scryer за його публічним URL або виправте публічний URL у налаштуваннях.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Час підключення минув, або його розпочато в іншому браузері. Підключіться знову.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Забагато підключень очікують на відповідь. Спробуйте ще раз трохи згодом.",
+  "error.reason.WEAVER_LINK_DENIED": "У доступі відмовлено у Weaver.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver відхилив запит на підключення.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Ви більше не можете змінювати клієнти завантаження.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver не зареєстрував Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver надіслав відповідь, яку Scryer не може використати.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver завершив це підключення. Підключіться знову.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver більше не розпізнає Scryer. Підключіться знову.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Адреса тепер веде до іншого Weaver, а не до підключеного. Підключіться знову.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver не дозволяє це підключеному застосунку. Оновіть Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer не вдалося завершити підключення.",
   "sso.issuerChangeTitle": "Змінити видавця?",
   "sso.issuerChangeConfirm": "Новий видавець — це інші люди. Усі прив'язки єдиного входу та всі членства в групах, надані постачальником, буде вилучено.",
   "sso.linkedAccountCount": "Втратять єдиний вхід: {{count}}",

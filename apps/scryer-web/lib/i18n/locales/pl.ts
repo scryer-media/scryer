@@ -5932,6 +5932,12 @@ const pl: LocaleDictionary = {
     "Pobrania, których nie udało się rozpakować przy żadnej próbie: {{blocked}}; ponów ich import, aby spróbować ponownie",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elementy w folderach .scry-ex folderów głównych biblioteki, których nie utworzył Scryer i które pozostają na miejscu: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Klienci pobierania Weaver, których połączenie zakończył Weaver: {{clients}}. Połącz ich ponownie w ustawieniach klientów pobierania.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Klienci pobierania Weaver, których Weaver nie rozpoznaje już Scryera: {{clients}}. Połącz ich ponownie w ustawieniach klientów pobierania.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Klienci pobierania Weaver, którzy prowadzą teraz do innego Weavera niż ten, z którym byli połączeni: {{clients}}. Połącz ich ponownie w ustawieniach klientów pobierania.",
   "jobs.triggerSource.manual": "Ręcznie",
   "jobs.triggerSource.scheduledStartup": "Zaplanowane przy starcie",
   "jobs.triggerSource.scheduledInterval": "Zaplanowane cyklicznie",
@@ -14596,6 +14602,20 @@ const pl: LocaleDictionary = {
     "otwórz ustawienia bezpieczeństwa Weavera",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "uzupełnij powyżej adres URL Weavera, aby wygenerować link.",
+  "settings.weaverLinkTitle": "Połączenie z Weaverem",
+  "settings.weaverLinkConnect": "Połącz z Weaverem",
+  "settings.weaverLinkConnectAgain": "Połącz ponownie",
+  "settings.weaverLinkDisconnect": "Rozłącz",
+  "settings.weaverLinkLinkedAt": "Połączono {{date}}",
+  "settings.weaverLinkScopeRead": "Tylko odczyt",
+  "settings.weaverLinkScopeControl": "Zarządzanie pobieraniem",
+  "settings.weaverLinkScopeAdmin": "Pełny dostęp",
+  "settings.weaverLinkSaveFirst": "Zapisz klienta przed połączeniem.",
+  "settings.weaverLinkConnected": "Połączono z Weaverem.",
+  "settings.weaverLinkDisconnected": "Rozłączono z Weaverem.",
+  "settings.downloadClientWeaverBrowserUrl": "Adres Weavera w przeglądarce",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Ustaw, jeśli przeglądarka otwiera Weavera pod innym adresem niż Scryer. Pozostaw puste, aby użyć adresu powyżej.",
   "uiText.discoveringProwlarrIndexers": "Wykrywanie indekserów Prowlarr…",
   "uiText.sponsor": "Wesprzyj",
   "uiText.social": "Społeczność",
@@ -17026,6 +17046,39 @@ const pl: LocaleDictionary = {
   "sso.deleteConfirm": "Usunąć dostawcę logowania jednokrotnego? Osoby logujące się tylko przez niego będą potrzebować innego sposobu logowania.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Zamiast tego potwierdź aplikacją uwierzytelniającą lub kluczem dostępu.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Dokończ logowanie w przeglądarce, w której je rozpocząłeś.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Ten Weaver nie obsługuje łączenia. Użyj klucza API.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Nie można połączyć się z Weaverem.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "W ten sposób można połączyć tylko klienta pobierania Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Adres klienta pobierania jest nieprawidłowy.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Adres Weavera dla przeglądarki jest nieprawidłowy. Podaj pełny adres http lub https.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Aby się połączyć, otwórz Scryera pod jego publicznym adresem URL albo popraw publiczny adres URL w ustawieniach.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Połączenie wygasło lub rozpoczęto je w innej przeglądarce. Połącz ponownie.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Zbyt wiele połączeń czeka na odpowiedź. Spróbuj ponownie za chwilę.",
+  "error.reason.WEAVER_LINK_DENIED": "Odmówiono dostępu w Weaverze.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver odrzucił prośbę o połączenie.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Nie możesz już zmieniać klientów pobierania.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver nie zarejestrował Scryera.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver wysłał odpowiedź, której Scryer nie może użyć.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver zakończył to połączenie. Połącz ponownie.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver nie rozpoznaje już Scryera. Połącz ponownie.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Adres prowadzi teraz do innego Weavera niż ten, z którym nawiązano połączenie. Połącz ponownie.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver nie pozwala na to połączonej aplikacji. Zaktualizuj Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer nie mógł dokończyć łączenia.",
   "sso.issuerChangeTitle": "Zmienić wystawcę?",
   "sso.issuerChangeConfirm": "Nowy wystawca to inna grupa osób. Wszystkie powiązania logowania jednokrotnego i wszystkie członkostwa w grupach nadane przez dostawcę zostaną usunięte.",
   "sso.linkedAccountCount": "Osoby, które stracą logowanie jednokrotne: {{count}}",

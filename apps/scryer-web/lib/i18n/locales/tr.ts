@@ -5771,6 +5771,12 @@ const tr: LocaleDictionary = {
     "{{blocked}} indirme her denemede çıkarılamadı; yeniden denemek için içe aktarmalarını tekrarlayın",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Kitaplık köklerinin .scry-ex klasörlerindeki {{unmarked}} öğe Scryer tarafından oluşturulmadı ve yerinde bırakıldı",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Bağlantısını Weaver'ın sonlandırdığı Weaver indirme istemcileri: {{clients}}. İndirme istemcisi ayarlarından yeniden bağlayın.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver'ı artık Scryer'ı tanımayan Weaver indirme istemcileri: {{clients}}. İndirme istemcisi ayarlarından yeniden bağlayın.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Artık bağlandıklarından farklı bir Weaver'a giden Weaver indirme istemcileri: {{clients}}. İndirme istemcisi ayarlarından yeniden bağlayın.",
   "jobs.triggerSource.manual": "Elle",
   "jobs.triggerSource.scheduledStartup": "Zamanlanmış başlangıç",
   "jobs.triggerSource.scheduledInterval": "Zamanlanmış aralık",
@@ -14228,6 +14234,20 @@ const tr: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "Weaver güvenlik ayarlarını açın",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "bağlantıyı oluşturmak için yukarıdaki Weaver URL'sini tamamlayın.",
+  "settings.weaverLinkTitle": "Weaver bağlantısı",
+  "settings.weaverLinkConnect": "Weaver'a bağlan",
+  "settings.weaverLinkConnectAgain": "Yeniden bağlan",
+  "settings.weaverLinkDisconnect": "Bağlantıyı kes",
+  "settings.weaverLinkLinkedAt": "Bağlandı: {{date}}",
+  "settings.weaverLinkScopeRead": "Yalnızca okuma",
+  "settings.weaverLinkScopeControl": "İndirmeleri yönetme",
+  "settings.weaverLinkScopeAdmin": "Tam erişim",
+  "settings.weaverLinkSaveFirst": "Bağlanmadan önce istemciyi kaydedin.",
+  "settings.weaverLinkConnected": "Weaver'a bağlanıldı.",
+  "settings.weaverLinkDisconnected": "Weaver bağlantısı kesildi.",
+  "settings.downloadClientWeaverBrowserUrl": "Tarayıcınızdaki Weaver adresi",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Tarayıcınız Weaver'a Scryer'dan farklı bir adresten erişiyorsa ayarlayın. Yukarıdaki adresi kullanmak için boş bırakın.",
   "uiText.discoveringProwlarrIndexers":
     "Prowlarr indeksleyicileri keşfediliyor…",
   "uiText.sponsor": "Sponsor ol",
@@ -16633,6 +16653,39 @@ const tr: LocaleDictionary = {
   "sso.deleteConfirm": "Çoklu oturum açma sağlayıcısı kaldırılsın mı? Yalnızca onunla oturum açanların başka bir oturum açma yoluna ihtiyacı olacak.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Bunun yerine kimlik doğrulama uygulamanızla veya geçiş anahtarınızla onaylayın.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Oturum açmayı başlattığınız tarayıcıda tamamlayın.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Bu Weaver bağlanmayı desteklemiyor. Bir API anahtarı kullanın.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver'a ulaşılamadı.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Bu şekilde yalnızca bir Weaver indirme istemcisi bağlanabilir.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "İndirme istemcisinin adresi geçerli değil.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Tarayıcınız için Weaver adresi geçerli değil. Tam bir http veya https adresi girin.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Bağlanmak için Scryer'ı genel URL'sinden açın veya genel URL'yi ayarlardan düzeltin.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Bağlantının süresi doldu veya başka bir tarayıcıda başlatıldı. Yeniden bağlanın.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Çok fazla bağlantı yanıt bekliyor. Kısa süre sonra tekrar deneyin.",
+  "error.reason.WEAVER_LINK_DENIED": "Erişim Weaver'da reddedildi.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver bağlanma isteğini geri çevirdi.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Artık indirme istemcilerini değiştiremezsiniz.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver, Scryer'ı kaydetmedi.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver, Scryer'ın kullanamayacağı bir yanıt gönderdi.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver bu bağlantıyı sonlandırdı. Yeniden bağlanın.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver artık Scryer'ı tanımıyor. Yeniden bağlanın.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Adres artık bağlanılandan farklı bir Weaver'a gidiyor. Yeniden bağlanın.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver, bağlı bir uygulamanın bunu yapmasına izin vermiyor. Weaver'ı güncelleyin.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer bağlantıyı tamamlayamadı.",
   "sso.issuerChangeTitle": "Yayıncı değiştirilsin mi?",
   "sso.issuerChangeConfirm": "Yeni bir yayıncı farklı bir kişi grubudur. Tüm çoklu oturum açma bağlantıları ve sağlayıcının verdiği tüm grup üyelikleri kaldırılır.",
   "sso.linkedAccountCount": "Çoklu oturum açmayı kaybeden kişiler: {{count}}",

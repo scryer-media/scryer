@@ -965,8 +965,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(query_field_names.contains(&name), "missing query {name}");
     }
+    // Linking a Weaver download client adds `weaverLink` and
+    // `weaverLinkAvailability`: 274->276.
+    assert!(query_field_names.contains(&"weaverLink"));
+    assert!(query_field_names.contains(&"weaverLinkAvailability"));
     assert_eq!(
-        query_field_count, 274,
+        query_field_count, 276,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1259,8 +1263,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(mutation_field_names.contains(&"applySubtitleCleanup"));
     // `deleteMediaFiles`: 404->405.
     assert!(mutation_field_names.contains(&"deleteMediaFiles"));
+    // Linking a Weaver download client adds `startWeaverLink` and
+    // `unlinkWeaver`: 405->407.
+    assert!(mutation_field_names.contains(&"startWeaverLink"));
+    assert!(mutation_field_names.contains(&"unlinkWeaver"));
     assert_eq!(
-        mutation_field_count, 405,
+        mutation_field_count, 407,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2167,9 +2175,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // TrackedRulePackFacetScopeInput: 1403->1404.
+    // Linking a Weaver download client adds four payload objects (the link,
+    // its problem, a started connection and a removed link) and the
+    // availability and scope enums: 1404->1410.
     assert_eq!(
         public_types.len(),
-        1403,
+        1410,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2339,7 +2351,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // InteractiveReleaseSearchProfileResultsPayload: 728->729.
     assert!(public_type_names.contains(&"InteractiveReleaseSearchProfileResultsPayload"));
     // The media file page and the chosen files delete: 729->736.
-    assert_eq!(kind_count("OBJECT"), 736);
+    assert_eq!(kind_count("OBJECT"), 740);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2387,7 +2399,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // ApplySubtitleCleanupInput: 326->327.
     assert!(public_type_names.contains(&"ApplySubtitleCleanupInput"));
     // The chosen files delete and its preview: 327->329.
-    assert_eq!(kind_count("INPUT_OBJECT"), 329);
+    // TrackedRulePackFacetScopeInput: 329->330.
+    assert!(public_type_names.contains(&"TrackedRulePackFacetScopeInput"));
+    assert_eq!(kind_count("INPUT_OBJECT"), 330);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2476,7 +2490,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // MediaFileDisposalValue: 322->323.
     // The media file page's role and sort, and why a file is left out of a
     // delete: 323->326.
-    assert_eq!(kind_count("ENUM"), 326);
+    assert_eq!(kind_count("ENUM"), 328);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

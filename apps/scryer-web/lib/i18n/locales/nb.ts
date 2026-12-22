@@ -5868,6 +5868,12 @@ const nb: LocaleDictionary = {
     "Nedlastinger som ikke kunne pakkes ut i noe forsøk: {{blocked}}; prøv importen på nytt for å forsøke igjen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elementer i .scry-ex-mappene i bibliotekrøttene som ikke ble laget av Scryer og blir liggende: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver-nedlastingsklienter der Weaver avsluttet tilkoblingen: {{clients}}. Koble dem til på nytt i innstillingene for nedlastingsklienter.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver-nedlastingsklienter der Weaver ikke lenger kjenner Scryer: {{clients}}. Koble dem til på nytt i innstillingene for nedlastingsklienter.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver-nedlastingsklienter som nå peker på en annen Weaver enn den de ble koblet til: {{clients}}. Koble dem til på nytt i innstillingene for nedlastingsklienter.",
   "jobs.triggerSource.manual": "Manuell",
   "jobs.triggerSource.scheduledStartup": "Planlagt ved oppstart",
   "jobs.triggerSource.scheduledInterval": "Planlagt intervall",
@@ -14490,6 +14496,21 @@ const nb: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "åpne sikkerhetsinnstillingene i Weaver",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "fullfør Weaver-URL-en ovenfor for å lage lenken.",
+  "settings.weaverLinkTitle": "Tilkobling til Weaver",
+  "settings.weaverLinkConnect": "Koble til Weaver",
+  "settings.weaverLinkConnectAgain": "Koble til på nytt",
+  "settings.weaverLinkDisconnect": "Koble fra",
+  "settings.weaverLinkLinkedAt": "Koblet til {{date}}",
+  "settings.weaverLinkScopeRead": "Bare lesing",
+  "settings.weaverLinkScopeControl": "Administrere nedlastinger",
+  "settings.weaverLinkScopeAdmin": "Full tilgang",
+  "settings.weaverLinkSaveFirst": "Lagre klienten før du kobler til.",
+  "settings.weaverLinkConnected": "Koblet til Weaver.",
+  "settings.weaverLinkDisconnected": "Koblet fra Weaver.",
+  "settings.downloadClientWeaverBrowserUrl":
+    "Weavers adresse i nettleseren din",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Angi denne når nettleseren din når Weaver på en annen adresse enn Scryer gjør. La feltet stå tomt for å bruke adressen ovenfor.",
   "uiText.discoveringProwlarrIndexers": "Finner Prowlarr-indeksere…",
   "uiText.sponsor": "Sponsor",
   "uiText.social": "Sosiale medier",
@@ -16910,6 +16931,39 @@ const nb: LocaleDictionary = {
   "sso.deleteConfirm": "Fjerne leverandøren for enkel pålogging? De som bare logger på via den, trenger en annen måte å logge på.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Bekreft heller med autentiseringsappen eller tilgangsnøkkelen din.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Fullfør påloggingen i nettleseren der du startet.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Denne Weaver støtter ikke tilkobling. Bruk en API-nøkkel.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Fikk ikke kontakt med Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Bare en Weaver-nedlastingsklient kan kobles til på denne måten.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Nedlastingsklientens adresse er ikke gyldig.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Weaver-adressen for nettleseren din er ikke gyldig. Oppgi en fullstendig http- eller https-adresse.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Åpne Scryer på den offentlige URL-en for å koble til, eller rett den offentlige URL-en i innstillingene.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Tilkoblingen utløp eller ble startet i en annen nettleser. Koble til på nytt.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "For mange tilkoblinger venter på svar. Prøv igjen om litt.",
+  "error.reason.WEAVER_LINK_DENIED": "Tilgangen ble avslått i Weaver.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver avviste forespørselen om å koble til.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Du kan ikke lenger endre nedlastingsklienter.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver ville ikke registrere Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver sendte et svar Scryer ikke kan bruke.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver avsluttet denne tilkoblingen. Koble til på nytt.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver kjenner ikke lenger Scryer. Koble til på nytt.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Adressen peker nå på en annen Weaver enn den som ble koblet til. Koble til på nytt.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver lar ikke en tilkoblet app gjøre dette. Oppdater Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer kunne ikke fullføre tilkoblingen.",
   "sso.issuerChangeTitle": "Endre utsteder?",
   "sso.issuerChangeConfirm": "En ny utsteder er en annen gruppe personer. Alle koblinger for enkel pålogging og alle gruppemedlemskap leverandøren har gitt, fjernes.",
   "sso.linkedAccountCount": "Personer som mister enkel pålogging: {{count}}",

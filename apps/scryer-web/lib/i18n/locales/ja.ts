@@ -5623,6 +5623,12 @@ const ja: LocaleDictionary = {
     "{{blocked}} 件のダウンロードは毎回展開に失敗しました。もう一度試すにはインポートを再試行してください",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "ライブラリのルートの .scry-ex フォルダーにある {{unmarked}} 個の項目は Scryer が作成したものではないため、そのまま残しています",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver が接続を終了した Weaver ダウンロードクライアント: {{clients}}。ダウンロードクライアントの設定でもう一度接続してください。",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver が Scryer を認識しなくなった Weaver ダウンロードクライアント: {{clients}}。ダウンロードクライアントの設定でもう一度接続してください。",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "接続したものとは別の Weaver を指している Weaver ダウンロードクライアント: {{clients}}。ダウンロードクライアントの設定でもう一度接続してください。",
   "jobs.triggerSource.manual": "手動",
   "jobs.triggerSource.scheduledStartup": "起動時スケジュール",
   "jobs.triggerSource.scheduledInterval": "定期実行",
@@ -14073,6 +14079,21 @@ const ja: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "Weaver のセキュリティ設定を開く",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "リンクを生成するには、上の Weaver の URL を入力し終えてください。",
+  "settings.weaverLinkTitle": "Weaver との接続",
+  "settings.weaverLinkConnect": "Weaver に接続",
+  "settings.weaverLinkConnectAgain": "再接続",
+  "settings.weaverLinkDisconnect": "接続を解除",
+  "settings.weaverLinkLinkedAt": "{{date}} に接続",
+  "settings.weaverLinkScopeRead": "読み取りのみ",
+  "settings.weaverLinkScopeControl": "ダウンロードの管理",
+  "settings.weaverLinkScopeAdmin": "フルアクセス",
+  "settings.weaverLinkSaveFirst":
+    "接続する前にクライアントを保存してください。",
+  "settings.weaverLinkConnected": "Weaver に接続しました。",
+  "settings.weaverLinkDisconnected": "Weaver との接続を解除しました。",
+  "settings.downloadClientWeaverBrowserUrl": "ブラウザーでの Weaver のアドレス",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "ブラウザーが Scryer とは別のアドレスで Weaver を開く場合に設定します。空欄にすると上のアドレスを使用します。",
   "uiText.discoveringProwlarrIndexers":
     "Prowlarr のインデクサーを検出しています…",
   "uiText.sponsor": "スポンサー",
@@ -16886,6 +16907,39 @@ const ja: LocaleDictionary = {
   "sso.deleteConfirm": "シングルサインオンのプロバイダーを削除しますか?これだけでサインインしているユーザーは、別のサインイン方法が必要になります。",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "代わりに認証アプリまたはパスキーで確認してください。",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "サインインを始めたブラウザーで完了してください。",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "この Weaver は接続に対応していません。API キーを使用してください。",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver にアクセスできませんでした。",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "この方法で接続できるのは Weaver のダウンロードクライアントだけです。",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "ダウンロードクライアントのアドレスが無効です。",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "ブラウザー用の Weaver のアドレスが無効です。http または https の完全なアドレスを入力してください。",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "接続するには Scryer を公開 URL で開くか、設定で公開 URL を修正してください。",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "接続の期限が切れたか、別のブラウザーで開始されました。もう一度接続してください。",
+  "error.reason.WEAVER_LINK_BUSY":
+    "応答待ちの接続が多すぎます。しばらくしてからもう一度お試しください。",
+  "error.reason.WEAVER_LINK_DENIED": "Weaver でアクセスが拒否されました。",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver が接続要求を受け付けませんでした。",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "ダウンロードクライアントを変更する権限がなくなりました。",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver が Scryer の登録を受け付けませんでした。",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver から Scryer が使用できない応答が返されました。",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver がこの接続を終了しました。もう一度接続してください。",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver が Scryer を認識しなくなりました。もう一度接続してください。",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "アドレスが、接続したものとは別の Weaver を指しています。もう一度接続してください。",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver は接続済みアプリにこの操作を許可していません。Weaver を更新してください。",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer は接続を完了できませんでした。",
   "sso.issuerChangeTitle": "発行者を変更しますか?",
   "sso.issuerChangeConfirm": "新しい発行者は別のユーザーの集まりです。シングルサインオンのリンクと、プロバイダーが付与したグループのメンバーシップはすべて削除されます。",
   "sso.linkedAccountCount": "シングルサインオンを失うユーザー: {{count}}",

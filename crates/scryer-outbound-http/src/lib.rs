@@ -20,6 +20,9 @@ use thiserror::Error;
 use tokio::time::{Instant, sleep};
 use tracing::debug;
 
+mod oauth_transport;
+pub use oauth_transport::OAuthTransport;
+
 /// Publishes when a destination's cooldown window expires.
 ///
 /// There is deliberately no clearing hook: a cooldown ends by the wall clock

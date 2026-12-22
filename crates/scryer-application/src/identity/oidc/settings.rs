@@ -6,12 +6,13 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use chrono::Utc;
+use oauth_client::oidc::claims::{GroupsClaimName, MAX_GROUP_LEN};
+use oauth_client::oidc::{OidcProvider, ProviderSettings};
+use oauth_client::{Endpoint, Error as OAuthError, Secret};
 use scryer_domain::{AppPermission, Id, User};
-use scryer_oauth::oidc::claims::{GroupsClaimName, MAX_GROUP_LEN};
-use scryer_oauth::oidc::{OidcProvider, ProviderSettings};
-use scryer_oauth::{Endpoint, HttpClient, OAuthError, Secret};
+use scryer_outbound_http::OAuthTransport;
 
-use super::flows::CachedProvider;
+use super::flows::{CachedProvider, OidcClient};
 use super::{
     MAX_OIDC_DISPLAY_NAME_CHARS, MAX_OIDC_GROUP_ITEMS, OidcGroupMapping, OidcProviderRecord,
     protocol_refusal, refusal,
@@ -132,27 +133,28 @@ fn blank_to_none(value: Option<String>) -> Option<String> {
     value.filter(|value| !value.trim().is_empty())
 }
 
+/// The transport to a provider whose certificates may come from a private CA.
+fn provider_transport(ca_certificate_pem: Option<&str>) -> AppResult<OAuthTransport> {
+    OAuthTransport::with_extra_ca(ca_certificate_pem, oauth_client::http::DEFAULT_TIMEOUT)
+        .map_err(|error| protocol_refusal(&error))
+}
+
 /// Builds the protocol client for these settings.
-pub(crate) fn build_client(record: &OidcProviderRecord) -> AppResult<OidcProvider> {
-    let http = HttpClient::new(
-        record.ca_certificate_pem.as_deref(),
-        scryer_oauth::http::DEFAULT_TIMEOUT,
-    )
-    .map_err(|error| protocol_refusal(&error))?;
+pub(crate) fn build_client(record: &OidcProviderRecord) -> AppResult<OidcClient> {
+    let http = provider_transport(record.ca_certificate_pem.as_deref())?;
+    oauth_client::client::parse_redirect_uri(&record.callback_url)
+        .map_err(|error| protocol_refusal(&error))?;
     let groups_claim =
         GroupsClaimName::new(&record.groups_claim).map_err(|error| protocol_refusal(&error))?;
-    OidcProvider::new(
-        ProviderSettings {
-            issuer: record.issuer.clone(),
-            client_id: record.client_id.clone(),
-            client_secret: Secret::new(record.client_secret.clone()),
-            redirect_uri: record.callback_url.clone(),
-            extra_scopes: record.extra_scopes.clone(),
-            groups_claim,
-        },
-        http,
-    )
-    .map_err(|error| protocol_refusal(&error))
+    let provider = OidcProvider::new(ProviderSettings {
+        issuer: record.issuer.clone(),
+        client_id: record.client_id.clone(),
+        client_secret: Secret::new(record.client_secret.clone()),
+        extra_scopes: record.extra_scopes.clone(),
+        groups_claim,
+    })
+    .map_err(|error| protocol_refusal(&error))?;
+    Ok(OidcClient { provider, http })
 }
 
 impl AppUseCase {
@@ -225,8 +227,10 @@ impl AppUseCase {
         self.require_oidc_editor(actor).await?;
         let existing = self.services.identity.oidc.get_provider().await?;
         let record = self.checked_oidc_record(input).await?;
-        build_client(&record)?
-            .check(SystemTime::now())
+        let client = build_client(&record)?;
+        client
+            .provider
+            .check(&client.http, SystemTime::now())
             .await
             .map_err(|error| protocol_refusal(&error))?;
         if let Some(existing) = existing
@@ -254,7 +258,7 @@ impl AppUseCase {
     async fn checked_oidc_record(&self, input: OidcProviderInput) -> AppResult<OidcProviderRecord> {
         let existing = self.services.identity.oidc.get_provider().await?;
         let display_name = check_display_name(&input.display_name)?;
-        scryer_oauth::oidc::metadata::parse_issuer(&input.issuer)
+        oauth_client::oidc::metadata::parse_issuer(&input.issuer)
             .map_err(|error| protocol_refusal(&error))?;
         let issuer = input.issuer.trim().to_string();
         let client_id = check_client_id(&input.client_id)?;
@@ -286,8 +290,7 @@ impl AppUseCase {
             if pem.len() > MAX_CA_PEM_BYTES {
                 return Err(protocol_refusal(&OAuthError::CaCertificateInvalid));
             }
-            HttpClient::new(Some(pem), scryer_oauth::http::DEFAULT_TIMEOUT)
-                .map_err(|error| protocol_refusal(&error))?;
+            provider_transport(Some(pem))?;
         }
         let starting_group_ids: Vec<String> = input
             .starting_group_ids
@@ -344,7 +347,8 @@ impl AppUseCase {
         self.require_oidc_editor(actor).await?;
         let provider = self.checked_oidc_record(input).await?;
         let client = build_client(&provider)?;
-        Ok(match client.check(SystemTime::now()).await {
+        let checked = client.provider.check(&client.http, SystemTime::now()).await;
+        Ok(match checked {
             Ok(_) => OidcProviderTest {
                 ok: true,
                 failed_step: None,
@@ -354,7 +358,7 @@ impl AppUseCase {
             Err(error) => OidcProviderTest {
                 ok: false,
                 failed_step: error.endpoint(),
-                reason: Some(error.reason()),
+                reason: Some(error.reason().code()),
                 message: Some(error.to_string()),
             },
         })
@@ -536,7 +540,7 @@ impl AppUseCase {
 
     /// The enabled provider and its protocol client, built once per
     /// settings version.
-    pub(crate) async fn oidc_client(&self) -> AppResult<(OidcProviderRecord, Arc<OidcProvider>)> {
+    pub(crate) async fn oidc_client(&self) -> AppResult<(OidcProviderRecord, Arc<OidcClient>)> {
         let provider = self
             .services
             .identity
@@ -552,7 +556,7 @@ impl AppUseCase {
             })?;
         let version = provider.version();
         if let Some(cached) = self.runtime.security.oidc.cached_provider(&version) {
-            return Ok((provider, Arc::clone(&cached.provider)));
+            return Ok((provider, Arc::clone(&cached.client)));
         }
         let client = Arc::new(build_client(&provider)?);
         self.runtime
@@ -560,7 +564,7 @@ impl AppUseCase {
             .oidc
             .cache_provider(Arc::new(CachedProvider {
                 version,
-                provider: Arc::clone(&client),
+                client: Arc::clone(&client),
             }));
         Ok((provider, client))
     }

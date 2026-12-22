@@ -5893,6 +5893,12 @@ const hu: LocaleDictionary = {
     "{{blocked}} letöltést egyik próbálkozásra sem sikerült kibontani; az újrapróbáláshoz indítsa újra az importálásukat",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "A könyvtárgyökerek .scry-ex mappáiban {{unmarked}} elemet nem a Scryer hozott létre; ezek a helyükön maradnak",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver letöltőkliensek, amelyek kapcsolatát a Weaver megszüntette: {{clients}}. Csatlakoztassa őket újra a letöltőkliensek beállításaiban.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver letöltőkliensek, amelyek Weavere már nem ismeri a Scryert: {{clients}}. Csatlakoztassa őket újra a letöltőkliensek beállításaiban.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver letöltőkliensek, amelyek most másik Weaverre mutatnak, mint amelyhez csatlakoztak: {{clients}}. Csatlakoztassa őket újra a letöltőkliensek beállításaiban.",
   "jobs.triggerSource.manual": "Kézi",
   "jobs.triggerSource.scheduledStartup": "Ütemezett, indításkor",
   "jobs.triggerSource.scheduledInterval": "Ütemezett, időközönként",
@@ -14476,6 +14482,21 @@ const hu: LocaleDictionary = {
     "Weaver biztonsági beállításainak megnyitása",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "a link létrehozásához töltse ki fent a Weaver URL-jét.",
+  "settings.weaverLinkTitle": "Kapcsolat a Weaverrel",
+  "settings.weaverLinkConnect": "Csatlakozás a Weaverhez",
+  "settings.weaverLinkConnectAgain": "Újracsatlakozás",
+  "settings.weaverLinkDisconnect": "Leválasztás",
+  "settings.weaverLinkLinkedAt": "Csatlakoztatva: {{date}}",
+  "settings.weaverLinkScopeRead": "Csak olvasás",
+  "settings.weaverLinkScopeControl": "Letöltések kezelése",
+  "settings.weaverLinkScopeAdmin": "Teljes hozzáférés",
+  "settings.weaverLinkSaveFirst": "Csatlakozás előtt mentse a klienst.",
+  "settings.weaverLinkConnected": "Csatlakoztatva a Weaverhez.",
+  "settings.weaverLinkDisconnected": "Leválasztva a Weaverről.",
+  "settings.downloadClientWeaverBrowserUrl":
+    "A Weaver címe az Ön böngészőjében",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Akkor adja meg, ha a böngészője más címen éri el a Weavert, mint a Scryer. Hagyja üresen a fenti cím használatához.",
   "uiText.discoveringProwlarrIndexers": "Prowlarr-indexelők felderítése…",
   "uiText.sponsor": "Támogatás",
   "uiText.social": "Közösségi",
@@ -16917,6 +16938,40 @@ const hu: LocaleDictionary = {
   "sso.deleteConfirm": "Eltávolítja az egyszeri bejelentkezés szolgáltatóját? Akik csak ezen keresztül jelentkeznek be, más bejelentkezési módot igényelnek majd.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Inkább a hitelesítő alkalmazással vagy jelkulccsal erősítse meg.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Fejezze be a bejelentkezést abban a böngészőben, amelyben elkezdte.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Ez a Weaver nem támogatja a csatlakozást. Használjon API-kulcsot.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "A Weaver nem érhető el.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Csak Weaver letöltőkliens csatlakoztatható így.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "A letöltőkliens címe érvénytelen.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "A Weaver böngészőben használt címe érvénytelen. Adjon meg egy teljes http- vagy https-címet.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "A csatlakozáshoz nyissa meg a Scryert a nyilvános URL-jén, vagy javítsa a nyilvános URL-t a beállításokban.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "A csatlakozás lejárt, vagy másik böngészőben indult. Csatlakozzon újra.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Túl sok csatlakozás vár válaszra. Próbálja újra kis idő múlva.",
+  "error.reason.WEAVER_LINK_DENIED": "A hozzáférést a Weaverben elutasították.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "A Weaver elutasította a csatlakozási kérést.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Már nem módosíthatja a letöltőklienseket.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "A Weaver nem regisztrálta a Scryert.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "A Weaver olyan választ küldött, amelyet a Scryer nem tud használni.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "A Weaver megszüntette ezt a kapcsolatot. Csatlakozzon újra.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "A Weaver már nem ismeri a Scryert. Csatlakozzon újra.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "A cím most egy másik Weaverre mutat, mint amelyhez csatlakozott. Csatlakozzon újra.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "A Weaver ezt nem engedi egy csatlakoztatott alkalmazásnak. Frissítse a Weavert.",
+  "error.reason.WEAVER_LINK_FAILED":
+    "A Scryer nem tudta befejezni a csatlakozást.",
   "sso.issuerChangeTitle": "Módosítja a kibocsátót?",
   "sso.issuerChangeConfirm": "Az új kibocsátó más személyeket jelent. Az összes egyszeri bejelentkezési összekapcsolás és a szolgáltató által adott összes csoporttagság törlődik.",
   "sso.linkedAccountCount": "Az egyszeri bejelentkezést elvesztő személyek: {{count}}",

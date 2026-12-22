@@ -90,9 +90,16 @@ impl AppUseCase {
         config_json: &str,
         proxy_config_id: Option<&str>,
     ) -> AppResult<()> {
-        self.probe_download_client_connection(actor, client_type, config_json, proxy_config_id)
-            .await?;
-        if let Some(client_id) = client_id.map(str::trim).filter(|id| !id.is_empty()) {
+        let client_id = client_id.map(str::trim).filter(|id| !id.is_empty());
+        self.probe_download_client_connection(
+            actor,
+            client_id,
+            client_type,
+            config_json,
+            proxy_config_id,
+        )
+        .await?;
+        if let Some(client_id) = client_id {
             self.end_download_client_failure_run(client_id).await;
         }
         Ok(())
@@ -101,6 +108,7 @@ impl AppUseCase {
     async fn probe_download_client_connection(
         &self,
         actor: &User,
+        client_id: Option<&str>,
         client_type: &str,
         config_json: &str,
         proxy_config_id: Option<&str>,
@@ -118,6 +126,20 @@ impl AppUseCase {
             .await?;
 
         let client_type = client_type.trim().to_lowercase();
+        if client_type == crate::weaver_link::WEAVER_CLIENT_TYPE
+            && let Some(client_id) = client_id
+            && let Some(access) = self
+                .linked_weaver_access(client_id, config_json, proxy_config.as_ref())
+                .await?
+        {
+            return self
+                .services
+                .integrations
+                .builtin_download_client_connection_tester
+                .test_linked_weaver(config_json, proxy_config.as_ref(), access)
+                .await
+                .map_err(map_native_download_client_test_error);
+        }
         if crate::NATIVE_DOWNLOAD_CLIENT_TYPES.contains(&client_type.as_str()) {
             return self
                 .dial_native_download_client(&client_type, config_json, proxy_config.as_ref())

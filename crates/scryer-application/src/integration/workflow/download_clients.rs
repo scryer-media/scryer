@@ -642,6 +642,9 @@ impl AppUseCase {
             .acquisition
             .download_submission_guards
             .invalidate_client_snapshots();
+        if updated.client_type != crate::weaver_link::WEAVER_CLIENT_TYPE {
+            self.end_weaver_link_best_effort(&updated).await;
+        }
         // A save is the operator's correction: an enabled client is routed
         // again at once instead of after its backoff, and the next refresh
         // judges the saved configuration afresh.
@@ -688,12 +691,27 @@ impl AppUseCase {
             .map(|config| config.id)
             .collect::<Vec<_>>();
 
+        // Read first: deleting the client deletes its link row, and the link
+        // is still to be revoked at Weaver.
+        let deleted_client = self
+            .services
+            .integrations
+            .download_client_configs
+            .get_by_id(client_id)
+            .await?;
+        if let Some(config) = &deleted_client {
+            self.weaver_link_of(config).await?;
+        }
+
         let cleared_count = self
             .services
             .integrations
             .download_client_configs
             .delete_with_cleared_indexer_mapping_count(client_id)
             .await?;
+        if let Some(config) = &deleted_client {
+            self.forget_weaver_link(config).await;
+        }
         // The config store retires this client's bindings in its transaction.
         self.runtime
             .acquisition

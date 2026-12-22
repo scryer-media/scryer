@@ -7,6 +7,7 @@ mod transcode_profiles;
 mod transcode_records;
 mod transcode_worker_capabilities;
 mod transcode_workers;
+mod weaver_links;
 
 use async_graphql::{Context, ID, Object, Result as GqlResult};
 use chrono::{DateTime, Utc};
@@ -32,6 +33,7 @@ pub use transcode_executors::{TranscodeExecutorMutations, TranscodeExecutorQueri
 pub use transcode_jobs::{TranscodeJobMutations, TranscodeJobQueries};
 pub use transcode_profiles::{TranscodeProfileMutations, TranscodeProfileQueries};
 pub use transcode_workers::{TranscodeWorkerMutations, TranscodeWorkerQueries};
+pub use weaver_links::{WeaverLinkMutations, WeaverLinkQueries};
 
 #[derive(Default)]
 pub struct SettingsQueries;
