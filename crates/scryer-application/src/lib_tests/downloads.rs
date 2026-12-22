@@ -2294,6 +2294,13 @@ impl SharedTorrentGrabs {
                 .with_download_registry(registry.clone())
                 .with_imports(import_repo.clone())
         });
+        // A queued manual import reads its requester from the store.
+        app.services
+            .identity
+            .users
+            .create(user.clone(), Default::default())
+            .await
+            .expect("store the acting user");
         let mut titles = Vec::new();
         for name in ["Copper Orchard", "Velvet Harbor", "Quiet Meridian"] {
             titles.push(
