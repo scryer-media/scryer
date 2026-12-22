@@ -108,7 +108,6 @@ test("world shelf renders in a fixed order regardless of feed order", () => {
       "ANIME_THIS_WEEK",
       "ANIME_SEASON_STANDOUTS",
       "MOST_ANTICIPATED_ANIME",
-      "UPCOMING_NEXT_SEASON",
       "CURATED",
     ],
   );
@@ -611,9 +610,7 @@ test("cross-rail dedupe: first reading-order occurrence wins across shelves", ()
 });
 
 test("a hero sourced from TRENDING_NOW stays visible in the rendered rails", () => {
-  // The server picks the hero from the global top public item, which is almost
-  // always a TRENDING_NOW member. If that rail stopped rendering, the view's
-  // hero-visibility check would blank the hero and leave a headless dashboard.
+  // Folding a rail into another never loses a title, the hero's included.
   const heroItem = item("hero-title");
   const ordered = order({
     publicSections: [
@@ -622,4 +619,64 @@ test("a hero sourced from TRENDING_NOW stays visible in the rendered rails", () 
     ],
   });
   assert.ok(itemKeys(ordered).includes("MOVIE:hero-title"));
+});
+
+test("a home the server already filled renders exactly as it arrived", () => {
+  const filled = [
+    section("NEW_ON_STREAMING", [item("s1"), item("s2"), item("s3")]),
+    section("POPULAR_RIGHT_NOW", [item("r1"), item("r2"), item("r3")]),
+    section("POPULAR_MOVIES", [item("m1"), item("m2"), item("m3")]),
+    section("ANIME_THIS_WEEK", [
+      item("a1", "ANIME"),
+      item("a2", "ANIME"),
+      item("a3", "ANIME"),
+    ]),
+    section("SOME_BRAND_NEW_SMG_RAIL", [item("n1"), item("n2"), item("n3")]),
+    section("CURATED", [item("c1"), item("c2"), item("c3")]),
+  ];
+  const personalizedSections = [
+    section("BECAUSE_YOU_LIKE_TAG", [item("t1"), item("t2")]),
+  ];
+  assert.deepEqual(order({ publicSections: filled, personalizedSections }), [
+    ...personalizedSections,
+    ...filled,
+  ]);
+});
+
+test("the next-season anime rail folds into the most anticipated one", () => {
+  const ordered = order({
+    publicSections: [
+      section("UPCOMING_NEXT_SEASON", [
+        item("shared", "ANIME"),
+        item("next-1", "ANIME"),
+      ]),
+      section("MOST_ANTICIPATED_ANIME", [
+        item("wanted-1", "ANIME"),
+        item("shared", "ANIME"),
+      ]),
+    ],
+  });
+  assert.deepEqual(
+    ordered.map((entry) => entry.sectionType),
+    ["MOST_ANTICIPATED_ANIME"],
+  );
+  assert.deepEqual(itemKeys(ordered), [
+    "ANIME:wanted-1",
+    "ANIME:shared",
+    "ANIME:next-1",
+  ]);
+  assert.equal(ordered[0]!.totalCount, 3);
+});
+
+test("the next-season anime rail keeps its name and place when it arrives alone", () => {
+  assert.deepEqual(
+    orderedTypes({
+      publicSections: [
+        section("CURATED"),
+        section("UPCOMING_NEXT_SEASON"),
+        section("ANIME_SEASON_STANDOUTS"),
+      ],
+    }),
+    ["ANIME_SEASON_STANDOUTS", "UPCOMING_NEXT_SEASON", "CURATED"],
+  );
 });

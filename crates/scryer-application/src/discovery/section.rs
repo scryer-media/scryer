@@ -14,6 +14,9 @@
 //!   the rail's rendered window and every title shown before it, and continue
 //!   with their own full list.
 //!
+//! The home fills its public rails here too, in the same reading order: a
+//! title an earlier rail claimed is replaced by the rail's next one.
+//!
 //! Owned titles never change what the home shows or claims; showing them
 //! only widens what a section lists after its first window.
 
@@ -90,6 +93,7 @@ pub(super) const DISCOVERY_SUPPRESSED_LEGACY_TYPES: &[&str] = &[
 pub(super) const DISCOVERY_PUBLIC_FOLDED_SECTION_TYPES: &[(&str, &str)] = &[
     ("TRENDING_NOW", "POPULAR_RIGHT_NOW"),
     ("POPULAR_WITH_ANIME_FANS", "ANIME_THIS_WEEK"),
+    ("UPCOMING_NEXT_SEASON", "MOST_ANTICIPATED_ANIME"),
 ];
 /// Public section types the dashboard narrows to anime, and the ones it
 /// strips anime from.
@@ -98,7 +102,8 @@ pub(super) const DISCOVERY_PUBLIC_ANIME_ONLY_SECTION_TYPES: &[&str] =
 pub(super) const DISCOVERY_PUBLIC_ANIME_EXCLUDING_SECTION_TYPES: &[&str] =
     &["TRENDING_NOW", "POPULAR_RIGHT_NOW", "POPULAR_SERIES"];
 /// A public rail left with fewer titles than this after cross-rail dedupe is
-/// hidden; its titles still count as shown.
+/// hidden. The home leaves such a rail out and lets later rails have its
+/// titles.
 pub(super) const DISCOVERY_MIN_PUBLIC_RAIL_ITEMS: usize = 3;
 
 /// Composed section lists kept so later pages only slice and hydrate.
@@ -214,34 +219,26 @@ pub(super) fn discovery_public_section_sources(
 }
 
 /// Folds loaded public section records into the one section a page shows,
-/// the way the dashboard folds the rails it was sent: first the first
-/// `window` items of the target and then of each source, the size each rail
-/// arrives cut to, then the rest of the target and of each source. Each
-/// record is narrowed by its own type after the cut, and titles are deduped
-/// by the dashboard's key.
+/// the way the home folds its rails: the target's items, then each source's.
+/// Each record is narrowed by its own type, and titles are deduped by the
+/// dashboard's key.
 pub(super) fn fold_discovery_public_section(
     section_id: &str,
     records: Vec<DiscoverySectionResult>,
-    window: usize,
 ) -> Option<DiscoverySectionResult> {
     let mut records = records;
     let target_index = records
         .iter()
         .position(|record| record.section_id == section_id)?;
     let target = records.remove(target_index);
-    let ordered = std::iter::once(&target)
-        .chain(records.iter())
-        .collect::<Vec<_>>();
     let mut seen = HashSet::new();
     let mut items = Vec::new();
-    for (skip, take) in [(0, window), (window, usize::MAX)] {
-        for record in &ordered {
-            for item in record.items.iter().skip(skip).take(take) {
-                if discovery_public_section_keeps_item(&record.section_type, item)
-                    && seen.insert(discovery_presented_item_key(item))
-                {
-                    items.push(item.clone());
-                }
+    for record in std::iter::once(&target).chain(records.iter()) {
+        for item in &record.items {
+            if discovery_public_section_keeps_item(&record.section_type, item)
+                && seen.insert(discovery_presented_item_key(item))
+            {
+                items.push(item.clone());
             }
         }
     }
@@ -323,22 +320,17 @@ fn discovery_section_renders(section: &DiscoverySectionResult) -> bool {
 /// narrowed to anime, the general rails stripped of it, and any section left
 /// empty dropped.
 fn narrow_discovery_public_sections(
-    sections: &[DiscoverySectionResult],
+    sections: Vec<DiscoverySectionResult>,
 ) -> Vec<DiscoverySectionResult> {
     sections
-        .iter()
-        .filter_map(|section| {
-            let items = section
+        .into_iter()
+        .filter_map(|mut section| {
+            let section_type = section.section_type.clone();
+            section
                 .items
-                .iter()
-                .filter(|item| discovery_public_section_keeps_item(&section.section_type, item))
-                .cloned()
-                .collect::<Vec<_>>();
-            (!items.is_empty()).then(|| DiscoverySectionResult {
-                total_count: items.len() as i64,
-                items,
-                ..section.clone()
-            })
+                .retain(|item| discovery_public_section_keeps_item(&section_type, item));
+            section.total_count = section.items.len() as i64;
+            (!section.items.is_empty()).then_some(section)
         })
         .collect()
 }
@@ -396,42 +388,32 @@ fn discovery_world_shelf_slot(section: &DiscoverySectionResult) -> String {
         .unwrap_or_else(|| discovery_section_type_key(section))
 }
 
-/// One rail as the dashboard renders it, with every title shown above it.
-#[derive(Debug)]
-pub(super) struct DiscoveryRenderedWindow {
-    /// The rail with the items the dashboard shows in it.
-    pub(super) section: DiscoverySectionResult,
-    /// Presented keys of every title the dashboard shows before this rail,
-    /// hidden thin rails included.
-    pub(super) preceding_keys: HashSet<String>,
+/// A home's rails in the order the dashboard reads them.
+struct DiscoveryReadingOrder<'a> {
+    /// The rails read before every public one. They never hide for being
+    /// thin.
+    library: Vec<&'a DiscoverySectionResult>,
+    /// The public rails, narrowed and folded.
+    public: Vec<DiscoverySectionResult>,
 }
 
-/// Reproduces the dashboard's reading order and cross-rail dedupe over a
-/// composed home and returns the rendered window of `section_id`, or `None`
-/// when the dashboard does not render that rail. `hero_key` is the presented
-/// key of the home's hero: when a rendered rail shows it, the dashboard puts
-/// it in the hero and takes it out of every rail, so it counts as shown
-/// before all of them.
-pub(super) fn discovery_rendered_window(
-    home: &DiscoveryHomeResult,
-    section_id: &str,
-    hero_key: Option<&str>,
-) -> Option<DiscoveryRenderedWindow> {
+fn discovery_reading_order<'a>(
+    public_sections: Vec<DiscoverySectionResult>,
+    personalized_sections: &'a [DiscoverySectionResult],
+    complete_collection: Option<&'a DiscoverySectionResult>,
+) -> DiscoveryReadingOrder<'a> {
     let public = merge_discovery_public_sections(
-        narrow_discovery_public_sections(&home.public_sections)
+        narrow_discovery_public_sections(public_sections)
             .into_iter()
             .filter(discovery_section_renders)
             .collect(),
     );
-    let personalized = home
-        .personalized_sections
+    let personalized = personalized_sections
         .iter()
         .filter(|section| discovery_section_renders(section))
         .collect::<Vec<_>>();
-    let complete_collection = home
-        .complete_collection
-        .as_ref()
-        .filter(|section| discovery_section_renders(section));
+    let complete_collection =
+        complete_collection.filter(|section| discovery_section_renders(section));
 
     let mut shelved = HashSet::new();
     let mut shelf = Vec::new();
@@ -500,65 +482,128 @@ pub(super) fn discovery_rendered_window(
         .chain(&world)
         .copied()
         .chain(remaining)
-        .chain(curated.iter().copied());
+        .chain(curated.iter().copied())
+        .collect::<Vec<_>>();
+    let mut slots = public.into_iter().map(Some).collect::<Vec<_>>();
+    DiscoveryReadingOrder {
+        library: shelf
+            .into_iter()
+            .chain(complete_collection)
+            .chain(unknown)
+            .chain(fallback)
+            .collect(),
+        public: public_order
+            .into_iter()
+            .filter_map(|index| slots.get_mut(index).and_then(Option::take))
+            .collect(),
+    }
+}
 
-    // Library rails never hide for being thin; public rails do.
-    let ordered = shelf
+/// Cuts the home's public sections to rails of at most `limit` titles. Each
+/// rail, in reading order, takes its first titles that no rail before it
+/// shows and the hero does not, so a claimed title is replaced by the
+/// section's next one. A rail left under the floor is dropped and claims
+/// nothing. The library rails are already composed and only add claims.
+///
+/// A rail's total is every title it could still list, shown or not.
+pub(super) fn fill_discovery_public_rails(
+    public_sections: Vec<DiscoverySectionResult>,
+    personalized_sections: &[DiscoverySectionResult],
+    complete_collection: Option<&DiscoverySectionResult>,
+    hero: Option<&DiscoveryItemRecord>,
+    limit: usize,
+) -> Vec<DiscoverySectionResult> {
+    let order =
+        discovery_reading_order(public_sections, personalized_sections, complete_collection);
+    let mut claimed = order
+        .library
+        .iter()
+        .flat_map(|section| section.items.iter())
+        .chain(hero)
+        .map(discovery_presented_item_key)
+        .collect::<HashSet<_>>();
+    // A caller asking for less than the floor still gets its short rails.
+    let floor = DISCOVERY_MIN_PUBLIC_RAIL_ITEMS.min(limit);
+    order
+        .public
         .into_iter()
-        .chain(complete_collection)
-        .chain(unknown)
-        .chain(fallback)
-        .map(|section| (section, true))
-        .chain(public_order.map(|index| (&public[index], false)));
+        .filter_map(|mut section| {
+            let mut listed = HashSet::new();
+            section.items.retain(|item| {
+                let key = discovery_presented_item_key(item);
+                !claimed.contains(&key) && listed.insert(key)
+            });
+            section.total_count = section.items.len() as i64;
+            section.items.truncate(limit);
+            if section.items.is_empty() || section.items.len() < floor {
+                return None;
+            }
+            claimed.extend(section.items.iter().map(discovery_presented_item_key));
+            Some(section)
+        })
+        .collect()
+}
 
-    let mut seen = HashSet::new();
-    let mut target = None;
-    let mut hero_shown = false;
+/// One rail as the dashboard renders it, with every title shown above it.
+#[derive(Debug)]
+pub(super) struct DiscoveryRenderedWindow {
+    /// The rail with the items the dashboard shows in it.
+    pub(super) section: DiscoverySectionResult,
+    /// Presented keys of every title the dashboard shows before this rail,
+    /// hidden thin rails included.
+    pub(super) preceding_keys: HashSet<String>,
+}
+
+/// Reproduces the dashboard's reading order and cross-rail dedupe over a
+/// composed home and returns the rendered window of `section_id`, or `None`
+/// when the dashboard does not render that rail. `hero_key` is the presented
+/// key of the home's hero: the dashboard shows it in the hero and in no rail,
+/// so it counts as shown before all of them.
+pub(super) fn discovery_rendered_window(
+    home: &DiscoveryHomeResult,
+    section_id: &str,
+    hero_key: Option<&str>,
+) -> Option<DiscoveryRenderedWindow> {
+    let order = discovery_reading_order(
+        home.public_sections.clone(),
+        &home.personalized_sections,
+        home.complete_collection.as_ref(),
+    );
+    let ordered = order
+        .library
+        .into_iter()
+        .map(|section| (section, true))
+        .chain(order.public.iter().map(|section| (section, false)));
+
+    let mut seen = hero_key
+        .map(str::to_string)
+        .into_iter()
+        .collect::<HashSet<_>>();
     for (section, floor_exempt) in ordered {
-        let preceding_keys =
-            (target.is_none() && section.section_id == section_id).then(|| seen.clone());
+        let is_target = section.section_id == section_id;
+        let preceding_keys = is_target.then(|| seen.clone());
         let items = section
             .items
             .iter()
             .filter(|item| seen.insert(discovery_presented_item_key(item)))
             .cloned()
             .collect::<Vec<_>>();
-        let renders =
-            !items.is_empty() && (floor_exempt || items.len() >= DISCOVERY_MIN_PUBLIC_RAIL_ITEMS);
-        if renders && let Some(hero_key) = hero_key {
-            hero_shown |= items
-                .iter()
-                .any(|item| discovery_presented_item_key(item) == hero_key);
-        }
-        if let Some(preceding_keys) = preceding_keys {
-            if !renders {
-                return None;
-            }
-            target = Some((
-                DiscoverySectionResult {
-                    total_count: items.len() as i64,
-                    items,
-                    ..section.clone()
-                },
-                preceding_keys,
-            ));
-        }
-    }
-    let (mut section, mut preceding_keys) = target?;
-    if hero_shown && let Some(hero_key) = hero_key {
-        section
-            .items
-            .retain(|item| discovery_presented_item_key(item) != hero_key);
-        if section.items.is_empty() {
+        let Some(preceding_keys) = preceding_keys else {
+            continue;
+        };
+        if items.is_empty() || (!floor_exempt && items.len() < DISCOVERY_MIN_PUBLIC_RAIL_ITEMS) {
             return None;
         }
-        section.total_count = section.items.len() as i64;
-        preceding_keys.insert(hero_key.to_string());
+        return Some(DiscoveryRenderedWindow {
+            section: DiscoverySectionResult {
+                total_count: items.len() as i64,
+                items,
+                ..section.clone()
+            },
+            preceding_keys,
+        });
     }
-    Some(DiscoveryRenderedWindow {
-        section,
-        preceding_keys,
-    })
+    None
 }
 
 /// The presented key of a composed home's hero, for [`discovery_rendered_window`].
@@ -1574,7 +1619,7 @@ impl AppUseCase {
                     .collect::<Vec<_>>();
                 continue_discovery_rendered_window(
                     window,
-                    fold_discovery_public_section(section_id, records, rail_limit),
+                    fold_discovery_public_section(section_id, records),
                 )
             }
         };

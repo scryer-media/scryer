@@ -6380,6 +6380,7 @@ const ko: LocaleDictionary = {
   "discovery.section.fromYourWatchlist": "보고 싶은 목록에서",
   "discovery.section.almostComplete": "거의 다 모음",
   "discovery.section.nextAnimeSeason": "다음 애니메이션 시즌",
+  "discovery.section.mostAnticipatedAnime": "가장 기대되는 애니메이션",
   "discovery.section.popularInAnime": "인기 애니메이션",
   "discovery.section.thisSeasonInAnime": "이번 시즌 애니메이션",
   "discovery.section.comingSoonMovies": "공개 예정: 영화",

@@ -5366,6 +5366,7 @@ const ro: LocaleDictionary = {
   "discovery.section.fromYourWatchlist": "Din lista dvs. de vizionare",
   "discovery.section.almostComplete": "Aproape complete",
   "discovery.section.nextAnimeSeason": "Următorul sezon anime",
+  "discovery.section.mostAnticipatedAnime": "Cele mai așteptate anime-uri",
   "discovery.section.popularInAnime": "Populare în anime",
   "discovery.section.thisSeasonInAnime": "Sezonul acesta în anime",
   "discovery.section.comingSoonMovies": "În curând: filme",

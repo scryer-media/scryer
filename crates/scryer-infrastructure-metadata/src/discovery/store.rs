@@ -100,6 +100,9 @@ const DISCOVERY_SYNC_RUN_COLUMNS: &str = "id, kind, status, trigger_source, regi
     created_at, updated_at";
 
 const DISCOVERY_INDEXED_TITLE_LIMIT: usize = 1_000;
+/// Titles found through the library that are kept however many the public feed
+/// brings, so a deep feed does not push the personalized pool out.
+const DISCOVERY_CONTEXT_TITLE_RESERVE: usize = 625;
 const TITLE_RECOMMENDATION_CARD_LIMIT: usize = 24;
 const TITLE_RECOMMENDATION_PAYLOAD_VERSION: i32 = 1;
 
@@ -2051,9 +2054,9 @@ async fn enforce_discovery_indexed_title_limit_tx(
         }
     }
 
-    if keep_title_ids.len() < DISCOVERY_INDEXED_TITLE_LIMIT
-        && let Some(context_run_id) = context_run_id.as_deref()
-    {
+    let title_limit =
+        DISCOVERY_INDEXED_TITLE_LIMIT.max(keep_title_ids.len() + DISCOVERY_CONTEXT_TITLE_RESERVE);
+    if let Some(context_run_id) = context_run_id.as_deref() {
         let candidates = SqlRuntime::fetch_all(
             SqlExec::Tx(tx),
             "SELECT discovery_title_id,
@@ -2077,7 +2080,7 @@ async fn enforce_discovery_indexed_title_limit_tx(
         )
         .await?;
         for candidate in candidates {
-            if keep_title_ids.len() >= DISCOVERY_INDEXED_TITLE_LIMIT {
+            if keep_title_ids.len() >= title_limit {
                 break;
             }
             keep_title_ids.insert(candidate.text("discovery_title_id")?);
@@ -11496,6 +11499,91 @@ mod tests {
         .is_some();
         assert!(!low_rank_exists);
         assert!(high_rank_exists);
+
+        let _ = std::fs::remove_file(db);
+    }
+
+    #[tokio::test]
+    async fn sqlite_deep_public_feed_leaves_room_for_context_titles() {
+        let db = std::env::temp_dir().join(format!(
+            "scryer_discovery_context_title_reserve_{}.db",
+            Utc::now().timestamp_micros()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("sqlite services should initialize");
+        let store = DiscoveryStore::new(services.datastore());
+        let now = Utc::now();
+        let items = |run_id: &str, first_target: i64, count: i64| {
+            (0..count)
+                .map(|index| {
+                    let mut item = discovery_prune_item(run_id, now);
+                    item.id = format!("{run_id}-item-{index}");
+                    item.target_key = format!("tmdb:movie:{}", first_target + index);
+                    item.display_title = format!("{run_id} {index}");
+                    item.sort_title = Some(item.display_title.clone());
+                    item.rank_score = Some(index as f64);
+                    item
+                })
+                .collect::<Vec<_>>()
+        };
+
+        let public_run_id = "public-deep";
+        let mut public_items = items(public_run_id, 30_000, 500);
+        for item in &mut public_items {
+            item.base_generation_id = None;
+            item.source_run_kind = "public_feed".to_string();
+        }
+        store
+            .commit_discovery_public_feed(&DiscoveryPublicFeedCommit {
+                state: DiscoverySyncStateRecord {
+                    last_public_feed_generation_id: Some(public_run_id.to_string()),
+                    updated_at: now,
+                    ..DiscoverySyncStateRecord::default()
+                },
+                run: discovery_prune_run(public_run_id, "public_feed", "complete", now),
+                sections: Vec::new(),
+                items: public_items,
+            })
+            .await
+            .expect("public feed should commit");
+        let context_run_id = "context-deep";
+        store
+            .commit_discovery_context_snapshot(&DiscoveryContextSnapshotCommit {
+                state: DiscoverySyncStateRecord {
+                    last_success_generation_id: Some(context_run_id.to_string()),
+                    last_public_feed_generation_id: Some(public_run_id.to_string()),
+                    updated_at: now,
+                    ..DiscoverySyncStateRecord::default()
+                },
+                run: discovery_prune_run(context_run_id, "context_snapshot", "complete", now),
+                submitted_subjects: Vec::new(),
+                items: items(context_run_id, 40_000, 640),
+                facets: Vec::new(),
+                clear_pending_through_sequence: None,
+            })
+            .await
+            .expect("context snapshot should commit");
+
+        let counts = SqlRuntime::fetch_optional(
+            store.datastore.read_exec(),
+            "SELECT SUM(CASE WHEN run_id = {} THEN 1 ELSE 0 END) AS public_count,
+                    SUM(CASE WHEN run_id = {} THEN 1 ELSE 0 END) AS context_count
+             FROM discovery_items",
+            &[
+                SqlArg::Text(public_run_id.to_string()),
+                SqlArg::Text(context_run_id.to_string()),
+            ],
+        )
+        .await
+        .expect("active counts should query")
+        .expect("active counts should exist");
+        assert_eq!(counts.i64("public_count").expect("public count"), 500);
+        assert_eq!(
+            counts.i64("context_count").expect("context count"),
+            DISCOVERY_CONTEXT_TITLE_RESERVE as i64,
+            "the best library titles stay beside a feed that nearly fills the limit"
+        );
 
         let _ = std::fs::remove_file(db);
     }

@@ -4949,6 +4949,7 @@ const nl: LocaleDictionary = {
   "discovery.section.fromYourWatchlist": "Uit je kijklijst",
   "discovery.section.almostComplete": "Bijna compleet",
   "discovery.section.nextAnimeSeason": "Volgend anime-seizoen",
+  "discovery.section.mostAnticipatedAnime": "Meest verwachte anime",
   "discovery.section.popularInAnime": "Populair in anime",
   "discovery.section.thisSeasonInAnime": "Dit seizoen in anime",
   "discovery.section.comingSoonMovies": "Binnenkort: films",

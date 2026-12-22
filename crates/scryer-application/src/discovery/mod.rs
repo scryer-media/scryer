@@ -134,13 +134,17 @@ impl Default for DiscoveryContextDefaults {
     }
 }
 
+/// Titles asked of the gateway for each public section, the most it answers
+/// with. A section may hold fewer.
+pub(crate) const DISCOVERY_PUBLIC_FEED_SECTION_LIMIT: usize = 100;
+
 impl DiscoveryContextDefaults {
     pub(crate) fn public_feed_input(&self) -> DiscoveryPublicFeedInput {
         DiscoveryPublicFeedInput {
             region: self.region.clone(),
             language: self.language.clone(),
             section_types: Vec::new(),
-            limit_per_section: 25,
+            limit_per_section: DISCOVERY_PUBLIC_FEED_SECTION_LIMIT as i32,
             include_unresolved: self.include_unresolved,
             full_sections: true,
         }
@@ -684,9 +688,11 @@ impl AppUseCase {
             DiscoveryLibraryAffinityProfile::default()
         };
 
+        // A rail refills from as deep as the feed goes: how many of a section's
+        // titles earlier rails claim does not depend on the rail's size.
+        let public_candidate_limit = limit.max(DISCOVERY_PUBLIC_FEED_SECTION_LIMIT);
         let mut public_sections = Vec::<DiscoverySectionResult>::new();
         if query.include_public {
-            let public_candidate_limit = public_home_candidate_limit(limit);
             if let Some(public_run_id) = status.state.last_public_feed_generation_id.as_deref() {
                 let public_section_items = self
                     .services
@@ -711,11 +717,10 @@ impl AppUseCase {
                         home_section_candidates_record_to_result(record, &mut candidates_by_id)
                     })
                     .collect::<Vec<_>>();
-                public_sections = filter_discovery_sections_for_owned_items(
+                public_sections = visible_unowned_discovery_sections(
                     public_section_results,
                     &owned_visibility,
                     visibility,
-                    limit,
                 );
             }
         }
@@ -906,27 +911,31 @@ impl AppUseCase {
 
         let section_selection_started_at = Instant::now();
 
-        for section in &mut public_sections {
-            demote_out_of_profile_items(&mut section.items, &library_profile.language_profile);
-        }
         if let Some(mut top_rated_section) = top_rated_discovery_home_section_with_candidates(
             &top_rated_items,
             &[],
             &candidates_by_id,
             include_unresolved,
-            limit,
+            public_candidate_limit,
         ) {
-            demote_out_of_profile_items(
-                &mut top_rated_section.items,
-                &library_profile.language_profile,
-            );
             if top_rated_section
                 .items
                 .iter()
+                .take(limit)
                 .any(discovery_home_item_is_personalized)
             {
+                top_rated_section.items.truncate(limit);
+                demote_out_of_profile_items(
+                    &mut top_rated_section.items,
+                    &library_profile.language_profile,
+                );
                 personalized_sections.push(top_rated_section);
             } else {
+                // A public rail is never refilled with a title found through
+                // the viewer's library.
+                top_rated_section
+                    .items
+                    .retain(|item| !discovery_home_item_is_personalized(item));
                 public_sections.push(top_rated_section);
             }
         }
@@ -936,6 +945,7 @@ impl AppUseCase {
                 &public_sections,
                 &personalized_sections,
                 &candidates_by_id,
+                limit,
             )
         } else {
             None
@@ -944,6 +954,18 @@ impl AppUseCase {
         // the candidate pool, so they carry no candidate for hero hydration.
         if let Some(watchlist_section) = watchlist.section {
             personalized_sections.insert(0, watchlist_section);
+        }
+        // Every rail read before the public ones is composed by now, so each
+        // public rail can take its titles from what those left.
+        let mut public_sections = fill_discovery_public_rails(
+            public_sections,
+            &personalized_sections,
+            complete_collection.as_ref(),
+            hero_item.as_ref(),
+            limit,
+        );
+        for section in &mut public_sections {
+            demote_out_of_profile_items(&mut section.items, &library_profile.language_profile);
         }
         let mut result = DiscoveryHomeResult {
             status,

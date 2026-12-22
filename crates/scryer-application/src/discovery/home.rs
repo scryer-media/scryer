@@ -4,10 +4,6 @@ pub(super) fn discovery_section_limit(limit: usize) -> usize {
     if limit == 0 { 25 } else { limit.clamp(1, 100) }
 }
 
-pub(super) fn public_home_candidate_limit(section_limit: usize) -> usize {
-    (section_limit.max(1) * 4).clamp(section_limit, 100)
-}
-
 pub(super) fn top_rated_home_candidate_limit(section_limit: usize) -> usize {
     (section_limit.max(25) * 80).clamp(DISCOVERY_HOME_MIN_CANDIDATES, DISCOVERY_HOME_MAX_CANDIDATES)
 }
@@ -241,11 +237,13 @@ pub(super) fn discovery_home_elapsed_ms(started_at: Instant) -> u128 {
     started_at.elapsed().as_millis()
 }
 
-pub(super) fn filter_discovery_sections_for_owned_items(
+/// Leaves in each section what the viewer may see and does not own, at the
+/// depth it was read. The rails are cut to size once each has claimed its
+/// titles, in [`fill_discovery_public_rails`].
+pub(super) fn visible_unowned_discovery_sections(
     sections: Vec<DiscoverySectionResult>,
     owned_visibility: &CatalogOwnedVisibility,
     visibility: &DiscoveryVisibility,
-    limit: usize,
 ) -> Vec<DiscoverySectionResult> {
     sections
         .into_iter()
@@ -254,9 +252,6 @@ pub(super) fn filter_discovery_sections_for_owned_items(
             section.items.retain(|item| {
                 visibility.allows_item(item) && !owned_visibility.item_is_owned(item)
             });
-            if section.items.len() > limit {
-                section.items.truncate(limit);
-            }
             if section.items.is_empty() {
                 return None;
             }
@@ -279,16 +274,24 @@ pub(super) fn select_discovery_home_hero(
         public_sections,
         personalized_sections,
         &HashMap::new(),
+        usize::MAX,
     )
 }
 
+/// `public_window` is how many leading titles of each public section may be
+/// featured: the sections are deeper than the rails they fill.
 pub(super) fn select_discovery_home_hero_with_candidates(
     public_sections: &[DiscoverySectionResult],
     personalized_sections: &[DiscoverySectionResult],
     candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
+    public_window: usize,
 ) -> Option<DiscoveryItemRecord> {
     select_personalized_discovery_home_hero(personalized_sections, candidates_by_id).or_else(|| {
-        select_public_discovery_home_hero_with_candidates(public_sections, candidates_by_id)
+        select_public_discovery_home_hero_with_candidates(
+            public_sections,
+            candidates_by_id,
+            public_window,
+        )
     })
 }
 
@@ -386,16 +389,17 @@ pub(super) fn select_personalized_discovery_home_hero(
 pub(super) fn select_public_discovery_home_hero(
     sections: &[DiscoverySectionResult],
 ) -> Option<DiscoveryItemRecord> {
-    select_public_discovery_home_hero_with_candidates(sections, &HashMap::new())
+    select_public_discovery_home_hero_with_candidates(sections, &HashMap::new(), usize::MAX)
 }
 
 pub(super) fn select_public_discovery_home_hero_with_candidates(
     sections: &[DiscoverySectionResult],
     candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
+    window: usize,
 ) -> Option<DiscoveryItemRecord> {
     let mut candidates = sections
         .iter()
-        .flat_map(|section| section.items.iter())
+        .flat_map(|section| section.items.iter().take(window))
         .filter(|item| discovery_home_item_has_hero_backdrop(item, candidates_by_id))
         .cloned()
         .collect::<Vec<_>>();
