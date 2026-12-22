@@ -453,9 +453,7 @@ mod reading {
         language: Option<&str>,
         deadline: Option<std::time::Instant>,
     ) -> Result<DiscMenu, &'static str> {
-        let tree = folder::import_folder(scratch, id)
-            .ok_or(refusal::IMPORT_NOT_FOUND)?
-            .join(folder::TREE_FOLDER);
+        let tree = folder::tree_folder(scratch, id).ok_or(refusal::IMPORT_NOT_FOUND)?;
         let mut disc = crate::media::disc_folder::DiscFolderOnDisk::new(Disk::process(), tree);
         if let Some(deadline) = deadline {
             disc = disc.until(deadline);

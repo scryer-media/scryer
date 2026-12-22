@@ -112,6 +112,90 @@ fn title_sizes_come_from_the_stored_navigation_and_the_read_folder_agrees() {
     assert!(stale_titles(&before, &after, &confirmed).is_empty());
 }
 
+/// A disc folder held in memory, whose names match only as they are spelled:
+/// a case-sensitive file system, whatever the one the tests run on.
+struct ExactFolder(Vec<(String, Vec<u8>)>);
+
+impl mediaprobe::DiscFolder for ExactFolder {
+    fn list(&mut self, dir: &str) -> std::io::Result<Vec<mediaprobe::DiscFolderEntry>> {
+        let mut entries: Vec<mediaprobe::DiscFolderEntry> = Vec::new();
+        for (path, data) in &self.0 {
+            let rest = match dir {
+                "" => Some(path.as_str()),
+                dir => path
+                    .strip_prefix(dir)
+                    .and_then(|rest| rest.strip_prefix('/')),
+            };
+            let Some(rest) = rest else { continue };
+            let (name, len) = match rest.split_once('/') {
+                Some((name, _)) => (name, None),
+                None => (rest, Some(data.len() as u64)),
+            };
+            if !entries.iter().any(|entry| entry.name == name) {
+                entries.push(mediaprobe::DiscFolderEntry {
+                    name: name.to_owned(),
+                    len,
+                });
+            }
+        }
+        if entries.is_empty() {
+            return Err(std::io::ErrorKind::NotFound.into());
+        }
+        Ok(entries)
+    }
+
+    fn read_at(&mut self, file: &str, offset: u64, buf: &mut [u8]) -> std::io::Result<usize> {
+        let (_, data) = self
+            .0
+            .iter()
+            .find(|(path, _)| path == file)
+            .ok_or(std::io::ErrorKind::NotFound)?;
+        let rest = data.get(offset as usize..).unwrap_or_default();
+        let read = rest.len().min(buf.len());
+        buf[..read].copy_from_slice(&rest[..read]);
+        Ok(read)
+    }
+}
+
+#[test]
+fn a_disc_reads_the_same_whatever_the_case_of_its_names() {
+    let (files, _) = disc();
+    let read = |spell: fn(&str) -> String| {
+        let mut folder = ExactFolder(
+            files
+                .iter()
+                .map(|(path, data)| (spell(path), data.clone()))
+                .collect(),
+        );
+        mediaprobe::probe_disc_folder(
+            &mut folder,
+            Default::default(),
+            &mediaprobe::ProbeOptions::new(),
+        )
+        .disc
+        .expect("a disc")
+    };
+    let plain = read(str::to_owned);
+    assert!(
+        plain
+            .titles
+            .iter()
+            .all(|title| title.report.status != scryer_media_types::ProbeStatus::Malformed)
+    );
+    let confirmed = ["00001".to_string(), "00002".to_string()];
+    let spellings: [fn(&str) -> String; 3] = [str::to_uppercase, str::to_lowercase, |path| {
+        path.replace("STREAM", "Stream").replace(".clpi", ".Clpi")
+    }];
+    for spell in spellings {
+        let other = read(spell);
+        assert_eq!(other.titles.len(), plain.titles.len());
+        assert!(stale_titles(&plain, &other, &confirmed).is_empty());
+        for (other, plain) in other.titles.iter().zip(&plain.titles) {
+            assert_eq!(other.report.status, plain.report.status, "{}", plain.id);
+        }
+    }
+}
+
 #[test]
 fn a_title_whose_play_items_changed_in_the_read_is_stale_alone() {
     let scratch = tempfile::tempdir().unwrap();

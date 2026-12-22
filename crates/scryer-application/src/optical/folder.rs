@@ -100,6 +100,13 @@ pub fn import_folder(scratch: &Path, id: &str) -> Option<PathBuf> {
     crate::transcoding::jobs::inside_transcode_scratch(scratch, &folder).then_some(folder)
 }
 
+/// `<scratch>/optical/<id>/tree`: the disc folder a read fills. Always built
+/// from the scratch in use now, never kept in a record: the scratch moves
+/// with the data folder.
+pub fn tree_folder(scratch: &Path, id: &str) -> Option<PathBuf> {
+    Some(import_folder(scratch, id)?.join(TREE_FOLDER))
+}
+
 /// Whether `path` is in an import's `reads/`, by its names alone: a file
 /// kept for the import, which no job's end or next run removes.
 pub fn is_kept_read(scratch: &Path, path: &Path) -> bool {
@@ -292,9 +299,7 @@ pub fn copy_navigation_into_tree_blocking(
 /// where it does not, the name alone answers.
 pub fn tree_holds_streams_blocking(scratch: &Path, id: &str) -> Result<bool, &'static str> {
     let listing = read_listing_blocking(scratch, id)?;
-    let tree = import_folder(scratch, id)
-        .ok_or(refusal::READ_INCOMPLETE)?
-        .join(TREE_FOLDER);
+    let tree = tree_folder(scratch, id).ok_or(refusal::READ_INCOMPLETE)?;
     let mut by_folder: std::collections::BTreeMap<PathBuf, Vec<(&str, u64)>> =
         std::collections::BTreeMap::new();
     for file in listing.streams() {

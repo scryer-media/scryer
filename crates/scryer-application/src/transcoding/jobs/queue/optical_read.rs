@@ -1864,9 +1864,8 @@ fn promote_blocking(
     pieces: &[TranscodePiece],
     resuming: bool,
 ) -> Result<(), &'static str> {
-    let tree = folder::import_folder(scratch, optical_import_id)
-        .ok_or(optical_refusal::READ_INCOMPLETE)?
-        .join(folder::TREE_FOLDER);
+    let tree =
+        folder::tree_folder(scratch, optical_import_id).ok_or(optical_refusal::READ_INCOMPLETE)?;
     let accepted = piece_of_each(files, pieces.iter()).ok_or(optical_refusal::READ_INCOMPLETE)?;
     let mut moves: Vec<(PathBuf, PathBuf, u64)> = Vec::with_capacity(files.len());
     for (file, piece) in files.iter().zip(accepted) {

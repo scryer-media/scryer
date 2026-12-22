@@ -9412,7 +9412,6 @@ async fn one_title_of_a_read_disc_ending_announces_its_import_and_keeps_the_reco
         title_id: "title".into(),
         facet: "movie".into(),
         quality_profile_id: "profile".into(),
-        folder_root: "/srv/fixture/tree".into(),
         disc_type: "blu_ray".into(),
     };
     imports.records.lock().await.push(ImportRecord {
@@ -9896,16 +9895,31 @@ async fn seed_read_disc(
     reader: scryer_domain::OpticalReaderKind,
     titles: &[&str],
 ) {
+    let (files, _) = crate::optical::titles::tests::disc();
+    seed_read_disc_of(f, imports, scratch, id, reader, titles, &files).await;
+}
+
+/// [`seed_read_disc`] of the disc `files`, each path spelled as given in
+/// the navigation and in the read's folder.
+#[cfg(feature = "runtime-media-analysis")]
+async fn seed_read_disc_of(
+    f: &Fixture,
+    imports: &TrackingImportRepo,
+    scratch: &std::path::Path,
+    id: &str,
+    reader: scryer_domain::OpticalReaderKind,
+    titles: &[&str],
+    files: &[(&str, Vec<u8>)],
+) {
     use crate::optical::folder;
-    use crate::optical::titles::tests::{disc, frame};
+    use crate::optical::titles::tests::frame;
     use scryer_domain::{DiscImportTitle, OpticalImport, OpticalReadPhase, OpticalSelectionPhase};
     let import = format!("import-{id}");
-    let (files, _) = disc();
-    folder::store_navigation_blocking(scratch, id, &frame(&files)).unwrap();
+    folder::store_navigation_blocking(scratch, id, &frame(files)).unwrap();
     let tree = folder::import_folder(scratch, id)
         .unwrap()
         .join(folder::TREE_FOLDER);
-    for (path, data) in &files {
+    for (path, data) in files {
         let target = tree.join(path);
         std::fs::create_dir_all(target.parent().unwrap()).unwrap();
         std::fs::write(target, data).unwrap();
@@ -9916,7 +9930,6 @@ async fn seed_read_disc(
         title_id: "title-synthetic".into(),
         facet: "movie".into(),
         quality_profile_id: "profile".into(),
-        folder_root: tree.to_string_lossy().into_owned(),
         disc_type: "blu_ray".into(),
     };
     imports.records.lock().await.push(ImportRecord {
@@ -11723,6 +11736,49 @@ async fn a_run_refused_twice_over_counts_once() {
 async fn an_accepted_title_is_copied_and_the_other_stays_held() {
     use scryer_domain::DiscImportTitleState::{Held, Running};
     const ID: &str = "6c1e3a49-8d5f-4bac-83e7-2a9f4d1b5c83";
+    let (f, imports, scratch) = disc_copy_fixture().await;
+    seed_read_disc(
+        &f,
+        &imports,
+        scratch.path(),
+        ID,
+        scryer_domain::OpticalReaderKind::MakeMkv,
+        &["00001", "00002"],
+    )
+    .await;
+    let import = format!("import-{ID}");
+    f.app.queue_optical_titles_if_ready(ID).await;
+    let states = async || {
+        disc_title_holds(&imports, &import)
+            .await
+            .into_iter()
+            .map(|(_, state, reason, _, _)| (state, reason))
+            .collect::<Vec<_>>()
+    };
+    let unreadable = Some(crate::optical::refusal::DISC_UNREADABLE.to_string());
+    assert_eq!(
+        states().await,
+        [(Held, unreadable.clone()), (Held, unreadable.clone())]
+    );
+
+    f.app
+        .accept_optical_read(&f.admin, ID, Some("00001"))
+        .await
+        .expect("accepted");
+    assert_eq!(states().await, [(Running, None), (Held, unreadable)]);
+    let copy = f
+        .app
+        .open_disc_import_title_job(&import, "00001")
+        .await
+        .expect("read")
+        .expect("the title's copy is queued");
+    assert_eq!(f.job(&copy).await.state, TranscodeJobState::Queued);
+}
+
+/// A fixture whose quality profile copies a disc's titles, with a film in
+/// the library, an empty scratch and its import records.
+#[cfg(feature = "runtime-media-analysis")]
+async fn disc_copy_fixture() -> (Fixture, Arc<TrackingImportRepo>, tempfile::TempDir) {
     let mut f = fixture();
     let scratch = tempfile::tempdir().expect("scratch");
     f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
@@ -11761,42 +11817,153 @@ async fn an_accepted_title_is_copied_and_the_other_stays_held() {
         })
         .await
         .expect("stored");
+    (f, imports, scratch)
+}
+
+/// The titles are copied from the import's folder in the scratch Scryer uses
+/// now. A record made while the scratch was elsewhere names a folder that
+/// is still there, empty: it is not read.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_read_discs_titles_are_copied_from_the_current_scratch_not_a_recorded_folder() {
+    use scryer_domain::DiscImportTitleState::Running;
+    const ID: &str = "7d2f4b5a-9e60-4cbd-94f8-3b0a5e2c6d94";
+    let (f, imports, scratch) = disc_copy_fixture().await;
     seed_read_disc(
         &f,
         &imports,
         scratch.path(),
         ID,
-        scryer_domain::OpticalReaderKind::MakeMkv,
+        scryer_domain::OpticalReaderKind::FreeMkv,
         &["00001", "00002"],
     )
     .await;
+    let earlier = tempfile::tempdir().expect("earlier scratch");
     let import = format!("import-{ID}");
-    f.app.queue_optical_titles_if_ready(ID).await;
-    let states = async || {
-        disc_title_holds(&imports, &import)
-            .await
-            .into_iter()
-            .map(|(_, state, reason, _, _)| (state, reason))
-            .collect::<Vec<_>>()
-    };
-    let unreadable = Some(crate::optical::refusal::DISC_UNREADABLE.to_string());
-    assert_eq!(
-        states().await,
-        [(Held, unreadable.clone()), (Held, unreadable.clone())]
-    );
+    for record in imports.records.lock().await.iter_mut() {
+        let mut payload: serde_json::Value = serde_json::from_str(&record.payload_json).unwrap();
+        payload["folder_root"] = earlier.path().to_string_lossy().into();
+        record.payload_json = payload.to_string();
+    }
 
-    f.app
-        .accept_optical_read(&f.admin, ID, Some("00001"))
-        .await
-        .expect("accepted");
-    assert_eq!(states().await, [(Running, None), (Held, unreadable)]);
-    let copy = f
-        .app
-        .open_disc_import_title_job(&import, "00001")
-        .await
-        .expect("read")
-        .expect("the title's copy is queued");
-    assert_eq!(f.job(&copy).await.state, TranscodeJobState::Queued);
+    f.app.queue_optical_titles_if_ready(ID).await;
+
+    let holds = disc_title_holds(&imports, &import).await;
+    assert!(
+        holds
+            .iter()
+            .all(|(_, state, reason, _, _)| *state == Running && reason.is_none()),
+        "{holds:?}"
+    );
+    let tree = crate::optical::folder::import_folder(scratch.path(), ID)
+        .unwrap()
+        .join(crate::optical::folder::TREE_FOLDER);
+    for title in ["00001", "00002"] {
+        let copy = f
+            .app
+            .open_disc_import_title_job(&import, title)
+            .await
+            .expect("read")
+            .expect("the title's copy is queued");
+        assert_eq!(
+            f.job(&copy).await.source_path,
+            crate::stored_paths::path_to_stored_string(&tree)
+        );
+    }
+}
+
+/// Whatever the letter case of a disc's folder and file names, its titles
+/// are copied, each clip by the name it has in the read's folder. The names
+/// are compared exactly, so this holds where the file system would not.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_read_discs_titles_are_copied_whatever_the_case_of_its_names() {
+    use scryer_domain::DiscImportTitleState::Running;
+    let spellings: [(&str, fn(&str) -> String); 3] = [
+        ("8e3a5c6b-0f71-4dce-a509-4c1b6f3d7ea5", str::to_uppercase),
+        ("8e3a5c6b-0f71-4dce-a509-4c1b6f3d7ea6", str::to_lowercase),
+        ("8e3a5c6b-0f71-4dce-a509-4c1b6f3d7ea7", |path| {
+            path.replace("STREAM", "Stream").replace(".m2ts", ".M2ts")
+        }),
+    ];
+    for (id, spell) in spellings {
+        let (f, imports, scratch) = disc_copy_fixture().await;
+        let (files, _) = crate::optical::titles::tests::disc();
+        let files: Vec<(String, Vec<u8>)> = files
+            .into_iter()
+            .map(|(path, data)| (spell(path), data))
+            .collect();
+        let mut files: Vec<(&str, Vec<u8>)> = files
+            .iter()
+            .map(|(path, data)| (path.as_str(), data.clone()))
+            .collect();
+        files.sort_by(|a, b| a.0.cmp(b.0));
+        seed_read_disc_of(
+            &f,
+            &imports,
+            scratch.path(),
+            id,
+            scryer_domain::OpticalReaderKind::FreeMkv,
+            &["00001", "00002"],
+            &files,
+        )
+        .await;
+        let import = format!("import-{id}");
+        f.app.queue_optical_titles_if_ready(id).await;
+        let holds = disc_title_holds(&imports, &import).await;
+        assert!(
+            holds.iter().all(|(_, state, _, _, _)| *state == Running),
+            "{holds:?}"
+        );
+        let copy = f
+            .app
+            .open_disc_import_title_job(&import, "00002")
+            .await
+            .expect("read")
+            .expect("the title's copy is queued");
+        let disc = f.job(&copy).await.disc.expect("a disc copy");
+        let clip = spell("BDMV/STREAM/00001.m2ts");
+        assert!(!disc.items.is_empty());
+        assert!(
+            disc.items.iter().all(|item| item.clip_path == clip),
+            "{clip}: {:?}",
+            disc.items
+        );
+    }
+}
+
+/// A title that cannot be copied is held with the facts of why, and the
+/// other titles proceed.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_read_discs_title_that_cannot_be_copied_is_held_with_its_facts() {
+    use crate::error_reasons::{import, media};
+    use scryer_domain::DiscImportTitleState::{Held, Running};
+    const ID: &str = "9f4b6d7c-1082-4edf-b61a-5d2c7a4e8fb6";
+    let (f, imports, scratch) = disc_copy_fixture().await;
+    seed_read_disc(
+        &f,
+        &imports,
+        scratch.path(),
+        ID,
+        scryer_domain::OpticalReaderKind::FreeMkv,
+        &["00001", "99999"],
+    )
+    .await;
+    f.app.queue_optical_titles_if_ready(ID).await;
+    assert_eq!(
+        disc_title_holds(&imports, &format!("import-{ID}")).await,
+        [
+            ("00001".to_string(), Running, None, None, false),
+            (
+                "99999".to_string(),
+                Held,
+                Some(media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST.to_string()),
+                Some(serde_json::json!({ import::DISC_TITLE_FACT: "99999" })),
+                false,
+            )
+        ]
+    );
 }
 
 /// A read of the titles 00001 and 00002 alone, running for the confirmed

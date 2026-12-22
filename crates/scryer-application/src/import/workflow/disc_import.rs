@@ -1443,8 +1443,6 @@ pub(crate) struct OpticalImportPayload {
     pub title_id: String,
     pub facet: String,
     pub quality_profile_id: String,
-    /// The disc folder the read assembled: the directory that holds `BDMV`.
-    pub folder_root: String,
     /// The disc's type, as the optical codes name it.
     pub disc_type: String,
 }
@@ -1554,6 +1552,18 @@ async fn complete_optical_title(
                 format!("title {}", payload.title_id),
             )
         })?;
+    // The disc folder the read assembled, in the scratch in use now.
+    let folder_root = app
+        .transcode_scratch()
+        .and_then(|scratch| {
+            crate::optical::folder::tree_folder(scratch, &payload.optical_import_id)
+        })
+        .ok_or_else(|| {
+            AppError::validation_refused(
+                crate::optical::refusal::READ_INCOMPLETE,
+                "The optical import has no folder in the transcode scratch.",
+            )
+        })?;
     let release_name = optical_release_name(&title, &payload.disc_type, disc);
     let release_evidence = ReleaseEvidence::OpticalDisc {
         release_name: release_name.clone(),
@@ -1568,7 +1578,7 @@ async fn complete_optical_title(
         download_id: None,
         name: release_name.clone(),
         release_name: Some(release_name.clone()),
-        dest_dir: payload.folder_root.clone(),
+        dest_dir: crate::stored_paths::path_to_stored_string(&folder_root),
         category: None,
         size_bytes: None,
         completed_at: Some(Utc::now()),

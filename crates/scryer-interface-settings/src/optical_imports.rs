@@ -804,7 +804,9 @@ pub struct OpticalImportTitlePayload {
     /// The facts beside `reasonCode`, as an object of fact name to a
     /// string or a list of strings; null when there are none. With
     /// `OPTICAL_DISC_UNREADABLE`, `files` names the disc's stream files the
-    /// title plays that its read could not read whole.
+    /// title plays that its read could not read whole. With
+    /// `IMPORT_DISC_NAVIGATION_INCOMPLETE`, it names the file or folder
+    /// missing from what was read, where one is known.
     reason_facts: Option<Json<serde_json::Value>>,
     /// The operator accepted the disc's read for this title though it
     /// plays a file the read could not read whole.

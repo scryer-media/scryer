@@ -922,9 +922,7 @@ mod prepare {
             OpticalPreviewRequest::Background { .. } => scryer_media_types::DiscMetadata::default(),
             _ => super::super::titles::probe_stored_navigation_blocking(scratch, id)?.1,
         };
-        let tree = folder::import_folder(scratch, id)
-            .ok_or(refusal::IMPORT_NOT_FOUND)?
-            .join(folder::TREE_FOLDER);
+        let tree = folder::tree_folder(scratch, id).ok_or(refusal::IMPORT_NOT_FOUND)?;
         // A disc path as the read spelled it, and its length.
         let by_path: std::collections::HashMap<String, &super::super::folder::ListedFile> = listing
             .files
