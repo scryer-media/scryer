@@ -17,6 +17,20 @@ struct CancellingIndexer {
     page_items: usize,
     feed_requests: Cell<usize>,
     urls: RefCell<Vec<String>>,
+    /// The monotonic clock, moved only by the time slept.
+    now_ms: Cell<u64>,
+}
+
+impl CancellingIndexer {
+    fn new(cancel_after: usize, page_items: usize) -> Self {
+        Self {
+            cancel_after,
+            page_items,
+            feed_requests: Cell::new(0),
+            urls: RefCell::new(Vec::new()),
+            now_ms: Cell::new(1_000),
+        }
+    }
 }
 
 /// Serves one page and answers every read of it with a fixed outcome.
@@ -73,12 +87,12 @@ impl NabContext for CancellingIndexer {
         }))
     }
 
-    fn sleep(&self, _duration_ms: u64) -> impl Future<Output = ()> {
-        std::future::ready(())
+    fn sleep(&self, duration_ms: u64) -> impl Future<Output = ()> {
+        async move { self.now_ms.set(self.now_ms.get() + duration_ms) }
     }
 
     fn monotonic_now_ms(&self) -> u64 {
-        1_000
+        self.now_ms.get()
     }
 
     fn operation_deadline_monotonic_ms(&self) -> u64 {
@@ -208,12 +222,7 @@ fn rss_catch_up() -> SearchRequest {
 
 #[test]
 fn an_uncancelled_catch_up_reads_further_pages() {
-    let indexer = CancellingIndexer {
-        cancel_after: usize::MAX,
-        page_items: PAGE_SIZE,
-        feed_requests: Cell::new(0),
-        urls: RefCell::new(Vec::new()),
-    };
+    let indexer = CancellingIndexer::new(usize::MAX, PAGE_SIZE);
     // Ten pages, then the ceiling: the outcome is a partial answer.
     let _ = run(&indexer, &rss_catch_up());
     assert!(
@@ -225,12 +234,7 @@ fn an_uncancelled_catch_up_reads_further_pages() {
 
 #[test]
 fn a_cancel_between_pages_sends_no_further_request() {
-    let indexer = CancellingIndexer {
-        cancel_after: 1,
-        page_items: PAGE_SIZE,
-        feed_requests: Cell::new(0),
-        urls: RefCell::new(Vec::new()),
-    };
+    let indexer = CancellingIndexer::new(1, PAGE_SIZE);
     let outcome = run(&indexer, &rss_catch_up());
     assert_eq!(
         indexer.feed_requests.get(),
@@ -250,12 +254,7 @@ fn a_cancel_between_pages_sends_no_further_request() {
 
 #[test]
 fn a_cancel_before_the_first_request_sends_nothing() {
-    let indexer = CancellingIndexer {
-        cancel_after: 0,
-        page_items: PAGE_SIZE,
-        feed_requests: Cell::new(0),
-        urls: RefCell::new(Vec::new()),
-    };
+    let indexer = CancellingIndexer::new(0, PAGE_SIZE);
     let request = SearchRequest {
         query: "Example".to_string(),
         limit: 10,
@@ -286,12 +285,7 @@ fn a_cancel_during_a_long_page_ends_its_read() {
     };
     // Cancelled once the page is answered. A page too short to be asked
     // during its read is read whole and answers the search.
-    let short = CancellingIndexer {
-        cancel_after: 1,
-        page_items: PAGE_SIZE,
-        feed_requests: Cell::new(0),
-        urls: RefCell::new(Vec::new()),
-    };
+    let short = CancellingIndexer::new(1, PAGE_SIZE);
     let outcome = run(&short, &request);
     assert!(
         outcome.is_ok(),
@@ -300,12 +294,7 @@ fn a_cancel_during_a_long_page_ends_its_read() {
     );
 
     // A long page is asked during its read and stops there.
-    let long = CancellingIndexer {
-        cancel_after: 1,
-        page_items: 600,
-        feed_requests: Cell::new(0),
-        urls: RefCell::new(Vec::new()),
-    };
+    let long = CancellingIndexer::new(1, 600);
     let outcome = run(&long, &request);
     assert_eq!(long.feed_requests.get(), 1, "{:?}", long.urls.borrow());
     assert!(
@@ -315,12 +304,7 @@ fn a_cancel_during_a_long_page_ends_its_read() {
     );
 
     // Not cancelled, the same long page answers the search.
-    let uncancelled = CancellingIndexer {
-        cancel_after: usize::MAX,
-        page_items: 600,
-        feed_requests: Cell::new(0),
-        urls: RefCell::new(Vec::new()),
-    };
+    let uncancelled = CancellingIndexer::new(usize::MAX, 600);
     let outcome = run(&uncancelled, &request);
     assert!(
         outcome.is_ok(),
@@ -333,12 +317,7 @@ fn a_cancel_during_a_long_page_ends_its_read() {
 /// the number of feed requests it made.
 fn ended_search(ended: EndedRead, request: &SearchRequest) -> (Error, usize) {
     let host = EndedReads {
-        indexer: CancellingIndexer {
-            cancel_after: usize::MAX,
-            page_items: 600,
-            feed_requests: Cell::new(0),
-            urls: RefCell::new(Vec::new()),
-        },
+        indexer: CancellingIndexer::new(usize::MAX, 600),
         ended,
     };
     match run(&host, request) {
