@@ -204,7 +204,7 @@ pub(crate) fn parse_download_source_kind(
 
 #[cfg(test)]
 mod tests {
-    use super::map_add_input;
+    use super::{map_add_input, parse_submitted_title_tags};
     use crate::types::{AddTitleInput, ExternalIdInput, MediaFacetValue};
     use scryer_domain::MediaFacet;
 
