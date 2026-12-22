@@ -269,3 +269,114 @@ async fn arr_compat_tests_a_listed_client_under_another_url_base_only() {
     .await
     .expect("bounded download client test");
 }
+
+#[tokio::test]
+async fn arr_compat_download_clients_follow_the_routing_a_grab_uses() {
+    tokio::time::timeout(BOUND, async {
+        let context = TestContext::new().await;
+        crate::settings_bootstrap::seed_service_setting_definitions(context.settings_store.clone())
+            .await
+            .unwrap();
+        let admin = context.app.find_or_create_default_user().await.unwrap();
+        let series = library(&context, &admin, MediaFacet::Series, "/fixture/series").await;
+        let mut client_ids = Vec::new();
+        for (priority, name) in [(1, "Fixture Dysk"), (2, "Fixture Spare")] {
+            let created = context
+                .app
+                .create_download_client_config(
+                    &admin,
+                    scryer_domain::NewDownloadClientConfig {
+                        name: name.into(),
+                        client_type: "infinidysk".into(),
+                        config_json: json!({
+                            "host": "dysk.invalid",
+                            "port": "8080",
+                            "use_ssl": false,
+                            "api_key": "fixture-secret-key",
+                        })
+                        .to_string(),
+                        client_priority: priority,
+                        is_enabled: true,
+                        proxy_config_id: None,
+                    },
+                )
+                .await
+                .unwrap();
+            client_ids.push(created.id);
+        }
+        let set = async |key: &str, scope_id: &str, value: String| {
+            context
+                .settings_store
+                .upsert_setting_value(
+                    "system",
+                    key,
+                    Some(scope_id.to_string()),
+                    value,
+                    "integration_test",
+                    None,
+                )
+                .await
+                .unwrap();
+        };
+        let only_first = json!({
+            client_ids[0].as_str(): { "enabled": true, "category": "tv-first" },
+        })
+        .to_string();
+        set(
+            "download_client.default_category",
+            "series",
+            json!("tv-default").to_string(),
+        )
+        .await;
+        set("download_client.routing", "series", only_first.clone()).await;
+        let key = api_key(&context, &admin).await;
+        let router = test_router(&context);
+        let clients = async |uri: String| {
+            let (status, body) = get(&router, &key, &uri).await;
+            assert_eq!(status, axum::http::StatusCode::OK, "{body}");
+            body.as_array()
+                .unwrap()
+                .iter()
+                .map(|client| {
+                    (
+                        client["name"].as_str().unwrap().to_string(),
+                        client["enable"].as_bool().unwrap(),
+                        field(client, "tvCategory").as_str().unwrap().to_string(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        let row = |name: &str, enabled: bool, category: &str| {
+            (name.to_string(), enabled, category.to_string())
+        };
+        let facet_uri = || "/compat/sonarr/api/v3/downloadclient".to_string();
+        let library_uri = || format!("/compat/sonarr/library/{}/api/v3/downloadclient", series.id);
+
+        // A client the facet's routing does not name takes grabs, under the
+        // facet's default category. A library with no routing of its own reads
+        // the facet's.
+        let from_facet = [
+            row("Fixture Dysk", true, "tv-first"),
+            row("Fixture Spare", true, "tv-default"),
+        ];
+        assert_eq!(clients(facet_uri()).await, from_facet);
+        assert_eq!(clients(library_uri()).await, from_facet);
+
+        // A client the library's own routing does not name takes none.
+        set("download_client.routing", &series.id, only_first).await;
+        assert_eq!(
+            clients(library_uri()).await,
+            [
+                row("Fixture Dysk", true, "tv-first"),
+                row("Fixture Spare", false, "tv-default"),
+            ]
+        );
+        assert_eq!(clients(facet_uri()).await, from_facet);
+
+        // Library routing that cannot be read is passed over for the facet's.
+        set("download_client.routing", &series.id, "[]".to_string()).await;
+        assert_eq!(clients(library_uri()).await, from_facet);
+    })
+    .await
+    .expect("bounded download client routing");
+}
