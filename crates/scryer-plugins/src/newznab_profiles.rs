@@ -943,7 +943,7 @@ mod tests {
         assert_eq!(custom.profile_id, CUSTOM_PROFILE_ID);
         // No interval configured and no known provider: the shared default. A
         // known provider keeps the interval its own profile names.
-        assert_eq!(custom.request_interval_ms, 2_000);
+        assert_eq!(custom.request_interval_ms, 500);
         assert_eq!(endpoint.request_interval_ms, first.request_interval_ms);
     }
 
