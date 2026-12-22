@@ -16,6 +16,7 @@ import java.security.SecureRandom
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import media.scryer.app.ScryerApplication
+import media.scryer.app.BuildConfig
 import media.scryer.app.core.Addresses
 import media.scryer.app.core.CrashBackoff
 import media.scryer.app.core.DeviceSecret
@@ -133,6 +134,8 @@ class ScryerService : Service() {
         env[DeviceSecret.ENVIRONMENT] = secret
         app.model.deviceSecret = secret
         env[ALLOCATOR_ENVIRONMENT] = ALLOCATOR_SETTINGS
+        // A server built without optimisation uses deeper stacks than its threads get by default.
+        if (BuildConfig.DEBUG) env[STACK_ENVIRONMENT] = DEBUG_STACK_BYTES
         env["SSL_CERT_FILE"] = TrustStore.snapshot(filesDir).toString()
         StorageRoots.encode(Storage.roots(this)).takeIf { it.isNotEmpty() }?.let { env[StorageRoots.ENVIRONMENT] = it }
         return builder.start()
@@ -314,6 +317,8 @@ class ScryerService : Service() {
          * on a 4-core device, about 320 MB resident fell to about 200 MB.
          */
         const val ALLOCATOR_ENVIRONMENT = "_RJEM_MALLOC_CONF"
+        const val STACK_ENVIRONMENT = "RUST_MIN_STACK"
+        const val DEBUG_STACK_BYTES = "16777216"
         const val ALLOCATOR_SETTINGS = "background_thread:true,narenas:4"
 
         const val HOST = "127.0.0.1"
