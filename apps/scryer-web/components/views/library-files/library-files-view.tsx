@@ -52,7 +52,7 @@ import {
   sortLibraryFilesBy,
   type LibraryFilesUrlState,
 } from "@/lib/utils/library-files-url";
-import { formatMediaFileSize } from "@/lib/utils/media-info-format";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 type LibraryFilesViewProps = {
@@ -243,7 +243,9 @@ export function LibraryFilesView({
                     ? t("settings.recycleBinFileCountOther", { count: 0 })
                     : t("pendingImports.conflict.filesBytes", {
                         count: page.totalCount,
-                        bytes: formatMediaFileSize(page.totalSizeBytes),
+                        bytes: formatByteCount(page.totalSizeBytes, {
+                          fractionDigits: 2,
+                        }),
                       })}
                 </span>
               ) : (
@@ -298,7 +300,9 @@ export function LibraryFilesView({
                   count: selected.length,
                 })}
                 {" · "}
-                {formatMediaFileSize(totalFileSize(selected))}
+                {formatByteCount(totalFileSize(selected), {
+                  fractionDigits: 2,
+                })}
               </p>
               <Button
                 id="library-files-delete-selected"

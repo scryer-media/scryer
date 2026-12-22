@@ -46,6 +46,8 @@ const CARD_CLASS = `${PANEL_CLASS} space-y-4 p-5`;
 const savedFilterId = (item: SavedFilterRecord) => item.id;
 
 /** Settings > Profile card that lists and manages the user's saved filters. */
+const SECTION_ID = "settings-profile-saved-filters";
+
 export function SavedFiltersProfileCard() {
   const t = useTranslate();
   const client = useClient();
@@ -242,9 +244,17 @@ export function SavedFiltersProfileCard() {
     },
   });
 
+  // A link to this card opens the profile page at it.
+  const section = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    if (window.location.hash !== `#${SECTION_ID}`) return;
+    section.current?.scrollIntoView({ block: "start" });
+  }, []);
+
   return (
     <section
-      id="settings-profile-saved-filters"
+      ref={section}
+      id={SECTION_ID}
       className={CARD_CLASS}
       {...menuGesture}
     >
