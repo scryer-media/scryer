@@ -8,7 +8,7 @@ use scryer_domain::{Episode, OpticalSelectedTitle};
 
 use super::refusal;
 pub(crate) use crate::media::disc_selection::PlayedRange;
-use crate::media::disc_selection::covers;
+use crate::media::disc_selection::{SeriesPlayAlls, covers};
 use crate::{AppError, AppResult, RefusalFact};
 
 fn refused(code: &'static str, message: &str, fact: &'static str, ids: Vec<String>) -> AppError {
@@ -22,18 +22,18 @@ fn refused(code: &'static str, message: &str, fact: &'static str, ids: Vec<Strin
 /// each chosen title plays, by its id. `play_alls` are the chosen titles
 /// whose play items the disc reader also lists as titles of their own: one
 /// of them is never chosen with a title it plays. Alone it may be one long
-/// episode the disc lists in halves. `not_offered` are the disc's play-alls the series list does
-/// not offer ([`crate::media::disc_selection::series_play_alls`]): none of
-/// them is ever chosen.
+/// episode the disc lists in halves. `listed` are the play-alls the series
+/// list finds ([`crate::media::disc_selection::series_play_alls`]): a sure
+/// one is never chosen, a possible one never with a title it plays.
 pub(crate) fn check_series_assignment(
     titles: &[OpticalSelectedTitle],
     ranges: &HashMap<String, Vec<PlayedRange>>,
     play_alls: &HashSet<&str>,
-    not_offered: &HashSet<&str>,
+    listed: &SeriesPlayAlls<'_>,
 ) -> AppResult<()> {
     let mut never: Vec<String> = titles
         .iter()
-        .filter(|title| not_offered.contains(title.disc_title_id.as_str()))
+        .filter(|title| listed.sure.contains(title.disc_title_id.as_str()))
         .map(|title| title.disc_title_id.clone())
         .collect();
     if !never.is_empty() {
@@ -84,7 +84,8 @@ pub(crate) fn check_series_assignment(
             .filter(|other| other.disc_title_id != title.disc_title_id)
             .filter(|other| covers(outer, played(&other.disc_title_id)))
             .collect();
-        if play_alls.contains(title.disc_title_id.as_str()) && !covered.is_empty() {
+        let id = title.disc_title_id.as_str();
+        if (play_alls.contains(id) || listed.possible.contains(id)) && !covered.is_empty() {
             return Err(refused(
                 refusal::TITLE_PLAY_ALL,
                 "A chosen title plays the disc's episode titles one after another; choose the episode's own title.",

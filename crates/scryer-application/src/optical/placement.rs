@@ -401,8 +401,8 @@ impl AppUseCase {
         );
         let offered: Vec<&scryer_media_types::DiscTitle> =
             disc_selection::episode_titles(&disc, floor_seconds).collect();
-        let not_offered = disc_selection::series_play_alls(&offered);
-        episodes::check_series_assignment(titles, &ranges, &play_alls, &not_offered.sure)?;
+        let listed = disc_selection::series_play_alls(&offered);
+        episodes::check_series_assignment(titles, &ranges, &play_alls, &listed)?;
         let ids: Vec<String> = titles
             .iter()
             .flat_map(|title| title.episode_ids.iter().cloned())
