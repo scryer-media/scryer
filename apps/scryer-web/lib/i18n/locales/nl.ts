@@ -9716,6 +9716,45 @@ const nl: LocaleDictionary = {
   "status.mediaFileDeleteQueued":
     "Verwijdering van het mediabestand in de wachtrij gezet",
   "status.mediaFileDeleted": "Het mediabestand is verwijderd",
+  "libraryFiles.manage": "Bestanden beheren",
+  "libraryFiles.openTitle": "Titel openen",
+  "libraryFiles.columnEpisode": "Seizoen/Aflevering",
+  "libraryFiles.allSeasons": "Alle seizoenen",
+  "libraryFiles.unassignedOnly": "Alleen niet toegewezen",
+  "libraryFiles.noMatches": "Geen bestanden komen overeen met deze filters.",
+  "libraryFiles.clearFilters": "Filters wissen",
+  "libraryFiles.selectPage": "Alle bestanden op deze pagina selecteren",
+  "libraryFiles.deleteFiles": "Bestanden verwijderen",
+  "libraryFiles.deleteRecycleHint":
+    "Verwijderen verplaatst de bestanden naar de prullenbak, waaruit ze kunnen worden hersteld. Hun .nfo- en ondertitelbestanden blijven staan.",
+  "libraryFiles.excludedCount": "Niet verwijderd: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Dit bestand wordt gedeeld met een gekoppelde film van een andere titel.",
+  "libraryFiles.excluded.preview":
+    "De verwijdering van dit bestand kon niet worden gecontroleerd.",
+  "libraryFiles.excluded.folderUnknown": "De map van de titel is niet bekend.",
+  "libraryFiles.excluded.outsideFolder":
+    "Het bestand of een van de ondertitels staat buiten de titelmap.",
+  "libraryFiles.excluded.outsideRoots":
+    "Het bestand of de titelmap ligt niet binnen een bibliotheekhoofdmap.",
+  "libraryFiles.excluded.rootUnavailable":
+    "De bibliotheekhoofdmap met dit bestand is niet beschikbaar.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "De prullenbak is uitgeschakeld voor de bibliotheekhoofdmap van dit bestand.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Kies een titel voordat je een seizoen kiest.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "In een filter zijn te veel waarden geselecteerd.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Selecteer minstens één bestand.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Er zijn te veel bestanden geselecteerd voor één verwijdering.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "De geselecteerde bestanden moeten allemaal van hetzelfde mediatype zijn.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Geen van de geselecteerde bestanden kan worden verwijderd.",
+  "status.mediaFilesDeleteQueued":
+    "Verwijdering van {{count}} bestanden in wachtrij gezet",
+  "status.mediaFilesDeleted": "{{count}} bestanden verwijderd",
   "status.queuedLatest": "Laatste release voor {{name}} in wachtrij gezet",
   "status.nothingFound": "Geen resultaten gevonden.",
   "status.searchingTvdb": 'TVDB-metadata zoeken voor "{{query}}".',

@@ -9599,6 +9599,44 @@ const en: LocaleDictionary = {
   "status.episodeFilesDeleted": "Deleted {{count}} episode files",
   "status.mediaFileDeleteQueued": "Queued deletion of the media file",
   "status.mediaFileDeleted": "Deleted the media file",
+  "libraryFiles.manage": "Manage files",
+  "libraryFiles.openTitle": "Open title",
+  "libraryFiles.columnEpisode": "Season/Episode",
+  "libraryFiles.allSeasons": "All seasons",
+  "libraryFiles.unassignedOnly": "Unassigned only",
+  "libraryFiles.noMatches": "No files match these filters.",
+  "libraryFiles.clearFilters": "Clear filters",
+  "libraryFiles.selectPage": "Select all files on this page",
+  "libraryFiles.deleteFiles": "Delete files",
+  "libraryFiles.deleteRecycleHint":
+    "Delete moves the files to the recycle bin, where they can be restored. Their .nfo and subtitle files stay in place.",
+  "libraryFiles.excludedCount": "Not deleted: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "This file is shared with a linked film of another title.",
+  "libraryFiles.excluded.preview":
+    "The deletion of this file could not be checked.",
+  "libraryFiles.excluded.folderUnknown": "The title has no known folder.",
+  "libraryFiles.excluded.outsideFolder":
+    "The file or one of its subtitles is outside the title folder.",
+  "libraryFiles.excluded.outsideRoots":
+    "The file or its title folder is not inside a library root.",
+  "libraryFiles.excluded.rootUnavailable":
+    "The library root that holds this file is unavailable.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "The recycle bin is turned off for this file's library root.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Choose a title before choosing a season.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "A filter has too many values selected.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Select at least one file.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Too many files are selected for one deletion.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "The selected files must all be of the same media type.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "None of the selected files can be deleted.",
+  "status.mediaFilesDeleteQueued": "Queued deletion of {{count}} files",
+  "status.mediaFilesDeleted": "Deleted {{count}} files",
   "status.queuedLatest": "Queued latest release for {{name}}",
   "status.nothingFound": "No results found.",
   "status.searchingTvdb": 'Searching TVDB metadata for "{{query}}".',

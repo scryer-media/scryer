@@ -6580,6 +6580,45 @@ const cs: LocaleDictionary = {
   "status.mediaFileDeleteQueued":
     "Smazání mediálního souboru zařazeno do fronty",
   "status.mediaFileDeleted": "Mediální soubor smazán",
+  "libraryFiles.manage": "Spravovat soubory",
+  "libraryFiles.openTitle": "Otevřít titul",
+  "libraryFiles.columnEpisode": "Řada/epizoda",
+  "libraryFiles.allSeasons": "Všechny řady",
+  "libraryFiles.unassignedOnly": "Pouze nepřiřazené",
+  "libraryFiles.noMatches": "Těmto filtrům neodpovídají žádné soubory.",
+  "libraryFiles.clearFilters": "Vymazat filtry",
+  "libraryFiles.selectPage": "Vybrat všechny soubory na této stránce",
+  "libraryFiles.deleteFiles": "Smazat soubory",
+  "libraryFiles.deleteRecycleHint":
+    "Smazání přesune soubory do koše, odkud je lze obnovit. Jejich soubory .nfo a titulky zůstanou na místě.",
+  "libraryFiles.excludedCount": "Nebude smazáno: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Tento soubor sdílí propojený film jiného titulu.",
+  "libraryFiles.excluded.preview":
+    "Smazání tohoto souboru se nepodařilo ověřit.",
+  "libraryFiles.excluded.folderUnknown": "Složka titulu není známa.",
+  "libraryFiles.excluded.outsideFolder":
+    "Soubor nebo některé z jeho titulků leží mimo složku titulu.",
+  "libraryFiles.excluded.outsideRoots":
+    "Soubor nebo složka jeho titulu neleží uvnitř kořenové složky knihovny.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Kořenová složka knihovny s tímto souborem je nedostupná.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Koš je pro kořenovou složku knihovny tohoto souboru vypnutý.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Před výběrem řady vyberte titul.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Ve filtru je vybráno příliš mnoho hodnot.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Vyberte alespoň jeden soubor.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Pro jedno smazání je vybráno příliš mnoho souborů.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Všechny vybrané soubory musí být stejného typu médií.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Žádný z vybraných souborů nelze smazat.",
+  "status.mediaFilesDeleteQueued":
+    "Zařazeno do fronty smazání souborů: {{count}}",
+  "status.mediaFilesDeleted": "Smazáno souborů: {{count}}",
   "status.queuedLatest": "Nejnovější vydání pro {{name}} zařazeno do fronty",
   "status.nothingFound": "Nebyly nalezeny žádné výsledky.",
   "status.searchingTvdb": "Hledání metadat TVDB pro „{{query}}“.",

@@ -9793,6 +9793,44 @@ const sv: LocaleDictionary = {
   "status.episodeFilesDeleted.one": "{{count}} avsnittsfil har raderats",
   "status.mediaFileDeleteQueued": "Radering av mediefilen har köats",
   "status.mediaFileDeleted": "Mediefilen har raderats",
+  "libraryFiles.manage": "Hantera filer",
+  "libraryFiles.openTitle": "Öppna titel",
+  "libraryFiles.columnEpisode": "Säsong/avsnitt",
+  "libraryFiles.allSeasons": "Alla säsonger",
+  "libraryFiles.unassignedOnly": "Endast ej tilldelade",
+  "libraryFiles.noMatches": "Inga filer matchar de här filtren.",
+  "libraryFiles.clearFilters": "Rensa filter",
+  "libraryFiles.selectPage": "Markera alla filer på den här sidan",
+  "libraryFiles.deleteFiles": "Radera filer",
+  "libraryFiles.deleteRecycleHint":
+    "Radera flyttar filerna till papperskorgen, där de kan återställas. Deras .nfo- och undertextfiler ligger kvar.",
+  "libraryFiles.excludedCount": "Raderas inte: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Filen delas med en länkad film från en annan titel.",
+  "libraryFiles.excluded.preview":
+    "Det gick inte att kontrollera raderingen av den här filen.",
+  "libraryFiles.excluded.folderUnknown": "Titelns mapp är inte känd.",
+  "libraryFiles.excluded.outsideFolder":
+    "Filen eller en av dess undertexter ligger utanför titelmappen.",
+  "libraryFiles.excluded.outsideRoots":
+    "Filen eller dess titelmapp ligger inte inuti en biblioteksrot.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Biblioteksroten som innehåller filen är inte tillgänglig.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Papperskorgen är avstängd för filens biblioteksrot.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Välj en titel innan du väljer en säsong.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Ett filter har för många valda värden.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Markera minst en fil.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "För många filer är markerade för en och samma radering.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Alla markerade filer måste vara av samma medietyp.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Ingen av de markerade filerna kan raderas.",
+  "status.mediaFilesDeleteQueued": "Radering av {{count}} filer har köats",
+  "status.mediaFilesDeleted": "{{count}} filer har raderats",
   "status.queuedLatest": "Senaste utgåvan för {{name}} har köats",
   "status.nothingFound": "Inga resultat hittades.",
   "status.searchingTvdb": "Söker TVDB-metadata efter ”{{query}}”.",

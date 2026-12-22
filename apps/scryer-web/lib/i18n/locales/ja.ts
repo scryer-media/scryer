@@ -9715,6 +9715,46 @@ const ja: LocaleDictionary = {
   "status.mediaFileDeleteQueued":
     "メディアファイルの削除をキューに追加しました",
   "status.mediaFileDeleted": "メディアファイルを削除しました",
+  "libraryFiles.manage": "ファイルを管理",
+  "libraryFiles.openTitle": "タイトルを開く",
+  "libraryFiles.columnEpisode": "シーズン/エピソード",
+  "libraryFiles.allSeasons": "すべてのシーズン",
+  "libraryFiles.unassignedOnly": "割り当てなしのみ",
+  "libraryFiles.noMatches":
+    "これらのフィルターに一致するファイルはありません。",
+  "libraryFiles.clearFilters": "フィルターをクリア",
+  "libraryFiles.selectPage": "このページのすべてのファイルを選択",
+  "libraryFiles.deleteFiles": "ファイルを削除",
+  "libraryFiles.deleteRecycleHint":
+    "削除するとファイルはごみ箱に移動し、そこから復元できます。.nfo と字幕ファイルはそのまま残ります。",
+  "libraryFiles.excludedCount": "削除されないファイル: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "このファイルは別のタイトルのリンクされた映画と共有されています。",
+  "libraryFiles.excluded.preview": "このファイルの削除を確認できませんでした。",
+  "libraryFiles.excluded.folderUnknown": "タイトルのフォルダーが不明です。",
+  "libraryFiles.excluded.outsideFolder":
+    "ファイルまたはその字幕がタイトルフォルダーの外にあります。",
+  "libraryFiles.excluded.outsideRoots":
+    "ファイルまたはそのタイトルフォルダーがライブラリのルート内にありません。",
+  "libraryFiles.excluded.rootUnavailable":
+    "このファイルを含むライブラリのルートにアクセスできません。",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "このファイルのライブラリのルートでは、ごみ箱がオフになっています。",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "シーズンを選ぶ前にタイトルを選択してください。",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "フィルターで選択されている値が多すぎます。",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN":
+    "ファイルを 1 つ以上選択してください。",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "一度に削除するファイルの選択数が多すぎます。",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "選択したファイルはすべて同じメディアの種類である必要があります。",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "選択したファイルはどれも削除できません。",
+  "status.mediaFilesDeleteQueued":
+    "{{count}} 個のファイルの削除をキューに追加しました",
+  "status.mediaFilesDeleted": "{{count}} 個のファイルを削除しました",
   "status.queuedLatest": "{{name}}の最新リリースをキューに追加しました",
   "status.nothingFound": "結果が見つかりません。",
   "status.searchingTvdb": "TVDB メタデータ「{{query}}」を検索しています。",

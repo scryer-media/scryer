@@ -9875,6 +9875,44 @@ const pl: LocaleDictionary = {
   "status.episodeFilesDeleted": "Usunięte pliki odcinków: {{count}}",
   "status.mediaFileDeleteQueued": "Zlecono usunięcie pliku multimedialnego",
   "status.mediaFileDeleted": "Usunięto plik multimedialny",
+  "libraryFiles.manage": "Zarządzaj plikami",
+  "libraryFiles.openTitle": "Otwórz tytuł",
+  "libraryFiles.columnEpisode": "Sezon/odcinek",
+  "libraryFiles.allSeasons": "Wszystkie sezony",
+  "libraryFiles.unassignedOnly": "Tylko nieprzypisane",
+  "libraryFiles.noMatches": "Żadne pliki nie pasują do tych filtrów.",
+  "libraryFiles.clearFilters": "Wyczyść filtry",
+  "libraryFiles.selectPage": "Zaznacz wszystkie pliki na tej stronie",
+  "libraryFiles.deleteFiles": "Usuń pliki",
+  "libraryFiles.deleteRecycleHint":
+    "Usunięcie przenosi pliki do kosza, skąd można je przywrócić. Ich pliki .nfo i napisów pozostają na miejscu.",
+  "libraryFiles.excludedCount": "Nieusuwane: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Ten plik jest współdzielony z powiązanym filmem innego tytułu.",
+  "libraryFiles.excluded.preview":
+    "Nie udało się sprawdzić usunięcia tego pliku.",
+  "libraryFiles.excluded.folderUnknown": "Folder tytułu nie jest znany.",
+  "libraryFiles.excluded.outsideFolder":
+    "Plik lub jeden z jego napisów leży poza folderem tytułu.",
+  "libraryFiles.excluded.outsideRoots":
+    "Plik lub folder jego tytułu nie leży wewnątrz folderu głównego biblioteki.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Folder główny biblioteki z tym plikiem jest niedostępny.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Kosz jest wyłączony dla folderu głównego biblioteki tego pliku.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Wybierz tytuł przed wybraniem sezonu.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "W filtrze wybrano zbyt wiele wartości.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Zaznacz co najmniej jeden plik.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Zaznaczono zbyt wiele plików do jednego usunięcia.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Wszystkie zaznaczone pliki muszą być tego samego typu mediów.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Żadnego z zaznaczonych plików nie można usunąć.",
+  "status.mediaFilesDeleteQueued": "Zlecono usunięcie plików: {{count}}",
+  "status.mediaFilesDeleted": "Usunięte pliki: {{count}}",
   "status.queuedLatest": "Dodano do kolejki najnowsze wydanie dla {{name}}",
   "status.nothingFound": "Nie znaleziono wyników.",
   "status.searchingTvdb": "Wyszukiwanie metadanych TVDB dla „{{query}}”.",

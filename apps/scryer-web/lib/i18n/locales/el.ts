@@ -9990,6 +9990,45 @@ const el: LocaleDictionary = {
   "status.mediaFileDeleteQueued":
     "Η διαγραφή του αρχείου πολυμέσων μπήκε στην ουρά",
   "status.mediaFileDeleted": "Το αρχείο πολυμέσων διαγράφηκε",
+  "libraryFiles.manage": "Διαχείριση αρχείων",
+  "libraryFiles.openTitle": "Άνοιγμα τίτλου",
+  "libraryFiles.columnEpisode": "Σεζόν/Επεισόδιο",
+  "libraryFiles.allSeasons": "Όλες οι σεζόν",
+  "libraryFiles.unassignedOnly": "Μόνο χωρίς ανάθεση",
+  "libraryFiles.noMatches": "Κανένα αρχείο δεν ταιριάζει με αυτά τα φίλτρα.",
+  "libraryFiles.clearFilters": "Εκκαθάριση φίλτρων",
+  "libraryFiles.selectPage": "Επιλογή όλων των αρχείων σε αυτήν τη σελίδα",
+  "libraryFiles.deleteFiles": "Διαγραφή αρχείων",
+  "libraryFiles.deleteRecycleHint":
+    "Η διαγραφή μετακινεί τα αρχεία στον κάδο ανακύκλωσης, από όπου μπορούν να επαναφερθούν. Τα αρχεία .nfo και υποτίτλων τους παραμένουν στη θέση τους.",
+  "libraryFiles.excludedCount": "Δεν διαγράφονται: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Αυτό το αρχείο είναι κοινό με συνδεδεμένη ταινία άλλου τίτλου.",
+  "libraryFiles.excluded.preview":
+    "Δεν ήταν δυνατός ο έλεγχος της διαγραφής αυτού του αρχείου.",
+  "libraryFiles.excluded.folderUnknown":
+    "Ο φάκελος του τίτλου δεν είναι γνωστός.",
+  "libraryFiles.excluded.outsideFolder":
+    "Το αρχείο ή κάποιος από τους υπότιτλούς του βρίσκεται έξω από τον φάκελο του τίτλου.",
+  "libraryFiles.excluded.outsideRoots":
+    "Το αρχείο ή ο φάκελος του τίτλου του δεν βρίσκεται μέσα σε ριζικό φάκελο βιβλιοθήκης.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Ο ριζικός φάκελος βιβλιοθήκης που περιέχει αυτό το αρχείο δεν είναι διαθέσιμος.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Ο κάδος ανακύκλωσης είναι απενεργοποιημένος για τον ριζικό φάκελο βιβλιοθήκης αυτού του αρχείου.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Επιλέξτε τίτλο πριν επιλέξετε σεζόν.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Σε ένα φίλτρο έχουν επιλεγεί πάρα πολλές τιμές.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Επιλέξτε τουλάχιστον ένα αρχείο.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Έχουν επιλεγεί πάρα πολλά αρχεία για μία διαγραφή.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Όλα τα επιλεγμένα αρχεία πρέπει να είναι του ίδιου τύπου πολυμέσων.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Κανένα από τα επιλεγμένα αρχεία δεν μπορεί να διαγραφεί.",
+  "status.mediaFilesDeleteQueued": "Διαγραφή αρχείων στην ουρά: {{count}}",
+  "status.mediaFilesDeleted": "Διαγράφηκαν αρχεία: {{count}}",
   "status.queuedLatest": "Η πιο πρόσφατη κυκλοφορία μπήκε στην ουρά: {{name}}",
   "status.nothingFound": "Δεν βρέθηκαν αποτελέσματα.",
   "status.searchingTvdb": "Αναζήτηση μεταδεδομένων TVDB για «{{query}}».",

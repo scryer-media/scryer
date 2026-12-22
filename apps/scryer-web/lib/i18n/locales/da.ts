@@ -9785,6 +9785,44 @@ const da: LocaleDictionary = {
   "status.episodeFilesDeleted.one": "{{count}} afsnitsfil slettet",
   "status.mediaFileDeleteQueued": "Sletning af mediefilen sat i kø",
   "status.mediaFileDeleted": "Mediefilen er slettet",
+  "libraryFiles.manage": "Administrer filer",
+  "libraryFiles.openTitle": "Åbn titel",
+  "libraryFiles.columnEpisode": "Sæson/afsnit",
+  "libraryFiles.allSeasons": "Alle sæsoner",
+  "libraryFiles.unassignedOnly": "Kun ikke tildelte",
+  "libraryFiles.noMatches": "Ingen filer matcher disse filtre.",
+  "libraryFiles.clearFilters": "Ryd filtre",
+  "libraryFiles.selectPage": "Vælg alle filer på denne side",
+  "libraryFiles.deleteFiles": "Slet filer",
+  "libraryFiles.deleteRecycleHint":
+    "Slet flytter filerne til papirkurven, hvor de kan gendannes. Deres .nfo- og undertekstfiler bliver, hvor de er.",
+  "libraryFiles.excludedCount": "Slettes ikke: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Denne fil deles med en tilknyttet film under en anden titel.",
+  "libraryFiles.excluded.preview":
+    "Sletningen af denne fil kunne ikke kontrolleres.",
+  "libraryFiles.excluded.folderUnknown": "Titlens mappe er ikke kendt.",
+  "libraryFiles.excluded.outsideFolder":
+    "Filen eller en af dens undertekster ligger uden for titelmappen.",
+  "libraryFiles.excluded.outsideRoots":
+    "Filen eller dens titelmappe ligger ikke inde i en biblioteksrodmappe.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Den biblioteksrodmappe, der indeholder filen, er ikke tilgængelig.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Papirkurven er slået fra for filens biblioteksrodmappe.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Vælg en titel, før du vælger en sæson.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Der er valgt for mange værdier i et filter.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Vælg mindst én fil.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Der er valgt for mange filer til én sletning.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "De valgte filer skal alle være af samme medietype.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Ingen af de valgte filer kan slettes.",
+  "status.mediaFilesDeleteQueued": "Sletning af {{count}} filer sat i kø",
+  "status.mediaFilesDeleted": "{{count}} filer slettet",
   "status.queuedLatest": "Nyeste udgivelse for {{name}} sat i kø",
   "status.nothingFound": "Ingen resultater fundet.",
   "status.searchingTvdb": "Søger i TVDB-metadata efter »{{query}}«.",

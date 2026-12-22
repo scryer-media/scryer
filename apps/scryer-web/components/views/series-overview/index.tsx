@@ -18,10 +18,13 @@ import {
 } from "@/components/ui/item-menu";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Clapperboard } from "lucide-react";
+import { useNavigate } from "react-router";
 import { useClient } from "urql";
 import { useGrab } from "@/lib/hooks/use-grab";
 import type { Release } from "@/lib/types";
 import { useTranslate } from "@/lib/context/translate-context";
+import { facetById } from "@/lib/facets/registry";
+import { titleFilesPath } from "@/lib/utils/library-files-url";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { useDownloadConflictConfirmation } from "@/components/common/download-conflict-confirmation";
@@ -679,6 +682,17 @@ function SeriesOverviewViewImpl({
       setHistoryOpen(true);
     },
     [t],
+  );
+
+  const navigate = useNavigate();
+  const filesTitleId = title?.id;
+  const filesViewId = title ? facetById(title.facet)?.viewId : undefined;
+  const handleManageFiles = React.useCallback(
+    (seasonNumber?: number) => {
+      if (!filesTitleId || !filesViewId) return;
+      void navigate(titleFilesPath(filesViewId, filesTitleId, seasonNumber));
+    },
+    [filesTitleId, filesViewId, navigate],
   );
 
   const defaultExpandedRef = React.useRef(false);
@@ -1690,6 +1704,7 @@ function SeriesOverviewViewImpl({
               refreshLoading={refreshAndScanLoading}
               onRefresh={() => void onRefreshAndScan?.()}
               onHistory={handleOpenTitleHistory}
+              onManageFiles={() => handleManageFiles()}
               openSettingsRequest={settingsFocus.request?.nonce ?? null}
               settingsPanel={
                 onUpdateTitleOptions ? (
@@ -1958,6 +1973,9 @@ function SeriesOverviewViewImpl({
                         }
                         onOpenSeasonHistory={
                           canManageTitle ? handleOpenSeasonHistory : undefined
+                        }
+                        onManageSeasonFiles={
+                          canManageTitle ? handleManageFiles : undefined
                         }
                         onQueueFromEpisodeSearch={
                           canManageTitle

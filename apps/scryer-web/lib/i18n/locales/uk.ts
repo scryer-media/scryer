@@ -9786,6 +9786,45 @@ const uk: LocaleDictionary = {
   "status.episodeFilesDeleted": "Видалено файлів епізодів: {{count}}",
   "status.mediaFileDeleteQueued": "Видалення медіафайлу поставлено в чергу",
   "status.mediaFileDeleted": "Медіафайл видалено",
+  "libraryFiles.manage": "Керувати файлами",
+  "libraryFiles.openTitle": "Відкрити тайтл",
+  "libraryFiles.columnEpisode": "Сезон/епізод",
+  "libraryFiles.allSeasons": "Усі сезони",
+  "libraryFiles.unassignedOnly": "Лише непризначені",
+  "libraryFiles.noMatches": "Немає файлів, що відповідають цим фільтрам.",
+  "libraryFiles.clearFilters": "Очистити фільтри",
+  "libraryFiles.selectPage": "Вибрати всі файли на цій сторінці",
+  "libraryFiles.deleteFiles": "Видалити файли",
+  "libraryFiles.deleteRecycleHint":
+    "Видалення переміщує файли в кошик, звідки їх можна відновити. Їхні файли .nfo і субтитрів залишаються на місці.",
+  "libraryFiles.excludedCount": "Не буде видалено: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Цей файл спільний із пов'язаним фільмом іншого тайтлу.",
+  "libraryFiles.excluded.preview":
+    "Не вдалося перевірити видалення цього файлу.",
+  "libraryFiles.excluded.folderUnknown": "Папка тайтлу невідома.",
+  "libraryFiles.excluded.outsideFolder":
+    "Файл або його субтитри розташовані поза папкою тайтлу.",
+  "libraryFiles.excluded.outsideRoots":
+    "Файл або папка його тайтлу не розташовані всередині кореневої папки бібліотеки.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Коренева папка бібліотеки з цим файлом недоступна.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Кошик вимкнено для кореневої папки бібліотеки цього файлу.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Перш ніж вибирати сезон, виберіть тайтл.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "У фільтрі вибрано забагато значень.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Виберіть принаймні один файл.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Для одного видалення вибрано забагато файлів.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Усі вибрані файли мають бути одного типу медіа.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Жоден із вибраних файлів не можна видалити.",
+  "status.mediaFilesDeleteQueued":
+    "Видалення файлів поставлено в чергу: {{count}}",
+  "status.mediaFilesDeleted": "Видалено файлів: {{count}}",
   "status.queuedLatest": "Найновіший реліз для {{name}} поставлено в чергу",
   "status.nothingFound": "Нічого не знайдено.",
   "status.searchingTvdb": "Пошук метаданих TVDB для «{{query}}».",

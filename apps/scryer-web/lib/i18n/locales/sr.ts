@@ -9771,6 +9771,44 @@ const sr: LocaleDictionary = {
   "status.episodeFilesDeleted": "Обрисане датотеке епизода: {{count}}",
   "status.mediaFileDeleteQueued": "Брисање медијске датотеке је стављено у ред",
   "status.mediaFileDeleted": "Медијска датотека је обрисана",
+  "libraryFiles.manage": "Управљај датотекама",
+  "libraryFiles.openTitle": "Отвори наслов",
+  "libraryFiles.columnEpisode": "Сезона/епизода",
+  "libraryFiles.allSeasons": "Све сезоне",
+  "libraryFiles.unassignedOnly": "Само недодељене",
+  "libraryFiles.noMatches": "Ниједна датотека не одговара овим филтерима.",
+  "libraryFiles.clearFilters": "Обриши филтере",
+  "libraryFiles.selectPage": "Изабери све датотеке на овој страници",
+  "libraryFiles.deleteFiles": "Обриши датотеке",
+  "libraryFiles.deleteRecycleHint":
+    "Брисање премешта датотеке у корпу за отпатке, одакле могу да се врате. Њихове .nfo датотеке и датотеке титлова остају на месту.",
+  "libraryFiles.excludedCount": "Не бришу се: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Ова датотека је заједничка са повезаним филмом другог наслова.",
+  "libraryFiles.excluded.preview":
+    "Није било могуће проверити брисање ове датотеке.",
+  "libraryFiles.excluded.folderUnknown": "Фасцикла наслова није позната.",
+  "libraryFiles.excluded.outsideFolder":
+    "Датотека или неки од њених титлова је ван фасцикле наслова.",
+  "libraryFiles.excluded.outsideRoots":
+    "Датотека или фасцикла њеног наслова није унутар коренске фасцикле библиотеке.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Коренска фасцикла библиотеке са овом датотеком није доступна.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Корпа за отпатке је искључена за коренску фасциклу библиотеке ове датотеке.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Изаберите наслов пре избора сезоне.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "У филтеру је изабрано превише вредности.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Изаберите бар једну датотеку.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Изабрано је превише датотека за једно брисање.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Све изабране датотеке морају бити исте врсте медија.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Ниједна од изабраних датотека не може да се обрише.",
+  "status.mediaFilesDeleteQueued": "Брисање датотека стављено у ред: {{count}}",
+  "status.mediaFilesDeleted": "Обрисане датотеке: {{count}}",
   "status.queuedLatest": "Најновије издање за {{name}} је стављено у ред",
   "status.nothingFound": "Нису пронађени резултати.",
   "status.searchingTvdb": "Претрага TVDB метаподатака за „{{query}}“.",

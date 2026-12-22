@@ -12938,6 +12938,44 @@ const ru: LocaleDictionary = {
   "status.episodeFilesDeleted": "Удалено файлов эпизодов: {{count}}",
   "status.mediaFileDeleteQueued": "Удаление медиафайла поставлено в очередь",
   "status.mediaFileDeleted": "Медиафайл удалён",
+  "libraryFiles.manage": "Управление файлами",
+  "libraryFiles.openTitle": "Открыть тайтл",
+  "libraryFiles.columnEpisode": "Сезон/эпизод",
+  "libraryFiles.allSeasons": "Все сезоны",
+  "libraryFiles.unassignedOnly": "Только неназначенные",
+  "libraryFiles.noMatches": "Нет файлов, соответствующих этим фильтрам.",
+  "libraryFiles.clearFilters": "Сбросить фильтры",
+  "libraryFiles.selectPage": "Выбрать все файлы на этой странице",
+  "libraryFiles.deleteFiles": "Удалить файлы",
+  "libraryFiles.deleteRecycleHint":
+    "При удалении файлы перемещаются в корзину, откуда их можно восстановить. Их файлы .nfo и субтитров остаются на месте.",
+  "libraryFiles.excludedCount": "Не будет удалено: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Этот файл общий со связанным фильмом другого тайтла.",
+  "libraryFiles.excluded.preview": "Не удалось проверить удаление этого файла.",
+  "libraryFiles.excluded.folderUnknown": "Папка тайтла неизвестна.",
+  "libraryFiles.excluded.outsideFolder":
+    "Файл или его субтитры находятся вне папки тайтла.",
+  "libraryFiles.excluded.outsideRoots":
+    "Файл или папка его тайтла не находится внутри корня библиотеки.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Корень библиотеки с этим файлом недоступен.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Корзина выключена для корня библиотеки этого файла.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Перед выбором сезона выберите тайтл.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "В фильтре выбрано слишком много значений.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Выберите хотя бы один файл.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Для одного удаления выбрано слишком много файлов.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Все выбранные файлы должны быть одного типа медиа.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Ни один из выбранных файлов нельзя удалить.",
+  "status.mediaFilesDeleteQueued":
+    "Удаление файлов ({{count}}) поставлено в очередь",
+  "status.mediaFilesDeleted": "Удалено файлов: {{count}}",
   "status.renameQueued":
     "Переименование выполняется в фоновом режиме; ход выполнения отображается в разделе «Активность».",
   "status.searchResultsExpired":
