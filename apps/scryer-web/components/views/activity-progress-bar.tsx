@@ -23,7 +23,9 @@ export function ActivityProgressBar({
           <p className="font-semibold tabular-nums text-foreground">
             {indeterminate ? "\u2014" : `${percent}%`}
           </p>
-          <p className="text-right text-muted-foreground">{remainingLabel ?? "\u2014"}</p>
+          <p className="text-right text-muted-foreground">
+            {remainingLabel ?? "\u2014"}
+          </p>
         </div>
       )}
       <Progress
