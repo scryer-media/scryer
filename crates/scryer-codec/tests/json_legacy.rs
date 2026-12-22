@@ -169,7 +169,8 @@ fn numbers_read_the_same_from_both() {
     both("5e-324", f64::from_bits(1));
     both("1e-400", 0.0_f64);
     both("1.7976931348623157e308", f64::MAX);
-    both("17005001.000000000000130", 17_005_001.0_f32);
+    // Just above the middle of two neighbours, so it rounds up.
+    both("17005001.000000000000130", 17_005_002.0_f32);
     neither::<f64>("1e400");
 
     both(
