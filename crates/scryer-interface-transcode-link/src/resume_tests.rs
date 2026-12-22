@@ -6,15 +6,18 @@ use super::read_tests::{
     worker,
 };
 use super::*;
-use scryer_application::optical::OpticalReaderKind;
+use crate::chunk_store::{HeldRead, OnStep, Step};
 use scryer_application::optical::folder::{
     create_import_folder_blocking, import_folder, remove_import_folder_blocking,
 };
+use scryer_application::optical::refusal::PassReason;
+use scryer_application::optical::{OpticalReaderKind, OpticalUnreadableFile};
 use scryer_application::transcoding::jobs::OpticalReadKeep;
 use scryer_transcode_link::accept::ChunkLease;
 use scryer_transcode_link::chunks::{
     CHUNK, ChunkMap, MAX_KEEP_SECS, ReadId, chunk_hash, chunk_span,
 };
+use scryer_transcode_link::messages::Unreadable;
 use scryer_transcode_link::messages::validate_push;
 use scryer_transcode_link::read_cause::{ReadCauseKind, UploadFaultKind, UploadStage};
 
@@ -275,6 +278,36 @@ impl Keeping {
             .unwrap();
     }
 
+    /// End the job's lease and wait until its file work is over.
+    async fn end(&self, worker: &str, start: &OpticalReadStart) {
+        self.jobs.end(worker, &start.job_id);
+        self.rest(start).await;
+    }
+
+    /// Have the disk name every chunk the read has.
+    async fn rest(&self, start: &OpticalReadStart) {
+        let held = self.held(start);
+        let store = self.jobs.store.clone();
+        bounded(tokio::task::spawn_blocking(move || {
+            store.rest_blocking(&held)
+        }))
+        .await
+        .unwrap()
+        .unwrap();
+    }
+
+    fn held(&self, start: &OpticalReadStart) -> HeldRead {
+        let import = &start.keep.as_ref().unwrap().import_id;
+        HeldRead::of(&self.scratch(), import, read_id(start)).unwrap()
+    }
+
+    /// What the last ended read said was unreadable, and why it ended.
+    fn ended(&self) -> (Vec<OpticalUnreadableFile>, Option<&'static str>) {
+        let report = self.sink.read_reports.lock().unwrap().last().cloned();
+        let end = self.sink.reads.lock().unwrap().last().cloned();
+        (report.unwrap().unreadable, end.unwrap().2)
+    }
+
     fn recorded(&self) -> Vec<TranscodePiece> {
         self.sink.pieces.lock().unwrap().clone()
     }
@@ -448,7 +481,7 @@ async fn a_writer_stalled_past_its_lease_cannot_change_an_accepted_file() {
     assert_eq!(refused.unwrap_err().kind(), ErrorKind::LeaseUnknown);
     bounded(core.deliver(&worker(1), &second, &files)).await;
 
-    let late = bounded(core.jobs.store.lock(&held, 0, size)).await;
+    let mut late = bounded(core.jobs.store.lock(&held, 0, size)).await;
     let refused = tokio::task::spawn_blocking(move || {
         late.store(&admitted, 1, chunk_hash(size, 1, b"x").unwrap(), b"x")
     })
@@ -475,6 +508,7 @@ async fn a_read_goes_on_from_the_disk_after_scryer_restarts() {
             .await
             .unwrap();
     }
+    core.rest(&start).await;
     core.restart();
     let (_, mut pushes) = core.connect(0, true);
     core.start(&worker(0), &start).await;
@@ -524,8 +558,10 @@ async fn a_read_whose_files_are_all_held_reaches_no_worker() {
         .await
         .unwrap();
     }
-    core.jobs.end(&worker(0), "read-e");
+    bounded(core.end_pass(&worker(0), &first, report(PassEnd::PassDone))).await;
+    core.end(&worker(0), &first).await;
     core.sink.pieces.lock().unwrap().clear();
+    core.sink.reads.lock().unwrap().clear();
 
     let second = OpticalReadStart {
         run: 2,
@@ -800,5 +836,414 @@ async fn a_report_of_kept_files_is_read_with_its_causes() {
             chunks_sent: 7,
             chunks_held: 90,
         }]
+    );
+}
+
+fn next_run(start: &OpticalReadStart) -> OpticalReadStart {
+    OpticalReadStart {
+        run: start.run + 1,
+        ..start.clone()
+    }
+}
+
+/// The report of a pass that could not read file `index` whole.
+fn damaged(end: PassEnd, index: u32, bytes: Option<u64>) -> PassReport {
+    PassReport {
+        reader: Some(scryer_transcode_command::ReaderKind::MakeMkv),
+        unreadable: vec![Unreadable { index, bytes }],
+        hashes_unverified: true,
+        ..report(end)
+    }
+}
+
+#[tokio::test]
+async fn the_damage_of_a_kept_file_is_in_every_later_report() {
+    let mut core = Keeping::new("resume-damage");
+    let (_, mut pushes) = core.connect(0, true);
+    let files = stream_files(20, &[40, 50]);
+    let first = kept_by(IMPORT, read_start("read-s", 1, &files));
+    core.start(&worker(0), &first).await;
+    take_resumed(&mut pushes, &first);
+    bounded(core.deliver(&worker(0), &first, &files)).await;
+    // Its run ends without a report.
+    core.end(&worker(0), &first).await;
+
+    // Everything is held, and no one said how well it was read: the worker
+    // is asked.
+    core.restart();
+    let (_, mut pushes) = core.connect(0, true);
+    let second = next_run(&first);
+    core.start(&worker(0), &second).await;
+    take_resumed(&mut pushes, &second);
+    assert_eq!(core.recorded().len(), 2);
+    let said = damaged(PassEnd::PassDiscUnreadable, 1, Some(2048));
+    bounded(core.end_pass(&worker(0), &second, said)).await;
+    let told = core.ended();
+    assert_eq!(told.0.len(), 1);
+    assert!(told.1.is_some());
+    let spoken = core.sink.read_reports.lock().unwrap()[0].clone();
+    core.end(&worker(0), &second).await;
+
+    // From then on no worker is needed, and the same is said, also after a
+    // restart.
+    core.restart();
+    let (_, mut pushes) = core.connect(0, true);
+    let third = next_run(&second);
+    core.start(&worker(0), &third).await;
+    assert!(pushes.try_recv().is_err());
+    assert_eq!(core.ended(), told);
+    let again = core.sink.read_reports.lock().unwrap()[0].clone();
+    assert_eq!(again.reader, spoken.reader);
+    assert_eq!(again.hashes_unverified, spoken.hashes_unverified);
+    assert!(again.hashes_unverified);
+}
+
+#[tokio::test]
+async fn a_run_that_sent_only_some_files_reports_the_damage_of_the_others() {
+    let mut core = Keeping::new("resume-damage-part");
+    let (_, _pushes) = core.connect(0, true);
+    let files = stream_files(21, &[40, 50]);
+    let first = kept_by(IMPORT, read_start("read-t", 1, &files));
+    core.start(&worker(0), &first).await;
+    bounded(async {
+        core.deliver(&worker(0), &first, &files[..1]).await;
+        let said = damaged(PassEnd::PassUploadFailed, 0, None);
+        core.end_pass(&worker(0), &first, said).await;
+    })
+    .await;
+    let (unreadable, _) = core.ended();
+    core.end(&worker(0), &first).await;
+
+    let second = next_run(&first);
+    core.start(&worker(0), &second).await;
+    assert_eq!(
+        bounded(core.deliver(&worker(0), &second, &files)).await,
+        [(1, 0)]
+    );
+    bounded(core.end_pass(&worker(0), &second, report(PassEnd::PassDone))).await;
+    let told = core.ended();
+    assert_eq!(told.0, unreadable);
+    assert_eq!(told.1, Some(PassReason::DiscUnreadable.code()));
+}
+
+/// Let a worker's kept job go on, as an opening control stream does.
+async fn go_on(core: &Keeping, worker: &str, start: &OpticalReadStart) {
+    core.jobs.grant_drive(worker, start);
+    bounded(core.jobs.recall_form(worker, start)).await;
+    core.jobs.act(
+        worker,
+        TranscodeRunAnswer::Continue {
+            job_id: start.job_id.clone(),
+            run: start.run,
+        },
+    );
+}
+
+#[tokio::test]
+async fn two_reads_of_a_disc_keep_their_forms_over_a_restart() {
+    let mut core = Keeping::new("resume-forms");
+    let (_, _chunks) = core.connect(0, true);
+    let (_, _blocks) = core.connect(1, true);
+    let files = stream_files(22, &[MIB4 + 3]);
+    let chunked = kept_by(IMPORT, read_start("read-u", 1, &files));
+    let blocked = kept_by(OTHER, read_start("read-v", 1, &files));
+    core.start(&worker(0), &chunked).await;
+    core.start(&worker(1), &blocked).await;
+    assert!(core.chunk_lease(&worker(1), &blocked, 0).is_err());
+    bounded(core.send_chunk(&worker(0), &chunked, 0, &files[0], 1))
+        .await
+        .unwrap();
+    core.rest(&chunked).await;
+
+    core.restart();
+    let (_, _chunks) = core.connect(0, true);
+    let (_, _blocks) = core.connect(1, true);
+    // The one that sent blocks comes back first.
+    go_on(&core, &worker(1), &blocked).await;
+    go_on(&core, &worker(0), &chunked).await;
+    assert!(core.chunk_lease(&worker(1), &blocked, 0).is_err());
+    assert!(matches!(
+        core.jobs.leases().authorize(
+            &worker(1),
+            Route::UploadFinish {
+                job: "read-v".into(),
+                target: Target::Disc { run: 1, index: 0 },
+            },
+        ),
+        Ok(Authorized::UploadFinish { .. })
+    ));
+    assert_eq!(
+        bounded(core.deliver(&worker(0), &chunked, &files)).await,
+        [(0, 0)]
+    );
+}
+
+#[tokio::test]
+async fn a_run_whose_form_cannot_be_told_is_dropped_and_given_anew() {
+    let mut core = Keeping::new("resume-no-form");
+    let (_, mut pushes) = core.connect(0, true);
+    let files = stream_files(23, &[50]);
+    let start = kept_by(IMPORT, read_start("read-w", 1, &files));
+    core.start(&worker(0), &start).await;
+    take_resumed(&mut pushes, &start);
+    core.restart();
+    let (_, mut pushes) = core.connect(0, true);
+    // What was noted cannot be read.
+    let noted = core
+        .accepted(IMPORT, &start, 0)
+        .parent()
+        .unwrap()
+        .join("run");
+    std::fs::remove_file(&noted).unwrap();
+    std::fs::create_dir(&noted).unwrap();
+    go_on(&core, &worker(0), &start).await;
+    assert!(matches!(
+        pushes.try_recv(),
+        Ok(Push::Cancel { job }) if job == "read-w"
+    ));
+    assert_eq!(core.jobs.leased_jobs(&worker(0)), [""; 0]);
+    // The worker's next status settles it, and without a lease again.
+    let later = Some(HashMap::from([("read-w".to_string(), 1)]));
+    assert_eq!(core.jobs.take_settle(&worker(0)), later);
+    core.jobs.act(
+        &worker(0),
+        TranscodeRunAnswer::Continue {
+            job_id: "read-w".into(),
+            run: 1,
+        },
+    );
+    assert_eq!(core.jobs.take_settle(&worker(0)), later);
+}
+
+#[tokio::test]
+async fn an_accepted_file_sent_with_other_bytes_is_withdrawn() {
+    let mut core = Keeping::new("resume-divergent");
+    let (_, _pushes) = core.connect(0, true);
+    let files = stream_files(24, &[MIB4 + 5, 30]);
+    let first = kept_by(IMPORT, read_start("read-x", 1, &files));
+    core.start(&worker(0), &first).await;
+    bounded(core.deliver(&worker(0), &first, &files)).await;
+    core.end(&worker(0), &first).await;
+    let second = next_run(&first);
+    core.start(&worker(0), &second).await;
+    // The same bytes change nothing.
+    bounded(core.send_chunk(&worker(0), &second, 0, &files[0], 1))
+        .await
+        .unwrap();
+    assert!(core.sink.withdrawn.lock().unwrap().is_empty());
+    let mut other = files.clone();
+    other[0][MIB4] ^= 1;
+    bounded(core.send_chunk(&worker(0), &second, 0, &other[0], 1))
+        .await
+        .unwrap();
+    assert_eq!(
+        *core.sink.withdrawn.lock().unwrap(),
+        [("read-x".to_string(), 2, 0)]
+    );
+    assert!(!core.accepted(IMPORT, &second, 0).exists());
+    // The read does not end well without it.
+    bounded(core.end_pass(&worker(0), &second, report(PassEnd::PassDone))).await;
+    assert_eq!(core.ended().1, Some(PassReason::ReadIncomplete.code()));
+    core.end(&worker(0), &second).await;
+
+    let third = next_run(&second);
+    core.start(&worker(0), &third).await;
+    assert!(
+        bounded(core.deliver(&worker(0), &third, &other))
+            .await
+            .is_empty()
+    );
+    bounded(core.end_pass(&worker(0), &third, report(PassEnd::PassDone))).await;
+    assert_eq!(core.ended().1, None);
+    assert_eq!(
+        std::fs::read(core.accepted(IMPORT, &third, 0)).unwrap(),
+        other[0]
+    );
+}
+
+#[tokio::test]
+async fn a_run_taken_over_while_a_chunk_is_written_finds_that_chunk() {
+    let mut core = Keeping::new("resume-takeover");
+    let (_, _first) = core.connect(0, true);
+    let (_, _second) = core.connect(1, true);
+    let files = stream_files(25, &[MIB4 + 7]);
+    let first = kept_by(IMPORT, read_start("read-y", 1, &files));
+    core.start(&worker(0), &first).await;
+    // The writer stops once its bytes are on the disk and not yet noted.
+    let (reached, at_step) = std::sync::mpsc::channel();
+    let (go, gate) = std::sync::mpsc::channel::<()>();
+    let gate = Mutex::new(gate);
+    let stop: Arc<OnStep> = Arc::new(move |step| {
+        if step == Step::Written && reached.send(()).is_ok() {
+            // Let go by a message, or by its sender's end.
+            let _ = gate.lock().unwrap().recv();
+        }
+        Ok(())
+    });
+    *core.jobs.store.on_step.lock().unwrap() = Some(stop);
+    let old_worker = worker(0);
+    let second = next_run(&first);
+    let takeover = async {
+        bounded(tokio::task::spawn_blocking(move || at_step.recv()))
+            .await
+            .unwrap()
+            .unwrap();
+        core.jobs.end(&worker(0), "read-y");
+        assert!(core.jobs.start_optical_read(&worker(1), &second));
+        *core.jobs.store.on_step.lock().unwrap() = None;
+        drop(go);
+        core.given().await;
+    };
+    let (written, ()) = bounded(async {
+        tokio::join!(
+            core.send_chunk(&old_worker, &first, 0, &files[0], 0),
+            takeover
+        )
+    })
+    .await;
+    written.unwrap();
+    assert_eq!(
+        bounded(core.deliver(&worker(1), &second, &files)).await,
+        [(0, 1)]
+    );
+    assert_eq!(
+        std::fs::read(core.accepted(IMPORT, &second, 0)).unwrap(),
+        files[0]
+    );
+}
+
+#[tokio::test]
+async fn a_finish_by_a_map_of_another_size_is_incomplete_and_deletes_nothing() {
+    let mut core = Keeping::new("resume-old-size");
+    let (_, _pushes) = core.connect(0, true);
+    let files = stream_files(26, &[60]);
+    let start = kept_by(IMPORT, read_start("read-z", 1, &files));
+    core.start(&worker(0), &start).await;
+    let accepted = core.accepted(IMPORT, &start, 0);
+    let (data, map) = (
+        accepted.with_extension("part"),
+        accepted.with_extension("map"),
+    );
+    std::fs::write(&data, &files[0]).unwrap();
+    std::fs::write(&map, map_of(&files[0][..59]).encode()).unwrap();
+    let refused = bounded(core.finish(&worker(0), &start, 0, &files[0]))
+        .await
+        .unwrap_err();
+    assert_eq!(refused.kind(), ErrorKind::UploadIncomplete);
+    assert!(core.recorded().is_empty());
+    assert_eq!(std::fs::read(&data).unwrap(), files[0]);
+    assert_eq!(
+        bounded(core.deliver(&worker(0), &start, &files)).await,
+        [(0, 0)]
+    );
+    assert_eq!(std::fs::read(&accepted).unwrap(), files[0]);
+}
+
+#[tokio::test]
+async fn a_read_in_use_is_not_offered_whatever_the_list_says() {
+    let mut core = Keeping::new("resume-stale-list");
+    let (_, mut pushes) = core.connect(0, true);
+    let files = stream_files(27, &[50]);
+    let over = kept_by(IMPORT, read_start("read-aa", 1, &files));
+    core.start(&worker(0), &over).await;
+    take_resumed(&mut pushes, &over);
+    bounded(core.jobs.release_import(IMPORT)).await;
+    assert_eq!(released(&mut pushes), [read_id(&over)]);
+    remove_import_folder_blocking(&core.scratch(), IMPORT).unwrap();
+    let list = core.scratch().join("optical").join("released-reads");
+    let stale = std::fs::read(&list).unwrap();
+    let again = kept_by(OTHER, read_start("read-ab", 1, &files));
+    core.start(&worker(0), &again).await;
+
+    // Taking it off the list was never written; the import still has it.
+    std::fs::write(&list, &stale).unwrap();
+    core.restart();
+    let (id, mut pushes) = core.connect(0, true);
+    bounded(core.jobs.offer_released(id)).await;
+    assert_eq!(released(&mut pushes), []);
+
+    // A list that is lost or is none names nothing, and the lease goes on.
+    for broken in [Some(&b"no list"[..]), None] {
+        core.restart();
+        match broken {
+            Some(bytes) => std::fs::write(&list, bytes).unwrap(),
+            None => std::fs::remove_file(&list).unwrap(),
+        }
+        let (id, mut pushes) = core.connect(0, true);
+        go_on(&core, &worker(0), &again).await;
+        bounded(core.jobs.offer_released(id)).await;
+        assert_eq!(released(&mut pushes), []);
+        assert!(core.chunk_lease(&worker(0), &again, 0).is_ok());
+    }
+    // Its import over, the same read is released as ever.
+    let (_, mut pushes) = core.connect(1, true);
+    bounded(core.jobs.release_import(OTHER)).await;
+    assert_eq!(released(&mut pushes), [read_id(&again)]);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn nothing_is_released_when_the_other_imports_cannot_be_listed() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut core = Keeping::new("resume-unlisted");
+    let (_, mut pushes) = core.connect(0, true);
+    let files = stream_files(28, &[50]);
+    let start = kept_by(IMPORT, read_start("read-ac", 1, &files));
+    core.start(&worker(0), &start).await;
+    take_resumed(&mut pushes, &start);
+    let optical = core.scratch().join("optical");
+    let mode = |mode| {
+        std::fs::set_permissions(&optical, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    // Its folders can be opened by name and not listed.
+    mode(0o300);
+    let listed = std::fs::read_dir(&optical).is_ok();
+    bounded(core.jobs.release_import(IMPORT)).await;
+    mode(0o700);
+    if listed {
+        // An administrator's account lists it all the same.
+        return;
+    }
+    assert_eq!(released(&mut pushes), []);
+    bounded(core.jobs.release_import(IMPORT)).await;
+    assert_eq!(released(&mut pushes), [read_id(&start)]);
+}
+
+#[tokio::test]
+async fn a_finish_of_chunks_does_not_wait_for_files_read_back_whole() {
+    let mut core = Keeping::new("resume-own-permits");
+    let (_, _pushes) = core.connect(0, true);
+    let files = stream_files(29, &[50]);
+    let start = kept_by(IMPORT, read_start("read-ad", 1, &files));
+    core.start(&worker(0), &start).await;
+    let _checks = core
+        .jobs
+        .checks
+        .clone()
+        .acquire_many_owned(CHECK_PERMITS as u32)
+        .await
+        .unwrap();
+    bounded(core.deliver(&worker(0), &start, &files)).await;
+    assert_eq!(core.recorded().len(), 1);
+}
+
+#[tokio::test]
+async fn a_run_whose_giving_panics_is_settled_by_its_next_status() {
+    let mut core = Keeping::new("resume-panic");
+    let (_, _pushes) = core.connect(0, true);
+    let files = stream_files(30, &[50]);
+    let first = kept_by(IMPORT, read_start("read-ae", 1, &files));
+    core.start(&worker(0), &first).await;
+    bounded(core.deliver(&worker(0), &first, &files)).await;
+    core.end(&worker(0), &first).await;
+    core.sink.broken.store(true, Ordering::Relaxed);
+    let second = next_run(&first);
+    assert!(core.jobs.start_optical_read(&worker(0), &second));
+    let mut giving = std::mem::take(&mut *core.jobs.giving.lock().unwrap());
+    let ended = bounded(giving.join_next()).await.unwrap();
+    assert!(ended.unwrap_err().is_panic());
+    assert_eq!(
+        core.jobs.take_settle(&worker(0)),
+        Some(HashMap::from([("read-ae".to_string(), 2)]))
     );
 }

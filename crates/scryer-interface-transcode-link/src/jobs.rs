@@ -79,7 +79,7 @@ use tracing::{debug, warn};
 use crate::chunk_store::ChunkStore;
 use crate::convert;
 use crate::crc::Crc64;
-use crate::refusals::{RefusedBlocks, target_facts};
+use crate::refusals::{Refusals, target_facts};
 use crate::registry::{CONTROL_QUEUE, ConnectionId, Registry};
 use crate::released::ReleasedReads;
 
@@ -87,6 +87,9 @@ use crate::released::ReleasedReads;
 pub const IO_PERMITS: usize = 8;
 /// Most finished uploads read back at once.
 pub const CHECK_PERMITS: usize = 8;
+/// Most finishes of files sent in chunks, and looks at what is held of a
+/// read, at once. They read no file whole, and wait for no one who does.
+pub const FINISH_PERMITS: usize = 4;
 /// The least a job's uploads may hold, whatever its source's size.
 const MIN_OUTPUT_BUDGET: u64 = 1 << 30;
 /// Bytes read at a time when a finished upload is checked.
@@ -111,6 +114,33 @@ pub trait JobSink: Send + Sync {
         job_id: &str,
         piece: TranscodePiece,
     ) -> AppResult<bool>;
+    /// [`Self::record_piece`] for the files of one run that were held before
+    /// it. Returns false when the job no longer wants them.
+    async fn record_pieces(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        pieces: Vec<TranscodePiece>,
+    ) -> AppResult<bool> {
+        for piece in pieces {
+            if !self.record_piece(worker_id, job_id, piece).await? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+    /// The file recorded as segment `segment` of run `run` is being sent
+    /// again with other bytes: it is no piece until it is recorded again.
+    async fn withdraw_piece(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        run: u32,
+        segment: u32,
+    ) -> AppResult<()> {
+        let _ = (worker_id, job_id, run, segment);
+        Ok(())
+    }
     async fn pass_ended(
         &self,
         worker_id: &str,
@@ -178,6 +208,27 @@ impl JobSink for AppUseCase {
         piece: TranscodePiece,
     ) -> AppResult<bool> {
         self.record_transcode_piece(worker_id, job_id, piece).await
+    }
+
+    async fn record_pieces(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        pieces: Vec<TranscodePiece>,
+    ) -> AppResult<bool> {
+        self.record_transcode_pieces(worker_id, job_id, pieces)
+            .await
+    }
+
+    async fn withdraw_piece(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        run: u32,
+        segment: u32,
+    ) -> AppResult<()> {
+        self.withdraw_transcode_piece(worker_id, job_id, run, segment)
+            .await
     }
 
     async fn pass_ended(
@@ -291,16 +342,27 @@ struct Part {
     file: Arc<File>,
 }
 
-/// The life of a job's lease as its file work sees it. Files are created
-/// under its lock and only while it stands, and each is noted in the same
-/// step, so an ending lease finds every file made for it and none is made
-/// after.
+/// The files the leases of one job made, by the lease each is of. A job
+/// leased again may use the same names, also for the same run, while the
+/// files of its earlier lease are still being deleted.
 #[derive(Default)]
+struct JobFiles {
+    /// Upload files created and not yet renamed into a piece.
+    parts: HashMap<PathBuf, u64>,
+    /// The pieces they became.
+    pieces: HashMap<PathBuf, u64>,
+}
+
+/// The life of a job's lease as its file work sees it. Files are created
+/// under the job's lock and only while the lease stands, and each is noted
+/// in the same step, so an ending lease finds every file made for it and
+/// none is made after. A file is only ever deleted under that lock, by the
+/// lease it is noted for.
 struct Lease {
     ended: AtomicBool,
-    /// Upload files this job created and has not yet renamed into a piece.
-    /// Only these are ever deleted.
-    created: Mutex<HashSet<PathBuf>>,
+    /// Tells the job's leases apart.
+    id: u64,
+    files: Arc<Mutex<JobFiles>>,
 }
 
 impl Lease {
@@ -311,25 +373,29 @@ impl Lease {
         Ok(())
     }
 
-    fn created(&self) -> MutexGuard<'_, HashSet<PathBuf>> {
-        self.created
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
+    fn files(&self) -> MutexGuard<'_, JobFiles> {
+        self.files.lock().unwrap_or_else(|error| error.into_inner())
     }
 
     /// Create the job's folder and open the upload file `path` in it. A
     /// `kept` file outlives the lease. Blocking file work.
     fn open_part(&self, folder: &Path, path: &Path, kept: bool) -> Result<File, LinkError> {
-        let mut created = self.created();
+        let mut files = self.files();
         self.still()?;
         let disk = Disk::process();
         disk.create_dir_blocking(folder, Parents::Create)
             .map_err(|error| io_error("create the job's scratch folder", &error.into()))?;
+        if !kept && files.parts.get(path).is_some_and(|owner| *owner != self.id) {
+            // An earlier lease's, about to be deleted for it. Its writers
+            // may still hold it, so it is not written on.
+            disk.remove_blocking(path, Remove::File)
+                .map_err(|error| io_error("replace an upload file", &error.into()))?;
+        }
         let file = disk
             .open_blocking(path, Open::create_or_keep())
             .map_err(|error| io_error("open an upload file", &error.into()))?;
         if !kept {
-            created.insert(path.to_path_buf());
+            files.parts.insert(path.to_path_buf(), self.id);
         }
         Ok(file)
     }
@@ -338,13 +404,72 @@ impl Lease {
     /// this job's own: a piece an earlier finish left under it is replaced,
     /// as a rename does. Blocking file work.
     fn place(&self, part: &Path, piece: &Path) -> Result<(), LinkError> {
-        let mut created = self.created();
+        let mut files = self.files();
         self.still()?;
         Disk::process()
             .move_replacing_blocking(part, piece)
             .map_err(|error| io_error("rename an upload", &error.into()))?;
-        created.remove(part);
+        files.parts.remove(part);
+        files.pieces.insert(piece.to_path_buf(), self.id);
         Ok(())
+    }
+
+    /// Delete the upload files still noted for this lease, which has ended.
+    /// One a later lease of the job took over is that lease's. Blocking file
+    /// work.
+    fn delete_parts(&self, scratch: Option<&Path>) {
+        let mut files = self.files();
+        let own: Vec<PathBuf> = files
+            .parts
+            .extract_if(|_, owner| *owner == self.id)
+            .map(|(path, _)| path)
+            .collect();
+        remove_parts(scratch, own);
+    }
+
+    /// Delete a piece its job does not want, unless a later lease of the job
+    /// has put another in its place. Blocking file work.
+    fn delete_piece(&self, scratch: Option<&Path>, piece: PathBuf) {
+        let mut files = self.files();
+        if files.pieces.get(&piece) == Some(&self.id) {
+            files.pieces.remove(&piece);
+            remove_parts(scratch, [piece]);
+        }
+    }
+}
+
+/// An upload whose file is being renamed. However the work ends, panicking
+/// or never run, a finish sent again finds where the file is.
+struct Placing {
+    inner: Arc<Mutex<Inner>>,
+    job: String,
+    target: Target,
+    lease: Arc<Lease>,
+    part: PathBuf,
+    placed: bool,
+}
+
+impl Placing {
+    fn ended(&mut self, placed: bool) {
+        self.placed = placed;
+    }
+}
+
+impl Drop for Placing {
+    fn drop(&mut self) {
+        let mut inner = self.inner.lock().unwrap_or_else(|error| error.into_inner());
+        if let Some(taken) = inner
+            .jobs
+            .get_mut(&self.job)
+            .filter(|served| Arc::ptr_eq(&served.lease, &self.lease))
+            .and_then(|served| served.taken.get_mut(&self.target))
+        {
+            taken.place = if self.placed {
+                Place::Done
+            } else {
+                Place::Waiting(std::mem::take(&mut self.part))
+            };
+        }
     }
 }
 
@@ -505,6 +630,29 @@ struct Inner {
     /// Runs awaiting reconciliation at each worker’s next status.
     settle: HashMap<String, HashMap<String, u32>>,
     watching_holds: HashSet<String>,
+    /// The files of each job while one of its leases, ended ones that are
+    /// still deleting theirs among them, is in use.
+    files: HashMap<String, Weak<Mutex<JobFiles>>>,
+}
+
+impl Inner {
+    /// A new lease of `job`, given by grant `granted`.
+    fn lease(&mut self, job: &str, granted: u64) -> Arc<Lease> {
+        let files = match self.files.get(job).and_then(Weak::upgrade) {
+            Some(files) => files,
+            None => {
+                self.files.retain(|_, files| files.strong_count() > 0);
+                let files = Arc::default();
+                self.files.insert(job.to_owned(), Arc::downgrade(&files));
+                files
+            }
+        };
+        Arc::new(Lease {
+            ended: AtomicBool::new(false),
+            id: granted,
+            files,
+        })
+    }
 }
 
 /// An upload block refused, with the bytes the target holds in order when
@@ -533,8 +681,9 @@ pub struct LinkJobs {
     scratch: Option<PathBuf>,
     io: Arc<Semaphore>,
     checks: Arc<Semaphore>,
+    finishes: Arc<Semaphore>,
     inner: Arc<Mutex<Inner>>,
-    refused_blocks: RefusedBlocks,
+    refusals: Refusals,
     /// The files of disc reads kept across runs.
     store: Arc<ChunkStore>,
     /// The kept reads whose import is over; `None` without a scratch folder.
@@ -662,31 +811,6 @@ fn file_needs(source: &TranscodeSource) -> HashMap<PathBuf, u64> {
 fn output_budget(size: u64) -> u64 {
     size.saturating_mul(2)
         .clamp(MIN_OUTPUT_BUDGET, MAX_OUTPUT_BYTES)
-}
-
-/// The leases of these jobs end: their file work stops, and the upload files
-/// they were writing are deleted. A lease's files are read off the runtime,
-/// where one being created is waited for.
-fn end_leases(scratch: Option<&Path>, ended: Vec<Served>) {
-    if ended.is_empty() {
-        return;
-    }
-    for served in &ended {
-        served.lease.ended.store(true, Ordering::Release);
-    }
-    let scratch = scratch.map(Path::to_path_buf);
-    off_runtime(move || {
-        for served in ended {
-            let created = std::mem::take(&mut *served.lease.created());
-            remove_parts(scratch.as_deref(), created);
-        }
-    });
-}
-
-/// Delete upload files by their exact paths, off the runtime.
-fn delete_parts(scratch: Option<&Path>, paths: Vec<PathBuf>) {
-    let scratch = scratch.map(Path::to_path_buf);
-    off_runtime(move || remove_parts(scratch.as_deref(), paths));
 }
 
 /// Delete upload files by their exact paths. A path that is not inside the
@@ -922,8 +1046,9 @@ impl LinkJobs {
             scratch,
             io: Arc::new(Semaphore::new(IO_PERMITS)),
             checks: Arc::new(Semaphore::new(CHECK_PERMITS)),
+            finishes: Arc::new(Semaphore::new(FINISH_PERMITS)),
             inner: Arc::default(),
-            refused_blocks: RefusedBlocks::default(),
+            refusals: Refusals::default(),
             store: Arc::default(),
             sink: OnceLock::new(),
             giving: Mutex::new(JoinSet::new()),
@@ -936,13 +1061,43 @@ impl LinkJobs {
         self.inner.lock().unwrap_or_else(|error| error.into_inner())
     }
 
+    /// The leases of these jobs end: their file work stops, the upload files
+    /// they were writing are deleted, and what was received in chunks is
+    /// noted on the disk. A lease's files are read off the runtime, where one
+    /// being created is waited for.
+    fn end_leases(&self, ended: Vec<Served>) {
+        if ended.is_empty() {
+            return;
+        }
+        for served in &ended {
+            served.lease.ended.store(true, Ordering::Release);
+        }
+        let (scratch, store) = (self.scratch.clone(), self.store.clone());
+        off_runtime(move || {
+            for served in ended {
+                served.lease.delete_parts(scratch.as_deref());
+                if let Some(ReadForm::Chunks(held)) = &served.form
+                    && let Err(error) = store.rest_blocking(held)
+                {
+                    debug!(
+                        import_id = %held.import,
+                        reason = error.code(),
+                        detail = error.detail(),
+                        "chunks of a disc read were not noted and are sent again"
+                    );
+                }
+            }
+        });
+    }
+
     pub fn leases(&self) -> &Leases {
         &self.leases
     }
 
-    /// The refused blocks of the jobs' uploads, counted until the job ends.
-    pub fn refused_blocks(&self) -> &RefusedBlocks {
-        &self.refused_blocks
+    /// The refused blocks and finishes of the jobs' uploads, counted until
+    /// the job ends.
+    pub fn refusals(&self) -> &Refusals {
+        &self.refusals
     }
 
     /// Run blocking file work off the runtime, at most [`IO_PERMITS`] at once.
@@ -1045,6 +1200,7 @@ impl LinkJobs {
                 served.granted = granted;
                 None
             } else {
+                let lease = inner.lease(job_id, granted);
                 inner.jobs.insert(
                     job_id.to_string(),
                     Served {
@@ -1060,7 +1216,7 @@ impl LinkJobs {
                         unchecked: HashMap::new(),
                         taken: HashMap::new(),
                         granted,
-                        lease: Arc::default(),
+                        lease,
                     },
                 )
             }
@@ -1069,8 +1225,8 @@ impl LinkJobs {
             if old.worker != worker_id {
                 self.leases.end(&old.worker, job_id);
             }
-            self.refused_blocks.job_ended(&old.worker, job_id);
-            end_leases(self.scratch.as_deref(), vec![old]);
+            self.refusals.job_ended(&old.worker, job_id);
+            self.end_leases(vec![old]);
         }
         Push::Job {
             job: job_id.to_string(),
@@ -1098,8 +1254,8 @@ impl LinkJobs {
                 None
             }
         };
-        self.refused_blocks.job_ended(worker_id, job_id);
-        end_leases(self.scratch.as_deref(), removed.into_iter().collect());
+        self.refusals.job_ended(worker_id, job_id);
+        self.end_leases(removed.into_iter().collect());
     }
 
     /// The worker was revoked or removed: every lease it held ends.
@@ -1116,9 +1272,9 @@ impl LinkJobs {
                 .collect()
         };
         for job_id in ended.keys() {
-            self.refused_blocks.job_ended(worker_id, job_id);
+            self.refusals.job_ended(worker_id, job_id);
         }
-        end_leases(self.scratch.as_deref(), ended.into_values().collect());
+        self.end_leases(ended.into_values().collect());
     }
 
     /// Jobs the worker holds a lease on.
@@ -1369,25 +1525,29 @@ impl LinkJobs {
             let mut inner = self.lock();
             inner.grants += 1;
             let granted = inner.grants;
-            inner
-                .jobs
-                .entry(job_id.to_string())
-                .and_modify(|served| served.granted = granted)
-                .or_insert_with(|| Served {
-                    worker: worker_id.to_string(),
-                    handle: String::new(),
-                    source: None,
-                    drive: Some(start.clone()),
-                    form: None,
-                    starting: false,
-                    files: HashMap::new(),
-                    units: ServedUnits::default(),
-                    parts: HashMap::new(),
-                    unchecked: HashMap::new(),
-                    taken: HashMap::new(),
-                    granted,
-                    lease: Arc::default(),
-                });
+            if let Some(served) = inner.jobs.get_mut(job_id) {
+                served.granted = granted;
+            } else {
+                let lease = inner.lease(job_id, granted);
+                inner.jobs.insert(
+                    job_id.to_string(),
+                    Served {
+                        worker: worker_id.to_string(),
+                        handle: String::new(),
+                        source: None,
+                        drive: Some(start.clone()),
+                        form: None,
+                        starting: false,
+                        files: HashMap::new(),
+                        units: ServedUnits::default(),
+                        parts: HashMap::new(),
+                        unchecked: HashMap::new(),
+                        taken: HashMap::new(),
+                        granted,
+                        lease,
+                    },
+                );
+            }
         }
         Push::Job {
             job: job_id.to_string(),
@@ -1458,13 +1618,17 @@ impl LinkJobs {
                     .filter(|served| served.worker == worker_id)
                     .and_then(|served| served.drive.clone())
                     .filter(|start| start.run == run);
-                match drive {
-                    Some(start) => {
-                        self.allow_drive_read(worker_id, &start);
-                    }
-                    None => {
-                        self.leases.allow_run(worker_id, &job_id, run);
-                    }
+                let allowed = match drive {
+                    Some(start) => self.allow_read_again(worker_id, &start),
+                    None => self.leases.allow_run(worker_id, &job_id, run),
+                };
+                if !allowed {
+                    // Every upload of the run would be refused for good. It
+                    // ends here, and once the worker no longer shows it the
+                    // queue gives the next.
+                    debug!(job_id = %job_id, worker_id, run, "a worker's run cannot go on; another is given");
+                    self.stop(worker_id, &job_id);
+                    self.settle_later(worker_id, [(job_id, run)]);
                 }
             }
             TranscodeRunAnswer::StartRead(start) => {
@@ -1482,21 +1646,23 @@ impl LinkJobs {
             } => {
                 // A run that reads another source than the lease names, as
                 // each play item of a disc job does, is given that source
-                // first.
-                let regrant = self.lock().jobs.get(&job_id).is_some_and(|served| {
+                // first, and so is one whose job has no lease left, as after
+                // a run that could not go on.
+                let granted = self.lock().jobs.get(&job_id).is_some_and(|served| {
                     served.worker == worker_id
-                        && served.handle != source_handle_of(&job_id, &source)
+                        && served.handle == source_handle_of(&job_id, &source)
                 });
-                if regrant {
+                if !granted {
                     let job = self.grant(worker_id, &job_id, &source);
                     if !self.registry.push(worker_id, &job) {
-                        debug!(job_id = %job_id, worker_id, "no control stream took a transcode job's new source");
+                        debug!(job_id = %job_id, worker_id, "no control stream took a transcode job's source");
                         self.settle_later(worker_id, [(job_id, run)]);
                         return;
                     }
                 }
                 if !self.leases.allow_run(worker_id, &job_id, run) {
-                    debug!(job_id = %job_id, worker_id, "no lease for a transcode run; it is given at the next connection");
+                    debug!(job_id = %job_id, worker_id, "no lease for a transcode run; it is given again later");
+                    self.settle_later(worker_id, [(job_id, run)]);
                     return;
                 }
                 let pass = Push::Pass {
@@ -1908,27 +2074,25 @@ impl LinkJobs {
         part: PathBuf,
         piece: PathBuf,
     ) -> Result<(), LinkError> {
-        let (leases, on_lease, from) = (self.leases.clone(), lease.clone(), part.clone());
-        let placed = self
-            .blocking(move || match sealed {
-                Some(sealed) => leases.commit(sealed, || Ok(on_lease.place(&from, &piece))),
-                None => Ok(on_lease.place(&from, &piece)),
-            })
-            .await
-            .flatten();
-        let mut inner = self.lock();
-        if let Some(taken) = inner
-            .jobs
-            .get_mut(upload.job())
-            .filter(|served| Arc::ptr_eq(&served.lease, lease))
-            .and_then(|served| served.taken.get_mut(&upload.target()))
-        {
-            taken.place = match placed {
-                Ok(()) => Place::Done,
-                Err(_) => Place::Waiting(part),
+        let leases = self.leases.clone();
+        let mut placing = Placing {
+            inner: self.inner.clone(),
+            job: upload.job().to_owned(),
+            target: upload.target(),
+            lease: lease.clone(),
+            part,
+            placed: false,
+        };
+        self.blocking(move || {
+            let place = |placing: &Placing| placing.lease.place(&placing.part, &piece);
+            let placed = match sealed {
+                Some(sealed) => leases.commit(sealed, || Ok(place(&placing))).flatten(),
+                None => place(&placing),
             };
-        }
-        placed
+            placing.ended(placed.is_ok());
+            placed
+        })
+        .await
     }
 
     /// A finish sent again after its upload was taken: its piece, once its
@@ -1937,7 +2101,7 @@ impl LinkJobs {
         &self,
         worker_id: &str,
         upload: &UploadLease,
-    ) -> Result<Option<TranscodePiece>, LinkError> {
+    ) -> Result<Option<(TranscodePiece, Arc<Lease>)>, LinkError> {
         let (piece, part, lease) = {
             let mut inner = self.lock();
             let Some(served) = inner
@@ -1953,7 +2117,7 @@ impl LinkJobs {
             match std::mem::replace(&mut taken.place, Place::Moving) {
                 Place::Done => {
                     taken.place = Place::Done;
-                    return Ok(Some(taken.piece.clone()));
+                    return Ok(Some((taken.piece.clone(), served.lease.clone())));
                 }
                 Place::Moving => return Err(busy()),
                 Place::Waiting(part) => (taken.piece.clone(), part, served.lease.clone()),
@@ -1961,7 +2125,7 @@ impl LinkJobs {
         };
         self.place(upload, &lease, None, part, PathBuf::from(&piece.path))
             .await?;
-        Ok(Some(piece))
+        Ok(Some((piece, lease)))
     }
 
     /// `POST /v1/up/.../finish`: check the upload, rename it into a piece and
@@ -1986,7 +2150,9 @@ impl LinkJobs {
                 Ok(sealed) => sealed,
                 Err(error) if error.kind() == ErrorKind::UploadCommitted => {
                     return match self.taken_again(worker_id, upload).await? {
-                        Some(piece) => self.record(sink, worker_id, upload, piece).await,
+                        Some((piece, lease)) => {
+                            self.record(sink, worker_id, upload, piece, lease).await
+                        }
                         None => Err(error),
                     };
                 }
@@ -2039,7 +2205,7 @@ impl LinkJobs {
         drop(part.file);
         self.place(upload, &lease, Some(sealed), part.path, piece_path)
             .await?;
-        let keep_from = self.record(sink, worker_id, upload, piece).await?;
+        let keep_from = self.record(sink, worker_id, upload, piece, lease).await?;
         let facts = target_facts(target);
         debug!(
             worker_id,
@@ -2062,6 +2228,7 @@ impl LinkJobs {
         worker_id: &str,
         upload: &UploadLease,
         piece: TranscodePiece,
+        lease: Arc<Lease>,
     ) -> Result<u64, LinkError> {
         let recorded = match CompareHalf::of_target(upload.target()) {
             None if is_preview_job(upload.job()) => Ok(sink
@@ -2096,7 +2263,10 @@ impl LinkJobs {
                 {
                     served.taken.remove(&upload.target());
                 }
-                delete_parts(self.scratch.as_deref(), vec![PathBuf::from(&piece.path)]);
+                let scratch = self.scratch.clone();
+                off_runtime(move || {
+                    lease.delete_piece(scratch.as_deref(), PathBuf::from(&piece.path));
+                });
                 Err(unknown())
             }
             Err(error) => {
@@ -2120,27 +2290,25 @@ impl LinkJobs {
         if self.navigation_report(worker_id, pass.job(), report.end) {
             return Ok(());
         }
-        let drive_files = self
+        let drive = self
             .lock()
             .jobs
             .get(pass.job())
             .filter(|served| served.worker == worker_id)
-            .and_then(|served| served.drive.as_ref().map(|drive| drive.files.clone()));
-        let answer = if let Some(files) = drive_files {
-            let reason = scryer_application::optical::refusal::PassReason::of(report.end);
-            let read = optical_read_report(&report, &files);
-            let kept = report.kept.map(held_reads::kept_use);
+            .and_then(|served| {
+                let files = served.drive.as_ref()?.files.clone();
+                Some((files, served.form.clone(), served.lease.clone()))
+            });
+        let answer = if let Some((files, form, lease)) = drive {
             held_reads::log_read_causes(worker_id, pass.job(), pass.run(), &report);
-            sink.optical_read_ended(
-                worker_id,
-                pass.job(),
-                pass.run(),
-                pass_end(report),
-                reason,
-                read,
-                kept,
-            )
-            .await
+            let report = match form {
+                Some(ReadForm::Chunks(held)) => {
+                    self.settle_report(pass.job(), held, lease, &files, report)
+                        .await?
+                }
+                Some(ReadForm::Blocks) | None => report,
+            };
+            held_reads::read_ended(sink, worker_id, pass.job(), pass.run(), &files, report).await
         } else {
             sink.pass_ended(worker_id, pass.job(), pass.run(), pass_end(report))
                 .await

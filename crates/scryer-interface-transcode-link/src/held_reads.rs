@@ -10,8 +10,14 @@
 //! reading the same disc meanwhile is received in blocks.
 //!
 //! A run is given by a task of its own, as what the read already holds is
-//! looked up first: each accepted file is recorded on the job, and a run
-//! with nothing left to send ends well without reaching a worker.
+//! looked up first: the accepted files are recorded on the job, and a run
+//! with nothing left to send ends without reaching a worker, by what was
+//! said of its files when they were read ([`crate::read_record`]). If
+//! nothing was said of one of them, the worker is given the run to say it.
+//!
+//! The form of a run in chunks is noted in the read's folder before the run
+//! is given, so a restarted Scryer goes on with it. A run whose form cannot
+//! be told is ended and another given: its uploads would all be refused.
 //!
 //! A chunk's request takes the file's lock, then a file-work permit; a
 //! finish has a permit of its own kind before it waits for the lock, so
@@ -20,11 +26,15 @@
 
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use bytes::Bytes;
 use chrono::Utc;
-use scryer_application::transcoding::jobs::{OpticalReadKept, OpticalReadStart, TranscodePiece};
+use scryer_application::AppResult;
+use scryer_application::optical::refusal::PassReason;
+use scryer_application::transcoding::jobs::{
+    OpticalReadFile, OpticalReadKept, OpticalReadStart, TranscodePiece, TranscodeRunAnswer,
+};
 use scryer_transcode_link::accept::{ChunkLease, UploadLease};
 use scryer_transcode_link::checkin::Optical;
 use scryer_transcode_link::chunks::{
@@ -35,9 +45,12 @@ use scryer_transcode_link::read_cause::ReadCause;
 use scryer_transcode_link::{ErrorKind, LinkError};
 use tracing::{debug, info, warn};
 
-use super::{JobSink, Lease, LinkJobs, busy, listed_index, unknown};
+use super::{
+    Inner, JobSink, Lease, LinkJobs, busy, listed_index, optical_read_report, pass_end, unknown,
+};
 use crate::chunk_store::{self, HeldRead};
 use crate::convert;
+use crate::read_record;
 use crate::registry::ConnectionId;
 
 /// How the files of a disc read's run are received.
@@ -53,8 +66,9 @@ pub(super) enum ReadForm {
 enum Given {
     /// The worker's control stream took it.
     Pushed,
-    /// Every file is held: there is nothing to give.
-    Whole,
+    /// Every file is held, and this is what was said of them: there is
+    /// nothing to give.
+    Whole(Box<PassReport>),
     /// It is given again when the worker's next status is settled.
     Later,
     /// The run's lease ended, or its job no longer wants it.
@@ -112,23 +126,63 @@ pub(super) fn log_read_causes(worker_id: &str, job_id: &str, run: u32, report: &
     }
 }
 
-/// The report of a run whose files were all held, which no worker ran.
-fn done_report() -> scryer_application::transcoding::jobs::TranscodePassEnd {
-    use scryer_application::transcoding::jobs::{TranscodePassEnd, TranscodePassOutcome};
-    TranscodePassEnd {
-        outcome: TranscodePassOutcome::Done,
-        code: PassEnd::PassDone.code().to_string(),
-        facts: Vec::new(),
-        guard: None,
-        guard_filter: None,
-        guard_stream: None,
-        attachments: None,
-        carried: None,
-        exit_code: None,
-        fields_found: None,
-        ran: None,
-        detail: String::new(),
-        source: None,
+/// Tell the use cases how a disc read's run ended.
+pub(super) async fn read_ended(
+    sink: &dyn JobSink,
+    worker_id: &str,
+    job_id: &str,
+    run: u32,
+    files: &[OpticalReadFile],
+    report: PassReport,
+) -> AppResult<TranscodeRunAnswer> {
+    let reason = PassReason::of(report.end);
+    let read = optical_read_report(&report, files);
+    let kept = report.kept.map(kept_use);
+    sink.optical_read_ended(worker_id, job_id, run, pass_end(report), reason, read, kept)
+        .await
+}
+
+/// A run being given by a task. However the task ends, panicking among
+/// them, its status may settle it again.
+struct Giving {
+    jobs: Arc<LinkJobs>,
+    worker: String,
+    job: String,
+    run: u32,
+    lease: Arc<Lease>,
+    /// Whether the run is still marked as being given.
+    marked: bool,
+    /// Whether the run is to be given again.
+    later: bool,
+}
+
+impl Giving {
+    /// The run is no longer being given. Returns whether its lease stands.
+    fn over(&mut self) -> bool {
+        self.marked = false;
+        let mut inner = self.jobs.lock();
+        let served = inner
+            .jobs
+            .get_mut(&self.job)
+            .filter(|served| Arc::ptr_eq(&served.lease, &self.lease));
+        let stands = served.is_some();
+        if let Some(served) = served {
+            served.starting = false;
+        }
+        stands
+    }
+}
+
+impl Drop for Giving {
+    fn drop(&mut self) {
+        if self.marked && !self.over() {
+            return;
+        }
+        if self.later {
+            debug!(job_id = %self.job, worker_id = %self.worker, "a disc read's run is given again later");
+            self.jobs
+                .settle_later(&self.worker, [(self.job.clone(), self.run)]);
+        }
     }
 }
 
@@ -139,25 +193,82 @@ impl LinkJobs {
         let _ = self.sink.set(sink);
     }
 
-    fn new_form(
-        &self,
-        start: &OpticalReadStart,
-        spec: &scryer_transcode_command::PassSpec,
-        optical: &Optical,
-    ) -> Option<HeldRead> {
+    fn new_form(&self, start: &OpticalReadStart, optical: &Optical) -> Option<HeldRead> {
         if !optical.resume_reads
             || self.sink.get().is_none()
             || tokio::runtime::Handle::try_current().is_err()
         {
             return None;
         }
-        // `None` as well for a read whose files cannot go in chunks.
-        let read = ReadId::of(&start.fingerprint, spec)?;
+        self.kept_read(start)
+    }
+
+    /// The read `start` is a run of, as its import keeps it; `None` when it
+    /// is not kept, or its files cannot go in chunks.
+    fn kept_read(&self, start: &OpticalReadStart) -> Option<HeldRead> {
+        let read = ReadId::of(&start.fingerprint, &convert::disc_read_spec(start))?;
         HeldRead::of(
             self.scratch.as_deref()?,
             &start.keep.as_ref()?.import_id,
             read,
         )
+    }
+
+    /// Decide how the files of a run that a worker already has are received,
+    /// from what was noted when the run was given. What cannot be read, or a
+    /// read another job has taken meanwhile, leaves it undecided.
+    pub async fn recall_form(&self, worker_id: &str, start: &OpticalReadStart) {
+        let job = start.job_id.as_str();
+        let undecided = self
+            .lock()
+            .jobs
+            .get(job)
+            .is_some_and(|served| served.worker == worker_id && served.form.is_none());
+        if !undecided {
+            return;
+        }
+        let form = match self.kept_read(start) {
+            None => ReadForm::Blocks,
+            Some(held) => {
+                let (at, id, run) = (held.clone(), start.job_id.clone(), start.run);
+                match self.blocking(move || at.has_run_blocking(&id, run)).await {
+                    Ok(true) => ReadForm::Chunks(held),
+                    Ok(false) => ReadForm::Blocks,
+                    Err(error) => {
+                        warn!(
+                            job_id = job,
+                            worker_id,
+                            reason = error.code(),
+                            detail = error.detail(),
+                            "could not read how a disc read's run sends its files"
+                        );
+                        return;
+                    }
+                }
+            }
+        };
+        let mut inner = self.lock();
+        let taken = matches!(&form, ReadForm::Chunks(held) if inner.jobs.iter().any(|(other, served)| {
+            other != job && matches!(&served.form, Some(ReadForm::Chunks(own)) if own.read == held.read)
+        }));
+        if let Some(served) = inner
+            .jobs
+            .get_mut(job)
+            .filter(|served| served.worker == worker_id && !taken)
+        {
+            served.form.get_or_insert(form);
+        }
+    }
+
+    /// Allow a run its worker already has to go on. False when it cannot, or
+    /// when the form its files are sent in is not known.
+    pub(super) fn allow_read_again(&self, worker_id: &str, start: &OpticalReadStart) -> bool {
+        let decided = self
+            .lock()
+            .jobs
+            .get(&start.job_id)
+            .is_some_and(|served| served.worker == worker_id && served.form.is_some());
+        decided && self.allow_drive_read(worker_id, start).is_some()
     }
 
     /// Allow the disc read's run on its lease, from the optical section of
@@ -186,7 +297,7 @@ impl LinkJobs {
         let form = match decided {
             Some(form) => form,
             None => {
-                let held = self.new_form(start, &spec, &optical);
+                let held = self.new_form(start, &optical);
                 let mut inner = self.lock();
                 let beside: Vec<(String, String, bool)> = inner
                     .jobs
@@ -272,61 +383,57 @@ impl LinkJobs {
         job: Push,
         lease: Arc<Lease>,
     ) {
+        let mut giving = Giving {
+            jobs: self.clone(),
+            worker: worker_id.clone(),
+            job: start.job_id.clone(),
+            run: start.run,
+            lease: lease.clone(),
+            marked: true,
+            later: true,
+        };
         let Some(sink) = self.sink.get() else {
             return;
         };
         let given = self
             .give_run(sink.as_ref(), &worker_id, &start, &held, &job, &lease)
             .await;
-        {
-            let mut inner = self.lock();
-            let Some(served) = inner
-                .jobs
-                .get_mut(&start.job_id)
-                .filter(|served| Arc::ptr_eq(&served.lease, &lease))
-            else {
-                return;
-            };
-            served.starting = false;
-            // A status the worker sent before this pass cannot say it runs
-            // it, so it no longer settles this run.
-            if matches!(given, Given::Pushed)
-                && let Some(runs) = inner.settle.get_mut(&worker_id)
-            {
-                runs.remove(&start.job_id);
-            }
+        if !giving.over() {
+            giving.later = false;
+            return;
         }
-        let later = match given {
-            Given::Pushed | Given::Unwanted => false,
-            Given::Later => true,
-            Given::Whole => {
-                info!(job_id = %start.job_id, run = start.run, "every file of a disc read was already held");
-                let ended = sink
-                    .optical_read_ended(
-                        &worker_id,
-                        &start.job_id,
-                        start.run,
-                        done_report(),
-                        None,
-                        Default::default(),
-                        None,
-                    )
-                    .await;
+        match given {
+            Given::Later => {}
+            Given::Unwanted => giving.later = false,
+            Given::Pushed => {
+                giving.later = false;
+                // A status the worker sent before this pass cannot say it
+                // runs it, so it no longer settles this run.
+                if let Some(runs) = self.lock().settle.get_mut(&worker_id) {
+                    runs.remove(&start.job_id);
+                }
+            }
+            Given::Whole(report) => {
+                info!(job_id = %start.job_id, run = start.run, unreadable = report.unreadable.len(), "every file of a disc read was already held");
+                let ended = read_ended(
+                    sink.as_ref(),
+                    &worker_id,
+                    &start.job_id,
+                    start.run,
+                    &start.files,
+                    *report,
+                )
+                .await;
                 match ended {
                     Ok(answer) => {
+                        giving.later = false;
                         self.act(&worker_id, answer);
-                        false
                     }
                     Err(error) => {
                         warn!(job_id = %start.job_id, error = %error, "could not record the end of a disc read");
-                        true
                     }
                 }
             }
-        };
-        if later {
-            debug!(job_id = %start.job_id, worker_id, "a disc read's run is given again later");
-            self.settle_later(&worker_id, [(start.job_id, start.run)]);
         }
     }
 
@@ -339,43 +446,65 @@ impl LinkJobs {
         job: &Push,
         lease: &Arc<Lease>,
     ) -> Given {
-        if let Err(error) = self.open_read(held, lease).await {
+        if let Err(error) = self.open_read(start, held, lease).await {
             // The worker hears the same trouble when it asks what is held,
             // and the pass ends by it.
             warn!(job_id = %start.job_id, reason = error.code(), detail = error.detail(), "could not make a disc read's folder");
         }
-        let mut whole = !start.files.is_empty();
-        for (index, file) in (0u32..).zip(&start.files) {
-            if lease.still().is_err() {
-                return Given::Unwanted;
-            }
-            let locked = self.store.lock(held, index, file.length).await;
-            match self.blocking(move || locked.accepted()).await {
-                Ok(Some(_)) => {
-                    let piece = held_piece(held, start.run, index, file.length);
-                    match self
-                        .record_held(sink, worker_id, &start.job_id, piece)
-                        .await
-                    {
-                        Ok(()) => {}
-                        Err(error) if error.kind() == ErrorKind::LeaseUnknown => {
-                            return Given::Unwanted;
-                        }
-                        Err(_) => return Given::Later,
-                    }
-                }
-                Ok(None) => whole = false,
-                Err(error) => {
-                    whole = false;
-                    warn!(job_id = %start.job_id, file = index, reason = error.code(), detail = error.detail(), "could not read what is held of a disc read");
-                }
-            }
-        }
+        let (store, at, on, sizes) = (
+            self.store.clone(),
+            held.clone(),
+            lease.clone(),
+            sizes_of(&start.files),
+        );
+        let looked = Self::blocking_within(&self.finishes, move || {
+            let (accepted, unread) = store.accepted_blocking(&at, &sizes, || on.still())?;
+            let whole = !sizes.is_empty() && accepted.len() == sizes.len();
+            let report = if whole {
+                at.record_blocking()?.report(&accepted)
+            } else {
+                None
+            };
+            Ok((accepted, unread, report))
+        })
+        .await;
         if lease.still().is_err() {
             return Given::Unwanted;
         }
-        if whole {
-            return Given::Whole;
+        let report = match looked {
+            Ok((accepted, unread, report)) => {
+                if let Some((file, error)) = unread.first() {
+                    warn!(job_id = %start.job_id, files = unread.len(), file, reason = error.code(), detail = error.detail(), "could not read what is held of a disc read");
+                }
+                let pieces: Vec<TranscodePiece> = accepted
+                    .keys()
+                    .filter_map(|&index| {
+                        let file = start.files.get(usize::try_from(index).ok()?)?;
+                        Some(held_piece(held, start.run, index, file.length))
+                    })
+                    .collect();
+                if !pieces.is_empty() {
+                    match sink.record_pieces(worker_id, &start.job_id, pieces).await {
+                        Ok(true) => {}
+                        Ok(false) => return Given::Unwanted,
+                        Err(error) => {
+                            warn!(job_id = %start.job_id, worker_id, error = %error, "could not record the files held of a disc read");
+                            return Given::Later;
+                        }
+                    }
+                }
+                report
+            }
+            Err(error) => {
+                warn!(job_id = %start.job_id, reason = error.code(), detail = error.detail(), "could not read what is held of a disc read");
+                None
+            }
+        };
+        if lease.still().is_err() {
+            return Given::Unwanted;
+        }
+        if let Some(report) = report {
+            return Given::Whole(Box::new(report));
         }
         let left = start
             .keep
@@ -398,15 +527,62 @@ impl LinkJobs {
         }
     }
 
+    /// Add to a run's report what was said before of the files that are held,
+    /// and keep what this run says, before anyone is told. A run that says it
+    /// sent every file and did not is incomplete.
+    pub(super) async fn settle_report(
+        &self,
+        job_id: &str,
+        held: HeldRead,
+        lease: Arc<Lease>,
+        files: &[OpticalReadFile],
+        mut report: PassReport,
+    ) -> Result<PassReport, LinkError> {
+        let (store, sizes, job) = (self.store.clone(), sizes_of(files), job_id.to_owned());
+        Self::blocking_within(&self.finishes, move || {
+            if let Err(error) = store.rest_blocking(&held) {
+                debug!(job_id = %job, reason = error.code(), detail = error.detail(), "chunks of a disc read were not noted and are sent again");
+            }
+            let (accepted, unread) = store.accepted_blocking(&held, &sizes, || lease.still())?;
+            let unread: Vec<u32> = unread.into_iter().map(|(index, _)| index).collect();
+            if read_record::complete(report.end) && accepted.len() + unread.len() < sizes.len() {
+                warn!(job_id = %job, files = sizes.len(), accepted = accepted.len(), "a disc read ended without some of its files");
+                report.end = PassEnd::PassUploadFailed;
+            }
+            let _turn = store.lock_folder_blocking(&held);
+            lease.still()?;
+            // Told without what was said before, the damage of earlier runs
+            // would be lost: the worker sends its report again instead.
+            let mut record = held.record_blocking()?;
+            if record.settle(&mut report, &accepted, &unread)
+                && let Err(error) = held.keep_record_blocking(&record)
+            {
+                // The next run is given to the worker, which says it again.
+                warn!(job_id = %job, reason = error.code(), detail = error.detail(), "could not keep what was said of a disc read's files");
+            }
+            Ok(report)
+        })
+        .await
+    }
+
     /// Make the read's folder, which also says that the import has the
-    /// read, and take the read off the list of released ones.
-    async fn open_read(&self, held: &HeldRead, lease: &Arc<Lease>) -> Result<(), LinkError> {
+    /// read, note the run in it, and take the read off the list of released
+    /// ones.
+    async fn open_read(
+        &self,
+        start: &OpticalReadStart,
+        held: &HeldRead,
+        lease: &Arc<Lease>,
+    ) -> Result<(), LinkError> {
         let turn = self.store.lock_folder(held).await;
         let (at, lease, released) = (held.clone(), lease.clone(), self.released.clone());
+        let (job, run) = (start.job_id.clone(), start.run);
         self.blocking(move || {
             let _turn = turn;
             lease.still()?;
-            let opened = at.open_blocking();
+            let opened = at
+                .open_blocking()
+                .and_then(|()| at.note_run_blocking(&job, run));
             if let Some(released) = released {
                 released.withdraw_blocking(at.read);
             }
@@ -463,8 +639,10 @@ impl LinkJobs {
     ) -> Result<Bytes, LinkError> {
         let (held, index) = self.held_upload(worker_id, file.upload())?;
         let size = file.size();
-        let locked = self.store.lock(&held, index, size).await;
+        let mut locked = self.store.lock(&held, index, size).await;
         self.blocking(move || {
+            // What is answered as held outlives a crash.
+            locked.save()?;
             locked
                 .chunks()?
                 .or_else(|| ChunkMap::new(size))
@@ -488,14 +666,32 @@ impl LinkJobs {
     ) -> Result<(), LinkError> {
         let (held, of) = self.held_upload(worker_id, file.upload())?;
         let admitted = self.leases.admit_chunk(file, index, data.len() as u64)?;
-        let locked = self.store.lock(&held, of, file.size()).await;
-        self.blocking(move || {
-            let stored = locked.store(&admitted, index, hash, &data);
-            drop(locked);
-            drop(admitted);
-            stored.map(drop)
-        })
-        .await
+        let mut locked = self.store.lock(&held, of, file.size()).await;
+        let (stored, reopened) = self
+            .blocking(move || {
+                let stored = locked.store(&admitted, index, hash, &data);
+                let reopened = locked.reopened();
+                drop(locked);
+                drop(admitted);
+                Ok((stored, reopened))
+            })
+            .await?;
+        if reopened && let Some(sink) = self.sink.get() {
+            // The read cannot end well with it in progress, also when this
+            // fails: a run's end looks at the files themselves.
+            let (job_id, run) = (file.upload().job(), file.upload().target().run());
+            info!(
+                job_id,
+                worker_id,
+                run,
+                file = of,
+                "an accepted file of a disc read is sent again with other bytes"
+            );
+            if let Err(error) = sink.withdraw_piece(worker_id, job_id, run, of).await {
+                warn!(job_id, worker_id, run, file = of, error = %error, "could not withdraw a file of a disc read");
+            }
+        }
+        stored.map(drop)
     }
 
     /// The finish of a file sent in chunks: accept it when every chunk is
@@ -516,9 +712,13 @@ impl LinkJobs {
             upload.clone(),
             held.clone(),
         );
-        Self::blocking_within(&self.checks, move || {
-            let accepted =
-                leases.accept_chunks(&on, &finish, || Ok(store.lock_blocking(&at, index, size)));
+        Self::blocking_within(&self.finishes, move || {
+            let accepted = leases.accept_chunks(&on, &finish, || {
+                // Its chunks are looked up on the disk.
+                let mut locked = store.lock_blocking(&at, index, size);
+                locked.save()?;
+                Ok(locked)
+            });
             match accepted {
                 Ok(()) => {}
                 Err(error) if error.kind() == ErrorKind::UploadCommitted => {
@@ -547,19 +747,10 @@ impl LinkJobs {
 
     /// Bytes already held of the read `start` is a run of.
     pub async fn held_bytes(&self, start: &OpticalReadStart) -> u64 {
-        let held = self
-            .scratch
-            .as_deref()
-            .zip(start.keep.as_ref())
-            .zip(ReadId::of(
-                &start.fingerprint,
-                &convert::disc_read_spec(start),
-            ))
-            .and_then(|((scratch, keep), read)| HeldRead::of(scratch, &keep.import_id, read));
-        let Some(held) = held else {
+        let Some(held) = self.kept_read(start) else {
             return 0;
         };
-        let sizes: Vec<u64> = start.files.iter().map(|file| file.length).collect();
+        let sizes = sizes_of(&start.files);
         match self
             .blocking(move || chunk_store::held_bytes_blocking(&held, &sizes))
             .await
@@ -601,7 +792,7 @@ impl LinkJobs {
             .blocking(move || {
                 let mut reads: HashSet<ReadId> = ended.iter().map(|(_, _, read)| *read).collect();
                 reads.extend(chunk_store::reads_of_import_blocking(&scratch, &of)?);
-                let elsewhere = chunk_store::reads_elsewhere_blocking(&scratch, &of, &reads);
+                let elsewhere = chunk_store::reads_elsewhere_blocking(&scratch, Some(&of), &reads)?;
                 reads.retain(|read| !elsewhere.contains(read));
                 Ok(reads)
             })
@@ -625,15 +816,7 @@ impl LinkJobs {
             .blocking(move || {
                 released.release_blocking(
                     || {
-                        let inner = inner.lock().unwrap_or_else(|error| error.into_inner());
-                        let leased: HashSet<ReadId> = inner
-                            .jobs
-                            .values()
-                            .filter_map(|served| match &served.form {
-                                Some(ReadForm::Chunks(held)) => Some(held.read),
-                                Some(ReadForm::Blocks) | None => None,
-                            })
-                            .collect();
+                        let leased = leased_reads(&inner);
                         reads
                             .into_iter()
                             .filter(|read| !leased.contains(read))
@@ -656,30 +839,63 @@ impl LinkJobs {
     }
 
     /// Tell the worker on connection `id`, once, which reads were released
-    /// while it was away.
+    /// while it was away. One that a job is reading, or that an import still
+    /// has a folder for, is not named, whatever the list says: taking it off
+    /// the list may have failed.
     pub async fn offer_released(&self, id: ConnectionId) {
         let Some(released) = self.released.clone() else {
             return;
         };
-        if !self.registry.wants_released(id) {
+        let Some(scratch) = self
+            .scratch
+            .clone()
+            .filter(|_| self.registry.wants_released(id))
+        else {
             return;
-        }
-        let registry = self.registry.clone();
+        };
+        let (inner, registry) = (self.inner.clone(), self.registry.clone());
         let offered = self
             .blocking(move || {
-                released.with_released_blocking(Utc::now().timestamp(), |reads| {
-                    registry.offer_released(id, reads);
+                let mut offered = Ok(());
+                released.with_released_blocking(Utc::now().timestamp(), |mut reads| {
+                    let listed: HashSet<ReadId> = reads.iter().copied().collect();
+                    match chunk_store::reads_elsewhere_blocking(&scratch, None, &listed) {
+                        Ok(mut used) => {
+                            used.extend(leased_reads(&inner));
+                            reads.retain(|read| !used.contains(read));
+                            registry.offer_released(id, reads);
+                        }
+                        Err(error) => offered = Err(error),
+                    }
                 });
-                Ok(())
+                offered
             })
             .await;
         if let Err(error) = offered {
-            debug!(
+            warn!(
                 reason = error.code(),
+                detail = error.detail(),
                 "could not offer the released disc reads"
             );
         }
     }
+}
+
+/// The reads the served jobs receive in chunks.
+fn leased_reads(inner: &Mutex<Inner>) -> HashSet<ReadId> {
+    let inner = inner.lock().unwrap_or_else(|error| error.into_inner());
+    inner
+        .jobs
+        .values()
+        .filter_map(|served| match &served.form {
+            Some(ReadForm::Chunks(held)) => Some(held.read),
+            Some(ReadForm::Blocks) | None => None,
+        })
+        .collect()
+}
+
+fn sizes_of(files: &[OpticalReadFile]) -> Vec<u64> {
+    files.iter().map(|file| file.length).collect()
 }
 
 /// An accepted file as the piece of run `run`. Its chunks were each checked
