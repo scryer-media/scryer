@@ -1375,6 +1375,28 @@ async fn graphql_saved_filters_round_trip_stay_private_and_refuse_with_reasons()
         "{movies_only}"
     );
 
+    // The Files page keeps its own filters and default.
+    let files_page = create_saved_filter(
+        &ctx,
+        &owner,
+        json!({
+            "scope": "FILES",
+            "name": "Alpha picks",
+            "conditions": { "version": 2, "files": { "search": "ember" } },
+            "view": { "sort": { "key": "SIZE", "direction": "DESC" } },
+            "isDefault": true,
+        }),
+    )
+    .await;
+    assert_no_errors(&files_page);
+    let files_only = read_saved_filters(&ctx, &owner, Some("FILES")).await;
+    assert_eq!(
+        files_only,
+        json!([files_page["data"]["createMySavedFilter"]])
+    );
+    assert_eq!(files_only[0]["scope"], json!("FILES"));
+    assert_eq!(files_only[0]["defaultFor"], json!(["FILES"]));
+
     let cleared = set_default("MOVIES", None).await;
     let first = cleared
         .as_array()

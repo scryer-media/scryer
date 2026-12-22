@@ -62,6 +62,7 @@ function openWithKey(scope: SavedFilterScope): string {
     case "WANTED":
     case "CALENDAR":
     case "HISTORY":
+    case "FILES":
       return "savedFilters.openPageWithThis";
     default:
       return "savedFilters.openWithThis";
@@ -80,8 +81,10 @@ const LINK_CLASS =
 /** Saved filters for one catalog, kept on the user's profile. */
 export function CatalogSavedFiltersBar({
   binding,
+  className,
 }: {
   binding: CatalogSavedFiltersBinding;
+  className?: string;
 }) {
   const t = useTranslate();
   const client = useClient();
@@ -186,7 +189,7 @@ export function CatalogSavedFiltersBar({
   return (
     <div
       id={savedFiltersBarId(scope)}
-      className="mb-4"
+      className={cn("mb-4", className)}
       data-testid="catalog-saved-filters"
     >
       <div className="mb-2 flex items-center justify-between gap-2">

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 import { useClient } from "urql";
 
 import {
@@ -16,20 +16,27 @@ import {
   libraryFilesTitleQuery,
   libraryMediaFileFilterOptionsQuery,
   libraryMediaFilesPageQuery,
+  libraryMediaFilesTotalsQuery,
 } from "@/lib/graphql/library-files";
 import { librariesQuery } from "@/lib/graphql/queries";
 import { useAuth } from "@/lib/hooks/use-auth";
+import { useLibraryFilesSavedFilters } from "@/lib/hooks/use-library-files-saved-filters";
+import { setActiveSavedFilterId } from "@/lib/hooks/use-saved-filters";
 import type { LibraryRecord } from "@/lib/types";
 import type {
   LibraryFilesTitle,
   LibraryMediaFile,
   LibraryMediaFileFilterOptions,
   LibraryMediaFilesPage,
+  LibraryMediaFilesTotals,
   LibraryMediaFilesVariables,
 } from "@/lib/types/library-files";
 import {
   changeLibraryFilesState,
+  clearLibraryFilesFilters,
   LIBRARY_FILES_PAGE_SIZE,
+  libraryFilesAddressNamesList,
+  libraryFilesTotalsVariables,
   libraryFilesVariables,
   parseLibraryFilesUrl,
   seasonNumberOfCollection,
@@ -40,6 +47,7 @@ import {
   hasPrivilegedLibraryAccess,
   hasPrivilegedTitleAccess,
 } from "@/lib/utils/permissions";
+import type { LibraryFilesFilterReader } from "@/lib/utils/saved-filter-conditions";
 
 type LibraryFilesContainerProps = {
   view: ViewId;
@@ -55,12 +63,24 @@ const NO_OPTIONS: LibraryMediaFileFilterOptions = {
   releaseGroups: [],
 };
 const NO_SELECTION: ReadonlySet<string> = new Set();
+const NO_LIBRARIES: LibraryRecord[] = [];
 const FRESH = { requestPolicy: "network-only" } as const;
 
+/** Kept with a history entry once what its address opens with is decided. */
+type LibraryFilesHistoryState = { libraryFilesOpened: true };
+const OPENED: LibraryFilesHistoryState = { libraryFilesOpened: true };
+
+function isOpened(historyState: unknown): boolean {
+  return (
+    (historyState as Partial<LibraryFilesHistoryState> | null)
+      ?.libraryFilesOpened === true
+  );
+}
+
 /** One answer, held with the request it is for so a late one never shows. */
-type Answer =
-  | { key: string; page: LibraryMediaFilesPage; error: null }
-  | { key: string; page: null; error: string };
+type Answer<T> =
+  | { key: string; value: T; error: null }
+  | { key: string; value: null; error: string };
 
 export function LibraryFilesContainer(props: LibraryFilesContainerProps) {
   const facet = facetForView(props.view);
@@ -75,19 +95,30 @@ function LibraryFiles({
 }: LibraryFilesContainerProps & { facet: FacetDefinition }) {
   const client = useClient();
   const t = useTranslate();
-  const { user } = useAuth();
+  const { user, loading: userLoading } = useAuth();
   const setGlobalStatus = useGlobalStatus();
   const [searchParams, setSearchParams] = useSearchParams();
   const state = React.useMemo(
     () => parseLibraryFilesUrl(searchParams),
     [searchParams],
   );
+  const opened = isOpened(useLocation().state);
   const changeState = React.useCallback(
-    (next: LibraryFilesUrlState, options?: { replace?: boolean }) =>
+    (
+      next: LibraryFilesUrlState,
+      options?: { replace?: boolean; opened?: boolean },
+    ) => {
+      // The address already shows this list: no new history entry for it.
+      const unchanged =
+        writeLibraryFilesUrl(searchParams, next).toString() ===
+        searchParams.toString();
+      if (unchanged && (opened || !options?.opened)) return;
       setSearchParams((current) => writeLibraryFilesUrl(current, next), {
         replace: options?.replace ?? false,
-      }),
-    [setSearchParams],
+        state: opened || options?.opened ? OPENED : null,
+      });
+    },
+    [opened, searchParams, setSearchParams],
   );
 
   const reportLoadError = React.useCallback(
@@ -99,63 +130,9 @@ function LibraryFiles({
     [setGlobalStatus, t],
   );
 
-  // The request as JSON is what identifies a page: the same filters, sort and
-  // page number are the same request however the address was reached.
-  const requestKey = JSON.stringify(libraryFilesVariables(facet.id, state));
-  const [answer, setAnswer] = React.useState<Answer | null>(null);
-  const requestSequenceRef = React.useRef(0);
-  const loadFiles = React.useCallback(async () => {
-    const sequence = ++requestSequenceRef.current;
-    const { data, error } = await client
-      .query<
-        { libraryMediaFilesPage: LibraryMediaFilesPage },
-        LibraryMediaFilesVariables
-      >(
-        libraryMediaFilesPageQuery,
-        JSON.parse(requestKey) as LibraryMediaFilesVariables,
-        FRESH,
-      )
-      .toPromise();
-    if (requestSequenceRef.current !== sequence) return;
-    setAnswer(
-      data && !error
-        ? { key: requestKey, page: data.libraryMediaFilesPage, error: null }
-        : {
-            key: requestKey,
-            page: null,
-            error: userFacingGraphQlErrorMessage(
-              error,
-              t("status.failedToLoad"),
-              t,
-            ),
-          },
-    );
-  }, [client, requestKey, t]);
-  React.useEffect(() => {
-    void loadFiles();
-  }, [loadFiles]);
-  React.useEffect(
-    () => () => {
-      requestSequenceRef.current += 1;
-    },
-    [],
-  );
-  const current = answer?.key === requestKey ? answer : null;
-  const page = current?.page ?? null;
-
-  // A page past the end, after a delete or from an old link, shows the last.
-  const lastPage = page
-    ? Math.max(0, Math.ceil(page.totalCount / LIBRARY_FILES_PAGE_SIZE) - 1)
-    : null;
-  React.useEffect(() => {
-    if (lastPage !== null && state.page > lastPage) {
-      changeState(changeLibraryFilesState(state, { page: lastPage }), {
-        replace: true,
-      });
-    }
-  }, [changeState, lastPage, state]);
-
-  const [libraries, setLibraries] = React.useState<LibraryRecord[]>([]);
+  const [librariesAnswer, setLibrariesAnswer] = React.useState<{
+    libraries: LibraryRecord[] | null;
+  } | null>(null);
   React.useEffect(() => {
     let cancelled = false;
     void client
@@ -167,42 +144,14 @@ function LibraryFiles({
       .then(({ data, error }) => {
         if (cancelled) return;
         if (error) reportLoadError(error);
-        setLibraries(data?.libraries ?? []);
+        setLibrariesAnswer({ libraries: data?.libraries ?? null });
       });
     return () => {
       cancelled = true;
     };
   }, [client, facet.id, reportLoadError]);
-
-  const optionsKey = JSON.stringify({
-    facet: facet.id,
-    libraryIds: state.libraryIds.length > 0 ? state.libraryIds : null,
-    titleId: state.titleId,
-  });
-  const [options, setOptions] =
-    React.useState<LibraryMediaFileFilterOptions>(NO_OPTIONS);
-  // Counts the finished deletions, which can take a filter's last file away.
-  const [deletions, setDeletions] = React.useState(0);
-  React.useEffect(() => {
-    let cancelled = false;
-    void client
-      .query<{
-        libraryMediaFileFilterOptions: LibraryMediaFileFilterOptions;
-      }>(
-        libraryMediaFileFilterOptionsQuery,
-        JSON.parse(optionsKey) as Record<string, unknown>,
-        FRESH,
-      )
-      .toPromise()
-      .then(({ data, error }) => {
-        if (cancelled) return;
-        if (error) reportLoadError(error);
-        setOptions(data?.libraryMediaFileFilterOptions ?? NO_OPTIONS);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [client, deletions, optionsKey, reportLoadError]);
+  const knownLibraries = librariesAnswer?.libraries ?? null;
+  const libraries = knownLibraries ?? NO_LIBRARIES;
 
   const [title, setTitle] = React.useState<LibraryFilesTitle | null>(null);
   React.useEffect(() => {
@@ -234,17 +183,196 @@ function LibraryFiles({
 
   // The server tells who released a file only to those with privileged access
   // to its library, so the column and filter show where one such library does.
-  const shownLibraryIds =
-    state.titleId !== null
-      ? [shownTitle?.libraryId]
-      : state.libraryIds.length > 0
-        ? state.libraryIds
-        : libraries.length > 0
-          ? libraries.map((library) => library.id)
-          : [undefined];
-  const canViewReleaseGroup = shownLibraryIds.some((libraryId) =>
-    hasPrivilegedTitleAccess(user, libraryId),
+  const shownTitleId = state.titleId;
+  const shownTitleLibraryId = shownTitle?.libraryId;
+  const releaseGroupShownIn = React.useCallback(
+    (chosenLibraryIds: readonly string[]) => {
+      const shownLibraryIds =
+        shownTitleId !== null
+          ? [shownTitleLibraryId]
+          : chosenLibraryIds.length > 0
+            ? chosenLibraryIds
+            : libraries.length > 0
+              ? libraries.map((library) => library.id)
+              : [undefined];
+      return shownLibraryIds.some((libraryId) =>
+        hasPrivilegedTitleAccess(user, libraryId),
+      );
+    },
+    [libraries, shownTitleId, shownTitleLibraryId, user],
   );
+  const canViewReleaseGroup = releaseGroupShownIn(state.libraryIds);
+
+  const filterReader = React.useMemo<LibraryFilesFilterReader>(
+    () => ({
+      libraryIds: knownLibraries?.map((library) => library.id) ?? null,
+      hasEpisodes: facet.hasEpisodes,
+      canViewReleaseGroup: releaseGroupShownIn,
+    }),
+    [facet.hasEpisodes, knownLibraries, releaseGroupShownIn],
+  );
+  const named = React.useMemo(
+    () => libraryFilesAddressNamesList(searchParams),
+    [searchParams],
+  );
+  const savedFilters = useLibraryFilesSavedFilters({
+    state,
+    changeState,
+    named,
+    opened,
+    reader: filterReader,
+    ready: knownLibraries !== null && !userLoading,
+    readyFailed: librariesAnswer !== null && knownLibraries === null,
+  });
+  // Nothing about the list loads until what the page opens with is decided,
+  // so it never loads a list it would discard.
+  const { settled } = savedFilters;
+
+  // The request as JSON is what identifies a page: the same filters, sort and
+  // page number are the same request however the address was reached.
+  const requestKey = JSON.stringify(libraryFilesVariables(facet.id, state));
+  const [answer, setAnswer] = React.useState<Answer<LibraryMediaFile[]> | null>(
+    null,
+  );
+  const requestSequenceRef = React.useRef(0);
+  const loadFiles = React.useCallback(async () => {
+    const sequence = ++requestSequenceRef.current;
+    const { data, error } = await client
+      .query<
+        { libraryMediaFilesPage: Pick<LibraryMediaFilesPage, "items"> },
+        LibraryMediaFilesVariables
+      >(
+        libraryMediaFilesPageQuery,
+        JSON.parse(requestKey) as LibraryMediaFilesVariables,
+        FRESH,
+      )
+      .toPromise();
+    if (requestSequenceRef.current !== sequence) return;
+    setAnswer(
+      data && !error
+        ? {
+            key: requestKey,
+            value: data.libraryMediaFilesPage.items,
+            error: null,
+          }
+        : {
+            key: requestKey,
+            value: null,
+            error: userFacingGraphQlErrorMessage(
+              error,
+              t("status.failedToLoad"),
+              t,
+            ),
+          },
+    );
+  }, [client, requestKey, t]);
+  React.useEffect(() => {
+    if (settled) void loadFiles();
+  }, [loadFiles, settled]);
+  React.useEffect(
+    () => () => {
+      requestSequenceRef.current += 1;
+    },
+    [],
+  );
+  const current = answer?.key === requestKey ? answer : null;
+
+  // Counts the finished deletions, which change a total and can take a
+  // filter's last file away.
+  const [deletions, setDeletions] = React.useState(0);
+  const [retries, setRetries] = React.useState(0);
+
+  // Order and page do not change the totals, so they are read once for a set
+  // of filters and held while the pages under them turn.
+  const totalsKey = JSON.stringify(
+    libraryFilesTotalsVariables(facet.id, state),
+  );
+  const [totalsAnswer, setTotalsAnswer] =
+    React.useState<Answer<LibraryMediaFilesTotals> | null>(null);
+  React.useEffect(() => {
+    if (!settled) return;
+    let cancelled = false;
+    void client
+      .query<
+        { libraryMediaFilesPage: LibraryMediaFilesTotals },
+        LibraryMediaFilesVariables
+      >(
+        libraryMediaFilesTotalsQuery,
+        JSON.parse(totalsKey) as LibraryMediaFilesVariables,
+        FRESH,
+      )
+      .toPromise()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        setTotalsAnswer(
+          data && !error
+            ? { key: totalsKey, value: data.libraryMediaFilesPage, error: null }
+            : {
+                key: totalsKey,
+                value: null,
+                error: userFacingGraphQlErrorMessage(
+                  error,
+                  t("status.failedToLoad"),
+                  t,
+                ),
+              },
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, deletions, retries, settled, t, totalsKey]);
+  const totals = totalsAnswer?.key === totalsKey ? totalsAnswer : null;
+
+  const page = React.useMemo<LibraryMediaFilesPage | null>(
+    () =>
+      current?.value && totals?.value
+        ? { items: current.value, ...totals.value }
+        : null,
+    [current, totals],
+  );
+  const loadError = current?.error ?? totals?.error ?? null;
+
+  // A page past the end, after a delete or from an old link, shows the last.
+  const lastPage = page
+    ? Math.max(0, Math.ceil(page.totalCount / LIBRARY_FILES_PAGE_SIZE) - 1)
+    : null;
+  React.useEffect(() => {
+    if (lastPage !== null && state.page > lastPage) {
+      changeState(changeLibraryFilesState(state, { page: lastPage }), {
+        replace: true,
+      });
+    }
+  }, [changeState, lastPage, state]);
+
+  const optionsKey = JSON.stringify({
+    facet: facet.id,
+    libraryIds: state.libraryIds.length > 0 ? state.libraryIds : null,
+    titleId: state.titleId,
+  });
+  const [options, setOptions] =
+    React.useState<LibraryMediaFileFilterOptions>(NO_OPTIONS);
+  React.useEffect(() => {
+    if (!settled) return;
+    let cancelled = false;
+    void client
+      .query<{
+        libraryMediaFileFilterOptions: LibraryMediaFileFilterOptions;
+      }>(
+        libraryMediaFileFilterOptionsQuery,
+        JSON.parse(optionsKey) as Record<string, unknown>,
+        FRESH,
+      )
+      .toPromise()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) reportLoadError(error);
+        setOptions(data?.libraryMediaFileFilterOptions ?? NO_OPTIONS);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, deletions, optionsKey, reportLoadError, settled]);
 
   // A selection belongs to the page it was made on: any change of filter,
   // sort or page leaves it behind, so a delete never reaches unseen rows.
@@ -285,10 +413,17 @@ function LibraryFiles({
         facet={facet}
         state={state}
         onStateChange={changeState}
+        onClearFilters={() => {
+          setActiveSavedFilterId(savedFilters.scope, null);
+          changeState(clearLibraryFilesFilters(state));
+        }}
+        savedFilters={savedFilters}
         page={page}
-        error={current?.error ?? null}
+        error={loadError}
         onRetry={() => {
           setAnswer(null);
+          setTotalsAnswer(null);
+          setRetries((count) => count + 1);
           void loadFiles();
         }}
         options={options}

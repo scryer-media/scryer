@@ -41,10 +41,14 @@ export type LibraryMediaFile = {
   createdAt: string;
 };
 
-export type LibraryMediaFilesPage = {
-  items: LibraryMediaFile[];
+/** The count and size of every file a set of filters keeps. */
+export type LibraryMediaFilesTotals = {
   totalCount: number;
   totalSizeBytes: number;
+};
+
+export type LibraryMediaFilesPage = LibraryMediaFilesTotals & {
+  items: LibraryMediaFile[];
 };
 
 export type LibraryMediaFilesVariables = {

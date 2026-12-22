@@ -37079,7 +37079,7 @@ type SavedFilterPayload {
 }
 
 """
-A page that filters titles. Saved filters apply on all of them.
+A page whose filters can be saved. Saved filters apply on all of them.
 """
 enum SavedFilterScopeValue {
 	"""
@@ -37110,6 +37110,10 @@ enum SavedFilterScopeValue {
 	The History page.
 	"""
 	HISTORY
+	"""
+	The Files page of every catalog.
+	"""
+	FILES
 }
 
 """

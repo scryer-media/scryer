@@ -2152,6 +2152,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The media file page and the delete of chosen files add seven objects,
     // two inputs and three enums: 1403.
     // What a file delete does to monitoring adds two enums: 1405.
+    // An installed rule pack rule's media types add
+    // TrackedRulePackFacetScopeInput: 1406.
     for name in [
         "LibraryMediaFileConnectionPayload",
         "LibraryMediaFileRowPayload",
@@ -2172,7 +2174,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     assert_eq!(
         public_types.len(),
-        1405,
+        1406,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2390,7 +2392,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // ApplySubtitleCleanupInput: 326->327.
     assert!(public_type_names.contains(&"ApplySubtitleCleanupInput"));
     // The chosen files delete and its preview: 327->329.
-    assert_eq!(kind_count("INPUT_OBJECT"), 329);
+    // TrackedRulePackFacetScopeInput: 329->330.
+    assert!(public_type_names.contains(&"TrackedRulePackFacetScopeInput"));
+    assert_eq!(kind_count("INPUT_OBJECT"), 330);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule

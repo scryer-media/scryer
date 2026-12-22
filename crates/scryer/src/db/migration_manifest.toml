@@ -5053,3 +5053,20 @@ kind = "sql"
 file = "postgres/migrations/0400_rule_set_facet_scope.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 401
+description = "media file page covering"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0401_media_file_page_covering.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0401_media_file_page_covering.sql"
+engine = "postgres"
+scope = "all"
