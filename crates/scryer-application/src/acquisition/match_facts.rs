@@ -278,7 +278,9 @@ pub fn aside_heads(names: &[&str]) -> Vec<String> {
 /// The forms a release writes for `names` that the catalog does not hold:
 ///
 /// - each name with its apostrophes dropped (`Les Brassins`), and with `&`
-///   written `and`;
+///   written as the conjunction of the name's language and as `and`
+///   (`languages` gives each name's language by position; a name past its
+///   end has none);
 /// - a name ending in a non-numeric aside, without the aside, when no other
 ///   title holds the head (`head_owned_elsewhere` answers that by lookup key)
 ///   or the aside names the title's own kind (`(live-action)`, `(drama)` on
@@ -286,6 +288,7 @@ pub fn aside_heads(names: &[&str]) -> Vec<String> {
 pub fn written_forms_for_title(
     facet: &MediaFacet,
     names: &[&str],
+    languages: &[Option<&str>],
     head_owned_elsewhere: impl Fn(&str) -> bool,
 ) -> Vec<String> {
     let mut held: HashSet<String> = names
@@ -294,15 +297,15 @@ pub fn written_forms_for_title(
         .collect();
     let apostrophes = ['\'', '\u{2019}', '\u{2BC}', '`'];
     let mut added = Vec::new();
-    for name in names {
+    for (index, name) in names.iter().enumerate() {
         let mut forms = Vec::new();
         if name.contains(apostrophes) {
             forms.push(name.replace(apostrophes, ""));
         }
-        if name.contains('&') {
-            let and = name.replace('&', " and ");
-            forms.push(and.replace(apostrophes, ""));
-            forms.push(and);
+        let language = languages.get(index).copied().flatten();
+        for written in scryer_domain::title_spelling::ampersand_written_forms(name, language) {
+            forms.push(written.replace(apostrophes, ""));
+            forms.push(written);
         }
         let trimmed = name.trim_end();
         if let Some(open) = trimmed.strip_suffix(')').and_then(|rest| rest.rfind('(')) {
@@ -393,7 +396,17 @@ pub(crate) fn derive_catalog_names(
     for title in titles.iter_mut() {
         let names: Vec<String> = title_names(title).cloned().collect();
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
-        let added = written_forms_for_title(&title.facet, &names, |head| {
+        let title_language = title.metadata_language.clone();
+        let tagged: Vec<String> = title
+            .tagged_aliases
+            .iter()
+            .map(|alias| alias.language.clone())
+            .collect();
+        let languages: Vec<Option<&str>> =
+            std::iter::repeat_n(title_language.as_deref(), 1 + title.aliases.len())
+                .chain(tagged.iter().map(|language| Some(language.as_str())))
+                .collect();
+        let added = written_forms_for_title(&title.facet, &names, &languages, |head| {
             key_owners
                 .get(head)
                 .is_some_and(|owners| owners.iter().any(|owner| owner != &title.id))
