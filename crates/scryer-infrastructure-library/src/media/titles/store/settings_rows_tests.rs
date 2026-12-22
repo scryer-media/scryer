@@ -25,8 +25,22 @@ async fn store_with_title(title: Title) -> (TitleStore, SqlitePool) {
     let datastore = datastore().await;
     let pool = pool(&datastore);
     let store = TitleStore::new(datastore);
-    store.create(title).await.expect("title should be created");
+    store
+        .create(rooted(&pool, title).await)
+        .await
+        .expect("title should be created");
     (store, pool)
+}
+
+/// `title` under its library's own root folder, which every title needs.
+async fn rooted(pool: &SqlitePool, mut title: Title) -> Title {
+    title.root_folder_id =
+        sqlx::query_scalar("SELECT id FROM library_roots WHERE library_id = ? AND is_default = 1")
+            .bind(&title.library_id)
+            .fetch_one(pool)
+            .await
+            .expect("the library has a default root");
+    title
 }
 
 fn title_with_lists() -> Title {
@@ -123,14 +137,17 @@ async fn a_label_change_writes_the_labels_only() {
 /// carries its own, in the page's order.
 #[tokio::test]
 async fn a_catalog_page_carries_each_titles_lists() {
-    let (store, _pool) = store_with_title(title_with_lists()).await;
+    let (store, pool) = store_with_title(title_with_lists()).await;
     let mut bare = fixture_title("title-wren", "Wren Hollow", Some(2021));
     bare.options.search_languages = Some(Vec::new());
-    store.create(bare).await.expect("title should be created");
+    store
+        .create(rooted(&pool, bare).await)
+        .await
+        .expect("title should be created");
     let mut labelled = fixture_title("title-aster", "Aster Mill", Some(2022));
     labelled.tags = vec!["ember".into()];
     store
-        .create(labelled)
+        .create(rooted(&pool, labelled).await)
         .await
         .expect("title should be created");
 
@@ -245,7 +262,13 @@ async fn labels_removed_from_a_series_movie_stay_removed_when_metadata_syncs() {
     let pool = pool(&datastore);
     let titles = TitleStore::new(datastore.clone());
     titles
-        .create(fixture_title("title-heron", "Heron Lane", Some(2020)))
+        .create(
+            rooted(
+                &pool,
+                fixture_title("title-heron", "Heron Lane", Some(2020)),
+            )
+            .await,
+        )
         .await
         .expect("title should be created");
     let shows = ShowStore::new(datastore);
