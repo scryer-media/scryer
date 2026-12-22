@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use scryer_plugin_sdk::host::{PluginProcessExecRequest, PluginProcessExecResponse};
 
+use crate::loader::SavedConfig;
 use crate::types::{
     PluginDescriptor, PluginError, PluginErrorCode, PluginResult, ProviderDescriptor,
 };
@@ -42,12 +43,11 @@ impl ProcessHost {
 
     pub(crate) fn from_descriptor(
         descriptor: &PluginDescriptor,
-        config_json: Option<&str>,
+        config: Option<&SavedConfig>,
     ) -> Self {
         Self {
             state: Arc::new(Mutex::new(ProcessHostState::new(resolve_allowed_commands(
-                descriptor,
-                config_json,
+                descriptor, config,
             )))),
         }
     }
@@ -252,7 +252,7 @@ struct ProcessError {
 
 fn resolve_allowed_commands(
     descriptor: &PluginDescriptor,
-    config_json: Option<&str>,
+    config: Option<&SavedConfig>,
 ) -> Vec<String> {
     let ProviderDescriptor::Notification(notification) = &descriptor.provider else {
         return Vec::new();
@@ -262,12 +262,11 @@ fn resolve_allowed_commands(
     }
 
     let mut commands = Vec::new();
-    if let Some(config) =
-        config_json.and_then(|raw| scryer_codec::json::lenient::Fields::parse(raw).ok())
-    {
+    if let Some(config) = config {
         for key in ["path", "command", "executable", "script_path"] {
             if let Some(value) = config
-                .str(key)
+                .get(key)
+                .and_then(serde_json::Value::as_str)
                 .map(str::trim)
                 .filter(|value| !value.is_empty())
             {
@@ -455,6 +454,7 @@ fn process_error(code: ProcessErrorCode, message: impl Into<String>) -> ProcessE
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::loader::saved_config;
     use crate::types::{NotificationCapabilities, NotificationDescriptor};
 
     fn notification_descriptor(requires_host_process: bool) -> PluginDescriptor {
@@ -485,14 +485,20 @@ mod tests {
     #[test]
     fn resolve_allowed_commands_uses_config_paths_when_capability_declared() {
         let descriptor = notification_descriptor(true);
-        let commands = resolve_allowed_commands(&descriptor, Some(r#"{"path":"/usr/bin/env"}"#));
+        let commands = resolve_allowed_commands(
+            &descriptor,
+            Some(&saved_config(r#"{"path":"/usr/bin/env"}"#)),
+        );
         assert_eq!(commands, vec!["/usr/bin/env".to_string()]);
     }
 
     #[test]
     fn resolve_allowed_commands_empty_without_capability() {
         let descriptor = notification_descriptor(false);
-        let commands = resolve_allowed_commands(&descriptor, Some(r#"{"path":"/usr/bin/env"}"#));
+        let commands = resolve_allowed_commands(
+            &descriptor,
+            Some(&saved_config(r#"{"path":"/usr/bin/env"}"#)),
+        );
         assert!(commands.is_empty());
     }
 
