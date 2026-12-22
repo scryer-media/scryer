@@ -37,7 +37,7 @@ use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
@@ -342,27 +342,98 @@ struct Part {
     file: Arc<File>,
 }
 
-/// The files the leases of one job made, by the lease each is of. A job
-/// leased again may use the same names, also for the same run, while the
-/// files of its earlier lease are still being deleted.
+/// The files the leases of one job made. What is noted of them has a lock
+/// that is never held while the disk works: a name is marked as being worked
+/// on instead, and only one lease at a time works on it.
 #[derive(Default)]
 struct JobFiles {
+    table: Mutex<FileTable>,
+    /// Told whenever file work on a name ended.
+    rested: Condvar,
+    /// Called as file work on a name begins.
+    #[cfg(test)]
+    on_work: Mutex<Option<Arc<OnWork>>>,
+}
+
+#[cfg(test)]
+type OnWork = dyn Fn(&Path) + Send + Sync;
+
+/// The files of a job's leases, by the lease each is of. A job leased again
+/// may use the same names, also for the same run, while the files of its
+/// earlier lease are still being deleted.
+#[derive(Default)]
+struct FileTable {
     /// Upload files created and not yet renamed into a piece.
     parts: HashMap<PathBuf, u64>,
     /// The pieces they became.
     pieces: HashMap<PathBuf, u64>,
+    /// The names being created, renamed or deleted now, by the lease that
+    /// does it.
+    working: HashMap<PathBuf, u64>,
 }
 
-/// The life of a job's lease as its file work sees it. Files are created
-/// under the job's lock and only while the lease stands, and each is noted
-/// in the same step, so an ending lease finds every file made for it and
-/// none is made after. A file is only ever deleted under that lock, by the
-/// lease it is noted for.
+impl JobFiles {
+    fn table(&self) -> MutexGuard<'_, FileTable> {
+        self.table.lock().unwrap_or_else(|error| error.into_inner())
+    }
+
+    /// The table once `works` is over in it.
+    fn rested(&self, works: impl Fn(&FileTable) -> bool) -> MutexGuard<'_, FileTable> {
+        self.rested
+            .wait_while(self.table(), |table| works(table))
+            .unwrap_or_else(|error| error.into_inner())
+    }
+
+    /// Mark `names` as being worked on by `lease` and let the table go.
+    fn work(
+        &self,
+        mut table: MutexGuard<'_, FileTable>,
+        lease: u64,
+        names: Vec<PathBuf>,
+    ) -> Working<'_> {
+        for name in &names {
+            table.working.insert(name.clone(), lease);
+        }
+        drop(table);
+        let working = Working { files: self, names };
+        #[cfg(test)]
+        {
+            let on_work = self.on_work.lock().unwrap().clone();
+            if let Some(on_work) = on_work {
+                working.names.iter().for_each(|name| on_work(name));
+            }
+        }
+        working
+    }
+}
+
+/// Names whose file is being worked on, until this is dropped.
+struct Working<'a> {
+    files: &'a JobFiles,
+    names: Vec<PathBuf>,
+}
+
+impl Drop for Working<'_> {
+    fn drop(&mut self) {
+        let mut table = self.files.table();
+        for name in &self.names {
+            table.working.remove(name);
+        }
+        drop(table);
+        self.files.rested.notify_all();
+    }
+}
+
+/// The life of a job's lease as its file work sees it. File work on a name
+/// begins only while the lease stands, and what it made is noted before the
+/// name is free again. An ending lease waits for its own work, so it finds
+/// every file made for it, and none is made after. A file is only ever
+/// deleted by the lease it is noted for.
 struct Lease {
     ended: AtomicBool,
     /// Tells the job's leases apart.
     id: u64,
-    files: Arc<Mutex<JobFiles>>,
+    files: Arc<JobFiles>,
 }
 
 impl Lease {
@@ -373,21 +444,20 @@ impl Lease {
         Ok(())
     }
 
-    fn files(&self) -> MutexGuard<'_, JobFiles> {
-        self.files.lock().unwrap_or_else(|error| error.into_inner())
-    }
-
-    /// Create the job's folder and open the upload file `path` in it. A
-    /// `kept` file outlives the lease. Blocking file work.
+    /// Create the job's folder and open the upload file `path` in it, once
+    /// no other work on that name goes on. A `kept` file outlives the lease.
+    /// Blocking file work.
     fn open_part(&self, folder: &Path, path: &Path, kept: bool) -> Result<File, LinkError> {
-        let mut files = self.files();
+        let table = self.files.rested(|table| table.working.contains_key(path));
         self.still()?;
+        // An earlier lease's, about to be deleted for it. Its writers may
+        // still hold it, so it is not written on.
+        let replaces = !kept && table.parts.get(path).is_some_and(|owner| *owner != self.id);
+        let working = self.files.work(table, self.id, vec![path.to_path_buf()]);
         let disk = Disk::process();
         disk.create_dir_blocking(folder, Parents::Create)
             .map_err(|error| io_error("create the job's scratch folder", &error.into()))?;
-        if !kept && files.parts.get(path).is_some_and(|owner| *owner != self.id) {
-            // An earlier lease's, about to be deleted for it. Its writers
-            // may still hold it, so it is not written on.
+        if replaces {
             disk.remove_blocking(path, Remove::File)
                 .map_err(|error| io_error("replace an upload file", &error.into()))?;
         }
@@ -395,45 +465,76 @@ impl Lease {
             .open_blocking(path, Open::create_or_keep())
             .map_err(|error| io_error("open an upload file", &error.into()))?;
         if !kept {
-            files.parts.insert(path.to_path_buf(), self.id);
+            self.files.table().parts.insert(path.to_path_buf(), self.id);
         }
+        drop(working);
+        // Ended meanwhile: the file is deleted with the lease's others.
+        self.still()?;
         Ok(file)
     }
 
     /// Rename the verified upload file `part` to `piece`. The piece name is
     /// this job's own: a piece an earlier finish left under it is replaced,
-    /// as a rename does. Blocking file work.
+    /// as a rename does. Never waits for other file work, as a lock of the
+    /// link's leases may be held: a name being worked on is busy, and the
+    /// finish is sent again. Blocking file work.
     fn place(&self, part: &Path, piece: &Path) -> Result<(), LinkError> {
-        let mut files = self.files();
+        let table = self.files.table();
         self.still()?;
+        if [part, piece]
+            .iter()
+            .any(|name| table.working.contains_key(*name))
+        {
+            return Err(busy());
+        }
+        let working = self.files.work(
+            table,
+            self.id,
+            vec![part.to_path_buf(), piece.to_path_buf()],
+        );
         Disk::process()
             .move_replacing_blocking(part, piece)
             .map_err(|error| io_error("rename an upload", &error.into()))?;
-        files.parts.remove(part);
-        files.pieces.insert(piece.to_path_buf(), self.id);
+        let mut table = self.files.table();
+        table.parts.remove(part);
+        table.pieces.insert(piece.to_path_buf(), self.id);
+        drop(table);
+        drop(working);
         Ok(())
     }
 
-    /// Delete the upload files still noted for this lease, which has ended.
-    /// One a later lease of the job took over is that lease's. Blocking file
-    /// work.
+    /// Delete the upload files still noted for this lease, which has ended,
+    /// once its own file work is over. One a later lease of the job took
+    /// over is that lease's. Blocking file work.
     fn delete_parts(&self, scratch: Option<&Path>) {
-        let mut files = self.files();
-        let own: Vec<PathBuf> = files
+        let mut table = self.files.rested(|table| {
+            table
+                .working
+                .iter()
+                .any(|(name, by)| *by == self.id || table.parts.get(name) == Some(&self.id))
+        });
+        let own: Vec<PathBuf> = table
             .parts
             .extract_if(|_, owner| *owner == self.id)
             .map(|(path, _)| path)
             .collect();
-        remove_parts(scratch, own);
+        if own.is_empty() {
+            return;
+        }
+        let working = self.files.work(table, self.id, own);
+        remove_parts(scratch, working.names.iter().cloned());
     }
 
     /// Delete a piece its job does not want, unless a later lease of the job
     /// has put another in its place. Blocking file work.
     fn delete_piece(&self, scratch: Option<&Path>, piece: PathBuf) {
-        let mut files = self.files();
-        if files.pieces.get(&piece) == Some(&self.id) {
-            files.pieces.remove(&piece);
-            remove_parts(scratch, [piece]);
+        let mut table = self
+            .files
+            .rested(|table| table.working.contains_key(&piece));
+        if table.pieces.get(&piece) == Some(&self.id) {
+            table.pieces.remove(&piece);
+            let working = self.files.work(table, self.id, vec![piece]);
+            remove_parts(scratch, working.names.iter().cloned());
         }
     }
 }
@@ -632,7 +733,7 @@ struct Inner {
     watching_holds: HashSet<String>,
     /// The files of each job while one of its leases, ended ones that are
     /// still deleting theirs among them, is in use.
-    files: HashMap<String, Weak<Mutex<JobFiles>>>,
+    files: HashMap<String, Weak<JobFiles>>,
 }
 
 impl Inner {

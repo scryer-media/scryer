@@ -1705,6 +1705,76 @@ fn an_ended_lease_deletes_nothing_a_later_one_made_for_the_same_run() {
     assert!(!piece.exists());
 }
 
+/// While one lease's file is being deleted, uploads of other names are
+/// created and renamed; only work on that same name waits or is told busy.
+#[test]
+fn a_file_being_deleted_keeps_no_other_name_waiting() {
+    const BOUND: Duration = Duration::from_secs(60);
+    let fixture = Fixture::new("slow-delete", 10);
+    let scratch = fixture.folder.0.join("scratch");
+    let folder = scratch.join(JOB);
+    let (left, part, piece) = (
+        folder.join("r1-0.part"),
+        folder.join("r1-1.part"),
+        folder.join("r1-1.piece"),
+    );
+    let (old, new) = {
+        let mut inner = fixture.jobs.lock();
+        (inner.lease(JOB, 1), inner.lease(JOB, 2))
+    };
+    drop(old.open_part(&folder, &left, false).unwrap());
+    std::fs::write(&left, b"earlier bytes").unwrap();
+    old.ended.store(true, Ordering::Release);
+
+    let (began, begins) = std::sync::mpsc::channel();
+    let (go_on, goes_on) = std::sync::mpsc::channel::<()>();
+    let (goes_on, slow) = (Mutex::new(goes_on), left.clone());
+    let once = AtomicBool::new(true);
+    *new.files.on_work.lock().unwrap() = Some(Arc::new(move |name: &Path| {
+        if name == slow && once.swap(false, Ordering::AcqRel) {
+            began.send(()).unwrap();
+            let _ = goes_on.lock().unwrap().recv();
+        }
+    }));
+    let deleting = std::thread::spawn({
+        let scratch = scratch.clone();
+        move || old.delete_parts(Some(&scratch))
+    });
+    begins.recv_timeout(BOUND).expect("the deletion began");
+
+    let (done, others) = std::sync::mpsc::channel();
+    std::thread::spawn({
+        let (new, folder, left) = (new.clone(), folder.clone(), left.clone());
+        let (part, piece) = (part.clone(), piece.clone());
+        move || {
+            drop(new.open_part(&folder, &part, false).unwrap());
+            let same_name = new.place(&part, &left).unwrap_err().kind();
+            new.place(&part, &piece).unwrap();
+            done.send(same_name).unwrap();
+        }
+    });
+    assert_eq!(
+        others.recv_timeout(BOUND).expect("the others went on"),
+        ErrorKind::Busy
+    );
+    assert!(piece.exists() && left.exists());
+
+    // The same name again waits until the earlier file is gone.
+    let (opened, opens) = std::sync::mpsc::channel();
+    std::thread::spawn({
+        let (new, left) = (new.clone(), left.clone());
+        move || {
+            opened
+                .send(new.open_part(&folder, &left, false).map(drop).is_ok())
+                .unwrap();
+        }
+    });
+    go_on.send(()).unwrap();
+    assert!(opens.recv_timeout(BOUND).expect("it went on"));
+    deleting.join().unwrap();
+    assert_eq!(std::fs::read(&left).unwrap(), b"");
+}
+
 #[test]
 fn a_job_with_no_lease_left_keeps_no_table_of_files() {
     let fixture = Fixture::new("file-tables", 10);
