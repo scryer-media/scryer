@@ -388,9 +388,9 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         job_id: &str,
         drive_id: &str,
         generation: u64,
-    ) -> Result<Vec<u8>, &'static str> {
+    ) -> Result<Vec<u8>, crate::optical::refusal::DriveRequestError> {
         let _ = (worker_id, job_id, drive_id, generation);
-        Err(crate::optical::refusal::WORKER_DISCONNECTED)
+        Err(crate::optical::refusal::PassReason::WorkerDisconnected.into())
     }
 
     /// Ask for the titles MakeMKV finds on the disc of `fingerprint`, on
@@ -403,9 +403,10 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         drive_id: &str,
         generation: u64,
         fingerprint: [u8; 32],
-    ) -> Result<scryer_transcode_link::titles::TitleScan, &'static str> {
+    ) -> Result<scryer_transcode_link::titles::TitleScan, crate::optical::refusal::DriveRequestError>
+    {
         let _ = (worker_id, job_id, drive_id, generation, fingerprint);
-        Err(crate::optical::refusal::WORKER_DISCONNECTED)
+        Err(crate::optical::refusal::PassReason::WorkerDisconnected.into())
     }
 
     /// Ask the worker to eject the disc of `generation` from its drive

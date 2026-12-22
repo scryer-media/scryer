@@ -51,8 +51,9 @@ struct RecordingLink {
     navigation: StdMutex<HashMap<u64, Vec<u8>>>,
     /// The drive generations a navigation was asked for, in order.
     navigations: StdMutex<Vec<u64>>,
-    /// The codes the next navigations fail with, first to last.
-    navigation_errors: StdMutex<std::collections::VecDeque<&'static str>>,
+    /// Why the next navigations fail, first to last.
+    navigation_errors:
+        StdMutex<std::collections::VecDeque<crate::optical::refusal::DriveRequestError>>,
     /// The drives a navigation runs on now: another there is refused.
     navigating: StdMutex<std::collections::HashSet<String>>,
     /// Every eject asked for: the drive and its generation.
@@ -129,10 +130,10 @@ impl TranscodeWorkerConnections for RecordingLink {
         _job_id: &str,
         drive_id: &str,
         generation: u64,
-    ) -> Result<Vec<u8>, &'static str> {
+    ) -> Result<Vec<u8>, crate::optical::refusal::DriveRequestError> {
         self.navigations.lock().unwrap().push(generation);
         if !self.navigating.lock().unwrap().insert(drive_id.to_owned()) {
-            return Err(crate::optical::refusal::DRIVE_BUSY);
+            return Err(crate::optical::refusal::DriveRequestError::DriveBusy);
         }
         tokio::task::yield_now().await;
         self.navigating.lock().unwrap().remove(drive_id);
@@ -144,7 +145,7 @@ impl TranscodeWorkerConnections for RecordingLink {
             .unwrap()
             .get(&generation)
             .cloned()
-            .ok_or(crate::optical::refusal::DISC_UNREADABLE)
+            .ok_or(crate::optical::refusal::PassReason::DiscUnreadable.into())
     }
 
     fn stop_transcode_job(&self, worker_id: &str, job_id: &str) {
@@ -11196,11 +11197,10 @@ async fn a_returned_disc_whose_check_failed_is_checked_again_later() {
     let hold = |job: TranscodeJob| job.optical.unwrap().disc_hold.map(|hold| hold.cause);
     let (f, worker) = held_read_with_its_disc_back().await;
     let queue = f.app.transcode_queue();
-    f.link
-        .navigation_errors
-        .lock()
-        .unwrap()
-        .extend([refusal::DRIVE_BUSY, refusal::DISC_UNREADABLE]);
+    f.link.navigation_errors.lock().unwrap().extend([
+        refusal::DriveRequestError::DriveBusy,
+        refusal::PassReason::DiscUnreadable.into(),
+    ]);
 
     check_held_disc(&f).await;
     assert_eq!(
@@ -11232,13 +11232,41 @@ async fn a_returned_disc_whose_check_failed_is_checked_again_later() {
         .navigation_errors
         .lock()
         .unwrap()
-        .extend([refusal::DISC_UNREADABLE; 10]);
+        .extend([refusal::DriveRequestError::from(refusal::PassReason::DiscUnreadable); 10]);
     for _ in 0..8 {
         check_held_disc(&f).await;
         queue.disc_checks_are_due();
     }
     assert_eq!(*f.link.navigations.lock().unwrap(), [5; 4]);
     assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+}
+
+/// A drive or worker that was not free for the check, however it said so,
+/// uses none of the checks a disc may have and says nothing of the disc.
+#[tokio::test]
+async fn a_check_refused_as_busy_is_none_of_the_discs_checks() {
+    use crate::optical::refusal::{DriveRequestError, PassReason};
+    use crate::transcoding::jobs::DiscHoldCause;
+    let (f, worker) = held_read_with_its_disc_back().await;
+    let queue = f.app.transcode_queue();
+    let busy = [
+        DriveRequestError::DriveBusy,
+        PassReason::WorkerBusy.into(),
+        PassReason::WorkerDisconnected.into(),
+    ];
+    // More than the checks one disc may have.
+    let refused = busy.into_iter().cycle().take(12);
+    f.link.navigation_errors.lock().unwrap().extend(refused);
+    for asked in 1..=12 {
+        check_held_disc(&f).await;
+        assert_eq!(f.link.navigations.lock().unwrap().len(), asked);
+        let held = f.job("read-job").await.optical.unwrap().disc_hold;
+        assert_eq!(held.map(|hold| hold.cause), Some(DiscHoldCause::Removed));
+        queue.disc_checks_are_due();
+    }
+    check_held_disc(&f).await;
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4), (2, 5)]);
 }
 
 /// A worker that connects again may count its drives' discs from the start,

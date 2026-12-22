@@ -485,6 +485,103 @@ impl PassReason {
     }
 }
 
+/// Why a direct request of a drive, for its disc's navigation data or its
+/// titles, gave no answer: Scryer or the worker did not take it, or its
+/// pass ended without one. Its wire form is the refusal code;
+/// [`DriveRequestError::code`] and [`DriveRequestError::parse`] are the one
+/// conversion each way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DriveRequestError {
+    /// The worker has no such drive: `OPTICAL_DRIVE_NOT_FOUND`.
+    DriveNotFound,
+    /// Another job has the drive, or it is not free again yet:
+    /// `OPTICAL_DRIVE_BUSY`.
+    DriveBusy,
+    /// The worker may not open the drive: `OPTICAL_DRIVE_PERMISSION_DENIED`.
+    DrivePermissionDenied,
+    /// The worker cannot read chosen titles alone:
+    /// `OPTICAL_TITLES_MODE_UNAVAILABLE`.
+    TitlesModeUnavailable,
+    /// The uploaded data failed its check: `OPTICAL_UPLOAD_VERIFICATION_FAILED`.
+    UploadVerificationFailed,
+    /// How the request's pass ended, or would have on this disc.
+    Pass(PassReason),
+}
+
+impl DriveRequestError {
+    /// The reasons that are not a pass's.
+    const OWN: [Self; 5] = [
+        Self::DriveNotFound,
+        Self::DriveBusy,
+        Self::DrivePermissionDenied,
+        Self::TitlesModeUnavailable,
+        Self::UploadVerificationFailed,
+    ];
+
+    /// The refusal code.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::DriveNotFound => DRIVE_NOT_FOUND,
+            Self::DriveBusy => DRIVE_BUSY,
+            Self::DrivePermissionDenied => DRIVE_PERMISSION_DENIED,
+            Self::TitlesModeUnavailable => ReadReason::TitlesModeUnavailable.code(),
+            Self::UploadVerificationFailed => UPLOAD_VERIFICATION_FAILED,
+            Self::Pass(reason) => reason.code(),
+        }
+    }
+
+    /// The reason a refusal code names; `None` for a code no direct
+    /// request ends with.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::OWN
+            .into_iter()
+            .find(|reason| reason.code() == code)
+            .or_else(|| PassReason::parse(code).map(Self::Pass))
+    }
+
+    /// Whether the request says nothing about the disc, as its drive or
+    /// worker was not free for it or went away: it may be asked again.
+    pub fn is_busy(self) -> bool {
+        match self {
+            Self::DriveBusy => true,
+            Self::DriveNotFound
+            | Self::DrivePermissionDenied
+            | Self::TitlesModeUnavailable
+            | Self::UploadVerificationFailed => false,
+            Self::Pass(reason) => match reason {
+                PassReason::WorkerBusy | PassReason::WorkerDisconnected => true,
+                PassReason::DiscRemoved
+                | PassReason::DiscChanged
+                | PassReason::DiscUnreadable
+                | PassReason::NavigationTooLarge
+                | PassReason::ReaderUnavailable
+                | PassReason::ReaderKeysMissing
+                | PassReason::ReaderRegistrationRequired
+                | PassReason::ReaderCannotOpen
+                | PassReason::ReaderFailed
+                | PassReason::DriveReadError
+                | PassReason::ReadHashMismatch
+                | PassReason::ReaderAuthRefused
+                | PassReason::ReaderDriveUnresolved
+                | PassReason::TitleNotMapped
+                | PassReason::TitleTooLarge
+                | PassReason::WorkerScratchInsufficient
+                | PassReason::UploadFailed
+                | PassReason::ReaderStalled
+                | PassReason::WorkerFailed
+                | PassReason::WorkerRefused
+                | PassReason::ReadIncomplete => false,
+            },
+        }
+    }
+}
+
+impl From<PassReason> for DriveRequestError {
+    fn from(reason: PassReason) -> Self {
+        Self::Pass(reason)
+    }
+}
+
 /// A successful pass has no refusal. A transport failure alone does not
 /// imply that the contents failed digest verification.
 pub fn pass_reason(end: PassEnd) -> Option<&'static str> {
@@ -621,5 +718,33 @@ mod tests {
             assert_eq!(PassReason::parse(reason.code()), Some(reason));
         }
         assert_eq!(PassReason::parse(SELECTION_LOCKED), None);
+    }
+
+    /// Each reason of a direct request has one code and one spelling, and
+    /// only a drive or worker that was not free is worth asking again.
+    #[test]
+    fn a_drive_requests_reasons_convert_and_say_when_to_ask_again() {
+        let reasons = || {
+            DriveRequestError::OWN
+                .into_iter()
+                .chain(PassReason::ALL.map(DriveRequestError::Pass))
+        };
+        let mut seen = std::collections::HashSet::new();
+        for reason in reasons() {
+            assert!(ALL.contains(&reason.code()), "{reason:?}");
+            assert!(seen.insert(reason.code()), "{reason:?}");
+            assert_eq!(DriveRequestError::parse(reason.code()), Some(reason));
+        }
+        assert_eq!(DriveRequestError::parse(SELECTION_LOCKED), None);
+        assert_eq!(
+            reasons()
+                .filter(|reason| reason.is_busy())
+                .collect::<Vec<_>>(),
+            [
+                DriveRequestError::DriveBusy,
+                PassReason::WorkerDisconnected.into(),
+                PassReason::WorkerBusy.into(),
+            ]
+        );
     }
 }

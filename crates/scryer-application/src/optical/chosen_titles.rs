@@ -413,7 +413,10 @@ mod scan {
                         &row.drive_id,
                         generation,
                         fingerprint,
-                    )) => scanned.unwrap_or(Err(refusal::ReadReason::TitleScanTimedOut.code())),
+                    )) => match scanned {
+                        Ok(scanned) => scanned.map_err(refusal::DriveRequestError::code),
+                        Err(_) => Err(refusal::ReadReason::TitleScanTimedOut.code()),
+                    },
             };
             let kept = match scanned {
                 Ok(scan) => self.keep_title_scan(row, scan).await,

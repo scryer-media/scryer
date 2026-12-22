@@ -264,10 +264,11 @@ impl TranscodeWorkerConnections for TranscodeLink {
         job_id: &str,
         drive_id: &str,
         generation: u64,
-    ) -> Result<Vec<u8>, &'static str> {
+    ) -> Result<Vec<u8>, scryer_application::optical::refusal::DriveRequestError> {
         self.jobs
             .optical_navigation(worker_id, job_id, drive_id, generation)
             .await
+            .map_err(drive_request_error)
     }
 
     async fn optical_title_scan(
@@ -277,10 +278,14 @@ impl TranscodeWorkerConnections for TranscodeLink {
         drive_id: &str,
         generation: u64,
         fingerprint: [u8; 32],
-    ) -> Result<scryer_transcode_link::titles::TitleScan, &'static str> {
+    ) -> Result<
+        scryer_transcode_link::titles::TitleScan,
+        scryer_application::optical::refusal::DriveRequestError,
+    > {
         self.jobs
             .optical_title_scan(worker_id, job_id, drive_id, generation, fingerprint)
             .await
+            .map_err(drive_request_error)
     }
 
     async fn eject_optical_disc(
@@ -429,6 +434,15 @@ async fn await_trial(
         Ok(Err(_)) => Err(TrialUnavailable::LinkDropped),
         Err(_) => Err(TrialUnavailable::DeadlinePassed),
     }
+}
+
+/// Why a direct request of a drive gave no answer, from the code it ended
+/// with. A code that names no such reason is a request without an answer.
+fn drive_request_error(
+    code: &'static str,
+) -> scryer_application::optical::refusal::DriveRequestError {
+    use scryer_application::optical::refusal::{DriveRequestError, PassReason};
+    DriveRequestError::parse(code).unwrap_or(PassReason::ReadIncomplete.into())
 }
 
 /// A started worker's failed link, as a reason code.

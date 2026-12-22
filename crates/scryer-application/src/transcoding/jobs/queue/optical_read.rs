@@ -854,9 +854,7 @@ impl AppUseCase {
         .await;
         let frame = match navigation {
             Ok(Ok(frame)) => frame,
-            Ok(Err(optical_refusal::DRIVE_BUSY | optical_refusal::WORKER_DISCONNECTED)) => {
-                return ReturnedDisc::Busy;
-            }
+            Ok(Err(reason)) if reason.is_busy() => return ReturnedDisc::Busy,
             // A disc that left meanwhile is checked when it is back.
             Ok(Err(_)) | Err(_) => {
                 let still = self.optical_drive_now(&read.worker_id, &read.drive_id);
