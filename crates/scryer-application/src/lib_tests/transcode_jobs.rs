@@ -10629,6 +10629,28 @@ async fn a_failed_eject_after_a_read_is_kept_with_its_code() {
     );
 }
 
+/// Scryer stopping while the drive is not free yet keeps the disc in it,
+/// and the import says the eject was not done.
+#[tokio::test]
+async fn an_eject_stopped_before_the_drive_was_free_is_kept_as_failed() {
+    use scryer_transcode_link::checkin::DriveState;
+    let (f, imports, worker) = read_once_for_eject(true).await;
+    set_disc_drive(&f, &worker, 4, DriveState::Reading, None);
+    let read = f.job("read-job").await.optical.expect("a read");
+    let stop = tokio_util::sync::CancellationToken::new();
+    stop.cancel();
+    f.app.eject_disc_after_read("optical-1", &read, &stop).await;
+    assert!(f.link.ejects.lock().unwrap().is_empty());
+    assert_eq!(
+        *imports.disc_ejects.lock().await,
+        [(
+            "optical-1".to_string(),
+            scryer_domain::OpticalDiscEject::Failed,
+            Some(scryer_domain::OpticalEjectCode::Failed)
+        )]
+    );
+}
+
 /// A reader that copies the disc on the worker before sending it, as
 /// MakeMKV, says how far it has read while Scryer has received nothing:
 /// the import shows that progress beside no bytes received, written no

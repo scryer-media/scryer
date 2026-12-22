@@ -822,22 +822,28 @@ impl AppUseCase {
                 return;
             }
         }
-        let ready = tokio::select! {
-            biased;
-            () = stop.cancelled() => return,
-            ready = self.drive_ready_after_read(&read.worker_id, &read.drive_id, generation) => ready,
+        let eject = async {
+            if self
+                .drive_ready_after_read(&read.worker_id, &read.drive_id, generation)
+                .await
+            {
+                let ejected = self.eject_disc_in(&read.worker_id, &read.drive_id, generation);
+                Some(ejected.await)
+            } else {
+                None
+            }
         };
-        if !ready {
+        let ejected = tokio::select! {
+            biased;
+            () = stop.cancelled() => Some(Err(OpticalEjectCode::Failed)),
+            ejected = eject => ejected,
+        };
+        let Some(ejected) = ejected else {
             info!(
                 optical_import_id = id,
                 "the disc was not ejected after its read: its drive no longer holds it ready"
             );
             return;
-        }
-        let ejected = tokio::select! {
-            biased;
-            () = stop.cancelled() => Err(OpticalEjectCode::Failed),
-            ejected = self.eject_disc_in(&read.worker_id, &read.drive_id, generation) => ejected,
         };
         match ejected {
             Ok(()) => {
