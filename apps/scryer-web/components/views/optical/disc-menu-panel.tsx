@@ -1,5 +1,5 @@
 import { ArrowLeft, Disc3 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -119,24 +119,32 @@ function MenuImage({
   crop,
   className,
   onGone,
+  onUndrawable,
 }: {
   path: string;
   crop: MenuRectPercent | null;
   className?: string;
   /** The route says the file is no longer kept. */
   onGone?: () => void;
+  /** The file came, but the browser cannot draw it. */
+  onUndrawable?: () => void;
 }) {
   const file = useOpticalFileUrl(path);
+  const [undrawable, setUndrawable] = useState<string | null>(null);
   const gone = file.state === "failed" && opticalFileGone(file.reason);
   useEffect(() => {
     if (gone) onGone?.();
   }, [gone, onGone]);
-  if (file.state !== "ready") return null;
+  if (file.state !== "ready" || file.url === undrawable) return null;
   return (
     <img
       src={file.url}
       alt=""
       draggable={false}
+      onError={() => {
+        setUndrawable(file.url);
+        onUndrawable?.();
+      }}
       className={cn(
         "pointer-events-none absolute object-fill",
         !crop && "inset-0 h-full w-full",
@@ -154,6 +162,20 @@ function MenuImage({
           : undefined
       }
     />
+  );
+}
+
+/** Whether a button has a picture of its own to show beside its title. */
+export function hasMenuButtonThumbnail({ page, button }: MenuButtonPlace) {
+  return (
+    button.rect.width > 0 &&
+    button.rect.height > 0 &&
+    buttonPicture(
+      button,
+      page,
+      "NORMAL",
+      menuRectPercent(button.rect, page),
+    ) !== null
   );
 }
 
@@ -182,8 +204,11 @@ export function MenuButtonThumbnail({
       id={id}
       role="img"
       aria-label={label}
-      className="relative mt-1 h-8 overflow-hidden rounded-sm bg-black/80"
-      style={{ aspectRatio: `${button.rect.width} / ${button.rect.height}` }}
+      className="relative max-w-full overflow-hidden rounded-sm bg-black/80"
+      style={{
+        aspectRatio: `${button.rect.width} / ${button.rect.height}`,
+        width: `${(2 * button.rect.width) / button.rect.height}rem`,
+      }}
     >
       <MenuImage path={picture.path} crop={picture.crop} />
     </div>
@@ -200,7 +225,7 @@ export function MenuButtonThumbnail({
  */
 export function DiscMenuPageView({
   page,
-  backgroundPath,
+  backgroundPath: backgroundFile,
   onBackgroundGone,
   idPrefix,
   choices,
@@ -226,13 +251,11 @@ export function DiscMenuPageView({
   onChoose: (button: MenuButton) => void;
 }) {
   const t = useTranslate();
+  // A background the browser cannot draw is none: the page is shown from its
+  // buttons' pictures, as before the background came.
+  const [undrawable, setUndrawable] = useState<string | null>(null);
+  const backgroundPath = backgroundFile === undrawable ? null : backgroundFile;
   const normalComposite = menuPicture(page.composites, "NORMAL");
-  const badges = badge
-    ? page.buttons.flatMap((button, index) => {
-        const tags = badge(button);
-        return tags && tags.length > 0 ? [{ button, index, tags }] : [];
-      })
-    : [];
   return (
     <div
       id={idPrefix}
@@ -244,6 +267,7 @@ export function DiscMenuPageView({
           path={backgroundPath}
           crop={null}
           onGone={onBackgroundGone}
+          onUndrawable={() => setUndrawable(backgroundPath)}
         />
       ) : null}
       {!backgroundPath && normalComposite ? (
@@ -281,7 +305,8 @@ export function DiscMenuPageView({
               if (acts) onChoose(button);
             }}
             className={cn(
-              "group absolute overflow-hidden rounded-sm outline-none",
+              // Square enough that a button a few pixels tall keeps its corners.
+              "group absolute overflow-hidden rounded-[2px] outline-none",
               "hover:ring-1 hover:ring-white/80 focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]",
               acts ? "cursor-pointer" : "cursor-not-allowed",
               isActive && "ring-2 ring-[var(--scry-accent-ring)]",
@@ -315,46 +340,54 @@ export function DiscMenuPageView({
                 )}
               />
             ) : null}
+            <MenuButtonTag
+              id={selectorId(idPrefix, "badge", index)}
+              tags={badge?.(button) ?? []}
+            />
           </button>
         );
       })}
-      {/* The episodes each button's title holds, at its corner: above it,
-          or below one at the top of the page. Read out with the button's
-          own label, so hidden from assistive technology here. */}
-      {badges.map(({ button, index, tags }) => {
-        const place = menuRectPercent(button.rect, page);
-        const below = place.top < 12;
-        return (
-          <div
-            key={button.number}
-            id={selectorId(idPrefix, "badge", index)}
-            aria-hidden="true"
-            className={cn(
-              "pointer-events-none absolute flex max-w-[60%] flex-wrap gap-0.5",
-              !below && "-translate-y-full",
-            )}
-            style={{
-              left: `${place.left}%`,
-              top: `${below ? place.top + place.height : place.top}%`,
-            }}
-          >
-            {tags.map((tag) => (
-              <Badge
-                key={tag.text}
-                tone={tag.suggested ? "outline" : "accent"}
-                data-suggested={tag.suggested || undefined}
-                className={cn(
-                  "bg-[var(--scry-card2)] px-1 py-0 text-[10px] tabular-nums shadow-sm",
-                  tag.suggested && "border-dashed",
-                )}
-              >
-                {tag.text}
-              </Badge>
-            ))}
-          </div>
-        );
-      })}
     </div>
+  );
+}
+
+/**
+ * What a button's title holds or is suggested, inside the button's own box:
+ * the disc puts its buttons side by side, so nothing is drawn over a
+ * neighbour. It shrinks with the button; the button's label says it whole.
+ */
+function MenuButtonTag({
+  id,
+  tags,
+}: {
+  id: string;
+  tags: readonly MenuButtonBadge[];
+}) {
+  const [first, ...others] = tags;
+  if (!first) return null;
+  const text =
+    others.length > 0 ? `${first.text} +${others.length}` : first.text;
+  return (
+    <span
+      id={id}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 flex items-end justify-end overflow-hidden [container-type:size]"
+    >
+      <Badge
+        tone={first.suggested ? "outline" : "accent"}
+        data-suggested={first.suggested || undefined}
+        className={cn(
+          "h-[min(100cqh,1.125rem)] max-w-full shrink rounded-xs bg-background px-0.5 py-0 leading-none tabular-nums",
+          first.suggested && "border-dashed",
+        )}
+        // As large as the button's height and width leave room for.
+        style={{
+          fontSize: `min(11px, 78cqh, (100cqw - 6px) / ${(text.length * 0.72).toFixed(2)})`,
+        }}
+      >
+        <span className="truncate">{text}</span>
+      </Badge>
+    </span>
   );
 }
 
@@ -437,6 +470,7 @@ export function DiscMenuPanel({
   tags,
   suggestedTags,
   hint,
+  status,
   onChoosePlayAll,
   onChooseTitle,
 }: {
@@ -475,6 +509,11 @@ export function DiscMenuPanel({
   suggestedTags?: ReadonlyMap<string, string>;
   /** The line under the page, in place of the general hint. */
   hint?: string;
+  /**
+   * What the last click did. Under the page, like every line that comes and
+   * goes, so the page's buttons stay where the operator is clicking.
+   */
+  status?: ReactNode;
   /**
    * With this, a play-all button can be chosen, so the form can say why it
    * takes nothing; without it, the button is inert.
@@ -579,19 +618,9 @@ export function DiscMenuPanel({
 
   return (
     <div id={idPrefix} className="space-y-2 text-sm">
-      {stopped ? (
-        <p
-          id={selectorId(idPrefix, "stopped")}
-          role="status"
-          className="text-xs text-[var(--scry-warning-text)]"
-        >
-          {stopped.reason === MENU_TIMED_OUT
-            ? t("optical.menu.restNotDrawn")
-            : stopped.message}
-        </p>
-      ) : null}
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-muted-foreground">
+      {/* As tall with Back as without it. */}
+      <div className="flex h-6 items-center justify-between gap-2">
+        <span className="min-w-0 truncate text-xs text-muted-foreground">
           {t("optical.menu.page", {
             number: pageIndex + 1,
             count: pages.length,
@@ -652,6 +681,18 @@ export function DiscMenuPanel({
         badge={tags || suggestedTags ? badgesOf : undefined}
         onChoose={choose}
       />
+      {status}
+      {stopped ? (
+        <p
+          id={selectorId(idPrefix, "stopped")}
+          role="status"
+          className="text-xs text-[var(--scry-warning-text)]"
+        >
+          {stopped.reason === MENU_TIMED_OUT
+            ? t("optical.menu.restNotDrawn")
+            : stopped.message}
+        </p>
+      ) : null}
       <p className="text-xs text-muted-foreground">
         {hint ?? t("optical.menu.hint")}
       </p>

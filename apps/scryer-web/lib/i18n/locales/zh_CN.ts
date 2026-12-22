@@ -15544,6 +15544,7 @@ const zh_CN: LocaleDictionary = {
   "optical.status.expired": "已过期",
   "optical.status.failed": "失败",
   "optical.status.attentionUnknown": "此导入需要处理。",
+  "optical.progress.starting": "正在工作节点上开始读取光盘",
   "optical.progress.workerReadOf": "正在工作节点上读取光碟：{{read}} / {{total}}",
   "optical.progress.copyOf": "正在复制到 Scryer：{{received}} / {{total}}",
   "optical.progress.copySoFar": "正在复制到 Scryer：已复制 {{received}}",

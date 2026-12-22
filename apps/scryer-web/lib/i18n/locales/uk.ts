@@ -17306,6 +17306,7 @@ const uk: LocaleDictionary = {
   "optical.status.expired": "Термін минув",
   "optical.status.failed": "Помилка",
   "optical.status.attentionUnknown": "Цей імпорт потребує уваги.",
+  "optical.progress.starting": "Запускається читання диска на воркері",
   "optical.progress.workerReadOf":
     "Читання диска на воркері: {{read}} з {{total}}",
   "optical.progress.copyOf": "Копіювання до Scryer: {{received}} з {{total}}",

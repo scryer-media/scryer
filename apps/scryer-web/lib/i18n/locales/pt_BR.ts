@@ -17463,6 +17463,7 @@ const pt_BR: LocaleDictionary = {
   "optical.status.expired": "Expirado",
   "optical.status.failed": "Falhou",
   "optical.status.attentionUnknown": "Esta importação precisa de atenção.",
+  "optical.progress.starting": "Iniciando a leitura do disco no worker",
   "optical.progress.workerReadOf":
     "Lendo o disco no worker: {{read}} de {{total}}",
   "optical.progress.copyOf":

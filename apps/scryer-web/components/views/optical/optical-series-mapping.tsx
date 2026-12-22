@@ -25,6 +25,7 @@ import type { OpticalPreviews } from "@/components/containers/optical-disc-menu"
 import {
   DiscMenuPanel,
   type DiscMenuTitle,
+  hasMenuButtonThumbnail,
   MenuButtonThumbnail,
 } from "@/components/views/optical/disc-menu-panel";
 import { OpticalTitlePreviews } from "@/components/views/optical/optical-title-previews";
@@ -90,6 +91,8 @@ export type OpticalMappingEpisode = {
   tag: string;
   /** The season's label, as the season picker lists it. */
   season: string;
+  /** The season's number; 0 for specials. */
+  seasonNumber: number;
 };
 
 /**
@@ -116,6 +119,7 @@ export function OpticalMappingTable({
   locked = false,
   refusal = null,
   suggested = null,
+  followed = null,
   onAcceptSuggestion,
   onAssignmentsChange,
 }: {
@@ -137,6 +141,11 @@ export function OpticalMappingTable({
   refusal?: OpticalMappingRefusal | null;
   /** The episode suggested for each title not holding it yet, by title id. */
   suggested?: ReadonlyMap<string, string> | null;
+  /**
+   * Every suggestion made, by title id: a title that followed its own keeps
+   * the line's room, so linking never shortens the page under the menu.
+   */
+  followed?: ReadonlyMap<string, string> | null;
   /** Link a title's suggested episode, as the operator accepted it. */
   onAcceptSuggestion?: (titleId: string, episodeId: string) => void;
   onAssignmentsChange: (next: OpticalEpisodeAssignments) => void;
@@ -229,13 +238,18 @@ export function OpticalMappingTable({
           const refused = refusal?.titleIds.has(title.id) ?? false;
           const isPlaying = playing === title.id && previews !== null;
           const button = buttons?.get(title.id);
-          const suggestion = locked ? undefined : suggested?.get(title.id);
+          const thumbnail =
+            button && hasMenuButtonThumbnail(button) ? button : undefined;
+          const open = locked ? undefined : suggested?.get(title.id);
+          const suggestion =
+            open ?? (locked ? undefined : followed?.get(title.id));
           return (
             <Fragment key={title.id}>
               <TableRow
                 id={rowId}
                 data-highlighted={highlighted.has(title.id) || undefined}
                 className={cn(
+                  thumbnail && "border-b-0",
                   highlighted.has(title.id) &&
                     "bg-[rgba(var(--scry-accent-rgb),0.1)]",
                 )}
@@ -270,15 +284,6 @@ export function OpticalMappingTable({
                     >
                       {t("optical.mapping.possiblePlayAll")}
                     </div>
-                  ) : null}
-                  {button ? (
-                    <MenuButtonThumbnail
-                      id={selectorId(rowId, "button")}
-                      place={button}
-                      label={t("optical.mapping.menuButton", {
-                        title: title.label,
-                      })}
-                    />
                   ) : null}
                 </TableCell>
                 <TableCell className="align-top whitespace-nowrap tabular-nums">
@@ -337,7 +342,10 @@ export function OpticalMappingTable({
                   {suggestion !== undefined ? (
                     <div
                       id={selectorId(rowId, "suggestion")}
-                      className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"
+                      className={cn(
+                        "mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground",
+                        open === undefined && "invisible",
+                      )}
                     >
                       <span className="flex min-w-0 items-center gap-1">
                         <Sparkles
@@ -421,6 +429,29 @@ export function OpticalMappingTable({
                   </Button>
                 </TableCell>
               </TableRow>
+              {thumbnail ? (
+                // A line of its own: a wide button must not set the width of
+                // the title column and push the others out of the table.
+                <TableRow
+                  className={cn(
+                    highlighted.has(title.id) &&
+                      "bg-[rgba(var(--scry-accent-rgb),0.1)]",
+                  )}
+                >
+                  <TableCell
+                    colSpan={4}
+                    className={cn("max-w-0 pt-0", title.partOf && "pl-8")}
+                  >
+                    <MenuButtonThumbnail
+                      id={selectorId(rowId, "button")}
+                      place={thumbnail}
+                      label={t("optical.mapping.menuButton", {
+                        title: title.label,
+                      })}
+                    />
+                  </TableCell>
+                </TableRow>
+              ) : null}
               {isPlaying && previews ? (
                 <TableRow id={selectorId(rowId, "previews")}>
                   {/* The frames scroll inside the cell; they never widen
@@ -875,14 +906,15 @@ export function OpticalSeriesMapping({
       id={id}
       className={cn(
         "grid gap-4",
-        showMenu && "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]",
+        // The table takes the width it needs; the menu gets the rest.
+        showMenu && "lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]",
       )}
     >
       {showMenu ? (
         <div className="min-w-0 space-y-2">
           {assigning ? (
-            <div id={selectorId(id, "linking")} className="space-y-2">
-              <div className="flex flex-wrap items-end gap-2">
+            <div id={selectorId(id, "linking")}>
+              <div className="flex items-end gap-2">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <label
                     htmlFor={selectorId(id, "linking", "episode")}
@@ -938,52 +970,18 @@ export function OpticalSeriesMapping({
                     </SelectContent>
                   </Select>
                 </div>
-                {linkingTitle !== null ? (
-                  <Button
-                    id={selectorId(id, "linking", "unlink")}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={unlink}
-                  >
-                    <Unlink aria-hidden="true" />
-                    {t("optical.assign.unlink")}
-                  </Button>
-                ) : null}
-              </div>
-              <div
-                id={selectorId(id, "linking", "status")}
-                role="status"
-                aria-live="polite"
-                className="flex min-h-5 flex-wrap items-center gap-x-2 text-xs"
-              >
-                {notice ? (
-                  <>
-                    <span
-                      className={
-                        warns
-                          ? "text-[var(--scry-warning-text)]"
-                          : "text-muted-foreground"
-                      }
-                    >
-                      {noticeText(notice)}
-                    </span>
-                    {undoable ? (
-                      <Button
-                        id={selectorId(id, "linking", "undo")}
-                        type="button"
-                        variant="ghost"
-                        size="xs"
-                        onClick={() =>
-                          undo(undoable.episodeId, undoable.outcome)
-                        }
-                      >
-                        <Undo2 aria-hidden="true" />
-                        {t("optical.assign.undo")}
-                      </Button>
-                    ) : null}
-                  </>
-                ) : null}
+                {/* Always there, so the menu below never moves. */}
+                <Button
+                  id={selectorId(id, "linking", "unlink")}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={linkingTitle === null}
+                  onClick={unlink}
+                >
+                  <Unlink aria-hidden="true" />
+                  {t("optical.assign.unlink")}
+                </Button>
               </div>
             </div>
           ) : null}
@@ -1001,6 +999,46 @@ export function OpticalSeriesMapping({
             tags={tags}
             suggestedTags={suggestedTags.size > 0 ? suggestedTags : undefined}
             hint={assigning ? t("optical.assign.instructions") : undefined}
+            status={
+              assigning ? (
+                <div
+                  id={selectorId(id, "linking", "status")}
+                  role="status"
+                  aria-live="polite"
+                  // One height whatever it says, so nothing under it moves.
+                  className="flex h-20 items-start gap-2 overflow-y-auto text-xs sm:h-14"
+                >
+                  {notice ? (
+                    <>
+                      <span
+                        className={cn(
+                          "min-w-0 flex-1",
+                          warns
+                            ? "text-[var(--scry-warning-text)]"
+                            : "text-muted-foreground",
+                        )}
+                      >
+                        {noticeText(notice)}
+                      </span>
+                      {undoable ? (
+                        <Button
+                          id={selectorId(id, "linking", "undo")}
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          onClick={() =>
+                            undo(undoable.episodeId, undoable.outcome)
+                          }
+                        >
+                          <Undo2 aria-hidden="true" />
+                          {t("optical.assign.undo")}
+                        </Button>
+                      ) : null}
+                    </>
+                  ) : null}
+                </div>
+              ) : null
+            }
             onChoosePlayAll={
               assigning
                 ? () => {
@@ -1147,6 +1185,7 @@ export function OpticalSeriesMapping({
             locked={locked}
             refusal={refusal}
             suggested={open}
+            followed={suggestions?.byTitle}
             onAcceptSuggestion={acceptSuggestion}
             onAssignmentsChange={onAssignmentsChange}
           />

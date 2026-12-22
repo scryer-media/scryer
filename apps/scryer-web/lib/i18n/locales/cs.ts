@@ -17062,6 +17062,7 @@ const cs: LocaleDictionary = {
   "optical.status.expired": "Vypršelo",
   "optical.status.failed": "Selhalo",
   "optical.status.attentionUnknown": "Tento import vyžaduje pozornost.",
+  "optical.progress.starting": "Spouští se čtení disku na pracovním uzlu",
   "optical.progress.workerReadOf":
     "Čtení disku na pracovním uzlu: {{read}} z {{total}}",
   "optical.progress.copyOf": "Kopírování do Scryeru: {{received}} z {{total}}",

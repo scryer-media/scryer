@@ -173,11 +173,17 @@ export function opticalImportPresentation(
 }
 
 /**
- * The stage a running read is in: going on with an earlier read whose files
- * Scryer still holds, the worker's reader reading the disc, or Scryer
- * receiving what it read.
+ * The stage a running read is in: the worker's reader opening the disc,
+ * going on with an earlier read whose files Scryer still holds, the reader
+ * reading the disc, or Scryer receiving what it read.
  */
-export type OpticalReadStage = "RESUMING" | "WORKER_READ" | "COPY_TO_SCRYER";
+export type OpticalReadStage =
+  "STARTING" | "RESUMING" | "WORKER_READ" | "COPY_TO_SCRYER";
+
+/** A stage's progress as the bar shows it, a whole percentage. */
+export function opticalProgressPercent(fraction: number): number {
+  return Math.round(fraction * 100);
+}
 
 export type OpticalReadProgress = {
   stage: OpticalReadStage;
@@ -190,9 +196,12 @@ export type OpticalReadProgress = {
 
 /**
  * How far the read has come, while it runs. Null when no read is running.
- * What an earlier read left until the worker's reader says how far it is,
- * then the reader's stage while it has more to read, then the copy to
- * Scryer: one stage at a time, never their sum.
+ * Until the worker's reader says how far it is, what an earlier read left,
+ * or that the read is starting; then the reader's stage while it has more to
+ * read; then the copy to Scryer: one stage at a time, never their sum.
+ *
+ * A reader can end a little short of the size it announced, and says
+ * nothing more once it has ended, so it counts as done when its bar is full.
  */
 export function opticalReadProgress(
   facts: Pick<
@@ -202,16 +211,28 @@ export function opticalReadProgress(
 ): OpticalReadProgress | null {
   if (facts.state !== "OPEN" || facts.readPhase !== "READING") return null;
   const reader = facts.readerProgress;
-  if (reader && reader.totalBytes > 0 && reader.readBytes < reader.totalBytes) {
+  if (reader && reader.totalBytes > 0) {
     const read = Math.max(reader.readBytes, 0);
-    return {
-      stage: "WORKER_READ",
-      fraction: Math.min(read / reader.totalBytes, 1),
-      doneBytes: read,
-      totalBytes: reader.totalBytes,
-    };
+    const fraction = Math.min(read / reader.totalBytes, 1);
+    if (opticalProgressPercent(fraction) < 100) {
+      return {
+        stage: "WORKER_READ",
+        fraction,
+        doneBytes: read,
+        totalBytes: reader.totalBytes,
+      };
+    }
   }
   const received = Math.max(facts.receivedBytes, 0);
+  // Every reader reports before its first byte is sent.
+  if (reader === null && received === 0) {
+    return {
+      stage: "STARTING",
+      fraction: null,
+      doneBytes: 0,
+      totalBytes: null,
+    };
+  }
   if (facts.totalBytes <= 0) {
     return {
       stage: "COPY_TO_SCRYER",
@@ -221,8 +242,7 @@ export function opticalReadProgress(
     };
   }
   return {
-    // Every reader reports before its first byte is sent, so bytes held
-    // without a report are an earlier read's.
+    // Bytes held without a reader's report are an earlier read's.
     stage: reader === null && received > 0 ? "RESUMING" : "COPY_TO_SCRYER",
     fraction: Math.min(received / facts.totalBytes, 1),
     doneBytes: received,
@@ -237,6 +257,8 @@ export function opticalReadProgressLabel(
 ): string {
   const done = formatByteCount(progress.doneBytes);
   switch (progress.stage) {
+    case "STARTING":
+      return t("optical.progress.starting");
     case "RESUMING":
       return t("optical.progress.resuming", {
         received: done,

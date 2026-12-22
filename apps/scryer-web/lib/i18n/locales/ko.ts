@@ -16865,6 +16865,7 @@ const ko: LocaleDictionary = {
   "optical.status.expired": "만료됨",
   "optical.status.failed": "실패",
   "optical.status.attentionUnknown": "이 가져오기는 확인이 필요합니다.",
+  "optical.progress.starting": "워커에서 디스크 읽기를 시작하는 중",
   "optical.progress.workerReadOf": "워커에서 디스크 읽는 중: {{total}} 중 {{read}}",
   "optical.progress.copyOf": "Scryer로 복사 중: {{total}} 중 {{received}}",
   "optical.progress.copySoFar": "Scryer로 복사 중: 지금까지 {{received}}",

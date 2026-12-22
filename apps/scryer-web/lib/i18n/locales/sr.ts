@@ -17279,6 +17279,7 @@ const sr: LocaleDictionary = {
   "optical.status.expired": "Истекло",
   "optical.status.failed": "Није успело",
   "optical.status.attentionUnknown": "Овај увоз захтева пажњу.",
+  "optical.progress.starting": "Покреће се читање диска на воркеру",
   "optical.progress.workerReadOf":
     "Читање диска на воркеру: {{read}} од {{total}}",
   "optical.progress.copyOf": "Копирање у Scryer: {{received}} од {{total}}",

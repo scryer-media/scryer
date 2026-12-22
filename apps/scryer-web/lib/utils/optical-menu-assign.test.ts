@@ -189,10 +189,10 @@ test("undo leaves an episode alone once it is no longer on that title", () => {
 
 test("the next episode to link is the first unlinked one after the current", () => {
   const episodes = [
-    { id: "e1", season: "Season 1" },
-    { id: "e2", season: "Season 1" },
-    { id: "e3", season: "Season 1" },
-    { id: "f1", season: "Season 2" },
+    { id: "e1", season: "Season 1", seasonNumber: 1 },
+    { id: "e2", season: "Season 1", seasonNumber: 1 },
+    { id: "e3", season: "Season 1", seasonNumber: 1 },
+    { id: "f1", season: "Season 2", seasonNumber: 2 },
   ];
   const assignments = map([["00001.1", ["e1", "e3"]]]);
   assert.equal(nextUnlinkedEpisode(episodes, assignments, "e1"), "e2");
@@ -217,6 +217,45 @@ test("the next episode to link is the first unlinked one after the current", () 
     null,
   );
   assert.equal(nextUnlinkedEpisode(episodes, map([]), null), "e1");
+});
+
+test("a special is the next episode only when no regular one is left", () => {
+  const episodes = [
+    { id: "s1", season: "Season 0", seasonNumber: 0 },
+    { id: "s2", season: "Season 0", seasonNumber: 0 },
+    { id: "e1", season: "Season 1", seasonNumber: 1 },
+    { id: "e2", season: "Season 1", seasonNumber: 1 },
+    { id: "f1", season: "Season 2", seasonNumber: 2 },
+  ];
+  // The default is the first regular episode not linked yet.
+  assert.equal(nextUnlinkedEpisode(episodes, map([]), null), "e1");
+  assert.equal(
+    nextUnlinkedEpisode(episodes, map([["00001.1", ["e1"]]]), null),
+    "e2",
+  );
+  // Past the last regular episode, an earlier regular one comes first.
+  assert.equal(
+    nextUnlinkedEpisode(episodes, map([["00001.1", ["f1"]]]), "f1"),
+    "e1",
+  );
+  // Every regular episode is linked: the specials are left.
+  assert.equal(
+    nextUnlinkedEpisode(
+      episodes,
+      map([
+        ["00001.1", ["e1", "e2"]],
+        ["00001.2", ["f1"]],
+      ]),
+      null,
+    ),
+    "s1",
+  );
+  // Only specials are shown.
+  assert.equal(nextUnlinkedEpisode(episodes, map([]), null, "Season 0"), "s1");
+  assert.equal(
+    nextUnlinkedEpisode(episodes, map([["00001.1", ["s1"]]]), "s1", "Season 0"),
+    "s2",
+  );
 });
 
 test("unlinking drops a title left with no episode", () => {

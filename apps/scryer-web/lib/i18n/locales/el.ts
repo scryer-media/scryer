@@ -17663,6 +17663,7 @@ const el: LocaleDictionary = {
   "optical.status.expired": "Έληξε",
   "optical.status.failed": "Απέτυχε",
   "optical.status.attentionUnknown": "Αυτή η εισαγωγή χρειάζεται προσοχή.",
+  "optical.progress.starting": "Έναρξη ανάγνωσης του δίσκου στον worker",
   "optical.progress.workerReadOf":
     "Ανάγνωση του δίσκου στον worker: {{read}} από {{total}}",
   "optical.progress.copyOf": "Αντιγραφή στο Scryer: {{received}} από {{total}}",

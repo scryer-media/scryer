@@ -210,10 +210,11 @@ export function linkListedTitle(
  * The episode to link next: the first unlinked one after `current` in
  * `episodes` order, else the first unlinked one before it; null once every
  * offered episode is linked. Only episodes of `season` are offered when it
- * is set.
+ * is set. A disc mostly holds a regular season, so a special (season 0) is
+ * next only when no regular episode offered is left to link.
  */
 export function nextUnlinkedEpisode(
-  episodes: readonly { id: string; season: string }[],
+  episodes: readonly { id: string; season: string; seasonNumber: number }[],
   assignments: OpticalEpisodeAssignments,
   current: string | null,
   season: string | null = null,
@@ -227,7 +228,10 @@ export function nextUnlinkedEpisode(
       ? -1
       : offered.findIndex((episode) => episode.id === current);
   const ordered = [...offered.slice(start + 1), ...offered.slice(0, start + 1)];
-  return ordered.find((episode) => !linked.has(episode.id))?.id ?? null;
+  const unlinked = ordered.filter((episode) => !linked.has(episode.id));
+  const next =
+    unlinked.find((episode) => episode.seasonNumber > 0) ?? unlinked[0];
+  return next?.id ?? null;
 }
 
 /**

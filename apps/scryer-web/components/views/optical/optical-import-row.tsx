@@ -29,6 +29,7 @@ import {
   type OpticalReadProgress,
   type OpticalStatusTone,
   opticalAttentionMessage,
+  opticalProgressPercent,
   opticalReadProgressLabel,
 } from "@/lib/utils/optical-import-status";
 
@@ -78,7 +79,7 @@ export function OpticalReadProgressBar({
   const t = useTranslate();
   return (
     <ActivityProgressBar
-      percent={Math.round((progress.fraction ?? 0) * 100)}
+      percent={opticalProgressPercent(progress.fraction ?? 0)}
       remainingLabel={opticalReadProgressLabel(progress, t)}
       colorClass={getProgressBarColor("downloading")}
       compact
