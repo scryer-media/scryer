@@ -11,8 +11,8 @@ use axum::{
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
-use scryer_application::AppError;
 use scryer_application::arr_compat::{ArrCompatScope, ArrEpisodeView, ArrFileView};
+use scryer_application::{AppError, AppResult};
 use scryer_domain::{LibraryPermission, Title, User};
 use serde_json::{Value, json};
 
@@ -246,7 +246,14 @@ pub(super) async fn title(
     }
 }
 
+/// The most movies one `movieId` file read may name.
+const MOVIE_FILE_IDS_MAX: usize = 1_000;
+
 /// `GET /api/v3/episodefile?seriesId=` and `GET /api/v3/moviefile?movieId=`.
+///
+/// `movieId` may name several movies, repeated or comma-separated. Movies of
+/// such a list that do not exist or lie outside the endpoint's scope are left
+/// out; a single id that names nothing readable is a 404.
 pub(super) async fn title_files(
     State(state): State<CompatState>,
     path: LibraryPath,
@@ -257,30 +264,49 @@ pub(super) async fn title_files(
         Ok(scope) => scope,
         Err(response) => return response,
     };
-    let params = query_params(query.as_deref());
-    let (name, message) = match state.flavor {
-        Flavor::Sonarr => ("seriesId", "seriesId must be provided"),
-        Flavor::Radarr => ("movieId", "movieId must be provided"),
-    };
-    let title_id = match query_int(&params, name) {
-        Ok(Some(id)) => id,
-        Ok(None) => return bad_request(message),
-        Err(response) => return response,
+    let title_id = match state.flavor {
+        Flavor::Sonarr => match query_int(&query_params(query.as_deref()), "seriesId") {
+            Ok(Some(id)) => id,
+            Ok(None) => return bad_request("seriesId must be provided"),
+            Err(response) => return response,
+        },
+        Flavor::Radarr => {
+            let ids = match query_ids(query.as_deref(), "movieId", MOVIE_FILE_IDS_MAX) {
+                Ok(ids) => ids,
+                Err(response) => return response,
+            };
+            match ids.as_slice() {
+                [] => return bad_request("movieId must be provided"),
+                [id] => *id,
+                ids => {
+                    let files = state
+                        .auth
+                        .app
+                        .arr_compat_files_by_title_arr_ids(ids, &scope)
+                        .await;
+                    return files_response(files, state.flavor);
+                }
+            }
+        }
     };
     let (title_arr_id, title) = match scoped_title(&state, Some(title_id), &scope).await {
         Ok(title) => title,
         Err(response) => return response,
     };
-    match state
+    let files = state
         .auth
         .app
         .arr_compat_title_files(&title, title_arr_id, state.flavor == Flavor::Sonarr)
-        .await
-    {
+        .await;
+    files_response(files, state.flavor)
+}
+
+fn files_response(files: AppResult<Vec<ArrFileView>>, flavor: Flavor) -> Response {
+    match files {
         Ok(files) => Json(
             files
                 .iter()
-                .map(|file| file_json(file, state.flavor))
+                .map(|file| file_json(file, flavor))
                 .collect::<Vec<_>>(),
         )
         .into_response(),

@@ -521,11 +521,6 @@ impl AppUseCase {
         title_arr_id: i64,
         with_seasons: bool,
     ) -> AppResult<Vec<ArrFileView>> {
-        let mut files = self
-            .arr_compat()
-            .live_files_for_titles(std::slice::from_ref(&title.id))
-            .await?;
-        files.sort_by(|left, right| left.path.cmp(&right.path));
         let seasons = if with_seasons {
             lowest_seasons(
                 self.arr_compat()
@@ -535,6 +530,39 @@ impl AppUseCase {
         } else {
             HashMap::new()
         };
+        self.arr_compat_file_views(&[(title_arr_id, title)], &seasons)
+            .await
+    }
+
+    /// The live files of the titles `arr_ids` name that `scope` may read,
+    /// title by title in the order asked. Ids that name nothing readable are
+    /// left out. A call costs a fixed number of batched reads whatever the
+    /// number of ids.
+    pub async fn arr_compat_files_by_title_arr_ids(
+        &self,
+        arr_ids: &[i64],
+        scope: &ArrCompatScope,
+    ) -> AppResult<Vec<ArrFileView>> {
+        let titles = self.arr_compat_titles_by_arr_ids(arr_ids, scope).await?;
+        if titles.is_empty() {
+            return Ok(Vec::new());
+        }
+        let titles: Vec<(i64, &Title)> = titles
+            .iter()
+            .map(|(arr_id, title)| (*arr_id, title))
+            .collect();
+        self.arr_compat_file_views(&titles, &HashMap::new()).await
+    }
+
+    /// The live files of `titles`, title by title in the order given and by
+    /// path within a title.
+    async fn arr_compat_file_views(
+        &self,
+        titles: &[(i64, &Title)],
+        seasons: &HashMap<String, i32>,
+    ) -> AppResult<Vec<ArrFileView>> {
+        let title_ids: Vec<String> = titles.iter().map(|(_, title)| title.id.clone()).collect();
+        let files = self.arr_compat().live_files_for_titles(&title_ids).await?;
         let file_ids = self
             .arr_compat()
             .arr_ids(
@@ -542,13 +570,23 @@ impl AppUseCase {
                 &files.iter().map(|file| file.id.clone()).collect::<Vec<_>>(),
             )
             .await?;
-        files
-            .into_iter()
-            .map(|file| {
+        let mut files_by_title: HashMap<String, Vec<ArrCompatFileRow>> = HashMap::new();
+        for file in files {
+            files_by_title
+                .entry(file.title_id.clone())
+                .or_default()
+                .push(file);
+        }
+        let mut views = Vec::new();
+        for (title_arr_id, title) in titles {
+            let mut files = files_by_title.remove(&title.id).unwrap_or_default();
+            files.sort_by(|left, right| left.path.cmp(&right.path));
+            for file in files {
                 let season = seasons.get(&file.id).copied();
-                file_view(file, title_arr_id, &file_ids, title, season)
-            })
-            .collect()
+                views.push(file_view(file, *title_arr_id, &file_ids, title, season)?);
+            }
+        }
+        Ok(views)
     }
 
     /// The live file an Arr id names, with its title, when `scope` may read
