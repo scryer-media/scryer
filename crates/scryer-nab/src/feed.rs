@@ -958,11 +958,11 @@ struct JsonItem<'a> {
     #[serde(borrow)]
     enclosure: Option<JsonAttributesNode<JsonEnclosureAttrs<'a>>>,
     #[serde(borrow)]
-    attr: Option<OneOrMany<JsonAttributesNode<JsonAttributeAttrs<'a>>>>,
+    attr: Option<Lenient<JsonAttributes<'a>>>,
     #[serde(rename = "newznab:attr", borrow)]
-    newznab_attr: Option<OneOrMany<JsonAttributesNode<JsonAttributeAttrs<'a>>>>,
+    newznab_attr: Option<Lenient<JsonAttributes<'a>>>,
     #[serde(rename = "torznab:attr", borrow)]
-    torznab_attr: Option<OneOrMany<JsonAttributesNode<JsonAttributeAttrs<'a>>>>,
+    torznab_attr: Option<Lenient<JsonAttributes<'a>>>,
     #[serde(default, borrow)]
     category: Option<OneOrMany<Text<'a>>>,
 }
@@ -977,12 +977,170 @@ struct JsonEnclosureAttrs<'a> {
     mime_type: Option<Text<'a>>,
 }
 
-#[derive(Deserialize)]
-struct JsonAttributeAttrs<'a> {
-    #[serde(borrow)]
-    name: Option<Text<'a>>,
-    #[serde(borrow)]
-    value: Option<Text<'a>>,
+/// A value decoded whatever its JSON type is. A form `T` does not read is
+/// passed over and leaves `T::default()`, so one malformed attribute never
+/// costs its item or the page. Broken JSON is still an error.
+struct Lenient<T>(T);
+
+/// The JSON forms a [`Lenient`] value reads. Each one not overridden is
+/// passed over.
+trait LenientForm<'de>: Default {
+    fn from_text(_text: Cow<'de, str>) -> Self {
+        Self::default()
+    }
+
+    fn from_seq<A: SeqAccess<'de>>(mut seq: A) -> Result<Self, A::Error> {
+        while seq.next_element::<de::IgnoredAny>()?.is_some() {}
+        Ok(Self::default())
+    }
+
+    fn from_map<A: MapAccess<'de>>(mut map: A) -> Result<Self, A::Error> {
+        while map
+            .next_entry::<de::IgnoredAny, de::IgnoredAny>()?
+            .is_some()
+        {}
+        Ok(Self::default())
+    }
+}
+
+impl<'de, T: LenientForm<'de>> Deserialize<'de> for Lenient<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct LenientVisitor<T>(std::marker::PhantomData<T>);
+
+        impl<'de, T: LenientForm<'de>> Visitor<'de> for LenientVisitor<T> {
+            type Value = T;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("any value")
+            }
+
+            fn visit_unit<E: de::Error>(self) -> Result<T, E> {
+                Ok(T::default())
+            }
+
+            fn visit_bool<E: de::Error>(self, _value: bool) -> Result<T, E> {
+                Ok(T::default())
+            }
+
+            fn visit_i64<E: de::Error>(self, _value: i64) -> Result<T, E> {
+                Ok(T::default())
+            }
+
+            fn visit_u64<E: de::Error>(self, _value: u64) -> Result<T, E> {
+                Ok(T::default())
+            }
+
+            fn visit_f64<E: de::Error>(self, _value: f64) -> Result<T, E> {
+                Ok(T::default())
+            }
+
+            fn visit_borrowed_str<E: de::Error>(self, value: &'de str) -> Result<T, E> {
+                Ok(T::from_text(Cow::Borrowed(value)))
+            }
+
+            fn visit_str<E: de::Error>(self, value: &str) -> Result<T, E> {
+                Ok(T::from_text(Cow::Owned(value.to_owned())))
+            }
+
+            fn visit_string<E: de::Error>(self, value: String) -> Result<T, E> {
+                Ok(T::from_text(Cow::Owned(value)))
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<T, A::Error> {
+                T::from_seq(seq)
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<T, A::Error> {
+                T::from_map(map)
+            }
+        }
+
+        deserializer
+            .deserialize_any(LenientVisitor(std::marker::PhantomData))
+            .map(Lenient)
+    }
+}
+
+/// A string, or nothing when the value is anything else. A number or boolean
+/// is not turned into text.
+#[derive(Default)]
+struct TextOnly<'a>(Option<Cow<'a, str>>);
+
+impl<'de: 'a, 'a> LenientForm<'de> for TextOnly<'a> {
+    fn from_text(text: Cow<'de, str>) -> Self {
+        Self(Some(text))
+    }
+}
+
+/// The name and value of one attribute; nothing unless both are strings
+/// written once.
+type NameAndValue<'a> = Option<(Cow<'a, str>, Cow<'a, str>)>;
+
+/// The `@attributes` object of one `attr` node.
+#[derive(Default)]
+struct JsonAttributePair<'a>(NameAndValue<'a>);
+
+impl<'de: 'a, 'a> LenientForm<'de> for JsonAttributePair<'a> {
+    fn from_map<A: MapAccess<'de>>(mut map: A) -> Result<Self, A::Error> {
+        let (mut name, mut value) = (None, None);
+        let mut repeated = false;
+        while let Some(key) = map.next_key::<Text<'de>>()? {
+            let slot = match &*key {
+                "name" => &mut name,
+                "value" => &mut value,
+                _ => {
+                    map.next_value::<de::IgnoredAny>()?;
+                    continue;
+                }
+            };
+            let Lenient(TextOnly(text)) = map.next_value()?;
+            repeated |= slot.replace(text).is_some();
+        }
+        if repeated {
+            return Ok(Self::default());
+        }
+        Ok(Self(name.flatten().zip(value.flatten())))
+    }
+}
+
+/// One `attr` node: `{"@attributes": {"name": .., "value": ..}}`.
+#[derive(Default)]
+struct JsonAttribute<'a>(NameAndValue<'a>);
+
+impl<'de: 'a, 'a> LenientForm<'de> for JsonAttribute<'a> {
+    fn from_map<A: MapAccess<'de>>(mut map: A) -> Result<Self, A::Error> {
+        let mut pair = None;
+        let mut repeated = false;
+        while let Some(key) = map.next_key::<Text<'de>>()? {
+            if &*key == "@attributes" {
+                let Lenient(JsonAttributePair(read)) = map.next_value()?;
+                repeated |= pair.replace(read).is_some();
+            } else {
+                map.next_value::<de::IgnoredAny>()?;
+            }
+        }
+        Ok(Self(pair.flatten().filter(|_| !repeated)))
+    }
+}
+
+/// The well-formed attributes of an item, written as one node or an array of
+/// them.
+#[derive(Default)]
+struct JsonAttributes<'a>(Vec<(Cow<'a, str>, Cow<'a, str>)>);
+
+impl<'de: 'a, 'a> LenientForm<'de> for JsonAttributes<'a> {
+    fn from_seq<A: SeqAccess<'de>>(mut seq: A) -> Result<Self, A::Error> {
+        let mut attributes = Vec::new();
+        while let Some(Lenient(JsonAttribute(attribute))) = seq.next_element()? {
+            attributes.extend(attribute);
+        }
+        Ok(Self(attributes))
+    }
+
+    fn from_map<A: MapAccess<'de>>(map: A) -> Result<Self, A::Error> {
+        JsonAttribute::from_map(map)
+            .map(|JsonAttribute(attribute)| Self(attribute.into_iter().collect()))
+    }
 }
 
 #[derive(Deserialize)]
@@ -1290,24 +1448,21 @@ fn json_result(
         (Some("newznab"), item.newznab_attr),
         (Some("torznab"), item.torznab_attr),
     ] {
-        for node in group.into_iter().flat_map(OneOrMany::into_iter) {
-            if let Some(JsonAttributeAttrs {
-                name: Some(name),
-                value: Some(value),
-            }) = node.attributes
-            {
-                push_attribute(
-                    &mut attributes,
-                    pairs,
-                    PluginReleaseAttribute {
-                        origin: PluginReleaseAttributeOrigin::Attribute,
-                        namespace: namespace.map(str::to_owned),
-                        namespace_uri: None,
-                        name: name.into_owned(),
-                        value: value.into_owned(),
-                    },
-                );
-            }
+        for (name, value) in group
+            .into_iter()
+            .flat_map(|Lenient(JsonAttributes(attributes))| attributes)
+        {
+            push_attribute(
+                &mut attributes,
+                pairs,
+                PluginReleaseAttribute {
+                    origin: PluginReleaseAttributeOrigin::Attribute,
+                    namespace: namespace.map(str::to_owned),
+                    namespace_uri: None,
+                    name: name.into_owned(),
+                    value: value.into_owned(),
+                },
+            );
         }
     }
     for category in item.category.into_iter().flat_map(OneOrMany::into_iter) {

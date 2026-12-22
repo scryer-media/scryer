@@ -445,10 +445,13 @@ fn json_strings_borrow_from_the_body_unless_escaped() {
     assert!(is_borrowed(item.title.as_ref()));
     assert!(is_borrowed(item.guid.as_ref()));
     assert!(is_borrowed(item.link.as_ref()));
-    let attrs = item.attr.expect("attrs").into_iter().collect::<Vec<_>>();
-    let attr = attrs[0].attributes.as_ref().expect("attr");
-    assert!(is_borrowed(attr.name.as_ref()));
-    assert!(is_borrowed(attr.value.as_ref()));
+    let Some(Lenient(JsonAttributes(attributes))) = item.attr else {
+        panic!("no attributes");
+    };
+    assert!(matches!(
+        attributes.as_slice(),
+        [(Cow::Borrowed("size"), Cow::Borrowed("1024"))]
+    ));
     for category in item.category.expect("categories").into_iter() {
         assert!(matches!(category, Text(Cow::Borrowed(_))));
     }
@@ -484,7 +487,6 @@ fn a_json_number_in_a_string_field_fails_the_page() {
     for body in [
         r#"{"channel":{"item":{"title":1917}}}"#,
         r#"{"channel":{"item":{"title":"Example","guid":42}}}"#,
-        r#"{"channel":{"item":{"title":"Example","attr":{"@attributes":{"name":"size","value":1024}}}}}"#,
     ] {
         let failure = failure(body);
         assert_eq!(
@@ -495,6 +497,83 @@ fn a_json_number_in_a_string_field_fails_the_page() {
         assert!(
             matches!(failure.detail, FeedFailureDetail::Json(_)),
             "{body}"
+        );
+    }
+}
+
+/// The attribute names and values of the one item `attr` is put on.
+fn attributes_read(key: &str, attr: &str) -> Vec<(String, String)> {
+    let body = format!(
+        r#"{{"channel":{{"item":[{{"title":"Example.One","{key}":{attr},"guid":"example-1"}}]}}}}"#
+    );
+    let page = page(&body);
+    assert_eq!(page.item_count, 1, "{attr}");
+    assert_eq!(page.results.len(), 1, "{attr}");
+    assert_eq!(page.results[0].title, "Example.One", "{attr}");
+    assert_eq!(page.results[0].guid.as_deref(), Some("example-1"), "{attr}");
+    page.results[0]
+        .attributes
+        .iter()
+        .map(|attribute| (attribute.name.clone(), attribute.value.clone()))
+        .collect()
+}
+
+#[test]
+fn a_malformed_json_attribute_is_dropped_and_its_item_kept() {
+    let malformed = [
+        r#"{"@attributes":{"name":"size","value":true}}"#,
+        r#"{"@attributes":{"name":"size","value":1024}}"#,
+        r#"{"@attributes":{"name":"size","value":-1.5}}"#,
+        r#"{"@attributes":{"name":"size","value":99999999999999999999999999}}"#,
+        r#"{"@attributes":{"name":"size","value":["3000"]}}"#,
+        r#"{"@attributes":{"name":"size","value":{"text":"3000"}}}"#,
+        r#"{"@attributes":{"name":"size","value":null}}"#,
+        r#"{"@attributes":{"name":5,"value":"3000"}}"#,
+        r#"{"@attributes":{"name":"size"}}"#,
+        r#"{"@attributes":{"name":"size","value":"1","value":"2"}}"#,
+        r#"{"@attributes":"size"}"#,
+        r#"{"@attributes":["size","3000"]}"#,
+        r#"{"@attributes":null}"#,
+        r#"{"name":"size","value":"3000"}"#,
+        "{}",
+        "[]",
+        "null",
+        "7",
+        "true",
+        r#""size""#,
+    ];
+    let good = r#"{"@attributes":{"name":"grabs","value":"4"}}"#;
+    let none: Vec<(String, String)> = Vec::new();
+    let kept = vec![("grabs".to_string(), "4".to_string())];
+    for key in ["attr", "newznab:attr", "torznab:attr"] {
+        for bad in malformed {
+            // Alone, as the only element, and beside a well-formed one.
+            assert_eq!(attributes_read(key, bad), none, "{key} {bad}");
+            assert_eq!(
+                attributes_read(key, &format!("[{bad}]")),
+                none,
+                "{key} {bad}"
+            );
+            for pair in [format!("[{bad},{good}]"), format!("[{good},{bad}]")] {
+                assert_eq!(attributes_read(key, &pair), kept, "{key} {pair}");
+            }
+        }
+        assert_eq!(attributes_read(key, good), kept);
+    }
+}
+
+#[test]
+fn broken_json_inside_an_attribute_still_fails_the_page() {
+    for attr in [
+        r#"[{"@attributes":{"name":"size","value":tru}}]"#,
+        r#"[{"@attributes":{"name":"size" "value":"1"}}]"#,
+        r#"[{"@attributes":{"name":"size","value":"1"}]"#,
+    ] {
+        let body = format!(r#"{{"channel":{{"item":[{{"title":"Example.One","attr":{attr}}}]}}}}"#);
+        assert_eq!(
+            failure(&body).kind,
+            IndexerSearchInvalidResponseKind::MalformedBody,
+            "{attr}"
         );
     }
 }
