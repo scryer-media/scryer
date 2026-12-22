@@ -3447,6 +3447,10 @@ const tr: LocaleDictionary = {
   "error.reason.RULE_PACK_ALREADY_INSTALLED": "Bu kural paketi zaten kurulu.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Kural paketinin medya türü geçersiz.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Bir kural yalnızca paketinin kapsadığı medya türleriyle sınırlandırılabilir.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Aynı değişiklikte bir kuralın medya türleri iki kez ayarlandı.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Kural paketi kurulumu başka bir değişiklikle çakıştı.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3507,6 +3511,8 @@ const tr: LocaleDictionary = {
   "error.reason.RULE_VERSION_INVALID":
     "Sürüm geçerli bir anlamsal sürüm değil.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Oy sayısı negatif olamaz.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Bilgi karması 40 onaltılık basamak veya 32 base32 karakteri olmalıdır.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Betik zamanlaması geçersiz.",
   "error.reason.STANDBY_NOT_FOUND": "Bu kayıtlı aday artık yok.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -8077,6 +8083,12 @@ const tr: LocaleDictionary = {
   "settings.rulePackInstalling": "Yükleniyor…",
   "settings.rulePackTagFilter": "Etiket filtresi",
   "settings.rulePackTagFilterAll": "Tüm yapımlar",
+  "settings.rulePackFacetScopeAll": "Tüm paketi şunlara uygula",
+  "settings.rulePackFacetScopeLast":
+    "Bir kural en az bir medya türünü korumalıdır. Kuralı tamamen durdurmak için kapatın.",
+  "settings.rulePackFacetScopeNowhere":
+    "Bu kural hiçbir şeye uygulanmıyor: paket artık kuralın sınırlandığı medya türlerini kapsamıyor. Yeniden kullanmak için birini seçin.",
+  "settings.rulePackFacetScopeRule": "{{name}} için medya türleri",
   "settings.ruleLibraryCommunityEmpty":
     "Kullanılabilir topluluk kural paketi yok. Yeni paketleri denetlemek için eklenti kayıt defterini yenileyin.",
   "settings.arrImportAction": "Arr'dan içe aktar",
@@ -8338,6 +8350,8 @@ const tr: LocaleDictionary = {
     "İndeksleyicideki beğeni oyları. Sürüm alındığında sabitlenen bir indeksleyici listesi bilgisi; indeksleyici oy bildirmediyse null, liste anlık görüntüleri tutulmaya başlanmadan önce taranan, benimsenen veya içe aktarılan dosyalar için de null",
   "settings.refReleaseThumbsDown":
     "İndeksleyicideki beğenmeme oyları. Sürüm alındığında sabitlenen bir indeksleyici listesi bilgisi; indeksleyici oy bildirmediyse null, liste anlık görüntüleri tutulmaya başlanmadan önce taranan, benimsenen veya içe aktarılan dosyalar için de null",
+  "settings.refReleaseInfoHash":
+    "Listelenen torrentin BitTorrent v1 bilgi karması, 40 küçük harfli onaltılık basamak olarak. Usenet için, yalnızca v2 torrentler için ve indeksleyici bildirmediğinde null",
   "settings.refReleaseExtra":
     "İndeksleyiciye özgü liste öznitelikleri (düz değerler ve değer listeleri), input.release.extra.<key> olarak okunabilir. Sürüm alındığında sabitlenen indeksleyici listesi bilgileri; liste anlık görüntüleri tutulmaya başlanmadan önce taranan, benimsenen veya içe aktarılan dosyalar için boş bir nesnedir, bu yüzden her input.release.extra.<key> araması undefined olur (null değil) ve == null gibi bir karşılaştırma eşleşmez",
   "settings.refReleaseProtocol":
@@ -8363,6 +8377,7 @@ const tr: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z veya Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Beğeni",
   "settings.ruleTestListingThumbsDown": "Beğenmeme",
+  "settings.ruleTestListingInfoHash": "Bilgi karması",
   "settings.ruleTestListingPasswordProtected": "Parola korumalı",
   "settings.ruleTestListingUnknown": "Bilinmiyor",
   "settings.ruleTestListingYes": "Evet",
@@ -8374,6 +8389,8 @@ const tr: LocaleDictionary = {
     "Yayımlanma zamanı bir tarih (2024-01-31), saniye ve saat dilimi içeren bir RFC 3339 zamanı (2024-01-31T12:00:00Z) veya bir RFC 2822 tarihi (Wed, 31 Jan 2024 12:00:00 +0000) olmalıdır.",
   "settings.ruleTestListingVotesInvalid":
     "Oylar sıfır veya daha büyük tam sayılar olmalıdır.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Bilgi karması 40 onaltılık basamak veya 32 base32 karakteri olmalıdır.",
   "settings.ruleTestListingExtraInvalid":
     "Ek öznitelikler bir JSON nesnesi olmalıdır.",
   "settings.ruleTestResultRelease": "Puanlanan sürüm",

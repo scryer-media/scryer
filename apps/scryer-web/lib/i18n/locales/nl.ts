@@ -3000,6 +3000,10 @@ const nl: LocaleDictionary = {
     "Dit regelpakket is al geïnstalleerd.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Het facet van het regelpakket is ongeldig.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Een regel kan alleen worden beperkt tot mediatypen die het pakket dekt.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "De mediatypen van één regel zijn twee keer ingesteld in dezelfde wijziging.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "De installatie van het regelpakket botste met een andere wijziging.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3062,6 +3066,8 @@ const nl: LocaleDictionary = {
     "De versie is geen geldige semantische versie.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Stemmen kunnen niet negatief zijn.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "De infohash moet uit 40 hexadecimale cijfers of 32 base32-tekens bestaan.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Het schema van het script is ongeldig.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -8433,6 +8439,12 @@ const nl: LocaleDictionary = {
   "settings.rulePackInstalling": "Installeren…",
   "settings.rulePackTagFilter": "Tagfilter",
   "settings.rulePackTagFilterAll": "Alle titels",
+  "settings.rulePackFacetScopeAll": "Hele pakket toepassen op",
+  "settings.rulePackFacetScopeLast":
+    "Een regel moet minstens één mediatype behouden. Schakel de regel uit om hem helemaal te stoppen.",
+  "settings.rulePackFacetScopeNowhere":
+    "Deze regel is nergens op van toepassing: het pakket dekt de mediatypen waartoe hij beperkt is niet meer. Selecteer er een om hem weer te gebruiken.",
+  "settings.rulePackFacetScopeRule": "Mediatypen voor {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Geen community-regelpakketten beschikbaar. Ververs de plugin registry om te controleren op nieuwe packs.",
   "settings.arrImportAction": "Importeren uit Arr",
@@ -8704,6 +8716,8 @@ const nl: LocaleDictionary = {
     "Indexer thumbs-up-stemmen. Een indexer-listinggegeven dat is vastgelegd toen de release werd opgehaald; null wanneer de indexer geen stemmen meldde, en null voor bestanden die zijn ingescand, overgenomen of geïmporteerd voordat listing-snapshots werden bewaard",
   "settings.refReleaseThumbsDown":
     "Indexer thumbs-down-stemmen. Een indexer-listinggegeven dat is vastgelegd toen de release werd opgehaald; null wanneer de indexer geen stemmen meldde, en null voor bestanden die zijn ingescand, overgenomen of geïmporteerd voordat listing-snapshots werden bewaard",
+  "settings.refReleaseInfoHash":
+    "BitTorrent v1-infohash van de vermelde torrent, als 40 hexadecimale cijfers in kleine letters. Null voor Usenet, voor torrents met alleen v2 en als de indexer er geen meldde",
   "settings.refReleaseExtra":
     "Indexerspecifieke listingattributen (platte waarden en lijsten van waarden), leesbaar als input.release.extra.<key>. Indexer-listinggegevens die zijn vastgelegd toen de release werd opgehaald; een leeg object voor bestanden die zijn ingescand, overgenomen of geïmporteerd voordat listing-snapshots werden bewaard, dus elke opzoeking van input.release.extra.<key> is undefined (niet null) en een vergelijking zoals == null komt niet overeen",
   "settings.refReleaseProtocol":
@@ -8731,6 +8745,7 @@ const nl: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z of Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Duim omhoog",
   "settings.ruleTestListingThumbsDown": "Duim omlaag",
+  "settings.ruleTestListingInfoHash": "Infohash",
   "settings.ruleTestListingPasswordProtected": "Met wachtwoord beveiligd",
   "settings.ruleTestListingUnknown": "Onbekend",
   "settings.ruleTestListingYes": "Ja",
@@ -8742,6 +8757,8 @@ const nl: LocaleDictionary = {
     "Gepubliceerd op moet een datum zijn (2024-01-31), een RFC 3339-tijd met seconden en een zone (2024-01-31T12:00:00Z), of een RFC 2822-datum (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Stemmen moeten gehele getallen van nul of meer zijn.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "De infohash moet uit 40 hexadecimale cijfers of 32 base32-tekens bestaan.",
   "settings.ruleTestListingExtraInvalid":
     "Extra attributen moeten een JSON-object zijn.",
   "settings.ruleTestResultRelease": "Gescoorde release",

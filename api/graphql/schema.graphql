@@ -25156,7 +25156,11 @@ type MutationRoot {
 		"""
 		Tag filter for each template whose filter changes; templates left out keep theirs.
 		"""
-		tagFilters: [TrackedRulePackTagFilterInput!]
+		tagFilters: [TrackedRulePackTagFilterInput!],
+		"""
+		Facet scope for each template whose scope changes; templates left out keep theirs.
+		"""
+		facetScopes: [TrackedRulePackFacetScopeInput!]
 	): TrackedRulePackPayload!
 	"""
 	Copy one tracked rule to an editable custom rule and disable the source binding.
@@ -36560,6 +36564,10 @@ input RuleSetTestListingInput {
 	"""
 	indexerLanguages: [String!]
 	"""
+	BitTorrent v1 info hash, as 40 hex digits or 32 base32 characters.
+	"""
+	infoHash: String
+	"""
 	Indexer-specific attributes as a flat JSON object. Nested values are
 	dropped and the map is size-bounded, as for a live listing.
 	"""
@@ -36599,6 +36607,10 @@ type RuleSetTestListingPayload {
 	Audio languages the indexer reported.
 	"""
 	indexerLanguages: [String!]!
+	"""
+	BitTorrent v1 info hash as 40 lowercase hex digits, or null when unknown.
+	"""
+	infoHash: String
 	"""
 	Bounded indexer-specific attributes rules read as `input.release.extra`.
 	"""
@@ -43303,6 +43315,21 @@ enum TrackedDownloadStatusValue {
 }
 
 """
+Facet scope to retain for one tracked source template.
+"""
+input TrackedRulePackFacetScopeInput {
+	"""
+	Stable template ID from the source pack.
+	"""
+	templateId: String!
+	"""
+	Facets the rule is narrowed to, out of those it declares. An empty list
+	clears the scope so the rule applies to every facet it declares.
+	"""
+	facets: [MediaFacetValue!]!
+}
+
+"""
 Local state of one source-template binding in a tracked rule pack.
 """
 type TrackedRulePackMemberPayload {
@@ -43335,9 +43362,16 @@ type TrackedRulePackMemberPayload {
 	"""
 	description: String
 	"""
-	Local facet scope; empty when the retained rule no longer exists.
+	Facets the pack's rule declares; empty when it declares every facet or
+	the retained rule no longer exists.
 	"""
 	appliedFacets: [String!]!
+	"""
+	Facets the rule is narrowed to, or empty when it applies to every facet
+	it declares. The rule applies nowhere when the narrowing and the
+	declared facets have nothing in common.
+	"""
+	facetScope: [MediaFacetValue!]!
 	"""
 	Tags the rule is narrowed to, or null when it applies wherever its
 	facts match or the retained rule no longer exists.

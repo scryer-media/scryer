@@ -47,6 +47,14 @@ fn from_tracked_rule_pack(
                             .map(|facet| facet.as_str().to_string())
                             .collect()
                     }),
+                    facet_scope: rule_set.map_or_default(|rule_set| {
+                        rule_set
+                            .facet_scope
+                            .iter()
+                            .cloned()
+                            .map(MediaFacetValue::from_domain)
+                            .collect()
+                    }),
                     managed_tag_filter: rule_set
                         .and_then(|rule_set| rule_set.managed_tag_filter.clone()),
                     tag_filter_supported: rule_set.is_some_and(|rule_set| {
@@ -373,6 +381,7 @@ impl RulesMutations {
                 thumbs_down: listing.thumbs_down,
                 is_password_protected: listing.is_password_protected,
                 indexer_languages: listing.indexer_languages,
+                info_hash: listing.info_hash,
                 extra: Json(serde_json::Value::Object(
                     listing.extra.into_iter().collect(),
                 )),
@@ -519,6 +528,10 @@ impl RulesMutations {
             desc = "Tag filter for each template whose filter changes; templates left out keep theirs."
         )]
         tag_filters: Option<Vec<TrackedRulePackTagFilterInput>>,
+        #[graphql(
+            desc = "Facet scope for each template whose scope changes; templates left out keep theirs."
+        )]
+        facet_scopes: Option<Vec<TrackedRulePackFacetScopeInput>>,
     ) -> GqlResult<TrackedRulePackPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = require_tracked_rule_pack_permission(ctx).await?;
@@ -531,12 +544,25 @@ impl RulesMutations {
             .into_iter()
             .map(|filter| (filter.template_id, filter.tags))
             .collect::<Vec<_>>();
+        let facet_scopes = facet_scopes
+            .unwrap_or_default()
+            .into_iter()
+            .map(|scope| {
+                let facets = scope
+                    .facets
+                    .into_iter()
+                    .map(MediaFacetValue::into_domain)
+                    .collect();
+                (scope.template_id, facets)
+            })
+            .collect::<Vec<_>>();
         app.set_tracked_rule_pack_settings(
             &actor,
             &pack_id,
             &enabled_template_ids,
             &priorities,
             &tag_filters,
+            &facet_scopes,
             auto_update,
             expected_revision.into(),
         )
@@ -619,6 +645,7 @@ fn listing_input(
         thumbs_down: input.thumbs_down,
         is_password_protected: input.is_password_protected,
         indexer_languages: input.indexer_languages,
+        info_hash: input.info_hash,
         extra,
     })
 }

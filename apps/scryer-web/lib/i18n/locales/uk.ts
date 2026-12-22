@@ -3496,6 +3496,10 @@ const uk: LocaleDictionary = {
   "error.reason.RULE_PACK_ALREADY_INSTALLED":
     "Цей пакет правил уже встановлено.",
   "error.reason.RULE_PACK_FACET_INVALID": "Тип медіа пакета правил недійсний.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Правило можна обмежити лише типами медіа, які охоплює його пакет.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Типи медіа одного правила задано двічі в одній зміні.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Встановлення пакета правил конфліктувало з іншою зміною.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3557,6 +3561,8 @@ const uk: LocaleDictionary = {
     "Версія не є дійсною семантичною версією.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Кількість голосів не може бути від'ємною.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Інфохеш має складатися з 40 шістнадцяткових цифр або 32 символів base32.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Розклад скрипту недійсний.",
   "error.reason.STANDBY_NOT_FOUND":
     "Цього збереженого кандидата більше не існує.",
@@ -8222,6 +8228,12 @@ const uk: LocaleDictionary = {
   "settings.rulePackInstalling": "Встановлення…",
   "settings.rulePackTagFilter": "Фільтр міток",
   "settings.rulePackTagFilterAll": "Усі тайтли",
+  "settings.rulePackFacetScopeAll": "Застосовувати весь пакет до",
+  "settings.rulePackFacetScopeLast":
+    "Правило має зберігати принаймні один тип медіа. Щоб повністю зупинити правило, вимкніть його.",
+  "settings.rulePackFacetScopeNowhere":
+    "Це правило ні до чого не застосовується: пакет більше не охоплює типи медіа, якими воно обмежене. Виберіть один, щоб знову його використовувати.",
+  "settings.rulePackFacetScopeRule": "Типи медіа для {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Немає доступних пакетів правил спільноти. Оновіть реєстр плагінів, щоб перевірити нові пакети.",
   "settings.arrImportAction": "Імпорт з Arr",
@@ -8486,6 +8498,8 @@ const uk: LocaleDictionary = {
     "Голоси «подобається» в індексаторі. Факт запису індексатора, зафіксований під час отримання релізу; null, якщо індексатор не повідомив голосів, і null для файлів, просканованих, прийнятих чи імпортованих до того, як почали зберігатися знімки записів",
   "settings.refReleaseThumbsDown":
     "Голоси «не подобається» в індексаторі. Факт запису індексатора, зафіксований під час отримання релізу; null, якщо індексатор не повідомив голосів, і null для файлів, просканованих, прийнятих чи імпортованих до того, як почали зберігатися знімки записів",
+  "settings.refReleaseInfoHash":
+    "Інфохеш BitTorrent v1 торента із запису: 40 шістнадцяткових цифр у нижньому регістрі. Null для Usenet, для торентів лише v2 і якщо індексатор його не повідомив",
   "settings.refReleaseExtra":
     "Специфічні для індексатора атрибути запису (прості значення та списки значень), доступні як input.release.extra.<key>. Факти запису індексатора, зафіксовані під час отримання релізу; порожній об'єкт для файлів, просканованих, прийнятих чи імпортованих до того, як почали зберігатися знімки записів, тож кожен пошук input.release.extra.<key> дає undefined (не null), і порівняння на кшталт == null не збігається",
   "settings.refReleaseProtocol":
@@ -8513,6 +8527,7 @@ const uk: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z або Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Подобається",
   "settings.ruleTestListingThumbsDown": "Не подобається",
+  "settings.ruleTestListingInfoHash": "Інфохеш",
   "settings.ruleTestListingPasswordProtected": "Захищено паролем",
   "settings.ruleTestListingUnknown": "Невідомо",
   "settings.ruleTestListingYes": "Так",
@@ -8523,6 +8538,8 @@ const uk: LocaleDictionary = {
     "«Опубліковано» має бути датою (2024-01-31), часом RFC 3339 із секундами й поясом (2024-01-31T12:00:00Z) або датою RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Голоси мають бути цілими числами від нуля.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Інфохеш має складатися з 40 шістнадцяткових цифр або 32 символів base32.",
   "settings.ruleTestListingExtraInvalid":
     "Додаткові атрибути мають бути об'єктом JSON.",
   "settings.ruleTestResultRelease": "Оцінений реліз",

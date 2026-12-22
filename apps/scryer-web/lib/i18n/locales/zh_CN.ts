@@ -2663,6 +2663,10 @@ const zh_CN: LocaleDictionary = {
     "只有一个已启用的规则可以使用互斥群组。",
   "error.reason.RULE_PACK_ALREADY_INSTALLED": "此规则包已安装。",
   "error.reason.RULE_PACK_FACET_INVALID": "规则包的媒体类型无效。",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "规则只能限定于其规则包涵盖的媒体类型。",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "同一次更改中对一条规则的媒体类型设置了两次。",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "规则包的安装与另一项变更冲突。",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -2714,6 +2718,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.RULE_VALIDATION_FAILED": "规则验证失败。",
   "error.reason.RULE_VERSION_INVALID": "此版本不是有效的语意化版本。",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "票数不能为负数。",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "信息哈希必须是 40 位十六进制数字或 32 个 base32 字符。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "脚本计划无效。",
   "error.reason.STANDBY_NOT_FOUND": "此已保存的候选版本已不存在。",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -4115,6 +4121,8 @@ const zh_CN: LocaleDictionary = {
   "settings.refReleaseAgeDays": "发布版本发布至今的天数",
   "settings.refReleaseThumbsUp": "索引器好评 / 赞同票数",
   "settings.refReleaseThumbsDown": "索引器差评 / 反对票数",
+  "settings.refReleaseInfoHash":
+    "所列种子的 BitTorrent v1 信息哈希，为 40 位小写十六进制数字。Usenet、仅 v2 的种子以及索引器未报告时为 null",
   "settings.refReleaseExtra":
     "插件提供的中继数据对象，可通过 input.release.extra.<key> 读取",
   "settings.refReleaseProtocol":
@@ -4140,6 +4148,7 @@ const zh_CN: LocaleDictionary = {
     "2024-01-31、2024-01-31T12:00:00Z 或 Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "赞",
   "settings.ruleTestListingThumbsDown": "倒赞",
+  "settings.ruleTestListingInfoHash": "信息哈希",
   "settings.ruleTestListingPasswordProtected": "受密码保护",
   "settings.ruleTestListingUnknown": "不明",
   "settings.ruleTestListingYes": "是",
@@ -4149,6 +4158,8 @@ const zh_CN: LocaleDictionary = {
   "settings.ruleTestListingPublishedAtInvalid":
     "发布时间必须是日期（2024-01-31）、含秒数与时区的 RFC 3339 时间（2024-01-31T12:00:00Z），或 RFC 2822 日期（Wed, 31 Jan 2024 12:00:00 +0000）。",
   "settings.ruleTestListingVotesInvalid": "票数必须是零或以上的整数。",
+  "settings.ruleTestListingInfoHashInvalid":
+    "信息哈希必须是 40 位十六进制数字或 32 个 base32 字符。",
   "settings.ruleTestListingExtraInvalid": "额外属性必须是 JSON 对象。",
   "settings.ruleTestResultRelease": "已评分的发布",
   "settings.ruleTestResultListingUnknown":
@@ -7933,6 +7944,12 @@ const zh_CN: LocaleDictionary = {
   "settings.rulePackInstalling": "正在安装…",
   "settings.rulePackTagFilter": "标签过滤器",
   "settings.rulePackTagFilterAll": "所有条目",
+  "settings.rulePackFacetScopeAll": "整个规则包适用于",
+  "settings.rulePackFacetScopeLast":
+    "规则必须至少保留一种媒体类型。要完全停用规则，请将其关闭。",
+  "settings.rulePackFacetScopeNowhere":
+    "此规则不适用于任何内容：规则包不再涵盖它所限定的媒体类型。请选择一种以重新使用它。",
+  "settings.rulePackFacetScopeRule": "{{name}} 的媒体类型",
   "settings.ruleLibraryCommunityEmpty":
     "没有可用的社区规则包。刷新插件注册表以检查新包。",
   "settings.arrImportAction": "从 Arr 导入",

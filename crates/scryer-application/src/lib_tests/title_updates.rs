@@ -3143,6 +3143,7 @@ fn fixture_rule_set(id: &str, rego_source: &str) -> scryer_domain::RuleSet {
         is_managed: false,
         managed_key: None,
         managed_tag_filter: None,
+        facet_scope: Vec::new(),
     }
 }
 

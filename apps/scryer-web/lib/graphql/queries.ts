@@ -5431,6 +5431,7 @@ export const trackedRulePacksQuery = `query TrackedRulePacks {
       name
       description
       appliedFacets
+      facetScope
       managedTagFilter
       tagFilterSupported
     }

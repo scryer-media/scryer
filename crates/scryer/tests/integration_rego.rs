@@ -202,6 +202,7 @@ fn test_input() -> scryer_rules::UserRuleInput {
             thumbs_up: Some(10),
             thumbs_down: Some(1),
             extra: Default::default(),
+            info_hash: None,
         },
         profile: scryer_rules::ProfileDoc {
             id: "test-profile".to_string(),

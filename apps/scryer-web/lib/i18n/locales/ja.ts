@@ -3023,6 +3023,10 @@ const ja: LocaleDictionary = {
     "このルールパックはすでにインストールされています。",
   "error.reason.RULE_PACK_FACET_INVALID":
     "ルールパックのメディアタイプが無効です。",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "ルールは、そのパックが対象とするメディアタイプにのみ限定できます。",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "同じ変更の中で、1 つのルールのメディアタイプが 2 回設定されました。",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "ルールパックのインストールが別の変更と競合しました。",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3083,6 +3087,8 @@ const ja: LocaleDictionary = {
   "error.reason.RULE_VERSION_INVALID":
     "バージョンが有効なセマンティックバージョンではありません。",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "投票数は負の値にできません。",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "infohash は 16 進数 40 桁または base32 で 32 文字である必要があります。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "スクリプトのスケジュールが無効です。",
   "error.reason.STANDBY_NOT_FOUND": "この保存済み候補はもう存在しません。",
@@ -8501,6 +8507,12 @@ const ja: LocaleDictionary = {
   "settings.rulePackInstalling": "インストールしています…",
   "settings.rulePackTagFilter": "タグフィルター",
   "settings.rulePackTagFilterAll": "すべてのタイトル",
+  "settings.rulePackFacetScopeAll": "パック全体の適用先",
+  "settings.rulePackFacetScopeLast":
+    "ルールには少なくとも 1 つのメディアタイプが必要です。ルールを完全に止めるには、オフにしてください。",
+  "settings.rulePackFacetScopeNowhere":
+    "このルールはどこにも適用されません。限定先のメディアタイプがパックの対象外になりました。再び使うには 1 つ選択してください。",
+  "settings.rulePackFacetScopeRule": "{{name}} のメディアタイプ",
   "settings.ruleLibraryCommunityEmpty":
     "利用可能なコミュニティ ルール パックはありません。プラグイン レジストリを更新して、新しいパックを確認します。",
   "settings.arrImportAction": "Arr からインポート",
@@ -8770,6 +8782,8 @@ const ja: LocaleDictionary = {
     "インデクサーの高評価の票数。リリースの取得時に固定されるインデクサーの掲載情報のファクトです。インデクサーが票数を報告しなかった場合、および掲載情報のスナップショットを保持する前にスキャン、取り込み、インポートされたファイルでは null",
   "settings.refReleaseThumbsDown":
     "インデクサーの低評価の票数。リリースの取得時に固定されるインデクサーの掲載情報のファクトです。インデクサーが票数を報告しなかった場合、および掲載情報のスナップショットを保持する前にスキャン、取り込み、インポートされたファイルでは null",
+  "settings.refReleaseInfoHash":
+    "掲載されたトレントの BitTorrent v1 infohash（小文字の 16 進数 40 桁）。Usenet、v2 専用トレント、インデクサーが報告しなかった場合は null",
   "settings.refReleaseExtra":
     "インデクサー固有の掲載属性（単一の値と値のリスト）で、input.release.extra.<key> として読み取れます。リリースの取得時に固定されるインデクサーの掲載情報のファクトです。掲載情報のスナップショットを保持する前にスキャン、取り込み、インポートされたファイルでは空のオブジェクトになるため、input.release.extra.<key> の参照はすべて undefined（null ではない）となり、== null のような比較には一致しません",
   "settings.refReleaseProtocol":
@@ -8798,6 +8812,7 @@ const ja: LocaleDictionary = {
     "2024-01-31、2024-01-31T12:00:00Z、または Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "高評価",
   "settings.ruleTestListingThumbsDown": "低評価",
+  "settings.ruleTestListingInfoHash": "infohash",
   "settings.ruleTestListingPasswordProtected": "パスワード保護",
   "settings.ruleTestListingUnknown": "不明",
   "settings.ruleTestListingYes": "はい",
@@ -8809,6 +8824,8 @@ const ja: LocaleDictionary = {
     "公開日時は、日付（2024-01-31）、秒とタイムゾーンを含む RFC 3339 の時刻（2024-01-31T12:00:00Z）、または RFC 2822 の日付（Wed, 31 Jan 2024 12:00:00 +0000）である必要があります。",
   "settings.ruleTestListingVotesInvalid":
     "票数は 0 以上の整数である必要があります。",
+  "settings.ruleTestListingInfoHashInvalid":
+    "infohash は 16 進数 40 桁または base32 で 32 文字である必要があります。",
   "settings.ruleTestListingExtraInvalid":
     "追加の属性は JSON オブジェクトである必要があります。",
   "settings.ruleTestResultRelease": "スコアリングしたリリース",

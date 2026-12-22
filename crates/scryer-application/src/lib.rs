@@ -641,6 +641,7 @@ pub use request_rules::{
     FALLBACK_REPORT_CONFLICT, MEDIA_ISSUE_DECISION_REQUEST_ID_PREFIX, ReportArbitration,
     ReportVerdict, RequestRuleKind, RequestRuleReportSample, arbitrate_report,
 };
+pub use rules::refusal as rule_refusal;
 pub use security::backup::{AutoBackupRunOutcome, start_background_auto_backup_scheduler};
 pub use security::backup_bundle::{
     BACKUP_RESTORE_HYDRATION_DERIVED_TABLES, BACKUP_TABLE_CATALOG, BLOB_MARKER_BASE64,

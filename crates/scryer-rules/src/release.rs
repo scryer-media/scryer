@@ -203,6 +203,9 @@ pub struct ReleaseDoc {
     pub age_days: Option<i64>,
     pub thumbs_up: Option<i32>,
     pub thumbs_down: Option<i32>,
+    /// BitTorrent v1 info hash as 40 lowercase hex digits, when the listing or
+    /// its magnet link gave one. Null for every other release.
+    pub info_hash: Option<String>,
     /// Arbitrary plugin-supplied metadata, accessible as `input.release.extra.*` in Rego.
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub extra: HashMap<String, serde_json::Value>,
@@ -2250,6 +2253,7 @@ score_entry["internal"] := 300 if {
                 thumbs_up: None,
                 thumbs_down: None,
                 extra: Default::default(),
+                info_hash: None,
             },
             profile: ProfileDoc {
                 id: "4k".to_string(),
