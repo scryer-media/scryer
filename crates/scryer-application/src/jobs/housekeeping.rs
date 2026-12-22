@@ -25,7 +25,6 @@ const DOWNLOAD_DELETE_RETENTION_DAYS: i64 = 7;
 const DISCOVERY_SUCCESSFUL_GENERATIONS_TO_RETAIN: usize = 1;
 const DISCOVERY_DIAGNOSTIC_RETENTION_DAYS: i64 = 30;
 const TITLE_IMAGE_BLOB_GC_BATCH_SIZE: u32 = 100;
-const TITLE_IMAGE_BLOB_GC_MAX_BATCHES: usize = 10;
 const RECYCLE_BIN_BATCH_MAX_ITEMS: usize = 250;
 /// Pre-flight traces left by older builds, removed per transaction.
 const PREFLIGHT_TRACE_PURGE_BATCH_SIZE: usize = 500;
@@ -1198,6 +1197,7 @@ impl AppUseCase {
             recycled_purged: 0,
             recycled_pending_reconciled: 0,
             discovery_pruned_runs: 0,
+            title_image_blobs_pruned: 0,
             ran_at: String::new(),
         };
         let orphaned_media_files = {
@@ -1572,24 +1572,34 @@ impl AppUseCase {
             );
         }
 
-        {
-            let _title_image_maintenance_guard = self
-                .runtime
-                .catalog
-                .title_image_maintenance_lock
-                .write()
-                .await;
-            for _ in 0..TITLE_IMAGE_BLOB_GC_MAX_BATCHES {
-                let pruned = self
-                    .services
+        // 9. Image blobs no title image variant uses any more. A blob and the
+        // variant that uses it are stored in one transaction, so a blob seen
+        // without one is unused, however new it is. Artwork writes wait for
+        // one batch at a time.
+        let mut after: Option<String> = None;
+        loop {
+            let batch = {
+                let _title_image_maintenance_guard = self
+                    .runtime
+                    .catalog
+                    .title_image_maintenance_lock
+                    .write()
+                    .await;
+                self.services
                     .workflow
                     .housekeeping
-                    .prune_unreferenced_title_image_blobs(TITLE_IMAGE_BLOB_GC_BATCH_SIZE)
-                    .await?;
-                if pruned < TITLE_IMAGE_BLOB_GC_BATCH_SIZE {
-                    break;
-                }
+                    .prune_unreferenced_title_image_blobs(
+                        after.as_deref(),
+                        TITLE_IMAGE_BLOB_GC_BATCH_SIZE,
+                    )
+                    .await?
+            };
+            report.title_image_blobs_pruned =
+                report.title_image_blobs_pruned.saturating_add(batch.pruned);
+            if batch.next_after.is_none() || stopped() {
+                break;
             }
+            after = batch.next_after;
         }
 
         if stopped() {
@@ -1625,6 +1635,7 @@ impl AppUseCase {
             recycled_purged,
             recycled_pending_reconciled,
             discovery_pruned_runs,
+            title_image_blobs_pruned = report.title_image_blobs_pruned,
             "housekeeping completed"
         );
 
@@ -1641,6 +1652,7 @@ impl AppUseCase {
             staged_nzb_artifacts_pruned = report.staged_nzb_artifacts_pruned,
             recycled_purged = report.recycled_purged,
             discovery_pruned_runs = report.discovery_pruned_runs,
+            title_image_blobs_pruned = report.title_image_blobs_pruned,
             "housekeeping stopped by a cancel"
         );
         report

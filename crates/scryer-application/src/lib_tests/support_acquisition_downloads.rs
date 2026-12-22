@@ -3014,8 +3014,12 @@ impl HousekeepingRepository for TrackingHousekeepingRepo {
         Ok(0)
     }
 
-    async fn prune_unreferenced_title_image_blobs(&self, _limit: u32) -> AppResult<u32> {
-        Ok(0)
+    async fn prune_unreferenced_title_image_blobs(
+        &self,
+        _after: Option<&str>,
+        _limit: u32,
+    ) -> AppResult<crate::TitleImageBlobPrune> {
+        Ok(crate::TitleImageBlobPrune::default())
     }
 }
 

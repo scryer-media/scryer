@@ -3214,8 +3214,12 @@ impl HousekeepingRepository for NullHousekeepingRepository {
     async fn delete_media_files_by_ids(&self, _ids: &[String]) -> AppResult<u32> {
         Ok(0)
     }
-    async fn prune_unreferenced_title_image_blobs(&self, _limit: u32) -> AppResult<u32> {
-        Ok(0)
+    async fn prune_unreferenced_title_image_blobs(
+        &self,
+        _after: Option<&str>,
+        _limit: u32,
+    ) -> AppResult<crate::TitleImageBlobPrune> {
+        Ok(crate::TitleImageBlobPrune::default())
     }
 }
 

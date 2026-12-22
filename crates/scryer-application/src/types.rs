@@ -5654,6 +5654,7 @@ pub struct HousekeepingReport {
     /// Stale pending recycle entries committed so they become visible and expirable.
     pub recycled_pending_reconciled: u32,
     pub discovery_pruned_runs: u32,
+    pub title_image_blobs_pruned: u32,
     pub ran_at: String,
 }
 
@@ -5671,6 +5672,7 @@ impl HousekeepingReport {
             recycled_purged,
             recycled_pending_reconciled,
             discovery_pruned_runs,
+            title_image_blobs_pruned,
             ran_at: _,
         } = self;
         [
@@ -5684,6 +5686,7 @@ impl HousekeepingReport {
             recycled_purged,
             recycled_pending_reconciled,
             discovery_pruned_runs,
+            title_image_blobs_pruned,
         ]
         .into_iter()
         .any(|count| *count > 0)

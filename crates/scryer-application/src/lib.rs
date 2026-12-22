@@ -863,9 +863,9 @@ pub use ports::{
     SeedingProfileRepository, SettingsRepository, ShowRepository, SrrdbFilenameLookup, SrrdbOutage,
     StagedMediaRequestMetadata, StagedNzbStore, SubtitleDownloadRepository, SubtitlePluginProvider,
     SubtitleProviderClient, SubtitleProviderConfigRepository, SubtitleWantedRepository,
-    SystemInfoProvider, TitleCatalogMatch, TitleHistoryTitleScope, TitleImageProcessor,
-    TitleImageRepository, TitleListProjection, TitleNameBucketQuery, TitleNameCandidate,
-    TitleRepository, TitleRowProjection, TitleSqlPredicate, TotpRepository,
+    SystemInfoProvider, TitleCatalogMatch, TitleHistoryTitleScope, TitleImageBlobPrune,
+    TitleImageProcessor, TitleImageRepository, TitleListProjection, TitleNameBucketQuery,
+    TitleNameCandidate, TitleRepository, TitleRowProjection, TitleSqlPredicate, TotpRepository,
     UserExternalAccountRepository, UserRepository, VerifiedExternalIdentity, WebauthnRepository,
     WorkflowOperationInfo, WorkflowOperationRepository, disc_download_held,
 };

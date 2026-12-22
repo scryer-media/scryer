@@ -543,6 +543,7 @@ struct HousekeepingRunSummary {
     recycled_purged: u32,
     recycled_pending_reconciled: u32,
     discovery_pruned_runs: u32,
+    title_image_blobs_pruned: u32,
 }
 
 #[derive(Clone, Debug, serde::Serialize)]
@@ -2285,6 +2286,7 @@ impl AppUseCase {
                         recycled_purged: report.recycled_purged,
                         recycled_pending_reconciled: report.recycled_pending_reconciled,
                         discovery_pruned_runs: report.discovery_pruned_runs,
+                        title_image_blobs_pruned: report.title_image_blobs_pruned,
                     })
                     .ok(),
                 )

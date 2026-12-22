@@ -7485,6 +7485,15 @@ pub trait LogicalBackupExporter: Send + Sync {
     ) -> AppResult<crate::BackupExportOutcome>;
 }
 
+/// What one batch of the unused image blob sweep did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TitleImageBlobPrune {
+    pub pruned: u32,
+    /// Where the next batch starts. `None` once no unused blob is left past
+    /// this batch.
+    pub next_after: Option<String>,
+}
+
 #[async_trait]
 pub trait HousekeepingRepository: Send + Sync {
     async fn delete_stale_workflow_operations(
@@ -7525,7 +7534,13 @@ pub trait HousekeepingRepository: Send + Sync {
     async fn list_all_media_file_paths(&self) -> AppResult<Vec<(String, String)>>;
     async fn list_media_files_with_roots(&self) -> AppResult<Vec<HousekeepingMediaFileRootRow>>;
     async fn delete_media_files_by_ids(&self, ids: &[String]) -> AppResult<u32>;
-    async fn prune_unreferenced_title_image_blobs(&self, limit: u32) -> AppResult<u32>;
+    /// Delete up to `limit` image blobs no title image variant uses, in digest
+    /// order from just past `after` (from the first digest when `None`).
+    async fn prune_unreferenced_title_image_blobs(
+        &self,
+        after: Option<&str>,
+        limit: u32,
+    ) -> AppResult<TitleImageBlobPrune>;
     async fn run_database_maintenance(&self) -> AppResult<()> {
         Ok(())
     }
