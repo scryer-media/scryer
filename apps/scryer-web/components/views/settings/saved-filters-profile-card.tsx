@@ -71,6 +71,7 @@ export function SavedFiltersProfileCard() {
       "WANTED",
       "CALENDAR",
       "HISTORY",
+      "FILES",
     ],
     [discoverable, facets],
   );

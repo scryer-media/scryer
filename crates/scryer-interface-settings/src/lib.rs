@@ -811,6 +811,7 @@ pub(crate) fn to_app_saved_filter_scope(
         SavedFilterScopeValue::Wanted => scryer_application::SavedFilterScope::Wanted,
         SavedFilterScopeValue::Calendar => scryer_application::SavedFilterScope::Calendar,
         SavedFilterScopeValue::History => scryer_application::SavedFilterScope::History,
+        SavedFilterScopeValue::Files => scryer_application::SavedFilterScope::Files,
     }
 }
 
@@ -823,6 +824,7 @@ fn from_saved_filter_scope(scope: scryer_application::SavedFilterScope) -> Saved
         scryer_application::SavedFilterScope::Wanted => SavedFilterScopeValue::Wanted,
         scryer_application::SavedFilterScope::Calendar => SavedFilterScopeValue::Calendar,
         scryer_application::SavedFilterScope::History => SavedFilterScopeValue::History,
+        scryer_application::SavedFilterScope::Files => SavedFilterScopeValue::Files,
     }
 }
 

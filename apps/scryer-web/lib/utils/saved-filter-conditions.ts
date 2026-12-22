@@ -24,6 +24,11 @@ import {
   type DiscoveryTextRow,
 } from "./discovery-filter-state.ts";
 import {
+  libraryFilesConditionCount,
+  normalizeLibraryFilesConditions,
+  type LibraryFilesConditions,
+} from "./library-files-saved-filter.ts";
+import {
   CALENDAR_ENTRY_KINDS,
   HISTORY_ACTOR_KINDS,
   WANTED_ITEM_TYPES,
@@ -60,7 +65,7 @@ const PAGE_ONLY_SAVED_FILTER_VERSION = 1;
 
 /** Where a filter is read: a catalog, Discover, or a page that lists items. */
 export type SavedFilterSurface =
-  "CATALOG" | "DISCOVER" | "WANTED" | "CALENDAR" | "HISTORY";
+  "CATALOG" | "DISCOVER" | "WANTED" | "CALENDAR" | "HISTORY" | "FILES";
 
 export function savedFilterSurface(
   scope: SavedFilterScope,
@@ -109,6 +114,7 @@ export type PortableFilter = {
   wanted: WantedBlock | null;
   calendar: CalendarBlock | null;
   history: HistoryBlock | null;
+  files: LibraryFilesConditions | null;
 };
 
 function emptyPortable(): PortableFilter {
@@ -119,6 +125,7 @@ function emptyPortable(): PortableFilter {
     wanted: null,
     calendar: null,
     history: null,
+    files: null,
   };
 }
 
@@ -210,6 +217,12 @@ export function portableFromHistory(state: HistoryFilterState): PortableFilter {
   };
 }
 
+export function portableFromFiles(
+  state: LibraryFilesConditions,
+): PortableFilter {
+  return { ...emptyPortable(), files: normalizeLibraryFilesConditions(state) };
+}
+
 /** The JSON object a saved filter stores. */
 export function savedFilterConditions(
   portable: PortableFilter,
@@ -222,6 +235,7 @@ export function savedFilterConditions(
     ...(portable.wanted ? { wanted: portable.wanted } : {}),
     ...(portable.calendar ? { calendar: portable.calendar } : {}),
     ...(portable.history ? { history: portable.history } : {}),
+    ...(portable.files ? { files: portable.files } : {}),
   };
 }
 
@@ -278,6 +292,8 @@ function portableFromPageOnly(
       return portableFromCalendar(normalizeCalendarFilters(state));
     case "HISTORY":
       return portableFromHistory(normalizeHistoryFilters(state));
+    case "FILES":
+      return portableFromFiles(normalizeLibraryFilesConditions(state));
   }
 }
 
@@ -305,6 +321,9 @@ export function readSavedFilter(
     wanted: present("wanted") ? readWantedBlock(saved.wanted) : null,
     calendar: present("calendar") ? readCalendarBlock(saved.calendar) : null,
     history: present("history") ? readHistoryBlock(saved.history) : null,
+    files: present("files")
+      ? normalizeLibraryFilesConditions(saved.files)
+      : null,
   };
 }
 
@@ -346,6 +365,7 @@ export function portableConditionCount(portable: PortableFilter): number {
         choiceInput(portable.history.actorKinds, HISTORY_ACTOR_KINDS),
       );
   }
+  if (portable.files) count += libraryFilesConditionCount(portable.files);
   return count;
 }
 
@@ -504,6 +524,57 @@ export function historyStateFromPortable(
     state,
     historyFilterConditionCount,
     catalogFacetLeftOut(origin),
+  );
+}
+
+/** What a Files page can ask for: its facet and what the user may see there. */
+export type LibraryFilesFilterReader = {
+  /** The facet's libraries the user can see; null while they are unknown. */
+  libraryIds: readonly string[] | null;
+  /** Whether the page offers "unassigned only". */
+  hasEpisodes: boolean;
+  /**
+   * Whether the user can see release groups on the page narrowed to these
+   * libraries; none chosen means all of them.
+   */
+  canViewReleaseGroup: (libraryIds: readonly string[]) => boolean;
+};
+
+/**
+ * A Files page's conditions from a filter. It searches titles and narrows to
+ * libraries as a catalog does, so it takes those two from a catalog's filter.
+ */
+export function filesStateFromPortable(
+  portable: PortableFilter,
+  reader: LibraryFilesFilterReader,
+): SavedFilterReading<LibraryFilesConditions> {
+  const asked =
+    portable.files ??
+    normalizeLibraryFilesConditions({
+      search: portable.catalog?.query,
+      libraryIds: portable.catalog?.libraryIds,
+    });
+  const known = reader.libraryIds;
+  const libraryIds = known
+    ? asked.libraryIds.filter((id) => known.includes(id))
+    : asked.libraryIds;
+  const state: LibraryFilesConditions = {
+    ...asked,
+    libraryIds,
+    unassignedOnly: asked.unassignedOnly && reader.hasEpisodes,
+    releaseGroups: reader.canViewReleaseGroup(libraryIds)
+      ? asked.releaseGroups
+      : [],
+  };
+  // Libraries are one condition: when some of them stay, the count alone
+  // would not show that others were left out.
+  const someLibrariesLeftOut =
+    libraryIds.length > 0 && libraryIds.length < asked.libraryIds.length;
+  return reading(
+    portable,
+    state,
+    libraryFilesConditionCount,
+    someLibrariesLeftOut ? 1 : 0,
   );
 }
 

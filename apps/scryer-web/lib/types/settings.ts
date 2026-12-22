@@ -756,7 +756,8 @@ export type SavedFilterScope =
   | "DISCOVER"
   | "WANTED"
   | "CALENDAR"
-  | "HISTORY";
+  | "HISTORY"
+  | "FILES";
 
 /** A named filter kept on the user's profile, private to them. */
 export type SavedFilterRecord = {

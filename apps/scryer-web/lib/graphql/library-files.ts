@@ -1,6 +1,7 @@
 import { DELETE_PREVIEW_FIELDS } from "./queries.ts";
 
-export const libraryMediaFilesPageQuery = `query LibraryMediaFilesPage(
+/** The arguments both reads of the Files page take. */
+const LIBRARY_MEDIA_FILES_HEAD = `(
   $facet: MediaFacetValue!
   $libraryIds: [ID!]
   $titleId: ID
@@ -30,7 +31,10 @@ export const libraryMediaFilesPageQuery = `query LibraryMediaFilesPage(
     limit: $limit
     offset: $offset
   ) {
-    items {
+`;
+
+/** One page of files. Its totals are a separate read, made when the filters change. */
+export const libraryMediaFilesPageQuery = `query LibraryMediaFilesPage${LIBRARY_MEDIA_FILES_HEAD}    items {
       id
       titleId
       titleName
@@ -56,7 +60,11 @@ export const libraryMediaFilesPageQuery = `query LibraryMediaFilesPage(
       audioChannels
       createdAt
     }
-    totalCount
+  }
+}`;
+
+/** The count and size of every file the filters keep, in any order and on any page. */
+export const libraryMediaFilesTotalsQuery = `query LibraryMediaFilesTotals${LIBRARY_MEDIA_FILES_HEAD}    totalCount
     totalSizeBytes
   }
 }`;
