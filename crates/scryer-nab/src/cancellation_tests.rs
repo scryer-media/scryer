@@ -361,7 +361,7 @@ fn a_read_that_ends_early_says_which_way() {
         assert!(matches!(error, Error::ReadTimedOut), "{error}");
         assert_eq!(requests, 1);
         let error = error.into_plugin_error();
-        assert_eq!(error.code, PluginErrorCode::Temporary);
+        assert_eq!(error.code.as_str(), "timed_out");
         assert_eq!(error.public_message, "the request to the service timed out");
 
         let (error, requests) = ended_search(EndedRead::Failed(ReadFailure::Panicked), &request);
