@@ -2570,26 +2570,49 @@ impl ImportRepository for TrackingImportRepo {
         else {
             return Ok(None);
         };
-        let unreadable = row.reader_kind == Some(scryer_domain::OpticalReaderKind::MakeMkv)
-            || !self.optical_unreadable_files(id).await?.is_empty();
+        let unreadable = self.optical_unreadable_files(id).await?;
         let titles = self.disc_titles.lock().await;
-        row.unreadable_pending = row.state == OpticalImportState::Open
-            && row.read_phase == OpticalReadPhase::Ready
-            && unreadable
-            && (row.selection_phase != scryer_domain::OpticalSelectionPhase::Confirmed
-                || titles.iter().any(|title| {
-                    Some(&title.import_id) == row.import_id.as_ref()
-                        && match title.state {
-                            DiscImportTitleState::Pending => !title.unreadable_accepted,
-                            DiscImportTitleState::Held => {
-                                title.reason_code.as_deref().is_some_and(|code| {
-                                    crate::optical::refusal::FILE_HOLD_CODES.contains(&code)
-                                }) && title.reason_facts_json.is_some()
+        row.unreadable_pending =
+            row.state == OpticalImportState::Open
+                && row.read_phase == OpticalReadPhase::Ready
+                && (row.reader_kind == Some(scryer_domain::OpticalReaderKind::MakeMkv)
+                    || !unreadable.is_empty())
+                && (row.selection_phase != scryer_domain::OpticalSelectionPhase::Confirmed
+                    || titles.iter().any(|title| {
+                        Some(&title.import_id) == row.import_id.as_ref()
+                            && match title.state {
+                                DiscImportTitleState::Pending => !title.unreadable_accepted
+                                    && (row.answers.unvouched_accepted.is_none()
+                                        || unreadable.iter().any(|file| {
+                                            file.doubt != scryer_domain::OpticalFileDoubt::Unvouched
+                                        })),
+                                DiscImportTitleState::Held => held_for_its_read(title),
+                                _ => false,
                             }
-                            _ => false,
-                        }
-                }));
+                    }));
         Ok(Some(row))
+    }
+
+    async fn return_optical_selection(
+        &self,
+        optical_id: &str,
+        code: &str,
+        facts_json: Option<String>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        use scryer_domain::OpticalSelectionPhase::{Awaiting, Confirmed};
+        let mut rows = self.optical_rows.lock().await;
+        let Some(row) = rows
+            .iter_mut()
+            .find(|row| row.id == optical_id && row.selection_phase == Confirmed)
+        else {
+            return Ok(false);
+        };
+        row.selection_phase = Awaiting;
+        row.attention_code = Some(code.to_string());
+        row.attention_facts_json = facts_json;
+        row.updated_at = at;
+        Ok(true)
     }
 
     async fn optical_import(&self, id: &str) -> AppResult<Option<scryer_domain::OpticalImport>> {
@@ -2868,11 +2891,7 @@ impl ImportRepository for TrackingImportRepo {
             if title.import_id == import_id
                 && disc_title_id.is_none_or(|id| id == title.disc_title_id)
                 && title.state == scryer_domain::DiscImportTitleState::Held
-                && title
-                    .reason_code
-                    .as_deref()
-                    .is_some_and(|code| crate::optical::refusal::FILE_HOLD_CODES.contains(&code))
-                && title.reason_facts_json.is_some()
+                && held_for_its_read(title)
             {
                 title.state = scryer_domain::DiscImportTitleState::Pending;
                 title.reason_code = None;
@@ -2938,7 +2957,7 @@ impl ImportRepository for TrackingImportRepo {
             .find(|row| row.id == optical_id)
             .and_then(|row| row.read_job_id.clone());
         let reports = self.read_reports.lock().await;
-        let mut files = reports
+        let mut files: Vec<scryer_domain::OpticalUnreadableFile> = reports
             .iter()
             .rev()
             .find(|(job_id, _)| Some(job_id) == job.as_ref())
@@ -2947,6 +2966,16 @@ impl ImportRepository for TrackingImportRepo {
         files.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(files)
     }
+}
+
+/// Whether a held title waits for its read to be accepted, by the store's
+/// rule.
+fn held_for_its_read(title: &scryer_domain::DiscImportTitle) -> bool {
+    title.reason_facts_json.is_some()
+        && title
+            .reason_code
+            .as_deref()
+            .is_some_and(|code| crate::optical::refusal::FILE_HOLD_CODES.contains(&code))
 }
 
 #[async_trait]

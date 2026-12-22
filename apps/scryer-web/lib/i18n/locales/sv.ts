@@ -17297,7 +17297,6 @@ const sv: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Välj titeln i biblioteket som skivan ska importeras till.",
   "optical.discImport.titlePlaceholder": "Sök i biblioteket",
-  "optical.discImport.readDisc": "Läs skiva",
   "optical.menu.pending":
     "Skivans meny visas så snart dess filer har kopierats från skivan.",
   "optical.menu.fetchingAhead": "Hämtar menyn från skivan…",
@@ -17388,8 +17387,6 @@ const sv: LocaleDictionary = {
   "optical.copy.selectedTitles": "Bara titlarna jag väljer (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "För Blu-ray och UHD. Du väljer titlarna före läsningen. Skivmenyn, bilder och klipp kräver hela skivan, och att lägga till en titel senare kräver skivan igen.",
-  "optical.copy.choose":
-    "Välj vad som ska kopieras från den här skivan och starta sedan läsningen.",
   "optical.copy.chosenBanner":
     "Bara titlarna du valde läses. Att lägga till en annan titel senare kräver skivan igen.",
   "optical.copy.scan": "Lista titlar",
@@ -17402,7 +17399,6 @@ const sv: LocaleDictionary = {
     "Kopiera hela skivan för att importera dem, till exempel avsnitt som MakeMKV bara erbjuder som en enda lång titel.",
   "optical.copy.noneOffered":
     "Ingen av skivans titlar kan läsas för sig. Välj hela skivan för att importera dem.",
-  "optical.copy.readTitles": "Läs valda titlar",
   "optical.reader.ready": "{{reader}} redo",
   "optical.reader.missingExecutable": "{{reader}}: inte installerad",
   "optical.reader.missingKeys": "{{reader}}: nyckelfil saknas",
@@ -17681,10 +17677,68 @@ const sv: LocaleDictionary = {
   "optical.import.cancelDescription":
     "Läsningen stoppas och kopian som hittills lästs från skivan tas bort. Titlar som redan finns i ditt bibliotek stannar där de är.",
   "optical.import.keepImport": "Behåll importen",
-  "optical.film.inspectingNoTitle":
-    "Välj den titel i biblioteket som skivan hör till och välj sedan Läs skiva. Läsningen börjar så snart Scryer har tittat på skivan.",
   "optical.mapping.confirmed":
     "Dessa avsnitt är bekräftade för skivans titlar.",
+  "optical.refusal.readUnvouched":
+    "Läsaren blev klar utan att rapportera något problem, men kan inte bekräfta att den läste hela den här titeln.",
+  "optical.refusal.existingFilesUnanswered":
+    "Ett valt avsnitt eller en vald film har redan en fil. Ange om den ska ersättas.",
+  "optical.refusal.existingFileKept":
+    "Biblioteket har redan en fil för den här titeln, och svaret var att behålla den.",
+  "optical.refusal.dolbyVisionLost":
+    "Med den här kvalitetsprofilen skulle en vald titel förlora Dolby Vision. Välj en kvalitetsprofil som kopierar videon oförändrad, eller utelämna titeln.",
+  "optical.refusal.profileNotEncodable":
+    "Ingen ansluten arbetare kan koda med den här kvalitetsprofilen. Anslut en som kan, eller välj en annan profil.",
+  "optical.refusal.titleFailed":
+    "Den här titeln misslyckades, och Scryer registrerade ingen orsak. Försök igen.",
+  "optical.status.titleHeld": "En titel behöver uppmärksamhet",
+  "optical.import.unvouchedHeld":
+    "Läsaren rapporterade inget problem, men kan inte bekräfta att den läste hela den här titeln: {{files}}. Använd den här läsningen som den är, eller läs skivan igen.",
+  "optical.film.inspectingNoTitle":
+    "Välj den titel i biblioteket som skivan hör till. Välj sedan vad som ska importeras från skivan.",
+  "optical.start.intro":
+    "Välj vad som ska importeras, svara på frågorna nedan och starta. Därefter frågar Scryer bara om något går fel.",
+  "optical.start.underWay":
+    "Dina val är sparade. När skivan har lästs kodas och importeras titlarna av sig själva.",
+  "optical.start.series": "Läs skiva och importera titlar ({{count}})",
+  "optical.start.chosenTitles":
+    "Läs bara dessa titlar och importera ({{count}})",
+  "optical.start.film": "Läs skiva och importera film",
+  "optical.start.readOnly": "Läs skivan nu, välj titlar senare",
+  "optical.start.cannot": "Den här importen kan inte starta än. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "Transkodningsprofilen ”{{profile}}” kodar till {{format}}, och det kan ingen ansluten arbetare. Anslut en som kan, eller välj en annan kvalitetsprofil.",
+  "optical.start.paused":
+    "Transkodningen är pausad. Skivan kan läsas, men titlarna väntar tills transkodningen återupptas.",
+  "optical.start.scheduleOpens":
+    "Den här arbetarens transkodningsschema öppnar {{time}}. Skivan kan läsas nu; titlarna kodas från och med då.",
+  "optical.start.scheduleNever":
+    "Den här arbetarens transkodningsschema tillåter aldrig kodning. Skivan kan läsas, men titlarna väntar tills schemat ändras.",
+  "optical.answers.heading": "Frågor om den här importen",
+  "optical.answers.profileOfTitle": "Titelns egen profil",
+  "optical.answers.dolbyVision":
+    "Med den här kvalitetsprofilen skulle dessa titlar förlora Dolby Vision: {{titles}}. Välj en som kopierar videon oförändrad, eller utelämna titlarna.",
+  "optical.answers.unvouched":
+    "Använd läsningen om läsaren inte rapporterar något problem",
+  "optical.answers.unvouchedHelp":
+    "Vissa läsare kan inte bekräfta att de läste varje fil i sin helhet. Titlar med rapporterade skador väntar fortfarande på dig.",
+  "optical.answers.existing": "Biblioteket har redan en fil för: {{titles}}",
+  "optical.answers.replace": "Ersätt den befintliga filen",
+  "optical.answers.replaceHelp":
+    "Den gamla filen tas bort först när den nya är på plats, som vid varje uppgradering.",
+  "optical.answers.keep": "Behåll den befintliga filen",
+  "optical.answers.keepHelp":
+    "Skivans titel importeras inte om du inte ändrar det här svaret.",
+  "optical.answers.given": "Dina svar",
+  "optical.answers.unvouchedHeld":
+    "En titel som läsaren inte kan bekräfta att den läste i sin helhet väntar på dig.",
+  "optical.answers.unvouchedUsed":
+    "Om läsaren inte rapporterar något problem används läsningen.",
+  "optical.answers.unvouchedUsedBy":
+    "Om läsaren inte rapporterar något problem används läsningen. Godkänt av {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Befintliga filer ersätts.",
+  "optical.answers.existingKept": "Befintliga filer behålls.",
+  "optical.answers.save": "Spara svar",
   "optical.mapping.change": "Ändra",
   "optical.mapping.notImported": "Importeras inte",
   "optical.assign.episode": "Avsnitt att länka",

@@ -274,7 +274,7 @@ async fn titles_that_play_a_file_two_attempts_differ_on_are_held_for_it() {
         unreadable: vec![OpticalUnreadableFile {
             path: "BDMV/STREAM/00001.m2ts".into(),
             bytes: None,
-            reads_disagree: true,
+            doubt: scryer_domain::OpticalFileDoubt::ReadsDisagree,
         }],
         ..Default::default()
     };

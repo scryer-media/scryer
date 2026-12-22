@@ -9,6 +9,3 @@ ALTER TABLE optical_imports ADD COLUMN read_finished_files INTEGER NOT NULL DEFA
 ALTER TABLE optical_imports ADD COLUMN read_total_files INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE optical_imports ADD COLUMN read_failure TEXT;
 ALTER TABLE optical_imports ADD COLUMN read_retry_at TEXT;
-
--- Whether two attempts at the read got different bytes of the file.
-ALTER TABLE optical_unreadable_files ADD COLUMN reads_disagree INTEGER NOT NULL DEFAULT 0;

@@ -74,7 +74,14 @@ test("every status has an English label", () => {
   const states = ["OPEN", "COMPLETED", "CANCELLED", "EXPIRED", "FAILED"];
   for (const state of states) {
     for (const readPhase of phases) {
-      for (const titleStates of [[], ["FAILED"], ["PLACED"], ["RUNNING"]]) {
+      for (const titleStates of [
+        [],
+        ["FAILED"],
+        ["HELD"],
+        ["PLACED"],
+        ["RUNNING"],
+        ["CANCELLED"],
+      ]) {
         for (const selectionPhase of ["AWAITING", "CONFIRMED"] as const) {
           const shown = opticalImportPresentation(
             facts({
@@ -149,7 +156,17 @@ test("after the read, the titles decide the status", () => {
     titleStates: ["PLACED", "FAILED"],
   });
   assert.equal(failed.status, "titleFailed");
-  assert.equal(failed.action, "RETRY");
+  assert.equal(failed.action, "VIEW");
+  const status = (
+    ...titleStates: OpticalImportFacts["titleStates"]
+  ): ReturnType<typeof opticalImportPresentation>["status"] =>
+    opticalImportPresentation({ ...ready, titleStates }).status;
+  assert.equal(status("FAILED"), "titleFailed");
+  assert.equal(status("RUNNING", "FAILED", "HELD"), "titleFailed");
+  assert.equal(status("RUNNING", "HELD"), "titleHeld");
+  assert.equal(status("PENDING", "PLACED"), "importing");
+  assert.equal(status("PLACED", "CANCELLED"), "completed");
+  assert.equal(status("CANCELLED"), "cancelled");
   assert.equal(
     opticalImportPresentation({ ...ready, titleStates: ["PLACED", "PLACED"] })
       .status,
@@ -363,6 +380,7 @@ test("an import as the API serves it reads as its facts", () => {
         totalBytes: null,
       },
     ],
+    titleCounts: [],
   };
   const read = opticalImportFacts(row);
   assert.equal(read.totalBytes, 50_000_000_000);
@@ -381,6 +399,25 @@ test("an import as the API serves it reads as its facts", () => {
     totalBytes: 50_000_000_000,
     phase: "FINISHED",
   });
+});
+
+test("an import whose titles all failed says so, not that it imports", () => {
+  const row: Parameters<typeof opticalImportFacts>[0] = {
+    state: "OPEN",
+    readPhase: "READY",
+    selectionPhase: "CONFIRMED",
+    attentionCode: null,
+    totalBytes: 0,
+    receivedBytes: 0,
+    readerReadBytes: null,
+    readerTotalBytes: null,
+    readerPhase: null,
+    readersTried: [],
+    titleCounts: [{ state: "FAILED", count: 6 }],
+  };
+  const shown = opticalImportPresentation(opticalImportFacts(row));
+  assert.equal(shown.status, "titleFailed");
+  assert.equal(shown.tone, "danger");
 });
 
 test("only an open import the viewer may cancel can be cancelled", () => {

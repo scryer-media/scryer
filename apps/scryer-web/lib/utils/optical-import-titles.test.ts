@@ -3,6 +3,8 @@ import test from "node:test";
 
 import {
   opticalCanConfirm,
+  opticalTitleCountsLine,
+  opticalTitleReadDoubt,
   opticalTitleReasonKey,
   opticalTitleRetryable,
   opticalTitlePercents,
@@ -10,6 +12,23 @@ import {
   opticalTitlesCopying,
   opticalTitlesPlaced,
 } from "./optical-import-titles.ts";
+
+test("an import's titles are counted by state, in one order", () => {
+  const t = (key: string) => key.replace("optical.title.", "");
+  assert.equal(opticalTitleCountsLine([], t), null);
+  assert.equal(
+    opticalTitleCountsLine(
+      [
+        { state: "FAILED", count: 1 },
+        { state: "HELD", count: 0 },
+        { state: "PLACED", count: 3 },
+        { state: "RUNNING", count: 2 },
+      ],
+      t,
+    ),
+    "running: 2 · placed: 3 · failed: 1",
+  );
+});
 
 test("progress is read only while a title copies", () => {
   assert.equal(opticalTitlesCopying([]), false);
@@ -105,6 +124,28 @@ test("only a title held for files its read could not read whole can have its rea
       title("HELD", "OPTICAL_DISC_UNREADABLE", { files }),
     ),
     files,
+  );
+  assert.deepEqual(
+    opticalTitleUnreadableFiles(
+      title("HELD", "OPTICAL_READ_UNVOUCHED", { files }),
+    ),
+    files,
+  );
+  // Reported damage and what a reader cannot vouch for are told apart.
+  assert.equal(
+    opticalTitleReadDoubt(title("HELD", "OPTICAL_READ_UNVOUCHED", null)),
+    "UNVOUCHED",
+  );
+  assert.equal(
+    opticalTitleReadDoubt(title("HELD", "OPTICAL_DISC_UNREADABLE", null)),
+    "DAMAGED",
+  );
+  const differing = title("HELD", "OPTICAL_READS_DISAGREE", { files });
+  assert.equal(opticalTitleReadDoubt(differing), "DISAGREEING");
+  assert.deepEqual(opticalTitleUnreadableFiles(differing), files);
+  assert.equal(
+    opticalTitleReadDoubt(title("FAILED", "OPTICAL_READ_UNVOUCHED", null)),
+    null,
   );
   // The same code without its files is a disc whose navigation could not
   // be read: no read to accept.

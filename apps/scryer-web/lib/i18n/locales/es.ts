@@ -17552,7 +17552,6 @@ const es: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Elige el título de la biblioteca al que importar este disco.",
   "optical.discImport.titlePlaceholder": "Buscar en tu biblioteca",
-  "optical.discImport.readDisc": "Leer disco",
   "optical.menu.pending":
     "El menú del disco se muestra en cuanto sus archivos se han copiado del disco.",
   "optical.menu.fetchingAhead": "Obteniendo el menú del disco…",
@@ -17643,8 +17642,6 @@ const es: LocaleDictionary = {
   "optical.copy.selectedTitles": "Solo los títulos que elija (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Para Blu-ray y UHD. Eliges los títulos antes de la lectura. El menú del disco, las imágenes y los clips necesitan el disco completo, y añadir un título más tarde requiere el disco de nuevo.",
-  "optical.copy.choose":
-    "Elige qué copiar de este disco y luego inicia la lectura.",
   "optical.copy.chosenBanner":
     "Solo se leen los títulos que elegiste. Añadir otro título más tarde requiere el disco de nuevo.",
   "optical.copy.scan": "Listar títulos",
@@ -17657,7 +17654,6 @@ const es: LocaleDictionary = {
     "Copia el disco completo para importarlos, por ejemplo episodios que MakeMKV solo ofrece como un único título largo.",
   "optical.copy.noneOffered":
     "Ningún título de este disco se puede leer por separado. Elige el disco completo para importarlos.",
-  "optical.copy.readTitles": "Leer los títulos elegidos",
   "optical.reader.ready": "{{reader}} listo",
   "optical.reader.missingExecutable": "{{reader}}: no instalado",
   "optical.reader.missingKeys": "{{reader}}: falta el archivo de claves",
@@ -17940,10 +17936,69 @@ const es: LocaleDictionary = {
   "optical.import.cancelDescription":
     "La lectura se detiene y se elimina la copia leída del disco hasta ahora. Los títulos que ya están en tu biblioteca se quedan donde están.",
   "optical.import.keepImport": "Mantener la importación",
-  "optical.film.inspectingNoTitle":
-    "Elige el título de la biblioteca al que pertenece este disco y luego Leer disco. La lectura empieza en cuanto Scryer haya examinado el disco.",
   "optical.mapping.confirmed":
     "Estos episodios están confirmados para los títulos del disco.",
+  "optical.refusal.readUnvouched":
+    "El lector terminó sin informar de ningún problema, pero no puede confirmar que haya leído este título entero.",
+  "optical.refusal.existingFilesUnanswered":
+    "Un episodio o película elegido ya tiene un archivo. Indica si se debe reemplazar.",
+  "optical.refusal.existingFileKept":
+    "La biblioteca ya tiene un archivo para este título y la respuesta fue conservarlo.",
+  "optical.refusal.dolbyVisionLost":
+    "Con este perfil de calidad, un título elegido perdería Dolby Vision. Elige un perfil que copie el vídeo sin cambios o deja fuera el título.",
+  "optical.refusal.profileNotEncodable":
+    "Ningún worker conectado puede codificar con este perfil de calidad. Conecta uno que pueda o elige otro perfil.",
+  "optical.refusal.titleFailed":
+    "Este título falló y Scryer no registró la causa. Vuelve a intentarlo.",
+  "optical.status.titleHeld": "Un título requiere atención",
+  "optical.import.unvouchedHeld":
+    "El lector no informó de ningún problema, pero no puede confirmar que haya leído este título entero: {{files}}. Usa esta lectura tal como está o vuelve a leer el disco.",
+  "optical.film.inspectingNoTitle":
+    "Elige el título de la biblioteca al que pertenece este disco. Después elige qué importar del disco.",
+  "optical.start.intro":
+    "Elige qué importar, responde a las preguntas de abajo e inicia. Después, Scryer solo preguntará si algo sale mal.",
+  "optical.start.underWay":
+    "Tus elecciones están guardadas. Cuando el disco se haya leído, sus títulos se codifican e importan solos.",
+  "optical.start.series": "Leer disco e importar títulos ({{count}})",
+  "optical.start.chosenTitles":
+    "Leer solo estos títulos e importar ({{count}})",
+  "optical.start.film": "Leer disco e importar película",
+  "optical.start.readOnly": "Leer el disco ahora, elegir títulos después",
+  "optical.start.cannot": "Esta importación aún no puede empezar. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "El perfil de transcodificación «{{profile}}» codifica a {{format}} y ningún worker conectado puede hacerlo. Conecta uno que pueda o elige otro perfil de calidad.",
+  "optical.start.paused":
+    "La transcodificación está en pausa. El disco se puede leer, pero sus títulos esperan hasta que se reanude.",
+  "optical.start.scheduleOpens":
+    "El horario de transcodificación de este worker se abre {{time}}. El disco se puede leer ahora; sus títulos se codifican a partir de entonces.",
+  "optical.start.scheduleNever":
+    "El horario de transcodificación de este worker nunca permite codificar. El disco se puede leer, pero sus títulos esperan hasta que se cambie el horario.",
+  "optical.answers.heading": "Preguntas para esta importación",
+  "optical.answers.profileOfTitle": "El perfil propio del título",
+  "optical.answers.dolbyVision":
+    "Con este perfil de calidad perderían Dolby Vision: {{titles}}. Elige uno que copie el vídeo sin cambios o deja fuera estos títulos.",
+  "optical.answers.unvouched":
+    "Usar la lectura si el lector no informa de problemas",
+  "optical.answers.unvouchedHelp":
+    "Algunos lectores no pueden confirmar que leyeron cada archivo entero. Los títulos con daños notificados siguen esperándote.",
+  "optical.answers.existing":
+    "La biblioteca ya tiene un archivo para: {{titles}}",
+  "optical.answers.replace": "Reemplazar el archivo existente",
+  "optical.answers.replaceHelp":
+    "El archivo anterior solo se elimina cuando el nuevo está en su lugar, como en cualquier mejora.",
+  "optical.answers.keep": "Conservar el archivo existente",
+  "optical.answers.keepHelp":
+    "El título del disco no se importa a menos que cambies esta respuesta.",
+  "optical.answers.given": "Tus respuestas",
+  "optical.answers.unvouchedHeld":
+    "Un título que el lector no pueda confirmar que leyó entero te espera.",
+  "optical.answers.unvouchedUsed":
+    "Si el lector no informa de problemas, se usa su lectura.",
+  "optical.answers.unvouchedUsedBy":
+    "Si el lector no informa de problemas, se usa su lectura. Aceptado por {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Los archivos existentes se reemplazan.",
+  "optical.answers.existingKept": "Los archivos existentes se conservan.",
+  "optical.answers.save": "Guardar respuestas",
   "optical.mapping.change": "Cambiar",
   "optical.mapping.notImported": "No se importa",
   "optical.assign.episode": "Episodio que vincular",

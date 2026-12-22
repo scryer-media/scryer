@@ -104,6 +104,8 @@ export function OpticalReadBanner({
   const readDone =
     presentation.status === "awaitingSelection" ||
     presentation.status === "importing" ||
+    presentation.status === "titleFailed" ||
+    presentation.status === "titleHeld" ||
     presentation.status === "completed";
   // An import that ended offers nothing more to choose; its chip says how
   // it ended.

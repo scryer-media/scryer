@@ -1,20 +1,26 @@
-//! Whole-disc reads that end early and go on: Scryer's own link listener and
-//! read queue, with a synthetic worker at the other end of the wire.
+//! Whole-disc reads that end early and go on, and imports mapped and answered
+//! before their read: Scryer's own link listener and read queue, with a
+//! synthetic worker at the other end of the wire.
 
 use super::*;
-use scryer_application::optical::folder::{TREE_FOLDER, import_folder, store_navigation_blocking};
+use scryer_application::optical::folder::{
+    NAV_FOLDER, TREE_FOLDER, import_folder, store_navigation_blocking,
+};
 use scryer_application::optical::settings::OpticalSettings;
-use scryer_application::optical::{OpticalCopyMode, OpticalReadChoice};
+use scryer_application::optical::{
+    OpticalAnswersInput, OpticalCopyMode, OpticalReadChoice, OpticalStartWarning,
+};
 use scryer_application::transcode_profiles::TranscodeOriginal;
 use scryer_application::{AppError, AppResult, ImportRepository};
 use scryer_domain::{
-    AppPermissionMask, OpticalDiscType, OpticalImport, OpticalReadAttempts, OpticalReadChange,
-    OpticalReadFailure, OpticalReadPhase, OpticalUnreadableFile,
+    AppPermissionMask, DiscImportTitleState, OpticalDiscType, OpticalExistingFiles,
+    OpticalFileDoubt, OpticalImport, OpticalReadAttempts, OpticalReadChange, OpticalReadFailure,
+    OpticalReadPhase, OpticalSelectedTitle, OpticalUnreadableFile,
 };
 use scryer_infrastructure_workflow::workflow::stores::ImportStore;
 use scryer_interface_transcode_link::command::ReaderKind;
 use scryer_transcode_link::checkin::{
-    DiscFormat, Drive, DriveState, OPTICAL_CONTRACT, Optical, Reader, ReaderMissing,
+    DiscFormat, Drive, DriveState, OPTICAL_CONTRACT, Optical, Reader, ReaderMissing, Registration,
 };
 use scryer_transcode_link::chunks::{
     AcceptedFile, CHUNK, CHUNK_HASH_HEADER, ChunkMap, FileDamage, KeptUse, chunk_hash, chunk_span,
@@ -66,8 +72,8 @@ fn playlist(cuts: &[(&str, u32, u32)]) -> Vec<u8> {
     bytes
 }
 
-/// A disc whose title plays one clip, with a second stream file of three
-/// chunks.
+/// A disc whose titles play one clip, 00001 whole and 00002 its first half,
+/// with a second stream file of three chunks.
 fn disc() -> Vec<DiscFile> {
     let clip = include_bytes!("../../../scryer-application/test-fixtures/media/matrix_ts_002.m2ts");
     let packets = (clip.len() / 192) as u32;
@@ -79,6 +85,10 @@ fn disc() -> Vec<DiscFile> {
         (
             "BDMV/PLAYLIST/00001.mpls",
             playlist(&[("00001", 0, 65_536)]),
+        ),
+        (
+            "BDMV/PLAYLIST/00002.mpls",
+            playlist(&[("00001", 0, 32_768)]),
         ),
         ("BDMV/STREAM/00001.m2ts", clip.to_vec()),
         (
@@ -164,6 +174,10 @@ struct Run {
 
 impl Import {
     async fn inspected() -> Self {
+        Self::inspected_by(disc_worker()).await
+    }
+
+    async fn inspected_by(check_in: CheckIn) -> Self {
         let ctx = TestContext::new().await;
         use scryer_application::optical::settings;
         ctx.settings_store
@@ -173,6 +187,16 @@ impl Import {
                     (settings::AUTO_FALLBACK, "boolean", "true"),
                     (settings::EJECT_AFTER_READ, "boolean", "false"),
                     (settings::COPY_MODE, "string", "\"whole_disc\""),
+                    (
+                        scryer_application::transcoding::TRANSCODE_PAUSED_KEY,
+                        "boolean",
+                        "false",
+                    ),
+                    (
+                        scryer_application::transcoding::TRANSCODE_SCHEDULE_KEY,
+                        "json",
+                        "{\"windows\":[]}",
+                    ),
                 ]
                 .map(|(key_name, data_type, default)| {
                     scryer_infrastructure_sql::types::SettingDefinitionSeed {
@@ -214,7 +238,7 @@ impl Import {
             .expect("the policy");
         let wire = Wire::start(&ctx).await;
         let (worker, control, worker_id) = wire
-            .enrol(&ctx, &admin, "Synthetic disc worker", disc_worker())
+            .enrol(&ctx, &admin, "Synthetic disc worker", check_in)
             .await;
 
         let files = disc();
@@ -256,25 +280,32 @@ impl Import {
 
     /// Start the whole disc's read, or start it again; its job.
     async fn queue(&self) -> String {
-        self.queue_as(&self.admin, IMPORT)
+        self.queue_by(&self.admin, IMPORT)
             .await
             .expect("the read starts")
     }
 
     /// Start the whole disc's read of `import` as `actor`.
-    async fn queue_as(&self, actor: &scryer_domain::User, import: &str) -> AppResult<String> {
+    async fn queue_by(&self, actor: &scryer_domain::User, import: &str) -> AppResult<String> {
+        self.start_with(actor, import, Some(&self.quality_profile), as_it_stands())
+            .await
+    }
+
+    async fn queue_as(&self, choice: OpticalReadChoice) -> AppResult<String> {
+        let profile = Some(self.quality_profile.as_str());
+        self.start_with(&self.admin, IMPORT, profile, choice).await
+    }
+
+    async fn start_with(
+        &self,
+        actor: &scryer_domain::User,
+        import: &str,
+        quality_profile: Option<&str>,
+        choice: OpticalReadChoice,
+    ) -> AppResult<String> {
         self.ctx
             .app
-            .start_optical_import(
-                actor,
-                import,
-                &self.title,
-                Some(&self.quality_profile),
-                OpticalReadChoice {
-                    mode: Some(OpticalCopyMode::WholeDisc),
-                    titles: Vec::new(),
-                },
-            )
+            .start_optical_import(actor, import, &self.title, quality_profile, choice)
             .await
     }
 
@@ -300,6 +331,11 @@ impl Import {
     /// [`Self::queue`], and take the run its worker is given.
     async fn start(&mut self) -> Run {
         let queued = self.queue().await;
+        self.run_of(queued).await
+    }
+
+    /// Take the run the worker is given of the job `queued`.
+    async fn run_of(&mut self, queued: String) -> Run {
         loop {
             match self.control.next().await {
                 Push::Job { job, .. } => assert_eq!(job, queued),
@@ -433,7 +469,10 @@ impl Import {
     ) -> OpticalImport {
         let report = PassReport {
             menu_clips: None,
-            reader: Some(ReaderKind::FreeMkv),
+            reader: accepted
+                .last()
+                .map(|file| file.reader)
+                .or(Some(ReaderKind::FreeMkv)),
             accepted,
             kept: Some(kept),
             ..PassReport::decode(&report(end)).expect("a report")
@@ -827,6 +866,37 @@ async fn a_disc_read_its_reader_failed_waits_for_its_next_attempt() {
     import.wire.stop().await;
 }
 
+/// The import whose run `run` ended as `failed`, as it is once the last of
+/// its attempts failed too.
+async fn pause(import: &Import, run: &Run, failed: &OpticalImport) -> OpticalReadAttempts {
+    let spent = OpticalReadAttempts {
+        attempt: scryer_domain::MOST_OPTICAL_READ_ATTEMPTS,
+        last_failure: Some(OpticalReadFailure::Stalled),
+        ..failed.attempts
+    };
+    let pause = OpticalReadChange {
+        id: IMPORT.into(),
+        job_id: run.job.clone(),
+        state: failed.state,
+        read_phase: OpticalReadPhase::Paused,
+        attention_code: Some("OPTICAL_READER_STALLED".into()),
+        attempt: failed.attempt,
+        received_bytes: failed.received_bytes,
+        reader_progress: failed.reader_progress,
+        attempts: spent,
+        release_reservation: true,
+        at: chrono::Utc::now(),
+    };
+    assert!(
+        import
+            .imports
+            .change_optical_read(&pause)
+            .await
+            .expect("paused")
+    );
+    spent
+}
+
 /// A paused read is started again only by someone who may import into the
 /// title's library, and only the import they name; its new set of attempts
 /// goes on from what the last one left.
@@ -845,31 +915,7 @@ async fn a_paused_disc_read_is_started_again_by_who_may() {
             OpticalReadPhase::Failed,
         )
         .await;
-    let spent = OpticalReadAttempts {
-        attempt: scryer_domain::MOST_OPTICAL_READ_ATTEMPTS,
-        last_failure: Some(OpticalReadFailure::Stalled),
-        ..failed.attempts
-    };
-    let pause = OpticalReadChange {
-        id: IMPORT.into(),
-        job_id: first.job.clone(),
-        state: failed.state,
-        read_phase: OpticalReadPhase::Paused,
-        attention_code: Some("OPTICAL_READER_STALLED".into()),
-        attempt: failed.attempt,
-        received_bytes: failed.received_bytes,
-        reader_progress: failed.reader_progress,
-        attempts: spent,
-        release_reservation: true,
-        at: chrono::Utc::now(),
-    };
-    assert!(
-        import
-            .imports
-            .change_optical_read(&pause)
-            .await
-            .expect("paused")
-    );
+    let spent = pause(&import, &first, &failed).await;
 
     let other = import
         .ctx
@@ -883,7 +929,7 @@ async fn a_paused_disc_read_is_started_again_by_who_may() {
         )
         .await
         .expect("a user");
-    let refused = import.queue_as(&other, IMPORT).await;
+    let refused = import.queue_by(&other, IMPORT).await;
     assert!(
         matches!(
             refused,
@@ -894,7 +940,7 @@ async fn a_paused_disc_read_is_started_again_by_who_may() {
     let refused = import.ctx.app.cancel_optical_import(&other, IMPORT).await;
     assert!(refused.is_err(), "nor cancelled by them");
     let unknown = import
-        .queue_as(&import.admin, "00000000-0000-4000-8000-000000000000")
+        .queue_by(&import.admin, "00000000-0000-4000-8000-000000000000")
         .await;
     assert!(
         matches!(
@@ -949,9 +995,823 @@ async fn a_file_two_attempts_disagree_on_is_the_imports_to_hold_for() {
         [OpticalUnreadableFile {
             path: "BDMV/STREAM/00001.m2ts".into(),
             bytes: None,
-            reads_disagree: true,
+            doubt: OpticalFileDoubt::ReadsDisagree,
         }]
     );
     import.assert_delivered();
+    import.wire.stop().await;
+}
+
+/// Each chosen title of the import, once none waits to be decided of.
+type TitleStand = (String, DiscImportTitleState, Option<String>);
+
+impl Import {
+    async fn titles(&self) -> Vec<TitleStand> {
+        let Some(import_id) = self.row().await.import_id else {
+            return Vec::new();
+        };
+        self.imports
+            .disc_import_titles(&import_id)
+            .await
+            .expect("read")
+            .into_iter()
+            .map(|title| (title.disc_title_id, title.state, title.reason_code))
+            .collect()
+    }
+
+    async fn settled_titles(&self) -> Vec<TitleStand> {
+        wait_until("the titles to be decided of", || async {
+            let titles = self.titles().await;
+            !titles.is_empty()
+                && titles
+                    .iter()
+                    .all(|(_, state, _)| *state != DiscImportTitleState::Pending)
+        })
+        .await;
+        self.titles().await
+    }
+
+    /// Keep `frame` as the disc's navigation, in place of the one inspected.
+    fn replace_navigation(&self, frame: &[u8]) {
+        let scratch = scratch(&self.ctx);
+        let other = tempfile::tempdir_in(&scratch).expect("another scratch");
+        store_navigation_blocking(other.path(), IMPORT, frame).expect("stored");
+        let nav = |scratch: &std::path::Path| {
+            import_folder(scratch, IMPORT)
+                .expect("a folder")
+                .join(NAV_FOLDER)
+        };
+        std::fs::remove_dir_all(nav(&scratch)).expect("the inspected navigation goes");
+        std::fs::rename(nav(other.path()), nav(&scratch)).expect("the other takes its place");
+    }
+
+    /// Nothing of a refused start is left on the import.
+    async fn assert_not_started(&self, case: &str) {
+        let row = self.row().await;
+        assert_eq!(row.read_phase, OpticalReadPhase::None, "{case}");
+        assert_eq!(row.title_id, None, "{case}");
+        assert_eq!(row.import_id, None, "{case}");
+        assert_eq!(row.read_job_id, None, "{case}");
+        assert_eq!(row.answers, Default::default(), "{case}");
+        assert_eq!(row.reserved_bytes, 0, "{case}");
+    }
+
+    /// A start of `choice` is refused with `code` and `facts`, the check
+    /// before it says so too, and nothing is started.
+    async fn assert_refused(&self, choice: OpticalReadChoice, code: &str, facts: &[(&str, &str)]) {
+        let check = self
+            .ctx
+            .app
+            .optical_start_check(
+                &self.admin,
+                IMPORT,
+                &self.title,
+                Some(&self.quality_profile),
+                choice.clone(),
+            )
+            .await
+            .expect("checked");
+        let refusal = check.refusal.expect(code);
+        assert_eq!(refusal.code, code);
+        let error = self.queue_as(choice).await.expect_err(code);
+        assert_eq!(error.validation_reason(), Some(code), "{error:?}");
+        assert_eq!(error.refusal_facts(), refusal.facts);
+        for (key, value) in facts {
+            assert!(
+                refusal.facts.iter().any(|fact| fact.key == *key
+                    && match &fact.value {
+                        scryer_application::RefusalFactValue::Text(text) => text == value,
+                        scryer_application::RefusalFactValue::List(list) => list == &[*value],
+                    }),
+                "{code}: {:?}",
+                refusal.facts
+            );
+        }
+        self.assert_not_started(code).await;
+    }
+}
+
+/// The whole disc read for what the import has chosen and answered already.
+fn as_it_stands() -> OpticalReadChoice {
+    OpticalReadChoice {
+        mode: Some(OpticalCopyMode::WholeDisc),
+        titles: Vec::new(),
+        answers: None,
+    }
+}
+
+fn selected(title: &str) -> OpticalSelectedTitle {
+    OpticalSelectedTitle {
+        disc_title_id: title.into(),
+        episode_ids: Vec::new(),
+    }
+}
+
+/// The whole disc read for `title`, with the operator's answers.
+fn mapped(
+    title: &str,
+    accept_unvouched: bool,
+    existing_files: Option<OpticalExistingFiles>,
+) -> OpticalReadChoice {
+    OpticalReadChoice {
+        mode: Some(OpticalCopyMode::WholeDisc),
+        titles: vec![selected(title)],
+        answers: Some(OpticalAnswersInput {
+            accept_unvouched,
+            existing_files,
+        }),
+    }
+}
+
+/// What MakeMKV says of file `index`: nothing wrong, and no more than that.
+fn unvouched(run: &Run, index: usize) -> AcceptedFile {
+    AcceptedFile {
+        reader: ReaderKind::MakeMkv,
+        ..run.said(index, Some(FileDamage { bytes: None }))
+    }
+}
+
+/// Start `choice`, deliver the whole disc and end its read as `words` say.
+async fn read_as(
+    import: &mut Import,
+    choice: OpticalReadChoice,
+    words: impl FnOnce(&Run) -> Vec<AcceptedFile>,
+) {
+    let queued = import.queue_as(choice).await.expect("the read starts");
+    let run = import.run_of(queued).await;
+    finish_read(import, &run, words(&run)).await;
+}
+
+async fn finish_read(import: &mut Import, run: &Run, words: Vec<AcceptedFile>) {
+    for index in 0..run.files.len() {
+        import.deliver(run, index).await;
+    }
+    import
+        .end(
+            run,
+            PassEnd::PassDone,
+            words,
+            ALL_SENT,
+            OpticalReadPhase::Ready,
+        )
+        .await;
+}
+
+/// The film is chosen, everything is answered and the read started, in one
+/// call. MakeMKV finishes and reports nothing: the title's copy queues with
+/// nothing more asked, and the import tells who accepted that and when.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_import_mapped_and_answered_before_its_read_goes_on_by_itself() {
+    let mut import = Import::inspected().await;
+    let choice = mapped("00001", true, Some(OpticalExistingFiles::Replace));
+    read_as(&mut import, choice, |run| {
+        vec![unvouched(run, 0), unvouched(run, 1)]
+    })
+    .await;
+    let titles = import.settled_titles().await;
+    assert_eq!(titles.len(), 1);
+    assert_eq!(titles[0].0, "00001");
+    assert_ne!(titles[0].1, DiscImportTitleState::Held, "{titles:?}");
+    let row = import.row().await;
+    assert_eq!(row.attention_code, None);
+    let given = row.answers.unvouched_accepted.expect("the answer is kept");
+    assert_eq!(given.by, import.admin.id);
+    assert_eq!(
+        row.answers.existing_files,
+        Some(OpticalExistingFiles::Replace)
+    );
+    import.wire.stop().await;
+}
+
+/// The same answers, and a reader that reports damage in the file the title
+/// plays: the title is held for it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_answer_given_ahead_never_covers_reported_damage() {
+    let mut import = Import::inspected().await;
+    let choice = mapped("00001", true, Some(OpticalExistingFiles::Replace));
+    read_as(&mut import, choice, |run| {
+        vec![run.said(0, damaged()), unvouched(run, 1)]
+    })
+    .await;
+    assert_eq!(
+        import.settled_titles().await,
+        [(
+            "00001".to_string(),
+            DiscImportTitleState::Held,
+            Some("OPTICAL_DISC_UNREADABLE".to_string())
+        )]
+    );
+    import.wire.stop().await;
+}
+
+/// The mapping changes while the disc is read: the titles chosen last are
+/// the ones that go on, under the answers given before.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_mapping_changed_during_the_read_is_the_one_that_applies() {
+    let mut import = Import::inspected().await;
+    let choice = mapped("00002", true, Some(OpticalExistingFiles::Replace));
+    let queued = import.queue_as(choice).await.expect("the read starts");
+    let run = import.run_of(queued).await;
+    import
+        .ctx
+        .app
+        .confirm_optical_import(&import.admin, IMPORT, vec![selected("00001")], None)
+        .await
+        .expect("the mapping changes");
+    let words = vec![unvouched(&run, 0), unvouched(&run, 1)];
+    finish_read(&mut import, &run, words).await;
+    let titles = import.settled_titles().await;
+    assert_eq!(titles.len(), 1);
+    assert_eq!(titles[0].0, "00001");
+    assert_ne!(titles[0].1, DiscImportTitleState::Held, "{titles:?}");
+    import.wire.stop().await;
+}
+
+/// A film whose file is to be kept holds its title, and leaves the file
+/// alone. The answer can still change, and the title then goes on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_file_to_keep_holds_its_title_until_the_answer_changes() {
+    let mut import = Import::inspected().await;
+    let choice = mapped("00001", true, Some(OpticalExistingFiles::Keep));
+    read_as(&mut import, choice, |run| {
+        vec![run.said(0, None), run.said(1, None)]
+    })
+    .await;
+    assert_eq!(
+        import.settled_titles().await,
+        [(
+            "00001".to_string(),
+            DiscImportTitleState::Held,
+            Some("OPTICAL_EXISTING_FILE_KEPT".to_string())
+        )]
+    );
+    let kept = import._sources.path().join("Synthetic.Film.Disc.2024.mkv");
+    assert_eq!(std::fs::read(&kept).expect("the film's file"), b"synthetic");
+
+    let row = import
+        .ctx
+        .app
+        .answer_optical_import(
+            &import.admin,
+            IMPORT,
+            OpticalAnswersInput {
+                accept_unvouched: false,
+                existing_files: Some(OpticalExistingFiles::Replace),
+            },
+        )
+        .await
+        .expect("the answer changes");
+    assert_eq!(row.answers.unvouched_accepted, None);
+    let titles = import.settled_titles().await;
+    assert_ne!(titles[0].1, DiscImportTitleState::Held, "{titles:?}");
+    import.wire.stop().await;
+}
+
+/// Everything a start needs is looked at before the disc is read; what is
+/// missing refuses it by its own reason, and leaves the import as it was.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_start_that_lacks_something_is_refused_and_starts_nothing() {
+    let replace = || mapped("00001", true, Some(OpticalExistingFiles::Replace));
+    let import = Import::inspected().await;
+    import
+        .assert_refused(
+            mapped("00001", true, None),
+            "OPTICAL_EXISTING_FILES_UNANSWERED",
+            &[("titleIds", "00001")],
+        )
+        .await;
+
+    // The worker encodes AV1 alone.
+    let app = &import.ctx.app;
+    let mut hevc = profile_draft("Synthetic HEVC");
+    hevc.video.as_mut().expect("video").format = TranscodeVideoFormat::Hevc;
+    let hevc = app
+        .create_transcode_profile(&import.admin, hevc)
+        .await
+        .expect("profile created")
+        .id;
+    let profile = &import.quality_profile;
+    app.set_quality_profile_transcoding(
+        &import.admin,
+        profile,
+        Some((hevc, Some(TranscodeOriginal::Keep))),
+    )
+    .await
+    .expect("the policy");
+    import
+        .assert_refused(
+            replace(),
+            "OPTICAL_PROFILE_NOT_ENCODABLE",
+            &[
+                ("transcodeProfile", "Synthetic HEVC"),
+                ("videoFormat", TranscodeVideoFormat::Hevc.as_str()),
+            ],
+        )
+        .await;
+    app.set_quality_profile_transcoding(&import.admin, profile, None)
+        .await
+        .expect("no policy");
+    import
+        .assert_refused(replace(), "OPTICAL_NO_TRANSCODE_POLICY", &[])
+        .await;
+    import.wire.stop().await;
+}
+
+/// A disc larger than the worker's scratch, or than Scryer's when the worker
+/// has the room, is refused before it is read.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_start_without_the_space_for_the_disc_is_refused() {
+    let import = Import::inspected().await;
+    let mut frame = navigation(&import.files);
+    let manifest_end = 4 + u32::from_be_bytes(frame[..4].try_into().expect("length")) as usize;
+    let mut entries: Vec<NavEntry> =
+        serde_json::from_slice(&frame[4..manifest_end]).expect("the listing");
+    // Together 64 TiB, each of a length a disc file may have.
+    entries.extend((100..164).map(|clip| NavEntry {
+        path: format!("BDMV/STREAM/{clip:05}.m2ts"),
+        length: (1 << 40) - 1,
+        blake3: None,
+    }));
+    entries.sort_by(|a, b| a.path.cmp(&b.path));
+    let manifest = serde_json::to_vec(&entries).expect("manifest");
+    let payload = frame.split_off(manifest_end);
+    let mut frame = (manifest.len() as u32).to_be_bytes().to_vec();
+    frame.extend(manifest);
+    frame.extend(payload);
+    import.replace_navigation(&frame);
+    let choice = || mapped("00001", true, Some(OpticalExistingFiles::Replace));
+    import
+        .assert_refused(choice(), "OPTICAL_WORKER_SCRATCH_INSUFFICIENT", &[])
+        .await;
+
+    let room = 1 << 50;
+    let mut roomy = status(1, Vec::new());
+    roomy.job = JobState::Idle;
+    roomy.scratch.total_bytes = Some(room);
+    roomy.scratch.free_bytes = Some(room);
+    let heartbeat = Heartbeat {
+        seq: import.beats + 1,
+        status: roomy,
+    };
+    assert_eq!(
+        call(
+            &import.worker.send,
+            &Route::Heartbeat,
+            heartbeat.encode().unwrap()
+        )
+        .await,
+        (204, None)
+    );
+    let worker = import.row().await.worker_id;
+    wait_until("the worker's room to be known", || async {
+        listed(&import.ctx, &import.admin, &worker)
+            .await
+            .worker
+            .check_in
+            .and_then(|check_in| check_in.scratch_free_bytes)
+            == Some(room)
+    })
+    .await;
+    import
+        .assert_refused(choice(), "OPTICAL_SCRATCH_INSUFFICIENT", &[])
+        .await;
+    import.wire.stop().await;
+}
+
+/// The worker says its reader lacks something the read needs.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_start_no_reader_is_ready_for_is_refused_with_what_it_lacks() {
+    for (kind, missing, code) in [
+        (
+            ReaderKind::FreeMkv,
+            ReaderMissing::Keys,
+            "OPTICAL_READER_KEYS_MISSING",
+        ),
+        (
+            ReaderKind::MakeMkv,
+            ReaderMissing::Registration,
+            "OPTICAL_READER_REGISTRATION_REQUIRED",
+        ),
+    ] {
+        let mut check_in = disc_worker();
+        let optical = check_in.optical.as_mut().expect("optical");
+        // Every reader lacks something, the last of them `missing`.
+        optical.readers = [ReaderKind::FreeMkv, ReaderKind::MakeMkv]
+            .map(|reader| Reader {
+                kind: reader,
+                version: Some("1".into()),
+                ready: false,
+                missing: if reader == kind {
+                    missing
+                } else {
+                    ReaderMissing::Executable
+                },
+                registration: None,
+                title_read: false,
+            })
+            .to_vec();
+        let import = Import::inspected_by(check_in).await;
+        import
+            .assert_refused(
+                mapped("00001", true, Some(OpticalExistingFiles::Replace)),
+                code,
+                &[],
+            )
+            .await;
+        import.wire.stop().await;
+    }
+}
+
+/// While transcoding is paused the check says so, and the read starts.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_pause_is_said_before_the_start_and_does_not_refuse_it() {
+    let mut import = Import::inspected().await;
+    import
+        .ctx
+        .app
+        .update_transcode_settings(
+            &import.admin,
+            scryer_application::transcoding::TranscodeSettings {
+                paused: true,
+                schedule: Default::default(),
+            },
+        )
+        .await
+        .expect("paused");
+    let choice = mapped("00001", true, None);
+    let check = import
+        .ctx
+        .app
+        .optical_start_check(
+            &import.admin,
+            IMPORT,
+            &import.title,
+            Some(&import.quality_profile),
+            choice,
+        )
+        .await
+        .expect("checked");
+    assert_eq!(check.warnings, [OpticalStartWarning::TranscodingPaused]);
+    assert_eq!(check.titles_with_files, ["00001"]);
+    let choice = mapped("00001", true, Some(OpticalExistingFiles::Replace));
+    let queued = import.queue_as(choice).await.expect("the read starts");
+    import.run_of(queued).await;
+    import.wire.stop().await;
+}
+
+/// The schedule the check reads is that of the worker that has the disc:
+/// its own when it has one, else the instance's.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_schedule_said_before_the_start_is_the_reading_workers() {
+    use scryer_application::transcoding::schedule::{TranscodeSchedule, TranscodeWindow};
+    use scryer_application::transcoding::worker_schedule::{
+        WorkerScheduleInput, WorkerScheduleMode,
+    };
+    use scryer_domain::ScheduleWeekday;
+
+    let import = Import::inspected().await;
+    // One hour of the day three days from now: shut whenever this runs.
+    let week = [
+        ScheduleWeekday::Monday,
+        ScheduleWeekday::Tuesday,
+        ScheduleWeekday::Wednesday,
+        ScheduleWeekday::Thursday,
+        ScheduleWeekday::Friday,
+        ScheduleWeekday::Saturday,
+        ScheduleWeekday::Sunday,
+    ];
+    let today = chrono::Datelike::weekday(&chrono::Local::now()).num_days_from_monday() as usize;
+    let shut = TranscodeSchedule {
+        windows: vec![TranscodeWindow {
+            days: vec![week[(today + 3) % 7]],
+            start_local: "12:00".into(),
+            end_local: "13:00".into(),
+        }],
+    };
+    let instance = async |schedule: TranscodeSchedule| {
+        import
+            .ctx
+            .app
+            .update_transcode_settings(
+                &import.admin,
+                scryer_application::transcoding::TranscodeSettings {
+                    paused: false,
+                    schedule,
+                },
+            )
+            .await
+            .expect("the instance schedule is saved");
+    };
+    let own = async |mode: WorkerScheduleMode, schedule: TranscodeSchedule| {
+        let worker = import.row().await.worker_id;
+        import
+            .ctx
+            .app
+            .set_transcode_worker_schedule(
+                &import.admin,
+                &worker,
+                WorkerScheduleInput { mode, schedule },
+            )
+            .await
+            .expect("the worker's schedule is saved");
+    };
+    let warnings = async || {
+        import
+            .ctx
+            .app
+            .optical_start_check(
+                &import.admin,
+                IMPORT,
+                &import.title,
+                Some(&import.quality_profile),
+                mapped("00001", true, None),
+            )
+            .await
+            .expect("checked")
+            .warnings
+    };
+    let outside = |warnings: &[OpticalStartWarning]| {
+        matches!(
+            warnings,
+            [OpticalStartWarning::OutsideSchedule { opens_at: Some(at) }]
+                if *at > chrono::Utc::now()
+        )
+    };
+
+    assert_eq!(warnings().await, [], "nothing is scheduled");
+    instance(shut.clone()).await;
+    assert!(outside(&warnings().await), "it follows the instance");
+    own(WorkerScheduleMode::Always, TranscodeSchedule::default()).await;
+    assert_eq!(warnings().await, [], "it may always encode");
+    instance(TranscodeSchedule::default()).await;
+    own(WorkerScheduleMode::OwnWindows, shut).await;
+    assert!(outside(&warnings().await), "its own windows are shut");
+    import.wire.stop().await;
+}
+
+/// A read started again with nothing more said keeps the profile, the
+/// mapping and the answers the import was started with.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_read_started_again_keeps_what_the_import_was_started_with() {
+    let mut import = Import::inspected().await;
+    let choice = mapped("00001", true, Some(OpticalExistingFiles::Replace));
+    let queued = import.queue_as(choice).await.expect("the read starts");
+    let first = import.run_of(queued).await;
+    let started = import
+        .end(
+            &first,
+            PassEnd::PassUploadFailed,
+            Vec::new(),
+            KeptUse::default(),
+            OpticalReadPhase::Failed,
+        )
+        .await;
+    let queued = import
+        .ctx
+        .app
+        .start_optical_import(
+            &import.admin,
+            IMPORT,
+            &import.title,
+            None,
+            OpticalReadChoice {
+                mode: Some(OpticalCopyMode::WholeDisc),
+                titles: Vec::new(),
+                answers: None,
+            },
+        )
+        .await
+        .expect("the read starts again");
+    let again = import.run_of(queued).await;
+    let row = import.row().await;
+    assert_eq!(
+        row.quality_profile_id.as_deref(),
+        Some(import.quality_profile.as_str())
+    );
+    assert_eq!(row.answers, started.answers);
+    let words = vec![unvouched(&again, 0), unvouched(&again, 1)];
+    finish_read(&mut import, &again, words).await;
+    let titles = import.settled_titles().await;
+    assert_eq!(titles[0].0, "00001");
+    assert_ne!(titles[0].1, DiscImportTitleState::Held, "{titles:?}");
+    import.wire.stop().await;
+}
+
+/// Accepting an unvouched read is offered as accepted when the import's
+/// worker has MakeMKV with a registration, and what the operator answered is
+/// never offered otherwise again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_unvouched_read_is_offered_as_accepted_only_with_a_registration() {
+    for (missing, registration, offered) in [
+        (ReaderMissing::None, Registration::Core, true),
+        (ReaderMissing::Registration, Registration::None, false),
+    ] {
+        let mut check_in = disc_worker();
+        check_in
+            .optical
+            .as_mut()
+            .expect("optical")
+            .readers
+            .push(Reader {
+                kind: ReaderKind::MakeMkv,
+                version: Some("1".into()),
+                ready: offered,
+                missing,
+                registration: Some(registration),
+                title_read: false,
+            });
+        let import = Import::inspected_by(check_in).await;
+        let answers = async |answered: Option<bool>| {
+            let query = match answered {
+                None => format!(
+                    r#"{{ import: opticalImport(id: "{IMPORT}") {{ answers {{ acceptUnvouched acceptUnvouchedDefault }} }} }}"#
+                ),
+                Some(accept) => format!(
+                    r#"mutation {{ import: answerOpticalImport(importId: "{IMPORT}", answers: {{ acceptUnvouched: {accept} }}) {{ answers {{ acceptUnvouched acceptUnvouchedDefault }} }} }}"#
+                ),
+            };
+            let request = async_graphql::Request::new(query).data(import.admin.clone());
+            let body =
+                serde_json::to_value(import.ctx.schema.execute(request).await).expect("json");
+            assert!(body["errors"].is_null(), "{body}");
+            body["data"]["import"]["answers"].clone()
+        };
+        let stands = |accept: bool, offered: Option<bool>| serde_json::json!({ "acceptUnvouched": accept, "acceptUnvouchedDefault": offered });
+        // Offered, and not accepted by itself.
+        assert_eq!(answers(None).await, stands(false, Some(offered)));
+        // Started with the other answer, then changed to each.
+        let started = mapped("00001", !offered, Some(OpticalExistingFiles::Replace));
+        import.queue_as(started).await.expect("the read starts");
+        assert_eq!(answers(None).await, stands(!offered, None));
+        for accept in [true, false] {
+            assert_eq!(answers(Some(accept)).await, stands(accept, None));
+            assert_eq!(answers(None).await, stands(accept, None));
+        }
+        import.wire.stop().await;
+    }
+}
+
+/// The answers given with the first start stand through a failed attempt and
+/// the pause, and the retry names nothing: it is checked and goes on under
+/// them, and an unvouched title is not held.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn answers_stand_through_failed_attempts_and_the_retry_after_a_pause() {
+    let mut import = Import::inspected().await;
+    let choice = mapped("00001", true, Some(OpticalExistingFiles::Replace));
+    let queued = import.queue_as(choice).await.expect("the read starts");
+    let started = import.row().await;
+    assert!(started.answers.unvouched_accepted.is_some());
+    let first = import.run_of(queued).await;
+    import.deliver(&first, 0).await;
+    let waiting = import
+        .end(
+            &first,
+            PassEnd::PassReaderReadError,
+            vec![unvouched(&first, 0)],
+            KeptUse::default(),
+            OpticalReadPhase::Queued,
+        )
+        .await;
+    assert_eq!(waiting.answers, started.answers, "after a failed attempt");
+    // Its waiting job is taken off the queue, and the one after it ends, so
+    // that the pause finds no job of the read left.
+    import
+        .ctx
+        .app
+        .cancel_transcode_job(&import.admin, &first.job)
+        .await
+        .expect("taken off the queue");
+    import.until(OpticalReadPhase::None).await;
+    let queued = import.queue_as(as_it_stands()).await.expect("it starts");
+    let second = import.run_of(queued).await;
+    let failed = import
+        .end(
+            &second,
+            PassEnd::PassUploadFailed,
+            vec![unvouched(&second, 0)],
+            KeptUse::default(),
+            OpticalReadPhase::Failed,
+        )
+        .await;
+    pause(&import, &second, &failed).await;
+    let paused = import.row().await;
+    assert_eq!(paused.read_phase, OpticalReadPhase::Paused);
+    assert_eq!(paused.answers, started.answers, "while paused");
+    assert_eq!(paused.quality_profile_id, started.quality_profile_id);
+    assert_eq!(
+        import.titles().await,
+        [("00001".to_string(), DiscImportTitleState::Pending, None)]
+    );
+
+    let app = &import.ctx.app;
+    let check = async || {
+        app.optical_start_check(&import.admin, IMPORT, &import.title, None, as_it_stands())
+            .await
+            .expect("checked")
+    };
+    assert_eq!(check().await.refusal, None);
+    assert_eq!(check().await.titles_with_files, ["00001"]);
+    // An answer taken back is asked for again by the retry, which starts
+    // nothing without it.
+    let answer = async |existing_files| {
+        let answers = OpticalAnswersInput {
+            accept_unvouched: true,
+            existing_files,
+        };
+        app.answer_optical_import(&import.admin, IMPORT, answers)
+            .await
+            .expect("answered")
+    };
+    answer(None).await;
+    let code = "OPTICAL_EXISTING_FILES_UNANSWERED";
+    assert_eq!(check().await.refusal.expect(code).code, code);
+    let refused = import.queue_as(as_it_stands()).await.expect_err(code);
+    assert_eq!(refused.validation_reason(), Some(code));
+    assert_eq!(import.row().await.read_phase, OpticalReadPhase::Paused);
+    answer(Some(OpticalExistingFiles::Replace)).await;
+    let answered = import.row().await;
+
+    let queued = import
+        .start_with(&import.admin, IMPORT, None, as_it_stands())
+        .await
+        .expect("it retries");
+    let again = import.run_of(queued).await;
+    let running = import.row().await;
+    assert_eq!(running.answers, answered.answers);
+    assert_eq!(running.quality_profile_id, started.quality_profile_id);
+    assert_eq!(import.deliver(&again, 0).await, [0_u32; 0]);
+    import.deliver(&again, 1).await;
+    let words = vec![unvouched(&again, 0), unvouched(&again, 1)];
+    let kept = KeptUse {
+        files: 1,
+        damaged: 0,
+        chunks_sent: 3,
+        chunks_held: 1,
+    };
+    import
+        .end(
+            &again,
+            PassEnd::PassDone,
+            words,
+            kept,
+            OpticalReadPhase::Ready,
+        )
+        .await;
+    let titles = import.settled_titles().await;
+    assert_ne!(titles[0].1, DiscImportTitleState::Held, "{titles:?}");
+    import.wire.stop().await;
+}
+
+/// A file two attempts differ on is not what was accepted ahead, though
+/// MakeMKV read it: its title is held for it. A title whose film keeps its
+/// file is held for that first, and for its read once the file may go.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_answer_given_ahead_never_covers_a_file_two_attempts_differ_on() {
+    let mut import = Import::inspected().await;
+    let choice = mapped("00001", true, Some(OpticalExistingFiles::Keep));
+    read_as(&mut import, choice, |run| {
+        let differs = AcceptedFile {
+            reads_disagree: true,
+            ..unvouched(run, 0)
+        };
+        vec![differs, unvouched(run, 1)]
+    })
+    .await;
+    let held = |code: &str| {
+        [(
+            "00001".to_string(),
+            DiscImportTitleState::Held,
+            Some(code.to_string()),
+        )]
+    };
+    assert_eq!(
+        import.settled_titles().await,
+        held("OPTICAL_EXISTING_FILE_KEPT")
+    );
+    import
+        .ctx
+        .app
+        .answer_optical_import(
+            &import.admin,
+            IMPORT,
+            OpticalAnswersInput {
+                accept_unvouched: true,
+                existing_files: Some(OpticalExistingFiles::Replace),
+            },
+        )
+        .await
+        .expect("the answer changes");
+    assert_eq!(
+        import.settled_titles().await,
+        held("OPTICAL_READS_DISAGREE")
+    );
+    import
+        .ctx
+        .app
+        .accept_optical_read(&import.admin, IMPORT, None)
+        .await
+        .expect("accepted");
+    let titles = import.settled_titles().await;
+    assert_ne!(titles[0].1, DiscImportTitleState::Held, "{titles:?}");
     import.wire.stop().await;
 }

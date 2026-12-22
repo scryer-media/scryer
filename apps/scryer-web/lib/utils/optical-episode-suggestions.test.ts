@@ -171,12 +171,12 @@ describe("suggestionOrigins", () => {
 });
 
 describe("menuTextPending", () => {
-  it("waits while the text is read, and for the menu of a read disc", () => {
+  it("waits while the text is read, and for a menu that is here or soon is", () => {
     assert.equal(menuTextPending("READING", false), true);
     assert.equal(menuTextPending("NOT_READY", true), true);
   });
 
-  it("does not wait for a disc being read or an answer that stays", () => {
+  it("does not wait before there is a menu or for an answer that stays", () => {
     assert.equal(menuTextPending("NOT_READY", false), false);
     for (const settled of [
       null,

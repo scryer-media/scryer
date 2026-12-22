@@ -11,7 +11,7 @@ use scryer_application::optical::folder::{
     create_import_folder_blocking, import_folder, remove_import_folder_blocking,
 };
 use scryer_application::optical::refusal::PassReason;
-use scryer_application::optical::{OpticalReaderKind, OpticalUnreadableFile};
+use scryer_application::optical::{OpticalFileDoubt, OpticalReaderKind, OpticalUnreadableFile};
 use scryer_application::transcoding::jobs::OpticalReadKeep;
 use scryer_transcode_link::accept::ChunkLease;
 use scryer_transcode_link::chunks::{
@@ -1114,8 +1114,12 @@ async fn a_menu_file_of_a_failed_attempt_is_held_and_not_yet_vouched_for() {
         bounded(core.end_pass(&worker(0), &third, last)).await;
         let (unreadable, ended) = core.ended();
         assert_eq!(ended, reason, "{name}");
-        let doubted: Vec<_> = unreadable.iter().map(|file| file.reads_disagree).collect();
-        assert_eq!(doubted, vec![true; usize::from(reason.is_some())], "{name}");
+        let doubted: Vec<_> = unreadable.iter().map(|file| file.doubt).collect();
+        assert_eq!(
+            doubted,
+            vec![OpticalFileDoubt::ReadsDisagree; usize::from(reason.is_some())],
+            "{name}"
+        );
         core.end(&worker(0), &third).await;
         let settled = core.jobs.settled_read(&next_run(&third)).await;
         assert_eq!(settled.expect("all is said").report.unreadable, unreadable);
@@ -1131,7 +1135,9 @@ async fn a_file_two_reads_disagree_on_stays_so_after_a_restart() {
     core.start(&worker(0), &first).await;
     take_resumed(&mut pushes, &first);
     bounded(core.deliver(&worker(0), &first, &files)).await;
+    // MakeMKV's own files say no damage either way: that they differ counts.
     let differs = AcceptedFile {
+        reader: scryer_transcode_command::ReaderKind::MakeMkv,
         unreadable: Some(FileDamage { bytes: None }),
         reads_disagree: true,
         ..good(1, &files[1])
@@ -1140,7 +1146,7 @@ async fn a_file_two_reads_disagree_on_stays_so_after_a_restart() {
     bounded(core.end_pass(&worker(0), &first, cut_short(&said))).await;
     let told = core.ended().0;
     assert_eq!(told.len(), 1);
-    assert!(told[0].reads_disagree);
+    assert_eq!(told[0].doubt, OpticalFileDoubt::ReadsDisagree);
     assert_eq!(told[0].bytes, None);
     core.end(&worker(0), &first).await;
 

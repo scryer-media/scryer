@@ -14,10 +14,11 @@ import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { importHoldReasonKey } from "@/lib/utils/download-queue";
 import {
+  OPTICAL_READ_DOUBT_KEYS,
   OPTICAL_TITLE_STATE_KEYS,
+  opticalTitleReadDoubt,
   opticalTitleReasonKey,
   opticalTitleRetryable,
-  opticalTitleFileHoldKey,
   opticalTitleUnreadableFiles,
   opticalTitlesPlaced,
 } from "@/lib/utils/optical-import-titles";
@@ -141,6 +142,7 @@ export function OpticalImportTitles({
       >
         {titles.map((title, index) => {
           const rowId = selectorId(id, "title", index);
+          const doubt = opticalTitleReadDoubt(title);
           const unreadable = opticalTitleUnreadableFiles(title);
           const reasonKey = title.reasonCode
             ? opticalTitleReasonKey(title.reasonCode, importHoldReasonKey)
@@ -160,12 +162,12 @@ export function OpticalImportTitles({
                   {labelOf(title.discTitleId) ??
                     t("optical.import.unlistedTitle")}
                 </div>
-                {unreadable ? (
+                {doubt && unreadable ? (
                   <p
                     id={selectorId(rowId, "unreadable")}
                     className="text-xs text-muted-foreground"
                   >
-                    {t(opticalTitleFileHoldKey(title), {
+                    {t(OPTICAL_READ_DOUBT_KEYS[doubt], {
                       files: unreadable.join(", "),
                     })}
                   </p>

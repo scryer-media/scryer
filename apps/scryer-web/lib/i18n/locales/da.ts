@@ -17249,7 +17249,6 @@ const da: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Vælg den titel i biblioteket, disken skal importeres til.",
   "optical.discImport.titlePlaceholder": "Søg i dit bibliotek",
-  "optical.discImport.readDisc": "Læs disk",
   "optical.menu.pending":
     "Diskens menu vises, så snart dens filer er kopieret fra disken.",
   "optical.menu.fetchingAhead": "Henter menuen fra disken…",
@@ -17340,8 +17339,6 @@ const da: LocaleDictionary = {
   "optical.copy.selectedTitles": "Kun de titler, jeg vælger (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Til Blu-ray og UHD. Du vælger titlerne før læsningen. Diskmenuen, billeder og klip kræver hele disken, og en titel, der tilføjes senere, kræver disken igen.",
-  "optical.copy.choose":
-    "Vælg, hvad der skal kopieres fra denne disk, og start derefter læsningen.",
   "optical.copy.chosenBanner":
     "Kun de titler, du har valgt, læses. Det kræver disken igen at tilføje en titel senere.",
   "optical.copy.scan": "Vis titler",
@@ -17354,7 +17351,6 @@ const da: LocaleDictionary = {
     "Kopiér hele disken for at importere dem, for eksempel afsnit, som MakeMKV kun tilbyder som én lang titel.",
   "optical.copy.noneOffered":
     "Ingen af diskens titler kan læses for sig. Vælg hele disken for at importere dem.",
-  "optical.copy.readTitles": "Læs valgte titler",
   "optical.reader.ready": "{{reader}} klar",
   "optical.reader.missingExecutable": "{{reader}}: ikke installeret",
   "optical.reader.missingKeys": "{{reader}}: nøglefil mangler",
@@ -17629,9 +17625,66 @@ const da: LocaleDictionary = {
   "optical.import.cancelDescription":
     "Læsningen stopper, og den kopi af disken, der er læst indtil nu, fjernes. Titler, der allerede er lagt i dit bibliotek, bliver, hvor de er.",
   "optical.import.keepImport": "Behold importen",
-  "optical.film.inspectingNoTitle":
-    "Vælg den titel i biblioteket, som disken hører til, og vælg derefter Læs disk. Læsningen starter, så snart Scryer har set på disken.",
   "optical.mapping.confirmed": "Disse afsnit er bekræftet for diskens titler.",
+  "optical.refusal.readUnvouched":
+    "Læseren blev færdig uden at melde om problemer, men kan ikke bekræfte, at den læste hele denne titel.",
+  "optical.refusal.existingFilesUnanswered":
+    "Et valgt afsnit eller en valgt film har allerede en fil. Angiv, om den skal erstattes.",
+  "optical.refusal.existingFileKept":
+    "Biblioteket har allerede en fil til denne titel, og svaret var at beholde den.",
+  "optical.refusal.dolbyVisionLost":
+    "Med denne kvalitetsprofil ville en valgt titel miste Dolby Vision. Vælg en kvalitetsprofil, der kopierer videoen uændret, eller udelad titlen.",
+  "optical.refusal.profileNotEncodable":
+    "Ingen tilsluttet arbejder kan kode med denne kvalitetsprofil. Tilslut en, der kan, eller vælg en anden profil.",
+  "optical.refusal.titleFailed":
+    "Denne titel mislykkedes, og Scryer registrerede ingen årsag. Prøv igen.",
+  "optical.status.titleHeld": "En titel kræver opmærksomhed",
+  "optical.import.unvouchedHeld":
+    "Læseren meldte ikke om problemer, men kan ikke bekræfte, at den læste hele denne titel: {{files}}. Brug denne læsning, som den er, eller læs disken igen.",
+  "optical.film.inspectingNoTitle":
+    "Vælg den titel i biblioteket, som disken hører til. Vælg derefter, hvad der skal importeres fra disken.",
+  "optical.start.intro":
+    "Vælg, hvad der skal importeres, besvar spørgsmålene nedenfor, og start. Derefter spørger Scryer kun, hvis noget går galt.",
+  "optical.start.underWay":
+    "Dine valg er gemt. Når disken er læst, bliver titlerne kodet og importeret af sig selv.",
+  "optical.start.series": "Læs disk og importer titler ({{count}})",
+  "optical.start.chosenTitles": "Læs kun disse titler og importer ({{count}})",
+  "optical.start.film": "Læs disk og importer film",
+  "optical.start.readOnly": "Læs disk nu, vælg titler senere",
+  "optical.start.cannot": "Denne import kan ikke starte endnu. {{reason}}",
+  "optical.start.profileNotEncodable":
+    'Transkodningsprofilen "{{profile}}" koder til {{format}}, og det kan ingen tilsluttet arbejder. Tilslut en, der kan, eller vælg en anden kvalitetsprofil.',
+  "optical.start.paused":
+    "Transkodning er sat på pause. Disken kan læses, men titlerne venter, indtil transkodningen genoptages.",
+  "optical.start.scheduleOpens":
+    "Denne workers transkodningsplan åbner {{time}}. Disken kan læses nu; titlerne kodes fra det tidspunkt.",
+  "optical.start.scheduleNever":
+    "Denne workers transkodningsplan tillader aldrig kodning. Disken kan læses, men titlerne venter, indtil planen ændres.",
+  "optical.answers.heading": "Spørgsmål til denne import",
+  "optical.answers.profileOfTitle": "Titlens egen profil",
+  "optical.answers.dolbyVision":
+    "Med denne kvalitetsprofil ville disse titler miste Dolby Vision: {{titles}}. Vælg en, der kopierer videoen uændret, eller udelad titlerne.",
+  "optical.answers.unvouched":
+    "Brug læsningen, hvis læseren ikke melder om problemer",
+  "optical.answers.unvouchedHelp":
+    "Nogle læsere kan ikke bekræfte, at de læste hver fil helt. Titler med meldte skader venter stadig på dig.",
+  "optical.answers.existing": "Biblioteket har allerede en fil til: {{titles}}",
+  "optical.answers.replace": "Erstat den eksisterende fil",
+  "optical.answers.replaceHelp":
+    "Den gamle fil fjernes først, når den nye er på plads, som ved enhver opgradering.",
+  "optical.answers.keep": "Behold den eksisterende fil",
+  "optical.answers.keepHelp":
+    "Diskens titel importeres ikke, medmindre du ændrer dette svar.",
+  "optical.answers.given": "Dine svar",
+  "optical.answers.unvouchedHeld":
+    "En titel, som læseren ikke kan bekræfte at have læst helt, venter på dig.",
+  "optical.answers.unvouchedUsed":
+    "Hvis læseren ikke melder om problemer, bruges læsningen.",
+  "optical.answers.unvouchedUsedBy":
+    "Hvis læseren ikke melder om problemer, bruges læsningen. Accepteret af {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Eksisterende filer erstattes.",
+  "optical.answers.existingKept": "Eksisterende filer beholdes.",
+  "optical.answers.save": "Gem svar",
   "optical.mapping.change": "Skift",
   "optical.mapping.notImported": "Importeres ikke",
   "optical.assign.episode": "Afsnit, der skal knyttes",

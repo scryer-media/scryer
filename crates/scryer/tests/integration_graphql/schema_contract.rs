@@ -989,8 +989,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Whether each disc title can be previewed yet adds
     // `opticalPreviewAvailability`: 287->288.
     assert!(query_field_names.contains(&"opticalPreviewAvailability"));
+    // What a start of an optical import would meet adds `opticalStartCheck`:
+    // 288->289.
+    assert!(query_field_names.contains(&"opticalStartCheck"));
     assert_eq!(
-        query_field_count, 288,
+        query_field_count, 289,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1322,8 +1325,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // A transcode worker's own schedule adds `setTranscodeWorkerSchedule`:
     // 425->426.
     assert!(mutation_field_names.contains(&"setTranscodeWorkerSchedule"));
+    // Changing what was answered ahead for an optical import adds
+    // `answerOpticalImport`: 426->427.
+    assert!(mutation_field_names.contains(&"answerOpticalImport"));
     assert_eq!(
-        mutation_field_count, 426,
+        mutation_field_count, 427,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2248,11 +2254,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // schedule adds TranscodeWorkerSchedule, TranscodeWorkerScheduleInput and
     // TranscodeWorkerScheduleModeValue: 1463. Suggestions from a menu's text
     // add OpticalEpisodeSuggestionSource and OpticalMenuTextStatus: 1465. Where a
-    // menu came from adds OpticalMenuOrigin and OpticalMenuFetch: 1467.
-    // A disc read tried again adds OpticalReadAttempts and OpticalReadFailure: 1469.
+    // menu came from adds OpticalMenuOrigin and OpticalMenuFetch: 1467. Answers given
+    // before a disc is read, the check of its start and the counts of its
+    // titles add four objects, one input and two enums (listed with the
+    // counts below): 1474. A disc read tried again adds OpticalReadAttempts
+    // and OpticalReadFailure: 1476.
     assert_eq!(
         public_types.len(),
-        1469,
+        1476,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2450,9 +2459,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalTitlePreviewAvailability: 759->760.
     // TranscodeWorkerSchedule: 760->761.
     assert!(public_type_names.contains(&"TranscodeWorkerSchedule"));
-    // OpticalReadAttempts: 761->762.
+    // OpticalImportAnswers, OpticalImportTitleCount, OpticalStartWarning and
+    // OpticalStartCheck: 761->765.
+    // OpticalReadAttempts: 765->766.
     assert!(public_type_names.contains(&"OpticalReadAttempts"));
-    assert_eq!(kind_count("OBJECT"), 762);
+    assert_eq!(kind_count("OBJECT"), 766);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2505,7 +2516,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalSelectedTitleInput: 332->333.
     // TranscodeWorkerScheduleInput: 333->334.
     assert!(public_type_names.contains(&"TranscodeWorkerScheduleInput"));
-    assert_eq!(kind_count("INPUT_OBJECT"), 334);
+    // OpticalImportAnswersInput: 334->335.
+    assert_eq!(kind_count("INPUT_OBJECT"), 335);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2612,9 +2624,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"OpticalMenuTextStatus"));
     assert!(public_type_names.contains(&"MediaDvdNavigationWarningValue"));
     assert!(public_type_names.contains(&"TranscodeWorkerScheduleModeValue"));
-    // OpticalReadFailure: 360->361.
+    // OpticalExistingFiles and OpticalStartWarningKind: 360->362.
+    // OpticalReadFailure: 362->363.
     assert!(public_type_names.contains(&"OpticalReadFailure"));
-    assert_eq!(kind_count("ENUM"), 361);
+    assert_eq!(kind_count("ENUM"), 363);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

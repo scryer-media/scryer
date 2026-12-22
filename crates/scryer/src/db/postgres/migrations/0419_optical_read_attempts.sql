@@ -9,6 +9,3 @@ ALTER TABLE optical_imports ADD COLUMN read_finished_files bigint NOT NULL DEFAU
 ALTER TABLE optical_imports ADD COLUMN read_total_files bigint NOT NULL DEFAULT 0;
 ALTER TABLE optical_imports ADD COLUMN read_failure text;
 ALTER TABLE optical_imports ADD COLUMN read_retry_at timestamp with time zone;
-
--- Whether two attempts at the read got different bytes of the file.
-ALTER TABLE optical_unreadable_files ADD COLUMN reads_disagree boolean NOT NULL DEFAULT false;

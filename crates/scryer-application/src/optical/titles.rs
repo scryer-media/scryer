@@ -9,6 +9,7 @@ use std::path::Path;
 
 use mediaprobe::{DiscFolder, DiscFolderEntry, ProbeOptions};
 use scryer_disk::Disk;
+use scryer_domain::{OpticalFileDoubt, OpticalUnreadableFile};
 use scryer_media_types::{DiscMetadata, DiscTitle};
 
 use scryer_transcode_link::menu_clips::MenuClips;
@@ -408,91 +409,111 @@ impl DiscFolder for ArrivingDisc<'_> {
     }
 }
 
-/// The stream files a read delivered with bytes its reader could not read,
-/// or that two attempts at it differ on, by their path in the navigation
-/// listing, matched to the titles that play them as [`title_bytes`] matches
-/// a title's clips: without regard to ASCII case. Built once per queueing; one entry per unreadable file.
+/// What a title plays that its read does not leave known good, each file
+/// once and in play order.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TitleDoubts {
+    /// Files with damage the reader reported.
+    pub reported: Vec<String>,
+    /// Files two attempts at the read got different bytes of.
+    pub differing: Vec<String>,
+    /// Files the reader reported nothing wrong with and cannot vouch for.
+    pub unvouched: Vec<String>,
+}
+
+impl TitleDoubts {
+    /// Why the title is held for its files, and which; `None` when nothing
+    /// keeps it. A title has one reason at a time, the gravest: reported
+    /// damage is known loss, two readings that differ prove one of them
+    /// wrong, and nothing is said against an unvouched file. Accepting the
+    /// read accepts all of the title's files, so a hold for damage also names
+    /// those two attempts differ on. Only unvouched files can have been
+    /// `accepted_ahead`.
+    pub fn hold(self, accepted_ahead: bool) -> Option<(&'static str, Vec<String>)> {
+        if !self.reported.is_empty() {
+            let files = self.reported.into_iter().chain(self.differing).collect();
+            Some((refusal::DISC_UNREADABLE, files))
+        } else if !self.differing.is_empty() {
+            Some((refusal::ReadReason::ReadsDisagree.code(), self.differing))
+        } else if !self.unvouched.is_empty() && !accepted_ahead {
+            Some((refusal::ReadReason::Unvouched.code(), self.unvouched))
+        } else {
+            None
+        }
+    }
+}
+
+/// The stream files a read delivered that are not known whole, by their path
+/// in the navigation listing, matched to the titles that
+/// play them as [`title_bytes`] matches a title's clips: without regard to
+/// ASCII case. Built once per queueing; one entry per unreadable file.
 pub struct UnreadableFiles {
-    by_upper: HashMap<String, String>,
-    /// Those of them, in upper case, two attempts got different bytes of.
-    differing: std::collections::HashSet<String>,
+    by_upper: HashMap<String, OpticalUnreadableFile>,
     /// Every stream file the disc lists, by its name in upper case, so a
     /// title's file is named as the disc names it.
     listed: HashMap<String, String>,
 }
 
 impl UnreadableFiles {
-    /// The `files` the read could not vouch for, among the disc's stream
+    /// The `files` the read does not vouch for, among the disc's stream
     /// files `listed`.
     pub fn new(
-        files: Vec<scryer_domain::OpticalUnreadableFile>,
+        files: Vec<OpticalUnreadableFile>,
         listed: impl IntoIterator<Item = String>,
     ) -> Self {
-        let differing = files
-            .iter()
-            .filter(|file| file.reads_disagree)
-            .map(|file| file.path.to_ascii_uppercase())
-            .collect();
-        let paths = files.into_iter().map(|file| file.path).collect();
-        let by_upper = |paths: Vec<String>| {
-            paths
+        Self {
+            by_upper: files
+                .into_iter()
+                .map(|file| (file.path.to_ascii_uppercase(), file))
+                .collect(),
+            listed: listed
                 .into_iter()
                 .map(|path| (path.to_ascii_uppercase(), path))
-                .collect()
-        };
-        Self {
-            by_upper: by_upper(paths),
-            differing,
-            listed: by_upper(listed.into_iter().collect()),
+                .collect(),
         }
     }
 
-    /// Why a title that plays `files` is held, as [`Self::played_by`] named
-    /// them, and which of them for: those two attempts differ on where there
-    /// are any, as reading the disc again already found them unsure.
-    pub fn hold_for(&self, files: Vec<String>) -> (&'static str, Vec<String>) {
-        let differing: Vec<String> = files
-            .iter()
-            .filter(|file| self.differing.contains(&file.to_ascii_uppercase()))
-            .cloned()
-            .collect();
-        if differing.is_empty() {
-            (refusal::DISC_UNREADABLE, files)
-        } else {
-            (refusal::ReadReason::ReadsDisagree.code(), differing)
-        }
-    }
-
-    /// The unreadable files the disc title `disc_title_id` plays, each
-    /// once, in play order. Every file the title plays when `every` is
-    /// set: a reader that cannot tell which bytes it could not read, as
-    /// MakeMKV, leaves none of the title's files known good. Empty when
-    /// the disc has no such title.
-    pub fn played_by(&self, disc: &DiscMetadata, disc_title_id: &str, every: bool) -> Vec<String> {
+    /// The files the disc title `disc_title_id` plays that are not known
+    /// good. Every file the title plays is at least unvouched when `every`
+    /// is set: a reader that cannot tell which bytes it could not read, as
+    /// MakeMKV, leaves none of the title's files known good. A read of
+    /// chosen titles names a title by its own id: damage reported for it is
+    /// in every file it plays. None when the disc has no such title.
+    pub fn played_by(&self, disc: &DiscMetadata, disc_title_id: &str, every: bool) -> TitleDoubts {
+        use OpticalFileDoubt::{ReadsDisagree, Reported, Unvouched};
+        let mut doubts = TitleDoubts::default();
         let Some(title) = disc.titles.iter().find(|title| title.id == disc_title_id) else {
-            return Vec::new();
+            return doubts;
         };
+        let whole = self
+            .by_upper
+            .get(&disc_title_id.to_ascii_uppercase())
+            .map(|file| file.doubt);
         let mut seen = std::collections::HashSet::new();
-        title
-            .segments
-            .iter()
-            .filter_map(|segment| {
-                let upper = segment.path.to_ascii_uppercase();
-                if !seen.insert(upper.clone()) {
-                    return None;
-                }
-                match self.by_upper.get(&upper) {
-                    Some(path) => Some(path.clone()),
-                    None if every => Some(
-                        self.listed
-                            .get(&upper)
-                            .cloned()
-                            .unwrap_or_else(|| segment.path.clone()),
-                    ),
-                    None => None,
-                }
-            })
-            .collect()
+        for segment in &title.segments {
+            let upper = segment.path.to_ascii_uppercase();
+            let own = self.by_upper.get(&upper);
+            let doubt = match (whole, own.map(|file| file.doubt)) {
+                (Some(Reported), _) | (_, Some(Reported)) => Reported,
+                (Some(ReadsDisagree), _) | (_, Some(ReadsDisagree)) => ReadsDisagree,
+                (Some(Unvouched), _) | (_, Some(Unvouched)) => Unvouched,
+                (None, None) if every => Unvouched,
+                (None, None) => continue,
+            };
+            let path = own
+                .map(|file| file.path.clone())
+                .or_else(|| self.listed.get(&upper).cloned())
+                .unwrap_or_else(|| segment.path.clone());
+            if !seen.insert(upper) {
+                continue;
+            }
+            match doubt {
+                Reported => doubts.reported.push(path),
+                ReadsDisagree => doubts.differing.push(path),
+                Unvouched => doubts.unvouched.push(path),
+            }
+        }
+        doubts
     }
 }
 

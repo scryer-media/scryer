@@ -17291,7 +17291,6 @@ const hu: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Válassza ki a könyvtár címét, amelybe ez a lemez kerül.",
   "optical.discImport.titlePlaceholder": "Keresés a könyvtárban",
-  "optical.discImport.readDisc": "Lemez beolvasása",
   "optical.menu.pending":
     "A lemez menüje megjelenik, amint a fájljai átmásolódtak a lemezről.",
   "optical.menu.fetchingAhead": "A menü lekérése a lemezről…",
@@ -17383,8 +17382,6 @@ const hu: LocaleDictionary = {
   "optical.copy.selectedTitles": "Csak az általam választott címek (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Blu-ray és UHD lemezekhez. A címeket az olvasás előtt választja ki. A lemezmenühöz, a képekhez és a részletekhez a teljes lemez kell, egy cím későbbi hozzáadásához pedig újra szükség van a lemezre.",
-  "optical.copy.choose":
-    "Válassza ki, mit másoljon erről a lemezről, majd indítsa el az olvasást.",
   "optical.copy.chosenBanner":
     "Csak a kiválasztott címek beolvasása történik meg. Másik cím későbbi hozzáadásához újra szükség van a lemezre.",
   "optical.copy.scan": "Címek listázása",
@@ -17397,7 +17394,6 @@ const hu: LocaleDictionary = {
     "Az importálásukhoz másolja át az egész lemezt, például ha a MakeMKV az epizódokat csak egyetlen hosszú címként kínálja.",
   "optical.copy.noneOffered":
     "A lemez egyetlen címe sem olvasható önállóan. Az importálásukhoz válassza a teljes lemezt.",
-  "optical.copy.readTitles": "Kiválasztott címek beolvasása",
   "optical.reader.ready": "{{reader}} kész",
   "optical.reader.missingExecutable": "{{reader}}: nincs telepítve",
   "optical.reader.missingKeys": "{{reader}}: hiányzik a kulcsfájl",
@@ -17679,10 +17675,68 @@ const hu: LocaleDictionary = {
   "optical.import.cancelDescription":
     "Az olvasás leáll, és a lemezről eddig beolvasott másolat törlődik. A könyvtárba már elhelyezett címek a helyükön maradnak.",
   "optical.import.keepImport": "Importálás megtartása",
-  "optical.film.inspectingNoTitle":
-    "Válassza ki a könyvtár címét, amelyhez ez a lemez tartozik, majd a Lemez beolvasása gombot. Az olvasás azonnal elindul, amint a Scryer megvizsgálta a lemezt.",
   "optical.mapping.confirmed":
     "Ezek az epizódok jóvá vannak hagyva a lemez címeihez.",
+  "optical.refusal.readUnvouched":
+    "Az olvasó hibajelzés nélkül végzett, de nem tudja megerősíteni, hogy ezt a címet teljes egészében beolvasta.",
+  "optical.refusal.existingFilesUnanswered":
+    "Egy kiválasztott epizódnak vagy filmnek már van fájlja. Adja meg, hogy le kell-e cserélni.",
+  "optical.refusal.existingFileKept":
+    "A könyvtárban már van fájl ehhez a címhez, és a válasz a megtartása volt.",
+  "optical.refusal.dolbyVisionLost":
+    "Ezzel a minőségi profillal egy kiválasztott cím elveszítené a Dolby Visiont. Válasszon olyan profilt, amely változatlanul másolja a videót, vagy hagyja ki a címet.",
+  "optical.refusal.profileNotEncodable":
+    "Egyetlen csatlakoztatott feldolgozó sem tud ezzel a minőségi profillal kódolni. Csatlakoztasson olyat, amelyik tud, vagy válasszon másik profilt.",
+  "optical.refusal.titleFailed":
+    "Ez a cím sikertelen volt, és a Scryer nem rögzített okot. Próbálja újra.",
+  "optical.status.titleHeld": "Egy cím figyelmet igényel",
+  "optical.import.unvouchedHeld":
+    "Az olvasó nem jelzett hibát, de nem tudja megerősíteni, hogy ezt a címet teljes egészében beolvasta: {{files}}. Használja ezt a beolvasást így, vagy olvassa be újra a lemezt.",
+  "optical.film.inspectingNoTitle":
+    "Válassza ki a könyvtár címét, amelyhez ez a lemez tartozik. Ezután válassza ki, mit importáljon a lemezről.",
+  "optical.start.intro":
+    "Válassza ki, mit importáljon, válaszoljon az alábbi kérdésekre, majd indítsa el. Ezután a Scryer csak akkor kérdez, ha valami gond van.",
+  "optical.start.underWay":
+    "A választásai mentve vannak. A lemez beolvasása után a címek maguktól kódolódnak és importálódnak.",
+  "optical.start.series": "Lemez beolvasása és címek importálása ({{count}})",
+  "optical.start.chosenTitles":
+    "Csak ezeknek a címeknek a beolvasása és importálása ({{count}})",
+  "optical.start.film": "Lemez beolvasása és film importálása",
+  "optical.start.readOnly": "Lemez beolvasása most, címek kiválasztása később",
+  "optical.start.cannot": "Ez az importálás még nem indulhat el. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "A(z) „{{profile}}” átkódolási profil {{format}} formátumba kódol, és erre egyetlen csatlakoztatott feldolgozó sem képes. Csatlakoztasson olyat, amelyik képes rá, vagy válasszon másik minőségi profilt.",
+  "optical.start.paused":
+    "Az átkódolás szünetel. A lemez beolvasható, de a címei az átkódolás folytatásáig várnak.",
+  "optical.start.scheduleOpens":
+    "A feldolgozó átkódolási ütemezése ekkor nyílik meg: {{time}}. A lemez most is beolvasható; a címei onnantól kódolódnak.",
+  "optical.start.scheduleNever":
+    "A feldolgozó átkódolási ütemezése soha nem engedélyez kódolást. A lemez beolvasható, de a címei az ütemezés módosításáig várnak.",
+  "optical.answers.heading": "Kérdések ehhez az importáláshoz",
+  "optical.answers.profileOfTitle": "A cím saját profilja",
+  "optical.answers.dolbyVision":
+    "Ezzel a minőségi profillal elveszne a Dolby Vision ezeknél: {{titles}}. Válasszon olyat, amely változatlanul másolja a videót, vagy hagyja ki ezeket a címeket.",
+  "optical.answers.unvouched":
+    "A beolvasás használata, ha az olvasó nem jelez hibát",
+  "optical.answers.unvouchedHelp":
+    "Egyes olvasók nem tudják megerősíteni, hogy minden fájlt teljes egészében beolvastak. A jelzett sérülésű címek továbbra is Önre várnak.",
+  "optical.answers.existing": "A könyvtárban már van fájl ehhez: {{titles}}",
+  "optical.answers.replace": "A meglévő fájl lecserélése",
+  "optical.answers.replaceHelp":
+    "A régi fájl csak akkor kerül ki, amikor az új már a helyén van, mint bármely frissítésnél.",
+  "optical.answers.keep": "A meglévő fájl megtartása",
+  "optical.answers.keepHelp":
+    "A lemez címe nem kerül importálásra, hacsak nem módosítja ezt a választ.",
+  "optical.answers.given": "Az Ön válaszai",
+  "optical.answers.unvouchedHeld":
+    "Az a cím, amelynek teljes beolvasását az olvasó nem tudja megerősíteni, Önre vár.",
+  "optical.answers.unvouchedUsed":
+    "Ha az olvasó nem jelez hibát, a beolvasása felhasználásra kerül.",
+  "optical.answers.unvouchedUsedBy":
+    "Ha az olvasó nem jelez hibát, a beolvasása felhasználásra kerül. Elfogadta: {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "A meglévő fájlok lecserélődnek.",
+  "optical.answers.existingKept": "A meglévő fájlok megmaradnak.",
+  "optical.answers.save": "Válaszok mentése",
   "optical.mapping.change": "Módosítás",
   "optical.mapping.notImported": "Nem lesz importálva",
   "optical.assign.episode": "Összekapcsolandó epizód",

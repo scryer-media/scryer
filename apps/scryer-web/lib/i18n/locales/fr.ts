@@ -17626,7 +17626,6 @@ const fr: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Choisissez le titre de la bibliothèque dans lequel importer ce disque.",
   "optical.discImport.titlePlaceholder": "Rechercher dans votre bibliothèque",
-  "optical.discImport.readDisc": "Lire le disque",
   "optical.menu.pending":
     "Le menu du disque s'affiche dès que ses fichiers ont été copiés depuis le disque.",
   "optical.menu.fetchingAhead": "Récupération du menu depuis le disque…",
@@ -17721,8 +17720,6 @@ const fr: LocaleDictionary = {
     "Seulement les titres que je choisis (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Pour les Blu-ray et UHD. Vous choisissez les titres avant la lecture. Le menu du disque, les images et les extraits nécessitent le disque entier, et ajouter un titre plus tard nécessite de nouveau le disque.",
-  "optical.copy.choose":
-    "Choisissez ce qu'il faut copier de ce disque, puis lancez la lecture.",
   "optical.copy.chosenBanner":
     "Seuls les titres que vous avez choisis sont lus. Ajouter un autre titre plus tard nécessite de nouveau le disque.",
   "optical.copy.scan": "Lister les titres",
@@ -17735,7 +17732,6 @@ const fr: LocaleDictionary = {
     "Copiez le disque entier pour les importer, par exemple des épisodes que MakeMKV ne propose que comme un seul long titre.",
   "optical.copy.noneOffered":
     "Aucun titre de ce disque ne peut être lu séparément. Choisissez le disque entier pour les importer.",
-  "optical.copy.readTitles": "Lire les titres choisis",
   "optical.reader.ready": "{{reader}} prêt",
   "optical.reader.missingExecutable": "{{reader}} : non installé",
   "optical.reader.missingKeys": "{{reader}} : fichier de clés manquant",
@@ -18025,10 +18021,71 @@ const fr: LocaleDictionary = {
   "optical.import.cancelDescription":
     "La lecture s'arrête et la copie lue jusqu'ici depuis le disque est supprimée. Les titres déjà placés dans votre bibliothèque restent où ils sont.",
   "optical.import.keepImport": "Garder l'importation",
-  "optical.film.inspectingNoTitle":
-    "Choisissez le titre de la bibliothèque auquel appartient ce disque, puis « Lire le disque ». Sa lecture commence dès que Scryer a examiné le disque.",
   "optical.mapping.confirmed":
     "Ces épisodes sont confirmés pour les titres du disque.",
+  "optical.refusal.readUnvouched":
+    "Le logiciel de lecture a terminé sans signaler de problème, mais ne peut pas confirmer qu'il a lu ce titre en entier.",
+  "optical.refusal.existingFilesUnanswered":
+    "Un épisode ou un film choisi a déjà un fichier. Indiquez s'il faut le remplacer.",
+  "optical.refusal.existingFileKept":
+    "La bibliothèque a déjà un fichier pour ce titre, et la réponse était de le conserver.",
+  "optical.refusal.dolbyVisionLost":
+    "Avec ce profil de qualité, un titre choisi perdrait le Dolby Vision. Choisissez un profil qui copie la vidéo sans la modifier, ou laissez ce titre de côté.",
+  "optical.refusal.profileNotEncodable":
+    "Aucun worker connecté ne peut encoder avec ce profil de qualité. Connectez-en un qui le peut, ou choisissez un autre profil.",
+  "optical.refusal.titleFailed":
+    "Ce titre a échoué et Scryer n'a enregistré aucune cause. Réessayez.",
+  "optical.status.titleHeld": "Un titre demande votre attention",
+  "optical.import.unvouchedHeld":
+    "Le logiciel de lecture n'a signalé aucun problème, mais ne peut pas confirmer qu'il a lu ce titre en entier : {{files}}. Utilisez cette lecture telle quelle, ou relisez le disque.",
+  "optical.film.inspectingNoTitle":
+    "Choisissez le titre de la bibliothèque auquel appartient ce disque. Choisissez ensuite ce qu'il faut en importer.",
+  "optical.start.intro":
+    "Choisissez quoi importer, répondez aux questions ci-dessous, puis démarrez. Ensuite, Scryer ne vous sollicite que si quelque chose se passe mal.",
+  "optical.start.underWay":
+    "Vos choix sont enregistrés. Une fois le disque lu, ses titres sont encodés et importés d'eux-mêmes.",
+  "optical.start.series": "Lire le disque et importer les titres ({{count}})",
+  "optical.start.chosenTitles":
+    "Lire seulement ces titres et importer ({{count}})",
+  "optical.start.film": "Lire le disque et importer le film",
+  "optical.start.readOnly":
+    "Lire le disque maintenant, choisir les titres plus tard",
+  "optical.start.cannot":
+    "Cette importation ne peut pas encore démarrer. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "Le profil de transcodage « {{profile}} » encode en {{format}}, et aucun worker connecté ne peut le faire. Connectez-en un qui le peut, ou choisissez un autre profil de qualité.",
+  "optical.start.paused":
+    "Le transcodage est en pause. Le disque peut être lu, mais ses titres attendent la reprise du transcodage.",
+  "optical.start.scheduleOpens":
+    "La plage de transcodage de ce worker s'ouvre {{time}}. Le disque peut être lu maintenant ; ses titres sont encodés à partir de ce moment.",
+  "optical.start.scheduleNever":
+    "La planification du transcodage de ce worker n'autorise jamais l'encodage. Le disque peut être lu, mais ses titres attendent que la planification soit modifiée.",
+  "optical.answers.heading": "Questions pour cette importation",
+  "optical.answers.profileOfTitle": "Le profil propre au titre",
+  "optical.answers.dolbyVision":
+    "Avec ce profil de qualité, ces titres perdraient le Dolby Vision : {{titles}}. Choisissez-en un qui copie la vidéo sans la modifier, ou laissez ces titres de côté.",
+  "optical.answers.unvouched":
+    "Utiliser la lecture si le logiciel de lecture ne signale aucun problème",
+  "optical.answers.unvouchedHelp":
+    "Certains logiciels de lecture ne peuvent pas confirmer qu'ils ont lu chaque fichier en entier. Les titres dont les dommages sont signalés vous attendent toujours.",
+  "optical.answers.existing":
+    "La bibliothèque a déjà un fichier pour : {{titles}}",
+  "optical.answers.replace": "Remplacer le fichier existant",
+  "optical.answers.replaceHelp":
+    "L'ancien fichier n'est retiré qu'une fois le nouveau en place, comme pour toute mise à niveau.",
+  "optical.answers.keep": "Conserver le fichier existant",
+  "optical.answers.keepHelp":
+    "Le titre du disque n'est pas importé, sauf si vous modifiez cette réponse.",
+  "optical.answers.given": "Vos réponses",
+  "optical.answers.unvouchedHeld":
+    "Un titre que le logiciel de lecture ne peut pas confirmer avoir lu en entier vous attend.",
+  "optical.answers.unvouchedUsed":
+    "Si le logiciel de lecture ne signale aucun problème, sa lecture est utilisée.",
+  "optical.answers.unvouchedUsedBy":
+    "Si le logiciel de lecture ne signale aucun problème, sa lecture est utilisée. Accepté par {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Les fichiers existants sont remplacés.",
+  "optical.answers.existingKept": "Les fichiers existants sont conservés.",
+  "optical.answers.save": "Enregistrer les réponses",
   "optical.mapping.change": "Modifier",
   "optical.mapping.notImported": "Non importé",
   "optical.assign.episode": "Épisode à lier",

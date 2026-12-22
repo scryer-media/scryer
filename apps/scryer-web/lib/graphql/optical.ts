@@ -124,9 +124,72 @@ export const inspectOpticalDiscMutation = `mutation InspectOpticalDisc($driveId:
   inspectOpticalDisc(driveId: $driveId)
 }`;
 
-// The quality profile is the one the title resolves to on the server.
-export const startOpticalImportMutation = `mutation StartOpticalImport($importId: ID!, $titleId: ID!, $copyMode: OpticalCopyMode, $titles: [OpticalSelectedTitleInput!]) {
-  startOpticalImport(importId: $importId, titleId: $titleId, copyMode: $copyMode, titles: $titles)
+// Without a quality profile the server uses the one the import was started
+// with before, else the one the title resolves to.
+export const startOpticalImportMutation = `mutation StartOpticalImport($importId: ID!, $titleId: ID!, $qualityProfileId: ID, $copyMode: OpticalCopyMode, $titles: [OpticalSelectedTitleInput!], $answers: OpticalImportAnswersInput) {
+  startOpticalImport(importId: $importId, titleId: $titleId, qualityProfileId: $qualityProfileId, copyMode: $copyMode, titles: $titles, answers: $answers)
+}`;
+
+/** What becomes of a chosen episode or film that has a file already. */
+export type OpticalExistingFiles = "REPLACE" | "KEEP";
+
+/** What the operator answers ahead, so an import can be left alone. */
+export type OpticalImportAnswersInput = {
+  /**
+   * Use files a reader reports nothing wrong with and cannot vouch for.
+   * Reported damage still holds the titles that play it.
+   */
+  acceptUnvouched: boolean;
+  existingFiles: OpticalExistingFiles | null;
+};
+
+/** The answers an import has, and who accepted an unvouched read. */
+export type OpticalImportAnswers = OpticalImportAnswersInput & {
+  /**
+   * What to offer as `acceptUnvouched` while nobody answered it; null once
+   * it was answered or the import ended.
+   */
+  acceptUnvouchedDefault: boolean | null;
+  acceptedBy: string | null;
+  acceptedAt: string | null;
+};
+
+export type OpticalStartWarningKind = "TRANSCODING_PAUSED" | "OUTSIDE_SCHEDULE";
+
+/** What does not stop a start and makes its encodes wait. */
+export type OpticalStartWarning = {
+  kind: OpticalStartWarningKind;
+  /** When the schedule next allows encodes; null when it never does. */
+  opensAt: string | null;
+};
+
+/** What a start of an import as it is mapped and answered would meet. */
+export type OpticalStartCheck = {
+  /** Why it would be refused, as an `OPTICAL_*` code; null when it starts. */
+  refusalCode: string | null;
+  refusalFacts: Record<string, unknown> | null;
+  warnings: OpticalStartWarning[];
+  /** Chosen titles whose episode or film has a file already. */
+  titleIdsWithFiles: string[];
+  /** Chosen titles whose Dolby Vision the quality profile would lose. */
+  titleIdsLosingDolbyVision: string[];
+};
+
+export const opticalStartCheckQuery = `query OpticalStartCheck($importId: ID!, $titleId: ID!, $qualityProfileId: ID, $copyMode: OpticalCopyMode, $titles: [OpticalSelectedTitleInput!], $answers: OpticalImportAnswersInput) {
+  opticalStartCheck(importId: $importId, titleId: $titleId, qualityProfileId: $qualityProfileId, copyMode: $copyMode, titles: $titles, answers: $answers) {
+    refusalCode
+    refusalFacts
+    warnings { kind opensAt }
+    titleIdsWithFiles
+    titleIdsLosingDolbyVision
+  }
+}`;
+
+export const answerOpticalImportMutation = `mutation AnswerOpticalImport($importId: ID!, $answers: OpticalImportAnswersInput!) {
+  answerOpticalImport(importId: $importId, answers: $answers) {
+    id
+    answers { acceptUnvouched acceptUnvouchedDefault acceptedBy acceptedAt existingFiles }
+  }
 }`;
 
 export const opticalCopyChoicesQuery = `query OpticalCopyChoices($importId: ID!) {
@@ -361,6 +424,10 @@ export type OpticalImport = {
   titleFacet: "MOVIE" | "SERIES" | "ANIME" | null;
   /** The quality profile the read was started with; null until it starts. */
   qualityProfileName: string | null;
+  /** What was answered ahead. */
+  answers: OpticalImportAnswers;
+  /** The chosen titles by where they stand; a state with none is left out. */
+  titleCounts: { state: OpticalImportTitleState; count: number }[];
   /** Whether the viewer may cancel it: its owner or an administrator. */
   viewerCanCancel: boolean;
   expiresAt: string;
@@ -400,6 +467,8 @@ const IMPORT_FIELDS = `
     titleName
     titleFacet
     qualityProfileName
+    answers { acceptUnvouched acceptUnvouchedDefault acceptedBy acceptedAt existingFiles }
+    titleCounts { state count }
     viewerCanCancel
     expiresAt
     updatedAt`;
@@ -704,8 +773,8 @@ export type OpticalSelectedTitleInput = {
   episodeIds?: string[];
 };
 
-export const confirmOpticalImportMutation = `mutation ConfirmOpticalImport($importId: ID!, $titles: [OpticalSelectedTitleInput!]!) {
-  confirmOpticalImport(importId: $importId, titles: $titles) {
+export const confirmOpticalImportMutation = `mutation ConfirmOpticalImport($importId: ID!, $titles: [OpticalSelectedTitleInput!]!, $answers: OpticalImportAnswersInput) {
+  confirmOpticalImport(importId: $importId, titles: $titles, answers: $answers) {
     id
   }
 }`;

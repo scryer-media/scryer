@@ -94,6 +94,82 @@ async fn an_optical_import_says_whether_its_viewer_may_cancel_it() {
     );
 }
 
+/// Answering an import ahead takes the right to resolve imports in its
+/// library: a member with it answers and is named, one without it and one of
+/// another library are refused, and a refusal changes nothing.
+#[tokio::test]
+async fn an_import_is_answered_only_by_who_resolves_imports_in_its_library() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    seed_import(&ctx, &admin).await;
+    let movies = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let with = |library: String, mask: scryer_domain::LibraryPermissionMask| {
+        let mut user = member(&admin);
+        user.authorization.libraries = HashMap::from([(library, mask.normalized_for_storage())]);
+        user
+    };
+    let answer = |accept: bool, files: &str| {
+        format!(
+            r#"mutation {{ answerOpticalImport(importId: "{IMPORT_ID}", answers: {{ acceptUnvouched: {accept}, existingFiles: {files} }}) {{ answers {{ acceptUnvouched acceptedBy existingFiles }} titleCounts {{ state count }} }} }}"#
+        )
+    };
+    let answers = format!(
+        r#"{{ opticalImport(id: "{IMPORT_ID}") {{ answers {{ acceptUnvouched acceptedBy acceptedAt existingFiles }} }} }}"#
+    );
+    let unanswered = json!({
+        "acceptUnvouched": false, "acceptedBy": null, "acceptedAt": null, "existingFiles": null
+    });
+
+    let viewer = with(movies.clone(), scryer_domain::LibraryPermissionMask::VIEW);
+    let elsewhere = with(
+        scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
+        scryer_domain::LibraryPermissionMask::RESOLVE_IMPORTS,
+    );
+    for (refused, reason) in [
+        (
+            viewer,
+            scryer_application::error_reasons::integration::LIBRARY_ACCESS_DENIED,
+        ),
+        (elsewhere, "OPTICAL_IMPORT_NOT_FOUND"),
+    ] {
+        let body = schema_exec(&ctx, &answer(true, "REPLACE"), Some(refused)).await;
+        assert_eq!(
+            body["errors"][0]["extensions"]["reason"],
+            json!(reason),
+            "{body}"
+        );
+        let body = schema_exec(&ctx, &answers, Some(admin.clone())).await;
+        assert_eq!(body["data"]["opticalImport"]["answers"], unanswered);
+    }
+
+    let allowed = with(
+        movies,
+        scryer_domain::LibraryPermissionMask::RESOLVE_IMPORTS,
+    );
+    let body = schema_exec(&ctx, &answer(false, "KEEP"), Some(allowed)).await;
+    assert_no_errors(&body);
+    assert_eq!(
+        body["data"]["answerOpticalImport"],
+        json!({
+            "answers": { "acceptUnvouched": false, "acceptedBy": null, "existingFiles": "KEEP" },
+            "titleCounts": []
+        })
+    );
+    let body = schema_exec(&ctx, &answer(true, "REPLACE"), Some(admin.clone())).await;
+    assert_no_errors(&body);
+    assert_eq!(
+        body["data"]["answerOpticalImport"]["answers"],
+        json!({
+            "acceptUnvouched": true, "acceptedBy": admin.username, "existingFiles": "REPLACE"
+        })
+    );
+    let body = schema_exec(&ctx, &answers, Some(admin.clone())).await;
+    assert!(
+        body["data"]["opticalImport"]["answers"]["acceptedAt"].is_string(),
+        "{body}"
+    );
+}
+
 /// `readerPhase` is what the worker said of its reader, not a comparison of
 /// its bytes; null while no reader said anything.
 #[tokio::test]

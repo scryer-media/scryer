@@ -17397,7 +17397,6 @@ const pl: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Wybierz tytuł z biblioteki, do którego zostanie zaimportowana ta płyta.",
   "optical.discImport.titlePlaceholder": "Szukaj w bibliotece",
-  "optical.discImport.readDisc": "Odczytaj płytę",
   "optical.menu.pending":
     "Menu płyty zostanie pokazane, gdy tylko jego pliki zostaną skopiowane z płyty.",
   "optical.menu.fetchingAhead": "Pobieranie menu z płyty…",
@@ -17487,8 +17486,6 @@ const pl: LocaleDictionary = {
   "optical.copy.selectedTitles": "Tylko wybrane tytuły (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Dla płyt Blu-ray i UHD. Tytuły wybiera się przed odczytem. Menu płyty, obrazy i klipy wymagają całej płyty, a późniejsze dodanie tytułu wymaga ponownego włożenia płyty.",
-  "optical.copy.choose":
-    "Wybierz, co skopiować z tej płyty, a następnie rozpocznij odczyt.",
   "optical.copy.chosenBanner":
     "Odczytywane są tylko wybrane tytuły. Późniejsze dodanie kolejnego tytułu wymaga ponownego włożenia płyty.",
   "optical.copy.scan": "Wyświetl tytuły",
@@ -17501,7 +17498,6 @@ const pl: LocaleDictionary = {
     "Aby je zaimportować, skopiuj całą płytę. Dotyczy to na przykład odcinków, które MakeMKV oferuje tylko jako jeden długi tytuł.",
   "optical.copy.noneOffered":
     "Żadnego tytułu z tej płyty nie można odczytać osobno. Wybierz całą płytę, aby je zaimportować.",
-  "optical.copy.readTitles": "Odczytaj wybrane tytuły",
   "optical.reader.ready": "{{reader}} gotowy",
   "optical.reader.missingExecutable": "{{reader}}: nie zainstalowano",
   "optical.reader.missingKeys": "{{reader}}: brak pliku kluczy",
@@ -17788,9 +17784,68 @@ const pl: LocaleDictionary = {
   "optical.import.cancelDescription":
     "Odczyt zostanie zatrzymany, a dotąd odczytana kopia płyty zostanie usunięta. Tytuły, które są już w bibliotece, pozostaną na swoim miejscu.",
   "optical.import.keepImport": "Zachowaj import",
-  "optical.film.inspectingNoTitle":
-    "Wybierz tytuł z biblioteki, do którego należy ta płyta, a potem Odczytaj płytę. Odczyt zacznie się, gdy tylko Scryer przejrzy płytę.",
   "optical.mapping.confirmed": "Te odcinki są potwierdzone dla tytułów płyty.",
+  "optical.refusal.readUnvouched":
+    "Czytnik zakończył bez zgłoszenia problemu, ale nie może potwierdzić, że odczytał ten tytuł w całości.",
+  "optical.refusal.existingFilesUnanswered":
+    "Wybrany odcinek lub film ma już plik. Określ, czy go zastąpić.",
+  "optical.refusal.existingFileKept":
+    "Biblioteka ma już plik dla tego tytułu, a odpowiedź brzmiała, aby go zachować.",
+  "optical.refusal.dolbyVisionLost":
+    "Z tym profilem jakości wybrany tytuł straciłby Dolby Vision. Wybierz profil jakości, który kopiuje wideo bez zmian, albo pomiń ten tytuł.",
+  "optical.refusal.profileNotEncodable":
+    "Żaden połączony proces roboczy nie potrafi kodować z tym profilem jakości. Podłącz taki, który potrafi, albo wybierz inny profil.",
+  "optical.refusal.titleFailed":
+    "Ten tytuł nie powiódł się, a Scryer nie zapisał przyczyny. Spróbuj ponownie.",
+  "optical.status.titleHeld": "Jeden tytuł wymaga uwagi",
+  "optical.import.unvouchedHeld":
+    "Czytnik nie zgłosił problemu, ale nie może potwierdzić, że odczytał ten tytuł w całości: {{files}}. Użyj tego odczytu takim, jaki jest, albo odczytaj płytę ponownie.",
+  "optical.film.inspectingNoTitle":
+    "Wybierz tytuł z biblioteki, do którego należy ta płyta. Następnie wybierz, co z niej zaimportować.",
+  "optical.start.intro":
+    "Wybierz, co zaimportować, odpowiedz na pytania poniżej i rozpocznij. Potem Scryer zapyta tylko wtedy, gdy coś pójdzie nie tak.",
+  "optical.start.underWay":
+    "Wybory zostały zapisane. Po odczytaniu płyty jej tytuły zostaną same zakodowane i zaimportowane.",
+  "optical.start.series": "Odczytaj płytę i zaimportuj tytuły ({{count}})",
+  "optical.start.chosenTitles":
+    "Odczytaj tylko te tytuły i zaimportuj ({{count}})",
+  "optical.start.film": "Odczytaj płytę i zaimportuj film",
+  "optical.start.readOnly": "Odczytaj płytę teraz, wybierz tytuły później",
+  "optical.start.cannot":
+    "Tego importu nie można jeszcze rozpocząć. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "Profil transkodowania „{{profile}}” koduje do {{format}}, a żaden połączony proces roboczy tego nie potrafi. Podłącz taki, który potrafi, albo wybierz inny profil jakości.",
+  "optical.start.paused":
+    "Transkodowanie jest wstrzymane. Płytę można odczytać, ale jej tytuły poczekają na wznowienie transkodowania.",
+  "optical.start.scheduleOpens":
+    "Harmonogram transkodowania tego procesu roboczego otwiera się {{time}}. Płytę można odczytać teraz; jej tytuły będą kodowane od tego czasu.",
+  "optical.start.scheduleNever":
+    "Harmonogram transkodowania tego procesu roboczego nigdy nie zezwala na kodowanie. Płytę można odczytać, ale jej tytuły poczekają na zmianę harmonogramu.",
+  "optical.answers.heading": "Pytania dotyczące tego importu",
+  "optical.answers.profileOfTitle": "Własny profil tytułu",
+  "optical.answers.dolbyVision":
+    "Z tym profilem jakości Dolby Vision straciłyby: {{titles}}. Wybierz taki, który kopiuje wideo bez zmian, albo pomiń te tytuły.",
+  "optical.answers.unvouched":
+    "Użyj odczytu, jeśli czytnik nie zgłosi problemu",
+  "optical.answers.unvouchedHelp":
+    "Niektóre czytniki nie mogą potwierdzić, że odczytały każdy plik w całości. Tytuły ze zgłoszonym uszkodzeniem nadal czekają na Ciebie.",
+  "optical.answers.existing": "Biblioteka ma już plik dla: {{titles}}",
+  "optical.answers.replace": "Zastąp istniejący plik",
+  "optical.answers.replaceHelp":
+    "Stary plik jest usuwany dopiero wtedy, gdy nowy jest na miejscu, jak przy każdej aktualizacji.",
+  "optical.answers.keep": "Zachowaj istniejący plik",
+  "optical.answers.keepHelp":
+    "Tytuł z płyty nie zostanie zaimportowany, dopóki nie zmienisz tej odpowiedzi.",
+  "optical.answers.given": "Twoje odpowiedzi",
+  "optical.answers.unvouchedHeld":
+    "Tytuł, którego pełnego odczytu czytnik nie może potwierdzić, czeka na Ciebie.",
+  "optical.answers.unvouchedUsed":
+    "Jeśli czytnik nie zgłosi problemu, jego odczyt zostanie użyty.",
+  "optical.answers.unvouchedUsedBy":
+    "Jeśli czytnik nie zgłosi problemu, jego odczyt zostanie użyty. Zaakceptowano: {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Istniejące pliki zostaną zastąpione.",
+  "optical.answers.existingKept": "Istniejące pliki zostaną zachowane.",
+  "optical.answers.save": "Zapisz odpowiedzi",
   "optical.mapping.change": "Zmień",
   "optical.mapping.notImported": "Nie będzie importowany",
   "optical.assign.episode": "Odcinek do powiązania",

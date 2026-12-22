@@ -1,3 +1,4 @@
+import type { Translate } from "@/components/root/types";
 import type {
   OpticalImport,
   OpticalImportTitle,
@@ -61,45 +62,81 @@ export function opticalTitleRetryable(state: OpticalImportTitleState): boolean {
   return state === "HELD" || state === "FAILED" || state === "CANCELLED";
 }
 
-/**
- * What to say of a title held for files of its read, by the reason it is
- * held with: files not read whole, or read twice with different bytes.
- */
-const FILE_HOLD_KEYS: ReadonlyMap<string, string> = new Map<
-  OpticalRefusalReason,
-  string
->([
-  ["OPTICAL_DISC_UNREADABLE", "optical.import.unreadableHeld"],
-  ["OPTICAL_READS_DISAGREE", "optical.import.readsDisagreeHeld"],
-]);
+/** Why a held title's read can still be accepted. */
+export type OpticalReadDoubt = "DAMAGED" | "DISAGREEING" | "UNVOUCHED";
 
-/** The i18n key for a title held for files of its read, which it names. */
-export function opticalTitleFileHoldKey(
-  title: Pick<OpticalImportTitle, "reasonCode">,
-): string {
-  return (
-    FILE_HOLD_KEYS.get(title.reasonCode ?? "") ??
-    "optical.import.unreadableHeld"
-  );
+/** What to say of a title held for files of its read, which it names. */
+export const OPTICAL_READ_DOUBT_KEYS: Record<OpticalReadDoubt, string> = {
+  DAMAGED: "optical.import.unreadableHeld",
+  DISAGREEING: "optical.import.readsDisagreeHeld",
+  UNVOUCHED: "optical.import.unvouchedHeld",
+};
+
+/**
+ * The reasons a title is held with for files of its read: damage the reader
+ * reported, files two attempts got different bytes of, or files it reported
+ * nothing wrong with and cannot vouch for.
+ */
+const READ_DOUBTS: Partial<Record<OpticalRefusalReason, OpticalReadDoubt>> = {
+  OPTICAL_DISC_UNREADABLE: "DAMAGED",
+  OPTICAL_READS_DISAGREE: "DISAGREEING",
+  OPTICAL_READ_UNVOUCHED: "UNVOUCHED",
+};
+
+/** What a held title's read is doubted for; null when it is not. */
+export function opticalTitleReadDoubt(
+  title: Pick<OpticalImportTitle, "state" | "reasonCode">,
+): OpticalReadDoubt | null {
+  if (
+    title.state !== "HELD" ||
+    title.reasonCode === null ||
+    !isOpticalRefusalReason(title.reasonCode)
+  ) {
+    return null;
+  }
+  return READ_DOUBTS[title.reasonCode] ?? null;
 }
 
 /**
- * The stream files a held title plays that its read could not read whole,
- * or read twice with different bytes, as its `files` fact names them; null when the title is not held for
- * them, so its read cannot be accepted.
+ * The stream files a held title plays that its read did not surely read
+ * whole, as its `files` fact names them; null when the title is not held
+ * for them, so its read cannot be accepted.
  */
 export function opticalTitleUnreadableFiles(
   title: Pick<OpticalImportTitle, "state" | "reasonCode" | "reasonFacts">,
 ): string[] | null {
-  if (title.state !== "HELD" || !FILE_HOLD_KEYS.has(title.reasonCode ?? "")) {
-    return null;
-  }
+  if (opticalTitleReadDoubt(title) === null) return null;
   const files = title.reasonFacts?.files;
   if (!Array.isArray(files)) return null;
   const named = files.filter(
     (file): file is string => typeof file === "string",
   );
   return named.length > 0 ? named : null;
+}
+
+/** The order the counts of an import's titles are told in. */
+const COUNTED_STATES: readonly OpticalImportTitleState[] = [
+  "PENDING",
+  "RUNNING",
+  "PLACED",
+  "HELD",
+  "FAILED",
+  "CANCELLED",
+];
+
+/**
+ * How many of an import's titles are in each state, on one line; null while
+ * no title is chosen.
+ */
+export function opticalTitleCountsLine(
+  counts: OpticalImport["titleCounts"],
+  t: Translate,
+): string | null {
+  const told = COUNTED_STATES.flatMap((state) => {
+    const count = counts.find((each) => each.state === state)?.count ?? 0;
+    return count > 0 ? [`${t(OPTICAL_TITLE_STATE_KEYS[state])}: ${count}`] : [];
+  });
+  return told.length > 0 ? told.join(" · ") : null;
 }
 
 /** How many chosen titles are in the library, and of how many. */
