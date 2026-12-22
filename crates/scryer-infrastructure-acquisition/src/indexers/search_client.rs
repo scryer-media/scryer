@@ -25729,6 +25729,31 @@ mod tests {
         results.into_iter().map(|result| result.title).collect()
     }
 
+    /// Community queries leave the title's trailing year out, so releases that
+    /// carry it have to pass the guard all the same.
+    #[test]
+    fn exact_title_guard_keeps_a_release_that_adds_the_year() {
+        let numbering_context = IndexerSearchNumberingContext::default();
+        let context = FilterStrategyContext {
+            query: "Ashen Ledger - 05",
+            season: None,
+            episode: None,
+            numbering_context: &numbering_context,
+            tagged_aliases: &[],
+            known_ids: no_known_ids(),
+            title_guard_mode: TitleGuardMode::Exact,
+            strategy_label: "freetext",
+            is_rss_request: false,
+        };
+        let with_year = "[Group] Ashen Ledger (2026) - 05 [1080p]";
+        let without_year = "[Group] Ashen Ledger - 05 [1080p]";
+        let other = "[Group] Ashen Lantern (2026) - 05 [1080p]";
+        assert_eq!(
+            surviving_titles(&[with_year, without_year, other], &context),
+            vec![with_year, without_year]
+        );
+    }
+
     #[test]
     fn exact_title_guard_preserves_parenthetical_qualifiers() {
         let numbering_context = IndexerSearchNumberingContext::default();
