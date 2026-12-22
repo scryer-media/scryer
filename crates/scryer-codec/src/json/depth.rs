@@ -24,11 +24,16 @@
 //! by the input size. They are neither depth- nor item-counted: nothing is
 //! built from them, and [`Limits::max_bytes`](super::Limits::max_bytes)
 //! bounds the work.
+//!
+//! Target types see [`Fault`] as their error type, so what they raise is
+//! taken as serde's typed calls say it rather than read from a parser's
+//! sentence.
 
 use std::cell::Cell;
 use std::fmt;
 
 use super::error::{CountLimit, JsonError};
+use super::fault::{Fault, Relay};
 
 use serde::de::{
     self, DeserializeSeed, Deserializer, EnumAccess, MapAccess, SeqAccess, VariantAccess, Visitor,
@@ -49,6 +54,7 @@ pub(crate) struct Budget {
     current: Cell<usize>,
     nodes: Cell<usize>,
     exceeded: Cell<Option<Exceeded>>,
+    relay: Relay,
 }
 
 impl Budget {
@@ -62,6 +68,7 @@ impl Budget {
             current: Cell::new(level),
             nodes: Cell::new(0),
             exceeded: Cell::new(None),
+            relay: Relay::default(),
         }
     }
 
@@ -194,15 +201,17 @@ struct GuardedVariant<'s, A> {
 macro_rules! forward_deserialize {
     ($($method:ident),* $(,)?) => {
         $(
-            fn $method<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, D::Error> {
-                self.inner.$method(GuardedVisitor { inner: visitor, depth: self.depth })
+            fn $method<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
+                self.inner
+                    .$method(GuardedVisitor { inner: visitor, depth: self.depth })
+                    .map_err(|error| self.depth.relay.lift(error))
             }
         )*
     };
 }
 
 impl<'de, 's, D: Deserializer<'de>> Deserializer<'de> for Guarded<'s, D> {
-    type Error = D::Error;
+    type Error = Fault<D::Error>;
 
     forward_deserialize!(
         deserialize_any,
@@ -236,42 +245,48 @@ impl<'de, 's, D: Deserializer<'de>> Deserializer<'de> for Guarded<'s, D> {
         self,
         name: &'static str,
         visitor: V,
-    ) -> Result<V::Value, D::Error> {
-        self.inner.deserialize_unit_struct(
-            name,
-            GuardedVisitor {
-                inner: visitor,
-                depth: self.depth,
-            },
-        )
+    ) -> Result<V::Value, Self::Error> {
+        self.inner
+            .deserialize_unit_struct(
+                name,
+                GuardedVisitor {
+                    inner: visitor,
+                    depth: self.depth,
+                },
+            )
+            .map_err(|error| self.depth.relay.lift(error))
     }
 
     fn deserialize_newtype_struct<V: Visitor<'de>>(
         self,
         name: &'static str,
         visitor: V,
-    ) -> Result<V::Value, D::Error> {
-        self.inner.deserialize_newtype_struct(
-            name,
-            GuardedVisitor {
-                inner: visitor,
-                depth: self.depth,
-            },
-        )
+    ) -> Result<V::Value, Self::Error> {
+        self.inner
+            .deserialize_newtype_struct(
+                name,
+                GuardedVisitor {
+                    inner: visitor,
+                    depth: self.depth,
+                },
+            )
+            .map_err(|error| self.depth.relay.lift(error))
     }
 
     fn deserialize_tuple<V: Visitor<'de>>(
         self,
         len: usize,
         visitor: V,
-    ) -> Result<V::Value, D::Error> {
-        self.inner.deserialize_tuple(
-            len,
-            GuardedVisitor {
-                inner: visitor,
-                depth: self.depth,
-            },
-        )
+    ) -> Result<V::Value, Self::Error> {
+        self.inner
+            .deserialize_tuple(
+                len,
+                GuardedVisitor {
+                    inner: visitor,
+                    depth: self.depth,
+                },
+            )
+            .map_err(|error| self.depth.relay.lift(error))
     }
 
     fn deserialize_tuple_struct<V: Visitor<'de>>(
@@ -279,15 +294,17 @@ impl<'de, 's, D: Deserializer<'de>> Deserializer<'de> for Guarded<'s, D> {
         name: &'static str,
         len: usize,
         visitor: V,
-    ) -> Result<V::Value, D::Error> {
-        self.inner.deserialize_tuple_struct(
-            name,
-            len,
-            GuardedVisitor {
-                inner: visitor,
-                depth: self.depth,
-            },
-        )
+    ) -> Result<V::Value, Self::Error> {
+        self.inner
+            .deserialize_tuple_struct(
+                name,
+                len,
+                GuardedVisitor {
+                    inner: visitor,
+                    depth: self.depth,
+                },
+            )
+            .map_err(|error| self.depth.relay.lift(error))
     }
 
     fn deserialize_struct<V: Visitor<'de>>(
@@ -295,15 +312,17 @@ impl<'de, 's, D: Deserializer<'de>> Deserializer<'de> for Guarded<'s, D> {
         name: &'static str,
         fields: &'static [&'static str],
         visitor: V,
-    ) -> Result<V::Value, D::Error> {
-        self.inner.deserialize_struct(
-            name,
-            fields,
-            GuardedVisitor {
-                inner: visitor,
-                depth: self.depth,
-            },
-        )
+    ) -> Result<V::Value, Self::Error> {
+        self.inner
+            .deserialize_struct(
+                name,
+                fields,
+                GuardedVisitor {
+                    inner: visitor,
+                    depth: self.depth,
+                },
+            )
+            .map_err(|error| self.depth.relay.lift(error))
     }
 
     fn deserialize_enum<V: Visitor<'de>>(
@@ -311,15 +330,17 @@ impl<'de, 's, D: Deserializer<'de>> Deserializer<'de> for Guarded<'s, D> {
         name: &'static str,
         variants: &'static [&'static str],
         visitor: V,
-    ) -> Result<V::Value, D::Error> {
-        self.inner.deserialize_enum(
-            name,
-            variants,
-            GuardedVisitor {
-                inner: visitor,
-                depth: self.depth,
-            },
-        )
+    ) -> Result<V::Value, Self::Error> {
+        self.inner
+            .deserialize_enum(
+                name,
+                variants,
+                GuardedVisitor {
+                    inner: visitor,
+                    depth: self.depth,
+                },
+            )
+            .map_err(|error| self.depth.relay.lift(error))
     }
 
     fn is_human_readable(&self) -> bool {
@@ -331,7 +352,9 @@ macro_rules! forward_visit {
     ($($method:ident: $ty:ty),* $(,)?) => {
         $(
             fn $method<E: de::Error>(self, value: $ty) -> Result<V::Value, E> {
-                self.inner.$method(value)
+                self.inner
+                    .$method(value)
+                    .map_err(|fault| self.depth.relay.lower(fault))
             }
         )*
     };
@@ -368,53 +391,67 @@ impl<'de, 's, V: Visitor<'de>> Visitor<'de> for GuardedVisitor<'s, V> {
     );
 
     fn visit_none<E: de::Error>(self) -> Result<V::Value, E> {
-        self.inner.visit_none()
+        self.inner
+            .visit_none()
+            .map_err(|fault| self.depth.relay.lower(fault))
     }
 
     fn visit_unit<E: de::Error>(self) -> Result<V::Value, E> {
-        self.inner.visit_unit()
+        self.inner
+            .visit_unit()
+            .map_err(|fault| self.depth.relay.lower(fault))
     }
 
     fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<V::Value, D::Error> {
-        self.inner.visit_some(Guarded {
-            inner: deserializer,
-            depth: self.depth,
-        })
+        self.inner
+            .visit_some(Guarded {
+                inner: deserializer,
+                depth: self.depth,
+            })
+            .map_err(|fault| self.depth.relay.lower(fault))
     }
 
     fn visit_newtype_struct<D: Deserializer<'de>>(
         self,
         deserializer: D,
     ) -> Result<V::Value, D::Error> {
-        self.inner.visit_newtype_struct(Guarded {
-            inner: deserializer,
-            depth: self.depth,
-        })
+        self.inner
+            .visit_newtype_struct(Guarded {
+                inner: deserializer,
+                depth: self.depth,
+            })
+            .map_err(|fault| self.depth.relay.lower(fault))
     }
 
     fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<V::Value, A::Error> {
         let _level = self.depth.enter::<A::Error>()?;
-        self.inner.visit_seq(GuardedSeq {
-            inner: seq,
-            depth: self.depth,
-            held: 0,
-        })
+        self.inner
+            .visit_seq(GuardedSeq {
+                inner: seq,
+                depth: self.depth,
+                held: 0,
+            })
+            .map_err(|fault| self.depth.relay.lower(fault))
     }
 
     fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<V::Value, A::Error> {
         let _level = self.depth.enter::<A::Error>()?;
-        self.inner.visit_map(GuardedMap {
-            inner: map,
-            depth: self.depth,
-            held: 0,
-        })
+        self.inner
+            .visit_map(GuardedMap {
+                inner: map,
+                depth: self.depth,
+                held: 0,
+            })
+            .map_err(|fault| self.depth.relay.lower(fault))
     }
 
     fn visit_enum<A: EnumAccess<'de>>(self, data: A) -> Result<V::Value, A::Error> {
-        self.inner.visit_enum(GuardedEnum {
-            inner: data,
-            depth: self.depth,
-        })
+        self.inner
+            .visit_enum(GuardedEnum {
+                inner: data,
+                depth: self.depth,
+            })
+            .map_err(|fault| self.depth.relay.lower(fault))
     }
 }
 
@@ -422,27 +459,32 @@ impl<'de, 's, S: DeserializeSeed<'de>> DeserializeSeed<'de> for GuardedSeed<'s, 
     type Value = S::Value;
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<S::Value, D::Error> {
-        self.inner.deserialize(Guarded {
-            inner: deserializer,
-            depth: self.depth,
-        })
+        self.inner
+            .deserialize(Guarded {
+                inner: deserializer,
+                depth: self.depth,
+            })
+            .map_err(|fault| self.depth.relay.lower(fault))
     }
 }
 
 impl<'de, 's, A: SeqAccess<'de>> SeqAccess<'de> for GuardedSeq<'s, A> {
-    type Error = A::Error;
+    type Error = Fault<A::Error>;
 
     fn next_element_seed<T: DeserializeSeed<'de>>(
         &mut self,
         seed: T,
-    ) -> Result<Option<T::Value>, A::Error> {
-        let element = self.inner.next_element_seed(GuardedSeed {
-            inner: seed,
-            depth: self.depth,
-        })?;
+    ) -> Result<Option<T::Value>, Self::Error> {
+        let element = self
+            .inner
+            .next_element_seed(GuardedSeed {
+                inner: seed,
+                depth: self.depth,
+            })
+            .map_err(|error| self.depth.relay.lift(error))?;
         if element.is_some() {
             self.held = self.held.saturating_add(1);
-            self.depth.count::<A::Error>(self.held)?;
+            self.depth.count::<Self::Error>(self.held)?;
         }
         Ok(element)
     }
@@ -453,28 +495,36 @@ impl<'de, 's, A: SeqAccess<'de>> SeqAccess<'de> for GuardedSeq<'s, A> {
 }
 
 impl<'de, 's, A: MapAccess<'de>> MapAccess<'de> for GuardedMap<'s, A> {
-    type Error = A::Error;
+    type Error = Fault<A::Error>;
 
     fn next_key_seed<K: DeserializeSeed<'de>>(
         &mut self,
         seed: K,
-    ) -> Result<Option<K::Value>, A::Error> {
-        let key = self.inner.next_key_seed(GuardedSeed {
-            inner: seed,
-            depth: self.depth,
-        })?;
+    ) -> Result<Option<K::Value>, Self::Error> {
+        let key = self
+            .inner
+            .next_key_seed(GuardedSeed {
+                inner: seed,
+                depth: self.depth,
+            })
+            .map_err(|error| self.depth.relay.lift(error))?;
         if key.is_some() {
             self.held = self.held.saturating_add(1);
-            self.depth.count::<A::Error>(self.held)?;
+            self.depth.count::<Self::Error>(self.held)?;
         }
         Ok(key)
     }
 
-    fn next_value_seed<T: DeserializeSeed<'de>>(&mut self, seed: T) -> Result<T::Value, A::Error> {
-        self.inner.next_value_seed(GuardedSeed {
-            inner: seed,
-            depth: self.depth,
-        })
+    fn next_value_seed<T: DeserializeSeed<'de>>(
+        &mut self,
+        seed: T,
+    ) -> Result<T::Value, Self::Error> {
+        self.inner
+            .next_value_seed(GuardedSeed {
+                inner: seed,
+                depth: self.depth,
+            })
+            .map_err(|error| self.depth.relay.lift(error))
     }
 
     fn size_hint(&self) -> Option<usize> {
@@ -483,17 +533,18 @@ impl<'de, 's, A: MapAccess<'de>> MapAccess<'de> for GuardedMap<'s, A> {
 }
 
 impl<'de, 's, A: EnumAccess<'de>> EnumAccess<'de> for GuardedEnum<'s, A> {
-    type Error = A::Error;
+    type Error = Fault<A::Error>;
     type Variant = GuardedVariant<'s, A::Variant>;
 
     fn variant_seed<T: DeserializeSeed<'de>>(
         self,
         seed: T,
-    ) -> Result<(T::Value, Self::Variant), A::Error> {
+    ) -> Result<(T::Value, Self::Variant), Self::Error> {
         let depth = self.depth;
         let (value, variant) = self
             .inner
-            .variant_seed(GuardedSeed { inner: seed, depth })?;
+            .variant_seed(GuardedSeed { inner: seed, depth })
+            .map_err(|error| depth.relay.lift(error))?;
         Ok((
             value,
             GuardedVariant {
@@ -505,45 +556,60 @@ impl<'de, 's, A: EnumAccess<'de>> EnumAccess<'de> for GuardedEnum<'s, A> {
 }
 
 impl<'de, 's, A: VariantAccess<'de>> VariantAccess<'de> for GuardedVariant<'s, A> {
-    type Error = A::Error;
+    type Error = Fault<A::Error>;
 
-    fn unit_variant(self) -> Result<(), A::Error> {
-        self.inner.unit_variant()
+    fn unit_variant(self) -> Result<(), Self::Error> {
+        self.inner
+            .unit_variant()
+            .map_err(|error| self.depth.relay.lift(error))
     }
 
-    fn newtype_variant_seed<T: DeserializeSeed<'de>>(self, seed: T) -> Result<T::Value, A::Error> {
+    fn newtype_variant_seed<T: DeserializeSeed<'de>>(
+        self,
+        seed: T,
+    ) -> Result<T::Value, Self::Error> {
         // A variant with content is the object `{"Variant": content}`: one
         // level, open while the content is read. A unit variant is a string.
-        let _level = self.depth.enter::<A::Error>()?;
-        self.inner.newtype_variant_seed(GuardedSeed {
-            inner: seed,
-            depth: self.depth,
-        })
+        let _level = self.depth.enter::<Self::Error>()?;
+        self.inner
+            .newtype_variant_seed(GuardedSeed {
+                inner: seed,
+                depth: self.depth,
+            })
+            .map_err(|error| self.depth.relay.lift(error))
     }
 
-    fn tuple_variant<V: Visitor<'de>>(self, len: usize, visitor: V) -> Result<V::Value, A::Error> {
-        let _level = self.depth.enter::<A::Error>()?;
-        self.inner.tuple_variant(
-            len,
-            GuardedVisitor {
-                inner: visitor,
-                depth: self.depth,
-            },
-        )
+    fn tuple_variant<V: Visitor<'de>>(
+        self,
+        len: usize,
+        visitor: V,
+    ) -> Result<V::Value, Self::Error> {
+        let _level = self.depth.enter::<Self::Error>()?;
+        self.inner
+            .tuple_variant(
+                len,
+                GuardedVisitor {
+                    inner: visitor,
+                    depth: self.depth,
+                },
+            )
+            .map_err(|error| self.depth.relay.lift(error))
     }
 
     fn struct_variant<V: Visitor<'de>>(
         self,
         fields: &'static [&'static str],
         visitor: V,
-    ) -> Result<V::Value, A::Error> {
-        let _level = self.depth.enter::<A::Error>()?;
-        self.inner.struct_variant(
-            fields,
-            GuardedVisitor {
-                inner: visitor,
-                depth: self.depth,
-            },
-        )
+    ) -> Result<V::Value, Self::Error> {
+        let _level = self.depth.enter::<Self::Error>()?;
+        self.inner
+            .struct_variant(
+                fields,
+                GuardedVisitor {
+                    inner: visitor,
+                    depth: self.depth,
+                },
+            )
+            .map_err(|error| self.depth.relay.lift(error))
     }
 }

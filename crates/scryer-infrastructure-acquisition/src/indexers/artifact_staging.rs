@@ -901,7 +901,10 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             }
             Ok(_) => {}
             Err(error) => {
-                let error = scryer_codec::xml::XmlError::from(error);
+                let error = scryer_codec::xml::XmlError::from_quick_xml(
+                    error,
+                    Some(reader.error_position()),
+                );
                 return Err(AppError::validation_refused(
                     crate::error_reasons::ACQUISITION_NZB_XML_INVALID,
                     format!("nzb download payload was not valid xml: {error}"),
@@ -977,6 +980,20 @@ mod tests {
             let reader = quick_xml::Reader::from_str(&xml);
             assert!(super::validate_nzb_reader(reader).is_ok());
         }
+    }
+
+    #[test]
+    fn a_malformed_staged_nzb_names_the_byte_it_stopped_at() {
+        let reader = quick_xml::Reader::from_reader(&b"<nzb><file></nzb>"[..]);
+        let error = super::validate_nzb_reader(reader)
+            .err()
+            .expect("mismatched tag");
+        assert!(
+            error
+                .to_string()
+                .contains(" at byte 11: a closing tag does not match the open element"),
+            "{error}"
+        );
     }
 
     fn contains_partial(path: &std::path::Path) -> bool {

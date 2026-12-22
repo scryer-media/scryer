@@ -27,6 +27,9 @@ pub enum NabErrorCode {
     ItemNotFound,
     /// The configured URL does not serve the API.
     EndpointNotFound,
+    /// The operation's deadline passed. The host names its own timer's
+    /// failure the same, so one timeout has one reason whichever notices.
+    TimedOut,
 }
 
 impl NabErrorCode {
@@ -40,6 +43,7 @@ impl NabErrorCode {
             Self::QuotaExceeded => "quota_exceeded",
             Self::ItemNotFound => "item_not_found",
             Self::EndpointNotFound => "endpoint_not_found",
+            Self::TimedOut => "timed_out",
         }
     }
 }
@@ -83,7 +87,8 @@ pub enum NabError {
     /// The operation's deadline passed while an answer was being read.
     ReadTimedOut,
     /// Reading an answer panicked: a fault in this engine, not in the
-    /// service or the caller.
+    /// service or the caller. Unwinding builds only: see
+    /// [`ReadFailure::Panicked`].
     ReadPanicked,
 }
 
@@ -180,7 +185,7 @@ impl NabError {
                     .build()
             }
             Self::ReadTimedOut => plugin_error(
-                PluginErrorCode::Temporary,
+                NabErrorCode::TimedOut,
                 "the request to the service timed out",
             )
             .debug(debug)

@@ -97,70 +97,85 @@ pub struct SabnzbdDownloadClient {
     resolved_api_url: Arc<OnceCell<String>>,
 }
 
-#[derive(Debug, Deserialize)]
-struct SabnzbdConfigEnvelope {
-    config: SabnzbdConfig,
+// The replies below keep the last value of a repeated key and skip keys the
+// client does not read. A field of the wrong type still refuses the reply.
+scryer_codec::lenient_object! {
+    #[derive(Debug)]
+    struct SabnzbdConfigReply (exact) {
+        config: Option<SabnzbdConfig> = "config",
+    }
 }
 
-#[derive(Debug, Default, Deserialize)]
-struct SabnzbdConfig {
-    #[serde(default)]
-    misc: SabnzbdConfigMisc,
-    #[serde(default)]
-    categories: Vec<SabnzbdCategory>,
-    #[serde(default)]
-    sorters: Vec<SabnzbdSorter>,
+scryer_codec::lenient_object! {
+    #[derive(Debug)]
+    struct SabnzbdConfig (exact) {
+        misc: SabnzbdConfigMisc = "misc",
+        categories: Vec<SabnzbdCategory> = "categories",
+        sorters: Vec<SabnzbdSorter> = "sorters",
+    }
 }
 
-#[derive(Debug, Default, Deserialize)]
-struct SabnzbdConfigMisc {
-    #[serde(default)]
-    complete_dir: String,
-    #[serde(default, deserialize_with = "deserialize_sab_string_list")]
-    tv_categories: Vec<String>,
-    #[serde(default)]
-    enable_tv_sorting: bool,
-    #[serde(default, deserialize_with = "deserialize_sab_string_list")]
-    movie_categories: Vec<String>,
-    #[serde(default)]
-    enable_movie_sorting: bool,
-    #[serde(default, deserialize_with = "deserialize_sab_string_list")]
-    date_categories: Vec<String>,
-    #[serde(default)]
-    enable_date_sorting: bool,
-    #[serde(default)]
-    history_retention: String,
-    #[serde(default)]
-    history_retention_option: String,
-    #[serde(default)]
-    history_retention_number: i64,
+scryer_codec::lenient_object! {
+    #[derive(Debug)]
+    struct SabnzbdConfigMisc (exact) {
+        complete_dir: String = "complete_dir",
+        tv_categories: SabStringList = "tv_categories",
+        enable_tv_sorting: bool = "enable_tv_sorting",
+        movie_categories: SabStringList = "movie_categories",
+        enable_movie_sorting: bool = "enable_movie_sorting",
+        date_categories: SabStringList = "date_categories",
+        enable_date_sorting: bool = "enable_date_sorting",
+        history_retention: String = "history_retention",
+        history_retention_option: String = "history_retention_option",
+        history_retention_number: i64 = "history_retention_number",
+    }
 }
 
-#[derive(Debug, Default, Deserialize)]
-struct SabnzbdCategory {
-    #[serde(default, alias = "Name")]
-    _name: String,
-    #[serde(default, alias = "Dir")]
-    dir: String,
+scryer_codec::lenient_object! {
+    #[derive(Debug)]
+    struct SabnzbdCategory (exact) {
+        dir: Option<String> = "dir",
+        capitalized_dir: Option<String> = "Dir",
+    }
 }
 
-#[derive(Debug, Default, Deserialize)]
-struct SabnzbdSorter {
-    #[serde(default, deserialize_with = "deserialize_sab_string_list")]
-    sort_cats: Vec<String>,
-    #[serde(default)]
-    is_active: bool,
+impl SabnzbdCategory {
+    /// The category's folder, sent as `dir` or `Dir`; empty when neither was.
+    fn dir(&self) -> &str {
+        self.dir
+            .as_deref()
+            .or(self.capitalized_dir.as_deref())
+            .unwrap_or_default()
+    }
 }
 
-#[derive(Debug, Deserialize)]
-struct SabnzbdFullStatusEnvelope {
-    status: SabnzbdFullStatus,
+scryer_codec::lenient_object! {
+    #[derive(Debug)]
+    struct SabnzbdSorter (exact) {
+        sort_cats: SabStringList = "sort_cats",
+        is_active: bool = "is_active",
+    }
 }
 
-#[derive(Debug, Default, Deserialize)]
-struct SabnzbdFullStatus {
-    #[serde(default, rename = "completedir")]
-    complete_dir: String,
+scryer_codec::lenient_object! {
+    #[derive(Debug)]
+    struct SabnzbdFullStatusReply (exact) {
+        status: Option<SabnzbdFullStatus> = "status",
+    }
+}
+
+scryer_codec::lenient_object! {
+    #[derive(Debug)]
+    struct SabnzbdFullStatus (exact) {
+        complete_dir: String = "completedir",
+    }
+}
+
+scryer_codec::lenient_object! {
+    #[derive(Debug)]
+    struct SabnzbdCategoriesReply (exact) {
+        categories: Option<Vec<String>> = "categories",
+    }
 }
 
 #[derive(Clone)]
@@ -375,12 +390,40 @@ impl SabnzbdDownloadClient {
             .await
     }
 
+    /// A read whose reply decodes into `P`. The reply's status, error and
+    /// shape are judged first, as for every other call, so a refusal is
+    /// reported as one and not as an unreadable payload.
+    async fn api_payload<P: serde::de::DeserializeOwned>(
+        &self,
+        mode: SabMode,
+        params: &[(&str, &str)],
+        unreadable: &'static str,
+    ) -> AppResult<P> {
+        let (_, body) = self
+            .api_call_with_body::<SabListing>(mode, params, self.read_policy("sabnzbd_api"))
+            .await?;
+        scryer_codec::json::from_str(&body)
+            .map_err(|error| AppError::Repository(format!("{unreadable}: {error}")))
+    }
+
     async fn api_call<R: SabReply>(
         &self,
         mode: SabMode,
         params: &[(&str, &str)],
         policy: RequestPolicy,
     ) -> AppResult<R> {
+        self.api_call_with_body(mode, params, policy)
+            .await
+            .map(|(reply, _)| reply)
+    }
+
+    /// The judged reply and the text it was read from.
+    async fn api_call_with_body<R: SabReply>(
+        &self,
+        mode: SabMode,
+        params: &[(&str, &str)],
+        policy: RequestPolicy,
+    ) -> AppResult<(R, String)> {
         let urls = self.api_urls();
         let mut form_or_query = vec![
             ("output".to_string(), "json".to_string()),
@@ -446,7 +489,7 @@ impl SabnzbdDownloadClient {
                     // Remember which API path this backend answers on so the
                     // addfile mutation can be pinned to it (set-if-empty).
                     let _ = self.resolved_api_url.set(url.clone());
-                    return Ok(json);
+                    return Ok((json, body));
                 }
                 SabApiResponseEvaluation::Retry(error) if index + 1 < urls.len() => {
                     debug!(
@@ -675,23 +718,29 @@ impl SabnzbdDownloadClient {
     }
 
     async fn get_config(&self) -> AppResult<SabnzbdConfig> {
-        let json = self.api_get(SabMode::GetConfig, &[]).await?;
-        serde_json::from_value::<SabnzbdConfigEnvelope>(json)
-            .map(|response| response.config)
-            .map_err(|error| {
-                AppError::Repository(format!("sabnzbd config response parse failed: {error}"))
-            })
+        self.api_payload::<SabnzbdConfigReply>(
+            SabMode::GetConfig,
+            &[],
+            "sabnzbd config response parse failed",
+        )
+        .await?
+        .config
+        .ok_or_else(|| {
+            AppError::Repository("sabnzbd config response is missing its config".to_string())
+        })
     }
 
     async fn get_full_status(&self) -> AppResult<SabnzbdFullStatus> {
-        let json = self
-            .api_get(SabMode::FullStatus, &[("skip_dashboard", "1")])
-            .await?;
-        serde_json::from_value::<SabnzbdFullStatusEnvelope>(json)
-            .map(|response| response.status)
-            .map_err(|error| {
-                AppError::Repository(format!("sabnzbd fullstatus response parse failed: {error}"))
-            })
+        self.api_payload::<SabnzbdFullStatusReply>(
+            SabMode::FullStatus,
+            &[("skip_dashboard", "1")],
+            "sabnzbd fullstatus response parse failed",
+        )
+        .await?
+        .status
+        .ok_or_else(|| {
+            AppError::Repository("sabnzbd fullstatus response is missing its status".to_string())
+        })
     }
 
     fn api_auth(&self) -> AppResult<SabApiAuth> {
@@ -822,17 +871,17 @@ impl SabnzbdDownloadClient {
         if config
             .sorters
             .iter()
-            .any(|sorter| sorter.is_active && !sorter.sort_cats.is_empty())
-            || (config.misc.enable_tv_sorting && !config.misc.tv_categories.is_empty())
+            .any(|sorter| sorter.is_active && !sorter.sort_cats.0.is_empty())
+            || (config.misc.enable_tv_sorting && !config.misc.tv_categories.0.is_empty())
         {
             return Some("TV".to_string());
         }
 
-        if config.misc.enable_movie_sorting && !config.misc.movie_categories.is_empty() {
+        if config.misc.enable_movie_sorting && !config.misc.movie_categories.0.is_empty() {
             return Some("Movie".to_string());
         }
 
-        if config.misc.enable_date_sorting && !config.misc.date_categories.is_empty() {
+        if config.misc.enable_date_sorting && !config.misc.date_categories.0.is_empty() {
             return Some("Date".to_string());
         }
 
@@ -872,7 +921,7 @@ impl SabnzbdDownloadClient {
         }
 
         for category in &config.categories {
-            let path = category_output_root(&complete_dir, &category.dir);
+            let path = category_output_root(&complete_dir, category.dir());
             if !path.is_empty() {
                 roots.push(path);
             }
@@ -921,16 +970,17 @@ impl SabnzbdDownloadClient {
 #[async_trait]
 impl DownloadClient for SabnzbdDownloadClient {
     async fn discover_categories(&self, _client_id: &str) -> AppResult<Option<Vec<String>>> {
-        let mut value = self.api_get(SabMode::GetCats, &[]).await?;
-        let categories = value
-            .get_mut("categories")
-            .map(Value::take)
+        let names = self
+            .api_payload::<SabnzbdCategoriesReply>(
+                SabMode::GetCats,
+                &[],
+                "invalid SABnzbd categories",
+            )
+            .await?
+            .categories
             .ok_or_else(|| {
                 AppError::Repository("SABnzbd category response is missing categories".into())
             })?;
-        let names: Vec<String> = serde_json::from_value(categories).map_err(|error| {
-            AppError::Repository(format!("invalid SABnzbd categories: {error}"))
-        })?;
         Ok(Some(names))
     }
 
@@ -2661,12 +2711,19 @@ fn completed_downloads_from_sab_slots(
         .collect()
 }
 
-fn deserialize_sab_string_list<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let value = Value::deserialize(deserializer)?;
-    Ok(match value {
+/// A list SABnzbd sends as an array or as comma-separated text. Blank and
+/// non-text entries are dropped, and any other value is an empty list.
+#[derive(Debug, Default, PartialEq)]
+struct SabStringList(Vec<String>);
+
+impl<'de> Deserialize<'de> for SabStringList {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Value::deserialize(deserializer).map(|value| Self(sab_string_list(value)))
+    }
+}
+
+fn sab_string_list(value: Value) -> Vec<String> {
+    match value {
         Value::Null => Vec::new(),
         Value::String(value) => value
             .split(',')
@@ -2681,8 +2738,8 @@ where
             .filter(|value| !value.is_empty())
             .map(str::to_string)
             .collect(),
-        _ => Vec::new(),
-    })
+        Value::Bool(_) | Value::Number(_) | Value::Object(_) => Vec::new(),
+    }
 }
 
 fn normalize_optional_auth_value(value: Option<String>) -> Option<String> {
@@ -4754,6 +4811,208 @@ mod tests {
             .unwrap_or_else(|| panic!("expected a typed failure, got {error:?}"))
             .reason
             .clone()
+    }
+
+    /// A client whose backend answers `mode` with `body`, on both API paths.
+    async fn sab_answering(mode: &str, body: &str) -> (MockServer, SabnzbdDownloadClient) {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(query_param("mode", mode))
+            .respond_with(ResponseTemplate::new(200).set_body_string(body))
+            .mount(&server)
+            .await;
+        let client = SabnzbdDownloadClient::new(server.uri(), "fixture-key".into());
+        (server, client)
+    }
+
+    async fn sab_config(body: &str) -> Result<super::SabnzbdConfig, String> {
+        let (_server, client) = sab_answering("get_config", body).await;
+        client.get_config().await.map_err(|error| error.to_string())
+    }
+
+    #[tokio::test]
+    async fn a_config_reply_with_missing_members_reads_with_defaults() {
+        for body in [
+            r#"{"config":{}}"#,
+            r#"{"config":{"misc":{},"categories":[],"sorters":[]}}"#,
+            r#"{"version":"4","config":{"servers":[{"port":563}],"misc":{"unread":{"a":[1]}}}}"#,
+        ] {
+            let config = sab_config(body).await.expect(body);
+            assert_eq!(config.misc.complete_dir, "", "{body}");
+            assert_eq!(config.misc.tv_categories.0, Vec::<String>::new(), "{body}");
+            assert!(!config.misc.enable_tv_sorting, "{body}");
+            assert_eq!(config.misc.history_retention, "", "{body}");
+            assert_eq!(config.misc.history_retention_number, 0, "{body}");
+            assert!(config.categories.is_empty(), "{body}");
+            assert!(config.sorters.is_empty(), "{body}");
+        }
+    }
+
+    #[tokio::test]
+    async fn config_category_lists_read_as_an_array_or_as_text() {
+        for (value, expected) in [
+            (r#"["tv"," anime ",""]"#, vec!["tv", "anime"]),
+            (r#""tv, anime,,""#, vec!["tv", "anime"]),
+            (r#"["tv",7,null,["x"]]"#, vec!["tv"]),
+            ("null", vec![]),
+            ("7", vec![]),
+            ("true", vec![]),
+            (r#"{"a":1}"#, vec![]),
+        ] {
+            let body = format!(
+                r#"{{"config":{{"misc":{{"tv_categories":{value},"movie_categories":{value},"date_categories":{value}}},"sorters":[{{"sort_cats":{value},"is_active":true}}]}}}}"#
+            );
+            let config = sab_config(&body).await.expect(value);
+            assert_eq!(config.misc.tv_categories.0, expected, "{value}");
+            assert_eq!(config.misc.movie_categories.0, expected, "{value}");
+            assert_eq!(config.misc.date_categories.0, expected, "{value}");
+            assert_eq!(config.sorters[0].sort_cats.0, expected, "{value}");
+            assert!(config.sorters[0].is_active, "{value}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_config_category_folder_reads_under_either_spelling() {
+        let config = sab_config(
+            r#"{"config":{"categories":[
+                {"name":"tv","dir":"shows"},
+                {"Name":"movies","Dir":"films"},
+                {"name":"*","order":0}
+            ]}}"#,
+        )
+        .await
+        .expect("config");
+        let folders: Vec<&str> = config
+            .categories
+            .iter()
+            .map(super::SabnzbdCategory::dir)
+            .collect();
+        assert_eq!(folders, ["shows", "films", ""]);
+    }
+
+    #[tokio::test]
+    async fn a_repeated_config_member_keeps_its_last_value() {
+        let config =
+            sab_config(r#"{"config":{"misc":{"complete_dir":"/old","complete_dir":"/new"}}}"#)
+                .await
+                .expect("config");
+        assert_eq!(config.misc.complete_dir, "/new");
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_config_names_the_fault_and_quotes_nothing() {
+        for body in [
+            r#"{"config":{"misc":{"complete_dir":{"private-folder":1}}}}"#,
+            r#"{"config":{"misc":{"enable_tv_sorting":"private-folder"}}}"#,
+            r#"{"config":{"misc":{"history_retention_number":"private-folder"}}}"#,
+            r#"{"config":"private-folder"}"#,
+        ] {
+            let error = sab_config(body).await.expect_err(body);
+            assert!(
+                error.contains("sabnzbd config response parse failed: "),
+                "{error}"
+            );
+            assert!(!error.contains("private-folder"), "{error}");
+        }
+        let error = sab_config(r#"{"config":null}"#).await.expect_err("null");
+        assert!(
+            error.contains("sabnzbd config response is missing its config"),
+            "{error}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_refused_config_read_is_a_refusal_not_an_unreadable_reply() {
+        for status in ["false", r#""False""#] {
+            let (_server, client) = sab_answering(
+                "get_config",
+                &format!(r#"{{"status":{status},"error":"API Key Incorrect"}}"#),
+            )
+            .await;
+            let error = client.get_config().await.expect_err("refused");
+            assert_eq!(
+                failure_reason(&error),
+                scryer_application::PluginFailureReason::AuthFailed
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_config_read_uses_the_path_that_answers_with_a_config() {
+        let server = MockServer::start().await;
+        // This backend serves its own application at `/api`.
+        Mock::given(method("GET"))
+            .and(path("/api"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(r#"{"success":true}"#))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/sabnzbd/api"))
+            .and(query_param("mode", "get_config"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_string(r#"{"config":{"misc":{"complete_dir":"/complete"}}}"#),
+            )
+            .mount(&server)
+            .await;
+        let client = SabnzbdDownloadClient::new(server.uri(), "fixture-key".into());
+
+        let config = client.get_config().await.expect("config");
+
+        assert_eq!(config.misc.complete_dir, "/complete");
+    }
+
+    #[tokio::test]
+    async fn a_full_status_reads_its_folder_and_refuses_another_shape() {
+        for (body, expected) in [
+            (
+                r#"{"status":{"completedir":"/complete"}}"#,
+                Some("/complete"),
+            ),
+            (r#"{"status":{"loadavg":"0.1","folders":[]}}"#, Some("")),
+            (r#"{"status":true}"#, None),
+            (r#"{"status":{"completedir":7}}"#, None),
+        ] {
+            let (_server, client) = sab_answering("fullstatus", body).await;
+            let folder = client
+                .get_full_status()
+                .await
+                .ok()
+                .map(|status| status.complete_dir);
+            assert_eq!(folder.as_deref(), expected, "{body}");
+        }
+    }
+
+    #[tokio::test]
+    async fn unreadable_categories_name_the_fault_and_quote_nothing() {
+        for (body, sentence) in [
+            (
+                r#"{"categories":"private-name"}"#,
+                "invalid SABnzbd categories: ",
+            ),
+            (
+                r#"{"categories":[{"private-name":1}]}"#,
+                "invalid SABnzbd categories: ",
+            ),
+            (r#"["private-name"]"#, "invalid SABnzbd categories: "),
+            (
+                r#"{"private-name":[]}"#,
+                "SABnzbd category response is missing categories",
+            ),
+            (
+                r#"{"categories":null}"#,
+                "SABnzbd category response is missing categories",
+            ),
+        ] {
+            let (_server, client) = sab_answering("get_cats", body).await;
+            let error = client
+                .discover_categories("client")
+                .await
+                .expect_err(body)
+                .to_string();
+            assert!(error.contains(sentence), "{error}");
+            assert!(!error.contains("private-name"), "{error}");
+        }
     }
 
     #[tokio::test]

@@ -114,7 +114,7 @@ impl<'de> serde::Deserialize<'de> for HeaderWire {
                         }
                     }
                     if !seen.insert(name) {
-                        return Err(serde::de::Error::custom("repeated member name"));
+                        return Err(scryer_codec::json::refuse("repeated member name"));
                     }
                 }
                 Ok(header)
@@ -197,7 +197,7 @@ impl<'de> serde::Deserialize<'de> for StrictObject {
                 let mut object = Object::new();
                 while let Some(name) = map.next_key::<String>()? {
                     if object.contains_key(&name) {
-                        return Err(serde::de::Error::custom("repeated member name"));
+                        return Err(scryer_codec::json::refuse("repeated member name"));
                     }
                     let value: serde_json::Value = map.next_value()?;
                     object.insert(name, value);
@@ -546,6 +546,21 @@ fn numeric_date(claims: &Object, claim: &'static str) -> Result<Option<i64>, OAu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_repeated_member_name_is_the_reason_given() {
+        use scryer_codec::json::{JsonCause, from_str};
+
+        let reason = Some(&JsonCause::RefusedBecause("repeated member name"));
+        let header = from_str::<HeaderWire>(r#"{"alg":"ES256","alg":"none"}"#)
+            .map(|_| ())
+            .unwrap_err();
+        assert_eq!(header.cause(), reason);
+        let claims = from_str::<StrictObject>(r#"{"sub":"a","sub":"b"}"#)
+            .map(|_| ())
+            .unwrap_err();
+        assert_eq!(claims.cause(), reason);
+    }
 
     #[test]
     fn at_hash_matches_the_core_specification_example() {

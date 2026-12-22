@@ -72,6 +72,10 @@
 # that crate's bounded `read_json`, `read_text`, `read_body_with` or
 # `read_body_bounded`. Test code is exempt. Reading chunk by chunk
 # (`chunk`, `bytes_stream`) stays open.
+#
+# `allow-invalid` keeps an entry quiet in a build that does not link its crate
+# or feature. It also hides an entry whose path a dependency renamed or
+# removed, so check these paths when one of those crates is upgraded.
 
 disallowed-methods = [
     { path = "aws_lc_rs::digest::digest", reason = "first-party hashing goes through scryer_application::blake3_identity_hex; SHA-* is allowed only where an external contract fixes the algorithm (see helpers.rs)" },
@@ -246,6 +250,7 @@ disallowed-methods = [
     { path = "reqwest::blocking::Response::text", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
     { path = "reqwest::blocking::Response::text_with_charset", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
     { path = "reqwest::blocking::Response::bytes", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
+    { path = "reqwest::blocking::Response::copy_to", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
 ]
 
 disallowed-types = [

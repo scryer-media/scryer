@@ -1831,7 +1831,7 @@ mod approved_folder_wire {
     ) -> Result<ApprovedFolder, D::Error> {
         let wire = Wire::deserialize(deserializer)?;
         ApprovedFolder::from_stored(wire.path, wire.resolved, &wire.read)
-            .ok_or_else(|| serde::de::Error::custom("unreadable approved destination folder"))
+            .ok_or_else(|| scryer_codec::json::refuse("unreadable approved destination folder"))
     }
 }
 
@@ -5889,6 +5889,21 @@ mod tests {
             }
             other => panic!("unexpected event {other:?}"),
         }
+    }
+
+    #[test]
+    fn a_destination_guard_with_an_unreadable_folder_says_so() {
+        let error = scryer_codec::json::from_str::<ImportDestinationGuard>(
+            r#"{"requested_path":"/m/a.mkv","approved_parent":{"path":"/m","resolved":"/m","read":"not a mark"}}"#,
+        )
+        .map(|_| ())
+        .unwrap_err();
+        assert_eq!(
+            error.cause(),
+            Some(&scryer_codec::json::JsonCause::RefusedBecause(
+                "unreadable approved destination folder"
+            ))
+        );
     }
 
     // The parent routes on these variants, so they must come back as

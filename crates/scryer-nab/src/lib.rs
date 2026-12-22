@@ -756,8 +756,9 @@ async fn read_search_page<C: NabContext>(
 
 /// Read one response body once, through the context: it may run the read
 /// off the caller's task. A read stopped partway is [`Error::Cancelled`] or
-/// [`Error::ReadTimedOut`], and one that panicked there is
-/// [`Error::ReadPanicked`]. The body is moved in and released with the read.
+/// [`Error::ReadTimedOut`], and one that panicked there, in a build that
+/// unwinds, is [`Error::ReadPanicked`]. The body is moved in and released
+/// with the read.
 async fn read_feed<C: NabContext>(
     ctx: &C,
     body: FeedBody,
