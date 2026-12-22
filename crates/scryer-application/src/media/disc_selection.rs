@@ -9,7 +9,8 @@ use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use scryer_media_types::{
-    DiscIndex, DiscMetadata, DiscStreamTable, DiscTableStream, DiscTitle, ProbeStatus, warning,
+    DiscIndex, DiscMetadata, DiscStreamTable, DiscTableStream, DiscTitle, DvdNavigationWarning,
+    ProbeStatus, warning,
 };
 use serde_json::{Value, json};
 
@@ -157,8 +158,11 @@ pub(crate) fn decide(
     }
 
     let candidates = film_candidates(disc);
+    // A DVD title whose play order is unknown has no length to compare, so
+    // only a lookup that names another title rules it out as the film.
+    let unordered = disc.titles.iter().find(|title| play_order_unknown(title));
     let unclear = || {
-        DiscHold::new(reason::DISC_TITLE_UNCLEAR)
+        let hold = DiscHold::new(reason::DISC_TITLE_UNCLEAR)
             .fact(reason::DISC_CANDIDATE_COUNT_FACT, json!(candidates.len()))
             .fact(
                 reason::DISC_TOP_DURATIONS_FACT,
@@ -169,7 +173,11 @@ pub(crate) fn decide(
                         .map(|title| seconds(title).round() as u64)
                         .collect::<Vec<_>>()
                 ),
-            )
+            );
+        match unordered {
+            Some(title) => hold.fact(reason::DISC_TITLE_FACT, json!(title.id)),
+            None => hold,
+        }
     };
     if candidates.is_empty() {
         return Err(
@@ -219,6 +227,9 @@ pub(crate) fn decide(
     let (film, by) = match looked_up {
         Some(title) => (title, ClearBy::Lookup),
         None => {
+            if unordered.is_some() {
+                return Err(unclear());
+            }
             let java = index.is_some_and(|index| {
                 index
                     .first_play
@@ -339,10 +350,13 @@ pub(crate) fn film_title(
 }
 
 /// Whether one of the disc's titles is long enough to be a film and plays
-/// pictures rather than a still or a menu. A download with several discs
-/// for which this holds does not say which disc is the film.
+/// pictures rather than a still or a menu, or is a DVD title of unknown play
+/// order, whose length is not known. A download with several discs for which
+/// this holds does not say which disc is the film.
 pub(crate) fn could_hold_film(disc: &DiscMetadata) -> bool {
-    disc.titles.iter().any(could_be_film)
+    disc.titles
+        .iter()
+        .any(|title| could_be_film(title) || play_order_unknown(title))
 }
 
 /// The disc title `id` names, by its id or one of its aliases.
@@ -1129,6 +1143,12 @@ fn seconds(title: &DiscTitle) -> f64 {
         .duration_seconds
         .filter(|seconds| seconds.is_finite())
         .unwrap_or(0.0)
+}
+
+/// Whether the disc reader could not tell in which order a DVD title plays
+/// its program chains, so the title may be the film though it has no length.
+fn play_order_unknown(title: &DiscTitle) -> bool {
+    DvdNavigationWarning::of(title).any(DvdNavigationWarning::blocks_automatic_choice)
 }
 
 fn is_still(title: &DiscTitle) -> bool {
@@ -2763,6 +2783,80 @@ mod tests {
                 ("VTS_01_1.VOB".into(), 300 * 2048),
                 ("VTS_02_1.VOB".into(), 2048),
             ]
+        }
+
+        /// A title as the disc reader holds it for `found`: no length and no
+        /// cells.
+        fn held_for(found: DvdNavigationWarning) -> DiscTitle {
+            DiscTitle {
+                id: "3".into(),
+                angle_count: 1,
+                report: ProbeReport {
+                    status: ProbeStatus::Unsupported,
+                    warnings: vec![ProbeWarning {
+                        code: found.code().into(),
+                        ..Default::default()
+                    }],
+                    ..Default::default()
+                },
+                ..Default::default()
+            }
+        }
+
+        /// A title whose play order the disc does not give may be the film,
+        /// so no other title is chosen by its length, with a runtime or
+        /// without; a lookup or the operator still names one.
+        #[test]
+        fn a_title_of_unknown_play_order_holds_the_automatic_choice() {
+            for found in [
+                DvdNavigationWarning::ProgramChainsNotLinked,
+                DvdNavigationWarning::ProgramChainRevisited,
+                DvdNavigationWarning::ProgramChainLoop,
+                DvdNavigationWarning::ProgramChainAngles,
+                DvdNavigationWarning::ProgramChainStreamsDiffer,
+            ] {
+                let disc = dvd(vec![film(), held_for(found)]);
+                for runtime_seconds in [None, Some(90.0 * 60.0)] {
+                    let hold = held(
+                        &disc,
+                        &DiscEvidence {
+                            runtime_seconds,
+                            lookup: None,
+                        },
+                    );
+                    assert_eq!(hold.reason, reason::DISC_TITLE_UNCLEAR, "{found:?}");
+                    assert_eq!(fact(&hold, reason::DISC_TITLE_FACT), json!("3"));
+                }
+                let picked = film_title(&disc, &DiscEvidence::default(), Some("1")).unwrap();
+                assert_eq!(picked.title_id, "1", "{found:?}");
+                assert!(could_hold_film(&dvd(vec![held_for(found)])), "{found:?}");
+                assert!(offered_titles_exclude(&disc, "3"), "{found:?}");
+            }
+        }
+
+        fn offered_titles_exclude(disc: &DiscMetadata, id: &str) -> bool {
+            candidates(disc)
+                .iter()
+                .all(|candidate| candidate.title.id != id)
+        }
+
+        #[test]
+        fn a_title_held_for_other_navigation_leaves_the_film_clear() {
+            for found in [
+                DvdNavigationWarning::DynamicNavigation,
+                DvdNavigationWarning::InteractiveProgramChain,
+                DvdNavigationWarning::ProgramChainCommands,
+                DvdNavigationWarning::InterleavedAngles,
+                DvdNavigationWarning::CellNavigation,
+            ] {
+                let disc = dvd(vec![film(), held_for(found)]);
+                let evidence = DiscEvidence {
+                    runtime_seconds: Some(90.0 * 60.0),
+                    lookup: None,
+                };
+                assert_eq!(decide(&disc, &evidence).unwrap().title_id, "1", "{found:?}");
+                assert!(!could_hold_film(&dvd(vec![held_for(found)])), "{found:?}");
+            }
         }
 
         #[test]
