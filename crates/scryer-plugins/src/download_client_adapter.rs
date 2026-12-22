@@ -5,7 +5,6 @@ use std::{
 };
 
 use async_trait::async_trait;
-use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use chrono::{DateTime, Utc};
 use scryer_application::disk::{Disk, Open};
 use scryer_application::{
@@ -14,6 +13,7 @@ use scryer_application::{
     DownloadClientStatus, DownloadGrabResult, DownloadSourceKind, ResolvedDownloadArtifact,
     StagedNzbRef, plugin_codes,
 };
+use scryer_codec::base64::STANDARD as BASE64;
 use scryer_domain::{
     CompletedDownload, DownloadQueueItem, DownloadQueueState, DownloadSeedingSnapshot,
 };
@@ -1195,10 +1195,9 @@ fn read_staged_nzb(
         usize::try_from(staged_nzb.raw_size_bytes.min(UNSIZED_STAGED_NZB_MAX_BYTES)).unwrap_or(0);
     match placement {
         AddBytesPlacement::InRequest => {
-            let mut encoded =
-                String::with_capacity(base64::encoded_len(reserved, true).unwrap_or(0));
+            let mut encoded = String::with_capacity(BASE64.encoded_len(reserved).unwrap_or(0));
             inflate_staged_nzb(compressed, staged_nzb, |piece| {
-                BASE64.encode_string(piece, &mut encoded);
+                BASE64.encode_onto(piece, &mut encoded);
             })?;
             Ok(AddBytes::NzbBase64(encoded))
         }

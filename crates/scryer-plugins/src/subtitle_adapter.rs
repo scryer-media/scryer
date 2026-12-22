@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use scryer_application::subtitles::scoring::{
     MOVIE_WEIGHTS, SERIES_WEIGHTS, SubtitleScoreKind, compute_verified_score,
     normalized_score_percent,
@@ -16,6 +15,7 @@ use scryer_application::{
     RateLimitCooldownAction, SubtitleGenerationInput, SubtitleProviderClient,
     SubtitleProviderValidationResult, parse_release_metadata,
 };
+use scryer_codec::base64::STANDARD as BASE64;
 use scryer_domain::{PluginHostBindingId, SubtitleProviderConfig};
 use scryer_plugin_sdk::command::{
     PluginCommand, PluginCommandRequest, PluginCommandResult, PluginSubtitleCommand,

@@ -8,9 +8,8 @@
 use std::io::Read;
 use std::sync::Arc;
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD as BASE64;
 use bytes::Bytes;
+use scryer_codec::base64::STANDARD as BASE64;
 
 /// Raw bytes encoded in one step. A multiple of three, so only the last step
 /// of a piece can write padding.
@@ -145,7 +144,7 @@ impl Read for PiecedBodyReader {
                     self.taken += step.len();
                     self.encoded.clear();
                     self.encoded_taken = 0;
-                    BASE64.encode_string(step, &mut self.encoded);
+                    BASE64.encode_onto(step, &mut self.encoded);
                 }
             }
         }

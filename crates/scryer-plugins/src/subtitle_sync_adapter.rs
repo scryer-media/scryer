@@ -49,9 +49,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use scryer_application::disk::{Access, Disk, EntryKind, PathReading, Replace, ScratchDir};
 use scryer_application::{AppError, AppResult, SubtitleSyncClient, SubtitleSyncJob};
+use scryer_codec::base64::STANDARD as BASE64;
 use scryer_plugin_sdk::command::{
     PluginCommand, PluginCommandRequest, PluginCommandResult, PluginSubtitleCommand,
     PluginSubtitleCommandResult,

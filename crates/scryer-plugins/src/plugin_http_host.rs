@@ -3147,8 +3147,6 @@ mod tests {
     /// resolution to it.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_wireguard_proxy_carries_a_blocking_host_request_through_the_tunnel() {
-        use base64::Engine as _;
-
         let peer = scryer_tunnel::test_support::WireGuardTestPeer::start().await;
         let private_key = scryer_tunnel::test_support::test_client_private_key();
 
@@ -3158,7 +3156,7 @@ mod tests {
         );
         policy.config.id = "wireguard-blocking-host".to_string();
         policy.config.private_key_encrypted =
-            Some(base64::prelude::BASE64_STANDARD.encode(private_key));
+            Some(scryer_codec::base64::STANDARD.encode(private_key));
         policy.config.peer_public_key = Some(scryer_tunnel::public_key_of(
             &scryer_tunnel::test_support::test_peer_private_key(),
         ));

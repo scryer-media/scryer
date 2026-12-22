@@ -1366,7 +1366,6 @@ impl WasmIndexerClient {
 /// `None` when the sign-in asks for nothing. Only raster images of a bounded
 /// size are passed on to a browser.
 fn decode_login_challenge(response: LoginChallengeResponse) -> AppResult<Option<(String, String)>> {
-    use base64::Engine as _;
     use scryer_application::login_challenge_refusal as refusal;
 
     let Some(request) = response.captcha_request else {
@@ -1403,7 +1402,7 @@ fn decode_login_challenge(response: LoginChallengeResponse) -> AppResult<Option<
     if encoded.len() > refusal::MAX_IMAGE_BYTES.div_ceil(3) * 4 {
         return Err(image_too_large());
     }
-    let image = base64::engine::general_purpose::STANDARD
+    let image = scryer_codec::base64::STANDARD
         .decode(&encoded)
         .map_err(|_| {
             AppError::validation_refused(
@@ -3702,7 +3701,6 @@ mod tests {
     /// every refusal names its reason.
     #[test]
     fn login_challenge_reply_is_shown_only_as_a_bounded_raster_image() {
-        use base64::Engine as _;
         use scryer_application::login_challenge_refusal as refusal;
 
         let reply = |kind: &str, content_type: &str, data: &str| match action_reply::<
@@ -3752,16 +3750,14 @@ mod tests {
             reason(reply("image", "text/html", "PGh0bWw+")),
             Some(refusal::IMAGE_TYPE_UNSUPPORTED)
         );
-        let at_limit =
-            base64::engine::general_purpose::STANDARD.encode(vec![0u8; refusal::MAX_IMAGE_BYTES]);
+        let at_limit = scryer_codec::base64::STANDARD.encode(vec![0u8; refusal::MAX_IMAGE_BYTES]);
         assert!(
             decode_login_challenge(reply("image", "image/png", &at_limit))
                 .unwrap()
                 .is_some()
         );
         let over_limit =
-            base64::engine::general_purpose::STANDARD
-                .encode(vec![0u8; refusal::MAX_IMAGE_BYTES + 1]);
+            scryer_codec::base64::STANDARD.encode(vec![0u8; refusal::MAX_IMAGE_BYTES + 1]);
         assert_eq!(
             reason(reply("image", "image/png", &over_limit)),
             Some(refusal::IMAGE_TOO_LARGE)

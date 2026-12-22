@@ -527,7 +527,7 @@ pub(crate) mod tests {
     use std::io::{Read, Write};
     use std::net::TcpListener;
 
-    use base64::{Engine as _, engine::general_purpose::STANDARD};
+    use scryer_codec::base64::STANDARD;
     use scryer_plugin_sdk::PluginResult;
     use scryer_plugin_sdk::command::{
         PluginCommand, PluginCommandResult, PluginNotificationCommand,

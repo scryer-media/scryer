@@ -37,6 +37,7 @@
 // touch the filesystem, so this allow hides no disk call.
 #![allow(clippy::disallowed_methods)]
 
+pub mod base64;
 pub mod json;
 pub mod text;
 pub mod xml;

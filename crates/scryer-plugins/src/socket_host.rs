@@ -4,9 +4,9 @@ use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use base64::{Engine as _, engine::general_purpose::STANDARD};
 use rustls::pki_types::ServerName;
 use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned};
+use scryer_codec::base64::STANDARD;
 
 use crate::types::{
     PluginDescriptor, PluginError, PluginErrorCode, SocketCloseRequest, SocketCloseResponse,

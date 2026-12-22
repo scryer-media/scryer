@@ -28,7 +28,6 @@ aws-lc-rs = { workspace = true }
 crc-turbo = "1.13.1"
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls-no-provider", "http2"] }
 quick-xml = { workspace = true }
-base64 = { workspace = true }
 glob = "0.3"
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "logging", "std", "tls12"] }
 rustls-native-certs = "0.8"
