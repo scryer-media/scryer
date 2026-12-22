@@ -419,6 +419,22 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         Err(crate::optical::refusal::PassReason::WorkerDisconnected.into())
     }
 
+    /// Ask for the clips the menu of the disc of `fingerprint` is drawn from,
+    /// decrypted ahead of a read, on this connection only: one frame of
+    /// [`scryer_transcode_link::menu_clips`], or why there is none. Dropping
+    /// the future has the worker stop and free the drive.
+    async fn optical_menu_clips(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        drive_id: &str,
+        generation: u64,
+        fingerprint: [u8; 32],
+    ) -> Result<Vec<u8>, scryer_domain::OpticalMenuFetch> {
+        let _ = (worker_id, job_id, drive_id, generation, fingerprint);
+        Err(scryer_domain::OpticalMenuFetch::Failed)
+    }
+
     /// Ask the worker to eject the disc of `generation` from its drive
     /// `drive_id`, on its latest connection only, and wait for its outcome:
     /// `Ok` when the tray opened, else why it did not, as the worker said or
@@ -507,6 +523,12 @@ pub trait TranscodeWorkerConnections: Send + Sync {
     /// Workers with an open connection whose check-in says they make
     /// previews, by worker id.
     fn preview_workers(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Workers with an open connection whose check-in says they read the
+    /// text of a menu's pictures, by worker id.
+    fn menu_text_workers(&self) -> Vec<String> {
         Vec::new()
     }
 

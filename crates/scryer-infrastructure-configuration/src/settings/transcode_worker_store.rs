@@ -249,6 +249,13 @@ impl TranscodeWorkerRepository for TranscodeWorkerStore {
                     &[SqlArg::Text(id.clone())],
                 )
                 .await?;
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM transcode_worker_schedules
+                     WHERE executor_kind = 'worker' AND executor_id = {}",
+                    &[SqlArg::Text(id.clone())],
+                )
+                .await?;
                 let rows = SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "DELETE FROM transcode_workers WHERE id = {}",

@@ -1322,11 +1322,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `removeOpticalMakemkvKey`: 423->425. No query returns it.
     assert!(mutation_field_names.contains(&"setOpticalMakemkvKey"));
     assert!(mutation_field_names.contains(&"removeOpticalMakemkvKey"));
+    // A transcode worker's own schedule adds `setTranscodeWorkerSchedule`:
+    // 425->426.
+    assert!(mutation_field_names.contains(&"setTranscodeWorkerSchedule"));
     // Changing what was answered ahead for an optical import adds
-    // `answerOpticalImport`: 425->426.
+    // `answerOpticalImport`: 426->427.
     assert!(mutation_field_names.contains(&"answerOpticalImport"));
     assert_eq!(
-        mutation_field_count, 426,
+        mutation_field_count, 427,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2246,13 +2249,18 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // registration comes from adds OpticalReaderRegistration: 1456. Whether a
     // disc's reader still reads it adds OpticalReaderPhase: 1457. Whether a
     // disc title can be previewed yet adds OpticalPreviewAvailability and
-    // OpticalTitlePreviewAvailability: 1459. Answers given before a disc is
-    // read, the check of its start and the counts of its titles add four
-    // objects, one input and two enums (listed with the counts below), and
-    // one enum the count had missed is counted: 1467.
+    // OpticalTitlePreviewAvailability: 1459. What a DVD's navigation warns
+    // of adds MediaDvdNavigationWarningValue: 1460. A transcode worker's
+    // schedule adds TranscodeWorkerSchedule, TranscodeWorkerScheduleInput and
+    // TranscodeWorkerScheduleModeValue: 1463. Suggestions from a menu's text
+    // add OpticalEpisodeSuggestionSource and OpticalMenuTextStatus: 1465. Where a
+    // menu came from adds OpticalMenuOrigin and OpticalMenuFetch: 1467. Answers given
+    // before a disc is read, the check of its start and the counts of its
+    // titles add four objects, one input and two enums (listed with the
+    // counts below): 1474.
     assert_eq!(
         public_types.len(),
-        1467,
+        1474,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2448,9 +2456,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // 756->759.
     assert!(public_type_names.contains(&"OpticalReadCause"));
     // OpticalTitlePreviewAvailability: 759->760.
+    // TranscodeWorkerSchedule: 760->761.
+    assert!(public_type_names.contains(&"TranscodeWorkerSchedule"));
     // OpticalImportAnswers, OpticalImportTitleCount, OpticalStartWarning and
-    // OpticalStartCheck: 760->764.
-    assert_eq!(kind_count("OBJECT"), 764);
+    // OpticalStartCheck: 761->765.
+    assert_eq!(kind_count("OBJECT"), 765);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2501,8 +2511,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalPreviewRequestInput, OpticalBackgroundPreviewInput,
     // OpticalTitlePreviewInput and OpticalClipPreviewInput: 328->332.
     // OpticalSelectedTitleInput: 332->333.
-    // OpticalImportAnswersInput: 333->334.
-    assert_eq!(kind_count("INPUT_OBJECT"), 334);
+    // TranscodeWorkerScheduleInput: 333->334.
+    assert!(public_type_names.contains(&"TranscodeWorkerScheduleInput"));
+    // OpticalImportAnswersInput: 334->335.
+    assert_eq!(kind_count("INPUT_OBJECT"), 335);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2602,9 +2614,15 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalUploadRefusal and OpticalKeyFileState: 349->351.
     // OpticalReaderRegistration: 351->352. OpticalReaderPhase: 352->353.
     // OpticalPreviewAvailability: 353->354.
-    // OpticalExistingFiles and OpticalStartWarningKind, and one enum the
-    // count had missed: 354->357.
-    assert_eq!(kind_count("ENUM"), 357);
+    // MediaDvdNavigationWarningValue: 354->355.
+    // TranscodeWorkerScheduleModeValue: 355->356.
+    // OpticalEpisodeSuggestionSource and OpticalMenuTextStatus: 356->358.
+    // OpticalMenuOrigin and OpticalMenuFetch: 358->360.
+    assert!(public_type_names.contains(&"OpticalMenuTextStatus"));
+    assert!(public_type_names.contains(&"MediaDvdNavigationWarningValue"));
+    assert!(public_type_names.contains(&"TranscodeWorkerScheduleModeValue"));
+    // OpticalExistingFiles and OpticalStartWarningKind: 360->362.
+    assert_eq!(kind_count("ENUM"), 362);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

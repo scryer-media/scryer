@@ -5311,17 +5311,51 @@ scope = "all"
 
 [[migration]]
 version = 416
-description = "optical answers"
+description = "transcode worker schedules"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0416_optical_answers.sql"
+file = "migrations/0416_transcode_worker_schedules.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0416_optical_answers.sql"
+file = "postgres/migrations/0416_transcode_worker_schedules.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 417
+description = "optical menu fetch"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0417_optical_menu_fetch.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0417_optical_menu_fetch.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 418
+description = "optical answers"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0418_optical_answers.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0418_optical_answers.sql"
 engine = "postgres"
 scope = "all"

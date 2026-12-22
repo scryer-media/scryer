@@ -16226,7 +16226,7 @@ const ro: LocaleDictionary = {
   "transcoding.settings.saved": "Setările de transcodare au fost salvate.",
   "transcoding.settings.schedule": "Program",
   "transcoding.settings.scheduleHelp":
-    "Transcodarea rulează doar în aceste intervale, după ora locală a acestei instanțe.",
+    "Transcodarea rulează doar în aceste intervale, după ora locală a acestei instanțe. Un lucrător poate avea propriul program.",
   "transcoding.settings.windowEnd": "Sfârșit",
   "transcoding.settings.windowHelp":
     "Un interval al cărui sfârșit nu este după început trece de miezul nopții; același început și sfârșit înseamnă 24 de ore întregi de la început.",
@@ -16682,6 +16682,8 @@ const ro: LocaleDictionary = {
     "Intervalul {{window}} are o oră de început sau de sfârșit nevalidă.",
   "transcoding.refusal.windowWithoutDays":
     "Intervalul {{window}} nu are nicio zi selectată.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Aici se pot stabili doar intervalele proprii ale unui lucrător.",
   "transcoding.refusal.workerAlreadyRevoked":
     "Acest lucrător este deja revocat.",
   "transcoding.refusal.workerLimitReached":
@@ -17011,6 +17013,17 @@ const ro: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Cale în Scryer",
   "transcoding.mappings.hostPath": "Cale pe această mașină",
   "transcoding.mappings.path": "Cale",
+  "transcoding.workerSchedule.title": "Program pentru {{name}}",
+  "transcoding.workerSchedule.help":
+    "Când poate acest lucrător să ruleze codificări. Întreruperea transcodării oprește în continuare toți lucrătorii, iar citirile de discuri rulează oricând.",
+  "transcoding.workerSchedule.followInstance": "Urmează programul instanței",
+  "transcoding.workerSchedule.ownWindows": "Intervale proprii",
+  "transcoding.workerSchedule.always": "Permis întotdeauna",
+  "transcoding.workerSchedule.noWindows":
+    "Niciun interval încă: adaugă cel puțin unul.",
+  "transcoding.workerSchedule.outside": "Acum în afara programului său",
+  "transcoding.workerSchedule.outsideUntil":
+    "În afara programului său până la {{time}}",
   "transcoding.threads.open": "Fire CPU",
   "transcoding.threads.openCount": "Fire CPU: {{count}}",
   "transcoding.threads.title": "Fire CPU pentru {{name}}",
@@ -17580,7 +17593,13 @@ const ro: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Alegeți titlul din bibliotecă în care se importă acest disc.",
   "optical.discImport.titlePlaceholder": "Căutați în bibliotecă",
-  "optical.menu.pending": "Meniul discului apare după ce discul a fost citit.",
+  "optical.menu.pending":
+    "Meniul discului apare imediat ce fișierele lui au fost copiate de pe disc.",
+  "optical.menu.fetchingAhead": "Se preia meniul de pe disc…",
+  "optical.menu.aheadNoRegistration":
+    "Meniul apare în timpul copierii. Poate veni înainte de copiere când MakeMKV de pe worker este înregistrat.",
+  "optical.menu.aheadLibraryMissing":
+    "Meniul apare în timpul copierii: biblioteca MakeMKV nu este instalată pe worker.",
   "optical.menu.drawing": "Se desenează meniul discului…",
   "optical.menu.restNotDrawn": "Restul meniului nu a putut fi desenat la timp.",
   "optical.menu.language": "Limba meniului: {{language}}",
@@ -18035,8 +18054,7 @@ const ro: LocaleDictionary = {
   "optical.assign.undone": "Anulat: {{episode}} este din nou unde era.",
   "optical.assign.buttonHolds": "{{action}}; conține {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB sugerează {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; sugestie: {{episode}}",
   "optical.suggestions.suggested": "Sugestie: {{episode}}",
   "optical.suggestions.accept": "Acceptă",
   "optical.suggestions.acceptLabel":
@@ -18055,6 +18073,19 @@ const ro: LocaleDictionary = {
     "TheDiscDB sugerează episoade pentru titlurile acestui disc. Nimic nu este asociat până nu accepți o sugestie.",
   "optical.suggestions.noMatch":
     "TheDiscDB cunoaște acest disc, dar niciunul dintre episoadele lui nu corespunde episoadelor acestui serial.",
+  "optical.suggestions.sourceTheDiscDb": "din TheDiscDB",
+  "optical.suggestions.sourceMenuText": "din meniul discului",
+  "optical.suggestions.sourceBoth": "din TheDiscDB și din meniul discului",
+  "optical.suggestions.menuReading":
+    "Se citește textul butoanelor din meniul discului…",
+  "optical.suggestions.menuAvailable":
+    "Textul butoanelor din meniul discului sugerează episoade pentru titlurile lui. Nimic nu este asociat până nu accepți o sugestie.",
+  "optical.suggestions.menuNoMatch":
+    "Textul butoanelor din meniul discului nu corespunde clar titlurilor episoadelor acestui serial.",
+  "optical.suggestions.menuUnavailable":
+    "Niciun worker conectat nu poate citi textul butoanelor din meniul discului.",
+  "optical.suggestions.menuFailed":
+    "Textul butoanelor din meniul discului nu a putut fi citit.",
   "optical.suggestions.useAll": "Folosește sugestiile",
   "optical.suggestions.used":
     "Episoadele sugerate sunt asociate titlurilor care nu aveau niciunul.",

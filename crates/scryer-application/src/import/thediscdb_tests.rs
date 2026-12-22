@@ -368,10 +368,7 @@ async fn the_cache_holds_a_bounded_number_of_answers() {
         assert_eq!(cached.lookup(&format!("{at:032X}")).await, Ok(None));
         tokio::time::advance(Duration::from_secs(1)).await;
     }
-    assert_eq!(
-        cached.answers.lock().expect("answers").len(),
-        ANSWER_CAPACITY
-    );
+    assert_eq!(cached.answers.len(), ANSWER_CAPACITY);
     // The oldest answer went; the newest stayed.
     assert_eq!(
         cached.lookup(&format!("{ANSWER_CAPACITY:032X}")).await,

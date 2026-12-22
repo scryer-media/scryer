@@ -5,10 +5,10 @@
 use async_graphql::{Enum, InputObject, OneofObject, SimpleObject};
 use scryer_application::optical::{
     OpticalDiscMenu, OpticalMenuButton, OpticalMenuButtonRef, OpticalMenuButtonState,
-    OpticalMenuPage, OpticalMenuPicture, OpticalMenuRect, OpticalMenuStatus, OpticalMenuTarget,
-    OpticalMenuTargetKind, OpticalMenuTitleButtons, OpticalPreview, OpticalPreviewAvailability,
-    OpticalPreviewRequest, OpticalPreviewState, OpticalTitlePreviewAvailability,
-    ResolvedMenuTarget,
+    OpticalMenuFetch, OpticalMenuOrigin, OpticalMenuPage, OpticalMenuPicture, OpticalMenuRect,
+    OpticalMenuStatus, OpticalMenuTarget, OpticalMenuTargetKind, OpticalMenuTitleButtons,
+    OpticalPreview, OpticalPreviewAvailability, OpticalPreviewRequest, OpticalPreviewState,
+    OpticalTitlePreviewAvailability, ResolvedMenuTarget,
 };
 use scryer_interface_media::types::Long;
 
@@ -226,16 +226,28 @@ pub struct OpticalMenuPicturePayload {
     /// Where it is drawn on the page.
     rect: OpticalMenuRectPayload,
     /// Where it is served, from the server's root: a same-origin route that
-    /// needs the caller's session in the `Authorization` header.
+    /// needs the caller's session in the `Authorization` header. It changes
+    /// when the menu is drawn again from other clips.
     url: String,
 }
 
 impl OpticalMenuPicturePayload {
-    fn new(import_id: &str, picture: OpticalMenuPicture) -> Self {
+    fn new(import_id: &str, version: Option<&str>, picture: OpticalMenuPicture) -> Self {
         Self {
             state: picture.state.into(),
             rect: picture.at.into(),
-            url: optical_menu_picture_path(import_id, picture.page, picture.button, picture.state),
+            url: {
+                let path = optical_menu_picture_path(
+                    import_id,
+                    picture.page,
+                    picture.button,
+                    picture.state,
+                );
+                match version {
+                    Some(version) => format!("{path}?v={version}"),
+                    None => path,
+                }
+            },
         }
     }
 }
@@ -341,7 +353,7 @@ pub struct OpticalMenuButtonPayload {
 }
 
 impl OpticalMenuButtonPayload {
-    fn new(import_id: &str, button: OpticalMenuButton) -> Self {
+    fn new(import_id: &str, version: Option<&str>, button: OpticalMenuButton) -> Self {
         Self {
             number: int(button.number),
             auto_action: button.auto_action,
@@ -349,7 +361,7 @@ impl OpticalMenuButtonPayload {
             pictures: button
                 .pictures
                 .into_iter()
-                .map(|picture| OpticalMenuPicturePayload::new(import_id, picture))
+                .map(|picture| OpticalMenuPicturePayload::new(import_id, version, picture))
                 .collect(),
             targets: button.targets.into_iter().map(Into::into).collect(),
         }
@@ -380,7 +392,7 @@ pub struct OpticalMenuPagePayload {
 }
 
 impl OpticalMenuPagePayload {
-    fn new(import_id: &str, page: OpticalMenuPage) -> Self {
+    fn new(import_id: &str, version: Option<&str>, page: OpticalMenuPage) -> Self {
         Self {
             number: int(page.number),
             passes_on: page.passes_on,
@@ -390,12 +402,12 @@ impl OpticalMenuPagePayload {
             composites: page
                 .composites
                 .into_iter()
-                .map(|picture| OpticalMenuPicturePayload::new(import_id, picture))
+                .map(|picture| OpticalMenuPicturePayload::new(import_id, version, picture))
                 .collect(),
             buttons: page
                 .buttons
                 .into_iter()
-                .map(|button| OpticalMenuButtonPayload::new(import_id, button))
+                .map(|button| OpticalMenuButtonPayload::new(import_id, version, button))
                 .collect(),
         }
     }
@@ -439,6 +451,94 @@ impl From<OpticalMenuTitleButtons> for OpticalMenuTitleButtonsPayload {
     }
 }
 
+/// What the menu shown was drawn from.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalMenuOrigin")]
+pub enum OpticalMenuOriginValue {
+    /// The menu's own clips, fetched from the disc ahead of its read. The
+    /// read's files replace it once they arrive.
+    LibraryFetch,
+    /// Files of a read still under way.
+    PartialRead,
+    /// The whole read.
+    FullRead,
+}
+
+impl From<OpticalMenuOrigin> for OpticalMenuOriginValue {
+    fn from(value: OpticalMenuOrigin) -> Self {
+        match value {
+            OpticalMenuOrigin::LibraryFetch => Self::LibraryFetch,
+            OpticalMenuOrigin::PartialRead => Self::PartialRead,
+            OpticalMenuOrigin::FullRead => Self::FullRead,
+        }
+    }
+}
+
+/// How fetching a disc's menu ahead of its read ended. After every end but
+/// `FETCHED` the menu comes with the read.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalMenuFetch")]
+pub enum OpticalMenuFetchValue {
+    /// The menu was fetched.
+    Fetched,
+    /// The worker's MakeMKV has no registration.
+    NoRegistration,
+    /// The disc is no Blu-ray.
+    NotBluRay,
+    /// The worker does not fetch menus.
+    NotSupported,
+    /// MakeMKV's library is not installed on the worker.
+    LibraryMissing,
+    /// MakeMKV did not open the disc.
+    OpenFailed,
+    /// It took too long.
+    TimedOut,
+    /// A clip the menu plays was not found on the disc.
+    ClipNotFound,
+    /// MakeMKV did not decrypt a clip.
+    DecryptFailed,
+    /// The disc could not be read.
+    DiscUnreadable,
+    /// The menu's clips are larger than Scryer takes.
+    TooLarge,
+    /// No clip of the disc carries a menu.
+    NoMenu,
+    /// Another job had the drive.
+    DriveBusy,
+    /// The worker's fetch ended without an answer.
+    HelperFailed,
+    /// It was stopped, because the drive was needed for something else.
+    DriveNeeded,
+    /// The clips came, but no menu could be drawn from them.
+    Undrawable,
+    /// It failed for no named reason.
+    Failed,
+}
+
+impl From<OpticalMenuFetch> for OpticalMenuFetchValue {
+    fn from(value: OpticalMenuFetch) -> Self {
+        match value {
+            OpticalMenuFetch::Fetched => Self::Fetched,
+            OpticalMenuFetch::NoRegistration => Self::NoRegistration,
+            OpticalMenuFetch::NotBluRay => Self::NotBluRay,
+            OpticalMenuFetch::NotSupported => Self::NotSupported,
+            OpticalMenuFetch::LibraryMissing => Self::LibraryMissing,
+            OpticalMenuFetch::OpenFailed => Self::OpenFailed,
+            OpticalMenuFetch::TimedOut => Self::TimedOut,
+            OpticalMenuFetch::ClipNotFound => Self::ClipNotFound,
+            OpticalMenuFetch::DecryptFailed => Self::DecryptFailed,
+            OpticalMenuFetch::DiscUnreadable => Self::DiscUnreadable,
+            OpticalMenuFetch::TooLarge => Self::TooLarge,
+            OpticalMenuFetch::NoMenu => Self::NoMenu,
+            OpticalMenuFetch::DriveBusy => Self::DriveBusy,
+            OpticalMenuFetch::HelperFailed => Self::HelperFailed,
+            OpticalMenuFetch::DriveNeeded => Self::DriveNeeded,
+            OpticalMenuFetch::Undrawable => Self::Undrawable,
+            OpticalMenuFetch::Failed => Self::Failed,
+        }
+    }
+}
+
 /// An import's disc menu.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalDiscMenu")]
@@ -453,16 +553,35 @@ pub struct OpticalDiscMenuPayload {
     /// instance's metadata language where the disc has it, else the disc's
     /// first. Null when the disc names none.
     language: Option<String>,
+    /// What the menu was drawn from. Null before it is drawn, and for one
+    /// drawn before Scryer kept this.
+    origin: Option<OpticalMenuOriginValue>,
+    /// Whether the menu is being fetched from the disc ahead of its read
+    /// now.
+    fetching_ahead: bool,
+    /// How the last fetch ahead of the read ended. Null when none ended.
+    ahead_fetch: Option<OpticalMenuFetchValue>,
 }
 
 impl OpticalDiscMenuPayload {
-    pub fn new(import_id: &str, menu: OpticalDiscMenu) -> Self {
+    /// `menu` of the import, with whether it is fetched ahead of the read
+    /// now and how the last such fetch ended.
+    pub fn new(
+        import_id: &str,
+        menu: OpticalDiscMenu,
+        (fetching_ahead, ahead_fetch): (bool, Option<OpticalMenuFetch>),
+    ) -> Self {
+        // A menu drawn again has pictures of its own at the same places.
+        let version = menu.read_hash.as_deref().and_then(|hash| hash.get(..16));
         Self {
+            origin: menu.origin.map(Into::into),
+            fetching_ahead,
+            ahead_fetch: ahead_fetch.map(Into::into),
             status: menu.status.into(),
             pages: menu
                 .pages
                 .into_iter()
-                .map(|page| OpticalMenuPagePayload::new(import_id, page))
+                .map(|page| OpticalMenuPagePayload::new(import_id, version, page))
                 .collect(),
             titles: menu.titles.into_iter().map(Into::into).collect(),
             language: menu.language,

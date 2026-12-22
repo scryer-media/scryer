@@ -15911,7 +15911,7 @@ const ja: LocaleDictionary = {
   "transcoding.settings.saved": "トランスコード設定を保存しました。",
   "transcoding.settings.schedule": "スケジュール",
   "transcoding.settings.scheduleHelp":
-    "トランスコードは、このインスタンスの現地時間で、これらの時間帯の中でのみ実行されます。",
+    "トランスコードは、このインスタンスの現地時間で、これらの時間帯の中でのみ実行されます。ワーカーごとに独自のスケジュールを設定できます。",
   "transcoding.settings.windowEnd": "終了",
   "transcoding.settings.windowHelp":
     "終了が開始より後でない時間帯は深夜 0 時をまたぎます。開始と終了が同じ場合は、開始から丸 24 時間です。",
@@ -16363,6 +16363,8 @@ const ja: LocaleDictionary = {
     "時間帯 {{window}} の開始または終了時刻が正しくありません。",
   "transcoding.refusal.windowWithoutDays":
     "時間帯 {{window}} に曜日が選ばれていません。",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "ここで設定できるのはワーカー独自の時間帯だけです。",
   "transcoding.refusal.workerAlreadyRevoked":
     "このワーカーは既に失効しています。",
   "transcoding.refusal.workerLimitReached":
@@ -16686,6 +16688,18 @@ const ja: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Scryer でのパス",
   "transcoding.mappings.hostPath": "このマシンでのパス",
   "transcoding.mappings.path": "パス",
+  "transcoding.workerSchedule.title": "{{name}} のスケジュール",
+  "transcoding.workerSchedule.help":
+    "このワーカーがエンコードを実行できる時間です。トランスコードを一時停止すると、これまでどおりすべてのワーカーが止まります。ディスクの読み取りはいつでも実行されます。",
+  "transcoding.workerSchedule.followInstance":
+    "インスタンスのスケジュールに従う",
+  "transcoding.workerSchedule.ownWindows": "独自の時間帯",
+  "transcoding.workerSchedule.always": "常に許可",
+  "transcoding.workerSchedule.noWindows":
+    "時間帯がまだありません。1 つ以上追加してください。",
+  "transcoding.workerSchedule.outside": "現在はスケジュール外です",
+  "transcoding.workerSchedule.outsideUntil":
+    "{{time}} まではスケジュール外です",
   "transcoding.threads.open": "CPU スレッド",
   "transcoding.threads.openCount": "CPU スレッド: {{count}}",
   "transcoding.threads.title": "{{name}} の CPU スレッド",
@@ -17251,7 +17265,12 @@ const ja: LocaleDictionary = {
     "このディスクのインポート先となるライブラリのタイトルを選んでください。",
   "optical.discImport.titlePlaceholder": "ライブラリを検索",
   "optical.menu.pending":
-    "ディスクの読み取りが終わるとメニューが表示されます。",
+    "メニューのファイルがディスクからコピーされるとすぐにメニューが表示されます。",
+  "optical.menu.fetchingAhead": "ディスクからメニューを取得しています…",
+  "optical.menu.aheadNoRegistration":
+    "メニューはコピー中に表示されます。ワーカーの MakeMKV が登録済みであれば、コピーの前に表示できます。",
+  "optical.menu.aheadLibraryMissing":
+    "メニューはコピー中に表示されます。ワーカーに MakeMKV のライブラリがインストールされていません。",
   "optical.menu.drawing": "ディスクメニューを描画しています…",
   "optical.menu.restNotDrawn": "メニューの残りは時間内に描画できませんでした。",
   "optical.menu.language": "メニューの言語: {{language}}",
@@ -17706,8 +17725,7 @@ const ja: LocaleDictionary = {
     "元に戻しました: {{episode}} は元の場所に戻りました。",
   "optical.assign.buttonHolds": "{{action}}、{{episodes}} を含む",
   "optical.suggestions.badge": "{{tag}}？",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}。TheDiscDB の候補: {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}。候補: {{episode}}",
   "optical.suggestions.suggested": "候補: {{episode}}",
   "optical.suggestions.accept": "採用",
   "optical.suggestions.acceptLabel":
@@ -17726,6 +17744,19 @@ const ja: LocaleDictionary = {
     "TheDiscDB がこのディスクのタイトルにエピソードの候補を示しています。候補を採用するまで何もリンクされません。",
   "optical.suggestions.noMatch":
     "TheDiscDB はこのディスクを知っていますが、どのエピソードもこのシリーズのエピソードと一致しません。",
+  "optical.suggestions.sourceTheDiscDb": "TheDiscDB から",
+  "optical.suggestions.sourceMenuText": "ディスクメニューから",
+  "optical.suggestions.sourceBoth": "TheDiscDB とディスクメニューから",
+  "optical.suggestions.menuReading":
+    "ディスクメニューのボタンの文字を読み取っています…",
+  "optical.suggestions.menuAvailable":
+    "ディスクメニューのボタンの文字から、タイトルに対応するエピソードの候補を示しています。候補を採用するまで何もリンクされません。",
+  "optical.suggestions.menuNoMatch":
+    "ディスクメニューのボタンの文字は、このシリーズのエピソードタイトルとはっきり一致しません。",
+  "optical.suggestions.menuUnavailable":
+    "ディスクメニューのボタンの文字を読み取れるワーカーが接続されていません。",
+  "optical.suggestions.menuFailed":
+    "ディスクメニューのボタンの文字を読み取れませんでした。",
   "optical.suggestions.useAll": "候補を使う",
   "optical.suggestions.used":
     "候補のエピソードを、エピソードのないタイトルにリンクしました。",

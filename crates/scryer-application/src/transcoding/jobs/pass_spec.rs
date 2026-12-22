@@ -230,6 +230,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
         title_read: None,
         stills: None,
         preview_clip: None,
+        menu_text: None,
         compare: None,
     }
 }
@@ -306,6 +307,7 @@ fn remux_spec(
         title_read: None,
         stills: None,
         preview_clip: None,
+        menu_text: None,
         compare: None,
     }
 }

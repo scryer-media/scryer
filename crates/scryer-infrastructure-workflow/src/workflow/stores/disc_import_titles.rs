@@ -548,7 +548,7 @@ mod tests {
     const ACCEPTED_BY: &str =
         include_str!("../../../../scryer/src/db/migrations/0411_disc_read_accepted_by.sql");
     const ANSWERS: &str =
-        include_str!("../../../../scryer/src/db/migrations/0416_optical_answers.sql");
+        include_str!("../../../../scryer/src/db/migrations/0418_optical_answers.sql");
     const ACCEPTED_BY_POSTGRES: &str = include_str!(
         "../../../../scryer/src/db/postgres/migrations/0411_disc_read_accepted_by.sql"
     );

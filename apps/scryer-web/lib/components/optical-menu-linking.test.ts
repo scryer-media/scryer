@@ -204,7 +204,12 @@ test("linking keeps the same controls above the menu and its status below", () =
 
 test("a followed suggestion keeps its line's room without being offered", () => {
   const over = {
-    suggestions: { status: "AVAILABLE", byTitle: new Map([["t1", "e1"]]) },
+    suggestions: {
+      status: "AVAILABLE",
+      menuText: null,
+      byTitle: new Map([["t1", "e1"]]),
+      origins: new Map([["t1", "THE_DISC_DB"]]),
+    },
   };
   const line = (html: string) =>
     element(html, "map-titles-title-0-suggestion", "div");

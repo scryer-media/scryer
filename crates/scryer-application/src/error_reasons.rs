@@ -7560,6 +7560,10 @@ mod tests {
                 "TRANSCODE_WORKER_",
                 crate::transcoding::workers::refusal::ALL,
             ),
+            (
+                "TRANSCODE_WORKER_SCHEDULE_",
+                crate::transcoding::worker_schedule::WorkerScheduleRefusal::CODES,
+            ),
             ("TRANSCODE_JOB_", crate::transcoding::jobs::refusal::ALL),
             (
                 "TRANSCODE_STORAGE_MAPPING_",

@@ -15949,7 +15949,7 @@ const uk: LocaleDictionary = {
   "transcoding.settings.saved": "Налаштування перекодування збережено.",
   "transcoding.settings.schedule": "Розклад",
   "transcoding.settings.scheduleHelp":
-    "Перекодування виконується лише в межах цих вікон, за місцевим часом цього екземпляра.",
+    "Перекодування виконується лише в межах цих вікон, за місцевим часом цього екземпляра. Обробнику можна задати власний розклад.",
   "transcoding.settings.windowEnd": "Кінець",
   "transcoding.settings.windowHelp":
     "Вікно, кінець якого не пізніше за початок, триває після опівночі; однакові початок і кінець означають повні 24 години від початку.",
@@ -16401,6 +16401,8 @@ const uk: LocaleDictionary = {
     "Вікно {{window}} має недійсний час початку чи кінця.",
   "transcoding.refusal.windowWithoutDays":
     "У вікні {{window}} не вибрано днів.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Тут можна задати лише власні вікна обробника.",
   "transcoding.refusal.workerAlreadyRevoked": "Цей обробник уже відкликано.",
   "transcoding.refusal.workerLimitReached":
     "Можна зареєструвати щонайбільше {{max}} обробників.",
@@ -16720,6 +16722,16 @@ const uk: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Шлях у Scryer",
   "transcoding.mappings.hostPath": "Шлях на цій машині",
   "transcoding.mappings.path": "Шлях",
+  "transcoding.workerSchedule.title": "Розклад для {{name}}",
+  "transcoding.workerSchedule.help":
+    "Коли цей обробник може виконувати кодування. Призупинення перекодування, як і раніше, зупиняє всі обробники, а читання дисків виконується будь-коли.",
+  "transcoding.workerSchedule.followInstance": "За розкладом екземпляра",
+  "transcoding.workerSchedule.ownWindows": "Власні вікна",
+  "transcoding.workerSchedule.always": "Завжди дозволено",
+  "transcoding.workerSchedule.noWindows":
+    "Вікон ще немає: додайте принаймні одне.",
+  "transcoding.workerSchedule.outside": "Зараз поза розкладом",
+  "transcoding.workerSchedule.outsideUntil": "Поза розкладом до {{time}}",
   "transcoding.threads.open": "Потоки CPU",
   "transcoding.threads.openCount": "Потоки CPU: {{count}}",
   "transcoding.threads.title": "Потоки CPU для {{name}}",
@@ -17276,7 +17288,13 @@ const uk: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Виберіть заголовок бібліотеки, до якого імпортувати цей диск.",
   "optical.discImport.titlePlaceholder": "Пошук у бібліотеці",
-  "optical.menu.pending": "Меню диска з’явиться після читання диска.",
+  "optical.menu.pending":
+    "Меню диска з’явиться, щойно його файли буде скопійовано з диска.",
+  "optical.menu.fetchingAhead": "Отримання меню з диска…",
+  "optical.menu.aheadNoRegistration":
+    "Меню з’явиться під час копіювання. Воно може надійти до копіювання, якщо MakeMKV на воркері зареєстровано.",
+  "optical.menu.aheadLibraryMissing":
+    "Меню з’явиться під час копіювання: бібліотеку MakeMKV не встановлено на воркері.",
   "optical.menu.drawing": "Меню диска малюється…",
   "optical.menu.restNotDrawn": "Решту меню не вдалося вчасно намалювати.",
   "optical.menu.language": "Мова меню: {{language}}",
@@ -17725,8 +17743,7 @@ const uk: LocaleDictionary = {
   "optical.assign.undone": "Скасовано: {{episode}} знову там, де був.",
   "optical.assign.buttonHolds": "{{action}}; містить {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB пропонує {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; пропозиція: {{episode}}",
   "optical.suggestions.suggested": "Пропозиція: {{episode}}",
   "optical.suggestions.accept": "Прийняти",
   "optical.suggestions.acceptLabel":
@@ -17743,6 +17760,18 @@ const uk: LocaleDictionary = {
     "TheDiscDB пропонує епізоди для заголовків цього диска. Нічого не пов’язується, доки ви не приймете пропозицію.",
   "optical.suggestions.noMatch":
     "TheDiscDB знає цей диск, але жоден його епізод не збігається з епізодами цього серіалу.",
+  "optical.suggestions.sourceTheDiscDb": "з TheDiscDB",
+  "optical.suggestions.sourceMenuText": "з меню диска",
+  "optical.suggestions.sourceBoth": "з TheDiscDB і меню диска",
+  "optical.suggestions.menuReading": "Читання тексту кнопок меню диска…",
+  "optical.suggestions.menuAvailable":
+    "Текст кнопок меню диска підказує епізоди для його заголовків. Нічого не пов’язується, доки ви не приймете пропозицію.",
+  "optical.suggestions.menuNoMatch":
+    "Текст кнопок меню диска не збігається однозначно з назвами епізодів цього серіалу.",
+  "optical.suggestions.menuUnavailable":
+    "Жоден підключений воркер не вміє читати текст кнопок меню диска.",
+  "optical.suggestions.menuFailed":
+    "Не вдалося прочитати текст кнопок меню диска.",
   "optical.suggestions.useAll": "Використати пропозиції",
   "optical.suggestions.used":
     "Запропоновані епізоди пов’язано із заголовками, які їх не мали.",

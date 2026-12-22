@@ -15869,7 +15869,7 @@ const fi: LocaleDictionary = {
   "transcoding.settings.saved": "Transkoodausasetukset tallennettu.",
   "transcoding.settings.schedule": "Aikataulu",
   "transcoding.settings.scheduleHelp":
-    "Transkoodaus on käynnissä vain näiden aikaikkunoiden sisällä, tämän instanssin paikallista aikaa.",
+    "Transkoodaus on käynnissä vain näiden aikaikkunoiden sisällä, tämän instanssin paikallista aikaa. Työntekijälle voi antaa oman aikataulun.",
   "transcoding.settings.windowEnd": "Loppu",
   "transcoding.settings.windowHelp":
     "Aikaikkuna, jonka loppu ei ole alun jälkeen, jatkuu keskiyön yli; sama alku ja loppu tarkoittaa täyttä 24 tuntia alusta.",
@@ -16322,6 +16322,8 @@ const fi: LocaleDictionary = {
     "Aikaikkunan {{window}} alku- tai loppuaika ei ole kelvollinen.",
   "transcoding.refusal.windowWithoutDays":
     "Aikaikkunalle {{window}} ei ole valittu päiviä.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Tässä voi asettaa vain työntekijän omat aikaikkunat.",
   "transcoding.refusal.workerAlreadyRevoked":
     "Tämä työntekijä on jo peruutettu.",
   "transcoding.refusal.workerLimitReached":
@@ -16649,6 +16651,17 @@ const fi: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Polku Scryerissä",
   "transcoding.mappings.hostPath": "Polku tällä koneella",
   "transcoding.mappings.path": "Polku",
+  "transcoding.workerSchedule.title": "Aikataulu: {{name}}",
+  "transcoding.workerSchedule.help":
+    "Milloin tämä työntekijä saa suorittaa koodauksia. Transkoodauksen keskeyttäminen pysäyttää edelleen kaikki työntekijät, ja levyjä luetaan milloin tahansa.",
+  "transcoding.workerSchedule.followInstance": "Noudata instanssin aikataulua",
+  "transcoding.workerSchedule.ownWindows": "Omat aikaikkunat",
+  "transcoding.workerSchedule.always": "Aina sallittu",
+  "transcoding.workerSchedule.noWindows":
+    "Ei vielä aikaikkunoita: lisää vähintään yksi.",
+  "transcoding.workerSchedule.outside": "Nyt aikataulunsa ulkopuolella",
+  "transcoding.workerSchedule.outsideUntil":
+    "Aikataulunsa ulkopuolella {{time}} asti",
   "transcoding.threads.open": "CPU-säikeet",
   "transcoding.threads.openCount": "CPU-säikeet: {{count}}",
   "transcoding.threads.title": "CPU-säikeet: {{name}}",
@@ -17207,7 +17220,13 @@ const fi: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Valitse kirjaston nimike, johon tämä levy tuodaan.",
   "optical.discImport.titlePlaceholder": "Hae kirjastosta",
-  "optical.menu.pending": "Levyn valikko näytetään, kun levy on luettu.",
+  "optical.menu.pending":
+    "Levyn valikko näytetään heti, kun sen tiedostot on kopioitu levyltä.",
+  "optical.menu.fetchingAhead": "Haetaan valikkoa levyltä…",
+  "optical.menu.aheadNoRegistration":
+    "Valikko näytetään kopioinnin aikana. Se voi tulla ennen kopiointia, kun workerin MakeMKV on rekisteröity.",
+  "optical.menu.aheadLibraryMissing":
+    "Valikko näytetään kopioinnin aikana: MakeMKV:n kirjastoa ei ole asennettu workerille.",
   "optical.menu.drawing": "Levyn valikkoa piirretään…",
   "optical.menu.restNotDrawn": "Valikon loppua ei saatu piirrettyä ajoissa.",
   "optical.menu.language": "Valikon kieli: {{language}}",
@@ -17652,8 +17671,7 @@ const fi: LocaleDictionary = {
   "optical.assign.undone": "Kumottu: {{episode}} on taas siellä, missä se oli.",
   "optical.assign.buttonHolds": "{{action}}; sisältää {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB ehdottaa: {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; ehdotus: {{episode}}",
   "optical.suggestions.suggested": "Ehdotus: {{episode}}",
   "optical.suggestions.accept": "Hyväksy",
   "optical.suggestions.acceptLabel":
@@ -17671,6 +17689,19 @@ const fi: LocaleDictionary = {
     "TheDiscDB ehdottaa jaksoja levyn nimikkeille. Mitään ei linkitetä, ennen kuin hyväksyt ehdotuksen.",
   "optical.suggestions.noMatch":
     "TheDiscDB tuntee levyn, mutta mikään sen jaksoista ei vastaa tämän sarjan jaksoja.",
+  "optical.suggestions.sourceTheDiscDb": "TheDiscDB:stä",
+  "optical.suggestions.sourceMenuText": "levyn valikosta",
+  "optical.suggestions.sourceBoth": "TheDiscDB:stä ja levyn valikosta",
+  "optical.suggestions.menuReading":
+    "Luetaan levyn valikon painikkeiden tekstiä…",
+  "optical.suggestions.menuAvailable":
+    "Levyn valikon painikkeiden teksti ehdottaa jaksoja levyn nimikkeille. Mitään ei linkitetä, ennen kuin hyväksyt ehdotuksen.",
+  "optical.suggestions.menuNoMatch":
+    "Levyn valikon painikkeiden teksti ei vastaa selvästi tämän sarjan jaksojen nimiä.",
+  "optical.suggestions.menuUnavailable":
+    "Mikään yhdistetty worker ei osaa lukea levyn valikon painikkeiden tekstiä.",
+  "optical.suggestions.menuFailed":
+    "Levyn valikon painikkeiden tekstiä ei voitu lukea.",
   "optical.suggestions.useAll": "Käytä ehdotuksia",
   "optical.suggestions.used":
     "Ehdotetut jaksot on linkitetty nimikkeisiin, joilla ei ollut jaksoa.",

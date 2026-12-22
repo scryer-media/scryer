@@ -15963,7 +15963,7 @@ const sv: LocaleDictionary = {
   "transcoding.settings.saved": "Omkodningsinställningarna har sparats.",
   "transcoding.settings.schedule": "Schema",
   "transcoding.settings.scheduleHelp":
-    "Omkodning körs bara inom de här fönstren, i instansens lokala tid.",
+    "Omkodning körs bara inom de här fönstren, i instansens lokala tid. En arbetare kan få ett eget schema.",
   "transcoding.settings.windowEnd": "Slut",
   "transcoding.settings.windowHelp":
     "Ett fönster vars slut inte ligger efter dess start går över midnatt; samma start och slut betyder hela 24 timmar från starten.",
@@ -16411,6 +16411,8 @@ const sv: LocaleDictionary = {
     "Fönster {{window}} har en start- eller sluttid som inte är giltig.",
   "transcoding.refusal.windowWithoutDays":
     "Fönster {{window}} har inga valda dagar.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Här kan bara en arbetares egna fönster anges.",
   "transcoding.refusal.workerAlreadyRevoked": "Arbetaren är redan återkallad.",
   "transcoding.refusal.workerLimitReached":
     "Du kan registrera högst {{max}} arbetare.",
@@ -16731,6 +16733,17 @@ const sv: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Sökväg i Scryer",
   "transcoding.mappings.hostPath": "Sökväg på den här datorn",
   "transcoding.mappings.path": "Sökväg",
+  "transcoding.workerSchedule.title": "Schema för {{name}}",
+  "transcoding.workerSchedule.help":
+    "När den här arbetaren får köra kodningar. Att pausa omkodningen stoppar fortfarande alla arbetare, och skivor läses när som helst.",
+  "transcoding.workerSchedule.followInstance": "Följ instansens schema",
+  "transcoding.workerSchedule.ownWindows": "Egna fönster",
+  "transcoding.workerSchedule.always": "Alltid tillåten",
+  "transcoding.workerSchedule.noWindows":
+    "Inga fönster ännu: lägg till minst ett.",
+  "transcoding.workerSchedule.outside": "Utanför sitt schema nu",
+  "transcoding.workerSchedule.outsideUntil":
+    "Utanför sitt schema fram till {{time}}",
   "transcoding.threads.open": "CPU-trådar",
   "transcoding.threads.openCount": "CPU-trådar: {{count}}",
   "transcoding.threads.title": "CPU-trådar för {{name}}",
@@ -17282,7 +17295,13 @@ const sv: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Välj titeln i biblioteket som skivan ska importeras till.",
   "optical.discImport.titlePlaceholder": "Sök i biblioteket",
-  "optical.menu.pending": "Skivans meny visas när skivan har lästs.",
+  "optical.menu.pending":
+    "Skivans meny visas så snart dess filer har kopierats från skivan.",
+  "optical.menu.fetchingAhead": "Hämtar menyn från skivan…",
+  "optical.menu.aheadNoRegistration":
+    "Menyn visas under kopieringen. Den kan komma före kopieringen när MakeMKV på workern är registrerat.",
+  "optical.menu.aheadLibraryMissing":
+    "Menyn visas under kopieringen: MakeMKV:s bibliotek är inte installerat på workern.",
   "optical.menu.drawing": "Skivmenyn ritas…",
   "optical.menu.restNotDrawn": "Resten av menyn kunde inte ritas i tid.",
   "optical.menu.language": "Menyspråk: {{language}}",
@@ -17728,8 +17747,7 @@ const sv: LocaleDictionary = {
   "optical.assign.undone": "Ångrat: {{episode}} är tillbaka där det var.",
   "optical.assign.buttonHolds": "{{action}}; innehåller {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB föreslår {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; förslag: {{episode}}",
   "optical.suggestions.suggested": "Förslag: {{episode}}",
   "optical.suggestions.accept": "Godkänn",
   "optical.suggestions.acceptLabel":
@@ -17748,6 +17766,19 @@ const sv: LocaleDictionary = {
     "TheDiscDB föreslår avsnitt för skivans titlar. Inget kopplas förrän du godkänner ett förslag.",
   "optical.suggestions.noMatch":
     "TheDiscDB känner till skivan, men inget av dess avsnitt matchar seriens avsnitt.",
+  "optical.suggestions.sourceTheDiscDb": "från TheDiscDB",
+  "optical.suggestions.sourceMenuText": "från skivans meny",
+  "optical.suggestions.sourceBoth": "från TheDiscDB och skivans meny",
+  "optical.suggestions.menuReading":
+    "Läser texten på knapparna i skivans meny…",
+  "optical.suggestions.menuAvailable":
+    "Texten på knapparna i skivans meny föreslår avsnitt för dess titlar. Inget kopplas förrän du godkänner ett förslag.",
+  "optical.suggestions.menuNoMatch":
+    "Texten på knapparna i skivans meny matchar inte tydligt seriens avsnittstitlar.",
+  "optical.suggestions.menuUnavailable":
+    "Ingen ansluten worker kan läsa texten på knapparna i skivans meny.",
+  "optical.suggestions.menuFailed":
+    "Texten på knapparna i skivans meny kunde inte läsas.",
   "optical.suggestions.useAll": "Använd förslag",
   "optical.suggestions.used":
     "De föreslagna avsnitten är kopplade till titlarna som saknade avsnitt.",

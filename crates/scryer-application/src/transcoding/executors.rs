@@ -15,6 +15,7 @@ use tokio::sync::Mutex;
 use crate::AppResult;
 use crate::transcoding::ssh_hosts::{self, MAX_SSH_HOSTS, TranscodeSshHost};
 use crate::transcoding::storage_mappings::StorageMapping;
+use crate::transcoding::worker_schedule::WorkerSchedule;
 
 /// One executor, by kind and id.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -38,6 +39,17 @@ impl ExecutorRef {
         }
     }
 
+    /// The executor a stored kind and id name; `None` for an unknown kind.
+    pub fn from_stored(kind: &str, id: String) -> Option<Self> {
+        [
+            Self::Worker(id.clone()),
+            Self::SshHost(id),
+            Self::LocalFfmpeg,
+        ]
+        .into_iter()
+        .find(|executor| executor.kind_str() == kind)
+    }
+
     pub fn id(&self) -> &str {
         match self {
             Self::Worker(id) | Self::SshHost(id) => id,
@@ -46,8 +58,8 @@ impl ExecutorRef {
     }
 }
 
-/// Storage for SSH hosts and for every executor's storage mappings.
-/// A worker's mappings are deleted with the worker by the worker store; an
+/// Storage for SSH hosts and for every executor's storage mappings and
+/// schedule. A worker's are deleted with the worker by the worker store; an
 /// SSH host's with the host here.
 #[async_trait]
 pub trait TranscodeExecutorRepository: Send + Sync {
@@ -71,7 +83,7 @@ pub trait TranscodeExecutorRepository: Send + Sync {
         id: &str,
         threads: crate::transcoding::threads::ExecutorThreads,
     ) -> AppResult<()>;
-    /// Delete an SSH host and its storage mappings. Refuses
+    /// Delete an SSH host, its storage mappings and its schedule. Refuses
     /// an unknown id.
     async fn remove_ssh_host(&self, id: &str) -> AppResult<()>;
     /// The names of the SSH hosts reached through this proxy configuration,
@@ -91,14 +103,26 @@ pub trait TranscodeExecutorRepository: Send + Sync {
         executor: &ExecutorRef,
         mappings: Vec<StorageMapping>,
     ) -> AppResult<()>;
+
+    /// The schedule of every executor that does not follow the instance's.
+    async fn worker_schedules(&self) -> AppResult<Vec<(ExecutorRef, WorkerSchedule)>>;
+    /// Replace an executor's schedule. Refuses a worker or SSH host that
+    /// does not exist.
+    async fn set_worker_schedule(
+        &self,
+        executor: &ExecutorRef,
+        schedule: WorkerSchedule,
+    ) -> AppResult<()>;
 }
 
 /// Executors kept in memory, for tests and an instance with no database. It
-/// does not know the workers, so it takes mappings for any worker id.
+/// does not know the workers, so it takes mappings and a schedule for any
+/// worker id.
 #[derive(Default)]
 pub struct InMemoryTranscodeExecutorRepository {
     hosts: Mutex<HashMap<String, TranscodeSshHost>>,
     mappings: Mutex<HashMap<ExecutorRef, Vec<StorageMapping>>>,
+    schedules: Mutex<HashMap<ExecutorRef, WorkerSchedule>>,
 }
 
 impl InMemoryTranscodeExecutorRepository {
@@ -189,10 +213,9 @@ impl TranscodeExecutorRepository for InMemoryTranscodeExecutorRepository {
         if self.hosts.lock().await.remove(id).is_none() {
             return Err(ssh_hosts::not_found(id));
         }
-        self.mappings
-            .lock()
-            .await
-            .remove(&ExecutorRef::SshHost(id.to_string()));
+        let executor = ExecutorRef::SshHost(id.to_string());
+        self.mappings.lock().await.remove(&executor);
+        self.schedules.lock().await.remove(&executor);
         Ok(())
     }
 
@@ -243,6 +266,35 @@ impl TranscodeExecutorRepository for InMemoryTranscodeExecutorRepository {
             stored.remove(executor);
         } else {
             stored.insert(executor.clone(), mappings);
+        }
+        Ok(())
+    }
+
+    async fn worker_schedules(&self) -> AppResult<Vec<(ExecutorRef, WorkerSchedule)>> {
+        Ok(self
+            .schedules
+            .lock()
+            .await
+            .iter()
+            .map(|(executor, schedule)| (executor.clone(), schedule.clone()))
+            .collect())
+    }
+
+    async fn set_worker_schedule(
+        &self,
+        executor: &ExecutorRef,
+        schedule: WorkerSchedule,
+    ) -> AppResult<()> {
+        if let ExecutorRef::SshHost(id) = executor
+            && !self.hosts.lock().await.contains_key(id)
+        {
+            return Err(ssh_hosts::not_found(id));
+        }
+        let mut stored = self.schedules.lock().await;
+        if schedule == WorkerSchedule::FollowInstance {
+            stored.remove(executor);
+        } else {
+            stored.insert(executor.clone(), schedule);
         }
         Ok(())
     }

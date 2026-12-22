@@ -347,6 +347,10 @@ impl LinkJobs {
             ReadForm::Blocks => self
                 .leases
                 .allow_title_pass(worker_id, job, run, &spec, &optical),
+            // Only a read of the whole disc has a menu's files to send first.
+            ReadForm::Chunks(_) if start.titles.is_empty() => self
+                .leases
+                .allow_menu_first_read(worker_id, job, run, &spec, &optical),
             ReadForm::Chunks(_) => self
                 .leases
                 .allow_resumed_read(worker_id, job, run, &spec, &optical),
@@ -517,7 +521,10 @@ impl LinkJobs {
             spec: Box::new(convert::disc_read_spec(start)),
             keep_from: None,
             mapped: None,
-            resume: Some(Resume { keep_secs }),
+            resume: Some(Resume {
+                keep_secs,
+                menu_first: start.titles.is_empty(),
+            }),
         };
         self.registry.drive_job_given(worker_id, &start.drive_id);
         if self.registry.push(worker_id, job) && self.registry.push(worker_id, &pass) {

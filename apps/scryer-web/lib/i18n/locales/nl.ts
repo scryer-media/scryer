@@ -15979,7 +15979,7 @@ const nl: LocaleDictionary = {
   "transcoding.settings.saved": "Transcodeerinstellingen opgeslagen.",
   "transcoding.settings.schedule": "Schema",
   "transcoding.settings.scheduleHelp":
-    "Transcoderen draait alleen binnen deze tijdvakken, in de lokale tijd van deze instantie.",
+    "Transcoderen draait alleen binnen deze tijdvakken, in de lokale tijd van deze instantie. Een worker kan een eigen schema krijgen.",
   "transcoding.settings.windowEnd": "Einde",
   "transcoding.settings.windowHelp":
     "Een tijdvak waarvan het einde niet na het begin ligt, loopt over middernacht; hetzelfde begin en einde betekent volle 24 uur vanaf het begin.",
@@ -16436,6 +16436,8 @@ const nl: LocaleDictionary = {
     "Tijdvak {{window}} heeft een ongeldige begin- of eindtijd.",
   "transcoding.refusal.windowWithoutDays":
     "Voor tijdvak {{window}} zijn geen dagen gekozen.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Hier kunnen alleen eigen tijdvakken van een worker worden ingesteld.",
   "transcoding.refusal.workerAlreadyRevoked": "Deze worker is al ingetrokken.",
   "transcoding.refusal.workerLimitReached":
     "Je kunt maximaal {{max}} workers registreren.",
@@ -16759,6 +16761,16 @@ const nl: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Pad in Scryer",
   "transcoding.mappings.hostPath": "Pad op deze machine",
   "transcoding.mappings.path": "Pad",
+  "transcoding.workerSchedule.title": "Schema voor {{name}}",
+  "transcoding.workerSchedule.help":
+    "Wanneer deze worker coderingen mag uitvoeren. Transcoderen pauzeren stopt nog steeds elke worker, en schijven worden op elk moment gelezen.",
+  "transcoding.workerSchedule.followInstance": "Schema van de instantie volgen",
+  "transcoding.workerSchedule.ownWindows": "Eigen tijdvakken",
+  "transcoding.workerSchedule.always": "Altijd toegestaan",
+  "transcoding.workerSchedule.noWindows":
+    "Nog geen tijdvakken: voeg er minstens één toe.",
+  "transcoding.workerSchedule.outside": "Nu buiten het schema",
+  "transcoding.workerSchedule.outsideUntil": "Tot {{time}} buiten het schema",
   "transcoding.threads.open": "CPU-threads",
   "transcoding.threads.openCount": "CPU-threads: {{count}}",
   "transcoding.threads.title": "CPU-threads voor {{name}}",
@@ -17331,7 +17343,12 @@ const nl: LocaleDictionary = {
     "Kies de bibliotheektitel waarin deze schijf wordt geïmporteerd.",
   "optical.discImport.titlePlaceholder": "Zoeken in je bibliotheek",
   "optical.menu.pending":
-    "Het menu van de schijf wordt getoond zodra de schijf is gelezen.",
+    "Het menu van de schijf wordt getoond zodra de bestanden ervan van de schijf zijn gekopieerd.",
+  "optical.menu.fetchingAhead": "Het menu wordt van de schijf opgehaald…",
+  "optical.menu.aheadNoRegistration":
+    "Het menu wordt tijdens het kopiëren getoond. Het kan al vóór het kopiëren komen als MakeMKV op de worker is geregistreerd.",
+  "optical.menu.aheadLibraryMissing":
+    "Het menu wordt tijdens het kopiëren getoond: de bibliotheek van MakeMKV is niet op de worker geïnstalleerd.",
   "optical.menu.drawing": "Het schijfmenu wordt getekend…",
   "optical.menu.restNotDrawn":
     "De rest van het menu kon niet op tijd worden getekend.",
@@ -17788,8 +17805,7 @@ const nl: LocaleDictionary = {
     "Ongedaan gemaakt: {{episode}} staat weer waar het stond.",
   "optical.assign.buttonHolds": "{{action}}; bevat {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB stelt {{episode}} voor",
+  "optical.suggestions.buttonSuggests": "{{action}}; voorstel: {{episode}}",
   "optical.suggestions.suggested": "Voorstel: {{episode}}",
   "optical.suggestions.accept": "Accepteren",
   "optical.suggestions.acceptLabel":
@@ -17808,6 +17824,19 @@ const nl: LocaleDictionary = {
     "TheDiscDB stelt afleveringen voor bij de titels van deze schijf. Er wordt niets gekoppeld tot je een voorstel accepteert.",
   "optical.suggestions.noMatch":
     "TheDiscDB kent deze schijf, maar geen van de afleveringen komt overeen met die van deze serie.",
+  "optical.suggestions.sourceTheDiscDb": "uit TheDiscDB",
+  "optical.suggestions.sourceMenuText": "uit het schijfmenu",
+  "optical.suggestions.sourceBoth": "uit TheDiscDB en het schijfmenu",
+  "optical.suggestions.menuReading":
+    "De tekst op de knoppen van het schijfmenu wordt gelezen…",
+  "optical.suggestions.menuAvailable":
+    "De tekst op de knoppen van het schijfmenu stelt afleveringen voor bij de titels. Er wordt niets gekoppeld tot je een voorstel accepteert.",
+  "optical.suggestions.menuNoMatch":
+    "De tekst op de knoppen van het schijfmenu komt niet duidelijk overeen met de afleveringstitels van deze serie.",
+  "optical.suggestions.menuUnavailable":
+    "Geen verbonden worker kan de tekst op de knoppen van het schijfmenu lezen.",
+  "optical.suggestions.menuFailed":
+    "De tekst op de knoppen van het schijfmenu kon niet worden gelezen.",
   "optical.suggestions.useAll": "Voorstellen gebruiken",
   "optical.suggestions.used":
     "De voorgestelde afleveringen zijn gekoppeld aan de titels die er nog geen hadden.",

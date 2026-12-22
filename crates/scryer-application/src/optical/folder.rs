@@ -454,4 +454,4 @@ pub fn remove_import_folder_blocking(scratch: &Path, id: &str) -> Result<Removal
 
 #[cfg(test)]
 #[path = "folder_tests.rs"]
-mod tests;
+pub(crate) mod tests;

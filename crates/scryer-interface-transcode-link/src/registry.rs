@@ -479,14 +479,15 @@ impl Registry {
     }
 
     /// Keep connection `id`'s check-in when it says the worker makes
-    /// previews, and forget it when it does not.
+    /// previews or reads menu text, and forget it when it does neither.
     pub fn note_previews(
         &self,
         id: ConnectionId,
         check_in: &scryer_transcode_link::checkin::CheckIn,
     ) {
         if let Some(conn) = self.lock().connections.get_mut(&id) {
-            conn.preview_check_in = check_in.previews.then(|| Arc::new(check_in.clone()));
+            conn.preview_check_in =
+                (check_in.previews || check_in.menu_text).then(|| Arc::new(check_in.clone()));
         }
     }
 
@@ -678,7 +679,7 @@ impl Registry {
     }
 
     /// The latest check-in of each worker whose latest open connection
-    /// says it makes previews, by worker id.
+    /// says it makes previews or reads menu text, by worker id.
     pub fn preview_check_ins(
         &self,
     ) -> HashMap<String, Arc<scryer_transcode_link::checkin::CheckIn>> {
@@ -704,10 +705,7 @@ impl Registry {
         }
         latest
             .into_iter()
-            .filter_map(|(worker, (_, check_in))| {
-                let check_in = check_in.filter(|check_in| check_in.previews)?;
-                Some((worker.to_owned(), check_in.clone()))
-            })
+            .filter_map(|(worker, (_, check_in))| Some((worker.to_owned(), check_in?.clone())))
             .collect()
     }
 
@@ -1174,6 +1172,7 @@ mod tests {
             1,
             false,
             Some(scryer_transcode_link::checkin::Optical {
+                menu_clips: false,
                 resume_reads: false,
                 contract: 1,
                 readers: vec![],
@@ -1510,6 +1509,7 @@ mod tests {
             let (sender, pushes) = mpsc::channel(8);
             registry.set_control(id, sender);
             let optical = drives.then(|| scryer_transcode_link::checkin::Optical {
+                menu_clips: false,
                 resume_reads: false,
                 contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
                 readers: vec![],
@@ -1594,6 +1594,7 @@ mod tests {
             let (sender, pushes) = mpsc::channel(8);
             registry.set_control(id, sender);
             let optical = drives.then(|| scryer_transcode_link::checkin::Optical {
+                menu_clips: false,
                 resume_reads: false,
                 contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
                 readers: vec![],
@@ -1659,6 +1660,7 @@ mod tests {
             id,
             false,
             Some(Optical {
+                menu_clips: false,
                 contract: OPTICAL_CONTRACT,
                 readers: vec![Reader {
                     kind: ReaderKind::MakeMkv,

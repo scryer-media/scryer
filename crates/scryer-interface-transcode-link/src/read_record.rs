@@ -207,6 +207,7 @@ impl ReadRecord {
             .collect::<Option<Vec<_>>>()?;
         let tried = distinct(files.iter().flat_map(|file| file.tried.iter().copied()));
         let mut report = PassReport {
+            menu_clips: None,
             end: PassEnd::PassDone,
             reader: None,
             tried: tried
@@ -232,6 +233,7 @@ impl ReadRecord {
             carried: None,
             fields: None,
             title_scan: None,
+            menu_text: None,
             titles: Vec::new(),
             kept: None,
             accepted: Vec::new(),
@@ -366,6 +368,7 @@ mod tests {
     /// A worker's report, built from the empty record's own.
     fn said(end: PassEnd, unreadable: &[(u32, Option<u64>)]) -> PassReport {
         PassReport {
+            menu_clips: None,
             end,
             reader: Some(ReaderKind::MakeMkv),
             tried: vec![

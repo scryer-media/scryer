@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration as StdDuration, Instant};
 
-use chrono::{DateTime, Local, Utc};
+use chrono::{DateTime, Utc};
 use futures_util::FutureExt;
 use scryer_domain::{AppPermission, MediaFacet, User};
 use tokio::sync::{Mutex, Notify};
@@ -68,7 +68,7 @@ use crate::transcoding::executors::ExecutorRef;
 use crate::transcoding::record::{
     EncoderInput, RecordExecutor, RecordWorker, ToolIdentity, TranscodeRecord,
 };
-use crate::transcoding::schedule::{TranscodeBlock, transcode_allowance};
+use crate::transcoding::schedule::TranscodeAllowance;
 use crate::transcoding::storage_mappings::{self, MappedSource};
 use crate::transcoding::threads::ExecutorThreads;
 use crate::transcoding::workers::{TranscodeWorkerView, WorkerCheckIn, WorkerStatus};
@@ -307,6 +307,9 @@ pub struct TranscodeQueue {
     /// read of the volume.
     #[cfg(test)]
     scratch_free: std::sync::Mutex<Option<u64>>,
+    /// The instant schedules are read at in tests, in place of the clock.
+    #[cfg(test)]
+    schedule_now: std::sync::Mutex<Option<DateTime<Utc>>>,
     /// The time between rechecks of waiting joins as a test sets it.
     #[cfg(test)]
     scratch_recheck_every: std::sync::Mutex<Option<StdDuration>>,
@@ -613,6 +616,28 @@ impl TranscodeQueue {
             .unwrap_or_else(|poison| poison.into_inner()) = Some(every);
     }
 
+    /// The instant schedules are read at.
+    pub(crate) fn now(&self) -> DateTime<Utc> {
+        #[cfg(test)]
+        if let Some(now) = *self
+            .schedule_now
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+        {
+            return now;
+        }
+        Utc::now()
+    }
+
+    /// Read schedules at `now` from now on.
+    #[cfg(test)]
+    pub(crate) fn set_schedule_now(&self, now: DateTime<Utc>) {
+        *self
+            .schedule_now
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner()) = Some(now);
+    }
+
     /// Report `free` bytes free in scratch from now on, without reading the
     /// volume.
     #[cfg(test)]
@@ -865,8 +890,10 @@ const ENDED_DISC_COPIES_KEPT: usize = 256;
 #[derive(PartialEq)]
 struct PassInputs {
     version: u64,
-    allowed: bool,
-    blocked_by: Option<TranscodeBlock>,
+    /// The instance's pause switch.
+    paused: bool,
+    /// Whether any worker may run jobs now.
+    any_open: bool,
     workers: Vec<WorkerInputs>,
     holding_elsewhere: ResourceHolds,
     /// The executors a trial holds, sorted.
@@ -882,6 +909,8 @@ struct WorkerInputs {
     eligible: bool,
     connected: bool,
     gone: bool,
+    /// Whether its schedule and the pause switch let it run jobs now.
+    open: bool,
     check_in: Option<WorkerCheckIn>,
     depths: Option<Arc<plan::EncoderDepths>>,
 }
@@ -1179,6 +1208,9 @@ pub struct TranscodePassEnd {
     /// What the pass's samples of the source's pictures found and the
     /// treatment it gave them, when it sampled them.
     pub fields_found: Option<super::plan::FoundFields>,
+    /// With [`TranscodePassOutcome::Done`] of a menu text pass: what was
+    /// read of each picture of its source, in order.
+    pub menu_text: Option<Vec<scryer_transcode_command::menu_text::PictureText>>,
 }
 
 /// Why a worker did not take a pushed job.
@@ -1602,6 +1634,121 @@ struct Capable {
     /// None is able, but one would be if its ffmpeg were at the fix level
     /// the job needs.
     lacks_only_fix_level: bool,
+}
+
+impl Capable {
+    /// Whether workers can run the job and every one of them is outside its
+    /// window. `cannot_on` are the workers found unable to run this job.
+    fn all_closed(
+        &self,
+        cannot_on: Option<&HashSet<String>>,
+        is_open: impl Fn(&str) -> bool,
+    ) -> bool {
+        let mut able = self
+            .workers
+            .iter()
+            .map(|(worker, _)| worker.as_str())
+            .filter(|worker| cannot_on.is_none_or(|on| !on.contains(*worker)))
+            .peekable();
+        able.peek().is_some() && !able.any(is_open)
+    }
+}
+
+/// The workers among `eligible` able to run `job`'s plan, and what the
+/// others lack when none is.
+fn capable_workers(
+    job: &TranscodeJob,
+    eligible: &[&TranscodeWorkerView],
+    depths_by_id: &HashMap<String, Arc<plan::EncoderDepths>>,
+) -> Capable {
+    let no_depths = plan::EncoderDepths::default();
+    let mut lacks_only_fields = false;
+    let mut lacks_only_fix_level = false;
+    let workers: Vec<(String, Option<PlannedEncoder>)> = eligible
+        .iter()
+        .filter_map(|view| {
+            let check_in = view.worker.check_in.as_ref()?;
+            let depths = depths_by_id
+                .get(view.worker.id.as_str())
+                .map_or(&no_depths, |depths| depths.as_ref());
+            // A tone map or a field treatment needs an
+            // ffmpeg that lists its filters; a worker that
+            // could run the job but for them waits for a
+            // newer build.
+            let video = job.plan.video.as_ref();
+            let lacks_tone_map =
+                !depths.tone_maps() && video.is_some_and(|video| video.tonemap.is_some());
+            let lacks_field_filters = !depths.treats_fields()
+                && video
+                    .and_then(|video| video.fields)
+                    .is_some_and(|fields| fields.treats());
+            let encoder = if lacks_tone_map || lacks_field_filters {
+                let mut listing = depths.clone();
+                if lacks_tone_map {
+                    listing = listing.with_tone_maps();
+                }
+                if lacks_field_filters {
+                    listing = listing.with_field_filters();
+                }
+                plan::choose_encoder(&job.plan, check_in, Some(&listing))?;
+                lacks_only_fix_level = true;
+                return None;
+            } else {
+                plan::choose_encoder(&job.plan, check_in, Some(depths))?
+            };
+            if !fix_level::reached_by(plan::FixNeeds::of(&job.plan), encoder, check_in) {
+                lacks_only_fix_level = true;
+                return None;
+            }
+            if !worker_pass_on(job, encoder, check_in).read_by(check_in) {
+                lacks_only_fields = true;
+                return None;
+            }
+            Some((view.worker.id.clone(), encoder))
+        })
+        .collect();
+    // Whether a worker could run it but for the bit depth.
+    let lacks_only_depth = workers.is_empty()
+        && !lacks_only_fields
+        && job
+            .plan
+            .video
+            .as_ref()
+            // Leaving the depths out also leaves out the
+            // Dolby Vision listing, so a Dolby Vision job
+            // is never said to lack only the depth.
+            .is_some_and(|video| !video.dolby_vision && plan::deep_depth_needed(video).is_some())
+        && eligible.iter().any(|view| {
+            view.worker
+                .check_in
+                .as_ref()
+                .is_some_and(|check_in| plan::choose_encoder(&job.plan, check_in, None).is_some())
+        });
+    // Whether a worker could run it but for its ffmpeg's
+    // Dolby Vision listing.
+    let lacks_only_dolby_vision = workers.is_empty()
+        && !lacks_only_fields
+        && job
+            .plan
+            .video
+            .as_ref()
+            .is_some_and(|video| video.dolby_vision)
+        && eligible.iter().any(|view| {
+            view.worker.check_in.as_ref().is_some_and(|check_in| {
+                let listing = depths_by_id
+                    .get(view.worker.id.as_str())
+                    .map_or(&no_depths, |depths| depths.as_ref())
+                    .with_every_dolby_vision();
+                plan::choose_encoder(&job.plan, check_in, Some(&listing)).is_some()
+            })
+        });
+    Capable {
+        lacks_only_fix_level: workers.is_empty() && lacks_only_fix_level,
+        lacks_only_fields: workers.is_empty() && lacks_only_fields,
+        workers,
+        lacks_only_depth,
+        lacks_only_dolby_vision,
+    }
 }
 
 /// Delete one file a job recorded, when it lies inside the scratch folder.
@@ -4038,23 +4185,51 @@ impl AppUseCase {
         if state.order.is_empty() {
             return Ok((None, Vec::new(), false));
         }
-        let settings = self.load_transcode_settings().await?;
-        let now = Utc::now();
-        let allowance = transcode_allowance(settings.paused, &settings.schedule, now, &Local);
+        let schedules = self.transcode_worker_schedules().await?;
         let views = self.transcode_worker_views_for_dispatch().await?;
+        let gone = |view: &TranscodeWorkerView| {
+            view.worker.revoked_at.is_some() || view.status == WorkerStatus::Revoked
+        };
+        // What each worker's schedule allows now, read once for the pass.
+        let allowances: HashMap<&str, TranscodeAllowance> = views
+            .iter()
+            .filter(|view| !gone(view))
+            .map(|view| {
+                let id = view.worker.id.as_str();
+                (id, schedules.of(id).allowance)
+            })
+            .collect();
+        let is_open = |worker: &str| {
+            allowances
+                .get(worker)
+                .is_some_and(|allowance| allowance.allowed)
+        };
+        let paused = schedules.paused();
+        // With no worker, jobs wait on the instance schedule.
+        let instance = allowances.is_empty().then(|| schedules.instance());
+        let any_open = allowances
+            .values()
+            .chain(&instance)
+            .any(|allowance| allowance.allowed);
+        let changes_at = allowances
+            .values()
+            .chain(&instance)
+            .filter_map(|allowance| allowance.changes_at)
+            .min();
         let holding_elsewhere = state.holding_elsewhere.clone();
         let trialing = queue.trialing();
         let mut inputs = PassInputs {
             version: state.version,
-            allowed: allowance.allowed,
-            blocked_by: allowance.blocked_by,
+            paused,
+            any_open,
             workers: views
                 .iter()
                 .map(|view| WorkerInputs {
                     id: view.worker.id.clone(),
                     eligible: worker_eligible(view),
                     connected: view.connected,
-                    gone: view.worker.revoked_at.is_some() || view.status == WorkerStatus::Revoked,
+                    gone: gone(view),
+                    open: is_open(&view.worker.id),
                     check_in: view.worker.check_in.clone(),
                     depths: queue.encoder_depths(&view.worker.id),
                 })
@@ -4064,7 +4239,7 @@ impl AppUseCase {
             disc_reports: queue.disc_reports.load(std::sync::atomic::Ordering::SeqCst),
         };
         if state.last_pass.as_ref() == Some(&inputs) {
-            return Ok((allowance.changes_at, Vec::new(), false));
+            return Ok((changes_at, Vec::new(), false));
         }
         // This pass finds the reads that wait for their disc again.
         queue.disc_waits().clear();
@@ -4079,6 +4254,17 @@ impl AppUseCase {
             .iter()
             .map(|view| (view.worker.id.as_str(), view))
             .collect();
+
+        let eligible: Vec<&TranscodeWorkerView> = views
+            .iter()
+            .filter(|view| worker_eligible(view) && !inputs.trialing.contains(&view.worker.id))
+            .collect();
+        let depths_by_id: HashMap<String, Arc<plan::EncoderDepths>> = inputs
+            .workers
+            .iter()
+            .filter_map(|worker| Some((worker.id.clone(), worker.depths.clone()?)))
+            .collect();
+        let mut capable_by_key: HashMap<plan::CapabilityKey, Capable> = HashMap::new();
 
         // Running and paused jobs first: they decide which workers are busy.
         let mut active: Vec<String> = state.active.iter().cloned().collect();
@@ -4110,13 +4296,19 @@ impl AppUseCase {
                         info!(job_id = %job.id, "a transcode job's worker was removed, revoked, stopped or started again; it goes back to the queue");
                         self.requeue_transcode_job(&mut state, &job.id, true)
                             .await?;
-                    } else if !allowance.allowed && job.optical.is_none() {
+                    } else if job.optical.is_none()
+                        && worker.is_some_and(|view| !is_open(&view.worker.id))
+                    {
                         // A disc read holds its drive and is not paused by
                         // the transcode schedule.
-                        let reason = match allowance.blocked_by {
-                            Some(TranscodeBlock::Paused) => refusal::PAUSED_BY_PAUSE_SWITCH,
-                            _ => refusal::PAUSED_BY_SCHEDULE,
+                        let reason = if paused {
+                            refusal::PAUSED_BY_PAUSE_SWITCH
+                        } else {
+                            refusal::PAUSED_BY_SCHEDULE
                         };
+                        // Another worker may be in its window: the round the
+                        // stop rings for decides whether it takes the job.
+                        waits_for_time |= any_open;
                         self.pause_transcode_job_with(&mut state, job, reason)
                             .await?;
                         self.set_transcode_run_status(&state, &job_id, JobRunStatus::Paused)
@@ -4155,8 +4347,16 @@ impl AppUseCase {
                     }
                 }
                 TranscodeJobState::Paused
-                    if allowance.allowed && held_by_allowance(job.reason.as_deref()) =>
+                    if any_open && held_by_allowance(job.reason.as_deref()) =>
                 {
+                    // Held until a worker that can run it is in its window.
+                    if capable_by_key
+                        .entry(plan::CapabilityKey::of(&job.plan))
+                        .or_insert_with(|| capable_workers(&job, &eligible, &depths_by_id))
+                        .all_closed(state.cannot_on.get(&job_id), is_open)
+                    {
+                        continue;
+                    }
                     let mut job = job;
                     job.state = TranscodeJobState::Queued;
                     job.reason = None;
@@ -4178,17 +4378,6 @@ impl AppUseCase {
                     .insert(job_resource(job).to_owned());
             }
         }
-        let eligible: Vec<&TranscodeWorkerView> = views
-            .iter()
-            .filter(|view| worker_eligible(view) && !inputs.trialing.contains(&view.worker.id))
-            .collect();
-        let depths_by_id: HashMap<String, Arc<plan::EncoderDepths>> = inputs
-            .workers
-            .iter()
-            .filter_map(|worker| Some((worker.id.clone(), worker.depths.clone()?)))
-            .collect();
-        let no_depths = plan::EncoderDepths::default();
-        let mut capable_by_key: HashMap<plan::CapabilityKey, Capable> = HashMap::new();
         let mut waiting_before = false;
         let mut index = 0;
         while index < state.order.len() {
@@ -4207,10 +4396,11 @@ impl AppUseCase {
                     .await?;
                 continue;
             }
-            if !allowance.allowed {
-                let waiting_for = match allowance.blocked_by {
-                    Some(TranscodeBlock::Paused) => refusal::WAITING_FOR_PAUSE_SWITCH,
-                    _ => refusal::WAITING_FOR_SCHEDULE,
+            if !any_open {
+                let waiting_for = if paused {
+                    refusal::WAITING_FOR_PAUSE_SWITCH
+                } else {
+                    refusal::WAITING_FOR_SCHEDULE
                 };
                 self.note_transcode_waiting(&mut state, &job_id, waiting_for)
                     .await;
@@ -4230,100 +4420,7 @@ impl AppUseCase {
             }
             let capable = capable_by_key
                 .entry(plan::CapabilityKey::of(&job.plan))
-                .or_insert_with(|| {
-                    let mut lacks_only_fields = false;
-                    let mut lacks_only_fix_level = false;
-                    let workers: Vec<(String, Option<PlannedEncoder>)> = eligible
-                        .iter()
-                        .filter_map(|view| {
-                            let check_in = view.worker.check_in.as_ref()?;
-                            let depths = depths_by_id
-                                .get(view.worker.id.as_str())
-                                .map_or(&no_depths, |depths| depths.as_ref());
-                            // A tone map or a field treatment needs an
-                            // ffmpeg that lists its filters; a worker that
-                            // could run the job but for them waits for a
-                            // newer build.
-                            let video = job.plan.video.as_ref();
-                            let lacks_tone_map = !depths.tone_maps()
-                                && video.is_some_and(|video| video.tonemap.is_some());
-                            let lacks_field_filters = !depths.treats_fields()
-                                && video
-                                    .and_then(|video| video.fields)
-                                    .is_some_and(|fields| fields.treats());
-                            let encoder = if lacks_tone_map || lacks_field_filters {
-                                let mut listing = depths.clone();
-                                if lacks_tone_map {
-                                    listing = listing.with_tone_maps();
-                                }
-                                if lacks_field_filters {
-                                    listing = listing.with_field_filters();
-                                }
-                                plan::choose_encoder(&job.plan, check_in, Some(&listing))?;
-                                lacks_only_fix_level = true;
-                                return None;
-                            } else {
-                                plan::choose_encoder(&job.plan, check_in, Some(depths))?
-                            };
-                            if !fix_level::reached_by(
-                                plan::FixNeeds::of(&job.plan),
-                                encoder,
-                                check_in,
-                            ) {
-                                lacks_only_fix_level = true;
-                                return None;
-                            }
-                            if !worker_pass_on(job, encoder, check_in).read_by(check_in) {
-                                lacks_only_fields = true;
-                                return None;
-                            }
-                            Some((view.worker.id.clone(), encoder))
-                        })
-                        .collect();
-                    // Whether a worker could run it but for the bit depth.
-                    let lacks_only_depth = workers.is_empty()
-                        && !lacks_only_fields
-                        && job
-                            .plan
-                            .video
-                            .as_ref()
-                            // Leaving the depths out also leaves out the
-                            // Dolby Vision listing, so a Dolby Vision job
-                            // is never said to lack only the depth.
-                            .is_some_and(|video| {
-                                !video.dolby_vision && plan::deep_depth_needed(video).is_some()
-                            })
-                        && eligible.iter().any(|view| {
-                            view.worker.check_in.as_ref().is_some_and(|check_in| {
-                                plan::choose_encoder(&job.plan, check_in, None).is_some()
-                            })
-                        });
-                    // Whether a worker could run it but for its ffmpeg's
-                    // Dolby Vision listing.
-                    let lacks_only_dolby_vision = workers.is_empty()
-                        && !lacks_only_fields
-                        && job
-                            .plan
-                            .video
-                            .as_ref()
-                            .is_some_and(|video| video.dolby_vision)
-                        && eligible.iter().any(|view| {
-                            view.worker.check_in.as_ref().is_some_and(|check_in| {
-                                let listing = depths_by_id
-                                    .get(view.worker.id.as_str())
-                                    .map_or(&no_depths, |depths| depths.as_ref())
-                                    .with_every_dolby_vision();
-                                plan::choose_encoder(&job.plan, check_in, Some(&listing)).is_some()
-                            })
-                        });
-                    Capable {
-                        lacks_only_fix_level: workers.is_empty() && lacks_only_fix_level,
-                        lacks_only_fields: workers.is_empty() && lacks_only_fields,
-                        workers,
-                        lacks_only_depth,
-                        lacks_only_dolby_vision,
-                    }
-                });
+                .or_insert_with(|| capable_workers(job, &eligible, &depths_by_id));
             let failed_on = state.failed_on.get(&job_id);
             let cannot_on = state.cannot_on.get(&job_id);
             let resource = job_resource(job).to_owned();
@@ -4338,6 +4435,7 @@ impl AppUseCase {
                             && !state.held_elsewhere(worker, &resource)
                     })
                     .filter(|(worker, _)| cannot_on.is_none_or(|on| !on.contains(worker)))
+                    .filter(|(worker, _)| is_open(worker))
                     .map(|(worker, encoder)| (worker.as_str(), *encoder))
             };
             // A job whose pass failed on a worker goes to another one when
@@ -4424,6 +4522,13 @@ impl AppUseCase {
                 busy.entry(worker_id).or_default().insert(resource);
                 continue;
             }
+            // Its workers' windows open later; the jobs behind it that other
+            // workers can run go on.
+            if capable.all_closed(cannot_on, is_open) {
+                self.note_transcode_waiting(&mut state, &job_id, refusal::WAITING_FOR_SCHEDULE)
+                    .await;
+                continue;
+            }
             let waiting_for = if eligible.is_empty() {
                 refusal::WAITING_FOR_WORKER
             } else if capable.lacks_only_fix_level {
@@ -4461,7 +4566,7 @@ impl AppUseCase {
                 .unwrap_or_else(|poison| poison.into_inner())
                 .is_empty())
         .then_some(inputs);
-        Ok((allowance.changes_at, wanted, read_scratch))
+        Ok((changes_at, wanted, read_scratch))
     }
 
     /// Hold every proof read at `gate` from now on.
@@ -5624,7 +5729,8 @@ impl AppUseCase {
 
     /// Whether a worker could run the job, judged as the dispatcher judges
     /// it, leaving out the workers that cannot run it and, with `free_now`,
-    /// the busy ones and those its passes failed on.
+    /// the busy ones, those outside their windows and those its passes
+    /// failed on.
     async fn transcode_other_worker_could(
         &self,
         state: &QueueState,
@@ -5646,6 +5752,10 @@ impl AppUseCase {
             .collect();
         let queue = self.transcode_queue();
         let trialing = queue.trialing();
+        let schedules = match free_now {
+            true => Some(self.transcode_worker_schedules().await?),
+            false => None,
+        };
         Ok(self
             .transcode_worker_views_for_dispatch()
             .await?
@@ -5656,6 +5766,9 @@ impl AppUseCase {
                     && (!free_now || !state.held_elsewhere(id, resource))
                     && (!free_now || !busy.contains(id))
                     && (!free_now || !trialing.iter().any(|trial| trial == id))
+                    && schedules
+                        .as_ref()
+                        .is_none_or(|schedules| schedules.of(id).allowance.allowed)
                     && failed_on.is_none_or(|on| !on.contains(id))
                     && cannot_on.is_none_or(|on| !on.contains(id))
             })

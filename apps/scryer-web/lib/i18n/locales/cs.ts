@@ -15714,7 +15714,7 @@ const cs: LocaleDictionary = {
   "transcoding.settings.saved": "Nastavení překódování bylo uloženo.",
   "transcoding.settings.schedule": "Rozvrh",
   "transcoding.settings.scheduleHelp":
-    "Překódování běží jen v těchto oknech, v místním čase této instance.",
+    "Překódování běží jen v těchto oknech, v místním čase této instance. Worker může dostat vlastní rozvrh.",
   "transcoding.settings.windowEnd": "Konec",
   "transcoding.settings.windowHelp":
     "Okno, jehož konec není po začátku, pokračuje přes půlnoc; stejný začátek a konec znamená celých 24 hodin od začátku.",
@@ -16164,6 +16164,8 @@ const cs: LocaleDictionary = {
     "Okno {{window}} má neplatný čas začátku nebo konce.",
   "transcoding.refusal.windowWithoutDays":
     "Okno {{window}} nemá vybrané žádné dny.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Zde lze nastavit jen vlastní okna workera.",
   "transcoding.refusal.workerAlreadyRevoked": "Tento worker je již odvolán.",
   "transcoding.refusal.workerLimitReached":
     "Můžete zaregistrovat nejvýše {{max}} workerů.",
@@ -16481,6 +16483,16 @@ const cs: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Cesta ve Scryeru",
   "transcoding.mappings.hostPath": "Cesta na tomto počítači",
   "transcoding.mappings.path": "Cesta",
+  "transcoding.workerSchedule.title": "Rozvrh pro {{name}}",
+  "transcoding.workerSchedule.help":
+    "Kdy smí tento worker spouštět kódování. Pozastavení překódování nadále zastaví všechny workery a čtení disků běží kdykoli.",
+  "transcoding.workerSchedule.followInstance": "Řídit se rozvrhem instance",
+  "transcoding.workerSchedule.ownWindows": "Vlastní okna",
+  "transcoding.workerSchedule.always": "Vždy povoleno",
+  "transcoding.workerSchedule.noWindows":
+    "Zatím žádná okna: přidejte alespoň jedno.",
+  "transcoding.workerSchedule.outside": "Nyní mimo svůj rozvrh",
+  "transcoding.workerSchedule.outsideUntil": "Mimo svůj rozvrh až do {{time}}",
   "transcoding.threads.open": "Vlákna CPU",
   "transcoding.threads.openCount": "Vlákna CPU: {{count}}",
   "transcoding.threads.title": "Vlákna CPU pro {{name}}",
@@ -17033,7 +17045,13 @@ const cs: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Vyberte titul knihovny, do kterého se má tento disk importovat.",
   "optical.discImport.titlePlaceholder": "Hledat v knihovně",
-  "optical.menu.pending": "Nabídka disku se zobrazí po načtení disku.",
+  "optical.menu.pending":
+    "Nabídka disku se zobrazí, jakmile se z disku zkopírují její soubory.",
+  "optical.menu.fetchingAhead": "Načítá se nabídka z disku…",
+  "optical.menu.aheadNoRegistration":
+    "Nabídka se zobrazí během kopírování. Před kopírováním může přijít, když je MakeMKV na workeru registrován.",
+  "optical.menu.aheadLibraryMissing":
+    "Nabídka se zobrazí během kopírování: na workeru není nainstalována knihovna MakeMKV.",
   "optical.menu.drawing": "Kreslí se nabídka disku…",
   "optical.menu.restNotDrawn": "Zbytek nabídky se nepodařilo včas vykreslit.",
   "optical.menu.language": "Jazyk nabídky: {{language}}",
@@ -17472,8 +17490,7 @@ const cs: LocaleDictionary = {
   "optical.assign.undone": "Vráceno: {{episode}} je zpět tam, kde byla.",
   "optical.assign.buttonHolds": "{{action}}; obsahuje {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB navrhuje {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; návrh: {{episode}}",
   "optical.suggestions.suggested": "Návrh: {{episode}}",
   "optical.suggestions.accept": "Přijmout",
   "optical.suggestions.acceptLabel":
@@ -17492,6 +17509,18 @@ const cs: LocaleDictionary = {
     "TheDiscDB navrhuje epizody pro tituly tohoto disku. Nic se nepropojí, dokud návrh nepřijmete.",
   "optical.suggestions.noMatch":
     "TheDiscDB tento disk zná, ale žádná z jeho epizod neodpovídá epizodám tohoto seriálu.",
+  "optical.suggestions.sourceTheDiscDb": "z TheDiscDB",
+  "optical.suggestions.sourceMenuText": "z menu disku",
+  "optical.suggestions.sourceBoth": "z TheDiscDB a menu disku",
+  "optical.suggestions.menuReading": "Čte se text tlačítek v menu disku…",
+  "optical.suggestions.menuAvailable":
+    "Text tlačítek v menu disku navrhuje epizody pro jeho tituly. Nic se nepropojí, dokud návrh nepřijmete.",
+  "optical.suggestions.menuNoMatch":
+    "Text tlačítek v menu disku jednoznačně neodpovídá názvům epizod tohoto seriálu.",
+  "optical.suggestions.menuUnavailable":
+    "Žádný připojený worker neumí číst text tlačítek v menu disku.",
+  "optical.suggestions.menuFailed":
+    "Text tlačítek v menu disku se nepodařilo přečíst.",
   "optical.suggestions.useAll": "Použít návrhy",
   "optical.suggestions.used":
     "Navržené epizody jsou propojeny s tituly, které žádnou neměly.",

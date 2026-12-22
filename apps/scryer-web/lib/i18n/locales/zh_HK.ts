@@ -14341,7 +14341,7 @@ const zh_HK: LocaleDictionary = {
   "transcoding.settings.saved": "轉碼設定已儲存。",
   "transcoding.settings.schedule": "時間表",
   "transcoding.settings.scheduleHelp":
-    "轉碼只在這些時段內執行，按此實例的本地時間計算。",
+    "轉碼只在這些時段內執行，按此實例的本地時間計算。可以為工作節點另設時間表。",
   "transcoding.settings.windowEnd": "結束",
   "transcoding.settings.windowHelp":
     "結束時間不晚於開始時間的時段會跨過午夜；開始和結束相同表示由開始起計足足 24 小時。",
@@ -14748,6 +14748,8 @@ const zh_HK: LocaleDictionary = {
   "transcoding.refusal.windowTimeInvalid":
     "時段 {{window}} 的開始或結束時間無效。",
   "transcoding.refusal.windowWithoutDays": "時段 {{window}} 未選擇任何日子。",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "這裏只能設定工作節點自己的時段。",
   "transcoding.refusal.workerAlreadyRevoked": "此工作節點已被撤銷。",
   "transcoding.refusal.workerLimitReached": "最多可登記 {{max}} 個工作節點。",
   "transcoding.refusal.workerNameReserved":
@@ -15046,6 +15048,15 @@ const zh_HK: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Scryer 中的路徑",
   "transcoding.mappings.hostPath": "這部機器上的路徑",
   "transcoding.mappings.path": "路徑",
+  "transcoding.workerSchedule.title": "{{name}} 的時間表",
+  "transcoding.workerSchedule.help":
+    "此工作節點何時可以執行編碼。暫停轉碼仍會停止所有工作節點，光碟讀取則隨時執行。",
+  "transcoding.workerSchedule.followInstance": "跟隨實例的時間表",
+  "transcoding.workerSchedule.ownWindows": "自訂時段",
+  "transcoding.workerSchedule.always": "一律允許",
+  "transcoding.workerSchedule.noWindows": "尚未有時段：請至少新增一個。",
+  "transcoding.workerSchedule.outside": "現在不在其時間表內",
+  "transcoding.workerSchedule.outsideUntil": "在 {{time}} 之前不在其時間表內",
   "transcoding.threads.open": "CPU 線程",
   "transcoding.threads.openCount": "CPU 線程：{{count}}",
   "transcoding.threads.title": "{{name}} 的 CPU 線程",
@@ -15537,7 +15548,12 @@ const zh_HK: LocaleDictionary = {
   "optical.discImport.titleHeading": "匯入光碟",
   "optical.discImport.chooseTitle": "選擇要將此光碟匯入的媒體庫標題。",
   "optical.discImport.titlePlaceholder": "搜尋媒體庫",
-  "optical.menu.pending": "光碟讀取完成後會顯示光碟選單。",
+  "optical.menu.pending": "選單檔案從光碟複製完成後，會立即顯示光碟選單。",
+  "optical.menu.fetchingAhead": "正在從光碟取得選單…",
+  "optical.menu.aheadNoRegistration":
+    "選單會在複製期間顯示。如果工作節點上的 MakeMKV 已註冊，選單可在複製之前顯示。",
+  "optical.menu.aheadLibraryMissing":
+    "選單會在複製期間顯示：工作節點上未安裝 MakeMKV 的程式庫。",
   "optical.menu.drawing": "正在繪製光碟選單…",
   "optical.menu.restNotDrawn": "選單的其餘部分未能及時繪製。",
   "optical.menu.language": "選單語言：{{language}}",
@@ -15933,8 +15949,7 @@ const zh_HK: LocaleDictionary = {
   "optical.assign.undone": "已還原：{{episode}} 已回到原處。",
   "optical.assign.buttonHolds": "{{action}}；包含 {{episodes}}",
   "optical.suggestions.badge": "{{tag}}？",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}；TheDiscDB 建議 {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}；建議：{{episode}}",
   "optical.suggestions.suggested": "建議：{{episode}}",
   "optical.suggestions.accept": "接受",
   "optical.suggestions.acceptLabel": "按建議將 {{episode}} 連結到 {{title}}",
@@ -15950,6 +15965,17 @@ const zh_HK: LocaleDictionary = {
     "TheDiscDB 為此光碟的標題建議了劇集。在你接受建議之前，不會連結任何內容。",
   "optical.suggestions.noMatch":
     "TheDiscDB 收錄了此光碟，但其中沒有一集與此劇集的分集相符。",
+  "optical.suggestions.sourceTheDiscDb": "來自 TheDiscDB",
+  "optical.suggestions.sourceMenuText": "來自光碟選單",
+  "optical.suggestions.sourceBoth": "來自 TheDiscDB 和光碟選單",
+  "optical.suggestions.menuReading": "正在讀取光碟選單按鈕上的文字…",
+  "optical.suggestions.menuAvailable":
+    "光碟選單按鈕上的文字為其標題建議了劇集。在你接受建議之前，不會連結任何內容。",
+  "optical.suggestions.menuNoMatch":
+    "光碟選單按鈕上的文字與此劇集的分集標題沒有明確相符。",
+  "optical.suggestions.menuUnavailable":
+    "沒有已連接的工作節點能讀取光碟選單按鈕上的文字。",
+  "optical.suggestions.menuFailed": "無法讀取光碟選單按鈕上的文字。",
   "optical.suggestions.useAll": "使用建議",
   "optical.suggestions.used": "建議的分集已連結到原本沒有分集的標題。",
   "optical.suggestions.undone": "已復原：已移除建議的連結。",

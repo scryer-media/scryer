@@ -16045,7 +16045,7 @@ const pl: LocaleDictionary = {
   "transcoding.settings.saved": "Zapisano ustawienia transkodowania.",
   "transcoding.settings.schedule": "Harmonogram",
   "transcoding.settings.scheduleHelp":
-    "Transkodowanie działa tylko w tych oknach, według czasu lokalnego tej instancji.",
+    "Transkodowanie działa tylko w tych oknach, według czasu lokalnego tej instancji. Proces roboczy może mieć własny harmonogram.",
   "transcoding.settings.windowEnd": "Koniec",
   "transcoding.settings.windowHelp":
     "Okno, którego koniec nie jest po początku, trwa przez północ; ten sam początek i koniec oznacza pełne 24 godziny od początku.",
@@ -16501,6 +16501,8 @@ const pl: LocaleDictionary = {
     "Okno {{window}} ma nieprawidłową godzinę początku lub końca.",
   "transcoding.refusal.windowWithoutDays":
     "Okno {{window}} nie ma wybranych dni.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Tutaj można ustawić tylko własne okna procesu roboczego.",
   "transcoding.refusal.workerAlreadyRevoked":
     "Ten proces roboczy jest już unieważniony.",
   "transcoding.refusal.workerLimitReached":
@@ -16824,6 +16826,18 @@ const pl: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Ścieżka w Scryerze",
   "transcoding.mappings.hostPath": "Ścieżka na tym komputerze",
   "transcoding.mappings.path": "Ścieżka",
+  "transcoding.workerSchedule.title": "Harmonogram dla {{name}}",
+  "transcoding.workerSchedule.help":
+    "Kiedy ten proces roboczy może wykonywać kodowanie. Wstrzymanie transkodowania nadal zatrzymuje wszystkie procesy robocze, a odczyt płyt działa o dowolnej porze.",
+  "transcoding.workerSchedule.followInstance":
+    "Zgodnie z harmonogramem instancji",
+  "transcoding.workerSchedule.ownWindows": "Własne okna",
+  "transcoding.workerSchedule.always": "Zawsze dozwolone",
+  "transcoding.workerSchedule.noWindows":
+    "Nie ma jeszcze okien: dodaj co najmniej jedno.",
+  "transcoding.workerSchedule.outside": "Teraz poza swoim harmonogramem",
+  "transcoding.workerSchedule.outsideUntil":
+    "Poza swoim harmonogramem do {{time}}",
   "transcoding.threads.open": "Wątki CPU",
   "transcoding.threads.openCount": "Wątki CPU: {{count}}",
   "transcoding.threads.title": "Wątki CPU dla {{name}}",
@@ -17381,7 +17395,13 @@ const pl: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Wybierz tytuł z biblioteki, do którego zostanie zaimportowana ta płyta.",
   "optical.discImport.titlePlaceholder": "Szukaj w bibliotece",
-  "optical.menu.pending": "Menu płyty zostanie pokazane po odczytaniu płyty.",
+  "optical.menu.pending":
+    "Menu płyty zostanie pokazane, gdy tylko jego pliki zostaną skopiowane z płyty.",
+  "optical.menu.fetchingAhead": "Pobieranie menu z płyty…",
+  "optical.menu.aheadNoRegistration":
+    "Menu zostanie pokazane podczas kopiowania. Może pojawić się przed kopiowaniem, gdy MakeMKV na workerze jest zarejestrowany.",
+  "optical.menu.aheadLibraryMissing":
+    "Menu zostanie pokazane podczas kopiowania: biblioteka MakeMKV nie jest zainstalowana na workerze.",
   "optical.menu.drawing": "Rysowanie menu płyty…",
   "optical.menu.restNotDrawn": "Reszty menu nie udało się narysować na czas.",
   "optical.menu.language": "Język menu: {{language}}",
@@ -17835,8 +17855,7 @@ const pl: LocaleDictionary = {
     "Cofnięto: {{episode}} jest z powrotem tam, gdzie był.",
   "optical.assign.buttonHolds": "{{action}}; zawiera {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB proponuje {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; propozycja: {{episode}}",
   "optical.suggestions.suggested": "Propozycja: {{episode}}",
   "optical.suggestions.accept": "Akceptuj",
   "optical.suggestions.acceptLabel":
@@ -17853,6 +17872,19 @@ const pl: LocaleDictionary = {
     "TheDiscDB proponuje odcinki dla tytułów z tej płyty. Nic nie zostanie powiązane, dopóki nie zaakceptujesz propozycji.",
   "optical.suggestions.noMatch":
     "TheDiscDB zna tę płytę, ale żaden jej odcinek nie pasuje do odcinków tego serialu.",
+  "optical.suggestions.sourceTheDiscDb": "z TheDiscDB",
+  "optical.suggestions.sourceMenuText": "z menu płyty",
+  "optical.suggestions.sourceBoth": "z TheDiscDB i menu płyty",
+  "optical.suggestions.menuReading":
+    "Odczytywanie tekstu przycisków menu płyty…",
+  "optical.suggestions.menuAvailable":
+    "Tekst przycisków menu płyty podpowiada odcinki dla jej tytułów. Nic nie zostanie powiązane, dopóki nie zaakceptujesz propozycji.",
+  "optical.suggestions.menuNoMatch":
+    "Tekst przycisków menu płyty nie pasuje jednoznacznie do tytułów odcinków tego serialu.",
+  "optical.suggestions.menuUnavailable":
+    "Żaden połączony worker nie potrafi odczytać tekstu przycisków menu płyty.",
+  "optical.suggestions.menuFailed":
+    "Nie udało się odczytać tekstu przycisków menu płyty.",
   "optical.suggestions.useAll": "Użyj propozycji",
   "optical.suggestions.used":
     "Proponowane odcinki powiązano z tytułami, które nie miały żadnego.",

@@ -15609,7 +15609,7 @@ const en: LocaleDictionary = {
   "transcoding.settings.saved": "Transcoding settings saved.",
   "transcoding.settings.schedule": "Schedule",
   "transcoding.settings.scheduleHelp":
-    "Transcoding runs only inside these windows, in this instance's local time.",
+    "Transcoding runs only inside these windows, in this instance's local time. A worker can be given a schedule of its own.",
   "transcoding.settings.windowEnd": "End",
   "transcoding.settings.windowHelp":
     "A window whose end is not after its start runs past midnight; the same start and end runs a full 24 hours from the start.",
@@ -16055,6 +16055,8 @@ const en: LocaleDictionary = {
     "Window {{window}} has a start or end time that is not valid.",
   "transcoding.refusal.windowWithoutDays":
     "Window {{window}} has no days selected.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Only a worker's own windows can be set here.",
   "transcoding.refusal.workerAlreadyRevoked": "This worker is already revoked.",
   "transcoding.refusal.workerLimitReached":
     "You can register at most {{max}} workers.",
@@ -16374,6 +16376,16 @@ const en: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Path in Scryer",
   "transcoding.mappings.hostPath": "Path on this machine",
   "transcoding.mappings.path": "Path",
+  "transcoding.workerSchedule.title": "Schedule for {{name}}",
+  "transcoding.workerSchedule.help":
+    "When this worker may run encodes. Pausing transcoding still stops every worker, and disc reads run at any time.",
+  "transcoding.workerSchedule.followInstance": "Follow the instance schedule",
+  "transcoding.workerSchedule.ownWindows": "Its own windows",
+  "transcoding.workerSchedule.always": "Always allowed",
+  "transcoding.workerSchedule.noWindows": "No windows yet: add at least one.",
+  "transcoding.workerSchedule.outside": "Outside its schedule now",
+  "transcoding.workerSchedule.outsideUntil":
+    "Outside its schedule until {{time}}",
   "transcoding.threads.open": "CPU threads",
   "transcoding.threads.openCount": "CPU threads: {{count}}",
   "transcoding.threads.title": "CPU threads for {{name}}",
@@ -16924,7 +16936,12 @@ const en: LocaleDictionary = {
     "Choose the library title to import this disc into.",
   "optical.discImport.titlePlaceholder": "Search your library",
   "optical.menu.pending":
-    "The disc's menu is shown once the disc has been read.",
+    "The disc's menu is shown as soon as its files have been copied from the disc.",
+  "optical.menu.fetchingAhead": "Getting the disc's menu from the disc…",
+  "optical.menu.aheadNoRegistration":
+    "The menu is shown during the copy. It can come before the copy when the worker's MakeMKV is registered.",
+  "optical.menu.aheadLibraryMissing":
+    "The menu is shown during the copy: MakeMKV's library is not installed on the worker.",
   "optical.menu.drawing": "Drawing the disc's menu…",
   "optical.menu.restNotDrawn":
     "The rest of the menu could not be drawn in time.",
@@ -17362,8 +17379,7 @@ const en: LocaleDictionary = {
   "optical.assign.undone": "Undone: {{episode}} is back where it was.",
   "optical.assign.buttonHolds": "{{action}}; holds {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB suggests {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; suggested: {{episode}}",
   "optical.suggestions.suggested": "Suggested: {{episode}}",
   "optical.suggestions.accept": "Accept",
   "optical.suggestions.acceptLabel":
@@ -17381,6 +17397,19 @@ const en: LocaleDictionary = {
     "TheDiscDB suggests episodes for this disc's titles. Nothing is linked until you accept a suggestion.",
   "optical.suggestions.noMatch":
     "TheDiscDB knows this disc, but none of its episodes match this series' episodes.",
+  "optical.suggestions.sourceTheDiscDb": "from TheDiscDB",
+  "optical.suggestions.sourceMenuText": "from the disc menu",
+  "optical.suggestions.sourceBoth": "from TheDiscDB and the disc menu",
+  "optical.suggestions.menuReading":
+    "Reading the text of the disc's menu buttons…",
+  "optical.suggestions.menuAvailable":
+    "The text of the disc's menu buttons suggests episodes for its titles. Nothing is linked until you accept a suggestion.",
+  "optical.suggestions.menuNoMatch":
+    "The text of the disc's menu buttons does not clearly match this series' episode titles.",
+  "optical.suggestions.menuUnavailable":
+    "No connected worker can read the text of the disc's menu buttons.",
+  "optical.suggestions.menuFailed":
+    "The text of the disc's menu buttons could not be read.",
   "optical.suggestions.useAll": "Use suggestions",
   "optical.suggestions.used":
     "The suggested episodes are linked to the titles that had none.",

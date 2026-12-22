@@ -3,6 +3,9 @@
 query OpticalDiscMenu($importId: ID!) {
   opticalDiscMenu(importId: $importId) {
     status
+    origin
+    fetchingAhead
+    aheadFetch
     language
     titles {
       titleId

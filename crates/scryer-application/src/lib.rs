@@ -2,6 +2,7 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 mod acquisition;
+mod answer_cache;
 mod api_keys;
 pub mod application_upgrade;
 pub mod arr_compat;

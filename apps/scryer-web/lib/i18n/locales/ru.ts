@@ -16075,7 +16075,7 @@ const ru: LocaleDictionary = {
   "transcoding.settings.saved": "Настройки перекодирования сохранены.",
   "transcoding.settings.schedule": "Расписание",
   "transcoding.settings.scheduleHelp":
-    "Перекодирование выполняется только в этих окнах, по местному времени этого экземпляра.",
+    "Перекодирование выполняется только в этих окнах, по местному времени этого экземпляра. Обработчику можно задать собственное расписание.",
   "transcoding.settings.windowEnd": "Конец",
   "transcoding.settings.windowHelp":
     "Окно, конец которого не позже начала, переходит через полночь; одинаковые начало и конец означают полные 24 часа от начала.",
@@ -16530,6 +16530,8 @@ const ru: LocaleDictionary = {
     "У окна {{window}} недопустимое время начала или конца.",
   "transcoding.refusal.windowWithoutDays":
     "Для окна {{window}} не выбраны дни.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Здесь можно задать только собственные окна обработчика.",
   "transcoding.refusal.workerAlreadyRevoked": "Этот обработчик уже отозван.",
   "transcoding.refusal.workerLimitReached":
     "Можно зарегистрировать не более {{max}} обработчиков.",
@@ -16853,6 +16855,16 @@ const ru: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Путь в Scryer",
   "transcoding.mappings.hostPath": "Путь на этой машине",
   "transcoding.mappings.path": "Путь",
+  "transcoding.workerSchedule.title": "Расписание для {{name}}",
+  "transcoding.workerSchedule.help":
+    "Когда этому обработчику разрешено кодирование. Приостановка перекодирования по-прежнему останавливает все обработчики, а чтение дисков выполняется в любое время.",
+  "transcoding.workerSchedule.followInstance": "По расписанию экземпляра",
+  "transcoding.workerSchedule.ownWindows": "Собственные окна",
+  "transcoding.workerSchedule.always": "Разрешено всегда",
+  "transcoding.workerSchedule.noWindows":
+    "Окон пока нет: добавьте хотя бы одно.",
+  "transcoding.workerSchedule.outside": "Сейчас вне расписания",
+  "transcoding.workerSchedule.outsideUntil": "Вне расписания до {{time}}",
   "transcoding.threads.open": "Потоки CPU",
   "transcoding.threads.openCount": "Потоки CPU: {{count}}",
   "transcoding.threads.title": "Потоки CPU для {{name}}",
@@ -17410,7 +17422,13 @@ const ru: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Выберите тайтл библиотеки, в который импортировать этот диск.",
   "optical.discImport.titlePlaceholder": "Поиск в библиотеке",
-  "optical.menu.pending": "Меню диска появится после чтения диска.",
+  "optical.menu.pending":
+    "Меню диска появится, как только его файлы будут скопированы с диска.",
+  "optical.menu.fetchingAhead": "Получение меню с диска…",
+  "optical.menu.aheadNoRegistration":
+    "Меню появится во время копирования. Оно может прийти до копирования, если MakeMKV на воркере зарегистрирован.",
+  "optical.menu.aheadLibraryMissing":
+    "Меню появится во время копирования: библиотека MakeMKV не установлена на воркере.",
   "optical.menu.drawing": "Меню диска рисуется…",
   "optical.menu.restNotDrawn":
     "Остальную часть меню не удалось вовремя отрисовать.",
@@ -17862,8 +17880,7 @@ const ru: LocaleDictionary = {
   "optical.assign.undone": "Отменено: {{episode}} снова там, где был.",
   "optical.assign.buttonHolds": "{{action}}; содержит {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB предлагает {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; предложение: {{episode}}",
   "optical.suggestions.suggested": "Предложение: {{episode}}",
   "optical.suggestions.accept": "Принять",
   "optical.suggestions.acceptLabel":
@@ -17880,6 +17897,18 @@ const ru: LocaleDictionary = {
     "TheDiscDB предлагает серии для заголовков этого диска. Ничего не связывается, пока вы не примете предложение.",
   "optical.suggestions.noMatch":
     "TheDiscDB знает этот диск, но ни одна его серия не совпадает с сериями этого сериала.",
+  "optical.suggestions.sourceTheDiscDb": "из TheDiscDB",
+  "optical.suggestions.sourceMenuText": "из меню диска",
+  "optical.suggestions.sourceBoth": "из TheDiscDB и меню диска",
+  "optical.suggestions.menuReading": "Чтение текста кнопок меню диска…",
+  "optical.suggestions.menuAvailable":
+    "Текст кнопок меню диска подсказывает серии для его заголовков. Ничего не связывается, пока вы не примете предложение.",
+  "optical.suggestions.menuNoMatch":
+    "Текст кнопок меню диска не совпадает однозначно с названиями серий этого сериала.",
+  "optical.suggestions.menuUnavailable":
+    "Ни один подключённый воркер не умеет читать текст кнопок меню диска.",
+  "optical.suggestions.menuFailed":
+    "Не удалось прочитать текст кнопок меню диска.",
   "optical.suggestions.useAll": "Использовать предложения",
   "optical.suggestions.used":
     "Предложенные серии связаны с заголовками, у которых их не было.",

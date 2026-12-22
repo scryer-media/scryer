@@ -15933,7 +15933,7 @@ const hu: LocaleDictionary = {
   "transcoding.settings.saved": "Átkódolási beállítások mentve.",
   "transcoding.settings.schedule": "Ütemezés",
   "transcoding.settings.scheduleHelp":
-    "Az átkódolás csak ezekben az időablakokban fut, a példány helyi idejében.",
+    "Az átkódolás csak ezekben az időablakokban fut, a példány helyi idejében. Egy feldolgozó saját ütemezést is kaphat.",
   "transcoding.settings.windowEnd": "Vége",
   "transcoding.settings.windowHelp":
     "Az az időablak, amelynek vége nem a kezdete után van, átnyúlik éjfélen; az azonos kezdet és vég a kezdettől számított teljes 24 órát jelenti.",
@@ -16390,6 +16390,8 @@ const hu: LocaleDictionary = {
     "A(z) {{window}}. időablak kezdési vagy befejezési ideje érvénytelen.",
   "transcoding.refusal.windowWithoutDays":
     "A(z) {{window}}. időablakhoz nincs nap kiválasztva.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Itt csak a feldolgozó saját időablakai adhatók meg.",
   "transcoding.refusal.workerAlreadyRevoked":
     "Ez a feldolgozó már vissza van vonva.",
   "transcoding.refusal.workerLimitReached":
@@ -16716,6 +16718,18 @@ const hu: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Útvonal a Scryerben",
   "transcoding.mappings.hostPath": "Útvonal ezen a gépen",
   "transcoding.mappings.path": "Útvonal",
+  "transcoding.workerSchedule.title": "Ütemezés ehhez: {{name}}",
+  "transcoding.workerSchedule.help":
+    "Mikor futtathat kódolást ez a feldolgozó. Az átkódolás szüneteltetése továbbra is minden feldolgozót leállít, a lemezolvasás pedig bármikor futhat.",
+  "transcoding.workerSchedule.followInstance":
+    "A példány ütemezésének követése",
+  "transcoding.workerSchedule.ownWindows": "Saját időablakok",
+  "transcoding.workerSchedule.always": "Mindig engedélyezett",
+  "transcoding.workerSchedule.noWindows":
+    "Még nincsenek időablakok: adjon hozzá legalább egyet.",
+  "transcoding.workerSchedule.outside": "Most az ütemezésén kívül",
+  "transcoding.workerSchedule.outsideUntil":
+    "Az ütemezésén kívül eddig: {{time}}",
   "transcoding.threads.open": "CPU-szálak",
   "transcoding.threads.openCount": "CPU-szálak: {{count}}",
   "transcoding.threads.title": "CPU-szálak ehhez: {{name}}",
@@ -17275,7 +17289,13 @@ const hu: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Válassza ki a könyvtár címét, amelybe ez a lemez kerül.",
   "optical.discImport.titlePlaceholder": "Keresés a könyvtárban",
-  "optical.menu.pending": "A lemez menüje a lemez beolvasása után jelenik meg.",
+  "optical.menu.pending":
+    "A lemez menüje megjelenik, amint a fájljai átmásolódtak a lemezről.",
+  "optical.menu.fetchingAhead": "A menü lekérése a lemezről…",
+  "optical.menu.aheadNoRegistration":
+    "A menü másolás közben jelenik meg. A másolás előtt is megérkezhet, ha a worker MakeMKV programja regisztrálva van.",
+  "optical.menu.aheadLibraryMissing":
+    "A menü másolás közben jelenik meg: a MakeMKV könyvtára nincs telepítve a workeren.",
   "optical.menu.drawing": "A lemezmenü rajzolása…",
   "optical.menu.restNotDrawn":
     "A menü többi részét nem sikerült időben megrajzolni.",
@@ -17727,8 +17747,7 @@ const hu: LocaleDictionary = {
   "optical.assign.undone": "Visszavonva: {{episode}} visszakerült a helyére.",
   "optical.assign.buttonHolds": "{{action}}; tartalmazza: {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; a TheDiscDB javaslata: {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; javaslat: {{episode}}",
   "optical.suggestions.suggested": "Javaslat: {{episode}}",
   "optical.suggestions.accept": "Elfogadás",
   "optical.suggestions.acceptLabel":
@@ -17747,6 +17766,19 @@ const hu: LocaleDictionary = {
     "A TheDiscDB epizódokat javasol a lemez címeihez. Semmi sem kapcsolódik össze, amíg el nem fogad egy javaslatot.",
   "optical.suggestions.noMatch":
     "A TheDiscDB ismeri a lemezt, de egyik epizódja sem egyezik a sorozat epizódjaival.",
+  "optical.suggestions.sourceTheDiscDb": "a TheDiscDB-ből",
+  "optical.suggestions.sourceMenuText": "a lemez menüjéből",
+  "optical.suggestions.sourceBoth": "a TheDiscDB-ből és a lemez menüjéből",
+  "optical.suggestions.menuReading":
+    "A lemezmenü gombjain lévő szöveg olvasása…",
+  "optical.suggestions.menuAvailable":
+    "A lemezmenü gombjain lévő szöveg epizódokat javasol a lemez címeihez. Semmi sem kapcsolódik össze, amíg el nem fogad egy javaslatot.",
+  "optical.suggestions.menuNoMatch":
+    "A lemezmenü gombjain lévő szöveg nem egyezik egyértelműen a sorozat epizódcímeivel.",
+  "optical.suggestions.menuUnavailable":
+    "Egyetlen csatlakoztatott worker sem tudja olvasni a lemezmenü gombjain lévő szöveget.",
+  "optical.suggestions.menuFailed":
+    "A lemezmenü gombjain lévő szöveget nem sikerült elolvasni.",
   "optical.suggestions.useAll": "Javaslatok használata",
   "optical.suggestions.used":
     "A javasolt epizódok összekapcsolva azokkal a címekkel, amelyeknek nem volt epizódjuk.",

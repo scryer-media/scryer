@@ -15518,7 +15518,7 @@ const ko: LocaleDictionary = {
   "transcoding.settings.saved": "트랜스코딩 설정을 저장했습니다.",
   "transcoding.settings.schedule": "일정",
   "transcoding.settings.scheduleHelp":
-    "트랜스코딩은 이 인스턴스의 현지 시간 기준으로 이 시간대 안에서만 실행됩니다.",
+    "트랜스코딩은 이 인스턴스의 현지 시간 기준으로 이 시간대 안에서만 실행됩니다. 워커마다 자체 일정을 지정할 수 있습니다.",
   "transcoding.settings.windowEnd": "종료",
   "transcoding.settings.windowHelp":
     "종료가 시작보다 늦지 않은 시간대는 자정을 넘어 이어집니다. 시작과 종료가 같으면 시작부터 꼬박 24시간입니다.",
@@ -15966,6 +15966,8 @@ const ko: LocaleDictionary = {
     "시간대 {{window}}의 시작 또는 종료 시간이 올바르지 않습니다.",
   "transcoding.refusal.windowWithoutDays":
     "시간대 {{window}}에 선택된 요일이 없습니다.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "여기서는 워커의 자체 시간대만 설정할 수 있습니다.",
   "transcoding.refusal.workerAlreadyRevoked": "이 워커는 이미 해지되었습니다.",
   "transcoding.refusal.workerLimitReached":
     "워커는 최대 {{max}}개까지 등록할 수 있습니다.",
@@ -16285,6 +16287,16 @@ const ko: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Scryer의 경로",
   "transcoding.mappings.hostPath": "이 컴퓨터의 경로",
   "transcoding.mappings.path": "경로",
+  "transcoding.workerSchedule.title": "{{name}}의 일정",
+  "transcoding.workerSchedule.help":
+    "이 워커가 인코딩을 실행할 수 있는 시간입니다. 트랜스코딩을 일시 중지하면 여전히 모든 워커가 멈추며, 디스크 읽기는 언제든 실행됩니다.",
+  "transcoding.workerSchedule.followInstance": "인스턴스 일정 따르기",
+  "transcoding.workerSchedule.ownWindows": "자체 시간대",
+  "transcoding.workerSchedule.always": "항상 허용",
+  "transcoding.workerSchedule.noWindows":
+    "아직 시간대가 없습니다. 하나 이상 추가하세요.",
+  "transcoding.workerSchedule.outside": "지금은 일정 밖입니다",
+  "transcoding.workerSchedule.outsideUntil": "{{time}}까지 일정 밖입니다",
   "transcoding.threads.open": "CPU 스레드",
   "transcoding.threads.openCount": "CPU 스레드: {{count}}",
   "transcoding.threads.title": "{{name}}의 CPU 스레드",
@@ -16835,7 +16847,13 @@ const ko: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "이 디스크를 가져올 라이브러리 타이틀을 선택하세요.",
   "optical.discImport.titlePlaceholder": "라이브러리 검색",
-  "optical.menu.pending": "디스크를 읽고 나면 디스크 메뉴가 표시됩니다.",
+  "optical.menu.pending":
+    "메뉴 파일이 디스크에서 복사되는 대로 디스크 메뉴가 표시됩니다.",
+  "optical.menu.fetchingAhead": "디스크에서 메뉴를 가져오는 중…",
+  "optical.menu.aheadNoRegistration":
+    "메뉴는 복사 중에 표시됩니다. 워커의 MakeMKV가 등록되어 있으면 복사 전에 표시될 수 있습니다.",
+  "optical.menu.aheadLibraryMissing":
+    "메뉴는 복사 중에 표시됩니다. 워커에 MakeMKV 라이브러리가 설치되어 있지 않습니다.",
   "optical.menu.drawing": "디스크 메뉴를 그리는 중…",
   "optical.menu.restNotDrawn":
     "메뉴의 나머지 부분은 제시간에 그리지 못했습니다.",
@@ -17272,8 +17290,7 @@ const ko: LocaleDictionary = {
     "실행 취소됨: {{episode}}이(가) 원래 자리로 돌아갔습니다.",
   "optical.assign.buttonHolds": "{{action}}; {{episodes}} 포함",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB 제안: {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; 제안: {{episode}}",
   "optical.suggestions.suggested": "제안: {{episode}}",
   "optical.suggestions.accept": "수락",
   "optical.suggestions.acceptLabel":
@@ -17291,6 +17308,18 @@ const ko: LocaleDictionary = {
     "TheDiscDB가 이 디스크의 타이틀에 에피소드를 제안합니다. 제안을 수락하기 전에는 아무것도 연결되지 않습니다.",
   "optical.suggestions.noMatch":
     "TheDiscDB가 이 디스크를 알고 있지만 어떤 에피소드도 이 시리즈의 에피소드와 일치하지 않습니다.",
+  "optical.suggestions.sourceTheDiscDb": "TheDiscDB 기준",
+  "optical.suggestions.sourceMenuText": "디스크 메뉴 기준",
+  "optical.suggestions.sourceBoth": "TheDiscDB 및 디스크 메뉴 기준",
+  "optical.suggestions.menuReading": "디스크 메뉴 버튼의 글자를 읽는 중…",
+  "optical.suggestions.menuAvailable":
+    "디스크 메뉴 버튼의 글자를 바탕으로 타이틀에 에피소드를 제안합니다. 제안을 수락하기 전에는 아무것도 연결되지 않습니다.",
+  "optical.suggestions.menuNoMatch":
+    "디스크 메뉴 버튼의 글자가 이 시리즈의 에피소드 제목과 명확하게 일치하지 않습니다.",
+  "optical.suggestions.menuUnavailable":
+    "디스크 메뉴 버튼의 글자를 읽을 수 있는 연결된 워커가 없습니다.",
+  "optical.suggestions.menuFailed":
+    "디스크 메뉴 버튼의 글자를 읽지 못했습니다.",
   "optical.suggestions.useAll": "제안 사용",
   "optical.suggestions.used":
     "제안된 에피소드를 에피소드가 없던 타이틀에 연결했습니다.",

@@ -7,6 +7,9 @@ use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::types::Long;
 
 use crate::transcode_worker_capabilities::TranscodeWorkerCapabilitiesPayload;
+use crate::transcode_worker_schedules::{
+    TranscodeWorkerScheduleInput, TranscodeWorkerSchedulePayload,
+};
 
 /// A worker's state, from what Scryer has stored about it.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -326,6 +329,11 @@ pub struct TranscodeWorkerPayload {
 
 #[ComplexObject]
 impl TranscodeWorkerPayload {
+    /// When it may run jobs, and whether it may now.
+    async fn schedule(&self, ctx: &Context<'_>) -> GqlResult<TranscodeWorkerSchedulePayload> {
+        TranscodeWorkerSchedulePayload::load(ctx, self.id.to_string()).await
+    }
+
     /// What its ffmpeg and hardware can do, as it reported at its last
     /// check-in: codecs, formats, filters, the ffmpeg build, GPUs and every
     /// hardware probe. Null before its first check-in that carried them.
@@ -644,6 +652,29 @@ impl TranscodeWorkerMutations {
             .await
             .map(Into::into)
             .map_err(to_gql_error)
+    }
+
+    /// Set when a transcode worker may run jobs: on the instance's schedule,
+    /// in its own weekly windows, or at any time. A pass running when its
+    /// worker's window ends is paused, and the job goes on when a worker that
+    /// can run it is allowed to. Disc reads keep to no schedule. Takes the
+    /// permission that changing the worker takes.
+    async fn set_transcode_worker_schedule(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The worker, by the `workerId` of its schedule.")] worker_id: ID,
+        #[graphql(desc = "The schedule to give it.")] schedule: TranscodeWorkerScheduleInput,
+    ) -> GqlResult<TranscodeWorkerSchedulePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let state = app
+            .set_transcode_worker_schedule(&actor, worker_id.as_str(), schedule.into())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(TranscodeWorkerSchedulePayload::new(
+            worker_id.to_string(),
+            state,
+        ))
     }
 
     /// Release a job a transcode worker parked: it no longer counts against

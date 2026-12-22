@@ -64,8 +64,11 @@ import {
 import {
   type AppliedSuggestion,
   type OpticalEpisodeSuggestionStatus,
+  type OpticalMenuTextStatus,
+  type SuggestionOrigin,
   applySuggestions,
   openSuggestions,
+  suggestedBy,
   undoSuggestions,
 } from "@/lib/utils/optical-episode-suggestions";
 import type { OpticalPreviewAvailability } from "@/lib/graphql/optical";
@@ -110,12 +113,23 @@ export type OpticalMappingEpisode = {
 };
 
 /**
- * TheDiscDB's suggestions for the disc: where they stand, `LOADING` while
- * asked for, and the episode suggested for each title, by title id.
+ * The suggestions for the disc: where TheDiscDB's lookup stands, `LOADING`
+ * while asked for, where the text of the disc's menu stands, null until
+ * answered, and the episode suggested for each title and what suggests it,
+ * by title id.
  */
 export type OpticalSuggestionsView = {
   status: OpticalEpisodeSuggestionStatus | "LOADING";
+  menuText: OpticalMenuTextStatus | null;
   byTitle: ReadonlyMap<string, string>;
+  origins: ReadonlyMap<string, SuggestionOrigin>;
+};
+
+/** What a suggestion comes from, as its row says it. */
+const ORIGIN_KEYS: Record<SuggestionOrigin, string> = {
+  THE_DISC_DB: "optical.suggestions.sourceTheDiscDb",
+  MENU_TEXT: "optical.suggestions.sourceMenuText",
+  BOTH: "optical.suggestions.sourceBoth",
 };
 
 const ALL_SEASONS = "__all__";
@@ -142,6 +156,7 @@ export function OpticalMappingTable({
   locked = false,
   refusal = null,
   suggested = null,
+  origins,
   followed = null,
   onAcceptSuggestion,
   onAssignmentsChange,
@@ -173,6 +188,8 @@ export function OpticalMappingTable({
   refusal?: OpticalMappingRefusal | null;
   /** The episode suggested for each title not holding it yet, by title id. */
   suggested?: ReadonlyMap<string, string> | null;
+  /** What each title's suggestion comes from, by title id. */
+  origins?: ReadonlyMap<string, SuggestionOrigin>;
   /**
    * Every suggestion made, by title id: a title that followed its own keeps
    * the line's room, so linking never shortens the page under the menu.
@@ -301,6 +318,7 @@ export function OpticalMappingTable({
           const open = locked ? undefined : suggested?.get(title.id);
           const suggestion =
             open ?? (locked ? undefined : followed?.get(title.id));
+          const origin = origins?.get(title.id);
           return (
             <Fragment key={title.id}>
               <TableRow
@@ -423,6 +441,7 @@ export function OpticalMappingTable({
                               episodeLabels.get(suggestion) ??
                               t("label.unknown"),
                           })}
+                          {origin ? <> · {t(ORIGIN_KEYS[origin])}</> : null}
                         </span>
                       </span>
                       {onAcceptSuggestion ? (
@@ -890,9 +909,30 @@ export function OpticalSeriesMapping({
       case "UNAVAILABLE":
         return t("optical.suggestions.unavailable");
       case "AVAILABLE":
-        return suggestions.byTitle.size > 0
+        return suggestedBy(suggestions.origins, "THE_DISC_DB")
           ? t("optical.suggestions.available")
           : t("optical.suggestions.noMatch");
+    }
+  };
+
+  const menuTextStatusText = (): string | null => {
+    if (!suggestions) return null;
+    switch (suggestions.menuText) {
+      case null:
+      case "NOT_SERIES":
+      case "NO_MENU":
+      case "NOT_READY":
+        return null;
+      case "UNAVAILABLE":
+        return t("optical.suggestions.menuUnavailable");
+      case "READING":
+        return t("optical.suggestions.menuReading");
+      case "FAILED":
+        return t("optical.suggestions.menuFailed");
+      case "READ":
+        return suggestedBy(suggestions.origins, "MENU_TEXT")
+          ? t("optical.suggestions.menuAvailable")
+          : t("optical.suggestions.menuNoMatch");
     }
   };
 
@@ -945,6 +985,7 @@ export function OpticalSeriesMapping({
     }
   };
   const suggestionStatus = locked ? null : suggestionStatusText();
+  const menuTextStatus = locked ? null : menuTextStatusText();
   const suggestionUndoable =
     suggestionNotice !== null &&
     (suggestionNotice.kind === "USED" ||
@@ -1230,25 +1271,47 @@ export function OpticalSeriesMapping({
             </div>
           ) : null}
         </div>
-        {suggestionStatus !== null ? (
+        {suggestionStatus !== null || menuTextStatus !== null ? (
           <div
             id={selectorId(id, "suggestions")}
             className={cn(PANEL_INSET_CLASS, "space-y-1 px-3 py-2 text-xs")}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p
-                id={selectorId(id, "suggestions", "status")}
-                className="flex min-w-0 items-center gap-1.5 text-muted-foreground"
-              >
-                {suggestions?.status === "LOADING" ? (
-                  <LoadingMark className="h-3 w-3 shrink-0" />
-                ) : (
-                  <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
-                )}
-                {suggestionStatus}
-              </p>
-              {suggestions?.status === "AVAILABLE" &&
-              suggestions.byTitle.size > 0 ? (
+              <div className="min-w-0 space-y-1 text-muted-foreground">
+                {suggestionStatus !== null ? (
+                  <p
+                    id={selectorId(id, "suggestions", "status")}
+                    className="flex min-w-0 items-center gap-1.5"
+                  >
+                    {suggestions?.status === "LOADING" ? (
+                      <LoadingMark className="h-3 w-3 shrink-0" />
+                    ) : (
+                      <Sparkles
+                        className="h-3 w-3 shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    {suggestionStatus}
+                  </p>
+                ) : null}
+                {menuTextStatus !== null ? (
+                  <p
+                    id={selectorId(id, "suggestions", "menu-text")}
+                    className="flex min-w-0 items-center gap-1.5"
+                  >
+                    {suggestions?.menuText === "READING" ? (
+                      <LoadingMark className="h-3 w-3 shrink-0" />
+                    ) : (
+                      <Sparkles
+                        className="h-3 w-3 shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    {menuTextStatus}
+                  </p>
+                ) : null}
+              </div>
+              {suggestions && suggestions.byTitle.size > 0 ? (
                 <Button
                   id={selectorId(id, "suggestions", "use")}
                   type="button"
@@ -1304,6 +1367,7 @@ export function OpticalSeriesMapping({
           locked={locked}
           refusal={refusal}
           suggested={open}
+          origins={suggestions?.origins}
           followed={suggestions?.byTitle}
           onAcceptSuggestion={acceptSuggestion}
           onAssignmentsChange={onAssignmentsChange}

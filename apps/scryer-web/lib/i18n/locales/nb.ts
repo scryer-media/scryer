@@ -15937,7 +15937,7 @@ const nb: LocaleDictionary = {
   "transcoding.settings.saved": "Omkodingsinnstillingene er lagret.",
   "transcoding.settings.schedule": "Tidsplan",
   "transcoding.settings.scheduleHelp":
-    "Omkoding kjører bare innenfor disse tidsvinduene, i den lokale tiden til denne instansen.",
+    "Omkoding kjører bare innenfor disse tidsvinduene, i den lokale tiden til denne instansen. En arbeider kan få sin egen tidsplan.",
   "transcoding.settings.windowEnd": "Slutt",
   "transcoding.settings.windowHelp":
     "Et tidsvindu der slutten ikke er etter starten, går over midnatt; samme start og slutt betyr hele 24 timer fra starten.",
@@ -16383,6 +16383,8 @@ const nb: LocaleDictionary = {
     "Tidsvindu {{window}} har et start- eller sluttidspunkt som ikke er gyldig.",
   "transcoding.refusal.windowWithoutDays":
     "Tidsvindu {{window}} har ingen dager valgt.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Bare en arbeiders egne tidsvinduer kan angis her.",
   "transcoding.refusal.workerAlreadyRevoked":
     "Denne arbeideren er allerede tilbakekalt.",
   "transcoding.refusal.workerLimitReached":
@@ -16707,6 +16709,17 @@ const nb: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Sti i Scryer",
   "transcoding.mappings.hostPath": "Sti på denne maskinen",
   "transcoding.mappings.path": "Sti",
+  "transcoding.workerSchedule.title": "Tidsplan for {{name}}",
+  "transcoding.workerSchedule.help":
+    "Når denne arbeideren kan kjøre kodinger. Å sette omkoding på pause stopper fortsatt alle arbeidere, og plater leses når som helst.",
+  "transcoding.workerSchedule.followInstance": "Følg tidsplanen til instansen",
+  "transcoding.workerSchedule.ownWindows": "Egne tidsvinduer",
+  "transcoding.workerSchedule.always": "Alltid tillatt",
+  "transcoding.workerSchedule.noWindows":
+    "Ingen tidsvinduer ennå: legg til minst ett.",
+  "transcoding.workerSchedule.outside": "Utenfor tidsplanen nå",
+  "transcoding.workerSchedule.outsideUntil":
+    "Utenfor tidsplanen frem til {{time}}",
   "transcoding.threads.open": "CPU-tråder",
   "transcoding.threads.openCount": "CPU-tråder: {{count}}",
   "transcoding.threads.title": "CPU-tråder for {{name}}",
@@ -17262,7 +17275,13 @@ const nb: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Velg tittelen i biblioteket som platen skal importeres til.",
   "optical.discImport.titlePlaceholder": "Søk i biblioteket",
-  "optical.menu.pending": "Platens meny vises når platen er lest.",
+  "optical.menu.pending":
+    "Platens meny vises så snart filene dens er kopiert fra platen.",
+  "optical.menu.fetchingAhead": "Henter menyen fra platen…",
+  "optical.menu.aheadNoRegistration":
+    "Menyen vises under kopieringen. Den kan komme før kopieringen når MakeMKV på workeren er registrert.",
+  "optical.menu.aheadLibraryMissing":
+    "Menyen vises under kopieringen: MakeMKV-biblioteket er ikke installert på workeren.",
   "optical.menu.drawing": "Diskmenyen tegnes…",
   "optical.menu.restNotDrawn": "Resten av menyen kunne ikke tegnes i tide.",
   "optical.menu.language": "Menyspråk: {{language}}",
@@ -17705,8 +17724,7 @@ const nb: LocaleDictionary = {
   "optical.assign.undone": "Angret: {{episode}} er tilbake der den var.",
   "optical.assign.buttonHolds": "{{action}}; inneholder {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB foreslår {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; forslag: {{episode}}",
   "optical.suggestions.suggested": "Forslag: {{episode}}",
   "optical.suggestions.accept": "Godta",
   "optical.suggestions.acceptLabel":
@@ -17725,6 +17743,19 @@ const nb: LocaleDictionary = {
     "TheDiscDB foreslår episoder for titlene på platen. Ingenting kobles før du godtar et forslag.",
   "optical.suggestions.noMatch":
     "TheDiscDB kjenner platen, men ingen av episodene passer med episodene i denne serien.",
+  "optical.suggestions.sourceTheDiscDb": "fra TheDiscDB",
+  "optical.suggestions.sourceMenuText": "fra platens meny",
+  "optical.suggestions.sourceBoth": "fra TheDiscDB og platens meny",
+  "optical.suggestions.menuReading":
+    "Leser teksten på knappene i platens meny…",
+  "optical.suggestions.menuAvailable":
+    "Teksten på knappene i platens meny foreslår episoder for titlene. Ingenting kobles før du godtar et forslag.",
+  "optical.suggestions.menuNoMatch":
+    "Teksten på knappene i platens meny passer ikke tydelig med episodetitlene i denne serien.",
+  "optical.suggestions.menuUnavailable":
+    "Ingen tilkoblet worker kan lese teksten på knappene i platens meny.",
+  "optical.suggestions.menuFailed":
+    "Teksten på knappene i platens meny kunne ikke leses.",
   "optical.suggestions.useAll": "Bruk forslag",
   "optical.suggestions.used":
     "De foreslåtte episodene er koblet til titlene som ikke hadde noen.",

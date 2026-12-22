@@ -14322,7 +14322,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.settings.saved": "转码设置已保存。",
   "transcoding.settings.schedule": "时间表",
   "transcoding.settings.scheduleHelp":
-    "转码只在这些时段内运行，按此实例的本地时间计算。",
+    "转码只在这些时段内运行，按此实例的本地时间计算。可以为工作节点单独设置时间表。",
   "transcoding.settings.windowEnd": "结束",
   "transcoding.settings.windowHelp":
     "结束时间不晚于开始时间的时段会跨过午夜；开始和结束相同表示从开始起整整 24 小时。",
@@ -14729,6 +14729,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.windowTimeInvalid":
     "时段 {{window}} 的开始或结束时间无效。",
   "transcoding.refusal.windowWithoutDays": "时段 {{window}} 未选择任何日期。",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "这里只能设置工作节点自己的时段。",
   "transcoding.refusal.workerAlreadyRevoked": "此工作节点已被吊销。",
   "transcoding.refusal.workerLimitReached": "最多可注册 {{max}} 个工作节点。",
   "transcoding.refusal.workerNameReserved":
@@ -15026,6 +15028,15 @@ const zh_CN: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Scryer 中的路径",
   "transcoding.mappings.hostPath": "这台机器上的路径",
   "transcoding.mappings.path": "路径",
+  "transcoding.workerSchedule.title": "{{name}} 的时间表",
+  "transcoding.workerSchedule.help":
+    "此工作节点何时可以运行编码。暂停转码仍会停止所有工作节点，光盘读取则随时运行。",
+  "transcoding.workerSchedule.followInstance": "遵循实例的时间表",
+  "transcoding.workerSchedule.ownWindows": "自己的时段",
+  "transcoding.workerSchedule.always": "始终允许",
+  "transcoding.workerSchedule.noWindows": "还没有时段：请至少添加一个。",
+  "transcoding.workerSchedule.outside": "现在不在其时间表内",
+  "transcoding.workerSchedule.outsideUntil": "在 {{time}} 之前不在其时间表内",
   "transcoding.threads.open": "CPU 线程",
   "transcoding.threads.openCount": "CPU 线程：{{count}}",
   "transcoding.threads.title": "{{name}} 的 CPU 线程",
@@ -15517,7 +15528,12 @@ const zh_CN: LocaleDictionary = {
   "optical.discImport.titleHeading": "导入光盘",
   "optical.discImport.chooseTitle": "选择要将此光盘导入的媒体库标题。",
   "optical.discImport.titlePlaceholder": "搜索媒体库",
-  "optical.menu.pending": "光盘读取完成后将显示光盘菜单。",
+  "optical.menu.pending": "菜单文件从光盘复制完成后，将立即显示光盘菜单。",
+  "optical.menu.fetchingAhead": "正在从光盘获取菜单…",
+  "optical.menu.aheadNoRegistration":
+    "菜单将在复制期间显示。如果工作节点上的 MakeMKV 已注册，菜单可在复制之前显示。",
+  "optical.menu.aheadLibraryMissing":
+    "菜单将在复制期间显示：工作节点上未安装 MakeMKV 的库。",
   "optical.menu.drawing": "正在绘制光盘菜单…",
   "optical.menu.restNotDrawn": "菜单的其余部分未能及时绘制。",
   "optical.menu.language": "菜单语言：{{language}}",
@@ -15915,8 +15931,7 @@ const zh_CN: LocaleDictionary = {
   "optical.assign.undone": "已撤销：{{episode}} 已回到原处。",
   "optical.assign.buttonHolds": "{{action}}；包含 {{episodes}}",
   "optical.suggestions.badge": "{{tag}}？",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}；TheDiscDB 建议 {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}；建议：{{episode}}",
   "optical.suggestions.suggested": "建议：{{episode}}",
   "optical.suggestions.accept": "接受",
   "optical.suggestions.acceptLabel": "按建议将 {{episode}} 关联到 {{title}}",
@@ -15932,6 +15947,17 @@ const zh_CN: LocaleDictionary = {
     "TheDiscDB 为此光盘的标题建议了剧集。在你接受建议之前，不会关联任何内容。",
   "optical.suggestions.noMatch":
     "TheDiscDB 收录了此光盘，但其中没有剧集与此剧集的分集相符。",
+  "optical.suggestions.sourceTheDiscDb": "来自 TheDiscDB",
+  "optical.suggestions.sourceMenuText": "来自光盘菜单",
+  "optical.suggestions.sourceBoth": "来自 TheDiscDB 和光盘菜单",
+  "optical.suggestions.menuReading": "正在读取光盘菜单按钮上的文字…",
+  "optical.suggestions.menuAvailable":
+    "光盘菜单按钮上的文字为其标题建议了剧集。在你接受建议之前，不会关联任何内容。",
+  "optical.suggestions.menuNoMatch":
+    "光盘菜单按钮上的文字与此剧集的分集标题没有明确匹配。",
+  "optical.suggestions.menuUnavailable":
+    "没有已连接的工作节点能读取光盘菜单按钮上的文字。",
+  "optical.suggestions.menuFailed": "无法读取光盘菜单按钮上的文字。",
   "optical.suggestions.useAll": "使用建议",
   "optical.suggestions.used": "建议的分集已关联到原本没有分集的标题。",
   "optical.suggestions.undone": "已撤销：已移除建议的关联。",

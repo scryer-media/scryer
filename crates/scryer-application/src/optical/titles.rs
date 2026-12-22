@@ -12,6 +12,8 @@ use scryer_disk::Disk;
 use scryer_domain::{OpticalFileDoubt, OpticalUnreadableFile};
 use scryer_media_types::{DiscMetadata, DiscTitle};
 
+use scryer_transcode_link::menu_clips::MenuClips;
+
 use super::folder::{self, Listing};
 use super::preview_availability::ArrivedFiles;
 use super::refusal;
@@ -67,14 +69,23 @@ pub(super) enum ArrivingRead<T> {
     Lapsed,
 }
 
+/// The stream files of a disc that is still arriving.
+#[derive(Clone, Copy)]
+pub(super) enum StreamsHere<'a> {
+    /// Those its read delivered so far.
+    Read(&'a ArrivedFiles),
+    /// The menu's clips, fetched ahead of the read.
+    Ahead(&'a MenuClips<'a>),
+}
+
 /// Run `read` over the stored navigation files and the stream files that
-/// `arrived` so far. From the first stream file that is not here, or from
+/// are here so far. From the first stream file that is not here, or from
 /// `deadline`, every read fails, so `read` stops at its next one and what
 /// it made is dropped.
 pub(super) fn with_arriving_disc_blocking<T>(
     scratch: &Path,
     id: &str,
-    arrived: &ArrivedFiles,
+    streams: StreamsHere<'_>,
     deadline: std::time::Instant,
     read: impl FnOnce(&mut dyn DiscFolder) -> T,
 ) -> Result<ArrivingRead<T>, &'static str> {
@@ -88,7 +99,7 @@ pub(super) fn with_arriving_disc_blocking<T>(
             listing: &listing,
             read: HashMap::new(),
         },
-        arrived,
+        streams,
         open: None,
         needs: None,
         deadline,
@@ -323,7 +334,7 @@ impl DiscFolder for StoredNavigation<'_> {
 /// [`StoredNavigation`] has them, and the stream files that are here.
 struct ArrivingDisc<'a> {
     stored: StoredNavigation<'a>,
-    arrived: &'a ArrivedFiles,
+    streams: StreamsHere<'a>,
     /// The stream file last read, so reading one in pieces opens it once.
     open: Option<(String, std::fs::File)>,
     /// The first stream file asked for that is not here.
@@ -362,9 +373,25 @@ impl DiscFolder for ArrivingDisc<'_> {
         if !is_stream {
             return self.stored.read_at(file, offset, buf);
         }
+        let arrived = match self.streams {
+            StreamsHere::Read(arrived) => arrived,
+            StreamsHere::Ahead(clips) => {
+                let Some((_, bytes)) = clips.iter().find(|(clip, _)| clip.path == file) else {
+                    self.needs = Some(file.to_owned());
+                    return Err(io::ErrorKind::NotFound.into());
+                };
+                let rest = usize::try_from(offset)
+                    .ok()
+                    .and_then(|at| bytes.get(at..))
+                    .unwrap_or_default();
+                let count = buf.len().min(rest.len());
+                buf[..count].copy_from_slice(&rest[..count]);
+                return Ok(count);
+            }
+        };
         if self.open.as_ref().is_none_or(|(open, _)| open != file) {
             // One that moved since it was looked up is not here either.
-            let Some(handle) = self.arrived.get(file).and_then(|path| {
+            let Some(handle) = arrived.get(file).and_then(|path| {
                 Disk::process()
                     .open_blocking(path, scryer_disk::Open::read())
                     .ok()

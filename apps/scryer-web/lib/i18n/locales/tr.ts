@@ -15665,7 +15665,7 @@ const tr: LocaleDictionary = {
   "transcoding.settings.saved": "Dönüştürme ayarları kaydedildi.",
   "transcoding.settings.schedule": "Zamanlama",
   "transcoding.settings.scheduleHelp":
-    "Dönüştürme yalnızca bu pencerelerin içinde, bu kurulumun yerel saatiyle çalışır.",
+    "Dönüştürme yalnızca bu pencerelerin içinde, bu kurulumun yerel saatiyle çalışır. Bir çalışana kendi zamanlaması verilebilir.",
   "transcoding.settings.windowEnd": "Bitiş",
   "transcoding.settings.windowHelp":
     "Bitişi başlangıcından sonra olmayan bir pencere gece yarısını geçer; aynı başlangıç ve bitiş, başlangıçtan itibaren tam 24 saat anlamına gelir.",
@@ -16111,6 +16111,8 @@ const tr: LocaleDictionary = {
     "{{window}}. pencerenin başlangıç veya bitiş saati geçerli değil.",
   "transcoding.refusal.windowWithoutDays":
     "{{window}}. pencerede seçili gün yok.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Burada yalnızca bir çalışanın kendi pencereleri ayarlanabilir.",
   "transcoding.refusal.workerAlreadyRevoked": "Bu çalışan zaten iptal edildi.",
   "transcoding.refusal.workerLimitReached":
     "En fazla {{max}} çalışan kaydedebilirsiniz.",
@@ -16429,6 +16431,17 @@ const tr: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Scryer'daki yol",
   "transcoding.mappings.hostPath": "Bu makinedeki yol",
   "transcoding.mappings.path": "Yol",
+  "transcoding.workerSchedule.title": "Zamanlama: {{name}}",
+  "transcoding.workerSchedule.help":
+    "Bu çalışanın ne zaman kodlama yapabileceği. Dönüştürmeyi duraklatmak yine tüm çalışanları durdurur; disk okumaları ise her zaman çalışır.",
+  "transcoding.workerSchedule.followInstance": "Kurulumun zamanlamasını izle",
+  "transcoding.workerSchedule.ownWindows": "Kendi pencereleri",
+  "transcoding.workerSchedule.always": "Her zaman izinli",
+  "transcoding.workerSchedule.noWindows":
+    "Henüz pencere yok: en az bir tane ekleyin.",
+  "transcoding.workerSchedule.outside": "Şu anda zamanlamasının dışında",
+  "transcoding.workerSchedule.outsideUntil":
+    "Zamanlamasının dışında; bitiş: {{time}}",
   "transcoding.threads.open": "CPU iş parçacıkları",
   "transcoding.threads.openCount": "CPU iş parçacıkları: {{count}}",
   "transcoding.threads.title": "CPU iş parçacıkları: {{name}}",
@@ -16978,7 +16991,13 @@ const tr: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Bu diskin içe aktarılacağı kütüphane başlığını seçin.",
   "optical.discImport.titlePlaceholder": "Kütüphanenizde arayın",
-  "optical.menu.pending": "Diskin menüsü disk okunduktan sonra gösterilir.",
+  "optical.menu.pending":
+    "Diskin menüsü, dosyaları diskten kopyalanır kopyalanmaz gösterilir.",
+  "optical.menu.fetchingAhead": "Menü diskten alınıyor…",
+  "optical.menu.aheadNoRegistration":
+    "Menü kopyalama sırasında gösterilir. Worker'daki MakeMKV kayıtlıysa kopyalamadan önce gelebilir.",
+  "optical.menu.aheadLibraryMissing":
+    "Menü kopyalama sırasında gösterilir: MakeMKV kitaplığı worker'da kurulu değil.",
   "optical.menu.drawing": "Disk menüsü çiziliyor…",
   "optical.menu.restNotDrawn": "Menünün geri kalanı zamanında çizilemedi.",
   "optical.menu.language": "Menü dili: {{language}}",
@@ -17415,8 +17434,7 @@ const tr: LocaleDictionary = {
   "optical.assign.undone": "Geri alındı: {{episode}} eski yerinde.",
   "optical.assign.buttonHolds": "{{action}}; {{episodes}} içeriyor",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB önerisi: {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; öneri: {{episode}}",
   "optical.suggestions.suggested": "Öneri: {{episode}}",
   "optical.suggestions.accept": "Kabul et",
   "optical.suggestions.acceptLabel":
@@ -17433,6 +17451,19 @@ const tr: LocaleDictionary = {
     "TheDiscDB bu diskin başlıkları için bölüm öneriyor. Bir öneriyi kabul edene kadar hiçbir şey bağlanmaz.",
   "optical.suggestions.noMatch":
     "TheDiscDB bu diski tanıyor ancak bölümlerinin hiçbiri bu dizinin bölümleriyle eşleşmiyor.",
+  "optical.suggestions.sourceTheDiscDb": "TheDiscDB'den",
+  "optical.suggestions.sourceMenuText": "disk menüsünden",
+  "optical.suggestions.sourceBoth": "TheDiscDB ve disk menüsünden",
+  "optical.suggestions.menuReading":
+    "Disk menüsündeki düğmelerin metni okunuyor…",
+  "optical.suggestions.menuAvailable":
+    "Disk menüsündeki düğmelerin metni, diskin başlıkları için bölüm öneriyor. Bir öneriyi kabul edene kadar hiçbir şey bağlanmaz.",
+  "optical.suggestions.menuNoMatch":
+    "Disk menüsündeki düğmelerin metni bu dizinin bölüm adlarıyla açıkça eşleşmiyor.",
+  "optical.suggestions.menuUnavailable":
+    "Bağlı hiçbir worker disk menüsündeki düğmelerin metnini okuyamıyor.",
+  "optical.suggestions.menuFailed":
+    "Disk menüsündeki düğmelerin metni okunamadı.",
   "optical.suggestions.useAll": "Önerileri kullan",
   "optical.suggestions.used":
     "Önerilen bölümler, bölümü olmayan başlıklara bağlandı.",

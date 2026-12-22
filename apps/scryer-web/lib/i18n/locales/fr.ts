@@ -16247,7 +16247,7 @@ const fr: LocaleDictionary = {
   "transcoding.settings.saved": "Paramètres de transcodage enregistrés.",
   "transcoding.settings.schedule": "Planning",
   "transcoding.settings.scheduleHelp":
-    "Le transcodage ne s’exécute que dans ces plages, à l’heure locale de cette instance.",
+    "Le transcodage ne s’exécute que dans ces plages, à l’heure locale de cette instance. Un worker peut avoir son propre planning.",
   "transcoding.settings.windowEnd": "Fin",
   "transcoding.settings.windowHelp":
     "Une plage dont la fin n’est pas après le début dépasse minuit ; le même début et la même fin signifient 24 heures pleines à partir du début.",
@@ -16706,6 +16706,8 @@ const fr: LocaleDictionary = {
     "La plage {{window}} a une heure de début ou de fin non valide.",
   "transcoding.refusal.windowWithoutDays":
     "Aucun jour n’est sélectionné pour la plage {{window}}.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Seules les plages propres à un worker peuvent être définies ici.",
   "transcoding.refusal.workerAlreadyRevoked": "Ce worker est déjà révoqué.",
   "transcoding.refusal.workerLimitReached":
     "Vous pouvez enregistrer au plus {{max}} workers.",
@@ -17033,6 +17035,18 @@ const fr: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Chemin dans Scryer",
   "transcoding.mappings.hostPath": "Chemin sur cette machine",
   "transcoding.mappings.path": "Chemin",
+  "transcoding.workerSchedule.title": "Planning de {{name}}",
+  "transcoding.workerSchedule.help":
+    "Quand ce worker peut exécuter des encodages. Mettre le transcodage en pause arrête toujours tous les workers, et les lectures de disques s’exécutent à tout moment.",
+  "transcoding.workerSchedule.followInstance":
+    "Suivre le planning de l’instance",
+  "transcoding.workerSchedule.ownWindows": "Ses propres plages",
+  "transcoding.workerSchedule.always": "Toujours autorisé",
+  "transcoding.workerSchedule.noWindows":
+    "Aucune plage pour l’instant : ajoutez-en au moins une.",
+  "transcoding.workerSchedule.outside": "Actuellement hors de son planning",
+  "transcoding.workerSchedule.outsideUntil":
+    "Hors de son planning jusqu’à {{time}}",
   "transcoding.threads.open": "Threads CPU",
   "transcoding.threads.openCount": "Threads CPU : {{count}}",
   "transcoding.threads.title": "Threads CPU de {{name}}",
@@ -17610,7 +17624,13 @@ const fr: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Choisissez le titre de la bibliothèque dans lequel importer ce disque.",
   "optical.discImport.titlePlaceholder": "Rechercher dans votre bibliothèque",
-  "optical.menu.pending": "Le menu du disque s'affiche une fois le disque lu.",
+  "optical.menu.pending":
+    "Le menu du disque s'affiche dès que ses fichiers ont été copiés depuis le disque.",
+  "optical.menu.fetchingAhead": "Récupération du menu depuis le disque…",
+  "optical.menu.aheadNoRegistration":
+    "Le menu s'affiche pendant la copie. Il peut arriver avant la copie si MakeMKV est enregistré sur le worker.",
+  "optical.menu.aheadLibraryMissing":
+    "Le menu s'affiche pendant la copie : la bibliothèque de MakeMKV n'est pas installée sur le worker.",
   "optical.menu.drawing": "Dessin du menu du disque…",
   "optical.menu.restNotDrawn":
     "Le reste du menu n’a pas pu être dessiné à temps.",
@@ -18075,8 +18095,7 @@ const fr: LocaleDictionary = {
   "optical.assign.undone": "Annulé : {{episode}} est revenu à sa place.",
   "optical.assign.buttonHolds": "{{action}} ; contient {{episodes}}",
   "optical.suggestions.badge": "{{tag}} ?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}} ; TheDiscDB suggère {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}} ; suggestion : {{episode}}",
   "optical.suggestions.suggested": "Suggestion : {{episode}}",
   "optical.suggestions.accept": "Accepter",
   "optical.suggestions.acceptLabel":
@@ -18094,6 +18113,19 @@ const fr: LocaleDictionary = {
     "TheDiscDB suggère des épisodes pour les titres de ce disque. Rien n’est associé tant que vous n’acceptez pas une suggestion.",
   "optical.suggestions.noMatch":
     "TheDiscDB connaît ce disque, mais aucun de ses épisodes ne correspond à ceux de cette série.",
+  "optical.suggestions.sourceTheDiscDb": "d’après TheDiscDB",
+  "optical.suggestions.sourceMenuText": "d’après le menu du disque",
+  "optical.suggestions.sourceBoth": "d’après TheDiscDB et le menu du disque",
+  "optical.suggestions.menuReading":
+    "Lecture du texte des boutons du menu du disque…",
+  "optical.suggestions.menuAvailable":
+    "Le texte des boutons du menu du disque suggère des épisodes pour ses titres. Rien n’est associé tant que vous n’acceptez pas une suggestion.",
+  "optical.suggestions.menuNoMatch":
+    "Le texte des boutons du menu du disque ne correspond pas clairement aux titres des épisodes de cette série.",
+  "optical.suggestions.menuUnavailable":
+    "Aucun worker connecté ne peut lire le texte des boutons du menu du disque.",
+  "optical.suggestions.menuFailed":
+    "Le texte des boutons du menu du disque n’a pas pu être lu.",
   "optical.suggestions.useAll": "Utiliser les suggestions",
   "optical.suggestions.used":
     "Les épisodes suggérés sont associés aux titres qui n’en avaient pas.",

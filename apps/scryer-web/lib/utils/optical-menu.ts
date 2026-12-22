@@ -68,12 +68,85 @@ export type DiscMenuStop = {
 /** The menu's draw stopped at its deadline; pages drawn before are kept. */
 export const MENU_TIMED_OUT = "OPTICAL_MENU_TIMED_OUT";
 
+/** What the menu shown was drawn from. */
+export type DiscMenuOrigin = "LIBRARY_FETCH" | "PARTIAL_READ" | "FULL_READ";
+
+/** How fetching the menu ahead of the disc's read ended. */
+export type DiscMenuFetch =
+  | "FETCHED"
+  | "NO_REGISTRATION"
+  | "NOT_BLU_RAY"
+  | "NOT_SUPPORTED"
+  | "LIBRARY_MISSING"
+  | "OPEN_FAILED"
+  | "TIMED_OUT"
+  | "CLIP_NOT_FOUND"
+  | "DECRYPT_FAILED"
+  | "DISC_UNREADABLE"
+  | "TOO_LARGE"
+  | "NO_MENU"
+  | "DRIVE_BUSY"
+  | "HELPER_FAILED"
+  | "DRIVE_NEEDED"
+  | "UNDRAWABLE"
+  | "FAILED";
+
 export type DiscMenu = {
   status: DiscMenuStatus;
   pages: readonly MenuPage[];
   /** The menu language it was drawn in, a two-letter code; null if none. */
   language?: string | null;
+  /** Null before it is drawn. */
+  origin?: DiscMenuOrigin | null;
+  /** It is being fetched from the disc ahead of the read now. */
+  fetchingAhead?: boolean;
+  /** Null when no such fetch ended. */
+  aheadFetch?: DiscMenuFetch | null;
 };
+
+/** What a form without a menu yet says of when it comes. */
+export function menuWaitKey(
+  menu: Pick<DiscMenu, "fetchingAhead" | "aheadFetch"> | null,
+): string {
+  if (menu?.fetchingAhead) return "optical.menu.fetchingAhead";
+  switch (menu?.aheadFetch) {
+    case "NO_REGISTRATION":
+      return "optical.menu.aheadNoRegistration";
+    case "LIBRARY_MISSING":
+      return "optical.menu.aheadLibraryMissing";
+    default:
+      return "optical.menu.pending";
+  }
+}
+
+/**
+ * Whether the menu can still change before the read ends: it is not here,
+ * or it was fetched ahead and the read's own files draw it again.
+ */
+export function menuMayChange(
+  menu: Pick<DiscMenu, "status" | "origin"> | null,
+): boolean {
+  return (
+    menu === null ||
+    menu.status === "NOT_READY" ||
+    menu.origin === "LIBRARY_FETCH"
+  );
+}
+
+/**
+ * Tells one drawing of a menu from another: the address of its first
+ * picture, which changes when it is drawn from other clips. Null without a
+ * picture.
+ */
+export function menuDrawing(menu: DiscMenu | null): string | null {
+  for (const page of menu?.pages ?? []) {
+    const picture =
+      page.composites[0] ??
+      page.buttons.find((button) => button.pictures.length > 0)?.pictures[0];
+    if (picture) return picture.url;
+  }
+  return null;
+}
 
 /** What choosing a button does in the import form. */
 export type MenuButtonChoice =

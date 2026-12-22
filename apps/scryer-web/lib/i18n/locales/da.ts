@@ -15907,7 +15907,7 @@ const da: LocaleDictionary = {
   "transcoding.settings.saved": "Indstillinger for transkodning gemt.",
   "transcoding.settings.schedule": "Tidsplan",
   "transcoding.settings.scheduleHelp":
-    "Transkodning kører kun inden for disse tidsrum, i denne instans' lokale tid.",
+    "Transkodning kører kun inden for disse tidsrum, i denne instans' lokale tid. En worker kan få sin egen tidsplan.",
   "transcoding.settings.windowEnd": "Slut",
   "transcoding.settings.windowHelp":
     "Et tidsrum, hvis slutning ikke ligger efter starten, løber hen over midnat; samme start og slut varer hele 24 timer fra starten.",
@@ -16353,6 +16353,8 @@ const da: LocaleDictionary = {
     "Tidsrum {{window}} har et start- eller sluttidspunkt, der ikke er gyldigt.",
   "transcoding.refusal.windowWithoutDays":
     "Tidsrum {{window}} har ingen valgte dage.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Kun en workers egne tidsrum kan angives her.",
   "transcoding.refusal.workerAlreadyRevoked":
     "Denne worker er allerede tilbagekaldt.",
   "transcoding.refusal.workerLimitReached":
@@ -16677,6 +16679,17 @@ const da: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Sti i Scryer",
   "transcoding.mappings.hostPath": "Sti på denne maskine",
   "transcoding.mappings.path": "Sti",
+  "transcoding.workerSchedule.title": "Tidsplan for {{name}}",
+  "transcoding.workerSchedule.help":
+    "Hvornår denne worker må køre kodninger. Når transkodning sættes på pause, stopper alle workere stadig, og disklæsninger kører når som helst.",
+  "transcoding.workerSchedule.followInstance": "Følg instansens tidsplan",
+  "transcoding.workerSchedule.ownWindows": "Egne tidsrum",
+  "transcoding.workerSchedule.always": "Altid tilladt",
+  "transcoding.workerSchedule.noWindows":
+    "Ingen tidsrum endnu: tilføj mindst ét.",
+  "transcoding.workerSchedule.outside": "Uden for sin tidsplan nu",
+  "transcoding.workerSchedule.outsideUntil":
+    "Uden for sin tidsplan indtil {{time}}",
   "transcoding.threads.open": "CPU-tråde",
   "transcoding.threads.openCount": "CPU-tråde: {{count}}",
   "transcoding.threads.title": "CPU-tråde for {{name}}",
@@ -17234,7 +17247,13 @@ const da: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Vælg den titel i biblioteket, disken skal importeres til.",
   "optical.discImport.titlePlaceholder": "Søg i dit bibliotek",
-  "optical.menu.pending": "Diskens menu vises, når disken er læst.",
+  "optical.menu.pending":
+    "Diskens menu vises, så snart dens filer er kopieret fra disken.",
+  "optical.menu.fetchingAhead": "Henter menuen fra disken…",
+  "optical.menu.aheadNoRegistration":
+    "Menuen vises under kopieringen. Den kan komme før kopieringen, når workerens MakeMKV er registreret.",
+  "optical.menu.aheadLibraryMissing":
+    "Menuen vises under kopieringen: MakeMKV's bibliotek er ikke installeret på workeren.",
   "optical.menu.drawing": "Diskmenuen tegnes…",
   "optical.menu.restNotDrawn": "Resten af menuen kunne ikke tegnes i tide.",
   "optical.menu.language": "Menusprog: {{language}}",
@@ -17675,8 +17694,7 @@ const da: LocaleDictionary = {
   "optical.assign.undone": "Fortrudt: {{episode}} er tilbage, hvor det var.",
   "optical.assign.buttonHolds": "{{action}}; indeholder {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB foreslår {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; forslag: {{episode}}",
   "optical.suggestions.suggested": "Forslag: {{episode}}",
   "optical.suggestions.accept": "Acceptér",
   "optical.suggestions.acceptLabel":
@@ -17694,6 +17712,19 @@ const da: LocaleDictionary = {
     "TheDiscDB foreslår afsnit til diskens titler. Intet knyttes, før du accepterer et forslag.",
   "optical.suggestions.noMatch":
     "TheDiscDB kender disken, men ingen af dens afsnit passer til seriens afsnit.",
+  "optical.suggestions.sourceTheDiscDb": "fra TheDiscDB",
+  "optical.suggestions.sourceMenuText": "fra diskens menu",
+  "optical.suggestions.sourceBoth": "fra TheDiscDB og diskens menu",
+  "optical.suggestions.menuReading":
+    "Læser teksten på knapperne i diskens menu…",
+  "optical.suggestions.menuAvailable":
+    "Teksten på knapperne i diskens menu foreslår afsnit til dens titler. Intet knyttes, før du accepterer et forslag.",
+  "optical.suggestions.menuNoMatch":
+    "Teksten på knapperne i diskens menu passer ikke entydigt til seriens afsnitstitler.",
+  "optical.suggestions.menuUnavailable":
+    "Ingen tilsluttet worker kan læse teksten på knapperne i diskens menu.",
+  "optical.suggestions.menuFailed":
+    "Teksten på knapperne i diskens menu kunne ikke læses.",
   "optical.suggestions.useAll": "Brug forslag",
   "optical.suggestions.used":
     "De foreslåede afsnit er knyttet til de titler, der ikke havde nogen.",

@@ -16262,7 +16262,7 @@ const el: LocaleDictionary = {
   "transcoding.settings.saved": "Οι ρυθμίσεις διακωδικοποίησης αποθηκεύτηκαν.",
   "transcoding.settings.schedule": "Πρόγραμμα",
   "transcoding.settings.scheduleHelp":
-    "Η διακωδικοποίηση εκτελείται μόνο μέσα σε αυτά τα παράθυρα, στην τοπική ώρα αυτής της εγκατάστασης.",
+    "Η διακωδικοποίηση εκτελείται μόνο μέσα σε αυτά τα παράθυρα, στην τοπική ώρα αυτής της εγκατάστασης. Ένας εργάτης μπορεί να έχει δικό του πρόγραμμα.",
   "transcoding.settings.windowEnd": "Τέλος",
   "transcoding.settings.windowHelp":
     "Ένα παράθυρο του οποίου το τέλος δεν είναι μετά την αρχή του συνεχίζεται μετά τα μεσάνυχτα· ίδια αρχή και τέλος σημαίνει πλήρεις 24 ώρες από την αρχή.",
@@ -16727,6 +16727,8 @@ const el: LocaleDictionary = {
     "Το παράθυρο {{window}} έχει μη έγκυρη ώρα έναρξης ή λήξης.",
   "transcoding.refusal.windowWithoutDays":
     "Το παράθυρο {{window}} δεν έχει επιλεγμένες ημέρες.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Εδώ μπορούν να οριστούν μόνο τα δικά του παράθυρα ενός εργάτη.",
   "transcoding.refusal.workerAlreadyRevoked":
     "Αυτός ο εργάτης έχει ήδη ανακληθεί.",
   "transcoding.refusal.workerLimitReached":
@@ -17058,6 +17060,18 @@ const el: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Διαδρομή στο Scryer",
   "transcoding.mappings.hostPath": "Διαδρομή σε αυτό το μηχάνημα",
   "transcoding.mappings.path": "Διαδρομή",
+  "transcoding.workerSchedule.title": "Πρόγραμμα για {{name}}",
+  "transcoding.workerSchedule.help":
+    "Πότε μπορεί αυτός ο εργάτης να εκτελεί κωδικοποιήσεις. Η παύση της διακωδικοποίησης εξακολουθεί να σταματά όλους τους εργάτες και οι αναγνώσεις δίσκων εκτελούνται οποιαδήποτε στιγμή.",
+  "transcoding.workerSchedule.followInstance":
+    "Σύμφωνα με το πρόγραμμα της εγκατάστασης",
+  "transcoding.workerSchedule.ownWindows": "Δικά του παράθυρα",
+  "transcoding.workerSchedule.always": "Επιτρέπεται πάντα",
+  "transcoding.workerSchedule.noWindows":
+    "Δεν υπάρχουν ακόμη παράθυρα: προσθέστε τουλάχιστον ένα.",
+  "transcoding.workerSchedule.outside": "Εκτός προγράμματος αυτή τη στιγμή",
+  "transcoding.workerSchedule.outsideUntil":
+    "Εκτός προγράμματος έως τις {{time}}",
   "transcoding.threads.open": "Νήματα CPU",
   "transcoding.threads.openCount": "Νήματα CPU: {{count}}",
   "transcoding.threads.title": "Νήματα CPU για {{name}}",
@@ -17630,7 +17644,12 @@ const el: LocaleDictionary = {
     "Επιλέξτε τον τίτλο της βιβλιοθήκης στον οποίο θα εισαχθεί ο δίσκος.",
   "optical.discImport.titlePlaceholder": "Αναζήτηση στη βιβλιοθήκη σας",
   "optical.menu.pending":
-    "Το μενού του δίσκου εμφανίζεται μόλις διαβαστεί ο δίσκος.",
+    "Το μενού του δίσκου εμφανίζεται μόλις αντιγραφούν τα αρχεία του από τον δίσκο.",
+  "optical.menu.fetchingAhead": "Λήψη του μενού από τον δίσκο…",
+  "optical.menu.aheadNoRegistration":
+    "Το μενού εμφανίζεται κατά την αντιγραφή. Μπορεί να έρθει πριν από αυτήν όταν το MakeMKV του worker είναι εγγεγραμμένο.",
+  "optical.menu.aheadLibraryMissing":
+    "Το μενού εμφανίζεται κατά την αντιγραφή: η βιβλιοθήκη του MakeMKV δεν είναι εγκατεστημένη στον worker.",
   "optical.menu.drawing": "Σχεδιάζεται το μενού του δίσκου…",
   "optical.menu.restNotDrawn":
     "Το υπόλοιπο μενού δεν ήταν δυνατό να σχεδιαστεί εγκαίρως.",
@@ -18097,8 +18116,7 @@ const el: LocaleDictionary = {
     "Αναιρέθηκε: το {{episode}} είναι ξανά εκεί που ήταν.",
   "optical.assign.buttonHolds": "{{action}}· περιέχει {{episodes}}",
   "optical.suggestions.badge": "{{tag}};",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}· το TheDiscDB προτείνει {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}· πρόταση: {{episode}}",
   "optical.suggestions.suggested": "Πρόταση: {{episode}}",
   "optical.suggestions.accept": "Αποδοχή",
   "optical.suggestions.acceptLabel":
@@ -18117,6 +18135,19 @@ const el: LocaleDictionary = {
     "Το TheDiscDB προτείνει επεισόδια για τους τίτλους του δίσκου. Τίποτα δεν συνδέεται μέχρι να αποδεχτείτε μια πρόταση.",
   "optical.suggestions.noMatch":
     "Το TheDiscDB γνωρίζει τον δίσκο, αλλά κανένα επεισόδιό του δεν ταιριάζει με τα επεισόδια αυτής της σειράς.",
+  "optical.suggestions.sourceTheDiscDb": "από το TheDiscDB",
+  "optical.suggestions.sourceMenuText": "από το μενού του δίσκου",
+  "optical.suggestions.sourceBoth": "από το TheDiscDB και το μενού του δίσκου",
+  "optical.suggestions.menuReading":
+    "Ανάγνωση του κειμένου των κουμπιών στο μενού του δίσκου…",
+  "optical.suggestions.menuAvailable":
+    "Το κείμενο των κουμπιών στο μενού του δίσκου προτείνει επεισόδια για τους τίτλους του. Τίποτα δεν συνδέεται μέχρι να αποδεχτείτε μια πρόταση.",
+  "optical.suggestions.menuNoMatch":
+    "Το κείμενο των κουμπιών στο μενού του δίσκου δεν ταιριάζει ξεκάθαρα με τους τίτλους των επεισοδίων αυτής της σειράς.",
+  "optical.suggestions.menuUnavailable":
+    "Κανένας συνδεδεμένος worker δεν μπορεί να διαβάσει το κείμενο των κουμπιών στο μενού του δίσκου.",
+  "optical.suggestions.menuFailed":
+    "Δεν ήταν δυνατή η ανάγνωση του κειμένου των κουμπιών στο μενού του δίσκου.",
   "optical.suggestions.useAll": "Χρήση προτάσεων",
   "optical.suggestions.used":
     "Τα προτεινόμενα επεισόδια συνδέθηκαν με τους τίτλους που δεν είχαν κανένα.",

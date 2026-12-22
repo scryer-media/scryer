@@ -11027,6 +11027,19 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
+    /// Record how fetching the menu of the open import `id` ahead of its read
+    /// ended. Returns whether the import was still open.
+    async fn note_optical_menu_fetch(
+        &self,
+        _id: &str,
+        _outcome: scryer_domain::OpticalMenuFetch,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
     /// How many chosen titles each of `import_ids` has in each state. An
     /// import with none has no entry.
     async fn disc_import_title_counts(

@@ -19,13 +19,15 @@ import {
   opticalErrorMessage,
   opticalRefusalReason,
 } from "@/lib/utils/optical-error-message";
-import type {
-  DiscMenu,
-  DiscMenuStop,
-  MenuPage,
+import {
+  type DiscMenu,
+  type DiscMenuStop,
+  type MenuPage,
+  menuMayChange,
 } from "@/lib/utils/optical-menu";
 import {
   backgroundPreview,
+  backgroundWanted,
   previewRequestsBlocked,
   previewsPending,
   titlesToAskAbout,
@@ -51,9 +53,10 @@ export type OpticalDiscMenuState = {
 
 /**
  * An import's disc menu, read when the disc's titles are known and again
- * once its read is ready, when the menu is drawn. While the disc is copied
- * the menu is drawn as soon as its files are here, so it is read again on
- * each change of `arrivals` until it is there.
+ * once its read is ready, when the menu is drawn. It can be here before
+ * that, fetched from the disc ahead of the read or drawn as soon as its
+ * files are copied, so it is read again on each change of `arrivals` until
+ * the read's own files drew it.
  */
 export function useOpticalDiscMenu(
   importId: string | null,
@@ -100,7 +103,7 @@ export function useOpticalDiscMenu(
         }
         setStopped(null);
         const next = data?.opticalDiscMenu ?? null;
-        if (next && next.status !== "NOT_READY") known.current = importId;
+        if (!menuMayChange(next)) known.current = importId;
         setMenu(next);
       });
     return () => {
@@ -225,11 +228,14 @@ export type OpticalPreviews = {
 /**
  * An import's previews, read again while any is waiting or being made, and
  * how to ask for more. Nothing is read until titles can be previewed, which
- * they can one by one while the disc is copied.
+ * they can one by one while the disc is copied. `menuDrawn` tells one
+ * drawing of the menu from another: a new one drops the backgrounds made
+ * for the pages before it, so they are read and asked for again.
  */
 export function useOpticalPreviews(
   importId: string | null,
   enabled: boolean,
+  menuDrawn: string | null = null,
 ): OpticalPreviews {
   const client = useClient();
   const t = useTranslate();
@@ -313,8 +319,8 @@ export function useOpticalPreviews(
       if (!target || !page.hasBackground || refusal?.blocked) return;
       const key = `${target}:${page.number}`;
       if (askedBackgrounds.current.has(key)) return;
+      if (!backgroundWanted(previews, page.number)) return;
       askedBackgrounds.current.add(key);
-      if (backgroundPreview(previews, page.number)) return;
       request({ background: { page: page.number } });
     },
     [target, previews, request, refusal],
@@ -329,6 +335,18 @@ export function useOpticalPreviews(
   useEffect(() => {
     setGoneFiles(new Set());
   }, [target]);
+
+  const lastDrawn = useRef<string | null>(null);
+  useEffect(() => {
+    const before = lastDrawn.current;
+    lastDrawn.current = menuDrawn;
+    if (before === null || menuDrawn === null || before === menuDrawn) return;
+    askedBackgrounds.current.clear();
+    remadeBackgrounds.current.clear();
+    void read().then((pending) => {
+      if (pending) poller.restart();
+    });
+  }, [menuDrawn, read, poller]);
 
   const backgroundPath = useCallback(
     (page: MenuPage) => {

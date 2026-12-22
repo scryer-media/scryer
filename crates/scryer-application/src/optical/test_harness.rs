@@ -89,6 +89,31 @@ impl crate::ImportRepository for OneImport {
     async fn optical_import_summary(&self, id: &str) -> AppResult<Option<OpticalImport>> {
         Ok(self.row.lock().unwrap().clone().filter(|row| row.id == id))
     }
+    async fn optical_drive_busy(&self, _: &str, _: &str) -> AppResult<bool> {
+        let row = self.row.lock().unwrap();
+        Ok(row.as_ref().is_some_and(|row| {
+            !matches!(
+                row.read_phase,
+                OpticalReadPhase::None | OpticalReadPhase::Ready
+            )
+        }))
+    }
+    async fn note_optical_menu_fetch(
+        &self,
+        id: &str,
+        outcome: scryer_domain::OpticalMenuFetch,
+        _: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        let mut row = self.row.lock().unwrap();
+        let open = row
+            .as_mut()
+            .filter(|row| row.id == id && row.state == scryer_domain::OpticalImportState::Open);
+        let Some(row) = open else {
+            return Ok(false);
+        };
+        row.menu_fetch = Some(outcome);
+        Ok(true)
+    }
     async fn insert_optical_preview(&self, preview: &OpticalPreviewRecord) -> AppResult<()> {
         self.previews.lock().unwrap().push(preview.clone());
         Ok(())
@@ -200,6 +225,8 @@ impl crate::ImportRepository for OneImport {
 #[derive(Default)]
 pub(crate) struct PreviewLink {
     pub(crate) workers: Mutex<Vec<String>>,
+    /// The workers it reports as reading menu text.
+    pub(crate) menu_text_workers: Mutex<Vec<String>>,
     pub(crate) started: Mutex<Vec<(String, crate::optical::OpticalPreviewStart)>>,
     /// The jobs it was told to stop, with their workers.
     pub(crate) stopped: Mutex<Vec<(String, String)>>,
@@ -220,6 +247,10 @@ impl TranscodeWorkerConnections for PreviewLink {
 
     fn preview_workers(&self) -> Vec<String> {
         self.workers.lock().unwrap().clone()
+    }
+
+    fn menu_text_workers(&self) -> Vec<String> {
+        self.menu_text_workers.lock().unwrap().clone()
     }
 
     fn start_optical_preview(
@@ -305,8 +336,13 @@ impl Harness {
         crate::media::language::two_letter_language_code(&self.app.metadata_language().await)
     }
 
-    /// The import's folder, made with its `nav/` and `tree/`.
+    /// The import's folder, made with its `nav/` and `tree/` when it is not
+    /// there yet.
     pub(crate) fn import_folder(&self) -> PathBuf {
+        let folder = crate::optical::folder::import_folder(self.scratch(), IMPORT_ID).unwrap();
+        if folder.is_dir() {
+            return folder;
+        }
         crate::optical::folder::create_import_folder_blocking(self.scratch(), IMPORT_ID).unwrap()
     }
 }
