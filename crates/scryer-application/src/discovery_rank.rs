@@ -104,21 +104,13 @@ pub enum DiscoveryRankComponentKind {
     ReleaseWindow,
     /// Position on a curated list.
     Curated,
-    /// IMDb rating signal.
-    ImdbRating,
-    /// Unique-instance demand signal.
-    Demand,
-    /// Strength of a relation edge.
-    RelationStrength,
-    /// Agreement bonus for several sources asserting a relation.
-    SourceAgreement,
     /// A kind this release does not know, from SMG or from storage.
     Unknown,
 }
 
 impl DiscoveryRankComponentKind {
     /// Every kind, in stored-code order.
-    pub const ALL: [Self; 32] = [
+    pub const ALL: [Self; 28] = [
         Self::RelatedScore,
         Self::RelatedEdge,
         Self::RelatedStructural,
@@ -146,10 +138,6 @@ impl DiscoveryRankComponentKind {
         Self::MatchConfidence,
         Self::ReleaseWindow,
         Self::Curated,
-        Self::ImdbRating,
-        Self::Demand,
-        Self::RelationStrength,
-        Self::SourceAgreement,
         Self::Unknown,
     ];
 
@@ -183,10 +171,6 @@ impl DiscoveryRankComponentKind {
             Self::MatchConfidence => 25,
             Self::ReleaseWindow => 26,
             Self::Curated => 27,
-            Self::ImdbRating => 28,
-            Self::Demand => 29,
-            Self::RelationStrength => 30,
-            Self::SourceAgreement => 31,
             Self::Unknown => 255,
         }
     }
@@ -229,10 +213,6 @@ impl DiscoveryRankComponentKind {
             Self::MatchConfidence => "MATCH_CONFIDENCE",
             Self::ReleaseWindow => "RELEASE_WINDOW",
             Self::Curated => "CURATED",
-            Self::ImdbRating => "IMDB_RATING",
-            Self::Demand => "DEMAND",
-            Self::RelationStrength => "RELATION_STRENGTH",
-            Self::SourceAgreement => "SOURCE_AGREEMENT",
             Self::Unknown => "UNKNOWN",
         }
     }
@@ -521,10 +501,6 @@ fn component_reason(component: &DiscoveryRankComponent) -> Option<(u8, Discovery
         | Kind::PopularityDiscount
         | Kind::MalStatisticsDroppedPenalty
         | Kind::MatchConfidence
-        | Kind::ImdbRating
-        | Kind::Demand
-        | Kind::RelationStrength
-        | Kind::SourceAgreement
         | Kind::Unknown => None,
     }
 }
@@ -633,8 +609,18 @@ mod tests {
         assert_eq!(Kind::from_code(0), Kind::Unknown);
         assert_eq!(Kind::from_code(200), Kind::Unknown);
         assert_eq!(Kind::from_wire("FIXTURE_FUTURE_KIND"), Kind::Unknown);
+        // Kinds SMG names no longer: both forms read as unknown.
+        for (code, wire) in [
+            (28, "IMDB_RATING"),
+            (29, "DEMAND"),
+            (30, "RELATION_STRENGTH"),
+            (31, "SOURCE_AGREEMENT"),
+        ] {
+            assert_eq!(Kind::from_code(code), Kind::Unknown);
+            assert_eq!(Kind::from_wire(wire), Kind::Unknown);
+        }
         assert_eq!(Kind::RelatedScore.code(), 1);
-        assert_eq!(Kind::SourceAgreement.code(), 31);
+        assert_eq!(Kind::Curated.code(), 27);
         assert_eq!(Kind::Unknown.code(), 255);
     }
 
@@ -723,7 +709,11 @@ mod tests {
         let components = [
             component(Kind::BaseRank, Some(Source::Target), 50.0),
             component(Kind::Assertion, Some(Source::Tmdb), 76.0),
-            component(Kind::CollectionMemberRank, Some(Source::TmdbCollection), 101.0),
+            component(
+                Kind::CollectionMemberRank,
+                Some(Source::TmdbCollection),
+                101.0,
+            ),
         ];
         assert_eq!(
             derive_discovery_top_reason(&components),
@@ -732,7 +722,11 @@ mod tests {
         // The collection still comes first when its rank is the smaller value.
         let components = [
             component(Kind::Assertion, Some(Source::Tmdb), 176.0),
-            component(Kind::CollectionMemberRank, Some(Source::TmdbCollection), 101.0),
+            component(
+                Kind::CollectionMemberRank,
+                Some(Source::TmdbCollection),
+                101.0,
+            ),
         ];
         assert_eq!(
             derive_discovery_top_reason(&components),

@@ -5650,22 +5650,6 @@ enum DiscoveryRankComponentKindValue {
 	"""
 	CURATED
 	"""
-	IMDb rating signal.
-	"""
-	IMDB_RATING
-	"""
-	Demand signal.
-	"""
-	DEMAND
-	"""
-	Strength of a relation edge.
-	"""
-	RELATION_STRENGTH
-	"""
-	Agreement bonus for several sources asserting a relation.
-	"""
-	SOURCE_AGREEMENT
-	"""
 	A component this server does not classify.
 	"""
 	UNKNOWN
