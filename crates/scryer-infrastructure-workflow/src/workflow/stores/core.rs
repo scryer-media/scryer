@@ -871,12 +871,12 @@ pub async fn queue_import_request_with_identity_for_download(
     let result_arg = json_arg_for_datastore(datastore, None::<&str>)?;
     let download_id = submission_identity
         .as_ref()
-        .and_then(|identity| identity.download_id.clone());
-    let canonical_download_id = canonical_download_id.map(ToString::to_string);
-    let has_download_id = download_id
-        .as_deref()
+        .and_then(|identity| identity.download_id.as_deref())
         .map(str::trim)
-        .is_some_and(|value| !value.is_empty());
+        .filter(|value| !value.is_empty())
+        .map(str::to_string);
+    let canonical_download_id = canonical_download_id.map(ToString::to_string);
+    let has_download_id = download_id.is_some();
     let id = Id::new().0;
     let now = Utc::now();
 

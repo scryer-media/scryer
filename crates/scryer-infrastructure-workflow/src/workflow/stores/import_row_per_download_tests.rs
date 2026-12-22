@@ -796,3 +796,27 @@ async fn a_running_import_without_an_id_keeps_its_request() {
         serde_json::from_str(&fixture.record(&import).await.payload_json).unwrap();
     assert_eq!(payload["title_id"], "title-a");
 }
+
+/// A download id with space around it names the same import.
+#[tokio::test]
+async fn an_untrimmed_download_id_lands_on_the_active_import() {
+    let fixture = Fixture::new().await;
+    let queue = async |download_id: String| {
+        fixture
+            .store
+            .queue_import_request_with_identity_for_download(
+                ClientJobLocator::new(Some("client-1"), "qbittorrent", JOB),
+                ImportType::MovieDownload.as_str().to_string(),
+                r#"{"title_id":"title-a"}"#.to_string(),
+                Some(DownloadSubmissionIdentity {
+                    download_id: Some(download_id),
+                }),
+                Some(&fixture.first),
+            )
+            .await
+    };
+    let import = queue(format!(" {JOB} ")).await.unwrap();
+    for download_id in [format!(" {JOB} "), JOB.to_string()] {
+        assert_eq!(queue(download_id).await.unwrap(), import);
+    }
+}
