@@ -114,23 +114,6 @@ Two switches, same UI rules. The facets hook and the instance setting's accessor
 - **Each locale's own terms.** Reuse its words for recurring concepts (library, title, release, indexer, download client, monitored, wanted) and its plural forms. `zh_CN` Simplified; `zh_TW` and `zh_HK` Traditional with regional vocabulary; `pt_BR` Brazilian Portuguese.
 - **Checks:** the web app's i18n check script and its i18n tests.
 
-## JSON and XML
-
-Every change + review. Bodies: tens of MB, thousands of items.
-
-- One codec. JSON = sonic-rs. XML = quick-xml. Codec module only. No `serde_json::from_*`, `quick_xml::Reader`, reqwest `.json()`/`.text()`/`.bytes()` elsewhere. Lint enforces. Exception: marked on line + why.
-- HTTP body: bounded read + decode in outbound HTTP layer. Nowhere else.
-- Typed direct. Body → struct. No `Value` stop, no `from_value`, no key-name guessing. `Value` only if library API demands.
-- One pass. Data, errors, limits, completeness from one traversal. No reparse for error or empty check.
-- No copies. No clone of body or decoded value. No lossy UTF-8 on valid input. Borrow when result dies with body.
-- Decode what is used. Ask source for page/fields. Never whole collection for few items. Truncate before map.
-- State peak. Growing data: peak vs body size + what bounds body. No decoded pages held across loop.
-- Bound before parse: size, depth, item count.
-- Key order = no meaning. Depends on it = defect, fix at source.
-- Serialize from type → bytes. No value built to serialize. `json!` small literals only.
-- Stored JSON: earns keep (Data storage), read via codec.
-- Legacy = finding. Report each: `file:line` + rule broken.
-
 ## Performance invariants
 
 Scale target: 100,000 titles, 250,000 files, unbounded history, event and decision tables. Design and test for that, not for a small library. "Low cardinality, does not matter" is never a reason. Every change, every review.
@@ -175,6 +158,25 @@ Fix a violation you touch when it is in scope. Otherwise report it.
 - **Schema changes are migrations:** forward-only, safe on a full-size database (100,000 titles, 250,000 files) without a long write lock, backfilled in batches, never loading a table into memory. SQLite and Postgres both.
 - **An online migration shows its status.** A migration that runs while the instance waits (start-up or blocking, not a background backfill) reports what it is doing and how far along it is where the user can see it. No silent wait.
 - **Secrets at rest are encrypted** with the instance key and never logged. Deleting an owner deletes its rows and files.
+
+## JSON and XML
+
+Every change + review. Bodies: tens of MB, thousands of items.
+
+- One codec. JSON = sonic-rs. XML = quick-xml. Codec module only. No `serde_json::from_*`, `quick_xml::Reader`, reqwest `.json()`/`.text()`/`.bytes()` elsewhere. Lint enforces. Exception: marked on line + why.
+- HTTP body: bounded read + decode in outbound HTTP layer. Nowhere else.
+- Typed direct. Body → struct. No `Value` stop, no `from_value`, no key-name guessing. `Value` only if library API demands.
+- One pass. Data, errors, limits, completeness from one traversal. No reparse for error or empty check.
+- No copies. No clone of body or decoded value. No lossy UTF-8 on valid input. Borrow when result dies with body.
+- Decode what is used. Ask source for page/fields. Never whole collection for few items. Truncate before map.
+- State peak. Growing data: peak vs body size + what bounds body. No decoded pages held across loop.
+- Bound before parse: size, depth, item count.
+- Key order = no meaning. Depends on it = defect, fix at source.
+- Serialize from type → bytes. No value built to serialize. `json!` small literals only.
+- Big strings (NZB, torrent, base64): written in pieces. No reservation at a multiple of the text.
+- Errors never carry input. No body, excerpt or value in error or log. Status, content type, length, line + column only.
+- Stored JSON: earns keep (Data storage), read via codec.
+- Legacy = finding. Report each: `file:line` + rule broken.
 
 ## Reliability
 
