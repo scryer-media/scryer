@@ -1866,6 +1866,13 @@ impl AppUseCase {
         Ok(TrialSlot::new(queue, executor_id))
     }
 
+    /// Whether a job runs on `executor_id` now, from the queue's memory.
+    pub(crate) async fn transcode_job_runs_on(&self, executor_id: &str) -> bool {
+        let queue = self.transcode_queue();
+        let state = queue.state.lock().await;
+        state.jobs_of_worker(executor_id).next().is_some()
+    }
+
     async fn require_transcode_job_admin(&self, actor: &User) -> AppResult<()> {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
             .await

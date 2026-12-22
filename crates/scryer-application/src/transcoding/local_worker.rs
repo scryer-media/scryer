@@ -345,6 +345,18 @@ impl LocalWorkerRestartRefusal {
     }
 }
 
+/// Whether Scryer keeps a worker of its own now, and whether a restart of it
+/// would take a job off it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LocalWorkerActivity {
+    /// Scryer keeps no worker of its own: there is nothing to restart.
+    Absent,
+    /// It keeps one, and no job runs on it.
+    Idle,
+    /// It keeps one, and a job runs on it.
+    Busy,
+}
+
 /// What the local worker's supervisor knows besides its record: how the
 /// last process ended and when the next start is due. In memory only.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -613,6 +625,22 @@ impl AppUseCase {
         };
         let _ = self.replace_local_worker(Some(wanted), true);
         self.transcode_local_worker(actor).await
+    }
+
+    /// Whether Scryer keeps its own worker and whether a job runs on it,
+    /// from memory alone.
+    pub async fn transcode_local_worker_activity(
+        &self,
+        actor: &crate::User,
+    ) -> crate::AppResult<LocalWorkerActivity> {
+        self.require_transcode_worker_admin(actor).await?;
+        Ok(if !self.transcode_queue().local.worker.is_wanted() {
+            LocalWorkerActivity::Absent
+        } else if self.transcode_job_runs_on(LOCAL_EXECUTOR_ID).await {
+            LocalWorkerActivity::Busy
+        } else {
+            LocalWorkerActivity::Idle
+        })
     }
 
     /// Why [`Self::local_worker_wanted`] found none.
