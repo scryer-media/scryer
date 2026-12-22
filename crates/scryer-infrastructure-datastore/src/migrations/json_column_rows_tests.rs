@@ -229,6 +229,10 @@ async fn discovery_content_ratings_move_to_rows() {
             "fenwick",
             r#"["US",{"certifications":"R","age_rating":"17"},{"country":"US","age_rating":13.5,"certifications":["R"]}]"#,
         ),
+        (
+            "gildmark",
+            r#"[{"country":"US","country":"DE","age_rating":16,"note":{"a":[1]},"certifications":[{"value":13.5,"source":true,"release_type":9999999999}]}]"#,
+        ),
     ] {
         insert_discovery_title(&pool, id, document).await;
     }
@@ -255,6 +259,7 @@ async fn discovery_content_ratings_move_to_rows() {
             ("ashgrove".into(), 1, "US".into(), None, None),
             ("fenwick".into(), 1, String::new(), None, None),
             ("fenwick".into(), 2, "US".into(), None, None),
+            ("gildmark".into(), 0, "DE".into(), Some(16), None),
         ]
     );
     let certifications: Vec<CertificationRow> = sqlx::query_as(
@@ -271,6 +276,7 @@ async fn discovery_content_ratings_move_to_rows() {
             certification("ashgrove", 0, 0, "GB", "15", "bbfc", Some(3)),
             certification("ashgrove", 1, 0, "US", "R", "mpa", None),
             certification("ashgrove", 1, 1, "US", "R", "mpa", None),
+            certification("gildmark", 0, 0, "DE", "13.5", "", None),
         ]
     );
 

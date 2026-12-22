@@ -24,8 +24,11 @@ use std::collections::{BTreeMap, HashSet};
 
 use scryer_application::AppResult;
 use scryer_application::indexer_clients::IndexerClientProtocol;
+use scryer_codec::json::lenient::{
+    Array, List, NumberText, OptionalObject, OwnedScalar, Scalar, TextRule,
+};
 use serde::Deserialize;
-use serde_json::Value;
+use serde::de::value::{Error as TextError, StrDeserializer};
 use sqlx::Row;
 
 use super::MigrationProgress;
@@ -259,35 +262,63 @@ async fn convert_json_column(
     Ok(counts)
 }
 
+scryer_codec::lenient_object! {
+    /// One certification as the old documents hold it.
+    struct StoredCertification (exact) {
+        value: OwnedScalar = "value",
+        source: OwnedScalar = "source",
+        release_type: OwnedScalar = "release_type",
+    }
+}
+
+scryer_codec::lenient_object! {
+    /// One country's content rating as the old documents hold it.
+    struct StoredContentRating (exact) {
+        country: OwnedScalar = "country",
+        age_rating: OwnedScalar = "age_rating",
+        age_rating_source: OwnedScalar = "age_rating_source",
+        certifications: List<OptionalObject<StoredCertification>> = "certifications",
+    }
+}
+
 /// The entries of a document that should be a JSON array. NULL and blank text
 /// are an empty one.
-fn array_entries(document: Option<&str>, counts: &mut JsonColumnCounts) -> Vec<Value> {
+fn array_entries<'a, T: Deserialize<'a>>(
+    document: Option<&'a str>,
+    counts: &mut JsonColumnCounts,
+) -> Vec<T> {
     let text = document.unwrap_or_default().trim();
     if text.is_empty() {
         return Vec::new();
     }
-    match scryer_codec::json::from_str::<Value>(text) {
-        Ok(Value::Array(entries)) => entries,
-        Ok(_) | Err(_) => {
+    match scryer_codec::json::from_str::<Array<T>>(text) {
+        Ok(Array::Items(entries)) => entries,
+        Ok(Array::Absent | Array::Other) | Err(_) => {
             counts.malformed_documents += 1;
             Vec::new()
         }
     }
 }
 
-/// A JSON scalar as the text SQL read from it. A NUL, which Postgres text
-/// cannot hold, is dropped.
-fn scalar_text(value: Option<&Value>) -> String {
-    match value {
-        Some(Value::String(text)) => text.replace('\0', ""),
-        Some(Value::Number(number)) => number.to_string(),
-        _ => String::new(),
-    }
+/// Text as both databases can hold it: Postgres refuses a NUL, so it is
+/// dropped.
+fn stored_text(text: &str) -> String {
+    text.replace('\0', "")
 }
 
-fn whole_number(value: Option<&Value>) -> Option<i64> {
+/// A JSON scalar as the text SQL read from it.
+fn scalar_text(value: &OwnedScalar) -> String {
     value
-        .and_then(Value::as_i64)
+        .0
+        .text(TextRule::StringOrNumber(NumberText::Json))
+        .map(|text| stored_text(&text))
+        .unwrap_or_default()
+}
+
+fn whole_number(value: &OwnedScalar) -> Option<i64> {
+    value
+        .0
+        .as_i64()
         .filter(|number| i32::try_from(*number).is_ok())
 }
 
@@ -298,22 +329,22 @@ fn position(index: usize) -> i64 {
 /// The rows of one country's certifications, `[position, country, value,
 /// source, release_type]`, each at its place in the document.
 fn certification_rows(
-    entries: &[Value],
+    entries: &[OptionalObject<StoredCertification>],
     country: &str,
     counts: &mut JsonColumnCounts,
 ) -> Vec<Vec<Val>> {
     let mut rows = Vec::with_capacity(entries.len());
     for (index, entry) in entries.iter().enumerate() {
-        let Value::Object(fields) = entry else {
+        let OptionalObject(Some(certification)) = entry else {
             counts.skipped_entries += 1;
             continue;
         };
         rows.push(vec![
             Val::I64(position(index)),
             Val::Text(Some(country.to_owned())),
-            Val::Text(Some(scalar_text(fields.get("value")))),
-            Val::Text(Some(scalar_text(fields.get("source")))),
-            Val::OptI64(whole_number(fields.get("release_type"))),
+            Val::Text(Some(scalar_text(&certification.value))),
+            Val::Text(Some(scalar_text(&certification.source))),
+            Val::OptI64(whole_number(&certification.release_type)),
         ]);
     }
     rows
@@ -352,29 +383,24 @@ async fn write_discovery_content_ratings(
     let mut ratings = Vec::new();
     let mut certifications = Vec::new();
     for source in batch {
-        let entries = array_entries(source.document.as_deref(), counts);
+        let entries = array_entries::<OptionalObject<StoredContentRating>>(
+            source.document.as_deref(),
+            counts,
+        );
         for (index, entry) in entries.iter().enumerate() {
-            let Value::Object(fields) = entry else {
+            let OptionalObject(Some(rating)) = entry else {
                 counts.skipped_entries += 1;
                 continue;
             };
-            let country = scalar_text(fields.get("country"));
+            let country = scalar_text(&rating.country);
             ratings.push(vec![
                 Val::Text(Some(source.owner.clone())),
                 Val::I64(position(index)),
                 Val::Text(Some(country.clone())),
-                Val::OptI64(whole_number(fields.get("age_rating"))),
-                Val::Text(
-                    fields
-                        .get("age_rating_source")
-                        .filter(|value| value.is_string())
-                        .map(|value| scalar_text(Some(value))),
-                ),
+                Val::OptI64(whole_number(&rating.age_rating)),
+                Val::Text(rating.age_rating_source.0.as_str().map(stored_text)),
             ]);
-            let Some(Value::Array(stored)) = fields.get("certifications") else {
-                continue;
-            };
-            for certification in certification_rows(stored, &country, counts) {
+            for certification in certification_rows(&rating.certifications.0, &country, counts) {
                 let mut row = vec![
                     Val::Text(Some(source.owner.clone())),
                     Val::I64(position(index)),
@@ -418,8 +444,8 @@ async fn write_facet_learning_titles(
     let mut rows = Vec::new();
     for source in batch {
         let mut seen = HashSet::new();
-        for entry in array_entries(source.document.as_deref(), counts) {
-            let Value::String(title_id) = entry else {
+        for entry in array_entries::<Scalar<'_>>(source.document.as_deref(), counts) {
+            let Some(title_id) = entry.as_str().map(str::to_owned) else {
                 counts.skipped_entries += 1;
                 continue;
             };
@@ -445,6 +471,11 @@ async fn write_facet_learning_titles(
     .await
 }
 
+/// The protocol a stored name is, read by the type's own names.
+fn protocol_from_text(text: &str) -> Option<IndexerClientProtocol> {
+    IndexerClientProtocol::deserialize(StrDeserializer::<TextError>::new(text)).ok()
+}
+
 /// One statement per distinct set in the batch. A client with none keeps the
 /// column's default.
 async fn write_client_protocols(
@@ -455,10 +486,10 @@ async fn write_client_protocols(
     let mut clients_by_bits = BTreeMap::<i64, Vec<&str>>::new();
     for source in batch {
         let mut protocols = Vec::new();
-        for entry in array_entries(source.document.as_deref(), counts) {
-            match IndexerClientProtocol::deserialize(&entry) {
-                Ok(protocol) => protocols.push(protocol),
-                Err(_) => counts.skipped_entries += 1,
+        for entry in array_entries::<Scalar<'_>>(source.document.as_deref(), counts) {
+            match entry.as_str().and_then(protocol_from_text) {
+                Some(protocol) => protocols.push(protocol),
+                None => counts.skipped_entries += 1,
             }
         }
         let bits = IndexerClientProtocol::to_bits(&protocols);
