@@ -1499,8 +1499,10 @@ impl AppUseCase {
                         LifecycleActionStepState::AlreadySatisfied,
                     ));
                 }
-                let mut settings = title.settings();
-                settings.options.quality_profile_id = Some(target.to_string());
+                let settings = scryer_domain::TitleSettingsPatch {
+                    quality_profile_id: Some(Some(target.to_string())),
+                    ..Default::default()
+                };
                 run.provenance_json = sequence_step_provenance(
                     candidate,
                     step,

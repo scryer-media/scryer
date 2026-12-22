@@ -20,6 +20,7 @@ use scryer_application::{
         TitleFolderOccupant, plan_title_folder_writes, title_folder_key,
         title_folder_key_ancestors, title_folder_key_descendant_bounds,
     },
+    title_tag_count_allowed,
 };
 use scryer_domain::{
     ExternalId, MediaFacet, MonitorSelection, Title, TitleTagDefinition,
@@ -945,7 +946,7 @@ impl TitleStore {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        settings: Option<scryer_domain::TitleSettings>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
         root_folder_id: Option<String>,
         numbering_change: NumberingChange,
     ) -> AppResult<Title> {
@@ -986,16 +987,15 @@ impl TitleStore {
                     title.facet = facet;
                 }
                 let previous_options = title.options.clone();
-                let mut missing_labels = MissingLabels::LeaveOut;
+                let mut states_labels = false;
                 if let Some(settings) = settings {
-                    title.tags = settings.labels;
-                    missing_labels = MissingLabels::Register;
-                    // Hydration alone records whether SMG serves a community
-                    // layout; the reconcile below decides the applied flag.
-                    title.options = scryer_domain::TitleOptions {
-                        community_layout_available: previous_options.community_layout_available,
-                        ..settings.options
-                    };
+                    // Applied to the title just read, so what the caller left
+                    // out keeps its stored value.
+                    settings.apply_to_options(&mut title.options);
+                    if let Some(labels) = settings.labels {
+                        title.tags = labels;
+                        states_labels = true;
+                    }
                 }
                 if let Some(root_folder_id) = root_folder_id {
                     title.root_folder_id = root_folder_id;
@@ -1008,6 +1008,11 @@ impl TitleStore {
                     numbering_change,
                 )
                 .await?;
+                let missing_labels = if states_labels {
+                    MissingLabels::Register(&title.tags)
+                } else {
+                    MissingLabels::LeaveOut
+                };
                 persist_title_tx(tx, &title, HydrationStateWrite::Preserve, missing_labels).await?;
                 load_title_tx_or_not_found(tx, &id, true).await
             })
@@ -1453,7 +1458,7 @@ impl TitleRepository for TitleStore {
                     tx,
                     &title,
                     HydrationStateWrite::Preserve,
-                    MissingLabels::Register,
+                    MissingLabels::Register(&add),
                 )
                 .await?;
                 load_title_tx_or_not_found(tx, &title_id, true).await
@@ -4042,7 +4047,7 @@ impl TitleRepository for TitleStore {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        settings: Option<scryer_domain::TitleSettings>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title> {
         self.update_metadata_with(
@@ -4061,7 +4066,7 @@ impl TitleRepository for TitleStore {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        settings: Option<scryer_domain::TitleSettings>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title> {
         self.update_metadata_with(
@@ -5644,6 +5649,7 @@ pub(crate) fn apply_user_tag_patch(
     add: &[String],
     remove: &[String],
 ) -> AppResult<()> {
+    let stored = tags.len();
     tags.retain(|tag| !remove.iter().any(|removed| removed == tag));
     for label in add {
         if !tags.iter().any(|tag| tag == label) {
@@ -5652,7 +5658,7 @@ pub(crate) fn apply_user_tag_patch(
     }
 
     let user_tag_count = tags.len();
-    if user_tag_count > MAX_USER_TAGS_PER_TITLE {
+    if !title_tag_count_allowed(user_tag_count, stored) {
         return Err(AppError::validation_refused(
             crate::error_reasons::MEDIA_TITLE_TAG_LIMIT_EXCEEDED,
             format!(
@@ -7804,7 +7810,7 @@ async fn create_title_tx(
     if let Some(folder) = folder {
         assign_title_folders_tx(tx, proof, &[TitleFolderWrite::assign(&title.id, folder)]).await?;
     }
-    replace_title_settings_rows_tx(tx, title, MissingLabels::Register).await?;
+    replace_title_settings_rows_tx(tx, title, MissingLabels::Register(&title.tags)).await?;
     replace_title_search_projection_sql_tx(tx, title).await?;
     replace_title_external_ids_projection_sql_tx(tx, title).await?;
     Ok(())
@@ -8282,13 +8288,13 @@ async fn reconcile_library_numbering_change_tx(
 }
 
 /// Write a whole title. `missing_labels` is [`MissingLabels::Register`] only
-/// where the operator supplied the labels in this write; a title read from
+/// for the labels the operator supplied in this write; a title read from
 /// storage and saved again must not bring a deleted tag back.
 async fn persist_title_tx(
     tx: &mut SqlTx<'_>,
     title: &Title,
     hydration_state: HydrationStateWrite,
-    missing_labels: MissingLabels,
+    missing_labels: MissingLabels<'_>,
 ) -> AppResult<()> {
     // Another title in this library may already own one of these ids (an
     // upstream mapping error, or an anime mapping that points at a sibling
@@ -11857,6 +11863,29 @@ mod tests {
     }
 
     #[test]
+    fn user_tag_patch_lets_a_title_over_the_ceiling_keep_or_shrink_only() {
+        let sixty = Vec::from_fn(60, |index| format!("tag {index}"));
+
+        let mut swapped = sixty.clone();
+        apply_user_tag_patch(&mut swapped, &["new".to_string()], &["tag 0".to_string()])
+            .expect("as many labels as before are accepted");
+        assert_eq!(swapped.len(), 60);
+
+        let mut fewer = sixty.clone();
+        apply_user_tag_patch(&mut fewer, &[], &["tag 0".to_string()])
+            .expect("fewer labels are accepted");
+        assert_eq!(fewer.len(), 59);
+
+        let mut more = sixty;
+        let error = apply_user_tag_patch(&mut more, &["new".to_string()], &[])
+            .expect_err("one more label is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some("MEDIA_TITLE_TAG_LIMIT_EXCEEDED")
+        );
+    }
+
+    #[test]
     fn title_catalog_filter_options_scope_uses_library_root_and_facet() {
         let (sql, args) = build_title_catalog_options_scope_sql(
             Some(MediaFacet::Series),
@@ -12089,8 +12118,8 @@ mod tests {
             &id,
             None,
             None,
-            Some(scryer_domain::TitleSettings {
-                labels: vec!["synthetic-plain-tag".to_string()],
+            Some(scryer_domain::TitleSettingsPatch {
+                labels: Some(vec!["synthetic-plain-tag".to_string()]),
                 ..Default::default()
             }),
             None,

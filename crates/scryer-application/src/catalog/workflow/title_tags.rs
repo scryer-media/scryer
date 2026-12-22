@@ -237,11 +237,12 @@ impl AppUseCase {
 
     /// Rename and/or re-describe a tag.
     ///
-    /// A rename is a data migration, not a label edit: membership is stored by
-    /// label, so the registry row, every title bag, and every delay profile's
-    /// tag list all have to move together. Rego revisions are immutable and are
-    /// *not* rewritten — the returned counts name how many rule sets mention
-    /// the old label so the caller can warn that those rules will stop matching.
+    /// Titles and series movies hold a tag by its id, so a rename reaches them
+    /// through the registry row alone. Delay profiles, pending requests and
+    /// library defaults name tags by label and are rewritten with it. Rego
+    /// revisions are immutable and are *not* rewritten — the returned counts
+    /// name how many rule sets mention the old label so the caller can warn
+    /// that those rules will stop matching.
     pub async fn update_title_tag_definition(
         &self,
         actor: &User,
@@ -314,7 +315,7 @@ impl AppUseCase {
         };
 
         // A pending request's `policy_tags` is the list an approver is about to
-        // apply, so it has to follow the rename the same way a title bag does;
+        // apply and names tags by label, so it has to follow the rename;
         // resolved requests are history and keep the label they were decided
         // with. The decision traces are audit records and are never rewritten.
         if renamed {
@@ -888,12 +889,5 @@ fn preflight_user_tag_patch(tags: &[String], add: &[String], remove: &[String]) 
             remaining.push(label.clone());
         }
     }
-    let count = remaining.len();
-    if count > crate::MAX_USER_TAGS_PER_TITLE {
-        return Err(AppError::validation_refused(crate::error_reasons::catalog::TITLE_CARRY_MOST_TAGS, format!(
-            "a title can carry at most {} tags; this change would leave it with {count}",
-            crate::MAX_USER_TAGS_PER_TITLE,
-        )));
-    }
-    Ok(())
+    crate::require_title_tag_count(remaining.len(), tags.len())
 }

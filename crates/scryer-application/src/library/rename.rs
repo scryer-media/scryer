@@ -208,14 +208,14 @@ pub struct LibraryNumberingSwitchResult {
     pub rename: Option<RenameApplyResult>,
 }
 
-/// `title`'s labels and settings with `numbering` chosen.
-pub(crate) fn settings_with_library_numbering(
-    title: &Title,
+/// The change that chooses `numbering` and nothing else.
+pub(crate) fn library_numbering_patch(
     numbering: scryer_domain::LibraryNumbering,
-) -> scryer_domain::TitleSettings {
-    let mut settings = title.settings();
-    settings.options.set_library_numbering(numbering);
-    settings
+) -> scryer_domain::TitleSettingsPatch {
+    scryer_domain::TitleSettingsPatch {
+        library_numbering: Some(Some(numbering)),
+        ..Default::default()
+    }
 }
 
 /// Whether a plan item keeps a numbering switch from going ahead: a file the
@@ -886,7 +886,7 @@ impl AppUseCase {
                     &title.id,
                     None,
                     None,
-                    Some(settings_with_library_numbering(&title, numbering)),
+                    Some(library_numbering_patch(numbering)),
                     None,
                     false,
                     false,
@@ -938,7 +938,7 @@ impl AppUseCase {
                 &previous.id,
                 None,
                 None,
-                Some(settings_with_library_numbering(&previous, numbering)),
+                Some(library_numbering_patch(numbering)),
                 None,
                 true,
                 true,

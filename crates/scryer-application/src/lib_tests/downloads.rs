@@ -24229,10 +24229,10 @@ async fn automatic_import_maps_a_double_episode_through_an_alternate_order_bridg
             None,
             None,
             Some({
-                let mut settings = title.settings();
-                settings.options.release_numbering =
-                    Some(scryer_domain::ReleaseNumbering::Alternate);
-                settings
+                scryer_domain::TitleSettingsPatch {
+                    release_numbering: Some(Some(scryer_domain::ReleaseNumbering::Alternate)),
+                    ..Default::default()
+                }
             }),
             None,
         )

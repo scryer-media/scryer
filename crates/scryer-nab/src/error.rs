@@ -61,6 +61,12 @@ pub enum StateError {
     DecodeHitBudget(scryer_codec::json::JsonError),
     /// The hit-budget window could not be encoded.
     EncodeHitBudget(scryer_codec::json::JsonError),
+    /// The host kept refusing to store the hit-budget window, so the request
+    /// could not be counted.
+    HitBudgetWriteRefused,
+    /// The host kept refusing to store a request start, so the request could
+    /// not be spaced from the others.
+    RequestStartWriteRefused,
 }
 
 /// A request the engine refused or could not complete.
@@ -237,6 +243,12 @@ impl fmt::Display for NabError {
             }
             Self::State(StateError::EncodeHitBudget(error)) => {
                 write!(formatter, "failed to encode hit budget state: {error}")
+            }
+            Self::State(StateError::HitBudgetWriteRefused) => {
+                formatter.write_str("the host refused to store the hit budget state")
+            }
+            Self::State(StateError::RequestStartWriteRefused) => {
+                formatter.write_str("the host refused to store the request start")
             }
             Self::InvalidEndpoint(error) => write!(formatter, "invalid endpoint: {error}"),
             Self::Cancelled => formatter.write_str("the operation was cancelled"),

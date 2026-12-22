@@ -4,8 +4,8 @@
 //! - [`json`]: `sonic-rs`, typed and single pass, borrowing from the input
 //!   where the target type borrows. Size is checked before parsing and
 //!   nesting depth is bounded during the same traversal.
-//!   [`json::legacy`] is the `serde_json` path for the two documented
-//!   exceptions only.
+//!   [`json::legacy`] tolerates invalid UTF-8 in skipped fields, and holds
+//!   the `serde_json` path, for the two documented exceptions only.
 //! - [`xml`]: `quick-xml` readers in the one configuration the project uses,
 //!   with a bounded reader and helpers that return `Cow<str>` borrowed from
 //!   the input when nothing needs unescaping.

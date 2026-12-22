@@ -5,7 +5,7 @@ use scryer_application::{
     ShowRepository, TitleCatalogAggregates, TitleCatalogFilter, TitleCatalogSort,
     TitleListProjection, TitleRepository,
 };
-use scryer_domain::Title;
+use scryer_domain::{Title, TitleSettingsPatch};
 use sqlx::SqlitePool;
 
 use super::super::TitleStore;
@@ -254,6 +254,158 @@ async fn saving_a_loaded_title_does_not_bring_a_deleted_tag_back() {
     .await
     .unwrap();
     assert_eq!(kept, vec!["cinder"]);
+}
+
+#[tokio::test]
+async fn adding_a_label_registers_only_that_label() {
+    let (_store, pool) = store_with_title(title_with_lists()).await;
+    let mut patched = title_with_lists();
+    patched.tags.push("ash".into());
+    sqlx::query(
+        "DELETE FROM title_tags
+          WHERE tag_id = (SELECT id FROM title_tag_definitions WHERE label = 'ember')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("DELETE FROM title_tag_definitions WHERE label = 'ember'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let mut tx = SqlTx::Sqlite(pool.begin().await.unwrap());
+    super::replace_title_settings_rows_tx(
+        &mut tx,
+        &patched,
+        super::MissingLabels::Register(&["ash".to_string()]),
+    )
+    .await
+    .expect("rows should save");
+    match tx {
+        SqlTx::Sqlite(tx) => tx.commit().await.unwrap(),
+        SqlTx::Postgres(_) => unreachable!("the fixture is SQLite"),
+    }
+
+    assert_eq!(registered(&pool).await, vec!["ash", "cinder"]);
+    let kept: Vec<String> = sqlx::query_scalar(
+        "SELECT d.label FROM title_tags t JOIN title_tag_definitions d ON d.id = t.tag_id
+          ORDER BY t.position",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(kept, vec!["cinder", "ash"]);
+}
+
+/// The change a library scan saves when it finds a title's season folders.
+fn season_folders_patch() -> TitleSettingsPatch {
+    TitleSettingsPatch {
+        use_season_folders: Some(Some(false)),
+        ..Default::default()
+    }
+}
+
+async fn definition_id(pool: &SqlitePool, label: &str) -> String {
+    sqlx::query_scalar("SELECT id FROM title_tag_definitions WHERE label = ?")
+        .bind(label)
+        .fetch_one(pool)
+        .await
+        .expect("the label is registered")
+}
+
+#[tokio::test]
+async fn a_season_folder_save_does_not_bring_a_deleted_tag_back() {
+    let (store, pool) = store_with_title(title_with_lists()).await;
+    store
+        .delete_title_tag_definition(&definition_id(&pool, "ember").await)
+        .await
+        .expect("the tag should be deleted");
+
+    let saved = store
+        .update_metadata(
+            "title-heron",
+            None,
+            None,
+            Some(season_folders_patch()),
+            None,
+        )
+        .await
+        .expect("the season folder setting should save");
+
+    assert_eq!(saved.options.use_season_folders, Some(false));
+    assert_eq!(saved.tags, vec!["cinder"]);
+    assert_eq!(registered(&pool).await, vec!["cinder"]);
+}
+
+#[tokio::test]
+async fn a_season_folder_save_keeps_a_renamed_tag_renamed() {
+    let (store, pool) = store_with_title(title_with_lists()).await;
+    store
+        .update_title_tag_definition(
+            &definition_id(&pool, "ember").await,
+            Some("glow".into()),
+            None,
+            Utc::now(),
+        )
+        .await
+        .expect("the tag should be renamed");
+
+    let saved = store
+        .update_metadata(
+            "title-heron",
+            None,
+            None,
+            Some(season_folders_patch()),
+            None,
+        )
+        .await
+        .expect("the season folder setting should save");
+
+    assert_eq!(saved.options.use_season_folders, Some(false));
+    assert_eq!(saved.tags, vec!["glow", "cinder"]);
+    assert_eq!(registered(&pool).await, vec!["cinder", "glow"]);
+}
+
+#[tokio::test]
+async fn a_season_folder_save_keeps_settings_saved_by_someone_else() {
+    let (store, _pool) = store_with_title(title_with_lists()).await;
+    store
+        .update_metadata(
+            "title-heron",
+            None,
+            None,
+            Some(TitleSettingsPatch {
+                quality_profile_id: Some(Some("profile-harbor".into())),
+                search_aliases: Some(vec!["Heron Row".into()]),
+                ..Default::default()
+            }),
+            None,
+        )
+        .await
+        .expect("the quality profile should save");
+
+    let saved = store
+        .update_metadata(
+            "title-heron",
+            None,
+            None,
+            Some(season_folders_patch()),
+            None,
+        )
+        .await
+        .expect("the season folder setting should save");
+
+    assert_eq!(saved.options.use_season_folders, Some(false));
+    assert_eq!(
+        saved.options.quality_profile_id,
+        Some("profile-harbor".to_string())
+    );
+    assert_eq!(saved.options.search_aliases, vec!["Heron Row"]);
+    assert_eq!(
+        saved.options.search_languages,
+        Some(vec!["deu".to_string(), "fra".to_string()])
+    );
+    assert_eq!(saved.tags, vec!["ember", "cinder"]);
 }
 
 #[tokio::test]

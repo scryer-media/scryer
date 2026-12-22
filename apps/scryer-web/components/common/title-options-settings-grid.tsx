@@ -64,10 +64,14 @@ export type InlineTitleSettingsTitle = {
   tags?: string[] | null;
   /**
    * Languages the title's searches use instead of its library's; null
-   * inherits, an empty list searches in none.
+   * inherits, an empty list searches in none. Undefined means not loaded yet:
+   * a catalog row does not carry it, so the row waits for the title's detail.
    */
   searchLanguages?: string[] | null;
-  /** Extra names the title is searched and matched by. */
+  /**
+   * Extra names the title is searched and matched by. Undefined means not
+   * loaded yet, as for `searchLanguages`.
+   */
   searchAliases?: string[] | null;
   metadataLanguage?: string | null;
   metadataLanguageOverride?: string | null;
@@ -241,6 +245,10 @@ export function TitleOptionsSettingsGrid({
         ? "enabled"
         : "disabled";
   const effectiveUseSeasonFolders = title.effectiveUseSeasonFolders ?? true;
+  // Saving either list replaces the stored one, so neither can be edited
+  // until the stored one is here.
+  const searchLanguagesLoaded = title.searchLanguages !== undefined;
+  const searchAliasesLoaded = title.searchAliases !== undefined;
   const searchLanguages = title.searchLanguages ?? [];
   const inheritsSearchLanguages = title.searchLanguages == null;
   const searchAliases = title.searchAliases ?? [];
@@ -739,9 +747,11 @@ export function TitleOptionsSettingsGrid({
             label={t("settings.searchLanguages")}
             help={t("settings.searchLanguagesHelp")}
             effective={
-              inheritsSearchLanguages
-                ? t("title.inheritDefault")
-                : formatSearchLanguageLabels(searchLanguages)
+              !searchLanguagesLoaded
+                ? t("label.loading")
+                : inheritsSearchLanguages
+                  ? t("title.inheritDefault")
+                  : formatSearchLanguageLabels(searchLanguages)
             }
           >
             <div className="ml-auto w-full max-w-72 space-y-1">
@@ -750,7 +760,8 @@ export function TitleOptionsSettingsGrid({
                 onChange={(codes) =>
                   void saveTitleOptions({ searchLanguages: codes })
                 }
-                disabled={saving}
+                disabled={saving || !searchLanguagesLoaded}
+                triggerId={selectorId(idPrefix, "search-languages")}
               />
               {inheritsSearchLanguages ? null : (
                 <div className="flex justify-end">
@@ -771,16 +782,22 @@ export function TitleOptionsSettingsGrid({
           <SettingsRow
             icon={Tag}
             label={t("settings.searchAliases")}
-            effective={searchAliases.join("; ")}
+            effective={
+              searchAliasesLoaded
+                ? searchAliases.join("; ")
+                : t("label.loading")
+            }
           >
             <Input
               key={searchAliases.join("\n")}
               defaultValue={searchAliases.join("; ")}
+              id={selectorId(idPrefix, "search-aliases")}
               className="ml-auto block h-9 w-full max-w-72"
-              disabled={saving}
+              disabled={saving || !searchAliasesLoaded}
               aria-label={t("settings.searchAliases")}
               placeholder={t("settings.searchAliasesHelp")}
               onBlur={(event) => {
+                if (!searchAliasesLoaded) return;
                 const aliases = event.target.value
                   .split(";")
                   .map((value) => value.trim())

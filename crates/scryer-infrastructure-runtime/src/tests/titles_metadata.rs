@@ -3790,7 +3790,7 @@ async fn leaving_community_numbering_clears_the_layout_in_the_same_save() {
         &title.id,
         None,
         None,
-        Some(scryer_domain::TitleSettings::default()),
+        Some(scryer_domain::TitleSettings::default().into()),
         None,
     )
     .await
@@ -3922,9 +3922,12 @@ async fn the_layout_applied_tag_follows_numbering_switches_and_layout_changes() 
             .library_layout_applied
     };
     let community = || {
-        Some(scryer_domain::TitleSettings::from_tag_bag(&[
-            "scryer:library-numbering:community".to_string(),
-        ]))
+        Some(
+            scryer_domain::TitleSettings::from_tag_bag(&[
+                "scryer:library-numbering:community".to_string()
+            ])
+            .into(),
+        )
     };
     let frozen = scryer_domain::LayoutSeasonAssignment {
         entry_key: "anidb:63003".to_string(),
@@ -4015,7 +4018,7 @@ async fn the_layout_applied_tag_follows_numbering_switches_and_layout_changes() 
         &title.id,
         None,
         None,
-        Some(scryer_domain::TitleSettings::default()),
+        Some(scryer_domain::TitleSettings::default().into()),
         None,
     )
     .await
@@ -4033,7 +4036,7 @@ async fn the_layout_applied_tag_follows_numbering_switches_and_layout_changes() 
         &title.id,
         None,
         None,
-        Some(scryer_domain::TitleSettings::default()),
+        Some(scryer_domain::TitleSettings::default().into()),
         None,
     )
     .await
@@ -4065,10 +4068,13 @@ async fn the_layout_applied_tag_follows_numbering_switches_and_layout_changes() 
         &title.id,
         None,
         None,
-        Some(scryer_domain::TitleSettings::from_tag_bag(&[
-            "scryer:library-numbering:community".to_string(),
-            scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string(),
-        ])),
+        Some(
+            scryer_domain::TitleSettings::from_tag_bag(&[
+                "scryer:library-numbering:community".to_string(),
+                scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string(),
+            ])
+            .into(),
+        ),
         None,
     )
     .await
@@ -4080,9 +4086,12 @@ async fn the_layout_applied_tag_follows_numbering_switches_and_layout_changes() 
         &title.id,
         None,
         None,
-        Some(scryer_domain::TitleSettings::from_tag_bag(&[
-            scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string(),
-        ])),
+        Some(
+            scryer_domain::TitleSettings::from_tag_bag(&[
+                scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG.to_string(),
+            ])
+            .into(),
+        ),
         None,
     )
     .await

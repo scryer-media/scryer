@@ -159,50 +159,41 @@ pub struct TitleOptionsPatch {
 }
 
 impl TitleOptionsPatch {
-    /// Apply the patch's title settings to `options`. Choosing the official
-    /// library numbering clears the title's own value, as its default.
+    /// The changes this patch makes to the settings stored with the title. It
+    /// names no label.
+    #[must_use]
+    pub fn settings_patch(&self) -> scryer_domain::TitleSettingsPatch {
+        scryer_domain::TitleSettingsPatch {
+            labels: None,
+            quality_profile_id: self.quality_profile_id.as_ref().map(|value| {
+                value
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|value| {
+                        !value.is_empty()
+                            && *value != scryer_domain::title_options::QUALITY_PROFILE_INHERIT_VALUE
+                    })
+                    .map(str::to_owned)
+            }),
+            release_numbering: self.release_numbering,
+            monitor_type: self.monitor_type,
+            monitor_specials: self.monitor_specials,
+            inter_season_movies: self.inter_season_movies,
+            filler_policy: self.filler_policy,
+            recap_policy: self.recap_policy,
+            search_languages: self.search_languages.clone(),
+            search_aliases: self
+                .search_aliases
+                .as_ref()
+                .map(|value| value.clone().unwrap_or_default()),
+            use_season_folders: self.use_season_folders,
+            library_numbering: self.library_numbering,
+        }
+    }
+
+    /// Apply the patch's title settings to `options`.
     pub fn apply_to(&self, options: &mut scryer_domain::TitleOptions) {
-        if let Some(value) = &self.quality_profile_id {
-            options.quality_profile_id = value
-                .as_deref()
-                .map(str::trim)
-                .filter(|value| {
-                    !value.is_empty()
-                        && *value != scryer_domain::title_options::QUALITY_PROFILE_INHERIT_VALUE
-                })
-                .map(str::to_owned);
-        }
-        if let Some(value) = &self.search_languages {
-            options.search_languages = value.clone();
-        }
-        if let Some(value) = &self.search_aliases {
-            options.search_aliases = value.clone().unwrap_or_default();
-        }
-        if let Some(value) = self.monitor_type {
-            options.monitor_type = value;
-        }
-        if let Some(value) = self.filler_policy {
-            options.filler_policy = value;
-        }
-        if let Some(value) = self.recap_policy {
-            options.recap_policy = value;
-        }
-        if let Some(value) = self.release_numbering {
-            options.release_numbering = value;
-        }
-        if let Some(value) = self.library_numbering {
-            options.library_numbering =
-                value.filter(|numbering| *numbering != scryer_domain::LibraryNumbering::Official);
-        }
-        if let Some(value) = self.use_season_folders {
-            options.use_season_folders = value;
-        }
-        if let Some(value) = self.monitor_specials {
-            options.monitor_specials = value;
-        }
-        if let Some(value) = self.inter_season_movies {
-            options.inter_season_movies = value;
-        }
+        self.settings_patch().apply_to_options(options);
     }
 
     /// Whether the patch sets either audio language override.
@@ -2310,7 +2301,7 @@ pub trait TitleRepository: Send + Sync {
     /// `add` and `remove` carry already-normalized, already-registry-validated
     /// labels; `remove` is applied first so a label in both lists ends up
     /// present. Reserved `scryer:` entries are preserved exactly as stored, and
-    /// the result is refused if it would exceed [`crate::MAX_USER_TAGS_PER_TITLE`].
+    /// the result is refused unless [`crate::title_tag_count_allowed`] allows it.
     async fn update_user_tags(
         &self,
         title_id: &str,
@@ -3475,6 +3466,11 @@ pub trait TitleRepository: Send + Sync {
         }
         Ok(())
     }
+    /// Write only what the call names. `settings` is applied to the title read
+    /// inside the write, so a label or setting it leaves out keeps the value
+    /// stored at that moment. Labels it states that the registry does not
+    /// hold are registered.
+    ///
     /// A write that changes the Library numbering of a title with files is
     /// refused with `LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME`, decided in the
     /// same transaction as the write; such a title changes it only through
@@ -3484,7 +3480,7 @@ pub trait TitleRepository: Send + Sync {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        settings: Option<scryer_domain::TitleSettings>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title>;
     /// [`Self::update_metadata`] for the Library numbering switch, which
@@ -3495,7 +3491,7 @@ pub trait TitleRepository: Send + Sync {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        settings: Option<scryer_domain::TitleSettings>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title> {
         self.update_metadata(id, name, facet, settings, root_folder_id)
@@ -5169,7 +5165,7 @@ pub trait ShowRepository: Send + Sync {
     /// labels; removals are applied first so a label named in both lists ends
     /// up present. Reserved `scryer:` entries are preserved exactly as stored —
     /// nothing writes one to a link today, but a bag is a bag — and the result
-    /// is refused if it would exceed [`crate::MAX_USER_TAGS_PER_TITLE`].
+    /// is refused unless [`crate::title_tag_count_allowed`] allows it.
     ///
     /// Defaulted rather than required so the null repository and the non-SQL
     /// test doubles need no boilerplate.

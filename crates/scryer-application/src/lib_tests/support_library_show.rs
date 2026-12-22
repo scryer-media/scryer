@@ -554,7 +554,7 @@ impl ShowRepository for MockShowRepo {
             .iter()
             .filter(|tag| !crate::is_reserved_title_tag(tag))
             .count();
-        if user_tag_count > crate::MAX_USER_TAGS_PER_TITLE {
+        if !crate::title_tag_count_allowed(user_tag_count, link.tags.len()) {
             return Err(AppError::Validation(format!(
                 "a title can carry at most {} tags; this change would leave it with {user_tag_count}",
                 crate::MAX_USER_TAGS_PER_TITLE

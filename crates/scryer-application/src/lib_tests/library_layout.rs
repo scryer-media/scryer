@@ -207,8 +207,10 @@ async fn a_hydration_planned_before_a_switch_to_official_writes_nothing() {
         .await;
     let writes_before = shows.layout_writes.load(Ordering::SeqCst);
 
-    let mut official = title.settings();
-    official.options.library_numbering = None;
+    let official = scryer_domain::TitleSettingsPatch {
+        library_numbering: Some(None),
+        ..Default::default()
+    };
     app.update_title_metadata(&user, &title.id, None, None, Some(official))
         .await
         .expect("switch to official");

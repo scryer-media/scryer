@@ -25,8 +25,8 @@ pub use season_numbering::season_ordinal_from_title;
 pub mod title_options;
 pub use title_options::{
     AnimeFacts, AnimeMediaType, AnimeStatus, FillerPolicy, MonitorType, ParsedTitleTagBag,
-    RecapPolicy, TitleOptions, TitleSettings, TitleTagBagSource, is_reserved_title_tag,
-    parse_title_tag_bag,
+    RecapPolicy, TitleOptions, TitleSettings, TitleSettingsPatch, TitleTagBagSource,
+    is_reserved_title_tag, parse_title_tag_bag,
 };
 mod title_sort;
 pub mod title_spelling;
@@ -2495,14 +2495,6 @@ impl Title {
             }
         }
         title
-    }
-
-    /// The title's labels and own settings.
-    pub fn settings(&self) -> TitleSettings {
-        TitleSettings {
-            labels: self.tags.clone(),
-            options: self.options.clone(),
-        }
     }
 
     /// The labels followed by the settings and anime facts as tag entries:

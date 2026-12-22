@@ -777,6 +777,124 @@ impl TitleSettings {
     }
 }
 
+/// A change to a title's labels and own settings. `None` keeps what is stored,
+/// read inside the write; `Some` states the new value, where the inner `None`
+/// clears a setting back to what the title inherits. A writer names only what
+/// it changes, so it never writes back a value it read earlier.
+///
+/// The layout facts Scryer records about a title are not settings and have no
+/// field here.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TitleSettingsPatch {
+    /// The title's whole label list, in order.
+    pub labels: Option<Vec<String>>,
+    pub quality_profile_id: Option<Option<String>>,
+    pub release_numbering: Option<Option<ReleaseNumbering>>,
+    pub monitor_type: Option<Option<MonitorType>>,
+    pub monitor_specials: Option<Option<bool>>,
+    pub inter_season_movies: Option<Option<bool>>,
+    pub filler_policy: Option<Option<FillerPolicy>>,
+    pub recap_policy: Option<Option<RecapPolicy>>,
+    pub search_languages: Option<Option<Vec<String>>>,
+    pub search_aliases: Option<Vec<String>>,
+    pub use_season_folders: Option<Option<bool>>,
+    pub library_numbering: Option<Option<LibraryNumbering>>,
+}
+
+impl TitleSettingsPatch {
+    /// Apply the settings half to `options`. Choosing the official library
+    /// numbering clears the title's own value, as its default.
+    pub fn apply_to_options(&self, options: &mut TitleOptions) {
+        fn set<T: Clone>(target: &mut T, change: &Option<T>) {
+            if let Some(value) = change {
+                target.clone_from(value);
+            }
+        }
+        // Every field is named, so a new setting is not left out here.
+        let Self {
+            labels: _,
+            quality_profile_id,
+            release_numbering,
+            monitor_type,
+            monitor_specials,
+            inter_season_movies,
+            filler_policy,
+            recap_policy,
+            search_languages,
+            search_aliases,
+            use_season_folders,
+            library_numbering,
+        } = self;
+        set(&mut options.quality_profile_id, quality_profile_id);
+        set(&mut options.release_numbering, release_numbering);
+        set(&mut options.monitor_type, monitor_type);
+        set(&mut options.monitor_specials, monitor_specials);
+        set(&mut options.inter_season_movies, inter_season_movies);
+        set(&mut options.filler_policy, filler_policy);
+        set(&mut options.recap_policy, recap_policy);
+        set(&mut options.search_languages, search_languages);
+        set(&mut options.search_aliases, search_aliases);
+        set(&mut options.use_season_folders, use_season_folders);
+        if let Some(numbering) = library_numbering {
+            options.set_library_numbering(numbering.unwrap_or_default());
+        }
+    }
+
+    /// This change with every value `later` states taking its place.
+    #[must_use]
+    pub fn overlaid_with(self, later: Self) -> Self {
+        Self {
+            labels: later.labels.or(self.labels),
+            quality_profile_id: later.quality_profile_id.or(self.quality_profile_id),
+            release_numbering: later.release_numbering.or(self.release_numbering),
+            monitor_type: later.monitor_type.or(self.monitor_type),
+            monitor_specials: later.monitor_specials.or(self.monitor_specials),
+            inter_season_movies: later.inter_season_movies.or(self.inter_season_movies),
+            filler_policy: later.filler_policy.or(self.filler_policy),
+            recap_policy: later.recap_policy.or(self.recap_policy),
+            search_languages: later.search_languages.or(self.search_languages),
+            search_aliases: later.search_aliases.or(self.search_aliases),
+            use_season_folders: later.use_season_folders.or(self.use_season_folders),
+            library_numbering: later.library_numbering.or(self.library_numbering),
+        }
+    }
+}
+
+/// Replace every label and setting a title can carry.
+impl From<TitleSettings> for TitleSettingsPatch {
+    fn from(settings: TitleSettings) -> Self {
+        let TitleOptions {
+            quality_profile_id,
+            release_numbering,
+            monitor_type,
+            monitor_specials,
+            inter_season_movies,
+            filler_policy,
+            recap_policy,
+            search_languages,
+            search_aliases,
+            use_season_folders,
+            library_numbering,
+            library_layout_applied: _,
+            community_layout_available: _,
+        } = settings.options;
+        Self {
+            labels: Some(settings.labels),
+            quality_profile_id: Some(quality_profile_id),
+            release_numbering: Some(release_numbering),
+            monitor_type: Some(monitor_type),
+            monitor_specials: Some(monitor_specials),
+            inter_season_movies: Some(inter_season_movies),
+            filler_policy: Some(filler_policy),
+            recap_policy: Some(recap_policy),
+            search_languages: Some(search_languages),
+            search_aliases: Some(search_aliases),
+            use_season_folders: Some(use_season_folders),
+            library_numbering: Some(library_numbering),
+        }
+    }
+}
+
 /// One bag, read into its parts. See [`parse_title_tag_bag`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ParsedTitleTagBag {
@@ -978,6 +1096,62 @@ mod tests {
 
     fn stored(values: &[&str]) -> ParsedTitleTagBag {
         parse_title_tag_bag(&bag(values), TitleTagBagSource::Stored)
+    }
+
+    #[test]
+    fn a_settings_patch_changes_only_what_it_states() {
+        let mut options = TitleOptions {
+            quality_profile_id: Some("profile-harbor".into()),
+            search_aliases: vec!["Heron Road".into()],
+            library_numbering: Some(LibraryNumbering::Community),
+            library_layout_applied: true,
+            community_layout_available: true,
+            ..Default::default()
+        };
+
+        TitleSettingsPatch {
+            use_season_folders: Some(Some(false)),
+            quality_profile_id: Some(None),
+            library_numbering: Some(Some(LibraryNumbering::Official)),
+            ..Default::default()
+        }
+        .apply_to_options(&mut options);
+
+        assert_eq!(
+            options,
+            TitleOptions {
+                use_season_folders: Some(false),
+                search_aliases: vec!["Heron Road".into()],
+                library_layout_applied: true,
+                community_layout_available: true,
+                ..Default::default()
+            }
+        );
+    }
+
+    #[test]
+    fn a_later_settings_patch_wins_where_both_state_a_value() {
+        let bag = TitleSettingsPatch {
+            labels: Some(vec!["ember".into()]),
+            monitor_specials: Some(Some(true)),
+            use_season_folders: Some(Some(true)),
+            ..Default::default()
+        };
+
+        let merged = bag.overlaid_with(TitleSettingsPatch {
+            use_season_folders: Some(None),
+            ..Default::default()
+        });
+
+        assert_eq!(
+            merged,
+            TitleSettingsPatch {
+                labels: Some(vec!["ember".into()]),
+                monitor_specials: Some(Some(true)),
+                use_season_folders: Some(None),
+                ..Default::default()
+            }
+        );
     }
 
     #[test]

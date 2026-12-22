@@ -2103,12 +2103,15 @@ async fn seed_tagged_title(ctx: &TestContext, id: &str, name: &str, tags: &[&str
         id,
         None,
         None,
-        Some(scryer_domain::TitleSettings::from_tag_bag(
-            &tags
-                .iter()
-                .map(|tag| (*tag).to_string())
-                .collect::<Vec<_>>(),
-        )),
+        Some(
+            scryer_domain::TitleSettings::from_tag_bag(
+                &tags
+                    .iter()
+                    .map(|tag| (*tag).to_string())
+                    .collect::<Vec<_>>(),
+            )
+            .into(),
+        ),
         None,
     )
     .await

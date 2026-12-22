@@ -463,8 +463,14 @@ function isPendingHydrationPosterTitle(
 
 function hasSelectedTitlePanelDetails(title: TitleRecord): boolean {
   // A title just added carries its tags but not the panel-only fields, so
-  // both are checked; the rename action waits on `renameEnabled`.
-  return title.canonicalTags !== undefined && title.renameEnabled !== undefined;
+  // both are checked; the rename action waits on `renameEnabled`, and the
+  // search settings stay locked until their stored lists are here.
+  return (
+    title.canonicalTags !== undefined &&
+    title.renameEnabled !== undefined &&
+    title.searchLanguages !== undefined &&
+    title.searchAliases !== undefined
+  );
 }
 
 function hasSelectedTitleMovieMediaDetails(title: TitleRecord): boolean {

@@ -16,10 +16,11 @@ const ROWS_PER_STATEMENT: usize = 200;
 
 /// What a label write does with a label the registry does not define.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum MissingLabels {
-    /// The operator supplied these labels, so one that is missing is
-    /// registered and nothing they wrote is lost.
-    Register,
+pub(crate) enum MissingLabels<'a> {
+    /// The operator supplied these labels in this write, so one of them that
+    /// is missing is registered and nothing they wrote is lost. Any other
+    /// label of the write is treated as [`Self::LeaveOut`] treats it.
+    Register(&'a [String]),
     /// The labels were read from storage. One that is missing was deleted
     /// from the registry since, and is left out.
     LeaveOut,
@@ -53,7 +54,7 @@ impl LabelOwner {
 pub(super) async fn replace_title_settings_rows_tx(
     tx: &mut SqlTx<'_>,
     title: &Title,
-    missing_labels: MissingLabels,
+    missing_labels: MissingLabels<'_>,
 ) -> AppResult<()> {
     replace_labels_tx(
         tx,
@@ -92,7 +93,7 @@ pub(crate) async fn replace_labels_tx(
     owner: LabelOwner,
     owner_id: &str,
     labels: &[String],
-    missing_labels: MissingLabels,
+    missing_labels: MissingLabels<'_>,
 ) -> AppResult<()> {
     let table = owner.table();
     let owner_column = owner.owner_column();
@@ -122,9 +123,18 @@ pub(crate) async fn replace_labels_tx(
     if !stored.is_empty() {
         delete_owner_rows_tx(tx, table, owner_column, owner_id).await?;
     }
+    let supplied: std::collections::HashSet<&str> = match missing_labels {
+        MissingLabels::Register(supplied) => supplied.iter().map(String::as_str).collect(),
+        MissingLabels::LeaveOut => std::collections::HashSet::new(),
+    };
     for (chunk_index, chunk) in labels.chunks(ROWS_PER_STATEMENT).enumerate() {
-        if missing_labels == MissingLabels::Register {
-            let (sql, args) = label_registration_insert(chunk);
+        let registered: Vec<&str> = chunk
+            .iter()
+            .copied()
+            .filter(|label| supplied.contains(label))
+            .collect();
+        if !registered.is_empty() {
+            let (sql, args) = label_registration_insert(&registered);
             tx.execute(&sql, &args).await?;
         }
         let (sql, args) = label_membership_insert(

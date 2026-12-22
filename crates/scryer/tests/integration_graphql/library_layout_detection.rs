@@ -366,10 +366,10 @@ async fn one_stray_file_cannot_decide_against_many() {
 /// Put a fixture title on Community numbering while it has no files, the way
 /// the Edit page does. That records the mark, with nothing on disk yet.
 async fn pin_community_without_files(ctx: &TestContext, fixture: &Fixture) {
-    let mut settings = stored_title(ctx, &fixture.title_id).await.settings();
-    settings
-        .options
-        .set_library_numbering(LibraryNumbering::Community);
+    let settings = scryer_domain::TitleSettingsPatch {
+        library_numbering: Some(Some(LibraryNumbering::Community)),
+        ..Default::default()
+    };
     ctx.app
         .update_title_metadata(
             &actor(ctx).await,

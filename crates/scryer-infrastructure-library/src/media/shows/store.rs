@@ -361,7 +361,7 @@ impl ShowRepository for ShowStore {
                         LabelOwner::SeriesMovieLink,
                         &link_id,
                         &tags,
-                        MissingLabels::Register,
+                        MissingLabels::Register(&add),
                     )
                     .await?;
                     tx.execute(
@@ -1428,7 +1428,7 @@ async fn upsert_series_movie_link_tx(
             LabelOwner::SeriesMovieLink,
             &link.id,
             &link.tags,
-            MissingLabels::Register,
+            MissingLabels::Register(&link.tags),
         )
         .await?;
     }

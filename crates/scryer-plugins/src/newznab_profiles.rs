@@ -13,7 +13,6 @@ use scryer_codec::json::lenient::{Fields, IntegerRule};
 
 const SUPPORTED_PROFILE_SCHEMA_VERSION: u32 = 1;
 const CUSTOM_PROFILE_ID: &str = "custom";
-const GENERIC_REQUEST_INTERVAL_MS: u64 = 2_000;
 const GENERIC_RETRY_DEFAULT_MS: u64 = 1_000;
 const GENERIC_RETRY_MAX_MS: u64 = 300_000;
 const GENERIC_PAGE_SIZE: u32 = 100;
@@ -358,7 +357,7 @@ pub(crate) fn generic_profile() -> PluginNewznabProfile {
         canonical_base_url: String::new(),
         api_path: "/api".to_string(),
         api_key_parameter: "apikey".to_string(),
-        request_interval_ms: GENERIC_REQUEST_INTERVAL_MS,
+        request_interval_ms: scryer_nab::DEFAULT_REQUEST_INTERVAL_MS,
         hourly_limit: None,
         daily_limit: None,
         retry_default_ms: GENERIC_RETRY_DEFAULT_MS,
@@ -938,6 +937,10 @@ mod tests {
         )
         .expect("custom profile");
         assert_eq!(custom.profile_id, CUSTOM_PROFILE_ID);
+        // No interval configured and no known provider: the shared default. A
+        // known provider keeps the interval its own profile names.
+        assert_eq!(custom.request_interval_ms, 500);
+        assert_eq!(endpoint.request_interval_ms, first.request_interval_ms);
     }
 
     #[test]
