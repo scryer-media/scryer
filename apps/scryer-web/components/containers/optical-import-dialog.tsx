@@ -106,6 +106,7 @@ import {
 } from "@/lib/utils/optical-episode-suggestions";
 import {
   opticalCanReadAgain,
+  opticalReadFailed,
   opticalReaderChoosable,
 } from "@/lib/utils/optical-read-failure";
 import {
@@ -1119,7 +1120,7 @@ export function OpticalImportDialog({
 
   // A failed read shows what happened and how to read again in place of
   // the read banner.
-  const readFailed = row?.readPhase === "FAILED" && row.state === "OPEN";
+  const readFailed = row !== null && opticalReadFailed(row, importTitles);
   const canReadAgain = row !== null && opticalCanReadAgain(row, importTitles);
   const discRelease = row ? opticalDiscReleaseMessage(row, t) : null;
   // An import opened without a library title asks for one here; its read

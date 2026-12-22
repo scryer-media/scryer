@@ -304,29 +304,13 @@ impl AppUseCase {
         };
         if let Err(error) = queued {
             // The read never queued: its import waits for a start again, or
-            // is as its earlier read left it.
+            // is as its earlier read left it, and names no job of this one.
             let read_before = row.read_phase == OpticalReadPhase::Ready;
-            let change = scryer_domain::OpticalReadChange {
-                id: row.id.clone(),
-                job_id: job_id.clone(),
-                state: OpticalImportState::Open,
-                read_phase: if read_before {
-                    OpticalReadPhase::Ready
-                } else {
-                    OpticalReadPhase::None
-                },
-                attention_code: None,
-                attempt: 0,
-                received_bytes: if read_before { row.received_bytes } else { 0 },
-                reader_progress: None,
-                release_reservation: true,
-                at: Utc::now(),
-            };
             if let Err(rollback) = self
                 .services
                 .workflow
                 .imports
-                .change_optical_read(&change)
+                .unqueue_optical_read(&row.id, &job_id, Utc::now())
                 .await
             {
                 // Start-up and the expiry pass end a read left with no job.

@@ -3823,10 +3823,11 @@ impl AppUseCase {
         self.sweep_transcode_comparisons().await;
         // Inspections live in this process's tasks: none survives a restart.
         self.end_stale_optical_navigation(None).await;
-        // A disc read's files must still be where a ready import says.
-        self.reconcile_ready_optical_imports().await;
         // A read an earlier write left queued or reading with no job.
         self.fail_optical_reads_without_job().await;
+        // A disc read's files must still be where a ready import says, one
+        // that just went back to its earlier read included.
+        self.reconcile_ready_optical_imports().await;
         // A folder an ended import left when Scryer stopped before removing it.
         self.remove_ended_optical_folders().await;
         // No preview's pass outlives the process that started it.

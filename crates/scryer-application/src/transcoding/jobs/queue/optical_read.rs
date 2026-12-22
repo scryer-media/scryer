@@ -621,8 +621,31 @@ impl AppUseCase {
         let detail = (end.outcome != TranscodePassOutcome::Done)
             .then(|| bounded_detail(&end.detail))
             .flatten();
-        if let Some(said) = &said {
-            let mut report = unreadable_files_named(&job, reason, said.report);
+        let discs_own = !matches!(
+            reason,
+            Some(PassReason::DiscRemoved | PassReason::DiscChanged)
+        );
+        let titles = (reads_titles(&job) && discs_own)
+            .then(|| titles_of_run(&job, said.as_ref().map(|said| said.report)))
+            .flatten();
+        // Whether the run's files become the import's: only then do they
+        // take the place of an earlier read's.
+        let delivered = if reads_titles(&job) {
+            titles.is_some()
+        } else {
+            match reason {
+                None => end.outcome == TranscodePassOutcome::Done && every_file_accepted(&job),
+                Some(PassReason::DiscUnreadable) => every_file_accepted(&job),
+                Some(_) => false,
+            }
+        };
+        let silent = OpticalReadReport::default();
+        let told = match &said {
+            Some(said) => Some(said.report),
+            None => delivered.then_some(&silent),
+        };
+        if let Some(told) = told {
+            let mut report = unreadable_files_named(&job, reason, told);
             if detail.is_some() {
                 report.to_mut().detail = detail.clone();
             }
@@ -634,7 +657,7 @@ impl AppUseCase {
             self.services
                 .workflow
                 .imports
-                .note_optical_read_report(&job_id, &report, Utc::now())
+                .note_optical_read_report(&job_id, &report, delivered, Utc::now())
                 .await?;
         }
         let tried = said
@@ -656,13 +679,7 @@ impl AppUseCase {
             self.requeue_optical_read(state, &job_id, false).await?;
             return Ok(drop);
         }
-        if reads_titles(&job)
-            && let Some(titles) = titles_of_run(&job, said.as_ref().map(|said| said.report))
-            && !matches!(
-                reason,
-                Some(PassReason::DiscRemoved | PassReason::DiscChanged)
-            )
-        {
+        if let Some(titles) = titles {
             // Each title stands alone: those that arrived are the import's,
             // whatever ended the others.
             self.promote_optical_titles(state, job, titles).await?;
@@ -1180,7 +1197,8 @@ impl AppUseCase {
     /// space reservation ends either way.
     ///
     /// A failed read keeps how far its last run got: the bytes it had
-    /// `received` and what its `reader` had read.
+    /// `received` and what its `reader` had read. One started over an
+    /// earlier read that delivered nothing leaves that one ready again.
     pub(super) async fn optical_read_job_ended(
         &self,
         job: &TranscodeJob,
@@ -1212,6 +1230,11 @@ impl AppUseCase {
             true,
         )
         .await;
+        if phase != OpticalReadPhase::Ready
+            && let Some(id) = job.subject.optical_import_id()
+        {
+            self.hold_titles_of_earlier_read(id);
+        }
         // This runs under the queue's lock; the titles' copies queue
         // through it, so they are queued from their own task. The menu is
         // drawn on another, off every request.

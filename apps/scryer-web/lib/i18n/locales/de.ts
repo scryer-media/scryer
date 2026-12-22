@@ -17622,6 +17622,8 @@ const de: LocaleDictionary = {
     "Das Lesen hat aus einem Grund aufgehört, den Scryer nicht benennen konnte.",
   "optical.read.nothingLost":
     "Nichts geht verloren: Die Disc und Ihre Auswahl bleiben, wie sie sind, und das Lesen kann erneut starten.",
+  "optical.read.earlierKept":
+    "Der vorherige Lesevorgang bleibt mit allen Dateien erhalten. Sie können ihn weiterhin für die Titel unten verwenden oder die Disc erneut lesen.",
   "optical.read.triedHeading": "Versuchte Reader",
   "optical.read.triedFinished": "Fertig",
   "optical.read.triedSame": "Aus dem oben genannten Grund angehalten",

@@ -10570,10 +10570,27 @@ pub trait ImportRepository: Send + Sync {
     }
 
     /// Write a change to a read while the inspection is open and its read
-    /// is `job_id`'s. Returns whether it was written.
+    /// is `job_id`'s. Returns whether it was written. A change to a read
+    /// that ends without its files (`Failed` or `None`) goes back to the
+    /// earlier read it was started over instead, when there is one: that one
+    /// is ready again, and a failure's code stays with it.
     async fn change_optical_read(
         &self,
         _change: &scryer_domain::OpticalReadChange,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Take back the read `job_id` of `id`, whose job was never queued: the
+    /// import goes back to the earlier read it was started over, or has no
+    /// read, and names the job no more. Returns whether it was taken back.
+    async fn unqueue_optical_read(
+        &self,
+        _id: &str,
+        _job_id: &str,
+        _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
         Err(AppError::Repository(
             "optical inspections are unavailable".into(),
@@ -10601,7 +10618,8 @@ pub trait ImportRepository: Send + Sync {
     }
 
     /// Fail the reads of `ids` that still have no read job open, with
-    /// `code`, ending their space reservations. Returns those it failed.
+    /// `code`, ending their space reservations; one started over an earlier
+    /// read goes back to that one, with `code`. Returns those it changed.
     async fn fail_optical_reads_without_job(
         &self,
         _ids: &[String],
@@ -10705,11 +10723,16 @@ pub trait ImportRepository: Send + Sync {
     }
 
     /// Keep what the worker said of the read job `job_id`'s pass on the
-    /// open import it reads. Returns whether an import took it.
+    /// open import it reads. Returns whether an import took it. When the
+    /// pass `delivered` its files they replace an earlier read's, and what
+    /// was kept of that one ends here, before any file moves; until then a
+    /// pass started over an earlier read changes only what tells of the
+    /// pass itself.
     async fn note_optical_read_report(
         &self,
         _job_id: &str,
         _report: &scryer_domain::OpticalReadReport,
+        _delivered: bool,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
         Err(AppError::Repository(

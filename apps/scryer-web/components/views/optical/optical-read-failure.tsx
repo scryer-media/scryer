@@ -27,7 +27,8 @@ const AUTOMATIC = "AUTOMATIC";
 /**
  * A read that stopped: what happened in plain words, each reader tried and
  * how it ended, the reader for the next read, and reading the disc again.
- * Nothing the disc held is lost; the read can simply run again.
+ * Nothing the disc held is lost; the read can simply run again, and one an
+ * earlier read stands behind says that one can still be used.
  */
 export function OpticalReadFailure({
   id,
@@ -53,6 +54,7 @@ export function OpticalReadFailure({
     | "readCause"
     | "receivedBytes"
     | "totalBytes"
+    | "earlierReadKept"
   >;
   canReadAgain: boolean;
   canChooseReader: boolean;
@@ -67,7 +69,8 @@ export function OpticalReadFailure({
   const what =
     opticalAttentionMessage(row.attentionCode, t) ??
     t("optical.read.stoppedUnknown");
-  const gotAsFar = opticalReadStoppedAt(row, t);
+  // The bytes of a kept read are not how far the failed one got.
+  const gotAsFar = row.earlierReadKept ? null : opticalReadStoppedAt(row, t);
   return (
     <section
       id={id}
@@ -94,7 +97,9 @@ export function OpticalReadFailure({
           </p>
         ) : null}
         <p className="text-xs text-muted-foreground">
-          {t("optical.read.nothingLost")}
+          {row.earlierReadKept
+            ? t("optical.read.earlierKept")
+            : t("optical.read.nothingLost")}
         </p>
       </div>
       {/* One reader's outcome is the text above; the list shows what each

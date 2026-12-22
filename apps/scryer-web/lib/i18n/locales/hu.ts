@@ -17408,6 +17408,8 @@ const hu: LocaleDictionary = {
     "Az olvasás olyan okból állt le, amelyet a Scryer nem tudott megnevezni.",
   "optical.read.nothingLost":
     "Semmi sem veszett el: a lemez és a választásai változatlanok, és az olvasás újraindítható.",
+  "optical.read.earlierKept":
+    "Az előző olvasás minden fájljával együtt megmarad. Továbbra is használhatja az alábbi címekhez, vagy újraolvashatja a lemezt.",
   "optical.read.triedHeading": "Kipróbált olvasók",
   "optical.read.triedFinished": "Kész",
   "optical.read.triedSame": "A fenti okból állt le",

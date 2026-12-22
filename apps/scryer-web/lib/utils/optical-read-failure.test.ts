@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   opticalCanReadAgain,
+  opticalReadFailed,
   opticalReaderChoosable,
   opticalReaderOptions,
   opticalTitleNotDelivered,
@@ -70,6 +71,31 @@ test("a finished read is read again only while a title waits for its unreadable 
     false,
     false,
   ]);
+});
+
+test("a read again that failed is told of while the earlier read can be used", () => {
+  const held = {
+    state: "HELD",
+    reasonCode: "OPTICAL_DISC_UNREADABLE",
+    reasonFacts: { files: ["BDMV/STREAM/00001.m2ts"] },
+  } as const;
+  const kept = {
+    ...failed,
+    readPhase: "READY",
+    earlierReadKept: true,
+  } as const;
+  assert.equal(opticalReadFailed({ ...failed, earlierReadKept: false }), true);
+  assert.equal(opticalReadFailed(kept, [held]), true);
+  assert.equal(
+    opticalReadFailed({ ...kept, earlierReadKept: false }, [held]),
+    false,
+  );
+  // The earlier read was accepted, or the import has ended.
+  assert.equal(opticalReadFailed(kept, [{ ...held, state: "PLACED" }]), false);
+  assert.equal(
+    opticalReadFailed({ ...kept, state: "COMPLETED" }, [held]),
+    false,
+  );
 });
 
 test("a title its own read did not deliver waits for another read by MakeMKV", () => {

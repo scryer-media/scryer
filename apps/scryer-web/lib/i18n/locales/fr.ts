@@ -17746,6 +17746,8 @@ const fr: LocaleDictionary = {
     "La lecture s'est arrêtée pour une raison que Scryer n'a pas pu identifier.",
   "optical.read.nothingLost":
     "Rien n'est perdu : le disque et vos choix restent tels quels, et la lecture peut reprendre.",
+  "optical.read.earlierKept":
+    "La lecture précédente est conservée avec tous ses fichiers. Vous pouvez encore l'utiliser pour les titres ci-dessous ou relire le disque.",
   "optical.read.triedHeading": "Programmes de lecture essayés",
   "optical.read.triedFinished": "Terminé",
   "optical.read.triedSame": "Arrêté pour la raison ci-dessus",

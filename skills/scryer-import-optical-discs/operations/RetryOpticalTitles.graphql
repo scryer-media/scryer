@@ -48,6 +48,7 @@ mutation RetryOpticalTitles($importId: ID!, $discTitleId: ID) {
     }
     readerChoice
     hashesUnverified
+    earlierReadKept
     totalBytes
     receivedBytes
     titleId

@@ -17611,6 +17611,8 @@ const it: LocaleDictionary = {
     "La lettura si è fermata per un motivo che Scryer non è riuscito a identificare.",
   "optical.read.nothingLost":
     "Non si perde nulla: il disco e le tue scelte restano come sono e la lettura può ripartire.",
+  "optical.read.earlierKept":
+    "La lettura precedente è conservata con tutti i suoi file. Puoi ancora usarla per i titoli qui sotto o leggere di nuovo il disco.",
   "optical.read.triedHeading": "Lettori provati",
   "optical.read.triedFinished": "Completato",
   "optical.read.triedSame": "Fermato per il motivo indicato sopra",

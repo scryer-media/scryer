@@ -1689,6 +1689,9 @@ pub(super) struct TrackingImportRepo {
     pub(super) optical_reads: Arc<Mutex<Vec<scryer_domain::OpticalReadChange>>>,
     /// Optical imports, as the store keeps them.
     pub(super) optical_rows: Arc<Mutex<Vec<scryer_domain::OpticalImport>>>,
+    /// The earlier read each import being read again goes back to: the
+    /// import, that read's job and what it copied.
+    pub(super) earlier_reads: Arc<Mutex<HashMap<String, (String, scryer_domain::OpticalCopyMode)>>>,
     /// Each read report kept, with its read job.
     pub(super) read_reports: Arc<Mutex<Vec<(String, scryer_domain::OpticalReadReport)>>>,
     /// Each disc eject kept: the import, what became of the disc, and why
@@ -2569,6 +2572,7 @@ impl ImportRepository for TrackingImportRepo {
         &self,
         job_id: &str,
         report: &scryer_domain::OpticalReadReport,
+        delivered: bool,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
         self.read_reports
@@ -2582,6 +2586,12 @@ impl ImportRepository for TrackingImportRepo {
             .iter_mut()
             .find(|row| row.read_job_id.as_deref() == Some(job_id))
         {
+            let mut earlier = self.earlier_reads.lock().await;
+            if delivered {
+                earlier.remove(&row.id);
+            } else if earlier.contains_key(&row.id) {
+                return Ok(true);
+            }
             row.reader_kind = report.reader;
             row.hashes_unverified = report.hashes_unverified;
             for title in self.disc_titles.lock().await.iter_mut().filter(|title| {
@@ -2654,6 +2664,17 @@ impl ImportRepository for TrackingImportRepo {
             row.attempt = change.attempt;
             row.received_bytes = change.received_bytes;
             row.reader_progress = change.reader_progress;
+            row.earlier_read_kept = false;
+            if matches!(
+                change.read_phase,
+                scryer_domain::OpticalReadPhase::Failed | scryer_domain::OpticalReadPhase::None
+            ) && let Some((job, mode)) = self.earlier_reads.lock().await.remove(&row.id)
+            {
+                row.read_phase = scryer_domain::OpticalReadPhase::Ready;
+                row.read_job_id = Some(job);
+                row.copy_mode = mode;
+                row.earlier_read_kept = change.attention_code.is_some();
+            }
             row.disc_eject = None;
             row.disc_eject_code = None;
         }

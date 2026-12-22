@@ -17110,6 +17110,8 @@ const tr: LocaleDictionary = {
     "Okuma, Scryer'ın belirleyemediği bir nedenle durdu.",
   "optical.read.nothingLost":
     "Hiçbir şey kaybolmadı: disk ve seçimleriniz olduğu gibi kalır ve okuma yeniden başlayabilir.",
+  "optical.read.earlierKept":
+    "Önceki okuma tüm dosyalarıyla saklandı. Aşağıdaki başlıklar için onu hâlâ kullanabilir veya diski yeniden okuyabilirsiniz.",
   "optical.read.triedHeading": "Denenen okuyucular",
   "optical.read.triedFinished": "Tamamlandı",
   "optical.read.triedSame": "Yukarıdaki nedenle durdu",

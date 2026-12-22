@@ -17338,6 +17338,8 @@ const fi: LocaleDictionary = {
     "Luku pysähtyi syystä, jota Scryer ei pystynyt nimeämään.",
   "optical.read.nothingLost":
     "Mitään ei menetetty: levy ja valintasi pysyvät ennallaan, ja luvun voi aloittaa uudelleen.",
+  "optical.read.earlierKept":
+    "Edellinen luku säilyy kaikkine tiedostoineen. Voit yhä käyttää sitä alla oleville nimikkeille tai lukea levyn uudelleen.",
   "optical.read.triedHeading": "Kokeillut lukijat",
   "optical.read.triedFinished": "Valmis",
   "optical.read.triedSame": "Pysähtyi yllä mainitusta syystä",

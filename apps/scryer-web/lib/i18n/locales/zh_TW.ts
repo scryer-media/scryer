@@ -15679,6 +15679,8 @@ const zh_TW: LocaleDictionary = {
   "optical.read.stoppedUnknown": "讀取因 Scryer 無法確定的原因停止。",
   "optical.read.nothingLost":
     "沒有任何損失：光碟和你的選擇保持不變，可以重新開始讀取。",
+  "optical.read.earlierKept":
+    "上一次讀取及其所有檔案均已保留。你仍可將其用於下方的標題，或重新讀取光碟。",
   "optical.read.triedHeading": "已嘗試的讀取器",
   "optical.read.triedFinished": "已完成",
   "optical.read.triedSame": "因上述原因停止",

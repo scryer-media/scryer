@@ -17669,6 +17669,8 @@ const es: LocaleDictionary = {
     "La lectura se detuvo por un motivo que Scryer no pudo identificar.",
   "optical.read.nothingLost":
     "No se pierde nada: el disco y tus elecciones siguen igual y la lectura puede empezar de nuevo.",
+  "optical.read.earlierKept":
+    "La lectura anterior se conserva con todos sus archivos. Todavía puedes usarla para los títulos de abajo o leer el disco de nuevo.",
   "optical.read.triedHeading": "Lectores probados",
   "optical.read.triedFinished": "Terminado",
   "optical.read.triedSame": "Se detuvo por el motivo indicado arriba",

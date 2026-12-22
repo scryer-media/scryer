@@ -17367,6 +17367,8 @@ const da: LocaleDictionary = {
     "Læsningen stoppede af en grund, Scryer ikke kunne angive.",
   "optical.read.nothingLost":
     "Intet er tabt: disken og dine valg forbliver som de er, og læsningen kan starte igen.",
+  "optical.read.earlierKept":
+    "Den forrige læsning er bevaret med alle sine filer. Du kan stadig bruge den til titlerne nedenfor eller læse disken igen.",
   "optical.read.triedHeading": "Afprøvede læsere",
   "optical.read.triedFinished": "Færdig",
   "optical.read.triedSame": "Stoppede af grunden ovenfor",

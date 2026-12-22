@@ -11008,6 +11008,60 @@ async fn a_disc_with_titles_held_for_unreadable_files_is_ejected_only_once_they_
     }
 }
 
+/// Reading a disc again fails before it delivered its files: the titles it
+/// had let go of are held again as the earlier read left them, whose files
+/// are still there, and that read can still be accepted.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_read_again_that_fails_leaves_the_earlier_read_acceptable() {
+    use crate::optical::refusal::{self, PassReason};
+    use scryer_domain::{
+        DiscImportTitleState, OpticalCopyMode, OpticalReadPhase, OpticalReadReport,
+        OpticalReaderKind,
+    };
+    let read = running_read(OpticalReaderKind::MakeMkv).await;
+    read.imports.earlier_reads.lock().await.insert(
+        RUNNING_READ.into(),
+        ("earlier-job".into(), OpticalCopyMode::WholeDisc),
+    );
+    read.imports.optical_rows.lock().await[0].reader_kind = Some(OpticalReaderKind::MakeMkv);
+    read.end(
+        TranscodePassOutcome::Failed,
+        "PASS_FAILED",
+        Some(PassReason::ReadIncomplete),
+        OpticalReadReport {
+            reader: Some(OpticalReaderKind::FreeMkv),
+            ..Default::default()
+        },
+    )
+    .await;
+    let row = read.imports.optical_rows.lock().await[0].clone();
+    assert_eq!(row.read_phase, OpticalReadPhase::Ready);
+    assert_eq!(row.read_job_id.as_deref(), Some("earlier-job"));
+    assert_eq!(row.reader_kind, Some(OpticalReaderKind::MakeMkv));
+    assert_eq!(
+        row.attention_code.as_deref(),
+        Some(refusal::READ_INCOMPLETE)
+    );
+    assert!(row.earlier_read_kept);
+    let import = format!("import-{RUNNING_READ}");
+    let held = disc_title_holds(&read.imports, &import).await;
+    assert_eq!(held.len(), 2);
+    assert!(
+        held.iter()
+            .all(|title| title.1 == DiscImportTitleState::Held)
+    );
+
+    read.f
+        .app
+        .accept_optical_read(&read.f.admin, RUNNING_READ, None)
+        .await
+        .expect("the earlier read is accepted");
+    read.settled().await;
+    let accepted = disc_title_holds(&read.imports, &import).await;
+    assert!(accepted.iter().all(|title| title.4), "{accepted:?}");
+}
+
 /// A disc that could not be read before every file arrived, as when the
 /// drive faults, fails its read as unreadable: nothing is placed, and the
 /// import does not say files are merely missing.

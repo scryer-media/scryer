@@ -50,6 +50,7 @@ mutation AcceptOpticalRead($importId: ID!, $discTitleId: ID) {
     }
     readerChoice
     hashesUnverified
+    earlierReadKept
     totalBytes
     receivedBytes
     titleId

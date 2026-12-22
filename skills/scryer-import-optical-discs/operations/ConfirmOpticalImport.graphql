@@ -48,6 +48,7 @@ mutation ConfirmOpticalImport($importId: ID!, $titles: [OpticalSelectedTitleInpu
     }
     readerChoice
     hashesUnverified
+    earlierReadKept
     totalBytes
     receivedBytes
     titleId

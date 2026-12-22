@@ -27919,6 +27919,14 @@ type OpticalImport {
 	"""
 	hashesUnverified: Boolean!
 	"""
+	Reading the disc again failed before it delivered its files, and the
+	import went back to the read before it: `readPhase` is `READY` with
+	that read's files, which can still be accepted. `attentionCode`,
+	`readersTried`, `readDetail` and `readCause` tell of the read that
+	failed.
+	"""
+	earlierReadKept: Boolean!
+	"""
 	Whether the import still needs its disc in the drive.
 	"""
 	discRelease: OpticalDiscRelease!

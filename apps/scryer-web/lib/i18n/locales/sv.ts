@@ -17415,6 +17415,8 @@ const sv: LocaleDictionary = {
     "Läsningen stannade av ett skäl som Scryer inte kunde ange.",
   "optical.read.nothingLost":
     "Inget har gått förlorat: skivan och dina val är som de var, och läsningen kan börja om.",
+  "optical.read.earlierKept":
+    "Den föregående läsningen finns kvar med alla sina filer. Du kan fortfarande använda den för titlarna nedan eller läsa skivan igen.",
   "optical.read.triedHeading": "Läsare som provats",
   "optical.read.triedFinished": "Klar",
   "optical.read.triedSame": "Stannade av skälet ovan",

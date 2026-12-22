@@ -17566,6 +17566,8 @@ const pt_BR: LocaleDictionary = {
     "A leitura parou por um motivo que o Scryer não conseguiu identificar.",
   "optical.read.nothingLost":
     "Nada se perdeu: o disco e suas escolhas continuam como estão, e a leitura pode começar de novo.",
+  "optical.read.earlierKept":
+    "A leitura anterior foi mantida com todos os seus arquivos. Você ainda pode usá-la para os títulos abaixo ou ler o disco de novo.",
   "optical.read.triedHeading": "Leitores tentados",
   "optical.read.triedFinished": "Concluído",
   "optical.read.triedSame": "Parou pelo motivo acima",

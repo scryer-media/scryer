@@ -188,6 +188,11 @@ pub struct OpticalImport {
     pub quality_profile_id: Option<String>,
     /// What the last read copied, or the read being started copies.
     pub copy_mode: OpticalCopyMode,
+    /// The last read failed before it delivered its files, and the import
+    /// went back to the read before it, whose files are still here.
+    /// `attention_code`, `readers_tried_json`, `read_detail` and
+    /// `read_cause` tell of the read that failed.
+    pub earlier_read_kept: bool,
     /// Whether MakeMKV's own titles of the disc are known, which a read of
     /// chosen titles needs. While `Scanning` the import is `Navigating`.
     pub title_scan: OpticalTitleScan,
@@ -305,6 +310,7 @@ impl OpticalImport {
             library_id: None,
             quality_profile_id: None,
             copy_mode: OpticalCopyMode::WholeDisc,
+            earlier_read_kept: false,
             title_scan: OpticalTitleScan::None,
             title_scan_code: None,
             attention_facts_json: None,

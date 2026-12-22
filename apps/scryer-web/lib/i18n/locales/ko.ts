@@ -16966,6 +16966,8 @@ const ko: LocaleDictionary = {
     "Scryer가 알 수 없는 이유로 읽기가 멈췄습니다.",
   "optical.read.nothingLost":
     "잃은 것은 없습니다. 디스크와 선택 내용은 그대로이며 읽기를 다시 시작할 수 있습니다.",
+  "optical.read.earlierKept":
+    "이전 읽기는 모든 파일과 함께 그대로 보관됩니다. 아래 타이틀에 계속 사용하거나 디스크를 다시 읽을 수 있습니다.",
   "optical.read.triedHeading": "시도한 리더",
   "optical.read.triedFinished": "완료",
   "optical.read.triedSame": "위의 이유로 멈췄습니다",

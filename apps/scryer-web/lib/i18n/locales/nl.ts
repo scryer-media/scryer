@@ -17464,6 +17464,8 @@ const nl: LocaleDictionary = {
     "Het lezen stopte om een reden die Scryer niet kon benoemen.",
   "optical.read.nothingLost":
     "Er gaat niets verloren: de schijf en je keuzes blijven zoals ze zijn, en het lezen kan opnieuw starten.",
+  "optical.read.earlierKept":
+    "De vorige leesbeurt blijft met alle bestanden bewaard. Je kunt die nog steeds gebruiken voor de titels hieronder, of de schijf opnieuw lezen.",
   "optical.read.triedHeading": "Geprobeerde lezers",
   "optical.read.triedFinished": "Klaar",
   "optical.read.triedSame": "Gestopt om de reden hierboven",

@@ -473,6 +473,12 @@ pub struct OpticalImportPayload {
     /// The last read's reader could not check the disc's hashes, so its
     /// files were read without that check. Not a failure.
     hashes_unverified: bool,
+    /// Reading the disc again failed before it delivered its files, and the
+    /// import went back to the read before it: `readPhase` is `READY` with
+    /// that read's files, which can still be accepted. `attentionCode`,
+    /// `readersTried`, `readDetail` and `readCause` tell of the read that
+    /// failed.
+    earlier_read_kept: bool,
     /// Whether the import still needs its disc in the drive.
     disc_release: OpticalDiscReleaseValue,
     /// Why ejecting the disc after its read failed; null unless
@@ -575,6 +581,7 @@ impl OpticalImportPayload {
             read_cause: row.read_cause.map(Into::into),
             reader_choice: row.reader_choice.map(Into::into),
             hashes_unverified: row.hashes_unverified,
+            earlier_read_kept: row.earlier_read_kept,
             disc_release,
             disc_eject_code: row.disc_eject_code.map(Into::into),
             copy_mode: row.copy_mode.into(),

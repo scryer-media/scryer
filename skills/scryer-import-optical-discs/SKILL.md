@@ -216,7 +216,12 @@ keeps it as it is.
    import and library title, once no title is `RUNNING`; the choices are
    kept, and `SelectOpticalReader.graphql` may name another reader first),
    or accept the read as it is with
-   `AcceptOpticalRead.graphql` (`discTitleId: null` for all of them). Trying
+   `AcceptOpticalRead.graphql` (`discTitleId: null` for all of them). While
+   the disc is read again nothing can be accepted. If that read fails before
+   it delivers its files, the import goes back to the earlier read: `READY`
+   with `earlierReadKept: true`, its titles held as before and still
+   acceptable; `attentionCode` and `readersTried` tell of the read that
+   failed. Trying
    such a title again holds it again; accepting releases it to be copied. After a read of `SELECTED_TITLES`
    every title that arrived is held so, and accepted the same way. One that
    did not arrive is `HELD` with an `OPTICAL_TITLE_*` code: only another

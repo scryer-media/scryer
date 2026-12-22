@@ -176,6 +176,15 @@ impl ImportRepository for ImportStore {
         optical_import::change_read(&self.datastore, change).await
     }
 
+    async fn unqueue_optical_read(
+        &self,
+        id: &str,
+        job_id: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::unqueue_read(&self.datastore, id, job_id, at).await
+    }
+
     async fn expire_optical_imports(
         &self,
         now: chrono::DateTime<chrono::Utc>,
@@ -268,9 +277,10 @@ impl ImportRepository for ImportStore {
         &self,
         job_id: &str,
         report: &scryer_domain::OpticalReadReport,
+        delivered: bool,
         at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
-        optical_import::note_read_report(&self.datastore, job_id, report, at).await
+        optical_import::note_read_report(&self.datastore, job_id, report, delivered, at).await
     }
 
     async fn select_optical_reader(

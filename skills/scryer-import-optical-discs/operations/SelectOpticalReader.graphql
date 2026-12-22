@@ -48,6 +48,7 @@ mutation SelectOpticalReader($importId: ID!, $reader: OpticalReaderKind) {
     }
     readerChoice
     hashesUnverified
+    earlierReadKept
     totalBytes
     receivedBytes
     titleId

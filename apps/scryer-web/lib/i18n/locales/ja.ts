@@ -17381,6 +17381,8 @@ const ja: LocaleDictionary = {
     "Scryer が特定できない理由で読み取りが止まりました。",
   "optical.read.nothingLost":
     "失われたものはありません。ディスクと選択内容はそのままで、読み取りはもう一度始められます。",
+  "optical.read.earlierKept":
+    "前回の読み取りは、すべてのファイルとともに残っています。下のタイトルに引き続き使うことも、ディスクをもう一度読み取ることもできます。",
   "optical.read.triedHeading": "試したリーダー",
   "optical.read.triedFinished": "完了",
   "optical.read.triedSame": "上記の理由で停止しました",

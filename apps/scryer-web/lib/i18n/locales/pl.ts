@@ -17511,6 +17511,8 @@ const pl: LocaleDictionary = {
     "Odczyt zatrzymał się z powodu, którego Scryer nie potrafił określić.",
   "optical.read.nothingLost":
     "Nic nie przepadło: płyta i Twoje wybory pozostają bez zmian, a odczyt można zacząć ponownie.",
+  "optical.read.earlierKept":
+    "Poprzedni odczyt został zachowany ze wszystkimi plikami. Nadal możesz użyć go dla poniższych tytułów albo odczytać płytę ponownie.",
   "optical.read.triedHeading": "Wypróbowane czytniki",
   "optical.read.triedFinished": "Zakończono",
   "optical.read.triedSame": "Zatrzymano z powodu podanego wyżej",

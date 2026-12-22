@@ -78,6 +78,26 @@ function waitsForTheDisc(
 }
 
 /**
+ * Whether to say that the last read failed: the import has no read's files,
+ * or went back to an earlier read's while a title still waits for them.
+ */
+export function opticalReadFailed(
+  row: Pick<
+    OpticalImport,
+    "state" | "readPhase" | "titleId" | "discRelease" | "earlierReadKept"
+  >,
+  titles: readonly OpticalReadTitle[] = [],
+): boolean {
+  return (
+    row.state === "OPEN" &&
+    (row.readPhase === "FAILED" ||
+      (row.readPhase === "READY" &&
+        row.earlierReadKept &&
+        opticalCanReadAgain(row, titles)))
+  );
+}
+
+/**
  * Whether the disc can be read again for the title it was read for: its
  * read failed, or left a title waiting for files it could not read whole or
  * for its own read.

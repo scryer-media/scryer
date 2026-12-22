@@ -15636,6 +15636,8 @@ const zh_CN: LocaleDictionary = {
   "optical.read.stoppedUnknown": "读取因 Scryer 无法确定的原因停止。",
   "optical.read.nothingLost":
     "没有任何损失：光盘和你的选择保持不变，可以重新开始读取。",
+  "optical.read.earlierKept":
+    "上一次读取及其所有文件均已保留。你仍可将其用于下面的标题，或重新读取光盘。",
   "optical.read.triedHeading": "已尝试的读取器",
   "optical.read.triedFinished": "已完成",
   "optical.read.triedSame": "因上述原因停止",

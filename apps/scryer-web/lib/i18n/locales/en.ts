@@ -17055,6 +17055,8 @@ const en: LocaleDictionary = {
     "The read stopped for a reason Scryer could not name.",
   "optical.read.nothingLost":
     "Nothing is lost: the disc and your choices stay as they are, and the read can start again.",
+  "optical.read.earlierKept":
+    "The read before it is kept with all its files. You can still use it for the titles below, or read the disc again.",
   "optical.read.triedHeading": "Readers tried",
   "optical.read.triedFinished": "Finished",
   "optical.read.triedSame": "Stopped for the reason above",

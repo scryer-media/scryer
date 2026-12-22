@@ -199,10 +199,27 @@ impl AppUseCase {
                 for id in failed {
                     debug!(optical_import_id = %id, reason = refusal::READ_INCOMPLETE, "an optical read had no job; it can be started again");
                     self.announce_optical_import(&id).await;
+                    self.hold_titles_of_earlier_read(&id);
                 }
             }
             Err(error) => warn!(error = %error, "could not fail the optical reads without a job"),
         }
+    }
+
+    /// The titles a read that ended without its files had let go of go back
+    /// to what the earlier read decides of them, when the import went back to
+    /// one; otherwise it is not ready and nothing happens. From its own task:
+    /// their copies queue through the queue's lock.
+    pub(crate) fn hold_titles_of_earlier_read(&self, id: &str) {
+        let (app, id) = (self.clone(), id.to_owned());
+        self.transcode_queue()
+            .spawn_optical_until(|stop| async move {
+                tokio::select! {
+                    biased;
+                    () = stop.cancelled() => {}
+                    () = app.queue_optical_titles_if_ready(&id) => {}
+                }
+            });
     }
 
     /// At start-up, check that every import a read left ready still holds

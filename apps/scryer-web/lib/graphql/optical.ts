@@ -268,6 +268,12 @@ export type OpticalImport = {
   readerChoice: OpticalReaderKind | null;
   /** The last read could not check the disc's hashes. Not a failure. */
   hashesUnverified: boolean;
+  /**
+   * Reading the disc again failed and the import went back to the read
+   * before it. `attentionCode` and `readersTried` are about the one that
+   * failed.
+   */
+  earlierReadKept: boolean;
   /** Whether the disc can leave the drive. */
   discRelease: OpticalDiscRelease;
   /** Why ejecting the disc after its read failed; null otherwise. */
@@ -313,6 +319,7 @@ const IMPORT_FIELDS = `
     readCause { ${CAUSE_FIELDS} }
     readerChoice
     hashesUnverified
+    earlierReadKept
     discRelease
     discEjectCode
     totalBytes

@@ -17711,6 +17711,8 @@ const ro: LocaleDictionary = {
     "Citirea s-a oprit dintr-un motiv pe care Scryer nu l-a putut identifica.",
   "optical.read.nothingLost":
     "Nu s-a pierdut nimic: discul și alegerile dvs. rămân neschimbate, iar citirea poate porni din nou.",
+  "optical.read.earlierKept":
+    "Citirea anterioară este păstrată cu toate fișierele ei. O puteți folosi în continuare pentru titlurile de mai jos sau puteți citi discul din nou.",
   "optical.read.triedHeading": "Cititoare încercate",
   "optical.read.triedFinished": "Terminat",
   "optical.read.triedSame": "Oprit din motivul de mai sus",

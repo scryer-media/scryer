@@ -17394,6 +17394,8 @@ const nb: LocaleDictionary = {
     "Lesingen stoppet av en grunn Scryer ikke kunne angi.",
   "optical.read.nothingLost":
     "Ingenting er tapt: platen og valgene dine forblir som de er, og lesingen kan starte på nytt.",
+  "optical.read.earlierKept":
+    "Den forrige lesingen er beholdt med alle filene. Du kan fortsatt bruke den for titlene nedenfor, eller lese platen på nytt.",
   "optical.read.triedHeading": "Leser som er prøvd",
   "optical.read.triedFinished": "Ferdig",
   "optical.read.triedSame": "Stoppet av grunnen ovenfor",

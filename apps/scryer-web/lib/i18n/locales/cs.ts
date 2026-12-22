@@ -17163,6 +17163,8 @@ const cs: LocaleDictionary = {
     "Čtení se zastavilo z důvodu, který Scryer nedokázal určit.",
   "optical.read.nothingLost":
     "Nic se neztratilo: disk i vaše volby zůstávají, jak jsou, a čtení lze spustit znovu.",
+  "optical.read.earlierKept":
+    "Předchozí čtení zůstává zachováno se všemi soubory. Můžete ho stále použít pro tituly níže, nebo disk přečíst znovu.",
   "optical.read.triedHeading": "Vyzkoušené čtečky",
   "optical.read.triedFinished": "Dokončeno",
   "optical.read.triedSame": "Zastaveno z výše uvedeného důvodu",
