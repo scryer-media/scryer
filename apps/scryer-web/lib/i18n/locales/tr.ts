@@ -1602,6 +1602,8 @@ const tr: LocaleDictionary = {
     "Bu içe aktarma yeniden denemesi zaten çalışıyor veya uzlaştırma bekliyor.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Yeniden deneme içe aktarma kaydı bulunamadı.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Bu içe aktarma hiç tamamlanmadı ve Scryer artık indirmesini izlemiyor.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Otomatik içe aktarma yeniden denemeleri durdu: tekrarlanan denemeler ilerleme sağlamadı. Neden giderildiğinde içe aktarmayı yeniden deneyin.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -3445,6 +3447,10 @@ const tr: LocaleDictionary = {
   "error.reason.RULE_PACK_ALREADY_INSTALLED": "Bu kural paketi zaten kurulu.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Kural paketinin medya türü geçersiz.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Bir kural yalnızca paketinin kapsadığı medya türleriyle sınırlandırılabilir.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Aynı değişiklikte bir kuralın medya türleri iki kez ayarlandı.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Kural paketi kurulumu başka bir değişiklikle çakıştı.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3505,6 +3511,8 @@ const tr: LocaleDictionary = {
   "error.reason.RULE_VERSION_INVALID":
     "Sürüm geçerli bir anlamsal sürüm değil.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Oy sayısı negatif olamaz.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Bilgi karması 40 onaltılık basamak veya 32 base32 karakteri olmalıdır.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Betik zamanlaması geçersiz.",
   "error.reason.STANDBY_NOT_FOUND": "Bu kayıtlı aday artık yok.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -3907,6 +3915,8 @@ const tr: LocaleDictionary = {
     "Edinim yoklama aralığı en az 1 saniye olmalıdır.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Edinim eşikleri negatif olamaz.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Takılan torrent zaman aşımı 1 ile 720 saat arasında olmalıdır.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Edinim tarama aralığı en az 1 saniye olmalıdır.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4595,6 +4605,8 @@ const tr: LocaleDictionary = {
     "Dosya yolu yapılandırılmış tüm kitaplık köklerinin dışında. Kitaplık köklerini veya yapım klasörünü düzeltip yeniden önizleyin.",
   "queue.attention.downloadPasswordRetry":
     "Bir indirme parolası yeniden denemesi uzlaştırmayı bekliyor. İstemcide iş artık yoksa bu indirmeyi kaldırın.",
+  "queue.attention.importWaitsForOther":
+    "Aynı istemci işinin başka bir içe aktarması henüz bitmedi. Bu içe aktarma ardından kendiliğinden başlar.",
   "titleDelete.refusal.recycle":
     "Yapım silindi, ancak bazı geri dönüşüm girdileri temizlenemedi.",
   "titleDelete.refusal.retry":
@@ -4667,6 +4679,10 @@ const tr: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox bu indirmenin başarısız olduğunu bildiriyor.",
   "error.reason.TORBOX_ITEM_MISSING": "Bu indirme artık TorBox'ta yok.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Bu torrent takıldı: ayarlanan süre boyunca indirme ilerlemedi.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Bu torrentin indirilmesi durdu ve hiç tamamlanmadı. Gönderim profili hiçbir zaman kaldırmadığı veya istemci onu özel olarak bildirdiği için yarım kalan verileriyle indirme istemcisinde kalır. Artık istemiyorsanız oradan kendiniz kaldırın.",
   "error.reason.TORBOX_STALLED": "Bu indirme TorBox'ta takıldı.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Bu TorBox indirmesindeki dosya adları bu sisteme kaydedilemiyor.",
@@ -4946,6 +4962,7 @@ const tr: LocaleDictionary = {
   "label.createEnabled": "Etkin oluştur",
   "label.createDisabled": "Devre dışı oluştur",
   "unit.seconds": "saniye",
+  "unit.hours": "saat",
   "unit.days": "gün",
   "label.enable": "Etkinleştir",
   "label.disable": "Devre dışı bırak",
@@ -5754,6 +5771,12 @@ const tr: LocaleDictionary = {
     "{{blocked}} indirme her denemede çıkarılamadı; yeniden denemek için içe aktarmalarını tekrarlayın",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Kitaplık köklerinin .scry-ex klasörlerindeki {{unmarked}} öğe Scryer tarafından oluşturulmadı ve yerinde bırakıldı",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Bağlantısını Weaver'ın sonlandırdığı Weaver indirme istemcileri: {{clients}}. İndirme istemcisi ayarlarından yeniden bağlayın.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver'ı artık Scryer'ı tanımayan Weaver indirme istemcileri: {{clients}}. İndirme istemcisi ayarlarından yeniden bağlayın.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Artık bağlandıklarından farklı bir Weaver'a giden Weaver indirme istemcileri: {{clients}}. İndirme istemcisi ayarlarından yeniden bağlayın.",
   "jobs.triggerSource.manual": "Elle",
   "jobs.triggerSource.scheduledStartup": "Zamanlanmış başlangıç",
   "jobs.triggerSource.scheduledInterval": "Zamanlanmış aralık",
@@ -5872,6 +5895,12 @@ const tr: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Arama başına öğe",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Bir kitaplık aramasının incelediği en fazla aranan öğe sayısı. Gerçekte kaç arama gönderileceğine indeksleyicilerin hız sınırları karar verir.",
+  "settings.stalledTorrentRecovery": "Takılan torrentleri kurtarma",
+  "settings.stalledTorrentRecoveryHelp":
+    "Scryer'ın aldığı bir torrent aşağıdaki süre boyunca hiçbir şey indirmezse Scryer onu başarısız sayar, o sürümü engellenenler listesine ekler ve başka bir sürüm arar. İndirme istemcisinin \"Başarısız olanları kaldır\" ayarı açıksa torrent, yarım kalan verileriyle birlikte kaldırılır; gönderim profili hiçbir zaman kaldırmıyorsa veya istemci torrenti özel olarak bildiriyorsa kaldırılmaz.",
+  "settings.stalledTorrentTimeout": "Torrenti şu süreden sonra başarısız say",
+  "settings.stalledTorrentTimeoutHelp":
+    "Hiçbir indirme ilerlemesi olmadan geçen süre, 1 ile 720 saat arası.",
   "settings.acquisitionReconvergeDays": "Şu süreden sonra yeniden ara",
   "settings.acquisitionReconvergeDaysHelp":
     "Bir öğe tüm indeksleyicilerde arandıktan sonra yeni sürümleri RSS akışları izler. Bir akışın bir şeyi kaçırma ihtimaline karşı yine de yeniden aramak için gün sayısı belirleyin. 0 bunu kapatır.",
@@ -6959,6 +6988,10 @@ const tr: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Seçili {{count}} yapım için yeniden adlandırmaları önizleyin ve uygulayın.",
   "title.selectTitle": "Seç: {{name}}",
+  "title.menuOpen": "Aç",
+  "title.menuSelect": "Seç",
+  "title.menuDeselect": "Seçimi kaldır",
+  "title.menuActionsFor": "{{name}} için işlemler",
   "title.selectAllTitles": "Görünen tüm yapımları seç",
   "title.seasonMonitored": "Sezon takip ediliyor",
   "title.episodeMonitored": "Bölüm takip ediliyor",
@@ -8056,6 +8089,12 @@ const tr: LocaleDictionary = {
   "settings.rulePackInstalling": "Yükleniyor…",
   "settings.rulePackTagFilter": "Etiket filtresi",
   "settings.rulePackTagFilterAll": "Tüm yapımlar",
+  "settings.rulePackFacetScopeAll": "Tüm paketi şunlara uygula",
+  "settings.rulePackFacetScopeLast":
+    "Bir kural en az bir medya türünü korumalıdır. Kuralı tamamen durdurmak için kapatın.",
+  "settings.rulePackFacetScopeNowhere":
+    "Bu kural hiçbir şeye uygulanmıyor: paket artık kuralın sınırlandığı medya türlerini kapsamıyor. Yeniden kullanmak için birini seçin.",
+  "settings.rulePackFacetScopeRule": "{{name}} için medya türleri",
   "settings.ruleLibraryCommunityEmpty":
     "Kullanılabilir topluluk kural paketi yok. Yeni paketleri denetlemek için eklenti kayıt defterini yenileyin.",
   "settings.arrImportAction": "Arr'dan içe aktar",
@@ -8317,6 +8356,8 @@ const tr: LocaleDictionary = {
     "İndeksleyicideki beğeni oyları. Sürüm alındığında sabitlenen bir indeksleyici listesi bilgisi; indeksleyici oy bildirmediyse null, liste anlık görüntüleri tutulmaya başlanmadan önce taranan, benimsenen veya içe aktarılan dosyalar için de null",
   "settings.refReleaseThumbsDown":
     "İndeksleyicideki beğenmeme oyları. Sürüm alındığında sabitlenen bir indeksleyici listesi bilgisi; indeksleyici oy bildirmediyse null, liste anlık görüntüleri tutulmaya başlanmadan önce taranan, benimsenen veya içe aktarılan dosyalar için de null",
+  "settings.refReleaseInfoHash":
+    "Listelenen torrentin BitTorrent v1 bilgi karması, 40 küçük harfli onaltılık basamak olarak. Usenet için, yalnızca v2 torrentler için ve indeksleyici bildirmediğinde null",
   "settings.refReleaseExtra":
     "İndeksleyiciye özgü liste öznitelikleri (düz değerler ve değer listeleri), input.release.extra.<key> olarak okunabilir. Sürüm alındığında sabitlenen indeksleyici listesi bilgileri; liste anlık görüntüleri tutulmaya başlanmadan önce taranan, benimsenen veya içe aktarılan dosyalar için boş bir nesnedir, bu yüzden her input.release.extra.<key> araması undefined olur (null değil) ve == null gibi bir karşılaştırma eşleşmez",
   "settings.refReleaseProtocol":
@@ -8342,6 +8383,7 @@ const tr: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z veya Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Beğeni",
   "settings.ruleTestListingThumbsDown": "Beğenmeme",
+  "settings.ruleTestListingInfoHash": "Bilgi karması",
   "settings.ruleTestListingPasswordProtected": "Parola korumalı",
   "settings.ruleTestListingUnknown": "Bilinmiyor",
   "settings.ruleTestListingYes": "Evet",
@@ -8353,6 +8395,8 @@ const tr: LocaleDictionary = {
     "Yayımlanma zamanı bir tarih (2024-01-31), saniye ve saat dilimi içeren bir RFC 3339 zamanı (2024-01-31T12:00:00Z) veya bir RFC 2822 tarihi (Wed, 31 Jan 2024 12:00:00 +0000) olmalıdır.",
   "settings.ruleTestListingVotesInvalid":
     "Oylar sıfır veya daha büyük tam sayılar olmalıdır.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Bilgi karması 40 onaltılık basamak veya 32 base32 karakteri olmalıdır.",
   "settings.ruleTestListingExtraInvalid":
     "Ek öznitelikler bir JSON nesnesi olmalıdır.",
   "settings.ruleTestResultRelease": "Puanlanan sürüm",
@@ -9612,6 +9656,43 @@ const tr: LocaleDictionary = {
   "status.episodeFilesDeleted": "{{count}} bölüm dosyası silindi",
   "status.mediaFileDeleteQueued": "Medya dosyasının silinmesi kuyruğa alındı",
   "status.mediaFileDeleted": "Medya dosyası silindi",
+  "libraryFiles.manage": "Dosyaları yönet",
+  "libraryFiles.openTitle": "Yapımı aç",
+  "libraryFiles.allSeasons": "Tüm sezonlar",
+  "libraryFiles.unassignedOnly": "Yalnızca atanmamış",
+  "libraryFiles.noMatches": "Bu filtrelerle eşleşen dosya yok.",
+  "libraryFiles.clearFilters": "Filtreleri temizle",
+  "libraryFiles.selectPage": "Bu sayfadaki tüm dosyaları seç",
+  "libraryFiles.deleteFiles": "Dosyaları sil",
+  "libraryFiles.deleteRecycleHint":
+    "Silme, dosyaları geri yüklenebilecekleri geri dönüşüm kutusuna taşır. .nfo ve altyazı dosyaları yerinde kalır.",
+  "libraryFiles.excludedCount": "Silinmeyecek: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Bu dosya başka bir yapımın bağlı filmiyle paylaşılıyor.",
+  "libraryFiles.excluded.preview": "Bu dosyanın silinmesi denetlenemedi.",
+  "libraryFiles.excluded.folderUnknown": "Yapımın klasörü bilinmiyor.",
+  "libraryFiles.excluded.outsideFolder":
+    "Dosya veya altyazılarından biri yapım klasörünün dışında.",
+  "libraryFiles.excluded.outsideRoots":
+    "Dosya veya yapım klasörü bir kitaplık kökünün içinde değil.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Bu dosyayı içeren kitaplık kökü kullanılamıyor.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Bu dosyanın kitaplık kökü için geri dönüşüm kutusu kapalı.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Sezon seçmeden önce bir yapım seçin.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Bir filtrede çok fazla değer seçili.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "En az bir dosya seçin.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Tek bir silme işlemi için çok fazla dosya seçili.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Seçilen dosyaların tümü aynı medya türünde olmalıdır.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Seçilen dosyaların hiçbiri silinemez.",
+  "status.mediaFilesDeleteQueued":
+    "{{count}} dosyanın silinmesi kuyruğa alındı",
+  "status.mediaFilesDeleted": "{{count}} dosya silindi",
   "status.queuedLatest": "En son sürüm kuyruğa alındı: {{name}}",
   "status.nothingFound": "Sonuç bulunamadı.",
   "status.searchingTvdb": "“{{query}}” için TVDB üst verisi aranıyor.",
@@ -10209,6 +10290,22 @@ const tr: LocaleDictionary = {
   "setup.appearanceTitle": "Görünümünüzü seçin",
   "setup.appearanceDescription":
     "Hesabınız için bir stil ve renkler seçin. Bunları istediğiniz zaman profilinizden değiştirebilirsiniz.",
+  "setup.stepVisibility": "Ne görürsünüz",
+  "setup.visibilityTitle": "Ne göreceğinizi seçin",
+  "setup.visibilityNote":
+    "Burada kapattığınız her şey daha sonra Ayarlar'dan açılabilir.",
+  "setup.visibilitySubtitles":
+    "Seçtiğiniz dillerde altyazıları bulur ve indirir.",
+  "setup.visibilityOverlays":
+    "Medya sunucunuzdaki posterlere çözünürlük ve ses gibi rozetler ekler.",
+  "setup.visibilityTranscoding":
+    "Dosyaları cihazlarınızın oynatabileceği biçim ve boyutlara dönüştürür.",
+  "setup.visibilityPostProcessing":
+    "Bir indirme içe aktarıldıktan sonra kendi betiklerinizi çalıştırır.",
+  "setup.visibilityLists":
+    "Herkese açık listeleri ve sıralamaları takip eder, başlıklarını otomatik olarak ekler.",
+  "setup.visibilityProxies":
+    "Dizinleyici ve indirme trafiğini kurduğunuz proxy'ler üzerinden gönderir.",
   "setup.stepPrivacy": "Gizlilik",
   "setup.privacyTitle": "Gizliliğiniz",
   "setup.privacyDescription":
@@ -14137,6 +14234,20 @@ const tr: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "Weaver güvenlik ayarlarını açın",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "bağlantıyı oluşturmak için yukarıdaki Weaver URL'sini tamamlayın.",
+  "settings.weaverLinkTitle": "Weaver bağlantısı",
+  "settings.weaverLinkConnect": "Weaver'a bağlan",
+  "settings.weaverLinkConnectAgain": "Yeniden bağlan",
+  "settings.weaverLinkDisconnect": "Bağlantıyı kes",
+  "settings.weaverLinkLinkedAt": "Bağlandı: {{date}}",
+  "settings.weaverLinkScopeRead": "Yalnızca okuma",
+  "settings.weaverLinkScopeControl": "İndirmeleri yönetme",
+  "settings.weaverLinkScopeAdmin": "Tam erişim",
+  "settings.weaverLinkSaveFirst": "Bağlanmadan önce istemciyi kaydedin.",
+  "settings.weaverLinkConnected": "Weaver'a bağlanıldı.",
+  "settings.weaverLinkDisconnected": "Weaver bağlantısı kesildi.",
+  "settings.downloadClientWeaverBrowserUrl": "Tarayıcınızdaki Weaver adresi",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Tarayıcınız Weaver'a Scryer'dan farklı bir adresten erişiyorsa ayarlayın. Yukarıdaki adresi kullanmak için boş bırakın.",
   "uiText.discoveringProwlarrIndexers":
     "Prowlarr indeksleyicileri keşfediliyor…",
   "uiText.sponsor": "Sponsor ol",
@@ -16542,6 +16653,39 @@ const tr: LocaleDictionary = {
   "sso.deleteConfirm": "Çoklu oturum açma sağlayıcısı kaldırılsın mı? Yalnızca onunla oturum açanların başka bir oturum açma yoluna ihtiyacı olacak.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Bunun yerine kimlik doğrulama uygulamanızla veya geçiş anahtarınızla onaylayın.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Oturum açmayı başlattığınız tarayıcıda tamamlayın.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Bu Weaver bağlanmayı desteklemiyor. Bir API anahtarı kullanın.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver'a ulaşılamadı.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Bu şekilde yalnızca bir Weaver indirme istemcisi bağlanabilir.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "İndirme istemcisinin adresi geçerli değil.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Tarayıcınız için Weaver adresi geçerli değil. Tam bir http veya https adresi girin.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Bağlanmak için Scryer'ı genel URL'sinden açın veya genel URL'yi ayarlardan düzeltin.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Bağlantının süresi doldu veya başka bir tarayıcıda başlatıldı. Yeniden bağlanın.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Çok fazla bağlantı yanıt bekliyor. Kısa süre sonra tekrar deneyin.",
+  "error.reason.WEAVER_LINK_DENIED": "Erişim Weaver'da reddedildi.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver bağlanma isteğini geri çevirdi.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Artık indirme istemcilerini değiştiremezsiniz.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver, Scryer'ı kaydetmedi.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver, Scryer'ın kullanamayacağı bir yanıt gönderdi.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver bu bağlantıyı sonlandırdı. Yeniden bağlanın.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver artık Scryer'ı tanımıyor. Yeniden bağlanın.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Adres artık bağlanılandan farklı bir Weaver'a gidiyor. Yeniden bağlanın.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver, bağlı bir uygulamanın bunu yapmasına izin vermiyor. Weaver'ı güncelleyin.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer bağlantıyı tamamlayamadı.",
   "sso.issuerChangeTitle": "Yayıncı değiştirilsin mi?",
   "sso.issuerChangeConfirm": "Yeni bir yayıncı farklı bir kişi grubudur. Tüm çoklu oturum açma bağlantıları ve sağlayıcının verdiği tüm grup üyelikleri kaldırılır.",
   "sso.linkedAccountCount": "Çoklu oturum açmayı kaybeden kişiler: {{count}}",

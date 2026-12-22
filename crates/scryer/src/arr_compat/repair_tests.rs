@@ -1219,6 +1219,8 @@ async fn arr_compat_movie_files_read_several_movies_in_one_request() {
         assert_eq!(rows(&files), harbour_rows);
         for uri in [
             format!("{base}?movieId=999999"),
+            format!("{base}?movieId=999999&movieId=999999"),
+            format!("{base}?movieId=999999,999999"),
             format!("{scoped}?movieId={outside_id}"),
         ] {
             assert_eq!(
@@ -1228,8 +1230,19 @@ async fn arr_compat_movie_files_read_several_movies_in_one_request() {
             );
         }
 
+        // A repeated id counts once, however often it is named.
+        let repeated = vec![harbour_id.to_string(); 1_001].join(",");
+        let (status, files) = get(&router, &key, &format!("{base}?movieId={repeated}")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(rows(&files), harbour_rows);
+
         // The list is bounded, and every id is an integer.
-        let ids = |count: usize| vec![lantern_id.to_string(); count].join(",");
+        let ids = |count: usize| {
+            (0..count)
+                .map(|offset| (1_000_000 + offset).to_string())
+                .collect::<Vec<_>>()
+                .join(",")
+        };
         let (status, _) = get(&router, &key, &format!("{base}?movieId={}", ids(1_000))).await;
         assert_eq!(status, StatusCode::OK);
         for query in [
@@ -1244,4 +1257,14 @@ async fn arr_compat_movie_files_read_several_movies_in_one_request() {
     })
     .await
     .expect("bounded movie file list fixture");
+}
+
+#[test]
+fn an_id_list_keeps_each_id_once_in_the_order_first_named() {
+    let query = Some("ids=7,3&ids=7&other=9&ids=5,3,1");
+    assert_eq!(
+        super::query_ids(query, "ids", 4).expect("four distinct ids fit"),
+        [7, 3, 5, 1]
+    );
+    assert!(super::query_ids(query, "ids", 3).is_err());
 }

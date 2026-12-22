@@ -6,6 +6,12 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
 import {
+  ITEM_MENU_HOLD_CLASS,
+  useItemMenuGesture,
+  type ItemMenuEntry,
+  type ItemMenuRequest,
+} from "@/components/ui/item-menu";
+import {
   Table,
   TableBody,
   TableCell,
@@ -20,6 +26,7 @@ import type {
   ListProviderManifest,
   ListSubscription,
 } from "@/lib/types/lists";
+import { cn } from "@/lib/utils";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import {
   type ListSort,
@@ -37,6 +44,9 @@ import { ProviderTile } from "./provider-tile";
 import { SortableHead } from "./sortable-head";
 import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
+/** The menu is a list's; the header keeps the browser's. */
+const LIST_MENU_ITEMS = { items: "[data-list-subscription-id]" };
+
 type ListTableProps = {
   subscriptions: ListSubscription[];
   providers: ListProviderManifest[];
@@ -47,6 +57,8 @@ type ListTableProps = {
   onOpen: (subscription: ListSubscription) => void;
   onSetEnabled: (subscription: ListSubscription, enabled: boolean) => void;
   onSyncNow: (subscription: ListSubscription) => void;
+  /** Opens the screen's one item menu; omitted = rows have no menu. */
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
 };
 
 export function ListTable({
@@ -58,6 +70,7 @@ export function ListTable({
   onOpen,
   onSetEnabled,
   onSyncNow,
+  onOpenItemMenu,
 }: ListTableProps) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
@@ -88,6 +101,57 @@ export function ListTable({
       ),
     [subscriptions, sort, accountLabels],
   );
+  const subscriptionsById = React.useMemo(
+    () =>
+      new Map(
+        subscriptions.map((subscription) => [subscription.id, subscription]),
+      ),
+    [subscriptions],
+  );
+  const menuGesture = useItemMenuGesture((ask) => {
+    if (!onOpenItemMenu) return;
+    const id = ask.target
+      .closest("[data-list-subscription-id]")
+      ?.getAttribute("data-list-subscription-id");
+    const subscription = id ? subscriptionsById.get(id) : undefined;
+    if (!subscription) return;
+    const busy = busyIds.has(subscription.id);
+    const entries: ItemMenuEntry[] = [
+      {
+        kind: "action",
+        id: "open",
+        label: t("title.menuOpen"),
+        onSelect: () => onOpen(subscription),
+      },
+    ];
+    if (canManageLists) {
+      entries.push(
+        {
+          kind: "action",
+          id: subscription.enabled ? "disable" : "enable",
+          label: t(subscription.enabled ? "label.disable" : "label.enable"),
+          disabled: busy,
+          onSelect: () => onSetEnabled(subscription, !subscription.enabled),
+        },
+        {
+          kind: "action",
+          id: "sync-now",
+          label: t("lists.action.syncNow"),
+          icon: RefreshCw,
+          disabled: busy || !subscription.enabled,
+          onSelect: () => onSyncNow(subscription),
+        },
+      );
+    }
+    onOpenItemMenu({
+      heading: subscription.name,
+      entries,
+      label: t("title.menuActionsFor", { name: subscription.name }),
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      opener: document.getElementById(`list-open-${subscription.id}`),
+    });
+  }, LIST_MENU_ITEMS);
   const sortableHead = (key: ListSortKey, label: string) => {
     const active = sort?.key === key;
     return (
@@ -104,7 +168,11 @@ export function ListTable({
   };
 
   return (
-    <Table id="lists-table" wrapperClassName={TABLE_FRAME_CLASS}>
+    <Table
+      id="lists-table"
+      wrapperClassName={TABLE_FRAME_CLASS}
+      {...(onOpenItemMenu ? menuGesture : undefined)}
+    >
       <TableHeader>
         <TableRow>
           {sortableHead("name", t("lists.table.list"))}
@@ -140,7 +208,11 @@ export function ListTable({
               id={`list-row-${subscription.id}`}
               data-ui="list-subscription-row"
               data-list-name={subscription.name}
-              className="cursor-pointer hover:bg-[var(--scry-hover)]"
+              data-list-subscription-id={subscription.id}
+              className={cn(
+                "cursor-pointer hover:bg-[var(--scry-hover)]",
+                onOpenItemMenu && ITEM_MENU_HOLD_CLASS,
+              )}
               onClick={() => onOpen(subscription)}
             >
               <TableCell>

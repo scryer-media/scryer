@@ -1777,6 +1777,94 @@ async fn a_batch_file_delete_refuses_a_shared_film_file_and_removes_nothing() {
 }
 
 #[tokio::test]
+async fn a_bulk_delete_of_chosen_files_leaves_a_shared_film_file_alone() {
+    let fixture = PairFixture::new().await;
+    let (series_id, series_path, movie_id, movie_path) = linked_pair(&fixture).await;
+    let extra_path = fixture.series_folder.join("Quillwater.Harbour.extra.mkv");
+    std::fs::write(&extra_path, b"extra").expect("write the extra file");
+    let extra_id = fixture
+        .app
+        .services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: fixture.series.id.clone(),
+            file_path: extra_path.to_string_lossy().into_owned(),
+            size_bytes: 5,
+            role: MediaFileRole::Primary,
+            ..Default::default()
+        })
+        .await
+        .expect("catalog the extra file");
+    let chosen = vec![series_id.clone(), extra_id.clone()];
+
+    let preview = fixture
+        .app
+        .preview_delete_media_files(&fixture.user, &chosen)
+        .await
+        .expect("preview the choice");
+    let shared = preview
+        .items
+        .iter()
+        .find(|item| item.file_id == series_id)
+        .expect("the film is previewed");
+    assert_eq!(
+        shared.exclusion,
+        Some(crate::MediaFileDeletionExclusion::SharedWithAnotherTitle)
+    );
+    assert!(shared.preview.is_none());
+
+    // From disk, and then the same film by its catalog record alone.
+    let accepted = fixture
+        .app
+        .start_delete_media_files_job(
+            &fixture.user,
+            &chosen,
+            true,
+            Some(DeleteExecutionConfirmation {
+                preview_fingerprint: preview.preview.fingerprint,
+                typed_confirmation: None,
+            }),
+            crate::MediaFileDisposal::Permanent,
+        )
+        .await
+        .expect("the other file is accepted");
+    assert_eq!(accepted.accepted_file_ids, vec![extra_id]);
+    assert_eq!(accepted.excluded.len(), 1);
+    assert_eq!(accepted.excluded[0].file_id, series_id);
+    wait_for("the extra file to go", || async {
+        (fixture.files(&fixture.series).await.len() == 1).then_some(())
+    })
+    .await;
+    assert!(!extra_path.exists());
+    for film in [series_id, movie_id] {
+        let error = fixture
+            .app
+            .start_delete_media_files_job(
+                &fixture.user,
+                &[film],
+                false,
+                None,
+                crate::MediaFileDisposal::Permanent,
+            )
+            .await
+            .expect_err("only the shared film is named");
+        assert_eq!(
+            refusal_code(&error),
+            Some(crate::MediaFileRequestRefusal::NoFileDeletable.as_str())
+        );
+    }
+    assert_eq!(std::fs::read(&series_path).expect("read"), b"one film");
+    assert_eq!(std::fs::read(&movie_path).expect("read"), b"one film");
+    assert_eq!(fixture.files(&fixture.series).await.len(), 1);
+    assert_eq!(fixture.files(&fixture.movie).await.len(), 1);
+    assert_eq!(
+        fixture.record().await.map(|record| record.state),
+        Some(FilmFileLinkState::Linked)
+    );
+}
+
+#[tokio::test]
 async fn a_series_movie_follows_only_a_monitored_movie_title_of_a_linked_pair() {
     let fixture = PairFixture::new().await;
     let following = |app: AppUseCase, series_id: String| async move {

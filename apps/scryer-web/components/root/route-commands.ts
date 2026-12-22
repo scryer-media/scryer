@@ -213,6 +213,25 @@ export function buildRouteCommands({
           }) satisfies RouteCommand,
       )
     : [];
+  const mediaFilesCommands = canViewCatalog
+    ? facets.map(
+        (f) =>
+          ({
+            id: `${f.viewId}-files`,
+            label: `${t(f.navLabelKey)} / ${t("title.files")}`,
+            description: t("title.files"),
+            groupLabel: catalogsGroupLabel,
+            keywords: [f.viewId, f.id, "files", "media files", "disk", "size"],
+            icon: f.icon,
+            onSelect: buildNavigate(
+              onNavigate,
+              f.viewId as ViewId,
+              undefined,
+              "files",
+            ),
+          }) satisfies RouteCommand,
+      )
+    : [];
   const mediaDetailCommands =
     canResolveImports || canManageConfig || canManageLibrarySettings
       ? facets.flatMap((f) => {
@@ -351,6 +370,7 @@ export function buildRouteCommands({
         ]
       : []),
     ...mediaOverviewCommands,
+    ...mediaFilesCommands,
     ...(canManageTitle || canRequestMedia
       ? [
           {

@@ -826,6 +826,132 @@ pub enum SortDirectionValue {
     Desc,
 }
 
+/// Role of a media file: the one a title or episode is played from, or an additional one.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum MediaFileRoleValue {
+    /// The file its title or episode is played from.
+    Primary,
+    /// A further file kept beside the primary one.
+    Additional,
+}
+
+impl MediaFileRoleValue {
+    pub fn into_application(self) -> scryer_application::MediaFileRole {
+        match self {
+            Self::Primary => scryer_application::MediaFileRole::Primary,
+            Self::Additional => scryer_application::MediaFileRole::Additional,
+        }
+    }
+
+    pub fn from_application(role: scryer_application::MediaFileRole) -> Self {
+        match role {
+            scryer_application::MediaFileRole::Primary => Self::Primary,
+            scryer_application::MediaFileRole::Additional => Self::Additional,
+        }
+    }
+}
+
+/// What the media-file page is ordered by. Every order ends with the file ID, so pages are stable.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum LibraryMediaFileSortValue {
+    /// Title sort name, then season, episode and file path.
+    Title,
+    /// File size.
+    Size,
+    /// Quality tier; an unknown quality is the lowest.
+    Quality,
+    /// Release group, ignoring case; a file without one is the lowest.
+    ReleaseGroup,
+    /// When the file was added to the catalog.
+    Added,
+}
+
+impl LibraryMediaFileSortValue {
+    pub fn into_application(self) -> scryer_application::LibraryMediaFileSortKey {
+        use scryer_application::LibraryMediaFileSortKey;
+        match self {
+            Self::Title => LibraryMediaFileSortKey::Title,
+            Self::Size => LibraryMediaFileSortKey::Size,
+            Self::Quality => LibraryMediaFileSortKey::Quality,
+            Self::ReleaseGroup => LibraryMediaFileSortKey::ReleaseGroup,
+            Self::Added => LibraryMediaFileSortKey::Added,
+        }
+    }
+}
+
+/// Why a bulk media-file delete leaves one of the chosen files alone.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum MediaFileDeletionExclusionValue {
+    /// No such file, or it is in a library the caller cannot see.
+    MediaFileDeleteNotFound,
+    /// The caller may not manage the library the file is in.
+    MediaFileDeletePermissionDenied,
+    /// The file is a film another title also names; delete it on its own to choose which names go.
+    MediaFileDeleteSharedWithAnotherTitle,
+    /// The title has no folder on record, so nothing proves the file is its.
+    MediaFileDeleteTitleFolderUnknown,
+    /// The recorded path of the file, or of a subtitle that goes with it, is outside its title's folder.
+    MediaFileDeleteOutsideTitleFolder,
+    /// The file or its title's folder is outside the library's root folders, or the title's folder is itself a root.
+    MediaFileDeleteOutsideLibraryRoots,
+    /// The library root that holds the file cannot be reached.
+    MediaFileDeleteLibraryRootUnavailable,
+    /// `RECYCLE` was chosen and the recycle bin of the file's library root is turned off.
+    MediaFileDeleteRecycleBinDisabled,
+    /// What deleting the file would remove could not be determined.
+    MediaFileDeletePreviewFailed,
+}
+
+impl MediaFileDeletionExclusionValue {
+    pub fn from_application(reason: scryer_application::MediaFileDeletionExclusion) -> Self {
+        use scryer_application::MediaFileDeletionExclusion;
+        match reason {
+            MediaFileDeletionExclusion::NotFound => Self::MediaFileDeleteNotFound,
+            MediaFileDeletionExclusion::PermissionDenied => Self::MediaFileDeletePermissionDenied,
+            MediaFileDeletionExclusion::SharedWithAnotherTitle => {
+                Self::MediaFileDeleteSharedWithAnotherTitle
+            }
+            MediaFileDeletionExclusion::TitleFolderUnknown => {
+                Self::MediaFileDeleteTitleFolderUnknown
+            }
+            MediaFileDeletionExclusion::OutsideTitleFolder => {
+                Self::MediaFileDeleteOutsideTitleFolder
+            }
+            MediaFileDeletionExclusion::OutsideLibraryRoots => {
+                Self::MediaFileDeleteOutsideLibraryRoots
+            }
+            MediaFileDeletionExclusion::LibraryRootUnavailable => {
+                Self::MediaFileDeleteLibraryRootUnavailable
+            }
+            MediaFileDeletionExclusion::RecycleBinDisabled => {
+                Self::MediaFileDeleteRecycleBinDisabled
+            }
+            MediaFileDeletionExclusion::PreviewFailed => Self::MediaFileDeletePreviewFailed,
+        }
+    }
+}
+
+#[cfg(test)]
+mod media_file_deletion_exclusion_tests {
+    use super::MediaFileDeletionExclusionValue;
+
+    #[test]
+    fn every_exclusion_is_sent_under_its_code() {
+        for reason in scryer_application::MediaFileDeletionExclusion::ALL {
+            let sent = async_graphql::resolver_utils::enum_value(
+                MediaFileDeletionExclusionValue::from_application(*reason),
+            );
+            assert_eq!(
+                sent,
+                async_graphql::Value::Enum(async_graphql::Name::new(reason.as_str()))
+            );
+        }
+    }
+}
+
 /// Domain event name emitted by the application.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]

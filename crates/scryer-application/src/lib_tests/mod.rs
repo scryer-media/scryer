@@ -106,6 +106,7 @@ mod seeding_profiles;
 mod series_metadata;
 mod series_title_hydration;
 mod service_runs;
+mod stalled_torrents;
 mod subtitle_circuit;
 mod subtitle_permissions;
 mod subtitle_upgrades;

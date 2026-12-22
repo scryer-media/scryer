@@ -1,4 +1,6 @@
-import { Search } from "lucide-react";
+import {
+  ScanSearch,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -31,7 +33,7 @@ export function FixTitleMatchSettingsCard({
       className="shrink-0"
       onClick={onOpen}
     >
-      <Search className="h-4 w-4" />
+      <ScanSearch className="h-4 w-4" />
       {t("title.fixMatchAction")}
     </Button>
   );

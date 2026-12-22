@@ -232,7 +232,21 @@ pub async fn start_weaver_bridge_supervisor(
             },
             None => None,
         };
-        let desired = desired_bridge_from_primary(primary.as_ref(), proxy_config.as_ref());
+        let desired = desired_bridge_from_primary(primary.as_ref(), proxy_config.as_ref())
+            .and_then(|(client, fingerprint)| {
+                match client.linked_through(app.weaver_links(), proxy_config.as_ref()) {
+                    Ok(client) => Some((client, fingerprint)),
+                    Err(error) => {
+                        warn!(
+                            client_id = %fingerprint.client_id,
+                            client = %fingerprint.client_name,
+                            error = %error,
+                            "weaver's authorization server has no route; leaving generic polling in place"
+                        );
+                        None
+                    }
+                }
+            });
 
         let action = evaluate_bridge_action(
             running.as_ref().map(|bridge| &bridge.fingerprint),

@@ -695,7 +695,7 @@ fn escape_like(value: &str) -> String {
 }
 
 /// A file's name: the path after its last separator, either kind.
-fn file_name_expression(alias: &str) -> String {
+pub(crate) fn file_name_expression(alias: &str) -> String {
     let path = format!("REPLACE({alias}.file_path, '\\', '/')");
     format!("SUBSTR({path}, LENGTH(RTRIM({path}, REPLACE({path}, '/', ''))) + 1)")
 }

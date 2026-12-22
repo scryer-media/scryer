@@ -9,6 +9,13 @@ import { ProviderTile } from "@/components/views/lists/provider-tile";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useItemMenu } from "@/components/ui/item-menu";
+import { openMenuEntries } from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { TableDisclosureButton } from "@/components/ui/table-disclosure-button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -36,6 +43,7 @@ import {
   overlayErrorMessage,
   overlayPayloadError,
 } from "@/lib/utils/overlay-error-message";
+import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { buildListsPath } from "@/lib/utils/routing";
 
@@ -58,6 +66,9 @@ type PosterList = Pick<
   | "posterLogoSource"
   | "posterCustomLogo"
 >;
+
+const NO_LISTS: readonly PosterList[] = [];
+const posterListId = (list: PosterList) => list.subscriptionId;
 
 type PosterDraft = {
   enabled: boolean;
@@ -384,6 +395,19 @@ export function SettingsCollectionPosters() {
     void reload();
   }, [reload]);
 
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: lists ?? NO_LISTS,
+    recordId: posterListId,
+    contents: (list) => ({
+      name: list.name,
+      entries: openMenuEntries(t, openId === list.subscriptionId, () =>
+        setOpenId(list.subscriptionId),
+      ),
+    }),
+  });
+
   if (lists === null || limits === null) {
     return null;
   }
@@ -410,7 +434,7 @@ export function SettingsCollectionPosters() {
           {t("settings.collectionPosters.empty")}
         </p>
       ) : (
-        <Table id="settings-collection-posters-table">
+        <Table id="settings-collection-posters-table" {...menuGesture}>
           <TableHeader>
             <TableRow>
               <TableHead>{t("settings.collectionPosters.list")}</TableHead>
@@ -436,7 +460,11 @@ export function SettingsCollectionPosters() {
                       "settings-collection-posters-row",
                       list.subscriptionId,
                     )}
-                    className="cursor-pointer"
+                    // An open list has nothing further to offer.
+                    {...(open
+                      ? undefined
+                      : recordMenuItem(list.subscriptionId))}
+                    className={cn("cursor-pointer", !open && RECORD_MENU_CLASS)}
                     onClick={() => setOpenId(open ? null : list.subscriptionId)}
                   >
                     <TableCell>
@@ -506,6 +534,7 @@ export function SettingsCollectionPosters() {
           </TableBody>
         </Table>
       )}
+      {itemMenu.element}
     </Panel>
   );
 }

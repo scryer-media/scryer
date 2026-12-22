@@ -1,3 +1,4 @@
+import { useFacets } from "@/lib/facets/use-facets";
 import type { CSSProperties } from "react";
 import { Check, ChevronRight, FolderMinus, Library, Plus } from "lucide-react";
 
@@ -49,6 +50,7 @@ export function ImportAssignSheet({
   onCreateLibrary,
   t,
 }: ImportAssignSheetProps) {
+  const { isVisible } = useFacets();
   const compatible = root
     ? libraries.filter((lib) => kindCompatibleWithFacet(root.kind, lib.facet))
     : [];
@@ -247,53 +249,55 @@ export function ImportAssignSheet({
               >
                 {t("setup.noCompatibleLibrary")}
               </span>
-              {facetsForKind(root.kind).map((facet) => {
-                const facetName = facetStyle(facet);
-                return (
-                  <button
-                    key={facet}
-                    type="button"
-                    onClick={() => {
-                      onCreateLibrary?.(facet);
-                      onOpenChange(false);
-                    }}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 9,
-                      minHeight: 48,
-                      padding: "8px 14px",
-                      borderRadius: 12,
-                      textAlign: "left",
-                      cursor: "pointer",
-                      ...facetPillStyle(facet),
-                    }}
-                  >
-                    <span
-                      aria-hidden
+              {facetsForKind(root.kind)
+                .filter(isVisible)
+                .map((facet) => {
+                  const facetName = facetStyle(facet);
+                  return (
+                    <button
+                      key={facet}
+                      type="button"
+                      onClick={() => {
+                        onCreateLibrary?.(facet);
+                        onOpenChange(false);
+                      }}
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
-                        justifyContent: "center",
-                        width: 30,
-                        height: 30,
-                        borderRadius: 8,
-                        background: facetName.bg,
-                        border: `1px solid ${facetName.border}`,
-                        color: facetName.text,
-                        flex: "none",
+                        gap: 9,
+                        minHeight: 48,
+                        padding: "8px 14px",
+                        borderRadius: 12,
+                        textAlign: "left",
+                        cursor: "pointer",
+                        ...facetPillStyle(facet),
                       }}
                     >
-                      <Plus size={16} />
-                    </span>
-                    <span style={{ fontSize: 14, fontWeight: 600 }}>
-                      {t("setup.createFacetLibrary", {
-                        facet: t(facetLabelKey(facet)),
-                      })}
-                    </span>
-                  </button>
-                );
-              })}
+                      <span
+                        aria-hidden
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          width: 30,
+                          height: 30,
+                          borderRadius: 8,
+                          background: facetName.bg,
+                          border: `1px solid ${facetName.border}`,
+                          color: facetName.text,
+                          flex: "none",
+                        }}
+                      >
+                        <Plus size={16} />
+                      </span>
+                      <span style={{ fontSize: 14, fontWeight: 600 }}>
+                        {t("setup.createFacetLibrary", {
+                          facet: t(facetLabelKey(facet)),
+                        })}
+                      </span>
+                    </button>
+                  );
+                })}
             </div>
           ) : null}
         </div>

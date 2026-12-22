@@ -2,7 +2,7 @@
 //! settings, the sign-in itself, linking an identity to an account, group
 //! sync, confirming a protected change, and back-channel logout.
 //!
-//! The protocol is `scryer_oauth`'s: it returns verified facts about a
+//! The protocol is `oauth_client`'s: it returns verified facts about a
 //! person. This module decides what those facts mean for a Scryer account,
 //! and every membership change it makes goes through
 //! [`AppUseCase::apply_access_change`](crate::AppUseCase) under the
@@ -18,8 +18,9 @@ use chrono::{DateTime, Utc};
 
 use crate::{AppError, AppResult};
 
-pub use flows::{OidcFlowPurpose, OidcRuntime};
+pub use flows::{FLOW_TTL_SECS, OidcFlowPurpose, OidcRuntime};
 pub use settings::{OidcProviderInput, OidcProviderTest, OidcSignInOption};
+pub(crate) use sign_in::random_token;
 pub use sign_in::{
     CODE_BINDING_COOKIE, OidcCallbackOutcome, OidcSignedIn, OidcStart, OidcStartRequest,
 };
@@ -178,6 +179,6 @@ impl OidcRepository for NullOidcRepository {
 }
 
 /// A refusal from the protocol layer, with its reason.
-pub(crate) fn protocol_refusal(error: &scryer_oauth::OAuthError) -> AppError {
-    AppError::validation_refused(error.reason(), error.to_string())
+pub(crate) fn protocol_refusal(error: &oauth_client::Error) -> AppError {
+    AppError::validation_refused(error.reason().code(), error.to_string())
 }

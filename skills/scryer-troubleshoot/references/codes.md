@@ -114,6 +114,19 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   unavailable source, a full disk and denied permissions never count. A
   manual import whose source cleanup failed six times carries the same code.
   Operator fixes the cause, then retries the import from the queue item.
+- `IMPORT_DOWNLOAD_NO_LONGER_TRACKED`: an automatic import sat unfinished for
+  longer than the history retention and Scryer no longer tracks its download,
+  so housekeeping marked it failed. The same code ends an unfinished import
+  whose download was ignored, removed or replaced, once a later grab of the
+  same client job, such as a torrent, has finished downloading and its own
+  import is queued. No file was touched and
+  nothing was searched again. It leaves the history after one more retention
+  period.
+- `IMPORT_DOWNLOAD_ALREADY_BEING_IMPORTED`: the same client job was grabbed
+  more than once and the import of another grab is not finished. The queue
+  item stays IMPORT_PENDING and checks again every 30 seconds, without
+  counting toward the retry limit, and imports on its own once the other
+  import ends. Operator looks at the other import if the wait does not end.
 - `IMPORT_UPGRADE_PREPARATION_FAILED`: preparing an upgrade failed, so the
   existing library file was kept and nothing was placed.
 - `IMPORT_DESTINATION_OTHER_QUALITY_PROFILE`: the import's destination path
@@ -247,6 +260,21 @@ its code and sentence; a kept path is named only in the sentence.
 `passwordFailureCode`: ARCHIVE_PASSWORD_REQUIRED,
 ARCHIVE_PASSWORD_OR_CORRUPTION.
 
+DOWNLOAD_FAILURE_STALLED: a torrent Scryer grabbed made no download progress
+for the configured hours, so Scryer marked it FAILED, blocklisted the release
+and searched again (an operator's own grab is only recorded). Happens only
+while stalled torrent recovery is on: Settings → Acquisition, off by default.
+With the download client set to remove failed downloads, a torrent that never
+finished is removed with its partial data; otherwise nothing is removed. One
+that has all its data by now waits for its seeding goal like any finished
+torrent.
+
+DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT: a stalled torrent that never finished stays
+in the download client with its data, even when that client is set to remove
+failed downloads, because its seeding profile never removes or the client
+reports it as private. Scryer is done with it; the user removes it in the client
+if they no longer want it.
+
 `importErrorCode` → likely cause:
 
 - FILE_NOT_FOUND: Scryer cannot see the client's output path: remote path
@@ -283,6 +311,16 @@ Weaver: ACQUISITION_WEAVER_VERSION_UNSUPPORTED refuses a torrent on a Weaver
 older than 0.17.6, or one whose version cannot be read; facts
 `requiredVersion` and `reportedVersion`. NZBs work on any Weaver version.
 Operator upgrades Weaver, or another torrent client takes the grab.
+
+Weaver connection (`weaverLink(clientId).problem.reason`, also a health
+check reason): WEAVER_LINK_ENDED (removed at Weaver, or unused too long),
+WEAVER_LINK_CLIENT_REJECTED (Weaver no longer knows Scryer),
+WEAVER_LINK_ADDRESS_CHANGED (the client's address names another Weaver).
+Scryer does not fall back to a saved API key. Operator connects again on the
+client's form, or disconnects there to use the API key.
+WEAVER_LINK_ACCESS_INSUFFICIENT: an older Weaver does not let a connected app
+do this (such as list categories); the connection itself still works.
+Operator updates Weaver.
 
 ## Indexer errors
 
@@ -349,13 +387,15 @@ A search no indexer answered is refused with `TEMPORARY_UNAVAILABLE`:
 ## Health checks
 
 From `HealthChecks.graphql`: `summaryJson.checks[] = {source, status, message, reason?, facts?}`.
-Only `ArchiveWorkspaces` sends a `reason` code, with its counts in `facts`;
-branch on `source` and `status` for the others.
+`ArchiveWorkspaces` and a Weaver connection's `DownloadClient` warning send a
+`reason` code, with their counts in `facts`; branch on `source` and `status`
+for the others.
 
 | source | status | condition |
 |---|---|---|
 | DownloadClient | error | no download client configured |
 | DownloadClient | warning | all clients disabled; clients reporting errors; output path unresolvable after remote path mapping; output roots overlap library roots; invalid remote path mappings |
+| DownloadClient | warning | `WEAVER_LINK_ENDED`, `WEAVER_LINK_CLIENT_REJECTED`, `WEAVER_LINK_ADDRESS_CHANGED`: Weaver clients whose connection stopped working; fact `clients` |
 | Indexer | warning | no indexer configured, or all disabled |
 | Indexer | error | all indexers failing |
 | RootFolder | error / warning | root folder missing / read-only |

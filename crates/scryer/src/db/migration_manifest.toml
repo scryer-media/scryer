@@ -5005,17 +5005,85 @@ scope = "all"
 
 [[migration]]
 version = 398
-description = "paired devices"
+description = "download submission stall record"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0398_paired_devices.sql"
+file = "migrations/0398_download_submission_stall_record.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0398_paired_devices.sql"
+file = "postgres/migrations/0398_download_submission_stall_record.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 399
+description = "media file page"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0399_media_file_page.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0399_media_file_page.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 400
+description = "rule set facet scope"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0400_rule_set_facet_scope.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0400_rule_set_facet_scope.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 401
+description = "weaver links"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0401_weaver_links.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0401_weaver_links.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 402
+description = "paired devices"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0402_paired_devices.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0402_paired_devices.sql"
 engine = "postgres"
 scope = "all"

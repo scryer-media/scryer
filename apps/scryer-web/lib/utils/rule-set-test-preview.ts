@@ -12,6 +12,7 @@ export type RuleSetTestListingDraft = {
   isPasswordProtected: string;
   /** Comma-separated language codes. */
   indexerLanguages: string;
+  infoHash: string;
   /** A JSON object. */
   extra: string;
 };
@@ -23,6 +24,7 @@ export const EMPTY_RULE_SET_TEST_LISTING: RuleSetTestListingDraft = {
   thumbsDown: "",
   isPasswordProtected: "",
   indexerLanguages: "",
+  infoHash: "",
   extra: "",
 };
 
@@ -44,6 +46,7 @@ export type RuleSetTestListingInput = {
   thumbsDown?: number;
   isPasswordProtected?: boolean;
   indexerLanguages?: string[];
+  infoHash?: string;
   extra?: Record<string, unknown>;
 };
 
@@ -56,6 +59,7 @@ export type RuleSetTestListingFacts = {
   thumbsDown?: number | null;
   isPasswordProtected?: boolean | null;
   indexerLanguages?: string[];
+  infoHash?: string | null;
   extra?: Record<string, unknown> | null;
   capturedAt?: string;
 };
@@ -138,6 +142,7 @@ const RFC3339 =
 // RFC 2822, the form a newznab `pubDate` takes.
 const RFC2822 =
   /^(?:[A-Za-z]{3},\s*)?\d{1,2}\s+[A-Za-z]{3}\s+\d{4}\s+\d{2}:\d{2}(?::\d{2})?\s+(?:[+-]\d{4}|[A-Za-z]{1,5})$/;
+const V1_INFO_HASH = /^(?:[0-9a-f]{40}|[a-z2-7]{32})$/i;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
@@ -185,6 +190,13 @@ export function listingInputFromDraft(
     .map((language) => language.trim())
     .filter(Boolean);
   if (languages.length) value.indexerLanguages = languages;
+  const infoHash = draft.infoHash.trim();
+  if (infoHash) {
+    if (!V1_INFO_HASH.test(infoHash)) {
+      return { error: "settings.ruleTestListingInfoHashInvalid" };
+    }
+    value.infoHash = infoHash;
+  }
   const extra = draft.extra.trim();
   if (extra) {
     let parsed: unknown;

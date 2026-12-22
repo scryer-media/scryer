@@ -1626,6 +1626,8 @@ const sr: LocaleDictionary = {
     "Овај поновни покушај увоза је већ у току или чека усклађивање.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Запис увоза за поновни покушај није пронађен.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Овај увоз никада није довршен, а Scryer више не прати његово преузимање.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Аутоматски поновни покушаји увоза су заустављени: поновљени покушаји нису напредовали. Поново покрените увоз када се узрок отклони.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -3493,6 +3495,10 @@ const sr: LocaleDictionary = {
     "Овај пакет правила је већ инсталиран.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Врста медија пакета правила није важећа.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Правило може да се ограничи само на врсте медија које његов пакет покрива.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Врсте медија једног правила су подешене двапут у истој измени.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Инсталација пакета правила сукобила се са другом променом.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3554,6 +3560,8 @@ const sr: LocaleDictionary = {
     "Верзија није важећа семантичка верзија.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Број гласова не може бити негативан.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Инфо хеш мора имати 40 хексадецималних цифара или 32 base32 знака.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Распоред скрипте није важећи.",
   "error.reason.STANDBY_NOT_FOUND": "Овај сачувани кандидат више не постоји.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -3968,6 +3976,8 @@ const sr: LocaleDictionary = {
     "Интервал провере прибављања мора бити најмање 1 секунда.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Прагови прибављања не могу бити негативни.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Временско ограничење за торенте у застоју мора бити од 1 до 720 сати.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Интервал пролаза прибављања мора бити најмање 1 секунда.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4670,6 +4680,8 @@ const sr: LocaleDictionary = {
     "Путања датотеке је ван свих подешених коренских фасцикли библиотеке. Исправите коренске фасцикле библиотеке или фасциклу наслова и поново прегледајте.",
   "queue.attention.downloadPasswordRetry":
     "Поновни покушај преузимања са лозинком чека усклађивање. Уклоните ово преузимање ако клијент више нема посао.",
+  "queue.attention.importWaitsForOther":
+    "Други увоз истог посла клијента још није завршен. Овај увоз ће потом почети сам.",
   "titleDelete.refusal.recycle":
     "Наслов је обрисан, али неке ставке у корпи за отпатке нису могле да се трајно уклоне.",
   "titleDelete.refusal.retry":
@@ -4746,6 +4758,10 @@ const sr: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox пријављује да ово преузимање није успело.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox више не садржи ово преузимање.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Овај торент је у застоју: преузимање није напредовало током подешеног времена.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Овај торент је престао да се преузима и никада није завршен. Остаје у клијенту за преузимање са делимично преузетим подацима јер његов профил донирања никада не уклања или га клијент пријављује као приватан. Уклоните га тамо сами ако га више не желите.",
   "error.reason.TORBOX_STALLED": "Ово преузимање је у застоју на TorBox-у.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Имена датотека у овом TorBox преузимању не могу да се сачувају на овом систему.",
@@ -5026,6 +5042,7 @@ const sr: LocaleDictionary = {
   "label.createEnabled": "Направи укључено",
   "label.createDisabled": "Направи искључено",
   "unit.seconds": "секунди",
+  "unit.hours": "сати",
   "unit.days": "дана",
   "label.enable": "Укључи",
   "label.disable": "Искључи",
@@ -5862,6 +5879,12 @@ const sr: LocaleDictionary = {
     "Преузимања чије распакивање није успело ни у једном покушају: {{blocked}}; поново покрените њихов увоз да бисте покушали опет",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Ставке у .scry-ex фасциклама коренских фасцикли библиотеке које није направио Scryer, па остају на месту: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver клијенти за преузимање чију је везу Weaver прекинуо: {{clients}}. Повежите их поново у подешавањима клијената за преузимање.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver клијенти за преузимање чији Weaver више не препознаје Scryer: {{clients}}. Повежите их поново у подешавањима клијената за преузимање.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver клијенти за преузимање који сада воде до другог Weaver-а, а не до повезаног: {{clients}}. Повежите их поново у подешавањима клијената за преузимање.",
   "jobs.triggerSource.manual": "Ручно",
   "jobs.triggerSource.scheduledStartup": "По распореду, при покретању",
   "jobs.triggerSource.scheduledInterval": "По распореду, у интервалу",
@@ -5982,6 +6005,12 @@ const sr: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Ставки по претрази",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Највећи број тражених ставки које једна претрага библиотеке прегледа. Колико се претрага заиста пошаље, одлучују ограничења индексера.",
+  "settings.stalledTorrentRecovery": "Опоравак торената у застоју",
+  "settings.stalledTorrentRecoveryHelp":
+    "Када торент који је Scryer преузео не преузме ништа током доле наведеног времена, Scryer га означава као неуспео, блокира то издање и тражи друго. Када је подешавање клијента за преузимање „Уклони неуспела“ укључено, торент се уклања заједно са делимично преузетим подацима, осим ако његов профил донирања никада не уклања или клијент пријављује торент као приватан.",
+  "settings.stalledTorrentTimeout": "Означи торент као неуспео после",
+  "settings.stalledTorrentTimeoutHelp":
+    "Време без икаквог напретка преузимања, од 1 до 720 сати.",
   "settings.acquisitionReconvergeDays": "Поново тражи после",
   "settings.acquisitionReconvergeDaysHelp":
     "Када је ставка тражена код свих индексера, нова издања прате RSS фидови. Подесите број дана после којег се ипак поново тражи, за случај да фид нешто пропусти. 0 ово искључује.",
@@ -7087,6 +7116,10 @@ const sr: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Прегледајте и примените преименовања за изабране наслове ({{count}}).",
   "title.selectTitle": "Изабери {{name}}",
+  "title.menuOpen": "Отвори",
+  "title.menuSelect": "Избор",
+  "title.menuDeselect": "Поништи избор",
+  "title.menuActionsFor": "Радње: {{name}}",
   "title.selectAllTitles": "Изабери све видљиве наслове",
   "title.seasonMonitored": "Сезона се прати",
   "title.episodeMonitored": "Епизода се прати",
@@ -8191,6 +8224,12 @@ const sr: LocaleDictionary = {
   "settings.rulePackInstalling": "Инсталирање…",
   "settings.rulePackTagFilter": "Филтер ознака",
   "settings.rulePackTagFilterAll": "Сви наслови",
+  "settings.rulePackFacetScopeAll": "Примени цео пакет на",
+  "settings.rulePackFacetScopeLast":
+    "Правило мора да задржи бар једну врсту медија. Да бисте правило потпуно зауставили, искључите га.",
+  "settings.rulePackFacetScopeNowhere":
+    "Ово правило се не примењује ни на шта: пакет више не покрива врсте медија на које је ограничено. Изаберите једну да бисте га поново користили.",
+  "settings.rulePackFacetScopeRule": "Врсте медија за {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Нема доступних пакета правила заједнице. Освежите регистар додатака да проверите има ли нових пакета.",
   "settings.arrImportAction": "Увези из Arr-а",
@@ -8456,6 +8495,8 @@ const sr: LocaleDictionary = {
     "Гласови „свиђа ми се“ на индексеру. Чињеница из огласа индексера замрзнута када је издање узето; null када индексер није пријавио гласове, и null за датотеке које су скениране, усвојене или увезене пре него што су се чували снимци огласа",
   "settings.refReleaseThumbsDown":
     "Гласови „не свиђа ми се“ на индексеру. Чињеница из огласа индексера замрзнута када је издање узето; null када индексер није пријавио гласове, и null за датотеке које су скениране, усвојене или увезене пре него што су се чували снимци огласа",
+  "settings.refReleaseInfoHash":
+    "BitTorrent v1 инфо хеш торента из огласа, као 40 малих хексадецималних цифара. Null за Usenet, за торенте само са v2 и када га индексер није навео",
   "settings.refReleaseExtra":
     "Атрибути огласа специфични за индексер (обичне вредности и листе вредности), доступни као input.release.extra.<key>. Чињенице из огласа индексера замрзнуте када је издање узето; празан објекат за датотеке које су скениране, усвојене или увезене пре него што су се чували снимци огласа, па је свако input.release.extra.<key> недефинисано (не null) и поређење као што је == null се не подудара",
   "settings.refReleaseProtocol":
@@ -8483,6 +8524,7 @@ const sr: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z или Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Свиђа ми се",
   "settings.ruleTestListingThumbsDown": "Не свиђа ми се",
+  "settings.ruleTestListingInfoHash": "Инфо хеш",
   "settings.ruleTestListingPasswordProtected": "Заштићено лозинком",
   "settings.ruleTestListingUnknown": "Непознато",
   "settings.ruleTestListingYes": "Да",
@@ -8494,6 +8536,8 @@ const sr: LocaleDictionary = {
     "Време објаве мора бити датум (2024-01-31), RFC 3339 време са секундама и зоном (2024-01-31T12:00:00Z) или RFC 2822 датум (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Гласови морају бити цели бројеви, нула или више.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Инфо хеш мора имати 40 хексадецималних цифара или 32 base32 знака.",
   "settings.ruleTestListingExtraInvalid":
     "Додатни атрибути морају бити JSON објекат.",
   "settings.ruleTestResultRelease": "Бодовано издање",
@@ -9765,6 +9809,43 @@ const sr: LocaleDictionary = {
   "status.episodeFilesDeleted": "Обрисане датотеке епизода: {{count}}",
   "status.mediaFileDeleteQueued": "Брисање медијске датотеке је стављено у ред",
   "status.mediaFileDeleted": "Медијска датотека је обрисана",
+  "libraryFiles.manage": "Управљај датотекама",
+  "libraryFiles.openTitle": "Отвори наслов",
+  "libraryFiles.allSeasons": "Све сезоне",
+  "libraryFiles.unassignedOnly": "Само недодељене",
+  "libraryFiles.noMatches": "Ниједна датотека не одговара овим филтерима.",
+  "libraryFiles.clearFilters": "Обриши филтере",
+  "libraryFiles.selectPage": "Изабери све датотеке на овој страници",
+  "libraryFiles.deleteFiles": "Обриши датотеке",
+  "libraryFiles.deleteRecycleHint":
+    "Брисање премешта датотеке у корпу за отпатке, одакле могу да се врате. Њихове .nfo датотеке и датотеке титлова остају на месту.",
+  "libraryFiles.excludedCount": "Не бришу се: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Ова датотека је заједничка са повезаним филмом другог наслова.",
+  "libraryFiles.excluded.preview":
+    "Није било могуће проверити брисање ове датотеке.",
+  "libraryFiles.excluded.folderUnknown": "Фасцикла наслова није позната.",
+  "libraryFiles.excluded.outsideFolder":
+    "Датотека или неки од њених титлова је ван фасцикле наслова.",
+  "libraryFiles.excluded.outsideRoots":
+    "Датотека или фасцикла њеног наслова није унутар коренске фасцикле библиотеке.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Коренска фасцикла библиотеке са овом датотеком није доступна.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Корпа за отпатке је искључена за коренску фасциклу библиотеке ове датотеке.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Изаберите наслов пре избора сезоне.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "У филтеру је изабрано превише вредности.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Изаберите бар једну датотеку.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Изабрано је превише датотека за једно брисање.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Све изабране датотеке морају бити исте врсте медија.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Ниједна од изабраних датотека не може да се обрише.",
+  "status.mediaFilesDeleteQueued": "Брисање датотека стављено у ред: {{count}}",
+  "status.mediaFilesDeleted": "Обрисане датотеке: {{count}}",
   "status.queuedLatest": "Најновије издање за {{name}} је стављено у ред",
   "status.nothingFound": "Нису пронађени резултати.",
   "status.searchingTvdb": "Претрага TVDB метаподатака за „{{query}}“.",
@@ -10362,6 +10443,22 @@ const sr: LocaleDictionary = {
   "setup.appearanceTitle": "Изаберите изглед",
   "setup.appearanceDescription":
     "Изаберите стил и боје за свој налог. Можете их променити у било ком тренутку у свом профилу.",
+  "setup.stepVisibility": "Шта видите",
+  "setup.visibilityTitle": "Изаберите шта видите",
+  "setup.visibilityNote":
+    "Све што овде искључите може се касније укључити у Подешавањима.",
+  "setup.visibilitySubtitles":
+    "Проналази и преузима титлове на језицима које изаберете.",
+  "setup.visibilityOverlays":
+    "Додаје значке, попут резолуције и звука, на постере на вашем медијском серверу.",
+  "setup.visibilityTranscoding":
+    "Претвара датотеке у формате и величине које ваши уређаји могу да репродукују.",
+  "setup.visibilityPostProcessing":
+    "Покреће ваше скрипте након што се преузимање увезе.",
+  "setup.visibilityLists":
+    "Прати јавне листе и топ-листе и аутоматски додаје њихове наслове.",
+  "setup.visibilityProxies":
+    "Шаље саобраћај индексера и преузимања кроз проксије које подесите.",
   "setup.stepPrivacy": "Приватност",
   "setup.privacyTitle": "Ваша приватност",
   "setup.privacyDescription":
@@ -14401,6 +14498,21 @@ const sr: LocaleDictionary = {
     "отворите безбедносна подешавања Weaver-а",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "довршите Weaver URL изнад да бисте генерисали везу.",
+  "settings.weaverLinkTitle": "Веза са Weaver-ом",
+  "settings.weaverLinkConnect": "Повежи са Weaver-ом",
+  "settings.weaverLinkConnectAgain": "Повежи поново",
+  "settings.weaverLinkDisconnect": "Прекини везу",
+  "settings.weaverLinkLinkedAt": "Повезано {{date}}",
+  "settings.weaverLinkScopeRead": "Само читање",
+  "settings.weaverLinkScopeControl": "Управљање преузимањима",
+  "settings.weaverLinkScopeAdmin": "Потпун приступ",
+  "settings.weaverLinkSaveFirst": "Сачувајте клијент пре повезивања.",
+  "settings.weaverLinkConnected": "Повезано са Weaver-ом.",
+  "settings.weaverLinkDisconnected": "Веза са Weaver-ом је прекинута.",
+  "settings.downloadClientWeaverBrowserUrl":
+    "Адреса Weaver-а у вашем прегледачу",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Подесите ако ваш прегледач отвара Weaver на другој адреси него Scryer. Оставите празно да бисте користили адресу изнад.",
   "uiText.discoveringProwlarrIndexers": "Откривање Prowlarr индексера…",
   "uiText.sponsor": "Спонзор",
   "uiText.social": "Друштвене мреже",
@@ -16810,6 +16922,39 @@ const sr: LocaleDictionary = {
   "sso.deleteConfirm": "Уклонити добављача јединствене пријаве? Они који се пријављују само преко њега требаће други начин пријаве.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Потврдите радије апликацијом за потврду идентитета или приступним кључем.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Завршите пријаву у прегледачу у којем сте је започели.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Овај Weaver не подржава повезивање. Користите API кључ.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver није доступан.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Само Weaver клијент за преузимање може да се повеже на овај начин.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Адреса клијента за преузимање није исправна.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Адреса Weaver-а за ваш прегледач није исправна. Унесите пуну http или https адресу.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Отворите Scryer на његовој јавној URL адреси да бисте се повезали или исправите јавну URL адресу у подешавањима.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Повезивање је истекло или је започето у другом прегледачу. Повежите поново.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Превише повезивања чека одговор. Покушајте поново ускоро.",
+  "error.reason.WEAVER_LINK_DENIED": "Приступ је одбијен у Weaver-у.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver је одбио захтев за повезивање.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Више не можете да мењате клијенте за преузимање.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver није регистровао Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver је послао одговор који Scryer не може да користи.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver је прекинуо ову везу. Повежите поново.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver више не препознаје Scryer. Повежите поново.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Адреса сада води до другог Weaver-а, а не до повезаног. Повежите поново.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver не дозвољава ово повезаној апликацији. Ажурирајте Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer није могао да доврши повезивање.",
   "sso.issuerChangeTitle": "Променити издаваоца?",
   "sso.issuerChangeConfirm": "Нови издавалац значи друге особе. Све везе јединствене пријаве и сва чланства у групама која је дао добављач биће уклоњени.",
   "sso.linkedAccountCount": "Особе које губе јединствену пријаву: {{count}}",

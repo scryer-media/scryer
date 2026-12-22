@@ -1,5 +1,6 @@
 import { userFacingGraphQlErrorMessage } from "./graphql/error-message.ts";
 import type { Translate } from "@/components/root/types";
+import type { Facet } from "@/lib/types/titles";
 import type { SetGlobalStatus } from "@/lib/context/global-status-context";
 import { metadataFacetGraphqlValue } from "./facets/registry.ts";
 
@@ -24,13 +25,30 @@ export function fixTitleMatchDialogIdentity(
     : null;
 }
 
+/**
+ * The metadata search that finds a replacement match for a title of `facet`.
+ * Anime is searched as a series, as the library scan does: the anime search
+ * returns only series already classified as anime, which hides the rest. The
+ * title keeps its own facet whichever search the match came from.
+ */
+function fixTitleMatchSearchType(facet: string | null | undefined): Facet {
+  const titleFacet = metadataFacetGraphqlValue(facet);
+  switch (titleFacet) {
+    case "MOVIE":
+      return "MOVIE";
+    case "SERIES":
+    case "ANIME":
+      return "SERIES";
+  }
+}
+
 export function buildFixTitleMatchSearchVariables(
   query: string,
   facet: string | null | undefined,
 ) {
   return {
     query,
-    type: metadataFacetGraphqlValue(facet),
+    type: fixTitleMatchSearchType(facet),
     limit: 8,
   };
 }

@@ -1109,6 +1109,8 @@ const it: LocaleDictionary = {
     "Questo nuovo tentativo di importazione è già in corso o in attesa di riconciliazione.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Record di importazione da riprovare non trovato.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Questa importazione non è mai stata completata e Scryer non tiene più traccia del suo download.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "I nuovi tentativi automatici di importazione si sono fermati: i tentativi ripetuti non hanno fatto progressi. Riprova l'importazione dopo aver risolto la causa.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -3005,6 +3007,10 @@ const it: LocaleDictionary = {
     "Questo pacchetto di regole è già installato.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Il tipo del pacchetto di regole non è valido.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Una regola può essere limitata solo ai tipi di media coperti dal suo pacchetto.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "I tipi di media di una regola sono stati impostati due volte nella stessa modifica.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "L'installazione del pacchetto di regole è entrata in conflitto con un'altra modifica.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3067,6 +3073,8 @@ const it: LocaleDictionary = {
     "La versione non è una versione semantica valida.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "I voti non possono essere negativi.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "L'info hash deve avere 40 cifre esadecimali o 32 caratteri base32.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "La pianificazione dello script non è valida.",
   "error.reason.STANDBY_NOT_FOUND": "Questo candidato salvato non esiste più.",
@@ -3485,6 +3493,8 @@ const it: LocaleDictionary = {
     "L'intervallo di polling dell'acquisizione deve essere di almeno 1 secondo.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Le soglie di acquisizione non possono essere negative.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Il limite di tempo per i torrent bloccati deve essere compreso tra 1 e 720 ore.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "L'intervallo di scansione dell'acquisizione deve essere di almeno 1 secondo.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4120,6 +4130,8 @@ const it: LocaleDictionary = {
     "Il percorso del file è esterno a tutte le radici della libreria configurate. Correggi le radici della libreria o la cartella del titolo e aggiorna l’anteprima.",
   "queue.attention.downloadPasswordRetry":
     "Un nuovo tentativo con password del download è in attesa di riconciliazione. Rimuovi questo download se il client non ha più il processo.",
+  "queue.attention.importWaitsForOther":
+    "Un'altra importazione dello stesso processo del client non è terminata. Questa importazione partirà da sola subito dopo.",
   "titleDelete.refusal.recycle":
     "Il titolo è stato eliminato, ma alcune voci del cestino non sono state rimosse.",
   "titleDelete.refusal.retry":
@@ -4196,6 +4208,10 @@ const it: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox segnala che questo download non è riuscito.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox non ha più questo download.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Questo torrent è bloccato: il download non è avanzato per il tempo configurato.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Questo torrent ha smesso di scaricare e non è mai stato completato. Resta nel client di download con i suoi dati parziali perché il suo profilo di seeding non rimuove mai o il client lo segnala come privato. Rimuovilo lì tu stesso se non lo vuoi più.",
   "error.reason.TORBOX_STALLED": "Questo download è bloccato su TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "I nomi dei file di questo download TorBox non possono essere salvati su questo sistema.",
@@ -4758,6 +4774,7 @@ const it: LocaleDictionary = {
   "label.createEnabled": "Crea abilitata",
   "label.createDisabled": "Crea disabilitata",
   "unit.seconds": "secondi",
+  "unit.hours": "ore",
   "unit.days": "giorni",
   "label.enable": "Abilita",
   "label.disable": "Disabilita",
@@ -5614,6 +5631,12 @@ const it: LocaleDictionary = {
     "{{blocked}} download non sono stati estratti in nessun tentativo; riprova la loro importazione per tentare di nuovo",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} elementi nelle cartelle .scry-ex delle radici della libreria non sono stati creati da Scryer e vengono lasciati al loro posto",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Client di download Weaver la cui connessione è stata terminata da Weaver: {{clients}}. Connettili di nuovo nelle impostazioni dei client di download.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Client di download Weaver il cui Weaver non riconosce più Scryer: {{clients}}. Connettili di nuovo nelle impostazioni dei client di download.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Client di download Weaver che ora portano a un Weaver diverso da quello a cui erano connessi: {{clients}}. Connettili di nuovo nelle impostazioni dei client di download.",
   "jobs.triggerSource.manual": "Manuale",
   "jobs.triggerSource.scheduledStartup": "Avvio pianificato",
   "jobs.triggerSource.scheduledInterval": "Intervallo pianificato",
@@ -5804,6 +5827,12 @@ const it: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Elementi esaminati per ricerca",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Il numero massimo di elementi cercati che una ricerca nella libreria esamina. I limiti di frequenza degli indexer decidono quante ricerche vengono effettivamente inviate.",
+  "settings.stalledTorrentRecovery": "Recupero dei torrent bloccati",
+  "settings.stalledTorrentRecoveryHelp":
+    "Quando un torrent acquisito da Scryer non scarica nulla per il tempo indicato sotto, Scryer lo segna come non riuscito, blocca quella release e ne cerca un'altra. Se l'impostazione \"Rimuovi falliti\" del client di download è attiva, il torrent e i suoi dati parziali vengono rimossi, a meno che il suo profilo di seeding non rimuova mai o il client segnali il torrent come privato.",
+  "settings.stalledTorrentTimeout": "Segna un torrent come non riuscito dopo",
+  "settings.stalledTorrentTimeoutHelp":
+    "Tempo senza alcun avanzamento del download, da 1 a 720 ore.",
   "settings.acquisitionReconvergeDays": "Cerca di nuovo dopo",
   "settings.acquisitionReconvergeDaysHelp":
     "Una volta cercato un elemento su ogni indexer, i feed RSS restano in attesa di nuove release. Imposta un numero di giorni per cercarlo comunque di nuovo, nel caso un feed perda qualcosa. 0 disattiva questa opzione.",
@@ -6935,6 +6964,10 @@ const it: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Visualizza in anteprima e applica la rinomina di {{count}} titoli selezionati.",
   "title.selectTitle": "Seleziona {{name}}",
+  "title.menuOpen": "Apri",
+  "title.menuSelect": "Seleziona",
+  "title.menuDeselect": "Deseleziona",
+  "title.menuActionsFor": "Azioni per {{name}}",
   "title.selectAllTitles": "Seleziona tutti i titoli visibili",
   "title.seasonMonitored": "Stagione monitorata",
   "title.episodeMonitored": "Episodio monitorato",
@@ -8556,6 +8589,12 @@ const it: LocaleDictionary = {
   "settings.rulePackInstalling": "Installazione…",
   "settings.rulePackTagFilter": "Filtro tag",
   "settings.rulePackTagFilterAll": "Tutti i titoli",
+  "settings.rulePackFacetScopeAll": "Applica l'intero pacchetto a",
+  "settings.rulePackFacetScopeLast":
+    "Una regola deve mantenere almeno un tipo di media. Per fermarla del tutto, disattivala.",
+  "settings.rulePackFacetScopeNowhere":
+    "Questa regola non si applica a nulla: il pacchetto non copre più i tipi di media a cui è limitata. Selezionane uno per usarla di nuovo.",
+  "settings.rulePackFacetScopeRule": "Tipi di media per {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Nessun pacchetto di regole della community disponibile. Aggiorna il registro dei plugin per verificare la presenza di nuovi pacchetti.",
   "settings.arrImportAction": "Importa da Arr",
@@ -8828,6 +8867,8 @@ const it: LocaleDictionary = {
     "Voti positivi sull'indexer. Un dato dell'annuncio dell'indexer fissato al momento dell'acquisizione; null quando l'indexer non riportava voti, e null per i file scansionati, adottati o importati prima che venissero conservate le istantanee degli annunci",
   "settings.refReleaseThumbsDown":
     "Voti negativi sull'indexer. Un dato dell'annuncio dell'indexer fissato al momento dell'acquisizione; null quando l'indexer non riportava voti, e null per i file scansionati, adottati o importati prima che venissero conservate le istantanee degli annunci",
+  "settings.refReleaseInfoHash":
+    "Info hash BitTorrent v1 del torrent elencato, in 40 cifre esadecimali minuscole. Null per Usenet, per i torrent solo v2 e quando l'indexer non ne ha indicato alcuno",
   "settings.refReleaseExtra":
     "Attributi dell'annuncio specifici dell'indexer (valori semplici e liste di valori), leggibili come input.release.extra.<key>. Dati dell'annuncio dell'indexer fissati al momento dell'acquisizione della release; un oggetto vuoto per i file scansionati, adottati o importati prima che venissero conservate le istantanee degli annunci, quindi ogni lettura di input.release.extra.<key> è undefined (non null) e un confronto come == null non corrisponde",
   "settings.refReleaseProtocol":
@@ -8855,6 +8896,7 @@ const it: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z o Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Voti positivi",
   "settings.ruleTestListingThumbsDown": "Voti negativi",
+  "settings.ruleTestListingInfoHash": "Info hash",
   "settings.ruleTestListingPasswordProtected": "Protetta da password",
   "settings.ruleTestListingUnknown": "Sconosciuto",
   "settings.ruleTestListingYes": "Sì",
@@ -8866,6 +8908,8 @@ const it: LocaleDictionary = {
     "La data di pubblicazione deve essere una data (2024-01-31), un orario RFC 3339 con secondi e fuso (2024-01-31T12:00:00Z) o una data RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "I voti devono essere numeri interi pari o superiori a zero.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "L'info hash deve avere 40 cifre esadecimali o 32 caratteri base32.",
   "settings.ruleTestListingExtraInvalid":
     "Gli attributi extra devono essere un oggetto JSON.",
   "settings.ruleTestResultRelease": "Release valutata",
@@ -9802,6 +9846,43 @@ const it: LocaleDictionary = {
   "status.episodeFilesDeleted": "{{count}} file di episodi eliminati",
   "status.mediaFileDeleteQueued": "Eliminazione del file multimediale accodata",
   "status.mediaFileDeleted": "File multimediale eliminato",
+  "libraryFiles.manage": "Gestisci file",
+  "libraryFiles.openTitle": "Apri titolo",
+  "libraryFiles.allSeasons": "Tutte le stagioni",
+  "libraryFiles.unassignedOnly": "Solo non assegnati",
+  "libraryFiles.noMatches": "Nessun file corrisponde a questi filtri.",
+  "libraryFiles.clearFilters": "Cancella filtri",
+  "libraryFiles.selectPage": "Seleziona tutti i file di questa pagina",
+  "libraryFiles.deleteFiles": "Elimina file",
+  "libraryFiles.deleteRecycleHint":
+    "Elimina sposta i file nel cestino, da cui possono essere ripristinati. I loro file .nfo e dei sottotitoli restano al loro posto.",
+  "libraryFiles.excludedCount": "Non eliminati: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Questo file è condiviso con un film collegato di un altro titolo.",
+  "libraryFiles.excluded.preview":
+    "Non è stato possibile verificare l'eliminazione di questo file.",
+  "libraryFiles.excluded.folderUnknown": "La cartella del titolo non è nota.",
+  "libraryFiles.excluded.outsideFolder":
+    "Il file o uno dei suoi sottotitoli è esterno alla cartella del titolo.",
+  "libraryFiles.excluded.outsideRoots":
+    "Il file o la cartella del suo titolo non si trova all'interno di una radice della libreria.",
+  "libraryFiles.excluded.rootUnavailable":
+    "La radice della libreria che contiene questo file non è disponibile.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Il cestino è disattivato per la radice della libreria di questo file.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Scegli un titolo prima di scegliere una stagione.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Un filtro ha troppi valori selezionati.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Seleziona almeno un file.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Sono selezionati troppi file per una sola eliminazione.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "I file selezionati devono essere tutti dello stesso tipo di contenuto.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Nessuno dei file selezionati può essere eliminato.",
+  "status.mediaFilesDeleteQueued": "Eliminazione di {{count}} file accodata",
+  "status.mediaFilesDeleted": "{{count}} file eliminati",
   "status.queuedLatest": "Accodata l'ultima release per {{name}}",
   "status.nothingFound": "Nessun risultato trovato.",
   "status.searchingTvdb": 'Ricerca metadati TVDB per "{{query}}".',
@@ -10355,6 +10436,22 @@ const it: LocaleDictionary = {
   "setup.appearanceTitle": "Scegli il tuo aspetto",
   "setup.appearanceDescription":
     "Scegli uno stile e dei colori per il tuo account. Puoi cambiarli in qualsiasi momento dal tuo profilo.",
+  "setup.stepVisibility": "Cosa vedi",
+  "setup.visibilityTitle": "Scegli cosa vedere",
+  "setup.visibilityNote":
+    "Tutto ciò che disattivi qui può essere attivato più tardi nelle Impostazioni.",
+  "setup.visibilitySubtitles":
+    "Trova e scarica i sottotitoli nelle lingue che scegli.",
+  "setup.visibilityOverlays":
+    "Aggiunge badge, come risoluzione e audio, alle locandine del tuo media server.",
+  "setup.visibilityTranscoding":
+    "Converte i file in formati e dimensioni che i tuoi dispositivi possono riprodurre.",
+  "setup.visibilityPostProcessing":
+    "Esegue i tuoi script dopo l'importazione di un download.",
+  "setup.visibilityLists":
+    "Segue liste e classifiche pubbliche e ne aggiunge i titoli automaticamente.",
+  "setup.visibilityProxies":
+    "Instrada il traffico di indexer e download attraverso i proxy che configuri.",
   "setup.stepPrivacy": "Privacy",
   "setup.privacyTitle": "La tua privacy",
   "setup.privacyDescription":
@@ -14170,6 +14267,21 @@ const it: LocaleDictionary = {
     "apri le impostazioni di sicurezza di Weaver",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "completa l'URL di Weaver qui sopra per generare il link.",
+  "settings.weaverLinkTitle": "Connessione a Weaver",
+  "settings.weaverLinkConnect": "Connetti a Weaver",
+  "settings.weaverLinkConnectAgain": "Connetti di nuovo",
+  "settings.weaverLinkDisconnect": "Disconnetti",
+  "settings.weaverLinkLinkedAt": "Connesso {{date}}",
+  "settings.weaverLinkScopeRead": "Sola lettura",
+  "settings.weaverLinkScopeControl": "Gestione dei download",
+  "settings.weaverLinkScopeAdmin": "Accesso completo",
+  "settings.weaverLinkSaveFirst": "Salva il client prima di connetterlo.",
+  "settings.weaverLinkConnected": "Connesso a Weaver.",
+  "settings.weaverLinkDisconnected": "Disconnesso da Weaver.",
+  "settings.downloadClientWeaverBrowserUrl":
+    "Indirizzo di Weaver nel tuo browser",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Impostalo se il tuo browser raggiunge Weaver a un indirizzo diverso da quello usato da Scryer. Lascia vuoto per usare l'indirizzo sopra.",
   "uiText.discoveringProwlarrIndexers":
     "Individuazione degli indexer di Prowlarr…",
   "uiText.sponsor": "Sponsor",
@@ -17021,6 +17133,40 @@ const it: LocaleDictionary = {
   "sso.deleteConfirm": "Rimuovere il provider di single sign-on? Chi accede solo tramite esso avrà bisogno di un altro modo per accedere.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Conferma invece con l'app di autenticazione o la passkey.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Completa l'accesso nel browser in cui l'hai iniziato.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Questo Weaver non supporta la connessione. Usa una chiave API.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Impossibile raggiungere Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Solo un client di download Weaver può essere connesso in questo modo.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "L'indirizzo del client di download non è valido.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "L'indirizzo di Weaver per il tuo browser non è valido. Inserisci un indirizzo http o https completo.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Apri Scryer al suo URL pubblico per connetterti, oppure correggi l'URL pubblico nelle impostazioni.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "La connessione è scaduta o è stata avviata in un altro browser. Connetti di nuovo.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Troppe connessioni sono in attesa di risposta. Riprova tra poco.",
+  "error.reason.WEAVER_LINK_DENIED": "L'accesso è stato negato in Weaver.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver ha rifiutato la richiesta di connessione.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Non puoi più modificare i client di download.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver non ha voluto registrare Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver ha inviato una risposta che Scryer non può usare.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver ha terminato questa connessione. Connetti di nuovo.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver non riconosce più Scryer. Connetti di nuovo.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "L'indirizzo ora porta a un Weaver diverso da quello connesso. Connetti di nuovo.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver non consente questa operazione a un'app collegata. Aggiorna Weaver.",
+  "error.reason.WEAVER_LINK_FAILED":
+    "Scryer non è riuscito a completare la connessione.",
   "sso.issuerChangeTitle": "Cambiare l'emittente?",
   "sso.issuerChangeConfirm": "Un nuovo emittente corrisponde ad altre persone. Tutti i collegamenti di single sign-on e tutte le appartenenze ai gruppi assegnate dal provider vengono rimossi.",
   "sso.linkedAccountCount": "Persone che perdono il single sign-on: {{count}}",

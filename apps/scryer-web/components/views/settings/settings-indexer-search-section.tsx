@@ -13,17 +13,18 @@ import {
   ExternalLink,
   FileDown,
   Funnel,
-  RefreshCw,
-  ScanSearch,
   Search,
   SlidersHorizontal,
   X,
+  Eraser,
+  RotateCcw,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { IndexerCategoryPicker } from "@/components/views/media-content/indexer-category-picker";
 import { Checkbox, CheckboxField } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
 import { Input } from "@/components/ui/input";
 import { MultiSelectDropdown } from "@/components/ui/multi-select-dropdown";
 import { RangeSlider } from "@/components/ui/range-slider";
@@ -39,6 +40,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+  selectMenuEntry,
+} from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type { InteractiveSearchIndexerProgress } from "@/lib/graphql/release-search";
@@ -393,7 +404,7 @@ function QueryCard({
               className="h-[22px] w-[22px] rounded-[6px]"
               onClick={() => onQueryChange("")}
             >
-              <X className="h-3 w-3" />
+              <Eraser className="h-3 w-3" />
             </IconButton>
           ) : null}
         </div>
@@ -415,7 +426,7 @@ function QueryCard({
             onClick={onSearch}
             className="h-[46px] rounded-[11px] border-0 bg-[linear-gradient(135deg,var(--scry-accent),var(--scry-accent2))] px-[22px] text-[13.5px] font-semibold text-primary-foreground hover:opacity-90"
           >
-            <ScanSearch className="h-4 w-4" />
+            <Search className="h-4 w-4" />
             {t("label.search")}
           </Button>
         )}
@@ -512,32 +523,11 @@ function QueryCard({
                 {t("indexerSearch.savedSearchesEmpty")}
               </p>
             ) : (
-              <ul className="space-y-1">
-                {savedSearchLabels.map((label, index) => (
-                  <li
-                    key={`${index}:${label}`}
-                    className="flex items-center gap-1"
-                  >
-                    <button
-                      id={selectorId("indexer-search-saved-apply", label)}
-                      type="button"
-                      onClick={() => onApplySavedSearch(index)}
-                      className="min-w-0 flex-1 truncate rounded-[7px] px-2 py-1 text-left text-[12.5px] text-[var(--scry-text3)] hover:bg-[var(--scry-hover)]"
-                    >
-                      {label}
-                    </button>
-                    <IconButton
-                      id={selectorId("indexer-search-saved-remove", label)}
-                      label={t("label.remove")}
-                      tone="neutral"
-                      className="h-7 w-7"
-                      onClick={() => onRemoveSavedSearch(index)}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </IconButton>
-                  </li>
-                ))}
-              </ul>
+              <SavedSearchList
+                labels={savedSearchLabels}
+                onApply={onApplySavedSearch}
+                onRemove={onRemoveSavedSearch}
+              />
             )}
           </PopoverContent>
         </Popover>
@@ -732,7 +722,7 @@ function HealthLine({
           onClick={onRetryFailed}
           className="flex items-center gap-1.5 whitespace-nowrap text-[11.5px] font-semibold text-[var(--scry-accent-text)] hover:underline"
         >
-          <RefreshCw className="h-3 w-3" />
+          <RotateCcw className="h-3 w-3" />
           {t("indexerSearch.health.retryFailed")}
         </button>
       ) : null}
@@ -980,6 +970,75 @@ function ReleaseDetail({ release }: { release: Release }) {
   );
 }
 
+const savedSearchId = (_label: string, index: number) => String(index);
+
+/** The saved searches, in a popover that holds their menu so it stays open. */
+function SavedSearchList({
+  labels,
+  onApply,
+  onRemove,
+}: {
+  labels: readonly string[];
+  onApply: (index: number) => void;
+  onRemove: (index: number) => void;
+}) {
+  const t = useTranslate();
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: labels,
+    recordId: savedSearchId,
+    contents: (label, index) => ({
+      name: label,
+      entries: joinMenuGroups([
+        openMenuEntries(t, false, () => onApply(index)),
+        [
+          {
+            kind: "action",
+            id: "remove",
+            label: t("label.remove"),
+            icon: X,
+            tone: "danger",
+            onSelect: () => onRemove(index),
+          },
+        ],
+      ]),
+    }),
+  });
+  return (
+    <>
+      <ul className="space-y-1" {...menuGesture}>
+        {labels.map((label, index) => (
+          <li
+            key={`${index}:${label}`}
+            {...recordMenuItem(savedSearchId(label, index))}
+            className={cn("flex items-center gap-1", RECORD_MENU_CLASS)}
+          >
+            <button
+              id={selectorId("indexer-search-saved-apply", label)}
+              type="button"
+              onClick={() => onApply(index)}
+              className="min-w-0 flex-1 truncate rounded-[7px] px-2 py-1 text-left text-[12.5px] text-[var(--scry-text3)] hover:bg-[var(--scry-hover)]"
+            >
+              {label}
+            </button>
+            <IconButton
+              id={selectorId("indexer-search-saved-remove", label)}
+              label={t("label.remove")}
+              tone="neutral"
+              className="h-7 w-7"
+              onClick={() => onRemove(index)}
+            >
+              <X className="h-3.5 w-3.5" />
+            </IconButton>
+          </li>
+        ))}
+      </ul>
+      {itemMenu.element}
+    </>
+  );
+}
+
 function ReleaseRow({
   release,
   selected,
@@ -1018,9 +1077,11 @@ function ReleaseRow({
         role="row"
         id={indexerSearchResultRowId(release)}
         data-ui="indexer-search-row"
+        {...recordMenuItem(indexerSearchRowKey(release))}
         className={cn(
           RESULT_GRID_CLASS,
           "border-b border-l-2 border-b-[var(--scry-line2)] border-l-transparent py-3 hover:bg-[var(--scry-rowHover)]",
+          RECORD_MENU_CLASS,
           selected &&
             "border-l-[var(--scry-accent)] bg-[rgba(var(--scry-accent-rgb),0.07)]",
         )}
@@ -1174,6 +1235,83 @@ export function SettingsIndexerSearchSection(
   // of files the operator would actually get, not the number selected.
   const downloadableSelection = downloadableReleases(selectedReleases);
 
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: rows,
+    recordId: indexerSearchRowKey,
+    contents: (release) => {
+      const key = indexerSearchRowKey(release);
+      const selected = selectedKeys.has(key);
+      const expanded = expandedRowKey === key;
+      const select = [
+        selectMenuEntry(t, selected, false, () => onToggleRow(release)),
+      ];
+      if (selected) {
+        const selectionActions: ItemMenuEntry[] = [
+          {
+            kind: "action",
+            id: "download-selected",
+            label: t("indexerSearch.footer.downloadSelected", {
+              count: downloadableSelection.length,
+            }),
+            icon: FileDown,
+            disabled: downloadableSelection.length === 0 || downloading,
+            onSelect: () => onDownload(downloadableSelection),
+          },
+          {
+            kind: "action",
+            id: "grab-selected",
+            label: t("indexerSearch.footer.grabSelected"),
+            icon: Download,
+            onSelect: () => onGrab(selectedReleases),
+          },
+        ];
+        return {
+          name: release.title,
+          heading: t("indexerSearch.footer.selected", {
+            count: selectedReleases.length,
+          }),
+          entries: joinMenuGroups([selectionActions, select]),
+        };
+      }
+      const detail: ItemMenuEntry = {
+        kind: "action",
+        id: expanded ? "collapse" : "expand",
+        label: t(
+          expanded ? "indexerSearch.row.collapse" : "indexerSearch.row.expand",
+        ),
+        icon: ChevronDown,
+        onSelect: () => onToggleExpanded(release),
+      };
+      if (hasSelection) {
+        return { name: release.title, entries: [detail, ...select] };
+      }
+      const actions: ItemMenuEntry[] = [
+        {
+          kind: "action",
+          id: "grab",
+          label: t("indexerSearch.row.grab"),
+          icon: Download,
+          onSelect: () => onGrab([release]),
+        },
+        {
+          kind: "action",
+          id: "download",
+          label: t("indexerSearch.row.download"),
+          icon: FileDown,
+          disabled: !isDownloadableRelease(release) || downloading,
+          onSelect: () => onDownload([release]),
+        },
+        detail,
+      ];
+      return {
+        name: release.title,
+        entries: joinMenuGroups([actions, select]),
+      };
+    },
+  });
+
   return (
     <div className="w-full min-w-0 max-w-full">
       <QueryCard
@@ -1250,7 +1388,7 @@ export function SettingsIndexerSearchSection(
           </div>
 
           <div className="w-full min-w-0 max-w-full overflow-x-auto">
-            <div role="table" className="min-w-[1020px]">
+            <div role="table" className="min-w-[1020px]" {...menuGesture}>
               <div
                 role="row"
                 className={cn(
@@ -1383,6 +1521,7 @@ export function SettingsIndexerSearchSection(
           </div>
         </div>
       </div>
+      {itemMenu.element}
     </div>
   );
 }

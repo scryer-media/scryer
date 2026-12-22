@@ -1070,14 +1070,18 @@ struct SharedTorrent {
 
 impl SharedTorrent {
     async fn new() -> Self {
+        Self::grabbed_for([
+            ("title-a", crate::SubmissionScope::Title),
+            ("title-b", crate::SubmissionScope::Title),
+        ])
+        .await
+    }
+
+    async fn grabbed_for(wanted: [(&str, crate::SubmissionScope); 2]) -> Self {
         let submission_repo = Arc::new(TestDownloadSubmissionRepo::default());
         let mut grabs = Vec::new();
-        for title_id in ["title-a", "title-b"] {
-            let mut grab = submission_row(
-                title_id,
-                crate::SubmissionScope::Title,
-                Some(SHARED_RELEASE),
-            );
+        for (title_id, scope) in wanted {
+            let mut grab = submission_row(title_id, scope, Some(SHARED_RELEASE));
             grab.download_client_type = "qbittorrent".to_string();
             grab.download_client_item_id = SHARED_HASH.to_string();
             grab.source_kind = Some(crate::DownloadSourceKind::TorrentFile);
@@ -1221,6 +1225,69 @@ async fn a_shared_torrent_with_no_known_grab_imports_into_the_tracked_title() {
         .await;
 
     assert_lands_in(&shared.import_repo, "title-b").await;
+}
+
+/// Two grabs of one torrent for the same title, an episode first and then its
+/// season, leave no doubt about the title when nothing says which grab the
+/// download is. The newer grab is the one taken.
+#[tokio::test]
+async fn a_torrent_grabbed_twice_for_one_title_keeps_that_title() {
+    let episode = crate::SubmissionScope::Episode {
+        episode_id: "episode-1".to_string(),
+    };
+    let season = crate::SubmissionScope::Collection {
+        collection_id: "season-1".to_string(),
+    };
+    for reported_download_id in [Some(SHARED_HASH.to_string()), None] {
+        let mut shared =
+            SharedTorrent::grabbed_for([("title-a", episode.clone()), ("title-a", season.clone())])
+                .await;
+        shared.completed.download_id = reported_download_id.clone();
+
+        let origin = crate::import_workflow::resolve_completed_download_origin_for_import(
+            &shared.app,
+            &shared.completed,
+            None,
+            None,
+        )
+        .await
+        .expect("resolve the grab");
+
+        let crate::import_workflow::ResolvedCompletedDownloadOriginForImport::Ready {
+            release_evidence,
+            ..
+        } = origin
+        else {
+            panic!("{reported_download_id:?}: the title of both grabs must be taken");
+        };
+        assert_eq!(release_evidence.title_id(), Some("title-a"));
+        let crate::import_workflow::ReleaseEvidence::ScryerSubmission { scope, .. } =
+            release_evidence
+        else {
+            panic!("{reported_download_id:?}: the grab's own evidence must be used");
+        };
+        assert_eq!(scope, season, "{reported_download_id:?}");
+    }
+}
+
+/// Grabs for two titles still name neither.
+#[tokio::test]
+async fn a_torrent_grabbed_for_two_titles_names_neither_without_its_grab() {
+    let shared = SharedTorrent::new().await;
+
+    let origin = crate::import_workflow::resolve_completed_download_origin_for_import(
+        &shared.app,
+        &shared.completed,
+        None,
+        None,
+    )
+    .await
+    .expect("resolve the grab");
+
+    assert!(matches!(
+        origin,
+        crate::import_workflow::ResolvedCompletedDownloadOriginForImport::NoScryerOrigin
+    ));
 }
 
 #[tokio::test]
@@ -1948,11 +2015,11 @@ async fn history_and_tracked_retry_share_the_same_source_reservation() {
         repo.clone(),
     );
     let mut tracked = import_pending_observation("title-a", TitleMatchType::Submission);
-    tracked.download_id = repo
-        .canonical_download_id_for_import("import-1")
+    tracked.download_id = scryer_domain::download_identity::DownloadId::new();
+    repo.canonical_ids
+        .lock()
         .await
-        .unwrap()
-        .unwrap();
+        .insert("import-1".to_string(), tracked.download_id);
     let _permit = app
         .runtime
         .imports

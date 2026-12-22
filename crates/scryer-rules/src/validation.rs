@@ -2182,6 +2182,7 @@ fn synthetic_test_input() -> UserRuleInput {
             thumbs_up: Some(10),
             thumbs_down: Some(0),
             extra: Default::default(),
+            info_hash: None,
         },
         profile: ProfileDoc {
             id: "test".to_string(),
@@ -2571,6 +2572,19 @@ mod tests {
             }
         "#;
         let result = validate_user_rule(source, "indexer_languages").unwrap();
+        assert!(result.valid, "{:?}", result.errors);
+    }
+
+    #[test]
+    fn info_hash_rule_field_validates() {
+        let source = r#"
+            package scryer.rules.user.info_hash
+            import rego.v1
+            score_entry["listed_torrent"] := 50 if {
+                input.release.info_hash == "0123456789abcdef0123456789abcdef01234567"
+            }
+        "#;
+        let result = validate_user_rule(source, "info_hash").unwrap();
         assert!(result.valid, "{:?}", result.errors);
     }
 

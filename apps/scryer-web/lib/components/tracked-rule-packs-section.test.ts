@@ -18,9 +18,13 @@ const member = {
   name: "Managed rule",
   description: "",
   appliedFacets: [],
+  facetScope: [],
 };
 
-function pack(customizable?: boolean | null) {
+function pack(
+  customizable?: boolean | null,
+  members: Record<string, unknown>[] = [member],
+) {
   return {
     packId: "pack",
     name: "Pack",
@@ -33,7 +37,7 @@ function pack(customizable?: boolean | null) {
     lastError: null,
     lastUpdated: null,
     customizable,
-    members: [member],
+    members,
   };
 }
 
@@ -88,6 +92,7 @@ test("non-customizable packs hide Copy as custom while omitted metadata preserve
       onUninstall: async () => {},
       onToggleMember: async () => true,
       onCopyMember: () => {},
+      onSetFacetScopes: async () => true,
       defaultExpandedPackIds: ["pack"],
     };
     const render = () =>
@@ -114,6 +119,64 @@ test("non-customizable packs hide Copy as custom while omitted metadata preserve
 
     props.packs = [pack(undefined)];
     assert.match(render(), /settings-tracked-rule-pack-copy-rule/);
+
+    const chips = (html: string) =>
+      [
+        ...html.matchAll(
+          /<button[^>]*aria-checked="(true|false)"[^>]*id="settings-tracked-rule-pack-(facet-[^"]*|all-facets-[^"]*)"/g,
+        ),
+      ].map(([, checked, id]) => `${id}:${checked}`);
+    props.packs = [
+      pack(undefined, [{ ...member, facetScope: ["MOVIE", "SERIES"] }]),
+    ];
+    assert.deepEqual(chips(render()), [
+      "facet-rule-movie:true",
+      "facet-rule-series:true",
+      "facet-rule-anime:false",
+    ]);
+    assert.match(render(), /role="group" aria-label="Media types for/);
+
+    // A hidden facet is offered only while a saved scope names it.
+    uiSettingsValue.uiSettings = {
+      ...uiSettingsValue.uiSettings,
+      hiddenFacets: ["ANIME"],
+    };
+    props.packs = [pack(undefined)];
+    assert.deepEqual(chips(render()), [
+      "facet-rule-movie:true",
+      "facet-rule-series:true",
+    ]);
+    props.packs = [pack(undefined, [{ ...member, facetScope: ["ANIME"] }])];
+    assert.deepEqual(chips(render()), [
+      "facet-rule-movie:false",
+      "facet-rule-series:false",
+      "facet-rule-anime:true",
+    ]);
+    uiSettingsValue.uiSettings = uiSettingsModule.DEFAULT_UI_SETTINGS;
+
+    // Rules that declare one facet show it and offer nothing to narrow.
+    props.packs = [pack(undefined, [{ ...member, appliedFacets: ["anime"] }])];
+    assert.deepEqual(chips(render()), []);
+    assert.doesNotMatch(render(), /This rule applies to nothing/);
+    props.packs = [
+      pack(undefined, [
+        { ...member, appliedFacets: ["anime"], facetScope: ["MOVIE"] },
+      ]),
+    ];
+    assert.match(render(), /This rule applies to nothing/);
+
+    props.packs = [
+      pack(undefined, [
+        member,
+        { ...member, templateId: "other", facetScope: ["MOVIE"] },
+      ]),
+    ];
+    assert.match(render(), /Apply the whole pack to/);
+    props.canManage = false;
+    assert.deepEqual(chips(render()), []);
+    assert.doesNotMatch(render(), /Apply the whole pack to/);
+    props.canManage = true;
+
     await i18nModule.loadLocaleDictionary("rus");
     language = "rus";
     props.packs = [pack(false)];

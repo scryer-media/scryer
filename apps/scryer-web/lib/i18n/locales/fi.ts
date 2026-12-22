@@ -1624,6 +1624,8 @@ const fi: LocaleDictionary = {
     "Tämän tuonnin uudelleenyritys on jo käynnissä tai odottaa täsmäytystä.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Uudelleen yritettävää tuontimerkintää ei löytynyt.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Tätä tuontia ei koskaan saatu valmiiksi, eikä Scryer enää seuraa sen latausta.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automaattiset tuonnin uudelleenyritykset lopetettiin: toistuvat yritykset eivät edistyneet. Yritä tuontia uudelleen, kun syy on korjattu.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -3497,6 +3499,10 @@ const fi: LocaleDictionary = {
     "Tämä sääntöpaketti on jo asennettu.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Sääntöpaketin mediatyyppi on virheellinen.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Säännön voi rajata vain mediatyyppeihin, jotka sen paketti kattaa.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Yhden säännön mediatyypit määritettiin kahdesti samassa muutoksessa.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Sääntöpaketin asennus oli ristiriidassa toisen muutoksen kanssa.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3558,6 +3564,8 @@ const fi: LocaleDictionary = {
     "Versio ei ole kelvollinen semanttinen versio.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Äänet eivät voi olla negatiivisia.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Infohashin on oltava 40 heksadesimaalimerkkiä tai 32 base32-merkkiä.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Skriptin aikataulu on virheellinen.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -3975,6 +3983,8 @@ const fi: LocaleDictionary = {
     "Hankinnan kyselyvälin on oltava vähintään 1 sekunti.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Hankinnan kynnysarvot eivät voi olla negatiivisia.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Jumiutuneiden torrentien aikarajan on oltava 1–720 tuntia.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Hankinnan läpikäyntivälin on oltava vähintään 1 sekunti.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4673,6 +4683,8 @@ const fi: LocaleDictionary = {
     "Tiedostopolku on kaikkien määritettyjen kirjaston juurten ulkopuolella. Korjaa kirjaston juuret tai nimikkeen kansio ja esikatsele uudelleen.",
   "queue.attention.downloadPasswordRetry":
     "Latauksen salasanan uudelleenyritys odottaa täsmäytystä. Poista tämä lataus, jos latauspalvelulla ei enää ole tehtävää.",
+  "queue.attention.importWaitsForOther":
+    "Saman latauspalvelun tehtävän toinen tuonti on vielä kesken. Tämä tuonti alkaa sen jälkeen itsestään.",
   "titleDelete.refusal.recycle":
     "Nimike poistettiin, mutta joitakin roskakorin merkintöjä ei voitu tyhjentää.",
   "titleDelete.refusal.retry":
@@ -4747,6 +4759,10 @@ const fi: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox ilmoittaa, että tämä lataus epäonnistui.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBoxilla ei ole enää tätä latausta.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Tämä torrent on jumissa: lataus ei edennyt asetettuna aikana.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Tämän torrentin lataus pysähtyi eikä koskaan valmistunut. Se jää latausohjelmaan keskeneräisine tietoineen, koska sen jakoprofiili ei koskaan poista tai ohjelma ilmoittaa sen olevan yksityinen. Poista se sieltä itse, jos et enää tarvitse sitä.",
   "error.reason.TORBOX_STALLED": "Tämä lataus on jumissa TorBoxissa.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Tämän TorBox-latauksen tiedostonimiä ei voi tallentaa tässä järjestelmässä.",
@@ -5032,6 +5048,7 @@ const fi: LocaleDictionary = {
   "label.createEnabled": "Luo käytössä olevana",
   "label.createDisabled": "Luo pois käytöstä olevana",
   "unit.seconds": "sekuntia",
+  "unit.hours": "tuntia",
   "unit.days": "päivää",
   "label.enable": "Ota käyttöön",
   "label.disable": "Poista käytöstä",
@@ -5851,6 +5868,12 @@ const fi: LocaleDictionary = {
     "Latauksia, joiden purku epäonnistui joka yrityksellä: {{blocked}}; yritä niiden tuontia uudelleen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Kirjaston juurten .scry-ex-kansioissa on kohteita, joita Scryer ei tehnyt ({{unmarked}} kpl); ne jätetään paikalleen",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver-latausasiakkaat, joiden yhteyden Weaver päätti: {{clients}}. Yhdistä ne uudelleen latausasiakkaiden asetuksissa.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver-latausasiakkaat, joiden Weaver ei enää tunne Scryeria: {{clients}}. Yhdistä ne uudelleen latausasiakkaiden asetuksissa.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver-latausasiakkaat, jotka johtavat nyt eri Weaveriin kuin se, johon ne yhdistettiin: {{clients}}. Yhdistä ne uudelleen latausasiakkaiden asetuksissa.",
   "jobs.triggerSource.manual": "Manuaalinen",
   "jobs.triggerSource.scheduledStartup": "Ajastettu käynnistyksessä",
   "jobs.triggerSource.scheduledInterval": "Ajastettu välein",
@@ -5968,6 +5991,13 @@ const fi: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Kohteita hakua kohti",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Suurin määrä haettavia kohteita, jotka yksi kirjastohaku käy läpi. Hakupalveluiden nopeusrajat ratkaisevat, montako hakua todella lähetetään.",
+  "settings.stalledTorrentRecovery": "Jumiutuneiden torrentien palautus",
+  "settings.stalledTorrentRecoveryHelp":
+    "Kun Scryerin noutama torrent ei lataa mitään alla asetettuna aikana, Scryer merkitsee sen epäonnistuneeksi, estää julkaisun ja etsii toisen. Kun latausohjelman asetus ”Poista epäonnistuneet” on käytössä, torrent ja sen keskeneräiset tiedot poistetaan, ellei sen jakoprofiili estä poistamista kokonaan tai ohjelma ilmoita torrentin olevan yksityinen.",
+  "settings.stalledTorrentTimeout":
+    "Merkitse torrent epäonnistuneeksi, kun on kulunut",
+  "settings.stalledTorrentTimeoutHelp":
+    "Aika ilman mitään latauksen edistymistä, 1–720 tuntia.",
   "settings.acquisitionReconvergeDays": "Hae uudelleen kun on kulunut",
   "settings.acquisitionReconvergeDaysHelp":
     "Kun kohdetta on haettu jokaisesta hakupalvelusta, RSS-syötteet vahtivat uusia julkaisuja. Aseta päivien määrä, jonka jälkeen kohde haetaan silti uudelleen siltä varalta, että syöte jättää jotain huomaamatta. 0 poistaa tämän käytöstä.",
@@ -7059,6 +7089,10 @@ const fi: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Esikatsele ja toteuta valittujen nimikkeiden uudelleennimeäminen ({{count}} kpl).",
   "title.selectTitle": "Valitse {{name}}",
+  "title.menuOpen": "Avaa",
+  "title.menuSelect": "Valitse",
+  "title.menuDeselect": "Poista valinta",
+  "title.menuActionsFor": "Toiminnot: {{name}}",
   "title.selectAllTitles": "Valitse kaikki näkyvät nimikkeet",
   "title.seasonMonitored": "Kautta valvotaan",
   "title.episodeMonitored": "Jaksoa valvotaan",
@@ -8170,6 +8204,12 @@ const fi: LocaleDictionary = {
   "settings.rulePackInstalling": "Asennetaan…",
   "settings.rulePackTagFilter": "Tunnistesuodatin",
   "settings.rulePackTagFilterAll": "Kaikki nimikkeet",
+  "settings.rulePackFacetScopeAll": "Käytä koko pakettia tyypeille",
+  "settings.rulePackFacetScopeLast":
+    "Säännöllä on oltava vähintään yksi mediatyyppi. Jos haluat pysäyttää säännön kokonaan, poista se käytöstä.",
+  "settings.rulePackFacetScopeNowhere":
+    "Tämä sääntö ei koske mitään: paketti ei enää kata mediatyyppejä, joihin se on rajattu. Valitse jokin, jotta sääntö on taas käytössä.",
+  "settings.rulePackFacetScopeRule": "Mediatyypit: {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Yhteisön sääntöpaketteja ei ole saatavilla. Päivitä liitännäisrekisteri tarkistaaksesi uudet paketit.",
   "settings.arrImportAction": "Tuo Arr-sovelluksesta",
@@ -8439,6 +8479,8 @@ const fi: LocaleDictionary = {
     "Hakupalvelun peukku ylös -äänet. Hakupalvelun listauksen tieto, joka jäädytettiin julkaisun kaappaushetkellä; null, jos hakupalvelu ei ilmoittanut ääniä, ja null tiedostoille, jotka tarkistettiin, otettiin hallintaan tai tuotiin ennen kuin listausten tilannekuvia säilytettiin",
   "settings.refReleaseThumbsDown":
     "Hakupalvelun peukku alas -äänet. Hakupalvelun listauksen tieto, joka jäädytettiin julkaisun kaappaushetkellä; null, jos hakupalvelu ei ilmoittanut ääniä, ja null tiedostoille, jotka tarkistettiin, otettiin hallintaan tai tuotiin ennen kuin listausten tilannekuvia säilytettiin",
+  "settings.refReleaseInfoHash":
+    "Listatun torrentin BitTorrent v1 -infohash 40 pienenä heksadesimaalimerkkinä. Null Usenetille, pelkille v2-torrenteille ja kun hakupalvelu ei ilmoittanut sitä",
   "settings.refReleaseExtra":
     "Hakupalvelukohtaiset listausattribuutit (yksittäiset arvot ja arvolistat), luettavissa muodossa input.release.extra.<key>. Hakupalvelun listauksen tietoja, jotka jäädytettiin julkaisun kaappaushetkellä; tyhjä olio tiedostoille, jotka tarkistettiin, otettiin hallintaan tai tuotiin ennen kuin listausten tilannekuvia säilytettiin, joten jokainen input.release.extra.<key>-haku on undefined (ei null) eikä vertailu kuten == null täsmää",
   "settings.refReleaseProtocol":
@@ -8466,6 +8508,7 @@ const fi: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z tai Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Peukku ylös",
   "settings.ruleTestListingThumbsDown": "Peukku alas",
+  "settings.ruleTestListingInfoHash": "Infohash",
   "settings.ruleTestListingPasswordProtected": "Salasanasuojattu",
   "settings.ruleTestListingUnknown": "Tuntematon",
   "settings.ruleTestListingYes": "Kyllä",
@@ -8477,6 +8520,8 @@ const fi: LocaleDictionary = {
     "Julkaisuajan on oltava päivämäärä (2024-01-31), RFC 3339 -aika sekunteineen ja aikavyöhykkeineen (2024-01-31T12:00:00Z) tai RFC 2822 -päivämäärä (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Äänien on oltava nollan tai sitä suurempia kokonaislukuja.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Infohashin on oltava 40 heksadesimaalimerkkiä tai 32 base32-merkkiä.",
   "settings.ruleTestListingExtraInvalid":
     "Lisäattribuuttien on oltava JSON-olio.",
   "settings.ruleTestResultRelease": "Pisteytetty julkaisu",
@@ -9749,6 +9794,44 @@ const fi: LocaleDictionary = {
   "status.episodeFilesDeleted": "Jaksotiedostoja poistettu: {{count}}",
   "status.mediaFileDeleteQueued": "Mediatiedoston poisto lisätty jonoon",
   "status.mediaFileDeleted": "Mediatiedosto poistettu",
+  "libraryFiles.manage": "Hallitse tiedostoja",
+  "libraryFiles.openTitle": "Avaa nimike",
+  "libraryFiles.allSeasons": "Kaikki kaudet",
+  "libraryFiles.unassignedOnly": "Vain kohdistamattomat",
+  "libraryFiles.noMatches": "Mikään tiedosto ei vastaa näitä suodattimia.",
+  "libraryFiles.clearFilters": "Tyhjennä suodattimet",
+  "libraryFiles.selectPage": "Valitse kaikki tämän sivun tiedostot",
+  "libraryFiles.deleteFiles": "Poista tiedostot",
+  "libraryFiles.deleteRecycleHint":
+    "Poisto siirtää tiedostot roskakoriin, josta ne voi palauttaa. Niiden .nfo- ja tekstitystiedostot jäävät paikoilleen.",
+  "libraryFiles.excludedCount": "Ei poisteta: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Tämä tiedosto on jaettu toisen nimikkeen linkitetyn elokuvan kanssa.",
+  "libraryFiles.excluded.preview":
+    "Tämän tiedoston poistoa ei voitu tarkistaa.",
+  "libraryFiles.excluded.folderUnknown": "Nimikkeen kansio ei ole tiedossa.",
+  "libraryFiles.excluded.outsideFolder":
+    "Tiedosto tai jokin sen tekstityksistä on nimikkeen kansion ulkopuolella.",
+  "libraryFiles.excluded.outsideRoots":
+    "Tiedosto tai sen nimikkeen kansio ei ole kirjaston juuren sisällä.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Tämän tiedoston sisältävä kirjaston juuri ei ole käytettävissä.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Roskakori ei ole käytössä tämän tiedoston kirjaston juuressa.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Valitse nimike ennen kauden valitsemista.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Suodattimessa on valittuna liian monta arvoa.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Valitse vähintään yksi tiedosto.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Yhteen poistoon on valittu liian monta tiedostoa.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Kaikkien valittujen tiedostojen on oltava samaa mediatyyppiä.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Mitään valituista tiedostoista ei voi poistaa.",
+  "status.mediaFilesDeleteQueued":
+    "Tiedostojen poisto lisätty jonoon ({{count}} kpl)",
+  "status.mediaFilesDeleted": "Tiedostoja poistettu: {{count}}",
   "status.queuedLatest": "Uusin julkaisu lisätty jonoon: {{name}}",
   "status.nothingFound": "Tuloksia ei löytynyt.",
   "status.searchingTvdb": "Haetaan TVDB-metatietoja haulle ”{{query}}”.",
@@ -10348,6 +10431,22 @@ const fi: LocaleDictionary = {
   "setup.appearanceTitle": "Valitse ulkoasu",
   "setup.appearanceDescription":
     "Valitse tilillesi tyyli ja värit. Voit vaihtaa ne milloin tahansa profiilissasi.",
+  "setup.stepVisibility": "Mitä näet",
+  "setup.visibilityTitle": "Valitse, mitä näet",
+  "setup.visibilityNote":
+    "Kaiken, minkä poistat käytöstä tässä, voi ottaa myöhemmin käyttöön Asetuksissa.",
+  "setup.visibilitySubtitles":
+    "Etsii ja lataa tekstitykset valitsemillasi kielillä.",
+  "setup.visibilityOverlays":
+    "Lisää mediapalvelimesi julisteisiin merkkejä, kuten tarkkuuden ja äänen.",
+  "setup.visibilityTranscoding":
+    "Muuntaa tiedostot muotoihin ja kokoihin, joita laitteesi voivat toistaa.",
+  "setup.visibilityPostProcessing":
+    "Suorittaa omat skriptisi, kun lataus on tuotu.",
+  "setup.visibilityLists":
+    "Seuraa julkisia listoja ja ranking-listoja ja lisää niiden nimikkeet automaattisesti.",
+  "setup.visibilityProxies":
+    "Ohjaa indeksoijien ja latausten liikenteen määrittämiesi välityspalvelimien kautta.",
   "setup.stepPrivacy": "Yksityisyys",
   "setup.privacyTitle": "Yksityisyytesi",
   "setup.privacyDescription":
@@ -14335,6 +14434,20 @@ const fi: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "avaa Weaverin suojausasetukset",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "täydennä Weaverin URL yllä luodaksesi linkin.",
+  "settings.weaverLinkTitle": "Yhteys Weaveriin",
+  "settings.weaverLinkConnect": "Yhdistä Weaveriin",
+  "settings.weaverLinkConnectAgain": "Yhdistä uudelleen",
+  "settings.weaverLinkDisconnect": "Katkaise yhteys",
+  "settings.weaverLinkLinkedAt": "Yhdistetty {{date}}",
+  "settings.weaverLinkScopeRead": "Vain luku",
+  "settings.weaverLinkScopeControl": "Latausten hallinta",
+  "settings.weaverLinkScopeAdmin": "Täydet oikeudet",
+  "settings.weaverLinkSaveFirst": "Tallenna asiakas ennen yhdistämistä.",
+  "settings.weaverLinkConnected": "Yhdistetty Weaveriin.",
+  "settings.weaverLinkDisconnected": "Yhteys Weaveriin katkaistu.",
+  "settings.downloadClientWeaverBrowserUrl": "Weaverin osoite selaimessasi",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Määritä tämä, jos selaimesi avaa Weaverin eri osoitteessa kuin Scryer. Jätä tyhjäksi, niin käytetään yllä olevaa osoitetta.",
   "uiText.discoveringProwlarrIndexers": "Etsitään Prowlarrin hakupalveluita…",
   "uiText.sponsor": "Tue",
   "uiText.social": "Some",
@@ -16761,6 +16874,39 @@ const fi: LocaleDictionary = {
   "sso.deleteConfirm": "Poistetaanko kertakirjautumisen palveluntarjoaja? Ne, jotka kirjautuvat vain sen kautta, tarvitsevat toisen tavan kirjautua.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Vahvista mieluummin todennussovelluksella tai pääsyavaimella.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Viimeistele kirjautuminen selaimessa, jossa aloitit.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Tämä Weaver ei tue yhdistämistä. Käytä API-avainta.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaveriin ei saatu yhteyttä.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Vain Weaver-latausasiakkaan voi yhdistää näin.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Latausasiakkaan osoite ei kelpaa.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Weaverin osoite selaimellesi ei kelpaa. Anna täydellinen http- tai https-osoite.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Yhdistä avaamalla Scryer sen julkisessa URL-osoitteessa tai korjaa julkinen URL asetuksissa.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Yhdistäminen vanheni tai aloitettiin toisessa selaimessa. Yhdistä uudelleen.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Liian moni yhdistäminen odottaa vastausta. Yritä pian uudelleen.",
+  "error.reason.WEAVER_LINK_DENIED": "Pääsy evättiin Weaverissa.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver hylkäsi yhdistämispyynnön.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Et voi enää muuttaa latausasiakkaita.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver ei suostunut rekisteröimään Scryeria.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver lähetti vastauksen, jota Scryer ei voi käyttää.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver päätti tämän yhteyden. Yhdistä uudelleen.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver ei enää tunne Scryeria. Yhdistä uudelleen.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Osoite johtaa nyt eri Weaveriin kuin se, johon yhdistettiin. Yhdistä uudelleen.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver ei salli tätä yhdistetylle sovellukselle. Päivitä Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer ei voinut viimeistellä yhteyttä.",
   "sso.issuerChangeTitle": "Vaihdetaanko myöntäjä?",
   "sso.issuerChangeConfirm": "Uusi myöntäjä tarkoittaa eri ihmisiä. Kaikki kertakirjautumisen linkitykset ja kaikki palveluntarjoajan antamat ryhmäjäsenyydet poistetaan.",
   "sso.linkedAccountCount": "Kertakirjautumisen menettävät henkilöt: {{count}}",

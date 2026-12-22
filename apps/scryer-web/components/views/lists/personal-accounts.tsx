@@ -4,6 +4,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  ITEM_MENU_HOLD_CLASS,
+  useItemMenuGesture,
+  type ItemMenuEntry,
+  type ItemMenuRequest,
+} from "@/components/ui/item-menu";
+import { joinMenuGroups } from "@/components/views/series-overview/series-item-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { ListAccountMemberKey } from "@/lib/hooks/use-list-account-link";
 import type {
@@ -15,6 +22,7 @@ import type {
   ListSourceDraft,
   ListSubscription,
 } from "@/lib/types/lists";
+import { cn } from "@/lib/utils";
 import {
   listAccountKeyEntry,
   listAccountKeyHelpUrl,
@@ -24,6 +32,9 @@ import { CatalogListTable, type CatalogListRow } from "./catalog-list-table";
 import { ListProviderSetup } from "./list-provider-setup";
 import { ProviderRail, ProviderRailEntry } from "./provider-rail";
 import { ProviderTile } from "./provider-tile";
+
+/** The menu is a linked account's; the rest of the panel keeps the browser's. */
+const ACCOUNT_MENU_ITEMS = { items: "[data-list-account-id]" };
 
 type Props = {
   providers: ListProviderManifest[];
@@ -54,6 +65,8 @@ type Props = {
   ) => void;
   /** Reads one of the account's lists as it stands, for the preview in its row. */
   onPreviewSource: (source: ListSourceDraft) => Promise<ListPreview | null>;
+  /** Opens the screen's one item menu; omitted = accounts and lists have no menu. */
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
 };
 
 type ConnectionsProps = Pick<
@@ -273,7 +286,7 @@ type ProviderEntry = { provider: ListProviderManifest; linked: ListAccount[] };
  */
 export function PersonalAccounts(props: Props) {
   const t = useTranslate();
-  const { onManage } = props;
+  const { onManage, onOpenItemMenu } = props;
   const entries = props.providers
     .filter((provider) =>
       provider.groups.some((group) =>
@@ -433,17 +446,73 @@ export function PersonalAccounts(props: Props) {
         }}
       />
     ) : null;
+  const startReconnect = (account: ListAccount) =>
+    memberKey
+      ? setKeyFormFor({ key: account.id, another: false })
+      : link(false);
+  const startConnectAnother = () =>
+    memberKey
+      ? setKeyFormFor({ key: providerType, another: true })
+      : link(true);
+  const accountsById = React.useMemo(
+    () => new Map(accounts.map((account) => [account.id, account])),
+    [accounts],
+  );
+  const menuGesture = useItemMenuGesture((ask) => {
+    if (!onOpenItemMenu) return;
+    const id = ask.target
+      .closest("[data-list-account-id]")
+      ?.getAttribute("data-list-account-id");
+    const account = id ? accountsById.get(id) : undefined;
+    if (!account) return;
+    const linking = !!props.linkingProvider;
+    const connect: ItemMenuEntry[] = [
+      {
+        kind: "action",
+        id: "reconnect",
+        label: t("lists.accounts.reconnect"),
+        disabled: linking,
+        onSelect: () => startReconnect(account),
+      },
+    ];
+    if (!several) {
+      connect.push({
+        kind: "action",
+        id: "connect-another",
+        label: t("lists.accounts.connectAnother"),
+        disabled: linking,
+        onSelect: startConnectAnother,
+      });
+    }
+    const unlink: ItemMenuEntry[] =
+      unlinkingId === account.id
+        ? []
+        : [
+            {
+              kind: "action",
+              id: "unlink",
+              label: t("lists.accounts.unlink"),
+              tone: "danger",
+              onSelect: () => setUnlinkingId(account.id),
+            },
+          ];
+    const name = listAccountLabel(account);
+    onOpenItemMenu({
+      heading: name,
+      entries: joinMenuGroups([connect, unlink]),
+      label: t("title.menuActionsFor", { name }),
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      opener: document.getElementById(`lists-account-link-${account.id}`),
+    });
+  }, ACCOUNT_MENU_ITEMS);
   const connectAnother = (
     <Button
       id={`lists-account-add-${providerType}`}
       size="sm"
       variant="outline"
       disabled={!!props.linkingProvider}
-      onClick={() =>
-        memberKey
-          ? setKeyFormFor({ key: providerType, another: true })
-          : link(true)
-      }
+      onClick={startConnectAnother}
     >
       {t("lists.accounts.connectAnother")}
     </Button>
@@ -484,6 +553,7 @@ export function PersonalAccounts(props: Props) {
           <div
             id={`lists-account-panel-${providerType}`}
             className="min-w-0 space-y-3"
+            {...(onOpenItemMenu ? menuGesture : undefined)}
           >
             {accounts.map((account) => {
               const confirmingUnlink = unlinkingId === account.id;
@@ -491,7 +561,11 @@ export function PersonalAccounts(props: Props) {
                 <div
                   key={account.id}
                   id={`lists-account-connection-${account.id}`}
-                  className="space-y-3"
+                  data-list-account-id={account.id}
+                  className={cn(
+                    "space-y-3",
+                    onOpenItemMenu && ITEM_MENU_HOLD_CLASS,
+                  )}
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     {several ? (
@@ -520,11 +594,7 @@ export function PersonalAccounts(props: Props) {
                         account.status === "ACTIVE" ? "outline" : "primary"
                       }
                       disabled={!!props.linkingProvider}
-                      onClick={() =>
-                        memberKey
-                          ? setKeyFormFor({ key: account.id, another: false })
-                          : link(false)
-                      }
+                      onClick={() => startReconnect(account)}
                     >
                       {t("lists.accounts.reconnect")}
                     </Button>
@@ -648,6 +718,7 @@ export function PersonalAccounts(props: Props) {
                 id={`lists-account-lists-${providerType}`}
                 providerType={providerType}
                 rows={rows}
+                onOpenItemMenu={onOpenItemMenu}
               />
             ) : null}
           </div>

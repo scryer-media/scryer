@@ -1,4 +1,8 @@
-import { Download, RefreshCw } from "lucide-react";
+import {
+  RefreshCw,
+  ArrowUpCircle,
+  PackagePlus,
+} from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useClient } from "urql";
 import { InfoHelp } from "@/components/common/info-help";
@@ -282,7 +286,7 @@ export function TranscodeManagedFfmpegPanel() {
                       )
                     }
                   >
-                    <Download className="h-4 w-4" />
+                    <ArrowUpCircle className="h-4 w-4" />
                     {t("transcoding.managedFfmpeg.update", {
                       version: state.updateVersion,
                     })}
@@ -316,7 +320,7 @@ export function TranscodeManagedFfmpegPanel() {
                           )
                         }
                       >
-                        <Download className="h-4 w-4" />
+                        <PackagePlus className="h-4 w-4" />
                         {t("transcoding.managedFfmpeg.reinstall", {
                           version: state.installedVersion,
                         })}
@@ -339,7 +343,7 @@ export function TranscodeManagedFfmpegPanel() {
                   )
                 }
               >
-                <Download className="h-4 w-4" />
+                <PackagePlus className="h-4 w-4" />
                 {t("transcoding.managedFfmpeg.install", {
                   version: state.defaultVersion,
                 })}

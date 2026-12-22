@@ -5898,8 +5898,8 @@ fn localized_season_words_with_their_number_parse() {
 enum Issue472Reading {
     Episodes(u32, Vec<u32>),
     Seasons(Vec<u32>),
-    /// A run of episodes in one season, read as a batch.
-    SeasonBatch(u32),
+    /// A run of episodes in one season, read as a batch of exactly those.
+    EpisodeRun(u32, Vec<u32>),
     AirDate(i32, u32, u32, Option<u32>),
     WebRip,
 }
@@ -5921,12 +5921,14 @@ fn assert_issue_472_readings(rows: &[(&str, Issue472Reading)]) {
                 assert_eq!(&episode.season_numbers, seasons, "{raw}: {episode:?}");
                 assert!(episode.episode_numbers.is_empty(), "{raw}: {episode:?}");
             }
-            Issue472Reading::SeasonBatch(season) => {
+            Issue472Reading::EpisodeRun(season, numbers) => {
                 let episode = episode.expect(raw);
                 assert_eq!(episode.season, Some(*season), "{raw}: {episode:?}");
-                assert_matches!(
+                assert_eq!(&episode.episode_numbers, numbers, "{raw}: {episode:?}");
+                assert!(!episode.full_season, "{raw}: {episode:?}");
+                assert_eq!(
                     episode.release_type,
-                    ParsedEpisodeReleaseType::SeasonPack | ParsedEpisodeReleaseType::RangePack,
+                    ParsedEpisodeReleaseType::RangePack,
                     "{raw}: {episode:?}"
                 );
             }
@@ -6047,11 +6049,20 @@ fn issue_472_names_read_as_listed() {
 /// its season.
 #[test]
 fn issue_472_names_that_keep_another_reading() {
-    use Issue472Reading::SeasonBatch;
+    use Issue472Reading::EpisodeRun;
     let rows = [
-        ("Show.A.S6.E1-E3.Some Title.1080p.WEB-DL", SeasonBatch(6)),
-        ("Show A Season 01 Episode 05-06 720p", SeasonBatch(1)),
-        ("Show A - S42 Ep10718 - Ep10720", SeasonBatch(42)),
+        (
+            "Show.A.S6.E1-E3.Some Title.1080p.WEB-DL",
+            EpisodeRun(6, vec![1, 2, 3]),
+        ),
+        (
+            "Show A Season 01 Episode 05-06 720p",
+            EpisodeRun(1, vec![5, 6]),
+        ),
+        (
+            "Show A - S42 Ep10718 - Ep10720",
+            EpisodeRun(42, vec![10718, 10719, 10720]),
+        ),
     ];
     assert_eq!(rows.len(), 3);
     assert_issue_472_readings(&rows);

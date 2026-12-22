@@ -2639,6 +2639,7 @@ fn frozen_listing() -> crate::quality::release_listing::ReleaseListingSnapshot {
         captured_at: chrono::DateTime::parse_from_rfc3339("2026-03-01T00:00:00Z")
             .unwrap()
             .with_timezone(&chrono::Utc),
+        info_hash: None,
     }
 }
 

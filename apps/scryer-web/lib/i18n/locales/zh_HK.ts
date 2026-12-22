@@ -1135,6 +1135,8 @@ const zh_HK: LocaleDictionary = {
     "檔案路徑不在任何已設定的媒體庫根目錄內。請修正媒體庫根目錄或標題資料夾後重新預覽。",
   "queue.attention.downloadPasswordRetry":
     "下載密碼重試正在等待核對。如果客戶端已不再有該工作，請移除此下載。",
+  "queue.attention.importWaitsForOther":
+    "同一客戶端工作的另一個導入尚未完成。完成後，此導入會自動開始。",
   "titleDelete.refusal.recycle": "標題已刪除，但部分垃圾桶項目無法清除。",
   "titleDelete.refusal.retry": "目錄清理失敗。請取得新的預覽後再重試。",
   "titleDelete.refusal.recycleBinChanged":
@@ -1194,6 +1196,10 @@ const zh_HK: LocaleDictionary = {
   "error.reason.TORBOX_NO_VIDEO_FILE": "此 TorBox 下載中沒有影片檔案。",
   "error.reason.TORBOX_REMOTE_FAILED": "TorBox 回報此下載失敗。",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox 中已不再有此下載。",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "此種子已停滯：在設定的時間內沒有下載進度。",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "此種子已停止下載，且從未完成。由於其做種設定檔設為永不移除，或客戶端回報其為私有種子，它會連同未完成的資料保留在下載客戶端中。如不再需要，請自行在客戶端中移除。",
   "error.reason.TORBOX_STALLED": "此下載在 TorBox 上停滯。",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "此 TorBox 下載中的檔案名稱無法在此系統上儲存。",
@@ -1569,6 +1575,7 @@ const zh_HK: LocaleDictionary = {
   "label.createEnabled": "創建並啓用",
   "label.createDisabled": "創建但不啓用",
   "unit.seconds": "秒",
+  "unit.hours": "小時",
   "unit.days": "天",
   "label.enable": "啓用",
   "label.disable": "禁用",
@@ -2319,6 +2326,12 @@ const zh_HK: LocaleDictionary = {
     "{{blocked}} 個下載每次嘗試都解壓縮失敗；請重試其導入以再試一次",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "媒體庫根目錄的 .scry-ex 資料夾中有 {{unmarked}} 個項目不是由 Scryer 建立，已保留原處",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "連線已被 Weaver 結束的 Weaver 下載用戶端：{{clients}} 個。請在下載用戶端設定中重新連線。",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "其 Weaver 不再識別 Scryer 的 Weaver 下載用戶端：{{clients}} 個。請在下載用戶端設定中重新連線。",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "現在指向其他 Weaver 的 Weaver 下載用戶端：{{clients}} 個。請在下載用戶端設定中重新連線。",
   "jobs.triggerSource.manual": "手動",
   "jobs.triggerSource.scheduledStartup": "計劃啓動",
   "jobs.triggerSource.scheduledInterval": "計劃間隔",
@@ -2427,6 +2440,12 @@ const zh_HK: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "每次搜尋檢查的項目數",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "一次媒體庫搜尋最多查看的需要項目數。實際發出多少次搜尋由索引器的速率限制決定。",
+  "settings.stalledTorrentRecovery": "停滯種子復原",
+  "settings.stalledTorrentRecoveryHelp":
+    "當 Scryer 抓取的種子在下方設定的時間內沒有下載任何內容時，Scryer 會將其判定為失敗，把該發佈加入封鎖清單，並尋找其他發佈。下載客戶端的「移除失敗項」設定開啟時，會移除該種子及其未完成的資料；如果其做種設定檔設為永不移除，或客戶端回報該種子為私有種子，則會保留。",
+  "settings.stalledTorrentTimeout": "多久後判定種子失敗",
+  "settings.stalledTorrentTimeoutHelp":
+    "完全沒有下載進度的時間，1 至 720 小時。",
   "settings.acquisitionReconvergeDays": "多久後再次搜尋",
   "settings.acquisitionReconvergeDaysHelp":
     "某個項目在所有索引器上搜尋過之後，由 RSS 訂閱源留意新的發佈。設定天數，以便屆時仍然再次搜尋，以防訂閱源漏掉內容。設為 0 即關閉。",
@@ -3407,6 +3426,10 @@ const zh_HK: LocaleDictionary = {
   "title.bulkRenameTitle": "重新命名選取的作品",
   "title.bulkRenameDescription": "預覽並套用 {{count}} 部選取作品的重新命名。",
   "title.selectTitle": "選取 {{name}}",
+  "title.menuOpen": "打開",
+  "title.menuSelect": "選取",
+  "title.menuDeselect": "取消選擇",
+  "title.menuActionsFor": "{{name}} 的操作",
   "title.selectAllTitles": "全選所有可見作品",
   "title.seasonMonitored": "季度監控中",
   "title.episodeMonitored": "集監控中",
@@ -4959,6 +4982,12 @@ const zh_HK: LocaleDictionary = {
   "settings.rulePackInstalling": "正在安裝…",
   "settings.rulePackTagFilter": "標籤過濾器",
   "settings.rulePackTagFilterAll": "所有條目",
+  "settings.rulePackFacetScopeAll": "整個規則包適用於",
+  "settings.rulePackFacetScopeLast":
+    "規則必須至少保留一種媒體類型。要完全停用規則，請將其關閉。",
+  "settings.rulePackFacetScopeNowhere":
+    "此規則不適用於任何內容：規則包不再涵蓋它所限定的媒體類型。請選擇一種以重新使用它。",
+  "settings.rulePackFacetScopeRule": "{{name}} 的媒體類型",
   "settings.ruleLibraryCommunityEmpty":
     "沒有可用的社區規則包。重新整理插件註冊表以檢查新包。",
   "settings.arrImportAction": "從 Arr 導入",
@@ -5190,6 +5219,8 @@ const zh_HK: LocaleDictionary = {
   "settings.refReleaseAgeDays": "發行版本發布至今的天數",
   "settings.refReleaseThumbsUp": "索引器好評 / 贊同票數",
   "settings.refReleaseThumbsDown": "索引器差評 / 反對票數",
+  "settings.refReleaseInfoHash":
+    "所列種子的 BitTorrent v1 資訊雜湊，為 40 位小寫十六進位數字。Usenet、僅 v2 的種子以及索引器未回報時為 null",
   "settings.refReleaseExtra":
     "插件提供的元數據對象，可透過 input.release.extra.<key> 讀取",
   "settings.refReleaseProtocol":
@@ -5215,6 +5246,7 @@ const zh_HK: LocaleDictionary = {
     "2024-01-31、2024-01-31T12:00:00Z 或 Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "讚",
   "settings.ruleTestListingThumbsDown": "倒讚",
+  "settings.ruleTestListingInfoHash": "資訊雜湊",
   "settings.ruleTestListingPasswordProtected": "受密碼保護",
   "settings.ruleTestListingUnknown": "不明",
   "settings.ruleTestListingYes": "是",
@@ -5224,6 +5256,8 @@ const zh_HK: LocaleDictionary = {
   "settings.ruleTestListingPublishedAtInvalid":
     "發布時間必須是日期（2024-01-31）、含秒數與時區的 RFC 3339 時間（2024-01-31T12:00:00Z），或 RFC 2822 日期（Wed, 31 Jan 2024 12:00:00 +0000）。",
   "settings.ruleTestListingVotesInvalid": "票數必須是零或以上的整數。",
+  "settings.ruleTestListingInfoHashInvalid":
+    "資訊雜湊必須是 40 位十六進位數字或 32 個 base32 字元。",
   "settings.ruleTestListingExtraInvalid": "額外屬性必須是 JSON 物件。",
   "settings.ruleTestResultRelease": "已評分的發行",
   "settings.ruleTestResultListingUnknown":
@@ -6105,6 +6139,34 @@ const zh_HK: LocaleDictionary = {
   "status.episodeFilesDeleted": "已刪除 {{count}} 個單集檔案",
   "status.mediaFileDeleteQueued": "已將媒體檔案的刪除加入隊列",
   "status.mediaFileDeleted": "已刪除媒體檔案",
+  "libraryFiles.manage": "管理檔案",
+  "libraryFiles.openTitle": "開啟作品",
+  "libraryFiles.allSeasons": "所有季",
+  "libraryFiles.unassignedOnly": "僅未分配",
+  "libraryFiles.noMatches": "沒有符合這些篩選條件的檔案。",
+  "libraryFiles.clearFilters": "清除篩選",
+  "libraryFiles.selectPage": "選取此頁的所有檔案",
+  "libraryFiles.deleteFiles": "刪除檔案",
+  "libraryFiles.deleteRecycleHint":
+    "刪除會將這些檔案移到資源回收筒，可從中還原。其 .nfo 及字幕檔案保留在原處。",
+  "libraryFiles.excludedCount": "不會刪除：{{count}}",
+  "libraryFiles.excluded.linkedFilm": "此檔案與另一部作品的連結電影共用。",
+  "libraryFiles.excluded.preview": "無法檢查此檔案的刪除。",
+  "libraryFiles.excluded.folderUnknown": "標題資料夾不明。",
+  "libraryFiles.excluded.outsideFolder": "檔案或其字幕位於標題資料夾之外。",
+  "libraryFiles.excluded.outsideRoots":
+    "檔案或其標題資料夾不在媒體庫根目錄內。",
+  "libraryFiles.excluded.rootUnavailable": "此檔案所在的媒體庫根目錄無法使用。",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "此檔案的媒體庫根目錄已關閉資源回收筒。",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE": "請先選擇作品，再選擇季。",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES": "篩選條件中選取的值過多。",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "請至少選取一個檔案。",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN": "一次刪除所選的檔案過多。",
+  "error.reason.MEDIA_FILES_SPAN_FACETS": "所選檔案必須屬於同一媒體類型。",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE": "所選檔案均無法刪除。",
+  "status.mediaFilesDeleteQueued": "已將 {{count}} 個檔案的刪除加入隊列",
+  "status.mediaFilesDeleted": "已刪除 {{count}} 個檔案",
   "status.queuedLatest": "已將 {{name}} 的最新版本加入隊列",
   "status.nothingFound": "未找到結果。",
   "status.searchingTvdb": "正在 TVDB 元數據中搜索“{{query}}”。",
@@ -6817,6 +6879,15 @@ const zh_HK: LocaleDictionary = {
   "setup.appearanceTitle": "選擇外觀",
   "setup.appearanceDescription":
     "為您的帳戶選擇樣式和顏色。您可以隨時在個人資料中更改。",
+  "setup.stepVisibility": "顯示內容",
+  "setup.visibilityTitle": "選擇要顯示的內容",
+  "setup.visibilityNote": "在這裡關閉的項目，之後都可以在設定中重新開啟。",
+  "setup.visibilitySubtitles": "尋找並下載你所選語言的字幕。",
+  "setup.visibilityOverlays": "為媒體伺服器中的海報加上解像度、音訊等標記。",
+  "setup.visibilityTranscoding": "將檔案轉換為你的裝置可以播放的格式和大小。",
+  "setup.visibilityPostProcessing": "在下載內容匯入後執行你自己的腳本。",
+  "setup.visibilityLists": "追蹤公開清單與排行榜，並自動新增其中的作品。",
+  "setup.visibilityProxies": "讓索引器和下載流量經由你設定的代理。",
   "setup.stepPrivacy": "私隱",
   "setup.privacyTitle": "您的私隱",
   "setup.privacyDescription":
@@ -8761,6 +8832,10 @@ const zh_HK: LocaleDictionary = {
     "只有一個已啟用的規則可以使用互斥群組。",
   "error.reason.RULE_PACK_ALREADY_INSTALLED": "此規則包已安裝。",
   "error.reason.RULE_PACK_FACET_INVALID": "規則包的媒體類型無效。",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "規則只能限定於其規則包涵蓋的媒體類型。",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "同一次更改中對一條規則的媒體類型設定了兩次。",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "規則包的安裝與另一項變更衝突。",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8812,6 +8887,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.RULE_VALIDATION_FAILED": "規則驗證失敗。",
   "error.reason.RULE_VERSION_INVALID": "此版本不是有效的語意化版本。",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "票數不能為負數。",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "資訊雜湊必須是 40 位十六進位數字或 32 個 base32 字元。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "指令碼排程無效。",
   "settings.requestRulesDefault":
     "沒有啟用任何規則時，擁有自動批准權限的成員所提出的請求會被批准，其他請求則等待審查。",
@@ -10863,6 +10940,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.IMPORT_RETRY_ALREADY_RUNNING_AWAITING_RECONCILIATION":
     "此導入重試已在執行中或正在等待核對。",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND": "找不到重試導入紀錄。",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "此匯入一直未完成，Scryer 已不再追蹤其下載。",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "已停止自動導入重試：多次嘗試都沒有進展。修正原因後請重試導入。",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -12471,6 +12550,8 @@ const zh_HK: LocaleDictionary = {
     "取得輪詢間隔至少必須為 1 秒。",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "取得門檻不能為負數。",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "停滯種子逾時必須在 1 至 720 小時之間。",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "取得巡查間隔至少必須為 1 秒。",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -12895,6 +12976,20 @@ const zh_HK: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "開啟 Weaver 安全性設定",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "請完成上方的 Weaver URL 以產生連結。",
+  "settings.weaverLinkTitle": "與 Weaver 的連線",
+  "settings.weaverLinkConnect": "連線至 Weaver",
+  "settings.weaverLinkConnectAgain": "重新連線",
+  "settings.weaverLinkDisconnect": "中斷連線",
+  "settings.weaverLinkLinkedAt": "已於 {{date}} 連線",
+  "settings.weaverLinkScopeRead": "唯讀",
+  "settings.weaverLinkScopeControl": "管理下載",
+  "settings.weaverLinkScopeAdmin": "完整存取權",
+  "settings.weaverLinkSaveFirst": "連線前請先儲存用戶端。",
+  "settings.weaverLinkConnected": "已連線至 Weaver。",
+  "settings.weaverLinkDisconnected": "已中斷與 Weaver 的連線。",
+  "settings.downloadClientWeaverBrowserUrl": "瀏覽器中的 Weaver 網址",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "如果您的瀏覽器存取 Weaver 的網址與 Scryer 不同，請在此設定。留空則使用上方的網址。",
   "uiText.discoveringProwlarrIndexers": "正在探索 Prowlarr 索引器…",
   "uiText.sponsor": "贊助",
   "uiText.social": "社群",
@@ -15160,6 +15255,34 @@ const zh_HK: LocaleDictionary = {
   "sso.deleteConfirm": "要移除單一登入供應商嗎?只透過它登入的使用者將需要其他登入方式。",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "請改用驗證器應用程式或通行密鑰確認。",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "請在開始登入的瀏覽器中完成登入。",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "此 Weaver 不支援連線。請使用 API 密鑰。",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "無法連上 Weaver。",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "只有 Weaver 下載用戶端可以這樣連線。",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID": "下載用戶端的網址無效。",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "瀏覽器使用的 Weaver 網址無效。請輸入完整的 http 或 https 網址。",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "請透過公開 URL 開啟 Scryer 再連線，或在設定中更正公開 URL。",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "連線已過期，或是在其他瀏覽器中開始的。請重新連線。",
+  "error.reason.WEAVER_LINK_BUSY": "等待回應的連線過多。請稍後再試。",
+  "error.reason.WEAVER_LINK_DENIED": "已在 Weaver 拒絕存取。",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED": "Weaver 拒絕了連線要求。",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST": "您已無權變更下載用戶端。",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver 未接受 Scryer 的註冊。",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver 傳送了 Scryer 無法使用的回應。",
+  "error.reason.WEAVER_LINK_ENDED": "Weaver 已結束此連線。請重新連線。",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver 不再識別 Scryer。請重新連線。",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "該網址現在指向的 Weaver 與先前連線的不同。請重新連線。",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver 不允許已連線的應用程式執行此操作。請更新 Weaver。",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer 無法完成連線。",
   "sso.issuerChangeTitle": "要更改簽發者嗎?",
   "sso.issuerChangeConfirm": "新的簽發者代表另一批使用者。所有單一登入連結及供應商授予的所有群組成員資格都會被移除。",
   "sso.linkedAccountCount": "將失去單一登入的使用者:{{count}}",

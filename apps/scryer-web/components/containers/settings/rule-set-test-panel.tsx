@@ -130,6 +130,7 @@ const LISTING_TEXT_FIELDS = [
   ["thumbsUp", "settings.ruleTestListingThumbsUp"],
   ["thumbsDown", "settings.ruleTestListingThumbsDown"],
   ["indexerLanguages", "settings.ruleTestListingIndexerLanguages"],
+  ["infoHash", "settings.ruleTestListingInfoHash"],
 ] as const;
 
 function listingFactLines(
@@ -173,6 +174,7 @@ function listingFactLines(
         ? listing.indexerLanguages.join(", ")
         : unknown,
     ],
+    [t("settings.ruleTestListingInfoHash"), listing.infoHash || unknown],
     [
       t("settings.ruleTestListingExtra"),
       Object.keys(extra).length ? JSON.stringify(extra) : unknown,

@@ -312,6 +312,43 @@ impl AppUseCase {
         Ok(roots)
     }
 
+    /// One warning per reason that stops a client's Weaver link from being
+    /// used.
+    async fn check_weaver_links(
+        &self,
+        enabled: &[&scryer_domain::DownloadClientConfig],
+    ) -> Vec<HealthCheckResult> {
+        let mut stopped: Vec<(crate::weaver_link::WeaverLinkReason, Vec<&str>)> = Vec::new();
+        for config in enabled {
+            let reason = match self.weaver_link_of(config).await {
+                Ok(view) => view.and_then(|view| view.problem),
+                Err(error) => {
+                    warn!(
+                        download_client_id = %config.id,
+                        error = %error,
+                        "health check: failed to read the client's Weaver link"
+                    );
+                    None
+                }
+            };
+            let Some(reason) = reason else { continue };
+            match stopped.iter_mut().find(|(known, _)| *known == reason) {
+                Some((_, names)) => names.push(&config.name),
+                None => stopped.push((reason, vec![&config.name])),
+            }
+        }
+        stopped
+            .into_iter()
+            .map(|(reason, names)| HealthCheckResult {
+                source: "DownloadClient".into(),
+                status: HealthCheckStatus::Warning,
+                message: format!("{}: {}", names.join(", "), reason.sentence()),
+                reason: Some(reason.code()),
+                facts: vec![("clients", names.len() as u64)],
+            })
+            .collect()
+    }
+
     async fn check_download_clients(&self) -> Vec<HealthCheckResult> {
         let configs = match self
             .services
@@ -354,6 +391,8 @@ impl AppUseCase {
             }];
         }
 
+        let mut results = self.check_weaver_links(&enabled).await;
+
         let errored: Vec<_> = enabled
             .iter()
             .filter(|c| {
@@ -363,16 +402,16 @@ impl AppUseCase {
             .collect();
         if !errored.is_empty() {
             let names: Vec<&str> = errored.iter().map(|c| c.name.as_str()).collect();
-            return vec![HealthCheckResult {
+            results.push(HealthCheckResult {
                 source: "DownloadClient".into(),
                 status: HealthCheckStatus::Warning,
                 message: format!("Download client(s) reporting errors: {}", names.join(", ")),
                 reason: None,
                 facts: Vec::new(),
-            }];
+            });
+            return results;
         }
 
-        let mut results = Vec::new();
         let library_roots = match self.health_library_roots().await {
             Ok(roots) => roots.into_iter().map(|root| root.path).collect::<Vec<_>>(),
             Err(error) => {

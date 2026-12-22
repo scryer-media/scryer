@@ -187,9 +187,9 @@ fn import_holds_sources(record: &ImportRecord) -> bool {
         })
 }
 
-/// Whether `record` is a disc import that placed, or will place, a file
-/// copied from its download, and still holds it. A payload that does not read
-/// counts as one.
+/// Whether `record` holds its download for a disc import that placed, or will
+/// place, a file copied from it: this one, or another of the client job. A
+/// payload that does not read counts as one.
 pub(crate) fn import_keeps_disc_download(record: &ImportRecord) -> bool {
     serde_json::from_str::<serde_json::Value>(&record.payload_json)
         .map_or(true, |payload| crate::disc_download_held(&payload))
@@ -377,18 +377,21 @@ fn held_import_workspaces(record: &ImportRecord, title: &Title) -> OwnedWorkspac
     )
 }
 
+/// The payload fields that name a folder an unfinished import works from.
+pub(crate) const WORKSPACE_PAYLOAD_KEYS: [&str; 3] = [
+    "archive_workspace_root",
+    "trusted_source_root",
+    "source_path",
+];
+
 fn import_references_workspace(record: &ImportRecord, workspace: &Path) -> bool {
     let Ok(payload) = serde_json::from_str::<serde_json::Value>(&record.payload_json) else {
         // An unreadable payload might reference anything.
         return true;
     };
-    [
-        "archive_workspace_root",
-        "trusted_source_root",
-        "source_path",
-    ]
-    .iter()
-    .filter_map(|key| payload[*key].as_str())
+    WORKSPACE_PAYLOAD_KEYS
+        .iter()
+        .filter_map(|key| payload[*key].as_str())
     .map(stored_path_to_path_buf)
     .any(|root| paths_overlap(&root, workspace))
 }

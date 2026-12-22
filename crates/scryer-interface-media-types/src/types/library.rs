@@ -3,9 +3,9 @@ use super::{
     FillerPolicyValue, ImportDecisionValue, ImportModeValue, ImportSkipReasonValue,
     ImportStatusValue, ImportTypeValue, IndexerRoutingEntryInput, IndexerRoutingEntryPayload,
     JobRunPayload, LibraryNumberingValue, Long, ManualImportCandidateMappingInput, MediaFacetValue,
-    MonitorSelectionInput, MonitorTypeValue, PendingImportStatusValue, RecapPolicyValue,
-    ReleaseNumberingValue, RenameCollisionPolicyValue, RenameMissingMetadataPolicyValue,
-    ScoringPersonaValue,
+    MediaFileDeletionExclusionValue, MonitorSelectionInput, MonitorTypeValue,
+    PendingImportStatusValue, RecapPolicyValue, ReleaseNumberingValue, RenameCollisionPolicyValue,
+    RenameMissingMetadataPolicyValue, ScoringPersonaValue,
 };
 use async_graphql::{Enum, ID, InputObject, MaybeUndefined, OneofObject, SimpleObject};
 use chrono::{DateTime, Utc};
@@ -863,8 +863,8 @@ pub struct DeletePreviewPayload {
     /// title. A delete from disk then needs a `linkedFilmChoice`.
     pub linked_film: Option<LinkedFilmPreviewPayload>,
     /// Whether the recycle bin of the file's library root is turned on, so a
-    /// delete may choose `RECYCLE`. Set only by `deleteMediaFilePreview`;
-    /// null for every other preview.
+    /// delete may choose `RECYCLE`. Set only by `deleteMediaFilePreview` and
+    /// `deleteMediaFilesPreview`; null for every other preview.
     pub recycle_bin_enabled: Option<bool>,
 }
 
@@ -1020,6 +1020,56 @@ pub struct DeleteEpisodeFilesPayload {
     pub job_run: JobRunPayload,
     /// Media-file identities accepted for processing.
     pub accepted_file_ids: Vec<ID>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Per-file result within a bulk media-file deletion preview.
+pub struct DeleteMediaFilePreviewResultPayload {
+    /// Chosen media-file identity.
+    pub file_id: ID,
+    /// Title that holds the file, or null when the file was not found.
+    pub title_id: Option<ID>,
+    /// Deletion preview for this file, or null when the file is excluded.
+    pub preview: Option<DeletePreviewPayload>,
+    /// Why the delete leaves this file alone, or null when it is part of the delete.
+    pub exclusion_reason: Option<MediaFileDeletionExclusionValue>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Combined deletion preview for an explicit choice of media files.
+pub struct DeleteMediaFilesPreviewPayload {
+    /// Aggregate preview across the files that are part of the delete. Its
+    /// fingerprint covers every chosen file, excluded ones included, and its
+    /// `recycleBinEnabled` is true only when the recycle bin is turned on for
+    /// every file that is part of the delete.
+    pub preview: DeletePreviewPayload,
+    /// Per-file results, ordered by media-file identity.
+    pub items: Vec<DeleteMediaFilePreviewResultPayload>,
+    /// Number of distinct media files chosen.
+    pub file_count: i32,
+    /// Number of chosen media files the delete leaves alone.
+    pub failed_count: i32,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One chosen media file a bulk delete leaves alone.
+pub struct ExcludedMediaFilePayload {
+    /// Chosen media-file identity.
+    pub file_id: ID,
+    /// Why the file is left alone.
+    pub reason: MediaFileDeletionExclusionValue,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Accepted media-file IDs and background job information for a bulk
+/// media-file deletion request.
+pub struct DeleteMediaFilesPayload {
+    /// Background job run tracking the deletion work.
+    pub job_run: JobRunPayload,
+    /// Media-file identities accepted for processing.
+    pub accepted_file_ids: Vec<ID>,
+    /// Chosen media files the delete leaves alone, each with the reason.
+    pub excluded_files: Vec<ExcludedMediaFilePayload>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1480,6 +1530,28 @@ pub struct DeleteEpisodeFilesPreviewInput {
     pub title_id: ID,
     /// Episode identities whose media files would be deleted.
     pub episode_ids: Vec<ID>,
+}
+
+#[derive(InputObject)]
+/// Input for previewing deletion of an explicit choice of media files.
+pub struct DeleteMediaFilesPreviewInput {
+    /// Media-file identities to delete, 1 to 500, all of titles of one facet.
+    pub file_ids: Vec<ID>,
+}
+
+#[derive(InputObject)]
+/// Destructive deletion request for an explicit choice of media files.
+pub struct DeleteMediaFilesInput {
+    /// Media-file identities to delete, 1 to 500, all of titles of one facet.
+    pub file_ids: Vec<ID>,
+    /// Whether the files are removed from disk.
+    pub delete_from_disk: Option<bool>,
+    /// Aggregate preview fingerprint required to confirm the current deletion target.
+    pub preview_fingerprint: Option<String>,
+    /// Required typed confirmation for large destructive deletions.
+    pub typed_confirmation: Option<String>,
+    /// What a delete from disk does with the files. Omitted means `PERMANENT`.
+    pub disposal: Option<MediaFileDisposalValue>,
 }
 
 #[derive(InputObject)]

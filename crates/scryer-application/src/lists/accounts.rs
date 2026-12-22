@@ -997,7 +997,7 @@ impl AppUseCase {
         let challenge = if protocol_provider == "mal" {
             verifier.clone()
         } else {
-            scryer_oauth::pkce::s256_challenge(&verifier)
+            oauth_client::pkce::s256_challenge(&verifier)
         };
         let id = Id::new().0;
         let now = Utc::now();

@@ -539,6 +539,7 @@ struct HousekeepingRunSummary {
     stale_indexer_errors: u32,
     stale_history_events: u32,
     stale_history_records: u32,
+    expired_pending_imports: u32,
     staged_nzb_artifacts_pruned: u32,
     recycled_purged: u32,
     recycled_pending_reconciled: u32,
@@ -994,6 +995,7 @@ impl AppUseCase {
                         vec![library_id]
                     }
                     (JobKey::MediaFileRescore, "media_file_rescore")
+                    | (JobKey::MediaFileDeletion, "media_file_deletion_batch")
                     | (JobKey::RecycleBinRestore, "recycle_bin_restore_batch")
                     | (JobKey::RecycleBinPurge, "recycle_bin_purge_batch") => {
                         let Some((library_ids, batch_size)) = remainder.rsplit_once(':') else {
@@ -2282,6 +2284,7 @@ impl AppUseCase {
                         stale_indexer_errors: report.stale_indexer_errors,
                         stale_history_events: report.stale_history_events,
                         stale_history_records: report.stale_history_records,
+                        expired_pending_imports: report.expired_pending_imports,
                         staged_nzb_artifacts_pruned: report.staged_nzb_artifacts_pruned,
                         recycled_purged: report.recycled_purged,
                         recycled_pending_reconciled: report.recycled_pending_reconciled,

@@ -672,6 +672,7 @@ fn synthetic_input() -> scryer_rules::UserRuleInput {
             is_password_protected: None,
             extra: None,
             indexer_languages: None,
+            info_hash: None,
         },
         RuleContextInfo {
             title_id: None,

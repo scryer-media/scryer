@@ -1113,6 +1113,8 @@ const ja: LocaleDictionary = {
     "このインポートの再試行はすでに実行中か、照合待ちです。",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "再試行するインポートの記録が見つかりませんでした。",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "このインポートは完了しないまま、Scryer によるダウンロードの追跡が終了しました。",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "繰り返し試行しても進展がなかったため、インポートの自動再試行を停止しました。原因を解決してからインポートを再試行してください。",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -3021,6 +3023,10 @@ const ja: LocaleDictionary = {
     "このルールパックはすでにインストールされています。",
   "error.reason.RULE_PACK_FACET_INVALID":
     "ルールパックのメディアタイプが無効です。",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "ルールは、そのパックが対象とするメディアタイプにのみ限定できます。",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "同じ変更の中で、1 つのルールのメディアタイプが 2 回設定されました。",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "ルールパックのインストールが別の変更と競合しました。",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3081,6 +3087,8 @@ const ja: LocaleDictionary = {
   "error.reason.RULE_VERSION_INVALID":
     "バージョンが有効なセマンティックバージョンではありません。",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "投票数は負の値にできません。",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "infohash は 16 進数 40 桁または base32 で 32 文字である必要があります。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "スクリプトのスケジュールが無効です。",
   "error.reason.STANDBY_NOT_FOUND": "この保存済み候補はもう存在しません。",
@@ -3500,6 +3508,8 @@ const ja: LocaleDictionary = {
     "取得のポーリング間隔は 1 秒以上である必要があります。",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "取得のしきい値は負の値にできません。",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "停滞した torrent のタイムアウトは 1〜720 時間にしてください。",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "取得の巡回間隔は 1 秒以上である必要があります。",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4121,6 +4131,8 @@ const ja: LocaleDictionary = {
     "ファイルパスが設定済みのどのライブラリルートにも含まれていません。ライブラリルートまたはタイトルフォルダーを修正して、再度プレビューしてください。",
   "queue.attention.downloadPasswordRetry":
     "ダウンロードのパスワード再試行が照合待ちです。クライアントにジョブが残っていない場合は、このダウンロードを削除してください。",
+  "queue.attention.importWaitsForOther":
+    "同じクライアントジョブの別のインポートがまだ終わっていません。終わりしだい、このインポートは自動的に始まります。",
   "titleDelete.refusal.recycle":
     "タイトルは削除されましたが、一部のごみ箱項目を完全に削除できませんでした。",
   "titleDelete.refusal.retry":
@@ -4200,6 +4212,10 @@ const ja: LocaleDictionary = {
     "TorBox はこのダウンロードが失敗したと報告しています。",
   "error.reason.TORBOX_ITEM_MISSING":
     "TorBox にこのダウンロードはもうありません。",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "この torrent は停滞しています。設定された時間、ダウンロードが進みませんでした。",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "この torrent はダウンロードが止まり、完了しませんでした。シードプロファイルが削除しない設定であるか、クライアントがプライベートと報告しているため、途中までのデータとともにダウンロードクライアントに残ります。不要になった場合は、クライアントで手動で削除してください。",
   "error.reason.TORBOX_STALLED": "このダウンロードは TorBox で停滞しています。",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "この TorBox ダウンロードのファイル名は、このシステムに保存できません。",
@@ -4760,6 +4776,7 @@ const ja: LocaleDictionary = {
   "label.createEnabled": "有効で作成",
   "label.createDisabled": "無効で作成",
   "unit.seconds": "秒",
+  "unit.hours": "時間",
   "unit.days": "日",
   "label.enable": "有効化",
   "label.disable": "無効化",
@@ -5606,6 +5623,12 @@ const ja: LocaleDictionary = {
     "{{blocked}} 件のダウンロードは毎回展開に失敗しました。もう一度試すにはインポートを再試行してください",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "ライブラリのルートの .scry-ex フォルダーにある {{unmarked}} 個の項目は Scryer が作成したものではないため、そのまま残しています",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver が接続を終了した Weaver ダウンロードクライアント: {{clients}}。ダウンロードクライアントの設定でもう一度接続してください。",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver が Scryer を認識しなくなった Weaver ダウンロードクライアント: {{clients}}。ダウンロードクライアントの設定でもう一度接続してください。",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "接続したものとは別の Weaver を指している Weaver ダウンロードクライアント: {{clients}}。ダウンロードクライアントの設定でもう一度接続してください。",
   "jobs.triggerSource.manual": "手動",
   "jobs.triggerSource.scheduledStartup": "起動時スケジュール",
   "jobs.triggerSource.scheduledInterval": "定期実行",
@@ -5793,6 +5816,12 @@ const ja: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "1 回の検索で確認するアイテム数",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "1 回のライブラリ検索で確認する、求めるアイテムの最大数です。実際に送信される検索の数はインデクサーのレート制限で決まります。",
+  "settings.stalledTorrentRecovery": "停滞した torrent の復旧",
+  "settings.stalledTorrentRecoveryHelp":
+    "Scryer が取得した torrent が下で設定した時間にわたって何もダウンロードしない場合、Scryer はそれを失敗として扱い、そのリリースをブロックリストに追加して別のリリースを探します。ダウンロードクライアントの「失敗時に削除」設定がオンの場合、torrent は途中までのデータとともに削除されます。ただし、シードプロファイルが削除しない設定の場合や、クライアントがその torrent をプライベートと報告している場合は削除されません。",
+  "settings.stalledTorrentTimeout": "torrent を失敗とするまでの時間",
+  "settings.stalledTorrentTimeoutHelp":
+    "ダウンロードがまったく進まない時間です。1〜720 時間で指定します。",
   "settings.acquisitionReconvergeDays": "再検索までの日数",
   "settings.acquisitionReconvergeDaysHelp":
     "アイテムをすべてのインデクサーで検索した後は、RSS フィードが新しいリリースを監視します。フィードが何かを見逃した場合に備えて、それでも再検索するまでの日数を設定します。0 でオフになります。",
@@ -6888,6 +6917,10 @@ const ja: LocaleDictionary = {
   "title.bulkRenameDescription":
     "選択した {{count}} 件のタイトルの名前変更をプレビューして適用します。",
   "title.selectTitle": "{{name}} を選択",
+  "title.menuOpen": "開く",
+  "title.menuSelect": "選択",
+  "title.menuDeselect": "選択解除",
+  "title.menuActionsFor": "{{name}} の操作",
   "title.selectAllTitles": "表示中のタイトルをすべて選択",
   "title.seasonMonitored": "シーズンモニタリング中",
   "title.episodeMonitored": "エピソードモニタリング中",
@@ -8480,6 +8513,12 @@ const ja: LocaleDictionary = {
   "settings.rulePackInstalling": "インストールしています…",
   "settings.rulePackTagFilter": "タグフィルター",
   "settings.rulePackTagFilterAll": "すべてのタイトル",
+  "settings.rulePackFacetScopeAll": "パック全体の適用先",
+  "settings.rulePackFacetScopeLast":
+    "ルールには少なくとも 1 つのメディアタイプが必要です。ルールを完全に止めるには、オフにしてください。",
+  "settings.rulePackFacetScopeNowhere":
+    "このルールはどこにも適用されません。限定先のメディアタイプがパックの対象外になりました。再び使うには 1 つ選択してください。",
+  "settings.rulePackFacetScopeRule": "{{name}} のメディアタイプ",
   "settings.ruleLibraryCommunityEmpty":
     "利用可能なコミュニティ ルール パックはありません。プラグイン レジストリを更新して、新しいパックを確認します。",
   "settings.arrImportAction": "Arr からインポート",
@@ -8749,6 +8788,8 @@ const ja: LocaleDictionary = {
     "インデクサーの高評価の票数。リリースの取得時に固定されるインデクサーの掲載情報のファクトです。インデクサーが票数を報告しなかった場合、および掲載情報のスナップショットを保持する前にスキャン、取り込み、インポートされたファイルでは null",
   "settings.refReleaseThumbsDown":
     "インデクサーの低評価の票数。リリースの取得時に固定されるインデクサーの掲載情報のファクトです。インデクサーが票数を報告しなかった場合、および掲載情報のスナップショットを保持する前にスキャン、取り込み、インポートされたファイルでは null",
+  "settings.refReleaseInfoHash":
+    "掲載されたトレントの BitTorrent v1 infohash（小文字の 16 進数 40 桁）。Usenet、v2 専用トレント、インデクサーが報告しなかった場合は null",
   "settings.refReleaseExtra":
     "インデクサー固有の掲載属性（単一の値と値のリスト）で、input.release.extra.<key> として読み取れます。リリースの取得時に固定されるインデクサーの掲載情報のファクトです。掲載情報のスナップショットを保持する前にスキャン、取り込み、インポートされたファイルでは空のオブジェクトになるため、input.release.extra.<key> の参照はすべて undefined（null ではない）となり、== null のような比較には一致しません",
   "settings.refReleaseProtocol":
@@ -8777,6 +8818,7 @@ const ja: LocaleDictionary = {
     "2024-01-31、2024-01-31T12:00:00Z、または Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "高評価",
   "settings.ruleTestListingThumbsDown": "低評価",
+  "settings.ruleTestListingInfoHash": "infohash",
   "settings.ruleTestListingPasswordProtected": "パスワード保護",
   "settings.ruleTestListingUnknown": "不明",
   "settings.ruleTestListingYes": "はい",
@@ -8788,6 +8830,8 @@ const ja: LocaleDictionary = {
     "公開日時は、日付（2024-01-31）、秒とタイムゾーンを含む RFC 3339 の時刻（2024-01-31T12:00:00Z）、または RFC 2822 の日付（Wed, 31 Jan 2024 12:00:00 +0000）である必要があります。",
   "settings.ruleTestListingVotesInvalid":
     "票数は 0 以上の整数である必要があります。",
+  "settings.ruleTestListingInfoHashInvalid":
+    "infohash は 16 進数 40 桁または base32 で 32 文字である必要があります。",
   "settings.ruleTestListingExtraInvalid":
     "追加の属性は JSON オブジェクトである必要があります。",
   "settings.ruleTestResultRelease": "スコアリングしたリリース",
@@ -9709,6 +9753,45 @@ const ja: LocaleDictionary = {
   "status.mediaFileDeleteQueued":
     "メディアファイルの削除をキューに追加しました",
   "status.mediaFileDeleted": "メディアファイルを削除しました",
+  "libraryFiles.manage": "ファイルを管理",
+  "libraryFiles.openTitle": "タイトルを開く",
+  "libraryFiles.allSeasons": "すべてのシーズン",
+  "libraryFiles.unassignedOnly": "割り当てなしのみ",
+  "libraryFiles.noMatches":
+    "これらのフィルターに一致するファイルはありません。",
+  "libraryFiles.clearFilters": "フィルターをクリア",
+  "libraryFiles.selectPage": "このページのすべてのファイルを選択",
+  "libraryFiles.deleteFiles": "ファイルを削除",
+  "libraryFiles.deleteRecycleHint":
+    "削除するとファイルはごみ箱に移動し、そこから復元できます。.nfo と字幕ファイルはそのまま残ります。",
+  "libraryFiles.excludedCount": "削除されないファイル: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "このファイルは別のタイトルのリンクされた映画と共有されています。",
+  "libraryFiles.excluded.preview": "このファイルの削除を確認できませんでした。",
+  "libraryFiles.excluded.folderUnknown": "タイトルのフォルダーが不明です。",
+  "libraryFiles.excluded.outsideFolder":
+    "ファイルまたはその字幕がタイトルフォルダーの外にあります。",
+  "libraryFiles.excluded.outsideRoots":
+    "ファイルまたはそのタイトルフォルダーがライブラリのルート内にありません。",
+  "libraryFiles.excluded.rootUnavailable":
+    "このファイルを含むライブラリのルートにアクセスできません。",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "このファイルのライブラリのルートでは、ごみ箱がオフになっています。",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "シーズンを選ぶ前にタイトルを選択してください。",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "フィルターで選択されている値が多すぎます。",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN":
+    "ファイルを 1 つ以上選択してください。",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "一度に削除するファイルの選択数が多すぎます。",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "選択したファイルはすべて同じメディアの種類である必要があります。",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "選択したファイルはどれも削除できません。",
+  "status.mediaFilesDeleteQueued":
+    "{{count}} 個のファイルの削除をキューに追加しました",
+  "status.mediaFilesDeleted": "{{count}} 個のファイルを削除しました",
   "status.queuedLatest": "{{name}}の最新リリースをキューに追加しました",
   "status.nothingFound": "結果が見つかりません。",
   "status.searchingTvdb": "TVDB メタデータ「{{query}}」を検索しています。",
@@ -10257,6 +10340,15 @@ const ja: LocaleDictionary = {
   "setup.appearanceTitle": "外観を選択",
   "setup.appearanceDescription":
     "アカウントのスタイルと色を選択します。プロフィールからいつでも変更できます。",
+  "setup.stepVisibility": "表示する内容",
+  "setup.visibilityTitle": "表示する内容を選択",
+  "setup.visibilityNote": "ここでオフにしたものは、後から設定でオンにできます。",
+  "setup.visibilitySubtitles": "選択した言語の字幕を検索してダウンロードします。",
+  "setup.visibilityOverlays": "メディアサーバーのポスターに、解像度や音声などのバッジを追加します。",
+  "setup.visibilityTranscoding": "お使いのデバイスで再生できる形式とサイズにファイルを変換します。",
+  "setup.visibilityPostProcessing": "ダウンロードのインポート後に、独自のスクリプトを実行します。",
+  "setup.visibilityLists": "公開リストやランキングをフォローし、そのタイトルを自動で追加します。",
+  "setup.visibilityProxies": "インデクサーとダウンロードの通信を、設定したプロキシ経由にします。",
   "setup.stepPrivacy": "プライバシー",
   "setup.privacyTitle": "プライバシー",
   "setup.privacyDescription":
@@ -13987,6 +14079,21 @@ const ja: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "Weaver のセキュリティ設定を開く",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "リンクを生成するには、上の Weaver の URL を入力し終えてください。",
+  "settings.weaverLinkTitle": "Weaver との接続",
+  "settings.weaverLinkConnect": "Weaver に接続",
+  "settings.weaverLinkConnectAgain": "再接続",
+  "settings.weaverLinkDisconnect": "接続を解除",
+  "settings.weaverLinkLinkedAt": "{{date}} に接続",
+  "settings.weaverLinkScopeRead": "読み取りのみ",
+  "settings.weaverLinkScopeControl": "ダウンロードの管理",
+  "settings.weaverLinkScopeAdmin": "フルアクセス",
+  "settings.weaverLinkSaveFirst":
+    "接続する前にクライアントを保存してください。",
+  "settings.weaverLinkConnected": "Weaver に接続しました。",
+  "settings.weaverLinkDisconnected": "Weaver との接続を解除しました。",
+  "settings.downloadClientWeaverBrowserUrl": "ブラウザーでの Weaver のアドレス",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "ブラウザーが Scryer とは別のアドレスで Weaver を開く場合に設定します。空欄にすると上のアドレスを使用します。",
   "uiText.discoveringProwlarrIndexers":
     "Prowlarr のインデクサーを検出しています…",
   "uiText.sponsor": "スポンサー",
@@ -16800,6 +16907,39 @@ const ja: LocaleDictionary = {
   "sso.deleteConfirm": "シングルサインオンのプロバイダーを削除しますか?これだけでサインインしているユーザーは、別のサインイン方法が必要になります。",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "代わりに認証アプリまたはパスキーで確認してください。",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "サインインを始めたブラウザーで完了してください。",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "この Weaver は接続に対応していません。API キーを使用してください。",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver にアクセスできませんでした。",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "この方法で接続できるのは Weaver のダウンロードクライアントだけです。",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "ダウンロードクライアントのアドレスが無効です。",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "ブラウザー用の Weaver のアドレスが無効です。http または https の完全なアドレスを入力してください。",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "接続するには Scryer を公開 URL で開くか、設定で公開 URL を修正してください。",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "接続の期限が切れたか、別のブラウザーで開始されました。もう一度接続してください。",
+  "error.reason.WEAVER_LINK_BUSY":
+    "応答待ちの接続が多すぎます。しばらくしてからもう一度お試しください。",
+  "error.reason.WEAVER_LINK_DENIED": "Weaver でアクセスが拒否されました。",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver が接続要求を受け付けませんでした。",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "ダウンロードクライアントを変更する権限がなくなりました。",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver が Scryer の登録を受け付けませんでした。",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver から Scryer が使用できない応答が返されました。",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver がこの接続を終了しました。もう一度接続してください。",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver が Scryer を認識しなくなりました。もう一度接続してください。",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "アドレスが、接続したものとは別の Weaver を指しています。もう一度接続してください。",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver は接続済みアプリにこの操作を許可していません。Weaver を更新してください。",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer は接続を完了できませんでした。",
   "sso.issuerChangeTitle": "発行者を変更しますか?",
   "sso.issuerChangeConfirm": "新しい発行者は別のユーザーの集まりです。シングルサインオンのリンクと、プロバイダーが付与したグループのメンバーシップはすべて削除されます。",
   "sso.linkedAccountCount": "シングルサインオンを失うユーザー: {{count}}",

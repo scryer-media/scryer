@@ -384,6 +384,7 @@ async fn repeat_success_row_for_the_same_source_does_not_reset_backoff() {
     td.import_execution_retry = Some(crate::tracked_downloads::ImportExecutionRetryState {
         attempts: 1,
         next_retry_at: Utc::now(),
+        cause: crate::tracked_downloads::RetryCause::Failure,
     });
 
     let scheduled_from = Utc::now();
@@ -425,6 +426,7 @@ async fn success_for_a_new_source_resets_backoff() {
     td.import_execution_retry = Some(crate::tracked_downloads::ImportExecutionRetryState {
         attempts: 3,
         next_retry_at: Utc::now(),
+        cause: crate::tracked_downloads::RetryCause::Failure,
     });
 
     let (progress, verified) = apply_pass_recording(
@@ -483,6 +485,7 @@ async fn a_pack_with_a_member_to_reconcile_is_blocked_and_keeps_what_it_placed()
     td.import_execution_retry = Some(crate::tracked_downloads::ImportExecutionRetryState {
         attempts: 2,
         next_retry_at: Utc::now(),
+        cause: crate::tracked_downloads::RetryCause::Failure,
     });
     let mut result = pass_result(ImportDecision::Imported, None, release, &["ep-2"]);
     result.needs_reconciliation = true;

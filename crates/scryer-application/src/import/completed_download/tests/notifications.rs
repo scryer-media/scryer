@@ -59,6 +59,7 @@ async fn check_emits_manual_interaction_notification_once() {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,

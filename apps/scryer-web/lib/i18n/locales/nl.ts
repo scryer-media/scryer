@@ -1103,6 +1103,8 @@ const nl: LocaleDictionary = {
     "Deze nieuwe importpoging loopt al of wacht op afstemming.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Het importrecord voor de nieuwe poging is niet gevonden.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Deze import is nooit voltooid en Scryer volgt de bijbehorende download niet meer.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatische nieuwe importpogingen zijn gestopt: herhaalde pogingen boekten geen vooruitgang. Probeer de import opnieuw zodra de oorzaak is verholpen.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -2998,6 +3000,10 @@ const nl: LocaleDictionary = {
     "Dit regelpakket is al geïnstalleerd.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Het facet van het regelpakket is ongeldig.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Een regel kan alleen worden beperkt tot mediatypen die het pakket dekt.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "De mediatypen van één regel zijn twee keer ingesteld in dezelfde wijziging.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "De installatie van het regelpakket botste met een andere wijziging.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3060,6 +3066,8 @@ const nl: LocaleDictionary = {
     "De versie is geen geldige semantische versie.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Stemmen kunnen niet negatief zijn.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "De infohash moet uit 40 hexadecimale cijfers of 32 base32-tekens bestaan.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Het schema van het script is ongeldig.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -3479,6 +3487,8 @@ const nl: LocaleDictionary = {
     "Het pollinterval voor verwerving moet minstens 1 seconde zijn.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Drempels voor verwerving kunnen niet negatief zijn.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "De time-out voor vastgelopen torrents moet tussen 1 en 720 uur liggen.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Het doorloopinterval voor verwerving moet minstens 1 seconde zijn.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4084,6 +4094,8 @@ const nl: LocaleDictionary = {
     "Het bestandspad ligt buiten alle geconfigureerde bibliotheekhoofdmappen. Corrigeer de bibliotheekhoofdmappen of de titelmap en bekijk een nieuw voorbeeld.",
   "queue.attention.downloadPasswordRetry":
     "Een nieuwe wachtwoordpoging voor de download wacht op afstemming. Verwijder deze download als de client de taak niet meer heeft.",
+  "queue.attention.importWaitsForOther":
+    "Een andere import van dezelfde clienttaak is nog niet klaar. Deze import start daarna vanzelf.",
   "titleDelete.refusal.recycle":
     "De titel is verwijderd, maar sommige prullenbakitems konden niet worden gewist.",
   "titleDelete.refusal.retry":
@@ -4160,6 +4172,10 @@ const nl: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox meldt dat deze download is mislukt.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox heeft deze download niet meer.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Deze torrent is vastgelopen: er was geen downloadvoortgang gedurende de ingestelde tijd.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Deze torrent is gestopt met downloaden en nooit voltooid. Hij blijft met de onvolledige gegevens in de downloadclient staan, omdat het seedingprofiel nooit verwijdert of de client hem als privé meldt. Verwijder hem daar zelf als je hem niet meer wilt.",
   "error.reason.TORBOX_STALLED": "Deze download staat stil bij TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "De bestandsnamen in deze TorBox-download kunnen op dit systeem niet worden opgeslagen.",
@@ -4686,6 +4702,7 @@ const nl: LocaleDictionary = {
   "label.createEnabled": "Ingeschakeld aanmaken",
   "label.createDisabled": "Uitgeschakeld aanmaken",
   "unit.seconds": "seconden",
+  "unit.hours": "uren",
   "unit.days": "dagen",
   "label.enable": "Inschakelen",
   "label.disable": "Uitschakelen",
@@ -5569,6 +5586,12 @@ const nl: LocaleDictionary = {
     "{{blocked}} download(s) konden bij elke poging niet worden uitgepakt; probeer hun import opnieuw om het nog eens te proberen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} item(s) in de .scry-ex-mappen van bibliotheekhoofdmappen zijn niet door Scryer gemaakt en blijven staan",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver-downloadclients waarvan Weaver de verbinding heeft beëindigd: {{clients}}. Verbind ze opnieuw in de instellingen voor downloadclients.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver-downloadclients waarvan Weaver Scryer niet meer kent: {{clients}}. Verbind ze opnieuw in de instellingen voor downloadclients.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver-downloadclients die nu naar een andere Weaver wijzen dan waarmee ze verbonden waren: {{clients}}. Verbind ze opnieuw in de instellingen voor downloadclients.",
   "jobs.triggerSource.manual": "Handmatig",
   "jobs.triggerSource.scheduledStartup": "Gepland bij opstarten",
   "jobs.triggerSource.scheduledInterval": "Gepland interval",
@@ -5687,6 +5710,12 @@ const nl: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Items per zoekopdracht",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Het maximale aantal gezochte items dat één bibliotheekzoekopdracht bekijkt. De limieten van de indexers bepalen hoeveel zoekopdrachten echt worden verstuurd.",
+  "settings.stalledTorrentRecovery": "Herstel van vastgelopen torrents",
+  "settings.stalledTorrentRecoveryHelp":
+    "Als een torrent die Scryer heeft opgehaald gedurende de onderstaande tijd niets downloadt, markeert Scryer die als mislukt, blokkeert de release en zoekt een andere. Als de instelling ‘Mislukte verwijderen’ van de downloadclient aan staat, worden de torrent en de onvolledige gegevens verwijderd, tenzij het seedingprofiel nooit verwijdert of de client de torrent als privé meldt.",
+  "settings.stalledTorrentTimeout": "Torrent als mislukt markeren na",
+  "settings.stalledTorrentTimeoutHelp":
+    "Tijd zonder enige downloadvoortgang, van 1 tot 720 uur.",
   "settings.acquisitionReconvergeDays": "Opnieuw zoeken na",
   "settings.acquisitionReconvergeDaysHelp":
     "Zodra een item bij elke indexer is gezocht, letten RSS-feeds op nieuwe releases. Stel een aantal dagen in om het toch opnieuw te zoeken, voor het geval een feed iets mist. 0 schakelt dit uit.",
@@ -6716,6 +6745,10 @@ const nl: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Hernoemingen voorvertonen en toepassen voor {{count}} geselecteerde titels.",
   "title.selectTitle": "{{name}} selecteren",
+  "title.menuOpen": "Openen",
+  "title.menuSelect": "Selecteren",
+  "title.menuDeselect": "Deselecteren",
+  "title.menuActionsFor": "Acties voor {{name}}",
   "title.selectAllTitles": "Alle zichtbare titels selecteren",
   "title.seasonMonitored": "Seizoen gemonitord",
   "title.episodeMonitored": "Aflevering gemonitord",
@@ -8412,6 +8445,12 @@ const nl: LocaleDictionary = {
   "settings.rulePackInstalling": "Installeren…",
   "settings.rulePackTagFilter": "Tagfilter",
   "settings.rulePackTagFilterAll": "Alle titels",
+  "settings.rulePackFacetScopeAll": "Hele pakket toepassen op",
+  "settings.rulePackFacetScopeLast":
+    "Een regel moet minstens één mediatype behouden. Schakel de regel uit om hem helemaal te stoppen.",
+  "settings.rulePackFacetScopeNowhere":
+    "Deze regel is nergens op van toepassing: het pakket dekt de mediatypen waartoe hij beperkt is niet meer. Selecteer er een om hem weer te gebruiken.",
+  "settings.rulePackFacetScopeRule": "Mediatypen voor {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Geen community-regelpakketten beschikbaar. Ververs de plugin registry om te controleren op nieuwe packs.",
   "settings.arrImportAction": "Importeren uit Arr",
@@ -8683,6 +8722,8 @@ const nl: LocaleDictionary = {
     "Indexer thumbs-up-stemmen. Een indexer-listinggegeven dat is vastgelegd toen de release werd opgehaald; null wanneer de indexer geen stemmen meldde, en null voor bestanden die zijn ingescand, overgenomen of geïmporteerd voordat listing-snapshots werden bewaard",
   "settings.refReleaseThumbsDown":
     "Indexer thumbs-down-stemmen. Een indexer-listinggegeven dat is vastgelegd toen de release werd opgehaald; null wanneer de indexer geen stemmen meldde, en null voor bestanden die zijn ingescand, overgenomen of geïmporteerd voordat listing-snapshots werden bewaard",
+  "settings.refReleaseInfoHash":
+    "BitTorrent v1-infohash van de vermelde torrent, als 40 hexadecimale cijfers in kleine letters. Null voor Usenet, voor torrents met alleen v2 en als de indexer er geen meldde",
   "settings.refReleaseExtra":
     "Indexerspecifieke listingattributen (platte waarden en lijsten van waarden), leesbaar als input.release.extra.<key>. Indexer-listinggegevens die zijn vastgelegd toen de release werd opgehaald; een leeg object voor bestanden die zijn ingescand, overgenomen of geïmporteerd voordat listing-snapshots werden bewaard, dus elke opzoeking van input.release.extra.<key> is undefined (niet null) en een vergelijking zoals == null komt niet overeen",
   "settings.refReleaseProtocol":
@@ -8710,6 +8751,7 @@ const nl: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z of Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Duim omhoog",
   "settings.ruleTestListingThumbsDown": "Duim omlaag",
+  "settings.ruleTestListingInfoHash": "Infohash",
   "settings.ruleTestListingPasswordProtected": "Met wachtwoord beveiligd",
   "settings.ruleTestListingUnknown": "Onbekend",
   "settings.ruleTestListingYes": "Ja",
@@ -8721,6 +8763,8 @@ const nl: LocaleDictionary = {
     "Gepubliceerd op moet een datum zijn (2024-01-31), een RFC 3339-tijd met seconden en een zone (2024-01-31T12:00:00Z), of een RFC 2822-datum (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Stemmen moeten gehele getallen van nul of meer zijn.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "De infohash moet uit 40 hexadecimale cijfers of 32 base32-tekens bestaan.",
   "settings.ruleTestListingExtraInvalid":
     "Extra attributen moeten een JSON-object zijn.",
   "settings.ruleTestResultRelease": "Gescoorde release",
@@ -9710,6 +9754,44 @@ const nl: LocaleDictionary = {
   "status.mediaFileDeleteQueued":
     "Verwijdering van het mediabestand in de wachtrij gezet",
   "status.mediaFileDeleted": "Het mediabestand is verwijderd",
+  "libraryFiles.manage": "Bestanden beheren",
+  "libraryFiles.openTitle": "Titel openen",
+  "libraryFiles.allSeasons": "Alle seizoenen",
+  "libraryFiles.unassignedOnly": "Alleen niet toegewezen",
+  "libraryFiles.noMatches": "Geen bestanden komen overeen met deze filters.",
+  "libraryFiles.clearFilters": "Filters wissen",
+  "libraryFiles.selectPage": "Alle bestanden op deze pagina selecteren",
+  "libraryFiles.deleteFiles": "Bestanden verwijderen",
+  "libraryFiles.deleteRecycleHint":
+    "Verwijderen verplaatst de bestanden naar de prullenbak, waaruit ze kunnen worden hersteld. Hun .nfo- en ondertitelbestanden blijven staan.",
+  "libraryFiles.excludedCount": "Niet verwijderd: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Dit bestand wordt gedeeld met een gekoppelde film van een andere titel.",
+  "libraryFiles.excluded.preview":
+    "De verwijdering van dit bestand kon niet worden gecontroleerd.",
+  "libraryFiles.excluded.folderUnknown": "De map van de titel is niet bekend.",
+  "libraryFiles.excluded.outsideFolder":
+    "Het bestand of een van de ondertitels staat buiten de titelmap.",
+  "libraryFiles.excluded.outsideRoots":
+    "Het bestand of de titelmap ligt niet binnen een bibliotheekhoofdmap.",
+  "libraryFiles.excluded.rootUnavailable":
+    "De bibliotheekhoofdmap met dit bestand is niet beschikbaar.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "De prullenbak is uitgeschakeld voor de bibliotheekhoofdmap van dit bestand.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Kies een titel voordat je een seizoen kiest.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "In een filter zijn te veel waarden geselecteerd.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Selecteer minstens één bestand.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Er zijn te veel bestanden geselecteerd voor één verwijdering.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "De geselecteerde bestanden moeten allemaal van hetzelfde mediatype zijn.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Geen van de geselecteerde bestanden kan worden verwijderd.",
+  "status.mediaFilesDeleteQueued":
+    "Verwijdering van {{count}} bestanden in wachtrij gezet",
+  "status.mediaFilesDeleted": "{{count}} bestanden verwijderd",
   "status.queuedLatest": "Laatste release voor {{name}} in wachtrij gezet",
   "status.nothingFound": "Geen resultaten gevonden.",
   "status.searchingTvdb": 'TVDB-metadata zoeken voor "{{query}}".',
@@ -10290,6 +10372,22 @@ const nl: LocaleDictionary = {
   "setup.appearanceTitle": "Kies je weergave",
   "setup.appearanceDescription":
     "Kies een stijl en kleuren voor je account. Je kunt ze altijd wijzigen in je profiel.",
+  "setup.stepVisibility": "Wat je ziet",
+  "setup.visibilityTitle": "Kies wat je ziet",
+  "setup.visibilityNote":
+    "Alles wat je hier uitschakelt, kun je later inschakelen in Instellingen.",
+  "setup.visibilitySubtitles":
+    "Zoekt en downloadt ondertitels in de talen die je kiest.",
+  "setup.visibilityOverlays":
+    "Voegt badges zoals resolutie en audio toe aan de posters in je mediaserver.",
+  "setup.visibilityTranscoding":
+    "Zet bestanden om naar formaten en groottes die je apparaten kunnen afspelen.",
+  "setup.visibilityPostProcessing":
+    "Voert je eigen scripts uit nadat een download is geïmporteerd.",
+  "setup.visibilityLists":
+    "Volgt openbare lijsten en hitlijsten en voegt hun titels automatisch toe.",
+  "setup.visibilityProxies":
+    "Stuurt indexer- en downloadverkeer via proxy's die je instelt.",
   "setup.stepPrivacy": "Privacy",
   "setup.privacyTitle": "Je privacy",
   "setup.privacyDescription":
@@ -14004,6 +14102,20 @@ const nl: LocaleDictionary = {
     "open de beveiligingsinstellingen van Weaver",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "vul de Weaver-URL hierboven aan om de link te genereren.",
+  "settings.weaverLinkTitle": "Verbinding met Weaver",
+  "settings.weaverLinkConnect": "Verbinden met Weaver",
+  "settings.weaverLinkConnectAgain": "Opnieuw verbinden",
+  "settings.weaverLinkDisconnect": "Verbinding verbreken",
+  "settings.weaverLinkLinkedAt": "Verbonden op {{date}}",
+  "settings.weaverLinkScopeRead": "Alleen lezen",
+  "settings.weaverLinkScopeControl": "Downloads beheren",
+  "settings.weaverLinkScopeAdmin": "Volledige toegang",
+  "settings.weaverLinkSaveFirst": "Sla de client op voordat je verbindt.",
+  "settings.weaverLinkConnected": "Verbonden met Weaver.",
+  "settings.weaverLinkDisconnected": "Verbinding met Weaver verbroken.",
+  "settings.downloadClientWeaverBrowserUrl": "Weaver-adres in je browser",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Stel dit in als je browser Weaver op een ander adres bereikt dan Scryer. Laat leeg om het adres hierboven te gebruiken.",
   "uiText.discoveringProwlarrIndexers": "Prowlarr-indexers ontdekken…",
   "uiText.sponsor": "Sponsor",
   "uiText.social": "Sociaal",
@@ -16870,6 +16982,39 @@ const nl: LocaleDictionary = {
   "sso.deleteConfirm": "De single-sign-on-provider verwijderen? Wie alleen daarmee aanmeldt, heeft dan een andere manier nodig.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Bevestig liever met je authenticator-app of passkey.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Rond het aanmelden af in de browser waarin je bent begonnen.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Deze Weaver ondersteunt verbinden niet. Gebruik een API-sleutel.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver is niet bereikbaar.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Alleen een Weaver-downloadclient kan zo worden verbonden.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Het adres van de downloadclient is niet geldig.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Het Weaver-adres voor je browser is niet geldig. Voer een volledig http- of https-adres in.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Open Scryer op de openbare URL om te verbinden, of corrigeer de openbare URL in de instellingen.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "De verbinding is verlopen of in een andere browser gestart. Verbind opnieuw.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Er wachten te veel verbindingen op antwoord. Probeer het zo opnieuw.",
+  "error.reason.WEAVER_LINK_DENIED": "De toegang is in Weaver geweigerd.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver heeft het verzoek om te verbinden afgewezen.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Je mag downloadclients niet meer wijzigen.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver wilde Scryer niet registreren.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver stuurde een antwoord dat Scryer niet kan gebruiken.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver heeft deze verbinding beëindigd. Verbind opnieuw.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver kent Scryer niet meer. Verbind opnieuw.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Het adres wijst nu naar een andere Weaver dan de verbonden Weaver. Verbind opnieuw.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver staat dit niet toe aan een verbonden app. Werk Weaver bij.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer kon de verbinding niet voltooien.",
   "sso.issuerChangeTitle": "Issuer wijzigen?",
   "sso.issuerChangeConfirm": "Een nieuwe issuer is een andere groep mensen. Alle single-sign-on-koppelingen en alle groepslidmaatschappen die de provider gaf, worden verwijderd.",
   "sso.linkedAccountCount": "Mensen die single sign-on kwijtraken: {{count}}",

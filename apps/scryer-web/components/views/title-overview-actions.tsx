@@ -4,6 +4,7 @@ import {
   Edit,
   Eye,
   EyeOff,
+  HardDrive,
   RefreshCw,
   Search,
   Trash2,
@@ -51,6 +52,7 @@ export function TitleOverviewActions({
   refreshLoading,
   onRefresh,
   onHistory,
+  onManageFiles,
   settingsPanel,
   openSettingsRequest = null,
   deleteLoading,
@@ -72,6 +74,8 @@ export function TitleOverviewActions({
   refreshLoading: boolean;
   onRefresh: () => void;
   onHistory: () => void;
+  /** Opens the Files page narrowed to this title. */
+  onManageFiles?: () => void;
   settingsPanel?: React.ReactNode;
   /**
    * Opens the settings panel each time it changes to a new number, for
@@ -96,7 +100,7 @@ export function TitleOverviewActions({
     <>
       <TitleWorkspaceActionGrid
         id={TITLE_OVERVIEW_CONTROL_PANEL_ID}
-        columns={interactiveSearch ? 7 : 6}
+        columns={interactiveSearch || onManageFiles ? 7 : 6}
       >
         <TitleWorkspaceActionButton
           id="title-overview-toggle-monitoring"
@@ -156,6 +160,14 @@ export function TitleOverviewActions({
           disabled={busy}
           onClick={onHistory}
         />
+        {onManageFiles ? (
+          <TitleWorkspaceActionButton
+            id="title-overview-manage-files"
+            icon={HardDrive}
+            label={t("libraryFiles.manage")}
+            onClick={onManageFiles}
+          />
+        ) : null}
         <TitleWorkspaceActionButton
           id="title-overview-edit-settings"
           icon={Edit}

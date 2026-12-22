@@ -3632,3 +3632,7 @@ async fn housekeeping_orphan_cleanup_leaves_two_remaining_additional_files_addit
         vec![MediaFileRole::Additional]
     );
 }
+
+/// Deletes of an explicit choice of files, over the fixture above.
+#[path = "media_files_bulk_delete.rs"]
+mod media_files_bulk_delete;

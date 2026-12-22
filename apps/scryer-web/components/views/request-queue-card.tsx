@@ -21,6 +21,7 @@ export function RequestQueueCard({
   title,
   poster,
   background,
+  className,
   children,
   ...article
 }: QueueCardProps) {
@@ -30,7 +31,7 @@ export function RequestQueueCard({
     selectBackdropVariantUrl(background, "w1280") ?? posterUrl;
 
   return (
-    <article {...article} className={`${PANEL_CLASS} relative`}>
+    <article {...article} className={cn(PANEL_CLASS, "relative", className)}>
       {backgroundArtUrl ? (
         <div
           aria-hidden="true"

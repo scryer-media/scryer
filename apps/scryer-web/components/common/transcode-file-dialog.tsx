@@ -99,7 +99,7 @@ export function OriginalReplacedBadge({
 }
 
 /** Picks the profile and queues the job; the profiles are read when it opens. */
-function TranscodeFileDialog({
+export function TranscodeFileDialog({
   id,
   mediaFileId,
   onOpenChange,

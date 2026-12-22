@@ -12,12 +12,12 @@ import {
   PackageOpen,
   PackageX,
   PanelRightClose,
-  RefreshCw,
   Search,
   SlidersHorizontal,
   Sparkles,
   Tag,
   TriangleAlert,
+  RotateCcw,
 } from "lucide-react";
 
 import { IncludeExcludeField } from "@/components/common/filter-builder";
@@ -505,7 +505,7 @@ export function CatalogFiltersPanel({
               title={t("title.catalogFilters.retry")}
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--scry-danger-text)] transition hover:bg-[rgba(255,255,255,0.08)]"
             >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         ) : null}

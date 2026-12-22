@@ -21,6 +21,7 @@ fn managed_rule(id: &str) -> RuleSet {
         is_managed: false,
         managed_key: None,
         managed_tag_filter: None,
+        facet_scope: Vec::new(),
     }
 }
 

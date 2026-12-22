@@ -109,6 +109,10 @@ import {
   resolveAppRoute,
 } from "@/lib/utils/routing";
 import {
+  parseLibraryFilesUrl,
+  withoutLibraryFilesParams,
+} from "@/lib/utils/library-files-url";
+import {
   canAccessApiExplorer,
   canAccessDashboard,
   canAccessMediaSettingsSection,
@@ -140,6 +144,12 @@ const DashboardContainer = lazy(() =>
 const MediaContentContainer = lazy(() =>
   import("@/components/containers/media-content-container").then((m) => ({
     default: m.MediaContentContainer,
+  })),
+);
+
+const LibraryFilesContainer = lazy(() =>
+  import("@/components/containers/library-files-container").then((m) => ({
+    default: m.LibraryFilesContainer,
   })),
 );
 
@@ -623,10 +633,21 @@ function MainContent({
   }
   if (
     isMediaView(view) &&
-    contentSettingsSection === "overview" &&
+    (contentSettingsSection === "overview" ||
+      contentSettingsSection === "files") &&
     !canViewCatalog
   ) {
     return <ViewLoadingFallback />;
+  }
+  if (isMediaView(view) && contentSettingsSection === "files") {
+    return (
+      <LibraryFilesContainer
+        key={`${view}-files`}
+        view={view}
+        canManageTitlesInLibrary={canManageTitlesInLibrary}
+        onOpenOverview={handleOpenOverview}
+      />
+    );
   }
   if (view === "settings") {
     const resolvedSettingsSection = canAccessSettingsSection(
@@ -1009,6 +1030,15 @@ function AuthenticatedHomePage({
   );
   const queueFacet = activeFacet;
 
+  // The Files page's filters are its own: they stay behind on the way out.
+  const carriedParams = useMemo(
+    () =>
+      contentSettingsSection === "files"
+        ? withoutLibraryFilesParams(searchParams)
+        : searchParams,
+    [contentSettingsSection, searchParams],
+  );
+
   const navigateTo = useCallback(
     (
       nextView: ViewId,
@@ -1039,7 +1069,7 @@ function AuthenticatedHomePage({
           ? (nextOverviewTitleId as string).trim()
           : null;
 
-      const nextParams = new URLSearchParams(searchParams.toString());
+      const nextParams = new URLSearchParams(carriedParams.toString());
       nextParams.delete(URL_PARAM_VIEW_DEPRECATED);
       nextParams.delete(URL_PARAM_SETTINGS_SECTION_DEPRECATED);
       nextParams.delete(URL_PARAM_CONTENT_SECTION_DEPRECATED);
@@ -1068,7 +1098,7 @@ function AuthenticatedHomePage({
         navigate(nextPathWithQuery);
       }
     },
-    [navigate, searchParams, pathname],
+    [carriedParams, navigate, searchParams, pathname],
   );
 
   const navigateToOverview = useCallback(
@@ -1096,7 +1126,7 @@ function AuthenticatedHomePage({
         normalizedLibrarySlug,
         normalizedSlug,
       );
-      const nextParams = new URLSearchParams(searchParams.toString());
+      const nextParams = new URLSearchParams(carriedParams.toString());
       nextParams.delete(URL_PARAM_VIEW_DEPRECATED);
       nextParams.delete(URL_PARAM_SETTINGS_SECTION_DEPRECATED);
       nextParams.delete(URL_PARAM_CONTENT_SECTION_DEPRECATED);
@@ -1132,7 +1162,7 @@ function AuthenticatedHomePage({
         navigate(nextPathWithQuery, { replace, state });
       }
     },
-    [navigate, pathname, searchParams],
+    [carriedParams, navigate, pathname, searchParams],
   );
 
   useEffect(() => {
@@ -1626,17 +1656,23 @@ function AuthenticatedHomePage({
     routeIsLanding,
   ]);
 
-  // A hidden facet's catalog list is not a destination: send it to the first
-  // visible catalog. Title pages under that facet still open, since a hidden
-  // facet never hides what the user already has.
+  // A hidden facet's catalog list and its files are not destinations: send them
+  // to the first visible catalog. Title pages under that facet still open, and
+  // so do one title's files, since a hidden facet never hides what the user
+  // already has.
+  const titleFilesRoute =
+    contentSettingsSection === "files" &&
+    parseLibraryFilesUrl(searchParams).titleId !== null;
   useEffect(() => {
     if (
       !routeIsCanonical ||
       !isMediaView(view) ||
       facetVisibility.isVisible(view) ||
-      contentSettingsSection !== "overview" ||
+      (contentSettingsSection !== "overview" &&
+        contentSettingsSection !== "files") ||
       parsedOverviewSlug ||
-      legacyOverviewTitleId
+      legacyOverviewTitleId ||
+      titleFilesRoute
     ) {
       return;
     }
@@ -1654,6 +1690,7 @@ function AuthenticatedHomePage({
     navigate,
     parsedOverviewSlug,
     routeIsCanonical,
+    titleFilesRoute,
     view,
   ]);
 
@@ -1743,7 +1780,8 @@ function AuthenticatedHomePage({
     if (
       !routeIsCanonical ||
       !isMediaView(view) ||
-      contentSettingsSection !== "overview" ||
+      (contentSettingsSection !== "overview" &&
+        contentSettingsSection !== "files") ||
       canViewCatalog
     ) {
       return;
@@ -1836,7 +1874,7 @@ function AuthenticatedHomePage({
 
   const handleBackToList = useCallback(() => {
     const targetPath = buildViewPath(view, undefined, "overview");
-    const nextParams = new URLSearchParams(searchParams.toString());
+    const nextParams = new URLSearchParams(carriedParams.toString());
     nextParams.delete(URL_PARAM_VIEW_DEPRECATED);
     nextParams.delete(URL_PARAM_SETTINGS_SECTION_DEPRECATED);
     nextParams.delete(URL_PARAM_CONTENT_SECTION_DEPRECATED);
@@ -1850,7 +1888,7 @@ function AuthenticatedHomePage({
     navigate(nextPathWithQuery, {
       state: { restoreOverviewScroll: true },
     });
-  }, [navigate, searchParams, view]);
+  }, [carriedParams, navigate, view]);
 
   return (
     <ScryerGraphqlProvider language={uiLanguage}>

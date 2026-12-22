@@ -1692,16 +1692,26 @@ const QUALITY_PROFILE_TAG_PREFIX: &str = "scryer:quality-profile:";
 impl TitleCatalogProfileNames {
     /// The name of `title`'s effective quality profile.
     pub fn name_for(&self, title: &Title) -> Option<&str> {
-        let override_name = title
-            .tags
+        self.name_for_scopes(&title.tags, &title.library_id, &title.facet)
+    }
+
+    /// The name of the effective quality profile of a title with these tags,
+    /// in this library and facet.
+    pub fn name_for_scopes(
+        &self,
+        tags: &[String],
+        library_id: &str,
+        facet: &scryer_domain::MediaFacet,
+    ) -> Option<&str> {
+        let override_name = tags
             .iter()
             .find_map(|tag| tag.strip_prefix(QUALITY_PROFILE_TAG_PREFIX))
             .map(|profile_id| profile_id.trim().to_ascii_lowercase())
             .filter(|profile_id| !profile_id.is_empty())
             .and_then(|profile_id| self.by_profile_id.get(&profile_id));
         override_name
-            .or_else(|| self.by_library_id.get(&title.library_id))
-            .or_else(|| self.by_facet.get(title.facet.as_str()))
+            .or_else(|| self.by_library_id.get(library_id))
+            .or_else(|| self.by_facet.get(facet.as_str()))
             .or(self.global.as_ref())
             .map(String::as_str)
     }
@@ -5658,6 +5668,8 @@ pub struct HousekeepingReport {
     pub stale_indexer_errors: u32,
     pub stale_history_events: u32,
     pub stale_history_records: u32,
+    /// Automatic imports marked failed because their download is no longer tracked.
+    pub expired_pending_imports: u32,
     pub staged_nzb_artifacts_pruned: u32,
     pub recycled_purged: u32,
     /// Stale pending recycle entries committed so they become visible and expirable.
@@ -5677,6 +5689,7 @@ impl HousekeepingReport {
             stale_indexer_errors,
             stale_history_events,
             stale_history_records,
+            expired_pending_imports,
             staged_nzb_artifacts_pruned,
             recycled_purged,
             recycled_pending_reconciled,
@@ -5691,6 +5704,7 @@ impl HousekeepingReport {
             stale_indexer_errors,
             stale_history_events,
             stale_history_records,
+            expired_pending_imports,
             staged_nzb_artifacts_pruned,
             recycled_purged,
             recycled_pending_reconciled,

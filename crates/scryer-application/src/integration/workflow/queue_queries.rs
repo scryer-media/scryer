@@ -1244,7 +1244,7 @@ impl AppUseCase {
     }
 }
 fn password_retry_recovery_queue_item(submission: DownloadSubmission) -> DownloadQueueItem {
-    DownloadQueueItem { client_job_protocol: None,
+    DownloadQueueItem { client_job_protocol: None, downloaded_bytes: None,
         supports_pause: true,
         supports_resume: true,
         id: submission.download_id.to_string(),
@@ -2197,8 +2197,9 @@ impl AppUseCase {
         Ok(())
     }
 }
-/// The grab recorded for the download that owns a client job, or the job's
-/// newest recorded grab when no grab is recorded under that download.
+/// The grab recorded for the download that owns a client job, or, when no grab
+/// is recorded under that download, the one the job's grabs agree on as the
+/// import reads them.
 async fn submission_owning_client_job(
     app: &AppUseCase,
     canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
@@ -2210,7 +2211,10 @@ async fn submission_owning_client_job(
         .await?
     {
         Some(submission) => Ok(Some(submission)),
-        None => submissions.find_by_client_item_id(locator).await,
+        None => Ok(match crate::download_identity::ClientJobGrab::by_client_job(app, locator).await? {
+            crate::download_identity::ClientJobGrab::Grab(submission) => Some(*submission),
+            crate::download_identity::ClientJobGrab::Unrecorded | crate::download_identity::ClientJobGrab::Ambiguous(_) => None,
+        }),
     }
 }
 
@@ -2394,7 +2398,7 @@ mod queue_query_unit_tests {
     use crate::{DownloadSubmission, DownloadSubmissionPurpose, SubmissionScope};
 
     fn queue_item() -> DownloadQueueItem {
-        DownloadQueueItem { client_job_protocol: None,
+        DownloadQueueItem { client_job_protocol: None, downloaded_bytes: None,
             supports_pause: true,
             supports_resume: true,
             id: "item-1".to_string(),

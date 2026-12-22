@@ -47,7 +47,7 @@ test("facet settings sections that consume media settings trigger loading", () =
     assert.equal(isMediaSettingsSection(section), true, section);
   }
 
-  for (const section of ["overview", "import"] as const) {
+  for (const section of ["overview", "files", "import"] as const) {
     assert.equal(isMediaSettingsSection(section), false, section);
   }
 });
@@ -59,6 +59,9 @@ test("canonical route families resolve to typed application state", () => {
     "/movies",
     "/series",
     "/anime",
+    "/movies/files",
+    "/series/files",
+    "/anime/files",
     "/discovery",
     "/requests",
     "/activity",
@@ -124,6 +127,17 @@ test("media detail and settings routes reject ambiguous or extra segments", () =
   assert.deepEqual(resolveAppRoute("/series/library-a/sample-title/extra"), {
     kind: "not-found",
   });
+});
+
+test("a catalog's files page is a section, not a title", () => {
+  const route = canonical("/series/files");
+  assert.equal(route.view, "series");
+  assert.equal(route.contentSettingsSection, "files");
+  assert.equal(route.overviewTitleSlug, null);
+  assert.equal(
+    buildOverviewDetailPath("movies", "movies", "files"),
+    "/movies/movies/files",
+  );
 });
 
 test("reserved title slugs use library-qualified paths", () => {

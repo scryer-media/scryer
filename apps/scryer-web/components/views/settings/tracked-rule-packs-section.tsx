@@ -1,6 +1,17 @@
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+} from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
+import { cn } from "@/lib/utils";
 import { useTranslate } from "@/lib/context/translate-context";
 import * as React from "react";
-import { ChevronRight, Copy, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronRight, RefreshCw, CopyPlus, PackageMinus } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,11 +28,24 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { FacetSelect, FacetTags } from "@/components/common/facet-select";
 import { TitleTagsPicker } from "@/components/common/title-tags-picker";
+import { useFacets } from "@/lib/facets/use-facets";
 import { useTitleTagDefinitions } from "@/lib/hooks/use-title-tag-definitions";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { formatUiDateTime } from "@/lib/utils/date-format";
+import type { Facet } from "@/lib/types/titles";
 import { selectorId } from "@/lib/utils/dom-ids";
+import {
+  declaredFacets,
+  effectiveFacets,
+  facetToggle,
+  packWideFacets,
+  packWideSelection,
+  toggledFacetScope,
+  toggledPackFacetScopes,
+  type FacetScopeChange,
+} from "@/lib/utils/rule-pack-facet-scope";
 import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 export type TrackedRulePackMember = {
@@ -33,6 +57,7 @@ export type TrackedRulePackMember = {
   name: string | null;
   description: string | null;
   appliedFacets: string[];
+  facetScope: Facet[];
   managedTagFilter: string[] | null;
   tagFilterSupported: boolean;
 };
@@ -88,22 +113,143 @@ type TrackedRulePacksSectionProps = {
     member: TrackedRulePackMember,
     tags: string[],
   ) => Promise<boolean>;
+  /** Saves the scopes; null when a rule would be left with no facet. */
+  onSetFacetScopes: (
+    pack: TrackedRulePackRecord,
+    facetScopes: FacetScopeChange[] | null,
+    member?: TrackedRulePackMember,
+  ) => Promise<boolean>;
   defaultExpandedPackIds?: string[];
 };
 
-function FacetBadges({ facets }: { facets: string[] }) {
+/**
+ * Facet chips for a scope. A facet that is not shown keeps its state, and is
+ * offered only when a saved scope already names it.
+ */
+function FacetScopeSelect({
+  declared,
+  saved,
+  selected,
+  label,
+  idPrefix,
+  disabled,
+  onToggle,
+}: {
+  declared: readonly Facet[];
+  saved: readonly Facet[];
+  selected: readonly Facet[];
+  label: string;
+  idPrefix: string;
+  disabled: boolean;
+  onToggle: (facet: Facet, selected: boolean) => void;
+}) {
+  const { values } = useFacets();
+  const offered = values([...new Set([...declared, ...saved])], saved);
+  const shown = offered.filter((facet) => selected.includes(facet));
+  return (
+    <div role="group" aria-label={label}>
+      <FacetSelect
+        values={offered}
+        selected={shown}
+        disabled={disabled}
+        idPrefix={idPrefix}
+        className="gap-1"
+        onChange={(next) => {
+          const toggle = facetToggle(shown, next);
+          if (toggle) onToggle(toggle.facet, toggle.selected);
+        }}
+      />
+    </div>
+  );
+}
+
+/** The facets one rule applies to, editable when it can be narrowed. */
+function MemberFacets({
+  member,
+  editable,
+  disabled,
+  onChange,
+}: {
+  member: TrackedRulePackMember;
+  editable: boolean;
+  disabled: boolean;
+  onChange: (facets: Facet[] | null) => void;
+}) {
   const t = useTranslate();
-  return facets.length === 0 ? (
-    <Badge tone="info" className="capitalize">
-      {t("settings.notificationScope.global")}
-    </Badge>
-  ) : (
-    <div className="flex flex-wrap gap-1">
-      {facets.map((facet) => (
-        <Badge key={facet} tone="neutral" className="capitalize">
-          {facet}
-        </Badge>
-      ))}
+  const declared = declaredFacets(member);
+  const effective = effectiveFacets(member);
+  const narrowed = member.facetScope.length > 0;
+  return (
+    <div className="space-y-1">
+      {editable && (declared.length > 1 || narrowed) ? (
+        <FacetScopeSelect
+          declared={declared}
+          saved={member.facetScope}
+          selected={narrowed ? member.facetScope : declared}
+          label={t("settings.rulePackFacetScopeRule", {
+            name: member.name ?? member.templateId,
+          })}
+          idPrefix={selectorId(
+            "settings-tracked-rule-pack-facet",
+            member.templateId,
+          )}
+          disabled={disabled}
+          onToggle={(facet, selected) =>
+            onChange(toggledFacetScope(member, facet, selected))
+          }
+        />
+      ) : effective.length > 0 ? (
+        <FacetTags
+          values={narrowed ? effective : member.appliedFacets}
+          emptyLabel={t("settings.notificationScope.global")}
+        />
+      ) : null}
+      {effective.length === 0 ? (
+        <p className="text-xs text-[var(--scry-danger-text)]">
+          {t("settings.rulePackFacetScopeNowhere")}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Narrows every rule of a pack at once when they declare the same facets. */
+function PackFacets({
+  pack,
+  disabled,
+  onChange,
+}: {
+  pack: TrackedRulePackRecord;
+  disabled: boolean;
+  onChange: (scopes: FacetScopeChange[] | null) => void;
+}) {
+  const t = useTranslate();
+  const rules = pack.members.filter(
+    (member) => !member.removed && !isRuleMissing(member),
+  );
+  const declared = packWideFacets(rules);
+  if (declared.length === 0) return null;
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-3">
+      <span className="text-sm font-medium">
+        {t("settings.rulePackFacetScopeAll")}
+      </span>
+      <FacetScopeSelect
+        declared={declared}
+        saved={declared.filter((facet) =>
+          rules.some((rule) => rule.facetScope.includes(facet)),
+        )}
+        selected={packWideSelection(rules)}
+        label={t("settings.rulePackFacetScopeRule", { name: pack.name })}
+        idPrefix={selectorId(
+          "settings-tracked-rule-pack-all-facets",
+          pack.packId,
+        )}
+        disabled={disabled}
+        onToggle={(facet, selected) =>
+          onChange(toggledPackFacetScopes(rules, facet, selected))
+        }
+      />
     </div>
   );
 }
@@ -134,6 +280,27 @@ function ChangeSummary({ preview }: { preview: TrackedRulePackPreview }) {
   );
 }
 
+/** A pack's row, or one of its rules' rows, which sit inside the same table. */
+type PackMenuRecord =
+  | { kind: "pack"; pack: TrackedRulePackRecord }
+  | {
+      kind: "member";
+      pack: TrackedRulePackRecord;
+      member: TrackedRulePackMember;
+    };
+
+const packRecordId = (packId: string) => `pack:${packId}`;
+const memberRecordId = (packId: string, templateId: string) =>
+  `member:${packId}:${templateId}`;
+const packMenuRecordId = (record: PackMenuRecord) =>
+  record.kind === "pack"
+    ? packRecordId(record.pack.packId)
+    : memberRecordId(record.pack.packId, record.member.templateId);
+
+/** Whether the rule a pack member stands for is not installed. */
+const isRuleMissing = (member: TrackedRulePackMember) =>
+  member.enabled === null || member.priority === null || member.name === null;
+
 export function TrackedRulePacksSection({
   packs,
   canManage,
@@ -146,6 +313,7 @@ export function TrackedRulePacksSection({
   onToggleMember,
   onCopyMember,
   onSetMemberTagFilter,
+  onSetFacetScopes,
   defaultExpandedPackIds,
 }: TrackedRulePacksSectionProps) {
   const t = useTranslate();
@@ -178,6 +346,113 @@ export function TrackedRulePacksSection({
     setTestingMember(null);
   }, [packs]);
 
+  const togglePack = (packId: string) =>
+    setExpandedPackIds((current) => {
+      const next = new Set(current);
+      if (next.has(packId)) next.delete(packId);
+      else next.add(packId);
+      return next;
+    });
+  const checkPack = (pack: TrackedRulePackRecord) =>
+    void onPreviewUpdate(pack).then((changes) => {
+      if (changes) setPreview({ pack, changes });
+    });
+  const isTesting = (packId: string, member: TrackedRulePackMember) =>
+    testingMember?.packId === packId &&
+    testingMember.templateId === member.templateId;
+  const toggleTest = (packId: string, member: TrackedRulePackMember) =>
+    setTestingMember(
+      isTesting(packId, member)
+        ? null
+        : {
+            packId,
+            templateId: member.templateId,
+            ruleSetId: member.ruleSetId,
+          },
+    );
+
+  const itemMenu = useItemMenu();
+  const menuRecords = React.useMemo(
+    () =>
+      packs.flatMap((pack): PackMenuRecord[] => [
+        { kind: "pack", pack },
+        ...pack.members.map((member): PackMenuRecord => ({
+          kind: "member",
+          pack,
+          member,
+        })),
+      ]),
+    [packs],
+  );
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: menuRecords,
+    recordId: packMenuRecordId,
+    contents: (record) => {
+      const { pack } = record;
+      const busy = mutatingPackId === pack.packId;
+      if (record.kind === "pack") {
+        return {
+          name: pack.name,
+          entries: joinMenuGroups([
+            openMenuEntries(t, expandedPackIds.has(pack.packId), () =>
+              togglePack(pack.packId),
+            ),
+            canManage
+              ? [
+                  {
+                    kind: "action",
+                    id: "check",
+                    label: t("uiText.check"),
+                    icon: RefreshCw,
+                    disabled: busy,
+                    onSelect: () => checkPack(pack),
+                  },
+                ]
+              : [],
+            canManage
+              ? [
+                  {
+                    kind: "action",
+                    id: "uninstall",
+                    label: t("uiAttr.Uninstall"),
+                    icon: PackageMinus,
+                    tone: "danger",
+                    disabled: busy,
+                    onSelect: () => setPendingUninstall(pack),
+                  },
+                ]
+              : [],
+          ]),
+        };
+      }
+      const { member } = record;
+      const memberBusy = busy || mutatingRuleSetId === member.ruleSetId;
+      const missingRule = isRuleMissing(member);
+      const entries: ItemMenuEntry[] = [
+        {
+          kind: "action",
+          id: "test",
+          label: t("settings.proxyTest"),
+          disabled:
+            member.removed || missingRule || !member.ruleSetId || memberBusy,
+          onSelect: () => toggleTest(pack.packId, member),
+        },
+      ];
+      if (canManage && pack.customizable !== false) {
+        entries.push({
+          kind: "action",
+          id: "copy",
+          label: t("settings.ruleCopyAsCustom"),
+          icon: CopyPlus,
+          disabled: missingRule || memberBusy,
+          onSelect: () => onCopyMember(member),
+        });
+      }
+      return { name: member.name ?? member.templateId, entries };
+    },
+  });
+
   if (packs.length === 0) return null;
 
   return (
@@ -192,6 +467,7 @@ export function TrackedRulePacksSection({
           layout="fixed"
           className="min-w-[1080px]"
           aria-label={t("uiAttr.Installed_rule_packs")}
+          {...menuGesture}
         >
           <TableHeader>
             <TableRow>
@@ -226,7 +502,11 @@ export function TrackedRulePacksSection({
                 <React.Fragment key={pack.packId}>
                   <TableRow
                     data-ui="settings-table-row"
-                    className="hover:bg-[var(--scry-rowHover)]"
+                    {...recordMenuItem(packRecordId(pack.packId))}
+                    className={cn(
+                      "hover:bg-[var(--scry-rowHover)]",
+                      RECORD_MENU_CLASS,
+                    )}
                   >
                     <TableCell className="py-0">
                       <button
@@ -238,14 +518,7 @@ export function TrackedRulePacksSection({
                         className="flex w-full items-center gap-2 py-3 text-left"
                         aria-expanded={expanded}
                         aria-controls={detailId}
-                        onClick={() =>
-                          setExpandedPackIds((current) => {
-                            const next = new Set(current);
-                            if (next.has(pack.packId)) next.delete(pack.packId);
-                            else next.add(pack.packId);
-                            return next;
-                          })
-                        }
+                        onClick={() => togglePack(pack.packId)}
                       >
                         <ChevronRight
                           className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${expanded ? "rotate-90" : ""}`}
@@ -327,11 +600,7 @@ export function TrackedRulePacksSection({
                             )}
                             tone="accent"
                             disabled={busy}
-                            onClick={() =>
-                              void onPreviewUpdate(pack).then((changes) => {
-                                if (changes) setPreview({ pack, changes });
-                              })
-                            }
+                            onClick={() => checkPack(pack)}
                             leadingIcon={<RefreshCw className="h-4 w-4" />}
                           >
                             {t("uiText.check")}
@@ -346,7 +615,7 @@ export function TrackedRulePacksSection({
                             disabled={busy}
                             onClick={() => setPendingUninstall(pack)}
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <PackageMinus className="h-4 w-4" />
                           </IconButton>
                         </div>
                       ) : null}
@@ -359,6 +628,15 @@ export function TrackedRulePacksSection({
                           <p className="mb-3 text-xs text-[var(--scry-danger-text)]">
                             {pack.lastError}
                           </p>
+                        ) : null}
+                        {canManage ? (
+                          <PackFacets
+                            pack={pack}
+                            disabled={busy}
+                            onChange={(scopes) =>
+                              void onSetFacetScopes(pack, scopes)
+                            }
+                          />
                         ) : null}
                         <Table
                           layout="fixed"
@@ -374,7 +652,7 @@ export function TrackedRulePacksSection({
                               <TableHead>
                                 {t("settings.ruleDescription")}
                               </TableHead>
-                              <TableHead className="w-32">
+                              <TableHead className="w-64">
                                 {t("system.facetLabel")}
                               </TableHead>
                               <TableHead className="w-44">
@@ -392,16 +670,20 @@ export function TrackedRulePacksSection({
                             {pack.members.map((member) => {
                               const memberBusy =
                                 busy || mutatingRuleSetId === member.ruleSetId;
-                              const missingRule =
-                                member.enabled === null ||
-                                member.priority === null ||
-                                member.name === null;
-                              const testing =
-                                testingMember?.packId === pack.packId &&
-                                testingMember.templateId === member.templateId;
+                              const missingRule = isRuleMissing(member);
+                              const testing = isTesting(pack.packId, member);
                               return (
                                 <React.Fragment key={member.templateId}>
-                                  <TableRow data-ui="settings-table-row">
+                                  <TableRow
+                                    data-ui="settings-table-row"
+                                    {...recordMenuItem(
+                                      memberRecordId(
+                                        pack.packId,
+                                        member.templateId,
+                                      ),
+                                    )}
+                                    className={RECORD_MENU_CLASS}
+                                  >
                                     <TableCell className="font-medium">
                                       {member.name ?? member.templateId}
                                       {member.removed ? (
@@ -414,8 +696,26 @@ export function TrackedRulePacksSection({
                                       {member.description || "—"}
                                     </TableCell>
                                     <TableCell>
-                                      <FacetBadges
-                                        facets={member.appliedFacets}
+                                      <MemberFacets
+                                        member={member}
+                                        editable={
+                                          canManage &&
+                                          !member.removed &&
+                                          !missingRule
+                                        }
+                                        disabled={memberBusy}
+                                        onChange={(facets) =>
+                                          void onSetFacetScopes(
+                                            pack,
+                                            facets && [
+                                              {
+                                                templateId: member.templateId,
+                                                facets,
+                                              },
+                                            ],
+                                            member,
+                                          )
+                                        }
                                       />
                                     </TableCell>
                                     <TableCell>
@@ -481,16 +781,7 @@ export function TrackedRulePacksSection({
                                             memberBusy
                                           }
                                           onClick={() =>
-                                            setTestingMember(
-                                              testing
-                                                ? null
-                                                : {
-                                                    packId: pack.packId,
-                                                    templateId:
-                                                      member.templateId,
-                                                    ruleSetId: member.ruleSetId,
-                                                  },
-                                            )
+                                            toggleTest(pack.packId, member)
                                           }
                                         >
                                           {t("settings.proxyTest")}
@@ -506,7 +797,7 @@ export function TrackedRulePacksSection({
                                             disabled={missingRule || memberBusy}
                                             onClick={() => onCopyMember(member)}
                                           >
-                                            <Copy className="h-4 w-4" />
+                                            <CopyPlus className="h-4 w-4" />
                                           </IconButton>
                                         ) : null}
                                       </div>
@@ -589,6 +880,7 @@ export function TrackedRulePacksSection({
           setPendingUninstall(null);
         }}
       />
+      {itemMenu.element}
     </section>
   );
 }

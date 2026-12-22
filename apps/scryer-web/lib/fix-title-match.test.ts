@@ -14,14 +14,14 @@ const translate: Translate = (key, values) =>
     ? `updated:${String(values?.name ?? "")}`
     : key;
 
-test("Fix Match search variables use canonical GraphQL facet enums", () => {
+test("Fix Match searches movies as movies, and series and anime as series", () => {
   for (const [facet, expected] of [
     ["movie", "MOVIE"],
     [" MOVIE ", "MOVIE"],
     ["series", "SERIES"],
     ["SERIES", "SERIES"],
-    ["anime", "ANIME"],
-    [" ANIME ", "ANIME"],
+    ["anime", "SERIES"],
+    [" ANIME ", "SERIES"],
   ] as const) {
     assert.deepEqual(
       buildFixTitleMatchSearchVariables("Quiet Meridian", facet),
@@ -42,6 +42,13 @@ test("Fix Match dialog identity is stable across equivalent title objects", () =
   assert.notEqual(
     fixTitleMatchDialogIdentity({ id: "movie-1", facet: "MOVIE" }),
     fixTitleMatchDialogIdentity({ id: "movie-2", facet: "MOVIE" }),
+  );
+});
+
+test("Fix Match dialog identity still tells an anime title from a series", () => {
+  assert.notEqual(
+    fixTitleMatchDialogIdentity({ id: "title-1", facet: "ANIME" }),
+    fixTitleMatchDialogIdentity({ id: "title-1", facet: "SERIES" }),
   );
 });
 

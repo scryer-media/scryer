@@ -10,6 +10,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { useItemMenu } from "@/components/ui/item-menu";
 import { Label } from "@/components/ui/label";
 import {
   Popover,
@@ -31,6 +32,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import {
   externalAccountProviderLabel as providerLabel,
   isVisibleExternalAccountProvider,
@@ -140,6 +146,18 @@ function formatTimestamp(
   dateTimeFormat: UiDateTimeFormat,
 ): string {
   return formatUiDateTime(value, dateTimeFormat, { fallback: "-" });
+}
+
+const inviteId = (invite: LinkedAccount) => invite.id;
+
+/** An invite nobody has claimed is cancelled; a claimed one is unlinked. */
+function inviteUnlinkLabel(
+  invite: LinkedAccount,
+  t: ReturnType<typeof useTranslate>,
+): string {
+  return invite.status === "PENDING_CLAIM"
+    ? t("label.cancel")
+    : t("profile.unlinkAccount");
 }
 
 function providerIdentityLabel(account: LinkedAccount): string {
@@ -477,6 +495,25 @@ export function ExternalAccountInvitesPanel({
           )?.connectionName ?? externalInviteDraft.connectionId,
       }
     : null;
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: invites,
+    recordId: inviteId,
+    contents: (invite) => ({
+      name: providerIdentityLabel(invite),
+      entries: [
+        {
+          kind: "action",
+          id: "unlink",
+          label: inviteUnlinkLabel(invite, t),
+          tone: "danger",
+          disabled: unlinkingAccountId !== null,
+          onSelect: () => void unlinkExternalAccount(invite.id),
+        },
+      ],
+    }),
+  });
 
   return (
     <Panel
@@ -615,6 +652,7 @@ export function ExternalAccountInvitesPanel({
             <Table
               id="settings-external-account-invites-table"
               className="min-w-[1040px] table-fixed"
+              {...menuGesture}
             >
               <TableHeader>
                 <TableRow className={EXTERNAL_INVITES_TABLE_HEADER_ROW_CLASS}>
@@ -710,6 +748,8 @@ export function ExternalAccountInvitesPanel({
                           invite.provider,
                           invite.username,
                         )}
+                        {...recordMenuItem(invite.id)}
+                        className={RECORD_MENU_CLASS}
                       >
                         <TableCell>
                           {usersById.get(invite.userId) ?? invite.userId}
@@ -757,9 +797,7 @@ export function ExternalAccountInvitesPanel({
                             {unlinkingAccountId === invite.id ? (
                               <LoadingMark className="h-4 w-4" />
                             ) : null}
-                            {invite.status === "PENDING_CLAIM"
-                              ? t("label.cancel")
-                              : t("profile.unlinkAccount")}
+                            {inviteUnlinkLabel(invite, t)}
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -771,6 +809,7 @@ export function ExternalAccountInvitesPanel({
           </div>
         </div>
       </div>
+      {itemMenu.element}
     </Panel>
   );
 }

@@ -158,6 +158,7 @@ fn evaluate_locale_pack(
             is_password_protected: None,
             extra: None,
             indexer_languages: Some(&indexer_languages),
+            info_hash: None,
         },
         RuleContextInfo {
             title_id: Some("corpus-title"),

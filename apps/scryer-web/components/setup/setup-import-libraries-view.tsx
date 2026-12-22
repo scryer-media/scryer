@@ -13,9 +13,9 @@ import {
   FolderSymlink,
   Library,
   Plus,
-  RotateCw,
   Trash2,
   TriangleAlert,
+  RotateCcw,
 } from "lucide-react";
 
 import { AddNewButton } from "@/components/common/add-new-button";
@@ -46,6 +46,7 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { TextActionButton } from "@/components/ui/text-action-button";
 import { selectorToken } from "@/lib/utils/dom-ids";
+import { useFacets } from "@/lib/facets/use-facets";
 import { LoadingMark } from "@/components/common/loading-mark";
 
 interface SetupImportLibrariesViewProps {
@@ -149,6 +150,12 @@ export default function SetupImportLibrariesView({
   );
   const [remapRootId, setRemapRootId] = useState<string | null>(null);
   const [addingLib, setAddingLib] = useState(false);
+  // A media type turned off for the instance is not offered; a library of
+  // one stays on the board only while folders are still mapped to it.
+  const { isVisible } = useFacets();
+  const shownLibraries = libraries.filter(
+    (lib) => isVisible(lib.facet) || rootsForLibrary(lib.id).length > 0,
+  );
   const [editLibId, setEditLibId] = useState<string | null>(null);
   const [editLibVal, setEditLibVal] = useState("");
   // Folder-browser target: a new manual root, or an existing one being changed.
@@ -421,7 +428,7 @@ export default function SetupImportLibrariesView({
                 onClick={() => void loadPreview()}
                 tone="accent"
                 size="sm"
-                leadingIcon={<RotateCw size={14} />}
+                leadingIcon={<RotateCcw size={14} />}
               >
                 {t("setup.retry")}
               </TextActionButton>
@@ -490,7 +497,7 @@ export default function SetupImportLibrariesView({
           gap: 14,
         }}
       >
-        {libraries.map((lib) => {
+        {shownLibraries.map((lib) => {
           const style = facetStyle(lib.facet);
           const chips = rootsForLibrary(lib.id);
           const editing = editLibId === lib.id;
@@ -724,7 +731,7 @@ export default function SetupImportLibrariesView({
             >
               {t("setup.newLibraryFor")}
             </span>
-            {FACET_PICKER.map((facet) => {
+            {FACET_PICKER.filter(isVisible).map((facet) => {
               const style = facetStyle(facet);
               return (
                 <button
@@ -803,7 +810,7 @@ export default function SetupImportLibrariesView({
       {/* ── Mobile assign sheet ── */}
       <ImportAssignSheet
         root={assignSheetRoot}
-        libraries={libraries}
+        libraries={shownLibraries}
         currentLibraryId={
           assignSheetRootId ? (assign[assignSheetRootId] ?? null) : null
         }

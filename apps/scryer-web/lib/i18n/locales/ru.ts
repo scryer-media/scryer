@@ -132,6 +132,8 @@ const ru: LocaleDictionary = {
     "Путь к файлу находится вне всех настроенных корней библиотеки. Исправьте корни библиотеки или папку тайтла и обновите предварительный просмотр.",
   "queue.attention.downloadPasswordRetry":
     "Повторная попытка ввода пароля для загрузки ожидает сверки. Удалите эту загрузку, если в клиенте больше нет задания.",
+  "queue.attention.importWaitsForOther":
+    "Другой импорт того же задания клиента ещё не завершён. После этого данный импорт начнётся сам.",
   "titleDelete.refusal.recycle":
     "Название удалено, но некоторые записи корзины не удалось очистить.",
   "titleDelete.refusal.retry":
@@ -205,6 +207,10 @@ const ru: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox сообщает, что эта загрузка завершилась ошибкой.",
   "error.reason.TORBOX_ITEM_MISSING": "У TorBox больше нет этой загрузки.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Этот торрент остановился: за заданное время загрузка не продвинулась.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Этот торрент перестал загружаться и так и не завершился. Он остаётся в клиенте загрузки с частично загруженными данными, потому что его профиль сидирования никогда не удаляет или клиент сообщает, что он приватный. Удалите его там вручную, если он больше не нужен.",
   "error.reason.TORBOX_STALLED": "Эта загрузка остановилась на TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Имена файлов этой загрузки TorBox нельзя сохранить в этой системе.",
@@ -374,6 +380,7 @@ const ru: LocaleDictionary = {
   "label.createEnabled": "Создать включённым",
   "label.createDisabled": "Создать отключённым",
   "unit.seconds": "секунды",
+  "unit.hours": "ч.",
   "unit.days": "дн.",
   "label.enable": "Включить",
   "label.disable": "Отключить",
@@ -928,6 +935,12 @@ const ru: LocaleDictionary = {
     "Загрузок, архивы которых не удалось распаковать ни с одной попытки: {{blocked}}; повторите их импорт",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Объектов в папках .scry-ex корней библиотек, созданных не Scryer и оставленных на месте: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Клиентов загрузки Weaver, подключение которых завершил Weaver: {{clients}}. Подключите их снова в настройках клиентов загрузки.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Клиентов загрузки Weaver, у которых Weaver больше не распознаёт Scryer: {{clients}}. Подключите их снова в настройках клиентов загрузки.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Клиентов загрузки Weaver, которые теперь ведут к другому Weaver, а не к подключённому: {{clients}}. Подключите их снова в настройках клиентов загрузки.",
   "jobs.triggerSource.manual": "Вручную",
   "jobs.triggerSource.scheduledStartup": "Запуск по расписанию при старте",
   "jobs.triggerSource.scheduledInterval": "Запуск по интервалу",
@@ -1032,6 +1045,12 @@ const ru: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Элементов за один поиск",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Наибольшее число разыскиваемых элементов, которое просматривает один поиск по библиотеке. Сколько запросов отправляется на самом деле, решают лимиты индексаторов.",
+  "settings.stalledTorrentRecovery": "Восстановление остановившихся торрентов",
+  "settings.stalledTorrentRecoveryHelp":
+    "Если торрент, полученный Scryer, ничего не загружает в течение указанного ниже времени, Scryer помечает его как неудачный, блокирует этот релиз и ищет другой. Если в клиенте загрузки включена настройка «Удалять неудачные», торрент удаляется вместе с частично загруженными данными, кроме случаев, когда его профиль сидирования никогда не удаляет или клиент сообщает, что торрент приватный.",
+  "settings.stalledTorrentTimeout": "Считать торрент неудачным через",
+  "settings.stalledTorrentTimeoutHelp":
+    "Время без какого-либо прогресса загрузки, от 1 до 720 часов.",
   "settings.acquisitionReconvergeDays": "Искать снова через",
   "settings.acquisitionReconvergeDaysHelp":
     "Когда элемент найден у всех индексаторов, за новыми релизами следят RSS-ленты. Укажите число дней, через которое всё равно искать снова, на случай если лента что-то пропустит. 0 отключает это.",
@@ -1785,6 +1804,10 @@ const ru: LocaleDictionary = {
   "title.bulkDeleteDescription":
     "Удалить из каталога {{count}} выбранных материалов.",
   "title.selectTitle": "Выбрать {{name}}",
+  "title.menuOpen": "Открыть",
+  "title.menuSelect": "Выбрать",
+  "title.menuDeselect": "Снять выбор",
+  "title.menuActionsFor": "Действия: {{name}}",
   "title.selectAllTitles": "Выбрать все отображаемые материалы",
   "title.seasonMonitored": "Сезон отслеживается",
   "title.episodeMonitored": "Эпизод отслеживается",
@@ -2831,6 +2854,12 @@ const ru: LocaleDictionary = {
   "settings.rulePackInstalling": "Установка…",
   "settings.rulePackTagFilter": "Фильтр по тегам",
   "settings.rulePackTagFilterAll": "Все тайтлы",
+  "settings.rulePackFacetScopeAll": "Применять весь пакет к",
+  "settings.rulePackFacetScopeLast":
+    "У правила должен оставаться хотя бы один тип медиа. Чтобы полностью остановить правило, выключите его.",
+  "settings.rulePackFacetScopeNowhere":
+    "Это правило ни к чему не применяется: пакет больше не охватывает типы медиа, которыми оно ограничено. Выберите один, чтобы снова его использовать.",
+  "settings.rulePackFacetScopeRule": "Типы медиа для {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Пакеты правил сообщества отсутствуют. Обновите реестр плагинов, чтобы проверить наличие новых пакетов.",
   "settings.refTitle": "Справочник входного контекста",
@@ -2918,6 +2947,8 @@ const ru: LocaleDictionary = {
     "Положительные голоса индексатора. Факт листинга индексатора, зафиксированный при захвате релиза; null, если индексатор не сообщил голоса, и null для файлов, которые были найдены сканированием, приняты или импортированы до того, как начали сохраняться снимки листинга",
   "settings.refReleaseThumbsDown":
     "Отрицательные голоса индексатора. Факт листинга индексатора, зафиксированный при захвате релиза; null, если индексатор не сообщил голоса, и null для файлов, которые были найдены сканированием, приняты или импортированы до того, как начали сохраняться снимки листинга",
+  "settings.refReleaseInfoHash":
+    "Инфохеш BitTorrent v1 торрента из листинга: 40 шестнадцатеричных цифр в нижнем регистре. Null для Usenet, для торрентов только v2 и если индексатор его не сообщил",
   "settings.refReleaseExtra":
     "Атрибуты листинга, специфичные для индексатора (простые значения и списки значений), доступны через input.release.extra.<key>. Факты листинга индексатора, зафиксированные при захвате релиза; пустой объект для файлов, найденных сканированием, принятых или импортированных до того, как начали сохраняться снимки листинга, поэтому любое обращение к input.release.extra.<key> даёт undefined (а не null), и сравнение вида == null не срабатывает",
   "settings.refSectionProfile": "— Конфигурация активного профиля качества",
@@ -4215,6 +4246,22 @@ const ru: LocaleDictionary = {
   "setup.appearanceTitle": "Выберите оформление",
   "setup.appearanceDescription":
     "Выберите стиль и цвета для своей учётной записи. Их можно изменить в любой момент в профиле.",
+  "setup.stepVisibility": "Что вы видите",
+  "setup.visibilityTitle": "Выберите, что вы видите",
+  "setup.visibilityNote":
+    "Всё, что вы отключите здесь, можно включить позже в Настройках.",
+  "setup.visibilitySubtitles":
+    "Находит и скачивает субтитры на выбранных вами языках.",
+  "setup.visibilityOverlays":
+    "Добавляет значки, например разрешение и звук, на постеры в вашем медиасервере.",
+  "setup.visibilityTranscoding":
+    "Преобразует файлы в форматы и размеры, которые воспроизводят ваши устройства.",
+  "setup.visibilityPostProcessing":
+    "Запускает ваши собственные скрипты после импорта загрузки.",
+  "setup.visibilityLists":
+    "Следит за публичными списками и чартами и автоматически добавляет их тайтлы.",
+  "setup.visibilityProxies":
+    "Направляет трафик индексаторов и загрузок через настроенные вами прокси.",
   "setup.stepPrivacy": "Конфиденциальность",
   "setup.privacyTitle": "Ваша конфиденциальность",
   "setup.privacyDescription":
@@ -8790,6 +8837,8 @@ const ru: LocaleDictionary = {
     "Эта повторная попытка импорта уже выполняется или ожидает сверки состояния.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Запись повторного импорта не найдена.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Этот импорт так и не был завершён, и Scryer больше не отслеживает его загрузку.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Автоматические повторы импорта остановлены: повторные попытки не дали результата. Повторите импорт после устранения причины.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -10658,6 +10707,10 @@ const ru: LocaleDictionary = {
     "Этот пакет правил уже установлен.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Некорректный тип медиа пакета правил.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Правило можно ограничить только теми типами медиа, которые охватывает его пакет.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Типы медиа одного правила заданы дважды в одном изменении.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Установка пакета правил вступила в конфликт с другим изменением.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -10721,6 +10774,8 @@ const ru: LocaleDictionary = {
     "Версия не соответствует формату семантического версионирования.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Количество голосов не может быть отрицательным.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Инфохеш должен состоять из 40 шестнадцатеричных цифр или 32 символов base32.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Недопустимое расписание скрипта.",
   "error.reason.SECURITY_ACCOUNT_NO_PASSWORD_SET":
     "Для учётной записи не установлен пароль.",
@@ -11125,6 +11180,8 @@ const ru: LocaleDictionary = {
     "Интервал опроса для получения контента должен составлять не менее 1 секунды.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Пороговые значения получения контента не могут быть отрицательными.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Тайм-аут для остановившихся торрентов должен быть от 1 до 720 часов.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Интервал обхода для получения контента должен составлять не менее 1 секунды.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -12678,6 +12735,7 @@ const ru: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z или Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Положительные голоса",
   "settings.ruleTestListingThumbsDown": "Отрицательные голоса",
+  "settings.ruleTestListingInfoHash": "Инфохеш",
   "settings.ruleTestListingPasswordProtected": "Защищён паролем",
   "settings.ruleTestListingUnknown": "Неизвестно",
   "settings.ruleTestListingYes": "Да",
@@ -12689,6 +12747,8 @@ const ru: LocaleDictionary = {
     "Дата публикации должна быть датой (2024-01-31), временем RFC 3339 с секундами и часовым поясом (2024-01-31T12:00:00Z) или датой RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Число голосов должно быть целым неотрицательным числом.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Инфохеш должен состоять из 40 шестнадцатеричных цифр или 32 символов base32.",
   "settings.ruleTestListingExtraInvalid":
     "Дополнительные атрибуты должны быть объектом JSON.",
   "settings.ruleTestResultRelease": "Оценённый релиз",
@@ -12930,6 +12990,43 @@ const ru: LocaleDictionary = {
   "status.episodeFilesDeleted": "Удалено файлов эпизодов: {{count}}",
   "status.mediaFileDeleteQueued": "Удаление медиафайла поставлено в очередь",
   "status.mediaFileDeleted": "Медиафайл удалён",
+  "libraryFiles.manage": "Управление файлами",
+  "libraryFiles.openTitle": "Открыть тайтл",
+  "libraryFiles.allSeasons": "Все сезоны",
+  "libraryFiles.unassignedOnly": "Только неназначенные",
+  "libraryFiles.noMatches": "Нет файлов, соответствующих этим фильтрам.",
+  "libraryFiles.clearFilters": "Сбросить фильтры",
+  "libraryFiles.selectPage": "Выбрать все файлы на этой странице",
+  "libraryFiles.deleteFiles": "Удалить файлы",
+  "libraryFiles.deleteRecycleHint":
+    "При удалении файлы перемещаются в корзину, откуда их можно восстановить. Их файлы .nfo и субтитров остаются на месте.",
+  "libraryFiles.excludedCount": "Не будет удалено: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Этот файл общий со связанным фильмом другого тайтла.",
+  "libraryFiles.excluded.preview": "Не удалось проверить удаление этого файла.",
+  "libraryFiles.excluded.folderUnknown": "Папка тайтла неизвестна.",
+  "libraryFiles.excluded.outsideFolder":
+    "Файл или его субтитры находятся вне папки тайтла.",
+  "libraryFiles.excluded.outsideRoots":
+    "Файл или папка его тайтла не находится внутри корня библиотеки.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Корень библиотеки с этим файлом недоступен.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Корзина выключена для корня библиотеки этого файла.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Перед выбором сезона выберите тайтл.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "В фильтре выбрано слишком много значений.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Выберите хотя бы один файл.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Для одного удаления выбрано слишком много файлов.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Все выбранные файлы должны быть одного типа медиа.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Ни один из выбранных файлов нельзя удалить.",
+  "status.mediaFilesDeleteQueued":
+    "Удаление файлов ({{count}}) поставлено в очередь",
+  "status.mediaFilesDeleted": "Удалено файлов: {{count}}",
   "status.renameQueued":
     "Переименование выполняется в фоновом режиме; ход выполнения отображается в разделе «Активность».",
   "status.searchResultsExpired":
@@ -13827,6 +13924,20 @@ const ru: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "откройте настройки безопасности Weaver",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "заполните URL Weaver выше, чтобы создать ссылку.",
+  "settings.weaverLinkTitle": "Подключение к Weaver",
+  "settings.weaverLinkConnect": "Подключить к Weaver",
+  "settings.weaverLinkConnectAgain": "Подключить снова",
+  "settings.weaverLinkDisconnect": "Отключить",
+  "settings.weaverLinkLinkedAt": "Подключено {{date}}",
+  "settings.weaverLinkScopeRead": "Только чтение",
+  "settings.weaverLinkScopeControl": "Управление загрузками",
+  "settings.weaverLinkScopeAdmin": "Полный доступ",
+  "settings.weaverLinkSaveFirst": "Сохраните клиент перед подключением.",
+  "settings.weaverLinkConnected": "Подключено к Weaver.",
+  "settings.weaverLinkDisconnected": "Отключено от Weaver.",
+  "settings.downloadClientWeaverBrowserUrl": "Адрес Weaver в вашем браузере",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Укажите, если ваш браузер открывает Weaver по другому адресу, чем Scryer. Оставьте пустым, чтобы использовать адрес выше.",
   "uiText.discoveringProwlarrIndexers": "Обнаружение индексаторов Prowlarr…",
   "uiText.sponsor": "Поддержать проект",
   "uiText.social": "Сообщество",
@@ -16964,6 +17075,39 @@ const ru: LocaleDictionary = {
   "sso.deleteConfirm": "Удалить поставщика единого входа? Тем, кто входит только через него, понадобится другой способ входа.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Подтвердите лучше приложением-аутентификатором или ключом доступа.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Завершите вход в браузере, в котором вы его начали.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Этот Weaver не поддерживает подключение. Используйте ключ API.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Не удалось связаться с Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Так можно подключить только клиент загрузки Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Недопустимый адрес клиента загрузки.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Недопустимый адрес Weaver для вашего браузера. Введите полный адрес http или https.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Чтобы подключиться, откройте Scryer по его публичному URL или исправьте публичный URL в настройках.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Время подключения истекло, или оно начато в другом браузере. Подключитесь снова.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Слишком много подключений ожидают ответа. Повторите попытку чуть позже.",
+  "error.reason.WEAVER_LINK_DENIED": "В доступе отказано в Weaver.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver отклонил запрос на подключение.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Вы больше не можете изменять клиенты загрузки.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver не зарегистрировал Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver прислал ответ, который Scryer не может использовать.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver завершил это подключение. Подключитесь снова.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver больше не распознаёт Scryer. Подключитесь снова.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Адрес теперь ведёт к другому Weaver, а не к подключённому. Подключитесь снова.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver не разрешает это подключённому приложению. Обновите Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer не удалось завершить подключение.",
   "sso.issuerChangeTitle": "Изменить издателя?",
   "sso.issuerChangeConfirm": "Новый издатель — это другие люди. Все привязки единого входа и все членства в группах, выданные поставщиком, будут удалены.",
   "sso.linkedAccountCount": "Потеряют единый вход: {{count}}",

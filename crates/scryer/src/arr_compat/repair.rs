@@ -3,7 +3,7 @@
 //! title's files and a series' episodes, all addressed by the integer ids the
 //! title list hands out.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use axum::{
     Json,
@@ -104,11 +104,13 @@ pub(super) fn query_int(
     }
 }
 
-/// Every integer an id list parameter carries, repeated (`?ids=1&ids=2`),
-/// comma-separated (`?ids=1,2`) or both. `Err` carries the 400 for a value
-/// that is not an integer or for a list longer than `max`.
+/// Every distinct integer an id list parameter carries, repeated
+/// (`?ids=1&ids=2`), comma-separated (`?ids=1,2`) or both, in the order each
+/// is first named. `Err` carries the 400 for a value that is not an integer or
+/// for a list of more than `max` distinct ids.
 pub(super) fn query_ids(query: Option<&str>, name: &str, max: usize) -> Result<Vec<i64>, Response> {
     let mut ids = Vec::new();
+    let mut seen = HashSet::new();
     for (key, value) in url::form_urlencoded::parse(query.unwrap_or("").as_bytes()) {
         if key != name {
             continue;
@@ -121,6 +123,9 @@ pub(super) fn query_ids(query: Option<&str>, name: &str, max: usize) -> Result<V
             let id = raw
                 .parse::<i64>()
                 .map_err(|_| bad_request(&format!("{name} must be integers")))?;
+            if !seen.insert(id) {
+                continue;
+            }
             if ids.len() == max {
                 return Err(bad_request(&format!("{name} may name at most {max} ids")));
             }
@@ -251,7 +256,8 @@ const MOVIE_FILE_IDS_MAX: usize = 1_000;
 
 /// `GET /api/v3/episodefile?seriesId=` and `GET /api/v3/moviefile?movieId=`.
 ///
-/// `movieId` may name several movies, repeated or comma-separated. Movies of
+/// `movieId` may name several movies, repeated or comma-separated. One movie
+/// named more than once is a single id, not a list. Movies of
 /// such a list that do not exist or lie outside the endpoint's scope are left
 /// out; a single id that names nothing readable is a 404.
 pub(super) async fn title_files(

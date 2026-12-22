@@ -1223,6 +1223,7 @@ impl AppUseCase {
             stale_indexer_errors: 0,
             stale_history_events: 0,
             stale_history_records: 0,
+            expired_pending_imports: 0,
             staged_nzb_artifacts_pruned: 0,
             recycled_purged: 0,
             recycled_pending_reconciled: 0,
@@ -1394,6 +1395,14 @@ impl AppUseCase {
         let superseded_traces_purged = self.purge_superseded_request_rule_traces().await;
         let staged_request_metadata_purged =
             self.purge_stale_staged_request_metadata(Utc::now()).await;
+
+        // Before the import history goes, so an import expired now is kept
+        // as history for a full retention period.
+        if !general_settings.keep_history_forever {
+            report.expired_pending_imports = self
+                .expire_untracked_pending_imports(history_retention_days)
+                .await?;
+        }
 
         let (
             stale_history_events,
@@ -1661,6 +1670,7 @@ impl AppUseCase {
             superseded_traces_purged,
             staged_request_metadata_purged,
             stale_history_records,
+            expired_pending_imports = report.expired_pending_imports,
             staged_nzb_artifacts_pruned,
             recycled_purged,
             recycled_pending_reconciled,
@@ -1679,6 +1689,7 @@ impl AppUseCase {
         info!(
             orphaned_media_files = report.orphaned_media_files,
             stale_history_records = report.stale_history_records,
+            expired_pending_imports = report.expired_pending_imports,
             staged_nzb_artifacts_pruned = report.staged_nzb_artifacts_pruned,
             recycled_purged = report.recycled_purged,
             discovery_pruned_runs = report.discovery_pruned_runs,

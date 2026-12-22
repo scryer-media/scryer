@@ -285,6 +285,7 @@ async fn record_failed_release_outcome(
     failure_reason: Option<String>,
     blocklist_reason: Option<String>,
     source_password: Option<String>,
+    failure_code: Option<&'static str>,
 ) {
     let title_id = title_id.map(str::trim).filter(|id| !id.is_empty());
     let normalized_source_title = normalize_release_name(source_title.as_deref());
@@ -356,7 +357,7 @@ async fn record_failed_release_outcome(
         client_name: normalized_client_name.clone(),
         client_type: normalized_client_type.clone(),
         quality: quality.clone(),
-        reason_code: None,
+        reason_code: failure_code.map(str::to_string),
         reason: failure_reason,
         episode_ids: attribution.episode_ids.clone(),
         collection_id: attribution.collection_id.clone(),
@@ -1526,6 +1527,7 @@ async fn handle_download_failure_for_download(
             Some(failure_reason),
             Some(blocklist_reason),
             None,
+            context.failure_code,
         )
         .await;
     }
@@ -1988,6 +1990,7 @@ async fn release_unconfirmed_grab_intent(
         release_quality_hint(submission.source_title.as_deref()),
         Some(failure_reason),
         // Never confirmed as failed, so the release stays eligible.
+        None,
         None,
         None,
     )

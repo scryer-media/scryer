@@ -667,6 +667,18 @@ export const testDownloadClientConnectionMutation = `mutation TestDownloadClient
   }
 }`;
 
+export const startWeaverLinkMutation = `mutation StartWeaverLink($clientId: ID!) {
+  startWeaverLink(clientId: $clientId) {
+    authorizationUrl
+  }
+}`;
+
+export const unlinkWeaverMutation = `mutation UnlinkWeaver($clientId: ID!) {
+  unlinkWeaver(clientId: $clientId) {
+    clientId
+  }
+}`;
+
 export const deleteDownloadClientMutation = `mutation DeleteDownloadClient($id: ID!) {
   deleteDownloadClientConfig(id: $id) {
     id
@@ -1128,6 +1140,8 @@ export const updateAcquisitionSettingsMutation = `mutation UpdateAcquisitionSett
     walkIntensity
     longTailBackfillMaxScopesPerCycle
     longTailReconvergeDays
+    stalledTorrentRecoveryEnabled
+    stalledTorrentTimeoutHours
   }
 }`;
 
@@ -1145,6 +1159,13 @@ export const updateSetupPrivacySettingsMutation = `mutation UpdateSetupPrivacySe
     personalizedDiscoveryEnabled
     srrdbFilenameRecoveryEnabled
     thediscdbLookupEnabled
+  }
+}`;
+
+export const updateSetupVisibilitySettingsMutation = `mutation UpdateSetupVisibilitySettings($input: UpdateGeneralSettingsInput!) {
+  updateGeneralSettings(input: $input) {
+    disabledFacets
+    hiddenSubsystems
   }
 }`;
 
@@ -2915,6 +2936,7 @@ export const testRuleSetMutation = `mutation TestRuleSet($input: TestRuleSetInpu
       thumbsDown
       isPasswordProtected
       indexerLanguages
+      infoHash
       extra
       capturedAt
     }
@@ -3000,8 +3022,8 @@ export const updateTrackedRulePackMutation = `mutation UpdateTrackedRulePack($pa
   }
 }`;
 
-export const setTrackedRulePackSettingsMutation = `mutation SetTrackedRulePackSettings($packId: String!, $enabledTemplateIds: [String!]!, $priorities: [TrackedRulePackPriorityInput!]!, $autoUpdate: Boolean!, $expectedRevision: Long!, $tagFilters: [TrackedRulePackTagFilterInput!]) {
-  setTrackedRulePackSettings(packId: $packId, enabledTemplateIds: $enabledTemplateIds, priorities: $priorities, autoUpdate: $autoUpdate, expectedRevision: $expectedRevision, tagFilters: $tagFilters) {
+export const setTrackedRulePackSettingsMutation = `mutation SetTrackedRulePackSettings($packId: String!, $enabledTemplateIds: [String!]!, $priorities: [TrackedRulePackPriorityInput!]!, $autoUpdate: Boolean!, $expectedRevision: Long!, $tagFilters: [TrackedRulePackTagFilterInput!], $facetScopes: [TrackedRulePackFacetScopeInput!]) {
+  setTrackedRulePackSettings(packId: $packId, enabledTemplateIds: $enabledTemplateIds, priorities: $priorities, autoUpdate: $autoUpdate, expectedRevision: $expectedRevision, tagFilters: $tagFilters, facetScopes: $facetScopes) {
     packId
     revision
   }

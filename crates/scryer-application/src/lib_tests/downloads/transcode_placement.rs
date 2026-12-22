@@ -1864,6 +1864,44 @@ async fn an_import_queues_nothing_where_transcoding_does_not_apply() {
     assert!(open_jobs(&unnamed).await.is_empty());
 }
 
+/// An import that only carries that another import of its client job keeps a
+/// disc download is no disc import: its file gets the quality profile's
+/// transcode. A disc import's own file does not.
+#[cfg(unix)]
+#[tokio::test]
+async fn only_the_disc_import_itself_is_left_out_of_its_profiles_transcode() {
+    for (key, queued) in [
+        (crate::CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY, 1),
+        (crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY, 0),
+    ] {
+        let placement = scenario("Synthetic Shared Job", Some(TranscodeOriginal::Delete)).await;
+        analyse(&placement, &placement.original_id).await;
+        let imports = &placement.fixture.app.services.workflow.imports;
+        let import_id = imports
+            .queue_import_request(
+                crate::ClientJobLocator::new(None, "nzbget", "synthetic-shared-job"),
+                scryer_domain::ImportType::MovieDownload
+                    .as_str()
+                    .to_string(),
+                serde_json::json!({ key: true }).to_string(),
+            )
+            .await
+            .expect("import");
+        let mut event = imported(&placement, &[placement.original.as_path()]);
+        event.import_id = Some(import_id);
+
+        let outcome = placement
+            .fixture
+            .app
+            .queue_transcodes_for_import(&placement.fixture.title.id, &event)
+            .await
+            .expect("read");
+
+        assert_eq!(outcome.queued.len(), queued, "{key}: {outcome:?}");
+        assert_eq!(open_jobs(&placement).await.len(), queued, "{key}");
+    }
+}
+
 /// A file the profile cannot plan for is not queued, and the refusal is
 /// shown as an ended transcode run with its code; the import is untouched.
 #[cfg(unix)]

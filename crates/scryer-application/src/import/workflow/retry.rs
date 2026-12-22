@@ -141,17 +141,21 @@ pub(crate) async fn retry_tracked_import(
         .list_imports_for_identities(&[source])
         .await?;
     records.sort_by(|left, right| right.updated_at.cmp(&left.updated_at));
-    for record in records {
-        if app
-            .services
-            .workflow
-            .imports
-            .canonical_download_id_for_import(&record.id)
-            .await?
-            == Some(tracked.download_id)
-        {
-            return retry_failed_import(app, actor, &record.id, None).await;
-        }
+    let record_ids = records
+        .into_iter()
+        .map(|record| record.id)
+        .collect::<Vec<_>>();
+    let canonical_ids = app
+        .services
+        .workflow
+        .imports
+        .canonical_download_ids_for_imports(&record_ids)
+        .await?;
+    if let Some(record_id) = record_ids
+        .iter()
+        .find(|id| canonical_ids.get(*id) == Some(&tracked.download_id))
+    {
+        return retry_failed_import(app, actor, record_id, None).await;
     }
     Err(AppError::validation_refused(crate::error_reasons::import::NO_COMPLETED_IMPORT_ATTEMPT_UNAVAILABLE, "no completed import attempt is available to retry; use manual import"))
 }

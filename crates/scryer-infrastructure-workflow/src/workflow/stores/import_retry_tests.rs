@@ -314,7 +314,7 @@ async fn archive_preservation_refuses_active_cleanup_but_accepts_retained_attemp
 async fn library_file_mark_is_read_with_the_holds_and_survives_a_retry() {
     let (store, cleanup, claim, expected) = retry_fixture().await;
     assert_eq!(
-        store.download_import_sources(&claim.download_id).await.unwrap(),
+        store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap(),
         scryer_application::DownloadImportSources::default()
     );
     assert!(
@@ -329,7 +329,7 @@ async fn library_file_mark_is_read_with_the_holds_and_survives_a_retry() {
         library_file_unsettled: Vec::new(),
     };
     assert_eq!(
-        store.download_import_sources(&claim.download_id).await.unwrap(),
+        store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap(),
         marked
     );
     assert!(
@@ -346,7 +346,7 @@ async fn library_file_mark_is_read_with_the_holds_and_survives_a_retry() {
             .is_claimed()
     );
     assert_eq!(
-        store.download_import_sources(&claim.download_id).await.unwrap(),
+        store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap(),
         marked
     );
     let requeued = store
@@ -361,7 +361,7 @@ async fn library_file_mark_is_read_with_the_holds_and_survives_a_retry() {
         .unwrap();
     assert_eq!(requeued, claim.import_id, "the requeue lands on the same import");
     assert_eq!(
-        store.download_import_sources(&claim.download_id).await.unwrap(),
+        store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap(),
         marked,
         "a requeue replacing the payload keeps the mark"
     );
@@ -394,7 +394,7 @@ async fn library_file_mark_is_read_with_the_holds_and_survives_a_retry() {
         .await
         .unwrap();
     assert_eq!(
-        store.download_import_sources(&claim.download_id).await.unwrap(),
+        store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap(),
         scryer_application::DownloadImportSources::default(),
         "a requeue adds no mark the import did not carry"
     );
@@ -430,7 +430,7 @@ async fn unsettled_library_files_are_read_kept_and_settled_once() {
         library_file_unsettled: vec![first.clone(), second.clone()],
     };
     assert_eq!(
-        store.download_import_sources(&claim.download_id).await.unwrap(),
+        store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap(),
         unsettled
     );
     assert!(
@@ -447,7 +447,7 @@ async fn unsettled_library_files_are_read_kept_and_settled_once() {
             .is_claimed()
     );
     assert_eq!(
-        store.download_import_sources(&claim.download_id).await.unwrap(),
+        store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap(),
         unsettled
     );
     store
@@ -461,7 +461,7 @@ async fn unsettled_library_files_are_read_kept_and_settled_once() {
         .await
         .unwrap();
     assert_eq!(
-        store.download_import_sources(&claim.download_id).await.unwrap(),
+        store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap(),
         unsettled,
         "a requeue replacing the payload keeps the open question"
     );
@@ -470,7 +470,7 @@ async fn unsettled_library_files_are_read_kept_and_settled_once() {
         .await
         .unwrap();
     assert_eq!(
-        store.download_import_sources(&claim.download_id).await.unwrap(),
+        store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap(),
         scryer_application::DownloadImportSources {
             held: false,
             library_holds_payload: true,
@@ -491,7 +491,7 @@ async fn unsettled_library_files_are_read_kept_and_settled_once() {
         .await
         .unwrap();
     assert_eq!(
-        store.download_import_sources(&claim.download_id).await.unwrap(),
+        store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap(),
         scryer_application::DownloadImportSources::default(),
         "separate files leave no mark and no question"
     );
@@ -1241,7 +1241,7 @@ async fn disc_kept_mark_holds_the_download_through_release_retry_and_requeue() {
         .set_archive_processing_pending(&claim.import_id, true)
         .await
         .unwrap();
-    assert!(store.download_import_sources(&claim.download_id).await.unwrap().held);
+    assert!(store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap().held);
     assert!(
         store
             .archive_processing_pending_for_download(&claim.download_id)
@@ -1274,7 +1274,7 @@ async fn disc_kept_mark_holds_the_download_through_release_retry_and_requeue() {
         .set_archive_processing_pending(&claim.import_id, false)
         .await
         .unwrap();
-    assert!(store.download_import_sources(&claim.download_id).await.unwrap().held);
+    assert!(store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap().held);
 
     // An operator's release is refused by its code, and changes nothing.
     store
@@ -1314,7 +1314,7 @@ async fn disc_kept_mark_holds_the_download_through_release_retry_and_requeue() {
         .await
         .unwrap();
     assert_eq!(requeued, claim.import_id);
-    assert!(store.download_import_sources(&claim.download_id).await.unwrap().held);
+    assert!(store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap().held);
     // The requeue leaves the cleanup retained, and a claim after it removes
     // nothing.
     assert_matches!(
@@ -1353,7 +1353,7 @@ async fn disc_kept_mark_holds_the_download_through_release_retry_and_requeue() {
             .unwrap()
             .is_claimed()
     );
-    assert!(store.download_import_sources(&claim.download_id).await.unwrap().held);
+    assert!(store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap().held);
     assert_matches!(
         cleanup.claim_download_cleanup(&claim.download_id).await.unwrap(),
         DownloadCleanupClaim::Deferred
@@ -1365,6 +1365,40 @@ async fn disc_kept_mark_holds_the_download_through_release_retry_and_requeue() {
         cleanup.claim_download_cleanup(&claim.download_id).await.unwrap(),
         DownloadCleanupClaim::Claimed(_)
     );
+}
+
+/// A retry of an import that carries another import's disc hold keeps that
+/// hold as it is: the retried import does not become a disc import, nor one
+/// that waits for a delivery.
+#[tokio::test]
+async fn a_retry_keeps_the_disc_hold_of_another_import() {
+    let (store, _cleanup, claim, expected) = retry_fixture().await;
+    let marked = serde_json::json!({ scryer_application::CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY: true });
+    SqlRuntime::execute(
+        store.datastore.read_exec(),
+        "UPDATE imports SET payload_json = {} WHERE id = {}",
+        &[
+            SqlArg::Text(marked.to_string()),
+            SqlArg::Text(claim.import_id.clone()),
+        ],
+    )
+    .await
+    .unwrap();
+    assert!(
+        store
+            .claim_import_retry(&claim, expected, "{\"replacement\":true}")
+            .await
+            .unwrap()
+            .is_claimed()
+    );
+    assert_eq!(
+        payload_of(&store, &claim.import_id).await,
+        serde_json::json!({
+            "replacement": true,
+            scryer_application::CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY: true,
+        })
+    );
+    assert!(store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap().held);
 }
 
 /// A placed disc import that is let go leaves its download to the ordinary
@@ -1381,7 +1415,7 @@ async fn a_disc_download_let_go_is_cleaned_once_and_held_again_by_a_new_copy() {
     store.set_archive_processing_pending(&claim.import_id, true).await.unwrap();
     // Not placed yet.
     assert!(!store.release_disc_download(&claim.import_id).await.unwrap());
-    assert!(store.download_import_sources(&claim.download_id).await.unwrap().held);
+    assert!(store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap().held);
     store.update_import_status(&claim.import_id, ImportStatus::Completed, placed()).await.unwrap();
     // A cleanup between the placement and the release settles as retained.
     assert_matches!(
@@ -1390,7 +1424,7 @@ async fn a_disc_download_let_go_is_cleaned_once_and_held_again_by_a_new_copy() {
     );
 
     assert!(store.release_disc_download(&claim.import_id).await.unwrap());
-    assert!(!store.download_import_sources(&claim.download_id).await.unwrap().held);
+    assert!(!store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap().held);
     assert_eq!(
         payload_of(&store, &claim.import_id).await[scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY],
         true
@@ -1399,7 +1433,7 @@ async fn a_disc_download_let_go_is_cleaned_once_and_held_again_by_a_new_copy() {
 
     // A new copy of the same import holds the download again.
     store.keep_disc_download(&claim.import_id).await.unwrap();
-    assert!(store.download_import_sources(&claim.download_id).await.unwrap().held);
+    assert!(store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap().held);
     assert!(store.release_disc_download(&claim.import_id).await.unwrap());
     // So does a requeue that replaces the payload.
     store
@@ -1412,7 +1446,7 @@ async fn a_disc_download_let_go_is_cleaned_once_and_held_again_by_a_new_copy() {
         )
         .await
         .unwrap();
-    assert!(store.download_import_sources(&claim.download_id).await.unwrap().held);
+    assert!(store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap().held);
     store.update_import_status(&claim.import_id, ImportStatus::Completed, placed()).await.unwrap();
     assert!(store.release_disc_download(&claim.import_id).await.unwrap());
 
@@ -1482,7 +1516,7 @@ async fn another_import_of_the_disc_download_holds_it_until_it_has_no_use_for_it
         assert!(store.release_disc_download(&claim.import_id).await.unwrap(), "{case}");
 
         assert_eq!(
-            store.download_import_sources(&claim.download_id).await.unwrap().held,
+            store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap().held,
             held,
             "{case}"
         );
@@ -1537,7 +1571,7 @@ async fn requeue_over_an_unreadable_payload_keeps_the_download() {
         )
         .await
         .unwrap();
-    assert!(store.download_import_sources(&claim.download_id).await.unwrap().held);
+    assert!(store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap().held);
 }
 
 /// A tracked state written without the submission's identity keeps the

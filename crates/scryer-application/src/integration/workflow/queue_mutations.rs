@@ -236,8 +236,7 @@ impl AppUseCase {
         if remove_data
             && let Some(reason) = crate::import::workflow::operator_file_deletion_refusal(
                 self,
-                client_id,
-                &client_type,
+                &locator,
                 canonical_download_id.as_ref(),
                 true,
             )
@@ -313,8 +312,7 @@ impl AppUseCase {
             .map(|binding| binding.download_id);
         let refusal = crate::import::workflow::operator_file_deletion_refusal(
             self,
-            client_id,
-            &client_type,
+            &locator,
             download_id.as_ref(),
             false,
         )

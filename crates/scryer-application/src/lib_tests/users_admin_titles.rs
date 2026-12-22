@@ -504,6 +504,18 @@ async fn title_deletion_job_runs_are_visible_to_actor_without_system_settings() 
     revoked_library_media_run.operation_type =
         "media_file_deletion:revoked-library:file-revoked".to_string();
     job_runs.seed(revoked_library_media_run).await;
+    let current_library = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    for (id, libraries) in [
+        ("own-chosen-files-current-library", current_library.clone()),
+        (
+            "own-chosen-files-revoked-library",
+            format!("{current_library},revoked-library"),
+        ),
+    ] {
+        let mut run = make_run(id, JobKey::MediaFileDeletion, Some(manager.id.clone()));
+        run.operation_type = format!("media_file_deletion_batch:{libraries}:2");
+        job_runs.seed(run).await;
+    }
 
     let manager_runs = app
         .list_job_runs(&manager, JobKey::TitleDeletion, 10)
@@ -516,10 +528,18 @@ async fn title_deletion_job_runs_are_visible_to_actor_without_system_settings() 
         .list_job_runs(&manager, JobKey::MediaFileDeletion, 10)
         .await
         .expect("manager can list own scoped media file deletion runs");
-    assert_eq!(media_file_runs.len(), 1);
+    let mut media_file_run_ids = media_file_runs
+        .iter()
+        .map(|run| run.id.as_str())
+        .collect::<Vec<_>>();
+    media_file_run_ids.sort_unstable();
     assert_eq!(
-        media_file_runs[0].id,
-        "own-media-file-delete-current-library"
+        media_file_run_ids,
+        [
+            "own-chosen-files-current-library",
+            "own-media-file-delete-current-library",
+        ],
+        "a run is seen only while every library it names may be managed"
     );
 
     let denied = app.list_job_runs(&manager, JobKey::Housekeeping, 10).await;
@@ -1254,6 +1274,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,
@@ -1300,6 +1321,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,
@@ -1346,6 +1368,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,

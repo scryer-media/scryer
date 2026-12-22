@@ -3258,6 +3258,35 @@ impl crate::ports::DownloadClientStatusRepository for NullDownloadClientStatusRe
     }
 }
 
+/// No client is linked, and none can be: a link needs somewhere to live.
+pub struct NullWeaverLinkRepository;
+
+#[async_trait]
+impl crate::weaver_link::WeaverLinkRepository for NullWeaverLinkRepository {
+    async fn get(&self, _: &str) -> AppResult<Option<crate::weaver_link::WeaverLink>> {
+        Ok(None)
+    }
+    async fn save(&self, _: &crate::weaver_link::WeaverLink) -> AppResult<()> {
+        Err(AppError::Repository(
+            "Weaver links are not stored here".into(),
+        ))
+    }
+    async fn rotate(&self, _: &str, _: &str, _: &oauth_client::Secret) -> AppResult<bool> {
+        Ok(false)
+    }
+    async fn set_state(
+        &self,
+        _: &str,
+        _: &str,
+        _: crate::weaver_link::WeaverLinkState,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+    async fn delete(&self, _: &str) -> AppResult<()> {
+        Ok(())
+    }
+}
+
 #[derive(Default)]
 pub struct NullAcquisitionStateRepository;
 

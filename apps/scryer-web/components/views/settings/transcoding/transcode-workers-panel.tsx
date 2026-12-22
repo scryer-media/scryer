@@ -1,11 +1,11 @@
 import {
-  Ban,
   ChevronRight,
   Copy,
-  Edit,
   Plus,
-  Trash2,
   TriangleAlert,
+  Pencil,
+  CircleMinus,
+  ShieldX,
 } from "lucide-react";
 import { Fragment, useCallback, useRef, useState } from "react";
 import { useClient } from "urql";
@@ -51,6 +51,16 @@ import { TranscodeStorageMappingsDialog } from "@/components/views/settings/tran
 import { TranscodeThreadsDialog } from "@/components/views/settings/transcoding/transcode-threads-dialog";
 import { TranscodeWorkerParkedJobsDialog } from "@/components/views/settings/transcoding/transcode-worker-parked-jobs-dialog";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+} from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import {
@@ -88,6 +98,9 @@ type PendingAction =
 const WORKER_NAME_MAX_CHARS = 64;
 const TOKEN_FIELD_ID = "settings-transcoding-worker-token";
 const WORKER_COLUMNS = 6;
+
+const workerId = (worker: TranscodeWorker) => worker.id;
+const NO_WORKERS: readonly TranscodeWorker[] = [];
 
 /**
  * The machines that run encodes: register one and hand it its token, then
@@ -326,6 +339,95 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
       return next;
     });
 
+  const isOpen = (worker: TranscodeWorker) =>
+    openOverrides.get(worker.id) ?? workerHasProblems(worker);
+
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: workers?.workers ?? NO_WORKERS,
+    recordId: workerId,
+    contents: (worker) => {
+      const disabled = !canManage || busy;
+      const details: ItemMenuEntry[] = [];
+      if (worker.status === "SEEN") {
+        details.push({
+          kind: "action",
+          id: "capabilities",
+          label: t("transcoding.workers.capabilities"),
+          onSelect: () => setCapabilitiesWorkerId(worker.id),
+        });
+      }
+      details.push(
+        {
+          kind: "action",
+          id: "mappings",
+          label: t("transcoding.mappings.open"),
+          onSelect: () => setMappingsWorkerId(worker.id),
+        },
+        {
+          kind: "action",
+          id: "threads",
+          label:
+            worker.cpuThreads.mode === "COUNT"
+              ? t("transcoding.threads.openCount", {
+                  count: worker.cpuThreads.count ?? "?",
+                })
+              : t("transcoding.threads.open"),
+          onSelect: () => setThreadsWorkerId(worker.id),
+        },
+      );
+      if (worker.parkedJobCount > 0) {
+        details.push({
+          kind: "action",
+          id: "parked",
+          label: t("transcoding.workers.parkedJobs"),
+          onSelect: () => setParkedWorkerId(worker.id),
+        });
+      }
+      const remove: ItemMenuEntry[] = [];
+      if (worker.status !== "REVOKED") {
+        remove.push({
+          kind: "action",
+          id: "revoke",
+          label: t("transcoding.workers.revoke"),
+          icon: ShieldX,
+          tone: "danger",
+          disabled: disabled,
+          onSelect: () => setPending({ kind: "revoke", worker }),
+        });
+      }
+      remove.push({
+        kind: "action",
+        id: "remove",
+        label: t("label.remove"),
+        icon: CircleMinus,
+        tone: "danger",
+        disabled: disabled,
+        onSelect: () => setPending({ kind: "remove", worker }),
+      });
+      return {
+        name: worker.name,
+        entries: joinMenuGroups([
+          openMenuEntries(t, isOpen(worker), () => toggleOpen(worker, false)),
+          [
+            {
+              kind: "action",
+              id: "rename",
+              label: t("transcoding.workers.rename"),
+              icon: Pencil,
+              disabled: disabled,
+              onSelect: () =>
+                setPending({ kind: "rename", worker, name: worker.name }),
+            },
+          ],
+          details,
+          remove,
+        ]),
+      };
+    },
+  });
+
   const renderDetail = (worker: TranscodeWorker, idPrefix: string) => (
     <TranscodeWorkerDetail
       worker={worker}
@@ -402,7 +504,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
           />
         }
       >
-        <Table id="settings-transcoding-workers-table">
+        <Table id="settings-transcoding-workers-table" {...menuGesture}>
           <TableHeader>
             <SectionTableHeadRow>
               <SectionTableHead className="w-10" />
@@ -443,8 +545,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                   "settings-transcoding-worker",
                   worker.id,
                 );
-                const open =
-                  openOverrides.get(worker.id) ?? workerHasProblems(worker);
+                const open = isOpen(worker);
                 const status = statusOf(worker);
                 const standing = standingLabel(worker);
                 const standingClass = standingTone(worker);
@@ -481,7 +582,8 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                       data-worker-name={worker.name}
                       data-status={worker.status}
                       data-connected={worker.connected ? "true" : "false"}
-                      className={SECTION_TABLE_ROW_CLASS}
+                      {...recordMenuItem(worker.id)}
+                      className={cn(SECTION_TABLE_ROW_CLASS, RECORD_MENU_CLASS)}
                     >
                       <TableCell>
                         <button
@@ -595,7 +697,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                               })
                             }
                           >
-                            <Edit className="h-4 w-4" />
+                            <Pencil className="h-4 w-4" />
                           </IconButton>
                           {worker.status !== "REVOKED" ? (
                             <IconButton
@@ -607,7 +709,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                                 setPending({ kind: "revoke", worker })
                               }
                             >
-                              <Ban className="h-4 w-4" />
+                              <ShieldX className="h-4 w-4" />
                             </IconButton>
                           ) : null}
                           <IconButton
@@ -619,7 +721,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                               setPending({ kind: "remove", worker })
                             }
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <CircleMinus className="h-4 w-4" />
                           </IconButton>
                         </div>
                       </TableCell>
@@ -900,6 +1002,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
           onClose={() => setThreadsWorkerId(null)}
         />
       ) : null}
+      {itemMenu.element}
     </div>
   );
 }

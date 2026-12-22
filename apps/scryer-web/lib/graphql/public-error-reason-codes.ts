@@ -2,9 +2,11 @@ import { DEVICE_PAIRING_REFUSAL_CODES } from "../utils/device-pairing-refusal-ke
 import { FILM_LINK_REFUSAL_KEYS } from "../utils/film-link-error-message.ts";
 import { GROUP_REFUSAL_CODES } from "../utils/group-refusal-keys.ts";
 import { MEDIA_REFUSAL_KEYS } from "../utils/media-error-message.ts";
+import { MEDIA_FILES_REFUSAL_KEYS } from "../utils/media-files-refusal-keys.ts";
 import { OIDC_REFUSAL_CODES } from "../utils/oidc-refusal-keys.ts";
 import { QUALITY_PROFILE_REFUSAL_KEYS } from "../utils/quality-profile-refusal-keys.ts";
 import { TORBOX_REFUSAL_CODES } from "../utils/torbox-error-message.ts";
+import { WEAVER_LINK_REFUSAL_KEYS } from "../utils/weaver-link.ts";
 
 /** Coarse error families from current producer and inventory metadata. */
 const GROUPS: readonly {
@@ -59,12 +61,20 @@ const GROUPS: readonly {
   { codes: ["VALIDATION_ERROR"], reasons: Object.keys(FILM_LINK_REFUSAL_KEYS) },
   {
     codes: ["VALIDATION_ERROR"],
+    reasons: Object.keys(MEDIA_FILES_REFUSAL_KEYS),
+  },
+  {
+    codes: ["VALIDATION_ERROR"],
     reasons: Object.keys(QUALITY_PROFILE_REFUSAL_KEYS),
   },
   ...Object.entries(DEVICE_PAIRING_REFUSAL_CODES).map(([reason, code]) => ({
     codes: [code],
     reasons: [reason],
   })),
+  {
+    codes: ["VALIDATION_ERROR"],
+    reasons: Object.keys(WEAVER_LINK_REFUSAL_KEYS),
+  },
   ...Object.entries(OIDC_REFUSAL_CODES).map(([reason, code]) => ({
     codes: [code],
     reasons: [reason],
@@ -2169,6 +2179,8 @@ const GROUPS: readonly {
       "RULE_ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP",
       "RULE_PACK_ALREADY_INSTALLED",
       "RULE_PACK_FACET_INVALID",
+      "RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED",
+      "RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED",
       "RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE",
       "RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED",
       "RULE_PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE",
@@ -2191,6 +2203,7 @@ const GROUPS: readonly {
       "RULE_TARGETS_PERSON",
       "RULE_TESTING_SAVED_RULE_CANNOT_INCLUDE_DRAFT_EDIT_COPY_CONTEXT",
       "RULE_TEST_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_NOT_BOTH",
+      "RULE_TEST_INFO_HASH_INVALID",
       "RULE_TITLE_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_REQUIRED",
       "RULE_TITLE_REQUIRED",
       "RULE_TRACKED_COMMUNITY_PACK",
@@ -2330,6 +2343,7 @@ const GROUPS: readonly {
       "SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE",
       "SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE",
       "SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE",
+      "SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE",
       "SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY",
       "SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME",
       "SETTINGS_AUDIO_LANGUAGE_UNKNOWN",

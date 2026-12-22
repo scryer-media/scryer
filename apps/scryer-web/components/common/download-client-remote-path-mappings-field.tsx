@@ -1,5 +1,5 @@
 import * as React from "react";
-import { FolderOpen, Plus, Trash2 } from "lucide-react";
+import { FolderOpen, Plus, CircleMinus } from "lucide-react";
 import { FolderBrowserDialog } from "@/components/setup/folder-browser-dialog";
 import type { Translate } from "@/components/root/types";
 import { Button } from "@/components/ui/button";
@@ -443,7 +443,7 @@ export function DownloadClientRemotePathMappingsField({
                       className="h-9 w-9 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
                       onClick={() => removeRow(index)}
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <CircleMinus className="h-4 w-4" />
                     </IconButton>
                   </div>
                 </div>

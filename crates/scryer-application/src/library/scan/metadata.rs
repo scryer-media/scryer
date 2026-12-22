@@ -1,6 +1,8 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+use scryer_domain::MediaFacet;
 use tokio_util::sync::CancellationToken;
 use unicode_normalization::UnicodeNormalization;
 
@@ -22,6 +24,19 @@ use crate::{
 
 pub(crate) const METADATA_TYPE_MOVIE: &str = "movie";
 pub(crate) const METADATA_TYPE_SERIES: &str = "series";
+
+/// The metadata search type that identifies a title of `facet`.
+///
+/// Anime is searched as a series: the gateway's anime search returns only the
+/// series it has classified as anime, so an anime it has not classified is
+/// missing from it. The library a title is matched into decides its facet, not
+/// the search it was found with.
+pub(crate) fn metadata_search_type(facet: &MediaFacet) -> &'static str {
+    match facet {
+        MediaFacet::Movie => METADATA_TYPE_MOVIE,
+        MediaFacet::Series | MediaFacet::Anime => METADATA_TYPE_SERIES,
+    }
+}
 
 pub(crate) const LIBRARY_SCAN_METADATA_SEARCH_BATCH_SIZE: usize = 50;
 const MOVIE_ENTRY_PREP_CONCURRENCY: usize = 8;

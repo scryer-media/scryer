@@ -133,7 +133,7 @@ Counts and tallies only; names as pseudonyms such as `indexer-1(newznab)` or
 | `setup_complete` | bool |
 | `smg_compatibility_notice` | present, status, minimum_version, your_version, has_upgrade_deadline |
 | `settings.general` | api_explorer_enabled, experimental_features_enabled, keep_history_forever, history_retention_days, image_cache_max_size_mb, plugin_http_ca_bundle_configured, ... |
-| `settings.acquisition` | enabled, poll_interval_seconds, walk_interval_seconds, walk_intensity, long_tail_backfill_max_scopes_per_cycle, long_tail_reconverge_days; internal, evidence only: never suggest changing them, route an abnormal value to `scryer-report-bug` |
+| `settings.acquisition` | enabled, poll_interval_seconds, walk_interval_seconds, walk_intensity, long_tail_backfill_max_scopes_per_cycle, long_tail_reconverge_days: internal, evidence only, never suggest changing them, route an abnormal value to `scryer-report-bug`. stalled_torrent_recovery_enabled, stalled_torrent_timeout_hours: the user's own settings, changed in Settings → Acquisition; `DOWNLOAD_FAILURE_STALLED` in codes.md says what they do |
 | `settings.recycle_bin` | enabled, custom_path_configured, retention_days, effective_paths, has_validation_error |
 | `network_configuration` | public_url_configured, trusted_proxies_configured, trusted_proxy_count |
 | `filesystems` | roots[{root, role, exists, filesystem_type, total_bytes, available_bytes, capacity_caveat, device_group}], same_filesystem_pairs |

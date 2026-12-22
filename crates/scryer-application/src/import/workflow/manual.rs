@@ -544,7 +544,7 @@ pub(crate) async fn maybe_remove_completed_manual_import_download(
             .services
             .workflow
             .imports
-            .download_import_sources(&download_id)
+            .download_import_sources(Some(&download_id), &locator)
             .await
         {
             Ok(sources) if sources.held => return,

@@ -3710,6 +3710,7 @@ mod tests {
                 is_password_protected: None,
                 extra: None,
                 indexer_languages: None,
+                info_hash: None,
             },
             crate::user_rule_input::RuleContextInfo {
                 title_id: None,
@@ -3822,6 +3823,7 @@ mod tests {
             indexer_languages: Vec::new(),
             extra: Default::default(),
             captured_at: chrono::Utc.with_ymd_and_hms(2024, 2, 1, 12, 0, 0).unwrap(),
+            info_hash: None,
         }
         .to_json_string();
 
@@ -3932,6 +3934,7 @@ mod tests {
                 is_password_protected: None,
                 extra: None,
                 indexer_languages: None,
+                info_hash: None,
             },
             crate::user_rule_input::RuleContextInfo {
                 title_id: Some("title-rule-gate"),

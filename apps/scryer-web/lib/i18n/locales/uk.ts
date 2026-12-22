@@ -1632,6 +1632,8 @@ const uk: LocaleDictionary = {
     "Цей повтор імпорту вже виконується або очікує узгодження.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Запис імпорту для повтору не знайдено.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Цей імпорт так і не було завершено, і Scryer більше не відстежує його завантаження.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Автоматичні повтори імпорту зупинено: повторні спроби не дали результату. Повторіть імпорт, коли причину буде усунено.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -3494,6 +3496,10 @@ const uk: LocaleDictionary = {
   "error.reason.RULE_PACK_ALREADY_INSTALLED":
     "Цей пакет правил уже встановлено.",
   "error.reason.RULE_PACK_FACET_INVALID": "Тип медіа пакета правил недійсний.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Правило можна обмежити лише типами медіа, які охоплює його пакет.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Типи медіа одного правила задано двічі в одній зміні.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Встановлення пакета правил конфліктувало з іншою зміною.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3555,6 +3561,8 @@ const uk: LocaleDictionary = {
     "Версія не є дійсною семантичною версією.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Кількість голосів не може бути від'ємною.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Інфохеш має складатися з 40 шістнадцяткових цифр або 32 символів base32.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Розклад скрипту недійсний.",
   "error.reason.STANDBY_NOT_FOUND":
     "Цього збереженого кандидата більше не існує.",
@@ -3968,6 +3976,8 @@ const uk: LocaleDictionary = {
     "Інтервал опитування для отримання має бути не менше 1 секунди.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Пороги отримання не можуть бути від'ємними.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Тайм-аут для торентів, що застрягли, має бути від 1 до 720 годин.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Інтервал обходу для отримання має бути не менше 1 секунди.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4667,6 +4677,8 @@ const uk: LocaleDictionary = {
     "Шлях до файлу розташований поза всіма налаштованими кореневими папками бібліотек. Виправте кореневі папки бібліотеки або папку тайтлу й перегляньте ще раз.",
   "queue.attention.downloadPasswordRetry":
     "Повторна спроба з паролем для завантаження очікує на узгодження. Вилучіть це завантаження, якщо клієнт більше не має завдання.",
+  "queue.attention.importWaitsForOther":
+    "Інший імпорт того самого завдання клієнта ще не завершено. Після цього цей імпорт почнеться сам.",
   "titleDelete.refusal.recycle":
     "Тайтл видалено, але деякі записи кошика не вдалося очистити.",
   "titleDelete.refusal.retry":
@@ -4744,6 +4756,10 @@ const uk: LocaleDictionary = {
     "TorBox повідомляє, що це завантаження не вдалося.",
   "error.reason.TORBOX_ITEM_MISSING":
     "TorBox більше не містить цього завантаження.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Цей торент застряг: протягом заданого часу завантаження не просунулося.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Цей торент перестав завантажуватися й так і не завершився. Він залишається в клієнті завантаження з частково завантаженими даними, бо його профіль роздачі ніколи не вилучає або клієнт повідомляє, що він приватний. Вилучіть його там вручну, якщо він вам більше не потрібен.",
   "error.reason.TORBOX_STALLED": "Це завантаження застрягло на TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Назви файлів у цьому завантаженні TorBox неможливо зберегти в цій системі.",
@@ -5026,6 +5042,7 @@ const uk: LocaleDictionary = {
   "label.createEnabled": "Створити ввімкненим",
   "label.createDisabled": "Створити вимкненим",
   "unit.seconds": "секунд",
+  "unit.hours": "год.",
   "unit.days": "дн.",
   "label.enable": "Увімкнути",
   "label.disable": "Вимкнути",
@@ -5865,6 +5882,12 @@ const uk: LocaleDictionary = {
     "Завантажень, які не вдалося розпакувати за жодної спроби: {{blocked}}; повторіть їхній імпорт, щоб спробувати знову",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Елементів у папках .scry-ex кореневих папок бібліотек, створених не Scryer: {{unmarked}}; їх залишено на місці",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Клієнтів завантаження Weaver, підключення яких завершив Weaver: {{clients}}. Підключіть їх знову в налаштуваннях клієнтів завантаження.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Клієнтів завантаження Weaver, у яких Weaver більше не розпізнає Scryer: {{clients}}. Підключіть їх знову в налаштуваннях клієнтів завантаження.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Клієнтів завантаження Weaver, які тепер ведуть до іншого Weaver, а не до підключеного: {{clients}}. Підключіть їх знову в налаштуваннях клієнтів завантаження.",
   "jobs.triggerSource.manual": "Вручну",
   "jobs.triggerSource.scheduledStartup": "За розкладом під час запуску",
   "jobs.triggerSource.scheduledInterval": "За розкладом з інтервалом",
@@ -5986,6 +6009,12 @@ const uk: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Елементів за один пошук",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Найбільша кількість розшукуваних елементів, яку переглядає один пошук у бібліотеці. Скільки запитів справді надсилається, вирішують ліміти індексаторів.",
+  "settings.stalledTorrentRecovery": "Відновлення торентів, що застрягли",
+  "settings.stalledTorrentRecoveryHelp":
+    "Якщо торент, отриманий Scryer, нічого не завантажує протягом указаного нижче часу, Scryer позначає його як невдалий, блокує цей реліз і шукає інший. Якщо в клієнті завантаження ввімкнено налаштування «Вилучати невдалі», торент вилучається разом із частково завантаженими даними, крім випадків, коли його профіль роздачі ніколи не вилучає або клієнт повідомляє, що торент приватний.",
+  "settings.stalledTorrentTimeout": "Вважати торент невдалим через",
+  "settings.stalledTorrentTimeoutHelp":
+    "Час без жодного поступу завантаження, від 1 до 720 годин.",
   "settings.acquisitionReconvergeDays": "Шукати знову через",
   "settings.acquisitionReconvergeDaysHelp":
     "Коли елемент шукали в усіх індексаторах, за новими релізами стежать RSS-стрічки. Вкажіть кількість днів, через яку все одно шукати знову, на випадок якщо стрічка щось пропустить. 0 вимикає це.",
@@ -7099,6 +7128,10 @@ const uk: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Переглянути й застосувати перейменування для вибраних тайтлів ({{count}}).",
   "title.selectTitle": "Вибрати {{name}}",
+  "title.menuOpen": "Відкрити",
+  "title.menuSelect": "Вибір",
+  "title.menuDeselect": "Зняти вибір",
+  "title.menuActionsFor": "Дії: {{name}}",
   "title.selectAllTitles": "Вибрати всі видимі тайтли",
   "title.seasonMonitored": "Сезон відстежується",
   "title.episodeMonitored": "Епізод відстежується",
@@ -8201,6 +8234,12 @@ const uk: LocaleDictionary = {
   "settings.rulePackInstalling": "Встановлення…",
   "settings.rulePackTagFilter": "Фільтр міток",
   "settings.rulePackTagFilterAll": "Усі тайтли",
+  "settings.rulePackFacetScopeAll": "Застосовувати весь пакет до",
+  "settings.rulePackFacetScopeLast":
+    "Правило має зберігати принаймні один тип медіа. Щоб повністю зупинити правило, вимкніть його.",
+  "settings.rulePackFacetScopeNowhere":
+    "Це правило ні до чого не застосовується: пакет більше не охоплює типи медіа, якими воно обмежене. Виберіть один, щоб знову його використовувати.",
+  "settings.rulePackFacetScopeRule": "Типи медіа для {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Немає доступних пакетів правил спільноти. Оновіть реєстр плагінів, щоб перевірити нові пакети.",
   "settings.arrImportAction": "Імпорт з Arr",
@@ -8465,6 +8504,8 @@ const uk: LocaleDictionary = {
     "Голоси «подобається» в індексаторі. Факт запису індексатора, зафіксований під час отримання релізу; null, якщо індексатор не повідомив голосів, і null для файлів, просканованих, прийнятих чи імпортованих до того, як почали зберігатися знімки записів",
   "settings.refReleaseThumbsDown":
     "Голоси «не подобається» в індексаторі. Факт запису індексатора, зафіксований під час отримання релізу; null, якщо індексатор не повідомив голосів, і null для файлів, просканованих, прийнятих чи імпортованих до того, як почали зберігатися знімки записів",
+  "settings.refReleaseInfoHash":
+    "Інфохеш BitTorrent v1 торента із запису: 40 шістнадцяткових цифр у нижньому регістрі. Null для Usenet, для торентів лише v2 і якщо індексатор його не повідомив",
   "settings.refReleaseExtra":
     "Специфічні для індексатора атрибути запису (прості значення та списки значень), доступні як input.release.extra.<key>. Факти запису індексатора, зафіксовані під час отримання релізу; порожній об'єкт для файлів, просканованих, прийнятих чи імпортованих до того, як почали зберігатися знімки записів, тож кожен пошук input.release.extra.<key> дає undefined (не null), і порівняння на кшталт == null не збігається",
   "settings.refReleaseProtocol":
@@ -8492,6 +8533,7 @@ const uk: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z або Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Подобається",
   "settings.ruleTestListingThumbsDown": "Не подобається",
+  "settings.ruleTestListingInfoHash": "Інфохеш",
   "settings.ruleTestListingPasswordProtected": "Захищено паролем",
   "settings.ruleTestListingUnknown": "Невідомо",
   "settings.ruleTestListingYes": "Так",
@@ -8502,6 +8544,8 @@ const uk: LocaleDictionary = {
     "«Опубліковано» має бути датою (2024-01-31), часом RFC 3339 із секундами й поясом (2024-01-31T12:00:00Z) або датою RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Голоси мають бути цілими числами від нуля.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Інфохеш має складатися з 40 шістнадцяткових цифр або 32 символів base32.",
   "settings.ruleTestListingExtraInvalid":
     "Додаткові атрибути мають бути об'єктом JSON.",
   "settings.ruleTestResultRelease": "Оцінений реліз",
@@ -9780,6 +9824,44 @@ const uk: LocaleDictionary = {
   "status.episodeFilesDeleted": "Видалено файлів епізодів: {{count}}",
   "status.mediaFileDeleteQueued": "Видалення медіафайлу поставлено в чергу",
   "status.mediaFileDeleted": "Медіафайл видалено",
+  "libraryFiles.manage": "Керувати файлами",
+  "libraryFiles.openTitle": "Відкрити тайтл",
+  "libraryFiles.allSeasons": "Усі сезони",
+  "libraryFiles.unassignedOnly": "Лише непризначені",
+  "libraryFiles.noMatches": "Немає файлів, що відповідають цим фільтрам.",
+  "libraryFiles.clearFilters": "Очистити фільтри",
+  "libraryFiles.selectPage": "Вибрати всі файли на цій сторінці",
+  "libraryFiles.deleteFiles": "Видалити файли",
+  "libraryFiles.deleteRecycleHint":
+    "Видалення переміщує файли в кошик, звідки їх можна відновити. Їхні файли .nfo і субтитрів залишаються на місці.",
+  "libraryFiles.excludedCount": "Не буде видалено: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Цей файл спільний із пов'язаним фільмом іншого тайтлу.",
+  "libraryFiles.excluded.preview":
+    "Не вдалося перевірити видалення цього файлу.",
+  "libraryFiles.excluded.folderUnknown": "Папка тайтлу невідома.",
+  "libraryFiles.excluded.outsideFolder":
+    "Файл або його субтитри розташовані поза папкою тайтлу.",
+  "libraryFiles.excluded.outsideRoots":
+    "Файл або папка його тайтлу не розташовані всередині кореневої папки бібліотеки.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Коренева папка бібліотеки з цим файлом недоступна.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Кошик вимкнено для кореневої папки бібліотеки цього файлу.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Перш ніж вибирати сезон, виберіть тайтл.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "У фільтрі вибрано забагато значень.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Виберіть принаймні один файл.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Для одного видалення вибрано забагато файлів.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Усі вибрані файли мають бути одного типу медіа.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Жоден із вибраних файлів не можна видалити.",
+  "status.mediaFilesDeleteQueued":
+    "Видалення файлів поставлено в чергу: {{count}}",
+  "status.mediaFilesDeleted": "Видалено файлів: {{count}}",
   "status.queuedLatest": "Найновіший реліз для {{name}} поставлено в чергу",
   "status.nothingFound": "Нічого не знайдено.",
   "status.searchingTvdb": "Пошук метаданих TVDB для «{{query}}».",
@@ -10382,6 +10464,22 @@ const uk: LocaleDictionary = {
   "setup.appearanceTitle": "Виберіть оформлення",
   "setup.appearanceDescription":
     "Виберіть стиль і кольори для свого облікового запису. Їх можна змінити будь-коли в профілі.",
+  "setup.stepVisibility": "Що ви бачите",
+  "setup.visibilityTitle": "Виберіть, що ви бачите",
+  "setup.visibilityNote":
+    "Усе, що ви вимкнете тут, можна ввімкнути пізніше в Налаштуваннях.",
+  "setup.visibilitySubtitles":
+    "Знаходить і завантажує субтитри вибраними вами мовами.",
+  "setup.visibilityOverlays":
+    "Додає значки, як-от роздільну здатність і звук, на постери у вашому медіасервері.",
+  "setup.visibilityTranscoding":
+    "Перетворює файли у формати й розміри, які відтворюють ваші пристрої.",
+  "setup.visibilityPostProcessing":
+    "Запускає ваші власні скрипти після імпорту завантаження.",
+  "setup.visibilityLists":
+    "Стежить за публічними списками й чартами та автоматично додає їхні тайтли.",
+  "setup.visibilityProxies":
+    "Спрямовує трафік індексаторів і завантажень через налаштовані вами проксі.",
   "setup.stepPrivacy": "Конфіденційність",
   "setup.privacyTitle": "Ваша конфіденційність",
   "setup.privacyDescription":
@@ -14410,6 +14508,20 @@ const uk: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "відкрити налаштування безпеки Weaver",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "завершіть URL Weaver вище, щоб згенерувати посилання.",
+  "settings.weaverLinkTitle": "Підключення до Weaver",
+  "settings.weaverLinkConnect": "Підключити до Weaver",
+  "settings.weaverLinkConnectAgain": "Підключити знову",
+  "settings.weaverLinkDisconnect": "Відключити",
+  "settings.weaverLinkLinkedAt": "Підключено {{date}}",
+  "settings.weaverLinkScopeRead": "Лише читання",
+  "settings.weaverLinkScopeControl": "Керування завантаженнями",
+  "settings.weaverLinkScopeAdmin": "Повний доступ",
+  "settings.weaverLinkSaveFirst": "Збережіть клієнт перед підключенням.",
+  "settings.weaverLinkConnected": "Підключено до Weaver.",
+  "settings.weaverLinkDisconnected": "Відключено від Weaver.",
+  "settings.downloadClientWeaverBrowserUrl": "Адреса Weaver у вашому браузері",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Укажіть, якщо ваш браузер відкриває Weaver за іншою адресою, ніж Scryer. Залиште порожнім, щоб використовувати адресу вище.",
   "uiText.discoveringProwlarrIndexers": "Виявлення індексаторів Prowlarr…",
   "uiText.sponsor": "Підтримати",
   "uiText.social": "Соцмережі",
@@ -16832,6 +16944,39 @@ const uk: LocaleDictionary = {
   "sso.deleteConfirm": "Вилучити постачальника єдиного входу? Тим, хто входить лише через нього, знадобиться інший спосіб входу.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Краще підтвердьте застосунком-автентифікатором або ключем доступу.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Завершіть вхід у браузері, в якому ви його почали.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Цей Weaver не підтримує підключення. Використовуйте API-ключ.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Не вдалося зв'язатися з Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Так можна підключити лише клієнт завантаження Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Адреса клієнта завантаження недійсна.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Адреса Weaver для вашого браузера недійсна. Введіть повну адресу http або https.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Щоб підключитися, відкрийте Scryer за його публічним URL або виправте публічний URL у налаштуваннях.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Час підключення минув, або його розпочато в іншому браузері. Підключіться знову.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Забагато підключень очікують на відповідь. Спробуйте ще раз трохи згодом.",
+  "error.reason.WEAVER_LINK_DENIED": "У доступі відмовлено у Weaver.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver відхилив запит на підключення.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Ви більше не можете змінювати клієнти завантаження.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver не зареєстрував Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver надіслав відповідь, яку Scryer не може використати.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver завершив це підключення. Підключіться знову.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver більше не розпізнає Scryer. Підключіться знову.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Адреса тепер веде до іншого Weaver, а не до підключеного. Підключіться знову.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver не дозволяє це підключеному застосунку. Оновіть Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer не вдалося завершити підключення.",
   "sso.issuerChangeTitle": "Змінити видавця?",
   "sso.issuerChangeConfirm": "Новий видавець — це інші люди. Усі прив'язки єдиного входу та всі членства в групах, надані постачальником, буде вилучено.",
   "sso.linkedAccountCount": "Втратять єдиний вхід: {{count}}",

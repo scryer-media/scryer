@@ -1640,6 +1640,8 @@ const hu: LocaleDictionary = {
     "Ez az importálási újrapróbálás már fut, vagy egyeztetésre vár.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Az újrapróbálandó importálási rekord nem található.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Ez az importálás soha nem fejeződött be, és a Scryer már nem követi a letöltését.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Az automatikus importálási újrapróbálások leálltak: az ismételt kísérletek nem jártak eredménnyel. Az ok elhárítása után próbálja újra az importálást.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -3516,6 +3518,10 @@ const hu: LocaleDictionary = {
     "Ez a szabálycsomag már telepítve van.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "A szabálycsomag médiatípusa érvénytelen.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Egy szabály csak olyan médiatípusokra korlátozható, amelyeket a csomagja lefed.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Egy szabály médiatípusai kétszer lettek megadva ugyanabban a módosításban.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "A szabálycsomag telepítése ütközött egy másik módosítással.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3577,6 +3583,8 @@ const hu: LocaleDictionary = {
     "A verzió nem érvényes szemantikus verzió.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "A szavazatok száma nem lehet negatív.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Az info hash 40 hexadecimális számjegyből vagy 32 base32 karakterből kell álljon.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "A szkript ütemezése érvénytelen.",
   "error.reason.STANDBY_NOT_FOUND": "Ez a mentett jelölt már nem létezik.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -3992,6 +4000,8 @@ const hu: LocaleDictionary = {
     "A beszerzés lekérdezési időközének legalább 1 másodpercnek kell lennie.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "A beszerzési küszöbértékek nem lehetnek negatívak.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Az elakadt torrentek időkorlátjának 1 és 720 óra között kell lennie.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "A beszerzési bejárás időközének legalább 1 másodpercnek kell lennie.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4694,6 +4704,8 @@ const hu: LocaleDictionary = {
     "A fájl útvonala minden beállított könyvtárgyökéren kívül esik. Javítsa a könyvtárgyökereket vagy a címmappát, és kérjen újra előnézetet.",
   "queue.attention.downloadPasswordRetry":
     "Egy letöltés jelszavas újrapróbálása egyeztetésre vár. Távolítsa el ezt a letöltést, ha a kliensben már nincs meg a feladat.",
+  "queue.attention.importWaitsForOther":
+    "Ugyanannak a kliensfeladatnak egy másik importálása még nem fejeződött be. Ez az importálás utána magától elindul.",
   "titleDelete.refusal.recycle":
     "A Scryer törölte a címet, de néhány lomtárbejegyzést nem sikerült véglegesen törölni.",
   "titleDelete.refusal.retry":
@@ -4772,6 +4784,10 @@ const hu: LocaleDictionary = {
     "A TorBox szerint ez a letöltés sikertelen.",
   "error.reason.TORBOX_ITEM_MISSING":
     "Ez a letöltés már nincs meg a TorBoxban.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Ez a torrent elakadt: a beállított ideig nem haladt a letöltés.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Ennek a torrentnek leállt a letöltése, és soha nem fejeződött be. A részleges adataival együtt a letöltőkliensben marad, mert a seedelési profilja soha nem távolít el, vagy a kliens privátként jelzi. Ha már nincs rá szüksége, ott távolítsa el.",
   "error.reason.TORBOX_STALLED": "Ez a letöltés elakadt a TorBoxon.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Ennek a TorBox-letöltésnek a fájlnevei nem menthetők ezen a rendszeren.",
@@ -5055,6 +5071,7 @@ const hu: LocaleDictionary = {
   "label.createEnabled": "Létrehozás engedélyezett állapotban",
   "label.createDisabled": "Létrehozás letiltott állapotban",
   "unit.seconds": "másodperc",
+  "unit.hours": "óra",
   "unit.days": "nap",
   "label.enable": "Engedélyezés",
   "label.disable": "Letiltás",
@@ -5876,6 +5893,12 @@ const hu: LocaleDictionary = {
     "{{blocked}} letöltést egyik próbálkozásra sem sikerült kibontani; az újrapróbáláshoz indítsa újra az importálásukat",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "A könyvtárgyökerek .scry-ex mappáiban {{unmarked}} elemet nem a Scryer hozott létre; ezek a helyükön maradnak",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver letöltőkliensek, amelyek kapcsolatát a Weaver megszüntette: {{clients}}. Csatlakoztassa őket újra a letöltőkliensek beállításaiban.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver letöltőkliensek, amelyek Weavere már nem ismeri a Scryert: {{clients}}. Csatlakoztassa őket újra a letöltőkliensek beállításaiban.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver letöltőkliensek, amelyek most másik Weaverre mutatnak, mint amelyhez csatlakoztak: {{clients}}. Csatlakoztassa őket újra a letöltőkliensek beállításaiban.",
   "jobs.triggerSource.manual": "Kézi",
   "jobs.triggerSource.scheduledStartup": "Ütemezett, indításkor",
   "jobs.triggerSource.scheduledInterval": "Ütemezett, időközönként",
@@ -5996,6 +6019,13 @@ const hu: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Elemek keresésenként",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "A keresett elemek legnagyobb száma, amelyet egy könyvtárkeresés átnéz. Hogy ténylegesen hány keresés megy ki, azt az indexelők korlátai döntik el.",
+  "settings.stalledTorrentRecovery": "Elakadt torrentek helyreállítása",
+  "settings.stalledTorrentRecoveryHelp":
+    "Ha egy, a Scryer által megszerzett torrent az alább megadott ideig semmit sem tölt le, a Scryer sikertelennek jelöli, tiltólistára teszi a kiadást, és másikat keres. Ha a letöltőkliens „Sikertelenek eltávolítása” beállítása be van kapcsolva, a torrent a részleges adataival együtt törlődik, kivéve, ha a seedelési profilja soha nem távolít el, vagy a kliens privátként jelzi a torrentet.",
+  "settings.stalledTorrentTimeout":
+    "Torrent sikertelennek jelölése ennyi idő után",
+  "settings.stalledTorrentTimeoutHelp":
+    "A letöltés előrehaladása nélkül eltelt idő, 1 és 720 óra között.",
   "settings.acquisitionReconvergeDays": "Újrakeresés ennyi idő után",
   "settings.acquisitionReconvergeDaysHelp":
     "Ha egy elemet már minden indexelőn kerestek, az új kiadásokat az RSS-csatornák figyelik. Adjon meg napokat, hogy a Scryer ennek ellenére újra keressen, arra az esetre, ha egy csatorna lemaradna valamiről. A 0 kikapcsolja.",
@@ -7099,6 +7129,10 @@ const hu: LocaleDictionary = {
   "title.bulkRenameDescription":
     "{{count}} kijelölt cím átnevezésének előnézete és alkalmazása.",
   "title.selectTitle": "Kijelölés: {{name}}",
+  "title.menuOpen": "Megnyitás",
+  "title.menuSelect": "Kijelölés",
+  "title.menuDeselect": "Kijelölés megszüntetése",
+  "title.menuActionsFor": "Műveletek: {{name}}",
   "title.selectAllTitles": "Minden látható cím kijelölése",
   "title.seasonMonitored": "Évad figyelve",
   "title.episodeMonitored": "Epizód figyelve",
@@ -8227,6 +8261,12 @@ const hu: LocaleDictionary = {
   "settings.rulePackInstalling": "Telepítés…",
   "settings.rulePackTagFilter": "Címkeszűrő",
   "settings.rulePackTagFilterAll": "Minden cím",
+  "settings.rulePackFacetScopeAll": "A teljes csomag alkalmazása erre",
+  "settings.rulePackFacetScopeLast":
+    "Egy szabálynak legalább egy médiatípust meg kell tartania. A teljes leállításához kapcsolja ki a szabályt.",
+  "settings.rulePackFacetScopeNowhere":
+    "Ez a szabály semmire sem vonatkozik: a csomag már nem fedi le azokat a médiatípusokat, amelyekre korlátozva van. Válasszon egyet az ismételt használatához.",
+  "settings.rulePackFacetScopeRule": "Médiatípusok: {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Nincs elérhető közösségi szabálycsomag. Az új csomagok kereséséhez frissítse a bővítmény-nyilvántartást.",
   "settings.arrImportAction": "Importálás Arr-ból",
@@ -8493,6 +8533,8 @@ const hu: LocaleDictionary = {
     "Az indexelő pozitív szavazatai. A letöltés indításakor rögzített indexelőlista-adat; null, ha az indexelő nem jelentett szavazatokat, és null azoknál a fájloknál, amelyeket a listapillanatképek megőrzése előtt vizsgáltak át, vettek át vagy importáltak",
   "settings.refReleaseThumbsDown":
     "Az indexelő negatív szavazatai. A letöltés indításakor rögzített indexelőlista-adat; null, ha az indexelő nem jelentett szavazatokat, és null azoknál a fájloknál, amelyeket a listapillanatképek megőrzése előtt vizsgáltak át, vettek át vagy importáltak",
+  "settings.refReleaseInfoHash":
+    "A listázott torrent BitTorrent v1 info hash értéke 40 kisbetűs hexadecimális számjegyként. Null Usenet esetén, csak v2-es torrenteknél, és ha az indexelő nem adott meg ilyet",
   "settings.refReleaseExtra":
     "Indexelőspecifikus listaattribútumok (egyszerű értékek és értéklisták), input.release.extra.<key> formában olvashatók. A letöltés indításakor rögzített indexelőlista-adatok; üres objektum azoknál a fájloknál, amelyeket a listapillanatképek megőrzése előtt vizsgáltak át, vettek át vagy importáltak, így minden input.release.extra.<key> lekérdezés undefined (nem null), és egy olyan összehasonlítás, mint az == null, nem illeszkedik",
   "settings.refReleaseProtocol":
@@ -8521,6 +8563,7 @@ const hu: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z vagy Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Pozitív szavazatok",
   "settings.ruleTestListingThumbsDown": "Negatív szavazatok",
+  "settings.ruleTestListingInfoHash": "Info hash",
   "settings.ruleTestListingPasswordProtected": "Jelszóval védett",
   "settings.ruleTestListingUnknown": "Ismeretlen",
   "settings.ruleTestListingYes": "Igen",
@@ -8532,6 +8575,8 @@ const hu: LocaleDictionary = {
     "A közzététel idejének dátumnak (2024-01-31), másodperccel és zónával megadott RFC 3339 időnek (2024-01-31T12:00:00Z) vagy RFC 2822 dátumnak (Wed, 31 Jan 2024 12:00:00 +0000) kell lennie.",
   "settings.ruleTestListingVotesInvalid":
     "A szavazatoknak nulla vagy annál nagyobb egész számoknak kell lenniük.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Az info hash 40 hexadecimális számjegyből vagy 32 base32 karakterből kell álljon.",
   "settings.ruleTestListingExtraInvalid":
     "A további attribútumoknak JSON-objektumnak kell lenniük.",
   "settings.ruleTestResultRelease": "Pontozott kiadás",
@@ -9807,6 +9852,42 @@ const hu: LocaleDictionary = {
   "status.episodeFilesDeleted": "{{count}} epizódfájl törölve",
   "status.mediaFileDeleteQueued": "A médiafájl törlése sorba állítva",
   "status.mediaFileDeleted": "A médiafájl törölve",
+  "libraryFiles.manage": "Fájlok kezelése",
+  "libraryFiles.openTitle": "Cím megnyitása",
+  "libraryFiles.allSeasons": "Minden évad",
+  "libraryFiles.unassignedOnly": "Csak a hozzárendeletlenek",
+  "libraryFiles.noMatches": "Egyetlen fájl sem felel meg ezeknek a szűrőknek.",
+  "libraryFiles.clearFilters": "Szűrők törlése",
+  "libraryFiles.selectPage": "Az oldal összes fájljának kijelölése",
+  "libraryFiles.deleteFiles": "Fájlok törlése",
+  "libraryFiles.deleteRecycleHint":
+    "A törlés a lomtárba helyezi a fájlokat, ahonnan visszaállíthatók. A hozzájuk tartozó .nfo- és feliratfájlok a helyükön maradnak.",
+  "libraryFiles.excludedCount": "Nem törlődik: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Ez a fájl egy másik cím kapcsolt filmjével közös.",
+  "libraryFiles.excluded.preview": "A fájl törlését nem sikerült ellenőrizni.",
+  "libraryFiles.excluded.folderUnknown": "A cím mappája nem ismert.",
+  "libraryFiles.excluded.outsideFolder":
+    "A fájl vagy valamelyik felirata a címmappán kívül van.",
+  "libraryFiles.excluded.outsideRoots":
+    "A fájl vagy a címmappája nincs könyvtárgyökéren belül.",
+  "libraryFiles.excluded.rootUnavailable":
+    "A fájlt tartalmazó könyvtárgyökér nem érhető el.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "A lomtár ki van kapcsolva a fájl könyvtárgyökerénél.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Évad választása előtt válasszon címet.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Egy szűrőben túl sok érték van kiválasztva.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Jelöljön ki legalább egy fájlt.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Túl sok fájl van kijelölve egyetlen törléshez.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "A kijelölt fájloknak azonos médiatípusúaknak kell lenniük.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "A kijelölt fájlok egyike sem törölhető.",
+  "status.mediaFilesDeleteQueued": "{{count}} fájl törlése sorba állítva",
+  "status.mediaFilesDeleted": "{{count}} fájl törölve",
   "status.queuedLatest": "A legújabb kiadás sorba állítva: {{name}}",
   "status.nothingFound": "Nincs találat.",
   "status.searchingTvdb": "TVDB-metaadatok keresése: „{{query}}”.",
@@ -10407,6 +10488,22 @@ const hu: LocaleDictionary = {
   "setup.appearanceTitle": "Válassza ki a megjelenést",
   "setup.appearanceDescription":
     "Válasszon stílust és színeket a fiókjához. Bármikor módosíthatja őket a profiljában.",
+  "setup.stepVisibility": "Amit látsz",
+  "setup.visibilityTitle": "Válaszd ki, mit látsz",
+  "setup.visibilityNote":
+    "Amit itt kikapcsol, később bekapcsolhatja a Beállításokban.",
+  "setup.visibilitySubtitles":
+    "Megkeresi és letölti a feliratokat a kiválasztott nyelveken.",
+  "setup.visibilityOverlays":
+    "Jelvényeket, például felbontást és hangot ad a médiaszerver posztereihez.",
+  "setup.visibilityTranscoding":
+    "A fájlokat olyan formátumra és méretre alakítja, amelyet az eszközei le tudnak játszani.",
+  "setup.visibilityPostProcessing":
+    "Saját szkriptjeit futtatja, miután egy letöltés importálása megtörtént.",
+  "setup.visibilityLists":
+    "Nyilvános listákat és toplistákat követ, és címeiket automatikusan hozzáadja.",
+  "setup.visibilityProxies":
+    "Az indexelők és letöltések forgalmát a beállított proxykon keresztül küldi.",
   "setup.stepPrivacy": "Adatvédelem",
   "setup.privacyTitle": "Az Ön adatainak védelme",
   "setup.privacyDescription":
@@ -14385,6 +14482,21 @@ const hu: LocaleDictionary = {
     "Weaver biztonsági beállításainak megnyitása",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "a link létrehozásához töltse ki fent a Weaver URL-jét.",
+  "settings.weaverLinkTitle": "Kapcsolat a Weaverrel",
+  "settings.weaverLinkConnect": "Csatlakozás a Weaverhez",
+  "settings.weaverLinkConnectAgain": "Újracsatlakozás",
+  "settings.weaverLinkDisconnect": "Leválasztás",
+  "settings.weaverLinkLinkedAt": "Csatlakoztatva: {{date}}",
+  "settings.weaverLinkScopeRead": "Csak olvasás",
+  "settings.weaverLinkScopeControl": "Letöltések kezelése",
+  "settings.weaverLinkScopeAdmin": "Teljes hozzáférés",
+  "settings.weaverLinkSaveFirst": "Csatlakozás előtt mentse a klienst.",
+  "settings.weaverLinkConnected": "Csatlakoztatva a Weaverhez.",
+  "settings.weaverLinkDisconnected": "Leválasztva a Weaverről.",
+  "settings.downloadClientWeaverBrowserUrl":
+    "A Weaver címe az Ön böngészőjében",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Akkor adja meg, ha a böngészője más címen éri el a Weavert, mint a Scryer. Hagyja üresen a fenti cím használatához.",
   "uiText.discoveringProwlarrIndexers": "Prowlarr-indexelők felderítése…",
   "uiText.sponsor": "Támogatás",
   "uiText.social": "Közösségi",
@@ -16826,6 +16938,40 @@ const hu: LocaleDictionary = {
   "sso.deleteConfirm": "Eltávolítja az egyszeri bejelentkezés szolgáltatóját? Akik csak ezen keresztül jelentkeznek be, más bejelentkezési módot igényelnek majd.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Inkább a hitelesítő alkalmazással vagy jelkulccsal erősítse meg.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Fejezze be a bejelentkezést abban a böngészőben, amelyben elkezdte.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Ez a Weaver nem támogatja a csatlakozást. Használjon API-kulcsot.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "A Weaver nem érhető el.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Csak Weaver letöltőkliens csatlakoztatható így.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "A letöltőkliens címe érvénytelen.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "A Weaver böngészőben használt címe érvénytelen. Adjon meg egy teljes http- vagy https-címet.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "A csatlakozáshoz nyissa meg a Scryert a nyilvános URL-jén, vagy javítsa a nyilvános URL-t a beállításokban.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "A csatlakozás lejárt, vagy másik böngészőben indult. Csatlakozzon újra.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Túl sok csatlakozás vár válaszra. Próbálja újra kis idő múlva.",
+  "error.reason.WEAVER_LINK_DENIED": "A hozzáférést a Weaverben elutasították.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "A Weaver elutasította a csatlakozási kérést.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Már nem módosíthatja a letöltőklienseket.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "A Weaver nem regisztrálta a Scryert.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "A Weaver olyan választ küldött, amelyet a Scryer nem tud használni.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "A Weaver megszüntette ezt a kapcsolatot. Csatlakozzon újra.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "A Weaver már nem ismeri a Scryert. Csatlakozzon újra.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "A cím most egy másik Weaverre mutat, mint amelyhez csatlakozott. Csatlakozzon újra.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "A Weaver ezt nem engedi egy csatlakoztatott alkalmazásnak. Frissítse a Weavert.",
+  "error.reason.WEAVER_LINK_FAILED":
+    "A Scryer nem tudta befejezni a csatlakozást.",
   "sso.issuerChangeTitle": "Módosítja a kibocsátót?",
   "sso.issuerChangeConfirm": "Az új kibocsátó más személyeket jelent. Az összes egyszeri bejelentkezési összekapcsolás és a szolgáltató által adott összes csoporttagság törlődik.",
   "sso.linkedAccountCount": "Az egyszeri bejelentkezést elvesztő személyek: {{count}}",

@@ -11,6 +11,11 @@ export const HEALTH_CHECK_REASON_KEYS: Record<string, string> = {
     "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED",
   ARCHIVE_WORKSPACE_UNMARKED_ENTRIES:
     "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES",
+  WEAVER_LINK_ENDED: "jobs.healthCheckReason.WEAVER_LINK_ENDED",
+  WEAVER_LINK_CLIENT_REJECTED:
+    "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED",
+  WEAVER_LINK_ADDRESS_CHANGED:
+    "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED",
 };
 
 export type HealthCheckFacts = Record<string, number>;

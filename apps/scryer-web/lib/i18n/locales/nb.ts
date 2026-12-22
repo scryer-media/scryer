@@ -1627,6 +1627,8 @@ const nb: LocaleDictionary = {
     "Dette nye importforsøket kjører allerede eller venter på avstemming.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Importoppføringen for det nye forsøket ble ikke funnet.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Denne importen ble aldri fullført, og Scryer sporer ikke lenger nedlastingen.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatiske nye importforsøk er stoppet: gjentatte forsøk ga ingen fremgang. Prøv importen på nytt når årsaken er rettet.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -3499,6 +3501,10 @@ const nb: LocaleDictionary = {
     "Denne regelpakken er allerede installert.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Fasetten for regelpakken er ugyldig.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "En regel kan bare begrenses til medietyper som pakken dekker.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Medietypene for én regel ble angitt to ganger i samme endring.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Installasjonen av regelpakken kom i konflikt med en annen endring.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3560,6 +3566,8 @@ const nb: LocaleDictionary = {
     "Versjonen er ikke en gyldig semantisk versjon.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Antall stemmer kan ikke være negativt.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Infohash må være 40 heksadesimale sifre eller 32 base32-tegn.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Tidsplanen for skriptet er ugyldig.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -3978,6 +3986,8 @@ const nb: LocaleDictionary = {
     "Henteintervallet for anskaffelse må være minst 1 sekund.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Terskler for anskaffelse kan ikke være negative.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Tidsgrensen for fastlåste torrenter må være fra 1 til 720 timer.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Gjennomgangsintervallet for anskaffelse må være minst 1 sekund.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4674,6 +4684,8 @@ const nb: LocaleDictionary = {
     "Filstien er utenfor alle konfigurerte bibliotekrøtter. Rett bibliotekrøttene eller tittelmappen og forhåndsvis på nytt.",
   "queue.attention.downloadPasswordRetry":
     "Et nytt forsøk med passord for nedlastingen venter på avstemming. Fjern denne nedlastingen hvis klienten ikke lenger har jobben.",
+  "queue.attention.importWaitsForOther":
+    "En annen import av samme klientjobb er ikke ferdig. Denne importen starter av seg selv etterpå.",
   "titleDelete.refusal.recycle":
     "Tittelen ble slettet, men noen oppføringer i papirkurven kunne ikke tømmes.",
   "titleDelete.refusal.retry":
@@ -4750,6 +4762,10 @@ const nb: LocaleDictionary = {
     "TorBox rapporterer at denne nedlastingen mislyktes.",
   "error.reason.TORBOX_ITEM_MISSING":
     "TorBox har ikke lenger denne nedlastingen.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Denne torrenten står fast: nedlastingen hadde ingen fremdrift i den angitte tiden.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Denne torrenten sluttet å laste ned og ble aldri ferdig. Den blir i nedlastingsklienten med de ufullstendige dataene fordi delingsprofilen aldri fjerner eller klienten melder den som privat. Fjern den der selv hvis du ikke lenger vil ha den.",
   "error.reason.TORBOX_STALLED": "Denne nedlastingen står fast hos TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Filnavnene i denne TorBox-nedlastingen kan ikke lagres på dette systemet.",
@@ -5033,6 +5049,7 @@ const nb: LocaleDictionary = {
   "label.createEnabled": "Opprett aktivert",
   "label.createDisabled": "Opprett deaktivert",
   "unit.seconds": "sekunder",
+  "unit.hours": "timer",
   "unit.days": "dager",
   "label.enable": "Aktiver",
   "label.disable": "Deaktiver",
@@ -5851,6 +5868,12 @@ const nb: LocaleDictionary = {
     "Nedlastinger som ikke kunne pakkes ut i noe forsøk: {{blocked}}; prøv importen på nytt for å forsøke igjen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elementer i .scry-ex-mappene i bibliotekrøttene som ikke ble laget av Scryer og blir liggende: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver-nedlastingsklienter der Weaver avsluttet tilkoblingen: {{clients}}. Koble dem til på nytt i innstillingene for nedlastingsklienter.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver-nedlastingsklienter der Weaver ikke lenger kjenner Scryer: {{clients}}. Koble dem til på nytt i innstillingene for nedlastingsklienter.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver-nedlastingsklienter som nå peker på en annen Weaver enn den de ble koblet til: {{clients}}. Koble dem til på nytt i innstillingene for nedlastingsklienter.",
   "jobs.triggerSource.manual": "Manuell",
   "jobs.triggerSource.scheduledStartup": "Planlagt ved oppstart",
   "jobs.triggerSource.scheduledInterval": "Planlagt intervall",
@@ -5971,6 +5994,12 @@ const nb: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Elementer per søk",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Det høyeste antallet etterspurte elementer ett biblioteksøk ser på. Indekserernes hastighetsgrenser avgjør hvor mange søk som faktisk sendes.",
+  "settings.stalledTorrentRecovery": "Gjenoppretting av fastlåste torrenter",
+  "settings.stalledTorrentRecoveryHelp":
+    "Når en torrent Scryer har hentet, ikke laster ned noe i tiden nedenfor, markerer Scryer den som mislykket, blokkerer utgivelsen og leter etter en annen. Når nedlastingsklientens innstilling «Fjern mislykkede» er på, fjernes torrenten og de ufullstendige dataene, med mindre delingsprofilen aldri fjerner eller klienten melder torrenten som privat.",
+  "settings.stalledTorrentTimeout": "Marker en torrent som mislykket etter",
+  "settings.stalledTorrentTimeoutHelp":
+    "Tid helt uten fremdrift i nedlastingen, fra 1 til 720 timer.",
   "settings.acquisitionReconvergeDays": "Søk igjen etter",
   "settings.acquisitionReconvergeDaysHelp":
     "Når et element er søkt hos alle indeksere, holder RSS-feeder utkikk etter nye utgivelser. Angi et antall dager for å søke igjen likevel, i tilfelle en feed går glipp av noe. 0 slår dette av.",
@@ -7066,6 +7095,10 @@ const nb: LocaleDictionary = {
   "title.bulkRenameDescription.one":
     "Forhåndsvis og bruk navneendringer for {{count}} valgt tittel.",
   "title.selectTitle": "Velg {{name}}",
+  "title.menuOpen": "Åpne",
+  "title.menuSelect": "Velg",
+  "title.menuDeselect": "Fjern markering",
+  "title.menuActionsFor": "Handlinger for {{name}}",
   "title.selectAllTitles": "Velg alle synlige titler",
   "title.seasonMonitored": "Sesong overvåket",
   "title.episodeMonitored": "Episode overvåket",
@@ -8201,6 +8234,12 @@ const nb: LocaleDictionary = {
   "settings.rulePackInstalling": "Installerer…",
   "settings.rulePackTagFilter": "Etikettfilter",
   "settings.rulePackTagFilterAll": "Alle titler",
+  "settings.rulePackFacetScopeAll": "Bruk hele pakken på",
+  "settings.rulePackFacetScopeLast":
+    "En regel må beholde minst én medietype. Slå av regelen for å stoppe den helt.",
+  "settings.rulePackFacetScopeNowhere":
+    "Denne regelen gjelder ikke for noe: pakken dekker ikke lenger medietypene den er begrenset til. Velg en for å bruke den igjen.",
+  "settings.rulePackFacetScopeRule": "Medietyper for {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Ingen regelpakker fra fellesskapet er tilgjengelige. Oppdater registeret for programtillegg for å se etter nye pakker.",
   "settings.arrImportAction": "Importer fra Arr",
@@ -8467,6 +8506,8 @@ const nb: LocaleDictionary = {
     "Tommel opp-stemmer hos indekseren. Et faktum fra indekseroppføringen, fryst da utgivelsen ble hentet; null når indekseren ikke rapporterte stemmer, og null for filer som ble skannet inn, adoptert eller importert før øyeblikksbilder av oppføringer ble tatt vare på",
   "settings.refReleaseThumbsDown":
     "Tommel ned-stemmer hos indekseren. Et faktum fra indekseroppføringen, fryst da utgivelsen ble hentet; null når indekseren ikke rapporterte stemmer, og null for filer som ble skannet inn, adoptert eller importert før øyeblikksbilder av oppføringer ble tatt vare på",
+  "settings.refReleaseInfoHash":
+    "BitTorrent v1-infohash for den oppførte torrenten, som 40 små heksadesimale sifre. Null for Usenet, for torrenter med bare v2 og når indekseren ikke oppga noen",
   "settings.refReleaseExtra":
     "Indekserspesifikke oppføringsattributter (enkle verdier og lister med verdier), lesbare som input.release.extra.<key>. Fakta fra indekseroppføringen, fryst da utgivelsen ble hentet; et tomt objekt for filer som ble skannet inn, adoptert eller importert før øyeblikksbilder av oppføringer ble tatt vare på, så hvert input.release.extra.<key>-oppslag er undefined (ikke null), og en sammenligning som == null gir ikke treff",
   "settings.refReleaseProtocol":
@@ -8495,6 +8536,7 @@ const nb: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z eller Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Tommel opp",
   "settings.ruleTestListingThumbsDown": "Tommel ned",
+  "settings.ruleTestListingInfoHash": "Infohash",
   "settings.ruleTestListingPasswordProtected": "Passordbeskyttet",
   "settings.ruleTestListingUnknown": "Ukjent",
   "settings.ruleTestListingYes": "Ja",
@@ -8505,6 +8547,8 @@ const nb: LocaleDictionary = {
     "Publisert må være en dato (2024-01-31), et RFC 3339-tidspunkt med sekunder og sone (2024-01-31T12:00:00Z) eller en RFC 2822-dato (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Stemmer må være hele tall på null eller mer.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Infohash må være 40 heksadesimale sifre eller 32 base32-tegn.",
   "settings.ruleTestListingExtraInvalid":
     "Ekstra attributter må være et JSON-objekt.",
   "settings.ruleTestResultRelease": "Utgivelse som fikk poeng",
@@ -9786,6 +9830,43 @@ const nb: LocaleDictionary = {
   "status.episodeFilesDeleted.one": "{{count}} episodefil slettet",
   "status.mediaFileDeleteQueued": "Sletting av mediefilen lagt i kø",
   "status.mediaFileDeleted": "Mediefilen er slettet",
+  "libraryFiles.manage": "Administrer filer",
+  "libraryFiles.openTitle": "Åpne tittel",
+  "libraryFiles.allSeasons": "Alle sesonger",
+  "libraryFiles.unassignedOnly": "Bare ikke tildelte",
+  "libraryFiles.noMatches": "Ingen filer samsvarer med disse filtrene.",
+  "libraryFiles.clearFilters": "Fjern filtre",
+  "libraryFiles.selectPage": "Velg alle filene på denne siden",
+  "libraryFiles.deleteFiles": "Slett filer",
+  "libraryFiles.deleteRecycleHint":
+    "Slett flytter filene til papirkurven, der de kan gjenopprettes. .nfo- og undertekstfilene deres blir liggende der de er.",
+  "libraryFiles.excludedCount": "Slettes ikke: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Denne filen deles med en koblet film i en annen tittel.",
+  "libraryFiles.excluded.preview":
+    "Slettingen av denne filen kunne ikke kontrolleres.",
+  "libraryFiles.excluded.folderUnknown": "Mappen til tittelen er ikke kjent.",
+  "libraryFiles.excluded.outsideFolder":
+    "Filen eller en av undertekstene er utenfor tittelmappen.",
+  "libraryFiles.excluded.outsideRoots":
+    "Filen eller tittelmappen ligger ikke inne i en bibliotekrot.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Bibliotekroten som inneholder filen, er utilgjengelig.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Papirkurven er slått av for bibliotekroten til denne filen.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Velg en tittel før du velger en sesong.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Et filter har for mange valgte verdier.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Velg minst én fil.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "For mange filer er valgt for én sletting.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Alle de valgte filene må være av samme medietype.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Ingen av de valgte filene kan slettes.",
+  "status.mediaFilesDeleteQueued": "Sletting av {{count}} filer lagt i kø",
+  "status.mediaFilesDeleted": "{{count}} filer slettet",
   "status.queuedLatest": "Siste utgivelse for {{name}} lagt i kø",
   "status.nothingFound": "Fant ingen resultater.",
   "status.searchingTvdb": "Søker i TVDB-metadata etter «{{query}}».",
@@ -10398,6 +10479,22 @@ const nb: LocaleDictionary = {
   "setup.appearanceTitle": "Velg utseende",
   "setup.appearanceDescription":
     "Velg en stil og farger for kontoen din. Du kan endre dem når som helst i profilen din.",
+  "setup.stepVisibility": "Det du ser",
+  "setup.visibilityTitle": "Velg hva du ser",
+  "setup.visibilityNote":
+    "Alt du slår av her, kan slås på senere i Innstillinger.",
+  "setup.visibilitySubtitles":
+    "Finner og laster ned undertekster på språkene du velger.",
+  "setup.visibilityOverlays":
+    "Legger til merker som oppløsning og lyd på plakatene i medieserveren din.",
+  "setup.visibilityTranscoding":
+    "Konverterer filer til formater og størrelser enhetene dine kan spille av.",
+  "setup.visibilityPostProcessing":
+    "Kjører dine egne skript etter at en nedlasting er importert.",
+  "setup.visibilityLists":
+    "Følger offentlige lister og topplister og legger til titlene deres automatisk.",
+  "setup.visibilityProxies":
+    "Sender trafikk fra indeksere og nedlastinger gjennom proxyer du setter opp.",
   "setup.stepPrivacy": "Personvern",
   "setup.privacyTitle": "Personvernet ditt",
   "setup.privacyDescription":
@@ -14399,6 +14496,21 @@ const nb: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "åpne sikkerhetsinnstillingene i Weaver",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "fullfør Weaver-URL-en ovenfor for å lage lenken.",
+  "settings.weaverLinkTitle": "Tilkobling til Weaver",
+  "settings.weaverLinkConnect": "Koble til Weaver",
+  "settings.weaverLinkConnectAgain": "Koble til på nytt",
+  "settings.weaverLinkDisconnect": "Koble fra",
+  "settings.weaverLinkLinkedAt": "Koblet til {{date}}",
+  "settings.weaverLinkScopeRead": "Bare lesing",
+  "settings.weaverLinkScopeControl": "Administrere nedlastinger",
+  "settings.weaverLinkScopeAdmin": "Full tilgang",
+  "settings.weaverLinkSaveFirst": "Lagre klienten før du kobler til.",
+  "settings.weaverLinkConnected": "Koblet til Weaver.",
+  "settings.weaverLinkDisconnected": "Koblet fra Weaver.",
+  "settings.downloadClientWeaverBrowserUrl":
+    "Weavers adresse i nettleseren din",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Angi denne når nettleseren din når Weaver på en annen adresse enn Scryer gjør. La feltet stå tomt for å bruke adressen ovenfor.",
   "uiText.discoveringProwlarrIndexers": "Finner Prowlarr-indeksere…",
   "uiText.sponsor": "Sponsor",
   "uiText.social": "Sosiale medier",
@@ -16819,6 +16931,39 @@ const nb: LocaleDictionary = {
   "sso.deleteConfirm": "Fjerne leverandøren for enkel pålogging? De som bare logger på via den, trenger en annen måte å logge på.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Bekreft heller med autentiseringsappen eller tilgangsnøkkelen din.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Fullfør påloggingen i nettleseren der du startet.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Denne Weaver støtter ikke tilkobling. Bruk en API-nøkkel.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Fikk ikke kontakt med Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Bare en Weaver-nedlastingsklient kan kobles til på denne måten.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Nedlastingsklientens adresse er ikke gyldig.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Weaver-adressen for nettleseren din er ikke gyldig. Oppgi en fullstendig http- eller https-adresse.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Åpne Scryer på den offentlige URL-en for å koble til, eller rett den offentlige URL-en i innstillingene.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Tilkoblingen utløp eller ble startet i en annen nettleser. Koble til på nytt.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "For mange tilkoblinger venter på svar. Prøv igjen om litt.",
+  "error.reason.WEAVER_LINK_DENIED": "Tilgangen ble avslått i Weaver.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver avviste forespørselen om å koble til.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Du kan ikke lenger endre nedlastingsklienter.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver ville ikke registrere Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver sendte et svar Scryer ikke kan bruke.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver avsluttet denne tilkoblingen. Koble til på nytt.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver kjenner ikke lenger Scryer. Koble til på nytt.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Adressen peker nå på en annen Weaver enn den som ble koblet til. Koble til på nytt.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver lar ikke en tilkoblet app gjøre dette. Oppdater Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer kunne ikke fullføre tilkoblingen.",
   "sso.issuerChangeTitle": "Endre utsteder?",
   "sso.issuerChangeConfirm": "En ny utsteder er en annen gruppe personer. Alle koblinger for enkel pålogging og alle gruppemedlemskap leverandøren har gitt, fjernes.",
   "sso.linkedAccountCount": "Personer som mister enkel pålogging: {{count}}",

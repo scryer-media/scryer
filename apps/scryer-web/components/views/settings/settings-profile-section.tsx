@@ -30,6 +30,12 @@ import {
   externalAccountProviderLabel as providerLabel,
   isVisibleExternalAccountProvider,
 } from "@/lib/constants/integration-providers";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   useUiDateTimeFormat,
@@ -227,6 +233,10 @@ function ServerAccountUsernameSelect({
 
 const PROFILE_CARD_CLASS = `${PANEL_CLASS} space-y-4 p-5`;
 const PROFILE_MUTED_TEXT_CLASS = "text-sm text-[var(--scry-muted3)]";
+const passkeyId = (passkey: PasskeySummary) => passkey.id;
+const oauthGrantId = (app: OAuthConnectedApp) => app.grantId;
+const linkedAccountId = (account: LinkedAccount) => account.id;
+
 const PROFILE_ROW_CARD_CLASS = `${PANEL_INSET_CLASS} flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between`;
 
 export function SettingsProfileCard({
@@ -438,6 +448,62 @@ export function SettingsProfileSection({
       setSubmittedTotpAction(false);
     }
   }, [pendingTotpAction, submittedTotpAction, totpActionCode.length, totpBusy]);
+
+  const itemMenu = useItemMenu();
+  const passkeyMenuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: passkeys,
+    recordId: passkeyId,
+    contents: (passkey) => ({
+      name: passkey.friendlyName || t("profile.passkeyLabel"),
+      entries: [
+        {
+          kind: "action",
+          id: "delete",
+          label: t("label.delete"),
+          tone: "danger",
+          disabled: deletingPasskeyId === passkey.id,
+          onSelect: () => setPendingPasskeyDeletionId(passkey.id),
+        },
+      ],
+    }),
+  });
+  const oauthAppMenuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: oauthApps,
+    recordId: oauthGrantId,
+    contents: (app) => ({
+      name: app.clientName,
+      entries: [
+        {
+          kind: "action",
+          id: "revoke",
+          label: t("uiText.revoke"),
+          tone: "danger",
+          disabled: revokingOauthGrantId === app.grantId,
+          onSelect: () => onRevokeOauthApp(app.grantId),
+        },
+      ],
+    }),
+  });
+  const linkedAccountMenuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: visibleLinkedAccounts,
+    recordId: linkedAccountId,
+    contents: (account) => ({
+      name: `${accountProviderLabel(account)} · ${account.displayName || account.username}`,
+      entries: [
+        {
+          kind: "action",
+          id: "unlink",
+          label: t("profile.unlinkAccount"),
+          tone: "danger",
+          disabled: unlinkingAccountId === account.id,
+          onSelect: () => onUnlinkExternalAccount(account.id),
+        },
+      ],
+    }),
+  });
 
   return (
     <div
@@ -684,9 +750,13 @@ export function SettingsProfileSection({
                   <span>{t("label.loading")}</span>
                 </div>
               ) : passkeys.length > 0 ? (
-                <div className="space-y-3">
+                <div className="space-y-3" {...passkeyMenuGesture}>
                   {passkeys.map((passkey) => (
-                    <div key={passkey.id} className={PROFILE_ROW_CARD_CLASS}>
+                    <div
+                      key={passkey.id}
+                      {...recordMenuItem(passkey.id)}
+                      className={cn(PROFILE_ROW_CARD_CLASS, RECORD_MENU_CLASS)}
+                    >
                       <div className="space-y-1">
                         <div className="font-medium text-[var(--scry-ink2)]">
                           {passkey.friendlyName || t("profile.passkeyLabel")}
@@ -956,12 +1026,13 @@ export function SettingsProfileSection({
             {t("uiText.noConnectedApps")}
           </p>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-3" {...oauthAppMenuGesture}>
             {oauthApps.map((app) => (
               <div
                 id={selectorId("settings-profile-oauth-app-row", app.clientId)}
                 key={app.grantId}
-                className={PROFILE_ROW_CARD_CLASS}
+                {...recordMenuItem(app.grantId)}
+                className={cn(PROFILE_ROW_CARD_CLASS, RECORD_MENU_CLASS)}
               >
                 <div className="space-y-1">
                   <div className="font-medium text-[var(--scry-ink2)]">
@@ -1435,7 +1506,7 @@ export function SettingsProfileSection({
             {t("profile.linkedAccountsEmpty")}
           </p>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-3" {...linkedAccountMenuGesture}>
             {visibleLinkedAccounts.map((account) => (
               <div
                 id={selectorId(
@@ -1444,7 +1515,8 @@ export function SettingsProfileSection({
                   account.username,
                 )}
                 key={account.id}
-                className={PROFILE_ROW_CARD_CLASS}
+                {...recordMenuItem(account.id)}
+                className={cn(PROFILE_ROW_CARD_CLASS, RECORD_MENU_CLASS)}
               >
                 <div className="flex min-w-0 items-start gap-3">
                   <LinkedAccountAvatar account={account} />
@@ -1503,6 +1575,7 @@ export function SettingsProfileSection({
         }}
         onCancel={() => setPendingPasskeyDeletionId(null)}
       />
+      {itemMenu.element}
     </div>
   );
 }

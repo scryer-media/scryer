@@ -1096,6 +1096,8 @@ const ko: LocaleDictionary = {
     "이 가져오기 재시도가 이미 실행 중이거나 조정을 기다리고 있습니다.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "재시도할 가져오기 기록을 찾을 수 없습니다.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "이 가져오기는 완료되지 않았으며, Scryer가 해당 다운로드를 더 이상 추적하지 않습니다.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "반복된 시도에 진척이 없어 자동 가져오기 재시도를 중단했습니다. 원인을 해결한 뒤 가져오기를 다시 시도하세요.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -2969,6 +2971,10 @@ const ko: LocaleDictionary = {
   "error.reason.RULE_PACK_ALREADY_INSTALLED":
     "이 규칙 팩은 이미 설치되어 있습니다.",
   "error.reason.RULE_PACK_FACET_INVALID": "규칙 팩 유형이 올바르지 않습니다.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "규칙은 해당 팩이 다루는 미디어 유형으로만 제한할 수 있습니다.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "같은 변경에서 한 규칙의 미디어 유형이 두 번 설정되었습니다.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "규칙 팩 설치가 다른 변경과 충돌했습니다.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3028,6 +3034,8 @@ const ko: LocaleDictionary = {
   "error.reason.RULE_VALIDATION_FAILED": "규칙 검증에 실패했습니다.",
   "error.reason.RULE_VERSION_INVALID": "버전이 올바른 시맨틱 버전이 아닙니다.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "투표 수는 음수일 수 없습니다.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "인포 해시는 16진수 40자리 또는 base32 문자 32자여야 합니다.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "스크립트 일정이 올바르지 않습니다.",
   "error.reason.STANDBY_NOT_FOUND":
     "이 저장된 후보는 더 이상 존재하지 않습니다.",
@@ -3445,6 +3453,8 @@ const ko: LocaleDictionary = {
     "획득 폴링 간격은 1초 이상이어야 합니다.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "획득 임곗값은 음수일 수 없습니다.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "멈춘 토렌트 제한 시간은 1~720시간이어야 합니다.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "획득 순회 간격은 1초 이상이어야 합니다.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4056,6 +4066,8 @@ const ko: LocaleDictionary = {
     "파일 경로가 구성된 모든 라이브러리 루트 밖에 있습니다. 라이브러리 루트나 타이틀 폴더를 수정하고 다시 미리보세요.",
   "queue.attention.downloadPasswordRetry":
     "다운로드 비밀번호 재시도가 조정을 기다리고 있습니다. 클라이언트에 작업이 더 이상 없으면 이 다운로드를 제거하세요.",
+  "queue.attention.importWaitsForOther":
+    "같은 클라이언트 작업의 다른 가져오기가 아직 끝나지 않았습니다. 끝나면 이 가져오기가 자동으로 시작됩니다.",
   "titleDelete.refusal.recycle":
     "제목은 삭제되었지만 일부 휴지통 항목을 영구 삭제하지 못했습니다.",
   "titleDelete.refusal.retry":
@@ -4131,6 +4143,10 @@ const ko: LocaleDictionary = {
     "TorBox가 이 다운로드가 실패했다고 보고합니다.",
   "error.reason.TORBOX_ITEM_MISSING":
     "TorBox에 더 이상 이 다운로드가 없습니다.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "이 토렌트가 멈췄습니다. 설정된 시간 동안 다운로드가 진행되지 않았습니다.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "이 토렌트는 다운로드가 멈춰 완료되지 않았습니다. 시딩 프로필이 제거하지 않도록 설정되어 있거나 클라이언트가 비공개로 보고하므로, 일부만 받은 데이터와 함께 다운로드 클라이언트에 남습니다. 더 이상 필요하지 않으면 클라이언트에서 직접 제거하세요.",
   "error.reason.TORBOX_STALLED": "이 다운로드가 TorBox에서 멈춰 있습니다.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "이 TorBox 다운로드의 파일 이름을 이 시스템에 저장할 수 없습니다.",
@@ -4682,6 +4698,7 @@ const ko: LocaleDictionary = {
   "label.createEnabled": "활성화하여 만들기",
   "label.createDisabled": "비활성화하여 만들기",
   "unit.seconds": "초",
+  "unit.hours": "시간",
   "unit.days": "일",
   "label.enable": "활성화",
   "label.disable": "비활성화",
@@ -5507,6 +5524,12 @@ const ko: LocaleDictionary = {
     "다운로드 {{blocked}}개가 매번 압축 풀기에 실패했습니다. 다시 시도하려면 가져오기를 재시도하세요",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "라이브러리 루트의 .scry-ex 폴더에 있는 항목 {{unmarked}}개는 Scryer가 만든 것이 아니므로 그대로 두었습니다",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver가 연결을 종료한 Weaver 다운로드 클라이언트: {{clients}}개. 다운로드 클라이언트 설정에서 다시 연결하세요.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver가 더 이상 Scryer를 인식하지 못하는 Weaver 다운로드 클라이언트: {{clients}}개. 다운로드 클라이언트 설정에서 다시 연결하세요.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "연결했던 것과 다른 Weaver를 가리키는 Weaver 다운로드 클라이언트: {{clients}}개. 다운로드 클라이언트 설정에서 다시 연결하세요.",
   "jobs.triggerSource.manual": "수동",
   "jobs.triggerSource.scheduledStartup": "시작 시 예약",
   "jobs.triggerSource.scheduledInterval": "예약 간격",
@@ -5688,6 +5711,12 @@ const ko: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "검색당 확인할 항목 수",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "한 번의 라이브러리 검색이 살펴보는 찾는 항목의 최대 수입니다. 실제로 보내는 검색 수는 인덱서의 속도 제한이 정합니다.",
+  "settings.stalledTorrentRecovery": "멈춘 토렌트 복구",
+  "settings.stalledTorrentRecoveryHelp":
+    "Scryer가 가져온 토렌트가 아래 시간 동안 아무것도 다운로드하지 않으면 Scryer가 실패로 처리하고 해당 릴리스를 차단 목록에 추가한 뒤 다른 릴리스를 찾습니다. 다운로드 클라이언트의 \"실패 시 제거\" 설정이 켜져 있으면 토렌트와 일부만 받은 데이터를 제거합니다. 단, 시딩 프로필이 제거하지 않도록 설정되어 있거나 클라이언트가 비공개 토렌트로 보고하면 제거하지 않습니다.",
+  "settings.stalledTorrentTimeout": "토렌트를 실패로 처리할 시간",
+  "settings.stalledTorrentTimeoutHelp":
+    "다운로드가 전혀 진행되지 않은 시간으로, 1~720시간입니다.",
   "settings.acquisitionReconvergeDays": "다시 검색할 때까지",
   "settings.acquisitionReconvergeDaysHelp":
     "항목을 모든 인덱서에서 검색한 뒤에는 RSS 피드가 새 릴리스를 지켜봅니다. 피드가 놓치는 경우에 대비해 그래도 다시 검색할 일수를 정하세요. 0이면 꺼집니다.",
@@ -6752,6 +6781,10 @@ const ko: LocaleDictionary = {
   "title.bulkRenameDescription":
     "선택한 타이틀 {{count}}개의 이름 변경을 미리 보고 적용합니다.",
   "title.selectTitle": "{{name}} 선택",
+  "title.menuOpen": "열기",
+  "title.menuSelect": "선택",
+  "title.menuDeselect": "선택 해제",
+  "title.menuActionsFor": "{{name}} 작업",
   "title.selectAllTitles": "표시된 모든 타이틀 선택",
   "title.seasonMonitored": "시즌 모니터링 중",
   "title.episodeMonitored": "에피소드 모니터링 중",
@@ -8306,6 +8339,12 @@ const ko: LocaleDictionary = {
   "settings.rulePackInstalling": "설치하는 중…",
   "settings.rulePackTagFilter": "태그 필터",
   "settings.rulePackTagFilterAll": "모든 타이틀",
+  "settings.rulePackFacetScopeAll": "팩 전체 적용 대상",
+  "settings.rulePackFacetScopeLast":
+    "규칙에는 미디어 유형이 하나 이상 있어야 합니다. 규칙을 완전히 중지하려면 끄세요.",
+  "settings.rulePackFacetScopeNowhere":
+    "이 규칙은 어디에도 적용되지 않습니다. 팩이 이 규칙이 제한된 미디어 유형을 더 이상 다루지 않습니다. 다시 사용하려면 하나를 선택하세요.",
+  "settings.rulePackFacetScopeRule": "{{name}}의 미디어 유형",
   "settings.ruleLibraryCommunityEmpty":
     "사용 가능한 커뮤니티 규칙 팩이 없습니다. 새 팩이 있는지 확인하려면 플러그인 레지스트리를 새로 고치세요.",
   "settings.arrImportAction": "Arr에서 가져오기",
@@ -8565,6 +8604,8 @@ const ko: LocaleDictionary = {
     "인덱서의 추천(좋아요) 수. 릴리스를 받을 때 고정된 인덱서 목록 사실이며, 인덱서가 투표를 보고하지 않았거나 목록 스냅샷을 보관하기 전에 스캔, 편입 또는 가져온 파일은 null입니다",
   "settings.refReleaseThumbsDown":
     "인덱서의 비추천(싫어요) 수. 릴리스를 받을 때 고정된 인덱서 목록 사실이며, 인덱서가 투표를 보고하지 않았거나 목록 스냅샷을 보관하기 전에 스캔, 편입 또는 가져온 파일은 null입니다",
+  "settings.refReleaseInfoHash":
+    "목록에 있는 토렌트의 BitTorrent v1 인포 해시(소문자 16진수 40자리). Usenet, v2 전용 토렌트, 인덱서가 보고하지 않은 경우에는 null",
   "settings.refReleaseExtra":
     "인덱서별 목록 속성(단일 값 및 값 목록)이며 input.release.extra.<key>로 읽을 수 있습니다. 릴리스를 받을 때 고정된 인덱서 목록 사실입니다. 목록 스냅샷을 보관하기 전에 스캔, 편입 또는 가져온 파일은 빈 객체이므로 모든 input.release.extra.<key> 조회가 null이 아니라 undefined이며, == null 같은 비교는 일치하지 않습니다",
   "settings.refReleaseProtocol":
@@ -8593,6 +8634,7 @@ const ko: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z 또는 Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "추천",
   "settings.ruleTestListingThumbsDown": "비추천",
+  "settings.ruleTestListingInfoHash": "인포 해시",
   "settings.ruleTestListingPasswordProtected": "비밀번호 보호",
   "settings.ruleTestListingUnknown": "알 수 없음",
   "settings.ruleTestListingYes": "예",
@@ -8602,6 +8644,8 @@ const ko: LocaleDictionary = {
   "settings.ruleTestListingPublishedAtInvalid":
     "게시 시각은 날짜(2024-01-31), 초와 시간대가 포함된 RFC 3339 시각(2024-01-31T12:00:00Z) 또는 RFC 2822 날짜(Wed, 31 Jan 2024 12:00:00 +0000)여야 합니다.",
   "settings.ruleTestListingVotesInvalid": "투표 수는 0 이상의 정수여야 합니다.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "인포 해시는 16진수 40자리 또는 base32 문자 32자여야 합니다.",
   "settings.ruleTestListingExtraInvalid": "추가 속성은 JSON 객체여야 합니다.",
   "settings.ruleTestResultRelease": "평가된 릴리스",
   "settings.ruleTestResultListingUnknown":
@@ -9477,6 +9521,43 @@ const ko: LocaleDictionary = {
   "status.episodeFilesDeleted": "에피소드 파일 {{count}}개를 삭제했습니다",
   "status.mediaFileDeleteQueued": "미디어 파일 삭제를 대기열에 넣었습니다",
   "status.mediaFileDeleted": "미디어 파일을 삭제했습니다",
+  "libraryFiles.manage": "파일 관리",
+  "libraryFiles.openTitle": "타이틀 열기",
+  "libraryFiles.allSeasons": "모든 시즌",
+  "libraryFiles.unassignedOnly": "할당 안 된 파일만",
+  "libraryFiles.noMatches": "이 필터와 일치하는 파일이 없습니다.",
+  "libraryFiles.clearFilters": "필터 지우기",
+  "libraryFiles.selectPage": "이 페이지의 모든 파일 선택",
+  "libraryFiles.deleteFiles": "파일 삭제",
+  "libraryFiles.deleteRecycleHint":
+    "삭제하면 파일이 휴지통으로 이동하며 휴지통에서 복원할 수 있습니다. 해당 .nfo 및 자막 파일은 그대로 남습니다.",
+  "libraryFiles.excludedCount": "삭제되지 않음: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "이 파일은 다른 타이틀의 연결된 영화와 공유됩니다.",
+  "libraryFiles.excluded.preview": "이 파일의 삭제를 확인할 수 없습니다.",
+  "libraryFiles.excluded.folderUnknown": "타이틀의 폴더를 알 수 없습니다.",
+  "libraryFiles.excluded.outsideFolder":
+    "파일 또는 해당 자막이 타이틀 폴더 밖에 있습니다.",
+  "libraryFiles.excluded.outsideRoots":
+    "파일 또는 해당 타이틀 폴더가 라이브러리 루트 안에 있지 않습니다.",
+  "libraryFiles.excluded.rootUnavailable":
+    "이 파일이 있는 라이브러리 루트에 접근할 수 없습니다.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "이 파일의 라이브러리 루트에서 휴지통이 꺼져 있습니다.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "시즌을 선택하기 전에 타이틀을 선택하세요.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "필터에 선택된 값이 너무 많습니다.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "파일을 하나 이상 선택하세요.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "한 번에 삭제하기에는 선택한 파일이 너무 많습니다.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "선택한 파일은 모두 같은 미디어 유형이어야 합니다.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "선택한 파일 중 삭제할 수 있는 파일이 없습니다.",
+  "status.mediaFilesDeleteQueued":
+    "파일 {{count}}개의 삭제를 대기열에 넣었습니다",
+  "status.mediaFilesDeleted": "파일 {{count}}개를 삭제했습니다",
   "status.queuedLatest": "{{name}}의 최신 릴리스를 대기열에 추가했습니다",
   "status.nothingFound": "결과를 찾을 수 없습니다.",
   "status.searchingTvdb":
@@ -10004,6 +10085,15 @@ const ko: LocaleDictionary = {
   "setup.appearanceTitle": "모양 선택",
   "setup.appearanceDescription":
     "계정의 스타일과 색상을 선택하세요. 프로필에서 언제든지 변경할 수 있습니다.",
+  "setup.stepVisibility": "표시할 항목",
+  "setup.visibilityTitle": "표시할 항목 선택",
+  "setup.visibilityNote": "여기에서 끈 항목은 나중에 설정에서 켤 수 있습니다.",
+  "setup.visibilitySubtitles": "선택한 언어의 자막을 찾아 다운로드합니다.",
+  "setup.visibilityOverlays": "미디어 서버의 포스터에 해상도, 오디오 등의 배지를 추가합니다.",
+  "setup.visibilityTranscoding": "기기에서 재생할 수 있는 형식과 크기로 파일을 변환합니다.",
+  "setup.visibilityPostProcessing": "다운로드를 가져온 뒤 직접 만든 스크립트를 실행합니다.",
+  "setup.visibilityLists": "공개 목록과 차트를 팔로우하고 그 타이틀을 자동으로 추가합니다.",
+  "setup.visibilityProxies": "인덱서와 다운로드 트래픽을 설정한 프록시를 통해 보냅니다.",
   "setup.stepPrivacy": "개인정보",
   "setup.privacyTitle": "개인정보 보호",
   "setup.privacyDescription":
@@ -13634,6 +13724,20 @@ const ko: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "Weaver 보안 설정 열기",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "위의 Weaver URL을 완성하면 링크가 생성됩니다.",
+  "settings.weaverLinkTitle": "Weaver 연결",
+  "settings.weaverLinkConnect": "Weaver에 연결",
+  "settings.weaverLinkConnectAgain": "다시 연결",
+  "settings.weaverLinkDisconnect": "연결 해제",
+  "settings.weaverLinkLinkedAt": "{{date}}에 연결됨",
+  "settings.weaverLinkScopeRead": "읽기 전용",
+  "settings.weaverLinkScopeControl": "다운로드 관리",
+  "settings.weaverLinkScopeAdmin": "전체 액세스",
+  "settings.weaverLinkSaveFirst": "연결하기 전에 클라이언트를 저장하세요.",
+  "settings.weaverLinkConnected": "Weaver에 연결되었습니다.",
+  "settings.weaverLinkDisconnected": "Weaver 연결이 해제되었습니다.",
+  "settings.downloadClientWeaverBrowserUrl": "브라우저에서의 Weaver 주소",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "브라우저가 Scryer와 다른 주소로 Weaver에 접속할 때 설정하세요. 비워 두면 위의 주소를 사용합니다.",
   "uiText.discoveringProwlarrIndexers": "Prowlarr 인덱서를 찾는 중…",
   "uiText.sponsor": "후원",
   "uiText.social": "소셜",
@@ -16397,6 +16501,39 @@ const ko: LocaleDictionary = {
   "sso.deleteConfirm": "통합 인증 공급자를 제거할까요? 이것으로만 로그인하는 사람은 다른 로그인 방법이 필요합니다.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "대신 인증 앱이나 패스키로 확인하세요.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "로그인을 시작한 브라우저에서 마치세요.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "이 Weaver는 연결을 지원하지 않습니다. API 키를 사용하세요.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver에 연결할 수 없습니다.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "이 방법으로는 Weaver 다운로드 클라이언트만 연결할 수 있습니다.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "다운로드 클라이언트의 주소가 올바르지 않습니다.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "브라우저용 Weaver 주소가 올바르지 않습니다. 전체 http 또는 https 주소를 입력하세요.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "연결하려면 공개 URL로 Scryer를 열거나 설정에서 공개 URL을 수정하세요.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "연결이 만료되었거나 다른 브라우저에서 시작되었습니다. 다시 연결하세요.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "응답을 기다리는 연결이 너무 많습니다. 잠시 후 다시 시도하세요.",
+  "error.reason.WEAVER_LINK_DENIED": "Weaver에서 액세스가 거부되었습니다.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver가 연결 요청을 거절했습니다.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "더 이상 다운로드 클라이언트를 변경할 수 없습니다.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver가 Scryer를 등록하지 않았습니다.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver가 Scryer에서 사용할 수 없는 응답을 보냈습니다.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver가 이 연결을 종료했습니다. 다시 연결하세요.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver가 더 이상 Scryer를 인식하지 못합니다. 다시 연결하세요.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "주소가 이제 연결했던 것과 다른 Weaver를 가리킵니다. 다시 연결하세요.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver가 연결된 앱에 이 작업을 허용하지 않습니다. Weaver를 업데이트하세요.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer가 연결을 완료하지 못했습니다.",
   "sso.issuerChangeTitle": "발급자를 변경할까요?",
   "sso.issuerChangeConfirm": "새 발급자는 다른 사람들입니다. 모든 통합 인증 연결과 공급자가 부여한 모든 그룹 멤버십이 제거됩니다.",
   "sso.linkedAccountCount": "통합 인증을 잃는 사람: {{count}}",

@@ -11244,9 +11244,14 @@ fn previous_numeric_token_is_context_title(
         return false;
     }
     // The whole name has to stand right before the number: a name that only
-    // shares its closing number says nothing about this one.
+    // shares its closing number says nothing about this one. A longer name
+    // also needs a spaced separator: `Name 7-12` is a range of `Name`.
+    let spaced = tokens
+        .get(index)
+        .is_some_and(|token| token.separator_before_has_space);
     context.aliases.iter().any(|alias| {
         !alias.tokens.is_empty()
+            && (spaced || alias.tokens.len() == 1)
             && index
                 .checked_sub(alias.tokens.len())
                 .and_then(|start| tokens.get(start..index))
@@ -11289,6 +11294,50 @@ mod number_ending_name_tests {
             // The number of the name itself is no episode.
             assert_eq!(number_at(raw, index - 1, name), None, "{raw}");
         }
+    }
+
+    /// A tight hyphen after a number is a range, even when the number also
+    /// closes a longer known name. A name that is only a number has no such
+    /// shorter reading.
+    #[test]
+    fn a_tight_range_after_a_known_name_stays_a_range() {
+        let absolutes = |raw: &str, name: &str, alias: Option<&str>| {
+            crate::best_parse_for_target(
+                raw,
+                &ReleaseParseContext {
+                    facet_hint: ContextFacetHint::Anime,
+                    title: crate::ContextTitle {
+                        name: name.to_string(),
+                    },
+                    aliases: alias
+                        .into_iter()
+                        .map(|name| crate::ContextAlias {
+                            name: name.to_string(),
+                            season: None,
+                        })
+                        .collect(),
+                    known_years: Vec::new(),
+                    imdb_ids: Vec::new(),
+                    episodes: Vec::new(),
+                },
+            )
+            .episode
+            .expect(raw)
+            .absolute_episode_numbers
+        };
+        let alias = Some("Harbor Watch 7");
+        for raw in ["Harbor Watch 7-12", "[Grp] Harbor Watch 7-12 [1080p]"] {
+            assert_eq!(
+                absolutes(raw, "Harbor Watch", alias),
+                vec![7, 8, 9, 10, 11, 12],
+                "{raw}"
+            );
+        }
+        assert_eq!(
+            absolutes("Harbor Watch 7 - 12", "Harbor Watch", alias),
+            vec![12]
+        );
+        assert_eq!(absolutes("1978-01 [1080p]", "1978", None), vec![1]);
     }
 
     #[test]

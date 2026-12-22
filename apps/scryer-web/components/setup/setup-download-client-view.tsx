@@ -24,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { WEAVER_BROWSER_URL_KEY } from "@/lib/constants/download-clients";
 import type { ConfigFieldDef } from "@/lib/types";
 import type {
   DownloadClientDraft,
@@ -123,7 +124,8 @@ export function SetupDownloadClientView({
     normalizedClientType,
     configFields,
     t,
-  );
+    // Connecting to Weaver is done from settings, with a saved client.
+  ).filter((field) => field.key !== WEAVER_BROWSER_URL_KEY);
   const selectedFieldKeys = new Set(configFields.map((field) => field.key));
   const hasDescriptorApiKeyField =
     selectedFieldKeys.has("api_key") || selectedFieldKeys.has("apiKey");

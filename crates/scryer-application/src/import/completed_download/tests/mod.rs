@@ -1090,6 +1090,7 @@ impl DownloadSubmissionRepository for TestDownloadSubmissionRepo {
             .lock()
             .await
             .iter()
+            .rev()
             .filter(|(submission, identity)| {
                 submission.download_client_id.as_deref().unwrap_or("") == client_id.unwrap_or("")
                     && submission
@@ -2074,6 +2075,7 @@ fn build_tracked_download(title_id: &str, facet: &str, release_title: &str) -> T
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,

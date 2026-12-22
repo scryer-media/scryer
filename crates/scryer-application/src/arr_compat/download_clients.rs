@@ -31,6 +31,7 @@ pub struct ArrDownloadClientView {
     pub arr_id: i64,
     pub name: String,
     pub enabled: bool,
+    /// The client's place in the order a grab tries clients, lowest first.
     pub priority: i64,
     pub protocol: ArrQueueProtocol,
     /// The Sonarr/Radarr implementation name of the client's type.
@@ -57,14 +58,26 @@ enum ArrRoutingScope {
 #[derive(Debug)]
 struct ArrClientRouting {
     scope: ArrRoutingScope,
-    entries: HashMap<String, DownloadClientRoutingEntry>,
+    entries: HashMap<String, ArrRoutedClient>,
+}
+
+/// One client's routing entry and its 1-based place in the routing, whose key
+/// order is the order a grab tries the clients in.
+#[derive(Debug)]
+struct ArrRoutedClient {
+    position: i64,
+    entry: DownloadClientRoutingEntry,
 }
 
 impl ArrClientRouting {
     fn parse(scope: ArrRoutingScope, raw_json: &str) -> Option<Self> {
         let entries = parse_download_client_routing_map(raw_json)?
             .into_iter()
-            .map(|(client_id, config)| (client_id, parse_download_client_routing_entry(&config)))
+            .zip(1..)
+            .map(|((client_id, config), position)| {
+                let entry = parse_download_client_routing_entry(&config);
+                (client_id, ArrRoutedClient { position, entry })
+            })
             .collect();
         Some(Self { scope, entries })
     }
@@ -75,7 +88,7 @@ impl ArrClientRouting {
     fn entry(&self, client_id: &str) -> DownloadClientRoutingEntry {
         self.entries
             .get(client_id)
-            .cloned()
+            .map(|routed| routed.entry.clone())
             .unwrap_or_else(|| DownloadClientRoutingEntry {
                 enabled: match self.scope {
                     ArrRoutingScope::Library => false,
@@ -83,6 +96,19 @@ impl ArrClientRouting {
                 },
                 ..default_download_client_routing_entry()
             })
+    }
+
+    /// The priority a grab gives a client: its place in the routing, with the
+    /// clients the routing does not name after every one it does. Routing that
+    /// names no client leaves the order to `client_priority`, the client's own.
+    fn priority(&self, client_id: &str, client_priority: i64) -> i64 {
+        if self.entries.is_empty() {
+            return client_priority;
+        }
+        self.entries.get(client_id).map_or_else(
+            || i64::try_from(self.entries.len()).map_or(i64::MAX, |named| named.saturating_add(1)),
+            |routed| routed.position,
+        )
     }
 }
 
@@ -158,7 +184,7 @@ impl AppUseCase {
     /// Every configured download client, as the compatibility API of `facet`
     /// reports it. Routing is read as a grab reads it: the library's own
     /// override when `library_id` names a library that has one, else the
-    /// facet's. Costs one client list read, the routing and default category
+    /// facet's. The list is in the order a grab tries the clients. Costs one client list read, the routing and default category
     /// settings, and one id read (with one allocation when a client is new).
     pub async fn arr_compat_download_clients(
         &self,
@@ -189,7 +215,7 @@ impl AppUseCase {
             .download_client_plugin_provider
             .available();
         let mut protocols: HashMap<String, ArrQueueProtocol> = HashMap::new();
-        configs
+        let mut views = configs
             .into_iter()
             .map(|config| {
                 let protocol = *protocols
@@ -201,15 +227,19 @@ impl AppUseCase {
                         ))
                     });
                 let entry = routing.entry(&config.id);
+                let priority = routing.priority(&config.id, config.client_priority);
                 Ok(client_view(
                     arr_id_of(&ids, &config.id)?,
                     config,
                     protocol,
+                    priority,
                     entry,
                     &default_category,
                 ))
             })
-            .collect()
+            .collect::<AppResult<Vec<_>>>()?;
+        views.sort_by_key(|view| view.priority);
+        Ok(views)
     }
 
     /// The routing entries a grab for `facet` in `library_id` would read. A
@@ -232,15 +262,22 @@ impl AppUseCase {
                 "ignoring invalid library-scoped download client routing override"
             );
         }
-        Ok(self
+        if let Some(raw) = self
             .load_download_client_routing_json(facet.as_str())
             .await?
-            .as_deref()
-            .and_then(|raw| ArrClientRouting::parse(ArrRoutingScope::Facet, raw))
-            .unwrap_or_else(|| ArrClientRouting {
-                scope: ArrRoutingScope::Facet,
-                entries: HashMap::new(),
-            }))
+        {
+            if let Some(routing) = ArrClientRouting::parse(ArrRoutingScope::Facet, &raw) {
+                return Ok(routing);
+            }
+            tracing::warn!(
+                facet = facet.as_str(),
+                "ignoring invalid facet-scoped download client routing settings"
+            );
+        }
+        Ok(ArrClientRouting {
+            scope: ArrRoutingScope::Facet,
+            entries: HashMap::new(),
+        })
     }
 }
 
@@ -248,6 +285,7 @@ fn client_view(
     arr_id: i64,
     config: DownloadClientConfig,
     protocol: ArrQueueProtocol,
+    priority: i64,
     routing: DownloadClientRoutingEntry,
     default_category: &str,
 ) -> ArrDownloadClientView {
@@ -258,7 +296,7 @@ fn client_view(
         implementation: implementation_name(&config.client_type),
         name: config.name,
         enabled: config.is_enabled && routing.enabled,
-        priority: config.client_priority,
+        priority,
         protocol,
         host: address.host,
         port: address.port,

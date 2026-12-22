@@ -44,6 +44,8 @@ mod indexer_configs;
 mod library_graph;
 #[path = "integration_graphql/library_layout_detection.rs"]
 mod library_layout_detection;
+#[path = "integration_graphql/library_media_files.rs"]
+mod library_media_files;
 #[path = "integration_graphql/library_numbering_switch.rs"]
 mod library_numbering_switch;
 #[path = "integration_graphql/library_scan.rs"]
@@ -92,6 +94,8 @@ mod title_match;
 mod typed_settings;
 #[path = "integration_graphql/ui_settings.rs"]
 mod ui_settings;
+#[path = "integration_graphql/weaver_link.rs"]
+mod weaver_link;
 
 use async_trait::async_trait;
 use aws_lc_rs::hmac;
@@ -1699,6 +1703,24 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
                 validation_json: None,
             },
             SettingDefinitionSeed {
+                category: "acquisition".into(),
+                scope: "system".into(),
+                key_name: "acquisition.stalled_torrent_recovery_enabled".into(),
+                data_type: "boolean".into(),
+                default_value_json: "false".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "acquisition".into(),
+                scope: "system".into(),
+                key_name: "acquisition.stalled_torrent_timeout_hours".into(),
+                data_type: "number".into(),
+                default_value_json: "24".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
                 category: "media".into(),
                 scope: "system".into(),
                 key_name: "movie.default_availability".into(),
@@ -1739,7 +1761,7 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
                 scope: "system".into(),
                 key_name: "ui.hidden_subsystems".into(),
                 data_type: "json".into(),
-                default_value_json: "[]".into(),
+                default_value_json: scryer_application::HIDDEN_SUBSYSTEMS_DEFAULT_JSON.into(),
                 is_sensitive: false,
                 validation_json: None,
             },

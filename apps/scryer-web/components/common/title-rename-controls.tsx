@@ -1,4 +1,6 @@
-import { Eye } from "lucide-react";
+import {
+  ScanEye,
+} from "lucide-react";
 
 import { LoadingMark } from "@/components/common/loading-mark";
 import {
@@ -45,7 +47,7 @@ export function TitleRenamePreviewButton({
       {rename.previewing ? (
         <LoadingMark className="h-4 w-4" />
       ) : (
-        <Eye className="h-4 w-4" />
+        <ScanEye className="h-4 w-4" />
       )}
       <span>
         {rename.previewing ? t("rename.previewing") : t("rename.previewButton")}

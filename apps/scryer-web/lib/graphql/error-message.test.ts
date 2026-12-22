@@ -1,5 +1,6 @@
 import { PUBLIC_ERROR_REASON_CODES } from "./public-error-reason-codes.ts";
-import { t, loadLocaleDictionary } from "../i18n/index.ts";
+import { AVAILABLE_LANGUAGES, t, loadLocaleDictionary } from "../i18n/index.ts";
+import { MEDIA_FILES_REFUSAL_KEYS } from "../utils/media-files-refusal-keys.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -769,4 +770,22 @@ test("a proxy an SSH transcode host uses names the host from the facts", () => {
     ),
     "Enabled SSH transcode hosts are reached through this proxy.",
   );
+});
+
+test("each media files refusal translates from its code in every language", async () => {
+  const refusals = Object.entries(MEDIA_FILES_REFUSAL_KEYS);
+  assert.equal(refusals.length, 6);
+  for (const { code } of AVAILABLE_LANGUAGES) {
+    await loadLocaleDictionary(code);
+    for (const [reason, key] of refusals) {
+      const expected = t(key, code);
+      assert.notEqual(expected, key, `${code}: ${key}`);
+      assert.equal(
+        userFacingGraphQlErrorMessage(coded(reason), "Failed", (wanted) =>
+          t(wanted, code),
+        ),
+        expected,
+      );
+    }
+  }
 });

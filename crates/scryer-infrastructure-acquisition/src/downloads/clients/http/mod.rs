@@ -768,6 +768,7 @@ pub(crate) fn queue_item_for(
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: total.and_then(|total| i64::try_from(total).ok()),
+        downloaded_bytes: None,
         remaining_seconds,
         queued_at: Some(job.queued_at.to_rfc3339()),
         last_updated_at: Some(job.updated_at.to_rfc3339()),

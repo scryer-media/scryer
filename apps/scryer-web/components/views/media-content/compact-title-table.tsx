@@ -25,6 +25,13 @@ import { TitlePosterSlot } from "@/components/title-poster-slot";
 import { releaseSupportsAdditionalFileQueue } from "@/lib/utils/release-queue-scope";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  ITEM_MENU_HOLD_CLASS,
+  ItemMenuButton,
+  useItemMenuGesture,
+  type ItemMenuAsk,
+  type ItemMenuRequest,
+} from "@/components/ui/item-menu";
 import { ActionTooltip, TooltipProvider } from "@/components/ui/tooltip";
 import {
   TableCell,
@@ -37,6 +44,7 @@ import type { Release, TitleRecord } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { queueUnlessBusy } from "@/lib/utils/release-queue-request";
 import {
+  selectorId,
   titleOverviewDeleteButtonId,
   titleOverviewInteractiveSearchButtonId,
   titleOverviewInteractiveSearchPanelId,
@@ -81,7 +89,17 @@ import {
   VirtualizedTitleTableBody,
   type VirtualizedTitleTableBodyHandle,
 } from "./title-table-shared";
+import { titleMenuContents, type TitleMenuSelection } from "./title-item-menu";
 import { LoadingMark } from "@/components/common/loading-mark";
+
+const NO_MENU_SELECTION: TitleMenuSelection = {
+  selecting: false,
+  count: 0,
+  entries: [],
+};
+
+/** A title's own row, and not the search panel row that can follow it. */
+const TITLE_ROW_SELECTOR = '[data-ui="compact-title-table-row"][data-title-id]';
 
 type CompactTitleTableProps = {
   view: string;
@@ -135,6 +153,10 @@ type CompactTitleTableProps = {
   scanLibraryNotice?: string | null;
   /** Titles with live, pending download work — shown as a pulsing row pill. */
   activeDownloadTitleIds?: ReadonlySet<string>;
+  /** Opens the screen's one item menu; rows offer no menu without it. */
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
+  /** What a selected title's menu offers for the whole selection. */
+  menuSelection?: TitleMenuSelection;
 };
 
 export const CompactTitleTable = React.memo(function CompactTitleTable({
@@ -176,7 +198,10 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
   scanLibraryDisabled: scanLibraryDisabledProp,
   scanLibraryNotice,
   activeDownloadTitleIds,
+  onOpenItemMenu,
+  menuSelection: menuSelectionProp,
 }: CompactTitleTableProps) {
+  const menuSelection = menuSelectionProp ?? NO_MENU_SELECTION;
   const catalogHasMoreTitles = catalogHasMoreTitlesProp ?? false;
   const catalogLoadingMoreTitles = catalogLoadingMoreTitlesProp ?? false;
   const catalogPagingEnabled = catalogPagingEnabledProp ?? true;
@@ -635,6 +660,82 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
     ],
   );
 
+  const titlesById = React.useMemo(
+    () => new Map(titles.map((title) => [title.id, title])),
+    [titles],
+  );
+
+  const menuContentsFor = React.useCallback(
+    (item: TitleRecord) =>
+      titleMenuContents({
+        t,
+        title: item,
+        selected: selectedTitleIds.has(item.id),
+        selection: menuSelection,
+        actions: {
+          onOpen: () => handleOpenOverview(item),
+          onAutoSearch: () => handleQueueExisting(item),
+          autoSearchBusy:
+            autoQueueLoadingByTitle[item.id] === true || isSearching(item.id),
+          // The drawer layout has no row to show the search results in.
+          onInteractiveSearch: selectedDrawerMode
+            ? undefined
+            : () => handleToggleInteractiveSearch(item),
+          onToggleMonitored: onToggleMonitored
+            ? () => void onToggleMonitored(item, !item.monitored)
+            : undefined,
+          monitorBusy: isTogglingMonitoredById?.[item.id] === true,
+          onToggleSelected: () => onToggleSelected(item.id),
+          onDelete: () => onDelete(item),
+          deleteBusy: isDeletingById[item.id] === true,
+          busy: bulkActionBusy,
+        },
+      }),
+    [
+      autoQueueLoadingByTitle,
+      bulkActionBusy,
+      handleOpenOverview,
+      handleQueueExisting,
+      handleToggleInteractiveSearch,
+      isDeletingById,
+      isSearching,
+      isTogglingMonitoredById,
+      menuSelection,
+      onDelete,
+      onToggleMonitored,
+      onToggleSelected,
+      selectedDrawerMode,
+      selectedTitleIds,
+      t,
+    ],
+  );
+
+  const handleAskItemMenu = React.useCallback(
+    (ask: ItemMenuAsk) => {
+      if (!onOpenItemMenu) {
+        return;
+      }
+      const row = ask.target.closest<HTMLElement>(TITLE_ROW_SELECTOR);
+      const item = row?.dataset.titleId
+        ? titlesById.get(row.dataset.titleId)
+        : undefined;
+      if (!row || !item) {
+        return;
+      }
+      onOpenItemMenu({
+        ...menuContentsFor(item),
+        label: t("title.menuActionsFor", { name: item.name }),
+        anchor: ask.anchor,
+        byKeyboard: ask.byKeyboard,
+        opener: row,
+      });
+    },
+    [menuContentsFor, onOpenItemMenu, t, titlesById],
+  );
+  const itemMenuGesture = useItemMenuGesture(handleAskItemMenu, {
+    items: TITLE_ROW_SELECTOR,
+  });
+
   const renderTitleRow = (item: TitleRecord) => {
     const isPanelOpen = expandedInteractiveRows.has(item.id);
     const interactiveSearchResults =
@@ -673,6 +774,7 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
         <TableRow
           id={titleOverviewRowId(item.id)}
           data-ui="compact-title-table-row"
+          data-title-id={item.id}
           data-selected={isRowHighlighted ? "true" : undefined}
           aria-selected={selectedPaneMode ? isSelected : undefined}
           aria-current={isSelected ? "true" : undefined}
@@ -686,7 +788,11 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
           tabIndex={selectedPaneMode ? 0 : undefined}
           onClick={(event) => handleTitleRowClick(event, item)}
           onKeyDown={(event) => handleTitleRowKeyDown(event, item)}
-          className={cn("h-[70px]", TITLE_TABLE_ROW_CLASS)}
+          className={cn(
+            "h-[70px]",
+            TITLE_TABLE_ROW_CLASS,
+            onOpenItemMenu && ITEM_MENU_HOLD_CLASS,
+          )}
         >
           <TableCell className="align-middle overflow-hidden py-2 pl-4 pr-2">
             <div className="flex min-w-0 items-center gap-2">
@@ -744,6 +850,16 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
                 </span>
               </button>
               {downloadActive ? <TitleDownloadActivityPill /> : null}
+              {onOpenItemMenu ? (
+                <ItemMenuButton
+                  id={selectorId("title-overview-menu", item.id)}
+                  menu={{ open: onOpenItemMenu }}
+                  label={t("title.menuActionsFor", { name: item.name })}
+                  request={() => menuContentsFor(item)}
+                  tooltipUseProvider={false}
+                  className={COMPACT_TITLE_TABLE_ACTION_BUTTON_CLASS}
+                />
+              ) : null}
             </div>
           </TableCell>
           <TableCell className="text-center align-middle">
@@ -775,6 +891,7 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
         <TableRow
           id={titleOverviewRowId(item.id)}
           data-ui="compact-title-table-row"
+          data-title-id={item.id}
           data-selected={isRowHighlighted ? "true" : undefined}
           aria-selected={selectedPaneMode ? isSelected : undefined}
           aria-current={isSelected ? "true" : undefined}
@@ -792,6 +909,7 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
             "h-12",
             TITLE_TABLE_ROW_CLASS,
             selectionMode && "cursor-pointer",
+            onOpenItemMenu && ITEM_MENU_HOLD_CLASS,
           )}
         >
           <TableCell className="px-0 text-center align-middle">
@@ -1354,6 +1472,7 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
       >
         <TooltipProvider delayDuration={300}>
           <table
+            {...(onOpenItemMenu ? itemMenuGesture : undefined)}
             data-ui="compact-title-table"
             data-view={view}
             className="w-full table-fixed caption-bottom text-sm"

@@ -74,7 +74,7 @@ export function TranscodeInfoButton({
 }
 
 /** What one transcode was made with, read when it opens. */
-function TranscodeInfoDialog({
+export function TranscodeInfoDialog({
   mediaFileId,
   onOpenChange,
 }: {

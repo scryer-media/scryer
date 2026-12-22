@@ -8720,8 +8720,32 @@ pub struct DownloadPasswordRetryObservation {
     pub confirmed: bool,
 }
 
+/// How long a download had been observed without progress, and where it
+/// stood, when that was last written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DownloadStallRecord {
+    pub stalled_seconds: i64,
+    pub bytes_done: i64,
+}
+
 #[async_trait]
 pub trait DownloadSubmissionRepository: Send + Sync {
+    /// The stall records of these submissions; one without a record is absent.
+    async fn list_download_stall_records(
+        &self,
+        _download_ids: &[DownloadId],
+    ) -> AppResult<std::collections::HashMap<DownloadId, DownloadStallRecord>> {
+        Ok(std::collections::HashMap::new())
+    }
+
+    /// Store or clear each submission's stall record, all in one transaction.
+    async fn save_download_stall_records(
+        &self,
+        _records: &[(DownloadId, Option<DownloadStallRecord>)],
+    ) -> AppResult<()> {
+        Ok(())
+    }
+
     async fn claim_password_retry(
         &self,
         _claim: &DownloadPasswordRetryClaim,
@@ -10417,10 +10441,30 @@ pub const DISC_DOWNLOAD_KEPT_PAYLOAD_KEY: &str = "disc_download_kept";
 /// copy of the import drops it, which holds the download again.
 pub const DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY: &str = "disc_download_released";
 
-/// Whether an import payload holds a disc download against every cleanup.
+/// Import payload key set when the client job's data is kept because another
+/// import of the job keeps a disc download. It holds the download as
+/// [`DISC_DOWNLOAD_KEPT_PAYLOAD_KEY`] does and outlives the import it came
+/// from, but does not make this import a disc import. Nothing clears it.
+pub const CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY: &str = "client_job_keeps_disc_download";
+
+/// Whether an import payload holds a disc download against every cleanup:
+/// for the import's own disc copy, or for another import of the client job.
+/// Every decision to keep or remove a download asks this one.
 pub fn disc_download_held(payload: &serde_json::Value) -> bool {
+    own_disc_download_held(payload) || client_job_keeps_disc(payload)
+}
+
+/// Whether the import is a disc import that still holds its download for its
+/// own copy. Says nothing about whether the download may be removed; that is
+/// [`disc_download_held`].
+pub fn own_disc_download_held(payload: &serde_json::Value) -> bool {
     payload[DISC_DOWNLOAD_KEPT_PAYLOAD_KEY].as_bool() == Some(true)
         && payload[DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY].as_bool() != Some(true)
+}
+
+/// Whether the import carries [`CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY`].
+pub fn client_job_keeps_disc(payload: &serde_json::Value) -> bool {
+    payload[CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY].as_bool() == Some(true)
 }
 
 /// Import payload key set when the download's file turned out to be the
@@ -10478,7 +10522,7 @@ impl UnsettledLibraryFile {
     }
 }
 
-/// What the imports of one download say about its sources.
+/// What the imports of one client job say about its files.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DownloadImportSources {
     /// An import still holds the download's sources, so nothing is removed.
@@ -10491,6 +10535,20 @@ pub struct DownloadImportSources {
     pub library_file_unsettled: Vec<UnsettledLibraryFile>,
 }
 
+impl DownloadImportSources {
+    /// Add what one import's payload says. An answer only ever holds more.
+    pub fn add_payload(&mut self, payload: &serde_json::Value) {
+        self.held |= payload["archive_processing_pending"].as_bool() == Some(true)
+            || disc_download_held(payload);
+        self.library_holds_payload |= payload[LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true);
+        for file in UnsettledLibraryFile::from_payload(payload) {
+            if !self.library_file_unsettled.contains(&file) {
+                self.library_file_unsettled.push(file);
+            }
+        }
+    }
+}
+
 /// One import's new status and result, for
 /// [`ImportRepository::update_import_statuses`].
 #[derive(Clone, Debug)]
@@ -10501,6 +10559,22 @@ pub struct ImportStatusUpdate {
     /// Leave the import as it is when it is already completed, decided in
     /// the same statement as the write.
     pub keep_completed: bool,
+}
+
+/// One page of [`ImportRepository::list_untracked_pending_imports`].
+#[derive(Clone, Debug, Default)]
+pub struct UntrackedPendingImports {
+    pub imports: Vec<ImportRecord>,
+    /// Where the next page starts; `None` once the last page was read.
+    pub next_after: Option<PendingImportCursor>,
+}
+
+/// The last import a page read: least recently changed first, then by id.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PendingImportCursor {
+    /// Exactly as [`ImportRecord::updated_at`] gave it.
+    pub updated_at: String,
+    pub import_id: String,
 }
 
 #[async_trait]
@@ -10577,20 +10651,31 @@ pub trait ImportRepository: Send + Sync {
         Ok(false)
     }
 
-    /// Whether an import holds `download_id`'s sources, and whether one found
-    /// that the download's file is the library file, in one read. A store
-    /// that keeps no such mark answers the hold alone.
+    /// What every import of the client job `job` says about its files, in one
+    /// read, with those of `download_id` when it is known. Two grabs of one
+    /// torrent are two downloads over one set of files, so an import of either
+    /// answers for both, whatever its status.
     async fn download_import_sources(
         &self,
-        download_id: &DownloadId,
+        download_id: Option<&DownloadId>,
+        job: &ClientJobLocator,
     ) -> AppResult<DownloadImportSources> {
-        Ok(DownloadImportSources {
-            held: self
+        let mut answer = DownloadImportSources::default();
+        for record in self
+            .list_imports_for_identities(std::slice::from_ref(job))
+            .await?
+        {
+            match serde_json::from_str(&record.payload_json) {
+                Ok(payload) => answer.add_payload(&payload),
+                Err(_) => answer.held = true,
+            }
+        }
+        if let Some(download_id) = download_id {
+            answer.held |= self
                 .archive_processing_pending_for_download(download_id)
-                .await?,
-            library_holds_payload: false,
-            library_file_unsettled: Vec::new(),
-        })
+                .await?;
+        }
+        Ok(answer)
     }
 
     /// Mark the import `import_id` as one whose download's file is the
@@ -10787,6 +10872,30 @@ pub trait ImportRepository: Send + Sync {
         &self,
         import_type: ImportType,
     ) -> AppResult<Vec<ImportRecord>>;
+
+    /// One page, oldest first, of the pending automatic imports whose download is
+    /// proven to be no longer tracked, judged against `cutoffs`. An import is
+    /// left out while its download has a retry or a cleanup in progress, or
+    /// while any import of that download still holds its sources.
+    async fn list_untracked_pending_imports(
+        &self,
+        _cutoffs: &crate::ImportExpiryCutoffs,
+        _after: Option<&PendingImportCursor>,
+        _limit: usize,
+    ) -> AppResult<UntrackedPendingImports> {
+        Ok(UntrackedPendingImports::default())
+    }
+
+    /// Mark `expired` failed in one transaction. Each row is judged again as
+    /// it is written; one that changed since it was listed is kept. Returns
+    /// the rows changed.
+    async fn expire_untracked_pending_imports(
+        &self,
+        _cutoffs: &crate::ImportExpiryCutoffs,
+        _expired: &[crate::ExpiredImport],
+    ) -> AppResult<u64> {
+        Ok(0)
+    }
 
     async fn list_imports_for_identities(
         &self,
@@ -12292,6 +12401,48 @@ pub trait MediaFileRepository: Send + Sync {
             }
         }
         Ok(owners)
+    }
+
+    /// One page of the live media files in a scope, with its totals when they
+    /// are asked for. Filtered, ordered, paged, counted and summed by the
+    /// store.
+    async fn library_media_files_page(
+        &self,
+        _request: &crate::LibraryMediaFilePageRequest,
+    ) -> AppResult<crate::LibraryMediaFilePage> {
+        Err(AppError::Repository(
+            "the media file page is unavailable".into(),
+        ))
+    }
+
+    /// The distinct quality labels, best first, and release groups, by name,
+    /// among the live media files in a scope: at most `limit` of each.
+    async fn library_media_file_filter_options(
+        &self,
+        _scope: &crate::LibraryMediaFileScope,
+        _limit: usize,
+    ) -> AppResult<crate::LibraryMediaFileFilterOptions> {
+        Err(AppError::Repository(
+            "media file filter options are unavailable".into(),
+        ))
+    }
+
+    /// `(file id, episode id)` for every episode link of `file_ids`. Order is
+    /// not guaranteed. SQL stores read only the links; the default reads each
+    /// file's.
+    async fn list_media_file_episode_ids(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        let mut links = Vec::new();
+        for file_id in file_ids {
+            if let Some(file) = self.get_media_file_by_id(file_id).await? {
+                for episode_id in self.score_evaluation_episode_ids(&file).await? {
+                    links.push((file_id.clone(), episode_id));
+                }
+            }
+        }
+        Ok(links)
     }
 
     /// `(file id, stored path)` for each of `file_ids` that has a row, the
@@ -16420,6 +16571,20 @@ pub trait BuiltinDownloadClientConnectionTester: Send + Sync {
         config_json: &str,
         proxy_config: Option<&scryer_domain::ProxyConfig>,
     ) -> AppResult<()>;
+
+    /// Probe a Weaver with the link of the saved client `access` belongs to,
+    /// as its live traffic does.
+    async fn test_linked_weaver(
+        &self,
+        _config_json: &str,
+        _proxy_config: Option<&scryer_domain::ProxyConfig>,
+        _access: crate::weaver_link::WeaverLinkAccess,
+    ) -> AppResult<()> {
+        Err(AppError::validation_refused(
+            crate::error_reasons::plugins::TEST_CONNECTION_UNSUPPORTED,
+            "test connection is not supported for a linked Weaver",
+        ))
+    }
 }
 
 /// The categories one download client answers for this instance.

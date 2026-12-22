@@ -17,6 +17,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
+import { cn } from "@/lib/utils";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
   TitleTagDefinition,
@@ -52,6 +59,8 @@ type SettingsTitleTagsSectionProps = {
 
 const TAG_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 
+const definitionId = (definition: TitleTagDefinition) => definition.id;
+
 export function SettingsTitleTagsSection({
   loading,
   loadError,
@@ -79,6 +88,35 @@ export function SettingsTitleTagsSection({
   ) {
     setDraft((previous) => ({ ...previous, [field]: value }));
   }
+
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: definitions,
+    recordId: definitionId,
+    contents: (definition) => ({
+      name: definition.label,
+      entries: [
+        {
+          kind: "action",
+          id: "edit",
+          label: t("label.edit"),
+          icon: Edit,
+          onSelect: () => loadDefinitionById(definition.id),
+        },
+        { kind: "separator" },
+        {
+          kind: "action",
+          id: "delete",
+          label: t("label.delete"),
+          icon: Trash2,
+          tone: "danger",
+          disabled: saving,
+          onSelect: () => deleteDefinition(definition.id),
+        },
+      ],
+    }),
+  });
 
   return (
     <div id="settings-title-tags-section" className="space-y-4 text-sm">
@@ -144,7 +182,12 @@ export function SettingsTitleTagsSection({
             </p>
           ) : (
             <div className="overflow-hidden">
-              <Table overflow="clip" layout="fixed" density="dense">
+              <Table
+                overflow="clip"
+                layout="fixed"
+                density="dense"
+                {...(canManageCatalogSettings ? menuGesture : undefined)}
+              >
                 <TableHeader>
                   <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
                     <TableHead
@@ -180,7 +223,11 @@ export function SettingsTitleTagsSection({
                       data-ui="settings-table-row"
                       key={definition.id}
                       id={selectorId("settings-title-tag-row", definition.id)}
-                      className="border-[var(--scry-border3)] hover:bg-[var(--scry-rowHover)]"
+                      {...recordMenuItem(definition.id)}
+                      className={cn(
+                        "border-[var(--scry-border3)] hover:bg-[var(--scry-rowHover)]",
+                        canManageCatalogSettings && RECORD_MENU_CLASS,
+                      )}
                     >
                       <TableCell className="truncate font-medium text-[var(--scry-ink2)]">
                         {definition.label}
@@ -304,6 +351,7 @@ export function SettingsTitleTagsSection({
           </Panel>
         </>
       ) : null}
+      {itemMenu.element}
     </div>
   );
 }

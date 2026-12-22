@@ -1,5 +1,8 @@
 import * as React from "react";
-import { Eye, ListPlus } from "lucide-react";
+import {
+  ListPlus,
+  ScanEye,
+} from "lucide-react";
 
 import { LabeledFieldset } from "@/components/common/labeled-fieldset";
 import { LoadingMark } from "@/components/common/loading-mark";
@@ -704,7 +707,7 @@ function FollowListDialogBody({
                 {previewing ? (
                   <LoadingMark className="h-4 w-4" />
                 ) : (
-                  <Eye className="h-4 w-4" />
+                  <ScanEye className="h-4 w-4" />
                 )}
                 {t("lists.preview.run")}
               </Button>

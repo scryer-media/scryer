@@ -1096,7 +1096,7 @@ export const BACKUP_INFO_FIELDS = `
     status
     errorMessage`;
 
-const DELETE_PREVIEW_FIELDS = `
+export const DELETE_PREVIEW_FIELDS = `
     fingerprint
     totalFileCount
     mediaCount
@@ -3633,6 +3633,21 @@ export const settingsDownloadClientsQuery = `query SettingsDownloadClients {
   }
 }`;
 
+export const weaverLinkQuery = `query WeaverLink($clientId: ID!) {
+  weaverLink(clientId: $clientId) {
+    scope
+    linkedAt
+    problem {
+      reason
+      message
+    }
+  }
+}`;
+
+export const weaverLinkAvailabilityQuery = `query WeaverLinkAvailability($clientId: ID!) {
+  weaverLinkAvailability(clientId: $clientId)
+}`;
+
 export const indexersInitQuery = `query IndexersInit($providerType: String) {
   indexers(providerType: $providerType) {${indexerFieldSelection}
   }
@@ -3796,6 +3811,8 @@ export const acquisitionSettingsQuery = `query AcquisitionSettings {
     walkIntensity
     longTailBackfillMaxScopesPerCycle
     longTailReconvergeDays
+    stalledTorrentRecoveryEnabled
+    stalledTorrentTimeoutHours
   }
 }`;
 
@@ -3827,6 +3844,13 @@ export const setupPrivacySettingsQuery = `query SetupPrivacySettings {
     personalizedDiscoveryEnabled
     srrdbFilenameRecoveryEnabled
     thediscdbLookupEnabled
+  }
+}`;
+
+export const setupVisibilitySettingsQuery = `query SetupVisibilitySettings {
+  generalSettings {
+    disabledFacets
+    hiddenSubsystems
   }
 }`;
 
@@ -5424,6 +5448,7 @@ export const trackedRulePacksQuery = `query TrackedRulePacks {
       name
       description
       appliedFacets
+      facetScope
       managedTagFilter
       tagFilterSupported
     }

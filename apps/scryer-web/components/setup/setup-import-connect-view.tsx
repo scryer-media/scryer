@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useFacets } from "@/lib/facets/use-facets";
 import type { CSSProperties } from "react";
 import {
   CircleAlert,
@@ -7,7 +8,7 @@ import {
   KeyRound,
   Pencil,
   Plus,
-  X,
+  CircleMinus,
 } from "lucide-react";
 
 import { AddNewButton } from "@/components/common/add-new-button";
@@ -83,6 +84,23 @@ export function SetupImportConnectView({
     connectionReady,
   } = wizard;
 
+  // Sonarr feeds Series and Anime, Radarr feeds Movies. A product whose media
+  // types are all turned off is not offered, unless a connection to it was
+  // already entered.
+  const { isVisible } = useFacets();
+  const shownColumns = KIND_COLUMNS.filter((column) => {
+    const offered =
+      column.kind === "SONARR"
+        ? isVisible("SERIES") || isVisible("ANIME")
+        : column.kind === "RADARR"
+          ? isVisible("MOVIE")
+          : true;
+    return (
+      offered ||
+      instancesByKind(column.kind).some((inst) => inst.baseUrl.trim() !== "")
+    );
+  });
+
   /** Fire verification on blur of URL/key — only when the connection is ready. */
   const handleVerifyBlur = (inst: ImportInstance) => {
     if (connectionReady(inst)) void verifyInstance(inst.id);
@@ -113,10 +131,10 @@ export function SetupImportConnectView({
         className="grid items-start gap-4"
         style={{
           marginTop: 26,
-          gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+          gridTemplateColumns: `repeat(${shownColumns.length}, minmax(0, 1fr))`,
         }}
       >
-        {KIND_COLUMNS.map((column) => {
+        {shownColumns.map((column) => {
           const instances = instancesByKind(column.kind);
           return (
             <div
@@ -300,7 +318,7 @@ function InstanceCard({
           tone="delete"
           className="ml-auto h-[26px] w-[26px] flex-none rounded-[7px] text-[var(--scry-faint)] hover:text-[var(--scry-danger-text-soft)]"
         >
-          <X className="h-3.5 w-3.5" />
+          <CircleMinus className="h-3.5 w-3.5" />
         </IconButton>
       </div>
 

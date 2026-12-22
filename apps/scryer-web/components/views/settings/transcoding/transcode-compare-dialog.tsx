@@ -6,7 +6,7 @@ import {
   Pause,
   Play,
   SplitSquareHorizontal,
-  X,
+  XCircle,
 } from "lucide-react";
 import * as React from "react";
 import { useClient } from "urql";
@@ -373,7 +373,7 @@ export function TranscodeCompareDialog({
                 variant="outline"
                 onClick={() => void cancel()}
               >
-                <X className="h-4 w-4" />
+                <XCircle className="h-4 w-4" />
                 {t("label.cancel")}
               </Button>
             ) : null}

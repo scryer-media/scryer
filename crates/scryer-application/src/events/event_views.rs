@@ -2232,6 +2232,7 @@ mod tests {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: Some(queued_at.to_string()),
             last_updated_at: Some(last_updated_at.to_string()),

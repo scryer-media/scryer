@@ -36,7 +36,10 @@ import {
 } from "@/components/ui/select";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
-import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
+import {
+  hasGraphQlErrorReason,
+  userFacingGraphQlErrorMessage,
+} from "@/lib/graphql/error-message";
 import { grabErrorMessage } from "@/lib/utils/http-release-error-message";
 import { issueInteractiveReleaseCandidateTokenMutation } from "@/lib/graphql/mutations";
 import {
@@ -861,9 +864,11 @@ function CategoryField({
   const client = useClient();
   const t = useTranslate();
   const [choices, setChoices] = React.useState<string[]>([]);
+  const [accessRefused, setAccessRefused] = React.useState(false);
   React.useEffect(() => {
     let cancelled = false;
     setChoices([]);
+    setAccessRefused(false);
     if (!clientId) return;
     void (async () => {
       const { data, error } = await client
@@ -876,6 +881,13 @@ function CategoryField({
       if (cancelled) return;
       if (!error && data?.downloadClientCategories?.supported)
         setChoices(data.downloadClientCategories.categories);
+      setAccessRefused(
+        hasGraphQlErrorReason(
+          error,
+          "WEAVER_LINK_ACCESS_INSUFFICIENT",
+          "VALIDATION_ERROR",
+        ),
+      );
     })().catch(() => {
       if (!cancelled) setChoices([]);
     });
@@ -900,6 +912,14 @@ function CategoryField({
           <option key={choice} value={choice} />
         ))}
       </datalist>
+      {accessRefused ? (
+        <p
+          id={`grab-dialog-category-problem-${index}`}
+          className="mt-1 text-xs text-[var(--scry-danger-text-soft)]"
+        >
+          {t("error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT")}
+        </p>
+      ) : null}
       <button
         type="button"
         disabled={disabled || !clientId}

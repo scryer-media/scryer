@@ -18,7 +18,6 @@ import { Label } from "@/components/ui/label";
 import {
   CheckCircle2,
   Database,
-  Download,
   ExternalLink,
   Film,
   Loader2,
@@ -27,9 +26,10 @@ import {
   Search,
   Server,
   Terminal,
-  Trash2,
   Users,
   XCircle,
+  Eraser,
+  FileDown,
 } from "lucide-react";
 import { SingleSelectField } from "@/components/ui/select";
 import "@fontsource-variable/jetbrains-mono";
@@ -410,7 +410,7 @@ function DiagnosticsBundleAction() {
         {downloading ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
         ) : (
-          <Download className="h-3.5 w-3.5" />
+          <FileDown className="h-3.5 w-3.5" />
         )}
         {downloading
           ? t("system.diagnosticsBundle.preparing")
@@ -732,7 +732,7 @@ function LogViewer() {
               autoScrollRef.current = true;
             }}
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Eraser className="h-3.5 w-3.5" />
             {t("label.clear")}
           </Button>
         </div>

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ChevronDown, ChevronUp, Download, FileWarning } from "lucide-react";
+import { ChevronDown, ChevronUp, FileWarning, FileDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -11,6 +11,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { LazyCodeEditor } from "@/components/common/lazy-code-editor";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+} from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type {
@@ -127,7 +137,7 @@ function IndexerHttpResponseDetail({
           className="gap-2"
           onClick={() => downloadResponseBody(detail, response)}
         >
-          <Download className="h-4 w-4" />
+          <FileDown className="h-4 w-4" />
           {t("indexerErrors.downloadFullBody")}
         </Button>
       </div>
@@ -226,6 +236,8 @@ function IndexerHttpResponseDetail({
   );
 }
 
+const indexerErrorId = (item: IndexerErrorSummary) => item.id;
+
 export function IndexerErrorTable({
   items,
   showIndexer = false,
@@ -245,6 +257,7 @@ export function IndexerErrorTable({
 }) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
+  const itemMenu = useItemMenu();
   const [expandedRowId, setExpandedRowId] = React.useState<string | null>(null);
   const columnCount = showIndexer ? 8 : 7;
 
@@ -257,13 +270,47 @@ export function IndexerErrorTable({
     [expandedRowId, onToggleDetail],
   );
 
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: items,
+    recordId: indexerErrorId,
+    contents: (item) => {
+      const expanded = expandedRowId === item.id;
+      const detail = details[item.id];
+      const response = detail?.response;
+      const actions: ItemMenuEntry[] =
+        expanded &&
+        !detailLoading[item.id] &&
+        !detailErrors[item.id] &&
+        detail &&
+        response
+          ? [
+              {
+                kind: "action",
+                id: "download-body",
+                label: t("indexerErrors.downloadFullBody"),
+                icon: FileDown,
+                onSelect: () => downloadResponseBody(detail, response),
+              },
+            ]
+          : [];
+      return {
+        name: item.message,
+        entries: joinMenuGroups([
+          openMenuEntries(t, expanded, () => toggleExpanded(item.id)),
+          actions,
+        ]),
+      };
+    },
+  });
+
   if (items.length === 0) {
     return <p className="py-8 text-sm text-muted-foreground">{emptyMessage}</p>;
   }
 
   return (
     <div className="overflow-hidden">
-      <Table overflow="clip" layout="fixed" density="dense">
+      <Table {...menuGesture} overflow="clip" layout="fixed" density="dense">
         <TableHeader>
           <TableRow>
             <TableHead className="w-10 text-center" />
@@ -299,6 +346,8 @@ export function IndexerErrorTable({
                 <TableRow
                   id={selectorId("indexer-error-row", item.id)}
                   data-ui="settings-table-row"
+                  {...recordMenuItem(item.id)}
+                  className={RECORD_MENU_CLASS}
                 >
                   <TableCell className="text-center">
                     <button
@@ -407,6 +456,7 @@ export function IndexerErrorTable({
           })}
         </TableBody>
       </Table>
+      {itemMenu.element}
     </div>
   );
 }

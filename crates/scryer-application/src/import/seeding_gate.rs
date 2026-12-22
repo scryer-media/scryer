@@ -65,8 +65,8 @@ use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
 use scryer_domain::{
-    CompletedDownload, DownloadQueueItem, DownloadSeedingSnapshot, ImportMode, MediaFacet,
-    SeedGoalMetAction, download_identity::DownloadId,
+    CompletedDownload, DownloadQueueItem, DownloadQueueState, DownloadSeedingSnapshot, ImportMode,
+    MediaFacet, SeedGoalMetAction, download_identity::DownloadId,
 };
 
 use crate::{AppResult, AppUseCase, ClientJobLocator, DownloadSourceKind, PersistedSeedGoals};
@@ -89,6 +89,8 @@ pub(crate) mod reason {
     pub const CLIENT_LIMIT_UNMET: &str = "client_reports_unmet_seed_limit";
     pub const CLIENT_VERDICT_UNKNOWN: &str = "no_resolved_goals_and_client_verdict_unknown";
     pub const POST_IMPORT_HANDOFF: &str = "post_import_handoff";
+    pub const UNFINISHED_PRIVATE: &str = "unfinished_private_torrent";
+    pub const UNFINISHED_WITHOUT_OBLIGATION: &str = "unfinished_torrent_without_obligation";
 }
 
 /// Client type whose "remove" is a filesystem delete, not a session command.
@@ -390,6 +392,10 @@ pub(crate) enum SeedingGateOutcome {
     /// Still seeding, or the obligation cannot be proven discharged. Hold the
     /// entry and re-evaluate on the next poll.
     Hold,
+    /// A torrent that never finished stays in the client for good: its profile
+    /// never removes, or the client reports it as private. It has no seeding
+    /// goal to reach, so there is nothing to re-evaluate.
+    UnfinishedKept,
 }
 
 /// The gate's answer plus the reason, which is logged and reported verbatim.
@@ -475,14 +481,89 @@ pub(crate) fn evaluate_seeding_gate(input: &SeedingGateInput) -> SeedingGateDeci
     decision
 }
 
-/// Whether this torrent's seeding obligation is discharged, and what the
-/// profile wants done with the entry when it is.
-fn evaluate_seeding_obligation(input: &SeedingGateInput) -> SeedingGateDecision {
-    if !input.is_torrent {
-        return SeedingGateDecision::not_applicable();
-    }
-
+/// The pure decision for a torrent that never finished downloading and that
+/// Scryer gave up on.
+///
+/// It has nothing to seed, so neither the profile's goals nor the client's
+/// removal verdict, which both describe a finished torrent, say anything about
+/// it. Two things keep its entry: a profile that never removes, and a client
+/// that reports the torrent as private. A client that cannot tell does not.
+pub(crate) fn evaluate_unfinished_torrent(input: &SeedingGateInput) -> SeedingGateDecision {
     let observation = input.observation.clone().unwrap_or_default();
+    if let Some(decision) = decision_without_policy(input, &observation) {
+        return decision;
+    }
+    let kept = if input.goals.as_ref().is_some_and(|goals| goals.never_remove) {
+        Some(reason::PROFILE_NEVER_REMOVE)
+    } else if observation.is_private == Some(true) {
+        Some(reason::UNFINISHED_PRIVATE)
+    } else {
+        None
+    };
+    match kept {
+        Some(reason) => SeedingGateDecision::new(SeedingGateOutcome::UnfinishedKept, reason, false),
+        None => SeedingGateDecision::new(
+            SeedingGateOutcome::Released {
+                action: SeedGoalMetAction::RemoveEntry,
+            },
+            reason::UNFINISHED_WITHOUT_OBLIGATION,
+            false,
+        ),
+    }
+}
+
+/// Whether the client has nothing left to download for the item, whatever
+/// state it reports.
+///
+/// Read from the bytes done and the size, and from the progress only when the
+/// client reports no bytes done. An item of unknown size, like a torrent still
+/// fetching its metadata, is not known to have nothing left. Bytes done past
+/// the size do not count: they include data fetched twice.
+pub(crate) fn item_has_nothing_left_to_download(item: &DownloadQueueItem) -> bool {
+    item.size_bytes
+        .filter(|size| *size > 0)
+        .is_some_and(|size| match item.downloaded_bytes {
+            Some(bytes_done) => bytes_done == size,
+            None => item.progress_percent >= 100,
+        })
+}
+
+/// Whether the client has, or once had, all of the item's data.
+///
+/// Any one sign is enough: the state it reports, nothing left to download, its
+/// word that the data is complete, a completion time, or a torrent it already
+/// seeded from.
+pub(crate) fn item_has_finished_downloading(item: &DownloadQueueItem) -> bool {
+    let finished_state = match item.state {
+        DownloadQueueState::Completed
+        | DownloadQueueState::ImportPending
+        | DownloadQueueState::Verifying
+        | DownloadQueueState::Repairing
+        | DownloadQueueState::Extracting => true,
+        DownloadQueueState::Queued
+        | DownloadQueueState::Downloading
+        | DownloadQueueState::Paused
+        | DownloadQueueState::Warning
+        | DownloadQueueState::Failed => false,
+    };
+    finished_state
+        || item_has_nothing_left_to_download(item)
+        || item.seeding.as_ref().is_some_and(|seeding| {
+            seeding.can_move_files == Some(true)
+                || seeding.completed_at.is_some()
+                || seeding.torrent_gone
+        })
+}
+
+/// The decisions that no profile or client verdict changes, for a finished and
+/// an unfinished torrent alike.
+fn decision_without_policy(
+    input: &SeedingGateInput,
+    observation: &TorrentSeedingObservation,
+) -> Option<SeedingGateDecision> {
+    if !input.is_torrent {
+        return Some(SeedingGateDecision::not_applicable());
+    }
     // Data completeness is a hard precondition for a move on its own: a
     // client that says the payload is still being written must never have it
     // moved, whatever the seeding state is.
@@ -492,11 +573,11 @@ fn evaluate_seeding_obligation(input: &SeedingGateInput) -> SeedingGateDecision 
     // the `removes_on_seed_limit` clients (and any torrent the operator pulled
     // by hand); the `AlreadyGone` delete path is the existing precedent.
     if !input.present_in_client {
-        return SeedingGateDecision::new(
+        return Some(SeedingGateDecision::new(
             SeedingGateOutcome::Vanished,
             reason::TORRENT_NO_LONGER_IN_CLIENT,
             data_stable,
-        );
+        ));
     }
 
     // Blackhole removal is a filesystem delete against a directory some other
@@ -507,14 +588,25 @@ fn evaluate_seeding_obligation(input: &SeedingGateInput) -> SeedingGateDecision 
         .trim()
         .eq_ignore_ascii_case(TORRENT_BLACKHOLE_CLIENT_TYPE)
     {
-        return SeedingGateDecision::new(
+        return Some(SeedingGateDecision::new(
             SeedingGateOutcome::Released {
                 action: SeedGoalMetAction::Keep,
             },
             reason::BLACKHOLE_REMOVAL_IS_DESTRUCTIVE,
             data_stable && observation.can_move_files == Some(true),
-        );
+        ));
     }
+    None
+}
+
+/// Whether this torrent's seeding obligation is discharged, and what the
+/// profile wants done with the entry when it is.
+fn evaluate_seeding_obligation(input: &SeedingGateInput) -> SeedingGateDecision {
+    let observation = input.observation.clone().unwrap_or_default();
+    if let Some(decision) = decision_without_policy(input, &observation) {
+        return decision;
+    }
+    let data_stable = observation.can_move_files != Some(false);
 
     let goals = input.goals.clone().unwrap_or_default();
 
@@ -1005,7 +1097,7 @@ async fn observe_completed_client_item(
                 &item.client_type,
                 &item.download_client_item_id,
             ) == locator
-                && item.state == scryer_domain::DownloadQueueState::Completed
+                && item.state == DownloadQueueState::Completed
                 && !item
                     .download_id
                     .as_deref()
@@ -1034,8 +1126,39 @@ pub(crate) async fn evaluate_seeding_gate_with(
     observation: Option<TorrentSeedingObservation>,
     goal_batch: Option<&SeedGoalBatch>,
 ) -> SeedingGateDecision {
+    match seeding_gate_input(app, key, present_in_client, observation, goal_batch).await {
+        Ok(input) => evaluate_seeding_gate(&input),
+        Err(decision) => decision,
+    }
+}
+
+/// As `evaluate_seeding_gate_with`, for a torrent that never finished
+/// downloading and that Scryer gave up on. A `Hold` here means only that the
+/// inputs could not be read this time.
+pub(crate) async fn evaluate_unfinished_torrent_with(
+    app: &AppUseCase,
+    key: &SeedGoalLookupKey,
+    present_in_client: bool,
+    observation: Option<TorrentSeedingObservation>,
+    goal_batch: Option<&SeedGoalBatch>,
+) -> SeedingGateDecision {
+    match seeding_gate_input(app, key, present_in_client, observation, goal_batch).await {
+        Ok(input) => evaluate_unfinished_torrent(&input),
+        Err(decision) => decision,
+    }
+}
+
+/// Read what the pure gate needs, or the decision that already follows from
+/// what could not be read.
+async fn seeding_gate_input(
+    app: &AppUseCase,
+    key: &SeedGoalLookupKey,
+    present_in_client: bool,
+    observation: Option<TorrentSeedingObservation>,
+    goal_batch: Option<&SeedGoalBatch>,
+) -> Result<SeedingGateInput, SeedingGateDecision> {
     if !download_job_is_torrent(app, &key.client_type, key.job_protocol) {
-        return SeedingGateDecision::not_applicable();
+        return Err(SeedingGateDecision::not_applicable());
     }
 
     if crate::accepted_inputs_for_client(
@@ -1047,17 +1170,17 @@ pub(crate) async fn evaluate_seeding_gate_with(
     )
     .is_empty()
     {
-        return SeedingGateDecision::new(
+        return Err(SeedingGateDecision::new(
             SeedingGateOutcome::Hold,
             "download_client_protocol_unavailable",
             false,
-        );
+        ));
     }
     let observation = match observation {
         Some(observation) => Some(observation),
         None => observe_torrent_seeding(app, key).await,
     };
-    let input = SeedingGateInput {
+    Ok(SeedingGateInput {
         is_torrent: true,
         client_type: key.client_type.clone(),
         present_in_client,
@@ -1065,16 +1188,15 @@ pub(crate) async fn evaluate_seeding_gate_with(
         goals: match app.resolved_seed_goals(key, goal_batch).await {
             Ok(goals) => goals,
             Err(_) => {
-                return SeedingGateDecision::new(
+                return Err(SeedingGateDecision::new(
                     SeedingGateOutcome::Hold,
                     "persisted_seed_goals_unavailable",
                     false,
-                );
+                ));
             }
         },
         now: Utc::now(),
-    };
-    evaluate_seeding_gate(&input)
+    })
 }
 
 /// Gate input key for a completed download.
@@ -1496,6 +1618,83 @@ mod tests {
             );
             assert_eq!(gone.reason, "torrent_gone_from_seeder");
         }
+    }
+
+    #[test]
+    fn an_unfinished_torrent_is_kept_only_by_its_profile_or_a_private_report() {
+        let never_remove = || PersistedSeedGoals {
+            never_remove: true,
+            ..goals(None, None)
+        };
+        let unmet = || PersistedSeedGoals {
+            goal_met_action: Some(SeedGoalMetAction::Keep),
+            ..goals(Some(5.0), Some(86_400))
+        };
+        let released = SeedingGateOutcome::Released {
+            action: SeedGoalMetAction::RemoveEntry,
+        };
+        let kept = SeedingGateOutcome::UnfinishedKept;
+        for (goals, is_private, outcome, reason) in [
+            (
+                None,
+                None,
+                released,
+                "unfinished_torrent_without_obligation",
+            ),
+            (
+                Some(unmet()),
+                Some(false),
+                released,
+                "unfinished_torrent_without_obligation",
+            ),
+            (None, Some(true), kept, "unfinished_private_torrent"),
+            (
+                Some(goals(Some(0.0), None)),
+                Some(true),
+                kept,
+                "unfinished_private_torrent",
+            ),
+            (Some(never_remove()), None, kept, "profile_never_remove"),
+            (
+                Some(never_remove()),
+                Some(true),
+                kept,
+                "profile_never_remove",
+            ),
+        ] {
+            for can_remove in [None, Some(false), Some(true)] {
+                let decision = evaluate_unfinished_torrent(&SeedingGateInput {
+                    goals: goals.clone(),
+                    observation: Some(TorrentSeedingObservation {
+                        is_private,
+                        can_remove,
+                        ..TorrentSeedingObservation::default()
+                    }),
+                    ..SeedingGateInput::default()
+                });
+                assert_eq!(decision.outcome, outcome, "{goals:?} {is_private:?}");
+                assert_eq!(decision.reason, reason);
+            }
+        }
+    }
+
+    #[test]
+    fn an_unfinished_blackhole_or_vanished_torrent_is_never_released_for_removal() {
+        let blackhole = evaluate_unfinished_torrent(&SeedingGateInput {
+            client_type: TORRENT_BLACKHOLE_CLIENT_TYPE.to_string(),
+            ..SeedingGateInput::default()
+        });
+        assert_eq!(
+            blackhole.outcome,
+            SeedingGateOutcome::Released {
+                action: SeedGoalMetAction::Keep
+            }
+        );
+        let vanished = evaluate_unfinished_torrent(&SeedingGateInput {
+            present_in_client: false,
+            ..SeedingGateInput::default()
+        });
+        assert_eq!(vanished.outcome, SeedingGateOutcome::Vanished);
     }
 
     #[test]

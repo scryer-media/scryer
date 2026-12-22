@@ -24,6 +24,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+} from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
+import { cn } from "@/lib/utils";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
   PPScript,
@@ -53,6 +64,8 @@ type SettingsPostProcessingSectionProps = {
   scriptRuns: Record<string, PPScriptRun[]>;
   loadRunsForScript: (scriptId: string) => Promise<void> | void;
 };
+
+const scriptRecordId = (script: PPScript) => script.id;
 
 export const SettingsPostProcessingSection = React.memo(
   function SettingsPostProcessingSection({
@@ -88,6 +101,49 @@ export const SettingsPostProcessingSection = React.memo(
       [expandedScriptId, setExpandedScriptId, loadRunsForScript],
     );
 
+    const itemMenu = useItemMenu();
+    const menuGesture = useRecordMenuGesture({
+      menu: itemMenu,
+      records: scripts,
+      recordId: scriptRecordId,
+      contents: (script) => ({
+        name: script.name,
+        entries: joinMenuGroups([
+          openMenuEntries(t, expandedScriptId === script.id, () =>
+            handleToggleExpand(script.id),
+          ),
+          [
+            {
+              kind: "action",
+              id: "toggle",
+              label: t(script.enabled ? "label.disable" : "label.enable"),
+              icon: Power,
+              disabled: mutatingScriptId === script.id,
+              onSelect: () => void toggleScript(script),
+            },
+            {
+              kind: "action",
+              id: "edit",
+              label: t("label.edit"),
+              icon: Edit,
+              onSelect: () => editScript(script),
+            },
+          ],
+          [
+            {
+              kind: "action",
+              id: "delete",
+              label: t("label.delete"),
+              icon: Trash2,
+              tone: "danger",
+              disabled: mutatingScriptId === script.id,
+              onSelect: () => deleteScript(script),
+            },
+          ],
+        ]),
+      }),
+    });
+
     return (
       <div id="settings-post-processing-section" className="space-y-4 text-sm">
         <div className="mx-auto flex w-full max-w-[2176px] flex-col gap-4 xl:flex-row xl:items-start">
@@ -112,7 +168,7 @@ export const SettingsPostProcessingSection = React.memo(
                 flush
               >
                 <div className="overflow-x-auto">
-                  <Table>
+                  <Table {...menuGesture}>
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-8" />
@@ -137,7 +193,8 @@ export const SettingsPostProcessingSection = React.memo(
                               "settings-post-processing-row",
                               script.name,
                             )}
-                            className="cursor-pointer"
+                            {...recordMenuItem(script.id)}
+                            className={cn("cursor-pointer", RECORD_MENU_CLASS)}
                             onClick={() => handleToggleExpand(script.id)}
                           >
                             <TableCell className="w-8">
@@ -298,6 +355,7 @@ export const SettingsPostProcessingSection = React.memo(
             <EnvVarsReference />
           </div>
         </div>
+        {itemMenu.element}
       </div>
     );
   },

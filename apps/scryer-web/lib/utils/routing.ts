@@ -432,6 +432,7 @@ export const INDEXER_SETTINGS_TABS: readonly IndexerSettingsTab[] = [
 
 export const CONTENT_SECTION_PATH: Record<ContentSettingsSection, string> = {
   overview: "overview",
+  files: "files",
   import: "import",
   library: "settings/library",
   general: "settings/general",
@@ -483,6 +484,7 @@ export const SYSTEM_SECTION_PATH: Record<SystemSection, string> = {
 
 const MEDIA_RESERVED_OVERVIEW_SEGMENTS = new Set([
   "overview",
+  "files",
   "import",
   "requests",
   "settings",
@@ -878,6 +880,16 @@ function resolveMediaRoute(
   if (rawSegments.length === 2) {
     if (section === "overview") {
       return redirectTo(`/${view}`, search, hash);
+    }
+    if (section === "files") {
+      return canonicalOrRedirect(
+        currentPath,
+        parsedRoute(`/${view}/files`, view, {
+          contentSettingsSection: "files",
+        }),
+        search,
+        hash,
+      );
     }
     if (section === "import") {
       return canonicalOrRedirect(

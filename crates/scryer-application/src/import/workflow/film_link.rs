@@ -1538,6 +1538,68 @@ impl AppUseCase {
         Ok(LinkedFilmFollowers { items, previews })
     }
 
+    /// The ids among `files` of the film files another title also names: those
+    /// a delete needs a [`LinkedFilmChoice`] for. The pairs of every file's
+    /// title are read together; only a file that is in one is looked at
+    /// further.
+    pub(crate) async fn shared_film_file_ids<'a>(
+        &self,
+        actor: &User,
+        files: impl Iterator<Item = &'a TitleMediaFile>,
+    ) -> AppResult<std::collections::HashSet<String>> {
+        let mut shared = std::collections::HashSet::new();
+        let candidates = files
+            .filter(|file| file.role.is_primary() && file.profile_slot.is_main())
+            .collect::<Vec<_>>();
+        let title_ids = candidates
+            .iter()
+            .map(|file| file.title_id.clone())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        if title_ids.is_empty() {
+            return Ok(shared);
+        }
+        let mut series_links = std::collections::HashSet::new();
+        let mut movie_titles = std::collections::HashSet::new();
+        for record in self
+            .services
+            .catalog
+            .shows
+            .list_film_file_links_for_titles(&title_ids)
+            .await?
+        {
+            series_links.insert((record.series_title_id, record.series_movie_link_id));
+            movie_titles.insert(record.movie_title_id);
+        }
+        for file in candidates {
+            let paired = if file.series_movie_link_ids.is_empty() {
+                movie_titles.contains(&file.title_id)
+            } else {
+                file.series_movie_link_ids
+                    .iter()
+                    .any(|link_id| series_links.contains(&(file.title_id.clone(), link_id.clone())))
+            };
+            if !paired {
+                continue;
+            }
+            match self
+                .linked_film_file_to_delete(actor, file, None, None)
+                .await
+            {
+                Ok(_) => {}
+                Err(error)
+                    if error.validation_reason()
+                        == Some(crate::error_reasons::film_link::DELETE_CHOICE_REQUIRED) =>
+                {
+                    shared.insert(file.id.clone());
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(shared)
+    }
+
     /// Before a file delete from disk removes anything: the other side's film
     /// file a [`LinkedFilmChoice::BothNames`] delete also removes, with the
     /// confirmation for it and the pair. None when the file is not a film

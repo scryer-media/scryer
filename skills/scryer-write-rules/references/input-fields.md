@@ -38,6 +38,7 @@ codes are ISO 639-3 (`eng`, `jpn`, `fra`).
 | `size_bytes` | number? | Use `scryer.size_gib()`; may be null |
 | `age_days` | number? | Days since indexer published it |
 | `thumbs_up`, `thumbs_down` | number? | Indexer votes |
+| `info_hash` | string? | BitTorrent v1 info hash, 40 lowercase hex digits. Null for Usenet, v2-only torrents and listings that report none |
 | `normalized_tokens` | string[] | Ordered parser tokens |
 | `stereoscopy_tokens` | string[] | `stereo:three_d`, `stereo:layout:<layout>`, ... |
 | `stereoscopy` | object? | `presentation`, `layout?`, `sampling?`, `encoding?` |

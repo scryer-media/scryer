@@ -326,6 +326,7 @@ test("listing facts parse into mutation input", () => {
       thumbsDown: " 0 ",
       isPasswordProtected: "false",
       indexerLanguages: "en, de ,",
+      infoHash: " 0123456789ABCDEF0123456789abcdef01234567 ",
       extra: '{"freeleech": true, "grabs": 5}',
     }),
     {
@@ -336,6 +337,7 @@ test("listing facts parse into mutation input", () => {
         thumbsDown: 0,
         isPasswordProtected: false,
         indexerLanguages: ["en", "de"],
+        infoHash: "0123456789ABCDEF0123456789abcdef01234567",
         extra: { freeleech: true, grabs: 5 },
       },
     },
@@ -384,6 +386,11 @@ test("malformed listing facts report their i18n error", () => {
   assert.deepEqual(bad("thumbsDown", "many"), {
     error: "settings.ruleTestListingVotesInvalid",
   });
+  for (const value of ["abc", "g".repeat(40), "a".repeat(64)]) {
+    assert.deepEqual(bad("infoHash", value), {
+      error: "settings.ruleTestListingInfoHashInvalid",
+    });
+  }
   for (const value of ["[1, 2]", "null", "7", "{not json"]) {
     assert.deepEqual(bad("extra", value), {
       error: "settings.ruleTestListingExtraInvalid",
@@ -418,7 +425,7 @@ test("preview operation echoes the scored release and its listing facts", () => 
   assert.match(testRuleSetMutation, /releaseName\s+mediaFileId/);
   assert.match(
     testRuleSetMutation,
-    /listing \{\s+protocol\s+publishedAt\s+ageDays\s+thumbsUp\s+thumbsDown\s+isPasswordProtected\s+indexerLanguages\s+extra\s+capturedAt\s+\}/,
+    /listing \{\s+protocol\s+publishedAt\s+ageDays\s+thumbsUp\s+thumbsDown\s+isPasswordProtected\s+indexerLanguages\s+infoHash\s+extra\s+capturedAt\s+\}/,
   );
 });
 

@@ -111,5 +111,7 @@ show before and after, ask.
 ## Proxies
 
 `ProxyConfigs.graphql` lists proxies. Creating or editing proxies: not
-covered; use **Integrations > Proxies**. Managed indexers cannot use a proxy;
+covered; use **Integrations > Proxies**. New installs hide that page; if it is
+missing from the menu, an administrator turns on **Proxies** under Features in
+**Settings > General**. Managed indexers cannot use a proxy;
 indexers from an indexer manager cannot use challenge solvers.

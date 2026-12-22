@@ -1660,6 +1660,8 @@ const el: LocaleDictionary = {
     "Αυτή η επανάληψη εισαγωγής εκτελείται ήδη ή αναμένει συμφωνία.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Δεν βρέθηκε η εγγραφή εισαγωγής για επανάληψη.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Αυτή η εισαγωγή δεν ολοκληρώθηκε ποτέ και το Scryer δεν παρακολουθεί πλέον τη λήψη της.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Οι αυτόματες επαναλήψεις εισαγωγής σταμάτησαν: οι επαναλαμβανόμενες προσπάθειες δεν σημείωσαν πρόοδο. Επαναλάβετε την εισαγωγή μόλις διορθωθεί η αιτία.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -3560,6 +3562,10 @@ const el: LocaleDictionary = {
     "Αυτό το πακέτο κανόνων είναι ήδη εγκατεστημένο.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Ο τύπος πολυμέσων του πακέτου κανόνων δεν είναι έγκυρος.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Ένας κανόνας μπορεί να περιοριστεί μόνο σε τύπους πολυμέσων που καλύπτει το πακέτο του.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Οι τύποι πολυμέσων ενός κανόνα ορίστηκαν δύο φορές στην ίδια αλλαγή.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Η εγκατάσταση του πακέτου κανόνων συγκρούστηκε με άλλη αλλαγή.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3624,6 +3630,8 @@ const el: LocaleDictionary = {
     "Η έκδοση δεν είναι έγκυρη σημασιολογική έκδοση.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Οι ψήφοι δεν μπορούν να είναι αρνητικοί.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Το info hash πρέπει να έχει 40 δεκαεξαδικά ψηφία ή 32 χαρακτήρες base32.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Το χρονοδιάγραμμα του σεναρίου δεν είναι έγκυρο.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -4044,6 +4052,8 @@ const el: LocaleDictionary = {
     "Το διάστημα ελέγχου απόκτησης πρέπει να είναι τουλάχιστον 1 δευτερόλεπτο.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Τα κατώφλια απόκτησης δεν μπορούν να είναι αρνητικά.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Το χρονικό όριο για κολλημένα torrent πρέπει να είναι από 1 έως 720 ώρες.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Το διάστημα του κύκλου απόκτησης πρέπει να είναι τουλάχιστον 1 δευτερόλεπτο.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4752,6 +4762,8 @@ const el: LocaleDictionary = {
     "Η διαδρομή του αρχείου βρίσκεται έξω από κάθε ρυθμισμένο ριζικό φάκελο βιβλιοθήκης. Διορθώστε τους ριζικούς φακέλους ή τον φάκελο του τίτλου και κάντε ξανά προεπισκόπηση.",
   "queue.attention.downloadPasswordRetry":
     "Μια επανάληψη λήψης με κωδικό πρόσβασης περιμένει συμφωνία. Αφαιρέστε αυτή τη λήψη αν το πρόγραμμα λήψης δεν έχει πλέον την εργασία.",
+  "queue.attention.importWaitsForOther":
+    "Μια άλλη εισαγωγή της ίδιας εργασίας του προγράμματος λήψης δεν έχει ολοκληρωθεί. Αυτή η εισαγωγή θα ξεκινήσει μόνη της αμέσως μετά.",
   "titleDelete.refusal.recycle":
     "Ο τίτλος διαγράφηκε, αλλά ορισμένες εγγραφές του κάδου ανακύκλωσης δεν μπόρεσαν να εκκαθαριστούν.",
   "titleDelete.refusal.retry":
@@ -4831,6 +4843,10 @@ const el: LocaleDictionary = {
     "Το TorBox αναφέρει ότι αυτή η λήψη απέτυχε.",
   "error.reason.TORBOX_ITEM_MISSING":
     "Το TorBox δεν διαθέτει πλέον αυτή τη λήψη.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Αυτό το torrent έχει κολλήσει: δεν υπήρξε πρόοδος λήψης για το καθορισμένο διάστημα.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Αυτό το torrent σταμάτησε να κατεβαίνει και δεν ολοκληρώθηκε ποτέ. Παραμένει στο πρόγραμμα λήψης με τα ημιτελή δεδομένα του, επειδή το προφίλ seeding του δεν αφαιρεί ποτέ ή το πρόγραμμα το αναφέρει ως ιδιωτικό. Αφαιρέστε το εκεί μόνοι σας αν δεν το θέλετε πια.",
   "error.reason.TORBOX_STALLED": "Αυτή η λήψη έχει κολλήσει στο TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Τα ονόματα αρχείων αυτής της λήψης TorBox δεν μπορούν να αποθηκευτούν σε αυτό το σύστημα.",
@@ -5119,6 +5135,7 @@ const el: LocaleDictionary = {
   "label.createEnabled": "Δημιουργία ως ενεργού",
   "label.createDisabled": "Δημιουργία ως ανενεργού",
   "unit.seconds": "δευτερόλεπτα",
+  "unit.hours": "ώρες",
   "unit.days": "ημέρες",
   "label.enable": "Ενεργοποίηση",
   "label.disable": "Απενεργοποίηση",
@@ -5961,6 +5978,12 @@ const el: LocaleDictionary = {
     "Λήψεις που απέτυχαν να εξαχθούν σε κάθε προσπάθεια: {{blocked}}· επαναλάβετε την εισαγωγή τους για νέα δοκιμή",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Στοιχεία στους φακέλους .scry-ex των ριζικών φακέλων βιβλιοθήκης που δεν δημιουργήθηκαν από το Scryer και παραμένουν στη θέση τους: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Προγράμματα λήψης Weaver των οποίων τη σύνδεση τερμάτισε το Weaver: {{clients}}. Συνδέστε τα ξανά στις ρυθμίσεις των προγραμμάτων λήψης.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Προγράμματα λήψης Weaver των οποίων το Weaver δεν αναγνωρίζει πλέον το Scryer: {{clients}}. Συνδέστε τα ξανά στις ρυθμίσεις των προγραμμάτων λήψης.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Προγράμματα λήψης Weaver που οδηγούν πλέον σε άλλο Weaver από αυτό με το οποίο είχαν συνδεθεί: {{clients}}. Συνδέστε τα ξανά στις ρυθμίσεις των προγραμμάτων λήψης.",
   "jobs.triggerSource.manual": "Χειροκίνητα",
   "jobs.triggerSource.scheduledStartup": "Προγραμματισμένα κατά την εκκίνηση",
   "jobs.triggerSource.scheduledInterval": "Προγραμματισμένο διάστημα",
@@ -6086,6 +6109,12 @@ const el: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Στοιχεία ανά αναζήτηση",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Ο μέγιστος αριθμός αναζητούμενων στοιχείων που εξετάζει μία αναζήτηση βιβλιοθήκης. Τα όρια ρυθμού των indexer καθορίζουν πόσες αναζητήσεις στέλνονται πραγματικά.",
+  "settings.stalledTorrentRecovery": "Αποκατάσταση κολλημένων torrent",
+  "settings.stalledTorrentRecoveryHelp":
+    "Όταν ένα torrent που πήρε το Scryer δεν κατεβάζει τίποτα για το παρακάτω διάστημα, το Scryer το σημειώνει ως αποτυχημένο, αποκλείει τη συγκεκριμένη κυκλοφορία και αναζητά άλλη. Όταν η ρύθμιση «Αφαίρεση αποτυχημένων» του προγράμματος λήψης είναι ενεργή, το torrent αφαιρείται μαζί με τα ημιτελή δεδομένα του, εκτός αν το προφίλ seeding του δεν αφαιρεί ποτέ ή το πρόγραμμα αναφέρει το torrent ως ιδιωτικό.",
+  "settings.stalledTorrentTimeout": "Αποτυχία torrent μετά από",
+  "settings.stalledTorrentTimeoutHelp":
+    "Χρόνος χωρίς καμία πρόοδο λήψης, από 1 έως 720 ώρες.",
   "settings.acquisitionReconvergeDays": "Νέα αναζήτηση μετά από",
   "settings.acquisitionReconvergeDaysHelp":
     "Αφού ένα στοιχείο αναζητηθεί σε κάθε indexer, οι ροές RSS παρακολουθούν για νέες κυκλοφορίες. Ορίστε αριθμό ημερών για να αναζητηθεί ξανά ούτως ή άλλως, σε περίπτωση που μια ροή χάσει κάτι. Το 0 το απενεργοποιεί.",
@@ -7230,6 +7259,10 @@ const el: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Προεπισκόπηση και εφαρμογή μετονομασιών για τους επιλεγμένους τίτλους ({{count}}).",
   "title.selectTitle": "Επιλογή: {{name}}",
+  "title.menuOpen": "Άνοιγμα",
+  "title.menuSelect": "Επιλογή",
+  "title.menuDeselect": "Αποεπιλογή",
+  "title.menuActionsFor": "Ενέργειες για {{name}}",
   "title.selectAllTitles": "Επιλογή όλων των ορατών τίτλων",
   "title.seasonMonitored": "Η σεζόν παρακολουθείται",
   "title.episodeMonitored": "Το επεισόδιο παρακολουθείται",
@@ -8366,6 +8399,12 @@ const el: LocaleDictionary = {
   "settings.rulePackInstalling": "Εγκατάσταση…",
   "settings.rulePackTagFilter": "Φίλτρο ετικετών",
   "settings.rulePackTagFilterAll": "Όλοι οι τίτλοι",
+  "settings.rulePackFacetScopeAll": "Εφαρμογή όλου του πακέτου σε",
+  "settings.rulePackFacetScopeLast":
+    "Ένας κανόνας πρέπει να διατηρεί τουλάχιστον έναν τύπο πολυμέσων. Για να σταματήσει εντελώς, απενεργοποιήστε τον.",
+  "settings.rulePackFacetScopeNowhere":
+    "Αυτός ο κανόνας δεν εφαρμόζεται πουθενά: το πακέτο δεν καλύπτει πλέον τους τύπους πολυμέσων στους οποίους περιορίζεται. Επιλέξτε έναν για να τον χρησιμοποιήσετε ξανά.",
+  "settings.rulePackFacetScopeRule": "Τύποι πολυμέσων για {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Δεν υπάρχουν διαθέσιμα πακέτα κανόνων της κοινότητας. Ανανεώστε το μητρώο πρόσθετων για να ελέγξετε για νέα πακέτα.",
   "settings.arrImportAction": "Εισαγωγή από Arr",
@@ -8638,6 +8677,8 @@ const el: LocaleDictionary = {
     "Θετικές ψήφοι του indexer. Στοιχείο καταχώρισης indexer παγωμένο τη στιγμή της λήψης της κυκλοφορίας· null όταν ο indexer δεν ανέφερε ψήφους, και null για αρχεία που σαρώθηκαν, υιοθετήθηκαν ή εισήχθησαν πριν αρχίσουν να διατηρούνται στιγμιότυπα καταχωρίσεων",
   "settings.refReleaseThumbsDown":
     "Αρνητικές ψήφοι του indexer. Στοιχείο καταχώρισης indexer παγωμένο τη στιγμή της λήψης της κυκλοφορίας· null όταν ο indexer δεν ανέφερε ψήφους, και null για αρχεία που σαρώθηκαν, υιοθετήθηκαν ή εισήχθησαν πριν αρχίσουν να διατηρούνται στιγμιότυπα καταχωρίσεων",
+  "settings.refReleaseInfoHash":
+    "Info hash BitTorrent v1 του torrent της καταχώρισης, ως 40 πεζά δεκαεξαδικά ψηφία. Null για Usenet, για torrent μόνο v2 και όταν ο indexer δεν ανέφερε κανένα",
   "settings.refReleaseExtra":
     "Χαρακτηριστικά καταχώρισης ειδικά για τον indexer (απλές τιμές και λίστες τιμών), αναγνώσιμα ως input.release.extra.<key>. Στοιχεία καταχώρισης indexer παγωμένα τη στιγμή της λήψης της κυκλοφορίας· κενό αντικείμενο για αρχεία που σαρώθηκαν, υιοθετήθηκαν ή εισήχθησαν πριν αρχίσουν να διατηρούνται στιγμιότυπα καταχωρίσεων, οπότε κάθε αναζήτηση input.release.extra.<key> είναι undefined (όχι null) και μια σύγκριση όπως == null δεν ταιριάζει",
   "settings.refReleaseProtocol":
@@ -8666,6 +8707,7 @@ const el: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z ή Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Θετικές ψήφοι",
   "settings.ruleTestListingThumbsDown": "Αρνητικές ψήφοι",
+  "settings.ruleTestListingInfoHash": "Info hash",
   "settings.ruleTestListingPasswordProtected": "Προστασία με κωδικό πρόσβασης",
   "settings.ruleTestListingUnknown": "Άγνωστο",
   "settings.ruleTestListingYes": "Ναι",
@@ -8677,6 +8719,8 @@ const el: LocaleDictionary = {
     "Το πεδίο Χρόνος δημοσίευσης πρέπει να είναι ημερομηνία (2024-01-31), ώρα RFC 3339 με δευτερόλεπτα και ζώνη (2024-01-31T12:00:00Z) ή ημερομηνία RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Οι ψήφοι πρέπει να είναι ακέραιοι αριθμοί μηδέν ή μεγαλύτεροι.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Το info hash πρέπει να έχει 40 δεκαεξαδικά ψηφία ή 32 χαρακτήρες base32.",
   "settings.ruleTestListingExtraInvalid":
     "Τα επιπλέον χαρακτηριστικά πρέπει να είναι αντικείμενο JSON.",
   "settings.ruleTestResultRelease": "Βαθμολογημένη κυκλοφορία",
@@ -9984,6 +10028,44 @@ const el: LocaleDictionary = {
   "status.mediaFileDeleteQueued":
     "Η διαγραφή του αρχείου πολυμέσων μπήκε στην ουρά",
   "status.mediaFileDeleted": "Το αρχείο πολυμέσων διαγράφηκε",
+  "libraryFiles.manage": "Διαχείριση αρχείων",
+  "libraryFiles.openTitle": "Άνοιγμα τίτλου",
+  "libraryFiles.allSeasons": "Όλες οι σεζόν",
+  "libraryFiles.unassignedOnly": "Μόνο χωρίς ανάθεση",
+  "libraryFiles.noMatches": "Κανένα αρχείο δεν ταιριάζει με αυτά τα φίλτρα.",
+  "libraryFiles.clearFilters": "Εκκαθάριση φίλτρων",
+  "libraryFiles.selectPage": "Επιλογή όλων των αρχείων σε αυτήν τη σελίδα",
+  "libraryFiles.deleteFiles": "Διαγραφή αρχείων",
+  "libraryFiles.deleteRecycleHint":
+    "Η διαγραφή μετακινεί τα αρχεία στον κάδο ανακύκλωσης, από όπου μπορούν να επαναφερθούν. Τα αρχεία .nfo και υποτίτλων τους παραμένουν στη θέση τους.",
+  "libraryFiles.excludedCount": "Δεν διαγράφονται: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Αυτό το αρχείο είναι κοινό με συνδεδεμένη ταινία άλλου τίτλου.",
+  "libraryFiles.excluded.preview":
+    "Δεν ήταν δυνατός ο έλεγχος της διαγραφής αυτού του αρχείου.",
+  "libraryFiles.excluded.folderUnknown":
+    "Ο φάκελος του τίτλου δεν είναι γνωστός.",
+  "libraryFiles.excluded.outsideFolder":
+    "Το αρχείο ή κάποιος από τους υπότιτλούς του βρίσκεται έξω από τον φάκελο του τίτλου.",
+  "libraryFiles.excluded.outsideRoots":
+    "Το αρχείο ή ο φάκελος του τίτλου του δεν βρίσκεται μέσα σε ριζικό φάκελο βιβλιοθήκης.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Ο ριζικός φάκελος βιβλιοθήκης που περιέχει αυτό το αρχείο δεν είναι διαθέσιμος.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Ο κάδος ανακύκλωσης είναι απενεργοποιημένος για τον ριζικό φάκελο βιβλιοθήκης αυτού του αρχείου.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Επιλέξτε τίτλο πριν επιλέξετε σεζόν.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Σε ένα φίλτρο έχουν επιλεγεί πάρα πολλές τιμές.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Επιλέξτε τουλάχιστον ένα αρχείο.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Έχουν επιλεγεί πάρα πολλά αρχεία για μία διαγραφή.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Όλα τα επιλεγμένα αρχεία πρέπει να είναι του ίδιου τύπου πολυμέσων.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Κανένα από τα επιλεγμένα αρχεία δεν μπορεί να διαγραφεί.",
+  "status.mediaFilesDeleteQueued": "Διαγραφή αρχείων στην ουρά: {{count}}",
+  "status.mediaFilesDeleted": "Διαγράφηκαν αρχεία: {{count}}",
   "status.queuedLatest": "Η πιο πρόσφατη κυκλοφορία μπήκε στην ουρά: {{name}}",
   "status.nothingFound": "Δεν βρέθηκαν αποτελέσματα.",
   "status.searchingTvdb": "Αναζήτηση μεταδεδομένων TVDB για «{{query}}».",
@@ -10603,6 +10685,22 @@ const el: LocaleDictionary = {
   "setup.appearanceTitle": "Επιλέξτε την εμφάνισή σας",
   "setup.appearanceDescription":
     "Επιλέξτε στυλ και χρώματα για τον λογαριασμό σας. Μπορείτε να τα αλλάξετε οποιαδήποτε στιγμή από το προφίλ σας.",
+  "setup.stepVisibility": "Τι βλέπετε",
+  "setup.visibilityTitle": "Επιλέξτε τι βλέπετε",
+  "setup.visibilityNote":
+    "Ό,τι απενεργοποιήσετε εδώ μπορεί να ενεργοποιηθεί αργότερα στις Ρυθμίσεις.",
+  "setup.visibilitySubtitles":
+    "Βρίσκει και κατεβάζει υπότιτλους στις γλώσσες που επιλέγετε.",
+  "setup.visibilityOverlays":
+    "Προσθέτει σήματα, όπως ανάλυση και ήχο, στις αφίσες του διακομιστή πολυμέσων σας.",
+  "setup.visibilityTranscoding":
+    "Μετατρέπει αρχεία σε μορφές και μεγέθη που αναπαράγουν οι συσκευές σας.",
+  "setup.visibilityPostProcessing":
+    "Εκτελεί τα δικά σας σενάρια μετά την εισαγωγή μιας λήψης.",
+  "setup.visibilityLists":
+    "Ακολουθεί δημόσιες λίστες και κατατάξεις και προσθέτει αυτόματα τους τίτλους τους.",
+  "setup.visibilityProxies":
+    "Στέλνει την κίνηση των indexer και των λήψεων μέσω proxy που ορίζετε.",
   "setup.stepPrivacy": "Απόρρητο",
   "setup.privacyTitle": "Το απόρρητό σας",
   "setup.privacyDescription":
@@ -14698,6 +14796,22 @@ const el: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "άνοιγμα ρυθμίσεων ασφαλείας του Weaver",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "συμπληρώστε το URL του Weaver παραπάνω για να δημιουργηθεί ο σύνδεσμος.",
+  "settings.weaverLinkTitle": "Σύνδεση με το Weaver",
+  "settings.weaverLinkConnect": "Σύνδεση με το Weaver",
+  "settings.weaverLinkConnectAgain": "Σύνδεση ξανά",
+  "settings.weaverLinkDisconnect": "Αποσύνδεση",
+  "settings.weaverLinkLinkedAt": "Συνδέθηκε {{date}}",
+  "settings.weaverLinkScopeRead": "Μόνο ανάγνωση",
+  "settings.weaverLinkScopeControl": "Διαχείριση λήψεων",
+  "settings.weaverLinkScopeAdmin": "Πλήρης πρόσβαση",
+  "settings.weaverLinkSaveFirst":
+    "Αποθηκεύστε το πρόγραμμα λήψης πριν από τη σύνδεση.",
+  "settings.weaverLinkConnected": "Συνδέθηκε με το Weaver.",
+  "settings.weaverLinkDisconnected": "Αποσυνδέθηκε από το Weaver.",
+  "settings.downloadClientWeaverBrowserUrl":
+    "Διεύθυνση του Weaver στο πρόγραμμα περιήγησής σας",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Ορίστε την όταν το πρόγραμμα περιήγησής σας ανοίγει το Weaver σε διαφορετική διεύθυνση από το Scryer. Αφήστε το κενό για να χρησιμοποιηθεί η παραπάνω διεύθυνση.",
   "uiText.discoveringProwlarrIndexers": "Εντοπισμός indexer του Prowlarr…",
   "uiText.sponsor": "Χορηγία",
   "uiText.social": "Κοινωνικά δίκτυα",
@@ -17170,6 +17284,41 @@ const el: LocaleDictionary = {
   "sso.deleteConfirm": "Αφαίρεση του παρόχου ενιαίας σύνδεσης; Όσοι συνδέονται μόνο μέσω αυτού θα χρειαστούν άλλον τρόπο σύνδεσης.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Επιβεβαιώστε καλύτερα με την εφαρμογή ελέγχου ταυτότητας ή το κλειδί πρόσβασής σας.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Ολοκληρώστε τη σύνδεση στο πρόγραμμα περιήγησης όπου την ξεκινήσατε.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Αυτό το Weaver δεν υποστηρίζει σύνδεση. Χρησιμοποιήστε κλειδί API.",
+  "error.reason.WEAVER_LINK_UNREACHABLE":
+    "Δεν ήταν δυνατή η πρόσβαση στο Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Μόνο ένα πρόγραμμα λήψης Weaver μπορεί να συνδεθεί με αυτόν τον τρόπο.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Η διεύθυνση του προγράμματος λήψης δεν είναι έγκυρη.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Η διεύθυνση του Weaver για το πρόγραμμα περιήγησής σας δεν είναι έγκυρη. Εισαγάγετε πλήρη διεύθυνση http ή https.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Ανοίξτε το Scryer στη δημόσια διεύθυνση URL του για να συνδεθείτε ή διορθώστε τη δημόσια διεύθυνση URL στις ρυθμίσεις.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Η σύνδεση έληξε ή ξεκίνησε σε άλλο πρόγραμμα περιήγησης. Συνδεθείτε ξανά.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Πάρα πολλές συνδέσεις περιμένουν απάντηση. Δοκιμάστε ξανά σε λίγο.",
+  "error.reason.WEAVER_LINK_DENIED": "Η πρόσβαση απορρίφθηκε στο Weaver.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Το Weaver αρνήθηκε το αίτημα σύνδεσης.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Δεν επιτρέπεται πλέον να αλλάζετε προγράμματα λήψης.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Το Weaver δεν δέχτηκε να καταχωρίσει το Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Το Weaver έστειλε απάντηση που το Scryer δεν μπορεί να χρησιμοποιήσει.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Το Weaver τερμάτισε αυτή τη σύνδεση. Συνδεθείτε ξανά.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Το Weaver δεν αναγνωρίζει πλέον το Scryer. Συνδεθείτε ξανά.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Η διεύθυνση οδηγεί πλέον σε άλλο Weaver από αυτό που είχε συνδεθεί. Συνδεθείτε ξανά.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Το Weaver δεν το επιτρέπει σε συνδεδεμένη εφαρμογή. Ενημερώστε το Weaver.",
+  "error.reason.WEAVER_LINK_FAILED":
+    "Το Scryer δεν μπόρεσε να ολοκληρώσει τη σύνδεση.",
   "sso.issuerChangeTitle": "Αλλαγή εκδότη;",
   "sso.issuerChangeConfirm": "Ένας νέος εκδότης σημαίνει διαφορετικά άτομα. Όλες οι συνδέσεις ενιαίας σύνδεσης και όλες οι συμμετοχές σε ομάδες που έδωσε ο πάροχος αφαιρούνται.",
   "sso.linkedAccountCount": "Άτομα που χάνουν την ενιαία σύνδεση: {{count}}",

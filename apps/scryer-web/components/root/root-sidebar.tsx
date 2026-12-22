@@ -48,6 +48,7 @@ import {
   FileText,
   FolderCog,
   FolderInput,
+  HardDrive,
   Gauge,
   Heart,
   History,
@@ -1232,6 +1233,10 @@ function RootSidebarContent({
         return getMediaOverviewLabel(view, t);
       }
 
+      if (contentSettingsSection === "files") {
+        return t("title.files");
+      }
+
       if (contentSettingsSection === "import") {
         return canAccessFacetImport
           ? t("nav.import")
@@ -2025,6 +2030,35 @@ function RootSidebarContent({
                                                 item.id,
                                                 t,
                                               )}
+                                            </span>
+                                          </SidebarMenuSubButton>
+                                        </SidebarMenuSubItem>
+                                      ) : null}
+                                      {canViewCatalog ? (
+                                        <SidebarMenuSubItem>
+                                          <SidebarMenuSubButton
+                                            id={selectorId(
+                                              "root-sidebar-media",
+                                              item.id,
+                                              "files",
+                                            )}
+                                            isActive={
+                                              view === item.id &&
+                                              contentSettingsSection === "files"
+                                            }
+                                            className={SUB_NAV_BUTTON_CLASS}
+                                            onClick={(event) => {
+                                              handleNavigate(
+                                                event,
+                                                item.id,
+                                                undefined,
+                                                "files",
+                                              );
+                                            }}
+                                          >
+                                            <HardDrive className="h-3.5 w-3.5 shrink-0" />
+                                            <span className="min-w-0 flex-1 truncate">
+                                              {t("title.files")}
                                             </span>
                                           </SidebarMenuSubButton>
                                         </SidebarMenuSubItem>

@@ -1558,6 +1558,8 @@ const cs: LocaleDictionary = {
     "Cesta k souboru leží mimo všechny nakonfigurované kořenové složky knihoven. Opravte kořenové složky nebo složku titulu a vytvořte náhled znovu.",
   "queue.attention.downloadPasswordRetry":
     "Čeká se na vyřešení opakovaného pokusu s heslem stahování. Pokud klient tuto úlohu už nemá, odeberte toto stahování.",
+  "queue.attention.importWaitsForOther":
+    "Jiný import téže úlohy klienta ještě neskončil. Tento import se pak spustí sám.",
   "titleDelete.refusal.recycle":
     "Titul byl smazán, ale některé záznamy v koši se nepodařilo vyprázdnit.",
   "titleDelete.refusal.retry":
@@ -1631,6 +1633,10 @@ const cs: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox hlásí, že toto stahování selhalo.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox už toto stahování nemá.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Tento torrent uvázl: po nastavenou dobu se nic nestáhlo.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Tento torrent se přestal stahovat a nikdy se nedokončil. Zůstává v klientovi pro stahování i s částečně staženými daty, protože jeho profil seedování nikdy neodebírá nebo ho klient hlásí jako soukromý. Pokud ho už nechcete, odeberte ho tam sami.",
   "error.reason.TORBOX_STALLED": "Toto stahování na TorBoxu uvázlo.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Názvy souborů tohoto stahování TorBox nelze v tomto systému uložit.",
@@ -1911,6 +1917,7 @@ const cs: LocaleDictionary = {
   "label.createEnabled": "Vytvořit zapnuté",
   "label.createDisabled": "Vytvořit vypnuté",
   "unit.seconds": "sekund",
+  "unit.hours": "hodin",
   "unit.days": "dní",
   "label.enable": "Zapnout",
   "label.disable": "Vypnout",
@@ -2724,6 +2731,12 @@ const cs: LocaleDictionary = {
     "Stažení, která se nepodařilo rozbalit při žádném pokusu: {{blocked}}; zopakujte jejich import a zkuste to znovu",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Položky ve složkách .scry-ex kořenových složek knihoven, které nevytvořil Scryer, a proto zůstávají na místě: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Klienti Weaver, jejichž připojení Weaver ukončil: {{clients}}. Připojte je znovu v nastavení klientů pro stahování.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Klienti Weaver, jejichž Weaver už Scryer nezná: {{clients}}. Připojte je znovu v nastavení klientů pro stahování.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Klienti Weaver, kteří nyní vedou na jiný Weaver, než ke kterému byli připojeni: {{clients}}. Připojte je znovu v nastavení klientů pro stahování.",
   "jobs.triggerSource.manual": "Ručně",
   "jobs.triggerSource.scheduledStartup": "Naplánováno při spuštění",
   "jobs.triggerSource.scheduledInterval": "Naplánovaný interval",
@@ -2844,6 +2857,12 @@ const cs: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Položek na jedno hledání",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Nejvyšší počet hledaných položek, které jedno hledání v knihovně projde. Kolik hledání se skutečně odešle, určují limity indexerů.",
+  "settings.stalledTorrentRecovery": "Obnova uvázlých torrentů",
+  "settings.stalledTorrentRecoveryHelp":
+    "Když torrent, který Scryer získal, po níže nastavenou dobu nic nestáhne, Scryer jej označí za neúspěšný, přidá vydání na seznam blokovaných a hledá jiné. Když je v klientovi pro stahování zapnuté nastavení „Odebrat neúspěšné“, torrent se odebere i s částečně staženými daty, pokud jeho profil seedování odebírání nezakazuje nebo klient nehlásí torrent jako soukromý.",
+  "settings.stalledTorrentTimeout": "Označit torrent za neúspěšný po",
+  "settings.stalledTorrentTimeoutHelp":
+    "Doba bez jakéhokoli postupu stahování, od 1 do 720 hodin.",
   "settings.acquisitionReconvergeDays": "Hledat znovu po",
   "settings.acquisitionReconvergeDaysHelp":
     "Jakmile byla položka hledána u všech indexerů, hlídají nová vydání RSS kanály. Nastavte počet dní, po kterém se má přesto hledat znovu, pro případ, že kanál něco vynechá. 0 tuto funkci vypne.",
@@ -3925,6 +3944,10 @@ const cs: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Zobrazit náhled a použít přejmenování pro vybrané tituly ({{count}}).",
   "title.selectTitle": "Vybrat {{name}}",
+  "title.menuOpen": "Otevřít",
+  "title.menuSelect": "Vybrat",
+  "title.menuDeselect": "Zrušit výběr",
+  "title.menuActionsFor": "Akce pro {{name}}",
   "title.selectAllTitles": "Vybrat všechny zobrazené tituly",
   "title.seasonMonitored": "Řada sledována",
   "title.episodeMonitored": "Epizoda sledována",
@@ -5294,6 +5317,12 @@ const cs: LocaleDictionary = {
   "settings.rulePackInstalling": "Instalace…",
   "settings.rulePackTagFilter": "Filtr podle štítků",
   "settings.rulePackTagFilterAll": "Všechny tituly",
+  "settings.rulePackFacetScopeAll": "Použít celý balíček na",
+  "settings.rulePackFacetScopeLast":
+    "Pravidlu musí zůstat alespoň jeden typ média. Chcete-li pravidlo zcela zastavit, vypněte ho.",
+  "settings.rulePackFacetScopeNowhere":
+    "Toto pravidlo se na nic nevztahuje: balíček už nepokrývá typy médií, na které je omezeno. Chcete-li ho znovu používat, nějaký vyberte.",
+  "settings.rulePackFacetScopeRule": "Typy médií pro {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Nejsou dostupné žádné komunitní balíčky pravidel. Obnovte registr pluginů a zkontrolujte nové balíčky.",
   "settings.arrImportAction": "Importovat z Arr",
@@ -5559,6 +5588,8 @@ const cs: LocaleDictionary = {
     "Počet kladných hlasů z indexeru. Fakt ze záznamu indexeru zmrazený v okamžiku stažení vydání; null, pokud indexer hlasy neuváděl, a null pro soubory naskenované, přejaté nebo importované před zachováním snímků záznamů",
   "settings.refReleaseThumbsDown":
     "Počet záporných hlasů z indexeru. Fakt ze záznamu indexeru zmrazený v okamžiku stažení vydání; null, pokud indexer hlasy neuváděl, a null pro soubory naskenované, přejaté nebo importované před zachováním snímků záznamů",
+  "settings.refReleaseInfoHash":
+    "Info hash BitTorrent v1 uvedeného torrentu jako 40 malých hexadecimálních číslic. Null u Usenetu, u torrentů pouze v2 a pokud indexer žádný neuvedl",
   "settings.refReleaseExtra":
     "Atributy záznamu specifické pro indexer (ploché hodnoty a seznamy hodnot), dostupné jako input.release.extra.<key>. Fakta ze záznamu indexeru zmrazená v okamžiku stažení vydání; u souborů naskenovaných, přejatých nebo importovaných před zachováním snímků záznamů jde o prázdný objekt, takže každé vyhledání input.release.extra.<key> je nedefinované (nikoli null) a porovnání jako == null nic nenajde",
   "settings.refReleaseProtocol":
@@ -5586,6 +5617,7 @@ const cs: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z, nebo Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Kladné hlasy",
   "settings.ruleTestListingThumbsDown": "Záporné hlasy",
+  "settings.ruleTestListingInfoHash": "Info hash",
   "settings.ruleTestListingPasswordProtected": "Chráněno heslem",
   "settings.ruleTestListingUnknown": "Neznámé",
   "settings.ruleTestListingYes": "Ano",
@@ -5597,6 +5629,8 @@ const cs: LocaleDictionary = {
     "Čas zveřejnění musí být datum (2024-01-31), čas RFC 3339 se sekundami a pásmem (2024-01-31T12:00:00Z), nebo datum RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Hlasy musí být celá nezáporná čísla.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Info hash musí mít 40 hexadecimálních číslic nebo 32 znaků base32.",
   "settings.ruleTestListingExtraInvalid":
     "Další atributy musí být objekt JSON.",
   "settings.ruleTestResultRelease": "Ohodnocené vydání",
@@ -6576,6 +6610,44 @@ const cs: LocaleDictionary = {
   "status.mediaFileDeleteQueued":
     "Smazání mediálního souboru zařazeno do fronty",
   "status.mediaFileDeleted": "Mediální soubor smazán",
+  "libraryFiles.manage": "Spravovat soubory",
+  "libraryFiles.openTitle": "Otevřít titul",
+  "libraryFiles.allSeasons": "Všechny řady",
+  "libraryFiles.unassignedOnly": "Pouze nepřiřazené",
+  "libraryFiles.noMatches": "Těmto filtrům neodpovídají žádné soubory.",
+  "libraryFiles.clearFilters": "Vymazat filtry",
+  "libraryFiles.selectPage": "Vybrat všechny soubory na této stránce",
+  "libraryFiles.deleteFiles": "Smazat soubory",
+  "libraryFiles.deleteRecycleHint":
+    "Smazání přesune soubory do koše, odkud je lze obnovit. Jejich soubory .nfo a titulky zůstanou na místě.",
+  "libraryFiles.excludedCount": "Nebude smazáno: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Tento soubor sdílí propojený film jiného titulu.",
+  "libraryFiles.excluded.preview":
+    "Smazání tohoto souboru se nepodařilo ověřit.",
+  "libraryFiles.excluded.folderUnknown": "Složka titulu není známa.",
+  "libraryFiles.excluded.outsideFolder":
+    "Soubor nebo některé z jeho titulků leží mimo složku titulu.",
+  "libraryFiles.excluded.outsideRoots":
+    "Soubor nebo složka jeho titulu neleží uvnitř kořenové složky knihovny.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Kořenová složka knihovny s tímto souborem je nedostupná.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Koš je pro kořenovou složku knihovny tohoto souboru vypnutý.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Před výběrem řady vyberte titul.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Ve filtru je vybráno příliš mnoho hodnot.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Vyberte alespoň jeden soubor.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Pro jedno smazání je vybráno příliš mnoho souborů.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Všechny vybrané soubory musí být stejného typu médií.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Žádný z vybraných souborů nelze smazat.",
+  "status.mediaFilesDeleteQueued":
+    "Zařazeno do fronty smazání souborů: {{count}}",
+  "status.mediaFilesDeleted": "Smazáno souborů: {{count}}",
   "status.queuedLatest": "Nejnovější vydání pro {{name}} zařazeno do fronty",
   "status.nothingFound": "Nebyly nalezeny žádné výsledky.",
   "status.searchingTvdb": "Hledání metadat TVDB pro „{{query}}“.",
@@ -7363,6 +7435,22 @@ const cs: LocaleDictionary = {
   "setup.appearanceTitle": "Zvolte si vzhled",
   "setup.appearanceDescription":
     "Vyberte styl a barvy pro svůj účet. Kdykoli je můžete změnit ve svém profilu.",
+  "setup.stepVisibility": "Co uvidíte",
+  "setup.visibilityTitle": "Vyberte, co uvidíte",
+  "setup.visibilityNote":
+    "Vše, co zde vypnete, lze později zapnout v Nastavení.",
+  "setup.visibilitySubtitles":
+    "Vyhledává a stahuje titulky v jazycích, které si zvolíte.",
+  "setup.visibilityOverlays":
+    "Přidává na plakáty ve vašem mediálním serveru odznaky, například rozlišení a zvuk.",
+  "setup.visibilityTranscoding":
+    "Převádí soubory do formátů a velikostí, které vaše zařízení přehrají.",
+  "setup.visibilityPostProcessing":
+    "Po importu staženého souboru spouští vaše vlastní skripty.",
+  "setup.visibilityLists":
+    "Sleduje veřejné seznamy a žebříčky a automaticky přidává jejich tituly.",
+  "setup.visibilityProxies":
+    "Posílá provoz indexerů a stahování přes proxy, které nastavíte.",
   "setup.stepPrivacy": "Soukromí",
   "setup.privacyTitle": "Vaše soukromí",
   "setup.privacyDescription":
@@ -9631,6 +9719,10 @@ const cs: LocaleDictionary = {
     "Tento balíček pravidel už je nainstalován.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Typ média balíčku pravidel je neplatný.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Pravidlo lze omezit jen na typy médií, které jeho balíček pokrývá.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Typy médií jednoho pravidla byly v téže změně nastaveny dvakrát.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Instalace balíčku pravidel se střetla s jinou změnou.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -9690,6 +9782,8 @@ const cs: LocaleDictionary = {
   "error.reason.RULE_VALIDATION_FAILED": "Ověření pravidla selhalo.",
   "error.reason.RULE_VERSION_INVALID": "Verze není platná sémantická verze.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Počet hlasů nesmí být záporný.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Info hash musí mít 40 hexadecimálních číslic nebo 32 znaků base32.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Plán skriptu je neplatný.",
   "requests.preflightReason": "Důvod: {{reason}}.",
   "requests.preflightMetadataPartial":
@@ -12231,6 +12325,8 @@ const cs: LocaleDictionary = {
     "Toto opakování importu už běží nebo čeká na sladění.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Záznam opakovaného importu nebyl nalezen.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Tento import nebyl nikdy dokončen a Scryer už jeho stahování nesleduje.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatické opakování importu bylo zastaveno: opakované pokusy nepřinesly žádný pokrok. Po odstranění příčiny import zopakujte.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -13710,6 +13806,8 @@ const cs: LocaleDictionary = {
     "Interval dotazování získávání musí být alespoň 1 sekunda.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Prahy získávání nesmí být záporné.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Časový limit pro uvázlé torrenty musí být od 1 do 720 hodin.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Interval procházení získávání musí být alespoň 1 sekunda.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -14168,6 +14266,21 @@ const cs: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "otevřít nastavení zabezpečení Weaveru",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "dokončete výše URL Weaveru, aby se vygeneroval odkaz.",
+  "settings.weaverLinkTitle": "Připojení k Weaveru",
+  "settings.weaverLinkConnect": "Připojit k Weaveru",
+  "settings.weaverLinkConnectAgain": "Připojit znovu",
+  "settings.weaverLinkDisconnect": "Odpojit",
+  "settings.weaverLinkLinkedAt": "Připojeno {{date}}",
+  "settings.weaverLinkScopeRead": "Jen čtení",
+  "settings.weaverLinkScopeControl": "Správa stahování",
+  "settings.weaverLinkScopeAdmin": "Plný přístup",
+  "settings.weaverLinkSaveFirst": "Před připojením klienta uložte.",
+  "settings.weaverLinkConnected": "Připojeno k Weaveru.",
+  "settings.weaverLinkDisconnected": "Odpojeno od Weaveru.",
+  "settings.downloadClientWeaverBrowserUrl":
+    "Adresa Weaveru ve vašem prohlížeči",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Nastavte, pokud váš prohlížeč otevírá Weaver na jiné adrese než Scryer. Chcete-li použít adresu výše, nechte pole prázdné.",
   "uiText.discoveringProwlarrIndexers": "Zjišťování indexerů Prowlarru…",
   "uiText.sponsor": "Podpořit",
   "uiText.social": "Sociální sítě",
@@ -16593,6 +16706,39 @@ const cs: LocaleDictionary = {
   "sso.deleteConfirm": "Odebrat poskytovatele jednotného přihlášení? Kdo se přihlašuje jen přes něj, bude potřebovat jiný způsob přihlášení.",
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Potvrďte to raději ověřovací aplikací nebo přístupovým klíčem.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Dokončete přihlášení v prohlížeči, ve kterém jste začali.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Tento Weaver připojení nepodporuje. Použijte klíč API.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver není dostupný.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Takto lze připojit pouze klienta pro stahování Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Adresa klienta pro stahování není platná.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Adresa Weaveru pro váš prohlížeč není platná. Zadejte úplnou adresu http nebo https.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Pro připojení otevřete Scryer na jeho veřejné URL nebo veřejnou URL v nastavení opravte.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Připojení vypršelo nebo bylo zahájeno v jiném prohlížeči. Připojte se znovu.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Na odpověď čeká příliš mnoho připojení. Zkuste to za chvíli znovu.",
+  "error.reason.WEAVER_LINK_DENIED": "Přístup byl ve Weaveru odmítnut.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver požadavek na připojení odmítl.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Už nemáte oprávnění měnit klienty pro stahování.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver odmítl Scryer zaregistrovat.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver poslal odpověď, kterou Scryer nemůže použít.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver toto připojení ukončil. Připojte se znovu.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver už Scryer nezná. Připojte se znovu.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Adresa nyní vede na jiný Weaver než ten, který byl připojen. Připojte se znovu.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver to připojené aplikaci nedovoluje. Aktualizujte Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer nemohl připojení dokončit.",
   "sso.issuerChangeTitle": "Změnit vydavatele?",
   "sso.issuerChangeConfirm": "Nový vydavatel znamená jinou skupinu lidí. Všechna propojení jednotného přihlášení a všechna členství ve skupinách udělená poskytovatelem budou odebrána.",
   "sso.linkedAccountCount": "Lidé, kteří přijdou o jednotné přihlášení: {{count}}",

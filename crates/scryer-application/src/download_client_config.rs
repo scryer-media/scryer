@@ -8,6 +8,13 @@ pub fn resolve_download_client_base_url_from_config_json(config_json: &str) -> O
     resolve_download_client_base_url(&parsed)
 }
 
+/// The address a browser reaches this download client at, when the operator
+/// gave one that differs from Scryer's own.
+pub(crate) fn download_client_browser_url(config_json: &str) -> Option<String> {
+    let parsed = parse_download_client_config_json(config_json).ok()?;
+    read_config_string(&parsed, &["browser_url", "browserUrl"])
+}
+
 fn parse_download_client_config_json(raw: &str) -> AppResult<Value> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {

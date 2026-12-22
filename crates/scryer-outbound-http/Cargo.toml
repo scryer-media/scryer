@@ -9,6 +9,8 @@ edition.workspace = true
 # the hyper-util `client-proxy` feature it already enables unconditionally.
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "gzip", "brotli", "deflate", "zstd", "blocking", "socks"] }
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "logging", "std", "tls12"] }
+async-trait = { workspace = true }
+oauth-client = { workspace = true }
 tokio = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
@@ -24,6 +26,7 @@ governor = { workspace = true }
 rustls-platform-verifier = { version = "0.7", default-features = false }
 
 [dev-dependencies]
+wiremock = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }
 # Thread-local recorder for asserting emitted metric names, labels and values
 # without installing a global recorder.

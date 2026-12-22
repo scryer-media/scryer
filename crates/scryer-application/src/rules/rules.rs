@@ -109,6 +109,7 @@ fn prepared_rule_set(draft: NewRuleSet) -> AppResult<RuleSet> {
         is_managed: false,
         managed_key: None,
         managed_tag_filter: None,
+        facet_scope: Vec::new(),
     })
 }
 
@@ -366,6 +367,7 @@ impl AppUseCase {
             is_managed: false,
             managed_key: None,
             managed_tag_filter: None,
+            facet_scope: Vec::new(),
         };
 
         match builder_model.as_deref() {
@@ -984,6 +986,7 @@ impl AppUseCase {
             is_managed: false,
             managed_key: None,
             managed_tag_filter: None,
+            facet_scope: Vec::new(),
         };
         self.services
             .customization
@@ -1087,6 +1090,9 @@ impl AppUseCase {
                 ),
             ));
         }
+        // The engine reads an empty facet list as every facet, so a rule left
+        // with no facet must not reach it.
+        rule_sets.retain(|rule| rule.facet_reach() != scryer_domain::RuleFacetReach::Nowhere);
         rule_sets.sort_by(|left, right| {
             right
                 .priority
@@ -1115,6 +1121,14 @@ impl AppUseCase {
             .into_iter()
             .filter(|rule| rule.enabled)
             .map(|rs| scryer_rules::UserPolicy {
+                applied_facets: match rs.facet_reach() {
+                    scryer_domain::RuleFacetReach::Only(facets) => facets
+                        .iter()
+                        .map(|facet| facet.as_str().to_string())
+                        .collect(),
+                    scryer_domain::RuleFacetReach::Every
+                    | scryer_domain::RuleFacetReach::Nowhere => Vec::new(),
+                },
                 id: rs.id,
                 name: rs.name,
                 rego_source: rs.rego_source,
@@ -1123,11 +1137,6 @@ impl AppUseCase {
                 } else {
                     scryer_rules::PolicyOrigin::User
                 },
-                applied_facets: rs
-                    .applied_facets
-                    .iter()
-                    .map(|f| format!("{:?}", f).to_lowercase())
-                    .collect(),
             })
             .collect();
 
@@ -1275,6 +1284,7 @@ pub(crate) mod tests {
             is_managed: false,
             managed_key: None,
             managed_tag_filter: None,
+            facet_scope: Vec::new(),
         }
     }
 
@@ -1769,6 +1779,7 @@ pub(crate) mod tests {
             is_managed: true,
             managed_key: Some(managed_key.to_string()),
             managed_tag_filter: None,
+            facet_scope: Vec::new(),
         }
     }
 
@@ -1828,6 +1839,7 @@ pub(crate) mod tests {
                 thumbs_up: None,
                 thumbs_down: None,
                 extra: Default::default(),
+                info_hash: None,
             },
             profile: scryer_rules::ProfileDoc {
                 id: profile_id.to_string(),

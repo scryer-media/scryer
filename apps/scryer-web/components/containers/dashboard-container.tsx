@@ -695,13 +695,16 @@ export function DashboardContainer() {
         editing={editingLayout}
         onEdit={() => setEditingLayout(true)}
       >
-        <React.Suspense fallback={<DashboardGridFallback />}>
-          <DashboardGrid
-            data={panelData}
-            editing={editingLayout}
-            onEditingChange={setEditingLayout}
-          />
-        </React.Suspense>
+        {(onOpenItemMenu) => (
+          <React.Suspense fallback={<DashboardGridFallback />}>
+            <DashboardGrid
+              data={panelData}
+              editing={editingLayout}
+              onEditingChange={setEditingLayout}
+              onOpenItemMenu={onOpenItemMenu}
+            />
+          </React.Suspense>
+        )}
       </DashboardView>
       <DownloadRemovalDialog
         item={deleteConfirmItem}
