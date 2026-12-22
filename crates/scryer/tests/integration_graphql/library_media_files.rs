@@ -165,6 +165,44 @@ async fn graphql_media_file_page_lists_only_what_the_caller_may_read() {
 }
 
 #[tokio::test]
+async fn graphql_media_file_page_names_a_titles_own_quality_profile() {
+    let ctx = TestContext::new().await;
+    let (_, shown, other) = seed(&ctx).await;
+    sqlx::query(
+        "UPDATE titles SET quality_profile_id = '1080p'
+          WHERE id = (SELECT title_id FROM media_files WHERE id = ?)",
+    )
+    .bind(&shown)
+    .execute(ctx.db.pool())
+    .await
+    .expect("give the title a profile of its own");
+
+    let body = gql(&ctx, PAGE, json!({})).await;
+    assert_no_errors(&body);
+    assert_eq!(ids(&body), [other.as_str(), shown.as_str()]);
+    let rows = &body["data"]["libraryMediaFilesPage"]["items"];
+    for row in [&rows[0], &rows[1]] {
+        let title = gql(
+            &ctx,
+            "query($id: ID!) { title(id: $id) { qualityProfiles {
+                isMain qualityProfileId qualityProfileName } } }",
+            json!({ "id": row["titleId"] }),
+        )
+        .await;
+        assert_no_errors(&title);
+        let main = &title["data"]["title"]["qualityProfiles"][0];
+        assert_eq!(main["isMain"], true, "{title}");
+        assert_eq!(
+            main["qualityProfileId"] == "1080p",
+            row["id"] == shown.as_str()
+        );
+        assert!(row["qualityProfileName"].is_string(), "{body}");
+        assert_eq!(row["qualityProfileName"], main["qualityProfileName"]);
+    }
+    assert_ne!(rows[0]["qualityProfileName"], rows[1]["qualityProfileName"]);
+}
+
+#[tokio::test]
 async fn graphql_media_file_page_names_its_refusals() {
     let ctx = TestContext::new().await;
     let body = gql(
