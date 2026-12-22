@@ -243,8 +243,8 @@ impl ReadRecord {
     /// Note what `report` says of the `accepted` files, and add to it what
     /// was said of them before. `unread` are files whose state could not be
     /// read: what is said of them stands for the bytes it names. A run that
-    /// says it is done while a file has no last word is incomplete. Returns
-    /// whether the record changed.
+    /// says it is done while a file, one that could not be read among them,
+    /// has no last word is incomplete. Returns whether the record changed.
     ///
     /// A worker that names the files Scryer accepted vouches for those only.
     /// An older one names none: its run vouches for every file when it ended
@@ -334,8 +334,8 @@ impl ReadRecord {
                 .map(|file| file.said.reader)
                 .find(|reader| *reader != ReaderKind::Unknown)
         });
-        let settled = |index| files.get(index).is_some_and(|file| !file.said.provisional);
-        if every && !accepted.keys().all(settled) {
+        let settled = |index: &u32| files.get(index).is_some_and(|file| !file.said.provisional);
+        if every && !accepted.keys().chain(unread).all(settled) {
             report.end = PassEnd::PassUploadFailed;
         } else if report.end == PassEnd::PassDone && !report.unreadable.is_empty() {
             report.end = PassEnd::PassDiscUnreadable;
@@ -535,6 +535,29 @@ mod tests {
         assert!(record.report(&accepted(&[(0, 9)])).is_none());
         let again = record.report(&accepted(&[(0, 1)])).unwrap();
         assert_eq!(again.end, PassEnd::PassDiscUnreadable);
+    }
+
+    #[test]
+    fn a_done_run_needs_a_last_word_on_a_file_that_cannot_be_looked_at() {
+        let one = accepted(&[(0, 1)]);
+        let open = AcceptedFile {
+            provisional: true,
+            ..vouched(1, 2)
+        };
+        // Nothing said of the second, or nothing final.
+        for words in [vec![vouched(0, 1)], vec![vouched(0, 1), open]] {
+            let mut done = naming(PassEnd::PassDone, &words);
+            ReadRecord::default().settle(&mut done, &one, &[1]);
+            assert_eq!(done.end, PassEnd::PassUploadFailed);
+        }
+        // The last word may come with this run or an earlier one.
+        let mut record = ReadRecord::default();
+        let mut done = naming(PassEnd::PassDone, &[vouched(0, 1), vouched(1, 2)]);
+        record.settle(&mut done, &one, &[1]);
+        assert_eq!(done.end, PassEnd::PassDone);
+        let mut again = naming(PassEnd::PassDone, &[vouched(0, 1)]);
+        record.settle(&mut again, &one, &[1]);
+        assert_eq!(again.end, PassEnd::PassDone);
     }
 
     #[test]
