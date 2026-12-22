@@ -85,7 +85,14 @@ fn refusal_status(kind: ErrorKind) -> u16 {
         ErrorKind::LeaseUnknown => 404,
         ErrorKind::WorkerRevoked => 403,
         ErrorKind::BodyTooLarge | ErrorKind::UploadQuota | ErrorKind::LogQuota => 413,
-        ErrorKind::UploadOffset | ErrorKind::UploadMismatch | ErrorKind::UploadCommitted => 409,
+        ErrorKind::UploadOffset
+        | ErrorKind::UploadMismatch
+        | ErrorKind::UploadCommitted
+        | ErrorKind::ChunkMismatch
+        | ErrorKind::UploadIncomplete => 409,
+        // Not a 5xx, which says "send it again": the disk does not get
+        // better by being asked again.
+        ErrorKind::StoreFull | ErrorKind::StoreFailed => 422,
         ErrorKind::LogRate => 429,
         // A file Scryer could not read or write: the worker sends it again.
         ErrorKind::Busy | ErrorKind::Io => 503,
@@ -121,7 +128,9 @@ struct UploadAsked {
 impl UploadAsked {
     fn of(route: &Route) -> Option<Self> {
         let (job, target, finish) = match route {
-            Route::UploadBlock { job, target, .. } => (job, *target, false),
+            Route::UploadBlock { job, target, .. }
+            | Route::HeldChunks { job, target, .. }
+            | Route::UploadChunk { job, target, .. } => (job, *target, false),
             Route::UploadFinish { job, target } => (job, *target, true),
             _ => return None,
         };
@@ -204,6 +213,8 @@ impl Handler for LinkHandler {
                 Route::Read { .. }
                 | Route::UploadBlock { .. }
                 | Route::UploadFinish { .. }
+                | Route::HeldChunks { .. }
+                | Route::UploadChunk { .. }
                 | Route::Crcs { .. }
                 | Route::Report { .. }
                 | Route::KeyFile { .. } => {
@@ -969,5 +980,16 @@ mod tests {
         assert_eq!(refusal_status(ErrorKind::UploadMismatch), 409);
         assert_eq!(refusal_status(ErrorKind::UploadCommitted), 409);
         assert_eq!(refusal_status(ErrorKind::LeaseUnknown), 404);
+    }
+
+    #[test]
+    fn a_missing_or_damaged_chunk_is_a_conflict_and_a_store_that_cannot_take_it_is_final() {
+        assert_eq!(refusal_status(ErrorKind::ChunkMismatch), 409);
+        assert_eq!(refusal_status(ErrorKind::UploadIncomplete), 409);
+        for kind in [ErrorKind::StoreFull, ErrorKind::StoreFailed] {
+            let status = refusal_status(kind);
+            assert!((400..500).contains(&status), "{kind:?}: {status}");
+            assert!(![408, 429].contains(&status), "{kind:?}: {status}");
+        }
     }
 }

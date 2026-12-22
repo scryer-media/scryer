@@ -169,6 +169,7 @@ fn pass(job: &str) -> Push {
         }),
         keep_from: None,
         mapped: None,
+        resume: None,
     }
 }
 

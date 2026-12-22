@@ -28,6 +28,7 @@ fn optical_inventory() -> Optical {
             formats: vec![],
             state: DriveState::Ready,
         }],
+        resume_reads: false,
     }
 }
 
@@ -256,6 +257,7 @@ impl Drives {
                 spec,
                 keep_from: None,
                 mapped: None,
+                resume: None,
             } => {
                 assert_eq!((job.as_str(), run), (start.job_id.as_str(), start.run));
                 assert_eq!(spec.kind, PassKind::DiscRead);

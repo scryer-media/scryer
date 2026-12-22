@@ -938,6 +938,7 @@ mod tests {
                 contract: 1,
                 readers: vec![],
                 drives: vec![],
+                resume_reads: false,
             }),
         );
         assert!(registry.optical_workers()[0].optical.is_some());
@@ -1273,6 +1274,7 @@ mod tests {
                 contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
                 readers: vec![],
                 drives: vec![],
+                resume_reads: false,
             });
             registry.note_optical(id, false, optical);
             streams.push(pushes);
@@ -1356,6 +1358,7 @@ mod tests {
                 contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
                 readers: vec![],
                 drives: vec![],
+                resume_reads: false,
             });
             registry.note_optical(id, false, optical);
             pushes

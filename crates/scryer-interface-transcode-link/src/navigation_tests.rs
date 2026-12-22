@@ -21,6 +21,7 @@ fn ready(jobs: &LinkJobs, id: ConnectionId, generation: u64) {
                 formats: vec![],
                 state: DriveState::Ready,
             }],
+            resume_reads: false,
         }),
     );
 }
