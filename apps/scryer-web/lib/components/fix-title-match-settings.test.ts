@@ -117,6 +117,72 @@ test("movie settings render the movie Fix Match control", async () => {
   assert.doesNotMatch(html, /title\.fixMatchDescriptionSeries/);
 });
 
+/** The opening tag of the element with this id. */
+function openingTag(html: string, id: string): string {
+  return html.match(new RegExp(`<[a-z]+[^>]* id="${id}"[^>]*>`))?.[0] ?? "";
+}
+
+async function renderSearchSettings(
+  stored: Pick<TitleRecord, "searchLanguages" | "searchAliases">,
+): Promise<string> {
+  const props: MovieSettingsProps = {
+    idPrefix: "title-overview-settings",
+    title: {
+      id: "movie-1",
+      name: "Example Movie",
+      facet: "MOVIE",
+      libraryId: "movies",
+      monitored: true,
+      tags: [],
+      externalIds: [],
+      ...stored,
+    },
+    libraries: [],
+    onUpdateTitleOptions: async () => {},
+    onTitleChanged: async () => {},
+    onOpenFixMatch: () => {},
+  };
+  return renderWithTranslation(
+    "/components/views/title-settings-panel.tsx",
+    "TitleSettingsPanel",
+    props,
+    true,
+  );
+}
+
+test("search languages and aliases stay locked until the title's detail loads", async () => {
+  // A catalog row carries neither field.
+  const html = await renderSearchSettings({});
+
+  assert.match(
+    openingTag(html, "title-overview-settings-search-languages"),
+    / disabled=""/,
+  );
+  assert.match(
+    openingTag(html, "title-overview-settings-search-aliases"),
+    / disabled=""/,
+  );
+  assert.equal(html.match(/label\.loading/g)?.length, 2);
+});
+
+test("search languages and aliases open with the stored lists", async () => {
+  const html = await renderSearchSettings({
+    searchLanguages: null,
+    searchAliases: ["First Name", "Second Name"],
+  });
+
+  const languages = openingTag(
+    html,
+    "title-overview-settings-search-languages",
+  );
+  const aliases = openingTag(html, "title-overview-settings-search-aliases");
+  assert.notEqual(languages, "");
+  assert.doesNotMatch(languages, / disabled=""/);
+  assert.match(aliases, /value="First Name; Second Name"/);
+  assert.doesNotMatch(aliases, / disabled=""/);
+  assert.doesNotMatch(html, /label\.loading/);
+});
+
 test("shared Fix Match card preserves the series control", async () => {
   const props: FixMatchCardProps = {
     facet: "SERIES",
