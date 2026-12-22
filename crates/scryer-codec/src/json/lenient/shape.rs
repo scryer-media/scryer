@@ -121,20 +121,15 @@ impl<'de, T: Deserialize<'de>> Visitor<'de> for OptionalObjectVisitor<T> {
 /// than reads as empty. Each element is decoded as `T`, so `T` should itself
 /// be lenient (an [`Object`], say) when an element of another shape must not
 /// fail the list.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub enum Array<T> {
     /// Not sent: the default, never decoded.
+    #[default]
     Absent,
     /// A JSON array.
     Items(Vec<T>),
     /// Any other value, `null` included.
     Other,
-}
-
-impl<T> Default for Array<T> {
-    fn default() -> Self {
-        Self::Absent
-    }
 }
 
 impl<T> Array<T> {

@@ -99,8 +99,13 @@ impl StreamShape {
 /// source chain. The parsers' own errors quote the text around a fault and
 /// the value they refused, so none of them is kept; [`cause`](Self::cause)
 /// says what was wrong instead. An error is safe to log and to show.
+///
+/// One pointer wide, so a `Result` carrying it stays small.
 #[derive(Debug)]
-pub struct JsonError {
+pub struct JsonError(Box<Facts>);
+
+#[derive(Debug)]
+struct Facts {
     kind: JsonErrorKind,
     line: Option<usize>,
     column: Option<usize>,
@@ -122,7 +127,7 @@ enum Source {
     Utf8(Utf8Error),
 }
 
-impl JsonError {
+impl Facts {
     fn bare(kind: JsonErrorKind) -> Self {
         Self {
             kind,
@@ -137,60 +142,72 @@ impl JsonError {
             source: None,
         }
     }
+}
+
+impl From<Facts> for JsonError {
+    fn from(facts: Facts) -> Self {
+        Self(Box::new(facts))
+    }
+}
+
+impl JsonError {
+    fn bare(kind: JsonErrorKind) -> Self {
+        Facts::bare(kind).into()
+    }
 
     /// The cause. Closed enum; match it exhaustively.
     pub fn kind(&self) -> JsonErrorKind {
-        self.kind
+        self.0.kind
     }
 
     /// One-based line of the error, when the parser reported one.
     pub fn line(&self) -> Option<usize> {
-        self.line
+        self.0.line
     }
 
     /// One-based column of the error, when the parser reported one.
     pub fn column(&self) -> Option<usize> {
-        self.column
+        self.0.column
     }
 
     /// Byte offset of the error from the start of the input, when known.
     pub fn offset(&self) -> Option<usize> {
-        self.offset
+        self.0.offset
     }
 
     /// The bound that was exceeded, for [`JsonErrorKind::TooLarge`]
     /// (bytes), [`JsonErrorKind::TooDeep`] (levels) and
     /// [`JsonErrorKind::TooMany`] (items).
     pub fn limit(&self) -> Option<usize> {
-        self.limit
+        self.0.limit
     }
 
     /// The input size in bytes, for [`JsonErrorKind::TooLarge`].
     pub fn actual(&self) -> Option<usize> {
-        self.actual
+        self.0.actual
     }
 
     /// Which item bound was exceeded, for [`JsonErrorKind::TooMany`].
     pub fn count_limit(&self) -> Option<CountLimit> {
-        self.count_limit
+        self.0.count_limit
     }
 
     /// Why no array was found, for a [`JsonErrorKind::Data`] error from
     /// [`array_items_at`](super::array_items_at) before any element.
     pub fn stream_shape(&self) -> Option<StreamShape> {
-        self.stream_shape
+        self.0.stream_shape
     }
 
     /// What the parser found wrong at the position, when it is known. Holds
     /// no part of the input.
     pub fn cause(&self) -> Option<&JsonCause> {
-        self.cause.as_ref()
+        self.0.cause.as_ref()
     }
 
     /// The writer's own error, for a [`JsonErrorKind::Io`] failure while
     /// encoding into a writer.
     pub fn io_error(&self) -> Option<&io::Error> {
-        match &self.source {
+        match &self.0.source {
             Some(Source::Io(error)) => Some(error),
             Some(Source::Utf8(_)) | None => None,
         }
@@ -203,20 +220,22 @@ impl JsonError {
     }
 
     pub(crate) fn too_large(actual: usize, limit: usize) -> Self {
-        Self {
+        Facts {
             limit: Some(limit),
             actual: Some(actual),
-            ..Self::bare(JsonErrorKind::TooLarge)
+            ..Facts::bare(JsonErrorKind::TooLarge)
         }
+        .into()
     }
 
     pub(crate) fn too_deep(limit: usize, line: Option<usize>, column: Option<usize>) -> Self {
-        Self {
+        Facts {
             limit: Some(limit),
             line,
             column,
-            ..Self::bare(JsonErrorKind::TooDeep)
+            ..Facts::bare(JsonErrorKind::TooDeep)
         }
+        .into()
     }
 
     pub(crate) fn too_many(
@@ -225,33 +244,35 @@ impl JsonError {
         line: Option<usize>,
         column: Option<usize>,
     ) -> Self {
-        Self {
+        Facts {
             limit: Some(limit),
             line,
             column,
             count_limit: Some(which),
-            ..Self::bare(JsonErrorKind::TooMany)
+            ..Facts::bare(JsonErrorKind::TooMany)
         }
+        .into()
     }
 
     pub(crate) fn io(error: io::Error) -> Self {
-        Self {
+        Facts {
             source: Some(Source::Io(error)),
-            ..Self::bare(JsonErrorKind::Io)
+            ..Facts::bare(JsonErrorKind::Io)
         }
+        .into()
     }
 
     pub(crate) fn with_offset(mut self, offset: Option<usize>) -> Self {
-        self.offset = offset;
+        self.0.offset = offset;
         self
     }
 
     /// A shape the streaming reader refuses, at byte `offset` of `text`.
     pub(crate) fn stream_shape_at(shape: StreamShape, text: &str, offset: usize) -> Self {
-        Self {
+        Self::from(Facts {
             stream_shape: Some(shape),
-            ..Self::bare(JsonErrorKind::Data)
-        }
+            ..Facts::bare(JsonErrorKind::Data)
+        })
         .located(text, 0, offset)
     }
 
@@ -264,7 +285,7 @@ impl JsonError {
     /// `base` of `text` to `text` itself. Keeps the error as it is when it
     /// carries no byte offset.
     pub(crate) fn shifted(self, text: &str, base: usize) -> Self {
-        match self.offset {
+        match self.0.offset {
             Some(offset) => self.located(text, base, offset),
             None => self,
         }
@@ -280,24 +301,24 @@ impl JsonError {
             .rposition(|byte| *byte == b'\n')
             .map_or(0, |newline| newline + 1);
         let lines = before.iter().filter(|byte| **byte == b'\n').count();
-        self.offset = Some(at);
-        self.line = Some(lines + 1);
-        self.column = Some(at - line_start + 1);
+        self.0.offset = Some(at);
+        self.0.line = Some(lines + 1);
+        self.0.column = Some(at - line_start + 1);
         self
     }
 
     /// The same error reported as `kind`: for a parser error whose category
     /// the codec corrected by checking the input itself.
     pub(crate) fn reclassified(mut self, kind: JsonErrorKind) -> Self {
-        self.kind = kind;
+        self.0.kind = kind;
         self.with_cause_for_kind()
     }
 
     /// A data error always has a cause: a type's own message is not kept, so
     /// what is left to say is that the type refused the value.
     fn with_cause_for_kind(mut self) -> Self {
-        if self.kind == JsonErrorKind::Data && self.cause.is_none() {
-            self.cause = Some(JsonCause::Refused);
+        if self.0.kind == JsonErrorKind::Data && self.0.cause.is_none() {
+            self.0.cause = Some(JsonCause::Refused);
         }
         self
     }
@@ -308,17 +329,18 @@ impl JsonError {
         let (raised, parser) = fault.into_parts();
         let mut error = parser.map_or_else(|| Self::bare(JsonErrorKind::Data), convert);
         if raised.is_some() {
-            error.cause = raised;
+            error.0.cause = raised;
         }
         error.with_cause_for_kind()
     }
 
     pub(crate) fn invalid_utf8(error: Utf8Error) -> Self {
-        Self {
+        Facts {
             offset: Some(error.valid_up_to()),
             source: Some(Source::Utf8(error)),
-            ..Self::bare(JsonErrorKind::InvalidUtf8)
+            ..Facts::bare(JsonErrorKind::InvalidUtf8)
         }
+        .into()
     }
 
     /// The one conversion from a `sonic-rs` error. Its text, which quotes
@@ -342,13 +364,13 @@ impl JsonError {
             None
         };
         let sentence = error.to_string();
-        Self {
+        Self::from(Facts {
             line,
             column,
             offset: line.map(|_| error.offset()),
             cause: JsonCause::read(before_position(&sentence, error.line(), error.column())),
-            ..Self::bare(kind)
-        }
+            ..Facts::bare(kind)
+        })
         .with_cause_for_kind()
     }
 
@@ -368,12 +390,12 @@ impl JsonError {
             None
         };
         let sentence = error.to_string();
-        Self {
+        Self::from(Facts {
             line,
             column,
             cause: JsonCause::read(before_position(&sentence, error.line(), error.column())),
-            ..Self::bare(kind)
-        }
+            ..Facts::bare(kind)
+        })
         .with_cause_for_kind()
     }
 }
@@ -384,19 +406,19 @@ fn non_zero(value: usize) -> Option<usize> {
 
 impl fmt::Display for JsonError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.kind.describe())?;
-        match self.kind {
+        f.write_str(self.0.kind.describe())?;
+        match self.0.kind {
             JsonErrorKind::TooLarge => {
-                if let (Some(actual), Some(limit)) = (self.actual, self.limit) {
+                if let (Some(actual), Some(limit)) = (self.0.actual, self.0.limit) {
                     write!(f, " ({actual} bytes, limit {limit})")?;
                 }
             }
             JsonErrorKind::TooDeep => {
-                if let Some(limit) = self.limit {
+                if let Some(limit) = self.0.limit {
                     write!(f, " (limit {limit} levels)")?;
                 }
             }
-            JsonErrorKind::TooMany => match (self.limit, self.count_limit) {
+            JsonErrorKind::TooMany => match (self.0.limit, self.0.count_limit) {
                 (Some(limit), Some(CountLimit::PerContainer)) => {
                     write!(f, " (limit {limit} items in one array or object)")?
                 }
@@ -406,7 +428,7 @@ impl fmt::Display for JsonError {
                 _ => {}
             },
             JsonErrorKind::Data => {
-                if let Some(shape) = self.stream_shape {
+                if let Some(shape) = self.0.stream_shape {
                     write!(f, " ({})", shape.describe())?;
                 }
             }
@@ -415,15 +437,15 @@ impl fmt::Display for JsonError {
             | JsonErrorKind::InvalidUtf8
             | JsonErrorKind::Io => {}
         }
-        match (self.line, self.column, self.offset) {
+        match (self.0.line, self.0.column, self.0.offset) {
             (Some(line), Some(column), _) => write!(f, " at line {line} column {column}")?,
             (_, _, Some(offset)) => write!(f, " at byte {offset}")?,
             _ => {}
         }
-        if let Some(cause) = &self.cause {
+        if let Some(cause) = &self.0.cause {
             write!(f, ": {cause}")?;
         }
-        match &self.source {
+        match &self.0.source {
             Some(Source::Io(source)) => write!(f, ": {source}")?,
             Some(Source::Utf8(source)) => write!(f, ": {source}")?,
             None => {}
@@ -434,7 +456,7 @@ impl fmt::Display for JsonError {
 
 impl StdError for JsonError {
     fn source(&self) -> Option<&(dyn StdError + 'static)> {
-        match &self.source {
+        match &self.0.source {
             Some(Source::Io(source)) => Some(source),
             Some(Source::Utf8(source)) => Some(source),
             None => None,
@@ -448,7 +470,7 @@ impl StdError for JsonError {
 /// `serde_json` makes.
 impl From<JsonError> for io::Error {
     fn from(error: JsonError) -> Self {
-        match error.source {
+        match error.0.source {
             Some(Source::Io(source)) => source,
             Some(Source::Utf8(_)) | None => io::Error::new(io::ErrorKind::InvalidData, error),
         }
