@@ -3284,6 +3284,39 @@ fn numeric_anime_title_uses_context_before_absolute_episode() {
 }
 
 #[test]
+fn an_alias_ending_in_a_number_keeps_the_dash_number_as_the_episode() {
+    for alias in ["Harbor Watch 1978", "Harbor Watch 0080", "Harbor 1978"] {
+        for with_absolutes in [false, true] {
+            let mut target = context(ContextFacetHint::Anime, "Copper Lantern");
+            target.aliases.push(ContextAlias {
+                name: alias.to_string(),
+                season: None,
+            });
+            if with_absolutes {
+                target.episodes = (1..=26)
+                    .map(|number| ContextEpisode {
+                        season: Some(1),
+                        episode: Some(number),
+                        absolute_number: Some(number),
+                        ..Default::default()
+                    })
+                    .collect();
+            }
+            for number in [1, 12, 26] {
+                let raw = format!("[Grp] {alias} - {number:02} [BD 1080p FLAC] [A1B2C3D4]");
+                let analysis = analyze_release_for_target(&raw, &target);
+                let candidate = analysis.best_candidate().expect(&raw);
+                let episode = candidate.projected.episode.as_ref().expect(&raw);
+                assert_eq!(candidate.family, ParseFamily::AnimeAbsolute, "{raw}");
+                assert_eq!(episode.season, None, "{raw}");
+                assert_eq!(episode.absolute_episode_numbers, vec![number], "{raw}");
+                assert!(episode.episode_numbers.is_empty(), "{raw}");
+            }
+        }
+    }
+}
+
+#[test]
 fn short_service_alias_can_remain_a_title_word() {
     let mut target = context(ContextFacetHint::Movie, "Max Lantern");
     target.known_years.push(1985);

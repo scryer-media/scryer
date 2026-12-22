@@ -2644,6 +2644,35 @@ mod series_plan_tests {
     }
 
     #[test]
+    fn issue_567_a_pack_under_an_alias_ending_in_a_number_resolves_every_member() {
+        let mut title = anime_pack_title();
+        title.aliases = vec!["Harbor Watch 1978".to_string()];
+        let catalog: Vec<_> = (1..=26)
+            .map(|number| catalog_episode(&format!("ep-{number}"), number, number))
+            .collect();
+        let pack = declared_season_pack(Some(1));
+        for number in 1..=26 {
+            let member = format!(
+                "/downloads/pack/[Grp] Harbor Watch 1978 - {number:02} [BD 1080p FLAC] [A1B2C3D4].mkv"
+            );
+            let draft = plan_episode_pack_member(
+                &title,
+                Path::new("/downloads/pack"),
+                Path::new(&member),
+                &catalog,
+                None,
+                None,
+                Some(&pack),
+            );
+            assert_eq!(
+                resolved_ids(&draft),
+                Some(vec![format!("ep-{number}")]),
+                "{member}: {draft:?}"
+            );
+        }
+    }
+
+    #[test]
     fn issue_394_leading_numbers_refuse_auxiliary_ancestors_within_pack_root() {
         let title = scene_pack_title();
         let catalog = vec![catalog_episode("ep-1", 1, 1)];
