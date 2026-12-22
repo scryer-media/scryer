@@ -11417,7 +11417,8 @@ async fn a_read_refused_as_busy_starts_again_without_using_a_run() {
             (running.state, running.run),
             (TranscodeJobState::Running, run)
         );
-        if run % 2 == 0 {
+        // Both are said of every run, and either may arrive first.
+        let report = async || {
             f.app
                 .transcode_pass_ended(
                     &worker,
@@ -11427,7 +11428,59 @@ async fn a_read_refused_as_busy_starts_again_without_using_a_run() {
                 )
                 .await
                 .expect("answered");
-        } else {
+        };
+        if run % 2 == 0 {
+            report().await;
+        }
+        f.app
+            .transcode_job_refused_by_worker(
+                &worker,
+                "read-job",
+                TranscodeWorkerRefusal::HoldsAnother(Some("navigation".into())),
+            )
+            .await
+            .expect("handled");
+        if run % 2 == 1 {
+            report().await;
+        }
+        // Not while the worker reports that job.
+        f.app
+            .transcode_worker_still_held(&worker, &[("navigation", Some(0))], true)
+            .await;
+        f.pass().await;
+        assert_eq!(disc_read_runs(&f, &worker).len(), run as usize);
+        f.app.transcode_worker_still_held(&worker, &[], true).await;
+    }
+    let ended = f.job("read-job").await;
+    assert_eq!(ended.state, TranscodeJobState::Failed);
+    assert_eq!(
+        ended.reason.as_deref(),
+        Some(crate::optical::refusal::ReadReason::WorkerBusy.code())
+    );
+}
+
+/// A worker refuses one run twice over, of the job and of its pass, and
+/// either may arrive first, even after the next run started: the run counts
+/// once, and the read then waits for what holds its drive.
+#[tokio::test]
+async fn a_run_refused_twice_over_counts_once() {
+    use crate::transcoding::jobs::TranscodeWorkerRefusal;
+    for (report_first, next_started) in [(false, false), (true, false), (true, true)] {
+        let f = fixture();
+        let worker = queue_disc_read(&f).await;
+        f.pass().await;
+        let report = async || {
+            f.app
+                .transcode_pass_ended(
+                    &worker,
+                    "read-job",
+                    1,
+                    pass_end(TranscodePassOutcome::NotHeld, "PASS_NOT_HELD"),
+                )
+                .await
+                .expect("answered");
+        };
+        let notice = async || {
             f.app
                 .transcode_job_refused_by_worker(
                     &worker,
@@ -11436,21 +11489,34 @@ async fn a_read_refused_as_busy_starts_again_without_using_a_run() {
                 )
                 .await
                 .expect("handled");
-            // Not while the worker reports that job.
-            f.app
-                .transcode_worker_still_held(&worker, &[("navigation", Some(0))], true)
-                .await;
-            f.pass().await;
-            assert_eq!(disc_read_runs(&f, &worker).len(), run as usize);
-            f.app.transcode_worker_still_held(&worker, &[], true).await;
+        };
+        if report_first {
+            report().await;
+            if next_started {
+                f.pass().await;
+            }
+            notice().await;
+        } else {
+            notice().await;
+            report().await;
+        }
+        let read = f.job("read-job").await;
+        let case = (report_first, next_started);
+        assert_eq!(read.optical.unwrap().refused_runs, 1, "{case:?}");
+        let (state, runs) = match next_started {
+            true => (TranscodeJobState::Running, 2),
+            false => (TranscodeJobState::Queued, 1),
+        };
+        assert_eq!(read.state, state, "{case:?}");
+        f.pass().await;
+        assert_eq!(disc_read_runs(&f, &worker).len(), runs, "{case:?}");
+        if next_started {
+            // The next run's own refusal counts.
+            notice().await;
+            let read = f.job("read-job").await;
+            assert_eq!(read.optical.unwrap().refused_runs, 2);
         }
     }
-    let ended = f.job("read-job").await;
-    assert_eq!(ended.state, TranscodeJobState::Failed);
-    assert_eq!(
-        ended.reason.as_deref(),
-        Some(crate::optical::refusal::ReadReason::WorkerBusy.code())
-    );
 }
 
 /// Accepting a title held for an unreadable file has it copied: a job of

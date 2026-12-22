@@ -584,7 +584,10 @@ impl AppUseCase {
         if end.outcome == TranscodePassOutcome::NotHeld {
             // The worker never took the run, as when it still held the
             // drive's last job: nothing ran, so nothing is told of a disc
-            // or a reader.
+            // or a reader. Its refusal of the job itself may be on its way.
+            state
+                .refusal_notices_due
+                .insert(job_id.clone(), worker_id.to_owned());
             self.optical_read_refused(state, &job_id).await?;
             return Ok(TranscodeRunAnswer::Drop { job_id });
         }
@@ -714,7 +717,8 @@ impl AppUseCase {
         }
     }
 
-    /// The worker did not take a read's run, as it held another job: the
+    /// The worker did not take a read's run, as it held another job, which
+    /// its notice or its pass's report said first: the
     /// read goes back to the queue with that run not counted, until it was
     /// refused more often than [`OpticalRead::MOST_REFUSED_RUNS`].
     pub(super) async fn optical_read_refused(

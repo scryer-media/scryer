@@ -846,6 +846,10 @@ struct QueueState {
     /// Each running optical read's progress not yet written and when it
     /// last wrote it; one entry per read on a worker.
     optical_noted: HashMap<String, optical_read::OpticalReadNoted>,
+    /// The worker of each open read whose refused run was counted from its
+    /// pass's report: the notice that refuses the same run may still come,
+    /// and names no run.
+    refusal_notices_due: HashMap<String, String>,
 }
 
 /// How many disc copies' ends the queue keeps for imports that write their
@@ -989,6 +993,7 @@ impl QueueState {
         self.marks.remove(id);
         self.failed_on.remove(id);
         self.cannot_on.remove(id);
+        self.refusal_notices_due.remove(id);
         self.active.remove(id);
         self.version += 1;
         self.jobs.remove(id)
@@ -4855,6 +4860,10 @@ impl AppUseCase {
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
         state.holding_elsewhere.remove(worker_id);
+        // What the last stream still had to say does not come.
+        state
+            .refusal_notices_due
+            .retain(|_, worker| worker != worker_id);
         let assignment = state
             .jobs_of_worker(worker_id)
             .map(|job| TranscodeAssignment {
@@ -5547,6 +5556,28 @@ impl AppUseCase {
         let given = state.jobs.get(job_id).is_some_and(|job| {
             job.state == TranscodeJobState::Running && job.worker_id.as_deref() == Some(worker_id)
         });
+        let counted = state
+            .refusal_notices_due
+            .get(job_id)
+            .is_some_and(|worker| worker == worker_id);
+        if counted {
+            // The run it refuses is over: only what holds its drive is news.
+            state.refusal_notices_due.remove(job_id);
+        }
+        if counted && let TranscodeWorkerRefusal::HoldsAnother(held) = &refused {
+            if let Some(resource) = state
+                .jobs
+                .get(job_id)
+                .map(|job| job_resource(job).to_owned())
+            {
+                state
+                    .holding_elsewhere
+                    .entry(worker_id.to_owned())
+                    .or_default()
+                    .insert(resource, held.clone());
+            }
+            return Ok(());
+        }
         if !given {
             return Ok(());
         }
