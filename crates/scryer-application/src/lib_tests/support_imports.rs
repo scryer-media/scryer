@@ -2073,8 +2073,9 @@ impl ImportRepository for TrackingImportRepo {
                 }
                 let now = Utc::now();
                 record.result_json = Some(
-                    crate::untracked_import_result_json(record, now)
-                        .map_err(|error| AppError::Repository(error.to_string()))?,
+                    crate::ended_import(record, now)
+                        .map_err(|error| AppError::Repository(error.to_string()))?
+                        .result_json,
                 );
                 record.status = ImportStatus::Failed;
                 record.finished_at = Some(now.to_rfc3339());

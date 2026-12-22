@@ -4,8 +4,9 @@
 use std::sync::Arc;
 
 use scryer_application::{
-    DownloadCleanupClaim, DownloadImportSources, DownloadSubmissionRepository, ImportExpiryReason,
-    ImportRepository, LIBRARY_HOLDS_PAYLOAD_KEY,
+    DISC_DOWNLOAD_KEPT_PAYLOAD_KEY, DownloadCleanupClaim, DownloadImportSources,
+    DownloadSubmissionRepository, ImportExpiryReason, ImportRepository,
+    LIBRARY_FILE_UNSETTLED_PAYLOAD_KEY, LIBRARY_HOLDS_PAYLOAD_KEY, UnsettledLibraryFile,
 };
 use scryer_domain::ImportResult;
 use sqlx::SqlitePool;
@@ -246,7 +247,13 @@ async fn a_second_grab_gets_its_own_import_once_the_first_download_is_over() {
         assert_ne!(second_import, first_import, "{case}");
         let queued = fixture.record(&second_import).await;
         assert_eq!(queued.status, ImportStatus::Pending, "{case}");
-        assert_eq!(queued.payload_json, r#"{"title_id":"title-b"}"#, "{case}");
+        // The new import's own request, with what the first one knew about the
+        // torrent's files.
+        assert_eq!(
+            serde_json::from_str::<JsonValue>(&queued.payload_json).unwrap(),
+            serde_json::json!({ "title_id": "title-b", LIBRARY_HOLDS_PAYLOAD_KEY: true }),
+            "{case}"
+        );
         assert_eq!(fixture.canonical(&second_import).await, Some(second));
 
         let settled = fixture.record(&first_import).await;
@@ -629,5 +636,93 @@ async fn a_download_reuses_its_own_import_left_running_by_a_restart() {
             fixture.record(&import).await.status,
             ImportStatus::Processing
         );
+    }
+}
+
+/// What the settled import knew about the torrent's files moves to the import
+/// that takes its place, so it outlives the settled record.
+#[tokio::test]
+async fn a_settled_import_hands_its_file_marks_to_the_next_one() {
+    let fixture = Fixture::new().await;
+    let first_import = fixture.queue("title-a", Some(fixture.first)).await.unwrap();
+    let unsettled = UnsettledLibraryFile {
+        source_path: "/downloads/example/title-a.mkv".into(),
+        library_path: "/library/title-a.mkv".into(),
+    };
+    fixture
+        .run(&format!(
+            "UPDATE imports SET payload_json = '{}' WHERE id = '{first_import}'",
+            serde_json::json!({
+                "title_id": "title-a",
+                LIBRARY_HOLDS_PAYLOAD_KEY: true,
+                LIBRARY_FILE_UNSETTLED_PAYLOAD_KEY: [&unsettled],
+                DISC_DOWNLOAD_KEPT_PAYLOAD_KEY: true,
+            })
+        ))
+        .await;
+    fixture.track_first_as("ignored").await;
+
+    let second_import = fixture
+        .queue("title-b", Some(fixture.second))
+        .await
+        .unwrap();
+    let payload: JsonValue =
+        serde_json::from_str(&fixture.record(&second_import).await.payload_json).unwrap();
+    assert_eq!(payload["title_id"], "title-b");
+
+    // The settled record is gone, as after its retention.
+    fixture
+        .run(&format!("DELETE FROM imports WHERE id = '{first_import}'"))
+        .await;
+    assert_eq!(
+        fixture.sources(fixture.second, JOB).await.unwrap(),
+        DownloadImportSources {
+            held: true,
+            library_holds_payload: true,
+            library_file_unsettled: vec![unsettled],
+        }
+    );
+}
+
+/// An attempt that placed its files and could not remove their sources keeps
+/// its result when it is settled. Whether the torrent's file is the library
+/// file was still open, so the next import holds the torrent's data.
+#[tokio::test]
+async fn a_settled_import_keeps_what_became_of_it() {
+    for flag in ["source_cleanup_failed", "needs_reconciliation"] {
+        let fixture = Fixture::new().await;
+        let first_import = fixture.queue("title-a", Some(fixture.first)).await.unwrap();
+        let mut stored = serde_json::json!({
+            "import_id": first_import,
+            "decision": "failed",
+            "title_id": "title-a",
+            "source_path": "/downloads/example",
+            "error_message": "the source could not be removed",
+            "reason_code": "IMPORT_EXAMPLE_REASON",
+        });
+        stored[flag] = true.into();
+        fixture
+            .run(&format!(
+                "UPDATE imports SET result_json = '{stored}' WHERE id = '{first_import}'"
+            ))
+            .await;
+        fixture.track_first_as("ignored").await;
+
+        let second_import = fixture
+            .queue("title-b", Some(fixture.second))
+            .await
+            .unwrap();
+
+        let settled = fixture.record(&first_import).await;
+        assert_eq!(settled.status, ImportStatus::Failed, "{flag}");
+        assert_eq!(
+            serde_json::from_str::<JsonValue>(settled.result_json.as_deref().unwrap()).unwrap(),
+            stored,
+            "{flag}"
+        );
+        let payload: JsonValue =
+            serde_json::from_str(&fixture.record(&second_import).await.payload_json).unwrap();
+        assert_eq!(payload[LIBRARY_HOLDS_PAYLOAD_KEY], true, "{flag}");
+        assert_eq!(payload["title_id"], "title-b", "{flag}");
     }
 }
