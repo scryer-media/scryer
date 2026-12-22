@@ -544,7 +544,6 @@ function DiscoveryRailCard({
   const itemFacet = useDiscoveryItemFacet();
   const facet = itemFacet(item);
   const subtitle = upcoming ? itemCalendarBadgeLabel(item) : item.year;
-  const t = useTranslate();
   const topReasonKey = discoveryTopReasonKey(item.topReason);
   const handleAction = React.useCallback(
     () => onAction(item),

@@ -77,8 +77,7 @@ const DISCOVERY_HOME_CARD_FIELDS = `
     posterUrl
     contentType
     isAdult
-    ownedInInput
-    topReason`;
+    ownedInInput`;
 
 const DISCOVERY_HOME_HERO_FIELDS = `${DISCOVERY_HOME_CARD_FIELDS}
     backgroundUrl
@@ -125,6 +124,7 @@ const DISCOVERY_HOME_SECTION_FIELDS = `
     totalCount
     items {
 ${DISCOVERY_HOME_CARD_FIELDS}
+    topReason
     }`;
 
 export const discoveryHomeCardsQuery = `query DiscoveryHomeCards($input: DiscoveryHomeInput) {
