@@ -45,11 +45,18 @@ struct Sink {
     ends: Mutex<Vec<TranscodePassEnd>>,
     changed: Mutex<Vec<(String, Option<u64>)>>,
     no_room: AtomicBool,
+    /// Holds each question about scratch room until it is let go.
+    room_gate: Mutex<Option<Arc<RoomGate>>>,
     /// The jobs whose pieces were recorded, in order.
     piece_jobs: Mutex<Vec<String>>,
     /// Disc read ends: job, run and the import's reason.
     reads: Mutex<Vec<(String, u32, Option<&'static str>)>>,
     read_reports: Mutex<Vec<scryer_application::optical::OpticalReadReport>>,
+}
+
+struct RoomGate {
+    asked: Semaphore,
+    let_go: Semaphore,
 }
 
 #[async_trait]
@@ -92,6 +99,11 @@ impl JobSink for Sink {
     }
 
     async fn scratch_room(&self, _job_id: &str) -> bool {
+        let gate = self.room_gate.lock().unwrap().clone();
+        if let Some(gate) = gate {
+            gate.asked.add_permits(1);
+            gate.let_go.acquire().await.unwrap().forget();
+        }
         !self.no_room.load(Ordering::Relaxed)
     }
 
@@ -503,6 +515,71 @@ async fn an_empty_side_stream_finishes_as_an_empty_piece() {
             .len(),
         0
     );
+}
+
+#[tokio::test]
+async fn an_upload_whose_job_ends_while_it_asks_for_room_creates_nothing() {
+    let fixture = Fixture::new("room-ended", 10);
+    fixture.grant();
+    fixture.jobs.leases().allow_run(WORKER, JOB, 1);
+    let upload = fixture.upload_lease(Target::Video { run: 1, index: 0 });
+    let gate = Arc::new(RoomGate {
+        asked: Semaphore::new(0),
+        let_go: Semaphore::new(0),
+    });
+    *fixture.sink.room_gate.lock().unwrap() = Some(gate.clone());
+    let data = Bytes::from(pattern(100));
+    let crc = crc64(&data);
+
+    let (sent, ()) = tokio::join!(
+        fixture
+            .jobs
+            .upload_block(&fixture.sink, WORKER, &upload, 0, data, Some(crc)),
+        async {
+            gate.asked.acquire().await.unwrap().forget();
+            fixture.jobs.end(WORKER, JOB);
+            // The same job given again is another lease.
+            fixture.grant();
+            gate.let_go.add_permits(1);
+        }
+    );
+    assert_eq!(sent.err().unwrap().error.kind(), ErrorKind::LeaseUnknown);
+    assert!(!fixture.job_folder().exists());
+}
+
+#[tokio::test]
+async fn an_upload_whose_job_ends_while_it_waits_for_file_work_creates_nothing() {
+    let fixture = Fixture::new("queued-ended", 10);
+    fixture.grant();
+    fixture.jobs.leases().allow_run(WORKER, JOB, 1);
+    let upload = fixture.upload_lease(Target::Video { run: 1, index: 0 });
+    let data = Bytes::from(pattern(100));
+    let crc = crc64(&data);
+    let all = fixture
+        .jobs
+        .io
+        .clone()
+        .acquire_many_owned(IO_PERMITS as u32)
+        .await
+        .unwrap();
+    let mut sent =
+        Box::pin(
+            fixture
+                .jobs
+                .upload_block(&fixture.sink, WORKER, &upload, 0, data, Some(crc)),
+        );
+    assert!(
+        sent.as_mut()
+            .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+            .is_pending()
+    );
+    fixture.jobs.end(WORKER, JOB);
+    drop(all);
+    assert_eq!(
+        sent.await.err().unwrap().error.kind(),
+        ErrorKind::LeaseUnknown
+    );
+    assert!(!fixture.job_folder().exists());
 }
 
 #[tokio::test]

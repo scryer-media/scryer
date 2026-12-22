@@ -34,6 +34,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
@@ -265,19 +266,63 @@ struct Part {
     file: Arc<File>,
 }
 
+/// The life of a job's lease as its file work sees it. Files are created
+/// under its lock and only while it stands, and each is noted in the same
+/// step, so an ending lease finds every file made for it and none is made
+/// after.
+#[derive(Default)]
+struct Lease {
+    ended: AtomicBool,
+    /// Upload files this job created and has not yet renamed into a piece.
+    /// Only these are ever deleted.
+    created: Mutex<HashSet<PathBuf>>,
+}
+
+impl Lease {
+    fn still(&self) -> Result<(), LinkError> {
+        if self.ended.load(Ordering::Acquire) {
+            return Err(unknown());
+        }
+        Ok(())
+    }
+
+    fn created(&self) -> MutexGuard<'_, HashSet<PathBuf>> {
+        self.created
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+    }
+
+    /// Create the job's folder and open the upload file `path` in it. A
+    /// `kept` file outlives the lease. Blocking file work.
+    fn open_part(&self, folder: &Path, path: &Path, kept: bool) -> Result<File, LinkError> {
+        let mut created = self.created();
+        self.still()?;
+        let disk = Disk::process();
+        disk.create_dir_blocking(folder, Parents::Create)
+            .map_err(|error| io_error("create the job's scratch folder", &error.into()))?;
+        let file = disk
+            .open_blocking(path, Open::create_or_keep())
+            .map_err(|error| io_error("open an upload file", &error.into()))?;
+        if !kept {
+            created.insert(path.to_path_buf());
+        }
+        Ok(file)
+    }
+}
+
 /// What a running check is for: the job's lease, and the finish that asked.
 /// Either one gone, the check has no one to answer and stops.
 struct Wanted {
-    lease: Weak<()>,
+    lease: Arc<Lease>,
     asked: Weak<()>,
 }
 
 impl Wanted {
     fn still(&self) -> Result<(), LinkError> {
-        if self.lease.strong_count() == 0 || self.asked.strong_count() == 0 {
+        if self.asked.strong_count() == 0 {
             return Err(unknown());
         }
-        Ok(())
+        self.lease.still()
     }
 }
 
@@ -355,15 +400,12 @@ struct Served {
     files: HashMap<PathBuf, Arc<File>>,
     units: ServedUnits,
     parts: HashMap<Target, Part>,
-    /// Upload files this job created and has not yet renamed into a piece.
-    /// Only these are ever deleted.
-    created: HashSet<PathBuf>,
     /// Pieces renamed into place, so a finish sent again is answered alike.
     committed: HashMap<Target, TranscodePiece>,
     /// The grant that last gave the job, in the order grants were made.
     granted: u64,
-    /// Held for as long as the job is served; a running check watches it.
-    lease: Arc<()>,
+    /// Watched by the job's file work, which stops once it ends.
+    lease: Arc<Lease>,
 }
 
 #[derive(Default)]
@@ -522,40 +564,57 @@ fn output_budget(size: u64) -> u64 {
         .clamp(MIN_OUTPUT_BUDGET, MAX_OUTPUT_BYTES)
 }
 
-/// Delete upload files by their exact paths, off the runtime. A path that
-/// is not inside the scratch folder is kept and logged.
-fn delete_parts(scratch: Option<&Path>, paths: Vec<PathBuf>) {
-    let paths: Vec<PathBuf> = paths
-        .into_iter()
-        .filter(|path| {
-            let inside = scratch.is_some_and(|root| inside_transcode_scratch(root, path));
-            if !inside {
-                warn!(
-                    path = %path.display(),
-                    reason = refusal::SCRATCH_PATH_OUTSIDE,
-                    "kept a transcode upload file that is not inside the transcode scratch folder"
-                );
-            }
-            inside
-        })
-        .collect();
-    if paths.is_empty() {
+/// The leases of these jobs end: their file work stops, and the upload files
+/// they were writing are deleted. A lease's files are read off the runtime,
+/// where one being created is waited for.
+fn end_leases(scratch: Option<&Path>, ended: Vec<Served>) {
+    if ended.is_empty() {
         return;
     }
-    let delete = move || {
-        let disk = Disk::process();
-        for path in paths {
-            // A file already gone is not a failure.
-            if let Err(error) = disk.remove_blocking(&path, Remove::File) {
-                warn!(path = %path.display(), reason = error.reason(), error = %error, "could not delete a transcode upload file");
-            }
+    for served in &ended {
+        served.lease.ended.store(true, Ordering::Release);
+    }
+    let scratch = scratch.map(Path::to_path_buf);
+    off_runtime(move || {
+        for served in ended {
+            let created = std::mem::take(&mut *served.lease.created());
+            remove_parts(scratch.as_deref(), created);
         }
-    };
+    });
+}
+
+/// Delete upload files by their exact paths, off the runtime.
+fn delete_parts(scratch: Option<&Path>, paths: Vec<PathBuf>) {
+    let scratch = scratch.map(Path::to_path_buf);
+    off_runtime(move || remove_parts(scratch.as_deref(), paths));
+}
+
+/// Delete upload files by their exact paths. A path that is not inside the
+/// scratch folder is kept and logged. Blocking file work.
+fn remove_parts(scratch: Option<&Path>, paths: impl IntoIterator<Item = PathBuf>) {
+    for path in paths {
+        if !scratch.is_some_and(|root| inside_transcode_scratch(root, &path)) {
+            warn!(
+                path = %path.display(),
+                reason = refusal::SCRATCH_PATH_OUTSIDE,
+                "kept a transcode upload file that is not inside the transcode scratch folder"
+            );
+            continue;
+        }
+        // A file already gone is not a failure.
+        if let Err(error) = Disk::process().remove_blocking(&path, Remove::File) {
+            warn!(path = %path.display(), reason = error.reason(), error = %error, "could not delete a transcode upload file");
+        }
+    }
+}
+
+/// Run blocking work off the runtime, or in place outside one.
+fn off_runtime(work: impl FnOnce() + Send + 'static) {
     match tokio::runtime::Handle::try_current() {
         Ok(runtime) => {
-            runtime.spawn_blocking(delete);
+            runtime.spawn_blocking(work);
         }
-        Err(_) => delete(),
+        Err(_) => work(),
     }
 }
 
@@ -791,7 +850,7 @@ impl LinkJobs {
                 .jobs
                 .get(upload.job())
                 .filter(|served| served.worker == worker_id)
-                .map(|served| Arc::downgrade(&served.lease))
+                .map(|served| served.lease.clone())
                 .ok_or_else(unknown)?,
             asked: Arc::downgrade(&asked),
         };
@@ -860,10 +919,9 @@ impl LinkJobs {
                         files: HashMap::new(),
                         units: ServedUnits::default(),
                         parts: HashMap::new(),
-                        created: HashSet::new(),
                         committed: HashMap::new(),
                         granted,
-                        lease: Arc::new(()),
+                        lease: Arc::default(),
                     },
                 )
             }
@@ -872,7 +930,7 @@ impl LinkJobs {
             if old.worker != worker_id {
                 self.leases.end(&old.worker, job_id);
             }
-            delete_parts(self.scratch.as_deref(), old.created.into_iter().collect());
+            end_leases(self.scratch.as_deref(), vec![old]);
         }
         Push::Job {
             job: job_id.to_string(),
@@ -900,33 +958,24 @@ impl LinkJobs {
                 None
             }
         };
-        if let Some(served) = removed {
-            delete_parts(
-                self.scratch.as_deref(),
-                served.created.into_iter().collect(),
-            );
-        }
+        end_leases(self.scratch.as_deref(), removed.into_iter().collect());
     }
 
     /// The worker was revoked or removed: every lease it held ends.
     pub fn end_worker(&self, worker_id: &str) {
         self.leases.end_worker(worker_id);
         self.disconnect_worker_navigation(worker_id);
-        let mut paths = Vec::new();
-        {
+        let ended = {
             let mut inner = self.lock();
             inner.settle.remove(worker_id);
             inner.watching_holds.remove(worker_id);
-            inner.jobs.retain(|_, served| {
-                if served.worker == worker_id {
-                    paths.extend(served.created.drain());
-                    false
-                } else {
-                    true
-                }
-            });
-        }
-        delete_parts(self.scratch.as_deref(), paths);
+            inner
+                .jobs
+                .extract_if(|_, served| served.worker == worker_id)
+                .map(|(_, served)| served)
+                .collect()
+        };
+        end_leases(self.scratch.as_deref(), ended);
     }
 
     /// Jobs the worker holds a lease on.
@@ -1171,10 +1220,9 @@ impl LinkJobs {
                     files: HashMap::new(),
                     units: ServedUnits::default(),
                     parts: HashMap::new(),
-                    created: HashSet::new(),
                     committed: HashMap::new(),
                     granted,
-                    lease: Arc::new(()),
+                    lease: Arc::default(),
                 });
         }
         Push::Job {
@@ -1526,7 +1574,8 @@ impl LinkJobs {
 
     /// The upload file of a target, opened once and kept open. A new file
     /// is opened only while Scryer's scratch has room; otherwise the worker
-    /// is told the core is busy and sends again.
+    /// is told the core is busy and sends again. Nothing is created once the
+    /// job's lease has ended, however long the upload waited before.
     async fn part(
         &self,
         sink: &dyn JobSink,
@@ -1534,7 +1583,7 @@ impl LinkJobs {
         upload: &UploadLease,
     ) -> Result<Part, LinkError> {
         let target = upload.target();
-        {
+        let lease = {
             let inner = self.lock();
             let served = inner
                 .jobs
@@ -1544,7 +1593,8 @@ impl LinkJobs {
             if let Some(part) = served.parts.get(&target) {
                 return Ok(part.clone());
             }
-        }
+            served.lease.clone()
+        };
         let folder = self.job_folder(upload.job())?;
         if !sink.scratch_room(upload.job()).await {
             return Err(LinkError::new(
@@ -1552,30 +1602,25 @@ impl LinkJobs {
                 "Scryer's transcode scratch is short of free space",
             ));
         }
+        lease.still()?;
         let path = folder.join(format!("{}.part", target.name()));
-        let open_path = path.clone();
+        // A side stream's upload outlives a lease that ends early: the job's
+        // next run goes on from it, and the job's end clears it by name.
+        let kept = matches!(target, Target::Side { .. });
+        let (open_path, open_lease) = (path.clone(), lease.clone());
         let file = self
             .blocking(move || {
-                let disk = Disk::process();
-                disk.create_dir_blocking(&folder, Parents::Create)
-                    .map_err(|error| io_error("create the job's scratch folder", &error.into()))?;
-                let file = disk
-                    .open_blocking(&open_path, Open::create_or_keep())
-                    .map_err(|error| io_error("open an upload file", &error.into()))?;
-                Ok(Arc::new(file))
+                open_lease
+                    .open_part(&folder, &open_path, kept)
+                    .map(Arc::new)
             })
             .await?;
         let mut inner = self.lock();
         let served = inner
             .jobs
             .get_mut(upload.job())
-            .filter(|served| served.worker == worker_id)
+            .filter(|served| Arc::ptr_eq(&served.lease, &lease))
             .ok_or_else(unknown)?;
-        // A side stream's upload outlives a lease that ends early: the job's
-        // next run goes on from it, and the job's end clears it by name.
-        if !matches!(target, Target::Side { .. }) {
-            served.created.insert(path.clone());
-        }
         Ok(served
             .parts
             .entry(target)
@@ -1740,7 +1785,7 @@ impl LinkJobs {
             {
                 match &committed {
                     Ok(()) => {
-                        served.created.remove(&part.path);
+                        served.lease.created().remove(&part.path);
                     }
                     Err(_) => {
                         served.committed.remove(&target);
