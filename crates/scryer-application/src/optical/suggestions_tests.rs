@@ -110,7 +110,11 @@ async fn for_series_with(harness: &Harness, facet: MediaFacet, ids: Vec<External
 
 /// A series episode with its official numbers and title, holding a TVDB and
 /// a TMDB id as SMG serves them.
-fn catalog_episode(season: u32, number: u32, name: Option<&str>) -> scryer_domain::Episode {
+pub(in crate::optical) fn catalog_episode(
+    season: u32,
+    number: u32,
+    name: Option<&str>,
+) -> scryer_domain::Episode {
     scryer_domain::Episode {
         layout: None,
         id: format!("episode-{season}-{number}"),
@@ -177,12 +181,25 @@ async fn ask(harness: &Harness, actor: &User) -> AppResult<OpticalEpisodeSuggest
         .await
 }
 
+/// An answer that suggests nothing.
+#[cfg(feature = "runtime-media-analysis")]
+fn nothing(status: Status, menu_text: OpticalMenuTextStatus) -> OpticalEpisodeSuggestionPage {
+    OpticalEpisodeSuggestionPage {
+        status,
+        menu_text,
+        suggestions: Vec::new(),
+        end_cursor: None,
+        has_next_page: false,
+    }
+}
+
 #[tokio::test]
 async fn nothing_is_asked_while_the_lookup_is_off() {
     // No lookup in this assembly.
     let harness = Harness::new(OpticalReadPhase::Queued);
     let page = ask(&harness, &harness.admin).await.unwrap();
-    assert_eq!(page, OpticalEpisodeSuggestionPage::empty(Status::Off));
+    assert_eq!(page.status, Status::Off);
+    assert!(page.suggestions.is_empty());
     // The lookup is there, the setting is not on.
     let (harness, stub) = harness_off().await;
     for_series(&harness, MediaFacet::Series).await;
@@ -241,7 +258,10 @@ mod reading {
         for_series(&harness, MediaFacet::Series).await;
         store_listing(&harness, &["BDMV/STREAM/00001.m2ts"]);
         let page = ask(&harness, &harness.admin).await.unwrap();
-        assert_eq!(page, OpticalEpisodeSuggestionPage::empty(Status::NoRecord));
+        assert_eq!(
+            page,
+            nothing(Status::NoRecord, OpticalMenuTextStatus::NotReady)
+        );
         assert_eq!(stub.asks(), 1);
     }
 
@@ -301,7 +321,7 @@ mod reading {
         for asks in [1, 2] {
             assert_eq!(
                 ask(&harness, &harness.admin).await.unwrap(),
-                OpticalEpisodeSuggestionPage::empty(Status::Unavailable)
+                nothing(Status::Unavailable, OpticalMenuTextStatus::NotReady)
             );
             assert_eq!(stub.asks(), asks);
         }
@@ -365,6 +385,7 @@ mod reading {
         OpticalEpisodeSuggestion {
             title_id: title_id.into(),
             episode_id: episode_id.into(),
+            sources: vec![OpticalEpisodeSuggestionSource::TheDiscDb],
         }
     }
 
@@ -414,7 +435,7 @@ mod reading {
         store_disc(&harness);
         assert_eq!(
             ask(&harness, &harness.admin).await.unwrap(),
-            OpticalEpisodeSuggestionPage::empty(Status::NoComparableId)
+            nothing(Status::NoComparableId, OpticalMenuTextStatus::NotReady)
         );
         assert_eq!(stub.asks(), 0);
     }
@@ -496,9 +517,155 @@ mod reading {
         store_disc(&harness);
         assert_eq!(
             ask(&harness, &harness.admin).await.unwrap(),
-            OpticalEpisodeSuggestionPage::empty(Status::OtherTitle)
+            nothing(Status::OtherTitle, OpticalMenuTextStatus::NotReady)
         );
         assert_eq!(stub.asks(), 1);
+    }
+
+    /// The menu's text is read by a worker once and suggests on its own,
+    /// with the lookup off.
+    #[tokio::test]
+    async fn the_menus_text_suggests_episodes_with_the_lookup_off() {
+        use crate::optical::menu_text::tests::{WORKER, end_pass, keep_menu, read};
+        let (harness, stub) = harness(Answer::Miss, false).await;
+        for_series(&harness, MediaFacet::Series).await;
+        seed_episodes(&harness, named_episodes()).await;
+        store_disc(&harness);
+        let page = ask(&harness, &harness.admin).await.unwrap();
+        assert_eq!(page.menu_text, OpticalMenuTextStatus::NotReady);
+
+        keep_menu(&harness, &["00002", "00001"], Some("en"));
+        let page = ask(&harness, &harness.admin).await.unwrap();
+        assert_eq!(page.menu_text, OpticalMenuTextStatus::Unavailable);
+
+        harness
+            .link
+            .menu_text_workers
+            .lock()
+            .unwrap()
+            .push(WORKER.into());
+        let page = ask(&harness, &harness.admin).await.unwrap();
+        assert_eq!(page.menu_text, OpticalMenuTextStatus::Reading);
+        assert!(page.suggestions.is_empty());
+        let [first, second] = NAMED.map(|name| name.unwrap());
+        end_pass(
+            &harness,
+            crate::transcoding::jobs::TranscodePassOutcome::Done,
+            Some(vec![
+                read(&format!("02, {second}!")),
+                read(&format!("01. {first}")),
+            ]),
+        )
+        .await;
+        let page = ask(&harness, &harness.admin).await.unwrap();
+        assert_eq!(page.status, Status::Off);
+        assert_eq!(page.menu_text, OpticalMenuTextStatus::Read);
+        let from_menu = |title_id: &str, episode_id: &str| OpticalEpisodeSuggestion {
+            sources: vec![OpticalEpisodeSuggestionSource::MenuText],
+            ..placed(title_id, episode_id)
+        };
+        assert_eq!(
+            page.suggestions,
+            [
+                from_menu("00001", "episode-1-1"),
+                from_menu("00002", "episode-1-2")
+            ]
+        );
+        assert_eq!(stub.asks(), 0);
+        assert_eq!(harness.link.started.lock().unwrap().len(), 1);
+    }
+
+    /// A disc whose Japanese menu was read as two buttons, `texts`, leading
+    /// to 00001 and 00002, of a series with English titles.
+    async fn japanese_menu(
+        texts: [&str; 2],
+    ) -> (Harness, Arc<crate::optical::episode_names::tests::Names>) {
+        use crate::optical::menu_text::tests::{WORKER, end_pass, keep_menu, read};
+        let (mut harness, _) = harness(Answer::Miss, false).await;
+        let gateway = Arc::new(crate::optical::episode_names::tests::Names::default());
+        harness.app.services.library.metadata_gateway = gateway.clone();
+        for_series(&harness, MediaFacet::Anime).await;
+        seed_episodes(&harness, named_episodes()).await;
+        store_disc(&harness);
+        keep_menu(&harness, &["00001", "00002"], Some("ja"));
+        harness
+            .link
+            .menu_text_workers
+            .lock()
+            .unwrap()
+            .push(WORKER.into());
+        ask(&harness, &harness.admin).await.unwrap();
+        end_pass(
+            &harness,
+            crate::transcoding::jobs::TranscodePassOutcome::Done,
+            Some(texts.map(read).to_vec()),
+        )
+        .await;
+        assert!(gateway.asked.lock().unwrap().is_empty(), "nothing read yet");
+        (harness, gateway)
+    }
+
+    async fn suggested(harness: &Harness) -> Vec<(String, String)> {
+        let page = ask(harness, &harness.admin).await.unwrap();
+        assert_eq!(page.menu_text, OpticalMenuTextStatus::Read);
+        page.suggestions
+            .into_iter()
+            .map(|each| (each.title_id, each.episode_id))
+            .collect()
+    }
+
+    fn both() -> [(String, String); 2] {
+        [
+            ("00001".into(), "episode-1-1".into()),
+            ("00002".into(), "episode-1-2".into()),
+        ]
+    }
+
+    #[tokio::test]
+    async fn a_japanese_menu_is_matched_through_the_japanese_names_asked_for_once() {
+        use crate::optical::episode_names::tests::served;
+        let (harness, gateway) = japanese_menu(["第1話「春が来た朝」", "第2話 港の灯り"]).await;
+        *gateway.episodes.lock().unwrap() =
+            Some(vec![served(1, 1, "春が来た朝"), served(1, 2, "港の灯り")]);
+        let (first, second) = tokio::join!(suggested(&harness), suggested(&harness));
+        assert_eq!(first, both());
+        assert_eq!(second, both());
+        assert_eq!(suggested(&harness).await, both());
+        assert_eq!(*gateway.asked.lock().unwrap(), ["jpn"]);
+    }
+
+    #[tokio::test]
+    async fn without_names_in_the_menus_language_the_stored_titles_still_match() {
+        use crate::optical::episode_names::tests::served;
+        let (harness, gateway) = japanese_menu(["01. First Light", "第2話 港の灯り"]).await;
+        let stored_only = &both()[..1];
+        // An outage is not kept.
+        assert_eq!(suggested(&harness).await, stored_only);
+        assert_eq!(suggested(&harness).await, stored_only);
+        assert_eq!(gateway.asked.lock().unwrap().len(), 2);
+        // An answer without names is.
+        *gateway.episodes.lock().unwrap() = Some(vec![served(1, 1, " "), served(1, 2, "")]);
+        assert_eq!(suggested(&harness).await, stored_only);
+        assert_eq!(suggested(&harness).await, stored_only);
+        assert_eq!(gateway.asked.lock().unwrap().len(), 3);
+    }
+
+    #[tokio::test]
+    async fn two_episodes_of_one_name_in_the_menus_language_are_not_suggested() {
+        use crate::optical::episode_names::tests::served;
+        let (harness, gateway) = japanese_menu(["第1話 帰り道", "第2話 帰り道"]).await;
+        *gateway.episodes.lock().unwrap() =
+            Some(vec![served(1, 1, "帰り道"), served(1, 2, "帰り道")]);
+        assert!(suggested(&harness).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_menu_in_the_language_of_the_stored_titles_asks_for_no_names() {
+        let (mut harness, gateway) = japanese_menu(["第1話 春が来た朝", "第2話 港の灯り"]).await;
+        harness.app.services.config.settings =
+            crate::lib_tests::stored_system_setting(crate::METADATA_LANGUAGE_KEY, "jpn").await;
+        assert!(suggested(&harness).await.is_empty());
+        assert!(gateway.asked.lock().unwrap().is_empty());
     }
 }
 
@@ -840,4 +1007,52 @@ fn only_clips_directly_under_the_stream_folder_count() {
         stream_clips(&listing),
         [("00001.m2ts".to_owned(), 10), ("00002.M2TS".to_owned(), 20)]
     );
+}
+
+/// The merged suggestions of (disc title, episode) pairs of each source, on
+/// a disc of titles "3", "1" and "2".
+fn merged(
+    disc_db: &[(&str, &str)],
+    menu: &[(&str, &str)],
+) -> Vec<(String, String, Vec<OpticalEpisodeSuggestionSource>)> {
+    merge(
+        ["3", "1", "2"].into_iter(),
+        disc_db
+            .iter()
+            .map(|(title_id, episode_id)| OpticalEpisodeSuggestion {
+                title_id: (*title_id).into(),
+                episode_id: (*episode_id).into(),
+                sources: vec![OpticalEpisodeSuggestionSource::TheDiscDb],
+            })
+            .collect(),
+        menu.iter()
+            .map(|(title_id, episode_id)| ((*title_id).into(), (*episode_id).into()))
+            .collect(),
+    )
+    .into_iter()
+    .map(|each| (each.title_id, each.episode_id, each.sources))
+    .collect()
+}
+
+#[test]
+fn both_sources_make_one_list_in_disc_order_that_says_which_each_rests_on() {
+    use OpticalEpisodeSuggestionSource::{MenuText, TheDiscDb};
+    assert_eq!(
+        merged(&[("1", "a"), ("2", "b")], &[("2", "b"), ("3", "c")]),
+        [
+            ("3".into(), "c".into(), vec![MenuText]),
+            ("1".into(), "a".into(), vec![TheDiscDb]),
+            ("2".into(), "b".into(), vec![TheDiscDb, MenuText]),
+        ]
+    );
+}
+
+#[test]
+fn sources_that_disagree_suggest_nothing() {
+    // On which episode a title is.
+    assert!(merged(&[("1", "a")], &[("1", "b")]).is_empty());
+    // On which title an episode is.
+    assert!(merged(&[("1", "a")], &[("2", "a")]).is_empty());
+    // A title dropped for the first reason still speaks for the second.
+    assert!(merged(&[("1", "a")], &[("1", "b"), ("2", "a")]).is_empty());
 }

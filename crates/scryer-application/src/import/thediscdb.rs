@@ -570,69 +570,26 @@ const ANSWER_CAPACITY: usize = 64;
 /// lookup asks again.
 pub(crate) struct CachedDiscDbLookup {
     inner: std::sync::Arc<dyn DiscDbLookup>,
-    answers: std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<CachedAnswer>>>,
-}
-
-#[derive(Default)]
-struct CachedAnswer {
-    answer: tokio::sync::OnceCell<(tokio::time::Instant, Option<DiscDbRecord>)>,
-}
-
-impl CachedAnswer {
-    fn expired(&self, now: tokio::time::Instant) -> bool {
-        self.answer
-            .get()
-            .is_some_and(|(at, _)| now.duration_since(*at) >= ANSWER_TTL)
-    }
+    answers: crate::answer_cache::AnswerCache<String, Option<DiscDbRecord>>,
 }
 
 impl CachedDiscDbLookup {
     pub(crate) fn new(inner: std::sync::Arc<dyn DiscDbLookup>) -> Self {
         Self {
             inner,
-            answers: Default::default(),
+            answers: crate::answer_cache::AnswerCache::new(ANSWER_TTL, ANSWER_CAPACITY),
         }
-    }
-
-    fn entry(&self, key: &str) -> std::sync::Arc<CachedAnswer> {
-        let now = tokio::time::Instant::now();
-        let mut answers = self
-            .answers
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if answers.get(key).is_some_and(|entry| entry.expired(now)) {
-            answers.remove(key);
-        }
-        if !answers.contains_key(key) && answers.len() >= ANSWER_CAPACITY {
-            answers.retain(|_, entry| !entry.expired(now));
-            if answers.len() >= ANSWER_CAPACITY {
-                // The oldest answer goes; a lookup still in flight stays.
-                let oldest = answers
-                    .iter()
-                    .filter_map(|(key, entry)| entry.answer.get().map(|(at, _)| (*at, key)))
-                    .min()
-                    .map(|(_, key)| key.clone());
-                if let Some(oldest) = oldest {
-                    answers.remove(&oldest);
-                }
-            }
-        }
-        answers.entry(key.to_owned()).or_default().clone()
     }
 }
 
 #[async_trait]
 impl DiscDbLookup for CachedDiscDbLookup {
     async fn lookup(&self, content_hash: &str) -> Result<Option<DiscDbRecord>, DiscDbOutage> {
-        let entry = self.entry(&content_hash.to_ascii_uppercase());
-        entry
-            .answer
-            .get_or_try_init(|| async {
-                let record = self.inner.lookup(content_hash).await?;
-                Ok((tokio::time::Instant::now(), record))
+        self.answers
+            .get_or_ask(content_hash.to_ascii_uppercase(), || {
+                self.inner.lookup(content_hash)
             })
             .await
-            .map(|(_, record)| record.clone())
     }
 }
 

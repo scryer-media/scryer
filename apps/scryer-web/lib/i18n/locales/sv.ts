@@ -17687,8 +17687,7 @@ const sv: LocaleDictionary = {
   "optical.assign.undone": "Ångrat: {{episode}} är tillbaka där det var.",
   "optical.assign.buttonHolds": "{{action}}; innehåller {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB föreslår {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; förslag: {{episode}}",
   "optical.suggestions.suggested": "Förslag: {{episode}}",
   "optical.suggestions.accept": "Godkänn",
   "optical.suggestions.acceptLabel":
@@ -17707,6 +17706,19 @@ const sv: LocaleDictionary = {
     "TheDiscDB föreslår avsnitt för skivans titlar. Inget kopplas förrän du godkänner ett förslag.",
   "optical.suggestions.noMatch":
     "TheDiscDB känner till skivan, men inget av dess avsnitt matchar seriens avsnitt.",
+  "optical.suggestions.sourceTheDiscDb": "från TheDiscDB",
+  "optical.suggestions.sourceMenuText": "från skivans meny",
+  "optical.suggestions.sourceBoth": "från TheDiscDB och skivans meny",
+  "optical.suggestions.menuReading":
+    "Läser texten på knapparna i skivans meny…",
+  "optical.suggestions.menuAvailable":
+    "Texten på knapparna i skivans meny föreslår avsnitt för dess titlar. Inget kopplas förrän du godkänner ett förslag.",
+  "optical.suggestions.menuNoMatch":
+    "Texten på knapparna i skivans meny matchar inte tydligt seriens avsnittstitlar.",
+  "optical.suggestions.menuUnavailable":
+    "Ingen ansluten worker kan läsa texten på knapparna i skivans meny.",
+  "optical.suggestions.menuFailed":
+    "Texten på knapparna i skivans meny kunde inte läsas.",
   "optical.suggestions.useAll": "Använd förslag",
   "optical.suggestions.used":
     "De föreslagna avsnitten är kopplade till titlarna som saknade avsnitt.",

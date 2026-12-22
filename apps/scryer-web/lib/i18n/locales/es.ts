@@ -17948,8 +17948,7 @@ const es: LocaleDictionary = {
   "optical.assign.undone": "Deshecho: {{episode}} vuelve a estar donde estaba.",
   "optical.assign.buttonHolds": "{{action}}; contiene {{episodes}}",
   "optical.suggestions.badge": "¿{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB sugiere {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; sugerencia: {{episode}}",
   "optical.suggestions.suggested": "Sugerencia: {{episode}}",
   "optical.suggestions.accept": "Aceptar",
   "optical.suggestions.acceptLabel":
@@ -17968,6 +17967,19 @@ const es: LocaleDictionary = {
     "TheDiscDB sugiere episodios para los títulos de este disco. No se vincula nada hasta que aceptes una sugerencia.",
   "optical.suggestions.noMatch":
     "TheDiscDB conoce este disco, pero ninguno de sus episodios coincide con los de esta serie.",
+  "optical.suggestions.sourceTheDiscDb": "de TheDiscDB",
+  "optical.suggestions.sourceMenuText": "del menú del disco",
+  "optical.suggestions.sourceBoth": "de TheDiscDB y del menú del disco",
+  "optical.suggestions.menuReading":
+    "Leyendo el texto de los botones del menú del disco…",
+  "optical.suggestions.menuAvailable":
+    "El texto de los botones del menú del disco sugiere episodios para sus títulos. No se vincula nada hasta que aceptes una sugerencia.",
+  "optical.suggestions.menuNoMatch":
+    "El texto de los botones del menú del disco no coincide claramente con los títulos de los episodios de esta serie.",
+  "optical.suggestions.menuUnavailable":
+    "Ningún worker conectado puede leer el texto de los botones del menú del disco.",
+  "optical.suggestions.menuFailed":
+    "No se pudo leer el texto de los botones del menú del disco.",
   "optical.suggestions.useAll": "Usar sugerencias",
   "optical.suggestions.used":
     "Los episodios sugeridos se vincularon a los títulos que no tenían ninguno.",

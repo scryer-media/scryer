@@ -18032,8 +18032,7 @@ const fr: LocaleDictionary = {
   "optical.assign.undone": "Annulé : {{episode}} est revenu à sa place.",
   "optical.assign.buttonHolds": "{{action}} ; contient {{episodes}}",
   "optical.suggestions.badge": "{{tag}} ?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}} ; TheDiscDB suggère {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}} ; suggestion : {{episode}}",
   "optical.suggestions.suggested": "Suggestion : {{episode}}",
   "optical.suggestions.accept": "Accepter",
   "optical.suggestions.acceptLabel":
@@ -18051,6 +18050,19 @@ const fr: LocaleDictionary = {
     "TheDiscDB suggère des épisodes pour les titres de ce disque. Rien n’est associé tant que vous n’acceptez pas une suggestion.",
   "optical.suggestions.noMatch":
     "TheDiscDB connaît ce disque, mais aucun de ses épisodes ne correspond à ceux de cette série.",
+  "optical.suggestions.sourceTheDiscDb": "d’après TheDiscDB",
+  "optical.suggestions.sourceMenuText": "d’après le menu du disque",
+  "optical.suggestions.sourceBoth": "d’après TheDiscDB et le menu du disque",
+  "optical.suggestions.menuReading":
+    "Lecture du texte des boutons du menu du disque…",
+  "optical.suggestions.menuAvailable":
+    "Le texte des boutons du menu du disque suggère des épisodes pour ses titres. Rien n’est associé tant que vous n’acceptez pas une suggestion.",
+  "optical.suggestions.menuNoMatch":
+    "Le texte des boutons du menu du disque ne correspond pas clairement aux titres des épisodes de cette série.",
+  "optical.suggestions.menuUnavailable":
+    "Aucun worker connecté ne peut lire le texte des boutons du menu du disque.",
+  "optical.suggestions.menuFailed":
+    "Le texte des boutons du menu du disque n’a pas pu être lu.",
   "optical.suggestions.useAll": "Utiliser les suggestions",
   "optical.suggestions.used":
     "Les épisodes suggérés sont associés aux titres qui n’en avaient pas.",

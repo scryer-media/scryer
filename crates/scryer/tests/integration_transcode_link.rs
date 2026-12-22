@@ -277,6 +277,7 @@ fn check_in() -> CheckIn {
         optical: None,
         optical_off: false,
         previews: false,
+        menu_text: false,
         key_files_held: None,
     }
 }
@@ -1212,6 +1213,7 @@ fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>
         carried: None,
         fields: None,
         title_scan: None,
+        menu_text: None,
         titles: Vec::new(),
         read_cause: None,
         kept: None,

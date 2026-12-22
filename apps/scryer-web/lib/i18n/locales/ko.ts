@@ -17232,8 +17232,7 @@ const ko: LocaleDictionary = {
     "실행 취소됨: {{episode}}이(가) 원래 자리로 돌아갔습니다.",
   "optical.assign.buttonHolds": "{{action}}; {{episodes}} 포함",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB 제안: {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; 제안: {{episode}}",
   "optical.suggestions.suggested": "제안: {{episode}}",
   "optical.suggestions.accept": "수락",
   "optical.suggestions.acceptLabel":
@@ -17251,6 +17250,18 @@ const ko: LocaleDictionary = {
     "TheDiscDB가 이 디스크의 타이틀에 에피소드를 제안합니다. 제안을 수락하기 전에는 아무것도 연결되지 않습니다.",
   "optical.suggestions.noMatch":
     "TheDiscDB가 이 디스크를 알고 있지만 어떤 에피소드도 이 시리즈의 에피소드와 일치하지 않습니다.",
+  "optical.suggestions.sourceTheDiscDb": "TheDiscDB 기준",
+  "optical.suggestions.sourceMenuText": "디스크 메뉴 기준",
+  "optical.suggestions.sourceBoth": "TheDiscDB 및 디스크 메뉴 기준",
+  "optical.suggestions.menuReading": "디스크 메뉴 버튼의 글자를 읽는 중…",
+  "optical.suggestions.menuAvailable":
+    "디스크 메뉴 버튼의 글자를 바탕으로 타이틀에 에피소드를 제안합니다. 제안을 수락하기 전에는 아무것도 연결되지 않습니다.",
+  "optical.suggestions.menuNoMatch":
+    "디스크 메뉴 버튼의 글자가 이 시리즈의 에피소드 제목과 명확하게 일치하지 않습니다.",
+  "optical.suggestions.menuUnavailable":
+    "디스크 메뉴 버튼의 글자를 읽을 수 있는 연결된 워커가 없습니다.",
+  "optical.suggestions.menuFailed":
+    "디스크 메뉴 버튼의 글자를 읽지 못했습니다.",
   "optical.suggestions.useAll": "제안 사용",
   "optical.suggestions.used":
     "제안된 에피소드를 에피소드가 없던 타이틀에 연결했습니다.",

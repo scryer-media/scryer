@@ -436,7 +436,8 @@ export const opticalDiscTitlesQuery = `query OpticalDiscTitles($importId: ID!, $
 export const opticalEpisodeSuggestionsQuery = `query OpticalEpisodeSuggestions($importId: ID!, $first: Int, $after: String, $titleId: ID) {
   opticalEpisodeSuggestions(importId: $importId, first: $first, after: $after, titleId: $titleId) {
     status
-    suggestions { titleId episodeId }
+    menuText
+    suggestions { titleId episodeId sources }
     endCursor
     hasNextPage
   }

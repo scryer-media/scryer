@@ -99,6 +99,23 @@ impl Default for TranscodeLink {
 }
 
 impl TranscodeLink {
+    /// The connected workers whose check-in `offers` a use of their
+    /// `preview` resource, by worker id.
+    fn preview_resource_workers(
+        &self,
+        offers: impl Fn(&scryer_transcode_link::checkin::CheckIn) -> bool,
+    ) -> Vec<String> {
+        let mut workers: Vec<String> = self
+            .registry
+            .preview_check_ins()
+            .into_iter()
+            .filter(|(_, check_in)| offers(check_in))
+            .map(|(worker, _)| worker)
+            .collect();
+        workers.sort_unstable();
+        workers
+    }
+
     pub fn new() -> Self {
         let registry = Arc::new(Registry::default());
         Self {
@@ -376,9 +393,11 @@ impl TranscodeWorkerConnections for TranscodeLink {
     }
 
     fn preview_workers(&self) -> Vec<String> {
-        let mut workers: Vec<String> = self.registry.preview_check_ins().into_keys().collect();
-        workers.sort_unstable();
-        workers
+        self.preview_resource_workers(|check_in| check_in.previews)
+    }
+
+    fn menu_text_workers(&self) -> Vec<String> {
+        self.preview_resource_workers(|check_in| check_in.menu_text)
     }
 
     fn start_optical_preview(

@@ -3,6 +3,8 @@
 mod access;
 mod avif;
 pub mod chosen_titles;
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+mod episode_names;
 #[cfg(feature = "runtime-media-analysis")]
 mod episodes;
 pub mod folder;
@@ -13,7 +15,11 @@ pub mod inventory;
 mod keys;
 pub mod makemkv_key;
 pub mod menu;
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+mod menu_match;
 pub mod menu_targets;
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+mod menu_text;
 #[cfg(feature = "runtime-media-analysis")]
 mod navigation;
 mod placement;
@@ -43,9 +49,11 @@ pub use keys::{OpticalKeyFileView, UnrecordedKeyFile, valid_key_file_name};
 pub use menu::{
     OpticalDiscMenu, OpticalMenuBackground, OpticalMenuButton, OpticalMenuButtonRef,
     OpticalMenuButtonState, OpticalMenuPage, OpticalMenuPicture, OpticalMenuRect,
-    OpticalMenuStatus, OpticalMenuTarget, OpticalMenuTargetKind, OpticalMenuTitleButtons,
+    OpticalMenuStatus, OpticalMenuTarget, OpticalMenuTargetKind, OpticalMenuTextRead,
+    OpticalMenuTitleButtons,
 };
 pub use menu_targets::ResolvedMenuTarget;
+pub use menu_text::OpticalMenuTextStatus;
 pub use preview_availability::{
     MAX_PREVIEW_AVAILABILITY_TITLES, OpticalPreviewAvailability, OpticalTitlePreviewAvailability,
 };
@@ -63,7 +71,8 @@ pub use scryer_domain::{
     OpticalTitleRead, OpticalTitleReason, OpticalTitleScan, OpticalUnreadableFile,
 };
 pub use suggestions::{
-    OpticalEpisodeSuggestion, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionStatus,
+    OpticalEpisodeSuggestion, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionSource,
+    OpticalEpisodeSuggestionStatus,
 };
 
 /// The import records of read discs name this as their source system and

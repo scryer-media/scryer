@@ -144,6 +144,11 @@ pub struct OpticalMenuButton {
     /// Its pictures, one per state it has one in.
     pub pictures: Vec<OpticalMenuPicture>,
     pub targets: Vec<OpticalMenuTarget>,
+    /// What a worker read of its picture; `None` when nothing was read, or
+    /// not yet, as the menu's [`OpticalDiscMenu::text`] says. Read off an
+    /// untrusted disc and bounded: only ever compared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
 }
 
 /// One page of the menu.
@@ -168,6 +173,10 @@ pub struct OpticalMenuPage {
     /// state.
     pub composites: Vec<OpticalMenuPicture>,
     pub buttons: Vec<OpticalMenuButton>,
+    /// The language the disc gives the page, a two-letter code; `None` when
+    /// it gives none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
 }
 
 /// A button, by its page's number and its own.
@@ -175,6 +184,18 @@ pub struct OpticalMenuPage {
 pub struct OpticalMenuButtonRef {
     pub page: u32,
     pub button: u32,
+}
+
+/// How the reading of a menu's button pictures ended. What was read is with
+/// each button, in the same index as the pictures it was read from: it goes
+/// with them, when the menu is drawn again or the import's folder goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OpticalMenuTextRead {
+    /// They were read; a button without text had none that could be read.
+    Read,
+    /// The worker's pass failed; it is not asked for again.
+    Failed,
 }
 
 /// The buttons that lead to one disc title.
@@ -195,16 +216,20 @@ pub struct OpticalDiscMenu {
     /// menu is drawn again when the metadata language changes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
+    /// How reading its buttons' text ended; `None` while it has not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<OpticalMenuTextRead>,
 }
 
 impl OpticalDiscMenu {
     #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
-    fn of(status: OpticalMenuStatus) -> Self {
+    pub(super) fn of(status: OpticalMenuStatus) -> Self {
         Self {
             status,
             pages: Vec::new(),
             titles: Vec::new(),
             language: None,
+            text: None,
         }
     }
 
@@ -288,6 +313,34 @@ pub fn cached_menu_blocking(
             Err(_) => Err(refusal::READ_INCOMPLETE),
         }
     })
+}
+
+/// Write the import's `menu.json` and hold it in memory. A write that fails
+/// leaves nothing held, so the next read goes to the disk.
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+pub(super) fn write_index_blocking(
+    previews: &OpticalPreviews,
+    scratch: &Path,
+    id: &str,
+    menu: OpticalDiscMenu,
+) -> Result<Arc<OpticalDiscMenu>, &'static str> {
+    let index = menu_folder(scratch, id)
+        .ok_or(refusal::IMPORT_NOT_FOUND)?
+        .join(MENU_INDEX_FILE);
+    let encoded = serde_json::to_vec(&menu).map_err(|_| refusal::READ_INCOMPLETE)?;
+    let written = scryer_disk::Disk::process().write_durable_blocking(
+        &index,
+        &encoded,
+        scryer_disk::Replace::Allowed,
+        scryer_disk::Access::OwnerOnly,
+    );
+    if written.is_err() {
+        previews.menus.forget(id);
+        return Err(refusal::READ_INCOMPLETE);
+    }
+    let menu = Arc::new(menu);
+    previews.menus.put(id, menu.clone());
+    Ok(menu)
 }
 
 /// The PNG of one picture of the kept menu.
@@ -407,6 +460,23 @@ mod reading {
 
     fn passes_on(page: &MenuPage) -> bool {
         !page.buttons.is_empty() && page.buttons.iter().all(|button| button.auto_action)
+    }
+
+    /// The language the disc gives a page, as a two-letter code: a DVD's
+    /// language unit, or a Blu-ray's own word for the graphics of the
+    /// playlist that carries it.
+    fn page_language(page: &MenuPage, disc: &DiscMetadata) -> Option<String> {
+        if let Some(chain) = &page.program_chain {
+            return chain.language.clone();
+        }
+        let playlist = format!("{:05}", page.playlist?);
+        let title = disc.titles.iter().find(|title| title.id == playlist)?;
+        let code = title
+            .stream_tables
+            .iter()
+            .flat_map(|table| &table.menus)
+            .find_map(|menu| menu.language.as_deref())?;
+        crate::media::language::two_letter_language_code(code).map(str::to_owned)
     }
 
     /// For each index title that plays pages of the menu, the page it
@@ -547,19 +617,7 @@ mod reading {
             _ => OpticalDiscMenu::of(OpticalMenuStatus::Unreadable),
         };
         kept.language = language.map(str::to_owned);
-        let encoded = serde_json::to_vec(&kept).map_err(|_| refusal::READ_INCOMPLETE)?;
-        let written = disk.write_durable_blocking(
-            &menus.join(MENU_INDEX_FILE),
-            &encoded,
-            Replace::Allowed,
-            Access::OwnerOnly,
-        );
-        if written.is_err() {
-            previews.menus.forget(id);
-            return Err(refusal::READ_INCOMPLETE);
-        }
-        let kept = Arc::new(kept);
-        previews.menus.put(id, kept.clone());
+        let kept = write_index_blocking(previews, scratch, id, kept)?;
         let listed: std::collections::HashSet<String> = kept.picture_names().into_iter().collect();
         stale.sort_unstable();
         stale.dedup();
@@ -588,7 +646,8 @@ mod reading {
         let page_ids: Vec<u8> = pages.iter().map(|page| page.id).collect();
         let title_pages = title_pages(pages);
         let menu_playlists: Vec<u32> = pages.iter().filter_map(|page| page.playlist).collect();
-        let disc = MenuDisc::new(disc);
+        let metadata = disc;
+        let disc = MenuDisc::new(metadata);
         let disk = Disk::process();
         let mut written = 0_u64;
         let mut kept = Vec::with_capacity(pages.len());
@@ -689,6 +748,7 @@ mod reading {
                     },
                     pictures,
                     targets,
+                    text: None,
                 });
             }
             kept.push(OpticalMenuPage {
@@ -705,6 +765,7 @@ mod reading {
                 }),
                 composites: page_composites,
                 buttons,
+                language: page_language(page, metadata),
             });
         }
         pass_on(&mut kept);
@@ -743,6 +804,7 @@ mod reading {
                 .map(|(title_id, buttons)| OpticalMenuTitleButtons { title_id, buttons })
                 .collect(),
             language: None,
+            text: None,
         }))
     }
 }
@@ -818,7 +880,7 @@ impl AppUseCase {
     }
 
     /// Draw the menu of the import `id`, whose read just ended, so a
-    /// request finds it drawn.
+    /// request finds it drawn, and have the text of its buttons read.
     pub(crate) async fn draw_optical_menu_after_read(&self, id: &str) {
         let language = self.optical_menu_language().await;
         if let Err(reason) = self.draw_optical_menu(id, language).await {
@@ -827,7 +889,9 @@ impl AppUseCase {
                 reason,
                 "an optical import's menu was not drawn"
             );
+            return;
         }
+        self.optical_menu_text(id).await;
     }
 
     /// The menu of the import `id` drawn in `language`: the kept one when

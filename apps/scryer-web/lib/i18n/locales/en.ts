@@ -17322,8 +17322,7 @@ const en: LocaleDictionary = {
   "optical.assign.undone": "Undone: {{episode}} is back where it was.",
   "optical.assign.buttonHolds": "{{action}}; holds {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB suggests {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; suggested: {{episode}}",
   "optical.suggestions.suggested": "Suggested: {{episode}}",
   "optical.suggestions.accept": "Accept",
   "optical.suggestions.acceptLabel":
@@ -17341,6 +17340,19 @@ const en: LocaleDictionary = {
     "TheDiscDB suggests episodes for this disc's titles. Nothing is linked until you accept a suggestion.",
   "optical.suggestions.noMatch":
     "TheDiscDB knows this disc, but none of its episodes match this series' episodes.",
+  "optical.suggestions.sourceTheDiscDb": "from TheDiscDB",
+  "optical.suggestions.sourceMenuText": "from the disc menu",
+  "optical.suggestions.sourceBoth": "from TheDiscDB and the disc menu",
+  "optical.suggestions.menuReading":
+    "Reading the text of the disc's menu buttons…",
+  "optical.suggestions.menuAvailable":
+    "The text of the disc's menu buttons suggests episodes for its titles. Nothing is linked until you accept a suggestion.",
+  "optical.suggestions.menuNoMatch":
+    "The text of the disc's menu buttons does not clearly match this series' episode titles.",
+  "optical.suggestions.menuUnavailable":
+    "No connected worker can read the text of the disc's menu buttons.",
+  "optical.suggestions.menuFailed":
+    "The text of the disc's menu buttons could not be read.",
   "optical.suggestions.useAll": "Use suggestions",
   "optical.suggestions.used":
     "The suggested episodes are linked to the titles that had none.",

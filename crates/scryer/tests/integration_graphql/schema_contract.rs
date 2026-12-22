@@ -2246,10 +2246,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalTitlePreviewAvailability: 1459. What a DVD's navigation warns
     // of adds MediaDvdNavigationWarningValue: 1460. A transcode worker's
     // schedule adds TranscodeWorkerSchedule, TranscodeWorkerScheduleInput and
-    // TranscodeWorkerScheduleModeValue: 1463.
+    // TranscodeWorkerScheduleModeValue: 1463. Suggestions from a menu's text
+    // add OpticalEpisodeSuggestionSource and OpticalMenuTextStatus: 1465.
     assert_eq!(
         public_types.len(),
-        1463,
+        1465,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2602,9 +2603,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalPreviewAvailability: 353->354.
     // MediaDvdNavigationWarningValue: 354->355.
     // TranscodeWorkerScheduleModeValue: 355->356.
+    // OpticalEpisodeSuggestionSource and OpticalMenuTextStatus: 356->358.
+    assert!(public_type_names.contains(&"OpticalMenuTextStatus"));
     assert!(public_type_names.contains(&"MediaDvdNavigationWarningValue"));
     assert!(public_type_names.contains(&"TranscodeWorkerScheduleModeValue"));
-    assert_eq!(kind_count("ENUM"), 356);
+    assert_eq!(kind_count("ENUM"), 358);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

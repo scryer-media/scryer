@@ -169,6 +169,7 @@ fn pass_spec(wanted: Wanted) -> PassSpec {
         disc_read: None,
         stills: None,
         preview_clip: None,
+        menu_text: None,
         title_read: None,
     }
 }

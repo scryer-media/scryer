@@ -1,16 +1,26 @@
-//! Episode suggestions for a series disc, from TheDiscDB.
+//! Episode suggestions for a series disc, from TheDiscDB and from the text
+//! of the disc's menu.
 //!
-//! The disc is asked for by its content hash, the same key and the same
-//! lookup the film path uses, and only while the operator has the lookup on.
-//! A suggestion is never applied here: the operator links each episode.
+//! TheDiscDB is asked for the disc by its content hash, the same key and the
+//! same lookup the film path uses, and only while the operator has the
+//! lookup on. The menu's text is what a worker read of the buttons that lead
+//! to each title (`menu_text.rs`), matched to the series' episode titles
+//! (`menu_match.rs`), in the menu's own language too (`episode_names.rs`). Where the two disagree nothing is suggested. A
+//! suggestion is never applied here: the operator links each episode.
+
+#[cfg(feature = "runtime-media-analysis")]
+use std::collections::HashMap;
 
 use scryer_domain::User;
+#[cfg(feature = "runtime-media-analysis")]
+use tokio::sync::OnceCell;
 
 use super::access::{DEFAULT_OPTICAL_DISC_TITLES_PAGE, MAX_OPTICAL_DISC_TITLES_PAGE};
+use super::menu_text::OpticalMenuTextStatus;
 use super::refusal;
 use crate::{AppError, AppResult, AppUseCase};
 
-/// Where an import's episode suggestions stand.
+/// Where TheDiscDB's episode suggestions for an import stand.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpticalEpisodeSuggestionStatus {
     /// The lookup is off, or this build has none; nothing was sent.
@@ -32,39 +42,74 @@ pub enum OpticalEpisodeSuggestionStatus {
     Available,
 }
 
-/// The series episode TheDiscDB's record places on a disc title.
+/// What an episode suggestion rests on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum OpticalEpisodeSuggestionSource {
+    /// TheDiscDB's record of the disc.
+    TheDiscDb,
+    /// The text of the menu buttons that lead to the title.
+    MenuText,
+}
+
+/// The series episode suggested for a disc title.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpticalEpisodeSuggestion {
     pub title_id: String,
     pub episode_id: String,
+    /// Every source that says so; at least one.
+    pub sources: Vec<OpticalEpisodeSuggestionSource>,
 }
 
 /// A page of an import's episode suggestions, in disc title order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpticalEpisodeSuggestionPage {
+    /// Where TheDiscDB's suggestions stand. Those from the menu's text come
+    /// whatever it says.
     pub status: OpticalEpisodeSuggestionStatus,
+    /// Where the menu's text stands.
+    pub menu_text: OpticalMenuTextStatus,
     pub suggestions: Vec<OpticalEpisodeSuggestion>,
     pub end_cursor: Option<String>,
     pub has_next_page: bool,
 }
 
-impl OpticalEpisodeSuggestionPage {
-    fn empty(status: OpticalEpisodeSuggestionStatus) -> Self {
+/// What each source says of an import's disc, before a page is cut.
+struct Suggested {
+    status: OpticalEpisodeSuggestionStatus,
+    menu_text: OpticalMenuTextStatus,
+    /// In disc title order.
+    suggestions: Vec<OpticalEpisodeSuggestion>,
+}
+
+/// What TheDiscDB says of an import's disc.
+#[cfg(feature = "runtime-media-analysis")]
+struct FromDiscDb {
+    status: OpticalEpisodeSuggestionStatus,
+    suggestions: Vec<OpticalEpisodeSuggestion>,
+    /// The disc, when it was read for them.
+    disc: Option<scryer_media_types::DiscMetadata>,
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+impl FromDiscDb {
+    fn none(status: OpticalEpisodeSuggestionStatus) -> Self {
         Self {
             status,
             suggestions: Vec::new(),
-            end_cursor: None,
-            has_next_page: false,
+            disc: None,
         }
     }
 }
 
 impl AppUseCase {
-    /// TheDiscDB's episode suggestions for the titles of the import's disc:
-    /// `first` (default 50, at most 200) after the title id `after`, in disc
-    /// title order. Asks nothing while the lookup is off. A record or its
+    /// The episode suggestions for the titles of the import's disc, from
+    /// TheDiscDB and from the text of its menu: `first` (default 50, at most
+    /// 200) after the title id `after`, in disc title order.
+    ///
+    /// Asks TheDiscDB nothing while the lookup is off. A record or its
     /// absence is kept for a while by the lookup; an outage is not, so the
-    /// next call asks again. Until the import has a library title of its
+    /// next call asks again. A menu whose text was not read yet is given to
+    /// a worker, and this answers without waiting for it. Until the import has a library title of its
     /// own the suggestions are for `title_id`'s, as the disc's titles are.
     /// Refuses as `optical_disc_titles` does.
     pub async fn optical_episode_suggestions(
@@ -84,17 +129,17 @@ impl AppUseCase {
         }
         // The port is absent in every assembly that does not wire the
         // production adapter; then the setting is not read either.
-        let Some(lookup) = self.services.integrations.disc_db_lookup.available() else {
-            return Ok(OpticalEpisodeSuggestionPage::empty(
-                OpticalEpisodeSuggestionStatus::Off,
-            ));
+        let lookup = match self.services.integrations.disc_db_lookup.available() {
+            Some(lookup) if self.thediscdb_lookup_enabled().await? => Some(lookup),
+            _ => None,
         };
-        if !self.thediscdb_lookup_enabled().await? {
-            return Ok(OpticalEpisodeSuggestionPage::empty(
-                OpticalEpisodeSuggestionStatus::Off,
-            ));
-        }
-        let (status, suggestions) = self.optical_suggestions(&row, lookup.as_ref()).await?;
+        let Suggested {
+            status,
+            menu_text,
+            suggestions,
+        } = self
+            .optical_suggested(&row, lookup.map(|lookup| lookup.as_ref()))
+            .await?;
         let start = match after {
             None => 0,
             Some(after) => {
@@ -122,6 +167,7 @@ impl AppUseCase {
         page.truncate(limit);
         Ok(OpticalEpisodeSuggestionPage {
             status,
+            menu_text,
             end_cursor: page.last().map(|each| each.title_id.clone()),
             suggestions: page,
             has_next_page,
@@ -129,15 +175,11 @@ impl AppUseCase {
     }
 
     #[cfg(feature = "runtime-media-analysis")]
-    async fn optical_suggestions(
+    async fn optical_suggested(
         &self,
         row: &scryer_domain::OpticalImport,
-        lookup: &dyn crate::ports::DiscDbLookup,
-    ) -> AppResult<(
-        OpticalEpisodeSuggestionStatus,
-        Vec<OpticalEpisodeSuggestion>,
-    )> {
-        use crate::import::thediscdb;
+        lookup: Option<&dyn crate::ports::DiscDbLookup>,
+    ) -> AppResult<Suggested> {
         use OpticalEpisodeSuggestionStatus as Status;
         let title = match row.title_id.as_deref() {
             Some(title_id) => self.services.catalog.titles.get_by_id(title_id).await?,
@@ -145,37 +187,119 @@ impl AppUseCase {
         };
         let Some(title) = title.filter(|title| title.facet != scryer_domain::MediaFacet::Movie)
         else {
-            return Ok((Status::NotSeries, Vec::new()));
+            return Ok(Suggested {
+                status: lookup.map_or(Status::Off, |_| Status::NotSeries),
+                menu_text: OpticalMenuTextStatus::NotSeries,
+                suggestions: Vec::new(),
+            });
         };
+        // Read once, for whichever source needs them first.
+        let episodes = OnceCell::new();
+        let from_disc_db = match lookup {
+            Some(lookup) => {
+                self.optical_disc_db_suggestions(row, &title, &episodes, lookup)
+                    .await?
+            }
+            None => FromDiscDb::none(Status::Off),
+        };
+        let (menu_text, menu) = self.optical_menu_text(&row.id).await;
+        let from_menu = match menu {
+            Some(menu) if menu_text == OpticalMenuTextStatus::Read => {
+                let episodes = self.series_episodes(&title.id, &episodes).await?.clone();
+                let language = super::menu_text::language_read(&menu);
+                let names = self.episode_names_in(&title, language).await;
+                tokio::task::spawn_blocking(move || {
+                    super::menu_match::episodes_by_title(&menu, &episodes, &names)
+                })
+                .await
+                .map_err(|error| AppError::Repository(format!("matching a menu's text: {error}")))?
+            }
+            _ => HashMap::new(),
+        };
+        let FromDiscDb {
+            status,
+            suggestions,
+            disc,
+        } = from_disc_db;
+        let suggestions = if from_menu.is_empty() {
+            suggestions
+        } else {
+            let disc = match disc {
+                Some(disc) => disc,
+                None => self.optical_probed_disc(row).await?,
+            };
+            merge(
+                disc.titles.iter().map(|title| title.id.as_str()),
+                suggestions,
+                from_menu,
+            )
+        };
+        Ok(Suggested {
+            status,
+            menu_text,
+            suggestions,
+        })
+    }
+
+    /// The series' episodes, read once and held in `episodes`.
+    #[cfg(feature = "runtime-media-analysis")]
+    async fn series_episodes<'a>(
+        &self,
+        title_id: &str,
+        episodes: &'a OnceCell<std::sync::Arc<Vec<scryer_domain::Episode>>>,
+    ) -> AppResult<&'a std::sync::Arc<Vec<scryer_domain::Episode>>> {
+        episodes
+            .get_or_try_init(|| async {
+                self.services
+                    .catalog
+                    .shows
+                    .list_episodes_for_title(title_id)
+                    .await
+                    .map(std::sync::Arc::new)
+            })
+            .await
+    }
+
+    #[cfg(feature = "runtime-media-analysis")]
+    async fn optical_disc_db_suggestions(
+        &self,
+        row: &scryer_domain::OpticalImport,
+        title: &scryer_domain::Title,
+        episodes: &OnceCell<std::sync::Arc<Vec<scryer_domain::Episode>>>,
+        lookup: &dyn crate::ports::DiscDbLookup,
+    ) -> AppResult<FromDiscDb> {
+        use crate::import::thediscdb;
+        use OpticalEpisodeSuggestionStatus as Status;
         let clips = self.optical_stream_clips(row).await?;
         // TheDiscDB keys Blu-rays by their clips; a DVD's listing has none.
         if clips.is_empty() {
-            return Ok((Status::NoRecord, Vec::new()));
+            return Ok(FromDiscDb::none(Status::NoRecord));
         }
         // A record can only be told to be this series by an id both hold.
-        let (tmdb_id, imdb_id) = thediscdb::lookup_ids(&title);
+        let (tmdb_id, imdb_id) = thediscdb::lookup_ids(title);
         if tmdb_id.is_none() && imdb_id.is_none() {
-            return Ok((Status::NoComparableId, Vec::new()));
+            return Ok(FromDiscDb::none(Status::NoComparableId));
         }
         let record = match lookup.lookup(&thediscdb::content_hash(&clips)).await {
-            Err(_) => return Ok((Status::Unavailable, Vec::new())),
-            Ok(None) => return Ok((Status::NoRecord, Vec::new())),
+            Err(_) => return Ok(FromDiscDb::none(Status::Unavailable)),
+            Ok(None) => return Ok(FromDiscDb::none(Status::NoRecord)),
             Ok(Some(record)) => record,
         };
         // Read only once there is a record to place on the disc's titles.
         let disc = self.optical_probed_disc(row).await?;
         let Some(found) = thediscdb::episode_suggestions(&record, &disc, tmdb_id, imdb_id) else {
-            return Ok((Status::OtherTitle, Vec::new()));
+            return Ok(FromDiscDb::none(Status::OtherTitle));
         };
         // The record's numbers are read as a release's are: against the
         // series' episodes and the numbering bridge stored for it.
+        let episodes = self.series_episodes(&title.id, episodes).await?;
         let shows = &self.services.catalog.shows;
-        let episodes = shows.list_episodes_for_title(&title.id).await?;
         let bridge = shows.get_anime_numbering_bridge(&title.id).await?;
-        Ok((
-            Status::Available,
-            place_on_episodes(&found, &title, &episodes, bridge.as_ref()),
-        ))
+        Ok(FromDiscDb {
+            status: Status::Available,
+            suggestions: place_on_episodes(&found, title, episodes, bridge.as_ref()),
+            disc: Some(disc),
+        })
     }
 
     /// The `.m2ts` clips directly under the disc's `BDMV/STREAM`, by file
@@ -214,24 +338,79 @@ impl AppUseCase {
     }
 
     #[cfg(not(feature = "runtime-media-analysis"))]
-    async fn optical_suggestions(
+    async fn optical_suggested(
         &self,
         _row: &scryer_domain::OpticalImport,
-        _lookup: &dyn crate::ports::DiscDbLookup,
-    ) -> AppResult<(
-        OpticalEpisodeSuggestionStatus,
-        Vec<OpticalEpisodeSuggestion>,
-    )> {
-        Err(AppError::validation_refused(
-            refusal::DISABLED,
-            "This build of Scryer does not read discs.",
-        ))
+        lookup: Option<&dyn crate::ports::DiscDbLookup>,
+    ) -> AppResult<Suggested> {
+        if lookup.is_some() {
+            return Err(AppError::validation_refused(
+                refusal::DISABLED,
+                "This build of Scryer does not read discs.",
+            ));
+        }
+        Ok(Suggested {
+            status: OpticalEpisodeSuggestionStatus::Off,
+            menu_text: OpticalMenuTextStatus::Unavailable,
+            suggestions: Vec::new(),
+        })
     }
 }
 
-/// A number held as text, `"03"`, as a number; `None` when it is not one.
+/// Both sources' suggestions as one list, in the order of `titles`. A disc
+/// title the sources place on different episodes gets none, and so do two
+/// titles that either source places on the same episode.
 #[cfg(any(feature = "runtime-media-analysis", test))]
-fn whole_number(text: Option<&str>) -> Option<u32> {
+fn merge<'a>(
+    titles: impl Iterator<Item = &'a str>,
+    from_disc_db: Vec<OpticalEpisodeSuggestion>,
+    mut from_menu: std::collections::HashMap<String, String>,
+) -> Vec<OpticalEpisodeSuggestion> {
+    use std::collections::{HashMap, HashSet};
+    // Episode id -> the disc titles any source places on it.
+    let mut claims: HashMap<String, HashSet<String>> = HashMap::new();
+    let placed = from_disc_db
+        .iter()
+        .map(|each| (&each.title_id, &each.episode_id))
+        .chain(&from_menu);
+    for (title_id, episode_id) in placed {
+        claims
+            .entry(episode_id.clone())
+            .or_default()
+            .insert(title_id.clone());
+    }
+    let mut merged: HashMap<String, OpticalEpisodeSuggestion> = HashMap::new();
+    for mut each in from_disc_db {
+        match from_menu.remove(&each.title_id) {
+            Some(episode_id) if episode_id != each.episode_id => continue,
+            Some(_) => each.sources.push(OpticalEpisodeSuggestionSource::MenuText),
+            None => {}
+        }
+        merged.insert(each.title_id.clone(), each);
+    }
+    for (title_id, episode_id) in from_menu {
+        merged.insert(
+            title_id.clone(),
+            OpticalEpisodeSuggestion {
+                title_id,
+                episode_id,
+                sources: vec![OpticalEpisodeSuggestionSource::MenuText],
+            },
+        );
+    }
+    titles
+        .filter_map(|title| merged.remove(title))
+        .filter(|each| {
+            claims
+                .get(&each.episode_id)
+                .is_some_and(|titles| titles.len() == 1)
+        })
+        .collect()
+}
+
+/// A number held as text, `"03"`, as a number; `None` when it is not one.
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+pub(super) fn whole_number(text: Option<&str>) -> Option<u32> {
     let text = text?.trim();
     (!text.is_empty() && text.len() <= 6 && text.bytes().all(|byte| byte.is_ascii_digit()))
         .then(|| text.parse().ok())
@@ -287,6 +466,7 @@ fn place_on_episodes(
         .map(|(title_id, episode)| OpticalEpisodeSuggestion {
             title_id: title_id.to_owned(),
             episode_id: episode.id.clone(),
+            sources: vec![OpticalEpisodeSuggestionSource::TheDiscDb],
         })
         .collect()
 }
@@ -374,4 +554,4 @@ fn stream_clips(listing: &super::folder::Listing) -> Vec<(String, u64)> {
 
 #[cfg(test)]
 #[path = "suggestions_tests.rs"]
-mod tests;
+pub(super) mod tests;

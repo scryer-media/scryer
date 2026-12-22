@@ -325,6 +325,7 @@ pub fn disc_read_spec(
         }),
         stills: None,
         preview_clip: None,
+        menu_text: None,
         title_read: titles.then(|| TitleRead {
             titles: start.titles.clone(),
         }),

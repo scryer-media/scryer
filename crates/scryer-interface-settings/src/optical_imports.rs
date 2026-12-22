@@ -6,8 +6,8 @@ use async_graphql::{Enum, ID, Json, SimpleObject};
 use chrono::{DateTime, Utc};
 use scryer_application::optical::{
     OpticalCopyChoices, OpticalDiscTitlePage, OpticalEpisodeSuggestionPage,
-    OpticalEpisodeSuggestionStatus, OpticalImportPage, OpticalImportViewer,
-    optical_attention_facts, optical_readers_tried,
+    OpticalEpisodeSuggestionSource, OpticalEpisodeSuggestionStatus, OpticalImportPage,
+    OpticalImportViewer, OpticalMenuTextStatus, optical_attention_facts, optical_readers_tried,
 };
 use scryer_application::{RefusalFact, RefusalFactValue};
 use scryer_domain::{
@@ -707,7 +707,7 @@ impl From<OpticalDiscTitlePage> for OpticalDiscTitleConnectionPayload {
     }
 }
 
-/// Where an import's episode suggestions stand.
+/// Where TheDiscDB's episode suggestions for an import stand.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(
     name = "OpticalEpisodeSuggestionStatus",
@@ -746,8 +746,68 @@ impl From<OpticalEpisodeSuggestionStatus> for OpticalEpisodeSuggestionStatusValu
     }
 }
 
-/// The series episode TheDiscDB's record places on a disc title. A
-/// suggestion only: nothing is linked until the operator links it.
+/// Where the text of an import's menu buttons stands, which a connected
+/// worker reads for matching with the series' episode titles.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalMenuTextStatus", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum OpticalMenuTextStatusValue {
+    /// The import is not for a series.
+    NotSeries,
+    /// The disc has no menu Scryer reads, or none of its buttons leads to a
+    /// title.
+    NoMenu,
+    /// The menu is not there yet: the disc is still being read, or its menu
+    /// drawn.
+    NotReady,
+    /// No connected worker reads menu text; asking again may succeed.
+    Unavailable,
+    /// A worker is reading it; ask again.
+    Reading,
+    /// It was read; what it suggests is listed.
+    Read,
+    /// The worker could not read it.
+    Failed,
+}
+
+impl From<OpticalMenuTextStatus> for OpticalMenuTextStatusValue {
+    fn from(value: OpticalMenuTextStatus) -> Self {
+        match value {
+            OpticalMenuTextStatus::NotSeries => Self::NotSeries,
+            OpticalMenuTextStatus::NoMenu => Self::NoMenu,
+            OpticalMenuTextStatus::NotReady => Self::NotReady,
+            OpticalMenuTextStatus::Unavailable => Self::Unavailable,
+            OpticalMenuTextStatus::Reading => Self::Reading,
+            OpticalMenuTextStatus::Read => Self::Read,
+            OpticalMenuTextStatus::Failed => Self::Failed,
+        }
+    }
+}
+
+/// What an episode suggestion rests on.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(
+    name = "OpticalEpisodeSuggestionSource",
+    rename_items = "SCREAMING_SNAKE_CASE"
+)]
+pub enum OpticalEpisodeSuggestionSourceValue {
+    /// TheDiscDB's record of the disc.
+    #[graphql(name = "THE_DISC_DB")]
+    TheDiscDb,
+    /// The text of the disc's menu buttons that lead to the title.
+    MenuText,
+}
+
+impl From<OpticalEpisodeSuggestionSource> for OpticalEpisodeSuggestionSourceValue {
+    fn from(value: OpticalEpisodeSuggestionSource) -> Self {
+        match value {
+            OpticalEpisodeSuggestionSource::TheDiscDb => Self::TheDiscDb,
+            OpticalEpisodeSuggestionSource::MenuText => Self::MenuText,
+        }
+    }
+}
+
+/// The series episode suggested for a disc title. A suggestion only:
+/// nothing is linked until the operator links it.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalEpisodeSuggestion")]
 pub struct OpticalEpisodeSuggestionPayload {
@@ -755,14 +815,19 @@ pub struct OpticalEpisodeSuggestionPayload {
     title_id: String,
     /// The series episode suggested for it.
     episode_id: ID,
+    /// Every source that says so; at least one.
+    sources: Vec<OpticalEpisodeSuggestionSourceValue>,
 }
 
 /// A page of an import's episode suggestions, in disc title order.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalEpisodeSuggestionConnection")]
 pub struct OpticalEpisodeSuggestionConnectionPayload {
-    /// Where the suggestions stand; the list is empty unless `AVAILABLE`.
+    /// Where TheDiscDB's suggestions stand. Those from the menu's text are
+    /// listed whatever this says.
     status: OpticalEpisodeSuggestionStatusValue,
+    /// Where the text of the disc's menu buttons stands.
+    menu_text: OpticalMenuTextStatusValue,
     /// The suggestions of this page.
     suggestions: Vec<OpticalEpisodeSuggestionPayload>,
     /// The cursor to pass as `after` for the next page.
@@ -775,12 +840,14 @@ impl From<OpticalEpisodeSuggestionPage> for OpticalEpisodeSuggestionConnectionPa
     fn from(page: OpticalEpisodeSuggestionPage) -> Self {
         Self {
             status: page.status.into(),
+            menu_text: page.menu_text.into(),
             suggestions: page
                 .suggestions
                 .into_iter()
                 .map(|each| OpticalEpisodeSuggestionPayload {
                     title_id: each.title_id,
                     episode_id: ID(each.episode_id),
+                    sources: each.sources.into_iter().map(Into::into).collect(),
                 })
                 .collect(),
             end_cursor: page.end_cursor,

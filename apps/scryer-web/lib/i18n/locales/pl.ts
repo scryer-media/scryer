@@ -17794,8 +17794,7 @@ const pl: LocaleDictionary = {
     "Cofnięto: {{episode}} jest z powrotem tam, gdzie był.",
   "optical.assign.buttonHolds": "{{action}}; zawiera {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB proponuje {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; propozycja: {{episode}}",
   "optical.suggestions.suggested": "Propozycja: {{episode}}",
   "optical.suggestions.accept": "Akceptuj",
   "optical.suggestions.acceptLabel":
@@ -17812,6 +17811,19 @@ const pl: LocaleDictionary = {
     "TheDiscDB proponuje odcinki dla tytułów z tej płyty. Nic nie zostanie powiązane, dopóki nie zaakceptujesz propozycji.",
   "optical.suggestions.noMatch":
     "TheDiscDB zna tę płytę, ale żaden jej odcinek nie pasuje do odcinków tego serialu.",
+  "optical.suggestions.sourceTheDiscDb": "z TheDiscDB",
+  "optical.suggestions.sourceMenuText": "z menu płyty",
+  "optical.suggestions.sourceBoth": "z TheDiscDB i menu płyty",
+  "optical.suggestions.menuReading":
+    "Odczytywanie tekstu przycisków menu płyty…",
+  "optical.suggestions.menuAvailable":
+    "Tekst przycisków menu płyty podpowiada odcinki dla jej tytułów. Nic nie zostanie powiązane, dopóki nie zaakceptujesz propozycji.",
+  "optical.suggestions.menuNoMatch":
+    "Tekst przycisków menu płyty nie pasuje jednoznacznie do tytułów odcinków tego serialu.",
+  "optical.suggestions.menuUnavailable":
+    "Żaden połączony worker nie potrafi odczytać tekstu przycisków menu płyty.",
+  "optical.suggestions.menuFailed":
+    "Nie udało się odczytać tekstu przycisków menu płyty.",
   "optical.suggestions.useAll": "Użyj propozycji",
   "optical.suggestions.used":
     "Proponowane odcinki powiązano z tytułami, które nie miały żadnego.",
