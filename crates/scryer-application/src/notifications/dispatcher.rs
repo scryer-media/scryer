@@ -1640,6 +1640,11 @@ async fn resolve_notification_media_files(
         }
     }
 
+    // A downloaded subtitle is a changed path for media servers to refresh, not
+    // a media file.
+    if matches!(event.payload, DomainEventPayload::SubtitleDownloaded(_)) {
+        return media_files;
+    }
     let paths = notification_media_update_paths(file_summary);
     if paths.is_empty() {
         return media_files;
