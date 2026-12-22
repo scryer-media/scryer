@@ -497,6 +497,128 @@ pub struct CreateMyApiKeyPayload {
     pub key: ApiKeyPayload,
 }
 
+/// What the pairing screen shows.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum DevicePairingStateValue {
+    /// A code another device may enter.
+    Code,
+    /// Too many wrong codes were entered; a new code follows the pause.
+    Paused,
+}
+
+/// The pairing code on the screen of the app that runs this instance.
+#[derive(SimpleObject)]
+pub struct DevicePairingPayload {
+    pub state: DevicePairingStateValue,
+    /// The code another device enters; null while pairing is paused.
+    pub code: Option<String>,
+    /// Seconds until the code runs out; ask again then for the next one.
+    /// Null while pairing is paused.
+    pub expires_in_seconds: Option<i32>,
+    /// Seconds a fresh code lasts. Null while pairing is paused.
+    pub lifetime_seconds: Option<i32>,
+    /// Seconds until pairing resumes; ask again then. Null unless paused.
+    pub resumes_in_seconds: Option<i32>,
+    /// Addresses another device can open to reach this instance. Empty
+    /// while the instance only listens to this device.
+    pub addresses: Vec<String>,
+}
+
+/// The browser a device paired with.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum PairedBrowserValue {
+    Chrome,
+    Edge,
+    Firefox,
+    Safari,
+    Other,
+}
+
+impl PairedBrowserValue {
+    pub fn from_application(
+        browser: scryer_application::identity::paired_devices::PairedBrowser,
+    ) -> Self {
+        use scryer_application::identity::paired_devices::PairedBrowser;
+        match browser {
+            PairedBrowser::Chrome => Self::Chrome,
+            PairedBrowser::Edge => Self::Edge,
+            PairedBrowser::Firefox => Self::Firefox,
+            PairedBrowser::Safari => Self::Safari,
+            PairedBrowser::Other => Self::Other,
+        }
+    }
+}
+
+/// The system a device paired from.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum PairedPlatformValue {
+    Android,
+    ChromeOs,
+    Ios,
+    Linux,
+    MacOs,
+    Windows,
+    Other,
+}
+
+impl PairedPlatformValue {
+    pub fn from_application(
+        platform: scryer_application::identity::paired_devices::PairedPlatform,
+    ) -> Self {
+        use scryer_application::identity::paired_devices::PairedPlatform;
+        match platform {
+            PairedPlatform::Android => Self::Android,
+            PairedPlatform::ChromeOs => Self::ChromeOs,
+            PairedPlatform::Ios => Self::Ios,
+            PairedPlatform::Linux => Self::Linux,
+            PairedPlatform::MacOs => Self::MacOs,
+            PairedPlatform::Windows => Self::Windows,
+            PairedPlatform::Other => Self::Other,
+        }
+    }
+}
+
+/// A device paired with this instance.
+#[derive(SimpleObject)]
+pub struct PairedDevicePayload {
+    pub id: ID,
+    pub browser: PairedBrowserValue,
+    pub platform: PairedPlatformValue,
+    /// When the device was paired.
+    pub created_at: DateTime<Utc>,
+}
+
+impl PairedDevicePayload {
+    pub fn from_application(
+        device: scryer_application::identity::paired_devices::PairedDeviceRecord,
+    ) -> Self {
+        Self {
+            id: device.id.into(),
+            browser: PairedBrowserValue::from_application(device.browser),
+            platform: PairedPlatformValue::from_application(device.platform),
+            created_at: device.created_at,
+        }
+    }
+}
+
+/// The code a device read from the pairing screen.
+#[derive(InputObject)]
+pub struct PairDeviceInput {
+    /// The six symbols; case, spaces and the dash between groups are ignored.
+    pub code: String,
+}
+
+/// Result of removing a paired device.
+#[derive(SimpleObject)]
+pub struct RemovePairedDevicePayload {
+    pub id: ID,
+    /// False when no such device was paired.
+    pub removed: bool,
+}
+
 /// Revocation result for a user-owned API key.
 #[derive(SimpleObject)]
 pub struct RevokeMyApiKeyPayload {

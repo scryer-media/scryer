@@ -10,6 +10,7 @@ pub use scryer_interface_core::{
     ListAccountLinkOriginSource, LogBuffer, LoginAttemptLimiter, LoginAttemptPrincipal,
     MfaVerification, OAuthActorSession, RequestClientIp, RequestHost,
     RequestListAccountLinkOrigins, RequestOidcCodeBinding, RequestSessionPersistence,
+    RequestUserAgent,
     RestoreContext, RestoreDatastoreConfig, RestoreDatastoreEngine, RestoreDatastoreHandle,
     RestoreMigrationMode, RestoreRestartHandle, RestoreSqliteDatastoreRequest, UserRevocationWatch,
     actor_from_ctx, actor_has_any_library_permission, actor_has_app_permission, app_from_ctx,

@@ -2588,7 +2588,8 @@ async fn bootstrap_application(
         },
         // An address proves nothing where every app shares loopback.
         bootstrap_admin.active() || device_session_active,
-    );
+    )
+    .with_device_pairing(device_session_active);
     let log_buf_snapshot = log_ring_buffer.clone();
     let log_buf_subscribe = log_ring_buffer.clone();
     let schema = build_schema_with_log_buffer_and_restore_and_application_upgrade(

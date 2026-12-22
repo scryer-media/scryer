@@ -4746,6 +4746,9 @@ pub struct AuthenticatedTokenClaims {
     pub oauth_authorization_source: OAuthAuthorizationSource,
     pub actor_capabilities: scryer_domain::ActorCapabilityMask,
     pub sign_in: SessionSignIn,
+    /// The paired device this session was given to; the session ends when
+    /// the device is removed.
+    pub paired_device_id: Option<String>,
 }
 
 impl AuthenticatedTokenClaims {
@@ -5024,6 +5027,12 @@ pub(crate) struct JwtClaims {
         skip_serializing_if = "SessionSignIn::is_scryer"
     )]
     pub sign_in: SessionSignIn,
+    #[serde(
+        default,
+        rename = "pairedDeviceId",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub paired_device_id: Option<String>,
 }
 
 /// Where the person behind a session signed in.

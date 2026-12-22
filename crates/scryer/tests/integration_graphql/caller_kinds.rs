@@ -456,3 +456,144 @@ async fn an_oauth_client_does_not_read_stored_permissions() {
         assert_stored_hidden(&me_stored(&ctx, caller.user).await, kind);
     }
 }
+
+#[tokio::test]
+async fn a_device_pairs_with_the_code_on_the_screen_until_it_is_removed() {
+    use scryer_application::identity::paired_devices::{PairedBrowser, PairedPlatform};
+    use scryer_application::identity::pairing::{PairingOffer, PairingRefusal};
+
+    const LAPTOP: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
+
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    let screen = identify(
+        &ctx,
+        CallerCredential::None,
+        CallerRequestFacts {
+            device_session: true,
+            ..LOGIN_REQUIRED
+        },
+    )
+    .await
+    .expect("the app's own screen")
+    .user;
+
+    // Nothing is on offer until the screen shows a code.
+    let refused = ctx
+        .app
+        .redeem_device_pairing_code("234567", Some(LAPTOP))
+        .await
+        .expect_err("no code on offer");
+    assert_eq!(refused.reason(), Some(PairingRefusal::NotOffered.code()));
+
+    let PairingOffer::Code { code, .. } = ctx.app.show_device_pairing(&screen).unwrap() else {
+        panic!("a code is on offer");
+    };
+    // Asking again shows the same code while it lasts.
+    let PairingOffer::Code { code: again, .. } = ctx.app.show_device_pairing(&screen).unwrap()
+    else {
+        panic!("a code is on offer");
+    };
+    assert_eq!(code, again);
+
+    // A wrong code pairs nothing. It differs from the real one in its first symbol.
+    let wrong = format!(
+        "{}{}",
+        if code.starts_with('2') { '3' } else { '2' },
+        &code[1..]
+    );
+    let refused = ctx
+        .app
+        .redeem_device_pairing_code(&wrong, Some(LAPTOP))
+        .await
+        .expect_err("wrong code");
+    assert_eq!(refused.reason(), Some(PairingRefusal::WrongCode.code()));
+    assert!(
+        ctx.app
+            .list_paired_devices(&screen)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    // The code as a person types it: lower case, spaces, no dash.
+    let typed = format!(" {} ", code.to_lowercase().replace('-', " "));
+    let paired = ctx
+        .app
+        .redeem_device_pairing_code(&typed, Some(LAPTOP))
+        .await
+        .expect("the right code pairs the device");
+    assert_eq!(paired.owner.id, admin.id);
+    assert_eq!(paired.device.browser, PairedBrowser::Safari);
+    assert_eq!(paired.device.platform, PairedPlatform::MacOs);
+
+    // A code is good once.
+    let refused = ctx
+        .app
+        .redeem_device_pairing_code(&code, Some(LAPTOP))
+        .await
+        .expect_err("a used code");
+    assert_eq!(refused.reason(), Some(PairingRefusal::NotOffered.code()));
+
+    // The paired device is the owner, as a person, with nothing more to prove.
+    let caller = identify(
+        &ctx,
+        CallerCredential::Bearer(&paired.token),
+        LOGIN_REQUIRED,
+    )
+    .await
+    .expect("the paired device");
+    assert_eq!(
+        caller.user.caller(),
+        CallerIdentity::new(CallerKind::Person, CallerAuthentication::PairedDevice)
+    );
+    assert_eq!(caller.user.id, admin.id);
+    assert_eq!(
+        caller.token_claims.paired_device_id.as_deref(),
+        Some(paired.device.id.as_str())
+    );
+
+    // It may not offer codes, list or remove devices, or swap its session.
+    for refused in [
+        ctx.app.show_device_pairing(&caller.user).map(|_| ()),
+        ctx.app.close_device_pairing(&caller.user),
+        ctx.app.list_paired_devices(&caller.user).await.map(|_| ()),
+        ctx.app
+            .remove_paired_device(&caller.user, &paired.device.id)
+            .await
+            .map(|_| ()),
+    ] {
+        assert_eq!(
+            refused.expect_err("only the app's own screen").reason(),
+            Some(PairingRefusal::OwnScreenOnly.code())
+        );
+    }
+    let refused = ctx
+        .app
+        .issue_access_token(&caller.user)
+        .await
+        .expect_err("a paired device keeps its one session");
+    assert_eq!(refused.reason(), Some(PairingRefusal::SessionFixed.code()));
+
+    // The screen lists it and removes it; its session stops at once.
+    let listed = ctx.app.list_paired_devices(&screen).await.unwrap();
+    assert_eq!(listed, vec![paired.device.clone()]);
+    assert!(
+        ctx.app
+            .remove_paired_device(&screen, &paired.device.id)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !ctx.app
+            .remove_paired_device(&screen, &paired.device.id)
+            .await
+            .unwrap()
+    );
+    let refused = ctx
+        .app
+        .identify_caller(CallerCredential::Bearer(&paired.token), LOGIN_REQUIRED)
+        .await
+        .expect_err("a removed device");
+    assert_eq!(refused.reason(), Some(PairingRefusal::Removed.code()));
+}

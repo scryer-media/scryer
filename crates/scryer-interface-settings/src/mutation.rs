@@ -477,6 +477,63 @@ pub(crate) enum SessionIssue {
     Reissue,
 }
 
+/// The addresses another device can open: every approved origin that is not
+/// this device talking to itself.
+fn other_device_addresses(approved_origins: &[String]) -> Vec<String> {
+    approved_origins
+        .iter()
+        .filter(|origin| {
+            let Some((_, authority)) = origin.split_once("://") else {
+                return false;
+            };
+            match authority.parse::<std::net::SocketAddr>() {
+                Ok(address) => !address.ip().is_loopback(),
+                // A name: the public address the operator set.
+                Err(_) => {
+                    let host = authority
+                        .rsplit_once(':')
+                        .map_or(authority, |(host, _)| host);
+                    !host.eq_ignore_ascii_case("localhost")
+                }
+            }
+        })
+        .cloned()
+        .collect()
+}
+
+fn whole_seconds(duration: std::time::Duration) -> i32 {
+    i32::try_from(duration.as_secs().max(1)).unwrap_or(i32::MAX)
+}
+
+fn device_pairing_payload(
+    offer: scryer_application::identity::pairing::PairingOffer,
+    addresses: Vec<String>,
+) -> DevicePairingPayload {
+    use scryer_application::identity::pairing::PairingOffer;
+    match offer {
+        PairingOffer::Code {
+            code,
+            expires_in,
+            lifetime,
+        } => DevicePairingPayload {
+            state: DevicePairingStateValue::Code,
+            code: Some(code),
+            expires_in_seconds: Some(whole_seconds(expires_in)),
+            lifetime_seconds: Some(whole_seconds(lifetime)),
+            resumes_in_seconds: None,
+            addresses,
+        },
+        PairingOffer::Paused { resumes_in } => DevicePairingPayload {
+            state: DevicePairingStateValue::Paused,
+            code: None,
+            expires_in_seconds: None,
+            lifetime_seconds: None,
+            resumes_in_seconds: Some(whole_seconds(resumes_in)),
+            addresses,
+        },
+    }
+}
+
 pub(crate) async fn login_payload_from_user(
     app: &scryer_application::AppUseCase,
     user: scryer_domain::User,
@@ -2913,6 +2970,72 @@ impl SettingsMutations {
             .await
             .map_err(to_gql_error)?;
         Ok(RevokeMyApiKeyPayload { id, revoked })
+    }
+
+    /// Shows the pairing code on the screen of the app that runs this instance. Only that screen may ask. Ask again when the code runs out or the pause ends to get the next one.
+    async fn show_device_pairing(&self, ctx: &Context<'_>) -> GqlResult<DevicePairingPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let offer = app.show_device_pairing(&actor).map_err(to_gql_error)?;
+        let addresses = match ctx.data_opt::<scryer_interface_core::RequestListAccountLinkOrigins>()
+        {
+            Some(origins) => other_device_addresses(&origins.approved_origins().await),
+            None => Vec::new(),
+        };
+        Ok(device_pairing_payload(offer, addresses))
+    }
+
+    /// Withdraws the pairing code: the pairing screen was left. Only the screen of the app that runs this instance may ask.
+    async fn close_device_pairing(&self, ctx: &Context<'_>) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.close_device_pairing(&actor).map_err(to_gql_error)?;
+        Ok(true)
+    }
+
+    /// Pairs the calling device using the code on the pairing screen and issues its session. Needs no session; attempts are limited per address and per code.
+    async fn pair_device(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The code shown on the pairing screen.")] input: PairDeviceInput,
+    ) -> GqlResult<LoginPayload> {
+        let app = app_from_ctx(ctx)?;
+        let paired = app
+            .redeem_device_pairing_code(
+                &input.code,
+                scryer_interface_core::request_user_agent_from_ctx(ctx).as_deref(),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        let auth_factor_status = app
+            .user_auth_factor_status(&paired.owner.id)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(LoginPayload {
+            token: paired.token,
+            user: from_user_with_auth_factor_status(paired.owner, auth_factor_status),
+            expires_at: paired.expires_at,
+            mfa_verified_until: None,
+            security_action_verified_until: None,
+            mfa_enrollment_required: false,
+            password_change_required: false,
+            persist_session: true,
+        })
+    }
+
+    /// Removes a paired device; its session stops working. Only the screen of the app that runs this instance may ask.
+    async fn remove_paired_device(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the paired device.")] id: ID,
+    ) -> GqlResult<RemovePairedDevicePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let removed = app
+            .remove_paired_device(&actor, id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(RemovePairedDevicePayload { id, removed })
     }
 
     /// Authenticates local credentials, optionally verifies required TOTP, and issues a session or MFA-enrollment token.

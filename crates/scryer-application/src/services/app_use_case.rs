@@ -10,6 +10,8 @@ pub struct AppUseCase {
     pub(crate) jwt_signing_keys: Arc<RwLock<HashMap<String, Vec<u8>>>>,
     pub(crate) jwt_signing_keys_loaded: Arc<OnceCell<()>>,
     pub(crate) jwt_signing_keys_seed_lock: Arc<Mutex<()>>,
+    /// The pairing code on offer on the device's own screen, if any.
+    pub(crate) pairing_desk: Arc<crate::identity::pairing::PairingDesk>,
     pub webauthn: RuntimeFeature<Arc<webauthn_rs::Webauthn>>,
 }
 
@@ -183,6 +185,7 @@ impl AppUseCase {
             jwt_signing_keys: self.jwt_signing_keys.clone(),
             jwt_signing_keys_loaded: self.jwt_signing_keys_loaded.clone(),
             jwt_signing_keys_seed_lock: self.jwt_signing_keys_seed_lock.clone(),
+            pairing_desk: self.pairing_desk.clone(),
             webauthn: self.webauthn.clone(),
         }
     }

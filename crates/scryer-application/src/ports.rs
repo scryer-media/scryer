@@ -5595,6 +5595,21 @@ pub trait UserUiSettingsRepository: Send + Sync {
 
 #[async_trait]
 pub trait OAuthRepository: Send + Sync {
+    /// Records a newly paired device.
+    async fn create_paired_device(
+        &self,
+        record: crate::identity::paired_devices::PairedDeviceRecord,
+    ) -> AppResult<crate::identity::paired_devices::PairedDeviceRecord>;
+    /// Whether the device is still paired. One primary-key probe.
+    async fn paired_device_exists(&self, id: &str) -> AppResult<bool>;
+    async fn count_paired_devices(&self) -> AppResult<u64>;
+    /// Paired devices, newest first, at most `limit`.
+    async fn list_paired_devices(
+        &self,
+        limit: u64,
+    ) -> AppResult<Vec<crate::identity::paired_devices::PairedDeviceRecord>>;
+    /// Removes a device; `false` when there was none.
+    async fn delete_paired_device(&self, id: &str) -> AppResult<bool>;
     async fn create_api_key(&self, record: ApiKeyRecord) -> AppResult<ApiKeyRecord>;
     async fn get_api_key_by_lookup_id(&self, lookup_id: &str) -> AppResult<Option<ApiKeyRecord>>;
     async fn list_api_keys(&self, user_id: &str) -> AppResult<Vec<ApiKeyRecord>>;

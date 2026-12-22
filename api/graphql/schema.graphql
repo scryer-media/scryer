@@ -1473,6 +1473,11 @@ type AuthRuntimeStatePayload {
 	"""
 	deviceSession: Boolean!
 	"""
+	Whether an app runs this instance on a phone or TV. Other devices
+	then get in by pairing with the code on its screen, not by signing in.
+	"""
+	pairsDevices: Boolean!
+	"""
 	Whether passkey authentication is enabled.
 	"""
 	passkeyEnabled: Boolean!
@@ -4578,6 +4583,49 @@ type DeleteUserPayload {
 	Deleted user identity.
 	"""
 	id: ID!
+}
+
+"""
+The pairing code on the screen of the app that runs this instance.
+"""
+type DevicePairingPayload {
+	state: DevicePairingStateValue!
+	"""
+	The code another device enters; null while pairing is paused.
+	"""
+	code: String
+	"""
+	Seconds until the code runs out; ask again then for the next one.
+	Null while pairing is paused.
+	"""
+	expiresInSeconds: Int
+	"""
+	Seconds a fresh code lasts. Null while pairing is paused.
+	"""
+	lifetimeSeconds: Int
+	"""
+	Seconds until pairing resumes; ask again then. Null unless paused.
+	"""
+	resumesInSeconds: Int
+	"""
+	Addresses another device can open to reach this instance. Empty
+	while the instance only listens to this device.
+	"""
+	addresses: [String!]!
+}
+
+"""
+What the pairing screen shows.
+"""
+enum DevicePairingStateValue {
+	"""
+	A code another device may enter.
+	"""
+	CODE
+	"""
+	Too many wrong codes were entered; a new code follows the pause.
+	"""
+	PAUSED
 }
 
 """
@@ -23839,6 +23887,32 @@ type MutationRoot {
 		id: ID!
 	): RevokeMyApiKeyPayload!
 	"""
+	Shows the pairing code on the screen of the app that runs this instance. Only that screen may ask. Ask again when the code runs out or the pause ends to get the next one.
+	"""
+	showDevicePairing: DevicePairingPayload!
+	"""
+	Withdraws the pairing code: the pairing screen was left. Only the screen of the app that runs this instance may ask.
+	"""
+	closeDevicePairing: Boolean!
+	"""
+	Pairs the calling device using the code on the pairing screen and issues its session. Needs no session; attempts are limited per address and per code.
+	"""
+	pairDevice(
+		"""
+		The code shown on the pairing screen.
+		"""
+		input: PairDeviceInput!
+	): LoginPayload!
+	"""
+	Removes a paired device; its session stops working. Only the screen of the app that runs this instance may ask.
+	"""
+	removePairedDevice(
+		"""
+		ID of the paired device.
+		"""
+		id: ID!
+	): RemovePairedDevicePayload!
+	"""
 	Authenticates local credentials, optionally verifies required TOTP, and issues a session or MFA-enrollment token.
 	"""
 	login(
@@ -27679,6 +27753,53 @@ type OverlayTemplateValidation {
 	null when valid.
 	"""
 	errorReason: String
+}
+
+"""
+The code a device read from the pairing screen.
+"""
+input PairDeviceInput {
+	"""
+	The six symbols; case, spaces and the dash between groups are ignored.
+	"""
+	code: String!
+}
+
+"""
+The browser a device paired with.
+"""
+enum PairedBrowserValue {
+	CHROME
+	EDGE
+	FIREFOX
+	SAFARI
+	OTHER
+}
+
+"""
+A device paired with this instance.
+"""
+type PairedDevicePayload {
+	id: ID!
+	browser: PairedBrowserValue!
+	platform: PairedPlatformValue!
+	"""
+	When the device was paired.
+	"""
+	createdAt: DateTime!
+}
+
+"""
+The system a device paired from.
+"""
+enum PairedPlatformValue {
+	ANDROID
+	CHROME_OS
+	IOS
+	LINUX
+	MAC_OS
+	WINDOWS
+	OTHER
 }
 
 """
@@ -31981,6 +32102,10 @@ type QueryRoot {
 		search: String
 	): [MediaServerUserGroupPayload!]!
 	"""
+	Devices paired with this instance, newest first. Only the screen of the app that runs this instance may ask.
+	"""
+	pairedDevices: [PairedDevicePayload!]!
+	"""
 	Returns effective authentication and MFA requirements after runtime overrides are applied.
 	"""
 	authRuntimeState: AuthRuntimeStatePayload!
@@ -34389,6 +34514,17 @@ input ReleaseTitleClaimInput {
 	without a reason leaves nothing to explain the deletion it permits.
 	"""
 	reason: String
+}
+
+"""
+Result of removing a paired device.
+"""
+type RemovePairedDevicePayload {
+	id: ID!
+	"""
+	False when no such device was paired.
+	"""
+	removed: Boolean!
 }
 
 """

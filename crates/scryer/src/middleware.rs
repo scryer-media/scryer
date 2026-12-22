@@ -2345,6 +2345,7 @@ pub(crate) async fn graphql_handler(
                     .map(|authority| authority.as_str().to_string())
             }),
         oidc_code_binding: crate::oidc_routes::code_binding_cookie(&headers),
+        user_agent: bounded_user_agent(&headers),
     };
     let caller = actor.as_ref().zip(loaders.as_ref());
     let batch = match batch {
@@ -2427,6 +2428,8 @@ struct GraphqlRequestFacts {
     host: Option<String>,
     /// The single sign-on code binding cookie, when the request brought one.
     oidc_code_binding: Option<String>,
+    /// The start of the `User-Agent` header, when the request brought one.
+    user_agent: Option<String>,
 }
 
 /// Attach the actor and request data an HTTP GraphQL operation runs with.
@@ -2466,7 +2469,17 @@ fn attach_graphql_request_data(
         .data(scryer_interface::context::RequestOidcCodeBinding(
             facts.oidc_code_binding.clone(),
         ))
+        .data(scryer_interface::context::RequestUserAgent(
+            facts.user_agent.clone(),
+        ))
         .data(list_account_origin_policy.request_context())
+}
+
+/// The start of the request's `User-Agent`: client text, kept short.
+fn bounded_user_agent(headers: &HeaderMap) -> Option<String> {
+    const KEPT_CHARACTERS: usize = 512;
+    let value = headers.get(axum::http::header::USER_AGENT)?.to_str().ok()?;
+    Some(value.chars().take(KEPT_CHARACTERS).collect())
 }
 
 /// A caller admitted by API key alone, with the request facts its GraphQL
@@ -2620,6 +2633,7 @@ pub(crate) async fn execute_graphql_as_api_key_caller(
         client_ip: caller.client_ip,
         host: caller.host.clone(),
         oidc_code_binding: None,
+        user_agent: None,
     };
     let request = attach_graphql_request_data(
         request,

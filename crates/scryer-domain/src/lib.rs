@@ -891,6 +891,9 @@ pub enum CallerAuthentication {
     /// on a phone or TV, and proved it with the secret the app shares with
     /// its server.
     DeviceSession,
+    /// A session given to another device that entered the code shown on the
+    /// screen of the app that runs this instance.
+    PairedDevice,
     /// Scryer itself; nothing was presented.
     Internal,
 }

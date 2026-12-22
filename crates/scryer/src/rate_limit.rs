@@ -871,6 +871,7 @@ fn is_login_mutation_field(name: &str) -> bool {
     matches!(
         name,
         "login"
+            | "pairDevice"
             | "loginWithJellyfin"
             | "loginWithEmby"
             | "loginWithPlex"

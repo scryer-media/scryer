@@ -1935,6 +1935,32 @@ mod tests {
             Ok(None)
         }
 
+        async fn create_paired_device(
+            &self,
+            record: crate::identity::paired_devices::PairedDeviceRecord,
+        ) -> AppResult<crate::identity::paired_devices::PairedDeviceRecord> {
+            Ok(record)
+        }
+
+        async fn paired_device_exists(&self, _: &str) -> AppResult<bool> {
+            Ok(false)
+        }
+
+        async fn count_paired_devices(&self) -> AppResult<u64> {
+            Ok(0)
+        }
+
+        async fn list_paired_devices(
+            &self,
+            _: u64,
+        ) -> AppResult<Vec<crate::identity::paired_devices::PairedDeviceRecord>> {
+            Ok(Vec::new())
+        }
+
+        async fn delete_paired_device(&self, _: &str) -> AppResult<bool> {
+            Ok(false)
+        }
+
         async fn list_api_keys(&self, _: &str) -> AppResult<Vec<crate::ApiKeyRecord>> {
             Ok(Vec::new())
         }

@@ -1122,6 +1122,9 @@ pub struct AuthRuntimeStatePayload {
     /// Whether this request comes from the screen of the app that runs this
     /// instance on a phone or TV. That screen is never asked to sign in.
     pub device_session: bool,
+    /// Whether an app runs this instance on a phone or TV. Other devices
+    /// then get in by pairing with the code on its screen, not by signing in.
+    pub pairs_devices: bool,
     /// Whether passkey authentication is enabled.
     pub passkey_enabled: bool,
     /// Whether this request's network provenance defaults sessions to persistent storage.

@@ -1,4 +1,7 @@
 use async_trait::async_trait;
+use scryer_application::identity::paired_devices::{
+    PairedBrowser, PairedDeviceRecord, PairedPlatform,
+};
 use scryer_application::{
     ApiKeyAccess, ApiKeyProvisioningSource, ApiKeyRecord, AppError, AppResult,
     OAuthAuthorizationCodeRecord, OAuthAuthorizationSource, OAuthClientKind,
@@ -23,6 +26,82 @@ impl OAuthStore {
 
 #[async_trait]
 impl OAuthRepository for OAuthStore {
+    async fn create_paired_device(
+        &self,
+        record: PairedDeviceRecord,
+    ) -> AppResult<PairedDeviceRecord> {
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "create_paired_device",
+            "INSERT INTO paired_devices (id, user_id, browser, platform, created_at)
+             VALUES ({}, {}, {}, {}, {})",
+            vec![
+                SqlArg::Text(record.id.clone()),
+                SqlArg::Text(record.user_id.clone()),
+                SqlArg::Text(record.browser.code().to_string()),
+                SqlArg::Text(record.platform.code().to_string()),
+                SqlArg::Timestamp(record.created_at),
+            ],
+        )
+        .await?;
+        Ok(record)
+    }
+
+    async fn paired_device_exists(&self, id: &str) -> AppResult<bool> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT 1 AS present FROM paired_devices WHERE id = {}",
+            &[SqlArg::Text(id.to_string())],
+        )
+        .await?;
+        Ok(row.is_some())
+    }
+
+    async fn count_paired_devices(&self) -> AppResult<u64> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT COUNT(*) AS paired FROM paired_devices",
+            &[],
+        )
+        .await?;
+        let paired = row.map(|row| row.i64("paired")).transpose()?.unwrap_or(0);
+        Ok(u64::try_from(paired).unwrap_or(0))
+    }
+
+    async fn list_paired_devices(&self, limit: u64) -> AppResult<Vec<PairedDeviceRecord>> {
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT id, user_id, browser, platform, created_at
+               FROM paired_devices
+              ORDER BY created_at DESC, id
+              LIMIT {}",
+            &[SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX))],
+        )
+        .await?;
+        rows.iter()
+            .map(|row| {
+                Ok(PairedDeviceRecord {
+                    id: row.text("id")?,
+                    user_id: row.text("user_id")?,
+                    browser: PairedBrowser::from_code(&row.text("browser")?),
+                    platform: PairedPlatform::from_code(&row.text("platform")?),
+                    created_at: row.timestamp("created_at")?,
+                })
+            })
+            .collect()
+    }
+
+    async fn delete_paired_device(&self, id: &str) -> AppResult<bool> {
+        let rows = SqlRuntime::execute_write(
+            &self.datastore,
+            "delete_paired_device",
+            "DELETE FROM paired_devices WHERE id = {}",
+            vec![SqlArg::Text(id.to_string())],
+        )
+        .await?;
+        Ok(rows > 0)
+    }
+
     async fn create_api_key(&self, record: ApiKeyRecord) -> AppResult<ApiKeyRecord> {
         SqlRuntime::run_in_transaction(&self.datastore, "create_api_key", move |tx| {
             let record = record.clone();
