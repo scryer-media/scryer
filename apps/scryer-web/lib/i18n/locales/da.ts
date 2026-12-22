@@ -17128,6 +17128,8 @@ const da: LocaleDictionary = {
     "Disklæsning er slået fra for denne worker.",
   "optical.refusal.keyFileNameInvalid":
     "Giv nøglefilen et almindeligt filnavn.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Det er ikke en MakeMKV-registreringsnøgle. Kontrollér, at hele nøglen er kopieret.",
   "optical.refusal.keyFileEmpty": "Nøglefilen er tom.",
   "optical.refusal.keyFileTooLarge": "En nøglefil må højst fylde 256 MiB.",
   "optical.refusal.keyFileLimit":
@@ -17280,6 +17282,22 @@ const da: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "Afsnit for {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Vælg afsnit",
   "optical.mapping.playClip": "Afspil klip",
+  "optical.makemkvKey.title": "MakeMKV-registreringsnøgle",
+  "optical.makemkvKey.help":
+    "Valgfrit. Sendes til hver worker, der læser diske med MakeMKV og ikke har sin egen registrering. Workerens egen registrering kommer først.",
+  "optical.makemkvKey.label": "Registreringsnøgle",
+  "optical.makemkvKey.note": "Gemmes krypteret. Scryer viser den aldrig igen.",
+  "optical.makemkvKey.set": "En registreringsnøgle er gemt.",
+  "optical.makemkvKey.replace": "Erstat",
+  "optical.makemkvKey.savedStatus": "MakeMKV-registreringsnøglen er gemt.",
+  "optical.makemkvKey.removedStatus": "MakeMKV-registreringsnøglen er fjernet.",
+  "optical.registration.worker": "MakeMKV-registrering: workerens egen",
+  "optical.registration.scryer": "MakeMKV-registrering: nøglen fra Scryer",
+  "optical.registration.unregistered": "MakeMKV-registrering: ingen",
+  "optical.registration.unsupported":
+    "MakeMKV-registrering: kun på selve workeren, som ikke tager imod en nøgle fra Scryer",
+  "optical.registration.unknown": "MakeMKV-registrering: ukendt kilde",
+  "optical.registration.enter": "Angiv en nøgle",
   "optical.keyFiles.title": "Dine nøglefiler",
   "optical.keyFiles.help":
     "Valgfrit. Nøglefiler, du tilføjer, sendes til hver worker, der læser diske, ud over dem workeren allerede har.",

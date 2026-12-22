@@ -17377,6 +17377,8 @@ const de: LocaleDictionary = {
     "Das Lesen von Discs ist für diesen Worker ausgeschaltet.",
   "optical.refusal.keyFileNameInvalid":
     "Geben Sie der Schlüsseldatei einen einfachen Dateinamen.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Das ist kein MakeMKV-Registrierungsschlüssel. Prüfen Sie, ob er vollständig kopiert wurde.",
   "optical.refusal.keyFileEmpty": "Die Schlüsseldatei ist leer.",
   "optical.refusal.keyFileTooLarge":
     "Eine Schlüsseldatei darf höchstens 256 MiB groß sein.",
@@ -17534,6 +17536,25 @@ const de: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "Episoden für {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Episoden wählen",
   "optical.mapping.playClip": "Clip abspielen",
+  "optical.makemkvKey.title": "MakeMKV-Registrierungsschlüssel",
+  "optical.makemkvKey.help":
+    "Optional. Wird an jeden Worker gesendet, der Discs mit MakeMKV liest und keine eigene Registrierung hat. Die eigene Registrierung eines Workers hat Vorrang.",
+  "optical.makemkvKey.label": "Registrierungsschlüssel",
+  "optical.makemkvKey.note":
+    "Wird verschlüsselt gespeichert. Scryer zeigt ihn nie wieder an.",
+  "optical.makemkvKey.set": "Ein Registrierungsschlüssel ist gespeichert.",
+  "optical.makemkvKey.replace": "Ersetzen",
+  "optical.makemkvKey.savedStatus":
+    "MakeMKV-Registrierungsschlüssel gespeichert.",
+  "optical.makemkvKey.removedStatus":
+    "MakeMKV-Registrierungsschlüssel entfernt.",
+  "optical.registration.worker": "MakeMKV-Registrierung: eigene des Workers",
+  "optical.registration.scryer": "MakeMKV-Registrierung: Schlüssel von Scryer",
+  "optical.registration.unregistered": "MakeMKV-Registrierung: keine",
+  "optical.registration.unsupported":
+    "MakeMKV-Registrierung: nur auf dem Worker selbst, der keinen Schlüssel von Scryer annimmt",
+  "optical.registration.unknown": "MakeMKV-Registrierung: Quelle unbekannt",
+  "optical.registration.enter": "Schlüssel eingeben",
   "optical.keyFiles.title": "Eigene Schlüsseldateien",
   "optical.keyFiles.help":
     "Optional. Hinzugefügte Schlüsseldateien werden an jeden Worker gesendet, der Discs liest, zusätzlich zu denen, die der Worker schon hat.",

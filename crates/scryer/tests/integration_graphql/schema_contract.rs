@@ -1312,8 +1312,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Finding MakeMKV's own titles of a disc adds `scanOpticalTitles`:
     // 422->423.
     assert!(mutation_field_names.contains(&"scanOpticalTitles"));
+    // The MakeMKV registration key adds `setOpticalMakemkvKey` and
+    // `removeOpticalMakemkvKey`: 423->425. No query returns it.
+    assert!(mutation_field_names.contains(&"setOpticalMakemkvKey"));
+    assert!(mutation_field_names.contains(&"removeOpticalMakemkvKey"));
     assert_eq!(
-        mutation_field_count, 423,
+        mutation_field_count, 425,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2229,10 +2233,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Reading chosen titles adds OpticalCopyChoices, OpticalTitleNotOffered,
     // OpticalCopyMode, OpticalTitleScan and OpticalTitleReason: 1453. Why
     // Scryer did not take a file adds OpticalUploadRefusal: 1454. A key file
-    // without a record adds OpticalKeyFileState: 1455.
+    // without a record adds OpticalKeyFileState: 1455. Where a MakeMKV
+    // registration comes from adds OpticalReaderRegistration: 1456.
     assert_eq!(
         public_types.len(),
-        1455,
+        1456,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2576,7 +2581,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalUploadStage and OpticalUploadFaultKind: 341->346.
     // OpticalCopyMode, OpticalTitleScan and OpticalTitleReason: 346->349.
     // OpticalUploadRefusal and OpticalKeyFileState: 349->351.
-    assert_eq!(kind_count("ENUM"), 351);
+    // OpticalReaderRegistration: 351->352.
+    assert_eq!(kind_count("ENUM"), 352);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

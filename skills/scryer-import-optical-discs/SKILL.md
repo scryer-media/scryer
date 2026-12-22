@@ -28,20 +28,29 @@ the operator first and waits for a yes.
 - Branch on `extensions.reason`, `attentionCode`, `endCode` and
   `reasonCode`, never the error sentence (codes below).
 - Scryer never supplies, downloads or fetches disc keys or a reader
-  registration. It sends workers only the key files the operator added
-  themselves. Never look for, suggest or fetch keys, and never handle the
-  contents of a key file.
+  registration. It sends workers only the key files and the MakeMKV
+  registration key the operator entered themselves. Never look for, suggest
+  or fetch keys, never handle the contents of a key file, and never ask
+  for, accept or pass on a registration key: the operator types it into the
+  web UI.
 - Ids and codes are for you; show the operator names, labels, durations
   and plain words.
-- Never cancels, removes a key file or ejects without its own explicit yes.
+- Never cancels, removes a key file or the registration key, or ejects
+  without its own explicit yes.
 
 ## Readers
 
 A worker reads discs with **FreeMKV** or **MakeMKV**, whichever it has.
 `OpticalWorkers` lists each worker's readers: `ready` and what each
-`missing` (`KEYS`, `REGISTRATION`, `EXECUTABLE`). A MakeMKV registration
-belongs to the operator and is set up in MakeMKV on the worker's host.
-MakeMKV reads no DVD.
+`missing` (`KEYS`, `REGISTRATION`, `EXECUTABLE`). MakeMKV reads no DVD.
+
+A MakeMKV registration belongs to the operator. It is set up on the
+worker's host, or its key is entered once in Scryer, which hands it to every
+worker that reads discs with MakeMKV and has no registration of its own. The
+MakeMKV reader's `registration` says where it comes from: `WORKER` (the
+worker's own, which always comes first), `SCRYER` (the key kept in Scryer),
+`UNREGISTERED` (none; it takes the key from Scryer), `UNSUPPORTED` (the
+worker takes no key from Scryer, so it is set up on its host) or `UNKNOWN`.
 
 **MakeMKV contacts its vendor over the network when it runs, and Scryer
 cannot turn that off.** Say this whenever the operator chooses MakeMKV,
@@ -88,6 +97,13 @@ keeps it as it is.
    database, for example after an older backup was restored: workers are not
    sent it, it has no `name` or `createdAt`, and it may be the only copy.
    Scryer keeps it; remove it only when the operator says so.
+
+   **MakeMKV registration key (optional).** `makemkvKeySet` in
+   `OpticalSettings` says whether Scryer keeps one; the key itself is never
+   returned. The operator enters or replaces it in the web UI: **Settings →
+   Transcoding → Optical discs → MakeMKV registration key**. Then re-read
+   `OpticalWorkers.graphql`: a worker that took it shows `SCRYER`. Removing
+   it is `RemoveOpticalMakemkvKey.graphql`; workers holding it drop it.
 
 3. **Pick the drive.** `OpticalDrives.graphql`. A drive is usable when
    `state` is `READY`. Show worker name, label and formats.
@@ -262,7 +278,8 @@ keeps it as it is.
   `OPTICAL_NAVIGATION_TIMED_OUT`, `OPTICAL_EJECT_FAILED`.
 - Readers: `OPTICAL_READER_UNAVAILABLE`, `OPTICAL_READER_KEYS_MISSING`
   (the reader lacks keys; see step 2), `OPTICAL_READER_REGISTRATION_REQUIRED`
-  (MakeMKV is not registered on that worker), `OPTICAL_READER_UNSUITED`
+  (MakeMKV has no registration on that worker; see its `registration` and
+  step 2), `OPTICAL_READER_UNSUITED`
   (MakeMKV and a DVD), `OPTICAL_READER_CANNOT_OPEN`, `OPTICAL_READER_FAILED`,
   `OPTICAL_READER_AUTH_REFUSED` (the drive refused the reader; may be
   started again), `OPTICAL_READER_DRIVE_UNRESOLVED` (MakeMKV could not tell
@@ -328,6 +345,8 @@ keeps it as it is.
   `OPTICAL_KEY_FILE_TOO_LARGE`, `OPTICAL_KEY_FILE_LIMIT`,
   `OPTICAL_KEY_FILE_NOT_FOUND`, `OPTICAL_KEY_FILE_UPLOAD_BUSY` (another
   upload is running; try again after it).
+- Registration key: `OPTICAL_MAKEMKV_KEY_INVALID` (what was entered cannot
+  be a MakeMKV registration key; the operator checks it was copied whole).
 
 A code not listed here: report it with the step it came from through
 `scryer-report-bug`.
@@ -338,7 +357,8 @@ A code not listed here: report it with the step it came from through
 - Before choosing MakeMKV, scanning for its titles or turning on
   `autoFallback` (give the network note first).
 - When the operator asks for keys, a registration, or help reading a disc
-  their readers cannot read: Scryer uses only the readers the worker has
-  and the key files the operator added. Do not go further.
+  their readers cannot read: Scryer uses only the readers the worker has,
+  and the key files and registration key the operator entered. Do not go
+  further.
 - When the choice of titles is unclear: show durations, chapters, tracks,
   `sameClipsAs` and the menu's buttons, and let the operator decide.

@@ -623,3 +623,18 @@ pub struct DiscImportTitleChange {
     pub result_json: Option<String>,
     pub at: DateTime<Utc>,
 }
+
+/// Where the registration of a worker's MakeMKV reader comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpticalReaderRegistration {
+    /// A key of the worker's own, which wins over the one Scryer keeps.
+    Worker,
+    /// The key the operator gave Scryer, handed to the worker.
+    Scryer,
+    /// It has none, and takes one from Scryer.
+    Unregistered,
+    /// The worker takes no key from Scryer; it needs one of its own.
+    Unsupported,
+    /// Something this build does not name.
+    Unknown,
+}

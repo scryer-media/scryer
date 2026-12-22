@@ -1,14 +1,29 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { OpticalWorker } from "../graphql/optical.ts";
-import { opticalWorkerRows } from "./optical-workers.ts";
+import type {
+  OpticalReaderRegistration,
+  OpticalWorker,
+} from "../graphql/optical.ts";
+import en from "../i18n/locales/en.ts";
+import {
+  OPTICAL_REGISTRATION_KEYS,
+  opticalWorkerRows,
+} from "./optical-workers.ts";
 
 function worker(
   workerId: string,
   name: string | null,
   reading: OpticalWorker["reading"],
-  { own = false, enabled = true } = {},
+  {
+    own = false,
+    enabled = true,
+    registration = "UNREGISTERED",
+  }: {
+    own?: boolean;
+    enabled?: boolean;
+    registration?: OpticalReaderRegistration;
+  } = {},
 ): OpticalWorker {
   return {
     workerId,
@@ -17,22 +32,20 @@ function worker(
     enabled,
     reading,
     readers: [
-      { kind: "FREE_MKV", missing: "NONE" },
-      { kind: "MAKE_MKV", missing: "REGISTRATION" },
+      { kind: "FREE_MKV", missing: "NONE", registration: null },
+      { kind: "MAKE_MKV", missing: "REGISTRATION", registration },
     ],
   };
 }
 
 test("the disc reading list puts Scryer's own worker first, then names in order", () => {
-  const rows = opticalWorkerRows(
-    [
-      worker("w-zulu", "zulu", "ON"),
-      worker("w-local", "scryer", "ON", { own: true }),
-      worker("w-alpha", "alpha", "OFF", { enabled: false }),
-      worker("w-old", "old", "NOT_UNDERSTOOD"),
-      worker("w-gone", null, "DISCONNECTED"),
-    ],
-  );
+  const rows = opticalWorkerRows([
+    worker("w-zulu", "zulu", "ON"),
+    worker("w-local", "scryer", "ON", { own: true }),
+    worker("w-alpha", "alpha", "OFF", { enabled: false }),
+    worker("w-old", "old", "NOT_UNDERSTOOD"),
+    worker("w-gone", null, "DISCONNECTED"),
+  ]);
   assert.deepEqual(
     rows.map((row) => [row.name, row.builtIn]),
     [
@@ -54,4 +67,26 @@ test("the disc reading list puts Scryer's own worker first, then names in order"
 test("with no built-in worker running none is tagged", () => {
   const rows = opticalWorkerRows([worker("w-a", "a", "ON")]);
   assert.equal(rows[0].builtIn, false);
+});
+
+test("only a worker that can take the key from Scryer is pointed at it", () => {
+  for (const registration of Object.keys(
+    OPTICAL_REGISTRATION_KEYS,
+  ) as OpticalReaderRegistration[]) {
+    const [row] = opticalWorkerRows([worker("w", "w", "ON", { registration })]);
+    assert.equal(row.registration, registration);
+    assert.equal(row.takesKey, registration === "UNREGISTERED", registration);
+    assert.ok(
+      (en as Record<string, string>)[OPTICAL_REGISTRATION_KEYS[registration]],
+      registration,
+    );
+  }
+});
+
+test("a worker without MakeMKV names no registration", () => {
+  const bare = worker("w", "w", "ON");
+  bare.readers = bare.readers.filter((reader) => reader.kind === "FREE_MKV");
+  const [row] = opticalWorkerRows([bare]);
+  assert.equal(row.registration, null);
+  assert.equal(row.takesKey, false);
 });

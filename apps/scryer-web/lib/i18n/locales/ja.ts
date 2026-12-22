@@ -17140,6 +17140,8 @@ const ja: LocaleDictionary = {
     "このワーカーではディスクの読み取りがオフになっています。",
   "optical.refusal.keyFileNameInvalid":
     "キーファイルには通常のファイル名を付けてください。",
+  "optical.refusal.makemkvKeyInvalid":
+    "これは MakeMKV の登録キーではありません。全体がコピーされているか確認してください。",
   "optical.refusal.keyFileEmpty": "キーファイルが空です。",
   "optical.refusal.keyFileTooLarge": "キーファイルは最大 256 MiB までです。",
   "optical.refusal.keyFileLimit":
@@ -17293,6 +17295,23 @@ const ja: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "{{title}} のエピソード",
   "optical.mapping.chooseEpisodesPlaceholder": "エピソードを選択",
   "optical.mapping.playClip": "クリップを再生",
+  "optical.makemkvKey.title": "MakeMKV 登録キー",
+  "optical.makemkvKey.help":
+    "任意。MakeMKV でディスクを読み取り、独自の登録を持たないすべてのワーカーに送られます。ワーカー自身の登録が優先されます。",
+  "optical.makemkvKey.label": "登録キー",
+  "optical.makemkvKey.note":
+    "暗号化して保存されます。Scryer が再び表示することはありません。",
+  "optical.makemkvKey.set": "登録キーが保存されています。",
+  "optical.makemkvKey.replace": "置き換え",
+  "optical.makemkvKey.savedStatus": "MakeMKV 登録キーを保存しました。",
+  "optical.makemkvKey.removedStatus": "MakeMKV 登録キーを削除しました。",
+  "optical.registration.worker": "MakeMKV の登録: ワーカー自身の登録",
+  "optical.registration.scryer": "MakeMKV の登録: Scryer のキー",
+  "optical.registration.unregistered": "MakeMKV の登録: なし",
+  "optical.registration.unsupported":
+    "MakeMKV の登録: ワーカー本体でのみ設定可能（Scryer からのキーは受け取りません）",
+  "optical.registration.unknown": "MakeMKV の登録: 出所不明",
+  "optical.registration.enter": "キーを入力",
   "optical.keyFiles.title": "自分のキーファイル",
   "optical.keyFiles.help":
     "任意。追加したキーファイルは、ディスクを読み取るすべてのワーカーに、ワーカーが既に持つキーに加えて送られます。",

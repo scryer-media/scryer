@@ -2704,6 +2704,10 @@ pub struct AppRuntimeImportState {
     /// each change of the optical settings; held while one is stored.
     pub(crate) optical_key_access:
         Arc<tokio::sync::Mutex<Option<Arc<crate::optical::settings::OpticalKeyAccess>>>>,
+    /// The operator's MakeMKV registration key as workers are handed it:
+    /// read once and read again after each change; held while one is stored.
+    pub(crate) optical_makemkv_key:
+        Arc<tokio::sync::Mutex<crate::optical::makemkv_key::KeptMakeMkvKey>>,
     /// Optical previews waiting or running, and the menu drawing lock.
     pub(crate) optical_previews: Arc<crate::optical::previews::OpticalPreviews>,
 }
@@ -3178,6 +3182,7 @@ impl AppRuntimeState {
                 optical_key_files: Default::default(),
                 optical_key_file_upload: Default::default(),
                 optical_key_access: Default::default(),
+                optical_makemkv_key: Default::default(),
                 optical_previews: Default::default(),
             },
             library: AppRuntimeLibraryState {

@@ -11,6 +11,7 @@ query OpticalWorkers {
       version
       ready
       missing
+      registration
     }
   }
 }

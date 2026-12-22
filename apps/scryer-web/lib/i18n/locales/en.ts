@@ -16819,6 +16819,8 @@ const en: LocaleDictionary = {
     "Disc reading is switched off for this worker.",
   "optical.refusal.keyFileNameInvalid":
     "Name the key file with a plain file name.",
+  "optical.refusal.makemkvKeyInvalid":
+    "That is not a MakeMKV registration key. Check that it was copied whole.",
   "optical.refusal.keyFileEmpty": "The key file is empty.",
   "optical.refusal.keyFileTooLarge": "A key file may be at most 256 MiB.",
   "optical.refusal.keyFileLimit":
@@ -16968,6 +16970,22 @@ const en: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "Episodes for {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Choose episodes",
   "optical.mapping.playClip": "Play clip",
+  "optical.makemkvKey.title": "MakeMKV registration key",
+  "optical.makemkvKey.help":
+    "Optional. Sent to every worker that reads discs with MakeMKV and has no registration of its own. A worker's own registration comes first.",
+  "optical.makemkvKey.label": "Registration key",
+  "optical.makemkvKey.note": "Stored encrypted. Scryer never shows it again.",
+  "optical.makemkvKey.set": "A registration key is saved.",
+  "optical.makemkvKey.replace": "Replace",
+  "optical.makemkvKey.savedStatus": "MakeMKV registration key saved.",
+  "optical.makemkvKey.removedStatus": "MakeMKV registration key removed.",
+  "optical.registration.worker": "MakeMKV registration: the worker's own",
+  "optical.registration.scryer": "MakeMKV registration: the key from Scryer",
+  "optical.registration.unregistered": "MakeMKV registration: none",
+  "optical.registration.unsupported":
+    "MakeMKV registration: only on the worker itself, which takes no key from Scryer",
+  "optical.registration.unknown": "MakeMKV registration: source unknown",
+  "optical.registration.enter": "Enter a key",
   "optical.keyFiles.title": "Your key files",
   "optical.keyFiles.help":
     "Optional. Key files you add are sent to every worker that reads discs, on top of any the worker already has.",

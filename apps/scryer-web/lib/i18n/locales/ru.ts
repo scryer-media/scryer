@@ -17303,6 +17303,8 @@ const ru: LocaleDictionary = {
     "Чтение дисков для этого воркера выключено.",
   "optical.refusal.keyFileNameInvalid":
     "Назовите файл ключей простым именем файла.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Это не регистрационный ключ MakeMKV. Проверьте, что он скопирован целиком.",
   "optical.refusal.keyFileEmpty": "Файл ключей пуст.",
   "optical.refusal.keyFileTooLarge":
     "Файл ключей может занимать не более 256 МиБ.",
@@ -17457,6 +17459,23 @@ const ru: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "Эпизоды для {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Выбрать эпизоды",
   "optical.mapping.playClip": "Воспроизвести фрагмент",
+  "optical.makemkvKey.title": "Регистрационный ключ MakeMKV",
+  "optical.makemkvKey.help":
+    "Необязательно. Отправляется каждому воркеру, который читает диски через MakeMKV и не имеет собственной регистрации. Собственная регистрация воркера имеет приоритет.",
+  "optical.makemkvKey.label": "Регистрационный ключ",
+  "optical.makemkvKey.note":
+    "Хранится в зашифрованном виде. Scryer больше никогда его не покажет.",
+  "optical.makemkvKey.set": "Регистрационный ключ сохранён.",
+  "optical.makemkvKey.replace": "Заменить",
+  "optical.makemkvKey.savedStatus": "Регистрационный ключ MakeMKV сохранён.",
+  "optical.makemkvKey.removedStatus": "Регистрационный ключ MakeMKV удалён.",
+  "optical.registration.worker": "Регистрация MakeMKV: собственная воркера",
+  "optical.registration.scryer": "Регистрация MakeMKV: ключ из Scryer",
+  "optical.registration.unregistered": "Регистрация MakeMKV: нет",
+  "optical.registration.unsupported":
+    "Регистрация MakeMKV: только на самом воркере, он не принимает ключ от Scryer",
+  "optical.registration.unknown": "Регистрация MakeMKV: источник неизвестен",
+  "optical.registration.enter": "Ввести ключ",
   "optical.keyFiles.title": "Ваши файлы ключей",
   "optical.keyFiles.help":
     "Необязательно. Добавленные файлы ключей отправляются каждому воркеру, читающему диски, в дополнение к уже имеющимся у него.",

@@ -215,6 +215,7 @@ pub const ALL: &[&str] = &[
     PassReason::ReaderStalled.code(),
     PassReason::WorkerFailed.code(),
     PassReason::WorkerRefused.code(),
+    Refusal::MakemkvKeyInvalid.code(),
     NO_TRANSCODE_POLICY,
     READER_UNSUITED,
     TITLE_DELETED,
@@ -285,6 +286,32 @@ impl ReadReason {
     /// The reason a code names; `None` for any other code.
     pub fn parse(code: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|reason| reason.code() == code)
+    }
+}
+
+/// Why Scryer refused something of the optical settings. Its wire form is
+/// the refusal code; [`Refusal::code`] and [`Refusal::parse`] are the one
+/// conversion each way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Refusal {
+    /// What was entered cannot be a MakeMKV registration key:
+    /// `OPTICAL_MAKEMKV_KEY_INVALID`.
+    MakemkvKeyInvalid,
+}
+
+impl Refusal {
+    pub const ALL: [Self; 1] = [Self::MakemkvKeyInvalid];
+
+    /// The refusal code.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::MakemkvKeyInvalid => "OPTICAL_MAKEMKV_KEY_INVALID",
+        }
+    }
+
+    /// The refusal a code names, or `None` for any other code.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|refusal| refusal.code() == code)
     }
 }
 
@@ -606,6 +633,11 @@ mod tests {
             assert!(ALL.contains(&reason.code()));
             assert_eq!(ReadReason::parse(reason.code()), Some(reason));
         }
+        for refusal in Refusal::ALL {
+            assert!(ALL.contains(&refusal.code()));
+            assert_eq!(Refusal::parse(refusal.code()), Some(refusal));
+        }
+        assert_eq!(Refusal::parse(DISABLED), None);
         assert_eq!(pass_reason(PassEnd::PassDone), None);
         assert_eq!(pass_reason(PassEnd::PassDiscChanged), Some(DISC_CHANGED));
         assert_eq!(pass_reason(PassEnd::PassDiscRemoved), Some(DISC_REMOVED));

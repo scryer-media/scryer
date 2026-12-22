@@ -10,6 +10,7 @@ mod indexes;
 mod inspection;
 pub mod inventory;
 mod keys;
+pub mod makemkv_key;
 pub mod menu;
 pub mod menu_targets;
 #[cfg(feature = "runtime-media-analysis")]

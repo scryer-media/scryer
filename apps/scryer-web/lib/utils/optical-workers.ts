@@ -1,7 +1,20 @@
-import type { OpticalReaderKind, OpticalWorker } from "../graphql/optical.ts";
+import type {
+  OpticalReaderKind,
+  OpticalReaderRegistration,
+  OpticalWorker,
+} from "../graphql/optical.ts";
 
 /** What a reader misses, as the reader line shows it; null when ready. */
 export type OpticalReaderMissing = "EXECUTABLE" | "KEYS" | "REGISTRATION";
+
+/** What the disc reading list says of a MakeMKV registration's source. */
+export const OPTICAL_REGISTRATION_KEYS = {
+  WORKER: "optical.registration.worker",
+  SCRYER: "optical.registration.scryer",
+  UNREGISTERED: "optical.registration.unregistered",
+  UNSUPPORTED: "optical.registration.unsupported",
+  UNKNOWN: "optical.registration.unknown",
+} as const satisfies Record<OpticalReaderRegistration, string>;
 
 /** One row of the disc reading list. */
 export type OpticalWorkerRow = {
@@ -15,6 +28,10 @@ export type OpticalWorkerRow = {
   /** The worker itself was started without disc reading. */
   startedWithout: boolean;
   readers: { kind: OpticalReaderKind; missing: OpticalReaderMissing | null }[];
+  /** Where its MakeMKV registration comes from; null without MakeMKV. */
+  registration: OpticalReaderRegistration | null;
+  /** MakeMKV lacks a registration here and takes the key kept in Scryer. */
+  takesKey: boolean;
 };
 
 /**
@@ -40,6 +57,14 @@ export function opticalWorkerRows(
             ? null
             : reader.missing,
       })),
+      registration:
+        worker.readers.find((reader) => reader.registration !== null)
+          ?.registration ?? null,
+      takesKey: worker.readers.some(
+        (reader) =>
+          reader.missing === "REGISTRATION" &&
+          reader.registration === "UNREGISTERED",
+      ),
     }))
     .sort((a, b) => {
       if (a.builtIn !== b.builtIn) return a.builtIn ? -1 : 1;

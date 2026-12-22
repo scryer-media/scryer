@@ -16928,6 +16928,8 @@ const cs: LocaleDictionary = {
   "optical.refusal.workerDisabled": "Čtení disků je pro tento worker vypnuté.",
   "optical.refusal.keyFileNameInvalid":
     "Pojmenujte soubor s klíči prostým názvem souboru.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Toto není registrační klíč MakeMKV. Zkontrolujte, že je zkopírovaný celý.",
   "optical.refusal.keyFileEmpty": "Soubor s klíči je prázdný.",
   "optical.refusal.keyFileTooLarge": "Soubor s klíči může mít nejvýše 256 MiB.",
   "optical.refusal.keyFileLimit":
@@ -17076,6 +17078,24 @@ const cs: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "Epizody pro {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Vybrat epizody",
   "optical.mapping.playClip": "Přehrát klip",
+  "optical.makemkvKey.title": "Registrační klíč MakeMKV",
+  "optical.makemkvKey.help":
+    "Volitelné. Posílá se každému workeru, který čte disky pomocí MakeMKV a nemá vlastní registraci. Vlastní registrace workeru má přednost.",
+  "optical.makemkvKey.label": "Registrační klíč",
+  "optical.makemkvKey.note":
+    "Ukládá se zašifrovaně. Scryer ho už nikdy nezobrazí.",
+  "optical.makemkvKey.set": "Registrační klíč je uložen.",
+  "optical.makemkvKey.replace": "Nahradit",
+  "optical.makemkvKey.savedStatus": "Registrační klíč MakeMKV byl uložen.",
+  "optical.makemkvKey.removedStatus": "Registrační klíč MakeMKV byl odebrán.",
+  "optical.registration.worker":
+    "Registrace MakeMKV: vlastní registrace workeru",
+  "optical.registration.scryer": "Registrace MakeMKV: klíč ze Scryeru",
+  "optical.registration.unregistered": "Registrace MakeMKV: žádná",
+  "optical.registration.unsupported":
+    "Registrace MakeMKV: jen přímo na workeru, který od Scryeru klíč nepřijímá",
+  "optical.registration.unknown": "Registrace MakeMKV: neznámý zdroj",
+  "optical.registration.enter": "Zadat klíč",
   "optical.keyFiles.title": "Vaše soubory s klíči",
   "optical.keyFiles.help":
     "Volitelné. Přidané soubory s klíči se posílají každému workeru, který čte disky, navíc k těm, které už má.",

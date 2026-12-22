@@ -15416,6 +15416,8 @@ const zh_CN: LocaleDictionary = {
   "optical.refusal.ejectFailed": "无法打开光驱托盘。",
   "optical.refusal.workerDisabled": "此工作节点已关闭光盘读取。",
   "optical.refusal.keyFileNameInvalid": "请为密钥文件使用普通文件名。",
+  "optical.refusal.makemkvKeyInvalid":
+    "这不是 MakeMKV 注册密钥。请检查是否已完整复制。",
   "optical.refusal.keyFileEmpty": "密钥文件为空。",
   "optical.refusal.keyFileTooLarge": "密钥文件最大为 256 MiB。",
   "optical.refusal.keyFileLimit":
@@ -15555,6 +15557,22 @@ const zh_CN: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "{{title}} 的剧集",
   "optical.mapping.chooseEpisodesPlaceholder": "选择剧集",
   "optical.mapping.playClip": "播放片段",
+  "optical.makemkvKey.title": "MakeMKV 注册密钥",
+  "optical.makemkvKey.help":
+    "可选。会发送给每个使用 MakeMKV 读取光盘且没有自己注册的工作节点。工作节点自己的注册优先。",
+  "optical.makemkvKey.label": "注册密钥",
+  "optical.makemkvKey.note": "加密存储。Scryer 不会再次显示它。",
+  "optical.makemkvKey.set": "已保存注册密钥。",
+  "optical.makemkvKey.replace": "替换",
+  "optical.makemkvKey.savedStatus": "MakeMKV 注册密钥已保存。",
+  "optical.makemkvKey.removedStatus": "MakeMKV 注册密钥已移除。",
+  "optical.registration.worker": "MakeMKV 注册：工作节点自己的注册",
+  "optical.registration.scryer": "MakeMKV 注册：来自 Scryer 的密钥",
+  "optical.registration.unregistered": "MakeMKV 注册：无",
+  "optical.registration.unsupported":
+    "MakeMKV 注册：只能在工作节点上设置，它不接受来自 Scryer 的密钥",
+  "optical.registration.unknown": "MakeMKV 注册：来源未知",
+  "optical.registration.enter": "输入密钥",
   "optical.keyFiles.title": "你的密钥文件",
   "optical.keyFiles.help":
     "可选。你添加的密钥文件会发送给每个读取光盘的工作节点，作为其已有密钥的补充。",

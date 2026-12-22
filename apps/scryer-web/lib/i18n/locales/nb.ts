@@ -17157,6 +17157,8 @@ const nb: LocaleDictionary = {
   "optical.refusal.workerDisabled":
     "Platelesing er slått av for denne workeren.",
   "optical.refusal.keyFileNameInvalid": "Gi nøkkelfilen et vanlig filnavn.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Dette er ikke en MakeMKV-registreringsnøkkel. Kontroller at hele nøkkelen er kopiert.",
   "optical.refusal.keyFileEmpty": "Nøkkelfilen er tom.",
   "optical.refusal.keyFileTooLarge": "En nøkkelfil kan være på høyst 256 MiB.",
   "optical.refusal.keyFileLimit":
@@ -17307,6 +17309,23 @@ const nb: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "Episoder for {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Velg episoder",
   "optical.mapping.playClip": "Spill av klipp",
+  "optical.makemkvKey.title": "MakeMKV-registreringsnøkkel",
+  "optical.makemkvKey.help":
+    "Valgfritt. Sendes til hver worker som leser plater med MakeMKV og ikke har egen registrering. Workerens egen registrering går først.",
+  "optical.makemkvKey.label": "Registreringsnøkkel",
+  "optical.makemkvKey.note": "Lagres kryptert. Scryer viser den aldri igjen.",
+  "optical.makemkvKey.set": "En registreringsnøkkel er lagret.",
+  "optical.makemkvKey.replace": "Erstatt",
+  "optical.makemkvKey.savedStatus": "MakeMKV-registreringsnøkkelen er lagret.",
+  "optical.makemkvKey.removedStatus":
+    "MakeMKV-registreringsnøkkelen er fjernet.",
+  "optical.registration.worker": "MakeMKV-registrering: workerens egen",
+  "optical.registration.scryer": "MakeMKV-registrering: nøkkelen fra Scryer",
+  "optical.registration.unregistered": "MakeMKV-registrering: ingen",
+  "optical.registration.unsupported":
+    "MakeMKV-registrering: bare på selve workeren, som ikke tar imot nøkkel fra Scryer",
+  "optical.registration.unknown": "MakeMKV-registrering: ukjent kilde",
+  "optical.registration.enter": "Skriv inn en nøkkel",
   "optical.keyFiles.title": "Dine nøkkelfiler",
   "optical.keyFiles.help":
     "Valgfritt. Nøkkelfiler du legger til, sendes til hver worker som leser plater, i tillegg til dem workeren allerede har.",

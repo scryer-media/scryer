@@ -1,11 +1,14 @@
-use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject};
+use async_graphql::{
+    ComplexObject, Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject,
+};
 use chrono::{DateTime, Utc};
 use scryer_application::AppUseCase;
 use scryer_application::optical::{
     OpticalImportViewer, OpticalKeyFileView, OpticalReadChoice, OpticalWorkerReading,
-    OpticalWorkerView, inventory::OpticalDrive, settings::OpticalSettings,
+    OpticalWorkerView, inventory::OpticalDrive, makemkv_key::reader_registration,
+    settings::OpticalSettings,
 };
-use scryer_domain::User;
+use scryer_domain::{OpticalReaderRegistration, User};
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::mappers::from_job_run_progress;
 use scryer_interface_media::types::{JobRunProgressPayload, Long};
@@ -51,7 +54,7 @@ async fn import_viewer(
 /// worker's: each worker takes them from its command line, Scryer's own
 /// included.
 #[derive(SimpleObject)]
-#[graphql(name = "OpticalSettings")]
+#[graphql(name = "OpticalSettings", complex)]
 pub struct OpticalSettingsPayload {
     /// Whether optical imports are on. Off by default; while off no disc is
     /// offered and no drive is listed.
@@ -64,6 +67,19 @@ pub struct OpticalSettingsPayload {
     /// What a disc read copies unless its start says otherwise; the whole
     /// disc by default.
     copy_mode: OpticalCopyModeValue,
+}
+
+#[ComplexObject]
+impl OpticalSettingsPayload {
+    /// Whether a MakeMKV registration key is kept. The key itself is never
+    /// returned.
+    async fn makemkv_key_set(&self, ctx: &Context<'_>) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.optical_makemkv_key_set(&actor)
+            .await
+            .map_err(to_gql_error)
+    }
 }
 
 impl From<OpticalSettings> for OpticalSettingsPayload {
@@ -262,6 +278,37 @@ pub enum OpticalReaderMissingValue {
     Unknown,
 }
 
+/// Where a worker's MakeMKV registration comes from.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(
+    name = "OpticalReaderRegistration",
+    rename_items = "SCREAMING_SNAKE_CASE"
+)]
+pub enum OpticalReaderRegistrationValue {
+    /// A key of the worker's own, which wins over the one Scryer keeps.
+    Worker,
+    /// The key kept in Scryer, handed to the worker.
+    Scryer,
+    /// It has none, and takes one from Scryer.
+    Unregistered,
+    /// The worker takes no key from Scryer; it needs one of its own.
+    Unsupported,
+    /// Something this build does not name.
+    Unknown,
+}
+
+impl From<OpticalReaderRegistration> for OpticalReaderRegistrationValue {
+    fn from(value: OpticalReaderRegistration) -> Self {
+        match value {
+            OpticalReaderRegistration::Worker => Self::Worker,
+            OpticalReaderRegistration::Scryer => Self::Scryer,
+            OpticalReaderRegistration::Unregistered => Self::Unregistered,
+            OpticalReaderRegistration::Unsupported => Self::Unsupported,
+            OpticalReaderRegistration::Unknown => Self::Unknown,
+        }
+    }
+}
+
 /// One reader a worker has.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalWorkerReader")]
@@ -274,6 +321,8 @@ pub struct OpticalWorkerReaderPayload {
     ready: bool,
     /// What it misses before it can, `NONE` when ready.
     missing: OpticalReaderMissingValue,
+    /// Where its registration comes from; null for a reader that needs none.
+    registration: Option<OpticalReaderRegistrationValue>,
 }
 
 impl OpticalWorkerReaderPayload {
@@ -285,6 +334,7 @@ impl OpticalWorkerReaderPayload {
         };
         Some(Self {
             kind,
+            registration: reader_registration(&reader).map(Into::into),
             version: reader.version,
             ready: reader.ready,
             missing: match reader.missing {
@@ -740,6 +790,45 @@ impl OpticalMutations {
         app.remove_optical_key_file(&actor, &id)
             .await
             .map(|()| true)
+            .map_err(to_gql_error)
+    }
+
+    /// Keep a MakeMKV registration key, replacing the one kept, and hand it
+    /// to every connected worker that reads discs with MakeMKV and has no
+    /// key of its own. It is never returned. Needs the system settings
+    /// permission. Refused with `OPTICAL_MAKEMKV_KEY_INVALID` for what
+    /// cannot be a key.
+    async fn set_optical_makemkv_key(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The registration key.", secret)] registration_key: String,
+    ) -> GqlResult<OpticalSettingsPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.set_optical_makemkv_key(&actor, registration_key)
+            .await
+            .map_err(to_gql_error)?;
+        app.optical_settings(&actor)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Stop keeping the MakeMKV registration key; every worker it was
+    /// handed to is told to drop it. Needs the system settings permission.
+    /// Changes nothing when none is kept.
+    async fn remove_optical_makemkv_key(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<OpticalSettingsPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.remove_optical_makemkv_key(&actor)
+            .await
+            .map_err(to_gql_error)?;
+        app.optical_settings(&actor)
+            .await
+            .map(Into::into)
             .map_err(to_gql_error)
     }
 

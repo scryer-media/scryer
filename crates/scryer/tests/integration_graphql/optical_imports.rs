@@ -93,3 +93,164 @@ async fn an_optical_import_says_whether_its_viewer_may_cancel_it() {
         "a refused cancel leaves the import open"
     );
 }
+
+/// Collects every log line written on the test's thread.
+#[derive(Clone, Default)]
+struct LogLines(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for LogLines {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Every table and column that holds `text` in the clear.
+async fn columns_holding(ctx: &TestContext, text: &str) -> Vec<String> {
+    let columns: Vec<(String, String)> = sqlx::query_as(
+        "SELECT m.name, p.name FROM sqlite_master m, pragma_table_info(m.name) p
+          WHERE m.type = 'table' AND m.sql NOT LIKE 'CREATE VIRTUAL%'",
+    )
+    .fetch_all(ctx.db.pool())
+    .await
+    .expect("list the columns");
+    let mut holding = Vec::new();
+    for (table, column) in columns {
+        let found: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            r#"SELECT COUNT(*) FROM "{table}" WHERE instr(CAST("{column}" AS TEXT), ?) > 0"#
+        )))
+        .bind(text)
+        .fetch_one(ctx.db.pool())
+        .await
+        .expect("search the column");
+        if found > 0 {
+            holding.push(format!("{table}.{column}"));
+        }
+    }
+    holding
+}
+
+/// The MakeMKV registration key goes in and never comes out: not in a
+/// response, a log line, an event or any other stored row.
+#[tokio::test]
+async fn the_makemkv_key_is_written_and_never_shown() {
+    const KEY: &str = "T-synthetic-fixture-key";
+    const SET: &str = "mutation($registrationKey: String!) {
+        setOpticalMakemkvKey(registrationKey: $registrationKey) { enabled makemkvKeySet }
+    }";
+    const READ: &str = "{ opticalSettings { makemkvKeySet } }";
+    let ctx = TestContext::new().await;
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
+            category: "transcoding".into(),
+            scope: "system".into(),
+            key_name: scryer_application::optical::makemkv_key::SETTING.into(),
+            data_type: "string".into(),
+            default_value_json: "null".into(),
+            is_sensitive: true,
+            validation_json: None,
+        }])
+        .await
+        .expect("define the key's setting");
+    let logs = LogLines::default();
+    let _logging = tracing::subscriber::set_default(
+        tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::TRACE)
+            .with_writer({
+                let logs = logs.clone();
+                move || logs.clone()
+            })
+            .finish(),
+    );
+    tracing::info!("the log is collected");
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    let run = |query: &str, key: Option<&str>, actor: scryer_domain::User| {
+        let request = async_graphql::Request::new(query)
+            .variables(async_graphql::Variables::from_json(key.map_or_else(
+                || json!({}),
+                |key| json!({ "registrationKey": key }),
+            )))
+            .data(actor);
+        let schema = &ctx.schema;
+        async move { serde_json::to_value(schema.execute(request).await).unwrap() }
+    };
+    let mut responses = Vec::new();
+
+    let body = run(READ, None, admin.clone()).await;
+    assert_no_errors(&body);
+    assert_eq!(
+        body["data"]["opticalSettings"]["makemkvKeySet"],
+        json!(false)
+    );
+
+    let refused = run(SET, Some("T-synthetic fixture key"), admin.clone()).await;
+    assert_eq!(
+        refused["errors"][0]["extensions"]["reason"],
+        json!("OPTICAL_MAKEMKV_KEY_INVALID"),
+        "{refused}"
+    );
+    assert!(!refused.to_string().contains("T-synthetic"), "{refused}");
+
+    let member = member(&admin);
+    for (query, key) in [
+        (SET, Some(KEY)),
+        (
+            "mutation { removeOpticalMakemkvKey { makemkvKeySet } }",
+            None,
+        ),
+        (READ, None),
+    ] {
+        let refused = run(query, key, member.clone()).await;
+        assert_eq!(
+            refused["errors"][0]["extensions"]["reason"],
+            json!(scryer_application::error_reasons::authorization::ACTION_PERMISSION_DENIED),
+            "{query}: {refused}"
+        );
+        responses.push(refused);
+    }
+
+    let body = run(SET, Some(KEY), admin.clone()).await;
+    assert_no_errors(&body);
+    assert_eq!(
+        body["data"]["setOpticalMakemkvKey"],
+        json!({ "enabled": false, "makemkvKeySet": true })
+    );
+    responses.push(body);
+    let body = run(READ, None, admin.clone()).await;
+    assert_eq!(
+        body["data"]["opticalSettings"]["makemkvKeySet"],
+        json!(true)
+    );
+    responses.push(body);
+    assert_eq!(columns_holding(&ctx, KEY).await, Vec::<String>::new());
+    assert!(
+        !columns_holding(&ctx, "optical_makemkv_key")
+            .await
+            .is_empty(),
+        "the change is on record without the key"
+    );
+
+    let body = run(
+        "mutation { removeOpticalMakemkvKey { makemkvKeySet } }",
+        None,
+        admin.clone(),
+    )
+    .await;
+    assert_no_errors(&body);
+    assert_eq!(
+        body["data"]["removeOpticalMakemkvKey"]["makemkvKeySet"],
+        json!(false)
+    );
+    responses.push(body);
+
+    for response in responses {
+        assert!(!response.to_string().contains(KEY), "{response}");
+    }
+    let logs = String::from_utf8(logs.0.lock().unwrap().clone()).unwrap();
+    assert!(logs.contains("the log is collected"));
+    assert!(!logs.contains(KEY), "a log line names the key");
+}

@@ -350,6 +350,7 @@ impl LinkHandler {
         self.registry.note_previews(id, &check_in);
         self.offer_key_files(id).await;
         self.jobs.offer_released(id).await;
+        self.offer_makemkv_key(id).await;
         // The key files the worker already holds, so a reconnect knows them
         // before its next notice.
         if let Some(ids) = check_in.key_files_held.clone() {
@@ -600,6 +601,20 @@ impl LinkHandler {
         self.jobs
             .refusals()
             .block(worker_id, upload.job(), upload.target(), error);
+    }
+
+    /// Hand the operator's MakeMKV registration key to connection `id`'s
+    /// worker, or withdraw it, when its last check-in says it takes one.
+    async fn offer_makemkv_key(&self, id: ConnectionId) {
+        if !self.registry.takes_makemkv_key(id) {
+            return;
+        }
+        match self.app.optical_makemkv_key_offer().await {
+            Ok(offer) => self.registry.announce_makemkv_key(&offer, Some(id)),
+            Err(error) => {
+                warn!(error = %error, "could not read the MakeMKV key handed to workers");
+            }
+        }
     }
 
     /// A request on a job the worker holds a lease on.
@@ -966,6 +981,7 @@ impl LinkHandler {
         self.app
             .transcode_optical_worker_connected(&worker.worker_id);
         self.jobs.offer_released(id).await;
+        self.offer_makemkv_key(id).await;
         // A navigation this worker's earlier connection ran and no task
         // still waits on no longer holds its drive.
         {

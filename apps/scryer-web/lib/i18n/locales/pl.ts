@@ -17275,6 +17275,8 @@ const pl: LocaleDictionary = {
     "Odczyt płyt jest wyłączony dla tego workera.",
   "optical.refusal.keyFileNameInvalid":
     "Nadaj plikowi kluczy zwykłą nazwę pliku.",
+  "optical.refusal.makemkvKeyInvalid":
+    "To nie jest klucz rejestracyjny MakeMKV. Sprawdź, czy skopiowano go w całości.",
   "optical.refusal.keyFileEmpty": "Plik kluczy jest pusty.",
   "optical.refusal.keyFileTooLarge": "Plik kluczy może mieć najwyżej 256 MiB.",
   "optical.refusal.keyFileLimit":
@@ -17426,6 +17428,23 @@ const pl: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "Odcinki dla {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Wybierz odcinki",
   "optical.mapping.playClip": "Odtwórz klip",
+  "optical.makemkvKey.title": "Klucz rejestracyjny MakeMKV",
+  "optical.makemkvKey.help":
+    "Opcjonalne. Wysyłany do każdego workera, który odczytuje płyty za pomocą MakeMKV i nie ma własnej rejestracji. Własna rejestracja workera ma pierwszeństwo.",
+  "optical.makemkvKey.label": "Klucz rejestracyjny",
+  "optical.makemkvKey.note":
+    "Przechowywany w postaci zaszyfrowanej. Scryer nigdy więcej go nie pokaże.",
+  "optical.makemkvKey.set": "Klucz rejestracyjny jest zapisany.",
+  "optical.makemkvKey.replace": "Zastąp",
+  "optical.makemkvKey.savedStatus": "Zapisano klucz rejestracyjny MakeMKV.",
+  "optical.makemkvKey.removedStatus": "Usunięto klucz rejestracyjny MakeMKV.",
+  "optical.registration.worker": "Rejestracja MakeMKV: własna workera",
+  "optical.registration.scryer": "Rejestracja MakeMKV: klucz ze Scryera",
+  "optical.registration.unregistered": "Rejestracja MakeMKV: brak",
+  "optical.registration.unsupported":
+    "Rejestracja MakeMKV: tylko na samym workerze, który nie przyjmuje klucza ze Scryera",
+  "optical.registration.unknown": "Rejestracja MakeMKV: źródło nieznane",
+  "optical.registration.enter": "Wprowadź klucz",
   "optical.keyFiles.title": "Twoje pliki kluczy",
   "optical.keyFiles.help":
     "Opcjonalne. Dodane pliki kluczy są wysyłane do każdego workera, który odczytuje płyty, oprócz kluczy, które już ma.",

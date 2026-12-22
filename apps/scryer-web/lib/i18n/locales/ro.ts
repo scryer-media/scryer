@@ -17471,6 +17471,8 @@ const ro: LocaleDictionary = {
     "Citirea discurilor este oprită pentru acest worker.",
   "optical.refusal.keyFileNameInvalid":
     "Dați fișierului de chei un nume simplu de fișier.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Aceasta nu este o cheie de înregistrare MakeMKV. Verificați dacă a fost copiată în întregime.",
   "optical.refusal.keyFileEmpty": "Fișierul de chei este gol.",
   "optical.refusal.keyFileTooLarge":
     "Un fișier de chei poate avea cel mult 256 MiB.",
@@ -17624,6 +17626,26 @@ const ro: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "Episoade pentru {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Alege episoadele",
   "optical.mapping.playClip": "Redă clipul",
+  "optical.makemkvKey.title": "Cheie de înregistrare MakeMKV",
+  "optical.makemkvKey.help":
+    "Opțional. Este trimisă fiecărui worker care citește discuri cu MakeMKV și nu are o înregistrare proprie. Înregistrarea proprie a workerului are prioritate.",
+  "optical.makemkvKey.label": "Cheie de înregistrare",
+  "optical.makemkvKey.note":
+    "Este stocată criptat. Scryer nu o mai afișează niciodată.",
+  "optical.makemkvKey.set": "Este salvată o cheie de înregistrare.",
+  "optical.makemkvKey.replace": "Înlocuiește",
+  "optical.makemkvKey.savedStatus":
+    "Cheia de înregistrare MakeMKV a fost salvată.",
+  "optical.makemkvKey.removedStatus":
+    "Cheia de înregistrare MakeMKV a fost eliminată.",
+  "optical.registration.worker":
+    "Înregistrare MakeMKV: cea proprie a workerului",
+  "optical.registration.scryer": "Înregistrare MakeMKV: cheia de la Scryer",
+  "optical.registration.unregistered": "Înregistrare MakeMKV: niciuna",
+  "optical.registration.unsupported":
+    "Înregistrare MakeMKV: doar pe worker, care nu acceptă o cheie de la Scryer",
+  "optical.registration.unknown": "Înregistrare MakeMKV: sursă necunoscută",
+  "optical.registration.enter": "Introdu o cheie",
   "optical.keyFiles.title": "Fișierele tale de chei",
   "optical.keyFiles.help":
     "Opțional. Fișierele de chei adăugate sunt trimise fiecărui worker care citește discuri, pe lângă cele pe care workerul le are deja.",

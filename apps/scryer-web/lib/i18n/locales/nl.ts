@@ -17222,6 +17222,8 @@ const nl: LocaleDictionary = {
     "Het lezen van schijven staat uit voor deze worker.",
   "optical.refusal.keyFileNameInvalid":
     "Geef het sleutelbestand een gewone bestandsnaam.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Dat is geen MakeMKV-registratiesleutel. Controleer of deze volledig is gekopieerd.",
   "optical.refusal.keyFileEmpty": "Het sleutelbestand is leeg.",
   "optical.refusal.keyFileTooLarge":
     "Een sleutelbestand mag hoogstens 256 MiB groot zijn.",
@@ -17378,6 +17380,23 @@ const nl: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "Afleveringen voor {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Afleveringen kiezen",
   "optical.mapping.playClip": "Clip afspelen",
+  "optical.makemkvKey.title": "MakeMKV-registratiesleutel",
+  "optical.makemkvKey.help":
+    "Optioneel. Wordt verstuurd naar elke worker die schijven leest met MakeMKV en geen eigen registratie heeft. De eigen registratie van een worker gaat voor.",
+  "optical.makemkvKey.label": "Registratiesleutel",
+  "optical.makemkvKey.note":
+    "Wordt versleuteld opgeslagen. Scryer toont deze nooit meer.",
+  "optical.makemkvKey.set": "Er is een registratiesleutel opgeslagen.",
+  "optical.makemkvKey.replace": "Vervangen",
+  "optical.makemkvKey.savedStatus": "MakeMKV-registratiesleutel opgeslagen.",
+  "optical.makemkvKey.removedStatus": "MakeMKV-registratiesleutel verwijderd.",
+  "optical.registration.worker": "MakeMKV-registratie: die van de worker zelf",
+  "optical.registration.scryer": "MakeMKV-registratie: de sleutel van Scryer",
+  "optical.registration.unregistered": "MakeMKV-registratie: geen",
+  "optical.registration.unsupported":
+    "MakeMKV-registratie: alleen op de worker zelf, die geen sleutel van Scryer aanneemt",
+  "optical.registration.unknown": "MakeMKV-registratie: bron onbekend",
+  "optical.registration.enter": "Sleutel invoeren",
   "optical.keyFiles.title": "Je sleutelbestanden",
   "optical.keyFiles.help":
     "Optioneel. Toegevoegde sleutelbestanden worden naar elke worker gestuurd die schijven leest, naast de sleutels die de worker al heeft.",

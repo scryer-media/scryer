@@ -17324,6 +17324,8 @@ const pt_BR: LocaleDictionary = {
     "A leitura de discos está desativada para este worker.",
   "optical.refusal.keyFileNameInvalid":
     "Dê ao arquivo de chaves um nome de arquivo simples.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Isso não é uma chave de registro do MakeMKV. Verifique se ela foi copiada por inteiro.",
   "optical.refusal.keyFileEmpty": "O arquivo de chaves está vazio.",
   "optical.refusal.keyFileTooLarge":
     "Um arquivo de chaves pode ter no máximo 256 MiB.",
@@ -17479,6 +17481,23 @@ const pt_BR: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "Episódios de {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Escolher episódios",
   "optical.mapping.playClip": "Reproduzir clipe",
+  "optical.makemkvKey.title": "Chave de registro do MakeMKV",
+  "optical.makemkvKey.help":
+    "Opcional. Enviada a cada worker que lê discos com o MakeMKV e não tem registro próprio. O registro próprio do worker tem prioridade.",
+  "optical.makemkvKey.label": "Chave de registro",
+  "optical.makemkvKey.note":
+    "Armazenada criptografada. O Scryer nunca mais a mostra.",
+  "optical.makemkvKey.set": "Há uma chave de registro salva.",
+  "optical.makemkvKey.replace": "Substituir",
+  "optical.makemkvKey.savedStatus": "Chave de registro do MakeMKV salva.",
+  "optical.makemkvKey.removedStatus": "Chave de registro do MakeMKV removida.",
+  "optical.registration.worker": "Registro do MakeMKV: o próprio do worker",
+  "optical.registration.scryer": "Registro do MakeMKV: a chave do Scryer",
+  "optical.registration.unregistered": "Registro do MakeMKV: nenhum",
+  "optical.registration.unsupported":
+    "Registro do MakeMKV: só no próprio worker, que não aceita chave do Scryer",
+  "optical.registration.unknown": "Registro do MakeMKV: origem desconhecida",
+  "optical.registration.enter": "Inserir uma chave",
   "optical.keyFiles.title": "Seus arquivos de chaves",
   "optical.keyFiles.help":
     "Opcional. Os arquivos de chaves que você adicionar são enviados a cada worker que lê discos, além dos que o worker já tem.",

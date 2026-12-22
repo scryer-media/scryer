@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
+import { OpticalMakemkvKeySection } from "@/components/views/settings/transcoding/optical-makemkv-key-section";
 import { OpticalKeyFilesSection } from "@/components/views/settings/transcoding/optical-settings-sections";
 import { OpticalCopyModeChoice } from "@/components/views/optical/optical-copy-mode";
 import { OpticalWorkersSection } from "@/components/views/settings/transcoding/optical-workers-section";
@@ -19,6 +20,7 @@ import {
   updateOpticalSettingsMutation,
   type OpticalKeyFileRecord,
   type OpticalSettings,
+  type OpticalSettingsRecord,
 } from "@/lib/graphql/optical";
 import { cn } from "@/lib/utils";
 import {
@@ -32,14 +34,14 @@ import {
 import { uploadOpticalKeyFile } from "@/lib/utils/optical-key-file-upload";
 import { OpticalKeyFileUploadError } from "@/lib/utils/optical-key-files";
 
-type SettingsResult = { opticalSettings?: OpticalSettings | null };
+type SettingsResult = { opticalSettings?: OpticalSettingsRecord | null };
 type UpdateResult = { updateOpticalSettings?: OpticalSettings | null };
 type KeyFilesResult = { opticalKeyFiles?: OpticalKeyFileRecord[] | null };
 
 /**
  * Whether Scryer imports from optical discs and how workers read them, which
- * save together, and the operator's own key files, which each worker that
- * reads discs is sent.
+ * save together, and the operator's own key files and MakeMKV registration
+ * key, which the workers that read discs are sent.
  */
 export function OpticalSettingsPane({
   canManageSystem,
@@ -55,6 +57,10 @@ export function OpticalSettingsPane({
   const [keyFilesBusy, setKeyFilesBusy] = useState(false);
   // How much of the key file being added has been sent, from 0 to 1.
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [makemkvKeySet, setMakemkvKeySet] = useState(false);
+  // Requests to enter the MakeMKV key, from its section or a worker's row.
+  const [keyEntryRequest, setKeyEntryRequest] = useState(0);
+  const requestKeyEntry = () => setKeyEntryRequest((count) => count + 1);
   const [loading, setLoading] = useState(canManageSystem);
   const [saving, setSaving] = useState(false);
 
@@ -88,7 +94,10 @@ export function OpticalSettingsPane({
           )
           .toPromise();
         if (error) throw error;
-        if (live && data?.opticalSettings) show(data.opticalSettings);
+        if (live && data?.opticalSettings) {
+          show(data.opticalSettings);
+          setMakemkvKeySet(data.opticalSettings.makemkvKeySet);
+        }
         if (live) await loadKeyFiles();
       } catch (error) {
         if (live)
@@ -269,7 +278,16 @@ export function OpticalSettingsPane({
         onAdd={(file) => void addKeyFile(file)}
         onRemove={(file) => void removeKeyFile(file.id)}
       />
-      <OpticalWorkersSection canManage={canManageSystem} />
+      <OpticalMakemkvKeySection
+        keySet={makemkvKeySet}
+        entryRequest={keyEntryRequest}
+        onRequestEntry={requestKeyEntry}
+        onChanged={setMakemkvKeySet}
+      />
+      <OpticalWorkersSection
+        canManage={canManageSystem}
+        onEnterMakemkvKey={requestKeyEntry}
+      />
     </div>
   );
 }

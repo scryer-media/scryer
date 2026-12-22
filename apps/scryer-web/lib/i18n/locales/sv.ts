@@ -17177,6 +17177,8 @@ const sv: LocaleDictionary = {
   "optical.refusal.ejectFailed": "Enhetens lucka kunde inte öppnas.",
   "optical.refusal.workerDisabled": "Skivläsning är avstängd för denna worker.",
   "optical.refusal.keyFileNameInvalid": "Ge nyckelfilen ett vanligt filnamn.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Det är inte en MakeMKV-registreringsnyckel. Kontrollera att hela nyckeln har kopierats.",
   "optical.refusal.keyFileEmpty": "Nyckelfilen är tom.",
   "optical.refusal.keyFileTooLarge": "En nyckelfil får vara högst 256 MiB.",
   "optical.refusal.keyFileLimit":
@@ -17328,6 +17330,23 @@ const sv: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "Avsnitt för {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Välj avsnitt",
   "optical.mapping.playClip": "Spela klipp",
+  "optical.makemkvKey.title": "MakeMKV-registreringsnyckel",
+  "optical.makemkvKey.help":
+    "Valfritt. Skickas till varje worker som läser skivor med MakeMKV och saknar egen registrering. Workerns egen registrering går först.",
+  "optical.makemkvKey.label": "Registreringsnyckel",
+  "optical.makemkvKey.note": "Lagras krypterad. Scryer visar den aldrig igen.",
+  "optical.makemkvKey.set": "En registreringsnyckel är sparad.",
+  "optical.makemkvKey.replace": "Ersätt",
+  "optical.makemkvKey.savedStatus": "MakeMKV-registreringsnyckeln har sparats.",
+  "optical.makemkvKey.removedStatus":
+    "MakeMKV-registreringsnyckeln har tagits bort.",
+  "optical.registration.worker": "MakeMKV-registrering: workerns egen",
+  "optical.registration.scryer": "MakeMKV-registrering: nyckeln från Scryer",
+  "optical.registration.unregistered": "MakeMKV-registrering: ingen",
+  "optical.registration.unsupported":
+    "MakeMKV-registrering: bara på själva workern, som inte tar emot någon nyckel från Scryer",
+  "optical.registration.unknown": "MakeMKV-registrering: okänd källa",
+  "optical.registration.enter": "Ange en nyckel",
   "optical.keyFiles.title": "Dina nyckelfiler",
   "optical.keyFiles.help":
     "Valfritt. Nyckelfiler du lägger till skickas till varje worker som läser skivor, utöver dem workern redan har.",

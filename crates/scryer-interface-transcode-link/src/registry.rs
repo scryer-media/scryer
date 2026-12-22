@@ -10,12 +10,15 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use chrono::{DateTime, Utc};
 use scryer_application::optical::OpticalEjectCode;
+use scryer_application::optical::makemkv_key::MakeMkvKeyOffer;
 use scryer_application::transcoding::trials::{TrialStop, TrialUnavailable};
 use scryer_application::transcoding::workers::{LiveTranscodeWorker, WorkerLiveStatus};
 use scryer_transcode_command::{TrialEnd, TrialSpec};
 use scryer_transcode_link::accept::Closer;
+use scryer_transcode_link::checkin::Registration;
 use scryer_transcode_link::chunks::ReadId;
-use scryer_transcode_link::messages::{Push, TRIAL_CANCELLED};
+use scryer_transcode_link::keys::MakeMkvKey;
+use scryer_transcode_link::messages::{Push, ReaderKind, TRIAL_CANCELLED};
 use tokio::sync::{mpsc, oneshot};
 
 /// Pushes waiting to go down one control stream. Far more than a release
@@ -32,6 +35,56 @@ pub type ConnectionId = usize;
 pub struct Known {
     pub worker_id: String,
     pub name: String,
+}
+
+/// What a connection was last told of the operator's MakeMKV key.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+enum HandedMakeMkvKey {
+    #[default]
+    Nothing,
+    Key(MakeMkvKey),
+    Withdrawn,
+}
+
+impl HandedMakeMkvKey {
+    fn is(&self, key: &MakeMkvKey) -> bool {
+        matches!(self, Self::Key(handed) if handed == key)
+    }
+}
+
+impl Connection {
+    /// What the worker last said of its MakeMKV registration; `None` for a
+    /// worker that reads no discs, has no such reader or takes no key.
+    fn makemkv_registration(&self) -> Option<Registration> {
+        let worker = self.optical.as_ref().filter(|optical| !optical.off)?;
+        worker
+            .optical
+            .as_ref()?
+            .readers
+            .iter()
+            .find(|reader| reader.kind == ReaderKind::MakeMkv)?
+            .registration
+    }
+
+    /// What to send for the worker to hold `wanted`: a key, a withdrawal
+    /// (`Some(None)`), or nothing.
+    fn makemkv_key_change(&self, wanted: Option<&MakeMkvKey>) -> Option<Option<MakeMkvKey>> {
+        let handed = matches!(self.makemkv_key, HandedMakeMkvKey::Key(_));
+        match (self.makemkv_registration()?, wanted) {
+            // Its own key wins; it would drop another unread.
+            (Registration::Worker, _) => None,
+            (Registration::None | Registration::Core, Some(key)) => {
+                (!self.makemkv_key.is(key)).then(|| Some(key.clone()))
+            }
+            // Held from an earlier connection, so it is told once on this one.
+            (Registration::Core, None) => {
+                (self.makemkv_key != HandedMakeMkvKey::Withdrawn).then_some(None)
+            }
+            (Registration::None, None) | (Registration::Unknown, None) => handed.then_some(None),
+            // What it holds is not known: it is handed nothing.
+            (Registration::Unknown, Some(_)) => None,
+        }
+    }
 }
 
 struct Connection {
@@ -51,6 +104,8 @@ struct Connection {
     key_files: Option<Vec<scryer_transcode_link::keys::KeyFile>>,
     /// The announced key files it said it holds.
     held_keys: Vec<String>,
+    /// What was last sent down its control stream of the MakeMKV key.
+    makemkv_key: HandedMakeMkvKey,
     /// Its last check-in, kept only when that check-in says it makes
     /// previews: preview passes are allowed from it.
     preview_check_in: Option<Arc<scryer_transcode_link::checkin::CheckIn>>,
@@ -240,6 +295,7 @@ impl Registry {
                 optical: None,
                 key_files: None,
                 held_keys: Vec::new(),
+                makemkv_key: HandedMakeMkvKey::Nothing,
                 preview_check_in: None,
                 releasing: HashMap::new(),
                 released_offered: false,
@@ -357,6 +413,8 @@ impl Registry {
     pub fn set_control(&self, id: ConnectionId, sender: mpsc::Sender<Push>) {
         if let Some(connection) = self.lock().connections.get_mut(&id) {
             connection.control = Some(sender);
+            // Nothing has gone down this stream yet.
+            connection.makemkv_key = HandedMakeMkvKey::Nothing;
         }
     }
 
@@ -492,6 +550,46 @@ impl Registry {
                 conn.key_files = Some(wanted.to_vec());
                 conn.held_keys
                     .retain(|held| wanted.iter().any(|file| file.id == *held));
+            }
+        }
+    }
+
+    /// Whether connection `id`'s worker says it takes a MakeMKV key.
+    pub fn takes_makemkv_key(&self, id: ConnectionId) -> bool {
+        self.lock()
+            .connections
+            .get(&id)
+            .is_some_and(|conn| match conn.makemkv_registration() {
+                None | Some(Registration::Worker) => false,
+                Some(Registration::None | Registration::Core | Registration::Unknown) => true,
+            })
+    }
+
+    /// Hand the MakeMKV key down every open control stream whose worker
+    /// takes one and is to hold it, and withdraw it from a worker that
+    /// holds it and is not to. A connection already told is not told again;
+    /// a worker with a key of its own is told nothing. `only` limits it to
+    /// one connection.
+    pub fn announce_makemkv_key(&self, offer: &MakeMkvKeyOffer, only: Option<ConnectionId>) {
+        let mut inner = self.lock();
+        let Inner {
+            connections, ended, ..
+        } = &mut *inner;
+        for (id, conn) in connections.iter_mut() {
+            if only.is_some_and(|only| only != *id) || ended.contains(&conn.worker_id) {
+                continue;
+            }
+            let Some(key) = conn.makemkv_key_change(offer.key_for(&conn.worker_id)) else {
+                continue;
+            };
+            let Some(control) = conn.control.as_ref().filter(|control| !control.is_closed()) else {
+                continue;
+            };
+            if control
+                .try_send(Push::MakeMkvKey { key: key.clone() })
+                .is_ok()
+            {
+                conn.makemkv_key = key.map_or(HandedMakeMkvKey::Withdrawn, HandedMakeMkvKey::Key);
             }
         }
     }
@@ -1532,5 +1630,155 @@ mod tests {
                 .iter()
                 .all(|(_, ids)| ids.is_empty())
         );
+    }
+
+    const MAKEMKV_KEY: &str = "T-synthetic-fixture-key";
+
+    /// Connection `id` of `worker`, checked in with a MakeMKV reader that
+    /// says `registration`, and its control stream.
+    fn makemkv_worker(
+        registry: &Registry,
+        id: ConnectionId,
+        worker: &str,
+        registration: Option<Registration>,
+    ) -> mpsc::Receiver<Push> {
+        let fingerprint = format!("fp-{worker}");
+        registry.remember(&fingerprint, known(worker));
+        registry
+            .open(id, &fingerprint, Closer::default(), Utc::now())
+            .unwrap();
+        let (sender, pushes) = mpsc::channel(8);
+        registry.set_control(id, sender);
+        makemkv_says(registry, id, registration);
+        pushes
+    }
+
+    fn makemkv_says(registry: &Registry, id: ConnectionId, registration: Option<Registration>) {
+        use scryer_transcode_link::checkin::{OPTICAL_CONTRACT, Optical, Reader, ReaderMissing};
+        registry.note_optical(
+            id,
+            false,
+            Some(Optical {
+                contract: OPTICAL_CONTRACT,
+                readers: vec![Reader {
+                    kind: ReaderKind::MakeMkv,
+                    version: None,
+                    ready: false,
+                    missing: ReaderMissing::Registration,
+                    registration,
+                    title_read: false,
+                }],
+                drives: vec![],
+                resume_reads: false,
+            }),
+        );
+    }
+
+    fn offer(key: Option<&str>) -> MakeMkvKeyOffer {
+        MakeMkvKeyOffer {
+            key: key.map(|key| MakeMkvKey::parse(key).expect("a synthetic key")),
+            ..MakeMkvKeyOffer::default()
+        }
+    }
+
+    fn key_push(key: Option<&str>) -> Push {
+        Push::MakeMkvKey {
+            key: offer(key).key,
+        }
+    }
+
+    /// The key goes to a worker without one, once; a changed key goes
+    /// again, and a removed one is withdrawn, once.
+    #[test]
+    fn the_makemkv_key_is_handed_once_changed_and_withdrawn() {
+        let registry = Registry::default();
+        let mut pushes = makemkv_worker(&registry, 1, "reader", Some(Registration::None));
+        assert!(registry.takes_makemkv_key(1));
+
+        registry.announce_makemkv_key(&offer(None), Some(1));
+        assert!(pushes.try_recv().is_err(), "no key is kept");
+
+        registry.announce_makemkv_key(&offer(Some(MAKEMKV_KEY)), Some(1));
+        assert_eq!(pushes.try_recv().unwrap(), key_push(Some(MAKEMKV_KEY)));
+        // Its check-in answers the push; the next ones change nothing.
+        for said in [Registration::None, Registration::Core, Registration::Core] {
+            makemkv_says(&registry, 1, Some(said));
+            registry.announce_makemkv_key(&offer(Some(MAKEMKV_KEY)), Some(1));
+            assert!(pushes.try_recv().is_err(), "{said:?}");
+        }
+
+        let next = "T-synthetic-fixture-key-2";
+        registry.announce_makemkv_key(&offer(Some(next)), None);
+        assert_eq!(pushes.try_recv().unwrap(), key_push(Some(next)));
+
+        registry.announce_makemkv_key(&offer(None), None);
+        assert_eq!(pushes.try_recv().unwrap(), key_push(None));
+        for said in [Registration::Core, Registration::None] {
+            makemkv_says(&registry, 1, Some(said));
+            registry.announce_makemkv_key(&offer(None), Some(1));
+            assert!(pushes.try_recv().is_err(), "{said:?}");
+        }
+    }
+
+    /// A worker with its own key, one that takes none, one that reads no
+    /// discs and one Scryer reads no disc on are handed nothing.
+    #[test]
+    fn the_makemkv_key_goes_only_to_workers_that_take_it() {
+        let registry = Registry::default();
+        let mut own = makemkv_worker(&registry, 1, "own-key", Some(Registration::Worker));
+        let mut old = makemkv_worker(&registry, 2, "takes-none", None);
+        let mut plain = makemkv_worker(&registry, 3, "no-discs", Some(Registration::None));
+        registry.note_optical(3, false, None);
+        let mut off = makemkv_worker(&registry, 4, "turned-off", Some(Registration::None));
+        let mut takes = makemkv_worker(&registry, 5, "takes", Some(Registration::None));
+        for id in [1, 2, 3] {
+            assert!(!registry.takes_makemkv_key(id), "{id}");
+        }
+        let mut offered = offer(Some(MAKEMKV_KEY));
+        offered.disabled_workers.insert("turned-off".into());
+        registry.announce_makemkv_key(&offered, None);
+        for pushes in [&mut own, &mut old, &mut plain, &mut off] {
+            assert!(pushes.try_recv().is_err());
+        }
+        assert_eq!(takes.try_recv().unwrap(), key_push(Some(MAKEMKV_KEY)));
+
+        // Turned off after it was handed the key: withdrawn from it alone.
+        offered.disabled_workers.insert("takes".into());
+        registry.announce_makemkv_key(&offered, None);
+        assert_eq!(takes.try_recv().unwrap(), key_push(None));
+        assert!(off.try_recv().is_err());
+    }
+
+    /// A worker that links up again is handed the key again, or told to
+    /// drop the one an earlier connection left it.
+    #[test]
+    fn a_worker_back_is_told_of_the_makemkv_key_again() {
+        let registry = Registry::default();
+        let first = makemkv_worker(&registry, 1, "reader", Some(Registration::None));
+        registry.announce_makemkv_key(&offer(Some(MAKEMKV_KEY)), None);
+        drop(first);
+        registry.close(1);
+
+        let mut second = makemkv_worker(&registry, 2, "reader", Some(Registration::Core));
+        registry.announce_makemkv_key(&offer(Some(MAKEMKV_KEY)), Some(2));
+        assert_eq!(second.try_recv().unwrap(), key_push(Some(MAKEMKV_KEY)));
+        drop(second);
+        registry.close(2);
+
+        // The key was removed while it was away.
+        let mut third = makemkv_worker(&registry, 3, "reader", Some(Registration::Core));
+        registry.announce_makemkv_key(&offer(None), Some(3));
+        assert_eq!(third.try_recv().unwrap(), key_push(None));
+        registry.announce_makemkv_key(&offer(None), Some(3));
+        assert!(third.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_connection_does_not_print_the_makemkv_key() {
+        let key = MakeMkvKey::parse(MAKEMKV_KEY).unwrap();
+        let handed = HandedMakeMkvKey::Key(key.clone());
+        assert!(handed.is(&key));
+        let push = Push::MakeMkvKey { key: Some(key) };
+        assert!(!format!("{handed:?} {push:?}").contains(MAKEMKV_KEY));
     }
 }

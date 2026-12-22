@@ -101,8 +101,11 @@ test("every reason the optical application names is translated", () => {
   );
   const reasons = [
     ...source.matchAll(/pub const \w+: &str = "(OPTICAL_\w+)";/g),
+    // Reasons that are enum variants name their code in one conversion.
+    ...source.matchAll(/Self::\w+ => "(OPTICAL_\w+)"/g),
   ].map((match) => match[1]);
-  assert.ok(reasons.length > 0);
+  assert.ok(reasons.includes("OPTICAL_DISABLED"));
+  assert.ok(reasons.includes("OPTICAL_MAKEMKV_KEY_INVALID"));
   for (const reason of reasons) {
     assert.ok(
       Object.hasOwn(OPTICAL_REFUSAL_KEYS, reason),
