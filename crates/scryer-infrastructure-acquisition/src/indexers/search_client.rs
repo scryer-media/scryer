@@ -3119,18 +3119,20 @@ enum SearchTaskError {
     Search(AppError),
     /// The challenge solver failed, so the indexer was never reached.
     Solver(AppError),
+    /// The indexer answered and Scryer could not keep the answer.
+    Local(AppError),
 }
 
 impl SearchTaskError {
     fn error(&self) -> &AppError {
         match self {
-            Self::Search(error) | Self::Solver(error) => error,
+            Self::Search(error) | Self::Solver(error) | Self::Local(error) => error,
         }
     }
 
     fn into_error(self) -> AppError {
         match self {
-            Self::Search(error) | Self::Solver(error) => error,
+            Self::Search(error) | Self::Solver(error) | Self::Local(error) => error,
         }
     }
 
@@ -3140,6 +3142,7 @@ impl SearchTaskError {
     fn is_solver_failure(&self) -> bool {
         match self {
             Self::Solver(_) => true,
+            Self::Local(_) => false,
             Self::Search(error) => {
                 scryer_application::challenge_solver::is_solver_service_error_message(
                     &error.to_string(),
@@ -3150,13 +3153,15 @@ impl SearchTaskError {
 }
 
 /// The failures of one search's indexers, folded into the error the search
-/// reports when none of them answered.
+/// reports when none of them gave a usable answer.
 #[derive(Default)]
 struct SearchFailures {
+    /// The first answer Scryer itself failed to keep.
+    local: Option<AppError>,
     /// The first failure whose sentence is written for people.
     message: Option<String>,
-    /// The first rate limit, with the cooldown it already recorded.
-    rate_limit: Option<(Option<std::time::Duration>, RateLimitCooldownAction)>,
+    /// The cooldown the first rate limit already recorded.
+    rate_limit_cooldown: Option<RateLimitCooldownAction>,
     /// The shortest delay an indexer asked for.
     shortest_delay: Option<std::time::Duration>,
     /// An indexer failed without asking for the search to be repeated later.
@@ -3164,7 +3169,14 @@ struct SearchFailures {
 }
 
 impl SearchFailures {
-    fn add(&mut self, error: &AppError) {
+    fn add(&mut self, failure: &SearchTaskError) {
+        let error = match failure {
+            SearchTaskError::Search(error) | SearchTaskError::Solver(error) => error,
+            SearchTaskError::Local(error) => {
+                self.local.get_or_insert_with(|| error.clone());
+                return;
+            }
+        };
         // An uncoded error can quote internals. It is in the log; the caller
         // gets the general sentence.
         if self.message.is_none() && error.reason().is_some() {
@@ -3179,8 +3191,8 @@ impl SearchFailures {
             (Some(known), Some(delay)) => Some(known.min(delay)),
             (known, delay) => known.or(delay),
         };
-        if self.rate_limit.is_none() {
-            self.rate_limit = signal.map(|signal| (signal.retry_after, signal.cooldown_action));
+        if self.rate_limit_cooldown.is_none() {
+            self.rate_limit_cooldown = signal.map(|signal| signal.cooldown_action);
         }
     }
 
@@ -3190,22 +3202,29 @@ impl SearchFailures {
     }
 
     fn into_error(self) -> AppError {
-        let reason = if self.failed_outright {
-            IndexerSearchFailureReason::AllFailed
-        } else {
-            IndexerSearchFailureReason::Deferred
-        };
-        let (retry_after, rate_limit_cooldown) = self.rate_limit.unwrap_or((
-            self.shortest_delay.filter(|_| !self.failed_outright),
-            RateLimitCooldownAction::None,
-        ));
+        // An indexer answered, so neither code would be true of the search.
+        if let Some(error) = self.local {
+            return error;
+        }
+        let message = self
+            .message
+            .unwrap_or_else(|| ALL_STRATEGIES_FAILED.to_string());
+        // One indexer that failed without naming a pause can be asked again at
+        // once, so the search as a whole is neither rate limited nor delayed.
+        if self.failed_outright {
+            return AppError::temporary_unavailable_reason(
+                IndexerSearchFailureReason::AllFailed.as_str(),
+                message,
+                None,
+            );
+        }
         AppError::TemporaryUnavailable {
-            message: self
-                .message
-                .unwrap_or_else(|| ALL_STRATEGIES_FAILED.to_string()),
-            reason: Some(reason.as_str()),
-            retry_after,
-            rate_limit_cooldown,
+            message,
+            reason: Some(IndexerSearchFailureReason::Deferred.as_str()),
+            retry_after: self.shortest_delay,
+            rate_limit_cooldown: self
+                .rate_limit_cooldown
+                .unwrap_or(RateLimitCooldownAction::None),
         }
     }
 }
@@ -8793,7 +8812,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                                 indexer_id,
                                                 indexer_name,
                                                 scheduler_lease_for_task.clone(),
-                                                Err(SearchTaskError::Search(error)),
+                                                Err(SearchTaskError::Local(error)),
                                                 true,
                                             );
                                         }
@@ -8809,7 +8828,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                             indexer_id,
                                             indexer_name,
                                             scheduler_lease_for_task.clone(),
-                                            Err(SearchTaskError::Search(AppError::Repository(
+                                            Err(SearchTaskError::Local(AppError::Repository(
                                                 "indexer result page was not reserved".to_string(),
                                             ))),
                                             true,
@@ -9255,7 +9274,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                                     indexer_id,
                                                     indexer_name,
                                                     scheduler_lease_for_task.clone(),
-                                                    Err(SearchTaskError::Search(error)),
+                                                    Err(SearchTaskError::Local(error)),
                                                     true,
                                                 );
                                             }
@@ -9271,7 +9290,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                                 indexer_id,
                                                 indexer_name,
                                                 scheduler_lease_for_task.clone(),
-                                                Err(SearchTaskError::Search(AppError::Repository(
+                                                Err(SearchTaskError::Local(AppError::Repository(
                                                     "indexer result page was not reserved".to_string(),
                                                 ))),
                                                 true,
@@ -9410,6 +9429,13 @@ impl IndexerClient for MultiIndexerSearchClient {
                     && !batch_had_success
                     && batch_had_error
                 {
+                    if let Some(detail) = batch_rate_limit_error.as_deref() {
+                        info!(
+                            indexer = indexer_name.as_str(),
+                            error = detail,
+                            "every strategy of the indexer failed and it is rate limited"
+                        );
+                    }
                     return (
                         indexer_id,
                         indexer_name,
@@ -9417,18 +9443,10 @@ impl IndexerClient for MultiIndexerSearchClient {
                         Err(if batch_had_rate_limit {
                             SearchTaskError::Search(AppError::TemporaryUnavailable {
                                 reason: Some(IndexerSearchFailureReason::Deferred.as_str()),
-                                // Carry the upstream rate-limit text (status and
-                                // Retry-After) with the aggregate: the interactive
-                                // per-indexer status, the logs, and text-based
-                                // rate-limit classification all read this
-                                // message, and "all strategies failed" alone
-                                // hides *why*.
-                                message: match batch_rate_limit_error.as_deref() {
-                                    Some(detail) => format!(
-                                        "{ALL_STRATEGIES_FAILED}: {detail}"
-                                    ),
-                                    None => ALL_STRATEGIES_FAILED.to_string(),
-                                },
+                                // The code, delay and cooldown say what the
+                                // caller needs. The upstream's own words stay
+                                // in the log.
+                                message: ALL_STRATEGIES_FAILED.to_string(),
                                 retry_after: batch_retry_after,
                                 rate_limit_cooldown: RateLimitCooldownAction::AlreadyRecorded,
                             })
@@ -9751,7 +9769,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                         continue;
                     }
                     failed_searches += 1;
-                    search_failures.add(err);
+                    search_failures.add(&failure);
                     if should_record_feedback {
                         self.record_indexer_scheduler_error(scheduler_lease, &failure)
                             .await;
@@ -18960,6 +18978,112 @@ mod tests {
         );
     }
 
+    fn rate_limited(seconds: u64) -> AppError {
+        AppError::TemporaryUnavailable {
+            reason: None,
+            message: "synthetic upstream limit".to_string(),
+            retry_after: Some(std::time::Duration::from_secs(seconds)),
+            rate_limit_cooldown: RateLimitCooldownAction::AlreadyRecorded,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_search_every_indexer_deferred_reports_the_shortest_delay() {
+        for (first, second) in [
+            (rate_limited(90), rate_limited(30)),
+            (rate_limited(30), rate_limited(90)),
+            (rate_limited(90), deferral(30)),
+            (deferral(30), rate_limited(90)),
+        ] {
+            let (client, _, _) = two_indexer_search_client(
+                movie_caps(),
+                StdArc::new(move |_call: &RecordedCall| Err(first.clone())),
+                StdArc::new(move |_call: &RecordedCall| Err(second.clone())),
+            );
+            let error = failed_interactive_search(&client).await;
+            assert_search_failure(&error, IndexerSearchFailureReason::Deferred, Some(30));
+            let signal = scryer_application::RateLimitSignal::from_error(&error)
+                .expect("a rate limit among the deferrals is kept");
+            assert_eq!(
+                signal.cooldown_action,
+                RateLimitCooldownAction::AlreadyRecorded
+            );
+        }
+    }
+
+    /// The indexer that failed outright named no pause, so the search is not
+    /// held back by the other one's rate limit.
+    #[tokio::test]
+    async fn an_outright_failure_beside_a_rate_limit_carries_no_delay() {
+        let (client, _, _) = two_indexer_search_client(
+            movie_caps(),
+            StdArc::new(|_call: &RecordedCall| Err(rate_limited(90))),
+            StdArc::new(|_call: &RecordedCall| {
+                Err(AppError::Repository("synthetic outage".into()))
+            }),
+        );
+        let error = failed_interactive_search(&client).await;
+        assert_search_failure(&error, IndexerSearchFailureReason::AllFailed, None);
+        assert!(
+            scryer_application::RateLimitSignal::from_error(&error).is_none(),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_answer_scryer_cannot_record_is_not_reported_as_an_indexer_failure() {
+        let (client, calls) = scripted_search_client(movie_caps(), |_call| {
+            response_with_titles(&["Iron.Rail.2020.1080p.WEB-DL"])
+        });
+        let client =
+            client.with_search_learning_repository(Arc::new(InMemorySearchLearningRepository {
+                refuse_diagnostics: true,
+                ..Default::default()
+            }));
+        let (page_tx, _page_rx) = tokio::sync::mpsc::channel(8);
+
+        let error = client
+            .search_stream(
+                "Iron Rail 2020".into(),
+                HashMap::from([("imdb_id".to_string(), "tt11032374".to_string())]),
+                Some("movie".into()),
+                Some("movie".into()),
+                None,
+                None,
+                None,
+                SearchMode::Interactive,
+                IndexerErrorOperation::InteractiveSearch,
+                None,
+                None,
+                None,
+                None,
+                vec![],
+                Some(background_pass_context()),
+                CancellationToken::new(),
+                IndexerSearchPageSink::new(page_tx, 8),
+            )
+            .await
+            .expect_err("the answer could not be recorded");
+
+        assert!(!calls.lock().expect("call log mutex").is_empty());
+        assert!(
+            matches!(&error, AppError::Repository(message) if message == "synthetic write failure"),
+            "{error:?}"
+        );
+        assert_eq!(error.reason(), None);
+    }
+
+    #[test]
+    fn a_local_failure_outranks_the_indexer_failures_beside_it() {
+        let mut failures = SearchFailures::default();
+        failures.add(&SearchTaskError::Search(rate_limited(90)));
+        failures.add(&SearchTaskError::Local(AppError::Repository(
+            "synthetic write failure".into(),
+        )));
+        failures.add_unexplained();
+        assert!(matches!(failures.into_error(), AppError::Repository(_)));
+    }
+
     #[tokio::test]
     async fn interactive_search_all_strategies_failed_preserves_rate_limit_signal() {
         let retry_after = std::time::Duration::from_secs(42);
@@ -18995,11 +19119,15 @@ mod tests {
             rendered.contains("all attempted indexer strategies failed"),
             "unexpected error: {rendered}"
         );
-        // The upstream rate-limit text travels with the aggregate so a reader
-        // (the interactive per-indexer status, a log line) sees why it failed.
+        // The code, delay and cooldown say why it failed. The upstream's own
+        // text does not travel beside them.
+        assert_eq!(
+            error.reason(),
+            Some(IndexerSearchFailureReason::Deferred.as_str())
+        );
         assert!(
-            rendered.contains("upstream returned 429"),
-            "rate-limit detail should be carried: {rendered}"
+            !rendered.contains("upstream returned 429"),
+            "upstream text should stay in the log: {rendered}"
         );
         let signal = scryer_application::RateLimitSignal::from_error(&error)
             .expect("aggregated failure should preserve rate-limit signal");
@@ -21901,6 +22029,8 @@ mod tests {
         /// method name, in call order.
         learning_calls: StdArc<StdMutex<Vec<&'static str>>>,
         learning_batches: StdArc<StdMutex<Vec<IndexerSearchLearningBatch>>>,
+        /// Fails every diagnostics write.
+        refuse_diagnostics: bool,
     }
 
     impl InMemorySearchLearningRepository {
@@ -22079,6 +22209,9 @@ mod tests {
             run: &IndexerSearchRunWrite,
             candidates: &[IndexerSearchCandidateWrite],
         ) -> AppResult<()> {
+            if self.refuse_diagnostics {
+                return Err(AppError::Repository("synthetic write failure".into()));
+            }
             self.diagnostics
                 .lock()
                 .expect("search diagnostics mutex")
