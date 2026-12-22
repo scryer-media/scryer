@@ -15,6 +15,7 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import { importHoldReasonKey } from "@/lib/utils/download-queue";
 import {
   OPTICAL_TITLE_STATE_KEYS,
+  opticalTitleReadDoubt,
   opticalTitleReasonKey,
   opticalTitleRetryable,
   opticalTitleUnreadableFiles,
@@ -164,9 +165,13 @@ export function OpticalImportTitles({
                     id={selectorId(rowId, "unreadable")}
                     className="text-xs text-muted-foreground"
                   >
-                    {t("optical.import.unreadableHeld", {
-                      files: unreadable.join(", "),
-                    })}
+                    {opticalTitleReadDoubt(title) === "UNVOUCHED"
+                      ? t("optical.import.unvouchedHeld", {
+                          files: unreadable.join(", "),
+                        })
+                      : t("optical.import.unreadableHeld", {
+                          files: unreadable.join(", "),
+                        })}
                   </p>
                 ) : reasonKey ? (
                   <p className="text-xs text-muted-foreground">

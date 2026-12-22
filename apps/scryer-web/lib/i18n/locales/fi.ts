@@ -17207,7 +17207,6 @@ const fi: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Valitse kirjaston nimike, johon tämä levy tuodaan.",
   "optical.discImport.titlePlaceholder": "Hae kirjastosta",
-  "optical.discImport.readDisc": "Lue levy",
   "optical.menu.pending": "Levyn valikko näytetään, kun levy on luettu.",
   "optical.menu.drawing": "Levyn valikkoa piirretään…",
   "optical.menu.restNotDrawn": "Valikon loppua ei saatu piirrettyä ajoissa.",
@@ -17292,8 +17291,6 @@ const fi: LocaleDictionary = {
   "optical.copy.selectedTitles": "Vain valitsemani nimikkeet (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Blu-ray- ja UHD-levyille. Valitset nimikkeet ennen lukemista. Levyn valikko, kuvat ja näytteet vaativat koko levyn, ja nimikkeen lisääminen myöhemmin vaatii levyn uudelleen.",
-  "optical.copy.choose":
-    "Valitse, mitä tältä levyltä kopioidaan, ja aloita sitten lukeminen.",
   "optical.copy.chosenBanner":
     "Vain valitsemasi nimikkeet luetaan. Toisen nimikkeen lisääminen myöhemmin vaatii levyn uudelleen.",
   "optical.copy.scan": "Luettele nimikkeet",
@@ -17306,7 +17303,6 @@ const fi: LocaleDictionary = {
     "Tuo nämä kopioimalla koko levy, esimerkiksi jaksot, jotka MakeMKV tarjoaa vain yhtenä pitkänä nimikkeenä.",
   "optical.copy.noneOffered":
     "Mitään tämän levyn nimikettä ei voi lukea erikseen. Tuo ne valitsemalla koko levy.",
-  "optical.copy.readTitles": "Lue valitut nimikkeet",
   "optical.reader.ready": "{{reader}} valmis",
   "optical.reader.missingExecutable": "{{reader}}: ei asennettu",
   "optical.reader.missingKeys": "{{reader}}: avaintiedosto puuttuu",
@@ -17568,9 +17564,66 @@ const fi: LocaleDictionary = {
   "optical.import.cancelDescription":
     "Luku pysähtyy, ja levyltä tähän mennessä luettu kopio poistetaan. Kirjastoosi jo sijoitetut nimikkeet pysyvät paikoillaan.",
   "optical.import.keepImport": "Säilytä tuonti",
-  "optical.film.inspectingNoTitle":
-    "Valitse kirjaston nimike, johon tämä levy kuuluu, ja valitse sitten Lue levy. Luku alkaa heti, kun Scryer on tutkinut levyn.",
   "optical.mapping.confirmed": "Nämä jaksot on vahvistettu levyn nimikkeille.",
+  "optical.refusal.readUnvouched":
+    "Lukija sai luvun valmiiksi ilmoittamatta ongelmista, mutta ei voi vahvistaa lukeneensa tätä nimikettä kokonaan.",
+  "optical.refusal.existingFilesUnanswered":
+    "Valitulla jaksolla tai elokuvalla on jo tiedosto. Kerro, korvataanko se.",
+  "optical.refusal.existingFileKept":
+    "Kirjastossa on jo tiedosto tälle nimikkeelle, ja vastaus oli säilyttää se.",
+  "optical.refusal.dolbyVisionLost":
+    "Tällä laatuprofiililla valittu nimike menettäisi Dolby Visionin. Valitse laatuprofiili, joka kopioi videon muuttamattomana, tai jätä nimike pois.",
+  "optical.refusal.profileNotEncodable":
+    "Yksikään yhdistetty työntekijä ei voi koodata tällä laatuprofiililla. Yhdistä sellainen, joka voi, tai valitse toinen profiili.",
+  "optical.refusal.titleFailed":
+    "Tämä nimike epäonnistui, eikä Scryer kirjannut syytä. Yritä uudelleen.",
+  "optical.status.titleHeld": "Nimike vaatii huomiota",
+  "optical.import.unvouchedHeld":
+    "Lukija ei ilmoittanut ongelmista, mutta ei voi vahvistaa lukeneensa tätä nimikettä kokonaan: {{files}}. Käytä tätä lukua sellaisenaan tai lue levy uudelleen.",
+  "optical.film.inspectingNoTitle":
+    "Valitse kirjaston nimike, johon tämä levy kuuluu. Valitse sitten, mitä levyltä tuodaan.",
+  "optical.start.intro":
+    "Valitse, mitä tuodaan, vastaa alla oleviin kysymyksiin ja aloita. Sen jälkeen Scryer kysyy vain, jos jokin menee vikaan.",
+  "optical.start.underWay":
+    "Valintasi on tallennettu. Kun levy on luettu, sen nimikkeet koodataan ja tuodaan itsestään.",
+  "optical.start.series": "Lue levy ja tuo nimikkeet ({{count}})",
+  "optical.start.chosenTitles": "Lue vain nämä nimikkeet ja tuo ({{count}})",
+  "optical.start.film": "Lue levy ja tuo elokuva",
+  "optical.start.readOnly": "Lue levy nyt, valitse nimikkeet myöhemmin",
+  "optical.start.cannot": "Tätä tuontia ei voi vielä aloittaa. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "Transkoodausprofiili ”{{profile}}” koodaa muotoon {{format}}, eikä yksikään yhdistetty työntekijä pysty siihen. Yhdistä sellainen, joka pystyy, tai valitse toinen laatuprofiili.",
+  "optical.start.paused":
+    "Transkoodaus on keskeytetty. Levyn voi lukea, mutta sen nimikkeet odottavat, kunnes transkoodausta jatketaan.",
+  "optical.start.scheduleOpens":
+    "Transkoodausaikataulu avautuu {{time}}. Levyn voi lukea nyt; sen nimikkeet koodataan siitä alkaen.",
+  "optical.start.scheduleNever":
+    "Transkoodausaikataulu ei salli koodausta koskaan. Levyn voi lukea, mutta sen nimikkeet odottavat, kunnes aikataulua muutetaan.",
+  "optical.answers.heading": "Tätä tuontia koskevat kysymykset",
+  "optical.answers.profileOfTitle": "Nimikkeen oma profiili",
+  "optical.answers.dolbyVision":
+    "Tällä laatuprofiililla Dolby Visionin menettäisivät: {{titles}}. Valitse profiili, joka kopioi videon muuttamattomana, tai jätä nämä nimikkeet pois.",
+  "optical.answers.unvouched": "Käytä lukua, jos lukija ei ilmoita ongelmista",
+  "optical.answers.unvouchedHelp":
+    "Jotkin lukijat eivät voi vahvistaa lukeneensa jokaista tiedostoa kokonaan. Nimikkeet, joista on ilmoitettu vaurio, odottavat silti sinua.",
+  "optical.answers.existing":
+    "Kirjastossa on jo tiedosto nimikkeelle: {{titles}}",
+  "optical.answers.replace": "Korvaa nykyinen tiedosto",
+  "optical.answers.replaceHelp":
+    "Vanha tiedosto poistetaan vasta, kun uusi on paikallaan, kuten missä tahansa päivityksessä.",
+  "optical.answers.keep": "Säilytä nykyinen tiedosto",
+  "optical.answers.keepHelp":
+    "Levyn nimikettä ei tuoda, ellet muuta tätä vastausta.",
+  "optical.answers.given": "Vastauksesi",
+  "optical.answers.unvouchedHeld":
+    "Nimike, jonka kokonaan lukemista lukija ei voi vahvistaa, odottaa sinua.",
+  "optical.answers.unvouchedUsed":
+    "Jos lukija ei ilmoita ongelmista, sen lukua käytetään.",
+  "optical.answers.unvouchedUsedBy":
+    "Jos lukija ei ilmoita ongelmista, sen lukua käytetään. Hyväksynyt {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Nykyiset tiedostot korvataan.",
+  "optical.answers.existingKept": "Nykyiset tiedostot säilytetään.",
+  "optical.answers.save": "Tallenna vastaukset",
   "optical.mapping.change": "Muuta",
   "optical.mapping.notImported": "Ei tuoda",
   "optical.assign.episode": "Linkitettävä jakso",

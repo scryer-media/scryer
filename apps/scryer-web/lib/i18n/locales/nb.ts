@@ -17262,7 +17262,6 @@ const nb: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Velg tittelen i biblioteket som platen skal importeres til.",
   "optical.discImport.titlePlaceholder": "Søk i biblioteket",
-  "optical.discImport.readDisc": "Les plate",
   "optical.menu.pending": "Platens meny vises når platen er lest.",
   "optical.menu.drawing": "Diskmenyen tegnes…",
   "optical.menu.restNotDrawn": "Resten av menyen kunne ikke tegnes i tide.",
@@ -17345,8 +17344,6 @@ const nb: LocaleDictionary = {
   "optical.copy.selectedTitles": "Bare titlene jeg velger (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "For Blu-ray og UHD. Du velger titlene før lesingen. Platemenyen, bilder og klipp krever hele platen, og en tittel som legges til senere, krever platen på nytt.",
-  "optical.copy.choose":
-    "Velg hva som skal kopieres fra denne platen, og start deretter lesingen.",
   "optical.copy.chosenBanner":
     "Bare titlene du valgte, leses. Å legge til en annen tittel senere krever platen på nytt.",
   "optical.copy.scan": "Vis titler",
@@ -17359,7 +17356,6 @@ const nb: LocaleDictionary = {
     "Kopier hele platen for å importere disse, for eksempel episoder MakeMKV bare tilbyr som én lang tittel.",
   "optical.copy.noneOffered":
     "Ingen av titlene på denne platen kan leses for seg selv. Velg hele platen for å importere dem.",
-  "optical.copy.readTitles": "Les valgte titler",
   "optical.reader.ready": "{{reader}} klar",
   "optical.reader.missingExecutable": "{{reader}}: ikke installert",
   "optical.reader.missingKeys": "{{reader}}: nøkkelfil mangler",
@@ -17621,10 +17617,68 @@ const nb: LocaleDictionary = {
   "optical.import.cancelDescription":
     "Lesingen stopper, og kopien som er lest fra platen så langt, fjernes. Titler som allerede er lagt i biblioteket ditt, blir der de er.",
   "optical.import.keepImport": "Behold importen",
-  "optical.film.inspectingNoTitle":
-    "Velg tittelen i biblioteket som denne platen hører til, og velg deretter Les plate. Lesingen starter så snart Scryer har sett på platen.",
   "optical.mapping.confirmed":
     "Disse episodene er bekreftet for platens titler.",
+  "optical.refusal.readUnvouched":
+    "Leseren ble ferdig uten å melde om problemer, men kan ikke bekrefte at den leste hele denne tittelen.",
+  "optical.refusal.existingFilesUnanswered":
+    "En valgt episode eller film har allerede en fil. Angi om den skal erstattes.",
+  "optical.refusal.existingFileKept":
+    "Biblioteket har allerede en fil for denne tittelen, og svaret var å beholde den.",
+  "optical.refusal.dolbyVisionLost":
+    "Med denne kvalitetsprofilen ville en valgt tittel miste Dolby Vision. Velg en kvalitetsprofil som kopierer videoen uendret, eller utelat tittelen.",
+  "optical.refusal.profileNotEncodable":
+    "Ingen tilkoblet arbeider kan kode med denne kvalitetsprofilen. Koble til en som kan, eller velg en annen profil.",
+  "optical.refusal.titleFailed":
+    "Denne tittelen mislyktes, og Scryer registrerte ingen årsak. Prøv igjen.",
+  "optical.status.titleHeld": "En tittel trenger oppmerksomhet",
+  "optical.import.unvouchedHeld":
+    "Leseren meldte ikke om problemer, men kan ikke bekrefte at den leste hele denne tittelen: {{files}}. Bruk denne lesingen som den er, eller les platen på nytt.",
+  "optical.film.inspectingNoTitle":
+    "Velg tittelen i biblioteket som denne platen hører til. Velg deretter hva som skal importeres fra platen.",
+  "optical.start.intro":
+    "Velg hva som skal importeres, svar på spørsmålene nedenfor, og start. Deretter spør Scryer bare hvis noe går galt.",
+  "optical.start.underWay":
+    "Valgene dine er lagret. Når platen er lest, blir titlene kodet og importert av seg selv.",
+  "optical.start.series": "Les plate og importer titler ({{count}})",
+  "optical.start.chosenTitles":
+    "Les bare disse titlene og importer ({{count}})",
+  "optical.start.film": "Les plate og importer film",
+  "optical.start.readOnly": "Les plate nå, velg titler senere",
+  "optical.start.cannot": "Denne importen kan ikke starte ennå. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "Transkodingsprofilen «{{profile}}» koder til {{format}}, og det kan ingen tilkoblet arbeider. Koble til en som kan, eller velg en annen kvalitetsprofil.",
+  "optical.start.paused":
+    "Transkoding er satt på pause. Platen kan leses, men titlene venter til transkodingen gjenopptas.",
+  "optical.start.scheduleOpens":
+    "Transkodingsplanen åpner {{time}}. Platen kan leses nå; titlene kodes fra da av.",
+  "optical.start.scheduleNever":
+    "Transkodingsplanen tillater aldri koding. Platen kan leses, men titlene venter til planen endres.",
+  "optical.answers.heading": "Spørsmål om denne importen",
+  "optical.answers.profileOfTitle": "Tittelens egen profil",
+  "optical.answers.dolbyVision":
+    "Med denne kvalitetsprofilen ville disse titlene miste Dolby Vision: {{titles}}. Velg en som kopierer videoen uendret, eller utelat titlene.",
+  "optical.answers.unvouched":
+    "Bruk lesingen hvis leseren ikke melder om problemer",
+  "optical.answers.unvouchedHelp":
+    "Noen lesere kan ikke bekrefte at de leste hver fil i sin helhet. Titler med meldt skade venter fortsatt på deg.",
+  "optical.answers.existing": "Biblioteket har allerede en fil for: {{titles}}",
+  "optical.answers.replace": "Erstatt den eksisterende filen",
+  "optical.answers.replaceHelp":
+    "Den gamle filen fjernes først når den nye er på plass, som ved enhver oppgradering.",
+  "optical.answers.keep": "Behold den eksisterende filen",
+  "optical.answers.keepHelp":
+    "Platens tittel importeres ikke med mindre du endrer dette svaret.",
+  "optical.answers.given": "Svarene dine",
+  "optical.answers.unvouchedHeld":
+    "En tittel leseren ikke kan bekrefte at den leste i sin helhet, venter på deg.",
+  "optical.answers.unvouchedUsed":
+    "Hvis leseren ikke melder om problemer, brukes lesingen.",
+  "optical.answers.unvouchedUsedBy":
+    "Hvis leseren ikke melder om problemer, brukes lesingen. Godtatt av {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Eksisterende filer erstattes.",
+  "optical.answers.existingKept": "Eksisterende filer beholdes.",
+  "optical.answers.save": "Lagre svar",
   "optical.mapping.change": "Endre",
   "optical.mapping.notImported": "Importeres ikke",
   "optical.assign.episode": "Episode som skal kobles",

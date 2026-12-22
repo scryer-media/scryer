@@ -16923,7 +16923,6 @@ const en: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Choose the library title to import this disc into.",
   "optical.discImport.titlePlaceholder": "Search your library",
-  "optical.discImport.readDisc": "Read disc",
   "optical.menu.pending":
     "The disc's menu is shown once the disc has been read.",
   "optical.menu.drawing": "Drawing the disc's menu…",
@@ -17007,8 +17006,6 @@ const en: LocaleDictionary = {
   "optical.copy.selectedTitles": "Only the titles I choose (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "For Blu-ray and UHD. You choose the titles before the read. The disc menu, pictures and clips need the whole disc, and adding a title later needs the disc again.",
-  "optical.copy.choose":
-    "Choose what to copy from this disc, then start the read.",
   "optical.copy.chosenBanner":
     "Only the titles you chose are read. Adding another title later needs the disc again.",
   "optical.copy.scan": "List titles",
@@ -17021,7 +17018,6 @@ const en: LocaleDictionary = {
     "Copy the whole disc to import these, such as episodes MakeMKV offers only as one long title.",
   "optical.copy.noneOffered":
     "None of this disc's titles can be read on its own. Choose the whole disc to import them.",
-  "optical.copy.readTitles": "Read chosen titles",
   "optical.reader.ready": "{{reader}} ready",
   "optical.reader.missingExecutable": "{{reader}}: not installed",
   "optical.reader.missingKeys": "{{reader}}: key file missing",
@@ -17280,10 +17276,66 @@ const en: LocaleDictionary = {
   "optical.import.cancelDescription":
     "The read stops and the copy read from the disc so far is removed. Titles already placed in your library stay where they are.",
   "optical.import.keepImport": "Keep import",
-  "optical.film.inspectingNoTitle":
-    "Choose the library title this disc belongs to, then choose Read disc. The read starts as soon as Scryer has looked at the disc.",
   "optical.mapping.confirmed":
     "These episodes are confirmed for the disc's titles.",
+  "optical.refusal.readUnvouched":
+    "The reader finished without reporting a problem, but cannot confirm that it read this title whole.",
+  "optical.refusal.existingFilesUnanswered":
+    "A chosen episode or film already has a file. Say whether to replace it.",
+  "optical.refusal.existingFileKept":
+    "The library already has a file for this title, and the answer was to keep it.",
+  "optical.refusal.dolbyVisionLost":
+    "This quality profile would lose the Dolby Vision of a chosen title. Choose a quality profile that copies the video unchanged, or leave the title out.",
+  "optical.refusal.profileNotEncodable":
+    "No connected worker can encode with this quality profile. Connect one that can, or choose another profile.",
+  "optical.refusal.titleFailed":
+    "This title failed, and Scryer recorded no cause. Try it again.",
+  "optical.status.titleHeld": "A title needs attention",
+  "optical.import.unvouchedHeld":
+    "The reader reported no problem, but cannot confirm that it read this title whole: {{files}}. Use this read as it is, or read the disc again.",
+  "optical.film.inspectingNoTitle":
+    "Choose the library title this disc belongs to. Then choose what to import from the disc.",
+  "optical.start.intro":
+    "Choose what to import, answer the questions below, then start. After that, Scryer only asks if something goes wrong.",
+  "optical.start.underWay":
+    "Your choices are saved. Once the disc has been read, its titles are encoded and imported on their own.",
+  "optical.start.series": "Read disc and import titles ({{count}})",
+  "optical.start.chosenTitles": "Read only these titles and import ({{count}})",
+  "optical.start.film": "Read disc and import film",
+  "optical.start.readOnly": "Read disc now, choose titles later",
+  "optical.start.cannot": "This import cannot start yet. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "The transcode profile “{{profile}}” encodes to {{format}}, and no connected worker can do that. Connect one that can, or choose another quality profile.",
+  "optical.start.paused":
+    "Transcoding is paused. The disc can be read, but its titles wait until transcoding is resumed.",
+  "optical.start.scheduleOpens":
+    "The transcode schedule opens {{time}}. The disc can be read now; its titles are encoded from then on.",
+  "optical.start.scheduleNever":
+    "The transcode schedule never allows encoding. The disc can be read, but its titles wait until the schedule is changed.",
+  "optical.answers.heading": "Questions for this import",
+  "optical.answers.profileOfTitle": "The title's own profile",
+  "optical.answers.dolbyVision":
+    "This quality profile would lose the Dolby Vision of: {{titles}}. Choose one that copies the video unchanged, or leave these titles out.",
+  "optical.answers.unvouched": "Use the read if the reader reports no problem",
+  "optical.answers.unvouchedHelp":
+    "Some readers cannot confirm that they read every file whole. Titles with reported damage still wait for you.",
+  "optical.answers.existing": "The library already has a file for: {{titles}}",
+  "optical.answers.replace": "Replace the existing file",
+  "optical.answers.replaceHelp":
+    "The old file is removed only once the new one is in place, as with any upgrade.",
+  "optical.answers.keep": "Keep the existing file",
+  "optical.answers.keepHelp":
+    "The disc title is not imported unless you change this answer.",
+  "optical.answers.given": "Your answers",
+  "optical.answers.unvouchedHeld":
+    "A title the reader cannot confirm it read whole waits for you.",
+  "optical.answers.unvouchedUsed":
+    "If the reader reports no problem, its read is used.",
+  "optical.answers.unvouchedUsedBy":
+    "If the reader reports no problem, its read is used. Accepted by {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Existing files are replaced.",
+  "optical.answers.existingKept": "Existing files are kept.",
+  "optical.answers.save": "Save answers",
   "optical.mapping.change": "Change",
   "optical.mapping.notImported": "Not imported",
   "optical.assign.episode": "Episode to link",

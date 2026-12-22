@@ -42,6 +42,7 @@ export type OpticalImportFacts = {
   readersTried: readonly OpticalReaderKind[];
   /** Whether the drive's worker has MakeMKV ready to read with. */
   makemkvReady: boolean;
+  /** The states the chosen titles are in, in any order. */
   titleStates: readonly OpticalTitleState[];
 };
 
@@ -60,6 +61,7 @@ export type OpticalImportStatus =
   | "awaitingSelection"
   | "importing"
   | "titleFailed"
+  | "titleHeld"
   | "completed"
   | "cancelled"
   | "expired"
@@ -91,6 +93,7 @@ const STATUS_TONE: Record<OpticalImportStatus, OpticalStatusTone> = {
   awaitingSelection: "accent",
   importing: "info",
   titleFailed: "danger",
+  titleHeld: "warning",
   completed: "success",
   cancelled: "neutral",
   expired: "neutral",
@@ -117,12 +120,15 @@ function afterRead(facts: OpticalImportFacts): OpticalImportPresentation {
     return present("awaitingSelection", "REVIEW", facts);
   }
   const states = facts.titleStates;
-  if (states.some((state) => state === "FAILED" || state === "HELD")) {
-    return present("titleFailed", "RETRY", facts);
+  const some = (state: OpticalTitleState) => states.includes(state);
+  // What waits for the operator is said first, though others still copy.
+  if (some("FAILED")) return present("titleFailed", "VIEW", facts);
+  if (some("HELD")) return present("titleHeld", "VIEW", facts);
+  if (some("RUNNING") || some("PENDING")) {
+    return present("importing", "VIEW", facts);
   }
-  if (states.length > 0 && states.every((state) => state === "PLACED")) {
-    return present("completed", "VIEW", facts);
-  }
+  if (some("PLACED")) return present("completed", "VIEW", facts);
+  if (some("CANCELLED")) return present("cancelled", "VIEW", facts);
   return present("importing", "VIEW", facts);
 }
 
@@ -342,9 +348,8 @@ export function opticalReadStoppedAt(
 }
 
 /**
- * The facts of an import as the API serves it. Title states and whether the
- * worker has MakeMKV ready are not served for an import yet, so they read as
- * none.
+ * The facts of an import as the API serves it. Whether the worker has
+ * MakeMKV ready is not served for an import yet, so it reads as not.
  */
 export function opticalImportFacts(
   row: Pick<
@@ -359,6 +364,7 @@ export function opticalImportFacts(
     | "readerTotalBytes"
     | "readerPhase"
     | "readersTried"
+    | "titleCounts"
   >,
 ): OpticalImportFacts {
   const readerRead = row.readerReadBytes;
@@ -381,7 +387,7 @@ export function opticalImportFacts(
           },
     readersTried: row.readersTried.map((tried) => tried.reader),
     makemkvReady: false,
-    titleStates: [],
+    titleStates: row.titleCounts.map(({ state }) => state),
   };
 }
 

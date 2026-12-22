@@ -61,20 +61,41 @@ export function opticalTitleRetryable(state: OpticalImportTitleState): boolean {
   return state === "HELD" || state === "FAILED" || state === "CANCELLED";
 }
 
-/** The reason a title is held with for files its read could not read whole. */
-const UNREADABLE_FILES: OpticalRefusalReason = "OPTICAL_DISC_UNREADABLE";
+/** Why a held title's read can still be accepted. */
+export type OpticalReadDoubt = "DAMAGED" | "UNVOUCHED";
 
 /**
- * The stream files a held title plays that its read could not read whole,
- * as its `files` fact names them; null when the title is not held for
- * them, so its read cannot be accepted.
+ * The reasons a title is held with for files of its read: damage the reader
+ * reported, or files it reported nothing wrong with and cannot vouch for.
+ */
+const READ_DOUBTS: Partial<Record<OpticalRefusalReason, OpticalReadDoubt>> = {
+  OPTICAL_DISC_UNREADABLE: "DAMAGED",
+  OPTICAL_READ_UNVOUCHED: "UNVOUCHED",
+};
+
+/** What a held title's read is doubted for; null when it is not. */
+export function opticalTitleReadDoubt(
+  title: Pick<OpticalImportTitle, "state" | "reasonCode">,
+): OpticalReadDoubt | null {
+  if (
+    title.state !== "HELD" ||
+    title.reasonCode === null ||
+    !isOpticalRefusalReason(title.reasonCode)
+  ) {
+    return null;
+  }
+  return READ_DOUBTS[title.reasonCode] ?? null;
+}
+
+/**
+ * The stream files a held title plays that its read did not surely read
+ * whole, as its `files` fact names them; null when the title is not held
+ * for them, so its read cannot be accepted.
  */
 export function opticalTitleUnreadableFiles(
   title: Pick<OpticalImportTitle, "state" | "reasonCode" | "reasonFacts">,
 ): string[] | null {
-  if (title.state !== "HELD" || title.reasonCode !== UNREADABLE_FILES) {
-    return null;
-  }
+  if (opticalTitleReadDoubt(title) === null) return null;
   const files = title.reasonFacts?.files;
   if (!Array.isArray(files)) return null;
   const named = files.filter(

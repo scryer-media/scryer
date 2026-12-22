@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   opticalCanConfirm,
+  opticalTitleReadDoubt,
   opticalTitleReasonKey,
   opticalTitleRetryable,
   opticalTitlePercents,
@@ -105,6 +106,25 @@ test("only a title held for files its read could not read whole can have its rea
       title("HELD", "OPTICAL_DISC_UNREADABLE", { files }),
     ),
     files,
+  );
+  assert.deepEqual(
+    opticalTitleUnreadableFiles(
+      title("HELD", "OPTICAL_READ_UNVOUCHED", { files }),
+    ),
+    files,
+  );
+  // Reported damage and what a reader cannot vouch for are told apart.
+  assert.equal(
+    opticalTitleReadDoubt(title("HELD", "OPTICAL_READ_UNVOUCHED", null)),
+    "UNVOUCHED",
+  );
+  assert.equal(
+    opticalTitleReadDoubt(title("HELD", "OPTICAL_DISC_UNREADABLE", null)),
+    "DAMAGED",
+  );
+  assert.equal(
+    opticalTitleReadDoubt(title("FAILED", "OPTICAL_READ_UNVOUCHED", null)),
+    null,
   );
   // The same code without its files is a disc whose navigation could not
   // be read: no read to accept.

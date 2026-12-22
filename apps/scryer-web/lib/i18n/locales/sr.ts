@@ -17251,7 +17251,6 @@ const sr: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Изаберите наслов из библиотеке у који се увози овај диск.",
   "optical.discImport.titlePlaceholder": "Претражите библиотеку",
-  "optical.discImport.readDisc": "Прочитај диск",
   "optical.menu.pending": "Мени диска се приказује када се диск прочита.",
   "optical.menu.drawing": "Мени диска се црта…",
   "optical.menu.restNotDrawn":
@@ -17331,8 +17330,6 @@ const sr: LocaleDictionary = {
   "optical.copy.selectedTitles": "Само наслови које изаберем (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "За Blu-ray и UHD. Наслове бирате пре читања. Мени диска, слике и исечци захтевају цео диск, а за касније додавање наслова диск је поново потребан.",
-  "optical.copy.choose":
-    "Изаберите шта да се копира са овог диска, па покрените читање.",
   "optical.copy.chosenBanner":
     "Читају се само наслови које сте изабрали. За касније додавање другог наслова диск је поново потребан.",
   "optical.copy.scan": "Прикажи наслове",
@@ -17345,7 +17342,6 @@ const sr: LocaleDictionary = {
     "Копирајте цео диск да бисте их увезли, на пример епизоде које MakeMKV нуди само као један дуг наслов.",
   "optical.copy.noneOffered":
     "Ниједан наслов са овог диска не може да се прочита засебно. Изаберите цео диск да бисте их увезли.",
-  "optical.copy.readTitles": "Прочитај изабране наслове",
   "optical.reader.ready": "{{reader}} спреман",
   "optical.reader.missingExecutable": "{{reader}}: није инсталиран",
   "optical.reader.missingKeys": "{{reader}}: недостаје датотека кључева",
@@ -17609,9 +17605,65 @@ const sr: LocaleDictionary = {
   "optical.import.cancelDescription":
     "Читање се зауставља, а до сада прочитана копија диска се уклања. Наслови који су већ смештени у вашу библиотеку остају где јесу.",
   "optical.import.keepImport": "Задржи увоз",
-  "optical.film.inspectingNoTitle":
-    "Изаберите наслов из библиотеке коме овај диск припада, а затим Прочитај диск. Читање почиње чим Scryer прегледа диск.",
   "optical.mapping.confirmed": "Ове епизоде су потврђене за наслове диска.",
+  "optical.refusal.readUnvouched":
+    "Читач је завршио без пријаве проблема, али не може да потврди да је овај наслов прочитао у целини.",
+  "optical.refusal.existingFilesUnanswered":
+    "Изабрана епизода или филм већ има датотеку. Одредите да ли да се замени.",
+  "optical.refusal.existingFileKept":
+    "Библиотека већ има датотеку за овај наслов, а одговор је био да се задржи.",
+  "optical.refusal.dolbyVisionLost":
+    "Са овим профилом квалитета изабрани наслов би изгубио Dolby Vision. Изаберите профил који копира видео без измена или изоставите наслов.",
+  "optical.refusal.profileNotEncodable":
+    "Ниједан повезани радник не може да кодира са овим профилом квалитета. Повежите онај који може или изаберите други профил.",
+  "optical.refusal.titleFailed":
+    "Овај наслов није успео, а Scryer није забележио узрок. Покушајте поново.",
+  "optical.status.titleHeld": "Један наслов тражи пажњу",
+  "optical.import.unvouchedHeld":
+    "Читач није пријавио проблем, али не може да потврди да је овај наслов прочитао у целини: {{files}}. Користите ово читање какво јесте или поново прочитајте диск.",
+  "optical.film.inspectingNoTitle":
+    "Изаберите наслов из библиотеке коме овај диск припада. Затим изаберите шта да се увезе са диска.",
+  "optical.start.intro":
+    "Изаберите шта да се увезе, одговорите на питања испод и покрените. После тога Scryer пита само ако нешто крене наопако.",
+  "optical.start.underWay":
+    "Ваши избори су сачувани. Када се диск прочита, његови наслови се сами кодирају и увозе.",
+  "optical.start.series": "Прочитај диск и увези наслове ({{count}})",
+  "optical.start.chosenTitles": "Прочитај само ове наслове и увези ({{count}})",
+  "optical.start.film": "Прочитај диск и увези филм",
+  "optical.start.readOnly": "Прочитај диск сада, изабери наслове касније",
+  "optical.start.cannot": "Овај увоз још не може да почне. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "Профил транскодирања „{{profile}}“ кодира у {{format}}, а ниједан повезани радник то не може. Повежите онај који може или изаберите други профил квалитета.",
+  "optical.start.paused":
+    "Транскодирање је паузирано. Диск може да се прочита, али његови наслови чекају док се транскодирање не настави.",
+  "optical.start.scheduleOpens":
+    "Распоред транскодирања се отвара {{time}}. Диск може да се прочита сада; његови наслови се кодирају од тада.",
+  "optical.start.scheduleNever":
+    "Распоред транскодирања никада не дозвољава кодирање. Диск може да се прочита, али његови наслови чекају док се распоред не промени.",
+  "optical.answers.heading": "Питања за овај увоз",
+  "optical.answers.profileOfTitle": "Сопствени профил наслова",
+  "optical.answers.dolbyVision":
+    "Са овим профилом квалитета Dolby Vision би изгубили: {{titles}}. Изаберите онај који копира видео без измена или изоставите ове наслове.",
+  "optical.answers.unvouched": "Користи читање ако читач не пријави проблем",
+  "optical.answers.unvouchedHelp":
+    "Неки читачи не могу да потврде да су сваку датотеку прочитали у целини. Наслови са пријављеним оштећењем и даље чекају на вас.",
+  "optical.answers.existing": "Библиотека већ има датотеку за: {{titles}}",
+  "optical.answers.replace": "Замени постојећу датотеку",
+  "optical.answers.replaceHelp":
+    "Стара датотека се уклања тек када је нова на свом месту, као при сваком побољшању.",
+  "optical.answers.keep": "Задржи постојећу датотеку",
+  "optical.answers.keepHelp":
+    "Наслов са диска се не увози осим ако промените овај одговор.",
+  "optical.answers.given": "Ваши одговори",
+  "optical.answers.unvouchedHeld":
+    "Наслов за који читач не може да потврди да је прочитан у целини чека на вас.",
+  "optical.answers.unvouchedUsed":
+    "Ако читач не пријави проблем, његово читање се користи.",
+  "optical.answers.unvouchedUsedBy":
+    "Ако читач не пријави проблем, његово читање се користи. Прихватио: {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Постојеће датотеке се замењују.",
+  "optical.answers.existingKept": "Постојеће датотеке се задржавају.",
+  "optical.answers.save": "Сачувај одговоре",
   "optical.mapping.change": "Промени",
   "optical.mapping.notImported": "Не увози се",
   "optical.assign.episode": "Епизода за повезивање",

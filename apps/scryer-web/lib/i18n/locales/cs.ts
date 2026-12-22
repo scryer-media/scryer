@@ -17033,7 +17033,6 @@ const cs: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Vyberte titul knihovny, do kterého se má tento disk importovat.",
   "optical.discImport.titlePlaceholder": "Hledat v knihovně",
-  "optical.discImport.readDisc": "Načíst disk",
   "optical.menu.pending": "Nabídka disku se zobrazí po načtení disku.",
   "optical.menu.drawing": "Kreslí se nabídka disku…",
   "optical.menu.restNotDrawn": "Zbytek nabídky se nepodařilo včas vykreslit.",
@@ -17114,8 +17113,6 @@ const cs: LocaleDictionary = {
   "optical.copy.selectedTitles": "Jen tituly, které vyberu (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Pro Blu-ray a UHD. Tituly vyberete před čtením. Nabídka disku, snímky a ukázky vyžadují celý disk a pro pozdější přidání titulu je disk potřeba znovu.",
-  "optical.copy.choose":
-    "Vyberte, co z tohoto disku kopírovat, a pak spusťte čtení.",
   "optical.copy.chosenBanner":
     "Čtou se jen tituly, které jste vybrali. Pro pozdější přidání dalšího titulu bude disk potřeba znovu.",
   "optical.copy.scan": "Vypsat tituly",
@@ -17128,7 +17125,6 @@ const cs: LocaleDictionary = {
     "Chcete-li je importovat, zkopírujte celý disk. Týká se to třeba epizod, které MakeMKV nabízí jen jako jeden dlouhý titul.",
   "optical.copy.noneOffered":
     "Žádný titul tohoto disku nelze přečíst samostatně. Chcete-li je importovat, zvolte celý disk.",
-  "optical.copy.readTitles": "Přečíst vybrané tituly",
   "optical.reader.ready": "{{reader}} připraven",
   "optical.reader.missingExecutable": "{{reader}}: není nainstalován",
   "optical.reader.missingKeys": "{{reader}}: chybí soubor s klíči",
@@ -17390,9 +17386,66 @@ const cs: LocaleDictionary = {
   "optical.import.cancelDescription":
     "Čtení se zastaví a dosud načtená kopie disku se odstraní. Tituly, které už jsou ve vaší knihovně, zůstanou na svém místě.",
   "optical.import.keepImport": "Ponechat import",
-  "optical.film.inspectingNoTitle":
-    "Vyberte titul z knihovny, ke kterému tento disk patří, a pak zvolte Načíst disk. Čtení začne, jakmile Scryer disk prohlédne.",
   "optical.mapping.confirmed": "Tyto díly jsou pro tituly disku potvrzeny.",
+  "optical.refusal.readUnvouched":
+    "Čtečka skončila bez hlášení problému, ale nemůže potvrdit, že tento titul přečetla celý.",
+  "optical.refusal.existingFilesUnanswered":
+    "Vybraná epizoda nebo film už má soubor. Určete, zda se má nahradit.",
+  "optical.refusal.existingFileKept":
+    "Knihovna už soubor pro tento titul má a odpověď byla ponechat jej.",
+  "optical.refusal.dolbyVisionLost":
+    "S tímto profilem kvality by vybraný titul přišel o Dolby Vision. Vyberte profil, který kopíruje video beze změny, nebo titul vynechte.",
+  "optical.refusal.profileNotEncodable":
+    "Žádný připojený worker neumí kódovat s tímto profilem kvality. Připojte takový, který to umí, nebo vyberte jiný profil.",
+  "optical.refusal.titleFailed":
+    "Tento titul selhal a Scryer nezaznamenal příčinu. Zkuste to znovu.",
+  "optical.status.titleHeld": "Jeden titul vyžaduje pozornost",
+  "optical.import.unvouchedHeld":
+    "Čtečka nehlásila žádný problém, ale nemůže potvrdit, že tento titul přečetla celý: {{files}}. Použijte toto čtení tak, jak je, nebo disk přečtěte znovu.",
+  "optical.film.inspectingNoTitle":
+    "Vyberte titul z knihovny, ke kterému tento disk patří. Potom vyberte, co se má z disku importovat.",
+  "optical.start.intro":
+    "Vyberte, co se má importovat, odpovězte na otázky níže a spusťte import. Potom se Scryer ozve, jen když se něco nepovede.",
+  "optical.start.underWay":
+    "Vaše volby jsou uloženy. Po přečtení disku se jeho tituly samy překódují a importují.",
+  "optical.start.series": "Přečíst disk a importovat tituly ({{count}})",
+  "optical.start.chosenTitles":
+    "Přečíst jen tyto tituly a importovat ({{count}})",
+  "optical.start.film": "Přečíst disk a importovat film",
+  "optical.start.readOnly": "Přečíst disk hned, tituly vybrat později",
+  "optical.start.cannot": "Tento import zatím nelze spustit. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "Profil překódování „{{profile}}“ kóduje do {{format}} a žádný připojený worker to neumí. Připojte takový, který to umí, nebo vyberte jiný profil kvality.",
+  "optical.start.paused":
+    "Překódování je pozastaveno. Disk lze přečíst, ale jeho tituly počkají, dokud překódování neobnovíte.",
+  "optical.start.scheduleOpens":
+    "Plán překódování se otevře {{time}}. Disk lze přečíst hned; jeho tituly se budou kódovat až od té doby.",
+  "optical.start.scheduleNever":
+    "Plán překódování kódování nikdy nepovoluje. Disk lze přečíst, ale jeho tituly počkají, dokud plán nezměníte.",
+  "optical.answers.heading": "Otázky k tomuto importu",
+  "optical.answers.profileOfTitle": "Vlastní profil titulu",
+  "optical.answers.dolbyVision":
+    "S tímto profilem kvality by o Dolby Vision přišly tituly: {{titles}}. Vyberte profil, který kopíruje video beze změny, nebo tyto tituly vynechte.",
+  "optical.answers.unvouched": "Použít čtení, pokud čtečka nehlásí problém",
+  "optical.answers.unvouchedHelp":
+    "Některé čtečky nemohou potvrdit, že přečetly každý soubor celý. Tituly s hlášeným poškozením na vás stále počkají.",
+  "optical.answers.existing": "Knihovna už má soubor pro: {{titles}}",
+  "optical.answers.replace": "Nahradit stávající soubor",
+  "optical.answers.replaceHelp":
+    "Starý soubor se odstraní, až když je nový na místě, jako při každém upgradu.",
+  "optical.answers.keep": "Ponechat stávající soubor",
+  "optical.answers.keepHelp":
+    "Titul disku se neimportuje, dokud tuto odpověď nezměníte.",
+  "optical.answers.given": "Vaše odpovědi",
+  "optical.answers.unvouchedHeld":
+    "Titul, u kterého čtečka nemůže potvrdit úplné přečtení, na vás počká.",
+  "optical.answers.unvouchedUsed":
+    "Pokud čtečka nehlásí problém, její čtení se použije.",
+  "optical.answers.unvouchedUsedBy":
+    "Pokud čtečka nehlásí problém, její čtení se použije. Přijal(a) {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Stávající soubory se nahradí.",
+  "optical.answers.existingKept": "Stávající soubory se ponechají.",
+  "optical.answers.save": "Uložit odpovědi",
   "optical.mapping.change": "Změnit",
   "optical.mapping.notImported": "Neimportuje se",
   "optical.assign.episode": "Epizoda k propojení",

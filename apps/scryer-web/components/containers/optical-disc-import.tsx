@@ -87,9 +87,9 @@ async function readOpenImports(
 export type OpticalImportTarget = { id: string; facet: string };
 
 /**
- * Inspect the disc in a drive for a library title and follow the import:
- * the read starts for the title once the disc is inspected. Returns the
- * inspect call and the dialog.
+ * Inspect the disc in a drive for a library title and follow the import,
+ * whose dialog chooses its titles and starts it. Returns the inspect call
+ * and the dialog.
  */
 export function useOpticalImportForTitle(): {
   inspecting: string | null;

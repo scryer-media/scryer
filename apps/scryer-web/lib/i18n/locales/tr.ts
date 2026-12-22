@@ -16978,7 +16978,6 @@ const tr: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Bu diskin içe aktarılacağı kütüphane başlığını seçin.",
   "optical.discImport.titlePlaceholder": "Kütüphanenizde arayın",
-  "optical.discImport.readDisc": "Diski oku",
   "optical.menu.pending": "Diskin menüsü disk okunduktan sonra gösterilir.",
   "optical.menu.drawing": "Disk menüsü çiziliyor…",
   "optical.menu.restNotDrawn": "Menünün geri kalanı zamanında çizilemedi.",
@@ -17062,8 +17061,6 @@ const tr: LocaleDictionary = {
   "optical.copy.selectedTitles": "Yalnızca seçtiğim başlıklar (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Blu-ray ve UHD içindir. Başlıkları okumadan önce seçersiniz. Disk menüsü, görüntüler ve klipler diskin tamamını gerektirir; sonradan başlık eklemek için disk yeniden gerekir.",
-  "optical.copy.choose":
-    "Bu diskten ne kopyalanacağını seçin, ardından okumayı başlatın.",
   "optical.copy.chosenBanner":
     "Yalnızca seçtiğiniz başlıklar okunur. Sonradan başka bir başlık eklemek için disk yeniden gerekir.",
   "optical.copy.scan": "Başlıkları listele",
@@ -17076,7 +17073,6 @@ const tr: LocaleDictionary = {
     "Bunları içe aktarmak için diskin tamamını kopyalayın; örneğin MakeMKV'nin yalnızca tek bir uzun başlık olarak sunduğu bölümler.",
   "optical.copy.noneOffered":
     "Bu diskin hiçbir başlığı tek başına okunamıyor. İçe aktarmak için diskin tamamını seçin.",
-  "optical.copy.readTitles": "Seçilen başlıkları oku",
   "optical.reader.ready": "{{reader}} hazır",
   "optical.reader.missingExecutable": "{{reader}}: yüklü değil",
   "optical.reader.missingKeys": "{{reader}}: anahtar dosyası eksik",
@@ -17332,9 +17328,66 @@ const tr: LocaleDictionary = {
   "optical.import.cancelDescription":
     "Okuma durur ve diskten şimdiye kadar okunan kopya kaldırılır. Kitaplığınıza zaten yerleştirilmiş başlıklar olduğu yerde kalır.",
   "optical.import.keepImport": "İçe aktarmayı sürdür",
-  "optical.film.inspectingNoTitle":
-    "Bu diskin ait olduğu kitaplık başlığını seçin, ardından Diski oku'yu seçin. Scryer diski inceler incelemez okuma başlar.",
   "optical.mapping.confirmed": "Bu bölümler diskin başlıkları için onaylandı.",
+  "optical.refusal.readUnvouched":
+    "Okuyucu sorun bildirmeden bitirdi, ancak bu başlığın tamamını okuduğunu doğrulayamıyor.",
+  "optical.refusal.existingFilesUnanswered":
+    "Seçilen bir bölümün veya filmin zaten bir dosyası var. Değiştirilip değiştirilmeyeceğini belirtin.",
+  "optical.refusal.existingFileKept":
+    "Kitaplıkta bu başlık için zaten bir dosya var ve verilen yanıt onu korumaktı.",
+  "optical.refusal.dolbyVisionLost":
+    "Bu kalite profiliyle seçilen bir başlık Dolby Vision'ı kaybeder. Videoyu değiştirmeden kopyalayan bir kalite profili seçin ya da başlığı dışarıda bırakın.",
+  "optical.refusal.profileNotEncodable":
+    "Bağlı hiçbir çalışan bu kalite profiliyle kodlama yapamıyor. Yapabilen birini bağlayın veya başka bir profil seçin.",
+  "optical.refusal.titleFailed":
+    "Bu başlık başarısız oldu ve Scryer bir neden kaydetmedi. Yeniden deneyin.",
+  "optical.status.titleHeld": "Bir başlık ilginizi bekliyor",
+  "optical.import.unvouchedHeld":
+    "Okuyucu sorun bildirmedi, ancak bu başlığın tamamını okuduğunu doğrulayamıyor: {{files}}. Bu okumayı olduğu gibi kullanın ya da diski yeniden okuyun.",
+  "optical.film.inspectingNoTitle":
+    "Bu diskin ait olduğu kitaplık başlığını seçin. Ardından diskten nelerin içe aktarılacağını seçin.",
+  "optical.start.intro":
+    "Nelerin içe aktarılacağını seçin, aşağıdaki soruları yanıtlayın ve başlatın. Bundan sonra Scryer yalnızca bir sorun çıkarsa size sorar.",
+  "optical.start.underWay":
+    "Seçimleriniz kaydedildi. Disk okunduktan sonra başlıkları kendiliğinden kodlanır ve içe aktarılır.",
+  "optical.start.series": "Diski oku ve başlıkları içe aktar ({{count}})",
+  "optical.start.chosenTitles":
+    "Yalnızca bu başlıkları oku ve içe aktar ({{count}})",
+  "optical.start.film": "Diski oku ve filmi içe aktar",
+  "optical.start.readOnly": "Diski şimdi oku, başlıkları sonra seç",
+  "optical.start.cannot": "Bu içe aktarma henüz başlatılamaz. {{reason}}",
+  "optical.start.profileNotEncodable":
+    '"{{profile}}" dönüştürme profili {{format}} biçimine kodluyor ve bağlı hiçbir çalışan bunu yapamıyor. Yapabilen birini bağlayın veya başka bir kalite profili seçin.',
+  "optical.start.paused":
+    "Dönüştürme duraklatıldı. Disk okunabilir, ancak başlıkları dönüştürme sürdürülene kadar bekler.",
+  "optical.start.scheduleOpens":
+    "Dönüştürme zamanlaması {{time}} tarihinde açılıyor. Disk şimdi okunabilir; başlıkları o andan itibaren kodlanır.",
+  "optical.start.scheduleNever":
+    "Dönüştürme zamanlaması kodlamaya hiçbir zaman izin vermiyor. Disk okunabilir, ancak başlıkları zamanlama değiştirilene kadar bekler.",
+  "optical.answers.heading": "Bu içe aktarma için sorular",
+  "optical.answers.profileOfTitle": "Başlığın kendi profili",
+  "optical.answers.dolbyVision":
+    "Bu kalite profiliyle şu başlıklar Dolby Vision'ı kaybeder: {{titles}}. Videoyu değiştirmeden kopyalayan birini seçin ya da bu başlıkları dışarıda bırakın.",
+  "optical.answers.unvouched": "Okuyucu sorun bildirmezse okumayı kullan",
+  "optical.answers.unvouchedHelp":
+    "Bazı okuyucular her dosyayı eksiksiz okuduğunu doğrulayamaz. Hasar bildirilen başlıklar yine sizi bekler.",
+  "optical.answers.existing": "Kitaplıkta zaten dosyası olanlar: {{titles}}",
+  "optical.answers.replace": "Var olan dosyayı değiştir",
+  "optical.answers.replaceHelp":
+    "Eski dosya, her yükseltmede olduğu gibi, ancak yenisi yerine yerleştikten sonra kaldırılır.",
+  "optical.answers.keep": "Var olan dosyayı koru",
+  "optical.answers.keepHelp":
+    "Bu yanıtı değiştirmediğiniz sürece diskteki başlık içe aktarılmaz.",
+  "optical.answers.given": "Yanıtlarınız",
+  "optical.answers.unvouchedHeld":
+    "Okuyucunun tamamını okuduğunu doğrulayamadığı başlık sizi bekler.",
+  "optical.answers.unvouchedUsed":
+    "Okuyucu sorun bildirmezse okuması kullanılır.",
+  "optical.answers.unvouchedUsedBy":
+    "Okuyucu sorun bildirmezse okuması kullanılır. Kabul eden: {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Var olan dosyalar değiştirilir.",
+  "optical.answers.existingKept": "Var olan dosyalar korunur.",
+  "optical.answers.save": "Yanıtları kaydet",
   "optical.mapping.change": "Değiştir",
   "optical.mapping.notImported": "İçe aktarılmaz",
   "optical.assign.episode": "Bağlanacak bölüm",

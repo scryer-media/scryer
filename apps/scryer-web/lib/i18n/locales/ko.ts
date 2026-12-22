@@ -16835,7 +16835,6 @@ const ko: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "이 디스크를 가져올 라이브러리 타이틀을 선택하세요.",
   "optical.discImport.titlePlaceholder": "라이브러리 검색",
-  "optical.discImport.readDisc": "디스크 읽기",
   "optical.menu.pending": "디스크를 읽고 나면 디스크 메뉴가 표시됩니다.",
   "optical.menu.drawing": "디스크 메뉴를 그리는 중…",
   "optical.menu.restNotDrawn":
@@ -16917,8 +16916,6 @@ const ko: LocaleDictionary = {
   "optical.copy.selectedTitles": "선택한 타이틀만(MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Blu-ray 및 UHD용입니다. 읽기 전에 타이틀을 선택합니다. 디스크 메뉴, 이미지, 클립에는 디스크 전체가 필요하며, 나중에 타이틀을 추가하려면 디스크가 다시 필요합니다.",
-  "optical.copy.choose":
-    "이 디스크에서 복사할 항목을 선택한 다음 읽기를 시작하세요.",
   "optical.copy.chosenBanner":
     "선택한 타이틀만 읽습니다. 나중에 다른 타이틀을 추가하려면 디스크가 다시 필요합니다.",
   "optical.copy.scan": "타이틀 목록 가져오기",
@@ -16931,7 +16928,6 @@ const ko: LocaleDictionary = {
     "이 타이틀을 가져오려면 디스크 전체를 복사하세요. MakeMKV가 하나의 긴 타이틀로만 제공하는 에피소드 등이 해당됩니다.",
   "optical.copy.noneOffered":
     "이 디스크에는 단독으로 읽을 수 있는 타이틀이 없습니다. 가져오려면 디스크 전체를 선택하세요.",
-  "optical.copy.readTitles": "선택한 타이틀 읽기",
   "optical.reader.ready": "{{reader}} 준비됨",
   "optical.reader.missingExecutable": "{{reader}}: 설치되지 않음",
   "optical.reader.missingKeys": "{{reader}}: 키 파일 없음",
@@ -17188,10 +17184,66 @@ const ko: LocaleDictionary = {
   "optical.import.cancelDescription":
     "읽기가 멈추고 지금까지 디스크에서 읽은 사본이 삭제됩니다. 이미 라이브러리에 배치된 타이틀은 그대로 남습니다.",
   "optical.import.keepImport": "가져오기 유지",
-  "optical.film.inspectingNoTitle":
-    "이 디스크가 속한 라이브러리 타이틀을 선택한 다음 디스크 읽기를 선택하세요. Scryer가 디스크를 살펴보는 즉시 읽기가 시작됩니다.",
   "optical.mapping.confirmed":
     "이 에피소드들은 디스크 타이틀에 확정되었습니다.",
+  "optical.refusal.readUnvouched":
+    "리더가 문제를 보고하지 않고 끝났지만 이 타이틀을 전부 읽었는지 확인할 수 없습니다.",
+  "optical.refusal.existingFilesUnanswered":
+    "선택한 에피소드 또는 영화에 이미 파일이 있습니다. 교체할지 지정하세요.",
+  "optical.refusal.existingFileKept":
+    "라이브러리에 이 타이틀의 파일이 이미 있으며 유지하도록 답했습니다.",
+  "optical.refusal.dolbyVisionLost":
+    "이 품질 프로필을 쓰면 선택한 타이틀의 Dolby Vision이 사라집니다. 비디오를 그대로 복사하는 품질 프로필을 선택하거나 타이틀을 제외하세요.",
+  "optical.refusal.profileNotEncodable":
+    "이 품질 프로필로 인코딩할 수 있는 연결된 워커가 없습니다. 가능한 워커를 연결하거나 다른 프로필을 선택하세요.",
+  "optical.refusal.titleFailed":
+    "이 타이틀이 실패했지만 Scryer에 원인이 기록되지 않았습니다. 다시 시도하세요.",
+  "optical.status.titleHeld": "확인이 필요한 타이틀이 있음",
+  "optical.import.unvouchedHeld":
+    "리더가 문제를 보고하지 않았지만 이 타이틀을 전부 읽었는지 확인할 수 없습니다: {{files}}. 이 읽기를 그대로 사용하거나 디스크를 다시 읽으세요.",
+  "optical.film.inspectingNoTitle":
+    "이 디스크가 속한 라이브러리 타이틀을 선택하세요. 그런 다음 디스크에서 가져올 항목을 선택하세요.",
+  "optical.start.intro":
+    "가져올 항목을 선택하고 아래 질문에 답한 다음 시작하세요. 그 뒤에는 문제가 생길 때만 Scryer가 묻습니다.",
+  "optical.start.underWay":
+    "선택 내용이 저장되었습니다. 디스크를 다 읽으면 타이틀이 자동으로 인코딩되고 가져와집니다.",
+  "optical.start.series": "디스크를 읽고 타이틀 가져오기 ({{count}})",
+  "optical.start.chosenTitles": "이 타이틀만 읽고 가져오기 ({{count}})",
+  "optical.start.film": "디스크를 읽고 영화 가져오기",
+  "optical.start.readOnly": "지금 디스크를 읽고 타이틀은 나중에 선택",
+  "optical.start.cannot": "이 가져오기는 아직 시작할 수 없습니다. {{reason}}",
+  "optical.start.profileNotEncodable":
+    '트랜스코딩 프로필 "{{profile}}"은(는) {{format}}(으)로 인코딩하는데, 이를 할 수 있는 연결된 워커가 없습니다. 가능한 워커를 연결하거나 다른 품질 프로필을 선택하세요.',
+  "optical.start.paused":
+    "트랜스코딩이 일시 중지되었습니다. 디스크는 읽을 수 있지만 타이틀은 트랜스코딩이 재개될 때까지 기다립니다.",
+  "optical.start.scheduleOpens":
+    "트랜스코딩 일정은 {{time}}에 열립니다. 디스크는 지금 읽을 수 있으며 타이틀은 그때부터 인코딩됩니다.",
+  "optical.start.scheduleNever":
+    "트랜스코딩 일정에 인코딩이 허용되는 시간이 없습니다. 디스크는 읽을 수 있지만 타이틀은 일정이 바뀔 때까지 기다립니다.",
+  "optical.answers.heading": "이 가져오기에 대한 질문",
+  "optical.answers.profileOfTitle": "타이틀 자체 프로필",
+  "optical.answers.dolbyVision":
+    "이 품질 프로필을 쓰면 다음 타이틀의 Dolby Vision이 사라집니다: {{titles}}. 비디오를 그대로 복사하는 프로필을 선택하거나 이 타이틀들을 제외하세요.",
+  "optical.answers.unvouched": "리더가 문제를 보고하지 않으면 읽기 사용",
+  "optical.answers.unvouchedHelp":
+    "일부 리더는 모든 파일을 전부 읽었는지 확인할 수 없습니다. 손상이 보고된 타이틀은 여전히 사용자의 확인을 기다립니다.",
+  "optical.answers.existing": "라이브러리에 이미 파일이 있음: {{titles}}",
+  "optical.answers.replace": "기존 파일 교체",
+  "optical.answers.replaceHelp":
+    "모든 업그레이드와 마찬가지로 새 파일이 자리를 잡은 뒤에만 이전 파일이 제거됩니다.",
+  "optical.answers.keep": "기존 파일 유지",
+  "optical.answers.keepHelp":
+    "이 답을 바꾸지 않으면 디스크의 타이틀을 가져오지 않습니다.",
+  "optical.answers.given": "내 답변",
+  "optical.answers.unvouchedHeld":
+    "리더가 전부 읽었는지 확인할 수 없는 타이틀은 사용자의 확인을 기다립니다.",
+  "optical.answers.unvouchedUsed":
+    "리더가 문제를 보고하지 않으면 그 읽기를 사용합니다.",
+  "optical.answers.unvouchedUsedBy":
+    "리더가 문제를 보고하지 않으면 그 읽기를 사용합니다. 승인: {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "기존 파일을 교체합니다.",
+  "optical.answers.existingKept": "기존 파일을 유지합니다.",
+  "optical.answers.save": "답변 저장",
   "optical.mapping.change": "변경",
   "optical.mapping.notImported": "가져오지 않음",
   "optical.assign.episode": "연결할 에피소드",
