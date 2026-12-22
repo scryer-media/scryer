@@ -549,12 +549,7 @@ fn sonic_rs_sentences_are_known() {
             Data,
             JsonCause::InvalidUnicode,
         ),
-        case(
-            "[01]",
-            sonic::<Vec<u8>>,
-            Syntax,
-            JsonCause::ExpectedCommaOrArrayEnd,
-        ),
+        case("[01]", sonic::<Vec<u8>>, Syntax, JsonCause::InvalidNumber),
         case("[1.x]", sonic::<Vec<f64>>, Syntax, JsonCause::InvalidNumber),
         case("-1", sonic::<u128>, Data, JsonCause::NumberOutOfRange),
         case("1e400", sonic::<f64>, Data, JsonCause::NonFiniteNumber),
