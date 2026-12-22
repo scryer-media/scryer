@@ -5238,6 +5238,7 @@ const en: LocaleDictionary = {
   "discovery.section.fromYourWatchlist": "From Your Watchlist",
   "discovery.section.almostComplete": "Almost Complete",
   "discovery.section.nextAnimeSeason": "Next Anime Season",
+  "discovery.section.mostAnticipatedAnime": "Most Anticipated Anime",
   "discovery.section.popularInAnime": "Popular in Anime",
   "discovery.section.thisSeasonInAnime": "This Season in Anime",
   "discovery.section.comingSoonMovies": "Coming Soon: Movies",

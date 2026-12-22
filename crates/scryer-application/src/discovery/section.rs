@@ -89,6 +89,7 @@ pub(super) const DISCOVERY_SUPPRESSED_LEGACY_TYPES: &[&str] = &[
 pub(super) const DISCOVERY_PUBLIC_FOLDED_SECTION_TYPES: &[(&str, &str)] = &[
     ("TRENDING_NOW", "POPULAR_RIGHT_NOW"),
     ("POPULAR_WITH_ANIME_FANS", "ANIME_THIS_WEEK"),
+    ("UPCOMING_NEXT_SEASON", "MOST_ANTICIPATED_ANIME"),
 ];
 /// Public section types the dashboard narrows to anime, and the ones it
 /// strips anime from.

@@ -5291,6 +5291,7 @@ const fi: LocaleDictionary = {
   "discovery.section.fromYourWatchlist": "Katselulistaltasi",
   "discovery.section.almostComplete": "Melkein valmiit",
   "discovery.section.nextAnimeSeason": "Seuraava animekausi",
+  "discovery.section.mostAnticipatedAnime": "Odotetuimmat animet",
   "discovery.section.popularInAnime": "Suosittua animessa",
   "discovery.section.thisSeasonInAnime": "Tämän kauden anime",
   "discovery.section.comingSoonMovies": "Tulossa: elokuvat",

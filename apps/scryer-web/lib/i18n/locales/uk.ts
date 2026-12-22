@@ -5294,6 +5294,7 @@ const uk: LocaleDictionary = {
   "discovery.section.fromYourWatchlist": "З вашого списку перегляду",
   "discovery.section.almostComplete": "Майже повні",
   "discovery.section.nextAnimeSeason": "Наступний сезон аніме",
+  "discovery.section.mostAnticipatedAnime": "Найочікуваніші аніме",
   "discovery.section.popularInAnime": "Популярне в аніме",
   "discovery.section.thisSeasonInAnime": "Аніме цього сезону",
   "discovery.section.comingSoonMovies": "Незабаром: фільми",

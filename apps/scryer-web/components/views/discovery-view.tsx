@@ -355,6 +355,8 @@ const SECTION_DISPLAY_NAME_KEYS: Record<string, string> = {
   COMPLETE_THE_COLLECTION: "discovery.section.almostComplete",
   // Sourced from MAL/AniList, so the generic SMG title lies about the content.
   UPCOMING_NEXT_SEASON: "discovery.section.nextAnimeSeason",
+  // Absorbs the next-season rail when both arrive.
+  MOST_ANTICIPATED_ANIME: "discovery.section.mostAnticipatedAnime",
   // ANIME_THIS_WEEK is the *weekly* rail (animecorner weekly / MAL top airing)
   // and absorbs the anime-fan-poll rail; ANIME_SEASON_STANDOUTS is the seasonal
   // one. Naming them the other way round mislabels both.

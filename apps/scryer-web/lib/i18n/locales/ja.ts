@@ -6508,6 +6508,7 @@ const ja: LocaleDictionary = {
   "discovery.section.fromYourWatchlist": "ウォッチリストから",
   "discovery.section.almostComplete": "あと少しでコンプリート",
   "discovery.section.nextAnimeSeason": "次のアニメシーズン",
+  "discovery.section.mostAnticipatedAnime": "期待のアニメ",
   "discovery.section.popularInAnime": "人気のアニメ",
   "discovery.section.thisSeasonInAnime": "今期のアニメ",
   "discovery.section.comingSoonMovies": "近日公開: 映画",

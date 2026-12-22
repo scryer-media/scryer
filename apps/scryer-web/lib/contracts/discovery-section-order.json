@@ -34,7 +34,8 @@
   ],
   "mergedSectionTargets": [
     ["TRENDING_NOW", "POPULAR_RIGHT_NOW"],
-    ["POPULAR_WITH_ANIME_FANS", "ANIME_THIS_WEEK"]
+    ["POPULAR_WITH_ANIME_FANS", "ANIME_THIS_WEEK"],
+    ["UPCOMING_NEXT_SEASON", "MOST_ANTICIPATED_ANIME"]
   ],
   "animeOnlyPublic": ["ANIME_THIS_WEEK", "POPULAR_WITH_ANIME_FANS"],
   "animeExcludingPublic": [

@@ -6540,6 +6540,7 @@ const pt_BR: LocaleDictionary = {
   "discovery.section.fromYourWatchlist": "Da sua lista para assistir",
   "discovery.section.almostComplete": "Quase completos",
   "discovery.section.nextAnimeSeason": "Próxima temporada de anime",
+  "discovery.section.mostAnticipatedAnime": "Animes mais aguardados",
   "discovery.section.popularInAnime": "Populares em anime",
   "discovery.section.thisSeasonInAnime": "Nesta temporada de anime",
   "discovery.section.comingSoonMovies": "Em breve: filmes",

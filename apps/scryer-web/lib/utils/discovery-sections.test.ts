@@ -104,7 +104,6 @@ test("world shelf renders in a fixed order regardless of feed order", () => {
       "ANIME_THIS_WEEK",
       "ANIME_SEASON_STANDOUTS",
       "MOST_ANTICIPATED_ANIME",
-      "UPCOMING_NEXT_SEASON",
       "CURATED",
     ],
   );
@@ -536,4 +535,42 @@ test("a home the server already filled renders exactly as it arrived", () => {
     ...personalizedSections,
     ...filled,
   ]);
+});
+
+test("the next-season anime rail folds into the most anticipated one", () => {
+  const ordered = order({
+    publicSections: [
+      section("UPCOMING_NEXT_SEASON", [
+        item("shared", "ANIME"),
+        item("next-1", "ANIME"),
+      ]),
+      section("MOST_ANTICIPATED_ANIME", [
+        item("wanted-1", "ANIME"),
+        item("shared", "ANIME"),
+      ]),
+    ],
+  });
+  assert.deepEqual(
+    ordered.map((entry) => entry.sectionType),
+    ["MOST_ANTICIPATED_ANIME"],
+  );
+  assert.deepEqual(itemKeys(ordered), [
+    "ANIME:wanted-1",
+    "ANIME:shared",
+    "ANIME:next-1",
+  ]);
+  assert.equal(ordered[0]!.totalCount, 3);
+});
+
+test("the next-season anime rail keeps its name and place when it arrives alone", () => {
+  assert.deepEqual(
+    orderedTypes({
+      publicSections: [
+        section("CURATED"),
+        section("UPCOMING_NEXT_SEASON"),
+        section("ANIME_SEASON_STANDOUTS"),
+      ],
+    }),
+    ["ANIME_SEASON_STANDOUTS", "UPCOMING_NEXT_SEASON", "CURATED"],
+  );
 });

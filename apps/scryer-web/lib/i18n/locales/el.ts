@@ -5385,6 +5385,7 @@ const el: LocaleDictionary = {
   "discovery.section.fromYourWatchlist": "Από τη λίστα παρακολούθησής σας",
   "discovery.section.almostComplete": "Σχεδόν πλήρη",
   "discovery.section.nextAnimeSeason": "Επόμενη σεζόν anime",
+  "discovery.section.mostAnticipatedAnime": "Τα πιο αναμενόμενα anime",
   "discovery.section.popularInAnime": "Δημοφιλή στα anime",
   "discovery.section.thisSeasonInAnime": "Αυτή τη σεζόν στα anime",
   "discovery.section.comingSoonMovies": "Έρχονται σύντομα: Ταινίες",

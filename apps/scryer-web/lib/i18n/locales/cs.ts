@@ -2163,6 +2163,7 @@ const cs: LocaleDictionary = {
   "discovery.section.fromYourWatchlist": "Z vašeho seznamu ke zhlédnutí",
   "discovery.section.almostComplete": "Téměř dokončené",
   "discovery.section.nextAnimeSeason": "Příští sezóna anime",
+  "discovery.section.mostAnticipatedAnime": "Nejočekávanější anime",
   "discovery.section.popularInAnime": "Oblíbené v anime",
   "discovery.section.thisSeasonInAnime": "Tato sezóna v anime",
   "discovery.section.comingSoonMovies": "Již brzy: Filmy",

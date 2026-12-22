@@ -457,6 +457,7 @@ const ru: LocaleDictionary = {
   "discovery.section.fromYourWatchlist": "Из вашего списка «Буду смотреть»",
   "discovery.section.almostComplete": "Почти завершено",
   "discovery.section.nextAnimeSeason": "Следующий сезон аниме",
+  "discovery.section.mostAnticipatedAnime": "Самые ожидаемые аниме",
   "discovery.section.popularInAnime": "Популярное в аниме",
   "discovery.section.thisSeasonInAnime": "Аниме текущего сезона",
   "discovery.section.comingSoonMovies": "Скоро выйдут: фильмы",

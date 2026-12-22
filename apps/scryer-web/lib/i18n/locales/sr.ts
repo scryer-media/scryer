@@ -5294,6 +5294,7 @@ const sr: LocaleDictionary = {
   "discovery.section.fromYourWatchlist": "Са ваше листе за гледање",
   "discovery.section.almostComplete": "Скоро комплетно",
   "discovery.section.nextAnimeSeason": "Следећа аниме сезона",
+  "discovery.section.mostAnticipatedAnime": "Најишчекиванији анимеи",
   "discovery.section.popularInAnime": "Популарно у анимеу",
   "discovery.section.thisSeasonInAnime": "Ова аниме сезона",
   "discovery.section.comingSoonMovies": "Ускоро: филмови",

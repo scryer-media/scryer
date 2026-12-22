@@ -6136,6 +6136,7 @@ const zh_CN: LocaleDictionary = {
   "discovery.section.fromYourWatchlist": "来自你的待看清单",
   "discovery.section.almostComplete": "即将完整",
   "discovery.section.nextAnimeSeason": "下季新番",
+  "discovery.section.mostAnticipatedAnime": "最受期待的动画",
   "discovery.section.popularInAnime": "热门动画",
   "discovery.section.thisSeasonInAnime": "本季新番",
   "discovery.section.comingSoonMovies": "即将上映电影",

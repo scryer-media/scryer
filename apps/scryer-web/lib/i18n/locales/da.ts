@@ -5286,6 +5286,7 @@ const da: LocaleDictionary = {
   "discovery.section.fromYourWatchlist": "Fra din ønskeliste",
   "discovery.section.almostComplete": "Næsten komplet",
   "discovery.section.nextAnimeSeason": "Næste animesæson",
+  "discovery.section.mostAnticipatedAnime": "Mest ventede anime",
   "discovery.section.popularInAnime": "Populært inden for anime",
   "discovery.section.thisSeasonInAnime": "Denne sæson inden for anime",
   "discovery.section.comingSoonMovies": "Kommer snart: film",

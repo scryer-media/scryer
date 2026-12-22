@@ -5317,6 +5317,7 @@ const hu: LocaleDictionary = {
   "discovery.section.fromYourWatchlist": "A megtekintendők listájáról",
   "discovery.section.almostComplete": "Majdnem teljes",
   "discovery.section.nextAnimeSeason": "Következő animeszezon",
+  "discovery.section.mostAnticipatedAnime": "Legjobban várt animék",
   "discovery.section.popularInAnime": "Népszerű animék",
   "discovery.section.thisSeasonInAnime": "Az idei szezon animéi",
   "discovery.section.comingSoonMovies": "Hamarosan: filmek",
