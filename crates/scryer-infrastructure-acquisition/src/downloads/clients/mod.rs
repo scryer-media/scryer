@@ -603,7 +603,10 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             }
             Ok(_) => {}
             Err(error) => {
-                let error = scryer_codec::xml::XmlError::from(error);
+                let error = scryer_codec::xml::XmlError::from_quick_xml(
+                    error,
+                    Some(reader.error_position()),
+                );
                 return Err(AppError::validation_refused(
                     crate::error_reasons::ACQUISITION_NZB_XML_INVALID,
                     format!("nzb download payload was not valid xml: {error}"),
@@ -896,6 +899,17 @@ mod tests {
             .expect_err("malformed xml should fail");
 
         assert!(error.to_string().contains("unexpected end of file"));
+    }
+
+    #[test]
+    fn malformed_nzb_xml_names_the_byte_it_stopped_at() {
+        let error = validate_nzb_xml(b"<nzb><file></nzb>").expect_err("mismatched tag");
+        assert!(
+            error
+                .to_string()
+                .contains(" at byte 11: a closing tag does not match the open element"),
+            "{error}"
+        );
     }
 
     #[test]
