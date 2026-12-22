@@ -153,7 +153,8 @@ impl AppUseCase {
     pub async fn optical_title_counts(
         &self,
         rows: &[OpticalImport],
-    ) -> AppResult<std::collections::HashMap<String, Vec<(DiscImportTitleState, u64)>>> {
+    ) -> AppResult<std::collections::HashMap<String, Vec<(scryer_domain::DiscImportTitleState, u64)>>>
+    {
         let optical_ids: std::collections::HashMap<&str, &str> = rows
             .iter()
             .filter_map(|row| Some((row.import_id.as_deref()?, row.id.as_str())))
