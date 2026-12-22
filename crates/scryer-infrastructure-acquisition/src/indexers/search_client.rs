@@ -3113,6 +3113,42 @@ fn strategy_retry_after(
 /// What an indexer, or a whole search, reports when nothing it tried worked.
 const ALL_STRATEGIES_FAILED: &str = "all attempted indexer strategies failed";
 
+/// Why one indexer's search task ended without an answer.
+enum SearchTaskError {
+    /// The search itself failed, was refused or was canceled.
+    Search(AppError),
+    /// The challenge solver failed, so the indexer was never reached.
+    Solver(AppError),
+}
+
+impl SearchTaskError {
+    fn error(&self) -> &AppError {
+        match self {
+            Self::Search(error) | Self::Solver(error) => error,
+        }
+    }
+
+    fn into_error(self) -> AppError {
+        match self {
+            Self::Search(error) | Self::Solver(error) => error,
+        }
+    }
+
+    /// Whether the scheduler should hear of transport trouble instead of a
+    /// provider failure. A search error passed through from an RSS poll still
+    /// names a solver failure only in its text.
+    fn is_solver_failure(&self) -> bool {
+        match self {
+            Self::Solver(_) => true,
+            Self::Search(error) => {
+                scryer_application::challenge_solver::is_solver_service_error_message(
+                    &error.to_string(),
+                )
+            }
+        }
+    }
+}
+
 /// The failures of one search's indexers, folded into the error the search
 /// reports when none of them answered.
 #[derive(Default)]
@@ -5493,7 +5529,7 @@ impl MultiIndexerSearchClient {
     async fn record_indexer_scheduler_error(
         &self,
         lease: Option<SchedulerLease>,
-        error: &AppError,
+        failure: &SearchTaskError,
     ) {
         let response = IndexerSearchResponse {
             next_cursor: None,
@@ -5511,8 +5547,7 @@ impl MultiIndexerSearchClient {
         };
         // Solver-service failures never reached the indexer: report transport
         // trouble to the scheduler instead of blaming the provider.
-        if scryer_application::challenge_solver::is_solver_service_error_message(&error.to_string())
-        {
+        if failure.is_solver_failure() {
             self.record_indexer_scheduler_feedback(
                 lease,
                 &response,
@@ -5524,7 +5559,7 @@ impl MultiIndexerSearchClient {
             .await;
             return;
         }
-        let rate_limit_signal = rate_limit_signal_from_error(error);
+        let rate_limit_signal = rate_limit_signal_from_error(failure.error());
         let retry_after = rate_limit_signal
             .as_ref()
             .and_then(|signal| signal.retry_after);
@@ -7428,7 +7463,7 @@ impl IndexerClient for MultiIndexerSearchClient {
             String,
             String,
             Option<SchedulerLease>,
-            AppResult<(IndexerSearchResponse, Option<RssFeedSummary>)>,
+            Result<(IndexerSearchResponse, Option<RssFeedSummary>), SearchTaskError>,
             bool,
         )>::new();
         let search_limit =
@@ -7748,7 +7783,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                     indexer_id,
                                     indexer_name,
                                     scheduler_lease_for_task.clone(),
-                                    Err(AppError::canceled("RSS indexer search canceled")),
+                                    Err(SearchTaskError::Search(AppError::canceled("RSS indexer search canceled"))),
                                     false,
                                 );
                             }
@@ -7776,7 +7811,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                     indexer_id,
                                     indexer_name,
                                     scheduler_lease_for_task.clone(),
-                                    Err(AppError::canceled("RSS indexer search canceled")),
+                                    Err(SearchTaskError::Search(AppError::canceled("RSS indexer search canceled"))),
                                     false,
                                 );
                             }
@@ -7785,9 +7820,9 @@ impl IndexerClient for MultiIndexerSearchClient {
                                     indexer_id,
                                     indexer_name,
                                     scheduler_lease_for_task.clone(),
-                                    Err(AppError::Repository(
+                                    Err(SearchTaskError::Search(AppError::Repository(
                                         "RSS indexer search timed out before dispatch".to_string(),
-                                    )),
+                                    ))),
                                     false,
                                 );
                             }
@@ -7796,9 +7831,9 @@ impl IndexerClient for MultiIndexerSearchClient {
                                     indexer_id,
                                     indexer_name,
                                     scheduler_lease_for_task.clone(),
-                                    Err(AppError::Repository(format!(
+                                    Err(SearchTaskError::Search(AppError::Repository(format!(
                                         "RSS hand-off limiter closed: {error}"
-                                    ))),
+                                    )))),
                                     false,
                                 );
                             }
@@ -7809,7 +7844,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                     indexer_id,
                                     indexer_name,
                                     scheduler_lease_for_task.clone(),
-                                    Err(AppError::canceled("RSS indexer search canceled")),
+                                    Err(SearchTaskError::Search(AppError::canceled("RSS indexer search canceled"))),
                                     false,
                                 );
                             }
@@ -8049,7 +8084,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                 indexer_id,
                                 indexer_name,
                                 scheduler_lease_for_task.clone(),
-                                Err(AppError::canceled("RSS indexer search canceled")),
+                                Err(SearchTaskError::Search(AppError::canceled("RSS indexer search canceled"))),
                                 false,
                             );
                         }
@@ -8095,7 +8130,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                     indexer_id,
                                     indexer_name,
                                     scheduler_lease_for_task.clone(),
-                                    Err(AppError::Repository(error)),
+                                    Err(SearchTaskError::Search(AppError::Repository(error))),
                                     should_record_feedback,
                                 );
                             }
@@ -8337,7 +8372,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                         indexer_id,
                         indexer_name,
                         scheduler_lease_for_task.clone(),
-                        Err(AppError::canceled("indexer search canceled")),
+                        Err(SearchTaskError::Search(AppError::canceled("indexer search canceled"))),
                         false,
                     );
                 }
@@ -8362,7 +8397,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                             indexer_id,
                             indexer_name,
                             scheduler_lease_for_task.clone(),
-                            Err(AppError::canceled("indexer search canceled")),
+                            Err(SearchTaskError::Search(AppError::canceled("indexer search canceled"))),
                             false,
                         );
                     }
@@ -8371,9 +8406,9 @@ impl IndexerClient for MultiIndexerSearchClient {
                             indexer_id,
                             indexer_name,
                             scheduler_lease_for_task.clone(),
-                            Err(AppError::Repository(
+                            Err(SearchTaskError::Search(AppError::Repository(
                                 "RSS indexer search timed out before dispatch".to_string(),
-                            )),
+                            ))),
                             false,
                         );
                     }
@@ -8382,9 +8417,9 @@ impl IndexerClient for MultiIndexerSearchClient {
                             indexer_id,
                             indexer_name,
                             scheduler_lease_for_task.clone(),
-                            Err(AppError::Repository(format!(
+                            Err(SearchTaskError::Search(AppError::Repository(format!(
                                 "RSS hand-off limiter closed: {error}"
-                            ))),
+                            )))),
                             false,
                         );
                     }
@@ -8490,7 +8525,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                 indexer_id,
                                 indexer_name,
                                 scheduler_lease_for_task.clone(),
-                                Err(error),
+                                Err(SearchTaskError::Search(error)),
                                 false,
                             );
                         }
@@ -8511,7 +8546,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                             indexer_id,
                             indexer_name,
                             scheduler_lease_for_task.clone(),
-                            Err(error),
+                            Err(SearchTaskError::Search(error)),
                             false,
                         );
                     }
@@ -8585,7 +8620,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                 indexer_id,
                                 indexer_name,
                                 scheduler_lease_for_task.clone(),
-                                Err(AppError::canceled("indexer search canceled")),
+                                Err(SearchTaskError::Search(AppError::canceled("indexer search canceled"))),
                                 false,
                             );
                         }
@@ -8758,7 +8793,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                                 indexer_id,
                                                 indexer_name,
                                                 scheduler_lease_for_task.clone(),
-                                                Err(error),
+                                                Err(SearchTaskError::Search(error)),
                                                 true,
                                             );
                                         }
@@ -8774,9 +8809,9 @@ impl IndexerClient for MultiIndexerSearchClient {
                                             indexer_id,
                                             indexer_name,
                                             scheduler_lease_for_task.clone(),
-                                            Err(AppError::Repository(
+                                            Err(SearchTaskError::Search(AppError::Repository(
                                                 "indexer result page was not reserved".to_string(),
-                                            )),
+                                            ))),
                                             true,
                                         );
                                     };
@@ -8785,7 +8820,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                             indexer_id,
                                             indexer_name,
                                             scheduler_lease_for_task.clone(),
-                                            Err(AppError::canceled("indexer scoring pipeline closed")),
+                                            Err(SearchTaskError::Search(AppError::canceled("indexer scoring pipeline closed"))),
                                             true,
                                         );
                                     }
@@ -8815,7 +8850,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                     indexer_id,
                                     indexer_name,
                                     scheduler_lease_for_task.clone(),
-                                    Err(AppError::canceled("indexer search canceled")),
+                                    Err(SearchTaskError::Search(AppError::canceled("indexer search canceled"))),
                                     true,
                                 );
                             }
@@ -8991,7 +9026,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                     indexer_id,
                                     indexer_name,
                                     scheduler_lease_for_task.clone(),
-                                    Err(error),
+                                    Err(SearchTaskError::Search(error)),
                                     false,
                                 );
                             }
@@ -9012,7 +9047,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                 indexer_id,
                                 indexer_name,
                                 scheduler_lease_for_task.clone(),
-                                Err(error),
+                                Err(SearchTaskError::Search(error)),
                                 false,
                             );
                         }
@@ -9075,7 +9110,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                     indexer_id,
                                     indexer_name,
                                     scheduler_lease_for_task.clone(),
-                                    Err(AppError::canceled("indexer search canceled")),
+                                    Err(SearchTaskError::Search(AppError::canceled("indexer search canceled"))),
                                     false,
                                 );
                             }
@@ -9220,7 +9255,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                                     indexer_id,
                                                     indexer_name,
                                                     scheduler_lease_for_task.clone(),
-                                                    Err(error),
+                                                    Err(SearchTaskError::Search(error)),
                                                     true,
                                                 );
                                             }
@@ -9236,9 +9271,9 @@ impl IndexerClient for MultiIndexerSearchClient {
                                                 indexer_id,
                                                 indexer_name,
                                                 scheduler_lease_for_task.clone(),
-                                                Err(AppError::Repository(
+                                                Err(SearchTaskError::Search(AppError::Repository(
                                                     "indexer result page was not reserved".to_string(),
-                                                )),
+                                                ))),
                                                 true,
                                             );
                                         };
@@ -9247,7 +9282,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                                 indexer_id,
                                                 indexer_name,
                                                 scheduler_lease_for_task.clone(),
-                                                Err(AppError::canceled("indexer scoring pipeline closed")),
+                                                Err(SearchTaskError::Search(AppError::canceled("indexer scoring pipeline closed"))),
                                                 true,
                                             );
                                         }
@@ -9277,7 +9312,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                         indexer_id,
                                         indexer_name,
                                         scheduler_lease_for_task.clone(),
-                                        Err(AppError::canceled("indexer search canceled")),
+                                        Err(SearchTaskError::Search(AppError::canceled("indexer search canceled"))),
                                         true,
                                     );
                                 }
@@ -9380,7 +9415,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                         indexer_name,
                         scheduler_lease_for_task.clone(),
                         Err(if batch_had_rate_limit {
-                            AppError::TemporaryUnavailable {
+                            SearchTaskError::Search(AppError::TemporaryUnavailable {
                                 reason: Some(IndexerSearchFailureReason::Deferred.as_str()),
                                 // Carry the upstream rate-limit text (status and
                                 // Retry-After) with the aggregate: the interactive
@@ -9396,19 +9431,13 @@ impl IndexerClient for MultiIndexerSearchClient {
                                 },
                                 retry_after: batch_retry_after,
                                 rate_limit_cooldown: RateLimitCooldownAction::AlreadyRecorded,
-                            }
+                            })
                         } else if batch_had_solver_failure {
-                            // Keep the solver-side marker so scheduler feedback
-                            // classifies this as transport trouble, not a
-                            // provider failure.
-                            AppError::temporary_unavailable_reason(
+                            SearchTaskError::Solver(AppError::temporary_unavailable_reason(
                                 IndexerSearchFailureReason::AllFailed.as_str(),
-                                format!(
-                                    "{ALL_STRATEGIES_FAILED}: {}",
-                                    scryer_application::challenge_solver::BYPARR_UNAVAILABLE_MESSAGE
-                                ),
+                                ALL_STRATEGIES_FAILED,
                                 None,
-                            )
+                            ))
                         } else {
                             // A deferral that names a delay is no rate-limit
                             // signal, so it reaches the scheduler as the
@@ -9418,11 +9447,11 @@ impl IndexerClient for MultiIndexerSearchClient {
                             } else {
                                 IndexerSearchFailureReason::AllFailed
                             };
-                            AppError::temporary_unavailable_reason(
+                            SearchTaskError::Search(AppError::temporary_unavailable_reason(
                                 reason.as_str(),
                                 ALL_STRATEGIES_FAILED,
                                 batch_retry_after,
-                            )
+                            ))
                         }),
                         any_strategy_fired,
                     );
@@ -9701,12 +9730,13 @@ impl IndexerClient for MultiIndexerSearchClient {
                         indexer_outcomes.extend(explicit_outcomes);
                     }
                 }
-                Ok((id, name, scheduler_lease, Err(err), should_record_feedback)) => {
+                Ok((id, name, scheduler_lease, Err(failure), should_record_feedback)) => {
+                    let err = failure.error();
                     if err.is_canceled() {
                         set.abort_all();
                         while set.join_next().await.is_some() {}
                         self.rss_feed_cache.lock().await.clear();
-                        return Err(err);
+                        return Err(failure.into_error());
                     }
                     let was_fired = should_record_feedback
                         || scheduler_lease
@@ -9721,13 +9751,13 @@ impl IndexerClient for MultiIndexerSearchClient {
                         continue;
                     }
                     failed_searches += 1;
-                    search_failures.add(&err);
+                    search_failures.add(err);
                     if should_record_feedback {
-                        self.record_indexer_scheduler_error(scheduler_lease, &err)
+                        self.record_indexer_scheduler_error(scheduler_lease, &failure)
                             .await;
                     }
                     let retry_after =
-                        rate_limit_signal_from_error(&err).and_then(|signal| signal.retry_after);
+                        rate_limit_signal_from_error(err).and_then(|signal| signal.retry_after);
                     warn!(indexer = name.as_str(), error = %err, "indexer search failed");
                     indexer_outcomes.push(IndexerQueryOutcome {
                         page: None,
@@ -18888,6 +18918,8 @@ mod tests {
         let error = failed_interactive_search(&client).await;
 
         assert_search_failure(&error, IndexerSearchFailureReason::AllFailed, None);
+        // The verdict below comes from the typed cause, not from the sentence.
+        assert_eq!(error.to_string(), "all attempted indexer strategies failed");
         assert_eq!(
             *scheduler
                 .feedback_verdicts
