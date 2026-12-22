@@ -44,6 +44,10 @@ use crate::optical::{folder, refusal as optical_refusal};
 /// read runs, besides at every change of its phase.
 const RECEIVED_EVERY: StdDuration = StdDuration::from_secs(60);
 
+/// A change of a running read's files of at least this many bytes is
+/// announced at once.
+const ANNOUNCED_PIECE: u64 = 64 << 20;
+
 /// How long the dispatcher waits, once it stops, for the disc reads' own
 /// tasks to end.
 const TASKS_STOP: StdDuration = StdDuration::from_secs(10);
@@ -770,8 +774,14 @@ impl AppUseCase {
 
     /// A stream file of the read's current run was accepted: its progress
     /// shows it, and the import's bytes received are written at most once
-    /// a minute.
-    pub(super) async fn optical_piece_recorded(&self, state: &mut QueueState, job: &TranscodeJob) {
+    /// a minute. Between those writes a change of [`ANNOUNCED_PIECE`] bytes
+    /// or more is still announced, as it may be all a title waited for.
+    pub(super) async fn optical_piece_recorded(
+        &self,
+        state: &mut QueueState,
+        job: &TranscodeJob,
+        changed: u64,
+    ) {
         let received = run_received(job);
         let total = job.optical.as_ref().map_or(0, OpticalRead::total_bytes);
         let due = state
@@ -781,6 +791,13 @@ impl AppUseCase {
             .due(Instant::now());
         self.optical_progress_changed(state, &job.id, received, total, due)
             .await;
+        let Some(import_id) = job.subject.optical_import_id() else {
+            return;
+        };
+        if !due && changed >= ANNOUNCED_PIECE {
+            self.announce_optical_import(import_id).await;
+        }
+        self.draw_optical_menu_as_it_arrives(job, import_id);
     }
 
     /// The worker's reader said how far it has read the disc of a running
@@ -1572,6 +1589,13 @@ impl AppUseCase {
         }
         if phase == OpticalReadPhase::Failed {
             self.count_optical_held(job);
+        }
+        // Its own task: a preview it starts takes no lock held here.
+        if let Some(id) = job.subject.optical_import_id() {
+            let (app, id) = (self.clone(), id.to_string());
+            self.transcode_queue().spawn_optical(async move {
+                app.optical_previews_after_read(&id).await;
+            });
         }
         // This runs under the queue's lock; the titles' copies queue
         // through it, so they are queued from their own task. The menu is

@@ -16,6 +16,7 @@ pub mod menu_targets;
 #[cfg(feature = "runtime-media-analysis")]
 mod navigation;
 mod placement;
+mod preview_availability;
 pub mod preview_tickets;
 pub mod previews;
 mod read;
@@ -44,6 +45,9 @@ pub use menu::{
     OpticalMenuStatus, OpticalMenuTarget, OpticalMenuTargetKind, OpticalMenuTitleButtons,
 };
 pub use menu_targets::ResolvedMenuTarget;
+pub use preview_availability::{
+    MAX_PREVIEW_AVAILABILITY_TITLES, OpticalPreviewAvailability, OpticalTitlePreviewAvailability,
+};
 pub use preview_tickets::{MAX_PREVIEW_TICKETS, OpticalPreviewTicket, PREVIEW_TICKET_LIFETIME};
 pub use previews::{
     OpticalPreview, OpticalPreviewFile, OpticalPreviewRequest, OpticalPreviewStart,

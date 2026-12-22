@@ -5047,7 +5047,9 @@ impl AppUseCase {
             .map(|(at, held)| (held.segment, at))
             .collect();
         let mut changed = false;
+        let mut changed_bytes = 0_u64;
         for mut piece in pieces {
+            let size = piece.size;
             if let Some(item) = item {
                 piece.item = item;
             }
@@ -5056,18 +5058,21 @@ impl AppUseCase {
                 Some(&at) => {
                     job.ledger.pieces[at] = piece;
                     changed = true;
+                    changed_bytes = changed_bytes.saturating_add(size);
                 }
                 None => {
                     held.insert(piece.segment, job.ledger.pieces.len());
                     job.ledger.pieces.push(piece);
                     changed = true;
+                    changed_bytes = changed_bytes.saturating_add(size);
                 }
             }
         }
         if !changed {
             return Ok(true);
         }
-        self.store_transcode_pieces(&mut state, job).await?;
+        self.store_transcode_pieces(&mut state, job, changed_bytes)
+            .await?;
         Ok(true)
     }
 
@@ -5105,7 +5110,8 @@ impl AppUseCase {
         if let Some(read) = job.optical.as_mut() {
             read.held_bytes = read.held_bytes.saturating_sub(piece.size);
         }
-        self.store_transcode_pieces(&mut state, job).await?;
+        self.store_transcode_pieces(&mut state, job, piece.size)
+            .await?;
         // Chunks of the file may still be held: the disk says how much.
         if let Some(job) = state.jobs.get(job_id) {
             self.count_optical_held(job);
@@ -5113,11 +5119,12 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Store `job`, whose accepted pieces changed.
+    /// Store `job`, whose accepted pieces changed by `changed` bytes.
     async fn store_transcode_pieces(
         &self,
         state: &mut QueueState,
         mut job: TranscodeJob,
+        changed: u64,
     ) -> AppResult<()> {
         job.confirmed_segments = job.ledger.held_segments().len() as u32;
         job.updated_at = Utc::now();
@@ -5129,7 +5136,7 @@ impl AppUseCase {
         // The uploaded pieces fill part of the room the run holds.
         self.transcode_queue().note_run_scratch(&job);
         if job.optical.is_some() {
-            self.optical_piece_recorded(state, &job).await;
+            self.optical_piece_recorded(state, &job, changed).await;
         }
         state.put(job);
         Ok(())

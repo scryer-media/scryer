@@ -208,13 +208,19 @@ keeps it as it is.
    `OPTICAL_ANOTHER_DISC_IN_DRIVE`, or `OPTICAL_DISC_UNREADABLE` when the
    disc put back could not be checked; take it out and put it back).
 
-7. **Previews and menus, to tell titles apart** (whole disc only). Once the read is `READY`,
+7. **Previews and menus, to tell titles apart** (whole disc only). A title
+   can be previewed once every file it plays has arrived in Scryer's copy,
+   which may be before the read is `READY`:
+   `OpticalPreviewAvailability.graphql` answers `AVAILABLE` or
+   `NOT_COPIED_YET` for each title. The menu follows the same rule: it is
+   `NOT_READY` until its files are here.
    `RequestOpticalPreview.graphql` asks a worker for `chapterFrames` or
    `scrubStrip` of a title, a `clip` from `startMs`, or a menu page's
    `background`. `OpticalPreviews.graphql` shows when each is `READY`.
    Pictures and clips are for the operator's eyes: point them to the
    import in the web UI, at `/activity/optical?open=<import id>`, where the
-   disc dialog shows them. Previews are a
+   disc dialog shows them until the choice is confirmed, and again after
+   **Change** or, for a film, when another title is picked. Previews are a
    selection aid only; they change nothing. For a series, the dialog also
    links episodes from the menu: the operator picks an episode, then
    clicks through the menu to the button that plays it, and the dialog
@@ -313,7 +319,8 @@ keeps it as it is.
   `OPTICAL_TITLE_READ_FAILED`, `OPTICAL_TITLE_READ_SKIPPED`,
   `OPTICAL_TITLE_NOT_READ`.
 - Import: `OPTICAL_IMPORT_NOT_FOUND`, `OPTICAL_IMPORT_NOT_READY` (too early
-  for this step, or a read is already queued or running),
+  for this step, a preview's files have not arrived yet, or a read is
+  already queued or running),
   `OPTICAL_IMPORT_ENDED` (completed, expired or cancelled),
   `OPTICAL_IMPORT_CANCELLED`, `OPTICAL_COPY_EXPIRED` (Scryer's copy of the
   disc expired; read it again), `OPTICAL_CURSOR_INVALID`.

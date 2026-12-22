@@ -1593,4 +1593,134 @@ mod made {
         );
         assert!(state.kept.get(IMPORT_ID).is_none());
     }
+
+    /// An import whose read runs with its one stream file accepted, its
+    /// menu kept, and a preview of the menu's page asked for.
+    async fn asked_during_the_read() -> (Harness, crate::transcoding::jobs::TranscodeJob, u32) {
+        use crate::optical::test_harness::{piece, read_job};
+        let harness = Harness::new(OpticalReadPhase::Reading);
+        harness.link.workers.lock().unwrap().push(WORKER.into());
+        store_listing(&harness);
+        keep_menu(&harness, 1);
+        let mut job = read_job(&[(STREAM, 4096)]);
+        harness.start_read(&job).await;
+        let early = harness
+            .app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .await
+            .unwrap_err();
+        assert_eq!(early.validation_reason(), Some(refusal::IMPORT_NOT_READY));
+        let accepted = harness.scratch().join("read-job/file");
+        job.ledger.pieces.push(piece(0, &accepted, 4096));
+        harness.store_read(&job).await;
+        let asked = harness
+            .app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .await
+            .unwrap();
+        assert_eq!(asked.state, OpticalPreviewState::Running);
+        let start = harness.link.started.lock().unwrap()[0].1.clone();
+        assert_eq!(
+            start.source,
+            TranscodeSource::File {
+                path: accepted,
+                size: 4096,
+            }
+        );
+        (harness, job, asked.number)
+    }
+
+    async fn only_preview(harness: &Harness) -> OpticalPreview {
+        let mut previews = harness
+            .app
+            .optical_previews(&harness.admin, IMPORT_ID)
+            .await
+            .unwrap();
+        assert_eq!(previews.len(), 1);
+        previews.remove(0)
+    }
+
+    /// The read's end moves the files a preview reads: one that fails on it
+    /// waits, and is made once more from the disc folder.
+    #[tokio::test]
+    async fn a_preview_the_reads_end_cut_short_is_made_from_the_disc_folder_once() {
+        let (harness, mut job, number) = asked_during_the_read().await;
+        let first = harness.link.started.lock().unwrap()[0].1.job_id.clone();
+        job.optical.as_mut().unwrap().placement =
+            Some(crate::transcoding::jobs::OpticalPlacement::Moving);
+        harness.store_read(&job).await;
+        harness
+            .app
+            .optical_preview_ended_early(WORKER, &first, refusal::READ_INCOMPLETE)
+            .await;
+        assert_eq!(
+            only_preview(&harness).await.state,
+            OpticalPreviewState::Waiting
+        );
+        assert_eq!(harness.link.started.lock().unwrap().len(), 1);
+
+        harness.set_phase(OpticalReadPhase::Ready);
+        harness.app.optical_previews_after_read(IMPORT_ID).await;
+        let again = harness.link.started.lock().unwrap()[1].1.clone();
+        assert_ne!(again.job_id, first);
+        assert_eq!(
+            again.source,
+            TranscodeSource::File {
+                path: crate::optical::folder::tree_folder(harness.scratch(), IMPORT_ID)
+                    .unwrap()
+                    .join(STREAM),
+                size: 4096,
+            }
+        );
+        let records = harness.imports.previews.lock().unwrap().clone();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].job_id, again.job_id);
+        assert_eq!(records[0].state, OpticalPreviewState::Running);
+
+        // From the disc folder a failure is its own.
+        harness
+            .app
+            .optical_preview_ended_early(WORKER, &again.job_id, refusal::READ_INCOMPLETE)
+            .await;
+        let failed = only_preview(&harness).await;
+        assert_eq!(failed.number, number);
+        assert_eq!(failed.state, OpticalPreviewState::Failed);
+        assert_eq!(harness.link.started.lock().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_preview_held_for_a_read_that_fails_ends_with_it() {
+        let (harness, mut job, _) = asked_during_the_read().await;
+        let first = harness.link.started.lock().unwrap()[0].1.job_id.clone();
+        job.optical.as_mut().unwrap().placement =
+            Some(crate::transcoding::jobs::OpticalPlacement::Moving);
+        harness.store_read(&job).await;
+        harness
+            .app
+            .optical_preview_ended_early(WORKER, &first, refusal::READ_INCOMPLETE)
+            .await;
+        job.state = TranscodeJobState::Failed;
+        harness.store_read(&job).await;
+        harness.set_phase(OpticalReadPhase::Failed);
+        harness.app.optical_previews_after_read(IMPORT_ID).await;
+        let failed = only_preview(&harness).await;
+        assert_eq!(failed.state, OpticalPreviewState::Failed);
+        assert_eq!(failed.reason.as_deref(), Some(refusal::IMPORT_NOT_READY));
+        assert_eq!(harness.link.started.lock().unwrap().len(), 1);
+    }
+
+    /// While the read goes on, a preview that fails has failed.
+    #[tokio::test]
+    async fn a_preview_that_fails_during_the_read_is_not_held() {
+        let (harness, _, _) = asked_during_the_read().await;
+        let first = harness.link.started.lock().unwrap()[0].1.job_id.clone();
+        harness
+            .app
+            .optical_preview_pass_ended(WORKER, &first, &pass_end(TranscodePassOutcome::Failed))
+            .await;
+        assert_eq!(
+            only_preview(&harness).await.state,
+            OpticalPreviewState::Failed
+        );
+    }
 }

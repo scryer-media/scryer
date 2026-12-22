@@ -23,7 +23,7 @@ use crate::optical_imports::{
 };
 use crate::optical_menus::{
     OpticalDiscMenuPayload, OpticalPreviewPayload, OpticalPreviewRequestInput,
-    OpticalPreviewTicketPayload,
+    OpticalPreviewTicketPayload, OpticalTitlePreviewAvailabilityPayload,
 };
 
 /// The caller as a viewer of optical imports, read once for the request and
@@ -700,9 +700,10 @@ impl OpticalQueries {
     /// pictures, and what each button leads to. Drawn when the read ends,
     /// in the menu language `language` names; a call made while it is
     /// drawn, or after the metadata language changed, waits for the
-    /// drawing. Before the read, a Java menu or none is known from the
-    /// navigation files and anything else is `NOT_READY`. Visible to
-    /// whoever may see the import.
+    /// drawing. During a read of the whole disc it is drawn as soon as
+    /// every file it shows has arrived. Before that, a Java menu or none is
+    /// known from the navigation files and anything else is `NOT_READY`.
+    /// Visible to whoever may see the import.
     async fn optical_disc_menu(
         &self,
         ctx: &Context<'_>,
@@ -713,6 +714,26 @@ impl OpticalQueries {
         app.optical_disc_menu(&actor, import_id.as_str())
             .await
             .map(|menu| OpticalDiscMenuPayload::new(import_id.as_str(), menu))
+            .map_err(to_gql_error)
+    }
+
+    /// Whether each of some titles of an import's disc can be previewed
+    /// now, in the order asked. A title can be once every file it plays has
+    /// arrived, which may be before the rest of the disc has;
+    /// `opticalImportChanged` names the import as files arrive. Ids the disc
+    /// lacks are left out. Refused with `OPTICAL_PREVIEW_LIMIT` for more
+    /// than 200 ids. Visible to whoever may see the import.
+    async fn optical_preview_availability(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+        #[graphql(desc = "The disc titles' ids; at most 200.")] ids: Vec<String>,
+    ) -> GqlResult<Vec<OpticalTitlePreviewAvailabilityPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.optical_preview_availability(&actor, import_id.as_str(), &ids)
+            .await
+            .map(|titles| titles.into_iter().map(Into::into).collect())
             .map_err(to_gql_error)
     }
 
@@ -1053,7 +1074,7 @@ impl OpticalMutations {
             .map_err(to_gql_error)
     }
 
-    /// Ask for a preview of a ready import, made on a connected worker that
+    /// Ask for a preview of an import's disc, made on a connected worker that
     /// makes previews. A preview kept or open for the same request is
     /// returned as it is; one that failed is asked for again. The oldest
     /// kept previews of the import are dropped to make room for a new one,
@@ -1061,7 +1082,8 @@ impl OpticalMutations {
     /// `OPTICAL_PREVIEW_UNAVAILABLE` when no such worker is connected,
     /// `OPTICAL_PREVIEW_LIMIT` when the open previews alone leave no room,
     /// `OPTICAL_PREVIEW_NOT_FOUND` for a page or title the disc does not
-    /// have, and `OPTICAL_IMPORT_NOT_READY` before the read has ended.
+    /// have, and `OPTICAL_IMPORT_NOT_READY` before every file the preview
+    /// reads has arrived, as `opticalPreviewAvailability` tells.
     async fn request_optical_preview(
         &self,
         ctx: &Context<'_>,
