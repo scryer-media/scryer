@@ -8,9 +8,11 @@ use std::collections::HashSet;
 use chrono::{DateTime, Local, Utc};
 use scryer_domain::{
     MediaFacet, OpticalDiscType, OpticalExistingFiles, OpticalImport, OpticalReaderKind,
-    OpticalSelectedTitle, Title, User,
+    OpticalReaderRegistration, OpticalSelectedTitle, Title, User,
 };
+use scryer_transcode_link::checkin::{Reader, ReaderMissing};
 
+use super::makemkv_key::reader_registration;
 use super::read::{OpticalReadChoice, PreparedStart};
 use super::refusal::{self, ImportReason};
 use crate::transcode_profiles::TranscodeProfile;
@@ -60,6 +62,21 @@ fn schedule_warning(allowance: &TranscodeAllowance) -> Option<OpticalStartWarnin
             opens_at: allowance.changes_at,
         },
     })
+}
+
+/// Whether one of `readers` is a MakeMKV that lacks nothing and says where
+/// its registration comes from.
+fn has_registered_makemkv(readers: &[Reader]) -> bool {
+    readers
+        .iter()
+        .filter(|reader| reader.missing == ReaderMissing::None)
+        .filter_map(reader_registration)
+        .any(|registration| match registration {
+            OpticalReaderRegistration::Worker | OpticalReaderRegistration::Scryer => true,
+            OpticalReaderRegistration::Unregistered
+            | OpticalReaderRegistration::Unsupported
+            | OpticalReaderRegistration::Unknown => false,
+        })
 }
 
 impl AppUseCase {
@@ -174,6 +191,28 @@ impl AppUseCase {
         ))
     }
 
+    /// What accepting an unvouched read starts as while the operator has not
+    /// answered, for an import of the worker `worker_id`: accepted when that
+    /// worker reports MakeMKV with a registration, its own or the one Scryer
+    /// hands it. Nothing is accepted until the answer is given.
+    pub fn optical_unvouched_default(&self, worker_id: &str) -> bool {
+        has_registered_makemkv(&self.reported_optical_readers(worker_id))
+    }
+
+    /// The readers the worker `worker_id` last reported, none while it is
+    /// away.
+    fn reported_optical_readers(&self, worker_id: &str) -> Vec<Reader> {
+        self.services
+            .config
+            .transcode_worker_connections
+            .optical_workers()
+            .into_iter()
+            .filter(|worker| worker.worker_id == worker_id)
+            .filter_map(|worker| worker.optical)
+            .flat_map(|optical| optical.readers)
+            .collect()
+    }
+
     /// Refuse a read none of whose `readers` its worker reports ready, with
     /// what the first of them misses that is installed. A reader the worker
     /// says nothing of is taken as ready: the read says why when it is not.
@@ -182,17 +221,8 @@ impl AppUseCase {
         row: &OpticalImport,
         readers: &[OpticalReaderKind],
     ) -> AppResult<()> {
-        use scryer_transcode_link::checkin::{ReaderKind, ReaderMissing};
-        let reported: Vec<_> = self
-            .services
-            .config
-            .transcode_worker_connections
-            .optical_workers()
-            .into_iter()
-            .filter(|worker| worker.worker_id == row.worker_id)
-            .filter_map(|worker| worker.optical)
-            .flat_map(|optical| optical.readers)
-            .collect();
+        use scryer_transcode_link::checkin::ReaderKind;
+        let reported = self.reported_optical_readers(&row.worker_id);
         let mut lacking = None;
         let mut absent = false;
         for reader in readers {
@@ -350,6 +380,40 @@ impl AppUseCase {
 mod tests {
     use super::*;
     use crate::transcoding::schedule::{TranscodeSchedule, TranscodeWindow};
+
+    /// Only a MakeMKV that runs with a registration, the worker's own or the
+    /// one Scryer hands it, counts.
+    #[test]
+    fn a_registered_makemkv_is_one_that_lacks_nothing_and_names_its_registration() {
+        use scryer_transcode_link::checkin::{ReaderKind, Registration};
+        let reader = |kind, missing, registration| Reader {
+            kind,
+            version: Some("1".into()),
+            ready: missing == ReaderMissing::None,
+            missing,
+            registration,
+            title_read: false,
+        };
+        let free = reader(ReaderKind::FreeMkv, ReaderMissing::None, None);
+        assert!(!has_registered_makemkv(&[]));
+        assert!(!has_registered_makemkv(std::slice::from_ref(&free)));
+        for (missing, registration, expected) in [
+            (ReaderMissing::None, Some(Registration::Worker), true),
+            (ReaderMissing::None, Some(Registration::Core), true),
+            (ReaderMissing::None, Some(Registration::None), false),
+            (ReaderMissing::None, Some(Registration::Unknown), false),
+            (ReaderMissing::None, None, false),
+            (ReaderMissing::Registration, Some(Registration::None), false),
+            (ReaderMissing::Executable, Some(Registration::Worker), false),
+        ] {
+            let makemkv = reader(ReaderKind::MakeMkv, missing, registration);
+            assert_eq!(
+                has_registered_makemkv(&[free.clone(), makemkv]),
+                expected,
+                "{missing:?} {registration:?}"
+            );
+        }
+    }
 
     /// Outside every window, the warning says when one opens; the pause
     /// switch comes before the schedule, and nothing is said while encodes

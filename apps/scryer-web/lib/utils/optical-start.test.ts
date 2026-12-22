@@ -3,6 +3,7 @@ import test from "node:test";
 import en from "../i18n/locales/en.ts";
 import {
   opticalAnswersOf,
+  opticalAnswersToSend,
   opticalRefusalIsAsked,
   opticalStartRefusalMessage,
   opticalStartWarningMessage,
@@ -27,6 +28,7 @@ test("answers are sent as the import has them, and as none before it is read", (
     opticalAnswersOf({
       answers: {
         acceptUnvouched: true,
+        acceptUnvouchedDefault: null,
         acceptedBy: "operator",
         acceptedAt: "2026-01-01T00:00:00Z",
         existingFiles: "KEEP",
@@ -34,6 +36,32 @@ test("answers are sent as the import has them, and as none before it is read", (
     }),
     { acceptUnvouched: true, existingFiles: "KEEP" },
   );
+});
+
+test("an unvouched read nobody answered for is shown and sent as offered", () => {
+  const unanswered = (acceptUnvouchedDefault: boolean | null) => ({
+    answers: {
+      acceptUnvouched: false,
+      acceptUnvouchedDefault,
+      acceptedBy: null,
+      acceptedAt: null,
+      existingFiles: null,
+    },
+  });
+  for (const offered of [true, false]) {
+    const shown = { acceptUnvouched: offered, existingFiles: null };
+    assert.deepEqual(opticalAnswersOf(unanswered(offered)), shown);
+    assert.deepEqual(opticalAnswersToSend(unanswered(offered), null), shown);
+    // A tick changed here wins over the one offered.
+    const changed = { acceptUnvouched: !offered, existingFiles: null };
+    assert.deepEqual(
+      opticalAnswersToSend(unanswered(offered), changed),
+      changed,
+    );
+  }
+  // A cleared tick that was saved is shown cleared, and stands unsent.
+  assert.equal(opticalAnswersOf(unanswered(null)).acceptUnvouched, false);
+  assert.equal(opticalAnswersToSend(unanswered(null), null), null);
 });
 
 test("a profile no worker can encode with is named with its format", () => {

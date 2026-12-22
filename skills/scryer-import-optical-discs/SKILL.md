@@ -165,7 +165,11 @@ keeps it as it is.
    - `acceptUnvouched`: some readers (MakeMKV always) cannot confirm that
      every file was read whole. `true` uses such files when the reader
      reported nothing wrong. It never covers damage a reader reported.
-     Send `true` only on the operator's own yes; Scryer keeps who and when.
+     `answers.acceptUnvouchedDefault` in `OpticalImport.graphql` is what to
+     propose: `true` when the drive's worker has MakeMKV with a registration,
+     null once it was answered, and then leave the saved answer. Nothing is
+     accepted by the default itself. Send `true` only on the operator's own
+     yes; Scryer keeps who and when.
    - `existingFiles`: needed when a chosen episode or film has a file.
      `REPLACE` replaces it as an upgrade does, once the new file is in
      place; `KEEP` holds that disc title with `OPTICAL_EXISTING_FILE_KEPT`

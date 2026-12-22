@@ -10,14 +10,35 @@ import {
   opticalReasonMessage,
 } from "./optical-error-message.ts";
 
-/** The answers an import has, as they are changed and sent. */
+/**
+ * The answers an import has, as they are changed and sent. An unvouched read
+ * nobody answered for yet is shown as the server offers it.
+ */
 export function opticalAnswersOf(
   row: Pick<OpticalImport, "answers"> | null,
 ): OpticalImportAnswersInput {
   return {
-    acceptUnvouched: row?.answers.acceptUnvouched ?? false,
+    acceptUnvouched:
+      row?.answers.acceptUnvouchedDefault ??
+      row?.answers.acceptUnvouched ??
+      false,
     existingFiles: row?.answers.existingFiles ?? null,
   };
+}
+
+/**
+ * The answers to send with a start or a choice of titles: those changed here,
+ * or those shown while nobody has answered yet. Null when what the import has
+ * stands, so who gave it and when stays too.
+ */
+export function opticalAnswersToSend(
+  row: Pick<OpticalImport, "answers">,
+  changed: OpticalImportAnswersInput | null,
+): OpticalImportAnswersInput | null {
+  if (changed !== null) return changed;
+  return row.answers.acceptUnvouchedDefault === null
+    ? null
+    : opticalAnswersOf(row);
 }
 
 /** The refusals the answers' own questions say already. */

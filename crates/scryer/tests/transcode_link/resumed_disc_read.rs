@@ -19,7 +19,7 @@ use scryer_domain::{
 use scryer_infrastructure_workflow::workflow::stores::ImportStore;
 use scryer_interface_transcode_link::command::ReaderKind;
 use scryer_transcode_link::checkin::{
-    DiscFormat, Drive, DriveState, OPTICAL_CONTRACT, Optical, Reader, ReaderMissing,
+    DiscFormat, Drive, DriveState, OPTICAL_CONTRACT, Optical, Reader, ReaderMissing, Registration,
 };
 use scryer_transcode_link::chunks::{
     AcceptedFile, CHUNK, CHUNK_HASH_HEADER, ChunkMap, FileDamage, KeptUse, chunk_hash, chunk_span,
@@ -1266,4 +1266,58 @@ async fn a_read_started_again_keeps_what_the_import_was_started_with() {
     assert_eq!(titles[0].0, "00001");
     assert_ne!(titles[0].1, DiscImportTitleState::Held, "{titles:?}");
     import.wire.stop().await;
+}
+
+/// Accepting an unvouched read is offered as accepted when the import's
+/// worker has MakeMKV with a registration, and what the operator answered is
+/// never offered otherwise again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_unvouched_read_is_offered_as_accepted_only_with_a_registration() {
+    for (missing, registration, offered) in [
+        (ReaderMissing::None, Registration::Core, true),
+        (ReaderMissing::Registration, Registration::None, false),
+    ] {
+        let mut check_in = disc_worker();
+        check_in
+            .optical
+            .as_mut()
+            .expect("optical")
+            .readers
+            .push(Reader {
+                kind: ReaderKind::MakeMkv,
+                version: Some("1".into()),
+                ready: offered,
+                missing,
+                registration: Some(registration),
+                title_read: false,
+            });
+        let import = Import::inspected_by(check_in).await;
+        let answers = async |answered: Option<bool>| {
+            let query = match answered {
+                None => format!(
+                    r#"{{ import: opticalImport(id: "{IMPORT}") {{ answers {{ acceptUnvouched acceptUnvouchedDefault }} }} }}"#
+                ),
+                Some(accept) => format!(
+                    r#"mutation {{ import: answerOpticalImport(importId: "{IMPORT}", answers: {{ acceptUnvouched: {accept} }}) {{ answers {{ acceptUnvouched acceptUnvouchedDefault }} }} }}"#
+                ),
+            };
+            let request = async_graphql::Request::new(query).data(import.admin.clone());
+            let body =
+                serde_json::to_value(import.ctx.schema.execute(request).await).expect("json");
+            assert!(body["errors"].is_null(), "{body}");
+            body["data"]["import"]["answers"].clone()
+        };
+        let stands = |accept: bool, offered: Option<bool>| serde_json::json!({ "acceptUnvouched": accept, "acceptUnvouchedDefault": offered });
+        // Offered, and not accepted by itself.
+        assert_eq!(answers(None).await, stands(false, Some(offered)));
+        // Started with the other answer, then changed to each.
+        let started = mapped("00001", !offered, Some(OpticalExistingFiles::Replace));
+        import.queue_as(started).await.expect("the read starts");
+        assert_eq!(answers(None).await, stands(!offered, None));
+        for accept in [true, false] {
+            assert_eq!(answers(Some(accept)).await, stands(accept, None));
+            assert_eq!(answers(None).await, stands(accept, None));
+        }
+        import.wire.stop().await;
+    }
 }

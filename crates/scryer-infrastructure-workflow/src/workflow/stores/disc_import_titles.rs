@@ -741,6 +741,12 @@ mod tests {
                     store.answer_optical_import("optical-1", &given, at).await.unwrap(),
                     Some(released)
                 );
+                let kept: (bool, bool) = sqlx::query_as(
+                    "SELECT unvouched_accepted_at IS NOT NULL, unvouched_declined
+                     FROM optical_imports WHERE id = 'optical-1'",
+                )
+                .fetch_one(&pool).await.unwrap();
+                assert_eq!(kept, (given.accept_unvouched, !given.accept_unvouched));
                 assert_eq!(
                     store
                         .disc_import_title_counts(std::slice::from_ref(&import))
@@ -1034,9 +1040,10 @@ mod tests {
             );
             assert_eq!(titles[1].state, Placed);
 
-            // What was answered for the titles goes with them.
+            // What was answered for the titles goes with them; an unvouched
+            // read that was declined stays declined.
             sqlx::query(
-                "UPDATE optical_imports SET existing_files = 'replace' WHERE id = 'optical-1'",
+                "UPDATE optical_imports SET existing_files = 'replace', unvouched_declined = 1 WHERE id = 'optical-1'",
             )
             .execute(&pool)
             .await
@@ -1058,13 +1065,13 @@ mod tests {
                     .await
                     .unwrap()
             );
-            let answered: Option<String> = sqlx::query_scalar(
-                "SELECT existing_files FROM optical_imports WHERE id = 'optical-1'",
+            let answered: (Option<String>, bool) = sqlx::query_as(
+                "SELECT existing_files, unvouched_declined FROM optical_imports WHERE id = 'optical-1'",
             )
             .fetch_one(&pool)
             .await
             .unwrap();
-            assert_eq!(answered, None);
+            assert_eq!(answered, (None, true));
             assert!(
                 store
                     .complete_optical_import("optical-1", at)

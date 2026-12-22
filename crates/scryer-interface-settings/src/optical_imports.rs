@@ -2,7 +2,7 @@
 //! the titles of an import's disc.
 
 use crate::optical_read_cause::OpticalReadCausePayload;
-use async_graphql::{Enum, ID, Json, SimpleObject};
+use async_graphql::{ComplexObject, Context, Enum, ID, Json, Result as GqlResult, SimpleObject};
 use chrono::{DateTime, Utc};
 use scryer_application::optical::{
     OpticalCopyChoices, OpticalDiscTitlePage, OpticalEpisodeSuggestionPage,
@@ -16,6 +16,7 @@ use scryer_domain::{
     OpticalReadPhase, OpticalReaderKind, OpticalReaderPhase, OpticalSelectionPhase,
     OpticalTitleReason, OpticalTitleScan,
 };
+use scryer_interface_core::app_from_ctx;
 use scryer_interface_media::types::{Long, ManualImportDiscFolderTitlePayload, MediaFacetValue};
 use std::collections::HashMap;
 
@@ -464,7 +465,7 @@ impl From<OpticalExistingFilesValue> for OpticalExistingFiles {
 
 /// What the operator answered ahead for an import.
 #[derive(SimpleObject)]
-#[graphql(name = "OpticalImportAnswers")]
+#[graphql(name = "OpticalImportAnswers", complex)]
 pub struct OpticalImportAnswersPayload {
     /// Files a reader reports nothing wrong with and cannot vouch for are
     /// used. Never covers damage a reader reports.
@@ -476,6 +477,25 @@ pub struct OpticalImportAnswersPayload {
     /// What becomes of a chosen episode or film with a file; null when it
     /// was not asked.
     existing_files: Option<OpticalExistingFilesValue>,
+    /// The import's worker while an unvouched read is still to be answered.
+    #[graphql(skip)]
+    unanswered_of_worker: Option<String>,
+}
+
+#[ComplexObject]
+impl OpticalImportAnswersPayload {
+    /// What to offer as `acceptUnvouched` while nobody answered it: true when
+    /// the import's worker has MakeMKV with a registration, its own or the key
+    /// kept in Scryer. Null once it was answered, or the import ended.
+    /// Nothing is accepted until the answer is sent.
+    async fn accept_unvouched_default(&self, ctx: &Context<'_>) -> GqlResult<Option<bool>> {
+        let Some(worker_id) = &self.unanswered_of_worker else {
+            return Ok(None);
+        };
+        Ok(Some(
+            app_from_ctx(ctx)?.optical_unvouched_default(worker_id),
+        ))
+    }
 }
 
 /// How many of an import's chosen titles stand in one state.
@@ -750,12 +770,14 @@ impl OpticalImportPayload {
                 total_bytes: tried.total_bytes.map(long),
             })
             .collect();
+        let unanswered_of_worker = row.unvouched_unanswered().then(|| row.worker_id.clone());
         let accepted = row.answers.unvouched_accepted;
         let answers = OpticalImportAnswersPayload {
             accept_unvouched: accepted.is_some(),
             accepted_at: accepted.as_ref().map(|given| given.at),
             accepted_by: accepted.and_then(|given| given.by_name),
             existing_files: row.answers.existing_files.map(Into::into),
+            unanswered_of_worker,
         };
         Self {
             id: ID(row.id),

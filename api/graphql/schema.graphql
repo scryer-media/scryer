@@ -28199,6 +28199,13 @@ type OpticalImportAnswers {
 	was not asked.
 	"""
 	existingFiles: OpticalExistingFiles
+	"""
+	What to offer as `acceptUnvouched` while nobody answered it: true when
+	the import's worker has MakeMKV with a registration, its own or the key
+	kept in Scryer. Null once it was answered, or the import ended.
+	Nothing is accepted until the answer is sent.
+	"""
+	acceptUnvouchedDefault: Boolean
 }
 
 """

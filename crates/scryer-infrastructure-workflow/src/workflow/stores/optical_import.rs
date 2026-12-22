@@ -39,7 +39,7 @@ const COLUMNS: &str = "id, import_id, created_by, worker_id, drive_id,
     reserved_bytes, received_bytes, reader_read_bytes, reader_total_bytes, reader_phase, expires_at, title_id, library_id, quality_profile_id,
     attention_facts_json, disc_eject, disc_eject_code, read_detail,
     read_cause_json, copy_mode, earlier_read_kept, title_scan, title_scan_code,
-    unvouched_accepted_by, unvouched_accepted_at, existing_files, created_at,
+    unvouched_accepted_by, unvouched_accepted_at, unvouched_declined, existing_files, created_at,
     updated_at";
 
 /// [`unreadable_waits`] as the column the row is read with.
@@ -592,7 +592,8 @@ pub(super) async fn queue_read(
 }
 
 const GIVE_ANSWERS: &str = "UPDATE optical_imports
-    SET unvouched_accepted_by = {}, unvouched_accepted_at = {}, existing_files = {},
+    SET unvouched_accepted_by = {}, unvouched_accepted_at = {}, unvouched_declined = {},
+        existing_files = {},
         updated_at = {}
     WHERE id = {} AND state = 'open'";
 
@@ -610,6 +611,7 @@ pub(super) async fn give_answers(
         &[
             SqlArg::OptText(answers.accept_unvouched.then(|| answers.by.clone())),
             SqlArg::OptTimestamp(answers.accept_unvouched.then_some(at)),
+            SqlArg::Bool(!answers.accept_unvouched),
             SqlArg::OptText(
                 answers
                     .existing_files
@@ -1504,6 +1506,7 @@ fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
                     by_name: None,
                     at,
                 }),
+            unvouched_declined: row.bool("unvouched_declined")?,
             existing_files: row
                 .opt_text("existing_files")?
                 .map(|v| OpticalExistingFiles::parse(&v).ok_or_else(|| invalid("existing files")))
@@ -1674,7 +1677,11 @@ mod tests {
         assert_eq!(
             POSTGRES_ANSWERS
                 .replace("timestamp with time zone", "TEXT")
-                .replace(" text", " TEXT"),
+                .replace(" text", " TEXT")
+                .replace(
+                    "boolean NOT NULL DEFAULT false",
+                    "INTEGER NOT NULL DEFAULT 0"
+                ),
             SQLITE_ANSWERS
         );
         assert_eq!(
@@ -2078,6 +2085,7 @@ mod tests {
             assert_eq!(accepted.by, "operator");
             assert_eq!(accepted.by_name.as_deref(), Some("Synthetic Operator"));
             assert_eq!(accepted.at, now);
+            assert!(!read.answers.unvouched_declined);
             assert_eq!(read.answers.existing_files, Some(OpticalExistingFiles::Replace));
         })
         .await

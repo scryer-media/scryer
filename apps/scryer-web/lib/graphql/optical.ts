@@ -145,6 +145,11 @@ export type OpticalImportAnswersInput = {
 
 /** The answers an import has, and who accepted an unvouched read. */
 export type OpticalImportAnswers = OpticalImportAnswersInput & {
+  /**
+   * What to offer as `acceptUnvouched` while nobody answered it; null once
+   * it was answered or the import ended.
+   */
+  acceptUnvouchedDefault: boolean | null;
   acceptedBy: string | null;
   acceptedAt: string | null;
 };
@@ -183,7 +188,7 @@ export const opticalStartCheckQuery = `query OpticalStartCheck($importId: ID!, $
 export const answerOpticalImportMutation = `mutation AnswerOpticalImport($importId: ID!, $answers: OpticalImportAnswersInput!) {
   answerOpticalImport(importId: $importId, answers: $answers) {
     id
-    answers { acceptUnvouched acceptedBy acceptedAt existingFiles }
+    answers { acceptUnvouched acceptUnvouchedDefault acceptedBy acceptedAt existingFiles }
   }
 }`;
 
@@ -434,7 +439,7 @@ const IMPORT_FIELDS = `
     titleName
     titleFacet
     qualityProfileName
-    answers { acceptUnvouched acceptedBy acceptedAt existingFiles }
+    answers { acceptUnvouched acceptUnvouchedDefault acceptedBy acceptedAt existingFiles }
     titleCounts { state count }
     viewerCanCancel
     expiresAt

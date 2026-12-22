@@ -140,7 +140,10 @@ import {
   opticalDiscReleaseMessage,
   opticalReadProgress,
 } from "@/lib/utils/optical-import-status";
-import { opticalAnswersOf } from "@/lib/utils/optical-start";
+import {
+  opticalAnswersOf,
+  opticalAnswersToSend,
+} from "@/lib/utils/optical-start";
 import {
   previewsUnavailable,
   titlePreviewsUnavailable,
@@ -1223,7 +1226,7 @@ export function OpticalImportDialog({
           copyMode: copy.mode,
           qualityProfileId: chosenProfileId,
           titles: what === "IMPORT" ? chosenTitles() : null,
-          answers: draftAnswers,
+          answers: opticalAnswersToSend(row, draftAnswers),
         },
         (error) => {
           // Beside the start, so what to change is read where it is changed.
@@ -1287,7 +1290,7 @@ export function OpticalImportDialog({
         .mutation(confirmOpticalImportMutation, {
           importId: row.id,
           titles,
-          answers: draftAnswers,
+          answers: opticalAnswersToSend(row, draftAnswers),
         })
         .toPromise();
       if (error) throw error;

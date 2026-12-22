@@ -69,6 +69,7 @@ query OpticalImport($id: ID!) {
     qualityProfileName
     answers {
       acceptUnvouched
+      acceptUnvouchedDefault
       acceptedBy
       acceptedAt
       existingFiles

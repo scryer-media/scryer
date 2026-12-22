@@ -167,6 +167,9 @@ pub struct OpticalAnswers {
     /// wrong with but cannot vouch for, and when. Damage a reader reports is
     /// never covered by it.
     pub unvouched_accepted: Option<OpticalAnswerGiven>,
+    /// Whether the last answer was not to accept them. With nobody having
+    /// accepted either, it was not answered.
+    pub unvouched_declined: bool,
     /// What becomes of a chosen episode or film that already has a file;
     /// `None` when it was not asked.
     pub existing_files: Option<OpticalExistingFiles>,
@@ -304,6 +307,14 @@ impl OpticalReaderTried {
 }
 
 impl OpticalImport {
+    /// Whether the operator has yet to say if an unvouched read is used,
+    /// and still can.
+    pub fn unvouched_unanswered(&self) -> bool {
+        self.state == OpticalImportState::Open
+            && self.answers.unvouched_accepted.is_none()
+            && !self.answers.unvouched_declined
+    }
+
     /// Whether the whole disc was read into the import's folder: its menu
     /// and its titles' pictures can be shown from it. A read of chosen
     /// titles leaves only their files.
