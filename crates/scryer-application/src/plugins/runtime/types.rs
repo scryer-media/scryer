@@ -87,7 +87,8 @@ fn current_scryer_version() -> &'static semver::Version {
     });
     &VERSION
 }
-fn is_indexer_plugin_type(plugin_type: &str) -> bool {
+/// Whether a stored or declared plugin type names an indexer.
+pub fn is_indexer_plugin_type(plugin_type: &str) -> bool {
     matches!(
         plugin_type,
         LEGACY_INDEXER_PLUGIN_TYPE
@@ -419,17 +420,21 @@ impl AppUseCase {
             .plugin_installations
             .list_plugin_installations()
             .await?;
-        let mut disabled_builtins: Vec<String> = all_installations
-            .iter()
-            .filter(|inst| {
-                (inst.is_builtin
-                    && !inst.is_enabled
-                    && !is_reserved_first_party_provider(&inst.provider_type))
-                    || compatibility_blockers.contains_key(&inst.plugin_id)
-                    || settings_blockers.contains_key(&inst.plugin_id)
-            })
-            .map(|inst| inst.provider_type.clone())
-            .collect();
+        let mut disabled_builtins =
+            disabled_builtin_provider_types(&all_installations, |plugin_type, provider_type| {
+                self.host_builtin_descriptor(plugin_type, provider_type)
+                    .is_some()
+            });
+        disabled_builtins.retain(|provider| !is_reserved_first_party_provider(provider));
+        disabled_builtins.extend(
+            all_installations
+                .iter()
+                .filter(|inst| {
+                    compatibility_blockers.contains_key(&inst.plugin_id)
+                        || settings_blockers.contains_key(&inst.plugin_id)
+                })
+                .map(|inst| inst.provider_type.clone()),
+        );
 
         let mut indexer_builtin_settings = std::collections::BTreeMap::new();
         let mut subtitle_builtin_settings = std::collections::BTreeMap::new();

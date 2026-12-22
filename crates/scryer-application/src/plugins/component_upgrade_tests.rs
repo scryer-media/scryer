@@ -683,3 +683,53 @@ async fn uninstalling_another_plugin_for_a_builtin_provider_leaves_the_builtin_r
         ["alpha"]
     );
 }
+
+#[tokio::test]
+async fn a_disabled_override_keeps_its_provider_off_after_a_reload() {
+    let (provider, _) = provider_with_builtin_alpha();
+    let h = bootstrap_plugins(Some(provider));
+    let mut disabled = official_catalog_installation("alpha", "9.9.9");
+    disabled.is_enabled = false;
+    seed_auto_update_installation(&h, disabled).await;
+
+    let report = h.app.load_runtime_plugins_at_boot().await.unwrap();
+
+    assert_eq!(report.disabled_builtins, ["alpha"]);
+    assert!(
+        h.plugin_provider
+            .as_ref()
+            .unwrap()
+            .available_provider_types()
+            .is_empty()
+    );
+}
+
+#[test]
+fn only_a_provider_nothing_enabled_serves_is_held_back() {
+    let ships = |plugin_type: &str, provider: &str| plugin_type == "indexer" && provider == "alpha";
+    let builtin = |enabled| make_installation("alpha", "0.1.0", true, enabled);
+    let override_build = |id: &str, enabled| {
+        let mut installation = official_catalog_installation(id, "9.9.9");
+        installation.provider_type = "alpha".into();
+        installation.is_enabled = enabled;
+        installation
+    };
+    let unrelated = {
+        let mut installation = official_catalog_installation("beta", "1.0.0");
+        installation.is_enabled = false;
+        installation
+    };
+    let held_back = |installations: &[PluginInstallation]| {
+        disabled_builtin_provider_types(installations, ships)
+    };
+
+    assert_eq!(held_back(&[builtin(false)]), ["alpha"]);
+    assert_eq!(held_back(&[override_build("alpha", false)]), ["alpha"]);
+    assert_eq!(
+        held_back(&[builtin(true), override_build("other-alpha", false)]),
+        Vec::<String>::new(),
+        "turning off a second plugin leaves the enabled built-in running"
+    );
+    assert_eq!(held_back(&[override_build("alpha", true)]), Vec::<String>::new());
+    assert_eq!(held_back(&[unrelated]), Vec::<String>::new());
+}

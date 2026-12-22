@@ -135,6 +135,37 @@ fn builtin_lookup_key(plugin_type: &str, provider_type: &str) -> String {
     };
     format!("{family}::{}", normalize_provider_key(provider_type))
 }
+/// Provider types whose built-in the operator has turned off.
+///
+/// Turning off an override of a built-in turns the provider off, so the
+/// built-in must not take its place. `host_ships` answers, for a plugin type
+/// and provider type, whether the host has a built-in to hold back. A disabled
+/// override counts only while no enabled installation serves its provider.
+pub fn disabled_builtin_provider_types(
+    installations: &[PluginInstallation],
+    host_ships: impl Fn(&str, &str) -> bool,
+) -> Vec<String> {
+    let enabled = installations
+        .iter()
+        .filter(|installation| installation.is_enabled)
+        .map(|installation| {
+            builtin_lookup_key(&installation.plugin_type, &installation.provider_type)
+        })
+        .collect::<std::collections::HashSet<_>>();
+    installations
+        .iter()
+        .filter(|installation| !installation.is_enabled)
+        .filter(|installation| {
+            installation.is_builtin
+                || (host_ships(&installation.plugin_type, &installation.provider_type)
+                    && !enabled.contains(&builtin_lookup_key(
+                        &installation.plugin_type,
+                        &installation.provider_type,
+                    )))
+        })
+        .map(|installation| installation.provider_type.clone())
+        .collect()
+}
 impl AppUseCase {
     fn builtin_plugin_inventory(&self) -> Vec<BuiltinPluginSeed> {
         let mut builtins = Vec::new();
@@ -370,18 +401,28 @@ impl AppUseCase {
         if installation.source_kind != PluginSourceKind::Bundled {
             return None;
         }
-        if is_indexer_plugin_type(&installation.plugin_type) {
+        self.host_builtin_descriptor(&installation.plugin_type, &installation.provider_type)
+    }
+
+    /// The built-in the host ships for a provider, whatever is installed over
+    /// it.
+    fn host_builtin_descriptor(
+        &self,
+        plugin_type: &str,
+        provider_type: &str,
+    ) -> Option<PluginDescriptor> {
+        if is_indexer_plugin_type(plugin_type) {
             self.services
                 .integrations
                 .plugin_provider
                 .available()?
-                .builtin_descriptor_for_provider(&installation.provider_type)
-        } else if installation.plugin_type == "subtitle_provider" {
+                .builtin_descriptor_for_provider(provider_type)
+        } else if plugin_type == "subtitle_provider" {
             self.services
                 .integrations
                 .subtitle_plugin_provider
                 .available()?
-                .builtin_descriptor_for_provider(&installation.provider_type)
+                .builtin_descriptor_for_provider(provider_type)
         } else {
             None
         }

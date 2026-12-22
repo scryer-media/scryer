@@ -4491,14 +4491,18 @@ async fn load_runtime_plugins_at_boot(app: &AppUseCase) -> Result<(), String> {
 async fn disabled_builtin_provider_types(
     customization_store: &DatastoreCustomizationStore,
 ) -> Result<Vec<String>, String> {
-    Ok(customization_store
+    let installations = customization_store
         .list_plugin_installations()
         .await
-        .map_err(|error| error.to_string())?
-        .into_iter()
-        .filter(|installation| installation.is_builtin && !installation.is_enabled)
-        .map(|installation| installation.provider_type)
-        .collect())
+        .map_err(|error| error.to_string())?;
+    Ok(scryer_application::disabled_builtin_provider_types(
+        &installations,
+        |plugin_type, provider_type| {
+            scryer_application::is_indexer_plugin_type(plugin_type)
+                && scryer_plugins::builtins::builtin_description_for_provider(provider_type)
+                    .is_some()
+        },
+    ))
 }
 
 async fn bootstrap_plugin_installations(
