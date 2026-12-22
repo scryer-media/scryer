@@ -5877,6 +5877,7 @@ dependencies = [
 name = "scryer-disk"
 version = "0.24.0"
 dependencies = [
+ "async-trait",
  "blake3",
  "chrono",
  "crc-turbo",

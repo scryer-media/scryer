@@ -8,7 +8,7 @@ edition.workspace = true
 # silenced paths. Only dev-dependencies turn it on.
 test-support = []
 # Roots served from an SMB share.
-smb = ["dep:smb-share"]
+smb = ["dep:smb-share", "dep:async-trait"]
 
 [dependencies]
 blake3 = "1"
@@ -21,6 +21,7 @@ unicode-normalization = "0.1"
 uuid = { workspace = true }
 # Local until the crate is published: the checkout beside this repository.
 smb-share = { path = "../../../smb-share", optional = true }
+async-trait = { workspace = true, optional = true }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

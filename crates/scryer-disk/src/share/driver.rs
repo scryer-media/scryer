@@ -42,7 +42,7 @@ fn runtime() -> Result<&'static tokio::runtime::Handle, ShareFailure> {
 
 /// Runs `call` on the shares' runtime and waits for it, at most `limit`.
 /// The call is dropped when its time is up.
-fn run<T: Send + 'static>(
+pub(super) fn run<T: Send + 'static>(
     limit: Duration,
     call: impl Future<Output = T> + Send + 'static,
 ) -> Result<T, ShareFailure> {

@@ -24,6 +24,7 @@
 mod driver;
 mod failure;
 mod file;
+mod mounting;
 
 use std::ffi::OsString;
 use std::io::{self, Read};
@@ -33,10 +34,12 @@ use std::time::{Duration, SystemTime};
 
 use smb_share::{NamePolicy, ShareError, ShareName, SharePath};
 
-pub use self::driver::Connect;
+pub(crate) use self::driver::Connect;
 pub(crate) use self::driver::Link;
-pub use self::failure::{ShareFailure, ShareUnsupported, UnusablePath};
+pub(crate) use self::failure::ShareFailure;
+use self::failure::{ShareUnsupported, UnusablePath};
 use self::failure::{failed, unsupported};
+pub(crate) use self::mounting::{check, list_shares, problem_of};
 use super::backend::{
     ClaimedRenameFailed, DirEntries, DiskBackend, Extra, FolderHold, FolderOpen, HeldFolder,
     Listing, RawEntry, RawStat, RawVisit, Refused, SyncOutcome, WriteFailure,
@@ -89,6 +92,14 @@ impl ShareBackend {
             root,
             link: Arc::new(link),
         }
+    }
+
+    /// A number for this root, the same on every call, never zero.
+    fn share_id(&self) -> u64 {
+        let hash = blake3::hash(self.root.as_os_str().as_encoded_bytes());
+        let mut first = [0u8; 8];
+        first.copy_from_slice(&hash.as_bytes()[..8]);
+        u64::from_le_bytes(first) | 1
     }
 
     /// `path` as the share names it: its components below the root, each a
@@ -372,6 +383,23 @@ impl ShareBackend {
 }
 
 impl DiskBackend for ShareBackend {
+    /// The share's own figures, whichever folder of it is asked about.
+    /// Every root on one share answers with one id, so they are sampled
+    /// together.
+    fn capacity(&self, _path: &Path) -> io::Result<crate::capacity::CapacityProbeReading> {
+        let space = self
+            .link
+            .read(move |share| async move { share.free_space().await })?;
+        Ok(crate::capacity::CapacityProbeReading {
+            space: crate::capacity::FilesystemSpace {
+                total_bytes: space.total_bytes,
+                available_bytes: space.free_bytes,
+            },
+            filesystem_id: Some(self.share_id()),
+            caveat: None,
+        })
+    }
+
     fn stat(&self, path: &Path) -> io::Result<RawStat> {
         let stat = self.entry(path)?;
         match stat.kind {

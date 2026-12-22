@@ -641,3 +641,60 @@ fn a_connection_that_never_answers_is_given_up_on() {
         .expect_err("no answer");
     assert_eq!(failure(refused), ShareFailure::TimedOut);
 }
+
+#[test]
+fn a_root_on_a_share_reports_the_shares_own_space() {
+    let fx = fixture();
+    let deep = fx
+        .disk
+        .capacity_probe(&fx.root.join("a/b.mkv"))
+        .expect("the share's space");
+    assert_eq!(deep.space.total_bytes, 64 * 1024 * 1024);
+    assert!(deep.space.available_bytes <= deep.space.total_bytes);
+    let top = fx.disk.capacity_probe(&fx.root).expect("the share's space");
+    assert!(deep.filesystem_id.is_some());
+    assert_eq!(deep.filesystem_id, top.filesystem_id);
+}
+
+#[test]
+fn a_share_that_cannot_be_reached_reports_no_space_and_says_why() {
+    let fx = fixture();
+    *fx.memory.refusal.lock().expect("refusal") = Some(ShareError::SignInRefused);
+    let refused = fx.disk.capacity_probe(&fx.root).expect_err("no space");
+    assert_eq!(
+        crate::ShareProblem::of(&refused),
+        Some(crate::ShareProblem::SignInRefused)
+    );
+}
+
+#[test]
+fn only_a_folder_under_the_network_root_is_a_network_share() {
+    let fx = fixture();
+    // The fixture's root is mounted, but not where shares appear.
+    assert!(!fx.disk.is_network_share_root(&fx.root));
+    assert!(!fx.disk.unmount_network_share(&fx.root));
+    assert!(fx.disk.network_share_roots().is_empty());
+
+    let root = PathBuf::from("/smb/nas/media");
+    let link = ShareLink::with_clock(Arc::clone(&fx.memory) as Arc<dyn Connect>, timings(), now);
+    fx.disk.mount(
+        root.clone(),
+        Arc::new(ShareBackend::over(root.clone(), link)),
+    );
+    assert!(fx.disk.is_network_share_root(&root));
+    assert!(fx.disk.is_on_network_share(&root.join("Movies/a.mkv")));
+    assert!(
+        !fx.disk
+            .is_on_network_share(Path::new("/smb/nas/other/a.mkv"))
+    );
+    assert!(
+        !fx.disk
+            .is_on_network_share(Path::new("/smb/nas/media-2/a.mkv"))
+    );
+    assert_eq!(fx.disk.network_share_roots(), vec![root.clone()]);
+
+    assert!(fx.disk.unmount_network_share(&root));
+    assert!(!fx.disk.unmount_network_share(&root));
+    assert!(!fx.disk.is_on_network_share(&root.join("Movies/a.mkv")));
+    assert!(fx.disk.network_share_roots().is_empty());
+}

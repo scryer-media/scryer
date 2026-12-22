@@ -401,6 +401,10 @@ impl From<io::Error> for ClaimedRenameFailed {
 
 /// The disk seam. One method per platform operation.
 pub(crate) trait DiskBackend: Send + Sync + 'static {
+    /// Total and free bytes of the disk `path` lies on: one call.
+    fn capacity(&self, path: &Path) -> io::Result<super::capacity::CapacityProbeReading> {
+        super::capacity::probe(path)
+    }
     /// Follows links.
     fn stat(&self, path: &Path) -> io::Result<RawStat>;
     /// Does not follow links.

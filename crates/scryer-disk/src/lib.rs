@@ -63,6 +63,7 @@ mod handle;
 mod hashed;
 mod links;
 mod mark;
+mod network;
 mod place;
 mod reading;
 mod sample;
@@ -109,6 +110,9 @@ pub use links::{
     ResolvedLink, VolumeToken,
 };
 pub use mark::{Drift, EntryAlias, Holding, Mark, Pair, Sameness, Witness};
+pub use network::{
+    DEFAULT_SHARE_PORT, NETWORK_ROOT, NetworkShare, ShareAddressRefused, ShareProblem,
+};
 pub use place::{
     CannotLink, Done, Doubt, Fallback, FreeNameMove, Leftover, LinkAfter, LinkProof, LinkProven,
     Method, PlaceRefusal, Placed, Placement, ReadBefore, Refused, Side, Unproven, Verify,
@@ -116,13 +120,6 @@ pub use place::{
 pub use reading::{DiskError, EntryKind, FileIdentity, PathReading, reason};
 pub(crate) use reading::{DiskVerb, is_cross_device_error};
 pub use sample::{CONTENT_SAMPLE_BYTES, ContentSample, SampleStep, sample_reader};
-#[cfg(feature = "smb")]
-pub use share::{
-    Connect as ShareConnect, ShareFailure, ShareTimings, ShareUnsupported, UnusablePath,
-};
-/// The share crate, for the caller that opens the connections.
-#[cfg(feature = "smb")]
-pub use smb_share as smb;
 pub use stored_version::{Since, StoredVersion, restore_target_state};
 pub use volume::VolumeClass;
 #[doc(hidden)]
@@ -859,18 +856,34 @@ impl Disk {
         self.inner.cache.evict_subtree(&key_of(&root));
     }
 
-    /// Serve every path under `root` from an SMB share, reached through
-    /// connections `connect` opens. Nothing is dialled until the first call
-    /// on a path under the root.
-    #[cfg(feature = "smb")]
-    pub fn mount_share(
-        &self,
-        root: PathBuf,
-        connect: Arc<dyn ShareConnect>,
-        timings: ShareTimings,
-    ) {
-        let backend = share::ShareBackend::new(root.clone(), connect, timings);
-        self.mount(root, Arc::new(backend));
+    /// Stop serving `root` from a backend of its own. False when none was
+    /// mounted there.
+    pub(crate) fn unmount(&self, root: &Path) -> bool {
+        let mut mounts = write(&self.inner.mounts);
+        let before = mounts.len();
+        mounts.retain(|mount| mount.root != root);
+        let removed = mounts.len() != before;
+        drop(mounts);
+        if removed {
+            self.inner.cache.evict_subtree(&key_of(root));
+        }
+        removed
+    }
+
+    /// The roots served by a backend of their own.
+    pub(crate) fn mounted_roots(&self) -> Vec<PathBuf> {
+        read(&self.inner.mounts)
+            .iter()
+            .map(|mount| mount.root.clone())
+            .collect()
+    }
+
+    /// Total and free bytes of the disk `path` lies on, from whichever
+    /// backend serves it: one call, blocking, not cached and not bounded.
+    /// The capacity owner is its one caller.
+    #[doc(hidden)]
+    pub fn capacity_probe(&self, path: &Path) -> io::Result<capacity::CapacityProbeReading> {
+        self.backend(path).capacity(path)
     }
 
     /// The backend that serves `path`: the mount with the longest root that
