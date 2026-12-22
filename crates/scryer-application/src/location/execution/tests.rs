@@ -2339,7 +2339,7 @@ async fn a_rejected_cache_bypass_stays_a_full_verification() {
     let copier = VerifiedCopier::with_read_back_opener(Arc::new(|path: &Path| {
         match std::fs::File::open(path) {
             Ok(file) => ReadBackHandle::Ready {
-                file,
+                file: file.into(),
                 bypass: CacheBypass::Rejected("not supported here".to_string()),
             },
             Err(error) => ReadBackHandle::Unavailable(error.to_string()),

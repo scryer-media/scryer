@@ -1056,7 +1056,7 @@ const LOG_TAIL_BYTES: u64 = 64 * 1024;
 /// The last error the server logged at or after `offset` in `log_file`.
 fn last_logged_error(log_file: &Path, offset: u64) -> Option<String> {
     let mut file = Disk::process().open_blocking(log_file, Open::read()).ok()?;
-    let len = file.metadata().ok()?.len();
+    let len = file.len().ok()?;
     // A log the server rotated as it opened it starts again at zero.
     let offset = if offset > len { 0 } else { offset };
     file.seek(SeekFrom::Start(
@@ -1238,6 +1238,13 @@ fn configure_server_console(command: &mut Command, logs_dir: &Path) -> Result<()
                 "failed to capture server console at {}: {}",
                 path.display(),
                 error.words()
+            )
+        })?
+        .into_local()
+        .map_err(|error| {
+            format!(
+                "failed to capture server console at {}: {error}",
+                path.display()
             )
         })?;
     command.stderr(output);

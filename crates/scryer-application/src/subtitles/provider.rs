@@ -150,9 +150,8 @@ pub fn compute_subtitle_file_hash(path: &std::path::Path) -> AppResult<String> {
         .open_blocking(path, crate::disk::Open::read())
         .map_err(|e| AppError::Repository(format!("cannot open file for hashing: {e}")))?;
     let file_size = file
-        .metadata()
-        .map_err(|e| AppError::Repository(format!("cannot stat file: {e}")))?
-        .len();
+        .len()
+        .map_err(|e| AppError::Repository(format!("cannot stat file: {e}")))?;
 
     if file_size < CHUNK_SIZE as u64 * 2 {
         return Err(AppError::validation_refused(

@@ -15,7 +15,7 @@ use scryer_disk::{Disk, EntryKind, Open, PathReading};
 pub(crate) struct DiscFolderOnDisk {
     disk: Disk,
     root: PathBuf,
-    open: Option<(String, std::fs::File)>,
+    open: Option<(String, crate::disk::DiskFile)>,
     probes: usize,
 }
 

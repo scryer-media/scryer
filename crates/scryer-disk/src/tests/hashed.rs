@@ -800,12 +800,13 @@ fn only_a_regular_files_metadata_passes_the_kind_check() {
     let folder = fixture.path.with_file_name("Fixture Show - 02");
     std::fs::create_dir(&folder).unwrap();
 
-    let refusal = crate::copy::regular_file(std::fs::metadata(&folder).unwrap()).unwrap_err();
+    let refusal =
+        crate::copy::regular(RawStat::of(&std::fs::metadata(&folder).unwrap())).unwrap_err();
     assert_eq!(
         crate::backend::Refused::of(&refusal),
         Some(crate::backend::Refused::NotAFile)
     );
-    assert!(crate::copy::regular_file(std::fs::metadata(&fixture.path).unwrap()).is_ok());
+    assert!(crate::copy::regular(RawStat::of(&std::fs::metadata(&fixture.path).unwrap())).is_ok());
 }
 
 /// An empty regular file is still sampled: a valid zero-length sample that

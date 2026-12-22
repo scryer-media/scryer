@@ -1,5 +1,4 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 
@@ -455,7 +454,7 @@ async fn ordered_catalog_tables(
 /// that step has finished and closed its file.
 pub(crate) struct TablePartWriter {
     table: String,
-    writer: BufWriter<File>,
+    writer: BufWriter<scryer_application::disk::DiskFile>,
     hasher: blake3::Hasher,
     line_buffer: Vec<u8>,
     count: u64,

@@ -1067,6 +1067,10 @@ fn open_owned_index(dir: &Path) -> AppResult<(std::fs::File, Index, IndexReader)
     let ownership = disk
         .open_blocking(&lock_path, Open::create_or_keep().without_following_links())
         .map_err(|error| index_path_error(&lock_path, error))?;
+    // The lock is the operating system's, so the index lives on its disks.
+    let ownership = ownership
+        .into_local()
+        .map_err(|error| AppError::Repository(format!("title index cannot be locked: {error}")))?;
     ownership.try_lock().map_err(|error| {
         AppError::Repository(format!(
             "title index is already owned or cannot be locked: {error}"

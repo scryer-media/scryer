@@ -17,6 +17,7 @@ use std::time::SystemTime;
 
 use chrono::{DateTime, Utc};
 
+use super::handle::DiskFile;
 use super::reading::{EntryKind, FileIdentity, PathReading};
 use super::{Access, Open, OpenMode, OwnerOnly, Replace};
 
@@ -28,19 +29,14 @@ pub(crate) mod win_facts;
 
 /// The identity of the file an open handle holds, where the disk gives a
 /// usable one. One read of the handle, never of a path.
-pub(crate) fn identity_of_handle(file: &std::fs::File) -> Option<FileIdentity> {
+pub(crate) fn identity_of_handle(file: &DiskFile) -> Option<FileIdentity> {
     #[cfg(windows)]
-    {
-        by_handle::ByHandle::of(file)
+    if let Some(file) = file.as_os_file() {
+        return by_handle::ByHandle::of(file)
             .ok()
-            .and_then(|read| read.identity())
+            .and_then(|read| read.identity());
     }
-    #[cfg(not(windows))]
-    {
-        file.metadata()
-            .ok()
-            .and_then(|metadata| RawStat::of(&metadata).identity)
-    }
+    file.stat().ok().and_then(|stat| stat.identity)
 }
 
 /// Fill `buf` from `offset` of an open handle, leaving its position alone.
@@ -485,21 +481,21 @@ pub(crate) trait DiskBackend: Send + Sync + 'static {
     /// Opens `path` as `open` says. When links are not followed, a link
     /// fails with [`Refused::Link`] and anything but a regular file with
     /// [`Refused::NotAFile`].
-    fn open(&self, path: &Path, open: Open) -> io::Result<std::fs::File>;
+    fn open(&self, path: &Path, open: Open) -> io::Result<DiskFile>;
     /// The rest of the contents of a handle from [`Self::open`].
-    fn read_from(&self, file: std::fs::File) -> io::Result<Vec<u8>>;
+    fn read_from(&self, file: DiskFile) -> io::Result<Vec<u8>>;
     /// Writes `bytes` to `path` in place, without syncing: created, or
     /// truncated and rewritten when `replace` allows it.
     fn write(&self, path: &Path, bytes: &[u8], replace: Replace, access: Access) -> io::Result<()>;
     /// Syncs a file through a handle the caller wrote with.
-    fn sync_handle(&self, file: &std::fs::File) -> io::Result<SyncOutcome>;
+    fn sync_handle(&self, file: &DiskFile) -> io::Result<SyncOutcome>;
     /// Makes the entries of a directory durable: renames and creations in it.
     fn sync_dir(&self, path: &Path) -> io::Result<SyncOutcome>;
     /// Narrows an existing path's permissions to its owner.
     fn restrict_to_owner(&self, path: &Path, what: OwnerOnly) -> io::Result<()>;
     /// [`Self::restrict_to_owner`] through a handle, which a link put at
     /// the path afterwards cannot redirect.
-    fn restrict_handle_to_owner(&self, file: &std::fs::File, what: OwnerOnly) -> io::Result<()>;
+    fn restrict_handle_to_owner(&self, file: &DiskFile, what: OwnerOnly) -> io::Result<()>;
     /// Sets a file's modification time, following links.
     fn set_modified(&self, path: &Path, at: SystemTime) -> io::Result<()>;
     /// Gives `dest` the permission bits of `source`, following links.
@@ -819,7 +815,7 @@ impl DiskBackend for SystemBackend {
             .open(path, Open::create_new().with_access(access))
             .map_err(WriteFailure::not_created)?;
         file.write_all(bytes).map_err(WriteFailure::created)?;
-        settled(&file).map_err(WriteFailure::created)
+        self.sync_handle(&file).map_err(WriteFailure::created)
     }
 
     fn sync_file(&self, path: &Path) -> io::Result<SyncOutcome> {
@@ -836,95 +832,11 @@ impl DiskBackend for SystemBackend {
         std::fs::read(path)
     }
 
-    fn open(&self, path: &Path, open: Open) -> io::Result<std::fs::File> {
-        let mut options = std::fs::OpenOptions::new();
-        match open.mode {
-            OpenMode::Read => options.read(true),
-            OpenMode::WriteExisting => options.write(true),
-            OpenMode::CreateNew => options.write(true).create_new(true),
-            OpenMode::Create => options.write(true).create(true).truncate(true),
-            OpenMode::CreateOrKeep => options.read(true).write(true).create(true).truncate(false),
-            OpenMode::Append => options.append(true).create(true),
-        };
-        if open.read_back {
-            options.read(true);
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            if let Some(mode) = open.access.mode() {
-                options.mode(mode);
-            }
-            if !open.follow_links {
-                options.custom_flags(libc::O_NOFOLLOW);
-            }
-        }
-        #[cfg(windows)]
-        {
-            use std::os::windows::fs::OpenOptionsExt;
-            // FILE_FLAG_SEQUENTIAL_SCAN.
-            let sequential = if open.sequential { 0x0800_0000 } else { 0 };
-            // Open a link itself, not its target, and a folder too, so the
-            // handle's own facts refuse it as one.
-            let no_follow = if open.follow_links {
-                0
-            } else {
-                NO_FOLLOW_FLAGS
-            };
-            if sequential | no_follow != 0 {
-                options.custom_flags(sequential | no_follow);
-            }
-        }
-        let file = options.open(path).map_err(|error| {
-            if !open.follow_links && is_link_loop(&error) {
-                Refused::Link.into()
-            } else {
-                error
-            }
-        })?;
-        // The umask narrows the mode a file is created with, and `Like` asks
-        // for the other file's permissions as they are. Best effort: a share
-        // that keeps no permissions still takes the file.
-        #[cfg(unix)]
-        if let (OpenMode::CreateNew, Access::Like(_), Some(mode)) =
-            (open.mode, open.access, open.access.mode())
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = file.set_permissions(std::fs::Permissions::from_mode(mode));
-        }
-        #[cfg(target_os = "linux")]
-        if open.sequential {
-            use std::os::fd::AsRawFd;
-            // Advisory only: a filesystem that does not take it is still read.
-            // SAFETY: the file owns this live descriptor; zero length covers
-            // the whole file.
-            let _ =
-                unsafe { libc::posix_fadvise(file.as_raw_fd(), 0, 0, libc::POSIX_FADV_SEQUENTIAL) };
-        }
-        // On unix O_NOFOLLOW has already refused a link and a write open has
-        // refused a folder, so only a read open, which opens a folder, needs
-        // the handle's kind. Windows opens a reparse point itself, so every
-        // open that does not follow links reads it.
-        #[cfg(windows)]
-        if !open.follow_links {
-            return windows_held(file, path, open, options);
-        }
-        let needs_kind = !open.follow_links && open.mode == OpenMode::Read;
-        if needs_kind {
-            // The handle's own metadata: no further call on the path.
-            let metadata = file.metadata()?;
-            let file_type = metadata.file_type();
-            if file_type.is_symlink() {
-                return Err(Refused::Link.into());
-            }
-            if !file_type.is_file() {
-                return Err(Refused::NotAFile.into());
-            }
-        }
-        Ok(file)
+    fn open(&self, path: &Path, open: Open) -> io::Result<DiskFile> {
+        open_os_file(path, open).map(DiskFile::from)
     }
 
-    fn read_from(&self, mut file: std::fs::File) -> io::Result<Vec<u8>> {
+    fn read_from(&self, mut file: DiskFile) -> io::Result<Vec<u8>> {
         use std::io::Read;
         let mut bytes = Vec::new();
         file.read_to_end(&mut bytes)?;
@@ -937,11 +849,11 @@ impl DiskBackend for SystemBackend {
             Replace::Allowed => Open::create(),
             Replace::Never => Open::create_new(),
         };
-        self.open(path, open.with_access(access))?.write_all(bytes)
+        open_os_file(path, open.with_access(access))?.write_all(bytes)
     }
 
-    fn sync_handle(&self, file: &std::fs::File) -> io::Result<SyncOutcome> {
-        settled(file)
+    fn sync_handle(&self, file: &DiskFile) -> io::Result<SyncOutcome> {
+        file.sync()
     }
 
     fn sync_dir(&self, path: &Path) -> io::Result<SyncOutcome> {
@@ -971,16 +883,8 @@ impl DiskBackend for SystemBackend {
         }
     }
 
-    fn restrict_handle_to_owner(&self, file: &std::fs::File, what: OwnerOnly) -> io::Result<()> {
-        #[cfg(unix)]
-        {
-            file.set_permissions(owner_only(what))
-        }
-        #[cfg(not(unix))]
-        {
-            let _ = (file, what);
-            Ok(())
-        }
+    fn restrict_handle_to_owner(&self, file: &DiskFile, what: OwnerOnly) -> io::Result<()> {
+        file.restrict_to_owner(what)
     }
 
     fn set_modified(&self, path: &Path, at: SystemTime) -> io::Result<()> {
@@ -1025,7 +929,7 @@ fn is_link_loop(error: &io::Error) -> bool {
 /// macOS `sync_all` is `F_FULLFSYNC`, which network filesystems such as smbfs
 /// reject, so plain `fsync` is tried next. A filesystem that rejects both has
 /// no sync at all: unconfirmed, not an error.
-fn settled(file: &std::fs::File) -> io::Result<SyncOutcome> {
+pub(crate) fn settled(file: &std::fs::File) -> io::Result<SyncOutcome> {
     #[cfg(target_os = "macos")]
     {
         settle_sync(file.sync_all(), || plain_fsync(file))
@@ -1171,8 +1075,96 @@ fn clear_readonly_of(path: &Path, metadata: &std::fs::Metadata) -> io::Result<bo
     Ok(true)
 }
 
+/// Opens the operating system's file at `path` as `open` says.
+fn open_os_file(path: &Path, open: Open) -> io::Result<std::fs::File> {
+    let mut options = std::fs::OpenOptions::new();
+    match open.mode {
+        OpenMode::Read => options.read(true),
+        OpenMode::WriteExisting => options.write(true),
+        OpenMode::CreateNew => options.write(true).create_new(true),
+        OpenMode::Create => options.write(true).create(true).truncate(true),
+        OpenMode::CreateOrKeep => options.read(true).write(true).create(true).truncate(false),
+        OpenMode::Append => options.append(true).create(true),
+    };
+    if open.read_back {
+        options.read(true);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        if let Some(mode) = open.access.mode() {
+            options.mode(mode);
+        }
+        if !open.follow_links {
+            options.custom_flags(libc::O_NOFOLLOW);
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // FILE_FLAG_SEQUENTIAL_SCAN.
+        let sequential = if open.sequential { 0x0800_0000 } else { 0 };
+        // Open a link itself, not its target, and a folder too, so the
+        // handle's own facts refuse it as one.
+        let no_follow = if open.follow_links {
+            0
+        } else {
+            NO_FOLLOW_FLAGS
+        };
+        if sequential | no_follow != 0 {
+            options.custom_flags(sequential | no_follow);
+        }
+    }
+    let file = options.open(path).map_err(|error| {
+        if !open.follow_links && is_link_loop(&error) {
+            Refused::Link.into()
+        } else {
+            error
+        }
+    })?;
+    // The umask narrows the mode a file is created with, and `Like` asks
+    // for the other file's permissions as they are. Best effort: a share
+    // that keeps no permissions still takes the file.
+    #[cfg(unix)]
+    if let (OpenMode::CreateNew, Access::Like(_), Some(mode)) =
+        (open.mode, open.access, open.access.mode())
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = file.set_permissions(std::fs::Permissions::from_mode(mode));
+    }
+    #[cfg(target_os = "linux")]
+    if open.sequential {
+        use std::os::fd::AsRawFd;
+        // Advisory only: a filesystem that does not take it is still read.
+        // SAFETY: the file owns this live descriptor; zero length covers
+        // the whole file.
+        let _ = unsafe { libc::posix_fadvise(file.as_raw_fd(), 0, 0, libc::POSIX_FADV_SEQUENTIAL) };
+    }
+    // On unix O_NOFOLLOW has already refused a link and a write open has
+    // refused a folder, so only a read open, which opens a folder, needs
+    // the handle's kind. Windows opens a reparse point itself, so every
+    // open that does not follow links reads it.
+    #[cfg(windows)]
+    if !open.follow_links {
+        return windows_held(file, path, open, options);
+    }
+    let needs_kind = !open.follow_links && open.mode == OpenMode::Read;
+    if needs_kind {
+        // The handle's own metadata: no further call on the path.
+        let metadata = file.metadata()?;
+        let file_type = metadata.file_type();
+        if file_type.is_symlink() {
+            return Err(Refused::Link.into());
+        }
+        if !file_type.is_file() {
+            return Err(Refused::NotAFile.into());
+        }
+    }
+    Ok(file)
+}
+
 #[cfg(unix)]
-fn owner_only(what: OwnerOnly) -> std::fs::Permissions {
+pub(crate) fn owner_only(what: OwnerOnly) -> std::fs::Permissions {
     use std::os::unix::fs::PermissionsExt;
     std::fs::Permissions::from_mode(match what {
         OwnerOnly::File => 0o600,
