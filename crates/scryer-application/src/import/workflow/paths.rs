@@ -308,13 +308,9 @@ pub(crate) async fn resolve_release_evidence_for_completed_download(
 ) -> AppResult<ReleaseEvidence> {
     let canonical_download_id =
         active_canonical_download_id(app, &completed_download_identity(completed)).await?;
-    let resolution = resolve_completed_download_submission(
-        app,
-        completed,
-        item,
-        canonical_download_id.as_ref(),
-    )
-    .await?;
+    let resolution =
+        resolve_completed_download_submission(app, completed, item, canonical_download_id.as_ref())
+            .await?;
     Ok(release_evidence_for_resolution(completed, &resolution))
 }
 
@@ -400,6 +396,7 @@ async fn titled_submission_of_download(
 /// fallback: a torrent grabbed for two titles has the same hash and the same
 /// client job id both times, so those lookups return both grabs. Without the
 /// download's own id such a pair stays ambiguous; neither grab is preferred.
+/// Grabs that all name one title are not ambiguous.
 async fn resolve_completed_download_submission(
     app: &AppUseCase,
     completed: &CompletedDownload,
@@ -426,8 +423,7 @@ async fn resolve_completed_download_submission(
             .await?;
 
         if download_id_submissions.is_empty() {
-            if let Some(submission) =
-                hash_keyed_round_trip_submission(app, completed, item).await?
+            if let Some(submission) = hash_keyed_round_trip_submission(app, completed, item).await?
             {
                 return matched_completed_download_submission(app, submission, &observed_identity)
                     .await;
@@ -437,9 +433,7 @@ async fn resolve_completed_download_submission(
             });
         }
         if let Some(submission) =
-            crate::download_identity::coalesce_download_submissions_by_release_attempt(
-                &download_id_submissions,
-            )
+            crate::download_identity::agreed_download_submission(&download_id_submissions)
         {
             return matched_completed_download_submission(app, submission, &observed_identity)
                 .await;
@@ -474,9 +468,7 @@ async fn resolve_completed_download_submission(
         if submissions.is_empty() {
             continue;
         }
-        return match crate::download_identity::coalesce_download_submissions_by_release_attempt(
-            &submissions,
-        ) {
+        return match crate::download_identity::agreed_download_submission(&submissions) {
             Some(submission) => {
                 matched_completed_download_submission(app, submission, &observed_identity).await
             }
@@ -545,10 +537,7 @@ async fn hash_keyed_round_trip_submission(
             .download_submissions
             .list_by_client_item_id(&source_identity)
             .await?;
-        let Some(submission) =
-            crate::download_identity::coalesce_download_submissions_by_release_attempt(
-                &submissions,
-            )
+        let Some(submission) = crate::download_identity::agreed_download_submission(&submissions)
         else {
             continue;
         };
@@ -1008,16 +997,11 @@ fn probe_video_content(
     {
         let started = std::time::Instant::now();
         let result = if disc_image {
-            mediaprobe::probe_disc(
-                path,
-                Default::default(),
-                &mediaprobe::ProbeOptions::new(),
-            )
+            mediaprobe::probe_disc(path, Default::default(), &mediaprobe::ProbeOptions::new())
         } else {
             mediaprobe::probe_path(
                 path,
-                &mediaprobe::ProbeOptions::new()
-                    .with_depth(mediaprobe::ProbeDepth::Identify),
+                &mediaprobe::ProbeOptions::new().with_depth(mediaprobe::ProbeDepth::Identify),
             )
         };
         crate::media::metrics::record_probe(
@@ -1026,13 +1010,11 @@ fn probe_video_content(
             result.as_ref().ok().map(|details| &details.report),
         );
         match result {
-            Ok(details)
-                if disc_image || details.is_playable_video() =>
-            {
+            Ok(details) if disc_image || details.is_playable_video() => {
                 use crate::media::analysis_summary as summary;
                 let video = details.selected_video();
-                let (video_width, video_height) = video
-                    .map_or_default(scryer_media_types::StreamDetail::picture_size);
+                let (video_width, video_height) =
+                    video.map_or_default(scryer_media_types::StreamDetail::picture_size);
                 Ok(Some(ManualImportVideoFacts {
                     video_codec: video
                         .and_then(|video| video.codec.as_ref())
@@ -1562,7 +1544,12 @@ impl SrrdbFilenameRecovery {
 fn pick_largest_import_video_file(files: &[ImportVideoFile]) -> AppResult<ImportVideoFile> {
     files
         .iter()
-        .max_by_key(|file| Disk::process().follow_blocking(file.path()).size().unwrap_or(0))
+        .max_by_key(|file| {
+            Disk::process()
+                .follow_blocking(file.path())
+                .size()
+                .unwrap_or(0)
+        })
         .cloned()
         .ok_or_else(|| AppError::Repository("no files to pick from".to_string()))
 }

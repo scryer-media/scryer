@@ -2262,9 +2262,7 @@ async fn download_id_submission_for_tracked_download_for_download(
             )
             .await
             .ok()?;
-        return crate::download_identity::coalesce_download_submissions_by_release_attempt(
-            &matches,
-        );
+        return crate::download_identity::agreed_download_submission(&matches);
     }
 
     None
