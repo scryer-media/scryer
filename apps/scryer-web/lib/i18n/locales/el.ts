@@ -10626,6 +10626,20 @@ const el: LocaleDictionary = {
     "Επιλέξτε στυλ και χρώματα για τον λογαριασμό σας. Μπορείτε να τα αλλάξετε οποιαδήποτε στιγμή από το προφίλ σας.",
   "setup.stepVisibility": "Τι βλέπετε",
   "setup.visibilityTitle": "Επιλέξτε τι βλέπετε",
+  "setup.visibilityNote":
+    "Ό,τι απενεργοποιήσετε εδώ μπορεί να ενεργοποιηθεί αργότερα στις Ρυθμίσεις.",
+  "setup.visibilitySubtitles":
+    "Βρίσκει και κατεβάζει υπότιτλους στις γλώσσες που επιλέγετε.",
+  "setup.visibilityOverlays":
+    "Προσθέτει σήματα, όπως ανάλυση και ήχο, στις αφίσες του διακομιστή πολυμέσων σας.",
+  "setup.visibilityTranscoding":
+    "Μετατρέπει αρχεία σε μορφές και μεγέθη που αναπαράγουν οι συσκευές σας.",
+  "setup.visibilityPostProcessing":
+    "Εκτελεί τα δικά σας σενάρια μετά την εισαγωγή μιας λήψης.",
+  "setup.visibilityLists":
+    "Ακολουθεί δημόσιες λίστες και κατατάξεις και προσθέτει αυτόματα τους τίτλους τους.",
+  "setup.visibilityProxies":
+    "Στέλνει την κίνηση των indexer και των λήψεων μέσω proxy που ορίζετε.",
   "setup.stepPrivacy": "Απόρρητο",
   "setup.privacyTitle": "Το απόρρητό σας",
   "setup.privacyDescription":

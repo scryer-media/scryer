@@ -10459,6 +10459,20 @@ const fr: LocaleDictionary = {
     "Choisissez un style et des couleurs pour votre compte. Vous pourrez les modifier à tout moment dans votre profil.",
   "setup.stepVisibility": "Ce que vous voyez",
   "setup.visibilityTitle": "Choisissez ce que vous voyez",
+  "setup.visibilityNote":
+    "Tout ce que vous désactivez ici peut être réactivé plus tard dans les Paramètres.",
+  "setup.visibilitySubtitles":
+    "Trouve et télécharge les sous-titres dans les langues que vous choisissez.",
+  "setup.visibilityOverlays":
+    "Ajoute des badges, comme la résolution et l'audio, aux affiches de votre serveur multimédia.",
+  "setup.visibilityTranscoding":
+    "Convertit les fichiers dans des formats et tailles que vos appareils peuvent lire.",
+  "setup.visibilityPostProcessing":
+    "Exécute vos propres scripts après l'import d'un téléchargement.",
+  "setup.visibilityLists":
+    "Suit des listes et classements publics et ajoute leurs titres automatiquement.",
+  "setup.visibilityProxies":
+    "Fait passer le trafic des indexeurs et des téléchargements par les proxys que vous configurez.",
   "setup.stepPrivacy": "Confidentialité",
   "setup.privacyTitle": "Votre vie privée",
   "setup.privacyDescription":

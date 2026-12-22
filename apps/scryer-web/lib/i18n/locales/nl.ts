@@ -10313,6 +10313,20 @@ const nl: LocaleDictionary = {
     "Kies een stijl en kleuren voor je account. Je kunt ze altijd wijzigen in je profiel.",
   "setup.stepVisibility": "Wat je ziet",
   "setup.visibilityTitle": "Kies wat je ziet",
+  "setup.visibilityNote":
+    "Alles wat je hier uitschakelt, kun je later inschakelen in Instellingen.",
+  "setup.visibilitySubtitles":
+    "Zoekt en downloadt ondertitels in de talen die je kiest.",
+  "setup.visibilityOverlays":
+    "Voegt badges zoals resolutie en audio toe aan de posters in je mediaserver.",
+  "setup.visibilityTranscoding":
+    "Zet bestanden om naar formaten en groottes die je apparaten kunnen afspelen.",
+  "setup.visibilityPostProcessing":
+    "Voert je eigen scripts uit nadat een download is geïmporteerd.",
+  "setup.visibilityLists":
+    "Volgt openbare lijsten en hitlijsten en voegt hun titels automatisch toe.",
+  "setup.visibilityProxies":
+    "Stuurt indexer- en downloadverkeer via proxy's die je instelt.",
   "setup.stepPrivacy": "Privacy",
   "setup.privacyTitle": "Je privacy",
   "setup.privacyDescription":

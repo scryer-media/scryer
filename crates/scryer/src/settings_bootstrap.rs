@@ -325,13 +325,14 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             is_sensitive: false,
         },
         // Subsystems hidden in the web app for the whole instance. Seeded
-        // empty so nothing is hidden.
+        // with the ones a new install starts without; startup migration 0026
+        // stores an empty list for installs in use before that default.
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_GENERAL,
             scope: SETTINGS_SCOPE_SYSTEM,
             key_name: scryer_application::HIDDEN_SUBSYSTEMS_KEY,
             data_type: "json",
-            default_value_json: "[]",
+            default_value_json: scryer_application::HIDDEN_SUBSYSTEMS_DEFAULT_JSON,
             is_sensitive: false,
         },
         ServiceSettingSeed {

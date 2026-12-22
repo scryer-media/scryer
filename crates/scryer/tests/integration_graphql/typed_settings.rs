@@ -1875,11 +1875,11 @@ async fn graphql_hidden_subsystems_round_trip_and_reach_every_signed_in_user() {
     assert_no_errors(&defaults);
     assert_eq!(
         defaults["data"]["generalSettings"]["hiddenSubsystems"],
-        json!([])
+        json!(["TRANSCODING", "POST_PROCESSING", "PROXIES"])
     );
     assert_eq!(
         defaults["data"]["instanceFeatures"]["hiddenSubsystems"],
-        json!([])
+        json!(["TRANSCODING", "POST_PROCESSING", "PROXIES"])
     );
 
     // Saved in registry order without duplicates, whatever order was sent.
@@ -1955,6 +1955,13 @@ async fn graphql_hidden_subsystems_round_trip_and_reach_every_signed_in_user() {
     assert_no_errors(&restore);
     assert_eq!(
         restore["data"]["updateGeneralSettings"]["hiddenSubsystems"],
+        json!([])
+    );
+    // The saved empty list stands; the default does not come back.
+    let shown = gql(&ctx, read, json!({})).await;
+    assert_no_errors(&shown);
+    assert_eq!(
+        shown["data"]["instanceFeatures"]["hiddenSubsystems"],
         json!([])
     );
 }

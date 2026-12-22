@@ -6836,6 +6836,13 @@ const zh_HK: LocaleDictionary = {
     "為您的帳戶選擇樣式和顏色。您可以隨時在個人資料中更改。",
   "setup.stepVisibility": "顯示內容",
   "setup.visibilityTitle": "選擇要顯示的內容",
+  "setup.visibilityNote": "在這裡關閉的項目，之後都可以在設定中重新開啟。",
+  "setup.visibilitySubtitles": "尋找並下載你所選語言的字幕。",
+  "setup.visibilityOverlays": "為媒體伺服器中的海報加上解像度、音訊等標記。",
+  "setup.visibilityTranscoding": "將檔案轉換為你的裝置可以播放的格式和大小。",
+  "setup.visibilityPostProcessing": "在下載內容匯入後執行你自己的腳本。",
+  "setup.visibilityLists": "追蹤公開清單與排行榜，並自動新增其中的作品。",
+  "setup.visibilityProxies": "讓索引器和下載流量經由你設定的代理。",
   "setup.stepPrivacy": "私隱",
   "setup.privacyTitle": "您的私隱",
   "setup.privacyDescription":

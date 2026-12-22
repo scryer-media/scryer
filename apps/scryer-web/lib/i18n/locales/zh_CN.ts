@@ -9150,6 +9150,13 @@ const zh_CN: LocaleDictionary = {
     "为您的账号选择样式和颜色。您可以随时在个人资料中更改。",
   "setup.stepVisibility": "显示内容",
   "setup.visibilityTitle": "选择要显示的内容",
+  "setup.visibilityNote": "在这里关闭的内容，之后都可以在设置中重新开启。",
+  "setup.visibilitySubtitles": "查找并下载你所选语言的字幕。",
+  "setup.visibilityOverlays": "为媒体服务器中的海报添加分辨率、音频等标记。",
+  "setup.visibilityTranscoding": "将文件转换为你的设备可以播放的格式和大小。",
+  "setup.visibilityPostProcessing": "在下载内容导入后运行你自己的脚本。",
+  "setup.visibilityLists": "关注公开列表和排行榜，并自动添加其中的作品。",
+  "setup.visibilityProxies": "让索引器和下载流量经由你设置的代理。",
   "setup.stepPrivacy": "隐私",
   "setup.privacyTitle": "您的隐私",
   "setup.privacyDescription":

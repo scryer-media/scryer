@@ -10206,6 +10206,20 @@ const en: LocaleDictionary = {
     "Pick a style and colors for your account. You can change them any time in your profile.",
   "setup.stepVisibility": "What you see",
   "setup.visibilityTitle": "Choose what you see",
+  "setup.visibilityNote":
+    "Anything you turn off here can be turned on later in Settings.",
+  "setup.visibilitySubtitles":
+    "Finds and downloads subtitles in the languages you choose.",
+  "setup.visibilityOverlays":
+    "Adds badges such as resolution and audio to the posters in your media server.",
+  "setup.visibilityTranscoding":
+    "Converts files to formats and sizes your devices can play.",
+  "setup.visibilityPostProcessing":
+    "Runs your own scripts after a download is imported.",
+  "setup.visibilityLists":
+    "Follows public lists and charts and adds their titles automatically.",
+  "setup.visibilityProxies":
+    "Sends indexer and download traffic through proxies you set up.",
   "setup.stepPrivacy": "Privacy",
   "setup.privacyTitle": "Your privacy",
   "setup.privacyDescription":

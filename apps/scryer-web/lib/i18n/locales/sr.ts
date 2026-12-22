@@ -10385,6 +10385,20 @@ const sr: LocaleDictionary = {
     "Изаберите стил и боје за свој налог. Можете их променити у било ком тренутку у свом профилу.",
   "setup.stepVisibility": "Шта видите",
   "setup.visibilityTitle": "Изаберите шта видите",
+  "setup.visibilityNote":
+    "Све што овде искључите може се касније укључити у Подешавањима.",
+  "setup.visibilitySubtitles":
+    "Проналази и преузима титлове на језицима које изаберете.",
+  "setup.visibilityOverlays":
+    "Додаје значке, попут резолуције и звука, на постере на вашем медијском серверу.",
+  "setup.visibilityTranscoding":
+    "Претвара датотеке у формате и величине које ваши уређаји могу да репродукују.",
+  "setup.visibilityPostProcessing":
+    "Покреће ваше скрипте након што се преузимање увезе.",
+  "setup.visibilityLists":
+    "Прати јавне листе и топ-листе и аутоматски додаје њихове наслове.",
+  "setup.visibilityProxies":
+    "Шаље саобраћај индексера и преузимања кроз проксије које подесите.",
   "setup.stepPrivacy": "Приватност",
   "setup.privacyTitle": "Ваша приватност",
   "setup.privacyDescription":

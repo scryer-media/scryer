@@ -10280,6 +10280,13 @@ const ja: LocaleDictionary = {
     "アカウントのスタイルと色を選択します。プロフィールからいつでも変更できます。",
   "setup.stepVisibility": "表示する内容",
   "setup.visibilityTitle": "表示する内容を選択",
+  "setup.visibilityNote": "ここでオフにしたものは、後から設定でオンにできます。",
+  "setup.visibilitySubtitles": "選択した言語の字幕を検索してダウンロードします。",
+  "setup.visibilityOverlays": "メディアサーバーのポスターに、解像度や音声などのバッジを追加します。",
+  "setup.visibilityTranscoding": "お使いのデバイスで再生できる形式とサイズにファイルを変換します。",
+  "setup.visibilityPostProcessing": "ダウンロードのインポート後に、独自のスクリプトを実行します。",
+  "setup.visibilityLists": "公開リストやランキングをフォローし、そのタイトルを自動で追加します。",
+  "setup.visibilityProxies": "インデクサーとダウンロードの通信を、設定したプロキシ経由にします。",
   "setup.stepPrivacy": "プライバシー",
   "setup.privacyTitle": "プライバシー",
   "setup.privacyDescription":

@@ -10378,6 +10378,20 @@ const it: LocaleDictionary = {
     "Scegli uno stile e dei colori per il tuo account. Puoi cambiarli in qualsiasi momento dal tuo profilo.",
   "setup.stepVisibility": "Cosa vedi",
   "setup.visibilityTitle": "Scegli cosa vedere",
+  "setup.visibilityNote":
+    "Tutto ciò che disattivi qui può essere attivato più tardi nelle Impostazioni.",
+  "setup.visibilitySubtitles":
+    "Trova e scarica i sottotitoli nelle lingue che scegli.",
+  "setup.visibilityOverlays":
+    "Aggiunge badge, come risoluzione e audio, alle locandine del tuo media server.",
+  "setup.visibilityTranscoding":
+    "Converte i file in formati e dimensioni che i tuoi dispositivi possono riprodurre.",
+  "setup.visibilityPostProcessing":
+    "Esegue i tuoi script dopo l'importazione di un download.",
+  "setup.visibilityLists":
+    "Segue liste e classifiche pubbliche e ne aggiunge i titoli automaticamente.",
+  "setup.visibilityProxies":
+    "Instrada il traffico di indexer e download attraverso i proxy che configuri.",
   "setup.stepPrivacy": "Privacy",
   "setup.privacyTitle": "La tua privacy",
   "setup.privacyDescription":

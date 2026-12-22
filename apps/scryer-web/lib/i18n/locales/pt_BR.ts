@@ -10361,6 +10361,20 @@ const pt_BR: LocaleDictionary = {
     "Escolha um estilo e cores para sua conta. Você pode alterá-los a qualquer momento no seu perfil.",
   "setup.stepVisibility": "O que você vê",
   "setup.visibilityTitle": "Escolha o que você vê",
+  "setup.visibilityNote":
+    "Tudo o que você desativar aqui pode ser ativado depois em Configurações.",
+  "setup.visibilitySubtitles":
+    "Encontra e baixa legendas nos idiomas que você escolher.",
+  "setup.visibilityOverlays":
+    "Adiciona selos, como resolução e áudio, aos pôsteres do seu servidor de mídia.",
+  "setup.visibilityTranscoding":
+    "Converte arquivos para formatos e tamanhos que seus dispositivos conseguem reproduzir.",
+  "setup.visibilityPostProcessing":
+    "Executa seus próprios scripts depois que um download é importado.",
+  "setup.visibilityLists":
+    "Segue listas e rankings públicos e adiciona os títulos deles automaticamente.",
+  "setup.visibilityProxies":
+    "Envia o tráfego de indexadores e downloads pelos proxies que você configurar.",
   "setup.stepPrivacy": "Privacidade",
   "setup.privacyTitle": "Sua privacidade",
   "setup.privacyDescription":

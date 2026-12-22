@@ -1757,7 +1757,7 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
                 scope: "system".into(),
                 key_name: "ui.hidden_subsystems".into(),
                 data_type: "json".into(),
-                default_value_json: "[]".into(),
+                default_value_json: scryer_application::HIDDEN_SUBSYSTEMS_DEFAULT_JSON.into(),
                 is_sensitive: false,
                 validation_json: None,
             },

@@ -10369,6 +10369,20 @@ const de: LocaleDictionary = {
     "Wähle einen Stil und Farben für dein Konto. Du kannst sie jederzeit in deinem Profil ändern.",
   "setup.stepVisibility": "Was du siehst",
   "setup.visibilityTitle": "Wähle, was du siehst",
+  "setup.visibilityNote":
+    "Alles, was du hier ausschaltest, kannst du später in den Einstellungen wieder einschalten.",
+  "setup.visibilitySubtitles":
+    "Findet und lädt Untertitel in den Sprachen, die du auswählst.",
+  "setup.visibilityOverlays":
+    "Fügt den Postern in deinem Medienserver Abzeichen wie Auflösung und Ton hinzu.",
+  "setup.visibilityTranscoding":
+    "Wandelt Dateien in Formate und Größen um, die deine Geräte abspielen können.",
+  "setup.visibilityPostProcessing":
+    "Führt deine eigenen Skripte aus, nachdem ein Download importiert wurde.",
+  "setup.visibilityLists":
+    "Folgt öffentlichen Listen und Charts und fügt deren Titel automatisch hinzu.",
+  "setup.visibilityProxies":
+    "Leitet Indexer- und Download-Verkehr über Proxys, die du einrichtest.",
   "setup.stepPrivacy": "Datenschutz",
   "setup.privacyTitle": "Deine Privatsphäre",
   "setup.privacyDescription":

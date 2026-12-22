@@ -10232,6 +10232,20 @@ const tr: LocaleDictionary = {
     "Hesabınız için bir stil ve renkler seçin. Bunları istediğiniz zaman profilinizden değiştirebilirsiniz.",
   "setup.stepVisibility": "Ne görürsünüz",
   "setup.visibilityTitle": "Ne göreceğinizi seçin",
+  "setup.visibilityNote":
+    "Burada kapattığınız her şey daha sonra Ayarlar'dan açılabilir.",
+  "setup.visibilitySubtitles":
+    "Seçtiğiniz dillerde altyazıları bulur ve indirir.",
+  "setup.visibilityOverlays":
+    "Medya sunucunuzdaki posterlere çözünürlük ve ses gibi rozetler ekler.",
+  "setup.visibilityTranscoding":
+    "Dosyaları cihazlarınızın oynatabileceği biçim ve boyutlara dönüştürür.",
+  "setup.visibilityPostProcessing":
+    "Bir indirme içe aktarıldıktan sonra kendi betiklerinizi çalıştırır.",
+  "setup.visibilityLists":
+    "Herkese açık listeleri ve sıralamaları takip eder, başlıklarını otomatik olarak ekler.",
+  "setup.visibilityProxies":
+    "Dizinleyici ve indirme trafiğini kurduğunuz proxy'ler üzerinden gönderir.",
   "setup.stepPrivacy": "Gizlilik",
   "setup.privacyTitle": "Gizliliğiniz",
   "setup.privacyDescription":

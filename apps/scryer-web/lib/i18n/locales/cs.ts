@@ -7382,6 +7382,20 @@ const cs: LocaleDictionary = {
     "Vyberte styl a barvy pro svůj účet. Kdykoli je můžete změnit ve svém profilu.",
   "setup.stepVisibility": "Co uvidíte",
   "setup.visibilityTitle": "Vyberte, co uvidíte",
+  "setup.visibilityNote":
+    "Vše, co zde vypnete, lze později zapnout v Nastavení.",
+  "setup.visibilitySubtitles":
+    "Vyhledává a stahuje titulky v jazycích, které si zvolíte.",
+  "setup.visibilityOverlays":
+    "Přidává na plakáty ve vašem mediálním serveru odznaky, například rozlišení a zvuk.",
+  "setup.visibilityTranscoding":
+    "Převádí soubory do formátů a velikostí, které vaše zařízení přehrají.",
+  "setup.visibilityPostProcessing":
+    "Po importu staženého souboru spouští vaše vlastní skripty.",
+  "setup.visibilityLists":
+    "Sleduje veřejné seznamy a žebříčky a automaticky přidává jejich tituly.",
+  "setup.visibilityProxies":
+    "Posílá provoz indexerů a stahování přes proxy, které nastavíte.",
   "setup.stepPrivacy": "Soukromí",
   "setup.privacyTitle": "Vaše soukromí",
   "setup.privacyDescription":
