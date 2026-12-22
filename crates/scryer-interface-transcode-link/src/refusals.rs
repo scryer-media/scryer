@@ -3,8 +3,10 @@
 //! Every refused finish is a line of its own: a worker sends few, and each
 //! one may end an upload. Refused blocks can come by the thousand, so an
 //! upload has a line for its first one and then at most one every
-//! [`REPEAT_EVERY`], each saying how many refusals it stands for. Lines name
-//! the job, the target and the typed code; never a path.
+//! [`REPEAT_EVERY`], each saying how many refusals it stands for. What no
+//! line counted is said when the upload is finished, or in one line for the
+//! whole job when its lease ends first. Lines name the job, the target and
+//! the typed code; never a path.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard};
@@ -162,6 +164,43 @@ impl RefusedBlocks {
         );
     }
 
+    /// The job's lease ended: log the refusals of its unfinished uploads that
+    /// no line counted, in one line for them all.
+    pub fn job_ended(&self, worker_id: &str, job_id: &str) {
+        let (uploads, blocks) = self.take_job(worker_id, job_id);
+        if blocks == 0 {
+            return;
+        }
+        warn!(
+            worker_id,
+            job_id,
+            uploads,
+            blocks,
+            "more blocks of a transcode worker's uploads were refused before their job ended"
+        );
+    }
+
+    /// Stop counting the job's uploads; returns how many of them had
+    /// refusals no line counted, and those refusals.
+    fn take_job(&self, worker: &str, job: &str) -> (usize, u64) {
+        self.lock()
+            .extract_if(|upload, _| upload.worker == worker && upload.job == job)
+            .filter(|(_, refused)| refused.unlogged > 0)
+            .fold((0, 0), |(uploads, blocks), (_, refused)| {
+                (uploads + 1, refused.unlogged.saturating_add(blocks))
+            })
+    }
+
+    /// Refusals of the job no line has counted yet.
+    #[cfg(test)]
+    pub fn unlogged(&self, worker: &str, job: &str) -> u64 {
+        self.lock()
+            .iter()
+            .filter(|(upload, _)| upload.worker == worker && upload.job == job)
+            .map(|(_, refused)| refused.unlogged)
+            .sum()
+    }
+
     /// Count one refusal as of `now`. Returns how many refusals the line to
     /// write now stands for, or `None` when none is due.
     fn count(&self, worker: &str, job: &str, target: Target, now: Instant) -> Option<u64> {
@@ -237,6 +276,25 @@ mod tests {
         assert_eq!(blocks.count(WORKER, JOB, FILE, minute), None);
         assert_eq!(blocks.take(WORKER, JOB, FILE), 2);
         assert_eq!(blocks.take(WORKER, JOB, FILE), 0);
+    }
+
+    #[test]
+    fn what_no_line_counted_is_taken_once_for_the_whole_job_when_it_ends() {
+        let blocks = RefusedBlocks::default();
+        let now = Instant::now();
+        let file = |index| Target::Disc { run: 1, index };
+        for (job, index, refused) in [(JOB, 0, 3), (JOB, 1, 5), (JOB, 2, 1), ("job-b", 0, 4)] {
+            for _ in 0..refused {
+                blocks.count(WORKER, job, file(index), now);
+            }
+        }
+        assert_eq!(blocks.take_job("worker-b", JOB), (0, 0));
+        // Each upload's first refusal had its own line; the third upload had
+        // no other.
+        assert_eq!(blocks.take_job(WORKER, JOB), (2, 2 + 4));
+        assert_eq!(blocks.take_job(WORKER, JOB), (0, 0));
+        assert_eq!(blocks.take_job(WORKER, "job-b"), (1, 3));
+        assert!(blocks.lock().is_empty());
     }
 
     #[test]

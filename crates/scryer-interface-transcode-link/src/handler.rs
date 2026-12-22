@@ -33,7 +33,7 @@ use tracing::{debug, info, warn};
 
 use crate::convert;
 use crate::jobs::{LinkJobs, worker_refusal};
-use crate::refusals::{RefusedBlocks, finish_refused};
+use crate::refusals::finish_refused;
 use crate::registry::{ConnectionId, Known, Registry};
 
 pub struct LinkHandler {
@@ -41,7 +41,6 @@ pub struct LinkHandler {
     registry: Arc<Registry>,
     logs: Arc<LogIntake>,
     jobs: Arc<LinkJobs>,
-    refused_blocks: RefusedBlocks,
 }
 
 impl LinkHandler {
@@ -56,7 +55,6 @@ impl LinkHandler {
             registry,
             logs,
             jobs,
-            refused_blocks: RefusedBlocks::default(),
         }
     }
 }
@@ -298,7 +296,8 @@ impl LinkHandler {
                 finish_refused(worker_id, &asked.job, asked.target, None, error);
             }
             Some(asked) => {
-                self.refused_blocks
+                self.jobs
+                    .refused_blocks()
                     .refused(worker_id, &asked.job, asked.target, error);
             }
             None => {}
@@ -611,7 +610,7 @@ impl LinkHandler {
                 let data = match read_body(&mut body, MAX_UPLOAD_BLOCK).await {
                     Ok(data) => data,
                     Err(error) => {
-                        self.refused_blocks.refused(
+                        self.jobs.refused_blocks().refused(
                             worker_id,
                             upload.job(),
                             upload.target(),
@@ -627,7 +626,7 @@ impl LinkHandler {
                 {
                     Ok(()) => Ok(()),
                     Err(refusal) => {
-                        self.refused_blocks.refused(
+                        self.jobs.refused_blocks().refused(
                             worker_id,
                             upload.job(),
                             upload.target(),
@@ -667,7 +666,8 @@ impl LinkHandler {
                     .jobs
                     .finish(&self.app, worker_id, &upload, finish)
                     .await;
-                self.refused_blocks
+                self.jobs
+                    .refused_blocks()
                     .finished(worker_id, upload.job(), upload.target());
                 match finished {
                     Ok(keep_from) => {

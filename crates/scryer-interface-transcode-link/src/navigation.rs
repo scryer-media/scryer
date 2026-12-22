@@ -117,6 +117,8 @@ impl Drop for Request<'_> {
             });
         }
         inner.navigation.remove(self.job);
+        drop(inner);
+        self.jobs.refused_blocks.job_ended(self.worker, self.job);
     }
 }
 

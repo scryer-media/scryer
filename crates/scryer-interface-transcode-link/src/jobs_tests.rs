@@ -1464,3 +1464,41 @@ fn only_a_full_volume_or_quota_makes_an_upload_wait_for_scratch() {
         assert!(!out_of_space(&io::Error::from(kind)), "{kind:?}");
     }
 }
+
+#[test]
+fn a_job_whose_lease_ends_is_no_longer_counted_for_refused_blocks() {
+    let fixture = Fixture::new("refused-count", 10);
+    let blocks = fixture.jobs.refused_blocks();
+    let target = Target::Video { run: 1, index: 0 };
+    let refuse = |job: &str| {
+        for _ in 0..3 {
+            blocks.refused(WORKER, job, target, &busy());
+        }
+        assert_eq!(blocks.unlogged(WORKER, job), 2);
+    };
+    let source = fixture.file_source();
+    let other_source = TranscodeSource::File {
+        path: fixture.source.clone(),
+        size: 5,
+    };
+    type End = (&'static str, Box<dyn Fn(&LinkJobs)>);
+    let ends: [End; 3] = [
+        ("ended", Box::new(|jobs| jobs.end(WORKER, JOB))),
+        ("revoked", Box::new(|jobs| jobs.end_worker(WORKER))),
+        (
+            "replaced",
+            Box::new(move |jobs| {
+                jobs.grant(WORKER, JOB, &other_source);
+            }),
+        ),
+    ];
+    for (how, end) in ends {
+        fixture.jobs.grant(WORKER, JOB, &source);
+        refuse(JOB);
+        // Given again as it was, the lease goes on, and so does the count.
+        fixture.jobs.grant(WORKER, JOB, &source);
+        assert_eq!(blocks.unlogged(WORKER, JOB), 2, "{how}");
+        end(&fixture.jobs);
+        assert_eq!(blocks.unlogged(WORKER, JOB), 0, "{how}");
+    }
+}

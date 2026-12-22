@@ -75,7 +75,7 @@ use tracing::{debug, warn};
 
 use crate::convert;
 use crate::crc::Crc64;
-use crate::refusals::target_facts;
+use crate::refusals::{RefusedBlocks, target_facts};
 use crate::registry::{CONTROL_QUEUE, ConnectionId, Registry};
 
 /// Most file reads and writes the link runs at once.
@@ -506,6 +506,7 @@ pub struct LinkJobs {
     io: Arc<Semaphore>,
     checks: Arc<Semaphore>,
     inner: Mutex<Inner>,
+    refused_blocks: RefusedBlocks,
     /// Called before each chunk a check reads; its error ends the check.
     #[cfg(test)]
     on_check: Mutex<Option<Arc<OnCheck>>>,
@@ -883,6 +884,7 @@ impl LinkJobs {
             io: Arc::new(Semaphore::new(IO_PERMITS)),
             checks: Arc::new(Semaphore::new(CHECK_PERMITS)),
             inner: Mutex::new(Inner::default()),
+            refused_blocks: RefusedBlocks::default(),
             #[cfg(test)]
             on_check: Mutex::new(None),
         }
@@ -894,6 +896,11 @@ impl LinkJobs {
 
     pub fn leases(&self) -> &Leases {
         &self.leases
+    }
+
+    /// The refused blocks of the jobs' uploads, counted until the job ends.
+    pub fn refused_blocks(&self) -> &RefusedBlocks {
+        &self.refused_blocks
     }
 
     /// Run blocking file work off the runtime, at most [`IO_PERMITS`] at once.
@@ -1018,6 +1025,7 @@ impl LinkJobs {
             if old.worker != worker_id {
                 self.leases.end(&old.worker, job_id);
             }
+            self.refused_blocks.job_ended(&old.worker, job_id);
             end_leases(self.scratch.as_deref(), vec![old]);
         }
         Push::Job {
@@ -1046,6 +1054,7 @@ impl LinkJobs {
                 None
             }
         };
+        self.refused_blocks.job_ended(worker_id, job_id);
         end_leases(self.scratch.as_deref(), removed.into_iter().collect());
     }
 
@@ -1053,17 +1062,19 @@ impl LinkJobs {
     pub fn end_worker(&self, worker_id: &str) {
         self.leases.end_worker(worker_id);
         self.disconnect_worker_navigation(worker_id);
-        let ended = {
+        let ended: HashMap<String, Served> = {
             let mut inner = self.lock();
             inner.settle.remove(worker_id);
             inner.watching_holds.remove(worker_id);
             inner
                 .jobs
                 .extract_if(|_, served| served.worker == worker_id)
-                .map(|(_, served)| served)
                 .collect()
         };
-        end_leases(self.scratch.as_deref(), ended);
+        for job_id in ended.keys() {
+            self.refused_blocks.job_ended(worker_id, job_id);
+        }
+        end_leases(self.scratch.as_deref(), ended.into_values().collect());
     }
 
     /// Jobs the worker holds a lease on.
