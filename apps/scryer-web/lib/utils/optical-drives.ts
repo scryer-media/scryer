@@ -92,32 +92,39 @@ export type OpticalDriveChoice<T> = {
 
 /**
  * What each drive offers for the library title `titleId`, by drive id, and
- * the title's own open imports whose drive is not listed now. A drive held
- * by an import offers that import alone.
+ * every other open import of the title: one whose drive is not listed now, or
+ * offers another import. A drive held by an import offers that import alone.
  */
 export function opticalDriveChoices<
-  T extends Pick<OpticalImport, "driveId" | "state" | "readPhase" | "titleId">,
+  T extends Pick<
+    OpticalImport,
+    "id" | "driveId" | "state" | "readPhase" | "titleId"
+  >,
 >(
   drives: readonly Pick<OpticalDrive, "id" | "state">[],
   imports: readonly T[],
   titleId: string,
 ): { byDrive: Map<string, OpticalDriveChoice<T>>; elsewhere: T[] } {
   const shown = opticalOpenImportsByDrive(imports);
-  const own = opticalOpenImportsByDrive(
-    imports.filter((row) => row.titleId === titleId),
+  const own = imports.filter(
+    (row) => row.state === "OPEN" && row.titleId === titleId,
   );
+  const ownByDrive = opticalOpenImportsByDrive(own);
+  const viewed = new Set<string>();
   const byDrive = new Map<string, OpticalDriveChoice<T>>();
   for (const drive of drives) {
     const open = shown.get(drive.id) ?? null;
     const held = open !== null && opticalImportHoldsDrive(open);
+    const view = held ? open : (ownByDrive.get(drive.id) ?? open);
+    if (view) viewed.add(view.id);
     byDrive.set(drive.id, {
       inspect: !held && opticalDriveCanInspect(drive),
-      view: held ? open : (own.get(drive.id) ?? open),
+      view,
     });
   }
   return {
     byDrive,
-    elsewhere: [...own.values()].filter((row) => !byDrive.has(row.driveId)),
+    elsewhere: own.filter((row) => !viewed.has(row.id)),
   };
 }
 

@@ -365,6 +365,7 @@ test("a drive offers a new disc beside an import that no longer holds it", () =>
     [
       row("other", "w:1", "READY", "t2"),
       row("own", "w:1", "READY", "t1"),
+      row("own-second", "w:1", "READY", "t1"),
       row("waiting", "w:2", "READY", "t1"),
       row("reading", "w:2", "READING", "t2"),
       row("held", "w:3", "HELD_FOR_DISC", "t1"),
@@ -383,10 +384,12 @@ test("a drive offers a new disc beside an import that no longer holds it", () =>
   assert.deepEqual(offered("w:2"), [false, "reading"]);
   assert.deepEqual(offered("w:3"), [false, "held"]);
   assert.deepEqual(offered("w:4"), [true, null]);
-  // This title's import on a drive no worker reports now is still offered.
+  // This title's other imports are still offered: a second on one drive, one
+  // whose drive another title's import holds, and one on a drive no worker
+  // reports now.
   assert.deepEqual(
     elsewhere.map((each) => each.id),
-    ["gone"],
+    ["own-second", "waiting", "gone"],
   );
 });
 
