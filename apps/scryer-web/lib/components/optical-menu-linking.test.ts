@@ -203,3 +203,31 @@ test("a followed suggestion keeps its line's room without being offered", () => 
     /class="[^"]*\binvisible\b/,
   );
 });
+
+test("a button's tag stays inside its own button and takes no clicks", () => {
+  const html = renderPanel({
+    tags: new Map([
+      ["t1", ["S01E01"]],
+      ["t2", ["S01E02", "S01E03"]],
+    ]),
+    suggestedTags: new Map([["t3", "S01E04"]]),
+  });
+  for (const [index, held] of [
+    [0, ["S01E01"]],
+    [1, ["S01E02", "S01E03"]],
+    [2, ["S01E04"]],
+  ] as const) {
+    const own = element(html, `menu-page-button-${index}`, "button");
+    assert.ok(own.includes(`id="menu-page-badge-${index}"`));
+    // The button clips what is in it, and the tag is its positioned child.
+    assert.match(own, /^<button[^>]*class="[^"]*\boverflow-hidden\b/);
+    assert.match(
+      element(html, `menu-page-badge-${index}`, "span"),
+      /^<span[^>]*class="[^"]*\bpointer-events-none\b[^"]*\binset-0\b/,
+    );
+    const label = /aria-label="([^"]*)"/.exec(own)?.[1] ?? "";
+    for (const tag of held) assert.ok(label.includes(tag), label);
+  }
+  // No tag is drawn outside a button.
+  assert.ok(!html.replace(/<button.*?<\/button>/gs, "").includes("badge"));
+});

@@ -239,12 +239,6 @@ export function DiscMenuPageView({
   const [undrawable, setUndrawable] = useState<string | null>(null);
   const backgroundPath = backgroundFile === undrawable ? null : backgroundFile;
   const normalComposite = menuPicture(page.composites, "NORMAL");
-  const badges = badge
-    ? page.buttons.flatMap((button, index) => {
-        const tags = badge(button);
-        return tags && tags.length > 0 ? [{ button, index, tags }] : [];
-      })
-    : [];
   return (
     <div
       id={idPrefix}
@@ -294,7 +288,8 @@ export function DiscMenuPageView({
               if (acts) onChoose(button);
             }}
             className={cn(
-              "group absolute overflow-hidden rounded-sm outline-none",
+              // Square enough that a button a few pixels tall keeps its corners.
+              "group absolute overflow-hidden rounded-[2px] outline-none",
               "hover:ring-1 hover:ring-white/80 focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]",
               acts ? "cursor-pointer" : "cursor-not-allowed",
               isActive && "ring-2 ring-[var(--scry-accent-ring)]",
@@ -328,46 +323,54 @@ export function DiscMenuPageView({
                 )}
               />
             ) : null}
+            <MenuButtonTag
+              id={selectorId(idPrefix, "badge", index)}
+              tags={badge?.(button) ?? []}
+            />
           </button>
         );
       })}
-      {/* The episodes each button's title holds, at its corner: above it,
-          or below one at the top of the page. Read out with the button's
-          own label, so hidden from assistive technology here. */}
-      {badges.map(({ button, index, tags }) => {
-        const place = menuRectPercent(button.rect, page);
-        const below = place.top < 12;
-        return (
-          <div
-            key={button.number}
-            id={selectorId(idPrefix, "badge", index)}
-            aria-hidden="true"
-            className={cn(
-              "pointer-events-none absolute flex max-w-[60%] flex-wrap gap-0.5",
-              !below && "-translate-y-full",
-            )}
-            style={{
-              left: `${place.left}%`,
-              top: `${below ? place.top + place.height : place.top}%`,
-            }}
-          >
-            {tags.map((tag) => (
-              <Badge
-                key={tag.text}
-                tone={tag.suggested ? "outline" : "accent"}
-                data-suggested={tag.suggested || undefined}
-                className={cn(
-                  "bg-[var(--scry-card2)] px-1 py-0 text-[10px] tabular-nums shadow-sm",
-                  tag.suggested && "border-dashed",
-                )}
-              >
-                {tag.text}
-              </Badge>
-            ))}
-          </div>
-        );
-      })}
     </div>
+  );
+}
+
+/**
+ * What a button's title holds or is suggested, inside the button's own box:
+ * the disc puts its buttons side by side, so nothing is drawn over a
+ * neighbour. It shrinks with the button; the button's label says it whole.
+ */
+function MenuButtonTag({
+  id,
+  tags,
+}: {
+  id: string;
+  tags: readonly MenuButtonBadge[];
+}) {
+  const [first, ...others] = tags;
+  if (!first) return null;
+  const text =
+    others.length > 0 ? `${first.text} +${others.length}` : first.text;
+  return (
+    <span
+      id={id}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 flex items-end justify-end overflow-hidden [container-type:size]"
+    >
+      <Badge
+        tone={first.suggested ? "outline" : "accent"}
+        data-suggested={first.suggested || undefined}
+        className={cn(
+          "h-[min(100cqh,1.125rem)] max-w-full shrink rounded-xs bg-background px-0.5 py-0 leading-none tabular-nums",
+          first.suggested && "border-dashed",
+        )}
+        // As large as the button's height and width leave room for.
+        style={{
+          fontSize: `min(11px, 78cqh, (100cqw - 6px) / ${(text.length * 0.72).toFixed(2)})`,
+        }}
+      >
+        <span className="truncate">{text}</span>
+      </Badge>
+    </span>
   );
 }
 
