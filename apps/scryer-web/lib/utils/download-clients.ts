@@ -177,6 +177,23 @@ export function buildDownloadClientSaveFields(
   };
 }
 
+/**
+ * Whether saving a client waits for a connection test. A Weaver with no API
+ * key, typed or stored, is saved untested: it is connected from its saved
+ * form instead, and a test without a key can only be refused.
+ */
+export function downloadClientIsTestedOnSave(
+  clientType: string,
+  typedApiKey: string,
+  storedSecretKeys: ReadonlySet<string>,
+): boolean {
+  return !(
+    normalizeDownloadClientType(clientType) === "weaver" &&
+    typedApiKey.trim() === "" &&
+    !storedSecretKeys.has("api_key")
+  );
+}
+
 export function normalizeDownloadClientType(
   value: string,
   fallback = DEFAULT_DOWNLOAD_CLIENT_TYPE,

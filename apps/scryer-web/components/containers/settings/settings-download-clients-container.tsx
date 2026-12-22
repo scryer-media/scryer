@@ -39,6 +39,7 @@ import {
 import {
   buildDownloadClientConfigValues,
   buildDownloadClientSaveFields,
+  downloadClientIsTestedOnSave,
   downloadClientConnectionTestBlocker,
   normalizeDownloadClientDraft,
   buildDownloadClientDraftFromRecord,
@@ -613,7 +614,14 @@ export function SettingsDownloadClientsContainer({
 
     setMutatingDownloadClientId(editingDownloadClientId || "new");
     try {
-      if (isBuiltInDownloadClientType(payload.clientType)) {
+      if (
+        isBuiltInDownloadClientType(payload.clientType) &&
+        downloadClientIsTestedOnSave(
+          payload.clientType,
+          draft.apiKey,
+          editingStoredSecretKeys,
+        )
+      ) {
         await runConnectionFeedback({
           setGlobalStatus,
           t,

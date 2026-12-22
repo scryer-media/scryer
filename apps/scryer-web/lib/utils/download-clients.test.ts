@@ -608,3 +608,17 @@ test("InfiniDysk is offered as a server client that saves its API key", () => {
   assert.equal(values.get("api_key")?.secretValue, "synthetic-infinidysk-key");
   assert.equal(values.get("client_type")?.stringValue, "infinidysk");
 });
+
+test("a Weaver with no API key is saved without a connection test", async () => {
+  const { downloadClientIsTestedOnSave } =
+    await import("./download-clients.ts");
+  const none = new Set<string>();
+  assert.equal(downloadClientIsTestedOnSave("weaver", "  ", none), false);
+  assert.equal(downloadClientIsTestedOnSave("Weaver", "", none), false);
+  assert.equal(downloadClientIsTestedOnSave("weaver", "key", none), true);
+  assert.equal(
+    downloadClientIsTestedOnSave("weaver", "", new Set(["api_key"])),
+    true,
+  );
+  assert.equal(downloadClientIsTestedOnSave("sabnzbd", "", none), true);
+});
