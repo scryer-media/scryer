@@ -15531,7 +15531,12 @@ const zh_CN: LocaleDictionary = {
   "optical.discImport.chooseTitle": "选择要将此光盘导入的媒体库标题。",
   "optical.discImport.titlePlaceholder": "搜索媒体库",
   "optical.discImport.readDisc": "读取光盘",
-  "optical.menu.pending": "光盘读取完成后将显示光盘菜单。",
+  "optical.menu.pending": "菜单文件从光盘复制完成后，将立即显示光盘菜单。",
+  "optical.menu.fetchingAhead": "正在从光盘获取菜单…",
+  "optical.menu.aheadNoRegistration":
+    "菜单将在复制期间显示。如果工作节点上的 MakeMKV 已注册，菜单可在复制之前显示。",
+  "optical.menu.aheadLibraryMissing":
+    "菜单将在复制期间显示：工作节点上未安装 MakeMKV 的库。",
   "optical.menu.drawing": "正在绘制光盘菜单…",
   "optical.menu.restNotDrawn": "菜单的其余部分未能及时绘制。",
   "optical.menu.language": "菜单语言：{{language}}",
@@ -15893,8 +15898,7 @@ const zh_CN: LocaleDictionary = {
   "optical.assign.undone": "已撤销：{{episode}} 已回到原处。",
   "optical.assign.buttonHolds": "{{action}}；包含 {{episodes}}",
   "optical.suggestions.badge": "{{tag}}？",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}；TheDiscDB 建议 {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}；建议：{{episode}}",
   "optical.suggestions.suggested": "建议：{{episode}}",
   "optical.suggestions.accept": "接受",
   "optical.suggestions.acceptLabel": "按建议将 {{episode}} 关联到 {{title}}",
@@ -15910,6 +15914,17 @@ const zh_CN: LocaleDictionary = {
     "TheDiscDB 为此光盘的标题建议了剧集。在你接受建议之前，不会关联任何内容。",
   "optical.suggestions.noMatch":
     "TheDiscDB 收录了此光盘，但其中没有剧集与此剧集的分集相符。",
+  "optical.suggestions.sourceTheDiscDb": "来自 TheDiscDB",
+  "optical.suggestions.sourceMenuText": "来自光盘菜单",
+  "optical.suggestions.sourceBoth": "来自 TheDiscDB 和光盘菜单",
+  "optical.suggestions.menuReading": "正在读取光盘菜单按钮上的文字…",
+  "optical.suggestions.menuAvailable":
+    "光盘菜单按钮上的文字为其标题建议了剧集。在你接受建议之前，不会关联任何内容。",
+  "optical.suggestions.menuNoMatch":
+    "光盘菜单按钮上的文字与此剧集的分集标题没有明确匹配。",
+  "optical.suggestions.menuUnavailable":
+    "没有已连接的工作节点能读取光盘菜单按钮上的文字。",
+  "optical.suggestions.menuFailed": "无法读取光盘菜单按钮上的文字。",
   "optical.suggestions.useAll": "使用建议",
   "optical.suggestions.used": "建议的分集已关联到原本没有分集的标题。",
   "optical.suggestions.undone": "已撤销：已移除建议的关联。",

@@ -677,6 +677,7 @@ fn listed_index(target: Target) -> Option<u32> {
         | Target::CompareSource { .. }
         | Target::CompareEncode { .. }
         | Target::Navigation { .. }
+        | Target::MenuClips { .. }
         | Target::Still { .. }
         | Target::Clip { .. } => None,
     }
@@ -1117,6 +1118,7 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         | PassEnd::PassReaderAuthRefused
         | PassEnd::PassReaderDriveUnresolved
         | PassEnd::PassFieldScanTimedOut
+        | PassEnd::PassMenuTextTimedOut
         | PassEnd::PassTitleNotMapped
         | PassEnd::PassTitleTooLarge => TranscodePassOutcome::Failed,
         // An end a newer worker sends that this version does not know.
@@ -1142,6 +1144,7 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         carried: report.carried,
         exit_code: report.exit_code,
         fields_found: report.fields.as_ref().and_then(fields_found),
+        menu_text: report.menu_text,
         ran: report.ran.map(|ran| {
             let fields = report
                 .fields
@@ -2153,10 +2156,13 @@ impl LinkJobs {
             }
             Err(error) => return Err(error.into()),
         };
-        if matches!(upload.target(), Target::Navigation { .. }) {
-            let bytes = self.navigation_bytes(worker_id, upload.job())?;
+        if matches!(
+            upload.target(),
+            Target::Navigation { .. } | Target::MenuClips { .. }
+        ) {
+            let (bytes, limit) = self.navigation_bytes(worker_id, upload.job())?;
             self.blocking(move || {
-                navigation::write_block(&bytes, offset, data, crc)?;
+                navigation::write_block(&bytes, limit, offset, data, crc)?;
                 block.written();
                 Ok(())
             })
@@ -2350,7 +2356,7 @@ impl LinkJobs {
         finish: UploadFinish,
     ) -> Result<u64, LinkError> {
         let target = upload.target();
-        if matches!(target, Target::Navigation { .. }) {
+        if matches!(target, Target::Navigation { .. } | Target::MenuClips { .. }) {
             return self.finish_navigation(worker_id, upload, finish).await;
         }
         let sealed = match self.take_unchecked(worker_id, upload, &finish) {

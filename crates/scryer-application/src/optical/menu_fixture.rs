@@ -1,0 +1,206 @@
+//! A synthetic Blu-ray whose menu mediaprobe can read, authored byte by
+//! byte for tests: one menu page with one button that plays the disc's
+//! episode.
+
+/// The clip the menu is drawn from.
+pub const MENU_CLIP: &str = "BDMV/STREAM/00002.m2ts";
+/// The clip of the episode the button plays. The menu never opens it.
+pub const EPISODE_CLIP: &str = "BDMV/STREAM/00010.m2ts";
+
+/// The bytes a Blu-ray encrypts and MakeMKV decrypts at once.
+const UNIT: usize = 6144;
+
+/// The menu's files, its button at `x`: the index, the movie objects, the
+/// menu's playlist and its clip.
+pub fn menu_files(x: u16) -> Vec<(&'static str, Vec<u8>)> {
+    vec![
+        ("BDMV/index.bdmv", index(&object_entry(0))),
+        ("BDMV/MovieObject.bdmv", movie_objects(&[play(2), play(10)])),
+        ("BDMV/PLAYLIST/00002.mpls", mpls("00002")),
+        (MENU_CLIP, menu_clip(x)),
+    ]
+}
+
+/// [`menu_files`] and the episode, `episode_units` units long.
+pub fn menu_disc(x: u16, episode_units: usize) -> Vec<(&'static str, Vec<u8>)> {
+    let mut files = menu_files(x);
+    files.push(("BDMV/PLAYLIST/00010.mpls", mpls("00010")));
+    files.push((EPISODE_CLIP, clip(&[], episode_units)));
+    files
+}
+
+/// The same disc with a menu that is a Java program.
+pub fn java_files() -> Vec<(&'static str, Vec<u8>)> {
+    let mut entry = [0; 12];
+    entry[0] = 0x80;
+    entry[4] = 0xc0;
+    entry[6..11].copy_from_slice(b"00000");
+    let mut files = menu_files(0);
+    files[0].1 = index(&entry);
+    files
+}
+
+fn object_entry(object: u16) -> [u8; 12] {
+    let mut bytes = [0; 12];
+    bytes[0] = 0x40;
+    bytes[4] = 0x40;
+    bytes[6..8].copy_from_slice(&object.to_be_bytes());
+    bytes
+}
+
+/// No first play, `top_menu`, and one title that runs movie object 1.
+fn index(top_menu: &[u8; 12]) -> Vec<u8> {
+    let mut body = vec![0; 12];
+    body.extend(top_menu);
+    body.extend(1_u16.to_be_bytes());
+    body.extend(object_entry(1));
+    sectioned(b"INDX0200", &body)
+}
+
+/// A movie object that plays `playlist`.
+fn play(playlist: u32) -> [u8; 12] {
+    let mut bytes = [0; 12];
+    bytes[0] = 1 << 5 | 2;
+    bytes[1] = 1 << 7;
+    bytes[4..8].copy_from_slice(&playlist.to_be_bytes());
+    bytes
+}
+
+fn movie_objects(objects: &[[u8; 12]]) -> Vec<u8> {
+    let mut body = vec![0, 0, 0, 0];
+    body.extend((objects.len() as u16).to_be_bytes());
+    for command in objects {
+        body.extend([0, 0, 0, 1]);
+        body.extend(command);
+    }
+    sectioned(b"MOBJ0200", &body)
+}
+
+fn sectioned(magic: &[u8; 8], body: &[u8]) -> Vec<u8> {
+    let mut bytes = magic.to_vec();
+    if magic.starts_with(b"INDX") || magic.starts_with(b"MPLS") {
+        bytes.extend(40_u32.to_be_bytes());
+    }
+    bytes.resize(40, 0);
+    bytes.extend((body.len() as u32).to_be_bytes());
+    bytes.extend(body);
+    bytes
+}
+
+/// A playlist of one play item of `clip`, one to twenty seconds in.
+fn mpls(clip: &str) -> Vec<u8> {
+    let mut list = vec![0, 0, 0, 1, 0, 0];
+    list.extend(32_u16.to_be_bytes());
+    let mut item = vec![0; 32];
+    item[..5].copy_from_slice(clip.as_bytes());
+    item[5..9].copy_from_slice(b"M2TS");
+    item[10] = 1;
+    item[12..16].copy_from_slice(&45_000_u32.to_be_bytes());
+    item[16..20].copy_from_slice(&900_000_u32.to_be_bytes());
+    list.extend(item);
+    sectioned(b"MPLS0200", &list)
+}
+
+fn segment(kind: u8, body: &[u8]) -> Vec<u8> {
+    let mut bytes = vec![kind];
+    bytes.extend((body.len() as u16).to_be_bytes());
+    bytes.extend(body);
+    bytes
+}
+
+/// The menu's clip, its one button at `x`.
+pub fn menu_clip(x: u16) -> Vec<u8> {
+    let mut button = Vec::new();
+    button.extend([0, 1, 0, 0, 0]);
+    button.extend(x.to_be_bytes());
+    button.extend(200_u16.to_be_bytes());
+    button.extend([0; 8]);
+    // Its normal and selected pictures are object 1; it has no other.
+    button.extend([0, 1, 0, 1, 0, 0xff]);
+    button.extend([0, 1, 0, 1, 0, 0xff]);
+    button.extend([0xff; 4]);
+    button.extend(1_u16.to_be_bytes());
+    button.extend(play(10));
+    let mut pages = vec![0x80, 0, 0, 0, 1];
+    pages.extend([0, 0]);
+    pages.extend([0; 12]);
+    pages.extend([0x10, 0, 0, 0, 0, 0, 1]);
+    pages.extend([0, 0, 1]);
+    pages.extend(button);
+    let mut composition = Vec::new();
+    composition.extend(1920_u16.to_be_bytes());
+    composition.extend(1080_u16.to_be_bytes());
+    composition.extend([0x10, 0, 0, 0x80, 0xc0]);
+    composition.extend(&(pages.len() as u32).to_be_bytes()[1..]);
+    composition.extend(pages);
+    // Four by two pixels of colour 1.
+    let picture = [0, 0, 16, 0, 4, 0, 2, 0, 0x84, 1, 0, 0, 0, 0x84, 1, 0, 0];
+    let mut object = vec![0, 1, 0, 0xc0];
+    object.extend(&(picture.len() as u32 - 3).to_be_bytes()[1..]);
+    object.extend(&picture[3..]);
+    clip(
+        &[
+            segment(0x18, &composition),
+            segment(0x14, &[0, 0, 1, 235, 128, 128, 255]),
+            segment(0x15, &object),
+            segment(0x80, &[]),
+        ],
+        1,
+    )
+}
+
+/// A clip of whole units, at least `units`: sixteen null packets, each
+/// segment in a PES packet of its own, then null packets.
+fn clip(segments: &[Vec<u8>], units: usize) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    let mut put = |pid: u16, start: bool, continuity: u8, payload: &[u8]| {
+        let mut packet = [0xff_u8; 192];
+        packet[..4].fill(0);
+        packet[4] = 0x47;
+        packet[5] = u8::from(start) << 6 | (pid >> 8) as u8;
+        packet[6] = pid as u8;
+        let stuffing = 184 - payload.len();
+        packet[7] = if stuffing == 0 { 0x10 } else { 0x30 } | continuity;
+        if stuffing > 0 {
+            packet[8] = (stuffing - 1) as u8;
+        }
+        if stuffing > 1 {
+            packet[9] = 0;
+        }
+        packet[8 + stuffing..].copy_from_slice(payload);
+        bytes.extend(packet);
+    };
+    for continuity in 0..16 {
+        put(0x1fff, false, continuity, &[0xff; 184]);
+    }
+    let mut continuity = 0;
+    for (n, segment) in segments.iter().enumerate() {
+        let pts = 180_000 + n as u32;
+        let mut pes = vec![0, 0, 1, 0xbd];
+        pes.extend(((8 + segment.len()) as u16).to_be_bytes());
+        pes.extend([0x80, 0x80, 5]);
+        pes.extend([
+            0x21,
+            (pts >> 22) as u8,
+            (pts >> 14 & 0xfe) as u8 | 1,
+            (pts >> 7) as u8,
+            (pts << 1 & 0xfe) as u8 | 1,
+        ]);
+        pes.extend(segment);
+        for (part, chunk) in pes.chunks(184).enumerate() {
+            put(0x1400, part == 0, continuity, chunk);
+            continuity = (continuity + 1) & 0x0f;
+        }
+    }
+    let null = |n: usize| {
+        let mut packet = [0xff_u8; 192];
+        packet[..8].copy_from_slice(&[0, 0, 0, 0, 0x47, 0x1f, 0xff, 0x10 | (n % 16) as u8]);
+        packet
+    };
+    let mut n = 0;
+    while bytes.len() < units.max(1) * UNIT || !bytes.len().is_multiple_of(UNIT) {
+        bytes.extend(null(n));
+        n += 1;
+    }
+    bytes
+}

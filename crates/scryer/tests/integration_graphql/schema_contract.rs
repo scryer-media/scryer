@@ -2246,11 +2246,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalTitlePreviewAvailability: 1459. What a DVD's navigation warns
     // of adds MediaDvdNavigationWarningValue: 1460. A transcode worker's
     // schedule adds TranscodeWorkerSchedule, TranscodeWorkerScheduleInput and
-    // TranscodeWorkerScheduleModeValue: 1463. A disc read tried again adds
-    // OpticalReadAttempts and OpticalReadFailure: 1465.
+    // TranscodeWorkerScheduleModeValue: 1463. Suggestions from a menu's text
+    // add OpticalEpisodeSuggestionSource and OpticalMenuTextStatus: 1465. Where a
+    // menu came from adds OpticalMenuOrigin and OpticalMenuFetch: 1467.
+    // A disc read tried again adds OpticalReadAttempts and OpticalReadFailure: 1469.
     assert_eq!(
         public_types.len(),
-        1465,
+        1469,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2605,11 +2607,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalPreviewAvailability: 353->354.
     // MediaDvdNavigationWarningValue: 354->355.
     // TranscodeWorkerScheduleModeValue: 355->356.
+    // OpticalEpisodeSuggestionSource and OpticalMenuTextStatus: 356->358.
+    // OpticalMenuOrigin and OpticalMenuFetch: 358->360.
+    assert!(public_type_names.contains(&"OpticalMenuTextStatus"));
     assert!(public_type_names.contains(&"MediaDvdNavigationWarningValue"));
     assert!(public_type_names.contains(&"TranscodeWorkerScheduleModeValue"));
-    // OpticalReadFailure: 356->357.
+    // OpticalReadFailure: 360->361.
     assert!(public_type_names.contains(&"OpticalReadFailure"));
-    assert_eq!(kind_count("ENUM"), 357);
+    assert_eq!(kind_count("ENUM"), 361);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

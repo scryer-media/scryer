@@ -287,6 +287,7 @@ impl Fixture {
 
 fn report(end: PassEnd) -> PassReport {
     PassReport {
+        menu_clips: None,
         reader: None,
         tried: Vec::new(),
         unreadable: Vec::new(),
@@ -308,6 +309,7 @@ fn report(end: PassEnd) -> PassReport {
         carried: None,
         fields: None,
         title_scan: None,
+        menu_text: None,
         titles: Vec::new(),
         read_cause: None,
         kept: None,

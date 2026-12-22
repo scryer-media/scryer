@@ -15574,7 +15574,12 @@ const zh_TW: LocaleDictionary = {
   "optical.discImport.chooseTitle": "選擇要將此光碟匯入的媒體庫標題。",
   "optical.discImport.titlePlaceholder": "搜尋媒體庫",
   "optical.discImport.readDisc": "讀取光碟",
-  "optical.menu.pending": "光碟讀取完成後將顯示光碟選單。",
+  "optical.menu.pending": "選單檔案從光碟複製完成後，將立即顯示光碟選單。",
+  "optical.menu.fetchingAhead": "正在從光碟取得選單…",
+  "optical.menu.aheadNoRegistration":
+    "選單會在複製期間顯示。如果工作節點上的 MakeMKV 已註冊，選單可在複製之前顯示。",
+  "optical.menu.aheadLibraryMissing":
+    "選單會在複製期間顯示：工作節點上未安裝 MakeMKV 的函式庫。",
   "optical.menu.drawing": "正在繪製光碟選單…",
   "optical.menu.restNotDrawn": "選單的其餘部分未能及時繪製。",
   "optical.menu.language": "選單語言：{{language}}",
@@ -15936,8 +15941,7 @@ const zh_TW: LocaleDictionary = {
   "optical.assign.undone": "已復原：{{episode}} 已回到原處。",
   "optical.assign.buttonHolds": "{{action}}；包含 {{episodes}}",
   "optical.suggestions.badge": "{{tag}}？",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}；TheDiscDB 建議 {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}；建議：{{episode}}",
   "optical.suggestions.suggested": "建議：{{episode}}",
   "optical.suggestions.accept": "接受",
   "optical.suggestions.acceptLabel": "依建議將 {{episode}} 連結到 {{title}}",
@@ -15953,6 +15957,17 @@ const zh_TW: LocaleDictionary = {
     "TheDiscDB 為此光碟的標題建議了集數。在您接受建議之前，不會連結任何內容。",
   "optical.suggestions.noMatch":
     "TheDiscDB 收錄了此光碟，但其中沒有任何一集與此影集的集數相符。",
+  "optical.suggestions.sourceTheDiscDb": "來自 TheDiscDB",
+  "optical.suggestions.sourceMenuText": "來自光碟選單",
+  "optical.suggestions.sourceBoth": "來自 TheDiscDB 與光碟選單",
+  "optical.suggestions.menuReading": "正在讀取光碟選單按鈕上的文字…",
+  "optical.suggestions.menuAvailable":
+    "光碟選單按鈕上的文字為其標題建議了集數。在您接受建議之前，不會連結任何內容。",
+  "optical.suggestions.menuNoMatch":
+    "光碟選單按鈕上的文字與此影集的集數標題沒有明確相符。",
+  "optical.suggestions.menuUnavailable":
+    "沒有已連線的工作節點能讀取光碟選單按鈕上的文字。",
+  "optical.suggestions.menuFailed": "無法讀取光碟選單按鈕上的文字。",
   "optical.suggestions.useAll": "使用建議",
   "optical.suggestions.used": "建議的集數已連結到原本沒有集數的標題。",
   "optical.suggestions.undone": "已復原：已移除建議的連結。",

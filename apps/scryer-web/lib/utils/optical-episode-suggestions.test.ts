@@ -2,16 +2,21 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  type OpticalEpisodeSuggestionSource,
   applySuggestions,
+  menuTextPending,
   openSuggestions,
+  suggestedBy,
   suggestedEpisodes,
+  suggestionOrigins,
   undoSuggestions,
 } from "./optical-episode-suggestions.ts";
 
-const suggestion = (titleId: string, episodeId: string) => ({
-  titleId,
-  episodeId,
-});
+const suggestion = (
+  titleId: string,
+  episodeId: string,
+  sources: OpticalEpisodeSuggestionSource[] = ["THE_DISC_DB"],
+) => ({ titleId, episodeId, sources });
 
 describe("suggestedEpisodes", () => {
   it("keeps each suggestion for an episode the mapping offers", () => {
@@ -128,5 +133,60 @@ describe("openSuggestions", () => {
       ]),
     );
     assert.deepEqual([...open], [["t2", "e2"]]);
+  });
+});
+
+describe("suggestionOrigins", () => {
+  it("says what each shown suggestion comes from", () => {
+    const suggestions = [
+      suggestion("t1", "e1"),
+      suggestion("t2", "e2", ["MENU_TEXT"]),
+      suggestion("t3", "e3", ["THE_DISC_DB", "MENU_TEXT"]),
+      suggestion("t4", "gone", ["MENU_TEXT"]),
+      suggestion("t5", "e5", []),
+    ];
+    const shown = suggestedEpisodes(
+      suggestions,
+      new Set(["e1", "e2", "e3", "e5"]),
+    );
+    const origins = suggestionOrigins(suggestions, shown);
+    assert.deepEqual(
+      [...origins],
+      [
+        ["t1", "THE_DISC_DB"],
+        ["t2", "MENU_TEXT"],
+        ["t3", "BOTH"],
+      ],
+    );
+  });
+
+  it("counts a suggestion both sources give for each of them", () => {
+    const both = new Map([["t1", "BOTH"]] as const);
+    assert.equal(suggestedBy(both, "THE_DISC_DB"), true);
+    assert.equal(suggestedBy(both, "MENU_TEXT"), true);
+    const menu = new Map([["t1", "MENU_TEXT"]] as const);
+    assert.equal(suggestedBy(menu, "THE_DISC_DB"), false);
+    assert.equal(suggestedBy(new Map(), "MENU_TEXT"), false);
+  });
+});
+
+describe("menuTextPending", () => {
+  it("waits while the text is read, and for the menu of a read disc", () => {
+    assert.equal(menuTextPending("READING", false), true);
+    assert.equal(menuTextPending("NOT_READY", true), true);
+  });
+
+  it("does not wait for a disc being read or an answer that stays", () => {
+    assert.equal(menuTextPending("NOT_READY", false), false);
+    for (const settled of [
+      null,
+      "NOT_SERIES",
+      "NO_MENU",
+      "UNAVAILABLE",
+      "READ",
+      "FAILED",
+    ] as const) {
+      assert.equal(menuTextPending(settled, true), false);
+    }
   });
 });

@@ -27694,6 +27694,20 @@ type OpticalDiscMenu {
 	first. Null when the disc names none.
 	"""
 	language: String
+	"""
+	What the menu was drawn from. Null before it is drawn, and for one
+	drawn before Scryer kept this.
+	"""
+	origin: OpticalMenuOrigin
+	"""
+	Whether the menu is being fetched from the disc ahead of its read
+	now.
+	"""
+	fetchingAhead: Boolean!
+	"""
+	How the last fetch ahead of the read ended. Null when none ended.
+	"""
+	aheadFetch: OpticalMenuFetch
 }
 
 """
@@ -27882,8 +27896,8 @@ enum OpticalEjectCode {
 }
 
 """
-The series episode TheDiscDB's record places on a disc title. A
-suggestion only: nothing is linked until the operator links it.
+The series episode suggested for a disc title. A suggestion only:
+nothing is linked until the operator links it.
 """
 type OpticalEpisodeSuggestion {
 	"""
@@ -27894,6 +27908,10 @@ type OpticalEpisodeSuggestion {
 	The series episode suggested for it.
 	"""
 	episodeId: ID!
+	"""
+	Every source that says so; at least one.
+	"""
+	sources: [OpticalEpisodeSuggestionSource!]!
 }
 
 """
@@ -27901,9 +27919,14 @@ A page of an import's episode suggestions, in disc title order.
 """
 type OpticalEpisodeSuggestionConnection {
 	"""
-	Where the suggestions stand; the list is empty unless `AVAILABLE`.
+	Where TheDiscDB's suggestions stand. Those from the menu's text are
+	listed whatever this says.
 	"""
 	status: OpticalEpisodeSuggestionStatus!
+	"""
+	Where the text of the disc's menu buttons stands.
+	"""
+	menuText: OpticalMenuTextStatus!
 	"""
 	The suggestions of this page.
 	"""
@@ -27919,7 +27942,21 @@ type OpticalEpisodeSuggestionConnection {
 }
 
 """
-Where an import's episode suggestions stand.
+What an episode suggestion rests on.
+"""
+enum OpticalEpisodeSuggestionSource {
+	"""
+	TheDiscDB's record of the disc.
+	"""
+	THE_DISC_DB
+	"""
+	The text of the disc's menu buttons that lead to the title.
+	"""
+	MENU_TEXT
+}
+
+"""
+Where TheDiscDB's episode suggestions for an import stand.
 """
 enum OpticalEpisodeSuggestionStatus {
 	"""
@@ -28373,6 +28410,100 @@ enum OpticalMenuButtonState {
 }
 
 """
+How fetching a disc's menu ahead of its read ended. After every end but
+`FETCHED` the menu comes with the read.
+"""
+enum OpticalMenuFetch {
+	"""
+	The menu was fetched.
+	"""
+	FETCHED
+	"""
+	The worker's MakeMKV has no registration.
+	"""
+	NO_REGISTRATION
+	"""
+	The disc is no Blu-ray.
+	"""
+	NOT_BLU_RAY
+	"""
+	The worker does not fetch menus.
+	"""
+	NOT_SUPPORTED
+	"""
+	MakeMKV's library is not installed on the worker.
+	"""
+	LIBRARY_MISSING
+	"""
+	MakeMKV did not open the disc.
+	"""
+	OPEN_FAILED
+	"""
+	It took too long.
+	"""
+	TIMED_OUT
+	"""
+	A clip the menu plays was not found on the disc.
+	"""
+	CLIP_NOT_FOUND
+	"""
+	MakeMKV did not decrypt a clip.
+	"""
+	DECRYPT_FAILED
+	"""
+	The disc could not be read.
+	"""
+	DISC_UNREADABLE
+	"""
+	The menu's clips are larger than Scryer takes.
+	"""
+	TOO_LARGE
+	"""
+	No clip of the disc carries a menu.
+	"""
+	NO_MENU
+	"""
+	Another job had the drive.
+	"""
+	DRIVE_BUSY
+	"""
+	The worker's fetch ended without an answer.
+	"""
+	HELPER_FAILED
+	"""
+	It was stopped, because the drive was needed for something else.
+	"""
+	DRIVE_NEEDED
+	"""
+	The clips came, but no menu could be drawn from them.
+	"""
+	UNDRAWABLE
+	"""
+	It failed for no named reason.
+	"""
+	FAILED
+}
+
+"""
+What the menu shown was drawn from.
+"""
+enum OpticalMenuOrigin {
+	"""
+	The menu's own clips, fetched from the disc ahead of its read. The
+	read's files replace it once they arrive.
+	"""
+	LIBRARY_FETCH
+	"""
+	Files of a read still under way.
+	"""
+	PARTIAL_READ
+	"""
+	The whole read.
+	"""
+	FULL_READ
+}
+
+"""
 One page of a disc menu.
 """
 type OpticalMenuPage {
@@ -28423,7 +28554,8 @@ type OpticalMenuPicture {
 	rect: OpticalMenuRect!
 	"""
 	Where it is served, from the server's root: a same-origin route that
-	needs the caller's session in the `Authorization` header.
+	needs the caller's session in the `Authorization` header. It changes
+	when the menu is drawn again from other clips.
 	"""
 	url: String!
 }
@@ -28587,6 +28719,43 @@ enum OpticalMenuTargetKind {
 	A menu that is not a page.
 	"""
 	MENU
+}
+
+"""
+Where the text of an import's menu buttons stands, which a connected
+worker reads for matching with the series' episode titles.
+"""
+enum OpticalMenuTextStatus {
+	"""
+	The import is not for a series.
+	"""
+	NOT_SERIES
+	"""
+	The disc has no menu Scryer reads, or none of its buttons leads to a
+	title.
+	"""
+	NO_MENU
+	"""
+	The menu is not there yet: the disc is still being read, or its menu
+	drawn.
+	"""
+	NOT_READY
+	"""
+	No connected worker reads menu text; asking again may succeed.
+	"""
+	UNAVAILABLE
+	"""
+	A worker is reading it; ask again.
+	"""
+	READING
+	"""
+	It was read; what it suggests is listed.
+	"""
+	READ
+	"""
+	The worker could not read it.
+	"""
+	FAILED
 }
 
 """
@@ -34882,11 +35051,14 @@ type QueryRoot {
 		titleId: ID
 	): OpticalDiscTitleConnection!
 	"""
-	TheDiscDB's episode suggestions for the titles of a series import's
-	disc, in disc title order. Sends nothing while the TheDiscDB lookup
-	is off (`OFF`). An answer is kept for a while; an outage is not, so
-	asking again retries. Refused as `opticalDiscTitles` is. Visible to
-	whoever may see the import.
+	The episode suggestions for the titles of a series import's disc,
+	from TheDiscDB and from the text of the disc's menu buttons, in disc
+	title order. A title the two place on different episodes gets none.
+	Sends TheDiscDB nothing while its lookup is off (`OFF`). Its answer
+	is kept for a while; an outage is not, so asking again retries. A
+	menu whose text was not read yet is given to a connected worker, and
+	`menuText` says when to ask again. Refused as `opticalDiscTitles` is.
+	Visible to whoever may see the import.
 	"""
 	opticalEpisodeSuggestions(
 		"""
@@ -34956,7 +35128,9 @@ type QueryRoot {
 	in the menu language `language` names; a call made while it is
 	drawn, or after the metadata language changed, waits for the
 	drawing. During a read of the whole disc it is drawn as soon as
-	every file it shows has arrived. Before that, a Java menu or none is
+	every file it shows has arrived, and on a worker that can, it is
+	fetched from an inspected Blu-ray ahead of its read; `origin` tells
+	which one is shown. Before that, a Java menu or none is
 	known from the navigation files and anything else is `NOT_READY`.
 	Visible to whoever may see the import.
 	"""

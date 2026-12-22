@@ -17448,7 +17448,12 @@ const pt_BR: LocaleDictionary = {
   "optical.discImport.titlePlaceholder": "Pesquisar na biblioteca",
   "optical.discImport.readDisc": "Ler disco",
   "optical.menu.pending":
-    "O menu do disco é exibido depois que o disco é lido.",
+    "O menu do disco é exibido assim que os arquivos dele são copiados do disco.",
+  "optical.menu.fetchingAhead": "Obtendo o menu do disco…",
+  "optical.menu.aheadNoRegistration":
+    "O menu é exibido durante a cópia. Ele pode chegar antes da cópia quando o MakeMKV do worker está registrado.",
+  "optical.menu.aheadLibraryMissing":
+    "O menu é exibido durante a cópia: a biblioteca do MakeMKV não está instalada no worker.",
   "optical.menu.drawing": "Desenhando o menu do disco…",
   "optical.menu.restNotDrawn":
     "O restante do menu não pôde ser desenhado a tempo.",
@@ -17861,8 +17866,7 @@ const pt_BR: LocaleDictionary = {
   "optical.assign.undone": "Desfeito: {{episode}} voltou para onde estava.",
   "optical.assign.buttonHolds": "{{action}}; contém {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; o TheDiscDB sugere {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; sugestão: {{episode}}",
   "optical.suggestions.suggested": "Sugestão: {{episode}}",
   "optical.suggestions.accept": "Aceitar",
   "optical.suggestions.acceptLabel":
@@ -17881,6 +17885,19 @@ const pt_BR: LocaleDictionary = {
     "O TheDiscDB sugere episódios para os títulos deste disco. Nada é vinculado até você aceitar uma sugestão.",
   "optical.suggestions.noMatch":
     "O TheDiscDB conhece este disco, mas nenhum dos episódios corresponde aos episódios desta série.",
+  "optical.suggestions.sourceTheDiscDb": "do TheDiscDB",
+  "optical.suggestions.sourceMenuText": "do menu do disco",
+  "optical.suggestions.sourceBoth": "do TheDiscDB e do menu do disco",
+  "optical.suggestions.menuReading":
+    "Lendo o texto dos botões do menu do disco…",
+  "optical.suggestions.menuAvailable":
+    "O texto dos botões do menu do disco sugere episódios para os títulos. Nada é vinculado até você aceitar uma sugestão.",
+  "optical.suggestions.menuNoMatch":
+    "O texto dos botões do menu do disco não corresponde claramente aos títulos dos episódios desta série.",
+  "optical.suggestions.menuUnavailable":
+    "Nenhum worker conectado consegue ler o texto dos botões do menu do disco.",
+  "optical.suggestions.menuFailed":
+    "Não foi possível ler o texto dos botões do menu do disco.",
   "optical.suggestions.useAll": "Usar sugestões",
   "optical.suggestions.used":
     "Os episódios sugeridos foram vinculados aos títulos que não tinham nenhum.",

@@ -592,11 +592,14 @@ impl OpticalQueries {
         .map_err(to_gql_error)
     }
 
-    /// TheDiscDB's episode suggestions for the titles of a series import's
-    /// disc, in disc title order. Sends nothing while the TheDiscDB lookup
-    /// is off (`OFF`). An answer is kept for a while; an outage is not, so
-    /// asking again retries. Refused as `opticalDiscTitles` is. Visible to
-    /// whoever may see the import.
+    /// The episode suggestions for the titles of a series import's disc,
+    /// from TheDiscDB and from the text of the disc's menu buttons, in disc
+    /// title order. A title the two place on different episodes gets none.
+    /// Sends TheDiscDB nothing while its lookup is off (`OFF`). Its answer
+    /// is kept for a while; an outage is not, so asking again retries. A
+    /// menu whose text was not read yet is given to a connected worker, and
+    /// `menuText` says when to ask again. Refused as `opticalDiscTitles` is.
+    /// Visible to whoever may see the import.
     async fn optical_episode_suggestions(
         &self,
         ctx: &Context<'_>,
@@ -701,7 +704,9 @@ impl OpticalQueries {
     /// in the menu language `language` names; a call made while it is
     /// drawn, or after the metadata language changed, waits for the
     /// drawing. During a read of the whole disc it is drawn as soon as
-    /// every file it shows has arrived. Before that, a Java menu or none is
+    /// every file it shows has arrived, and on a worker that can, it is
+    /// fetched from an inspected Blu-ray ahead of its read; `origin` tells
+    /// which one is shown. Before that, a Java menu or none is
     /// known from the navigation files and anything else is `NOT_READY`.
     /// Visible to whoever may see the import.
     async fn optical_disc_menu(
@@ -711,10 +716,20 @@ impl OpticalQueries {
     ) -> GqlResult<OpticalDiscMenuPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        app.optical_disc_menu(&actor, import_id.as_str())
+        let menu = app
+            .optical_disc_menu(&actor, import_id.as_str())
             .await
-            .map(|menu| OpticalDiscMenuPayload::new(import_id.as_str(), menu))
-            .map_err(to_gql_error)
+            .map_err(to_gql_error)?;
+        let selected = ctx.look_ahead();
+        let fetch =
+            if selected.field("fetchingAhead").exists() || selected.field("aheadFetch").exists() {
+                app.optical_menu_fetch(&actor, import_id.as_str())
+                    .await
+                    .map_err(to_gql_error)?
+            } else {
+                (false, None)
+            };
+        Ok(OpticalDiscMenuPayload::new(import_id.as_str(), menu, fetch))
     }
 
     /// Whether each of some titles of an import's disc can be previewed

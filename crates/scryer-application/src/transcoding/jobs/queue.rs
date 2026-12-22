@@ -1208,6 +1208,9 @@ pub struct TranscodePassEnd {
     /// What the pass's samples of the source's pictures found and the
     /// treatment it gave them, when it sampled them.
     pub fields_found: Option<super::plan::FoundFields>,
+    /// With [`TranscodePassOutcome::Done`] of a menu text pass: what was
+    /// read of each picture of its source, in order.
+    pub menu_text: Option<Vec<scryer_transcode_command::menu_text::PictureText>>,
 }
 
 /// Why a worker did not take a pushed job.

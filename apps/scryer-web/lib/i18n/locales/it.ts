@@ -17493,7 +17493,12 @@ const it: LocaleDictionary = {
   "optical.discImport.titlePlaceholder": "Cerca nella libreria",
   "optical.discImport.readDisc": "Leggi disco",
   "optical.menu.pending":
-    "Il menu del disco viene mostrato dopo la lettura del disco.",
+    "Il menu del disco viene mostrato appena i suoi file sono stati copiati dal disco.",
+  "optical.menu.fetchingAhead": "Recupero del menu dal disco…",
+  "optical.menu.aheadNoRegistration":
+    "Il menu viene mostrato durante la copia. Può arrivare prima della copia se MakeMKV è registrato sul worker.",
+  "optical.menu.aheadLibraryMissing":
+    "Il menu viene mostrato durante la copia: la libreria di MakeMKV non è installata sul worker.",
   "optical.menu.drawing": "Disegno del menu del disco…",
   "optical.menu.restNotDrawn":
     "Il resto del menu non è stato disegnato in tempo.",
@@ -17910,8 +17915,7 @@ const it: LocaleDictionary = {
   "optical.assign.undone": "Annullato: {{episode}} è tornato dov'era.",
   "optical.assign.buttonHolds": "{{action}}; contiene {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB suggerisce {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; suggerimento: {{episode}}",
   "optical.suggestions.suggested": "Suggerimento: {{episode}}",
   "optical.suggestions.accept": "Accetta",
   "optical.suggestions.acceptLabel":
@@ -17929,6 +17933,19 @@ const it: LocaleDictionary = {
     "TheDiscDB suggerisce episodi per i titoli di questo disco. Nulla viene collegato finché non accetti un suggerimento.",
   "optical.suggestions.noMatch":
     "TheDiscDB conosce questo disco, ma nessuno dei suoi episodi corrisponde a quelli di questa serie.",
+  "optical.suggestions.sourceTheDiscDb": "da TheDiscDB",
+  "optical.suggestions.sourceMenuText": "dal menu del disco",
+  "optical.suggestions.sourceBoth": "da TheDiscDB e dal menu del disco",
+  "optical.suggestions.menuReading":
+    "Lettura del testo dei pulsanti del menu del disco…",
+  "optical.suggestions.menuAvailable":
+    "Il testo dei pulsanti del menu del disco suggerisce episodi per i suoi titoli. Nulla viene collegato finché non accetti un suggerimento.",
+  "optical.suggestions.menuNoMatch":
+    "Il testo dei pulsanti del menu del disco non corrisponde chiaramente ai titoli degli episodi di questa serie.",
+  "optical.suggestions.menuUnavailable":
+    "Nessun worker connesso può leggere il testo dei pulsanti del menu del disco.",
+  "optical.suggestions.menuFailed":
+    "Impossibile leggere il testo dei pulsanti del menu del disco.",
   "optical.suggestions.useAll": "Usa i suggerimenti",
   "optical.suggestions.used":
     "Gli episodi suggeriti sono collegati ai titoli che non ne avevano.",

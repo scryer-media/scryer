@@ -17292,7 +17292,13 @@ const hu: LocaleDictionary = {
     "Válassza ki a könyvtár címét, amelybe ez a lemez kerül.",
   "optical.discImport.titlePlaceholder": "Keresés a könyvtárban",
   "optical.discImport.readDisc": "Lemez beolvasása",
-  "optical.menu.pending": "A lemez menüje a lemez beolvasása után jelenik meg.",
+  "optical.menu.pending":
+    "A lemez menüje megjelenik, amint a fájljai átmásolódtak a lemezről.",
+  "optical.menu.fetchingAhead": "A menü lekérése a lemezről…",
+  "optical.menu.aheadNoRegistration":
+    "A menü másolás közben jelenik meg. A másolás előtt is megérkezhet, ha a worker MakeMKV programja regisztrálva van.",
+  "optical.menu.aheadLibraryMissing":
+    "A menü másolás közben jelenik meg: a MakeMKV könyvtára nincs telepítve a workeren.",
   "optical.menu.drawing": "A lemezmenü rajzolása…",
   "optical.menu.restNotDrawn":
     "A menü többi részét nem sikerült időben megrajzolni.",
@@ -17705,8 +17711,7 @@ const hu: LocaleDictionary = {
   "optical.assign.undone": "Visszavonva: {{episode}} visszakerült a helyére.",
   "optical.assign.buttonHolds": "{{action}}; tartalmazza: {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; a TheDiscDB javaslata: {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; javaslat: {{episode}}",
   "optical.suggestions.suggested": "Javaslat: {{episode}}",
   "optical.suggestions.accept": "Elfogadás",
   "optical.suggestions.acceptLabel":
@@ -17725,6 +17730,19 @@ const hu: LocaleDictionary = {
     "A TheDiscDB epizódokat javasol a lemez címeihez. Semmi sem kapcsolódik össze, amíg el nem fogad egy javaslatot.",
   "optical.suggestions.noMatch":
     "A TheDiscDB ismeri a lemezt, de egyik epizódja sem egyezik a sorozat epizódjaival.",
+  "optical.suggestions.sourceTheDiscDb": "a TheDiscDB-ből",
+  "optical.suggestions.sourceMenuText": "a lemez menüjéből",
+  "optical.suggestions.sourceBoth": "a TheDiscDB-ből és a lemez menüjéből",
+  "optical.suggestions.menuReading":
+    "A lemezmenü gombjain lévő szöveg olvasása…",
+  "optical.suggestions.menuAvailable":
+    "A lemezmenü gombjain lévő szöveg epizódokat javasol a lemez címeihez. Semmi sem kapcsolódik össze, amíg el nem fogad egy javaslatot.",
+  "optical.suggestions.menuNoMatch":
+    "A lemezmenü gombjain lévő szöveg nem egyezik egyértelműen a sorozat epizódcímeivel.",
+  "optical.suggestions.menuUnavailable":
+    "Egyetlen csatlakoztatott worker sem tudja olvasni a lemezmenü gombjain lévő szöveget.",
+  "optical.suggestions.menuFailed":
+    "A lemezmenü gombjain lévő szöveget nem sikerült elolvasni.",
   "optical.suggestions.useAll": "Javaslatok használata",
   "optical.suggestions.used":
     "A javasolt epizódok összekapcsolva azokkal a címekkel, amelyeknek nem volt epizódjuk.",

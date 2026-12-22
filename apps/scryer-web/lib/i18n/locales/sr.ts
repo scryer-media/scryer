@@ -17266,7 +17266,13 @@ const sr: LocaleDictionary = {
     "Изаберите наслов из библиотеке у који се увози овај диск.",
   "optical.discImport.titlePlaceholder": "Претражите библиотеку",
   "optical.discImport.readDisc": "Прочитај диск",
-  "optical.menu.pending": "Мени диска се приказује када се диск прочита.",
+  "optical.menu.pending":
+    "Мени диска се приказује чим се његове датотеке ископирају са диска.",
+  "optical.menu.fetchingAhead": "Преузима се мени са диска…",
+  "optical.menu.aheadNoRegistration":
+    "Мени се приказује током копирања. Може стићи пре копирања када је MakeMKV на воркеру регистрован.",
+  "optical.menu.aheadLibraryMissing":
+    "Мени се приказује током копирања: библиотека MakeMKV није инсталирана на воркеру.",
   "optical.menu.drawing": "Мени диска се црта…",
   "optical.menu.restNotDrawn":
     "Остатак менија није могао да се исцрта на време.",
@@ -17668,28 +17674,39 @@ const sr: LocaleDictionary = {
   "optical.assign.undone": "Опозвано: {{episode}} је поново где је била.",
   "optical.assign.buttonHolds": "{{action}}; садржи {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB predlaže {{episode}}",
-  "optical.suggestions.suggested": "Predlog: {{episode}}",
-  "optical.suggestions.accept": "Prihvati",
+  "optical.suggestions.buttonSuggests": "{{action}}; предлог: {{episode}}",
+  "optical.suggestions.suggested": "Предлог: {{episode}}",
+  "optical.suggestions.accept": "Прихвати",
   "optical.suggestions.acceptLabel":
-    "Poveži {{episode}} sa {{title}}, kako je predloženo",
-  "optical.suggestions.loading": "Pita se TheDiscDB koje epizode disk sadrži…",
-  "optical.suggestions.noRecord": "TheDiscDB nema epizode za ovaj disk.",
+    "Повежи {{episode}} са {{title}}, како је предложено",
+  "optical.suggestions.loading": "Пита се TheDiscDB које епизоде диск садржи…",
+  "optical.suggestions.noRecord": "TheDiscDB нема епизоде за овај диск.",
   "optical.suggestions.otherTitle":
-    "TheDiscDB poznaje ovaj disk, ali ne kao ovu seriju, pa ništa ne predlaže.",
+    "TheDiscDB познаје овај диск, али не као ову серију, па ништа не предлаже.",
   "optical.suggestions.noComparableId":
-    "Predlozi iz TheDiscDB-a nisu dostupni: ova serija nema TMDB ni IMDb ID u Scryeru.",
+    "Предлози из TheDiscDB-а нису доступни: ова серија нема TMDB ни IMDb ID у Scryer-у.",
   "optical.suggestions.unavailable":
-    "TheDiscDB nije dostupan. Biće ponovo upitan sledeći put kada se ovaj uvoz otvori.",
+    "TheDiscDB није доступан. Биће поново упитан следећи пут када се овај увоз отвори.",
   "optical.suggestions.available":
-    "TheDiscDB predlaže epizode za naslove ovog diska. Ništa se ne povezuje dok ne prihvatite predlog.",
+    "TheDiscDB предлаже епизоде за наслове овог диска. Ништа се не повезује док не прихватите предлог.",
   "optical.suggestions.noMatch":
-    "TheDiscDB poznaje ovaj disk, ali nijedna njegova epizoda ne odgovara epizodama ove serije.",
-  "optical.suggestions.useAll": "Koristi predloge",
+    "TheDiscDB познаје овај диск, али ниједна његова епизода не одговара епизодама ове серије.",
+  "optical.suggestions.sourceTheDiscDb": "из TheDiscDB",
+  "optical.suggestions.sourceMenuText": "из менија диска",
+  "optical.suggestions.sourceBoth": "из TheDiscDB и менија диска",
+  "optical.suggestions.menuReading": "Чита се текст дугмади у менију диска…",
+  "optical.suggestions.menuAvailable":
+    "Текст дугмади у менију диска предлаже епизоде за његове наслове. Ништа се не повезује док не прихватите предлог.",
+  "optical.suggestions.menuNoMatch":
+    "Текст дугмади у менију диска се не поклапа јасно са насловима епизода ове серије.",
+  "optical.suggestions.menuUnavailable":
+    "Ниједан повезани воркер не може да прочита текст дугмади у менију диска.",
+  "optical.suggestions.menuFailed":
+    "Текст дугмади у менију диска није могао да се прочита.",
+  "optical.suggestions.useAll": "Користи предлоге",
   "optical.suggestions.used":
-    "Predložene epizode su povezane sa naslovima koji ih nisu imali.",
-  "optical.suggestions.undone": "Opozvano: predložene veze su uklonjene.",
+    "Предложене епизоде су повезане са насловима који их нису имали.",
+  "optical.suggestions.undone": "Опозвано: предложене везе су уклоњене.",
 };
 
 export default sr;

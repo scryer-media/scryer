@@ -105,10 +105,14 @@ import {
   type OpticalEpisodeAssignments,
   type OpticalMappingRefusal,
 } from "@/lib/utils/optical-mapping";
+import { menuDrawing } from "@/lib/utils/optical-menu";
 import type { TitleListing } from "@/lib/utils/optical-menu-assign";
 import {
   type OpticalEpisodeSuggestion,
   type OpticalEpisodeSuggestionStatus,
+  type OpticalMenuTextStatus,
+  menuTextPending,
+  suggestionOrigins,
   suggestedEpisodes,
 } from "@/lib/utils/optical-episode-suggestions";
 import {
@@ -196,24 +200,34 @@ async function readDiscTitles(
 type SuggestionsResult = {
   opticalEpisodeSuggestions?: {
     status: OpticalEpisodeSuggestionStatus;
+    menuText: OpticalMenuTextStatus;
     suggestions: OpticalEpisodeSuggestion[];
     endCursor: string | null;
     hasNextPage: boolean;
   } | null;
 };
 
+/** Waits between asks while the menu's text is still read; the last repeats. */
+const MENU_TEXT_POLL_DELAYS_MS = [2_000, 4_000, 8_000, 15_000] as const;
+
+/** Asks after which an opened import stops waiting for the menu's text. */
+const MENU_TEXT_MAX_POLLS = 40;
+
+type SuggestionsAnswer = {
+  status: OpticalEpisodeSuggestionStatus;
+  menuText: OpticalMenuTextStatus | null;
+  suggestions: OpticalEpisodeSuggestion[];
+};
+
 /**
- * Every episode suggestion for the import's disc, read a page at a time.
- * Stops at the first page that is not `AVAILABLE`, whose status it gives.
+ * Every episode suggestion for the import's disc, read a page at a time,
+ * with where TheDiscDB's lookup and the menu's text stand.
  */
 async function readEpisodeSuggestions(
   client: ReturnType<typeof useClient>,
   importId: string,
   titleId: string | null,
-): Promise<{
-  status: OpticalEpisodeSuggestionStatus;
-  suggestions: OpticalEpisodeSuggestion[];
-}> {
+): Promise<SuggestionsAnswer> {
   const suggestions: OpticalEpisodeSuggestion[] = [];
   let after: string | null = null;
   for (;;) {
@@ -230,13 +244,12 @@ async function readEpisodeSuggestions(
     const page: NonNullable<
       SuggestionsResult["opticalEpisodeSuggestions"]
     > | null = data?.opticalEpisodeSuggestions ?? null;
-    if (!page) return { status: "UNAVAILABLE", suggestions: [] };
-    if (page.status !== "AVAILABLE") {
-      return { status: page.status, suggestions: [] };
+    if (!page) {
+      return { status: "UNAVAILABLE", menuText: null, suggestions: [] };
     }
     suggestions.push(...page.suggestions);
     if (!page.hasNextPage || page.suggestions.length === 0) {
-      return { status: "AVAILABLE", suggestions };
+      return { status: page.status, menuText: page.menuText, suggestions };
     }
     after = page.endCursor;
   }
@@ -363,6 +376,7 @@ export function OpticalImportDialog({
   const [suggestionAnswer, setSuggestionAnswer] = useState<{
     importId: string;
     status: OpticalEpisodeSuggestionStatus | "LOADING";
+    menuText: OpticalMenuTextStatus | null;
     suggestions: OpticalEpisodeSuggestion[];
   } | null>(null);
   const [assignments, setAssignmentsState] =
@@ -878,10 +892,9 @@ export function OpticalImportDialog({
     };
   }, [client, episodesFor, setGlobalStatus, t]);
 
-  // TheDiscDB is asked once per opening of a series import for a title,
-  // once its titles
-  // are known; the server answers OFF, sending nothing, while the lookup
-  // is off. Every page is read before anything is marked.
+  // The suggestions are asked for once per opening of a series import for a
+  // title, once its titles are known, and again while the text of the
+  // disc's menu is still read. Every page is read before anything is marked.
   const suggestionsImportId = mapsEpisodes ? titlesImportId : null;
   const suggestionsFor =
     suggestionsImportId && targetId
@@ -903,6 +916,7 @@ export function OpticalImportDialog({
     setSuggestionAnswer({
       importId: suggestionsFor,
       status: "LOADING",
+      menuText: null,
       suggestions: [],
     });
     void readEpisodeSuggestions(client, suggestionsImportId, targetId)
@@ -915,10 +929,46 @@ export function OpticalImportDialog({
         setSuggestionAnswer({
           importId: suggestionsFor,
           status: "UNAVAILABLE",
+          menuText: null,
           suggestions: [],
         });
       });
   }, [client, suggestionsImportId, suggestionsFor, targetId]);
+  // A menu is only drawn, and its text read, for a whole disc.
+  const menuTextAwaited =
+    suggestionAnswer !== null &&
+    suggestionAnswer.importId === suggestionsFor &&
+    menuTextPending(suggestionAnswer.menuText, titlesFromRead && !titlesMode);
+  const menuTextPolls = useRef(0);
+  const askMenuTextAgain = useCallback(async (): Promise<boolean> => {
+    if (!suggestionsImportId || !suggestionsFor) return false;
+    menuTextPolls.current += 1;
+    const more = menuTextPolls.current < MENU_TEXT_MAX_POLLS;
+    let answer: SuggestionsAnswer;
+    try {
+      answer = await readEpisodeSuggestions(
+        client,
+        suggestionsImportId,
+        targetId,
+      );
+    } catch {
+      // What was answered before stays shown.
+      return more;
+    }
+    if (suggestionsAsked.current !== suggestionsFor) return false;
+    setSuggestionAnswer({ importId: suggestionsFor, ...answer });
+    return more && menuTextPending(answer.menuText, true);
+  }, [client, suggestionsImportId, suggestionsFor, targetId]);
+  const menuTextPoller = useBackoffPoller(
+    MENU_TEXT_POLL_DELAYS_MS,
+    askMenuTextAgain,
+  );
+  useEffect(() => {
+    if (!menuTextAwaited) return;
+    menuTextPolls.current = 0;
+    menuTextPoller.restart();
+    return () => menuTextPoller.stop();
+  }, [menuTextAwaited, suggestionsFor, menuTextPoller]);
 
   // The disc's titles as this read can give them: every one of a whole
   // disc; before a read of chosen titles, those MakeMKV delivers alone, once
@@ -980,11 +1030,14 @@ export function OpticalImportDialog({
       suggestionAnswer.suggestions,
       new Set(episodes.map((episode) => episode.id)),
     );
+    const offered = new Map(
+      [...byTitle].filter(([titleId]) => !unsuggestedIds.has(titleId)),
+    );
     return {
       status: suggestionAnswer.status,
-      byTitle: new Map(
-        [...byTitle].filter(([titleId]) => !unsuggestedIds.has(titleId)),
-      ),
+      menuText: suggestionAnswer.menuText,
+      byTitle: offered,
+      origins: suggestionOrigins(suggestionAnswer.suggestions, offered),
     };
   }, [suggestionAnswer, suggestionsFor, episodes, unsuggestedIds]);
 
@@ -1017,14 +1070,19 @@ export function OpticalImportDialog({
 
   const {
     menu,
-    drawing: menuDrawing,
+    drawing: menuBeingDrawn,
     stopped: menuStopped,
   } = useOpticalDiscMenu(
     titlesMode ? null : titlesImportId,
     titlesFromRead,
-    arrivals,
+    // Before a read it may be fetched ahead of it.
+    row?.readPhase === "NONE" ? importChanges : arrivals,
   );
-  const previews = useOpticalPreviews(row?.id ?? null, noPreviews === null);
+  const previews = useOpticalPreviews(
+    row?.id ?? null,
+    noPreviews === null || menu?.status === "AVAILABLE",
+    menuDrawing(menu),
+  );
   const menuTitles = useMemo(
     () =>
       folder
@@ -1534,7 +1592,7 @@ export function OpticalImportDialog({
                   id="optical-import-mapping"
                   showMenu={!titlesMode}
                   menu={menu}
-                  menuDrawing={menuDrawing}
+                  menuDrawing={menuBeingDrawn}
                   menuStopped={menuStopped}
                   previews={previews}
                   previewsUnavailable={noPreviews}
@@ -1590,7 +1648,7 @@ export function OpticalImportDialog({
                       <DiscMenuPanel
                         idPrefix="optical-import-menu-panel"
                         menu={menu}
-                        drawing={menuDrawing}
+                        drawing={menuBeingDrawn}
                         stopped={menuStopped}
                         titles={menuTitles}
                         selected={selectedTitles}

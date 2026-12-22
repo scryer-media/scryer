@@ -115,6 +115,7 @@ fn navigation(files: &[DiscFile]) -> Vec<u8> {
 fn disc_worker() -> CheckIn {
     CheckIn {
         optical: Some(Optical {
+            menu_clips: false,
             contract: OPTICAL_CONTRACT,
             readers: vec![Reader {
                 kind: ReaderKind::FreeMkv,
@@ -431,6 +432,7 @@ impl Import {
         phase: OpticalReadPhase,
     ) -> OpticalImport {
         let report = PassReport {
+            menu_clips: None,
             reader: Some(ReaderKind::FreeMkv),
             accepted,
             kept: Some(kept),

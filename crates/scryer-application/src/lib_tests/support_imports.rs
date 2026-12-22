@@ -2909,6 +2909,23 @@ impl ImportRepository for TrackingImportRepo {
         Ok(true)
     }
 
+    async fn note_optical_menu_fetch(
+        &self,
+        id: &str,
+        outcome: scryer_domain::OpticalMenuFetch,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        let mut rows = self.optical_rows.lock().await;
+        let Some(row) = rows
+            .iter_mut()
+            .find(|row| row.id == id && row.state == scryer_domain::OpticalImportState::Open)
+        else {
+            return Ok(false);
+        };
+        row.menu_fetch = Some(outcome);
+        Ok(true)
+    }
+
     async fn optical_unreadable_files(
         &self,
         optical_id: &str,

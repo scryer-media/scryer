@@ -17346,7 +17346,12 @@ const nl: LocaleDictionary = {
   "optical.discImport.titlePlaceholder": "Zoeken in je bibliotheek",
   "optical.discImport.readDisc": "Schijf lezen",
   "optical.menu.pending":
-    "Het menu van de schijf wordt getoond zodra de schijf is gelezen.",
+    "Het menu van de schijf wordt getoond zodra de bestanden ervan van de schijf zijn gekopieerd.",
+  "optical.menu.fetchingAhead": "Het menu wordt van de schijf opgehaald…",
+  "optical.menu.aheadNoRegistration":
+    "Het menu wordt tijdens het kopiëren getoond. Het kan al vóór het kopiëren komen als MakeMKV op de worker is geregistreerd.",
+  "optical.menu.aheadLibraryMissing":
+    "Het menu wordt tijdens het kopiëren getoond: de bibliotheek van MakeMKV is niet op de worker geïnstalleerd.",
   "optical.menu.drawing": "Het schijfmenu wordt getekend…",
   "optical.menu.restNotDrawn":
     "De rest van het menu kon niet op tijd worden getekend.",
@@ -17763,8 +17768,7 @@ const nl: LocaleDictionary = {
     "Ongedaan gemaakt: {{episode}} staat weer waar het stond.",
   "optical.assign.buttonHolds": "{{action}}; bevat {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB stelt {{episode}} voor",
+  "optical.suggestions.buttonSuggests": "{{action}}; voorstel: {{episode}}",
   "optical.suggestions.suggested": "Voorstel: {{episode}}",
   "optical.suggestions.accept": "Accepteren",
   "optical.suggestions.acceptLabel":
@@ -17783,6 +17787,19 @@ const nl: LocaleDictionary = {
     "TheDiscDB stelt afleveringen voor bij de titels van deze schijf. Er wordt niets gekoppeld tot je een voorstel accepteert.",
   "optical.suggestions.noMatch":
     "TheDiscDB kent deze schijf, maar geen van de afleveringen komt overeen met die van deze serie.",
+  "optical.suggestions.sourceTheDiscDb": "uit TheDiscDB",
+  "optical.suggestions.sourceMenuText": "uit het schijfmenu",
+  "optical.suggestions.sourceBoth": "uit TheDiscDB en het schijfmenu",
+  "optical.suggestions.menuReading":
+    "De tekst op de knoppen van het schijfmenu wordt gelezen…",
+  "optical.suggestions.menuAvailable":
+    "De tekst op de knoppen van het schijfmenu stelt afleveringen voor bij de titels. Er wordt niets gekoppeld tot je een voorstel accepteert.",
+  "optical.suggestions.menuNoMatch":
+    "De tekst op de knoppen van het schijfmenu komt niet duidelijk overeen met de afleveringstitels van deze serie.",
+  "optical.suggestions.menuUnavailable":
+    "Geen verbonden worker kan de tekst op de knoppen van het schijfmenu lezen.",
+  "optical.suggestions.menuFailed":
+    "De tekst op de knoppen van het schijfmenu kon niet worden gelezen.",
   "optical.suggestions.useAll": "Voorstellen gebruiken",
   "optical.suggestions.used":
     "De voorgestelde afleveringen zijn gekoppeld aan de titels die er nog geen hadden.",

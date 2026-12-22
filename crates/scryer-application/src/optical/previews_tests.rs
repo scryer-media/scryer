@@ -46,6 +46,7 @@ fn pass_end(outcome: TranscodePassOutcome) -> TranscodePassEnd {
         exit_code: None,
         ran: None,
         fields_found: None,
+        menu_text: None,
     }
 }
 
@@ -1928,7 +1929,7 @@ mod made {
         );
         // One ends, and the next read asks for one that waited.
         let ended = harness.previews().lock().remove(0);
-        assert_eq!(ended.request, background(0));
+        assert!(ended.request.is(&background(0)));
         assert_eq!(listed(&harness).await.len(), count);
         assert_eq!(
             harness.previews().lock().len(),
@@ -2084,6 +2085,48 @@ mod made {
         assert_eq!(failed.number, number);
         assert_eq!(failed.state, OpticalPreviewState::Failed);
         assert_eq!(harness.link.started.lock().unwrap().len(), 2);
+    }
+
+    /// Menu text is read from pictures Scryer drew: it starts while a
+    /// preview waits for the read's end, and never waits for it itself.
+    #[tokio::test]
+    async fn menu_text_goes_on_while_a_preview_waits_for_the_reads_end() {
+        use crate::optical::menu_text::tests as menu_text;
+        let (harness, mut job, _) = asked_during_the_read().await;
+        let first = harness.link.started.lock().unwrap()[0].1.job_id.clone();
+        harness
+            .link
+            .menu_text_workers
+            .lock()
+            .unwrap()
+            .push(WORKER.into());
+        menu_text::keep_menu(&harness, &["00800"], None);
+        assert_eq!(
+            harness.app.optical_menu_text(IMPORT_ID).await.0,
+            crate::optical::OpticalMenuTextStatus::Reading
+        );
+        assert_eq!(harness.link.started.lock().unwrap().len(), 1);
+
+        job.optical.as_mut().unwrap().placement =
+            Some(crate::transcoding::jobs::OpticalPlacement::Moving);
+        harness.store_read(&job).await;
+        harness
+            .app
+            .optical_preview_ended_early(WORKER, &first, refusal::READ_INCOMPLETE)
+            .await;
+        let text = harness.link.started.lock().unwrap()[1].1.job_id.clone();
+        assert!(harness.previews().menu_text_is_open(IMPORT_ID));
+
+        harness
+            .app
+            .optical_preview_ended_early(WORKER, &text, refusal::READ_INCOMPLETE)
+            .await;
+        assert!(!harness.previews().menu_text_is_open(IMPORT_ID));
+        assert_eq!(harness.link.started.lock().unwrap().len(), 2);
+        assert_eq!(
+            only_preview(&harness).await.state,
+            OpticalPreviewState::Waiting
+        );
     }
 
     #[tokio::test]

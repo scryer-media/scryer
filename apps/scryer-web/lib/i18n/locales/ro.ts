@@ -17596,7 +17596,13 @@ const ro: LocaleDictionary = {
     "Alegeți titlul din bibliotecă în care se importă acest disc.",
   "optical.discImport.titlePlaceholder": "Căutați în bibliotecă",
   "optical.discImport.readDisc": "Citește discul",
-  "optical.menu.pending": "Meniul discului apare după ce discul a fost citit.",
+  "optical.menu.pending":
+    "Meniul discului apare imediat ce fișierele lui au fost copiate de pe disc.",
+  "optical.menu.fetchingAhead": "Se preia meniul de pe disc…",
+  "optical.menu.aheadNoRegistration":
+    "Meniul apare în timpul copierii. Poate veni înainte de copiere când MakeMKV de pe worker este înregistrat.",
+  "optical.menu.aheadLibraryMissing":
+    "Meniul apare în timpul copierii: biblioteca MakeMKV nu este instalată pe worker.",
   "optical.menu.drawing": "Se desenează meniul discului…",
   "optical.menu.restNotDrawn": "Restul meniului nu a putut fi desenat la timp.",
   "optical.menu.language": "Limba meniului: {{language}}",
@@ -18011,8 +18017,7 @@ const ro: LocaleDictionary = {
   "optical.assign.undone": "Anulat: {{episode}} este din nou unde era.",
   "optical.assign.buttonHolds": "{{action}}; conține {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB sugerează {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; sugestie: {{episode}}",
   "optical.suggestions.suggested": "Sugestie: {{episode}}",
   "optical.suggestions.accept": "Acceptă",
   "optical.suggestions.acceptLabel":
@@ -18031,6 +18036,19 @@ const ro: LocaleDictionary = {
     "TheDiscDB sugerează episoade pentru titlurile acestui disc. Nimic nu este asociat până nu accepți o sugestie.",
   "optical.suggestions.noMatch":
     "TheDiscDB cunoaște acest disc, dar niciunul dintre episoadele lui nu corespunde episoadelor acestui serial.",
+  "optical.suggestions.sourceTheDiscDb": "din TheDiscDB",
+  "optical.suggestions.sourceMenuText": "din meniul discului",
+  "optical.suggestions.sourceBoth": "din TheDiscDB și din meniul discului",
+  "optical.suggestions.menuReading":
+    "Se citește textul butoanelor din meniul discului…",
+  "optical.suggestions.menuAvailable":
+    "Textul butoanelor din meniul discului sugerează episoade pentru titlurile lui. Nimic nu este asociat până nu accepți o sugestie.",
+  "optical.suggestions.menuNoMatch":
+    "Textul butoanelor din meniul discului nu corespunde clar titlurilor episoadelor acestui serial.",
+  "optical.suggestions.menuUnavailable":
+    "Niciun worker conectat nu poate citi textul butoanelor din meniul discului.",
+  "optical.suggestions.menuFailed":
+    "Textul butoanelor din meniul discului nu a putut fi citit.",
   "optical.suggestions.useAll": "Folosește sugestiile",
   "optical.suggestions.used":
     "Episoadele sugerate sunt asociate titlurilor care nu aveau niciunul.",

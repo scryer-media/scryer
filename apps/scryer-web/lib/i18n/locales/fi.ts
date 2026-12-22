@@ -17223,7 +17223,13 @@ const fi: LocaleDictionary = {
     "Valitse kirjaston nimike, johon tämä levy tuodaan.",
   "optical.discImport.titlePlaceholder": "Hae kirjastosta",
   "optical.discImport.readDisc": "Lue levy",
-  "optical.menu.pending": "Levyn valikko näytetään, kun levy on luettu.",
+  "optical.menu.pending":
+    "Levyn valikko näytetään heti, kun sen tiedostot on kopioitu levyltä.",
+  "optical.menu.fetchingAhead": "Haetaan valikkoa levyltä…",
+  "optical.menu.aheadNoRegistration":
+    "Valikko näytetään kopioinnin aikana. Se voi tulla ennen kopiointia, kun workerin MakeMKV on rekisteröity.",
+  "optical.menu.aheadLibraryMissing":
+    "Valikko näytetään kopioinnin aikana: MakeMKV:n kirjastoa ei ole asennettu workerille.",
   "optical.menu.drawing": "Levyn valikkoa piirretään…",
   "optical.menu.restNotDrawn": "Valikon loppua ei saatu piirrettyä ajoissa.",
   "optical.menu.language": "Valikon kieli: {{language}}",
@@ -17630,8 +17636,7 @@ const fi: LocaleDictionary = {
   "optical.assign.undone": "Kumottu: {{episode}} on taas siellä, missä se oli.",
   "optical.assign.buttonHolds": "{{action}}; sisältää {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB ehdottaa: {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; ehdotus: {{episode}}",
   "optical.suggestions.suggested": "Ehdotus: {{episode}}",
   "optical.suggestions.accept": "Hyväksy",
   "optical.suggestions.acceptLabel":
@@ -17649,6 +17654,19 @@ const fi: LocaleDictionary = {
     "TheDiscDB ehdottaa jaksoja levyn nimikkeille. Mitään ei linkitetä, ennen kuin hyväksyt ehdotuksen.",
   "optical.suggestions.noMatch":
     "TheDiscDB tuntee levyn, mutta mikään sen jaksoista ei vastaa tämän sarjan jaksoja.",
+  "optical.suggestions.sourceTheDiscDb": "TheDiscDB:stä",
+  "optical.suggestions.sourceMenuText": "levyn valikosta",
+  "optical.suggestions.sourceBoth": "TheDiscDB:stä ja levyn valikosta",
+  "optical.suggestions.menuReading":
+    "Luetaan levyn valikon painikkeiden tekstiä…",
+  "optical.suggestions.menuAvailable":
+    "Levyn valikon painikkeiden teksti ehdottaa jaksoja levyn nimikkeille. Mitään ei linkitetä, ennen kuin hyväksyt ehdotuksen.",
+  "optical.suggestions.menuNoMatch":
+    "Levyn valikon painikkeiden teksti ei vastaa selvästi tämän sarjan jaksojen nimiä.",
+  "optical.suggestions.menuUnavailable":
+    "Mikään yhdistetty worker ei osaa lukea levyn valikon painikkeiden tekstiä.",
+  "optical.suggestions.menuFailed":
+    "Levyn valikon painikkeiden tekstiä ei voitu lukea.",
   "optical.suggestions.useAll": "Käytä ehdotuksia",
   "optical.suggestions.used":
     "Ehdotetut jaksot on linkitetty nimikkeisiin, joilla ei ollut jaksoa.",

@@ -11,6 +11,8 @@ import {
   menuButtonChoice,
   menuChoiceActive,
   menuChoiceActs,
+  menuDrawing,
+  menuMayChange,
   menuNavBack,
   menuNavOpen,
   menuNavReconcile,
@@ -18,6 +20,7 @@ import {
   menuPageByNumber,
   menuPicture,
   menuRectPercent,
+  menuWaitKey,
   titleButtons,
 } from "./optical-menu.ts";
 
@@ -272,4 +275,54 @@ test("each title is led to by the first button in menu order that selects it", (
   assert.deepEqual([...found.keys()], ["00001.1", "00001.2"]);
   assert.equal(found.get("00001.1")?.page.number, 1);
   assert.equal(found.get("00001.1")?.button.number, 1);
+});
+
+test("a form without a menu says when it comes", () => {
+  assert.equal(menuWaitKey(null), "optical.menu.pending");
+  assert.equal(
+    menuWaitKey({ fetchingAhead: true, aheadFetch: "NO_REGISTRATION" }),
+    "optical.menu.fetchingAhead",
+  );
+  assert.equal(
+    menuWaitKey({ aheadFetch: "NO_REGISTRATION" }),
+    "optical.menu.aheadNoRegistration",
+  );
+  assert.equal(
+    menuWaitKey({ aheadFetch: "LIBRARY_MISSING" }),
+    "optical.menu.aheadLibraryMissing",
+  );
+  assert.equal(
+    menuWaitKey({ aheadFetch: "TIMED_OUT" }),
+    "optical.menu.pending",
+  );
+});
+
+test("a menu fetched ahead of the read is read again until the read draws it", () => {
+  assert.equal(menuMayChange(null), true);
+  assert.equal(menuMayChange({ status: "NOT_READY" }), true);
+  assert.equal(
+    menuMayChange({ status: "AVAILABLE", origin: "LIBRARY_FETCH" }),
+    true,
+  );
+  assert.equal(
+    menuMayChange({ status: "AVAILABLE", origin: "PARTIAL_READ" }),
+    false,
+  );
+  assert.equal(menuMayChange({ status: "JAVA", origin: null }), false);
+});
+
+test("one drawing of a menu is told from another by its pictures", () => {
+  const drawn = (url: string): DiscMenu => ({
+    status: "AVAILABLE",
+    pages: [
+      { ...page(0, []), composites: [] },
+      {
+        ...page(1, []),
+        composites: [{ state: "NORMAL", rect: RECT, url }],
+      },
+    ],
+  });
+  assert.equal(menuDrawing(null), null);
+  assert.equal(menuDrawing({ status: "NOT_READY", pages: [] }), null);
+  assert.notEqual(menuDrawing(drawn("/a?v=1")), menuDrawing(drawn("/a?v=2")));
 });

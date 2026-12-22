@@ -16939,7 +16939,12 @@ const en: LocaleDictionary = {
   "optical.discImport.titlePlaceholder": "Search your library",
   "optical.discImport.readDisc": "Read disc",
   "optical.menu.pending":
-    "The disc's menu is shown once the disc has been read.",
+    "The disc's menu is shown as soon as its files have been copied from the disc.",
+  "optical.menu.fetchingAhead": "Getting the disc's menu from the disc…",
+  "optical.menu.aheadNoRegistration":
+    "The menu is shown during the copy. It can come before the copy when the worker's MakeMKV is registered.",
+  "optical.menu.aheadLibraryMissing":
+    "The menu is shown during the copy: MakeMKV's library is not installed on the worker.",
   "optical.menu.drawing": "Drawing the disc's menu…",
   "optical.menu.restNotDrawn":
     "The rest of the menu could not be drawn in time.",
@@ -17340,8 +17345,7 @@ const en: LocaleDictionary = {
   "optical.assign.undone": "Undone: {{episode}} is back where it was.",
   "optical.assign.buttonHolds": "{{action}}; holds {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB suggests {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; suggested: {{episode}}",
   "optical.suggestions.suggested": "Suggested: {{episode}}",
   "optical.suggestions.accept": "Accept",
   "optical.suggestions.acceptLabel":
@@ -17359,6 +17363,19 @@ const en: LocaleDictionary = {
     "TheDiscDB suggests episodes for this disc's titles. Nothing is linked until you accept a suggestion.",
   "optical.suggestions.noMatch":
     "TheDiscDB knows this disc, but none of its episodes match this series' episodes.",
+  "optical.suggestions.sourceTheDiscDb": "from TheDiscDB",
+  "optical.suggestions.sourceMenuText": "from the disc menu",
+  "optical.suggestions.sourceBoth": "from TheDiscDB and the disc menu",
+  "optical.suggestions.menuReading":
+    "Reading the text of the disc's menu buttons…",
+  "optical.suggestions.menuAvailable":
+    "The text of the disc's menu buttons suggests episodes for its titles. Nothing is linked until you accept a suggestion.",
+  "optical.suggestions.menuNoMatch":
+    "The text of the disc's menu buttons does not clearly match this series' episode titles.",
+  "optical.suggestions.menuUnavailable":
+    "No connected worker can read the text of the disc's menu buttons.",
+  "optical.suggestions.menuFailed":
+    "The text of the disc's menu buttons could not be read.",
   "optical.suggestions.useAll": "Use suggestions",
   "optical.suggestions.used":
     "The suggested episodes are linked to the titles that had none.",

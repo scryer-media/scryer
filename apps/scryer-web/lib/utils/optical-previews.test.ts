@@ -5,6 +5,7 @@ import test from "node:test";
 import {
   type OpticalPreviewView,
   backgroundPreview,
+  backgroundWanted,
   clipStartMs,
   OpticalFileError,
   fetchOpticalFile,
@@ -261,4 +262,26 @@ test("an import of chosen titles has no previews, read or not", () => {
 test("each reason for having no previews has its own sentence", () => {
   const keys = Object.values(PREVIEWS_UNAVAILABLE_KEYS);
   assert.equal(new Set(keys).size, keys.length);
+});
+
+test("a background is asked for once, and again when its menu was replaced", () => {
+  const background = (reasonCode: string | null) => [
+    {
+      kind: "BACKGROUND" as const,
+      page: 1,
+      titleId: null,
+      state: "FAILED" as const,
+      reasonCode,
+      files: [],
+    },
+  ];
+  assert.equal(backgroundWanted([], 1), true);
+  assert.equal(
+    backgroundWanted(background("OPTICAL_PREVIEW_TIMED_OUT"), 1),
+    false,
+  );
+  assert.equal(
+    backgroundWanted(background("OPTICAL_IMPORT_NOT_READY"), 1),
+    true,
+  );
 });

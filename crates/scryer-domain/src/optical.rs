@@ -144,6 +144,36 @@ impl OpticalEjectCode {
     }
 }
 
+// How fetching a disc's menu clips ahead of its read ended. Everything but
+// `Fetched` says why the menu waits for the read.
+optical_codes!(OpticalMenuFetch {
+    Fetched => "fetched",
+    NoRegistration => "no_registration",
+    NotBluRay => "not_blu_ray",
+    NotSupported => "not_supported",
+    LibraryMissing => "library_missing",
+    OpenFailed => "open_failed",
+    TimedOut => "timed_out",
+    ClipNotFound => "clip_not_found",
+    DecryptFailed => "decrypt_failed",
+    DiscUnreadable => "disc_unreadable",
+    TooLarge => "too_large",
+    NoMenu => "no_menu",
+    DriveBusy => "drive_busy",
+    HelperFailed => "helper_failed",
+    DriveNeeded => "drive_needed",
+    Undrawable => "undrawable",
+    Failed => "failed",
+});
+
+impl OpticalMenuFetch {
+    /// The outcome a stored value names. One this build does not know, kept
+    /// by a later one, reads as a fetch that failed for no named reason.
+    pub fn of_stored(value: &str) -> Self {
+        Self::parse(value).unwrap_or(Self::Failed)
+    }
+}
+
 /// Whether an import still needs its disc in the drive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpticalDiscRelease {
@@ -247,6 +277,9 @@ pub struct OpticalImport {
     pub title_scan: OpticalTitleScan,
     /// Why the title scan failed; `None` unless it did.
     pub title_scan_code: Option<String>,
+    /// How fetching the menu ahead of the read ended; `None` until it did,
+    /// or when nothing was to be fetched.
+    pub menu_fetch: Option<OpticalMenuFetch>,
     /// The facts beside `attention_code`, as a JSON object of fact name to
     /// a string or a list of strings.
     pub attention_facts_json: Option<String>,
@@ -373,6 +406,7 @@ impl OpticalImport {
             earlier_read_kept: false,
             title_scan: OpticalTitleScan::None,
             title_scan_code: None,
+            menu_fetch: None,
             attention_facts_json: None,
             disc_eject: None,
             disc_eject_code: None,

@@ -277,6 +277,7 @@ fn check_in() -> CheckIn {
         optical: None,
         optical_off: false,
         previews: false,
+        menu_text: false,
         key_files_held: None,
     }
 }
@@ -1191,6 +1192,7 @@ fn report_from(end: PassEnd, source: Option<SourceUse>) -> Vec<u8> {
 /// A pass report that also says how many attachments the side piece holds.
 fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>) -> Vec<u8> {
     PassReport {
+        menu_clips: None,
         reader: None,
         tried: Vec::new(),
         unreadable: Vec::new(),
@@ -1212,6 +1214,7 @@ fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>
         carried: None,
         fields: None,
         title_scan: None,
+        menu_text: None,
         titles: Vec::new(),
         read_cause: None,
         kept: None,

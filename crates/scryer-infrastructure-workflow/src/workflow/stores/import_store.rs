@@ -424,6 +424,15 @@ impl ImportRepository for ImportStore {
         optical_import::note_disc_eject(&self.datastore, id, eject, code, at).await
     }
 
+    async fn note_optical_menu_fetch(
+        &self,
+        id: &str,
+        outcome: scryer_domain::OpticalMenuFetch,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::note_menu_fetch(&self.datastore, id, outcome, at).await
+    }
+
     async fn optical_unreadable_files(
         &self,
         optical_id: &str,

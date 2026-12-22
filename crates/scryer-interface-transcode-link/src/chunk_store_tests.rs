@@ -58,6 +58,7 @@ impl Lab {
             1,
             &spec,
             &Optical {
+                menu_clips: false,
                 contract: OPTICAL_CONTRACT,
                 readers: vec![],
                 drives: vec![],

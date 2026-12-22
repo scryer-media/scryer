@@ -552,7 +552,8 @@ impl AppUseCase {
                     .close_import(import_id)
                     .await;
             }
-            // A scan of the disc's titles frees its drive now.
+            // A fetch of its menu and a scan of its titles free the drive now.
+            self.runtime.imports.optical_menu_fetches.cancel(id);
             if let Some(scan) =
                 super::records::lock(&self.runtime.imports.optical_title_scans).get(id)
             {
@@ -652,6 +653,8 @@ impl AppUseCase {
                 ));
             }
         }
+        self.take_drive_from_menu_fetch(&drive.worker_id, &drive.drive.id, drive.drive.generation)
+            .await;
         let ejected = self
             .eject_disc_in(&drive.worker_id, &drive.drive.id, drive.drive.generation)
             .await;
@@ -865,7 +868,7 @@ impl AppUseCase {
     /// Whether the drive holds the disc at `generation` ready. A drive its
     /// worker has not let go of yet is waited for, at most
     /// [`DRIVE_RELEASE_WAIT`]; any other state answers at once.
-    async fn drive_ready_after_read(
+    pub(super) async fn drive_ready_after_read(
         &self,
         worker_id: &str,
         drive_id: &str,

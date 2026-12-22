@@ -16994,7 +16994,13 @@ const tr: LocaleDictionary = {
     "Bu diskin içe aktarılacağı kütüphane başlığını seçin.",
   "optical.discImport.titlePlaceholder": "Kütüphanenizde arayın",
   "optical.discImport.readDisc": "Diski oku",
-  "optical.menu.pending": "Diskin menüsü disk okunduktan sonra gösterilir.",
+  "optical.menu.pending":
+    "Diskin menüsü, dosyaları diskten kopyalanır kopyalanmaz gösterilir.",
+  "optical.menu.fetchingAhead": "Menü diskten alınıyor…",
+  "optical.menu.aheadNoRegistration":
+    "Menü kopyalama sırasında gösterilir. Worker'daki MakeMKV kayıtlıysa kopyalamadan önce gelebilir.",
+  "optical.menu.aheadLibraryMissing":
+    "Menü kopyalama sırasında gösterilir: MakeMKV kitaplığı worker'da kurulu değil.",
   "optical.menu.drawing": "Disk menüsü çiziliyor…",
   "optical.menu.restNotDrawn": "Menünün geri kalanı zamanında çizilemedi.",
   "optical.menu.language": "Menü dili: {{language}}",
@@ -17393,8 +17399,7 @@ const tr: LocaleDictionary = {
   "optical.assign.undone": "Geri alındı: {{episode}} eski yerinde.",
   "optical.assign.buttonHolds": "{{action}}; {{episodes}} içeriyor",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB önerisi: {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; öneri: {{episode}}",
   "optical.suggestions.suggested": "Öneri: {{episode}}",
   "optical.suggestions.accept": "Kabul et",
   "optical.suggestions.acceptLabel":
@@ -17411,6 +17416,19 @@ const tr: LocaleDictionary = {
     "TheDiscDB bu diskin başlıkları için bölüm öneriyor. Bir öneriyi kabul edene kadar hiçbir şey bağlanmaz.",
   "optical.suggestions.noMatch":
     "TheDiscDB bu diski tanıyor ancak bölümlerinin hiçbiri bu dizinin bölümleriyle eşleşmiyor.",
+  "optical.suggestions.sourceTheDiscDb": "TheDiscDB'den",
+  "optical.suggestions.sourceMenuText": "disk menüsünden",
+  "optical.suggestions.sourceBoth": "TheDiscDB ve disk menüsünden",
+  "optical.suggestions.menuReading":
+    "Disk menüsündeki düğmelerin metni okunuyor…",
+  "optical.suggestions.menuAvailable":
+    "Disk menüsündeki düğmelerin metni, diskin başlıkları için bölüm öneriyor. Bir öneriyi kabul edene kadar hiçbir şey bağlanmaz.",
+  "optical.suggestions.menuNoMatch":
+    "Disk menüsündeki düğmelerin metni bu dizinin bölüm adlarıyla açıkça eşleşmiyor.",
+  "optical.suggestions.menuUnavailable":
+    "Bağlı hiçbir worker disk menüsündeki düğmelerin metnini okuyamıyor.",
+  "optical.suggestions.menuFailed":
+    "Disk menüsündeki düğmelerin metni okunamadı.",
   "optical.suggestions.useAll": "Önerileri kullan",
   "optical.suggestions.used":
     "Önerilen bölümler, bölümü olmayan başlıklara bağlandı.",

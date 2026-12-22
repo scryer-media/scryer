@@ -142,11 +142,14 @@ keeps it as it is.
      quality profile the title resolves to: its own `qualityProfileId`, or
      the one it inherits from its library, facet or the global setting. For a series, `OpticalTitleEpisodes.graphql`
      lists its episodes.
-   - For a series Blu-ray, `OpticalEpisodeSuggestions.graphql` pages
-     the series episode (`episodeId`) TheDiscDB's record places on each
-     title (50 a page, follow `endCursor`), once a library title is chosen.
-     `status` is `OFF` while the TheDiscDB lookup setting is off (nothing is
-     sent), `NOT_SERIES`, `NO_RECORD`, `NO_COMPARABLE_ID` (Scryer holds no
+   - For a series, `OpticalEpisodeSuggestions.graphql` pages the series
+     episode (`episodeId`) suggested for each title (50 a page, follow
+     `endCursor`), once a library title is chosen. `sources` says what
+     suggests it: `THE_DISC_DB` (TheDiscDB's record, Blu-ray only),
+     `MENU_TEXT` (the text of the menu buttons that play the title), or
+     both. A title the two place on different episodes gets no suggestion.
+     `status` is about TheDiscDB alone: `OFF` while the TheDiscDB lookup
+     setting is off (nothing is sent), `NOT_SERIES`, `NO_RECORD`, `NO_COMPARABLE_ID` (Scryer holds no
      TMDB or IMDb id for the series, so nothing is sent), `OTHER_TITLE` (the
      disc is known, but not as this series by its TMDB or IMDb id),
      `UNAVAILABLE` (asked again next time) or `AVAILABLE`. Scryer reads the
@@ -154,8 +157,19 @@ keeps it as it is.
      series' own numbering and its stored alternate order (DVD, alternate or
      community), and keeps a title only when the record's episode name
      agrees with that episode's title; a title it cannot place that way
-     gets no suggestion, so link it by hand. A suggestion is only a
-     suggestion: show it, and link nothing the operator has not accepted.
+     gets no suggestion, so link it by hand.
+     `menuText` is about the menu's text, whatever `status` says: a
+     connected worker reads it after the disc is read and its menu drawn,
+     and Scryer matches it with the series' episode titles, and with their
+     names in the menu's language when that is not the series' metadata
+     language. A button whose text fits no episode title, or two equally
+     well, or different episodes in the two languages, suggests nothing.
+     While it is `READING`, or `NOT_READY` after the read, ask again
+     shortly; `UNAVAILABLE` means no connected worker reads menu text,
+     `NO_MENU` that no menu button plays a title, `FAILED` that the text
+     could not be read, `READ` that its suggestions are listed.
+     A suggestion is only a suggestion: show it, and link nothing the
+     operator has not accepted.
 
 6. **Start the read.** `OpticalCopyChoices.graphql` says what this disc's
    read can copy (`available`) and what it copies unless told (`default`).
@@ -229,8 +243,15 @@ keeps it as it is.
    can be previewed once every file it plays has arrived in Scryer's copy,
    which may be before the read is `READY`:
    `OpticalPreviewAvailability.graphql` answers `AVAILABLE` or
-   `NOT_COPIED_YET` for each title. The menu follows the same rule: it is
-   `NOT_READY` until its files are here.
+   `NOT_COPIED_YET` for each title. The menu's files are sent ahead of the
+   rest of the disc, so the menu is usually `AVAILABLE` early in the read;
+   it is `NOT_READY` until then. Where the worker has a registered MakeMKV
+   and its library, a Blu-ray's menu is fetched right after the inspection,
+   before any read: `fetchingAhead` is true while that runs and `aheadFetch`
+   says how it ended (`NO_REGISTRATION`, `LIBRARY_MISSING` and so on). It
+   never delays or fails the read. `origin` says what the menu was drawn
+   from: `LIBRARY_FETCH`, `PARTIAL_READ` or `FULL_READ`. Ask again after the
+   read: buttons can change if the whole disc differs from the early files.
    `RequestOpticalPreview.graphql` asks a worker for `chapterFrames` or
    `scrubStrip` of a title, a `clip` from `startMs`, or a menu page's
    `background`. `OpticalPreviews.graphql` shows when each is `READY`.

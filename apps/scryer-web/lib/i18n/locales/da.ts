@@ -17250,7 +17250,13 @@ const da: LocaleDictionary = {
     "Vælg den titel i biblioteket, disken skal importeres til.",
   "optical.discImport.titlePlaceholder": "Søg i dit bibliotek",
   "optical.discImport.readDisc": "Læs disk",
-  "optical.menu.pending": "Diskens menu vises, når disken er læst.",
+  "optical.menu.pending":
+    "Diskens menu vises, så snart dens filer er kopieret fra disken.",
+  "optical.menu.fetchingAhead": "Henter menuen fra disken…",
+  "optical.menu.aheadNoRegistration":
+    "Menuen vises under kopieringen. Den kan komme før kopieringen, når workerens MakeMKV er registreret.",
+  "optical.menu.aheadLibraryMissing":
+    "Menuen vises under kopieringen: MakeMKV's bibliotek er ikke installeret på workeren.",
   "optical.menu.drawing": "Diskmenuen tegnes…",
   "optical.menu.restNotDrawn": "Resten af menuen kunne ikke tegnes i tide.",
   "optical.menu.language": "Menusprog: {{language}}",
@@ -17653,8 +17659,7 @@ const da: LocaleDictionary = {
   "optical.assign.undone": "Fortrudt: {{episode}} er tilbage, hvor det var.",
   "optical.assign.buttonHolds": "{{action}}; indeholder {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB foreslår {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; forslag: {{episode}}",
   "optical.suggestions.suggested": "Forslag: {{episode}}",
   "optical.suggestions.accept": "Acceptér",
   "optical.suggestions.acceptLabel":
@@ -17672,6 +17677,19 @@ const da: LocaleDictionary = {
     "TheDiscDB foreslår afsnit til diskens titler. Intet knyttes, før du accepterer et forslag.",
   "optical.suggestions.noMatch":
     "TheDiscDB kender disken, men ingen af dens afsnit passer til seriens afsnit.",
+  "optical.suggestions.sourceTheDiscDb": "fra TheDiscDB",
+  "optical.suggestions.sourceMenuText": "fra diskens menu",
+  "optical.suggestions.sourceBoth": "fra TheDiscDB og diskens menu",
+  "optical.suggestions.menuReading":
+    "Læser teksten på knapperne i diskens menu…",
+  "optical.suggestions.menuAvailable":
+    "Teksten på knapperne i diskens menu foreslår afsnit til dens titler. Intet knyttes, før du accepterer et forslag.",
+  "optical.suggestions.menuNoMatch":
+    "Teksten på knapperne i diskens menu passer ikke entydigt til seriens afsnitstitler.",
+  "optical.suggestions.menuUnavailable":
+    "Ingen tilsluttet worker kan læse teksten på knapperne i diskens menu.",
+  "optical.suggestions.menuFailed":
+    "Teksten på knapperne i diskens menu kunne ikke læses.",
   "optical.suggestions.useAll": "Brug forslag",
   "optical.suggestions.used":
     "De foreslåede afsnit er knyttet til de titler, der ikke havde nogen.",

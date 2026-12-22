@@ -122,6 +122,7 @@ mod tests {
             name: id.into(),
             off,
             optical: Some(Optical {
+                menu_clips: false,
                 resume_reads: false,
                 contract,
                 readers: vec![],

@@ -17268,7 +17268,12 @@ const ja: LocaleDictionary = {
   "optical.discImport.titlePlaceholder": "ライブラリを検索",
   "optical.discImport.readDisc": "ディスクを読み取る",
   "optical.menu.pending":
-    "ディスクの読み取りが終わるとメニューが表示されます。",
+    "メニューのファイルがディスクからコピーされるとすぐにメニューが表示されます。",
+  "optical.menu.fetchingAhead": "ディスクからメニューを取得しています…",
+  "optical.menu.aheadNoRegistration":
+    "メニューはコピー中に表示されます。ワーカーの MakeMKV が登録済みであれば、コピーの前に表示できます。",
+  "optical.menu.aheadLibraryMissing":
+    "メニューはコピー中に表示されます。ワーカーに MakeMKV のライブラリがインストールされていません。",
   "optical.menu.drawing": "ディスクメニューを描画しています…",
   "optical.menu.restNotDrawn": "メニューの残りは時間内に描画できませんでした。",
   "optical.menu.language": "メニューの言語: {{language}}",
@@ -17683,8 +17688,7 @@ const ja: LocaleDictionary = {
     "元に戻しました: {{episode}} は元の場所に戻りました。",
   "optical.assign.buttonHolds": "{{action}}、{{episodes}} を含む",
   "optical.suggestions.badge": "{{tag}}？",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}。TheDiscDB の候補: {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}。候補: {{episode}}",
   "optical.suggestions.suggested": "候補: {{episode}}",
   "optical.suggestions.accept": "採用",
   "optical.suggestions.acceptLabel":
@@ -17703,6 +17707,19 @@ const ja: LocaleDictionary = {
     "TheDiscDB がこのディスクのタイトルにエピソードの候補を示しています。候補を採用するまで何もリンクされません。",
   "optical.suggestions.noMatch":
     "TheDiscDB はこのディスクを知っていますが、どのエピソードもこのシリーズのエピソードと一致しません。",
+  "optical.suggestions.sourceTheDiscDb": "TheDiscDB から",
+  "optical.suggestions.sourceMenuText": "ディスクメニューから",
+  "optical.suggestions.sourceBoth": "TheDiscDB とディスクメニューから",
+  "optical.suggestions.menuReading":
+    "ディスクメニューのボタンの文字を読み取っています…",
+  "optical.suggestions.menuAvailable":
+    "ディスクメニューのボタンの文字から、タイトルに対応するエピソードの候補を示しています。候補を採用するまで何もリンクされません。",
+  "optical.suggestions.menuNoMatch":
+    "ディスクメニューのボタンの文字は、このシリーズのエピソードタイトルとはっきり一致しません。",
+  "optical.suggestions.menuUnavailable":
+    "ディスクメニューのボタンの文字を読み取れるワーカーが接続されていません。",
+  "optical.suggestions.menuFailed":
+    "ディスクメニューのボタンの文字を読み取れませんでした。",
   "optical.suggestions.useAll": "候補を使う",
   "optical.suggestions.used":
     "候補のエピソードを、エピソードのないタイトルにリンクしました。",
