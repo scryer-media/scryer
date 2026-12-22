@@ -45,6 +45,7 @@ import {
   type TitleCatalogAdvancedFilters,
   type TitleCatalogPresence,
 } from "@/lib/utils/title-catalog-query";
+import { RangeSlider } from "@/components/ui/range-slider";
 import { cn } from "@/lib/utils";
 import { catalogFilterToggleId } from "@/lib/utils/dom-ids";
 
@@ -64,10 +65,6 @@ import {
 } from "./title-quick-filters";
 
 const DEFAULT_MINIMUM_YEAR = 1900;
-const FILTER_RANGE_CLASS_NAME =
-  "h-1.5 w-full appearance-none rounded-full bg-transparent accent-[var(--scry-accent)] [&::-moz-range-progress]:h-1.5 [&::-moz-range-progress]:rounded-full [&::-moz-range-progress]:bg-transparent [&::-moz-range-thumb]:h-[15px] [&::-moz-range-thumb]:w-[15px] [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:shadow-[0_1px_5px_rgba(0,0,0,0.5)] [&::-moz-range-track]:h-1.5 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-transparent [&::-webkit-slider-runnable-track]:h-1.5 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-thumb]:mt-[-4.5px] [&::-webkit-slider-thumb]:h-[15px] [&::-webkit-slider-thumb]:w-[15px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-[0_1px_5px_rgba(0,0,0,0.5)]";
-const FILTER_RANGE_THUMB_POINTER_CLASS_NAME =
-  "pointer-events-none [&::-moz-range-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:pointer-events-auto";
 
 type CatalogFiltersPanelProps = {
   libraries: LibraryRecord[];
@@ -340,11 +337,6 @@ export function CatalogFiltersPanel({
     Math.min(filters.maximumYear ?? maximumYearBound, maximumYearBound),
     minimumYear,
   );
-  const yearSpan = Math.max(1, maximumYearBound - minimumYearBound);
-  const minimumYearPercent =
-    ((minimumYear - minimumYearBound) / yearSpan) * 100;
-  const maximumYearPercent =
-    ((maximumYear - minimumYearBound) / yearSpan) * 100;
   // Rows still being typed count too: Clear all removes them.
   const hasActiveFilters =
     hasActiveTitleQuickFilters(quickFilters, quickFilterView) ||
@@ -616,52 +608,26 @@ export function CatalogFiltersPanel({
             {minimumYear} - {maximumYear}
           </span>
         </div>
-        <div className="relative mb-5 h-5">
-          <div className="absolute left-0 right-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--scry-border2)]" />
-          <div
-            className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r from-[var(--scry-accent)] to-[var(--scry-accent-ring)]"
-            style={{
-              left: `${minimumYearPercent}%`,
-              right: `${100 - maximumYearPercent}%`,
-            }}
-          />
-          <input
-            type="range"
-            min={minimumYearBound}
-            max={maximumYearBound}
-            value={minimumYear}
-            aria-label={t("title.catalogFilters.minimumYear")}
-            onChange={(event) => {
-              const value = Math.min(Number(event.target.value), maximumYear);
-              onFiltersChange({
-                minimumYear: value === minimumYearBound ? null : value,
-              });
-            }}
-            className={cn(
-              "absolute left-0 right-0 top-1/2 -translate-y-1/2 bg-transparent",
-              FILTER_RANGE_CLASS_NAME,
-              FILTER_RANGE_THUMB_POINTER_CLASS_NAME,
-            )}
-          />
-          <input
-            type="range"
-            min={minimumYearBound}
-            max={maximumYearBound}
-            value={maximumYear}
-            aria-label={t("title.catalogFilters.maximumYear")}
-            onChange={(event) => {
-              const value = Math.max(Number(event.target.value), minimumYear);
-              onFiltersChange({
-                maximumYear: value === maximumYearBound ? null : value,
-              });
-            }}
-            className={cn(
-              "absolute left-0 right-0 top-1/2 -translate-y-1/2 bg-transparent",
-              FILTER_RANGE_CLASS_NAME,
-              FILTER_RANGE_THUMB_POINTER_CLASS_NAME,
-            )}
-          />
-        </div>
+        <RangeSlider
+          className="mb-5"
+          min={minimumYearBound}
+          max={maximumYearBound}
+          value={[minimumYear, maximumYear]}
+          onValueChange={([low, high]) =>
+            onFiltersChange({
+              minimumYear: low === minimumYearBound ? null : low,
+              maximumYear: high === maximumYearBound ? null : high,
+            })
+          }
+          lowThumb={{
+            id: "catalog-filters-minimum-year",
+            ariaLabel: t("title.catalogFilters.minimumYear"),
+          }}
+          highThumb={{
+            id: "catalog-filters-maximum-year",
+            ariaLabel: t("title.catalogFilters.maximumYear"),
+          }}
+        />
 
         <CatalogConditionSections
           facet={facet}
