@@ -842,6 +842,7 @@ async fn derived_names(
     added.extend(scryer_application::written_forms_for_title(
         &source.facet,
         &names,
+        &own_name_languages(source),
         |head| held.contains(head),
     ));
     Ok(added)
@@ -895,9 +896,26 @@ async fn derived_names_pg(
     added.extend(scryer_application::written_forms_for_title(
         &source.facet,
         &names,
+        &own_name_languages(source),
         |head| held.contains(head),
     ));
     Ok(added)
+}
+
+/// The language of each of [`own_names`], in the same order: untagged names
+/// are in the title's metadata language, tagged aliases in their own.
+fn own_name_languages(source: &TitleSearchProjectionSource) -> Vec<Option<&str>> {
+    std::iter::repeat_n(
+        source.metadata_language.as_deref(),
+        1 + source.aliases.len(),
+    )
+    .chain(
+        source
+            .tagged_aliases
+            .iter()
+            .map(|alias| Some(alias.language.as_str())),
+    )
+    .collect()
 }
 
 fn own_names(source: &TitleSearchProjectionSource) -> Vec<String> {
@@ -1126,9 +1144,12 @@ impl<'a> PageDerivation<'a> {
         for (index, source) in self.sources.iter().enumerate() {
             let names = self.names(index, own_names(source));
             let refs = names.iter().map(String::as_str).collect::<Vec<_>>();
-            let forms = scryer_application::written_forms_for_title(&source.facet, &refs, |head| {
-                held_by_other(literal_owners, &source.title_id, head)
-            });
+            let forms = scryer_application::written_forms_for_title(
+                &source.facet,
+                &refs,
+                &own_name_languages(source),
+                |head| held_by_other(literal_owners, &source.title_id, head),
+            );
             self.added[index].extend(forms);
         }
         self.added

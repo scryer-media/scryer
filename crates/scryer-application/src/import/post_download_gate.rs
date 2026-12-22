@@ -2242,9 +2242,17 @@ pub(crate) fn rescore_parsed_from_analysis(
     }
 
     if !analysis.audio_streams.is_empty() {
-        // Detect multi-audio from stream count
-        if analysis.audio_streams.len() > 1 && !merged.is_dual_audio {
-            changes.push("dual_audio: detected multiple audio tracks".to_string());
+        // Several tracks are multi audio; dual audio needs two languages.
+        if analysis.audio_streams.len() > 1 && !merged.is_multi_audio {
+            changes.push("multi_audio: detected multiple audio tracks".to_string());
+            merged.is_multi_audio = true;
+        }
+        if !merged.is_dual_audio
+            && crate::media::language_preference::file_has_dual_language_audio(
+                &analysis.audio_streams,
+            )
+        {
+            changes.push("dual_audio: detected two audio languages".to_string());
             merged.is_dual_audio = true;
         }
 

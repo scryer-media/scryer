@@ -1448,7 +1448,7 @@ fn parsed_title_matches_catalog_title(
         && (names_catalog_title
             || !variants
                 .iter()
-                .any(|name| matches_name_without_apostrophe(name, title)))
+                .any(|name| matches_written_spelling_of_name(name, title)))
     {
         return names_catalog_title;
     }
@@ -1542,19 +1542,40 @@ fn parsed_title_matches_catalog_title(
 /// one, as release names usually drop it.
 fn exact_catalog_title_name_matches(candidate: &str, title: &scryer_domain::Title) -> bool {
     exact_title_name_matches(candidate, title, &title.custom_search_aliases())
-        || matches_name_without_apostrophe(candidate, title)
+        || matches_written_spelling_of_name(candidate, title)
 }
 
 /// Whether `candidate` is one of the title's names, or a custom search alias,
-/// written without the apostrophe that name has inside a word.
-fn matches_name_without_apostrophe(candidate: &str, title: &scryer_domain::Title) -> bool {
+/// in a spelling release names use for it: without the apostrophe the name
+/// has inside a word, with its `&` written as the conjunction of the name's
+/// language, or both.
+fn matches_written_spelling_of_name(candidate: &str, title: &scryer_domain::Title) -> bool {
+    use scryer_domain::title_spelling::{
+        ampersand_written_forms, title_lookup_form, title_lookup_form_without_apostrophes,
+    };
     let custom_aliases = title.custom_search_aliases();
     let normalized = crate::app_usecase_rss::normalize_for_matching(candidate);
-    !normalized.is_empty()
-        && own_names(title)
-            .chain(custom_aliases.iter().map(String::as_str))
-            .filter_map(scryer_domain::title_spelling::title_lookup_form_without_apostrophes)
-            .any(|elided| elided == normalized)
+    if normalized.is_empty() {
+        return false;
+    }
+    let title_language = title.metadata_language.as_deref();
+    std::iter::once((title.name.as_str(), title_language))
+        .chain(title.aliases.iter().map(|alias| (alias.as_str(), title_language)))
+        .chain(
+            title
+                .tagged_aliases
+                .iter()
+                .map(|alias| (alias.name.as_str(), Some(alias.language.as_str()))),
+        )
+        .chain(custom_aliases.iter().map(|alias| (alias.as_str(), None)))
+        .any(|(name, language)| {
+            title_lookup_form_without_apostrophes(name).is_some_and(|form| form == normalized)
+                || ampersand_written_forms(name, language).iter().any(|written| {
+                    title_lookup_form(written) == normalized
+                        || title_lookup_form_without_apostrophes(written)
+                            .is_some_and(|form| form == normalized)
+                })
+        })
 }
 
 /// The names the catalog itself carries for the title.
