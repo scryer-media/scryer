@@ -1422,6 +1422,45 @@ pub struct EncoderNeeds {
 }
 
 impl EncoderNeeds {
+    /// The least an encode with `profile` asks of a worker, whatever its
+    /// source: a worker without it runs none of them. `None` when the
+    /// profile copies the video.
+    pub fn least_of(
+        profile: &crate::transcode_profiles::TranscodeProfile,
+    ) -> AppResult<Option<Self>> {
+        let (pinned_encoder, format, hardware) =
+            match (super::expert::profile_arguments(profile)?, &profile.video) {
+                (Some(expert), _) if expert.video.is_empty() => return Ok(None),
+                (Some(expert), _) => {
+                    let encoder = super::expert::video_encoder(&expert.video)?;
+                    let hardware = if encoder.is_software() {
+                        TranscodeHardware::CpuOnly
+                    } else {
+                        TranscodeHardware::GpuOnly
+                    };
+                    (Some(encoder), encoder.format(), hardware)
+                }
+                (None, Some(video)) => (None, video.format, video.hardware),
+                (None, None) => return Ok(None),
+            };
+        Ok(Some(Self {
+            pinned_encoder,
+            format,
+            hardware,
+            film_grain: false,
+            bit_depth: PlannedBitDepth::Source,
+            deep_depth: None,
+            odd_size: false,
+            scales: false,
+            tonemap: false,
+            fields: false,
+            rate_cap_buffer: None,
+            dolby_vision: false,
+            aom_first: false,
+            expert: pinned_encoder.is_some(),
+        }))
+    }
+
     pub fn of(video: &PlannedVideo) -> Self {
         Self {
             pinned_encoder: video.pinned_encoder,

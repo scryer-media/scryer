@@ -5342,3 +5342,20 @@ kind = "sql"
 file = "postgres/migrations/0417_optical_menu_fetch.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 418
+description = "optical answers"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0418_optical_answers.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0418_optical_answers.sql"
+engine = "postgres"
+scope = "all"

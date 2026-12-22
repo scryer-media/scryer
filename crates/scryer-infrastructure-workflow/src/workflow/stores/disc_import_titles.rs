@@ -5,7 +5,7 @@
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
     DiscImportTitle, DiscImportTitleChange, DiscImportTitleState, ImportStatus, ImportType,
-    MAX_OPTICAL_SELECTED_TITLES,
+    MAX_OPTICAL_SELECTED_TITLES, OpticalAnswersGiven, OpticalExistingFiles,
 };
 
 use super::core::import_request_insert_sql;
@@ -41,6 +41,7 @@ const CONFIRM: &str = "UPDATE optical_imports
 
 const RETURN_TO_REVIEW: &str = "UPDATE optical_imports
     SET selection_phase = 'awaiting', attention_code = {}, attention_facts_json = {},
+        unvouched_accepted_by = NULL, unvouched_accepted_at = NULL, existing_files = NULL,
         updated_at = {}
     WHERE id = {} AND state = 'open' AND selection_phase = 'confirmed'";
 
@@ -104,14 +105,17 @@ pub(super) async fn confirm_selection(
     optical_id: &str,
     import_id: &str,
     titles: &[DiscImportTitle],
+    answers: Option<&OpticalAnswersGiven>,
     at: chrono::DateTime<chrono::Utc>,
 ) -> AppResult<bool> {
+    let answers = answers.cloned();
     let rows: Vec<Vec<SqlArg>> = titles.iter().map(insert_args).collect::<AppResult<_>>()?;
     let rows = std::sync::Arc::new(rows);
     let (optical_id, import_id) = (optical_id.to_owned(), import_id.to_owned());
     SqlRuntime::run_in_transaction(db, "confirm_optical_selection", move |tx| {
         let rows = std::sync::Arc::clone(&rows);
         let (optical_id, import_id) = (optical_id.clone(), import_id.clone());
+        let answers = answers.clone();
         Box::pin(async move {
             let import = SqlArg::Text(import_id.clone());
             if SqlRuntime::fetch_optional(SqlExec::Tx(tx), STARTED, std::slice::from_ref(&import))
@@ -125,13 +129,16 @@ pub(super) async fn confirm_selection(
                 CONFIRM,
                 &[
                     SqlArg::Timestamp(at),
-                    SqlArg::Text(optical_id),
+                    SqlArg::Text(optical_id.clone()),
                     SqlArg::Text(import_id),
                 ],
             )
             .await?;
             if confirmed != 1 {
                 return Ok(false);
+            }
+            if let Some(answers) = &answers {
+                super::optical_import::give_answers(tx, &optical_id, answers, at).await?;
             }
             SqlRuntime::execute(SqlExec::Tx(tx), CLEAR, &[import]).await?;
             for row in rows.iter() {
@@ -164,6 +171,84 @@ pub(super) async fn return_to_review(
     )
     .await?;
     Ok(changed == 1)
+}
+
+const RELEASE_ANSWERED: &str = "UPDATE disc_import_titles
+    SET state = 'pending', reason_code = NULL, reason_facts_json = NULL, updated_at = {}
+    WHERE import_id = (SELECT import_id FROM optical_imports WHERE id = {})
+      AND state = 'held' AND reason_code IN ({}, {})";
+
+/// Replace the answers of the open import `optical_id` and return the
+/// titles held for want of one now given to pending. Returns how many, or
+/// `None` when the import is not open.
+pub(super) async fn answer(
+    db: &StoreDatastore,
+    optical_id: &str,
+    answers: &OpticalAnswersGiven,
+    at: chrono::DateTime<chrono::Utc>,
+) -> AppResult<Option<u64>> {
+    use scryer_application::optical::{ImportReason, ReadReason};
+    let (optical_id, answers) = (optical_id.to_owned(), answers.clone());
+    SqlRuntime::run_in_transaction(db, "answer_optical_import", move |tx| {
+        let (optical_id, answers) = (optical_id.clone(), answers.clone());
+        Box::pin(async move {
+            if !super::optical_import::give_answers(tx, &optical_id, &answers, at).await? {
+                return Ok(None);
+            }
+            // The code of an answer that was not given matches no title.
+            let answered = |given: bool, code: &str| {
+                SqlArg::Text(if given {
+                    code.to_owned()
+                } else {
+                    String::new()
+                })
+            };
+            SqlRuntime::execute(
+                SqlExec::Tx(tx),
+                RELEASE_ANSWERED,
+                &[
+                    SqlArg::Timestamp(at),
+                    SqlArg::Text(optical_id),
+                    answered(answers.accept_unvouched, ReadReason::Unvouched.code()),
+                    answered(
+                        answers.existing_files == Some(OpticalExistingFiles::Replace),
+                        ImportReason::ExistingFileKept.code(),
+                    ),
+                ],
+            )
+            .await
+            .map(Some)
+        })
+    })
+    .await
+}
+
+/// The most import ids one statement counts titles for.
+const COUNT_CHUNK: usize = 500;
+
+/// How many titles of each of `import_ids` are in each state, read by the
+/// table's primary key. An import with no titles has no entry.
+pub(super) async fn count_states(
+    db: &StoreDatastore,
+    import_ids: &[String],
+) -> AppResult<Vec<(String, DiscImportTitleState, u64)>> {
+    let mut counts = Vec::new();
+    for chunk in import_ids.chunks(COUNT_CHUNK) {
+        let marks = vec!["{}"; chunk.len()].join(", ");
+        let sql = format!(
+            "SELECT import_id, state, CAST(COUNT(*) AS BIGINT) AS titles FROM disc_import_titles
+             WHERE import_id IN ({marks}) GROUP BY import_id, state ORDER BY import_id, state"
+        );
+        let args: Vec<SqlArg> = chunk.iter().cloned().map(SqlArg::Text).collect();
+        for row in SqlRuntime::fetch_all(db.read_exec(), &sql, &args).await? {
+            counts.push((
+                row.text("import_id")?,
+                DiscImportTitleState::parse(&row.text("state")?).ok_or_else(|| invalid("state"))?,
+                u64::try_from(row.i64("titles")?).map_err(|_| invalid("count"))?,
+            ));
+        }
+    }
+    Ok(counts)
 }
 
 /// Write one title's change. A change to running binds the title to its
@@ -284,8 +369,8 @@ pub(super) async fn reset(
 
 /// Return the titles of a disc import held because they play a file the
 /// read could not read whole to pending, marked accepted: `disc_title_id`'s
-/// alone, or every one. Such a hold is `OPTICAL_DISC_UNREADABLE` with its
-/// `files` fact; the same code without facts is a disc whose navigation
+/// alone, or every one. Such a hold is `OPTICAL_READ_UNVOUCHED`, or
+/// `OPTICAL_DISC_UNREADABLE` with its `files` fact; the same code without facts is a disc whose navigation
 /// could not be read, which acceptance does not cure. Keeps the accepting
 /// user and the time. Returns how many.
 pub(super) async fn accept_unreadable(
@@ -301,6 +386,11 @@ pub(super) async fn accept_unreadable(
         SqlArg::Timestamp(at),
         SqlArg::Timestamp(at),
         SqlArg::Text(import_id.to_owned()),
+        SqlArg::Text(
+            scryer_application::optical::ReadReason::Unvouched
+                .code()
+                .to_owned(),
+        ),
         SqlArg::Text(scryer_application::optical::refusal::DISC_UNREADABLE.to_owned()),
     ];
     let one = match disc_title_id {
@@ -318,8 +408,9 @@ pub(super) async fn accept_unreadable(
              SET state = 'pending', reason_code = NULL, reason_facts_json = NULL,
                  unreadable_accepted = {{}}, unreadable_accepted_by = {{}},
                  unreadable_accepted_at = {{}}, updated_at = {{}}
-             WHERE import_id = {{}} AND state = 'held' AND reason_code = {{}}
-               AND reason_facts_json IS NOT NULL {one}"
+             WHERE import_id = {{}} AND state = 'held'
+               AND (reason_code = {{}}
+                 OR (reason_code = {{}} AND reason_facts_json IS NOT NULL)) {one}"
         ),
         args,
     )
@@ -456,6 +547,8 @@ mod tests {
         include_str!("../../../../scryer/src/db/migrations/0408_optical_unreadable_files.sql");
     const ACCEPTED_BY: &str =
         include_str!("../../../../scryer/src/db/migrations/0411_disc_read_accepted_by.sql");
+    const ANSWERS: &str =
+        include_str!("../../../../scryer/src/db/migrations/0418_optical_answers.sql");
     const ACCEPTED_BY_POSTGRES: &str = include_str!(
         "../../../../scryer/src/db/postgres/migrations/0411_disc_read_accepted_by.sql"
     );
@@ -534,6 +627,7 @@ mod tests {
         sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
         sqlx::raw_sql(UNREADABLE).execute(&pool).await.unwrap();
         sqlx::raw_sql(ACCEPTED_BY).execute(&pool).await.unwrap();
+        sqlx::raw_sql(ANSWERS).execute(&pool).await.unwrap();
         (
             ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default())),
             pool,
@@ -590,6 +684,90 @@ mod tests {
             let when = chrono::DateTime::parse_from_rfc3339(kept[0].3.as_deref().unwrap()).unwrap();
             assert_eq!(when, at);
             assert_eq!(kept[1], ("00811".to_owned(), 0, None, None));
+        })
+        .await
+        .expect("bounded");
+    }
+
+    #[tokio::test]
+    async fn an_answer_releases_only_the_titles_held_for_want_of_it() {
+        use scryer_application::optical::{ImportReason, ReadReason};
+        use scryer_domain::{OpticalAnswersGiven, OpticalExistingFiles};
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let (store, pool) = seeded().await;
+            let at = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
+            let row = OpticalImport::navigating(
+                "optical-1".into(),
+                "operator".into(),
+                "worker".into(),
+                "drive".into(),
+                at,
+            );
+            assert!(store.create_optical_import(&row).await.unwrap());
+            let import = store
+                .link_optical_import_record("optical-1", &record("optical-1"))
+                .await
+                .unwrap()
+                .unwrap();
+            let titles = [
+                ("00800", ReadReason::Unvouched.code()),
+                ("00801", ImportReason::ExistingFileKept.code()),
+                ("00802", scryer_application::optical::refusal::DISC_UNREADABLE),
+            ];
+            for (title, code) in titles {
+                sqlx::query(
+                    "INSERT INTO disc_import_titles
+                     (import_id, disc_title_id, episode_ids_json, state, reason_code, reason_facts_json, created_at, updated_at)
+                     VALUES (?, ?, '[]', 'held', ?, '{}', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+                )
+                .bind(&import).bind(title).bind(code).execute(&pool).await.unwrap();
+            }
+            let answers = |accept_unvouched, existing_files| OpticalAnswersGiven {
+                accept_unvouched,
+                existing_files,
+                by: "operator".into(),
+            };
+            use DiscImportTitleState::*;
+            for (given, released, counts) in [
+                (answers(false, Some(OpticalExistingFiles::Keep)), 0, vec![(Held, 3)]),
+                (answers(true, None), 1, vec![(Held, 2), (Pending, 1)]),
+                (
+                    answers(true, Some(OpticalExistingFiles::Replace)),
+                    1,
+                    vec![(Held, 1), (Pending, 2)],
+                ),
+            ] {
+                assert_eq!(
+                    store.answer_optical_import("optical-1", &given, at).await.unwrap(),
+                    Some(released)
+                );
+                let kept: (bool, bool) = sqlx::query_as(
+                    "SELECT unvouched_accepted_at IS NOT NULL, unvouched_declined
+                     FROM optical_imports WHERE id = 'optical-1'",
+                )
+                .fetch_one(&pool).await.unwrap();
+                assert_eq!(kept, (given.accept_unvouched, !given.accept_unvouched));
+                assert_eq!(
+                    store
+                        .disc_import_title_counts(std::slice::from_ref(&import))
+                        .await
+                        .unwrap(),
+                    counts
+                        .into_iter()
+                        .map(|(state, count)| (import.clone(), state, count))
+                        .collect::<Vec<_>>()
+                );
+            }
+            // Reported damage is left for the operator to look at.
+            let left = store.disc_import_titles(&import).await.unwrap();
+            assert_eq!((left[2].disc_title_id.as_str(), left[2].state), ("00802", Held));
+            assert_eq!(
+                store
+                    .answer_optical_import("missing", &answers(true, None), at)
+                    .await
+                    .unwrap(),
+                None
+            );
         })
         .await
         .expect("bounded");
@@ -658,7 +836,7 @@ mod tests {
     #[tokio::test]
     async fn a_read_disc_links_one_record_and_its_titles_end_on_their_own() {
         tokio::time::timeout(std::time::Duration::from_secs(60), async {
-            let (store, _pool) = seeded().await;
+            let (store, pool) = seeded().await;
             let at = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
             let row = OpticalImport::navigating(
                 "optical-1".into(),
@@ -705,7 +883,13 @@ mod tests {
             };
             assert!(
                 !store
-                    .confirm_optical_selection("optical-1", "record-other", &[pick("00800")], at)
+                    .confirm_optical_selection(
+                        "optical-1",
+                        "record-other",
+                        &[pick("00800")],
+                        None,
+                        at
+                    )
                     .await
                     .unwrap()
             );
@@ -715,6 +899,7 @@ mod tests {
                         "optical-1",
                         import,
                         &[pick("00800"), pick("00801")],
+                        None,
                         at
                     )
                     .await
@@ -727,6 +912,7 @@ mod tests {
                         "optical-1",
                         import,
                         &[pick("00800"), pick("00802")],
+                        None,
                         at
                     )
                     .await
@@ -778,7 +964,7 @@ mod tests {
             // Started, the selection stays.
             assert!(
                 !store
-                    .confirm_optical_selection("optical-1", import, &[pick("00801")], at)
+                    .confirm_optical_selection("optical-1", import, &[pick("00801")], None, at)
                     .await
                     .unwrap()
             );
@@ -854,6 +1040,14 @@ mod tests {
             );
             assert_eq!(titles[1].state, Placed);
 
+            // What was answered for the titles goes with them; an unvouched
+            // read that was declined stays declined.
+            sqlx::query(
+                "UPDATE optical_imports SET existing_files = 'replace', unvouched_declined = 1 WHERE id = 'optical-1'",
+            )
+            .execute(&pool)
+            .await
+            .unwrap();
             assert!(
                 store
                     .return_optical_selection(
@@ -871,6 +1065,13 @@ mod tests {
                     .await
                     .unwrap()
             );
+            let answered: (Option<String>, bool) = sqlx::query_as(
+                "SELECT existing_files, unvouched_declined FROM optical_imports WHERE id = 'optical-1'",
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            assert_eq!(answered, (None, true));
             assert!(
                 store
                     .complete_optical_import("optical-1", at)
@@ -951,6 +1152,7 @@ mod tests {
                         "optical-1",
                         &import,
                         &[pick("00800"), pick("00801"), pick("00802")],
+                        None,
                         at,
                     )
                     .await

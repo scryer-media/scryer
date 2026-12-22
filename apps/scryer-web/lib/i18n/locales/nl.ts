@@ -17342,7 +17342,6 @@ const nl: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Kies de bibliotheektitel waarin deze schijf wordt geïmporteerd.",
   "optical.discImport.titlePlaceholder": "Zoeken in je bibliotheek",
-  "optical.discImport.readDisc": "Schijf lezen",
   "optical.menu.pending":
     "Het menu van de schijf wordt getoond zodra de bestanden ervan van de schijf zijn gekopieerd.",
   "optical.menu.fetchingAhead": "Het menu wordt van de schijf opgehaald…",
@@ -17432,8 +17431,6 @@ const nl: LocaleDictionary = {
   "optical.copy.selectedTitles": "Alleen de titels die ik kies (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Voor Blu-ray en UHD. Je kiest de titels vóór het lezen. Het schijfmenu, beelden en clips hebben de hele schijf nodig, en om later een titel toe te voegen is de schijf opnieuw nodig.",
-  "optical.copy.choose":
-    "Kies wat van deze schijf wordt gekopieerd en start daarna het lezen.",
   "optical.copy.chosenBanner":
     "Alleen de titels die je hebt gekozen, worden gelezen. Om later nog een titel toe te voegen is de schijf opnieuw nodig.",
   "optical.copy.scan": "Titels weergeven",
@@ -17448,7 +17445,6 @@ const nl: LocaleDictionary = {
     "Kopieer de hele schijf om deze te importeren, bijvoorbeeld afleveringen die MakeMKV alleen als één lange titel aanbiedt.",
   "optical.copy.noneOffered":
     "Geen van de titels op deze schijf kan afzonderlijk worden gelezen. Kies de hele schijf om ze te importeren.",
-  "optical.copy.readTitles": "Gekozen titels lezen",
   "optical.reader.ready": "{{reader}} gereed",
   "optical.reader.missingExecutable": "{{reader}}: niet geïnstalleerd",
   "optical.reader.missingKeys": "{{reader}}: sleutelbestand ontbreekt",
@@ -17717,10 +17713,69 @@ const nl: LocaleDictionary = {
   "optical.import.cancelDescription":
     "Het lezen stopt en de tot nu toe van de schijf gelezen kopie wordt verwijderd. Titels die al in je bibliotheek staan, blijven waar ze zijn.",
   "optical.import.keepImport": "Import behouden",
-  "optical.film.inspectingNoTitle":
-    "Kies de bibliotheektitel waar deze schijf bij hoort en kies daarna Schijf lezen. Het lezen begint zodra Scryer de schijf heeft bekeken.",
   "optical.mapping.confirmed":
     "Deze afleveringen zijn bevestigd voor de titels van de schijf.",
+  "optical.refusal.readUnvouched":
+    "De lezer is klaar zonder een probleem te melden, maar kan niet bevestigen dat deze titel volledig is gelezen.",
+  "optical.refusal.existingFilesUnanswered":
+    "Een gekozen aflevering of film heeft al een bestand. Geef aan of het moet worden vervangen.",
+  "optical.refusal.existingFileKept":
+    "De bibliotheek heeft al een bestand voor deze titel en het antwoord was om het te behouden.",
+  "optical.refusal.dolbyVisionLost":
+    "Met dit kwaliteitsprofiel zou een gekozen titel Dolby Vision verliezen. Kies een kwaliteitsprofiel dat de video ongewijzigd kopieert, of laat de titel weg.",
+  "optical.refusal.profileNotEncodable":
+    "Geen enkele verbonden worker kan met dit kwaliteitsprofiel coderen. Verbind er een die dat kan, of kies een ander profiel.",
+  "optical.refusal.titleFailed":
+    "Deze titel is mislukt en Scryer heeft geen oorzaak vastgelegd. Probeer het opnieuw.",
+  "optical.status.titleHeld": "Een titel vraagt aandacht",
+  "optical.import.unvouchedHeld":
+    "De lezer heeft geen probleem gemeld, maar kan niet bevestigen dat deze titel volledig is gelezen: {{files}}. Gebruik deze leesbeurt zoals hij is, of lees de schijf opnieuw.",
+  "optical.film.inspectingNoTitle":
+    "Kies de bibliotheektitel waar deze schijf bij hoort. Kies daarna wat er van de schijf wordt geïmporteerd.",
+  "optical.start.intro":
+    "Kies wat je wilt importeren, beantwoord de vragen hieronder en start. Daarna vraagt Scryer alleen iets als er iets misgaat.",
+  "optical.start.underWay":
+    "Je keuzes zijn opgeslagen. Zodra de schijf is gelezen, worden de titels vanzelf gecodeerd en geïmporteerd.",
+  "optical.start.series": "Schijf lezen en titels importeren ({{count}})",
+  "optical.start.chosenTitles":
+    "Alleen deze titels lezen en importeren ({{count}})",
+  "optical.start.film": "Schijf lezen en film importeren",
+  "optical.start.readOnly": "Schijf nu lezen, titels later kiezen",
+  "optical.start.cannot": "Deze import kan nog niet starten. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "Het transcodeerprofiel ‘{{profile}}’ codeert naar {{format}} en geen enkele verbonden worker kan dat. Verbind er een die dat kan, of kies een ander kwaliteitsprofiel.",
+  "optical.start.paused":
+    "Transcoderen is gepauzeerd. De schijf kan worden gelezen, maar de titels wachten tot het transcoderen wordt hervat.",
+  "optical.start.scheduleOpens":
+    "Het transcodeerschema van deze worker gaat {{time}} open. De schijf kan nu worden gelezen; de titels worden vanaf dan gecodeerd.",
+  "optical.start.scheduleNever":
+    "Het transcodeerschema van deze worker staat nooit coderen toe. De schijf kan worden gelezen, maar de titels wachten tot het schema wordt gewijzigd.",
+  "optical.answers.heading": "Vragen voor deze import",
+  "optical.answers.profileOfTitle": "Het eigen profiel van de titel",
+  "optical.answers.dolbyVision":
+    "Met dit kwaliteitsprofiel zouden deze titels Dolby Vision verliezen: {{titles}}. Kies er een dat de video ongewijzigd kopieert, of laat deze titels weg.",
+  "optical.answers.unvouched":
+    "Leesbeurt gebruiken als de lezer geen probleem meldt",
+  "optical.answers.unvouchedHelp":
+    "Sommige lezers kunnen niet bevestigen dat ze elk bestand volledig hebben gelezen. Titels met gemelde schade wachten nog steeds op jou.",
+  "optical.answers.existing":
+    "De bibliotheek heeft al een bestand voor: {{titles}}",
+  "optical.answers.replace": "Bestaand bestand vervangen",
+  "optical.answers.replaceHelp":
+    "Het oude bestand wordt pas verwijderd als het nieuwe op zijn plaats staat, zoals bij elke upgrade.",
+  "optical.answers.keep": "Bestaand bestand behouden",
+  "optical.answers.keepHelp":
+    "De titel van de schijf wordt niet geïmporteerd, tenzij je dit antwoord wijzigt.",
+  "optical.answers.given": "Je antwoorden",
+  "optical.answers.unvouchedHeld":
+    "Een titel waarvan de lezer niet kan bevestigen dat hij volledig is gelezen, wacht op jou.",
+  "optical.answers.unvouchedUsed":
+    "Als de lezer geen probleem meldt, wordt de leesbeurt gebruikt.",
+  "optical.answers.unvouchedUsedBy":
+    "Als de lezer geen probleem meldt, wordt de leesbeurt gebruikt. Geaccepteerd door {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Bestaande bestanden worden vervangen.",
+  "optical.answers.existingKept": "Bestaande bestanden worden behouden.",
+  "optical.answers.save": "Antwoorden opslaan",
   "optical.mapping.change": "Wijzigen",
   "optical.mapping.notImported": "Wordt niet geïmporteerd",
   "optical.assign.episode": "Te koppelen aflevering",

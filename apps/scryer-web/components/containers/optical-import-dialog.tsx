@@ -16,6 +16,10 @@ import {
   useOpticalPreviews,
 } from "@/components/containers/optical-disc-menu";
 import { useOpticalCopyChoice } from "@/components/containers/optical-copy-choice";
+import {
+  useOpticalStartCheck,
+  type OpticalStartArguments,
+} from "@/components/containers/optical-start-check";
 import { DiscMenuPanel } from "@/components/views/optical/disc-menu-panel";
 import {
   OpticalCopyModeChoice,
@@ -33,6 +37,12 @@ import {
   type OpticalMappingEpisode,
   type OpticalSuggestionsView,
 } from "@/components/views/optical/optical-series-mapping";
+import {
+  OpticalAnswersActions,
+  OpticalAnswersSummary,
+  OpticalStartAnswers,
+  type OpticalProfileOption,
+} from "@/components/views/optical/optical-start-answers";
 import { OpticalTitlePicker } from "@/components/views/optical/optical-title-picker";
 import {
   OpticalPreviewsUnavailable,
@@ -48,6 +58,7 @@ import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   acceptOpticalReadMutation,
+  answerOpticalImportMutation,
   confirmOpticalImportMutation,
   opticalDiscTitlesQuery,
   opticalEpisodeSuggestionsQuery,
@@ -60,11 +71,16 @@ import {
   startOpticalImportMutation,
   type OpticalCopyMode,
   type OpticalImport,
+  type OpticalImportAnswersInput,
   type OpticalImportTitle,
   type OpticalImportTitleProgress,
   type OpticalReaderKind,
+  type OpticalSelectedTitleInput,
 } from "@/lib/graphql/optical";
-import { titleEpisodeTargetsQuery } from "@/lib/graphql/queries";
+import {
+  qualityProfileOptionsQuery,
+  titleEpisodeTargetsQuery,
+} from "@/lib/graphql/queries";
 import type {
   ManualDiscFolder,
   ManualDiscSelection,
@@ -86,9 +102,7 @@ import {
 import {
   opticalErrorMessage,
   opticalImportLoadFailure,
-  opticalReasonMessage,
   opticalRefusalFacts,
-  opticalRefusalReason,
 } from "@/lib/utils/optical-error-message";
 import { opticalTitlesOffered } from "@/lib/utils/optical-copy-mode";
 import {
@@ -131,6 +145,10 @@ import {
   opticalReadProgress,
 } from "@/lib/utils/optical-import-status";
 import {
+  opticalAnswersOf,
+  opticalAnswersToSend,
+} from "@/lib/utils/optical-start";
+import {
   previewsUnavailable,
   titlePreviewsUnavailable,
 } from "@/lib/utils/optical-previews";
@@ -151,8 +169,16 @@ const DISC_TITLES_PAGE = 50;
 /** The most titles the server lists in one read. */
 const DISC_TITLES_MAX_PAGE = 200;
 type DiscTitlesPage = NonNullable<TitlesResult["opticalDiscTitles"]>;
-/** The disc titles a read of chosen titles is started with. */
-type ChosenTitles = readonly { discTitleId: string; episodeIds?: string[] }[];
+/** The disc titles chosen for the import, with their episodes. */
+type ChosenTitles = readonly OpticalSelectedTitleInput[];
+/** What a start is asked with beside the import and its library title. */
+type ReadStart = {
+  copyMode: OpticalCopyMode;
+  qualityProfileId?: string | null;
+  titles?: ChosenTitles | null;
+  /** Null leaves the answers the import has. */
+  answers?: OpticalImportAnswersInput | null;
+};
 
 /**
  * The disc's first `want` titles, read a page at a time, as one page: its
@@ -255,6 +281,9 @@ async function readEpisodeSuggestions(
   }
 }
 
+type ProfilesResult = {
+  qualityProfileSettings?: { profiles: OpticalProfileOption[] } | null;
+};
 type EpisodesResult = {
   title?: {
     collections: { episodes: EpisodeTargetEpisode[] | null }[];
@@ -330,9 +359,9 @@ function MoreDiscTitles({
 /**
  * One optical import: where its read stands, the library title it is read
  * for, and the disc's titles: one chosen for a film, or each mapped to its
- * episodes for a series. With `startForTitleId` the read starts for that
- * title as soon as the disc is inspected, unless reading only chosen titles
- * can be picked instead: then what to copy is chosen first.
+ * episodes for a series. Before the read the titles are chosen and what the
+ * import will need is answered, then one start does the rest. With
+ * `startForTitleId` that is the library title, else it is picked here.
  */
 export function OpticalImportDialog({
   importId,
@@ -363,8 +392,22 @@ export function OpticalImportDialog({
     [],
   );
   const [importTitles, setImportTitles] = useState<OpticalImportTitle[]>([]);
-  // Why the read could not be started from here, as a reason code.
-  const [startRefusal, setStartRefusal] = useState<string | null>(null);
+  // Why the start asked for here was refused, in the viewer's language.
+  const [startRefusal, setStartRefusal] = useState<{
+    message: string;
+    /** The titles it was refused with; others are a start not tried yet. */
+    titles: string;
+  } | null>(null);
+  // The start under way: with the chosen titles, or of the read alone.
+  const [starting, setStarting] = useState<"IMPORT" | "READ" | null>(null);
+  // The answers as changed here and not sent yet; null shows the import's.
+  const [draftAnswers, setDraftAnswers] =
+    useState<OpticalImportAnswersInput | null>(null);
+  const [changingAnswers, setChangingAnswers] = useState(false);
+  const [savingAnswers, setSavingAnswers] = useState(false);
+  // The quality profile chosen for the start; null is the title's own.
+  const [chosenProfileId, setChosenProfileId] = useState<string | null>(null);
+  const [profiles, setProfiles] = useState<OpticalProfileOption[] | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [retrying, setRetrying] = useState<string | null>(null);
   const [accepting, setAccepting] = useState<string | null>(null);
@@ -410,9 +453,6 @@ export function OpticalImportDialog({
   const [pickedTitle, setPickedTitle] = useState<TitleRecord | null>(null);
   // A confirmed series mapping is opened for a change on request.
   const [changingMapping, setChangingMapping] = useState(false);
-  // The picked title the operator asked to read the disc for, with "Read
-  // disc"; picking a title alone starts nothing.
-  const [readRequested, setReadRequested] = useState<string | null>(null);
 
   // Each read below is numbered, and only the latest one's answer is kept:
   // the ring, a mutation's follow-up and a slow earlier read can overlap,
@@ -464,16 +504,16 @@ export function OpticalImportDialog({
     [client, setGlobalStatus, t],
   );
 
-  // Start the read for a library title. The server copies its titles
-  // with the quality profile the title resolves to, its own or the one it
-  // inherits. A read that failed starts again the same way. Returns
-  // whether it was asked for; `onRefused` says whether it showed a refusal.
+  // Start the read for a library title. Without a quality profile the
+  // server uses the one the import was started with before, else the one
+  // the title resolves to. A read that failed starts again the same way.
+  // Returns whether it was asked for; `onRefused` says whether it showed a
+  // refusal.
   const startRead = useCallback(
     async (
       id: string,
       forTitleId: string,
-      copyMode: OpticalCopyMode,
-      titles: ChosenTitles | null = null,
+      start: ReadStart,
       onRefused: (error: unknown) => boolean = () => false,
     ): Promise<boolean> => {
       setStartRefusal(null);
@@ -481,21 +521,17 @@ export function OpticalImportDialog({
         .mutation(startOpticalImportMutation, {
           importId: id,
           titleId: forTitleId,
-          copyMode,
-          titles,
+          qualityProfileId: start.qualityProfileId ?? null,
+          copyMode: start.copyMode,
+          titles: start.titles ?? null,
+          answers: start.answers ?? null,
         })
         .toPromise();
-      if (error) {
-        // A profile that copies no disc title is said beside the start, so
-        // the operator sees what to change before asking again.
-        if (opticalRefusalReason(error) === "OPTICAL_NO_TRANSCODE_POLICY") {
-          setStartRefusal("OPTICAL_NO_TRANSCODE_POLICY");
-        } else if (!onRefused(error)) {
-          setGlobalStatus(
-            opticalErrorMessage(error, t, t("status.failedToUpdate")),
-            { level: "ERROR" },
-          );
-        }
+      if (error && !onRefused(error)) {
+        setGlobalStatus(
+          opticalErrorMessage(error, t, t("status.failedToUpdate")),
+          { level: "ERROR" },
+        );
       }
       await load(id);
       return !error;
@@ -513,35 +549,25 @@ export function OpticalImportDialog({
     row.titleId === null &&
     copy.offered &&
     (row.readPhase === "NONE" || row.titleScan === "SCANNING");
-  // The title the whole disc is read for without another word: the one
-  // asked for with "Read disc", else, with nothing to choose, the one the
-  // dialog was opened for.
-  const startTitleId =
-    readRequested ?? (copy.known && !copy.offered ? startForTitleId : null);
+  // The disc is inspected and its read waits for what is decided here.
+  const awaitsStart = row !== null && opticalImportAwaitsStart(row);
 
-  // Each import is started at most once from here for each title. A start
-  // the operator asked for that is refused can be asked for again; one
-  // the dialog was opened with is not retried on its own.
-  const started = useRef(new Set<string>());
+  // Who may not read the quality profiles starts with the title's own.
+  const profilesWanted = awaitsStart;
   useEffect(() => {
-    if (!row || !startTitleId || !copy.known || !opticalImportAwaitsStart(row))
-      return;
-    // "Read disc" was chosen before the disc was looked at, and only chosen
-    // titles are to be read: they are chosen first.
-    if (titlesMode) {
-      setReadRequested(null);
-      return;
-    }
-    const key = `${row.id}:${startTitleId}`;
-    if (started.current.has(key)) return;
-    started.current.add(key);
-    const asked = readRequested !== null;
-    void startRead(row.id, startTitleId, "WHOLE_DISC").then((ok) => {
-      if (ok || !asked) return;
-      started.current.delete(key);
-      setReadRequested(null);
-    });
-  }, [row, startTitleId, readRequested, copy.known, titlesMode, startRead]);
+    if (!profilesWanted) return;
+    let current = true;
+    void client
+      .query<ProfilesResult>(qualityProfileOptionsQuery, {})
+      .toPromise()
+      .then(({ data }) => {
+        if (current)
+          setProfiles(data?.qualityProfileSettings?.profiles ?? null);
+      });
+    return () => {
+      current = false;
+    };
+  }, [client, profilesWanted]);
 
   useEffect(() => {
     if (importId === null) {
@@ -559,7 +585,9 @@ export function OpticalImportDialog({
       setSuggestionAnswer(null);
       setAssignments(new Map());
       setPickedTitle(null);
-      setReadRequested(null);
+      setDraftAnswers(null);
+      setChangingAnswers(false);
+      setChosenProfileId(null);
       setChangingMapping(false);
       setTitlePercents(new Map());
       setTitlesPage({ endCursor: null, hasNextPage: false });
@@ -651,13 +679,8 @@ export function OpticalImportDialog({
     : "NOT_READ_YET";
   const titleId = row?.titleId ?? null;
   // The library title the import is for: its own once linked, else the one
-  // the dialog was opened for, or the operator asked to read the disc for or
-  // chooses titles for.
-  const targetId =
-    titleId ??
-    startForTitleId ??
-    readRequested ??
-    (titlesMode ? (pickedTitle?.id ?? null) : null);
+  // the dialog was opened for or the operator picked.
+  const targetId = titleId ?? startForTitleId ?? pickedTitle?.id ?? null;
   // The server lists a film's titles or a series' by the library title, so
   // the list is read again when that changes.
   const listedFor = targetId ?? "";
@@ -934,11 +957,25 @@ export function OpticalImportDialog({
         });
       });
   }, [client, suggestionsImportId, suggestionsFor, targetId]);
-  // A menu is only drawn, and its text read, for a whole disc.
+  const {
+    menu,
+    drawing: menuBeingDrawn,
+    stopped: menuStopped,
+  } = useOpticalDiscMenu(
+    titlesMode ? null : titlesImportId,
+    titlesFromRead,
+    // Before a read it may be fetched ahead of it.
+    row?.readPhase === "NONE" ? importChanges : arrivals,
+  );
+  // A menu is only drawn, and its text read, for a whole disc; it may be
+  // here before the disc is read.
   const menuTextAwaited =
     suggestionAnswer !== null &&
     suggestionAnswer.importId === suggestionsFor &&
-    menuTextPending(suggestionAnswer.menuText, titlesFromRead && !titlesMode);
+    menuTextPending(
+      suggestionAnswer.menuText,
+      !titlesMode && (titlesFromRead || menu?.status === "AVAILABLE"),
+    );
   const menuTextPolls = useRef(0);
   const askMenuTextAgain = useCallback(async (): Promise<boolean> => {
     if (!suggestionsImportId || !suggestionsFor) return false;
@@ -1068,16 +1105,6 @@ export function OpticalImportDialog({
     [ownSelection, defaultTitleId],
   );
 
-  const {
-    menu,
-    drawing: menuBeingDrawn,
-    stopped: menuStopped,
-  } = useOpticalDiscMenu(
-    titlesMode ? null : titlesImportId,
-    titlesFromRead,
-    // Before a read it may be fetched ahead of it.
-    row?.readPhase === "NONE" ? importChanges : arrivals,
-  );
   const previews = useOpticalPreviews(
     row?.id ?? null,
     noPreviews === null || menu?.status === "AVAILABLE",
@@ -1150,11 +1177,16 @@ export function OpticalImportDialog({
     mapped,
     seasonOf,
   );
-  // Titles read alone are chosen before the read, which delivers no other.
-  const titlesReadable =
-    choosesCopy &&
-    titlesMode &&
-    targetId !== null &&
+  // Which titles a film and a series offer differ, so nothing starts before
+  // the library title is known.
+  const targetKnown =
+    targetId !== null && target !== null && target?.id === targetId;
+  // Everything the import needs is chosen. Titles read alone are always
+  // chosen before the read, which delivers no other.
+  const startable =
+    awaitsStart &&
+    copy.known &&
+    targetKnown &&
     shown !== null &&
     (mapsEpisodes
       ? mappingWhole
@@ -1184,6 +1216,51 @@ export function OpticalImportDialog({
         ? [{ discTitleId: chosenTitleId }]
         : [];
 
+  const answers = draftAnswers ?? opticalAnswersOf(row);
+  // A choice made during the read is confirmed with its answers.
+  const confirmingTitles =
+    row !== null &&
+    !titlesMode &&
+    choosing &&
+    opticalCanConfirm(row, 1, importTitles);
+  const answering =
+    row !== null &&
+    row.state === "OPEN" &&
+    (awaitsStart || confirmingTitles || changingAnswers);
+  // What the start, or the titles chosen since, would meet.
+  const startArguments = (): OpticalStartArguments | null => {
+    if (!answering || !targetId || !targetKnown) return null;
+    const titles = awaitsStart
+      ? startable
+        ? chosenTitles()
+        : null
+      : confirmingTitles
+        ? confirmable
+          ? chosenTitles()
+          : null
+        : importTitles.map(({ discTitleId, episodeIds }) => ({
+            discTitleId,
+            episodeIds,
+          }));
+    // A read of chosen titles has nothing to check without them, and after
+    // the start only the chosen titles' files are asked about.
+    if ((titlesMode || !awaitsStart) && titles === null) return null;
+    if (!copy.known && awaitsStart) return null;
+    return {
+      importId: row.id,
+      titleId: targetId,
+      qualityProfileId: chosenProfileId,
+      copyMode: copy.mode,
+      titles,
+      answers,
+    };
+  };
+  const [startsRefused, setStartsRefused] = useState(0);
+  const startCheck = useOpticalStartCheck(
+    startArguments(),
+    importChanges + startsRefused,
+  );
+
   // A series refusal that names its titles or episodes is shown on those
   // rows; any other goes to the status line.
   const refusedOnRows = (error: unknown): boolean => {
@@ -1198,20 +1275,70 @@ export function OpticalImportDialog({
     return onRows !== null;
   };
 
-  const readTitles = async () => {
-    const titles = chosenTitles();
-    if (!row || !targetId || titles.length === 0) return;
-    setConfirming(true);
+  // Start the read, with the chosen titles so they import on their own once
+  // it ends, or alone, to choose them during it.
+  const start = async (what: "IMPORT" | "READ") => {
+    if (!row || !targetId) return;
+    setStarting(what);
     try {
-      await startRead(
+      const ok = await startRead(
         row.id,
         targetId,
-        "SELECTED_TITLES",
-        titles,
-        refusedOnRows,
+        {
+          copyMode: copy.mode,
+          qualityProfileId: chosenProfileId,
+          titles: what === "IMPORT" ? chosenTitles() : null,
+          answers: opticalAnswersToSend(row, draftAnswers),
+        },
+        (error) => {
+          // Beside the start, so what to change is read where it is changed.
+          if (!refusedOnRows(error)) {
+            setStartRefusal({
+              message: opticalErrorMessage(
+                error,
+                t,
+                t("status.failedToUpdate"),
+              ),
+              titles: JSON.stringify(chosenTitles()),
+            });
+          }
+          setStartsRefused((count) => count + 1);
+          return true;
+        },
+      );
+      if (ok) setDraftAnswers(null);
+    } finally {
+      setStarting(null);
+    }
+  };
+
+  const changeAnswers = (next: OpticalImportAnswersInput) => {
+    setStartRefusal(null);
+    setDraftAnswers(next);
+  };
+
+  const saveAnswers = async () => {
+    if (!row) return;
+    setSavingAnswers(true);
+    try {
+      const { error } = await client
+        .mutation(answerOpticalImportMutation, {
+          importId: row.id,
+          answers,
+        })
+        .toPromise();
+      if (error) throw error;
+      setDraftAnswers(null);
+      setChangingAnswers(false);
+      await load(row.id);
+      await readImportTitles();
+    } catch (error) {
+      setGlobalStatus(
+        opticalErrorMessage(error, t, t("status.failedToUpdate")),
+        { level: "ERROR" },
       );
     } finally {
-      setConfirming(false);
+      setSavingAnswers(false);
     }
   };
 
@@ -1225,10 +1352,13 @@ export function OpticalImportDialog({
         .mutation(confirmOpticalImportMutation, {
           importId: row.id,
           titles,
+          answers: opticalAnswersToSend(row, draftAnswers),
         })
         .toPromise();
       if (error) throw error;
       setChangingMapping(false);
+      setDraftAnswers(null);
+      setChangingAnswers(false);
       await load(row.id);
       await readImportTitles();
     } catch (error) {
@@ -1248,8 +1378,7 @@ export function OpticalImportDialog({
   const readFailed = row !== null && opticalReadFailed(row, importTitles);
   const canReadAgain = row !== null && opticalCanReadAgain(row, importTitles);
   const discRelease = row ? opticalDiscReleaseMessage(row, t) : null;
-  // An import opened without a library title asks for one here; its read
-  // starts for that title once the disc is inspected.
+  // An import opened without a library title asks for one here.
   const choosesTitle =
     row !== null &&
     startForTitleId === null &&
@@ -1261,7 +1390,7 @@ export function OpticalImportDialog({
     if (!row?.titleId) return;
     setReadingAgain(true);
     try {
-      await startRead(row.id, row.titleId, row.copyMode);
+      await startRead(row.id, row.titleId, { copyMode: row.copyMode });
       // The titles held for the read before wait for the new one.
       await readImportTitles();
     } finally {
@@ -1443,13 +1572,16 @@ export function OpticalImportDialog({
                     id="optical-import-read"
                     presentation={presentation}
                     progress={progress}
-                    needsTitle={choosesTitle}
+                    needsTitle={choosesTitle && targetId === null}
                     message={
                       titlesMode && titleId !== null
                         ? t("optical.copy.chosenBanner")
-                        : choosesCopy && !choosesTitle
-                          ? t("optical.copy.choose")
-                          : null
+                        : awaitsStart && targetId !== null
+                          ? t("optical.start.intro")
+                          : titleId !== null &&
+                              row.selectionPhase === "CONFIRMED"
+                            ? t("optical.start.underWay")
+                            : null
                     }
                   />
                 )}
@@ -1465,8 +1597,9 @@ export function OpticalImportDialog({
                       // Another title's episodes and pick are not its own.
                       setAssignments(new Map());
                       setOwnSelection(null);
+                      setChosenProfileId(null);
                     }}
-                    disabled={readRequested !== null}
+                    disabled={starting !== null}
                   />
                 </section>
               ) : null}
@@ -1475,8 +1608,7 @@ export function OpticalImportDialog({
                   id="optical-import-copy-mode"
                   value={copy.mode}
                   disabled={
-                    readRequested !== null ||
-                    confirming ||
+                    starting !== null ||
                     copy.scanning ||
                     row.titleScan === "SCANNING"
                   }
@@ -1490,30 +1622,6 @@ export function OpticalImportDialog({
                   starting={copy.scanning}
                   onScan={() => void copy.scan()}
                 />
-              ) : null}
-              {(choosesTitle || choosesCopy) && !titlesMode ? (
-                <div className="flex justify-end">
-                  <Button
-                    id="optical-import-read-disc"
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    disabled={
-                      (startForTitleId ?? pickedTitle?.id ?? null) === null ||
-                      readRequested !== null
-                    }
-                    onClick={() =>
-                      setReadRequested(
-                        startForTitleId ?? pickedTitle?.id ?? null,
-                      )
-                    }
-                  >
-                    {readRequested !== null ? (
-                      <LoadingMark className="h-3.5 w-3.5" />
-                    ) : null}
-                    {t("optical.discImport.readDisc")}
-                  </Button>
-                </div>
               ) : null}
               {readFailed ? (
                 <OpticalReadFailure
@@ -1541,15 +1649,6 @@ export function OpticalImportDialog({
                   className="text-xs text-muted-foreground"
                 >
                   {t("optical.read.hashesUnverified")}
-                </p>
-              ) : null}
-              {startRefusal ? (
-                <p
-                  id="optical-import-start-refused"
-                  role="alert"
-                  className="text-xs text-[var(--scry-warning-text)]"
-                >
-                  {opticalReasonMessage(startRefusal, t)}
                 </p>
               ) : null}
               <OpticalImportTitles
@@ -1689,6 +1788,58 @@ export function OpticalImportDialog({
                   reason={filmPreviewsUnavailable}
                 />
               ) : null}
+              {answering && targetKnown ? (
+                <>
+                  <OpticalStartAnswers
+                    id="optical-import-answers"
+                    profiles={awaitsStart ? profiles : null}
+                    profileId={chosenProfileId}
+                    onProfileChange={(profileId) => {
+                      setStartRefusal(null);
+                      setChosenProfileId(profileId);
+                    }}
+                    answers={answers}
+                    onAnswersChange={changeAnswers}
+                    check={startCheck}
+                    beforeStart={awaitsStart}
+                    labelOf={labelOf}
+                    disabled={starting !== null || confirming || savingAnswers}
+                  />
+                  {changingAnswers && !awaitsStart && !confirmingTitles ? (
+                    <OpticalAnswersActions
+                      id="optical-import-answers"
+                      saving={savingAnswers}
+                      onSave={() => void saveAnswers()}
+                      onDiscard={() => {
+                        setDraftAnswers(null);
+                        setChangingAnswers(false);
+                      }}
+                    />
+                  ) : null}
+                </>
+              ) : row.titleId !== null ? (
+                <OpticalAnswersSummary
+                  id="optical-import-answered"
+                  answers={row.answers}
+                  onChange={
+                    row.state === "OPEN"
+                      ? () => setChangingAnswers(true)
+                      : undefined
+                  }
+                />
+              ) : null}
+              {/* The check says it already, once it answers the same. */}
+              {startRefusal &&
+              startRefusal.titles === JSON.stringify(chosenTitles()) &&
+              !startCheck?.refusalCode ? (
+                <p
+                  id="optical-import-start-refused"
+                  role="alert"
+                  className="text-xs text-[var(--scry-warning-text)]"
+                >
+                  {startRefusal.message}
+                </p>
+              ) : null}
             </div>
           )}
         </div>
@@ -1724,25 +1875,45 @@ export function OpticalImportDialog({
               {t("optical.import.confirm")}
             </Button>
           ) : null}
-          {titlesReadable ? (
+          {awaitsStart && copy.known && targetKnown && !titlesMode ? (
             <Button
-              id="optical-import-read-titles"
+              id="optical-import-read-only"
+              type="button"
+              variant="outline"
+              disabled={starting !== null}
+              onClick={() => void start("READ")}
+            >
+              {starting === "READ" ? (
+                <LoadingMark className="h-3.5 w-3.5" />
+              ) : null}
+              {t("optical.start.readOnly")}
+            </Button>
+          ) : null}
+          {awaitsStart ? (
+            <Button
+              id="optical-import-start"
               type="button"
               variant="primary"
-              disabled={confirming}
-              onClick={() => void readTitles()}
+              disabled={!startable || starting !== null}
+              onClick={() => void start("IMPORT")}
             >
-              {confirming ? <LoadingMark className="h-3.5 w-3.5" /> : null}
-              {t("optical.copy.readTitles")}
+              {starting === "IMPORT" ? (
+                <LoadingMark className="h-3.5 w-3.5" />
+              ) : null}
+              {!mapsEpisodes
+                ? t("optical.start.film")
+                : titlesMode
+                  ? t("optical.start.chosenTitles", { count: mapping.length })
+                  : t("optical.start.series", { count: mapping.length })}
             </Button>
           ) : null}
           <Button
             id="optical-import-close"
             type="button"
-            // Only one button leads: reading the disc, while that is offered.
+            // Only one button leads: the start, while that is offered.
             variant={
               confirmable ||
-              titlesReadable ||
+              awaitsStart ||
               choosesTitle ||
               choosesCopy ||
               (readFailed && canReadAgain)

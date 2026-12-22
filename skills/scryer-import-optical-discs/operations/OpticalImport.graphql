@@ -67,6 +67,17 @@ query OpticalImport($id: ID!) {
     titleName
     titleFacet
     qualityProfileName
+    answers {
+      acceptUnvouched
+      acceptUnvouchedDefault
+      acceptedBy
+      acceptedAt
+      existingFiles
+    }
+    titleCounts {
+      state
+      count
+    }
     expiresAt
     viewerCanCancel
   }

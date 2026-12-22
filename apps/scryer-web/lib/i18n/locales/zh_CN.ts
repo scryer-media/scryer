@@ -15528,7 +15528,6 @@ const zh_CN: LocaleDictionary = {
   "optical.discImport.titleHeading": "导入光盘",
   "optical.discImport.chooseTitle": "选择要将此光盘导入的媒体库标题。",
   "optical.discImport.titlePlaceholder": "搜索媒体库",
-  "optical.discImport.readDisc": "读取光盘",
   "optical.menu.pending": "菜单文件从光盘复制完成后，将立即显示光盘菜单。",
   "optical.menu.fetchingAhead": "正在从光盘获取菜单…",
   "optical.menu.aheadNoRegistration":
@@ -15609,7 +15608,6 @@ const zh_CN: LocaleDictionary = {
   "optical.copy.selectedTitles": "仅我选择的标题 (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "适用于 Blu-ray 和 UHD。需在读取前选择标题。光盘菜单、画面和片段需要整张光盘，之后添加标题需要再次放入光盘。",
-  "optical.copy.choose": "选择要从此光盘复制的内容，然后开始读取。",
   "optical.copy.chosenBanner":
     "仅读取您选择的标题。之后添加其他标题需要再次放入光盘。",
   "optical.copy.scan": "列出标题",
@@ -15622,7 +15620,6 @@ const zh_CN: LocaleDictionary = {
     "要导入这些标题，请复制整张光盘，例如 MakeMKV 仅作为一个长标题提供的剧集。",
   "optical.copy.noneOffered":
     "此光盘没有可单独读取的标题。请选择整张光盘以导入它们。",
-  "optical.copy.readTitles": "读取所选标题",
   "optical.reader.ready": "{{reader}} 就绪",
   "optical.reader.missingExecutable": "{{reader}}：未安装",
   "optical.reader.missingKeys": "{{reader}}：缺少密钥文件",
@@ -15855,9 +15852,60 @@ const zh_CN: LocaleDictionary = {
   "optical.import.cancelDescription":
     "读取会停止，目前已从光盘读取的副本将被移除。已放入媒体库的作品保持不变。",
   "optical.import.keepImport": "保留导入",
-  "optical.film.inspectingNoTitle":
-    "选择这张光盘所属的媒体库作品，然后选择“读取光盘”。Scryer 查看完光盘后会立即开始读取。",
   "optical.mapping.confirmed": "这些剧集已为光盘的标题确认。",
+  "optical.refusal.readUnvouched":
+    "读取器结束时未报告问题，但无法确认已完整读取此标题。",
+  "optical.refusal.existingFilesUnanswered":
+    "所选的某一集或电影已有文件。请指明是否替换。",
+  "optical.refusal.existingFileKept":
+    "媒体库中已有此标题的文件，且回答是保留它。",
+  "optical.refusal.dolbyVisionLost":
+    "使用此质量配置文件会使某个所选标题丢失 Dolby Vision。请选择原样复制视频的质量配置文件，或不选该标题。",
+  "optical.refusal.profileNotEncodable":
+    "没有已连接的工作节点能使用此质量配置文件编码。请连接能够编码的工作节点，或选择其他配置文件。",
+  "optical.refusal.titleFailed": "此标题失败，且 Scryer 未记录原因。请重试。",
+  "optical.status.titleHeld": "有一个标题需要处理",
+  "optical.import.unvouchedHeld":
+    "读取器未报告问题，但无法确认已完整读取此标题：{{files}}。按原样使用此次读取，或重新读取光盘。",
+  "optical.film.inspectingNoTitle":
+    "选择这张光盘所属的媒体库作品。然后选择要从光盘导入的内容。",
+  "optical.start.intro":
+    "选择要导入的内容，回答下面的问题，然后开始。之后只有出现问题时 Scryer 才会询问你。",
+  "optical.start.underWay":
+    "你的选择已保存。光盘读取完成后，其标题会自动编码并导入。",
+  "optical.start.series": "读取光盘并导入标题 ({{count}})",
+  "optical.start.chosenTitles": "仅读取这些标题并导入 ({{count}})",
+  "optical.start.film": "读取光盘并导入电影",
+  "optical.start.readOnly": "现在读取光盘，稍后选择标题",
+  "optical.start.cannot": "此次导入还不能开始。{{reason}}",
+  "optical.start.profileNotEncodable":
+    "转码配置文件“{{profile}}”编码为 {{format}}，但没有已连接的工作节点能做到。请连接能够编码的工作节点，或选择其他质量配置文件。",
+  "optical.start.paused": "转码已暂停。光盘可以读取，但其标题会等到转码恢复。",
+  "optical.start.scheduleOpens":
+    "此工作节点的转码计划将于 {{time}} 开放。光盘现在可以读取；其标题从那时起编码。",
+  "optical.start.scheduleNever":
+    "此工作节点的转码计划从不允许编码。光盘可以读取，但其标题会等到计划更改。",
+  "optical.answers.heading": "此次导入的问题",
+  "optical.answers.profileOfTitle": "作品自己的配置文件",
+  "optical.answers.dolbyVision":
+    "使用此质量配置文件会使以下标题丢失 Dolby Vision：{{titles}}。请选择原样复制视频的配置文件，或不选这些标题。",
+  "optical.answers.unvouched": "如果读取器未报告问题，则使用此次读取",
+  "optical.answers.unvouchedHelp":
+    "有些读取器无法确认每个文件都已完整读取。已报告损坏的标题仍会等你处理。",
+  "optical.answers.existing": "媒体库中已有以下标题的文件：{{titles}}",
+  "optical.answers.replace": "替换现有文件",
+  "optical.answers.replaceHelp":
+    "与任何升级一样，只有新文件就位后才会移除旧文件。",
+  "optical.answers.keep": "保留现有文件",
+  "optical.answers.keepHelp": "除非你更改此回答，否则不会导入光盘中的该标题。",
+  "optical.answers.given": "你的回答",
+  "optical.answers.unvouchedHeld": "读取器无法确认已完整读取的标题会等你处理。",
+  "optical.answers.unvouchedUsed": "如果读取器未报告问题，则使用其读取结果。",
+  "optical.answers.unvouchedUsedBy":
+    "如果读取器未报告问题，则使用其读取结果。由 {{name}} 于 {{time}} 接受。",
+  "optical.answers.existingReplaced": "现有文件会被替换。",
+  "optical.answers.existingKept": "现有文件会被保留。",
+  "optical.answers.save": "保存回答",
   "optical.mapping.change": "更改",
   "optical.mapping.notImported": "不导入",
   "optical.assign.episode": "要关联的剧集",

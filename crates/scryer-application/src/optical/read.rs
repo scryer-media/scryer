@@ -4,9 +4,10 @@
 
 use chrono::Utc;
 use scryer_domain::{
-    DiscImportTitle, DiscImportTitleState, LibraryPermission, OpticalCopyMode, OpticalDiscType,
-    OpticalImport, OpticalImportState, OpticalReadPhase, OpticalReadQueued, OpticalReadReservation,
-    OpticalReaderKind, OpticalSelectedTitle, OpticalTitleReason, User,
+    DiscImportTitle, DiscImportTitleState, LibraryPermission, OpticalAnswersGiven, OpticalCopyMode,
+    OpticalDiscType, OpticalExistingFiles, OpticalImport, OpticalImportState, OpticalReadPhase,
+    OpticalReadQueued, OpticalReadReservation, OpticalReaderKind, OpticalSelectedTitle,
+    OpticalTitleReason, User,
 };
 
 use super::{folder, refusal, settings};
@@ -28,26 +29,38 @@ impl AppUseCase {
         title: &scryer_domain::Title,
         requested: Option<&str>,
     ) -> AppResult<String> {
+        Ok(self
+            .optical_profile_choice(title, requested)
+            .await?
+            .quality_profile_id)
+    }
+
+    /// The transcode policy of that quality profile.
+    pub(super) async fn optical_profile_choice(
+        &self,
+        title: &scryer_domain::Title,
+        requested: Option<&str>,
+    ) -> AppResult<crate::transcode_profiles::QualityProfileTranscoding> {
         let profile_id = match requested {
             Some(profile_id) => profile_id.to_owned(),
             None => self.resolve_quality_profile_for_title(title).await?.id,
         };
-        let has_policy = self
-            .services
+        self.services
             .config
             .transcode_profiles
             .list_quality_profile_transcodings()
             .await?
-            .iter()
-            .any(|choice| choice.quality_profile_id == profile_id);
-        if !has_policy {
-            return Err(AppError::validation_refused(
-                refusal::NO_TRANSCODE_POLICY,
-                "The quality profile has no transcode policy to copy a disc title with.",
-            ));
-        }
-        Ok(profile_id)
+            .into_iter()
+            .find(|choice| choice.quality_profile_id == profile_id)
+            .ok_or_else(no_transcode_policy)
     }
+}
+
+pub(super) fn no_transcode_policy() -> AppError {
+    AppError::validation_refused(
+        refusal::NO_TRANSCODE_POLICY,
+        "The quality profile has no transcode policy to copy a disc title with.",
+    )
 }
 
 /// What the start of a disc's read copies.
@@ -56,10 +69,33 @@ pub struct OpticalReadChoice {
     /// `None` for the mode the settings name, or the whole disc where the
     /// disc or its worker does not allow reading titles alone.
     pub mode: Option<OpticalCopyMode>,
-    /// The titles a read of chosen titles reads, with the episodes each
-    /// holds; none for those the import already has chosen and still needs
-    /// from the disc.
+    /// The titles to import, with the episodes each holds: confirmed with
+    /// the start, and all that a read of chosen titles reads. None leaves
+    /// the import's own selection, and a read of chosen titles then reads
+    /// those of it that still need the disc.
     pub titles: Vec<OpticalSelectedTitle>,
+    /// What the operator answered ahead; `None` keeps the import's answers.
+    pub answers: Option<OpticalAnswersInput>,
+}
+
+/// The answers an operator gives to what an import may meet later.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct OpticalAnswersInput {
+    /// Use what a reader reports nothing wrong with and cannot vouch for.
+    /// Never covers damage a reader reports.
+    pub accept_unvouched: bool,
+    /// What becomes of a chosen episode or film that has a file already.
+    pub existing_files: Option<OpticalExistingFiles>,
+}
+
+impl OpticalAnswersInput {
+    pub(super) fn given_by(self, actor: &User) -> OpticalAnswersGiven {
+        OpticalAnswersGiven {
+            accept_unvouched: self.accept_unvouched,
+            existing_files: self.existing_files,
+            by: actor.id.clone(),
+        }
+    }
 }
 
 /// A read as it is about to be queued.
@@ -71,24 +107,63 @@ struct PlannedRead {
     selection: Option<Vec<OpticalSelectedTitle>>,
 }
 
+/// A start with every check made that needs no reservation.
+pub(super) enum PreparedStart {
+    /// The import's read is queued or running already, as this job.
+    Started(String),
+    Ready(Box<ReadyStart>),
+}
+
+pub(super) struct ReadyStart {
+    row: OpticalImport,
+    title: scryer_domain::Title,
+    library_id: String,
+    quality_profile_id: String,
+    scratch: std::path::PathBuf,
+    mode: OpticalCopyMode,
+    planned: PlannedRead,
+    answers: Option<OpticalAnswersGiven>,
+    free: u64,
+}
+
+impl ReadyStart {
+    /// The refusal of a start with less free scratch than its read needs,
+    /// before what other reads reserved is counted.
+    pub(super) fn short_of_scratch(&self) -> Option<AppError> {
+        let needed = self
+            .planned
+            .required
+            .saturating_sub(self.planned.read.held_bytes);
+        (needed > self.free).then(|| short(refusal::SCRATCH_INSUFFICIENT, needed, self.free))
+    }
+}
+
 /// The facts of a space refusal.
 pub const REQUIRED_BYTES_FACT: &str = "requiredBytes";
 pub const AVAILABLE_BYTES_FACT: &str = "availableBytes";
 
 impl AppUseCase {
     /// Queue the read of the inspected disc `id`, for the library title
-    /// `title_id` with the quality profile `quality_profile_id`, or the
-    /// title's own profile when `None`, and return the read job's id. The
+    /// `title_id` with the quality profile `quality_profile_id`, and return
+    /// the read job's id. With `None` that is the profile the import was
+    /// started with before, else the title's own. The
     /// import's record is made with the first start. A start while the read
     /// is queued or running returns that read's job. Refuses with
     /// `OPTICAL_NO_TRANSCODE_POLICY` for a quality profile that copies no
     /// disc title.
     ///
-    /// `choice` says what is read: the whole disc, or chosen titles alone,
-    /// whose selection is confirmed with the start. The latter refuses as
+    /// `choice` says what is read, the whole disc or chosen titles alone,
+    /// with the titles to import and the operator's answers, which are
+    /// stored before the read is queued: once the read ends, the titles are
+    /// copied with nothing more asked. Refuses, starting nothing, with the
+    /// refusals of a selection; `OPTICAL_EXISTING_FILES_UNANSWERED` for a
+    /// chosen episode or film with a file and no answer for it;
+    /// `OPTICAL_DOLBY_VISION_LOST` and `OPTICAL_PROFILE_NOT_ENCODABLE` for a
+    /// profile that does not fit; what no reader of the read has; and too
+    /// little scratch space. A read of chosen titles also refuses as
     /// [`Self::optical_titles_mode`] does, with
     /// `OPTICAL_TITLE_SCAN_REQUIRED` before the disc was scanned for its
-    /// titles, with the refusals of a selection, and with
+    /// titles, and with
     /// `OPTICAL_TITLE_NOT_OFFERED` for a title MakeMKV cannot deliver.
     pub async fn start_optical_import(
         &self,
@@ -98,6 +173,25 @@ impl AppUseCase {
         quality_profile_id: Option<&str>,
         choice: OpticalReadChoice,
     ) -> AppResult<String> {
+        let ready = match self
+            .prepare_optical_start(actor, id, title_id, quality_profile_id, choice)
+            .await?
+        {
+            PreparedStart::Started(job_id) => return Ok(job_id),
+            PreparedStart::Ready(ready) => *ready,
+        };
+        self.start_prepared_read(actor, ready).await
+    }
+
+    /// Every check of a start that needs no reservation, changing nothing.
+    pub(super) async fn prepare_optical_start(
+        &self,
+        actor: &User,
+        id: &str,
+        title_id: &str,
+        quality_profile_id: Option<&str>,
+        choice: OpticalReadChoice,
+    ) -> AppResult<PreparedStart> {
         let library_id = self.require_library_of(actor, title_id).await?;
         if !self.optical_enabled().await? {
             return Err(AppError::validation_refused(
@@ -122,7 +216,7 @@ impl AppUseCase {
         match row.read_phase {
             OpticalReadPhase::Queued | OpticalReadPhase::Reading => {
                 if let Some(job_id) = row.read_job_id {
-                    return Ok(job_id);
+                    return Ok(PreparedStart::Started(job_id));
                 }
                 return Err(not_ready());
             }
@@ -142,10 +236,16 @@ impl AppUseCase {
                     format!("title {title_id}"),
                 )
             })?;
+        // A disc read again keeps the profile it was started with.
         let quality_profile_id = self
-            .optical_quality_profile(&title, quality_profile_id)
+            .optical_quality_profile(
+                &title,
+                quality_profile_id.or(row.quality_profile_id.as_deref()),
+            )
             .await?;
-        let quality_profile_id = quality_profile_id.as_str();
+        let transcode_profile = self
+            .optical_transcode_profile(&title, Some(&quality_profile_id))
+            .await?;
         let (Some(fingerprint), Some(disc_type)) = (row.disc_fingerprint.clone(), row.disc_type)
         else {
             return Err(not_ready());
@@ -160,27 +260,43 @@ impl AppUseCase {
                 )
             })?;
         let mode = self.optical_read_mode(&row, choice.mode).await?;
-        let planned = match mode {
-            OpticalCopyMode::WholeDisc if !choice.titles.is_empty() => {
-                return Err(AppError::validation_refused(
-                    refusal::SELECTION_INVALID,
-                    "The titles of a whole disc are chosen after its read started.",
-                ));
-            }
+        let mut planned = match mode {
             OpticalCopyMode::WholeDisc => {
-                self.plan_whole_disc_read(&row, disc_type, fingerprint, &scratch)
-                    .await?
+                self.plan_whole_disc_read(
+                    &row,
+                    title_id,
+                    disc_type,
+                    fingerprint,
+                    &scratch,
+                    choice.titles,
+                )
+                .await?
             }
             OpticalCopyMode::SelectedTitles => {
                 self.plan_titles_read(&row, title_id, fingerprint, choice.titles)
                     .await?
             }
         };
-        let now = Utc::now();
-        let mut read = planned.read;
+        let answers = choice.answers.map(|answers| answers.given_by(actor));
+        if let Some(titles) = &planned.selection {
+            let existing_files = match &answers {
+                Some(given) => given.existing_files,
+                None => row.answers.existing_files,
+            };
+            self.ensure_existing_files_answered(&title, titles, existing_files)
+                .await?;
+            self.ensure_dolby_vision_kept(&row, &transcode_profile, titles)
+                .await?;
+        }
+        self.ensure_optical_profile_encodable(&transcode_profile)
+            .await?;
+        if mode == OpticalCopyMode::WholeDisc {
+            self.ensure_optical_reader_ready(&row, &planned.read.readers)?;
+        }
+        let read = &mut planned.read;
         let total = read.total_bytes();
         if let Some(start) = read
-            .start("", &row.id, 1, 0, now)
+            .start("", &row.id, 1, 0, Utc::now())
             .filter(|start| start.keep.is_some())
         {
             read.held_bytes = self
@@ -191,13 +307,11 @@ impl AppUseCase {
                 .await
                 .min(total);
         }
-        let held = read.held_bytes;
-        if held < total {
+        if read.held_bytes < total {
             self.ensure_worker_scratch(&row.worker_id, total).await?;
         }
         self.ensure_facet_enabled(&title.facet, "Importing a disc")
             .await?;
-        let required = planned.required;
         let free = crate::transcoding::jobs::scratch_free_bytes(
             &scratch,
             std::time::Duration::from_secs(10),
@@ -208,6 +322,37 @@ impl AppUseCase {
                 "reading the transcode scratch's free space: {error}"
             ))
         })?;
+        Ok(PreparedStart::Ready(Box::new(ReadyStart {
+            row,
+            title,
+            library_id,
+            quality_profile_id,
+            scratch,
+            mode,
+            planned,
+            answers,
+            free,
+        })))
+    }
+
+    /// Reserve the space of a prepared read, store its answers and titles,
+    /// and queue it.
+    async fn start_prepared_read(&self, actor: &User, ready: ReadyStart) -> AppResult<String> {
+        let ReadyStart {
+            row,
+            title,
+            library_id,
+            quality_profile_id,
+            scratch,
+            mode,
+            planned,
+            answers,
+            free,
+        } = ready;
+        let quality_profile_id = quality_profile_id.as_str();
+        let now = Utc::now();
+        let (read, required) = (planned.read, planned.required);
+        let held = read.held_bytes;
         let job = TranscodeJob {
             id: scryer_domain::Id::new().0,
             subject: TranscodeSubject::OpticalDisc {
@@ -258,6 +403,7 @@ impl AppUseCase {
             held_bytes: held,
             free_bytes: free,
             copy_mode: mode,
+            answers,
             at: now,
         };
         // Under the import's lock until the job is queued: a cancel comes
@@ -406,22 +552,34 @@ impl AppUseCase {
         }
     }
 
-    /// The read of every stream file of the disc.
+    /// The read of every stream file of the disc, for the titles `named`,
+    /// or for those the import has chosen already when none is named.
     async fn plan_whole_disc_read(
         &self,
         row: &OpticalImport,
+        title_id: &str,
         disc_type: OpticalDiscType,
         fingerprint: String,
         scratch: &std::path::Path,
+        named: Vec<OpticalSelectedTitle>,
     ) -> AppResult<PlannedRead> {
-        // The titles a confirmed selection chose, when an earlier read
-        // was started.
-        let selected: Vec<String> = self
-            .chosen_optical_titles(row)
-            .await?
-            .into_iter()
-            .map(|title| title.disc_title_id)
-            .collect();
+        let (selected, selection): (Vec<String>, _) = if named.is_empty() {
+            let selected = self
+                .chosen_optical_titles(row)
+                .await?
+                .into_iter()
+                .map(|title| title.disc_title_id)
+                .collect();
+            (selected, None)
+        } else {
+            super::placement::check_selection(&named)?;
+            self.check_optical_selection(row, title_id, &named).await?;
+            let selected = named
+                .iter()
+                .map(|title| title.disc_title_id.clone())
+                .collect();
+            (selected, Some(named))
+        };
         let (listing, titles_bytes) = {
             let scratch = scratch.to_path_buf();
             let id = row.id.clone();
@@ -470,7 +628,7 @@ impl AppUseCase {
                 files,
             ),
             required,
-            selection: None,
+            selection,
         })
     }
 
@@ -553,7 +711,8 @@ impl AppUseCase {
         })
     }
 
-    /// Confirm the selection a read of chosen titles starts with.
+    /// Confirm the selection a read starts with. Its answers were stored
+    /// with the read.
     async fn confirm_titles_of_read(
         &self,
         id: &str,
@@ -569,7 +728,7 @@ impl AppUseCase {
             .services
             .workflow
             .imports
-            .confirm_optical_selection(id, import_id, &rows, now)
+            .confirm_optical_selection(id, import_id, &rows, None, now)
             .await?
         {
             return Ok(());
@@ -689,7 +848,9 @@ fn needs_the_disc(title: &DiscImportTitle) -> bool {
     match title.state {
         DiscImportTitleState::Pending => true,
         DiscImportTitleState::Held => title.reason_code.as_deref().is_some_and(|code| {
-            code == refusal::DISC_UNREADABLE || OpticalTitleReason::parse(code).is_some()
+            code == refusal::DISC_UNREADABLE
+                || refusal::ReadReason::parse(code) == Some(refusal::ReadReason::Unvouched)
+                || OpticalTitleReason::parse(code).is_some()
         }),
         DiscImportTitleState::Running
         | DiscImportTitleState::Placed
@@ -746,7 +907,7 @@ fn listing_and_titles_bytes(
     Ok((listing, bytes))
 }
 
-fn not_ready() -> AppError {
+pub(super) fn not_ready() -> AppError {
     AppError::validation_refused(
         refusal::IMPORT_NOT_READY,
         "The disc is not inspected, or its read has already started.",

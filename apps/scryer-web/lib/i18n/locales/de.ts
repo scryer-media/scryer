@@ -17502,7 +17502,6 @@ const de: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Wählen Sie den Bibliothekstitel, in den diese Disc importiert wird.",
   "optical.discImport.titlePlaceholder": "Bibliothek durchsuchen",
-  "optical.discImport.readDisc": "Disc lesen",
   "optical.menu.pending":
     "Das Menü der Disc wird angezeigt, sobald seine Dateien von der Disc kopiert wurden.",
   "optical.menu.fetchingAhead": "Das Menü wird von der Disc geholt…",
@@ -17591,8 +17590,6 @@ const de: LocaleDictionary = {
   "optical.copy.selectedTitles": "Nur die von mir gewählten Titel (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Für Blu-ray und UHD. Die Titel werden vor dem Lesen gewählt. Disc-Menü, Bilder und Clips erfordern die ganze Disc, und für einen später hinzugefügten Titel wird die Disc erneut benötigt.",
-  "optical.copy.choose":
-    "Wählen Sie, was von dieser Disc kopiert wird, und starten Sie dann das Lesen.",
   "optical.copy.chosenBanner":
     "Nur die gewählten Titel werden gelesen. Für einen später hinzugefügten Titel wird die Disc erneut benötigt.",
   "optical.copy.scan": "Titel auflisten",
@@ -17606,7 +17603,6 @@ const de: LocaleDictionary = {
     "Kopieren Sie die ganze Disc, um diese zu importieren, etwa Episoden, die MakeMKV nur als einen langen Titel anbietet.",
   "optical.copy.noneOffered":
     "Keiner der Titel dieser Disc kann einzeln gelesen werden. Wählen Sie die ganze Disc, um sie zu importieren.",
-  "optical.copy.readTitles": "Gewählte Titel lesen",
   "optical.reader.ready": "{{reader}} bereit",
   "optical.reader.missingExecutable": "{{reader}}: nicht installiert",
   "optical.reader.missingKeys": "{{reader}}: Schlüsseldatei fehlt",
@@ -17883,10 +17879,69 @@ const de: LocaleDictionary = {
   "optical.import.cancelDescription":
     "Das Lesen stoppt, und die bisher von der Disc gelesene Kopie wird entfernt. Titel, die bereits in Ihrer Bibliothek liegen, bleiben, wo sie sind.",
   "optical.import.keepImport": "Import behalten",
-  "optical.film.inspectingNoTitle":
-    "Wählen Sie den Bibliothekstitel, zu dem diese Disc gehört, und dann „Disc lesen“. Das Lesen beginnt, sobald Scryer die Disc untersucht hat.",
   "optical.mapping.confirmed":
     "Diese Episoden sind für die Titel der Disc bestätigt.",
+  "optical.refusal.readUnvouched":
+    "Der Leser hat kein Problem gemeldet, kann aber nicht bestätigen, dass er diesen Titel vollständig gelesen hat.",
+  "optical.refusal.existingFilesUnanswered":
+    "Eine gewählte Folge oder ein gewählter Film hat bereits eine Datei. Lege fest, ob sie ersetzt werden soll.",
+  "optical.refusal.existingFileKept":
+    "Die Bibliothek hat bereits eine Datei für diesen Titel, und die Antwort war, sie zu behalten.",
+  "optical.refusal.dolbyVisionLost":
+    "Mit diesem Qualitätsprofil ginge Dolby Vision bei einem gewählten Titel verloren. Wähle ein Qualitätsprofil, das das Video unverändert kopiert, oder lass den Titel weg.",
+  "optical.refusal.profileNotEncodable":
+    "Kein verbundener Worker kann mit diesem Qualitätsprofil kodieren. Verbinde einen, der es kann, oder wähle ein anderes Profil.",
+  "optical.refusal.titleFailed":
+    "Dieser Titel ist fehlgeschlagen, und Scryer hat keine Ursache aufgezeichnet. Versuche es erneut.",
+  "optical.status.titleHeld": "Ein Titel braucht Aufmerksamkeit",
+  "optical.import.unvouchedHeld":
+    "Der Leser hat kein Problem gemeldet, kann aber nicht bestätigen, dass er diesen Titel vollständig gelesen hat: {{files}}. Verwende diesen Lesevorgang wie er ist, oder lies die Disc erneut.",
+  "optical.film.inspectingNoTitle":
+    "Wähle den Bibliothekstitel, zu dem diese Disc gehört. Wähle dann, was von der Disc importiert werden soll.",
+  "optical.start.intro":
+    "Wähle, was importiert werden soll, beantworte die Fragen unten und starte. Danach fragt Scryer nur noch, wenn etwas schiefgeht.",
+  "optical.start.underWay":
+    "Deine Auswahl ist gespeichert. Sobald die Disc gelesen ist, werden ihre Titel von selbst kodiert und importiert.",
+  "optical.start.series": "Disc lesen und Titel importieren ({{count}})",
+  "optical.start.chosenTitles":
+    "Nur diese Titel lesen und importieren ({{count}})",
+  "optical.start.film": "Disc lesen und Film importieren",
+  "optical.start.readOnly": "Disc jetzt lesen, Titel später wählen",
+  "optical.start.cannot": "Dieser Import kann noch nicht starten. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "Das Transcoding-Profil „{{profile}}“ kodiert nach {{format}}, und das kann kein verbundener Worker. Verbinde einen, der es kann, oder wähle ein anderes Qualitätsprofil.",
+  "optical.start.paused":
+    "Das Transcoding ist pausiert. Die Disc kann gelesen werden, aber ihre Titel warten, bis das Transcoding fortgesetzt wird.",
+  "optical.start.scheduleOpens":
+    "Der Transcoding-Zeitplan dieses Workers öffnet {{time}}. Die Disc kann jetzt gelesen werden; ihre Titel werden ab dann kodiert.",
+  "optical.start.scheduleNever":
+    "Der Transcoding-Zeitplan dieses Workers erlaubt nie eine Kodierung. Die Disc kann gelesen werden, aber ihre Titel warten, bis der Zeitplan geändert wird.",
+  "optical.answers.heading": "Fragen zu diesem Import",
+  "optical.answers.profileOfTitle": "Das eigene Profil des Titels",
+  "optical.answers.dolbyVision":
+    "Mit diesem Qualitätsprofil ginge Dolby Vision verloren bei: {{titles}}. Wähle eines, das das Video unverändert kopiert, oder lass diese Titel weg.",
+  "optical.answers.unvouched":
+    "Lesevorgang verwenden, wenn der Leser kein Problem meldet",
+  "optical.answers.unvouchedHelp":
+    "Manche Leser können nicht bestätigen, dass sie jede Datei vollständig gelesen haben. Titel mit gemeldeten Schäden warten weiterhin auf dich.",
+  "optical.answers.existing":
+    "Die Bibliothek hat bereits eine Datei für: {{titles}}",
+  "optical.answers.replace": "Vorhandene Datei ersetzen",
+  "optical.answers.replaceHelp":
+    "Die alte Datei wird erst entfernt, wenn die neue an ihrem Platz ist, wie bei jedem Upgrade.",
+  "optical.answers.keep": "Vorhandene Datei behalten",
+  "optical.answers.keepHelp":
+    "Der Titel der Disc wird nicht importiert, solange diese Antwort gilt.",
+  "optical.answers.given": "Deine Antworten",
+  "optical.answers.unvouchedHeld":
+    "Ein Titel, bei dem der Leser das vollständige Lesen nicht bestätigen kann, wartet auf dich.",
+  "optical.answers.unvouchedUsed":
+    "Wenn der Leser kein Problem meldet, wird der Lesevorgang verwendet.",
+  "optical.answers.unvouchedUsedBy":
+    "Wenn der Leser kein Problem meldet, wird der Lesevorgang verwendet. Akzeptiert von {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Vorhandene Dateien werden ersetzt.",
+  "optical.answers.existingKept": "Vorhandene Dateien werden behalten.",
+  "optical.answers.save": "Antworten speichern",
   "optical.mapping.change": "Ändern",
   "optical.mapping.notImported": "Wird nicht importiert",
   "optical.assign.episode": "Zu verknüpfende Episode",

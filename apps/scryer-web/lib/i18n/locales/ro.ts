@@ -17593,7 +17593,6 @@ const ro: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Alegeți titlul din bibliotecă în care se importă acest disc.",
   "optical.discImport.titlePlaceholder": "Căutați în bibliotecă",
-  "optical.discImport.readDisc": "Citește discul",
   "optical.menu.pending":
     "Meniul discului apare imediat ce fișierele lui au fost copiate de pe disc.",
   "optical.menu.fetchingAhead": "Se preia meniul de pe disc…",
@@ -17682,8 +17681,6 @@ const ro: LocaleDictionary = {
   "optical.copy.selectedTitles": "Doar titlurile pe care le aleg (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Pentru Blu-ray și UHD. Alegeți titlurile înainte de citire. Meniul discului, imaginile și clipurile au nevoie de întregul disc, iar adăugarea ulterioară a unui titlu necesită din nou discul.",
-  "optical.copy.choose":
-    "Alegeți ce se copiază de pe acest disc, apoi porniți citirea.",
   "optical.copy.chosenBanner":
     "Se citesc doar titlurile pe care le-ați ales. Adăugarea ulterioară a altui titlu necesită din nou discul.",
   "optical.copy.scan": "Listează titlurile",
@@ -17696,7 +17693,6 @@ const ro: LocaleDictionary = {
     "Copiați întregul disc pentru a le importa, de exemplu episoade pe care MakeMKV le oferă doar ca un singur titlu lung.",
   "optical.copy.noneOffered":
     "Niciun titlu de pe acest disc nu poate fi citit separat. Alegeți întregul disc pentru a le importa.",
-  "optical.copy.readTitles": "Citește titlurile alese",
   "optical.reader.ready": "{{reader}} pregătit",
   "optical.reader.missingExecutable": "{{reader}}: nu este instalat",
   "optical.reader.missingKeys": "{{reader}}: lipsește fișierul de chei",
@@ -17967,10 +17963,69 @@ const ro: LocaleDictionary = {
   "optical.import.cancelDescription":
     "Citirea se oprește, iar copia citită de pe disc până acum este eliminată. Titlurile deja plasate în biblioteca ta rămân unde sunt.",
   "optical.import.keepImport": "Păstrează importul",
-  "optical.film.inspectingNoTitle":
-    "Alege titlul din bibliotecă de care aparține acest disc, apoi Citește discul. Citirea începe imediat ce Scryer a examinat discul.",
   "optical.mapping.confirmed":
     "Aceste episoade sunt confirmate pentru titlurile discului.",
+  "optical.refusal.readUnvouched":
+    "Cititorul a terminat fără să raporteze vreo problemă, dar nu poate confirma că a citit acest titlu în întregime.",
+  "optical.refusal.existingFilesUnanswered":
+    "Un episod sau un film ales are deja un fișier. Spune dacă trebuie înlocuit.",
+  "optical.refusal.existingFileKept":
+    "Biblioteca are deja un fișier pentru acest titlu, iar răspunsul a fost să fie păstrat.",
+  "optical.refusal.dolbyVisionLost":
+    "Cu acest profil de calitate, un titlu ales ar pierde Dolby Vision. Alege un profil de calitate care copiază videoul neschimbat sau lasă titlul deoparte.",
+  "optical.refusal.profileNotEncodable":
+    "Niciun lucrător conectat nu poate codifica cu acest profil de calitate. Conectează unul care poate sau alege alt profil.",
+  "optical.refusal.titleFailed":
+    "Acest titlu a eșuat, iar Scryer nu a înregistrat nicio cauză. Încearcă din nou.",
+  "optical.status.titleHeld": "Un titlu necesită atenție",
+  "optical.import.unvouchedHeld":
+    "Cititorul nu a raportat nicio problemă, dar nu poate confirma că a citit acest titlu în întregime: {{files}}. Folosește această citire așa cum este sau citește discul din nou.",
+  "optical.film.inspectingNoTitle":
+    "Alege titlul din bibliotecă de care aparține acest disc. Apoi alege ce se importă de pe disc.",
+  "optical.start.intro":
+    "Alege ce se importă, răspunde la întrebările de mai jos, apoi pornește. După aceea, Scryer întreabă doar dacă ceva nu merge bine.",
+  "optical.start.underWay":
+    "Alegerile tale sunt salvate. După ce discul a fost citit, titlurile lui sunt codificate și importate de la sine.",
+  "optical.start.series": "Citește discul și importă titlurile ({{count}})",
+  "optical.start.chosenTitles":
+    "Citește doar aceste titluri și importă ({{count}})",
+  "optical.start.film": "Citește discul și importă filmul",
+  "optical.start.readOnly": "Citește discul acum, alege titlurile mai târziu",
+  "optical.start.cannot": "Acest import nu poate începe încă. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "Profilul de transcodare „{{profile}}” codifică în {{format}}, iar niciun lucrător conectat nu poate face asta. Conectează unul care poate sau alege alt profil de calitate.",
+  "optical.start.paused":
+    "Transcodarea este în pauză. Discul poate fi citit, dar titlurile lui așteaptă până la reluarea transcodării.",
+  "optical.start.scheduleOpens":
+    "Programul de transcodare al acestui lucrător se deschide {{time}}. Discul poate fi citit acum; titlurile lui sunt codificate de atunci încolo.",
+  "optical.start.scheduleNever":
+    "Programul de transcodare al acestui lucrător nu permite niciodată codificarea. Discul poate fi citit, dar titlurile lui așteaptă până la modificarea programului.",
+  "optical.answers.heading": "Întrebări pentru acest import",
+  "optical.answers.profileOfTitle": "Profilul propriu al titlului",
+  "optical.answers.dolbyVision":
+    "Cu acest profil de calitate ar pierde Dolby Vision: {{titles}}. Alege unul care copiază videoul neschimbat sau lasă aceste titluri deoparte.",
+  "optical.answers.unvouched":
+    "Folosește citirea dacă cititorul nu raportează probleme",
+  "optical.answers.unvouchedHelp":
+    "Unele cititoare nu pot confirma că au citit fiecare fișier în întregime. Titlurile cu deteriorări raportate te așteaptă în continuare.",
+  "optical.answers.existing":
+    "Biblioteca are deja un fișier pentru: {{titles}}",
+  "optical.answers.replace": "Înlocuiește fișierul existent",
+  "optical.answers.replaceHelp":
+    "Fișierul vechi este eliminat abia după ce cel nou este la locul lui, ca la orice actualizare.",
+  "optical.answers.keep": "Păstrează fișierul existent",
+  "optical.answers.keepHelp":
+    "Titlul de pe disc nu este importat decât dacă schimbi acest răspuns.",
+  "optical.answers.given": "Răspunsurile tale",
+  "optical.answers.unvouchedHeld":
+    "Un titlu pe care cititorul nu poate confirma că l-a citit în întregime te așteaptă.",
+  "optical.answers.unvouchedUsed":
+    "Dacă cititorul nu raportează probleme, citirea lui este folosită.",
+  "optical.answers.unvouchedUsedBy":
+    "Dacă cititorul nu raportează probleme, citirea lui este folosită. Acceptat de {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Fișierele existente sunt înlocuite.",
+  "optical.answers.existingKept": "Fișierele existente sunt păstrate.",
+  "optical.answers.save": "Salvează răspunsurile",
   "optical.mapping.change": "Modifică",
   "optical.mapping.notImported": "Nu se importă",
   "optical.assign.episode": "Episod de legat",

@@ -15548,7 +15548,6 @@ const zh_HK: LocaleDictionary = {
   "optical.discImport.titleHeading": "匯入光碟",
   "optical.discImport.chooseTitle": "選擇要將此光碟匯入的媒體庫標題。",
   "optical.discImport.titlePlaceholder": "搜尋媒體庫",
-  "optical.discImport.readDisc": "讀取光碟",
   "optical.menu.pending": "選單檔案從光碟複製完成後，會立即顯示光碟選單。",
   "optical.menu.fetchingAhead": "正在從光碟取得選單…",
   "optical.menu.aheadNoRegistration":
@@ -15629,7 +15628,6 @@ const zh_HK: LocaleDictionary = {
   "optical.copy.selectedTitles": "僅我選擇的標題 (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "適用於 Blu-ray 和 UHD。需在讀取前選擇標題。光碟選單、畫面和片段需要整張光碟，之後加入標題需要再次放入光碟。",
-  "optical.copy.choose": "選擇要從此光碟複製的內容，然後開始讀取。",
   "optical.copy.chosenBanner":
     "僅讀取您選擇的標題。之後加入其他標題需要再次放入光碟。",
   "optical.copy.scan": "列出標題",
@@ -15642,7 +15640,6 @@ const zh_HK: LocaleDictionary = {
     "要匯入這些標題，請複製整張光碟，例如 MakeMKV 僅作為一個長標題提供的劇集。",
   "optical.copy.noneOffered":
     "此光碟沒有可單獨讀取的標題。請選擇整張光碟以匯入它們。",
-  "optical.copy.readTitles": "讀取所選標題",
   "optical.reader.ready": "{{reader}} 就緒",
   "optical.reader.missingExecutable": "{{reader}}：未安裝",
   "optical.reader.missingKeys": "{{reader}}：缺少密鑰檔案",
@@ -15873,9 +15870,60 @@ const zh_HK: LocaleDictionary = {
   "optical.import.cancelDescription":
     "讀取會停止，目前已從光碟讀取的副本會被移除。已放入媒體庫的作品保持不變。",
   "optical.import.keepImport": "保留匯入",
-  "optical.film.inspectingNoTitle":
-    "選擇這張光碟所屬的媒體庫作品，然後選擇「讀取光碟」。Scryer 檢查完光碟後會立即開始讀取。",
   "optical.mapping.confirmed": "這些劇集已為光碟的標題確認。",
+  "optical.refusal.readUnvouched":
+    "讀取器結束時沒有回報問題，但無法確認已完整讀取此標題。",
+  "optical.refusal.existingFilesUnanswered":
+    "所選的某一集或電影已有檔案。請指明是否取代。",
+  "optical.refusal.existingFileKept":
+    "媒體庫中已有此標題的檔案，而回答是保留它。",
+  "optical.refusal.dolbyVisionLost":
+    "使用此質素設定檔會令某個所選標題失去 Dolby Vision。請選擇原樣複製影片的質素設定檔，或不選該標題。",
+  "optical.refusal.profileNotEncodable":
+    "沒有已連接的工作節點能使用此質素設定檔編碼。請連接能夠編碼的工作節點，或選擇其他設定檔。",
+  "optical.refusal.titleFailed": "此標題失敗，而 Scryer 沒有記錄原因。請重試。",
+  "optical.status.titleHeld": "有一個標題需要處理",
+  "optical.import.unvouchedHeld":
+    "讀取器沒有回報問題，但無法確認已完整讀取此標題：{{files}}。按原樣使用今次讀取，或重新讀取光碟。",
+  "optical.film.inspectingNoTitle":
+    "選擇這張光碟所屬的媒體庫作品。然後選擇要從光碟匯入的內容。",
+  "optical.start.intro":
+    "選擇要匯入的內容，回答下面的問題，然後開始。之後只有出現問題時 Scryer 才會詢問你。",
+  "optical.start.underWay":
+    "你的選擇已儲存。光碟讀取完成後，其標題會自動編碼並匯入。",
+  "optical.start.series": "讀取光碟並匯入標題 ({{count}})",
+  "optical.start.chosenTitles": "只讀取這些標題並匯入 ({{count}})",
+  "optical.start.film": "讀取光碟並匯入電影",
+  "optical.start.readOnly": "現在讀取光碟，稍後選擇標題",
+  "optical.start.cannot": "今次匯入仍未能開始。{{reason}}",
+  "optical.start.profileNotEncodable":
+    "轉碼設定檔「{{profile}}」編碼為 {{format}}，但沒有已連接的工作節點能做到。請連接能夠編碼的工作節點，或選擇其他質素設定檔。",
+  "optical.start.paused": "轉碼已暫停。光碟可以讀取，但其標題會等到轉碼恢復。",
+  "optical.start.scheduleOpens":
+    "此工作節點的轉碼時間表將於 {{time}} 開放。光碟現在可以讀取；其標題由那時起編碼。",
+  "optical.start.scheduleNever":
+    "此工作節點的轉碼時間表從不容許編碼。光碟可以讀取，但其標題會等到時間表更改。",
+  "optical.answers.heading": "今次匯入的問題",
+  "optical.answers.profileOfTitle": "作品本身的設定檔",
+  "optical.answers.dolbyVision":
+    "使用此質素設定檔會令以下標題失去 Dolby Vision：{{titles}}。請選擇原樣複製影片的設定檔，或不選這些標題。",
+  "optical.answers.unvouched": "如果讀取器沒有回報問題，則使用今次讀取",
+  "optical.answers.unvouchedHelp":
+    "有些讀取器無法確認每個檔案都已完整讀取。已回報損壞的標題仍會等你處理。",
+  "optical.answers.existing": "媒體庫中已有以下標題的檔案：{{titles}}",
+  "optical.answers.replace": "取代現有檔案",
+  "optical.answers.replaceHelp":
+    "與任何升級一樣，只有新檔案就位後才會移除舊檔案。",
+  "optical.answers.keep": "保留現有檔案",
+  "optical.answers.keepHelp": "除非你更改此回答，否則不會匯入光碟中的該標題。",
+  "optical.answers.given": "你的回答",
+  "optical.answers.unvouchedHeld": "讀取器無法確認已完整讀取的標題會等你處理。",
+  "optical.answers.unvouchedUsed": "如果讀取器沒有回報問題，則使用其讀取結果。",
+  "optical.answers.unvouchedUsedBy":
+    "如果讀取器沒有回報問題，則使用其讀取結果。由 {{name}} 於 {{time}} 接受。",
+  "optical.answers.existingReplaced": "現有檔案會被取代。",
+  "optical.answers.existingKept": "現有檔案會被保留。",
+  "optical.answers.save": "儲存回答",
   "optical.mapping.change": "更改",
   "optical.mapping.notImported": "不匯入",
   "optical.assign.episode": "要連結的集數",

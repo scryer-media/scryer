@@ -1833,6 +1833,7 @@ fn unreadable_files_named<'a>(
             .map(|file| OpticalUnreadableFile {
                 path: file.path.clone(),
                 bytes: None,
+                doubt: scryer_domain::OpticalFileDoubt::Reported,
             })
             .collect(),
         ..report.clone()

@@ -46,7 +46,7 @@ use scryer_application::disk::{Disk, Open, Parents, ReadAt, Remove};
 use scryer_application::optical::OpticalPreviewStart;
 use scryer_application::optical::previews::{PREVIEW_RESOURCE, PREVIEW_RUN, is_preview_job};
 use scryer_application::optical::{
-    OpticalReadReport, OpticalReaderKind, OpticalReaderTried, OpticalTitleRead,
+    OpticalFileDoubt, OpticalReadReport, OpticalReaderKind, OpticalReaderTried, OpticalTitleRead,
     OpticalUnreadableFile,
 };
 use scryer_application::transcoding::compare::{COMPARE_RUN, CompareHalf, CompareStart};
@@ -1054,6 +1054,7 @@ fn optical_read_report(
                     Some(OpticalUnreadableFile {
                         path: read.path.clone(),
                         bytes: file.bytes,
+                        doubt: doubt_of(report, file),
                     })
                 })
                 .collect::<Option<Vec<_>>>()
@@ -1074,6 +1075,31 @@ fn optical_read_report(
                 })
             })
             .collect(),
+    }
+}
+
+/// Whether a reader reported damage in a file listed as unreadable, or only
+/// cannot vouch for it. Only MakeMKV ends a file so without a word of
+/// damage; anything less certain is reported damage.
+fn doubt_of(
+    report: &PassReport,
+    file: &scryer_transcode_link::messages::Unreadable,
+) -> OpticalFileDoubt {
+    use scryer_transcode_command::ReaderKind;
+    let unvouched = file.bytes.is_none()
+        && report
+            .accepted
+            .iter()
+            .filter(|said| said.index == file.index)
+            .any(|said| {
+                said.reader == ReaderKind::MakeMkv
+                    && !said.provisional
+                    && said.unreadable.is_some_and(|damage| damage.bytes.is_none())
+            });
+    if unvouched {
+        OpticalFileDoubt::Unvouched
+    } else {
+        OpticalFileDoubt::Reported
     }
 }
 

@@ -17264,7 +17264,6 @@ const ja: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "このディスクのインポート先となるライブラリのタイトルを選んでください。",
   "optical.discImport.titlePlaceholder": "ライブラリを検索",
-  "optical.discImport.readDisc": "ディスクを読み取る",
   "optical.menu.pending":
     "メニューのファイルがディスクからコピーされるとすぐにメニューが表示されます。",
   "optical.menu.fetchingAhead": "ディスクからメニューを取得しています…",
@@ -17351,8 +17350,6 @@ const ja: LocaleDictionary = {
   "optical.copy.selectedTitles": "選択したタイトルのみ (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Blu-ray と UHD 用です。タイトルは読み取り前に選択します。ディスクメニュー、画像、クリップにはディスク全体が必要で、後からタイトルを追加するにはディスクが再度必要です。",
-  "optical.copy.choose":
-    "このディスクからコピーする内容を選択してから、読み取りを開始してください。",
   "optical.copy.chosenBanner":
     "選択したタイトルだけが読み取られます。後から別のタイトルを追加するには、ディスクが再度必要です。",
   "optical.copy.scan": "タイトルを一覧表示",
@@ -17365,7 +17362,6 @@ const ja: LocaleDictionary = {
     "これらをインポートするにはディスク全体をコピーしてください。MakeMKV が 1 つの長いタイトルとしてしか提供しないエピソードなどが該当します。",
   "optical.copy.noneOffered":
     "このディスクには単独で読み取れるタイトルがありません。インポートするにはディスク全体を選択してください。",
-  "optical.copy.readTitles": "選択したタイトルを読み取る",
   "optical.reader.ready": "{{reader}} 準備完了",
   "optical.reader.missingExecutable": "{{reader}}: 未インストール",
   "optical.reader.missingKeys": "{{reader}}: キーファイルがありません",
@@ -17638,10 +17634,69 @@ const ja: LocaleDictionary = {
   "optical.import.cancelDescription":
     "読み取りを止め、これまでにディスクから読み取ったコピーを削除します。すでにライブラリに配置されたタイトルはそのまま残ります。",
   "optical.import.keepImport": "インポートを続ける",
-  "optical.film.inspectingNoTitle":
-    "このディスクが属するライブラリのタイトルを選び、「ディスクを読み取る」を選んでください。Scryer がディスクを調べ終わるとすぐに読み取りが始まります。",
   "optical.mapping.confirmed":
     "これらのエピソードはディスクのタイトルに確定済みです。",
+  "optical.refusal.readUnvouched":
+    "読み取りツールは問題を報告せずに終了しましたが、このタイトル全体を読み取れたことを確認できません。",
+  "optical.refusal.existingFilesUnanswered":
+    "選択したエピソードまたは映画には既にファイルがあります。置き換えるかどうかを指定してください。",
+  "optical.refusal.existingFileKept":
+    "ライブラリにはこのタイトルのファイルが既にあり、残すと回答されています。",
+  "optical.refusal.dolbyVisionLost":
+    "この品質プロファイルでは、選択したタイトルの Dolby Vision が失われます。映像をそのままコピーする品質プロファイルを選ぶか、このタイトルを外してください。",
+  "optical.refusal.profileNotEncodable":
+    "この品質プロファイルでエンコードできる接続済みワーカーがありません。対応するワーカーを接続するか、別のプロファイルを選んでください。",
+  "optical.refusal.titleFailed":
+    "このタイトルは失敗しましたが、Scryer は原因を記録していません。もう一度お試しください。",
+  "optical.status.titleHeld": "対応が必要なタイトルがあります",
+  "optical.import.unvouchedHeld":
+    "読み取りツールは問題を報告していませんが、このタイトル全体を読み取れたことを確認できません: {{files}}。この読み取りをそのまま使うか、ディスクを再度読み取ってください。",
+  "optical.film.inspectingNoTitle":
+    "このディスクが属するライブラリのタイトルを選んでください。次に、ディスクからインポートするものを選びます。",
+  "optical.start.intro":
+    "インポートするものを選び、下の質問に答えてから開始してください。その後、Scryer が確認を求めるのは問題が起きたときだけです。",
+  "optical.start.underWay":
+    "選択内容は保存されました。ディスクの読み取りが終わると、タイトルは自動的にエンコードされ、インポートされます。",
+  "optical.start.series":
+    "ディスクを読み取ってタイトルをインポート ({{count}})",
+  "optical.start.chosenTitles":
+    "これらのタイトルだけを読み取ってインポート ({{count}})",
+  "optical.start.film": "ディスクを読み取って映画をインポート",
+  "optical.start.readOnly": "今すぐディスクを読み取り、タイトルは後で選ぶ",
+  "optical.start.cannot": "このインポートはまだ開始できません。{{reason}}",
+  "optical.start.profileNotEncodable":
+    "トランスコードプロファイル「{{profile}}」は {{format}} にエンコードしますが、対応できる接続済みワーカーがありません。対応するワーカーを接続するか、別の品質プロファイルを選んでください。",
+  "optical.start.paused":
+    "トランスコードは一時停止中です。ディスクは読み取れますが、タイトルはトランスコードが再開されるまで待機します。",
+  "optical.start.scheduleOpens":
+    "このワーカーのトランスコードのスケジュールは {{time}} に始まります。ディスクは今読み取れますが、タイトルのエンコードはそれ以降になります。",
+  "optical.start.scheduleNever":
+    "このワーカーのトランスコードのスケジュールではエンコードが許可される時間がありません。ディスクは読み取れますが、タイトルはスケジュールが変更されるまで待機します。",
+  "optical.answers.heading": "このインポートに関する質問",
+  "optical.answers.profileOfTitle": "タイトル自身のプロファイル",
+  "optical.answers.dolbyVision":
+    "この品質プロファイルでは次のタイトルの Dolby Vision が失われます: {{titles}}。映像をそのままコピーするものを選ぶか、これらのタイトルを外してください。",
+  "optical.answers.unvouched":
+    "読み取りツールが問題を報告しなければ読み取りを使う",
+  "optical.answers.unvouchedHelp":
+    "読み取りツールによっては、すべてのファイルを完全に読み取れたことを確認できません。損傷が報告されたタイトルは、引き続き確認を待ちます。",
+  "optical.answers.existing": "ライブラリに既にファイルがあります: {{titles}}",
+  "optical.answers.replace": "既存のファイルを置き換える",
+  "optical.answers.replaceHelp":
+    "古いファイルは、通常のアップグレードと同じく、新しいファイルが配置された後にのみ取り除かれます。",
+  "optical.answers.keep": "既存のファイルを残す",
+  "optical.answers.keepHelp":
+    "この回答を変更しない限り、ディスクのタイトルはインポートされません。",
+  "optical.answers.given": "回答",
+  "optical.answers.unvouchedHeld":
+    "読み取りツールが完全に読み取れたことを確認できないタイトルは、あなたの確認を待ちます。",
+  "optical.answers.unvouchedUsed":
+    "読み取りツールが問題を報告しなければ、その読み取りを使います。",
+  "optical.answers.unvouchedUsedBy":
+    "読み取りツールが問題を報告しなければ、その読み取りを使います。承認: {{name}}、{{time}}。",
+  "optical.answers.existingReplaced": "既存のファイルは置き換えられます。",
+  "optical.answers.existingKept": "既存のファイルは残されます。",
+  "optical.answers.save": "回答を保存",
   "optical.mapping.change": "変更",
   "optical.mapping.notImported": "インポートしない",
   "optical.assign.episode": "リンクするエピソード",
