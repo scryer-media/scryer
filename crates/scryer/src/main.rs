@@ -64,6 +64,7 @@ mod base_path;
 mod bundle_relaunch;
 #[cfg(any(debug_assertions, test, feature = "e2e-harness"))]
 mod dev_api_keys;
+mod device_session;
 mod diagnostics_routes;
 mod environment_file;
 mod fd_limit;
@@ -386,6 +387,20 @@ impl AuthModeConfig {
 
     fn recovery_active(&self) -> bool {
         self.recovery_admin_password_set
+    }
+
+    /// The mode of a server an app runs on a phone or TV. Every app on such
+    /// a device can reach the loopback address, so only the app's own screen
+    /// is let in without a credential: sign-in is required of everyone else,
+    /// whatever was saved or set.
+    fn for_device_session(mut self) -> Self {
+        if !self.recovery_active() {
+            self.env_override_form_login_enabled = Some(true);
+            self.env_override_description = Some(format!("{}=set", device_session::ENVIRONMENT));
+        }
+        self.used_legacy_dev_auto_login = false;
+        self.allow_unauthenticated_public_access = false;
+        self
     }
 }
 
@@ -736,7 +751,32 @@ fn transcode_worker_executable() -> Option<std::path::PathBuf> {
     }
 }
 
+/// Takes the device-session secret out of the environment, so nothing this
+/// process starts later inherits it and no dump of the environment shows it.
+fn take_device_session_secret() -> Option<std::ffi::OsString> {
+    let value = std::env::var_os(device_session::ENVIRONMENT)?;
+    // SAFETY: called as the first statement of `main`, before this process
+    // has started a thread or a runtime, so nothing else reads or writes the
+    // environment at the same time.
+    unsafe { std::env::remove_var(device_session::ENVIRONMENT) };
+    Some(value)
+}
+
 fn main() -> std::process::ExitCode {
+    let device_session = match device_session::from_environment_value(take_device_session_secret())
+    {
+        Ok(session) => session,
+        Err(refusal) => {
+            eprintln!(
+                "{} cannot be used: it is {refusal}",
+                device_session::ENVIRONMENT
+            );
+            return std::process::ExitCode::FAILURE;
+        }
+    };
+    if let Some(session) = device_session {
+        middleware::install_device_session(session);
+    }
     #[cfg(target_os = "linux")]
     configure_jemalloc();
     // Read as OS strings: a data path that is not UTF-8 must not panic here.
@@ -2459,6 +2499,12 @@ async fn bootstrap_application(
     }
     let bootstrap_admin = startup_auth::read_bootstrap_admin()?;
     let auth_mode = resolve_auth_mode_from_env(bootstrap_admin.active())?;
+    let device_session_active = middleware::device_session_installed();
+    let auth_mode = if device_session_active {
+        auth_mode.for_device_session()
+    } else {
+        auth_mode
+    };
     scryer_application::mcp_enabled_env_override()?;
     if bootstrap_admin.active() {
         app_use_case
@@ -2513,7 +2559,8 @@ async fn bootstrap_application(
             env_override_description: auth_mode.env_override_description.clone(),
             epoch: 0,
         },
-        bootstrap_admin.active(),
+        // An address proves nothing where every app shares loopback.
+        bootstrap_admin.active() || device_session_active,
     );
     let log_buf_snapshot = log_ring_buffer.clone();
     let log_buf_subscribe = log_ring_buffer.clone();
@@ -2559,7 +2606,24 @@ async fn bootstrap_application(
             "SCRYER_DEV_AUTO_LOGIN is deprecated; use SCRYER_AUTH_ENABLED=false instead"
         );
     }
-    let initial_auth_state = app_use_case.initial_authentication_state().await?;
+    let mut initial_auth_state = app_use_case.initial_authentication_state().await?;
+    if device_session_active
+        && matches!(
+            initial_auth_state,
+            Some(scryer_application::initial_auth::SetupState::Choice)
+        )
+    {
+        // The owner signs in by holding the device. No password is chosen;
+        // other devices are let in by pairing, never by address.
+        app_use_case
+            .complete_initial_authentication_with_network(
+                None,
+                true,
+                Some(scryer_application::network_bind::InitialNetworkAccess::ThisComputer),
+            )
+            .await?;
+        initial_auth_state = app_use_case.initial_authentication_state().await?;
+    }
     if let Some(state) = &initial_auth_state {
         state.validate_runtime_mode(auth_runtime.snapshot().effective_form_login_enabled)?;
     }

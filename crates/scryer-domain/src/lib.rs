@@ -887,6 +887,10 @@ pub enum CallerAuthentication {
     LoginDisabled,
     /// The request came from an address trusted to skip sign-in.
     TrustedLocalAddress,
+    /// The request came from the screen of the app that runs this instance
+    /// on a phone or TV, and proved it with the secret the app shares with
+    /// its server.
+    DeviceSession,
     /// Scryer itself; nothing was presented.
     Internal,
 }

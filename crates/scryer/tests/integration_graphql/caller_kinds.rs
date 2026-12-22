@@ -9,12 +9,14 @@ const LOGIN_REQUIRED: CallerRequestFacts = CallerRequestFacts {
     login_required: true,
     host_allows_access_without_login: false,
     trusted_local_address: false,
+    device_session: false,
 };
 
 const LOGIN_OFF: CallerRequestFacts = CallerRequestFacts {
     login_required: false,
     host_allows_access_without_login: true,
     trusted_local_address: false,
+    device_session: false,
 };
 
 async fn oauth_access_token(
@@ -254,6 +256,44 @@ async fn no_credential_from_a_trusted_address_is_access_without_login() {
         Some(i64::MAX)
     );
     assert_eq!(caller.user.id, admin.id);
+}
+
+#[tokio::test]
+async fn no_credential_from_the_apps_own_screen_is_the_device_owner() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+
+    // Sign-in is required of everyone else; the device session still admits.
+    let caller = identify(
+        &ctx,
+        CallerCredential::None,
+        CallerRequestFacts {
+            device_session: true,
+            ..LOGIN_REQUIRED
+        },
+    )
+    .await
+    .expect("access from the app's own screen");
+
+    assert_eq!(
+        caller.user.caller(),
+        CallerIdentity::new(
+            CallerKind::AccessWithoutLogin,
+            CallerAuthentication::DeviceSession
+        )
+    );
+    assert_eq!(
+        caller.token_claims.mfa_step_up_verified_until,
+        Some(i64::MAX)
+    );
+    assert_eq!(caller.user.id, admin.id);
+
+    // Without it, the same request is nobody.
+    assert!(
+        identify(&ctx, CallerCredential::None, LOGIN_REQUIRED)
+            .await
+            .is_none()
+    );
 }
 
 #[tokio::test]

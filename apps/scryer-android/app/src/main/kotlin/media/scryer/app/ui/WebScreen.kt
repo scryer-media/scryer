@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -13,6 +14,7 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import media.scryer.app.BuildConfig
 import media.scryer.app.R
+import media.scryer.app.core.DeviceSecret
 import media.scryer.app.core.LinkTarget
 import media.scryer.app.core.Origins
 
@@ -24,6 +26,8 @@ import media.scryer.app.core.Origins
 class WebScreen(
     context: Context,
     private val origin: String,
+    /** What the server was started with: this screen proves itself with it and never signs in. */
+    deviceSecret: String?,
     isTv: Boolean,
     /** The page could not be shown: its process ended, or the server stopped answering. */
     private val onLost: () -> Unit,
@@ -35,6 +39,11 @@ class WebScreen(
         view.setBackgroundColor(Kit.GROUND)
         configure(isTv)
         view.webViewClient = Client()
+        if (deviceSecret != null) {
+            val cookies = CookieManager.getInstance()
+            cookies.setAcceptThirdPartyCookies(view, false)
+            cookies.setCookie(origin, DeviceSecret.cookie(deviceSecret))
+        }
         view.loadUrl(origin)
     }
 

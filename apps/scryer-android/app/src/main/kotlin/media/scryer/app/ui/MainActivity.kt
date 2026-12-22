@@ -173,7 +173,7 @@ class MainActivity : ComponentActivity() {
         val origin = state.origin ?: return
         if (!state.ready) return
         openedOnce = true
-        val screen = WebScreen(this, origin, app.isTv, onLost = ::closeWeb)
+        val screen = WebScreen(this, origin, app.model.deviceSecret, app.isTv, onLost = ::closeWeb)
         web = screen
         leaveWeb.isEnabled = true
         root.removeAllViews()

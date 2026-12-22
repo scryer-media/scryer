@@ -50,6 +50,14 @@ class ServerModel {
     var state = ServerState()
         private set
 
+    /**
+     * The secret the running server was started with, for this app's screen.
+     * Kept out of [state] so it is never compared, logged or shown. Written
+     * by the thread that starts the server, read by the main thread.
+     */
+    @Volatile
+    var deviceSecret: String? = null
+
     private val listeners = LinkedHashSet<Listener>()
 
     fun update(transform: (ServerState) -> ServerState) {

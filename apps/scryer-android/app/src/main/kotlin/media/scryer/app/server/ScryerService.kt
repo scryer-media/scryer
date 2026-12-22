@@ -12,11 +12,13 @@ import android.os.SystemClock
 import java.io.File
 import java.io.IOException
 import java.security.GeneralSecurityException
+import java.security.SecureRandom
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import media.scryer.app.ScryerApplication
 import media.scryer.app.core.Addresses
 import media.scryer.app.core.CrashBackoff
+import media.scryer.app.core.DeviceSecret
 import media.scryer.app.core.StorageRoots
 
 /**
@@ -127,6 +129,9 @@ class ScryerService : Service() {
         env["HOME"] = filesDir.path
         env["TMPDIR"] = cacheDir.path
         env["SCRYER_OPEN_BROWSER"] = "false"
+        val secret = DeviceSecret.generate(SecureRandom()::nextBytes)
+        env[DeviceSecret.ENVIRONMENT] = secret
+        app.model.deviceSecret = secret
         env[ALLOCATOR_ENVIRONMENT] = ALLOCATOR_SETTINGS
         env["SSL_CERT_FILE"] = TrustStore.snapshot(filesDir).toString()
         StorageRoots.encode(Storage.roots(this)).takeIf { it.isNotEmpty() }?.let { env[StorageRoots.ENVIRONMENT] = it }
