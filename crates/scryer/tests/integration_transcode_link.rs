@@ -14,6 +14,11 @@ mod common;
 #[path = "transcode_link/disc_e2e.rs"]
 mod disc_e2e;
 
+/// A whole-disc read that ends early and goes on, over the real link and the
+/// real queue.
+#[path = "transcode_link/resumed_disc_read.rs"]
+mod resumed_disc_read;
+
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
