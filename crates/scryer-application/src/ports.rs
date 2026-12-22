@@ -10487,7 +10487,7 @@ impl UnsettledLibraryFile {
     }
 }
 
-/// What the imports of one download say about its sources.
+/// What the imports of one client job say about its files.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DownloadImportSources {
     /// An import still holds the download's sources, so nothing is removed.
@@ -10498,6 +10498,20 @@ pub struct DownloadImportSources {
     /// Download files an import left on library files without telling
     /// whether each is the library file itself.
     pub library_file_unsettled: Vec<UnsettledLibraryFile>,
+}
+
+impl DownloadImportSources {
+    /// Add what one import's payload says. An answer only ever holds more.
+    pub fn add_payload(&mut self, payload: &serde_json::Value) {
+        self.held |= payload["archive_processing_pending"].as_bool() == Some(true)
+            || disc_download_held(payload);
+        self.library_holds_payload |= payload[LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true);
+        for file in UnsettledLibraryFile::from_payload(payload) {
+            if !self.library_file_unsettled.contains(&file) {
+                self.library_file_unsettled.push(file);
+            }
+        }
+    }
 }
 
 /// One import's new status and result, for
@@ -10602,20 +10616,31 @@ pub trait ImportRepository: Send + Sync {
         Ok(false)
     }
 
-    /// Whether an import holds `download_id`'s sources, and whether one found
-    /// that the download's file is the library file, in one read. A store
-    /// that keeps no such mark answers the hold alone.
+    /// What every import of the client job `job` says about its files, in one
+    /// read, with those of `download_id` when it is known. Two grabs of one
+    /// torrent are two downloads over one set of files, so an import of either
+    /// answers for both, whatever its status.
     async fn download_import_sources(
         &self,
-        download_id: &DownloadId,
+        download_id: Option<&DownloadId>,
+        job: &ClientJobLocator,
     ) -> AppResult<DownloadImportSources> {
-        Ok(DownloadImportSources {
-            held: self
+        let mut answer = DownloadImportSources::default();
+        for record in self
+            .list_imports_for_identities(std::slice::from_ref(job))
+            .await?
+        {
+            match serde_json::from_str(&record.payload_json) {
+                Ok(payload) => answer.add_payload(&payload),
+                Err(_) => answer.held = true,
+            }
+        }
+        if let Some(download_id) = download_id {
+            answer.held |= self
                 .archive_processing_pending_for_download(download_id)
-                .await?,
-            library_holds_payload: false,
-            library_file_unsettled: Vec::new(),
-        })
+                .await?;
+        }
+        Ok(answer)
     }
 
     /// Mark the import `import_id` as one whose download's file is the

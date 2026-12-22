@@ -102,6 +102,22 @@ test("media queue refusals translate the code and suppress duplicated server pro
   );
 });
 
+test("a wait for another import of the client job is translated by its code", () => {
+  const item = queueItem({
+    attentionReasonCode: "IMPORT_DOWNLOAD_ALREADY_BEING_IMPORTED",
+    attentionReason: "changed server wording",
+    trackedStatusMessages: ["changed server wording"],
+  });
+  assert.equal(
+    downloadQueue.buildQueueStatusDetail(item, (key) => key),
+    "queue.attention.importWaitsForOther",
+  );
+  assert.equal(
+    downloadQueue.buildQueueStatusDetail(item),
+    "changed server wording",
+  );
+});
+
 test("a truncated-container hold names its structure and sizes", () => {
   const item = queueItem({
     attentionReasonCode: "MEDIA_PROBE_CONTAINER_TRUNCATED",

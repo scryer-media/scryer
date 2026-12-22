@@ -4673,6 +4673,8 @@ const sv: LocaleDictionary = {
     "Filsökvägen ligger utanför alla konfigurerade biblioteksrötter. Rätta biblioteksrötterna eller titelmappen och förhandsvisa igen.",
   "queue.attention.downloadPasswordRetry":
     "Ett nytt försök med nedladdningslösenord väntar på avstämning. Ta bort den här nedladdningen om klienten inte längre har jobbet.",
+  "queue.attention.importWaitsForOther":
+    "En annan import av samma klientjobb är inte klar. Den här importen startar av sig själv efteråt.",
   "titleDelete.refusal.recycle":
     "Titeln raderades, men vissa poster i papperskorgen kunde inte rensas.",
   "titleDelete.refusal.retry":

@@ -4741,6 +4741,8 @@ const ro: LocaleDictionary = {
     "Calea fișierului este în afara tuturor rădăcinilor de bibliotecă configurate. Corectați rădăcinile bibliotecii sau folderul titlului și previzualizați din nou.",
   "queue.attention.downloadPasswordRetry":
     "O reîncercare cu parolă a descărcării așteaptă reconcilierea. Eliminați această descărcare dacă clientul nu mai are sarcina.",
+  "queue.attention.importWaitsForOther":
+    "Un alt import al aceleiași sarcini din client nu s-a încheiat. Acest import va porni apoi de la sine.",
   "titleDelete.refusal.recycle":
     "Titlul a fost șters, dar unele intrări din coșul de reciclare nu au putut fi golite.",
   "titleDelete.refusal.retry":

@@ -702,54 +702,6 @@ impl TerminalCleanupTickCache {
     }
 }
 
-/// Whether an import still holds `download_id`'s sources, and whether one
-/// found its file is the library file, read on its own, or why the store
-/// could not tell.
-pub(crate) async fn sources_held_by_import(
-    app: &AppUseCase,
-    download_id: &scryer_domain::download_identity::DownloadId,
-) -> Result<crate::DownloadImportSources, String> {
-    app.services
-        .workflow
-        .imports
-        .download_import_sources(download_id)
-        .await
-        .map_err(|error| error.to_string())
-}
-
-/// [`sources_held_by_import`] for a download Scryer holds no canonical id
-/// for, read from the imports of its client entry. An import whose payload
-/// does not read holds the sources.
-pub(crate) async fn sources_held_by_import_for_entry(
-    app: &AppUseCase,
-    locator: &crate::ClientJobLocator,
-) -> Result<crate::DownloadImportSources, String> {
-    let records = app
-        .services
-        .workflow
-        .imports
-        .list_imports_for_identities(std::slice::from_ref(locator))
-        .await
-        .map_err(|error| error.to_string())?;
-    let mut answer = crate::DownloadImportSources::default();
-    for record in records {
-        let Ok(payload) = serde_json::from_str::<serde_json::Value>(&record.payload_json) else {
-            answer.held = true;
-            continue;
-        };
-        answer.held |= payload["archive_processing_pending"].as_bool() == Some(true)
-            || crate::disc_download_held(&payload);
-        answer.library_holds_payload |=
-            payload[crate::LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true);
-        for file in crate::UnsettledLibraryFile::from_payload(&payload) {
-            if !answer.library_file_unsettled.contains(&file) {
-                answer.library_file_unsettled.push(file);
-            }
-        }
-    }
-    Ok(answer)
-}
-
 /// `cleanup_routing_scope_for_title_id`, answering from the tick cache when the
 /// same title has already been resolved in this tick.
 async fn cleanup_routing_scope_for_title_id_cached(
@@ -1009,7 +961,7 @@ pub(crate) async fn run_claimed_download_cleanup(
         &record.item_id,
     );
     let result = async {
-        let sources = app.services.workflow.imports.download_import_sources(&record.download_id).await?;
+        let sources = app.services.workflow.imports.download_import_sources(Some(&record.download_id), &locator).await?;
         record.library_holds_payload = sources.library_holds_payload;
         record.library_file_unsettled = sources.library_file_unsettled;
         if sources.held {

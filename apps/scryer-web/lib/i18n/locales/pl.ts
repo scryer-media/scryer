@@ -4719,6 +4719,8 @@ const pl: LocaleDictionary = {
     "Ścieżka pliku leży poza wszystkimi skonfigurowanymi folderami głównymi biblioteki. Popraw foldery główne lub folder tytułu i ponownie wyświetl podgląd.",
   "queue.attention.downloadPasswordRetry":
     "Ponowna próba pobierania z hasłem czeka na uzgodnienie. Usuń to pobieranie, jeśli klient nie ma już tego zadania.",
+  "queue.attention.importWaitsForOther":
+    "Inny import tego samego zadania klienta jeszcze się nie zakończył. Ten import rozpocznie się potem samoczynnie.",
   "titleDelete.refusal.recycle":
     "Tytuł usunięto, ale nie udało się wyczyścić niektórych wpisów kosza.",
   "titleDelete.refusal.retry":

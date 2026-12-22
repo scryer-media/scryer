@@ -4015,6 +4015,8 @@ const fr: LocaleDictionary = {
     "Le chemin du fichier est en dehors de toutes les racines de bibliothèque configurées. Corrigez les racines de bibliothèque ou le dossier du titre et actualisez l’aperçu.",
   "queue.attention.downloadPasswordRetry":
     "Une nouvelle tentative de mot de passe du téléchargement attend sa réconciliation. Supprimez ce téléchargement si le client n’a plus la tâche.",
+  "queue.attention.importWaitsForOther":
+    "Une autre importation de la même tâche du client n’est pas terminée. Cette importation démarrera ensuite d’elle-même.",
   "titleDelete.refusal.recycle":
     "Le titre a été supprimé, mais certaines entrées de la corbeille n’ont pas pu être purgées.",
   "titleDelete.refusal.retry":

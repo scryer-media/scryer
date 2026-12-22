@@ -4698,6 +4698,8 @@ const hu: LocaleDictionary = {
     "A fájl útvonala minden beállított könyvtárgyökéren kívül esik. Javítsa a könyvtárgyökereket vagy a címmappát, és kérjen újra előnézetet.",
   "queue.attention.downloadPasswordRetry":
     "Egy letöltés jelszavas újrapróbálása egyeztetésre vár. Távolítsa el ezt a letöltést, ha a kliensben már nincs meg a feladat.",
+  "queue.attention.importWaitsForOther":
+    "Ugyanannak a kliensfeladatnak egy másik importálása még nem fejeződött be. Ez az importálás utána magától elindul.",
   "titleDelete.refusal.recycle":
     "A Scryer törölte a címet, de néhány lomtárbejegyzést nem sikerült véglegesen törölni.",
   "titleDelete.refusal.retry":

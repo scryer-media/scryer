@@ -4678,6 +4678,8 @@ const nb: LocaleDictionary = {
     "Filstien er utenfor alle konfigurerte bibliotekrøtter. Rett bibliotekrøttene eller tittelmappen og forhåndsvis på nytt.",
   "queue.attention.downloadPasswordRetry":
     "Et nytt forsøk med passord for nedlastingen venter på avstemming. Fjern denne nedlastingen hvis klienten ikke lenger har jobben.",
+  "queue.attention.importWaitsForOther":
+    "En annen import av samme klientjobb er ikke ferdig. Denne importen starter av seg selv etterpå.",
   "titleDelete.refusal.recycle":
     "Tittelen ble slettet, men noen oppføringer i papirkurven kunne ikke tømmes.",
   "titleDelete.refusal.retry":

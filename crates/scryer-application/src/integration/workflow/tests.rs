@@ -299,7 +299,7 @@ mod tests {
         tracked.import_execution_retry =
             Some(crate::tracked_downloads::ImportExecutionRetryState {
                 attempts: 1,
-                next_retry_at: Utc::now() + Duration::seconds(30),
+                next_retry_at: Utc::now() + Duration::seconds(30), cause: crate::tracked_downloads::RetryCause::Failure,
             });
         let download_id = tracker.insert_for_tests(tracked);
 
@@ -316,7 +316,7 @@ mod tests {
             .expect("tracked download should remain cached")
             .import_execution_retry = Some(crate::tracked_downloads::ImportExecutionRetryState {
             attempts: 1,
-            next_retry_at: Utc::now() - Duration::seconds(1),
+            next_retry_at: Utc::now() - Duration::seconds(1), cause: crate::tracked_downloads::RetryCause::Failure,
         });
 
         let dispatched =
@@ -1024,6 +1024,47 @@ mod tests {
             queue_item.tracked_match_type,
             Some(TitleMatchType::TitleParse)
         );
+    }
+
+    #[test]
+    fn a_wait_for_another_import_is_named_by_its_code_until_it_ends() {
+        let mut tracked = tracked_for_dispatch("nzbget:job-1");
+        let mut queue_item = item("job-1", DownloadQueueState::Completed);
+        tracked.wait_for_running_import(Utc::now());
+        apply_tracked_download_queue_metadata(
+            &mut queue_item,
+            &tracked_download_queue_snapshot(&tracked),
+        );
+        assert_eq!(
+            queue_item.attention_reason_code.as_deref(),
+            Some("IMPORT_DOWNLOAD_ALREADY_BEING_IMPORTED")
+        );
+        assert_eq!(
+            queue_item.attention_reason.as_ref(),
+            queue_item.tracked_status_messages.first()
+        );
+        assert!(queue_item.attention_reason.is_some());
+
+        tracked.clear_import_execution_retry();
+        apply_tracked_download_queue_metadata(
+            &mut queue_item,
+            &tracked_download_queue_snapshot(&tracked),
+        );
+        assert_eq!(queue_item.attention_reason_code, None);
+        assert_eq!(queue_item.attention_reason, None);
+
+        // Another reason is left alone.
+        queue_item.attention_reason_code = Some("IMPORT_FAILED".into());
+        queue_item.attention_reason = Some("example".into());
+        apply_tracked_download_queue_metadata(
+            &mut queue_item,
+            &tracked_download_queue_snapshot(&tracked),
+        );
+        assert_eq!(
+            queue_item.attention_reason_code.as_deref(),
+            Some("IMPORT_FAILED")
+        );
+        assert_eq!(queue_item.attention_reason.as_deref(), Some("example"));
     }
 
     #[test]
@@ -2695,7 +2736,7 @@ mod tests {
         td.stalled_import_passes = passes;
         td.import_execution_retry = Some(crate::tracked_downloads::ImportExecutionRetryState {
             attempts: 3,
-            next_retry_at: Utc::now() + Duration::hours(1),
+            next_retry_at: Utc::now() + Duration::hours(1), cause: crate::tracked_downloads::RetryCause::Failure,
         });
         td
     }

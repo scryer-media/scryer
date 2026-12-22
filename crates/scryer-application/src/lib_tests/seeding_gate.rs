@@ -597,6 +597,14 @@ async fn record_completed_download_import(
     imports
 }
 
+fn client_job_of(tracked: &TrackedDownload) -> ClientJobLocator {
+    ClientJobLocator::new(
+        Some(&tracked.client_id),
+        &tracked.client_type,
+        &tracked.client_item.download_client_item_id,
+    )
+}
+
 pub(super) fn cleanup_record_for(tracked: &TrackedDownload) -> crate::DownloadCleanupRecord {
     crate::DownloadCleanupRecord {
         download_id: tracked.download_id,
@@ -1016,6 +1024,126 @@ async fn durable_cleanup_of_a_download_the_library_holds_removes_its_entry_only(
     assert!(
         !deleted[0].4,
         "the library's data is never removed with the entry"
+    );
+}
+
+/// Records a finished import of the client job `job` under a download of its
+/// own, as another grab of it leaves behind.
+async fn record_other_grab_import(
+    imports: &TrackingImportRepo,
+    job: ClientJobLocator,
+    status: ImportStatus,
+) -> String {
+    let import_id = imports
+        .queue_import_request_with_identity_for_download(
+            job,
+            "movie_download".into(),
+            "{}".into(),
+            None,
+            Some(&scryer_domain::download_identity::DownloadId::new()),
+        )
+        .await
+        .unwrap();
+    imports
+        .update_import_status(&import_id, status, None)
+        .await
+        .unwrap();
+    import_id
+}
+
+/// The same torrent was grabbed twice, and the other grab's import found the
+/// torrent's file is its library file. This download's cleanup removes the
+/// torrent without its data, however that import ended.
+#[tokio::test]
+async fn durable_cleanup_keeps_the_data_another_grab_of_the_torrent_left_in_the_library() {
+    for status in [ImportStatus::Completed, ImportStatus::Failed] {
+        let client = Arc::new(StubDownloadClient::default());
+        let (mut app, _, record) = unhashed_qbit_cleanup_fixture(&client, true).await;
+        let imports = Arc::new(TrackingImportRepo::default());
+        let import_id = record_other_grab_import(
+            &imports,
+            ClientJobLocator::new(
+                Some(&record.client_id),
+                &record.client_type,
+                &record.item_id,
+            ),
+            status,
+        )
+        .await;
+        assert!(
+            imports
+                .record_library_holds_download_payload(&import_id)
+                .await
+                .unwrap()
+        );
+        app.services.workflow.imports = imports;
+
+        let (_, _, cleanup) =
+            crate::import::import::run_claimed_download_cleanup(&app, record, None)
+                .await
+                .expect("the cleanup runs");
+        assert_eq!(cleanup.outcome, TerminalDownloadCleanupOutcome::Removed);
+        let deleted = client.deleted_requests.lock().await;
+        assert_eq!(deleted.len(), 1, "{status:?}");
+        assert!(!deleted[0].4, "{status:?}: the library's data stays");
+    }
+}
+
+/// Marks on another client job, one with this item id in another client
+/// included, change nothing: the data goes with the torrent.
+#[tokio::test]
+async fn durable_cleanup_ignores_the_marks_of_other_client_jobs() {
+    let client = Arc::new(StubDownloadClient::default());
+    let (mut app, _, record) = unhashed_qbit_cleanup_fixture(&client, true).await;
+    let imports = Arc::new(TrackingImportRepo::default());
+    for (client_id, item_id) in [
+        (record.client_id.as_str(), "c".repeat(40)),
+        ("another-client", record.item_id.clone()),
+    ] {
+        let import_id = record_other_grab_import(
+            &imports,
+            ClientJobLocator::new(Some(client_id), &record.client_type, item_id),
+            ImportStatus::Completed,
+        )
+        .await;
+        assert!(
+            imports
+                .record_library_holds_download_payload(&import_id)
+                .await
+                .unwrap()
+        );
+    }
+    app.services.workflow.imports = imports;
+
+    let (_, _, cleanup) = crate::import::import::run_claimed_download_cleanup(&app, record, None)
+        .await
+        .expect("the cleanup runs");
+    assert_eq!(cleanup.outcome, TerminalDownloadCleanupOutcome::Removed);
+    let deleted = client.deleted_requests.lock().await;
+    assert_eq!(deleted.len(), 1);
+    assert!(deleted[0].4, "nothing holds this torrent's data");
+}
+
+/// A mark that cannot be read removes nothing and leaves the cleanup open.
+#[tokio::test]
+async fn durable_cleanup_removes_nothing_when_the_marks_cannot_be_read() {
+    let client = Arc::new(StubDownloadClient::default());
+    let (mut app, submissions, record) = unhashed_qbit_cleanup_fixture(&client, true).await;
+    let imports = Arc::new(TrackingImportRepo::default());
+    imports
+        .sources_read_fails
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    app.services.workflow.imports = imports;
+
+    assert!(
+        crate::import::import::run_claimed_download_cleanup(&app, record, None)
+            .await
+            .is_none()
+    );
+    assert!(client.deleted_requests.lock().await.is_empty());
+    assert_eq!(
+        last_finished_cleanup(&submissions.finished_cleanup.lock().await),
+        Some(("cleanup_failed".to_string(), false))
     );
 }
 
@@ -3450,7 +3578,7 @@ async fn an_already_imported_download_file_is_never_set_aside_and_is_recorded_un
     .await
     .unwrap();
     let sources = imports
-        .download_import_sources(&tracked.download_id)
+        .download_import_sources(Some(&tracked.download_id), &client_job_of(&tracked))
         .await
         .unwrap();
     assert!(!sources.library_holds_payload, "{sources:?}");
@@ -3501,7 +3629,7 @@ async fn a_cleanup_keeps_the_data_of_an_unsettled_library_file_that_is_the_downl
         Some(("entry_removed".to_string(), true))
     );
     let sources = imports
-        .download_import_sources(&tracked.download_id)
+        .download_import_sources(Some(&tracked.download_id), &client_job_of(&tracked))
         .await
         .unwrap();
     assert!(sources.library_holds_payload, "{sources:?}");
@@ -3547,7 +3675,7 @@ async fn a_cleanup_removes_the_data_of_an_unsettled_library_file_that_is_separat
         )]
     );
     let sources = imports
-        .download_import_sources(&tracked.download_id)
+        .download_import_sources(Some(&tracked.download_id), &client_job_of(&tracked))
         .await
         .unwrap();
     assert!(!sources.library_holds_payload, "{sources:?}");
@@ -3582,7 +3710,7 @@ async fn a_cleanup_that_cannot_settle_an_unsettled_library_file_defers_and_remov
     assert_eq!(std::fs::read(payload.join("movie.mkv")).unwrap(), b"media");
     assert!(client.deleted_requests.lock().await.is_empty());
     let sources = imports
-        .download_import_sources(&tracked.download_id)
+        .download_import_sources(Some(&tracked.download_id), &client_job_of(&tracked))
         .await
         .unwrap();
     assert_eq!(sources.library_file_unsettled.len(), 1, "{sources:?}");

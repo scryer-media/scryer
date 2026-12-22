@@ -171,12 +171,19 @@ async fn import_inner(
         Err(_) => {}
     }
 
-    tracing::info!(
-        id = %td.id,
-        dest_dir = %completed.dest_dir,
-        title_id = ?td.title_id,
-        "import: starting import from completed download"
-    );
+    // A download that waits for another import tries again every short delay;
+    // only the first of those attempts is news.
+    let was_waiting = td.waits_for_running_import();
+    if was_waiting {
+        tracing::debug!(id = %td.id, "import: trying again after waiting for another import");
+    } else {
+        tracing::info!(
+            id = %td.id,
+            dest_dir = %completed.dest_dir,
+            title_id = ?td.title_id,
+            "import: starting import from completed download"
+        );
+    }
 
     let success_before = match recorded_import_successes(app, td, Some(&completed)).await {
         Ok(successes) => successes,
@@ -263,11 +270,13 @@ async fn import_inner(
             {
                 // Another import holds the client job or its source. Nothing
                 // of this download was tried, so it only waits its turn.
-                tracing::info!(
-                    id = %td.id,
-                    dest_dir = %completed.dest_dir,
-                    "import: another import of the client job is not finished; waiting for it"
-                );
+                if !was_waiting {
+                    tracing::info!(
+                        id = %td.id,
+                        dest_dir = %completed.dest_dir,
+                        "import: another import of the client job is not finished; waiting for it"
+                    );
+                }
                 td.import_attempted = attempted_before;
                 td.wait_for_running_import(Utc::now());
                 return false;

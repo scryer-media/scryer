@@ -4125,6 +4125,8 @@ const ja: LocaleDictionary = {
     "ファイルパスが設定済みのどのライブラリルートにも含まれていません。ライブラリルートまたはタイトルフォルダーを修正して、再度プレビューしてください。",
   "queue.attention.downloadPasswordRetry":
     "ダウンロードのパスワード再試行が照合待ちです。クライアントにジョブが残っていない場合は、このダウンロードを削除してください。",
+  "queue.attention.importWaitsForOther":
+    "同じクライアントジョブの別のインポートがまだ終わっていません。終わりしだい、このインポートは自動的に始まります。",
   "titleDelete.refusal.recycle":
     "タイトルは削除されましたが、一部のごみ箱項目を完全に削除できませんでした。",
   "titleDelete.refusal.retry":

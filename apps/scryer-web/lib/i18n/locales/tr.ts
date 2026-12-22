@@ -4599,6 +4599,8 @@ const tr: LocaleDictionary = {
     "Dosya yolu yapılandırılmış tüm kitaplık köklerinin dışında. Kitaplık köklerini veya yapım klasörünü düzeltip yeniden önizleyin.",
   "queue.attention.downloadPasswordRetry":
     "Bir indirme parolası yeniden denemesi uzlaştırmayı bekliyor. İstemcide iş artık yoksa bu indirmeyi kaldırın.",
+  "queue.attention.importWaitsForOther":
+    "Aynı istemci işinin başka bir içe aktarması henüz bitmedi. Bu içe aktarma ardından kendiliğinden başlar.",
   "titleDelete.refusal.recycle":
     "Yapım silindi, ancak bazı geri dönüşüm girdileri temizlenemedi.",
   "titleDelete.refusal.retry":

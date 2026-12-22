@@ -632,10 +632,9 @@ pub(crate) async fn should_remove_terminal_download(
     }
 }
 
-/// What the imports of a download say about its sources, for a cleanup
-/// without a claim of its own: read by its canonical id, or by its client
-/// entry when Scryer holds none. `None` when an import holds them, or when
-/// that could not be read, so nothing is removed or changed.
+/// What the imports of a download's client job say about its sources, for a
+/// cleanup without a claim of its own. `None` when an import holds them, or
+/// when that could not be read, so nothing is removed or changed.
 async fn unclaimed_cleanup_sources(
     app: &AppUseCase,
     canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
@@ -643,17 +642,14 @@ async fn unclaimed_cleanup_sources(
     client_type: &str,
     download_client_item_id: &str,
 ) -> Option<crate::DownloadImportSources> {
-    let read = match canonical_download_id {
-        Some(download_id) => sources_held_by_import(app, download_id).await,
-        None => {
-            let locator = crate::ClientJobLocator::new(
-                Some(client_id).filter(|id| !id.trim().is_empty()),
-                client_type,
-                download_client_item_id,
-            );
-            sources_held_by_import_for_entry(app, &locator).await
-        }
-    };
+    let locator =
+        crate::ClientJobLocator::new(Some(client_id), client_type, download_client_item_id);
+    let read = app
+        .services
+        .workflow
+        .imports
+        .download_import_sources(canonical_download_id, &locator)
+        .await;
     match read {
         Ok(sources) if sources.held => None,
         Ok(sources) => Some(sources),
@@ -1561,17 +1557,13 @@ async fn client_deletes_its_payload(app: &AppUseCase, client_id: &str, client_ty
 /// download is not refused here and is settled when the removal runs.
 pub(crate) async fn operator_file_deletion_refusal(
     app: &AppUseCase,
-    client_id: Option<&str>,
-    client_type: &str,
+    job: &crate::ClientJobLocator,
     download_id: Option<&scryer_domain::download_identity::DownloadId>,
     settle_unsettled: bool,
 ) -> AppResult<Option<&'static str>> {
     use crate::error_reasons::integration as reasons;
-    let client_id = client_id.map(str::trim).unwrap_or_default();
-    if client_type
-        .trim()
-        .eq_ignore_ascii_case(crate::seeding_gate::TORRENT_BLACKHOLE_CLIENT_TYPE)
-        || !client_deletes_its_payload(app, client_id, client_type).await
+    if job.client_type == crate::seeding_gate::TORRENT_BLACKHOLE_CLIENT_TYPE
+        || !client_deletes_its_payload(app, job.client_id_or_empty(), &job.client_type).await
     {
         return Ok(Some(reasons::DOWNLOAD_FILES_DELETE_UNSUPPORTED));
     }
@@ -1584,7 +1576,7 @@ pub(crate) async fn operator_file_deletion_refusal(
         .services
         .workflow
         .imports
-        .download_import_sources(download_id)
+        .download_import_sources(Some(download_id), job)
         .await?;
     if sources.held {
         return Ok(Some(reasons::DOWNLOAD_FILES_IN_USE));

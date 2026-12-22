@@ -1558,6 +1558,8 @@ const cs: LocaleDictionary = {
     "Cesta k souboru leží mimo všechny nakonfigurované kořenové složky knihoven. Opravte kořenové složky nebo složku titulu a vytvořte náhled znovu.",
   "queue.attention.downloadPasswordRetry":
     "Čeká se na vyřešení opakovaného pokusu s heslem stahování. Pokud klient tuto úlohu už nemá, odeberte toto stahování.",
+  "queue.attention.importWaitsForOther":
+    "Jiný import téže úlohy klienta ještě neskončil. Tento import se pak spustí sám.",
   "titleDelete.refusal.recycle":
     "Titul byl smazán, ale některé záznamy v koši se nepodařilo vyprázdnit.",
   "titleDelete.refusal.retry":

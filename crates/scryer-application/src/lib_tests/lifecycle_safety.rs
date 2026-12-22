@@ -296,6 +296,7 @@ async fn an_expired_import_frees_its_title_and_a_live_one_still_holds() {
                 match_type: scryer_domain::TitleMatchType::Unmatched,
                 import_hold: None,
                 import_retry_at: None,
+                waits_for_running_import: false,
             },
         );
     imports

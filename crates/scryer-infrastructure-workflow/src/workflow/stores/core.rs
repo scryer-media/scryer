@@ -871,12 +871,12 @@ pub async fn queue_import_request_with_identity_for_download(
     let result_arg = json_arg_for_datastore(datastore, None::<&str>)?;
     let download_id = submission_identity
         .as_ref()
-        .and_then(|identity| identity.download_id.clone());
-    let canonical_download_id = canonical_download_id.map(ToString::to_string);
-    let has_download_id = download_id
-        .as_deref()
+        .and_then(|identity| identity.download_id.as_deref())
         .map(str::trim)
-        .is_some_and(|value| !value.is_empty());
+        .filter(|value| !value.is_empty())
+        .map(str::to_string);
+    let canonical_download_id = canonical_download_id.map(ToString::to_string);
+    let has_download_id = download_id.is_some();
     let id = Id::new().0;
     let now = Utc::now();
 
@@ -886,7 +886,7 @@ pub async fn queue_import_request_with_identity_for_download(
         let normalized_client_id = normalized_client_id.clone();
         let lookup_client_id = lookup_client_id.clone();
         let mut payload_arg = payload_arg.clone();
-        let payload_json = payload_json.clone();
+        let mut payload_json = payload_json.clone();
         let rename_arg = rename_arg.clone();
         let result_arg = result_arg.clone();
         let download_id = download_id.clone();
@@ -925,17 +925,30 @@ pub async fn queue_import_request_with_identity_for_download(
                 // An insert that lands on nothing met an active import another
                 // writer committed since the read, so that one is decided too.
                 for _ in 0..ACTIVE_IMPORT_INSERT_ATTEMPTS {
-                    if let Some(existing_id) = reuse_active_import_tx(
+                    match reuse_active_import_tx(
                         tx,
                         normalized_client_id.as_deref(),
                         &source_system,
                         download_id.as_deref(),
                         canonical_download_id.as_deref(),
+                        &import_type_key,
+                        &payload_json,
                         now,
                     )
                     .await?
                     {
-                        return Ok(existing_id);
+                        ActiveImportSlot::Taken(existing_id) => return Ok(existing_id),
+                        ActiveImportSlot::Free { settled } => {
+                            // What the settled import knew about the job's
+                            // files must outlive its record.
+                            if let Some(payload) = payload_keeping_library_holds_mark(
+                                settled.as_ref(),
+                                &payload_json,
+                            )? {
+                                payload_arg = json_arg_for_tx(tx, Some(&payload))?;
+                                payload_json = payload;
+                            }
+                        }
                     }
                     let written = SqlRuntime::execute(
                         SqlExec::Tx(tx),
@@ -1068,8 +1081,8 @@ pub async fn queue_import_request_with_identity_for_download(
     .await
 }
 
-/// The import an unbound upsert lands on, as the transaction reads it.
-struct PreviousUnboundImport {
+/// The import a queued one replaces, as the transaction reads it.
+struct PreviousImport {
     id: String,
     status: ImportStatus,
     payload_json: Option<String>,
@@ -1086,7 +1099,7 @@ async fn previous_unbound_import_tx(
     source_system: &str,
     source_ref: &str,
     import_type: &str,
-) -> AppResult<Option<PreviousUnboundImport>> {
+) -> AppResult<Option<PreviousImport>> {
     let lock = if matches!(tx, SqlTx::Postgres(_)) {
         " FOR UPDATE"
     } else {
@@ -1116,7 +1129,7 @@ async fn previous_unbound_import_tx(
         return Ok(None);
     };
     let status = row.text("status")?;
-    Ok(Some(PreviousUnboundImport {
+    Ok(Some(PreviousImport {
         id: row.text("id")?,
         status: ImportStatus::parse(&status)
             .ok_or_else(|| AppError::Repository(format!("unknown import status {status:?}")))?,
@@ -1129,7 +1142,7 @@ async fn previous_unbound_import_tx(
 /// files carried over, when the import the upsert replaces carries them;
 /// `None` when there is nothing to carry.
 fn payload_keeping_library_holds_mark(
-    previous: Option<&PreviousUnboundImport>,
+    previous: Option<&PreviousImport>,
     payload_json: &str,
 ) -> AppResult<Option<String>> {
     let Some(previous) = previous else {
@@ -1222,93 +1235,214 @@ async fn fill_missing_canonical_download_id_tx(
 /// on nothing met an import another writer had just committed.
 const ACTIVE_IMPORT_INSERT_ATTEMPTS: usize = 3;
 
-/// The active import a request by download id lands on, or `None` when it
-/// needs a record of its own.
+/// Where a queued import by download id goes.
+enum ActiveImportSlot {
+    /// Onto the active import with this id.
+    Taken(String),
+    /// Into a record of its own, in place of `settled` when an import was ended
+    /// to make room.
+    Free { settled: Option<PreviousImport> },
+}
+
+/// The active import a request by download id lands on, if any.
 ///
 /// A client that names its jobs by content, as a torrent hash does, runs two
 /// grabs under one download id, so the active import found by it can belong
 /// to another download. The canonical id tells them apart. An import of
 /// another download that is over is settled here, with its payload kept, and
-/// makes room; any other one refuses the request until it finishes.
+/// makes room, unless a worker still runs it; any other one refuses the request
+/// until it finishes.
 async fn reuse_active_import_tx(
     tx: &mut SqlTx<'_>,
     source_client_id: Option<&str>,
     source_system: &str,
     download_id: Option<&str>,
     canonical_download_id: Option<&str>,
+    import_type: &str,
+    payload_json: &str,
     now: DateTime<Utc>,
-) -> AppResult<Option<String>> {
+) -> AppResult<ActiveImportSlot> {
     let Some(active) =
         find_active_import_by_download_id_tx(tx, source_client_id, source_system, download_id)
             .await?
     else {
-        return Ok(None);
+        return Ok(ActiveImportSlot::Free { settled: None });
     };
     let other_download = match (&active.canonical_download_id, canonical_download_id) {
         (Some(held), Some(requested)) if held != requested => held,
-        _ => {
-            // The import may predate the download's id.
-            fill_missing_canonical_download_id_tx(tx, &active.id, canonical_download_id).await?;
-            return Ok(Some(active.id));
+        (None, Some(requested)) => {
+            take_unnamed_import_tx(tx, &active.id, requested, import_type, payload_json).await?;
+            return Ok(ActiveImportSlot::Taken(active.id));
         }
+        _ => return Ok(ActiveImportSlot::Taken(active.id)),
     };
-    let is_over = active.status == ImportStatus::Pending
-        && match DownloadId::parse(other_download) {
-            Some(other_download) => download_is_over_tx(tx, &other_download).await?,
-            None => false,
-        };
-    if !is_over {
+    let settled = match DownloadId::parse(other_download) {
+        Some(other_download) if download_is_over_tx(tx, &other_download).await? => {
+            settle_import_of_ended_download_tx(tx, &active.id, now).await?
+        }
+        _ => None,
+    };
+    if settled.is_none() {
         return Err(AppError::validation_refused(
             scryer_application::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
             "another download of the same client job is still being imported",
         ));
     }
-    settle_import_of_ended_download_tx(tx, &active.id, now).await?;
-    Ok(None)
+    Ok(ActiveImportSlot::Free { settled })
 }
 
-/// End a pending import whose download is over, the way expiry ends one. Its
-/// payload, with the marks a cleanup of its own download reads, is untouched.
-async fn settle_import_of_ended_download_tx(
+/// Gives the active import `id`, queued before its download had an id, to the
+/// download that asks for it now. One that waits also takes the request, which
+/// may name another title; one that runs keeps the request it started with.
+async fn take_unnamed_import_tx(
     tx: &mut SqlTx<'_>,
     id: &str,
-    now: DateTime<Utc>,
+    canonical_download_id: &str,
+    import_type: &str,
+    payload_json: &str,
 ) -> AppResult<()> {
-    let record = SqlRuntime::fetch_optional(
+    fill_missing_canonical_download_id_tx(tx, id, Some(canonical_download_id)).await?;
+    let Some(row) = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
-        &format!("SELECT {IMPORT_COLUMNS} FROM imports WHERE id = {{}}"),
+        "SELECT payload_json, result_json FROM imports WHERE id = {} AND status = 'pending'",
         &[SqlArg::Text(id.to_string())],
     )
     .await?
-    .map(|row| import_record_from_row(&row))
-    .transpose()?
-    .ok_or_else(|| AppError::Repository("failed to reload durable import".into()))?;
-    let result_json = scryer_application::untracked_import_result_json(&record, now)
-        .map_err(|error| AppError::Repository(error.to_string()))?;
-    let result_arg = json_arg_for_tx(tx, Some(&result_json))?;
+    else {
+        return Ok(());
+    };
+    let waiting = PreviousImport {
+        id: id.to_string(),
+        status: ImportStatus::Pending,
+        payload_json: json_text_from_row(&row, "payload_json")?,
+        result_json: json_text_from_row(&row, "result_json")?,
+    };
+    let kept = payload_keeping_library_holds_mark(Some(&waiting), payload_json)?;
+    let mut payload = kept.unwrap_or_else(|| payload_json.to_string());
+    // It is still the same import, so a hold on its own sources stays.
+    let held: Option<JsonValue> = waiting
+        .payload_json
+        .as_deref()
+        .and_then(|json| serde_json::from_str(json).ok())
+        .filter(|held: &JsonValue| held["archive_processing_pending"] == true);
+    if let Some(held) = held
+        && let Ok(mut value) = serde_json::from_str::<JsonValue>(&payload)
+        && let Some(object) = value.as_object_mut()
+    {
+        for key in [
+            "archive_processing_pending",
+            scryer_application::ARCHIVE_HOLD_REASON_PAYLOAD_KEY,
+        ] {
+            if let Some(entry) = held.get(key) {
+                object.insert(key.into(), entry.clone());
+            }
+        }
+        payload = value.to_string();
+    }
+    let payload_arg = json_arg_for_tx(tx, Some(&payload))?;
     SqlRuntime::execute(
         SqlExec::Tx(tx),
-        "UPDATE imports
-         SET status = {}, result_json = {}, import_transfer_phase = NULL,
-             finished_at = {}, updated_at = {}
-         WHERE id = {} AND status = {}",
+        "UPDATE imports SET import_type = {}, payload_json = {}
+         WHERE id = {} AND status = 'pending'",
         &[
-            SqlArg::Text(ImportStatus::Failed.as_str().into()),
-            result_arg,
-            SqlArg::Timestamp(now),
-            SqlArg::Timestamp(now),
+            SqlArg::Text(import_type.to_string()),
+            payload_arg,
             SqlArg::Text(id.to_string()),
-            SqlArg::Text(ImportStatus::Pending.as_str().into()),
         ],
     )
     .await?;
     Ok(())
 }
 
+/// The import `{}` when nothing works on it: it waits, or it ran and was cut
+/// off, having written nothing since `{}` with no import retry (`{}`) being
+/// recovered for its download.
+const IDLE_ACTIVE_IMPORT_FILTER: &str = "id = {} AND (status = 'pending'
+     OR (status IN ('running', 'processing') AND updated_at < {}
+         AND NOT EXISTS (SELECT 1 FROM download_identity_states st
+             WHERE st.canonical_download_id = imports.canonical_download_id
+               AND st.reason = {})))";
+
+/// End an import whose download is over and which nothing works on, the way
+/// expiry ends one. Its payload is untouched; the answer carries it, with the
+/// library-holds mark added when the last attempt left that open, for the
+/// import that takes its place. `None` when a worker may still run it.
+async fn settle_import_of_ended_download_tx(
+    tx: &mut SqlTx<'_>,
+    id: &str,
+    now: DateTime<Utc>,
+) -> AppResult<Option<PreviousImport>> {
+    let cut_off =
+        now - chrono::Duration::seconds(scryer_application::IMPORT_STALE_RECOVERY_SECONDS);
+    let filter_args = || {
+        [
+            SqlArg::Text(id.to_string()),
+            SqlArg::Timestamp(cut_off),
+            SqlArg::Text(scryer_application::IMPORT_RETRY_TRACKED_STATE_REASON.into()),
+        ]
+    };
+    let Some(record) = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        &format!("SELECT {IMPORT_COLUMNS} FROM imports WHERE {IDLE_ACTIVE_IMPORT_FILTER}"),
+        &filter_args(),
+    )
+    .await?
+    .map(|row| import_record_from_row(&row))
+    .transpose()?
+    else {
+        return Ok(None);
+    };
+    let ended = scryer_application::ended_import(&record, now)
+        .map_err(|error| AppError::Repository(error.to_string()))?;
+    let result_arg = json_arg_for_tx(tx, Some(&ended.result_json))?;
+    let mut args = vec![
+        SqlArg::Text(ImportStatus::Failed.as_str().into()),
+        result_arg,
+        SqlArg::Timestamp(now),
+        SqlArg::Timestamp(now),
+    ];
+    args.extend(filter_args());
+    let written = SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        &format!(
+            "UPDATE imports
+             SET status = {{}}, result_json = {{}}, import_transfer_phase = NULL,
+                 finished_at = {{}}, updated_at = {{}}
+             WHERE {IDLE_ACTIVE_IMPORT_FILTER}"
+        ),
+        &args,
+    )
+    .await?;
+    if written == 0 {
+        return Ok(None);
+    }
+    let mut payload_json = record.payload_json;
+    if let Ok(mut payload) = serde_json::from_str::<JsonValue>(&payload_json)
+        && let Some(object) = payload.as_object_mut()
+    {
+        if ended.library_may_hold_payload {
+            object.insert(
+                scryer_application::LIBRARY_HOLDS_PAYLOAD_KEY.into(),
+                JsonValue::Bool(true),
+            );
+        }
+        // A disc download already let go is not held again by the next import.
+        if object.contains_key(scryer_application::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY) {
+            object.remove(scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY);
+        }
+        payload_json = payload.to_string();
+    }
+    Ok(Some(PreviousImport {
+        id: record.id,
+        status: record.status,
+        payload_json: Some(payload_json),
+        result_json: record.result_json,
+    }))
+}
+
 /// An active import found by its download id.
 struct ActiveImport {
     id: String,
-    status: ImportStatus,
     canonical_download_id: Option<String>,
 }
 
@@ -1331,7 +1465,7 @@ async fn find_active_import_by_download_id_tx(
         ""
     };
     let sql = format!(
-        "SELECT id, status, canonical_download_id
+        "SELECT id, canonical_download_id
          FROM imports
          WHERE status IN ('pending', 'running', 'processing')
            AND COALESCE(source_client_id, '') = {{}}
@@ -1353,11 +1487,8 @@ async fn find_active_import_by_download_id_tx(
     else {
         return Ok(None);
     };
-    let status = row.text("status")?;
     Ok(Some(ActiveImport {
         id: row.text("id")?,
-        status: ImportStatus::parse(&status)
-            .ok_or_else(|| AppError::Repository(format!("unknown import status {status:?}")))?,
         canonical_download_id: row.opt_text("canonical_download_id")?,
     }))
 }

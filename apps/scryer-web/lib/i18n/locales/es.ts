@@ -4138,6 +4138,8 @@ const es: LocaleDictionary = {
     "La ruta del archivo está fuera de todas las raíces de biblioteca configuradas. Corrige las raíces de la biblioteca o la carpeta del título y genera otra vista previa.",
   "queue.attention.downloadPasswordRetry":
     "Un reintento de contraseña de la descarga está pendiente de conciliación. Elimina esta descarga si el cliente ya no tiene el trabajo.",
+  "queue.attention.importWaitsForOther":
+    "Otra importación del mismo trabajo del cliente aún no ha terminado. Esta importación comenzará por sí sola después.",
   "titleDelete.refusal.recycle":
     "Se eliminó el título, pero no se pudieron purgar algunas entradas de la papelera.",
   "titleDelete.refusal.retry":

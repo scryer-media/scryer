@@ -3639,6 +3639,8 @@ const zh_CN: LocaleDictionary = {
     "文件路径不在任何已配置的媒体库根目录内。请修正媒体库根目录或标题文件夹后重新预览。",
   "queue.attention.downloadPasswordRetry":
     "下载密码重试正在等待核对。如果客户端已不再有该任务，请移除此下载。",
+  "queue.attention.importWaitsForOther":
+    "同一客户端任务的另一个导入尚未完成。完成后，此导入会自动开始。",
   "titleDelete.refusal.recycle": "标题已删除，但部分回收站条目无法清除。",
   "titleDelete.refusal.retry": "目录清理失败。请获取新的预览后再重试。",
   "titleDelete.refusal.recycleBinChanged":

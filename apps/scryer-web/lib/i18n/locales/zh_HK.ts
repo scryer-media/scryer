@@ -1135,6 +1135,8 @@ const zh_HK: LocaleDictionary = {
     "檔案路徑不在任何已設定的媒體庫根目錄內。請修正媒體庫根目錄或標題資料夾後重新預覽。",
   "queue.attention.downloadPasswordRetry":
     "下載密碼重試正在等待核對。如果客戶端已不再有該工作，請移除此下載。",
+  "queue.attention.importWaitsForOther":
+    "同一客戶端工作的另一個導入尚未完成。完成後，此導入會自動開始。",
   "titleDelete.refusal.recycle": "標題已刪除，但部分垃圾桶項目無法清除。",
   "titleDelete.refusal.retry": "目錄清理失敗。請取得新的預覽後再重試。",
   "titleDelete.refusal.recycleBinChanged":
