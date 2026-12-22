@@ -3973,6 +3973,8 @@ const sv: LocaleDictionary = {
     "Anskaffningens avfrågningsintervall måste vara minst 1 sekund.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Anskaffningens tröskelvärden kan inte vara negativa.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Tidsgränsen för torrenter som stannat måste vara 1–720 timmar.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Anskaffningens genomgångsintervall måste vara minst 1 sekund.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4747,6 +4749,10 @@ const sv: LocaleDictionary = {
     "TorBox rapporterar att den här nedladdningen misslyckades.",
   "error.reason.TORBOX_ITEM_MISSING":
     "TorBox har inte längre den här nedladdningen.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Den här torrenten har stannat: nedladdningen gjorde inga framsteg under den inställda tiden.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Den här torrenten slutade laddas ned och blev aldrig klar. Den ligger kvar i nedladdningsklienten med sina ofullständiga data eftersom dess distributionsprofil aldrig tar bort eller klienten rapporterar den som privat. Ta bort den där själv om du inte längre vill ha den.",
   "error.reason.TORBOX_STALLED": "Den här nedladdningen har stannat på TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Filnamnen i den här TorBox-nedladdningen kan inte sparas på det här systemet.",
@@ -5031,6 +5037,7 @@ const sv: LocaleDictionary = {
   "label.createEnabled": "Skapa aktiverad",
   "label.createDisabled": "Skapa inaktiverad",
   "unit.seconds": "sekunder",
+  "unit.hours": "timmar",
   "unit.days": "dagar",
   "label.enable": "Aktivera",
   "label.disable": "Inaktivera",
@@ -5967,6 +5974,12 @@ const sv: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Objekt per sökning",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Det högsta antalet efterfrågade objekt som en bibliotekssökning tittar på. Indexerarnas hastighetsgränser avgör hur många sökningar som faktiskt skickas.",
+  "settings.stalledTorrentRecovery": "Återställning av torrenter som stannat",
+  "settings.stalledTorrentRecoveryHelp":
+    "När en torrent som Scryer har hämtat inte laddar ned något under tiden nedan markerar Scryer den som misslyckad, blockerar releasen och letar efter en annan. När nedladdningsklientens inställning ”Ta bort misslyckade” är på tas torrenten och dess ofullständiga data bort, om inte dess distributionsprofil aldrig tar bort eller klienten rapporterar torrenten som privat.",
+  "settings.stalledTorrentTimeout": "Markera en torrent som misslyckad efter",
+  "settings.stalledTorrentTimeoutHelp":
+    "Tid helt utan framsteg i nedladdningen, 1–720 timmar.",
   "settings.acquisitionReconvergeDays": "Sök igen efter",
   "settings.acquisitionReconvergeDaysHelp":
     "När ett objekt har sökts hos varje indexerare håller RSS-flöden utkik efter nya releaser. Ange ett antal dagar för att ändå söka igen, ifall ett flöde missar något. 0 stänger av detta.",

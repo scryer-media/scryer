@@ -3089,6 +3089,8 @@ const zh_CN: LocaleDictionary = {
     "取得轮询间隔至少必须为 1 秒。",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "取得门槛不能为负数。",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "停滞种子超时必须在 1 到 720 小时之间。",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "取得巡查间隔至少必须为 1 秒。",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -3696,6 +3698,10 @@ const zh_CN: LocaleDictionary = {
   "error.reason.TORBOX_NO_VIDEO_FILE": "此 TorBox 下载中没有视频文件。",
   "error.reason.TORBOX_REMOTE_FAILED": "TorBox 报告此下载失败。",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox 中已不再有此下载。",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "此种子已停滞：在设定的时间内没有下载进度。",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "此种子已停止下载，且从未完成。由于其做种配置文件设为永不移除，或客户端报告其为私有种子，它会连同未完成的数据保留在下载客户端中。如不再需要，请自行在客户端中移除。",
   "error.reason.TORBOX_STALLED": "此下载在 TorBox 上停滞。",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "此 TorBox 下载中的文件名无法在此系统上保存。",
@@ -4531,6 +4537,7 @@ const zh_CN: LocaleDictionary = {
   "label.createEnabled": "创建并启用",
   "label.createDisabled": "创建但禁用",
   "unit.seconds": "秒",
+  "unit.hours": "小时",
   "unit.days": "天",
   "label.enable": "启用",
   "label.disable": "禁用",
@@ -5479,6 +5486,12 @@ const zh_CN: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "每次搜索检查的项目数",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "一次媒体库搜索最多查看的需要项目数。实际发送多少次搜索由索引器的速率限制决定。",
+  "settings.stalledTorrentRecovery": "停滞种子恢复",
+  "settings.stalledTorrentRecoveryHelp":
+    "当 Scryer 抓取的种子在下方设定的时间内没有下载任何内容时，Scryer 会将其判为失败，把该发布加入阻止列表，并寻找其他发布。下载客户端的“移除失败项”设置开启时，会移除该种子及其未完成的数据；如果其做种配置文件设为永不移除，或客户端报告该种子为私有种子，则会保留。",
+  "settings.stalledTorrentTimeout": "多久后判定种子失败",
+  "settings.stalledTorrentTimeoutHelp":
+    "完全没有下载进度的时间，1 到 720 小时。",
   "settings.acquisitionReconvergeDays": "多久后再次搜索",
   "settings.acquisitionReconvergeDaysHelp":
     "某个项目在所有索引器上搜索过之后，由 RSS 订阅源关注新的发布。设置天数，以便到时仍然再次搜索，以防订阅源漏掉内容。设为 0 即关闭。",

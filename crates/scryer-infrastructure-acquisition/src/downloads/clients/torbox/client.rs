@@ -2628,6 +2628,11 @@ fn remote_queue_item(
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: snapshot.and_then(|snapshot| snapshot.size),
+        downloaded_bytes: snapshot
+            .filter(|snapshot| snapshot.state == TorboxRemoteState::Downloading)
+            .and_then(|snapshot| Some(snapshot.progress? * snapshot.size? as f64))
+            .filter(|bytes| *bytes >= 0.0)
+            .map(|bytes| bytes as i64),
         remaining_seconds: snapshot
             .and_then(|snapshot| snapshot.eta)
             .filter(|eta| *eta > 0),

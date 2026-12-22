@@ -3506,6 +3506,8 @@ const de: LocaleDictionary = {
     "Das Abfrageintervall der Beschaffung muss mindestens 1 Sekunde betragen.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Schwellenwerte der Beschaffung dürfen nicht negativ sein.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Das Zeitlimit für stockende Torrents muss zwischen 1 und 720 Stunden liegen.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Das Durchlaufintervall der Beschaffung muss mindestens 1 Sekunde betragen.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4213,6 +4215,10 @@ const de: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox meldet, dass dieser Download fehlgeschlagen ist.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox hat diesen Download nicht mehr.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Dieser Torrent stockt: In der festgelegten Zeit gab es keinen Download-Fortschritt.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Dieser Torrent lädt nicht mehr und wurde nie fertig. Er bleibt mit seinen unvollständigen Daten im Download-Client, weil sein Seeding-Profil nie entfernt oder der Client ihn als privat meldet. Entferne ihn dort selbst, wenn du ihn nicht mehr brauchst.",
   "error.reason.TORBOX_STALLED": "Dieser Download stockt bei TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Die Dateinamen dieses TorBox-Downloads können auf diesem System nicht gespeichert werden.",
@@ -4777,6 +4783,7 @@ const de: LocaleDictionary = {
   "label.createEnabled": "Aktiviert erstellen",
   "label.createDisabled": "Deaktiviert erstellen",
   "unit.seconds": "Sekunden",
+  "unit.hours": "Stunden",
   "unit.days": "Tage",
   "label.enable": "Aktivieren",
   "label.disable": "Deaktivieren",
@@ -5821,6 +5828,13 @@ const de: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Geprüfte Einträge pro Suche",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Die meisten gesuchten Einträge, die eine Bibliothekssuche betrachtet. Wie viele Suchen tatsächlich gesendet werden, bestimmen die Ratenlimits der Indexer.",
+  "settings.stalledTorrentRecovery":
+    "Wiederherstellung bei stockenden Torrents",
+  "settings.stalledTorrentRecoveryHelp":
+    "Wenn ein von Scryer geholter Torrent in der unten festgelegten Zeit nichts herunterlädt, wertet Scryer ihn als fehlgeschlagen, sperrt dieses Release und sucht ein anderes. Ist die Einstellung „Fehlgeschlagene entfernen“ des Download-Clients aktiv, wird der Torrent samt unvollständigen Daten entfernt, außer sein Seeding-Profil entfernt nie oder der Client meldet den Torrent als privat.",
+  "settings.stalledTorrentTimeout": "Torrent als fehlgeschlagen werten nach",
+  "settings.stalledTorrentTimeoutHelp":
+    "Zeit ganz ohne Download-Fortschritt, von 1 bis 720 Stunden.",
   "settings.acquisitionReconvergeDays": "Erneut suchen nach",
   "settings.acquisitionReconvergeDaysHelp":
     "Sobald ein Eintrag bei jedem Indexer gesucht wurde, achten RSS-Feeds auf neue Releases. Lege eine Anzahl Tage fest, um trotzdem erneut zu suchen, falls ein Feed etwas verpasst. 0 schaltet das ab.",

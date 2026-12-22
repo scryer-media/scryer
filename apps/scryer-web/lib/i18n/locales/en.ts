@@ -3934,6 +3934,8 @@ const en: LocaleDictionary = {
     "Acquisition poll interval must be at least 1 second.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Acquisition thresholds cannot be negative.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "The stalled torrent timeout must be from 1 to 720 hours.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Acquisition walk interval must be at least 1 second.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4707,6 +4709,10 @@ const en: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox reports that this download failed.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox no longer holds this download.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "This torrent stalled: it made no download progress for the configured time.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "This torrent stopped downloading and never finished. It stays in the download client with its partial data because its seeding profile never removes or the client reports it as private. Remove it there yourself if you no longer want it.",
   "error.reason.TORBOX_STALLED": "This download is stalled on TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "The file names in this TorBox download cannot be saved on this system.",
@@ -4982,6 +4988,7 @@ const en: LocaleDictionary = {
   "label.createEnabled": "Create Enabled",
   "label.createDisabled": "Create Disabled",
   "unit.seconds": "seconds",
+  "unit.hours": "hours",
   "unit.days": "days",
   "label.enable": "Enable",
   "label.disable": "Disable",
@@ -5894,6 +5901,12 @@ const en: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Items checked per search",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "The most wanted items one library search looks at. Indexer rate limits decide how many searches are actually sent.",
+  "settings.stalledTorrentRecovery": "Stalled torrent recovery",
+  "settings.stalledTorrentRecoveryHelp":
+    "When a torrent Scryer grabbed downloads nothing for the time below, Scryer fails it, blocklists that release and looks for another. When the download client's “Remove failed” setting is on, the torrent and its partial data are removed, unless its seeding profile never removes or the client reports the torrent as private.",
+  "settings.stalledTorrentTimeout": "Fail a torrent after",
+  "settings.stalledTorrentTimeoutHelp":
+    "Time without any download progress, from 1 to 720 hours.",
   "settings.acquisitionReconvergeDays": "Search again after",
   "settings.acquisitionReconvergeDaysHelp":
     "Once an item has been searched on every indexer, RSS feeds watch for new releases. Set a number of days to search it again anyway, in case a feed misses something. 0 turns this off.",

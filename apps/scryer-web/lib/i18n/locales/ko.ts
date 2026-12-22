@@ -3447,6 +3447,8 @@ const ko: LocaleDictionary = {
     "획득 폴링 간격은 1초 이상이어야 합니다.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "획득 임곗값은 음수일 수 없습니다.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "멈춘 토렌트 제한 시간은 1~720시간이어야 합니다.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "획득 순회 간격은 1초 이상이어야 합니다.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4133,6 +4135,10 @@ const ko: LocaleDictionary = {
     "TorBox가 이 다운로드가 실패했다고 보고합니다.",
   "error.reason.TORBOX_ITEM_MISSING":
     "TorBox에 더 이상 이 다운로드가 없습니다.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "이 토렌트가 멈췄습니다. 설정된 시간 동안 다운로드가 진행되지 않았습니다.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "이 토렌트는 다운로드가 멈춰 완료되지 않았습니다. 시딩 프로필이 제거하지 않도록 설정되어 있거나 클라이언트가 비공개로 보고하므로, 일부만 받은 데이터와 함께 다운로드 클라이언트에 남습니다. 더 이상 필요하지 않으면 클라이언트에서 직접 제거하세요.",
   "error.reason.TORBOX_STALLED": "이 다운로드가 TorBox에서 멈춰 있습니다.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "이 TorBox 다운로드의 파일 이름을 이 시스템에 저장할 수 없습니다.",
@@ -4684,6 +4690,7 @@ const ko: LocaleDictionary = {
   "label.createEnabled": "활성화하여 만들기",
   "label.createDisabled": "비활성화하여 만들기",
   "unit.seconds": "초",
+  "unit.hours": "시간",
   "unit.days": "일",
   "label.enable": "활성화",
   "label.disable": "비활성화",
@@ -5690,6 +5697,12 @@ const ko: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "검색당 확인할 항목 수",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "한 번의 라이브러리 검색이 살펴보는 찾는 항목의 최대 수입니다. 실제로 보내는 검색 수는 인덱서의 속도 제한이 정합니다.",
+  "settings.stalledTorrentRecovery": "멈춘 토렌트 복구",
+  "settings.stalledTorrentRecoveryHelp":
+    "Scryer가 가져온 토렌트가 아래 시간 동안 아무것도 다운로드하지 않으면 Scryer가 실패로 처리하고 해당 릴리스를 차단 목록에 추가한 뒤 다른 릴리스를 찾습니다. 다운로드 클라이언트의 \"실패 시 제거\" 설정이 켜져 있으면 토렌트와 일부만 받은 데이터를 제거합니다. 단, 시딩 프로필이 제거하지 않도록 설정되어 있거나 클라이언트가 비공개 토렌트로 보고하면 제거하지 않습니다.",
+  "settings.stalledTorrentTimeout": "토렌트를 실패로 처리할 시간",
+  "settings.stalledTorrentTimeoutHelp":
+    "다운로드가 전혀 진행되지 않은 시간으로, 1~720시간입니다.",
   "settings.acquisitionReconvergeDays": "다시 검색할 때까지",
   "settings.acquisitionReconvergeDaysHelp":
     "항목을 모든 인덱서에서 검색한 뒤에는 RSS 피드가 새 릴리스를 지켜봅니다. 피드가 놓치는 경우에 대비해 그래도 다시 검색할 일수를 정하세요. 0이면 꺼집니다.",

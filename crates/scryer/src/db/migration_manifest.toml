@@ -5002,3 +5002,20 @@ kind = "sql"
 file = "postgres/migrations/0397_rule_set_history_sources.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 398
+description = "download submission stall record"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0398_download_submission_stall_record.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0398_download_submission_stall_record.sql"
+engine = "postgres"
+scope = "all"

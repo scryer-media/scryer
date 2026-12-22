@@ -254,6 +254,21 @@ its code and sentence; a kept path is named only in the sentence.
 `passwordFailureCode`: ARCHIVE_PASSWORD_REQUIRED,
 ARCHIVE_PASSWORD_OR_CORRUPTION.
 
+DOWNLOAD_FAILURE_STALLED: a torrent Scryer grabbed made no download progress
+for the configured hours, so Scryer marked it FAILED, blocklisted the release
+and searched again (an operator's own grab is only recorded). Happens only
+while stalled torrent recovery is on: Settings → Acquisition, off by default.
+With the download client set to remove failed downloads, a torrent that never
+finished is removed with its partial data; otherwise nothing is removed. One
+that has all its data by now waits for its seeding goal like any finished
+torrent.
+
+DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT: a stalled torrent that never finished stays
+in the download client with its data, even when that client is set to remove
+failed downloads, because its seeding profile never removes or the client
+reports it as private. Scryer is done with it; the user removes it in the client
+if they no longer want it.
+
 `importErrorCode` → likely cause:
 
 - FILE_NOT_FOUND: Scryer cannot see the client's output path: remote path

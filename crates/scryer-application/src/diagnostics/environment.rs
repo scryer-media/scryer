@@ -153,6 +153,8 @@ impl AppUseCase {
                         "walk_intensity": format!("{:?}", acquisition.walk_intensity).to_ascii_lowercase(),
                         "long_tail_backfill_max_scopes_per_cycle": acquisition.long_tail_backfill_max_scopes_per_cycle,
                         "long_tail_reconverge_days": acquisition.long_tail_reconverge_days,
+                        "stalled_torrent_recovery_enabled": acquisition.stalled_torrent_recovery_enabled,
+                        "stalled_torrent_timeout_hours": acquisition.stalled_torrent_timeout_hours,
                     }),
                 );
             }

@@ -325,6 +325,10 @@ pub struct AcquisitionSettingsPayload {
     pub long_tail_backfill_max_scopes_per_cycle: i32,
     /// Number of days before long-tail scopes are reconverged.
     pub long_tail_reconverge_days: i32,
+    /// Whether a torrent Scryer grabbed is failed and its release replaced after `stalledTorrentTimeoutHours` without download progress. Off by default.
+    pub stalled_torrent_recovery_enabled: bool,
+    /// Hours without download progress before a torrent is failed, from 1 to 720.
+    pub stalled_torrent_timeout_hours: i32,
     /// Deprecated: the Movie facet's default availability threshold, now
     /// read from `mediaSettings(scope: MOVIE)`. Removed in the next minor.
     #[graphql(
@@ -2328,6 +2332,10 @@ pub struct UpdateAcquisitionSettingsInput {
     pub long_tail_backfill_max_scopes_per_cycle: i32,
     /// Days between long-tail reconvergence passes.
     pub long_tail_reconverge_days: i32,
+    /// Whether a torrent Scryer grabbed is failed and its release replaced after `stalledTorrentTimeoutHours` without download progress. Omitted by older clients, which keeps the stored value.
+    pub stalled_torrent_recovery_enabled: Option<bool>,
+    /// Hours without download progress before a torrent is failed, from 1 to 720. Omitted by older clients, which keeps the stored value.
+    pub stalled_torrent_timeout_hours: Option<i32>,
     /// Deprecated and ignored: set `defaultMovieAvailability` through
     /// `updateMediaSettings` for the Movie facet. Removed in the next minor.
     #[graphql(

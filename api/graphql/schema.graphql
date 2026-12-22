@@ -147,6 +147,14 @@ type AcquisitionSettingsPayload {
 	"""
 	longTailReconvergeDays: Int!
 	"""
+	Whether a torrent Scryer grabbed is failed and its release replaced after `stalledTorrentTimeoutHours` without download progress. Off by default.
+	"""
+	stalledTorrentRecoveryEnabled: Boolean!
+	"""
+	Hours without download progress before a torrent is failed, from 1 to 720.
+	"""
+	stalledTorrentTimeoutHours: Int!
+	"""
 	Deprecated: the Movie facet's default availability threshold, now
 	read from `mediaSettings(scope: MOVIE)`. Removed in the next minor.
 	"""
@@ -46836,6 +46844,14 @@ input UpdateAcquisitionSettingsInput {
 	Days between long-tail reconvergence passes.
 	"""
 	longTailReconvergeDays: Int!
+	"""
+	Whether a torrent Scryer grabbed is failed and its release replaced after `stalledTorrentTimeoutHours` without download progress. Omitted by older clients, which keeps the stored value.
+	"""
+	stalledTorrentRecoveryEnabled: Boolean
+	"""
+	Hours without download progress before a torrent is failed, from 1 to 720. Omitted by older clients, which keeps the stored value.
+	"""
+	stalledTorrentTimeoutHours: Int
 	"""
 	Deprecated and ignored: set `defaultMovieAvailability` through
 	`updateMediaSettings` for the Movie facet. Removed in the next minor.

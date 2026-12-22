@@ -3870,9 +3870,8 @@ impl MediaFileRepository for MediaFileStore {
                 placeholders(chunk.len())
             );
             let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
-            files.extend(
-                fetch_distinct_media_files(self.datastore.read_exec(), &sql, &args).await?,
-            );
+            files
+                .extend(fetch_distinct_media_files(self.datastore.read_exec(), &sql, &args).await?);
         }
         Ok(files)
     }

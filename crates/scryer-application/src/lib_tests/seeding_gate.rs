@@ -56,7 +56,7 @@ impl DownloadClientPluginProvider for TorrentPluginProvider {
     }
 }
 
-fn bootstrap_with_torrent_clients(
+pub(super) fn bootstrap_with_torrent_clients(
     download_client: Arc<StubDownloadClient>,
 ) -> (AppUseCase, User, Arc<TrackingDownloadSubmissionRepo>) {
     bootstrap_with_torrent_clients_on(
@@ -89,7 +89,7 @@ fn bootstrap_with_torrent_clients_on(
     (app, user, download_submissions)
 }
 
-async fn movie_title(app: &AppUseCase, user: &User, name: &str) -> scryer_domain::Title {
+pub(super) async fn movie_title(app: &AppUseCase, user: &User, name: &str) -> scryer_domain::Title {
     app.add_title(
         user,
         NewTitle {
@@ -597,7 +597,7 @@ async fn record_completed_download_import(
     imports
 }
 
-fn cleanup_record_for(tracked: &TrackedDownload) -> crate::DownloadCleanupRecord {
+pub(super) fn cleanup_record_for(tracked: &TrackedDownload) -> crate::DownloadCleanupRecord {
     crate::DownloadCleanupRecord {
         download_id: tracked.download_id,
         client_id: tracked.client_id.clone(),
@@ -4321,7 +4321,7 @@ async fn a_usenet_download_still_stops_being_tracked_once_it_is_removed() {
 /// This pins the exact lookup the gate performs against the grab-time
 /// persistence contract.
 #[derive(Default)]
-struct SeedGoalOnlySubmissionRepo {
+pub(super) struct SeedGoalOnlySubmissionRepo {
     by_canonical_download_id:
         std::sync::Mutex<HashMap<scryer_domain::download_identity::DownloadId, PersistedSeedGoals>>,
     by_identity: std::sync::Mutex<HashMap<String, PersistedSeedGoals>>,
@@ -4334,7 +4334,7 @@ struct SeedGoalOnlySubmissionRepo {
     /// When set, the batched read fails — the prefetch must then degrade to
     /// per-row reads, never to "these torrents have no obligation".
     batch_fails: std::sync::atomic::AtomicBool,
-    identity_fails: std::sync::atomic::AtomicBool,
+    pub(super) identity_fails: std::sync::atomic::AtomicBool,
     info_hash_fails: std::sync::atomic::AtomicBool,
     /// The grab record failure handling asks for. Empty unless a test sets it.
     grabbed: std::sync::Mutex<Vec<DownloadSubmission>>,
@@ -4495,7 +4495,7 @@ impl DownloadSubmissionRepository for SeedGoalOnlySubmissionRepo {
     }
 }
 
-fn persisted_goals(never_remove: bool) -> PersistedSeedGoals {
+pub(super) fn persisted_goals(never_remove: bool) -> PersistedSeedGoals {
     PersistedSeedGoals {
         seeding_profile_id: Some("profile-1".to_string()),
         seed_goal_ratio: Some(2.0),
@@ -4811,7 +4811,10 @@ fn observed(snapshot: DownloadSeedingSnapshot, tracked: &mut TrackedDownload) {
     tracked.client_item.seeding = Some(snapshot);
 }
 
-fn goals_repo(item_id: &str, goals: PersistedSeedGoals) -> Arc<SeedGoalOnlySubmissionRepo> {
+pub(super) fn goals_repo(
+    item_id: &str,
+    goals: PersistedSeedGoals,
+) -> Arc<SeedGoalOnlySubmissionRepo> {
     let repo = Arc::new(SeedGoalOnlySubmissionRepo::default());
     repo.by_identity
         .lock()

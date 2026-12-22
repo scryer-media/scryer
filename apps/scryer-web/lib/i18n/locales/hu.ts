@@ -3994,6 +3994,8 @@ const hu: LocaleDictionary = {
     "A beszerzés lekérdezési időközének legalább 1 másodpercnek kell lennie.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "A beszerzési küszöbértékek nem lehetnek negatívak.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Az elakadt torrentek időkorlátjának 1 és 720 óra között kell lennie.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "A beszerzési bejárás időközének legalább 1 másodpercnek kell lennie.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4774,6 +4776,10 @@ const hu: LocaleDictionary = {
     "A TorBox szerint ez a letöltés sikertelen.",
   "error.reason.TORBOX_ITEM_MISSING":
     "Ez a letöltés már nincs meg a TorBoxban.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Ez a torrent elakadt: a beállított ideig nem haladt a letöltés.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Ennek a torrentnek leállt a letöltése, és soha nem fejeződött be. A részleges adataival együtt a letöltőkliensben marad, mert a seedelési profilja soha nem távolít el, vagy a kliens privátként jelzi. Ha már nincs rá szüksége, ott távolítsa el.",
   "error.reason.TORBOX_STALLED": "Ez a letöltés elakadt a TorBoxon.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Ennek a TorBox-letöltésnek a fájlnevei nem menthetők ezen a rendszeren.",
@@ -5057,6 +5063,7 @@ const hu: LocaleDictionary = {
   "label.createEnabled": "Létrehozás engedélyezett állapotban",
   "label.createDisabled": "Létrehozás letiltott állapotban",
   "unit.seconds": "másodperc",
+  "unit.hours": "óra",
   "unit.days": "nap",
   "label.enable": "Engedélyezés",
   "label.disable": "Letiltás",
@@ -5998,6 +6005,13 @@ const hu: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Elemek keresésenként",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "A keresett elemek legnagyobb száma, amelyet egy könyvtárkeresés átnéz. Hogy ténylegesen hány keresés megy ki, azt az indexelők korlátai döntik el.",
+  "settings.stalledTorrentRecovery": "Elakadt torrentek helyreállítása",
+  "settings.stalledTorrentRecoveryHelp":
+    "Ha egy, a Scryer által megszerzett torrent az alább megadott ideig semmit sem tölt le, a Scryer sikertelennek jelöli, tiltólistára teszi a kiadást, és másikat keres. Ha a letöltőkliens „Sikertelenek eltávolítása” beállítása be van kapcsolva, a torrent a részleges adataival együtt törlődik, kivéve, ha a seedelési profilja soha nem távolít el, vagy a kliens privátként jelzi a torrentet.",
+  "settings.stalledTorrentTimeout":
+    "Torrent sikertelennek jelölése ennyi idő után",
+  "settings.stalledTorrentTimeoutHelp":
+    "A letöltés előrehaladása nélkül eltelt idő, 1 és 720 óra között.",
   "settings.acquisitionReconvergeDays": "Újrakeresés ennyi idő után",
   "settings.acquisitionReconvergeDaysHelp":
     "Ha egy elemet már minden indexelőn kerestek, az új kiadásokat az RSS-csatornák figyelik. Adjon meg napokat, hogy a Scryer ennek ellenére újra keressen, arra az esetre, ha egy csatorna lemaradna valamiről. A 0 kikapcsolja.",

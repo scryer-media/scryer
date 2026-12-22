@@ -159,7 +159,7 @@ mod tests {
     }
 
     fn item(id: &str, state: DownloadQueueState) -> DownloadQueueItem {
-        DownloadQueueItem { client_job_protocol: None,
+        DownloadQueueItem { client_job_protocol: None, downloaded_bytes: None,
             supports_pause: true,
             supports_resume: true,
             id: id.to_string(),

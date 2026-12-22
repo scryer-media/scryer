@@ -3502,6 +3502,8 @@ const ja: LocaleDictionary = {
     "取得のポーリング間隔は 1 秒以上である必要があります。",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "取得のしきい値は負の値にできません。",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "停滞した torrent のタイムアウトは 1〜720 時間にしてください。",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "取得の巡回間隔は 1 秒以上である必要があります。",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4202,6 +4204,10 @@ const ja: LocaleDictionary = {
     "TorBox はこのダウンロードが失敗したと報告しています。",
   "error.reason.TORBOX_ITEM_MISSING":
     "TorBox にこのダウンロードはもうありません。",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "この torrent は停滞しています。設定された時間、ダウンロードが進みませんでした。",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "この torrent はダウンロードが止まり、完了しませんでした。シードプロファイルが削除しない設定であるか、クライアントがプライベートと報告しているため、途中までのデータとともにダウンロードクライアントに残ります。不要になった場合は、クライアントで手動で削除してください。",
   "error.reason.TORBOX_STALLED": "このダウンロードは TorBox で停滞しています。",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "この TorBox ダウンロードのファイル名は、このシステムに保存できません。",
@@ -4762,6 +4768,7 @@ const ja: LocaleDictionary = {
   "label.createEnabled": "有効で作成",
   "label.createDisabled": "無効で作成",
   "unit.seconds": "秒",
+  "unit.hours": "時間",
   "unit.days": "日",
   "label.enable": "有効化",
   "label.disable": "無効化",
@@ -5795,6 +5802,12 @@ const ja: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "1 回の検索で確認するアイテム数",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "1 回のライブラリ検索で確認する、求めるアイテムの最大数です。実際に送信される検索の数はインデクサーのレート制限で決まります。",
+  "settings.stalledTorrentRecovery": "停滞した torrent の復旧",
+  "settings.stalledTorrentRecoveryHelp":
+    "Scryer が取得した torrent が下で設定した時間にわたって何もダウンロードしない場合、Scryer はそれを失敗として扱い、そのリリースをブロックリストに追加して別のリリースを探します。ダウンロードクライアントの「失敗時に削除」設定がオンの場合、torrent は途中までのデータとともに削除されます。ただし、シードプロファイルが削除しない設定の場合や、クライアントがその torrent をプライベートと報告している場合は削除されません。",
+  "settings.stalledTorrentTimeout": "torrent を失敗とするまでの時間",
+  "settings.stalledTorrentTimeoutHelp":
+    "ダウンロードがまったく進まない時間です。1〜720 時間で指定します。",
   "settings.acquisitionReconvergeDays": "再検索までの日数",
   "settings.acquisitionReconvergeDaysHelp":
     "アイテムをすべてのインデクサーで検索した後は、RSS フィードが新しいリリースを監視します。フィードが何かを見逃した場合に備えて、それでも再検索するまでの日数を設定します。0 でオフになります。",

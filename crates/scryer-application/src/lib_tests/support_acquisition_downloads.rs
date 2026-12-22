@@ -434,6 +434,18 @@ pub(super) type EnrichmentCall = (&'static str, Vec<ClientJobLocator>);
 
 #[derive(Default, Clone)]
 pub(super) struct TrackingDownloadSubmissionRepo {
+    pub(super) stall_records: Arc<
+        Mutex<HashMap<scryer_domain::download_identity::DownloadId, crate::DownloadStallRecord>>,
+    >,
+    /// Every write of stall records, in order.
+    pub(super) stall_writes: Arc<
+        Mutex<
+            Vec<(
+                scryer_domain::download_identity::DownloadId,
+                Option<crate::DownloadStallRecord>,
+            )>,
+        >,
+    >,
     /// The title and facet each download's cleanup was given, in order.
     pub(super) cleanup_attributions: Arc<Mutex<Vec<(String, String, String)>>>,
     /// Refuse to give a download's cleanup its title.
@@ -1258,6 +1270,36 @@ impl TrackingDownloadSubmissionRepo {
 
 #[async_trait]
 impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
+    async fn list_download_stall_records(
+        &self,
+        download_ids: &[scryer_domain::download_identity::DownloadId],
+    ) -> AppResult<HashMap<scryer_domain::download_identity::DownloadId, crate::DownloadStallRecord>>
+    {
+        let records = self.stall_records.lock().await;
+        Ok(download_ids
+            .iter()
+            .filter_map(|id| records.get(id).map(|record| (*id, *record)))
+            .collect())
+    }
+
+    async fn save_download_stall_records(
+        &self,
+        changes: &[(
+            scryer_domain::download_identity::DownloadId,
+            Option<crate::DownloadStallRecord>,
+        )],
+    ) -> AppResult<()> {
+        let mut records = self.stall_records.lock().await;
+        for (id, record) in changes {
+            match record {
+                Some(record) => records.insert(*id, *record),
+                None => records.remove(id),
+            };
+        }
+        self.stall_writes.lock().await.extend_from_slice(changes);
+        Ok(())
+    }
+
     async fn list_import_blocked_submissions(
         &self,
         after: Option<&scryer_domain::download_identity::DownloadId>,
