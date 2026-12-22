@@ -17667,8 +17667,7 @@ const uk: LocaleDictionary = {
   "optical.assign.undone": "Скасовано: {{episode}} знову там, де був.",
   "optical.assign.buttonHolds": "{{action}}; містить {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB пропонує {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; пропозиція: {{episode}}",
   "optical.suggestions.suggested": "Пропозиція: {{episode}}",
   "optical.suggestions.accept": "Прийняти",
   "optical.suggestions.acceptLabel":
@@ -17685,6 +17684,18 @@ const uk: LocaleDictionary = {
     "TheDiscDB пропонує епізоди для заголовків цього диска. Нічого не пов’язується, доки ви не приймете пропозицію.",
   "optical.suggestions.noMatch":
     "TheDiscDB знає цей диск, але жоден його епізод не збігається з епізодами цього серіалу.",
+  "optical.suggestions.sourceTheDiscDb": "з TheDiscDB",
+  "optical.suggestions.sourceMenuText": "з меню диска",
+  "optical.suggestions.sourceBoth": "з TheDiscDB і меню диска",
+  "optical.suggestions.menuReading": "Читання тексту кнопок меню диска…",
+  "optical.suggestions.menuAvailable":
+    "Текст кнопок меню диска підказує епізоди для його заголовків. Нічого не пов’язується, доки ви не приймете пропозицію.",
+  "optical.suggestions.menuNoMatch":
+    "Текст кнопок меню диска не збігається однозначно з назвами епізодів цього серіалу.",
+  "optical.suggestions.menuUnavailable":
+    "Жоден підключений воркер не вміє читати текст кнопок меню диска.",
+  "optical.suggestions.menuFailed":
+    "Не вдалося прочитати текст кнопок меню диска.",
   "optical.suggestions.useAll": "Використати пропозиції",
   "optical.suggestions.used":
     "Запропоновані епізоди пов’язано із заголовками, які їх не мали.",

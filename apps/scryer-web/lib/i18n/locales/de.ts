@@ -17892,8 +17892,7 @@ const de: LocaleDictionary = {
     "Rückgängig gemacht: {{episode}} ist wieder, wo es war.",
   "optical.assign.buttonHolds": "{{action}}; enthält {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB schlägt {{episode}} vor",
+  "optical.suggestions.buttonSuggests": "{{action}}; Vorschlag: {{episode}}",
   "optical.suggestions.suggested": "Vorschlag: {{episode}}",
   "optical.suggestions.accept": "Übernehmen",
   "optical.suggestions.acceptLabel":
@@ -17912,6 +17911,19 @@ const de: LocaleDictionary = {
     "TheDiscDB schlägt Episoden für die Titel dieser Disc vor. Verknüpft wird erst, wenn Sie einen Vorschlag übernehmen.",
   "optical.suggestions.noMatch":
     "TheDiscDB kennt diese Disc, aber keine ihrer Episoden passt zu den Episoden dieser Serie.",
+  "optical.suggestions.sourceTheDiscDb": "aus TheDiscDB",
+  "optical.suggestions.sourceMenuText": "aus dem Disc-Menü",
+  "optical.suggestions.sourceBoth": "aus TheDiscDB und dem Disc-Menü",
+  "optical.suggestions.menuReading":
+    "Der Text der Schaltflächen im Disc-Menü wird gelesen…",
+  "optical.suggestions.menuAvailable":
+    "Der Text der Schaltflächen im Disc-Menü schlägt Episoden für die Titel vor. Verknüpft wird erst, wenn Sie einen Vorschlag übernehmen.",
+  "optical.suggestions.menuNoMatch":
+    "Der Text der Schaltflächen im Disc-Menü passt nicht eindeutig zu den Episodentiteln dieser Serie.",
+  "optical.suggestions.menuUnavailable":
+    "Kein verbundener Worker kann den Text der Schaltflächen im Disc-Menü lesen.",
+  "optical.suggestions.menuFailed":
+    "Der Text der Schaltflächen im Disc-Menü konnte nicht gelesen werden.",
   "optical.suggestions.useAll": "Vorschläge übernehmen",
   "optical.suggestions.used":
     "Die vorgeschlagenen Episoden sind mit den Titeln verknüpft, die noch keine hatten.",

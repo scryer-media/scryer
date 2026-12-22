@@ -17803,8 +17803,7 @@ const ru: LocaleDictionary = {
   "optical.assign.undone": "Отменено: {{episode}} снова там, где был.",
   "optical.assign.buttonHolds": "{{action}}; содержит {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB предлагает {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; предложение: {{episode}}",
   "optical.suggestions.suggested": "Предложение: {{episode}}",
   "optical.suggestions.accept": "Принять",
   "optical.suggestions.acceptLabel":
@@ -17821,6 +17820,18 @@ const ru: LocaleDictionary = {
     "TheDiscDB предлагает серии для заголовков этого диска. Ничего не связывается, пока вы не примете предложение.",
   "optical.suggestions.noMatch":
     "TheDiscDB знает этот диск, но ни одна его серия не совпадает с сериями этого сериала.",
+  "optical.suggestions.sourceTheDiscDb": "из TheDiscDB",
+  "optical.suggestions.sourceMenuText": "из меню диска",
+  "optical.suggestions.sourceBoth": "из TheDiscDB и меню диска",
+  "optical.suggestions.menuReading": "Чтение текста кнопок меню диска…",
+  "optical.suggestions.menuAvailable":
+    "Текст кнопок меню диска подсказывает серии для его заголовков. Ничего не связывается, пока вы не примете предложение.",
+  "optical.suggestions.menuNoMatch":
+    "Текст кнопок меню диска не совпадает однозначно с названиями серий этого сериала.",
+  "optical.suggestions.menuUnavailable":
+    "Ни один подключённый воркер не умеет читать текст кнопок меню диска.",
+  "optical.suggestions.menuFailed":
+    "Не удалось прочитать текст кнопок меню диска.",
   "optical.suggestions.useAll": "Использовать предложения",
   "optical.suggestions.used":
     "Предложенные серии связаны с заголовками, у которых их не было.",

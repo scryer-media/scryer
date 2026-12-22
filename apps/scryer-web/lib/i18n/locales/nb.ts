@@ -17647,8 +17647,7 @@ const nb: LocaleDictionary = {
   "optical.assign.undone": "Angret: {{episode}} er tilbake der den var.",
   "optical.assign.buttonHolds": "{{action}}; inneholder {{episodes}}",
   "optical.suggestions.badge": "{{tag}}?",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}; TheDiscDB foreslår {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}; forslag: {{episode}}",
   "optical.suggestions.suggested": "Forslag: {{episode}}",
   "optical.suggestions.accept": "Godta",
   "optical.suggestions.acceptLabel":
@@ -17667,6 +17666,19 @@ const nb: LocaleDictionary = {
     "TheDiscDB foreslår episoder for titlene på platen. Ingenting kobles før du godtar et forslag.",
   "optical.suggestions.noMatch":
     "TheDiscDB kjenner platen, men ingen av episodene passer med episodene i denne serien.",
+  "optical.suggestions.sourceTheDiscDb": "fra TheDiscDB",
+  "optical.suggestions.sourceMenuText": "fra platens meny",
+  "optical.suggestions.sourceBoth": "fra TheDiscDB og platens meny",
+  "optical.suggestions.menuReading":
+    "Leser teksten på knappene i platens meny…",
+  "optical.suggestions.menuAvailable":
+    "Teksten på knappene i platens meny foreslår episoder for titlene. Ingenting kobles før du godtar et forslag.",
+  "optical.suggestions.menuNoMatch":
+    "Teksten på knappene i platens meny passer ikke tydelig med episodetitlene i denne serien.",
+  "optical.suggestions.menuUnavailable":
+    "Ingen tilkoblet worker kan lese teksten på knappene i platens meny.",
+  "optical.suggestions.menuFailed":
+    "Teksten på knappene i platens meny kunne ikke leses.",
   "optical.suggestions.useAll": "Bruk forslag",
   "optical.suggestions.used":
     "De foreslåtte episodene er koblet til titlene som ikke hadde noen.",

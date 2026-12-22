@@ -15864,8 +15864,7 @@ const zh_CN: LocaleDictionary = {
   "optical.assign.undone": "已撤销：{{episode}} 已回到原处。",
   "optical.assign.buttonHolds": "{{action}}；包含 {{episodes}}",
   "optical.suggestions.badge": "{{tag}}？",
-  "optical.suggestions.buttonSuggests":
-    "{{action}}；TheDiscDB 建议 {{episode}}",
+  "optical.suggestions.buttonSuggests": "{{action}}；建议：{{episode}}",
   "optical.suggestions.suggested": "建议：{{episode}}",
   "optical.suggestions.accept": "接受",
   "optical.suggestions.acceptLabel": "按建议将 {{episode}} 关联到 {{title}}",
@@ -15881,6 +15880,17 @@ const zh_CN: LocaleDictionary = {
     "TheDiscDB 为此光盘的标题建议了剧集。在你接受建议之前，不会关联任何内容。",
   "optical.suggestions.noMatch":
     "TheDiscDB 收录了此光盘，但其中没有剧集与此剧集的分集相符。",
+  "optical.suggestions.sourceTheDiscDb": "来自 TheDiscDB",
+  "optical.suggestions.sourceMenuText": "来自光盘菜单",
+  "optical.suggestions.sourceBoth": "来自 TheDiscDB 和光盘菜单",
+  "optical.suggestions.menuReading": "正在读取光盘菜单按钮上的文字…",
+  "optical.suggestions.menuAvailable":
+    "光盘菜单按钮上的文字为其标题建议了剧集。在你接受建议之前，不会关联任何内容。",
+  "optical.suggestions.menuNoMatch":
+    "光盘菜单按钮上的文字与此剧集的分集标题没有明确匹配。",
+  "optical.suggestions.menuUnavailable":
+    "没有已连接的工作节点能读取光盘菜单按钮上的文字。",
+  "optical.suggestions.menuFailed": "无法读取光盘菜单按钮上的文字。",
   "optical.suggestions.useAll": "使用建议",
   "optical.suggestions.used": "建议的分集已关联到原本没有分集的标题。",
   "optical.suggestions.undone": "已撤销：已移除建议的关联。",
