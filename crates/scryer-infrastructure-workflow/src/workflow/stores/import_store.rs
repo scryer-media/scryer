@@ -31,8 +31,9 @@ pub(super) fn import_delivery_pending(row: &SqlRow) -> AppResult<bool> {
     Ok(payload["archive_processing_pending"].as_bool() == Some(true))
 }
 
-/// Whether the import is a disc import that placed, or will place, a file
-/// copied from the download, and holds the download against cleanup.
+/// Whether the import holds the download against cleanup for a disc import
+/// that placed, or will place, a file copied from it: this one, or another of
+/// the client job.
 pub(super) fn import_keeps_disc_download(row: &SqlRow) -> AppResult<bool> {
     let payload: serde_json::Value = serde_json::from_str(&import_payload_json(row)?)
         .map_err(|_| AppError::Repository("import preservation metadata is unavailable".into()))?;
@@ -180,7 +181,7 @@ impl ImportRepository for ImportStore {
                 }
                 let mut payload: serde_json::Value = serde_json::from_str(&import_payload_json(&row)?)
                     .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
-                if payload_keeps_disc_download(&payload) {
+                if scryer_application::own_disc_download_held(&payload) {
                     return Ok(());
                 }
                 payload
@@ -234,13 +235,13 @@ impl ImportRepository for ImportStore {
                 {
                     return Ok(false);
                 }
-                if !payload_keeps_disc_download(payload) {
+                if !scryer_application::own_disc_download_held(payload) {
                     return Ok(true);
                 }
                 let placed = result.clone().unwrap_or_default();
                 for (id, status, mut payload, result) in imports {
                     let released = id == import_id
-                        || (payload_keeps_disc_download(&payload)
+                        || (scryer_application::own_disc_download_held(&payload)
                             && scryer_application::ended_disc_copy_for_same_title(
                                 &status,
                                 result.as_deref(),

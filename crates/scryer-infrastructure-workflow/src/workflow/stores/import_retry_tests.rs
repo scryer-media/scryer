@@ -1367,6 +1367,40 @@ async fn disc_kept_mark_holds_the_download_through_release_retry_and_requeue() {
     );
 }
 
+/// A retry of an import that carries another import's disc hold keeps that
+/// hold as it is: the retried import does not become a disc import, nor one
+/// that waits for a delivery.
+#[tokio::test]
+async fn a_retry_keeps_the_disc_hold_of_another_import() {
+    let (store, _cleanup, claim, expected) = retry_fixture().await;
+    let marked = serde_json::json!({ scryer_application::CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY: true });
+    SqlRuntime::execute(
+        store.datastore.read_exec(),
+        "UPDATE imports SET payload_json = {} WHERE id = {}",
+        &[
+            SqlArg::Text(marked.to_string()),
+            SqlArg::Text(claim.import_id.clone()),
+        ],
+    )
+    .await
+    .unwrap();
+    assert!(
+        store
+            .claim_import_retry(&claim, expected, "{\"replacement\":true}")
+            .await
+            .unwrap()
+            .is_claimed()
+    );
+    assert_eq!(
+        payload_of(&store, &claim.import_id).await,
+        serde_json::json!({
+            "replacement": true,
+            scryer_application::CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY: true,
+        })
+    );
+    assert!(store.download_import_sources(Some(&claim.download_id), &claim.source).await.unwrap().held);
+}
+
 /// A placed disc import that is let go leaves its download to the ordinary
 /// cleanup, also one that settled as retained just before. A new copy or a
 /// requeue holds the download again, and letting go twice changes nothing.

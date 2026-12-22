@@ -939,10 +939,22 @@ pub async fn queue_import_request_with_identity_for_download(
                     {
                         ActiveImportSlot::Taken(existing_id) => return Ok(existing_id),
                         ActiveImportSlot::Free { settled } => {
-                            // What the settled import knew about the job's
-                            // files must outlive its record.
-                            if let Some(payload) = payload_keeping_library_holds_mark(
-                                settled.as_ref(),
+                            // What earlier imports knew about the job's files
+                            // must outlive their records.
+                            let mut others = vec![settled];
+                            others.extend(
+                                finished_imports_of_other_downloads_tx(
+                                    tx,
+                                    &lookup_client_id,
+                                    &source_system,
+                                    &source_ref,
+                                    canonical_download_id.as_deref(),
+                                )
+                                .await?,
+                            );
+                            if let Some(payload) = payload_keeping_file_marks(
+                                None,
+                                &others,
                                 &payload_json,
                             )? {
                                 payload_arg = json_arg_for_tx(tx, Some(&payload))?;
@@ -1013,8 +1025,22 @@ pub async fn queue_import_request_with_identity_for_download(
                     .await?;
                     return Ok(previous.id.clone());
                 }
+                // A manual pick and a request that names no download take
+                // nothing from the job's other imports.
+                let finished = if is_manual_pick || canonical_download_id.is_none() {
+                    Vec::new()
+                } else {
+                    finished_imports_of_other_downloads_tx(
+                        tx,
+                        &lookup_client_id,
+                        &source_system,
+                        &source_ref,
+                        canonical_download_id.as_deref(),
+                    )
+                    .await?
+                };
                 if let Some(payload) =
-                    payload_keeping_library_holds_mark(previous.as_ref(), &payload_json)?
+                    payload_keeping_file_marks(previous.as_ref(), &finished, &payload_json)?
                 {
                     payload_arg = json_arg_for_tx(tx, Some(&payload))?;
                 }
@@ -1138,67 +1164,136 @@ async fn previous_unbound_import_tx(
     }))
 }
 
-/// The new payload with the library-holds mark and any unsettled library
-/// files carried over, when the import the upsert replaces carries them;
-/// `None` when there is nothing to carry.
-fn payload_keeping_library_holds_mark(
+/// The payloads of the finished imports a client job has under other downloads,
+/// or under none. Served by `idx_imports_source_identity` and not limited: a
+/// mark left out would release files it keeps, and a client job has a handful
+/// of imports.
+pub(super) const FINISHED_IMPORTS_OF_OTHER_DOWNLOADS_SQL: &str = "SELECT payload_json FROM imports
+     WHERE COALESCE(source_client_id, '') = {} AND source_system = {} AND source_ref = {}
+       AND status IN ('completed', 'failed', 'skipped')
+       AND (canonical_download_id IS NULL OR canonical_download_id <> {})";
+
+/// Read [`FINISHED_IMPORTS_OF_OTHER_DOWNLOADS_SQL`]. A request that names no
+/// download cannot be told apart from any of them, so it reads them all.
+async fn finished_imports_of_other_downloads_tx(
+    tx: &mut SqlTx<'_>,
+    source_client_id: &str,
+    source_system: &str,
+    source_ref: &str,
+    canonical_download_id: Option<&str>,
+) -> AppResult<Vec<Option<String>>> {
+    SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        FINISHED_IMPORTS_OF_OTHER_DOWNLOADS_SQL,
+        &[
+            SqlArg::Text(source_client_id.to_string()),
+            SqlArg::Text(source_system.to_string()),
+            SqlArg::Text(source_ref.to_string()),
+            SqlArg::Text(canonical_download_id.unwrap_or_default().to_string()),
+        ],
+    )
+    .await?
+    .iter()
+    .map(|row| json_text_from_row(row, "payload_json"))
+    .collect()
+}
+
+/// What import payloads say about the files of a client job.
+#[derive(Default)]
+struct FileMarks {
+    library_holds: bool,
+    unsettled: Vec<scryer_application::UnsettledLibraryFile>,
+    unsettled_seen: HashSet<scryer_application::UnsettledLibraryFile>,
+    /// The import itself keeps a disc download.
+    disc_kept: bool,
+    /// Another import of the client job keeps one.
+    job_keeps_disc: bool,
+}
+
+impl FileMarks {
+    /// Add one payload's marks but its own disc one. Marks only ever add up.
+    fn add(&mut self, payload: &JsonValue) {
+        self.library_holds |=
+            payload[scryer_application::LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true);
+        for file in scryer_application::UnsettledLibraryFile::from_payload(payload) {
+            if self.unsettled_seen.insert(file.clone()) {
+                self.unsettled.push(file);
+            }
+        }
+        self.job_keeps_disc |= scryer_application::client_job_keeps_disc(payload);
+    }
+
+    fn is_empty(&self) -> bool {
+        !self.library_holds && self.unsettled.is_empty() && !self.disc_kept && !self.job_keeps_disc
+    }
+}
+
+/// The new payload with the marks earlier imports left on the job's files:
+/// that the library holds the download's file, the library files a cleanup
+/// must still settle, and that a disc download is kept. `previous` is the same
+/// import, queued again: a disc import stays one. `others` are imports of the
+/// job's other downloads: their disc copy keeps the data but does not make the
+/// new import a disc import. `None` when there is nothing to carry. A payload
+/// that does not read could carry the disc mark, so the download is kept.
+fn payload_keeping_file_marks(
     previous: Option<&PreviousImport>,
+    others: &[Option<String>],
     payload_json: &str,
 ) -> AppResult<Option<String>> {
-    let Some(previous) = previous else {
-        return Ok(None);
-    };
-    let previous_text = previous.payload_json.clone();
-    let previous = previous_text
-        .as_deref()
-        .and_then(|json| serde_json::from_str::<JsonValue>(json).ok());
-    let holds = previous.as_ref().is_some_and(|previous| {
-        previous[scryer_application::LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true)
-    });
-    // A disc import's mark that the library holds a file copied from the
-    // download outlives a requeue too. A payload that does not read could
-    // carry it, so it is kept.
-    let disc_kept = match previous.as_ref() {
-        Some(previous) => {
-            previous[scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY].as_bool() == Some(true)
+    let read = |json: &str| serde_json::from_str::<JsonValue>(json).ok();
+    let mut marks = FileMarks::default();
+    if let Some(json) = previous.and_then(|previous| previous.payload_json.as_deref()) {
+        match read(json) {
+            Some(payload) => {
+                marks.add(&payload);
+                // A requeue holds a disc download again, even one let go.
+                marks.disc_kept |= payload[scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY]
+                    .as_bool()
+                    == Some(true);
+            }
+            None => marks.disc_kept = true,
         }
-        None => previous_text.is_some(),
-    };
-    // Library files an import left unsettled travel the same way: a cleanup
-    // must still settle them before it removes any data.
-    let unsettled = previous.as_ref().and_then(|previous| {
-        previous
-            .get(scryer_application::LIBRARY_FILE_UNSETTLED_PAYLOAD_KEY)
-            .filter(|entries| {
-                entries
-                    .as_array()
-                    .is_some_and(|entries| !entries.is_empty())
-            })
-            .cloned()
-    });
-    if !holds && unsettled.is_none() && !disc_kept {
+    }
+    for json in others.iter().flatten() {
+        match read(json) {
+            Some(payload) => {
+                marks.add(&payload);
+                marks.job_keeps_disc |= scryer_application::disc_download_held(&payload);
+            }
+            None => marks.job_keeps_disc = true,
+        }
+    }
+    if marks.is_empty() {
         return Ok(None);
     }
     let mut payload: JsonValue = serde_json::from_str(payload_json)
         .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
+    marks.add(&payload);
     let object = payload
         .as_object_mut()
         .ok_or_else(|| AppError::Repository("invalid import payload".into()))?;
-    if holds {
+    if marks.library_holds {
         object.insert(
             scryer_application::LIBRARY_HOLDS_PAYLOAD_KEY.into(),
             JsonValue::Bool(true),
         );
     }
-    if let Some(unsettled) = unsettled {
+    if !marks.unsettled.is_empty() {
         object.insert(
             scryer_application::LIBRARY_FILE_UNSETTLED_PAYLOAD_KEY.into(),
-            unsettled,
+            serde_json::to_value(&marks.unsettled)
+                .map_err(|error| AppError::Repository(error.to_string()))?,
         );
     }
-    if disc_kept {
+    if marks.disc_kept {
         object.insert(
             scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY.into(),
+            JsonValue::Bool(true),
+        );
+    }
+    if marks.job_keeps_disc {
+        object.insert(
+            scryer_application::CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY.into(),
             JsonValue::Bool(true),
         );
     }
@@ -1239,9 +1334,9 @@ const ACTIVE_IMPORT_INSERT_ATTEMPTS: usize = 3;
 enum ActiveImportSlot {
     /// Onto the active import with this id.
     Taken(String),
-    /// Into a record of its own, in place of `settled` when an import was ended
-    /// to make room.
-    Free { settled: Option<PreviousImport> },
+    /// Into a record of its own. `settled` is the payload of the import of
+    /// another download that was ended to make room.
+    Free { settled: Option<String> },
 }
 
 /// The active import a request by download id lands on, if any.
@@ -1317,7 +1412,7 @@ async fn take_unnamed_import_tx(
         payload_json: json_text_from_row(&row, "payload_json")?,
         result_json: json_text_from_row(&row, "result_json")?,
     };
-    let kept = payload_keeping_library_holds_mark(Some(&waiting), payload_json)?;
+    let kept = payload_keeping_file_marks(Some(&waiting), &[], payload_json)?;
     let mut payload = kept.unwrap_or_else(|| payload_json.to_string());
     // It is still the same import, so a hold on its own sources stays.
     let held: Option<JsonValue> = waiting
@@ -1371,7 +1466,7 @@ async fn settle_import_of_ended_download_tx(
     tx: &mut SqlTx<'_>,
     id: &str,
     now: DateTime<Utc>,
-) -> AppResult<Option<PreviousImport>> {
+) -> AppResult<Option<String>> {
     let cut_off =
         now - chrono::Duration::seconds(scryer_application::IMPORT_STALE_RECOVERY_SECONDS);
     let filter_args = || {
@@ -1426,18 +1521,9 @@ async fn settle_import_of_ended_download_tx(
                 JsonValue::Bool(true),
             );
         }
-        // A disc download already let go is not held again by the next import.
-        if object.contains_key(scryer_application::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY) {
-            object.remove(scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY);
-        }
         payload_json = payload.to_string();
     }
-    Ok(Some(PreviousImport {
-        id: record.id,
-        status: record.status,
-        payload_json: Some(payload_json),
-        result_json: record.result_json,
-    }))
+    Ok(Some(payload_json))
 }
 
 /// An active import found by its download id.
