@@ -6591,7 +6591,8 @@ async fn a_job_with_a_current_plan_waits_for_its_folder_until_a_scan_lists_it() 
 }
 
 /// A file that is gone, or may not be read, while its folder is there is
-/// waited for a day and says so; then its job is refused with the cause.
+/// waited for a day of tries and says so; then its job is refused with the
+/// cause.
 #[tokio::test]
 async fn a_source_gone_from_a_folder_that_is_there_ends_its_job_after_a_day() {
     for (cause, code) in [
@@ -6623,8 +6624,10 @@ async fn a_source_gone_from_a_folder_that_is_there_ends_its_job_after_a_day() {
 
         f.restart_with(&id, |job| {
             let delay = job.ledger.plan_delay.as_mut().expect("counted");
-            let since = delay.unreadable_since.as_mut().expect("counted from");
-            *since -= chrono::Duration::hours(23);
+            let unreadable = delay.unreadable.as_mut().expect("counted from");
+            assert_eq!(unreadable.tries, 1);
+            unreadable.since -= chrono::Duration::hours(23);
+            unreadable.tries = 40;
         })
         .await;
         f.pass().await;
@@ -6632,8 +6635,10 @@ async fn a_source_gone_from_a_folder_that_is_there_ends_its_job_after_a_day() {
 
         f.restart_with(&id, |job| {
             let delay = job.ledger.plan_delay.as_mut().expect("counted");
-            let since = delay.unreadable_since.as_mut().expect("counted from");
-            *since -= chrono::Duration::hours(1);
+            let unreadable = delay.unreadable.as_mut().expect("counted from");
+            unreadable.since -= chrono::Duration::hours(1);
+            // The next is the 24th.
+            unreadable.tries = 23;
         })
         .await;
         f.pass().await;
@@ -6646,6 +6651,39 @@ async fn a_source_gone_from_a_folder_that_is_there_ends_its_job_after_a_day() {
         assert_eq!(fact(&job, refusal::SOURCE_CAUSE_FACT), Some(code));
         assert_eq!(fact(&job, refusal::SOURCE_FOLDER_FACT), Some("PRESENT"));
     }
+}
+
+/// Scryer was stopped for more than a day after one failed try: the next
+/// failed try is only the second, so the job goes on waiting.
+#[tokio::test]
+async fn a_day_without_tries_does_not_end_a_job_whose_source_is_gone() {
+    let mut f = fixture();
+    let root = Scratch::new("day-without-tries");
+    mount(&root);
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    analyzer.answers(MISSING);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    f.files_in(&root, &["gone-film"]).await;
+    let id = f.queue_all_for_rule(&profile).await.remove(0).id;
+    f.worker("Only", software_worker()).await;
+    f.pass().await;
+
+    f.restart_with(&id, |job| {
+        let delay = job.ledger.plan_delay.as_mut().expect("counted");
+        let unreadable = delay.unreadable.as_mut().expect("counted from");
+        unreadable.since -= chrono::Duration::hours(25);
+    })
+    .await;
+    f.pass().await;
+    assert_eq!(analyzer.calls(), 2);
+    let job = f.job(&id).await;
+    assert_eq!(job.state, TranscodeJobState::Queued);
+    assert_eq!(job.reason.as_deref(), Some(PlanWait::ForSource.code()));
+    let give_up_at = fact(&job, refusal::SOURCE_GIVE_UP_AT_FACT).expect("said");
+    let give_up_at = chrono::DateTime::parse_from_rfc3339(give_up_at).expect("a time");
+    assert!(give_up_at > Utc::now(), "a time to come");
+    let delay = job.ledger.plan_delay.expect("counted");
+    assert_eq!(delay.unreadable.expect("counted from").tries, 2);
 }
 
 /// A folder that is away ends no job, however long its source was
@@ -6663,7 +6701,10 @@ async fn a_folder_that_is_away_is_waited_for_without_a_limit() {
     f.restart_with(&id, |job| {
         job.ledger.plan_delay = Some(crate::transcoding::jobs::TranscodePlanDelay {
             attempts: 40,
-            unreadable_since: Some(Utc::now() - chrono::Duration::days(3)),
+            unreadable: Some(crate::transcoding::jobs::TranscodeSourceUnreadable {
+                since: Utc::now() - chrono::Duration::days(3),
+                tries: 40,
+            }),
         });
     })
     .await;
@@ -6673,7 +6714,7 @@ async fn a_folder_that_is_away_is_waited_for_without_a_limit() {
     assert_eq!(fact(&job, refusal::SOURCE_FOLDER_FACT), Some("AWAY"));
     assert_eq!(fact(&job, refusal::SOURCE_GIVE_UP_AT_FACT), None);
     let delay = job.ledger.plan_delay.expect("counted");
-    assert_eq!(delay.unreadable_since, None, "the count starts over");
+    assert_eq!(delay.unreadable, None, "the count starts over");
 }
 
 /// After a restart a waiting job is tried at once, its failed tries still

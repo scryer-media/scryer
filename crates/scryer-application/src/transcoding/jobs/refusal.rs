@@ -527,8 +527,8 @@ pub const SOURCE_ATTEMPTS_FACT: &str = "sourceAttempts";
 /// Whether the library folder of a source that could not be read is there:
 /// a [`SourceFolder`] code.
 pub const SOURCE_FOLDER_FACT: &str = "sourceFolder";
-/// When a job whose source stays unreadable in a folder that is there ends,
-/// RFC 3339 in UTC.
+/// When a job whose source stays unreadable in a folder that is there ends
+/// at the earliest, RFC 3339 in UTC.
 pub const SOURCE_GIVE_UP_AT_FACT: &str = "sourceGiveUpAt";
 
 /// The import check's code for a rejected output.

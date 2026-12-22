@@ -10,7 +10,9 @@
 //! entries again. A library scan that lists the root ends the wait at once.
 //!
 //! A source that cannot be read although its root is there is not waited
-//! for without end: its job is refused after [`UNREADABLE_LIMIT`].
+//! for without end: its job is refused after [`UNREADABLE_LIMIT`], once
+//! [`UNREADABLE_TRIES`] tries failed too. Time in which nothing is tried (a
+//! paused queue, a closed schedule, a stopped Scryer) ends no job.
 //!
 //! The waits are held in memory and run by the task that rechecks what waits
 //! for scratch space ([`super::placement_wait`]), which runs only while
@@ -25,7 +27,9 @@ use tokio::time::Instant;
 use tracing::{info, warn};
 
 use super::super::refusal::{self, PlanWait, SourceFolder, SourceRefusal};
-use super::super::{TranscodeJob, TranscodeJobState, TranscodePlanDelay};
+use super::super::{
+    TranscodeJob, TranscodeJobState, TranscodePlanDelay, TranscodeSourceUnreadable,
+};
 use super::QueueState;
 use super::placement_wait::retry_after;
 use crate::stored_paths::stored_path_to_path_buf;
@@ -34,6 +38,13 @@ use crate::{AppError, AppUseCase, MediaSourceUnreadable, MediaSourceUnreadableCa
 /// How long a queued job's source may stay unreadable while its library root
 /// is there, before the job is refused.
 const UNREADABLE_LIMIT: chrono::Duration = chrono::Duration::hours(24);
+
+/// How many tries must have failed as well. The waits between this many tries
+/// add up to 18 hours or more, so a job tried only now and then is not
+/// refused for the time in between; and a job tried throughout a day has
+/// failed this often by its end, even when each read takes its whole
+/// [`QUEUED_ANALYSIS_LIMIT`](super::source_analysis::QUEUED_ANALYSIS_LIMIT).
+const UNREADABLE_TRIES: u32 = 24;
 
 /// A queued job whose plan waits to be made again.
 pub(super) struct SourceWait {
@@ -108,18 +119,47 @@ pub(super) fn is_source_wait(reason: Option<&str>) -> bool {
     reason.and_then(PlanWait::from_code).is_some()
 }
 
-/// Since when a source stays unreadable in a folder that is there, after a
-/// try that found `root`: `before` says since when at the last try.
-fn unreadable_since(
+/// How a source stands that stays unreadable in a folder that is there, after
+/// a try that found `root`: `before` is how it stood at the last try.
+fn unreadable_after(
     root: &SourceRoot,
-    before: Option<DateTime<Utc>>,
+    before: Option<TranscodeSourceUnreadable>,
     now: DateTime<Utc>,
-) -> Option<DateTime<Utc>> {
+) -> Option<TranscodeSourceUnreadable> {
     match root {
         SourceRoot::Away(_) => None,
-        SourceRoot::Present(_) | SourceRoot::NotAsked => Some(before.unwrap_or(now)),
+        SourceRoot::Present(_) | SourceRoot::NotAsked => {
+            let (since, tries) = before.map_or((now, 0), |before| (before.since, before.tries));
+            Some(TranscodeSourceUnreadable {
+                since,
+                tries: tries.saturating_add(1),
+            })
+        }
         SourceRoot::Unknown => before,
     }
+}
+
+/// Whether a job is no longer kept for its unreadable source.
+fn given_up(unreadable: &TranscodeSourceUnreadable, now: DateTime<Utc>) -> bool {
+    unreadable.tries >= UNREADABLE_TRIES && unreadable.since + UNREADABLE_LIMIT <= now
+}
+
+/// When the job of an unreadable source ends at the earliest: when the limit
+/// has passed and the tries still missing were made, each after its wait.
+/// `attempts` tries in a row failed before the one at `now`, and `first` is
+/// the wait after the first.
+fn give_up_at(
+    unreadable: &TranscodeSourceUnreadable,
+    attempts: u32,
+    first: std::time::Duration,
+    now: DateTime<Utc>,
+) -> DateTime<Utc> {
+    let missing = UNREADABLE_TRIES.saturating_sub(unreadable.tries);
+    let waits: std::time::Duration = (1..=missing)
+        .map(|next| retry_after(first, attempts.saturating_add(next)))
+        .sum();
+    let tried = now + chrono::Duration::from_std(waits).unwrap_or_default();
+    tried.max(unreadable.since + UNREADABLE_LIMIT)
 }
 
 fn rfc3339(at: DateTime<Utc>) -> String {
@@ -198,7 +238,8 @@ impl AppUseCase {
     /// Keep a queued job whose source could not be read, and try it again
     /// later: one write of what it waits for. With its library root away, no
     /// other job under that root is tried before then. A source unreadable
-    /// for [`UNREADABLE_LIMIT`] in a root that is there ends its job.
+    /// for [`UNREADABLE_LIMIT`] and [`UNREADABLE_TRIES`] tries in a root that
+    /// is there ends its job.
     pub(super) async fn wait_for_source(
         &self,
         state: &mut QueueState,
@@ -212,17 +253,17 @@ impl AppUseCase {
             queue.library_root_listed(root);
         }
         let now = Utc::now();
-        let before = job
-            .ledger
-            .plan_delay
+        let before = job.ledger.plan_delay.get_or_insert_default();
+        let unreadable_now = unreadable_after(&root, before.unreadable, now);
+        let first = self.placement_retry_first();
+        let give_up_at = unreadable_now
             .as_ref()
-            .and_then(|delay| delay.unreadable_since);
-        let since = unreadable_since(&root, before, now);
-        let give_up_at = since.map(|since| since + UNREADABLE_LIMIT);
+            .map(|unreadable| give_up_at(unreadable, before.attempts, first, now));
+        before.unreadable = unreadable_now;
         let mut facts = vec![unreadable.fact()];
         facts.extend(root.fact());
         let tried = !matches!(root, SourceRoot::Unknown);
-        if tried && give_up_at.is_some_and(|at| at <= now) {
+        if tried && unreadable_now.is_some_and(|unreadable| given_up(&unreadable, now)) {
             queue.end_job_source_wait(&job);
             let ended = self
                 .end_transcode_job_quietly(
@@ -248,16 +289,14 @@ impl AppUseCase {
                 rfc3339(at),
             ));
         }
-        job.ledger
-            .plan_delay
-            .get_or_insert_default()
-            .unreadable_since = since;
         let away = match root {
             SourceRoot::Away(root) => Some(root),
             SourceRoot::Present(_) | SourceRoot::NotAsked | SourceRoot::Unknown => None,
         };
         // Tried as the limit ends, not up to an hour after it.
-        let latest = give_up_at.and_then(|at| (at - now).to_std().ok());
+        let latest = give_up_at
+            .filter(|at| *at > now)
+            .and_then(|at| (at - now).to_std().ok());
         self.wait_to_try_again(state, job, PlanWait::ForSource, facts, away, latest)
             .await;
     }
@@ -421,7 +460,7 @@ impl AppUseCase {
             let mut job = job.clone();
             job.ledger.plan_delay = Some(TranscodePlanDelay {
                 attempts,
-                unreadable_since: None,
+                unreadable: None,
             });
             job.reason_facts =
                 with_next_try(std::mem::take(&mut job.reason_facts), retry_at, attempts);
@@ -632,31 +671,78 @@ impl super::TranscodeQueue {
 mod tests {
     use super::*;
 
+    use super::super::placement_wait::PLACEMENT_RETRY_FIRST;
+    use super::super::source_analysis::QUEUED_ANALYSIS_LIMIT;
+
+    fn unreadable(since: DateTime<Utc>, tries: u32) -> TranscodeSourceUnreadable {
+        TranscodeSourceUnreadable { since, tries }
+    }
+
     /// Only a source that stays unreadable in a folder that is there counts
     /// towards the limit; an outage starts the count over.
     #[test]
-    fn the_time_a_source_is_unreadable_counts_only_while_its_folder_is_there() {
+    fn an_unreadable_source_counts_only_while_its_folder_is_there() {
         let now = Utc::now();
         let earlier = now - chrono::Duration::hours(3);
         let root = PathBuf::from("/synthetic-library");
         let present = SourceRoot::Present(root.clone());
-        assert_eq!(unreadable_since(&present, None, now), Some(now));
+        let before = Some(unreadable(earlier, 4));
+        for (found, before, after) in [
+            (&present, None, Some(unreadable(now, 1))),
+            (&present, before, Some(unreadable(earlier, 5))),
+            (&SourceRoot::NotAsked, before, Some(unreadable(earlier, 5))),
+            (&SourceRoot::Unknown, before, before),
+            (&SourceRoot::Unknown, None, None),
+            (&SourceRoot::Away(root.clone()), before, None),
+        ] {
+            assert_eq!(unreadable_after(found, before, now), after, "{found:?}");
+        }
+    }
+
+    /// One failed try, a day and an hour in which nothing was tried, and one
+    /// more failed try end no job, and it says a later time.
+    #[test]
+    fn time_without_tries_does_not_give_a_source_up() {
+        let start = Utc::now();
+        let present = SourceRoot::Present(PathBuf::from("/synthetic-library"));
+        let first = unreadable_after(&present, None, start).expect("counted");
+        assert!(!given_up(&first, start));
         assert_eq!(
-            unreadable_since(&present, Some(earlier), now),
-            Some(earlier)
+            give_up_at(&first, 0, PLACEMENT_RETRY_FIRST, start),
+            start + UNREADABLE_LIMIT
         );
-        assert_eq!(
-            unreadable_since(&SourceRoot::NotAsked, Some(earlier), now),
-            Some(earlier)
+
+        let later = start + chrono::Duration::hours(25);
+        let second = unreadable_after(&present, Some(first), later).expect("counted");
+        assert_eq!(second, unreadable(start, 2));
+        assert!(!given_up(&second, later));
+        assert!(
+            give_up_at(&second, 1, PLACEMENT_RETRY_FIRST, later)
+                > later + chrono::Duration::hours(17)
         );
-        assert_eq!(
-            unreadable_since(&SourceRoot::Unknown, Some(earlier), now),
-            Some(earlier)
-        );
-        assert_eq!(unreadable_since(&SourceRoot::Unknown, None, now), None);
-        assert_eq!(
-            unreadable_since(&SourceRoot::Away(root), Some(earlier), now),
-            None
-        );
+    }
+
+    /// Both the day and the tries are asked for.
+    #[test]
+    fn a_source_is_given_up_after_a_day_and_enough_tries() {
+        let now = Utc::now();
+        let day_ago = now - UNREADABLE_LIMIT;
+        assert!(given_up(&unreadable(day_ago, UNREADABLE_TRIES), now));
+        assert!(!given_up(&unreadable(day_ago, UNREADABLE_TRIES - 1), now));
+        let less = day_ago + chrono::Duration::seconds(1);
+        assert!(!given_up(&unreadable(less, u32::MAX), now));
+    }
+
+    /// The tries asked for take most of a day of waits, and a day of tries
+    /// without a break makes them however long each read takes.
+    #[test]
+    fn the_tries_asked_for_span_about_a_day_of_waits() {
+        let wait = |tries| retry_after(PLACEMENT_RETRY_FIRST, tries);
+        let waits: std::time::Duration = (1..UNREADABLE_TRIES).map(wait).sum();
+        assert!(waits >= std::time::Duration::from_secs(18 * 3_600));
+        let slowest: std::time::Duration = (1..UNREADABLE_TRIES)
+            .map(|tries| wait(tries) + QUEUED_ANALYSIS_LIMIT)
+            .sum();
+        assert!(slowest <= UNREADABLE_LIMIT.to_std().unwrap());
     }
 }
