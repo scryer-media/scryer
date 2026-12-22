@@ -1780,7 +1780,7 @@ impl AppUseCase {
         // Compare what is stored, not the default it reads as: a title saved
         // before it carried a monitor type gets one now, and that is a change.
         let explicit_change = title.options.monitor_type != previous_monitor_type
-            || (monitor_type == MonitorType::Advanced && selection_supplied);
+            || (monitor_type.uses_selection() && selection_supplied);
         if title.facet == MediaFacet::Movie || !explicit_change {
             return Ok(title);
         }
@@ -1957,7 +1957,7 @@ impl AppUseCase {
         added: &MonitorSelection,
     ) -> AppResult<()> {
         if title.facet == MediaFacet::Movie
-            || title.options.effective_monitor_type() != MonitorType::Advanced
+            || !title.options.effective_monitor_type().uses_selection()
             || added.is_empty()
         {
             return Ok(());
@@ -2046,7 +2046,7 @@ impl AppUseCase {
         &self,
         title: &Title,
     ) -> AppResult<Option<MonitorSelection>> {
-        if title.options.effective_monitor_type() != MonitorType::Advanced {
+        if !title.options.effective_monitor_type().uses_selection() {
             return Ok(None);
         }
         self.services
@@ -2104,7 +2104,7 @@ impl AppUseCase {
         title: &Title,
         options_patch: &TitleOptionsPatch,
     ) -> AppResult<()> {
-        if title.options.effective_monitor_type() != MonitorType::Advanced {
+        if !title.options.effective_monitor_type().uses_selection() {
             return self
                 .services
                 .catalog

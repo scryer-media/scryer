@@ -207,11 +207,10 @@ pub struct TitlePayload {
     pub search_aliases: Vec<String>,
     /// The title's MyAnimeList score, or null when unknown or not anime.
     pub mal_score: Option<f64>,
-    /// The anime media type metadata reports (for example `tv` or `movie`),
-    /// or null when unknown.
-    pub anime_media_type: Option<String>,
-    /// The anime airing status metadata reports, or null when unknown.
-    pub anime_status: Option<String>,
+    /// The anime media type metadata reports, or null when it reports none.
+    pub anime_media_type: Option<AnimeMediaTypeValue>,
+    /// The anime airing status metadata reports, or null when it reports none.
+    pub anime_status: Option<AnimeStatusValue>,
     /// External catalog identifiers attached to the title.
     pub external_ids: Vec<ExternalIdPayload>,
     /// Time when the title record was created, in UTC.

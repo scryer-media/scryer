@@ -2,7 +2,10 @@ use sqlx::SqlitePool;
 use sqlx::sqlite::SqlitePoolOptions;
 
 use super::super::title_tag_definitions::title_tag_definition_id_for_label;
-use super::{MigrationProgress, TitleBagPart, convert_title_bag_part_sqlite};
+use super::{
+    AffectedOwners, LabelOwner, MigrationProgress, TitleBagPart, TitleBagSplitCounts,
+    convert_title_bag_part_sqlite,
+};
 
 /// The last migration before the split.
 const BEFORE_SPLIT: i64 = 398;
@@ -36,12 +39,30 @@ async fn insert_title(pool: &SqlitePool, id: &str, bag: &str) {
     .expect("fixture title should insert");
 }
 
+async fn insert_link(pool: &SqlitePool, id: &str, bag: &str) {
+    sqlx::query(
+        "INSERT INTO series_movie_links (id, series_title_id, movie_entity_id, created_at, updated_at, tags)
+         VALUES (?1, 'title-x', 'movie-' || ?1, '2026-01-01T00:00:00Z',
+                 '2026-01-01T00:00:00Z', ?2)",
+    )
+    .bind(id)
+    .bind(bag)
+    .execute(pool)
+    .await
+    .expect("fixture link should insert");
+}
+
 async fn labels_of(pool: &SqlitePool, title_id: &str) -> Vec<String> {
-    sqlx::query_scalar("SELECT label FROM title_tag_labels WHERE title_id = ?1 ORDER BY position")
-        .bind(title_id)
-        .fetch_all(pool)
-        .await
-        .expect("labels should read")
+    sqlx::query_scalar(
+        "SELECT title_tag_definitions.label
+           FROM title_tags
+           JOIN title_tag_definitions ON title_tag_definitions.id = title_tags.tag_id
+          WHERE title_tags.title_id = ?1 ORDER BY title_tags.position",
+    )
+    .bind(title_id)
+    .fetch_all(pool)
+    .await
+    .expect("labels should read")
 }
 
 #[tokio::test]
@@ -67,8 +88,8 @@ async fn upgrade_splits_every_part_of_the_bag() {
             "scryer:release-numbering:dvd","scryer:library-numbering:community",
             "scryer:library-layout:applied","scryer:community-layout:available",
             "scryer:search-languages:","scryer:search-aliases:The Ashgrove Saga","scryer:search-aliases:ashgrove",
-            "scryer:mal-score:8.25","scryer:anime-media-type:tv","scryer:anime-status:finished_airing",
-            "scryer:retired-setting:x","root-folder:/legacy","line\u0007break"]"#,
+            "scryer:mal-score:8.25","scryer:anime-media-type:TV Special","scryer:anime-status:Finished Airing",
+            "scryer:retired-setting:x","root-folder:north","scryer:root-folder:/legacy","line\u0007break"]"#,
     )
     .await;
     insert_title(
@@ -86,7 +107,7 @@ async fn upgrade_splits_every_part_of_the_bag() {
 
     assert_eq!(
         labels_of(&pool, "title-full").await,
-        vec!["ember", "cinder", "line\u{7}break"],
+        vec!["ember", "cinder", "root-folder:north", "line\u{7}break"],
         "labels keep bag order, first occurrence, and unregistered labels register"
     );
     let registered: Vec<(String, String)> =
@@ -95,13 +116,22 @@ async fn upgrade_splits_every_part_of_the_bag() {
             .await
             .unwrap();
     let labels: Vec<&str> = registered.iter().map(|(label, _)| label.as_str()).collect();
-    assert_eq!(labels, vec!["cinder", "ember", "line\u{7}break", "saffron"]);
+    assert_eq!(
+        labels,
+        vec![
+            "cinder",
+            "ember",
+            "line\u{7}break",
+            "root-folder:north",
+            "saffron"
+        ]
+    );
     assert_eq!(
         registered[1].1, "tag-random-ember",
         "a defined label keeps its id"
     );
     assert_eq!(
-        registered[3].1,
+        registered[4].1,
         title_tag_definition_id_for_label("cinder"),
         "a renamed definition keeps the id derived from its old label"
     );
@@ -135,7 +165,7 @@ async fn upgrade_splits_every_part_of_the_bag() {
     assert_eq!(
         monitoring,
         (
-            Some("allepisodes".to_string()),
+            Some("allepisodes_without_movies".to_string()),
             Some(true),
             Some(false),
             None,
@@ -165,7 +195,7 @@ async fn upgrade_splits_every_part_of_the_bag() {
         anime,
         (
             Some(8.25),
-            Some("tv".to_string()),
+            Some("tv_special".to_string()),
             Some("finished_airing".to_string())
         )
     );
@@ -241,11 +271,20 @@ async fn labels_step_counts_what_it_cannot_carry() {
     insert_title(
         &pool,
         "title-counted",
-        r#"["scryer:retired-setting:x","root-folder:/a","root-folder:/b","fresh","line\u0007break"]"#,
+        r#"["scryer:retired-setting:x","scryer:root-folder:/a","scryer:root-folder:/b","root-folder:c",
+            "fresh","line\u0007break"]"#,
     )
     .await;
     insert_title(&pool, "title-garbage", "not json").await;
     insert_title(&pool, "title-numbers", "[1, 2]").await;
+    insert_title(&pool, "title-plain", r#"["fresh","scryer:mal-score:7"]"#).await;
+    insert_link(
+        &pool,
+        "link-ember",
+        r#"["scryer:retired-setting:y","fresh"]"#,
+    )
+    .await;
+    insert_link(&pool, "link-plain", "[]").await;
 
     let progress = MigrationProgress::default();
     progress.begin(crate::migrations::MigrationStage::Schema, 1);
@@ -256,47 +295,117 @@ async fn labels_step_counts_what_it_cannot_carry() {
         .expect("labels step should run");
     tx.commit().await.unwrap();
 
-    assert_eq!(counts.titles, 3);
+    assert_eq!(counts.titles, 4);
+    assert_eq!(counts.series_movie_links, 2);
     assert_eq!(counts.malformed_bags, 2);
-    assert_eq!(counts.unknown_reserved_entries, 1);
+    assert_eq!(counts.unknown_reserved_entries, 2);
+    assert_eq!(
+        counts.titles_not_fully_carried,
+        AffectedOwners {
+            count: 3,
+            first_ids: vec![
+                "title-counted".to_string(),
+                "title-garbage".to_string(),
+                "title-numbers".to_string(),
+            ],
+        }
+    );
+    assert_eq!(
+        counts.links_not_fully_carried,
+        AffectedOwners {
+            count: 1,
+            first_ids: vec!["link-ember".to_string()],
+        }
+    );
     assert_eq!(counts.legacy_root_folder_entries, 2);
-    assert_eq!(counts.registered_labels, 2);
+    assert_eq!(counts.registered_labels, 3);
     assert_eq!(counts.registered_outside_label_rules, 1);
     assert_eq!(
         progress.snapshot().and_then(|snapshot| snapshot.rows),
         Some(crate::migrations::RowProgress {
-            completed: 3,
-            total: 3,
+            completed: 6,
+            total: 6,
         }),
-        "every title is reported"
+        "every title and link is reported"
     );
+}
+
+/// Every affected owner is counted; only the first fifty are named.
+#[test]
+fn affected_owners_are_counted_in_full_and_named_up_to_fifty() {
+    let mut counts = TitleBagSplitCounts::default();
+    for index in 0..120 {
+        counts.read_labels_bag(
+            &format!("title-{index:03}"),
+            r#"["scryer:retired-setting:x"]"#,
+            LabelOwner::Title,
+        );
+    }
+    assert_eq!(counts.titles_not_fully_carried.count, 120);
+    assert_eq!(counts.titles_not_fully_carried.first_ids.len(), 50);
+    assert_eq!(counts.titles_not_fully_carried.first_ids[0], "title-000");
+    assert_eq!(counts.titles_not_fully_carried.first_ids[49], "title-049");
+    assert_eq!(counts.links_not_fully_carried.count, 0);
 }
 
 #[tokio::test]
 async fn series_movie_link_labels_move_to_their_own_rows() {
     let pool = pool_before_split().await;
-    sqlx::query(
-        "INSERT INTO series_movie_links (id, series_title_id, movie_entity_id, created_at, updated_at, tags)
-         VALUES ('link-larkspur', 'title-x', 'movie-x', '2026-01-01T00:00:00Z',
-                 '2026-01-01T00:00:00Z', ?1)",
+    insert_link(
+        &pool,
+        "link-larkspur",
+        r#"["cinder","root-folder:north","ember","cinder"]"#,
     )
-    .bind(r#"["cinder","ember","cinder"]"#)
-    .execute(&pool)
-    .await
-    .unwrap();
+    .await;
 
     super::super::run_migrations(&pool, crate::MigrationMode::Apply)
         .await
         .expect("split migrations should apply");
 
     let labels: Vec<String> = sqlx::query_scalar(
-        "SELECT label FROM series_movie_link_tag_labels
-          WHERE series_movie_link_id = 'link-larkspur' ORDER BY position",
+        "SELECT title_tag_definitions.label
+           FROM series_movie_link_tags AS member
+           JOIN title_tag_definitions ON title_tag_definitions.id = member.tag_id
+          WHERE member.series_movie_link_id = 'link-larkspur' ORDER BY member.position",
     )
     .fetch_all(&pool)
     .await
     .unwrap();
-    assert_eq!(labels, vec!["cinder", "ember"]);
+    assert_eq!(labels, vec!["cinder", "root-folder:north", "ember"]);
+}
+
+/// A title or link read takes its lists by its own id. A grouped view would be
+/// built whole for every read, which only shows once a catalog is large.
+#[tokio::test]
+async fn list_views_are_read_by_owner_id_and_never_scanned() {
+    let pool = pool_before_split().await;
+    super::super::run_migrations(&pool, crate::MigrationMode::Apply)
+        .await
+        .expect("migrations should apply");
+    for read in [
+        "SELECT (SELECT labels FROM title_label_lists WHERE title_id = id),
+                (SELECT languages FROM title_search_language_lists WHERE title_id = id),
+                (SELECT aliases FROM title_search_alias_lists WHERE title_id = id)
+           FROM titles WHERE id = 'title-larkspur'",
+        "SELECT (SELECT labels FROM series_movie_link_label_lists
+                  WHERE series_movie_link_id = sml.id)
+           FROM series_movie_links AS sml WHERE sml.id = 'link-larkspur'",
+    ] {
+        let plan: Vec<(i64, i64, i64, String)> =
+            sqlx::query_as(sqlx::AssertSqlSafe(format!("EXPLAIN QUERY PLAN {read}")))
+                .fetch_all(&pool)
+                .await
+                .expect("plan should read");
+        let steps: Vec<&str> = plan.iter().map(|step| step.3.as_str()).collect();
+        assert!(
+            steps.iter().any(|step| step.starts_with("SEARCH")),
+            "{steps:?}"
+        );
+        assert!(
+            !steps.iter().any(|step| step.starts_with("SCAN")),
+            "every table is searched by id: {steps:?}"
+        );
+    }
 }
 
 /// Seeds a full-size catalog and times each step of the split, which is how

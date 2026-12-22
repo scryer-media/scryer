@@ -527,6 +527,76 @@ decision_step_values! {
     }
 }
 
+/// The kind of anime MyAnimeList lists a title as.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum AnimeMediaTypeValue {
+    /// A television series.
+    Tv,
+    /// A television special.
+    TvSpecial,
+    /// A film.
+    Movie,
+    /// An original video animation, released on disc first.
+    Ova,
+    /// An original net animation, released online first.
+    Ona,
+    /// A special released with or beside a series.
+    Special,
+    /// A music video.
+    Music,
+    /// A commercial.
+    Cm,
+    /// A promotional video.
+    Pv,
+    /// Metadata named a type this version does not know.
+    Unknown,
+}
+
+impl AnimeMediaTypeValue {
+    pub fn from_domain(value: scryer_domain::AnimeMediaType) -> Self {
+        use scryer_domain::AnimeMediaType;
+        match value {
+            AnimeMediaType::Tv => Self::Tv,
+            AnimeMediaType::TvSpecial => Self::TvSpecial,
+            AnimeMediaType::Movie => Self::Movie,
+            AnimeMediaType::Ova => Self::Ova,
+            AnimeMediaType::Ona => Self::Ona,
+            AnimeMediaType::Special => Self::Special,
+            AnimeMediaType::Music => Self::Music,
+            AnimeMediaType::Cm => Self::Cm,
+            AnimeMediaType::Pv => Self::Pv,
+            AnimeMediaType::Unknown => Self::Unknown,
+        }
+    }
+}
+
+/// Whether an anime has aired, as MyAnimeList reports it.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum AnimeStatusValue {
+    /// Every episode has aired.
+    FinishedAiring,
+    /// Episodes are airing now.
+    CurrentlyAiring,
+    /// No episode has aired yet.
+    NotYetAired,
+    /// Metadata named a status this version does not know.
+    Unknown,
+}
+
+impl AnimeStatusValue {
+    pub fn from_domain(value: scryer_domain::AnimeStatus) -> Self {
+        use scryer_domain::AnimeStatus;
+        match value {
+            AnimeStatus::FinishedAiring => Self::FinishedAiring,
+            AnimeStatus::CurrentlyAiring => Self::CurrentlyAiring,
+            AnimeStatus::NotYetAired => Self::NotYetAired,
+            AnimeStatus::Unknown => Self::Unknown,
+        }
+    }
+}
+
 /// Monitoring mode applied to episodic content.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -588,9 +658,11 @@ impl MonitorTypeValue {
         }
     }
 
-    pub fn from_domain(value: scryer_domain::MonitorType) -> Self {
+    /// The API value of a stored type; `None` for the types only an old
+    /// tag bag produces, which no API value names.
+    pub fn from_domain(value: scryer_domain::MonitorType) -> Option<Self> {
         use scryer_domain::MonitorType;
-        match value {
+        Some(match value {
             MonitorType::Monitored => Self::Monitored,
             MonitorType::Unmonitored => Self::Unmonitored,
             MonitorType::FutureEpisodes => Self::FutureEpisodes,
@@ -601,7 +673,10 @@ impl MonitorTypeValue {
             MonitorType::AllSeasonPilots => Self::AllSeasonPilots,
             MonitorType::FirstSeason => Self::FirstSeason,
             MonitorType::None => Self::NoneSelected,
-        }
+            MonitorType::AllEpisodesWithoutMovies
+            | MonitorType::MissingAndFutureEpisodesWithoutMovies
+            | MonitorType::AdvancedWithoutMovies => return None,
+        })
     }
 
     pub fn into_domain(self) -> scryer_domain::MonitorType {
@@ -1543,7 +1618,7 @@ pub enum FillerPolicyValue {
 }
 
 impl FillerPolicyValue {
-    // Stored as a settings string / structured title tag by the application.
+    // The code a library setting and a title's own setting store.
     pub fn as_app_str(self) -> &'static str {
         match self {
             Self::DownloadAll => "download_all",
@@ -1590,7 +1665,7 @@ pub enum ReleaseNumberingValue {
 }
 
 impl ReleaseNumberingValue {
-    // Stored as the `scryer:release-numbering:` structured title tag.
+    // The code the title's release numbering column stores.
     pub fn as_app_str(self) -> &'static str {
         match self {
             Self::Auto => "auto",
@@ -1643,7 +1718,7 @@ pub enum LibraryNumberingValue {
 }
 
 impl LibraryNumberingValue {
-    // Stored as the `scryer:library-numbering:` structured title tag.
+    // The code the title's library numbering column stores.
     pub fn as_app_str(self) -> &'static str {
         match self {
             Self::Official => "official",

@@ -44,7 +44,7 @@ import {
 } from "@/lib/utils/title-tags";
 
 export type TitleTagsPickerProps = {
-  /** Labels currently applied. Reserved `scryer:` entries are ignored. */
+  /** Labels currently applied. Legacy `scryer:` entries are ignored. */
   value: readonly string[] | null | undefined;
   onChange: (labels: string[]) => void;
   definitions: readonly TitleTagDefinition[];
@@ -395,9 +395,8 @@ export type TitleTagsEditorProps = {
 };
 
 /**
- * The per-title picker. Sends only the difference, so a concurrent options save
- * that rewrites the reserved `scryer:` entries cannot be clobbered by a tag
- * save built from a stale bag.
+ * The per-title picker. Sends only the difference, so labels another session
+ * added or removed meanwhile are kept.
  */
 export function TitleTagsEditor({
   titleId,

@@ -2290,32 +2290,16 @@ async fn a_series_into_an_anime_library_converts_its_facet_and_enumerates_the_co
         MediaFacet::Anime,
         "FR-057: the facet converted with the library, not after it"
     );
-    assert!(
-        transferred
-            .legacy_tag_bag()
-            .contains(&"scryer:quality-profile:1080p".to_string()),
-        "settings no facet gates are untouched: {:?}",
-        transferred.legacy_tag_bag()
-    );
-    assert!(
-        transferred
-            .legacy_tag_bag()
-            .contains(&"scryer:filler-policy:skip_filler".to_string()),
-        "a setting that merely becomes effective is not rewritten: {:?}",
-        transferred.legacy_tag_bag()
-    );
-    assert!(
-        transferred.tags.contains(&"favourites".to_string()),
-        "user tags survive: {:?}",
-        transferred.tags
-    );
-    assert!(
-        !transferred
-            .legacy_tag_bag()
-            .iter()
-            .any(|tag| tag.starts_with("scryer:mal-score:")),
-        "metadata-derived anime values do not survive the conversion: {:?}",
-        transferred.legacy_tag_bag()
+    // The label, the profile, the filler choice and the monitoring a new title
+    // is given survive; the derived score does not.
+    assert_eq!(
+        transferred.legacy_tag_bag(),
+        vec![
+            "favourites",
+            "scryer:quality-profile:1080p",
+            "scryer:monitor-type:futureepisodes",
+            "scryer:filler-policy:skip_filler",
+        ]
     );
 
     // FR-058: the folder came from the anime policy — the post-conversion facet
@@ -2383,7 +2367,7 @@ async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_read
                 "scryer:recap-policy:skip_recap".to_string(),
                 "scryer:monitor-specials:true".to_string(),
                 "scryer:inter-season-movies:true".to_string(),
-                "scryer:anime-status:finished".to_string(),
+                "scryer:anime-status:Finished Airing".to_string(),
             ],
             Vec::new(),
         )
@@ -2415,21 +2399,17 @@ async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_read
     let transferred = fixture.title(&title.id).await;
     assert_eq!(transferred.facet, MediaFacet::Series);
     assert_eq!(transferred.library_id, fixture.destination_library_id);
-    assert!(
-        transferred
-            .legacy_tag_bag()
-            .contains(&"scryer:filler-policy:skip_filler".to_string()),
-        "an invalidated setting is kept, not deleted: {:?}",
-        transferred.legacy_tag_bag()
-    );
-    // The title's own specials choice survives and the series library honours
-    // it, whatever the series facet's default says.
-    assert!(
-        transferred
-            .legacy_tag_bag()
-            .contains(&"scryer:monitor-specials:true".to_string()),
-        "{:?}",
-        transferred.legacy_tag_bag()
+    // Settings the series facet stops reading are kept, the title's own
+    // specials choice survives, and the derived anime status does not.
+    assert_eq!(
+        transferred.legacy_tag_bag(),
+        vec![
+            "scryer:monitor-type:futureepisodes",
+            "scryer:monitor-specials:true",
+            "scryer:inter-season-movies:true",
+            "scryer:filler-policy:skip_filler",
+            "scryer:recap-policy:skip_recap",
+        ]
     );
     assert!(
         fixture
@@ -2437,14 +2417,6 @@ async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_read
             .resolve_title_monitor_specials(&transferred)
             .await,
         "the series library honours the title's specials monitoring"
-    );
-    assert!(
-        !transferred
-            .legacy_tag_bag()
-            .iter()
-            .any(|tag| tag.starts_with("scryer:anime-status:")),
-        "the derived anime status does not survive: {:?}",
-        transferred.legacy_tag_bag()
     );
 }
 

@@ -148,7 +148,7 @@ async fn assert_title_tag_registry_behaviour(
     );
     assert_eq!(
         patched.options.monitor_type,
-        Some(scryer_domain::MonitorType::AllEpisodes)
+        Some(scryer_domain::MonitorType::AllEpisodesWithoutMovies)
     );
     TitleRepository::update_user_tags(catalog, &second.id, &["keep".to_string()], &[]).await?;
 
@@ -307,7 +307,7 @@ async fn assert_title_tag_registry_behaviour(
             .expect("title should exist")
             .options
             .monitor_type,
-        Some(scryer_domain::MonitorType::AllEpisodes)
+        Some(scryer_domain::MonitorType::AllEpisodesWithoutMovies)
     );
     assert!(stored_tags(catalog, &second.id).await.is_empty());
     assert_eq!(

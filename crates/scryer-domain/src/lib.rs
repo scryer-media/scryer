@@ -24,9 +24,9 @@ mod season_numbering;
 pub use season_numbering::season_ordinal_from_title;
 pub mod title_options;
 pub use title_options::{
-    AnimeFacts, FillerPolicy, MonitorType, ParsedTitleTagBag, RecapPolicy, TitleOptions,
-    TitleSettings, TitleTagBagSource, is_reserved_title_tag, parse_title_tag_bag,
-    refused_submitted_tag,
+    AnimeFacts, AnimeMediaType, AnimeStatus, FillerPolicy, MonitorType, ParsedTitleTagBag,
+    RecapPolicy, TitleOptions, TitleSettings, TitleTagBagSource, is_reserved_title_tag,
+    parse_title_tag_bag,
 };
 mod title_sort;
 pub mod title_spelling;
@@ -1367,9 +1367,8 @@ impl NumberingBridgeSource {
 
 /// Which numbering an operator has pinned a title's releases to.
 ///
-/// Stored as the reserved `scryer:release-numbering:` entry in `Title::tags`,
-/// alongside the other per-title structured settings. `Auto` (the absence of
-/// the tag) leaves the decision to hydration and to the corroboration rules.
+/// Stored in the title's own release numbering column. `Auto` (no value stored)
+/// leaves the decision to hydration and to the corroboration rules.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ReleaseNumbering {
@@ -1385,8 +1384,8 @@ pub enum ReleaseNumbering {
     Dvd,
 }
 
-/// Reserved `Title::tags` entry carrying [`ReleaseNumbering`], alongside the
-/// other structured per-title settings (`scryer:filler-policy:` and friends).
+/// Prefix [`ReleaseNumbering`] has in a legacy tag bag: the deprecated `tags`
+/// API field and bags stored by earlier versions.
 pub const RELEASE_NUMBERING_TAG_PREFIX: &str = "scryer:release-numbering:";
 
 impl ReleaseNumbering {
@@ -1452,10 +1451,9 @@ impl ReleaseNumbering {
 /// episode numbers the catalog shows and sorts by, beside the official ones.
 ///
 /// Independent of [`ReleaseNumbering`], which only governs how release names
-/// are read. Stored as the reserved `scryer:library-numbering:` entry in
-/// `Title::tags`; `Official` (the absence of the tag) keeps every episode on
-/// the catalog's official numbers. Further orders become new values of this
-/// enum and of the tag, with no change to the storage.
+/// are read. Stored in the title's own library numbering column; `Official` (no
+/// value stored) keeps every episode on the catalog's official numbers. Further
+/// orders become new values of this enum, with no change to the storage.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum LibraryNumbering {

@@ -310,7 +310,7 @@ impl AppUseCase {
         };
         // Loaded once per hydration pass: advanced monitoring reads the
         // title's stored selection for every season, episode and movie link.
-        let monitor_selection = if monitor_type == MonitorType::Advanced {
+        let monitor_selection = if monitor_type.uses_selection() {
             match self
                 .services
                 .catalog
@@ -415,7 +415,7 @@ impl AppUseCase {
         // Read only when a specials season or episode is about to be created,
         // once per pass: a refresh that creates neither costs no settings read.
         let mut monitor_specials: Option<bool> = None;
-        let resolves_specials = monitor_type != MonitorType::Advanced;
+        let resolves_specials = !monitor_type.uses_selection();
 
         let inter_season_movies = if title.facet == MediaFacet::Anime {
             if let Some(per_title) = title.options.inter_season_movies {

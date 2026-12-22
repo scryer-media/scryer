@@ -1259,7 +1259,7 @@ impl AppUseCase {
                 .new_title_default_monitor_type_code(library_id, &request.facet)
                 .await?
         {
-            request.options.monitor_type = MonitorType::from_code(&monitor_type);
+            request.options.monitor_type = MonitorType::from_requested_code(&monitor_type);
         }
         Ok(())
     }

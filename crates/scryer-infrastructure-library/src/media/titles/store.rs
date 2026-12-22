@@ -57,6 +57,8 @@ use crate::queries::{
 };
 use crate::title_images::normalized_base_path;
 
+use self::settings_rows::{MissingLabels, replace_title_settings_rows_tx};
+
 const TITLE_INSERT_SQL: &str = "INSERT INTO titles (
     id, library_id, name, facet, monitored, external_ids, root_folder_id, created_by, created_at,
     year, overview, poster_url, background_url, sort_title, catalog_sort_key, catalog_name_tie_key, slug, imdb_id,
@@ -407,7 +409,13 @@ impl TitleStore {
                         NumberingChange::NoFiles,
                     )
                     .await?;
-                    persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+                    persist_title_tx(
+                        tx,
+                        &title,
+                        HydrationStateWrite::Preserve,
+                        MissingLabels::LeaveOut,
+                    )
+                    .await?;
                     let title = load_title_tx_or_not_found(tx, &title.id, true).await?;
                     Ok(CreateTitleOutcome {
                         title,
@@ -978,8 +986,10 @@ impl TitleStore {
                     title.facet = facet;
                 }
                 let previous_options = title.options.clone();
+                let mut missing_labels = MissingLabels::LeaveOut;
                 if let Some(settings) = settings {
                     title.tags = settings.labels;
+                    missing_labels = MissingLabels::Register;
                     // Hydration alone records whether SMG serves a community
                     // layout; the reconcile below decides the applied flag.
                     title.options = scryer_domain::TitleOptions {
@@ -998,7 +1008,7 @@ impl TitleStore {
                     numbering_change,
                 )
                 .await?;
-                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+                persist_title_tx(tx, &title, HydrationStateWrite::Preserve, missing_labels).await?;
                 load_title_tx_or_not_found(tx, &id, true).await
             })
         })
@@ -1439,7 +1449,13 @@ impl TitleRepository for TitleStore {
                 // tag saves must not lose each other's half.
                 let mut title = load_title_canonical_tx_or_not_found(tx, &title_id, true).await?;
                 apply_user_tag_patch(&mut title.tags, &add, &remove)?;
-                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+                persist_title_tx(
+                    tx,
+                    &title,
+                    HydrationStateWrite::Preserve,
+                    MissingLabels::Register,
+                )
+                .await?;
                 load_title_tx_or_not_found(tx, &title_id, true).await
             })
         })
@@ -1523,7 +1539,11 @@ impl TitleRepository for TitleStore {
                 .iter()
                 .map(|row| {
                     title_from_projection_row(
-                        &SelectedTitleRow { row, projection },
+                        &SelectedTitleRow {
+                            row,
+                            projection,
+                            child_lists: ChildLists::InRow,
+                        },
                         PersistedTitleReadMode::Presentation,
                         false,
                         &base_path,
@@ -2026,13 +2046,20 @@ impl TitleRepository for TitleStore {
             .iter()
             .map(|row| {
                 title_from_projection_row(
-                    &SelectedTitleRow { row, projection },
+                    &SelectedTitleRow {
+                        row,
+                        projection,
+                        child_lists: ChildLists::ReadAfter,
+                    },
                     PersistedTitleReadMode::Presentation,
                     projection.include_external_ids,
                     &base_path,
                 )
             })
             .collect::<AppResult<Vec<_>>>()?;
+        if projection.row.tags {
+            attach_title_child_lists(&self.datastore, &mut items).await?;
+        }
         if projection.include_canonical_tags {
             attach_metadata_tags_to_titles(self.datastore.read_exec(), &mut items).await?;
         }
@@ -2892,7 +2919,11 @@ impl TitleRepository for TitleStore {
             let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
             for row in &rows {
                 titles.push(title_from_projection_row(
-                    &SelectedTitleRow { row, projection },
+                    &SelectedTitleRow {
+                        row,
+                        projection,
+                        child_lists: ChildLists::InRow,
+                    },
                     PersistedTitleReadMode::Presentation,
                     false,
                     &base_path,
@@ -3950,7 +3981,13 @@ impl TitleRepository for TitleStore {
                     &mut title.external_ids,
                     vec![ExternalId::new("smg".to_string(), smg_id.to_string())],
                 );
-                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await
+                persist_title_tx(
+                    tx,
+                    &title,
+                    HydrationStateWrite::Preserve,
+                    MissingLabels::LeaveOut,
+                )
+                .await
             })
         })
         .await
@@ -3963,7 +4000,13 @@ impl TitleRepository for TitleStore {
             Box::pin(async move {
                 let mut title = load_title_canonical_tx_or_not_found(tx, &id, true).await?;
                 title.monitored = monitored;
-                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+                persist_title_tx(
+                    tx,
+                    &title,
+                    HydrationStateWrite::Preserve,
+                    MissingLabels::LeaveOut,
+                )
+                .await?;
                 load_title_tx_or_not_found(tx, &id, true).await
             })
         })
@@ -4071,7 +4114,7 @@ impl TitleRepository for TitleStore {
                     } else {
                         HydrationStateWrite::Preserve
                     };
-                    persist_title_tx(tx, &title, hydration_state).await?;
+                    persist_title_tx(tx, &title, hydration_state, MissingLabels::LeaveOut).await?;
                     // A fetched metadata payload is authoritative even when the gateway
                     // returns no normalized tags. Partial/manual updates omit the fetched
                     // marker and preserve the existing title-owned snapshot.
@@ -4176,7 +4219,13 @@ impl TitleRepository for TitleStore {
                     &[SqlArg::Text(title.id.clone())],
                 )
                 .await?;
-                persist_title_tx(tx, &title, HydrationStateWrite::Reschedule).await?;
+                persist_title_tx(
+                    tx,
+                    &title,
+                    HydrationStateWrite::Reschedule,
+                    MissingLabels::LeaveOut,
+                )
+                .await?;
                 replace_title_metadata_tags_tx(tx, &title.id, &[]).await?;
                 replace_title_metadata_ratings_tx(tx, &title.id, &TitleRatingSummary::default())
                     .await?;
@@ -4546,7 +4595,13 @@ impl TitleRepository for TitleStore {
                 // `title_external_ids.library_id` *and* `.facet` follow the
                 // title in the same transaction rather than being left pointing
                 // at the library and facet it left (FR-055's match key).
-                persist_title_tx(tx, &title, HydrationStateWrite::Preserve).await?;
+                persist_title_tx(
+                    tx,
+                    &title,
+                    HydrationStateWrite::Preserve,
+                    MissingLabels::LeaveOut,
+                )
+                .await?;
                 // Claims belong to the title's current library, including
                 // historical claims surfaced to library-scoped operators.
                 SqlRuntime::execute(
@@ -4846,13 +4901,67 @@ fn external_id_key(source: &str, kind: &str, value: &str) -> String {
     }
 }
 
+/// The name a selected column is read by: its alias for a list read through a
+/// view.
+fn title_column_name(column: &str) -> &str {
+    column
+        .rsplit_once(" AS ")
+        .map_or(column, |(_, alias)| alias)
+}
+
+/// Whether a column is a list kept in child rows.
+fn is_title_child_list(name: &str) -> bool {
+    matches!(name, "tags" | "search_languages" | "search_aliases")
+}
+
+/// Fill in the labels, search languages and search aliases of titles whose
+/// rows were read without them.
+async fn attach_title_child_lists(
+    datastore: &StoreDatastore,
+    titles: &mut [Title],
+) -> AppResult<()> {
+    let columns = TITLE_COLUMNS
+        .split(',')
+        .map(str::trim)
+        .filter(|column| is_title_child_list(title_column_name(column)))
+        .collect::<Vec<_>>()
+        .join(", ");
+    for titles in titles.chunks_mut(max_binds(&datastore.read_exec())) {
+        let ids = titles
+            .iter()
+            .map(|title| SqlArg::Text(title.id.clone()))
+            .collect::<Vec<_>>();
+        let placeholders = std::iter::repeat_n("{}", ids.len())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let rows = SqlRuntime::fetch_all(
+            datastore.read_exec(),
+            &format!("SELECT id, {columns} FROM titles WHERE id IN ({placeholders})"),
+            &ids,
+        )
+        .await?;
+        let mut lists = std::collections::HashMap::with_capacity(rows.len());
+        for row in &rows {
+            lists.insert(row.text("id")?, row);
+        }
+        for title in titles {
+            // A title deleted since its page was read keeps empty lists.
+            let Some(row) = lists.get(&title.id).copied() else {
+                continue;
+            };
+            title.tags = decode_title_json_or_default(row, "tags")?;
+            if let Some(languages) = title.options.search_languages.as_mut() {
+                *languages = decode_title_json_or_default(row, "search_languages")?;
+            }
+            title.options.search_aliases = decode_title_json_or_default(row, "search_aliases")?;
+        }
+    }
+    Ok(())
+}
+
 fn title_column_selected(column: &str, projection: TitleListProjection) -> bool {
     let p = projection.row;
-    // A list read through a view is named by its alias.
-    let column = column
-        .rsplit_once(" AS ")
-        .map_or(column, |(_, alias)| alias);
-    match column {
+    match title_column_name(column) {
         "id" | "library_id" | "facet" => true,
         "external_ids" => projection.include_external_ids,
         "name" => p.name,
@@ -4912,6 +5021,16 @@ fn title_column_selected(column: &str, projection: TitleListProjection) -> bool 
 struct SelectedTitleRow<'a> {
     row: &'a SqlRow,
     projection: TitleListProjection,
+    child_lists: ChildLists,
+}
+
+/// Where a title row's label and search lists come from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ChildLists {
+    /// The row holds them.
+    InRow,
+    /// [`attach_title_child_lists`] fills them in.
+    ReadAfter,
 }
 
 impl TitleProjectionRow for SelectedTitleRow<'_> {
@@ -4972,7 +5091,8 @@ impl TitleProjectionRow for SelectedTitleRow<'_> {
         }
     }
     fn opt_json_as<T: DeserializeOwned>(&self, column: &str) -> AppResult<Option<T>> {
-        if title_column_selected(column, self.projection) {
+        let read_after = self.child_lists == ChildLists::ReadAfter && is_title_child_list(column);
+        if !read_after && title_column_selected(column, self.projection) {
             TitleProjectionRow::opt_json_as(self.row, column)
         } else {
             Ok(None)
@@ -5239,8 +5359,14 @@ where
         options: decode_title_options(row)?,
         anime_facts: scryer_domain::AnimeFacts {
             mal_score: row.opt_f64("anime_mal_score")?,
-            media_type: row.opt_text("anime_media_type")?,
-            status: row.opt_text("anime_status")?,
+            media_type: row
+                .opt_text("anime_media_type")?
+                .as_deref()
+                .map(scryer_domain::AnimeMediaType::from_code),
+            status: row
+                .opt_text("anime_status")?
+                .as_deref()
+                .map(scryer_domain::AnimeStatus::from_code),
         },
     };
 
@@ -6132,10 +6258,14 @@ fn build_title_catalog_page_sql(
     dialect: TitleCatalogSqlDialect,
     projection: TitleListProjection,
 ) -> (String, Vec<SqlArg>) {
+    // A sorted page reads its label and search lists afterwards, for the
+    // titles it shows ([`attach_title_child_lists`]): as columns, SQLite would
+    // read them for every title it ranks ahead of the page's end.
     let columns = TITLE_COLUMNS
         .split(',')
         .map(str::trim)
         .filter(|column| title_column_selected(column, projection))
+        .filter(|column| !is_title_child_list(title_column_name(column)))
         .collect::<Vec<_>>()
         .join(", ");
     let (where_sql, mut args) =
@@ -7492,9 +7622,7 @@ pub(crate) async fn create_or_get_title_preserving_options_tx(
         // Several movies can be admitted before their shared container hydrates.
         // Extend only its advanced selection, retaining seasons and siblings.
         // Existing links (including explicit unmonitored overrides) are untouched.
-        if existing.monitored
-            && existing.options.monitor_type == Some(scryer_domain::MonitorType::Advanced)
-        {
+        if existing.monitored && existing.options.effective_monitor_type().uses_selection() {
             SqlRuntime::execute(
                 SqlExec::Tx(tx),
                 "UPDATE titles SET id = id WHERE id = {}",
@@ -7502,9 +7630,7 @@ pub(crate) async fn create_or_get_title_preserving_options_tx(
             )
             .await?;
             let current = load_title_tx_or_not_found(tx, &existing.id, true).await?;
-            if !current.monitored
-                || current.options.monitor_type != Some(scryer_domain::MonitorType::Advanced)
-            {
+            if !current.monitored || !current.options.effective_monitor_type().uses_selection() {
                 return Ok(CreateTitleOutcome {
                     title: current,
                     reused_existing: true,
@@ -7594,7 +7720,13 @@ pub(crate) async fn create_or_get_title_tx(
             NumberingChange::NoFiles,
         )
         .await?;
-        persist_title_tx(tx, &existing, HydrationStateWrite::Preserve).await?;
+        persist_title_tx(
+            tx,
+            &existing,
+            HydrationStateWrite::Preserve,
+            MissingLabels::LeaveOut,
+        )
+        .await?;
         return Ok(CreateTitleOutcome {
             title: load_title_tx_or_not_found(tx, &existing.id, true).await?,
             reused_existing: true,
@@ -7657,7 +7789,7 @@ async fn create_title_tx(
     if let Some(folder) = folder {
         assign_title_folders_tx(tx, proof, &[TitleFolderWrite::assign(&title.id, folder)]).await?;
     }
-    replace_title_settings_rows_tx(tx, title).await?;
+    replace_title_settings_rows_tx(tx, title, MissingLabels::Register).await?;
     replace_title_search_projection_sql_tx(tx, title).await?;
     replace_title_external_ids_projection_sql_tx(tx, title).await?;
     Ok(())
@@ -8134,10 +8266,14 @@ async fn reconcile_library_numbering_change_tx(
     Ok(())
 }
 
+/// Write a whole title. `missing_labels` is [`MissingLabels::Register`] only
+/// where the operator supplied the labels in this write; a title read from
+/// storage and saved again must not bring a deleted tag back.
 async fn persist_title_tx(
     tx: &mut SqlTx<'_>,
     title: &Title,
     hydration_state: HydrationStateWrite,
+    missing_labels: MissingLabels,
 ) -> AppResult<()> {
     // Another title in this library may already own one of these ids (an
     // upstream mapping error, or an anime mapping that points at a sibling
@@ -8201,134 +8337,10 @@ async fn persist_title_tx(
     args.push(SqlArg::Bool(preserve_hydration_state));
     args.push(SqlArg::Bool(preserve_hydration_state));
     SqlRuntime::execute(SqlExec::Tx(tx), TITLE_UPSERT_SQL, &args).await?;
-    replace_title_settings_rows_tx(tx, title).await?;
+    replace_title_settings_rows_tx(tx, title, missing_labels).await?;
     replace_title_search_projection_sql_tx(tx, title).await?;
     replace_title_external_ids_projection_sql_tx(tx, title).await?;
     Ok(())
-}
-
-/// Restate one title's label, search language and search alias rows from
-/// `title`.
-async fn replace_title_settings_rows_tx(tx: &mut SqlTx<'_>, title: &Title) -> AppResult<()> {
-    let owner = || SqlArg::Text(title.id.clone());
-    replace_label_memberships_tx(tx, "title_tags", "title_id", &title.id, &title.tags).await?;
-    tx.execute(
-        "DELETE FROM title_search_languages WHERE title_id = {}",
-        &[owner()],
-    )
-    .await?;
-    if let Some(languages) = title.options.search_languages.as_deref()
-        && !languages.is_empty()
-    {
-        let (sql, args) =
-            ordered_value_rows_insert("title_search_languages", "language", &title.id, languages);
-        tx.execute(&sql, &args).await?;
-    }
-    tx.execute(
-        "DELETE FROM title_search_aliases WHERE title_id = {}",
-        &[owner()],
-    )
-    .await?;
-    if !title.options.search_aliases.is_empty() {
-        let (sql, args) = ordered_value_rows_insert(
-            "title_search_aliases",
-            "alias",
-            &title.id,
-            &title.options.search_aliases,
-        );
-        tx.execute(&sql, &args).await?;
-    }
-    Ok(())
-}
-
-/// Replace one owner's label rows with `labels`, in order, the first of a
-/// repeated label kept. A label the registry does not define is registered.
-pub(crate) async fn replace_label_memberships_tx(
-    tx: &mut SqlTx<'_>,
-    table: &str,
-    owner_column: &str,
-    owner_id: &str,
-    labels: &[String],
-) -> AppResult<()> {
-    tx.execute(
-        &format!("DELETE FROM {table} WHERE {owner_column} = {{}}"),
-        &[SqlArg::Text(owner_id.to_owned())],
-    )
-    .await?;
-    let mut seen = std::collections::HashSet::with_capacity(labels.len());
-    let labels: Vec<&str> = labels
-        .iter()
-        .map(String::as_str)
-        .filter(|label| seen.insert(*label))
-        .collect();
-    if !labels.is_empty() {
-        let (sql, args) = label_registration_insert(&labels);
-        tx.execute(&sql, &args).await?;
-        let (sql, args) = label_membership_insert(table, owner_column, owner_id, &labels);
-        tx.execute(&sql, &args).await?;
-    }
-    Ok(())
-}
-
-/// One insert registering the labels the registry does not hold yet, so a
-/// label written to a title is never lost. Labels the API accepts are
-/// already registered and this writes nothing for them.
-fn label_registration_insert(labels: &[&str]) -> (String, Vec<SqlArg>) {
-    let mut sql = String::from("INSERT INTO title_tag_definitions (id, label) VALUES ");
-    let mut args = Vec::with_capacity(labels.len() * 2);
-    for (index, label) in labels.iter().enumerate() {
-        if index > 0 {
-            sql.push_str(", ");
-        }
-        sql.push_str("({}, {})");
-        args.push(SqlArg::Text(scryer_domain::Id::new().0));
-        args.push(SqlArg::Text((*label).to_owned()));
-    }
-    sql.push_str(" ON CONFLICT (label) DO NOTHING");
-    (sql, args)
-}
-
-/// One insert storing `labels` as an owner's memberships, each joined to its
-/// registry row by label and placed at its index.
-fn label_membership_insert(
-    table: &str,
-    owner_column: &str,
-    owner_id: &str,
-    labels: &[&str],
-) -> (String, Vec<SqlArg>) {
-    let mut sql = format!("INSERT INTO {table} ({owner_column}, tag_id, position) ");
-    let mut args = Vec::with_capacity(labels.len() * 3);
-    for (position, label) in labels.iter().enumerate() {
-        if position > 0 {
-            sql.push_str(" UNION ALL ");
-        }
-        sql.push_str("SELECT {}, id, {} FROM title_tag_definitions WHERE label = {}");
-        args.push(SqlArg::Text(owner_id.to_owned()));
-        args.push(SqlArg::I64(position as i64));
-        args.push(SqlArg::Text((*label).to_owned()));
-    }
-    (sql, args)
-}
-
-/// One insert storing `values` as a title's ordered list rows.
-fn ordered_value_rows_insert(
-    table: &str,
-    value_column: &str,
-    title_id: &str,
-    values: &[String],
-) -> (String, Vec<SqlArg>) {
-    let mut sql = format!("INSERT INTO {table} (title_id, position, {value_column}) VALUES ");
-    let mut args = Vec::with_capacity(values.len() * 3);
-    for (position, value) in values.iter().enumerate() {
-        if position > 0 {
-            sql.push_str(", ");
-        }
-        sql.push_str("({}, {}, {})");
-        args.push(SqlArg::Text(title_id.to_owned()));
-        args.push(SqlArg::I64(position as i64));
-        args.push(SqlArg::Text(value.clone()));
-    }
-    (sql, args)
 }
 
 /// Drop the labels, settings and anime facts whose bag entries start with
@@ -8428,8 +8440,18 @@ fn title_write_args(
         SqlArg::Bool(options.library_layout_applied),
         SqlArg::Bool(options.community_layout_available),
         SqlArg::OptF64(title.anime_facts.mal_score),
-        SqlArg::OptText(title.anime_facts.media_type.clone()),
-        SqlArg::OptText(title.anime_facts.status.clone()),
+        SqlArg::OptText(
+            title
+                .anime_facts
+                .media_type
+                .map(|value| value.code().to_owned()),
+        ),
+        SqlArg::OptText(
+            title
+                .anime_facts
+                .status
+                .map(|value| value.code().to_owned()),
+        ),
         SqlArg::OptTimestamp(metadata_hydration_next_attempt_at),
         SqlArg::I64(metadata_hydration_attempt_count),
     ]
@@ -8853,6 +8875,7 @@ pub mod catalog_conditions;
 mod catalog_presence_tests;
 #[cfg(test)]
 mod external_id_presence_tests;
+pub(crate) mod settings_rows;
 
 #[cfg(test)]
 mod catalog_order_tests;
@@ -8935,6 +8958,23 @@ mod tests {
     use scryer_domain::CanonicalMediaTag;
     use sqlx::sqlite::SqlitePoolOptions;
 
+    /// The compiler cannot see a value list that fell out of step with its
+    /// columns, and every title insert fails when it does.
+    #[test]
+    fn a_title_write_binds_one_value_per_column() {
+        let title = catalog_order_tests::fixture_title("title-heron", "Heron Lane", None);
+        let binds = title_write_args(&title, None, 0).len();
+        for sql in [TITLE_INSERT_SQL, TITLE_UPSERT_SQL] {
+            let (columns, rest) = sql
+                .split_once('(')
+                .and_then(|(_, list)| list.split_once(") VALUES ("))
+                .expect("an insert names its columns");
+            let values = rest.split_once(')').expect("the values end").0;
+            assert_eq!(columns.split(',').count(), binds);
+            assert_eq!(values.matches("{}").count(), binds);
+        }
+    }
+
     #[test]
     fn catalog_projection_omits_columns_without_changing_filters_or_sorting() {
         let full = TitleListProjection::default();
@@ -8970,6 +9010,8 @@ mod tests {
             };
             let (full_sql, full_args) = build(full);
             let (narrow_sql, narrow_args) = build(narrow);
+            // A page never reads the child-row lists as sorted columns.
+            assert!(!full_sql.contains("_lists"), "{full_sql}");
             let (selected, narrow_tail) = narrow_sql.split_once(" FROM titles").unwrap();
             assert_eq!(narrow_tail, full_sql.split_once(" FROM titles").unwrap().1);
             assert_eq!(full_args.len(), narrow_args.len());
@@ -8998,6 +9040,32 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// A conversion plan names the entries it drops by their legacy prefix.
+    /// Labels, one an operator named `root-folder:...` included, all stay.
+    #[test]
+    fn a_facet_conversion_drops_the_named_entries_and_keeps_every_label() {
+        let mut title = catalog_order_tests::fixture_title("title-ember", "Emberfall", None);
+        title.tags = vec![
+            "cinder".to_owned(),
+            "root-folder:north".to_owned(),
+            "ember".to_owned(),
+        ];
+        title.options.monitor_type = Some(scryer_domain::MonitorType::Pilot);
+        title.anime_facts.mal_score = Some(8.25);
+
+        drop_title_values_by_legacy_prefix(
+            &mut title,
+            &[
+                "scryer:mal-score:".to_owned(),
+                "scryer:monitor-type:".to_owned(),
+            ],
+        );
+
+        assert_eq!(title.tags, vec!["cinder", "root-folder:north", "ember"]);
+        assert_eq!(title.options, scryer_domain::TitleOptions::default());
+        assert_eq!(title.anime_facts, scryer_domain::AnimeFacts::default());
     }
 
     #[test]
@@ -9451,11 +9519,12 @@ mod tests {
              CREATE TABLE title_tags (title_id TEXT, tag_id TEXT, position INTEGER,
                                       PRIMARY KEY (title_id, tag_id));
              CREATE VIEW title_label_lists AS
-                 SELECT title_tags.title_id AS title_id,
-                        json_group_array(title_tag_definitions.label ORDER BY title_tags.position) AS labels
-                   FROM title_tags
-                   JOIN title_tag_definitions ON title_tag_definitions.id = title_tags.tag_id
-                  GROUP BY title_tags.title_id;
+                 SELECT owner.id AS title_id,
+                        (SELECT json_group_array(title_tag_definitions.label ORDER BY title_tags.position)
+                           FROM title_tags
+                           JOIN title_tag_definitions ON title_tag_definitions.id = title_tags.tag_id
+                          WHERE title_tags.title_id = owner.id) AS labels
+                   FROM titles AS owner;
              INSERT INTO titles VALUES
                  ('emberfall', 'series', '[{\"source\":\"anidb\",\"value\":\"4242\"}]'),
                  ('ashgrove', 'movie', NULL);

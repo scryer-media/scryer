@@ -2568,7 +2568,7 @@ async fn creating_a_title_refuses_a_label_the_registry_does_not_define() {
     assert!(with_options.tags.is_empty(), "{:?}", with_options.tags);
     assert_eq!(
         with_options.options.monitor_type,
-        Some(MonitorType::AllEpisodes)
+        Some(MonitorType::AllEpisodesWithoutMovies)
     );
 
     // The same creation succeeds once an administrator defines the tag.

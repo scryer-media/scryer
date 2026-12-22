@@ -101,7 +101,7 @@ pub fn from_title_projected(
     let legacy_tags = title.legacy_tag_bag();
     let options = &title.options;
     let quality_profile_id = options.quality_profile_id.clone();
-    let monitor_type = options.monitor_type.map(MonitorTypeValue::from_domain);
+    let monitor_type = options.monitor_type.and_then(MonitorTypeValue::from_domain);
     let use_season_folders = if title.facet == MediaFacet::Movie {
         None
     } else {
@@ -174,8 +174,8 @@ pub fn from_title_projected(
         search_languages,
         search_aliases,
         mal_score: anime_facts.mal_score,
-        anime_media_type: anime_facts.media_type,
-        anime_status: anime_facts.status,
+        anime_media_type: anime_facts.media_type.map(AnimeMediaTypeValue::from_domain),
+        anime_status: anime_facts.status.map(AnimeStatusValue::from_domain),
         external_ids: title
             .external_ids
             .into_iter()

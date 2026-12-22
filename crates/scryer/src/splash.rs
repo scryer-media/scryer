@@ -929,9 +929,14 @@ mod tests {
         assert!(page.contains(
             r#"<div class="progress-track indeterminate" role="progressbar" aria-label="Starting up" aria-valuemin="0" aria-valuemax="100">"#
         ));
-        assert!(
-            page.contains(r#"show({"migrations":null,"ready":false,"status":"migrating"});"#),
-            "{page}"
+        let shown = page
+            .rsplit_once("show(")
+            .and_then(|(_, call)| call.split_once(");"))
+            .expect("the page shows the state it was served with")
+            .0;
+        assert_eq!(
+            scryer_codec::json::from_str::<serde_json::Value>(shown).expect("valid JSON"),
+            serde_json::json!({"status": "migrating", "ready": false, "migrations": null})
         );
 
         progress.begin(MigrationStage::Schema, 30);

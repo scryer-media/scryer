@@ -57,8 +57,10 @@ impl ResolvedTitleOptionsInput {
 /// (layout state) and anime facts are not taken from it.
 ///
 /// Refused with `INTERFACE_RESERVED_TAG`: search languages and aliases (set
-/// through the title options, which bound them), the layout mark the server
-/// records, and any other `scryer:` entry no setting reads.
+/// through the title options, which bound them) and the layout mark the server
+/// records. Any other `scryer:` entry no setting reads is accepted and left
+/// out: it is not stored and `tags` does not report it back. More labels than
+/// `updateTitleTags` lets a title carry are refused with its reason.
 pub(crate) fn parse_submitted_title_tags(
     tags: &[String],
 ) -> GqlResult<scryer_domain::TitleSettings> {
@@ -91,10 +93,17 @@ pub(crate) fn parse_submitted_title_tags(
     }
     let parsed =
         scryer_domain::parse_title_tag_bag(tags, scryer_domain::TitleTagBagSource::Submitted);
-    if let Some(tag) = scryer_domain::refused_submitted_tag(&parsed) {
-        return Err(reserved(format!(
-            "tags cannot set {tag}; no setting reads it"
-        )));
+    let label_count = parsed.labels.len();
+    if label_count > scryer_application::MAX_USER_TAGS_PER_TITLE {
+        return Err(to_gql_error(
+            scryer_application::AppError::validation_refused(
+                scryer_application::error_reasons::catalog::TITLE_CARRY_MOST_TAGS,
+                format!(
+                    "a title can carry at most {} tags; this change would leave it with {label_count}",
+                    scryer_application::MAX_USER_TAGS_PER_TITLE
+                ),
+            ),
+        ));
     }
     let mut options = parsed.options;
     options.library_layout_applied = false;
@@ -299,10 +308,39 @@ mod tests {
         input.tags = vec!["Keep".to_string(), "scryer:monitor-type:all".to_string()];
         let title = map_add_input(input, None).expect("ordinary tags map");
         assert_eq!(title.tags, ["keep"]);
-        // A garbage monitor value acted as monitoring every episode.
+        // An unknown monitor value acted as every episode and no series movie.
         assert_eq!(
             title.options.monitor_type,
-            Some(scryer_domain::MonitorType::AllEpisodes)
+            Some(scryer_domain::MonitorType::AllEpisodesWithoutMovies)
+        );
+    }
+
+    /// An empty monitor type entry kept a library's default monitoring off a
+    /// new title, so it is a value of its own: every episode, no series movie.
+    /// The API names none of the types only a bag produces.
+    #[test]
+    fn map_add_input_keeps_an_empty_monitor_type_entry_as_a_choice() {
+        use crate::types::MonitorTypeValue;
+        use scryer_domain::MonitorType;
+
+        let mut input = add_input(MediaFacetValue::Anime, Vec::new());
+        input.tags = vec!["scryer:monitor-type:".to_string()];
+        let title = map_add_input(input, None).expect("an empty entry maps");
+        assert_eq!(
+            title.options.monitor_type,
+            Some(MonitorType::AllEpisodesWithoutMovies)
+        );
+
+        for bag_only in [
+            MonitorType::AllEpisodesWithoutMovies,
+            MonitorType::MissingAndFutureEpisodesWithoutMovies,
+            MonitorType::AdvancedWithoutMovies,
+        ] {
+            assert!(MonitorTypeValue::from_domain(bag_only).is_none());
+        }
+        assert!(
+            MonitorTypeValue::from_domain(MonitorType::AllEpisodes)
+                == Some(MonitorTypeValue::AllEpisodes)
         );
     }
 
@@ -336,9 +374,25 @@ mod tests {
     }
 
     #[test]
-    fn map_add_input_refuses_reserved_entries_no_setting_reads() {
+    fn map_add_input_leaves_out_reserved_entries_no_setting_reads() {
+        let mut input = add_input(MediaFacetValue::Series, Vec::new());
+        input.tags = vec![
+            "ember".to_string(),
+            "scryer:unknown-setting:value".to_string(),
+            "scryer:root-folder:/library/north".to_string(),
+            "scryer:".to_string(),
+            "root-folder:north".to_string(),
+        ];
+        let title = map_add_input(input, None).expect("unread entries are accepted");
+        assert_eq!(title.tags, ["ember", "root-folder:north"]);
+        assert_eq!(title.options, scryer_domain::TitleOptions::default());
+    }
+
+    #[test]
+    fn map_add_input_refuses_the_entries_with_an_owner_of_their_own() {
         for tag in [
-            "scryer:unknown-setting:value",
+            "scryer:search-languages:deu",
+            "scryer:search-aliases:Fixture Alias",
             "scryer:library-layout:applied",
         ] {
             let mut input = add_input(MediaFacetValue::Series, Vec::new());
@@ -357,6 +411,37 @@ mod tests {
                 "{tag}"
             );
         }
+    }
+
+    #[test]
+    fn map_add_input_takes_fifty_labels_and_refuses_fifty_one() {
+        let bag = |count: usize| {
+            let mut tags = (0..count)
+                .map(|index| format!("label-{index}"))
+                .collect::<Vec<_>>();
+            // Neither a repeat nor a setting counts as a label.
+            tags.push("label-0".to_string());
+            tags.push("scryer:quality-profile:fixture".to_string());
+            tags
+        };
+        let mut input = add_input(MediaFacetValue::Series, Vec::new());
+        input.tags = bag(50);
+        let mapped = map_add_input(input, None).expect("fifty labels should map");
+        assert_eq!(mapped.tags.len(), 50);
+
+        let mut input = add_input(MediaFacetValue::Series, Vec::new());
+        input.tags = bag(51);
+        let error = map_add_input(input, None)
+            .err()
+            .expect("fifty-one labels should be refused");
+        assert_eq!(
+            error
+                .extensions
+                .as_ref()
+                .and_then(|extensions| extensions.get("reason"))
+                .cloned(),
+            Some(async_graphql::Value::from("CATALOG_TITLE_CARRY_MOST_TAGS"))
+        );
     }
 
     #[test]
