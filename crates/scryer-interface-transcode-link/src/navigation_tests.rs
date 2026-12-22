@@ -105,6 +105,59 @@ async fn navigation_delivers_only_verified_frame_after_report() {
     assert!(!f.job_folder().exists());
 }
 
+/// The drive's last check-in said it was ready before its job; the worker
+/// frees it only after the job's end is answered, so until a status without
+/// that job the drive counts as in use, here and in what the app is told.
+#[tokio::test]
+async fn a_drive_takes_its_next_job_only_after_a_status_without_the_last() {
+    use scryer_transcode_link::checkin::{JobState, Status};
+    let mut f = Fixture::new("navigation-release", 16);
+    ready(&f.jobs, 1, 5);
+    let reply = start(&f.jobs, &mut f.pushes);
+    bounded(f.jobs.report(
+        &f.sink,
+        WORKER,
+        &f.pass_lease(0),
+        report(PassEnd::PassDiscUnreadable),
+    ))
+    .await
+    .unwrap();
+    assert!(bounded(reply).await.is_err());
+    assert!(matches!(f.pushes.try_recv(), Ok(Push::Cancel { job }) if job == JOB));
+
+    let state = || {
+        f.jobs.registry.optical_workers()[0]
+            .optical
+            .as_ref()
+            .unwrap()
+            .drives[0]
+            .state
+    };
+    let held = |job: JobState| Status {
+        jobs: vec![job],
+        ..Default::default()
+    };
+    let still = held(JobState::Running {
+        job: JOB.into(),
+        run: None,
+    });
+    for status in [&still, &held(JobState::Unknown)] {
+        // A check-in sent before the worker let go says ready still.
+        ready(&f.jobs, 1, 5);
+        assert!(!f.jobs.registry.note_held_jobs(1, status));
+        assert_eq!(state(), DriveState::Reading);
+        assert_eq!(
+            bounded(f.jobs.optical_navigation(WORKER, "next", "drive", 5)).await,
+            Err(optical::DRIVE_BUSY)
+        );
+    }
+    assert!(f.pushes.try_recv().is_err());
+
+    assert!(f.jobs.registry.note_held_jobs(1, &Status::default()));
+    assert_eq!(state(), DriveState::Ready);
+    let _next = start(&f.jobs, &mut f.pushes);
+}
+
 #[tokio::test]
 async fn navigation_bad_crc_and_missing_finish_never_publish() {
     let mut f = Fixture::new("navigation-crc", 16);
@@ -145,6 +198,8 @@ async fn navigation_bad_crc_and_missing_finish_never_publish() {
         (PassEnd::PassDone, optical::READ_INCOMPLETE),
         (PassEnd::PassDiscChanged, optical::DISC_CHANGED),
     ] {
+        // The worker let go of the drive after the answer.
+        assert!(f.jobs.registry.note_held_jobs(1, &Default::default()));
         let reply = start(&f.jobs, &mut f.pushes);
         bounded(
             f.jobs
@@ -219,6 +274,9 @@ async fn navigation_reserves_cancel_before_dispatch_and_releases_on_drop() {
     drop(reply);
     assert!(matches!(pushes.try_recv(), Ok(Push::Cancel { job }) if job == JOB));
     assert!(f.jobs.leased_jobs(WORKER).is_empty());
+    f.jobs
+        .registry
+        .note_held_jobs(1, &scryer_transcode_link::checkin::Status::default());
     let retry = start(&f.jobs, &mut pushes);
     assert!(
         f.jobs

@@ -270,6 +270,7 @@ impl LinkHandler {
         let check_in = CheckIn::decode_for(&bytes, who)?;
         self.registry
             .note_optical(id, check_in.optical_off, check_in.optical.clone());
+        self.registry.note_held_jobs(id, &check_in.status);
         self.app
             .transcode_optical_drives_reported(&worker.worker_id);
         self.registry.note_previews(id, &check_in);
@@ -348,8 +349,13 @@ impl LinkHandler {
         if self.registry.worker(id).is_none() {
             return Err(ended());
         }
+        let freed = self.registry.note_held_jobs(id, &heartbeat.status);
         self.reconcile_parked(id, &heartbeat.status).await;
         if let Some(worker) = self.registry.worker(id) {
+            if freed {
+                self.app
+                    .transcode_optical_drives_reported(&worker.worker_id);
+            }
             self.settle(&worker.worker_id, &heartbeat.status).await;
         }
         Ok(())

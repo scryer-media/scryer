@@ -17241,6 +17241,8 @@ const ru: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "У Scryer недостаточно свободного места для приёма диска.",
   "optical.refusal.workerDisconnected": "Обработчик отключился.",
+  "optical.refusal.workerBusy":
+    "Обработчик отказал, так как был занят другим заданием. Повторите попытку.",
   "optical.refusal.readIncomplete":
     "Чтение завершилось до того, как был прочитан весь диск.",
   "optical.refusal.uploadVerificationFailed":

@@ -15365,6 +15365,8 @@ const zh_CN: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer 没有足够的可用空间来接收光盘。",
   "optical.refusal.workerDisconnected": "工作节点已断开连接。",
+  "optical.refusal.workerBusy":
+    "工作节点正忙于其他任务，拒绝了此操作。请重试。",
   "optical.refusal.readIncomplete": "读取在整张光盘读完前就结束了。",
   "optical.refusal.uploadVerificationFailed":
     "从工作节点收到的副本未通过校验。",

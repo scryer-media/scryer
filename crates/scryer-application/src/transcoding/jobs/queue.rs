@@ -4814,13 +4814,14 @@ impl AppUseCase {
         running: &[(&str, Option<u32>)],
         encoder_idle: bool,
     ) -> bool {
+        let preview_held = self.optical_preview_still_held(worker_id, running).await;
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         let reported = running.iter().copied().collect();
         if state.release_absent_holds(worker_id, &reported, encoder_idle) {
             queue.ring();
         }
-        state.holding_elsewhere.contains_key(worker_id)
+        preview_held || state.holding_elsewhere.contains_key(worker_id)
     }
 
     /// Reconcile only the runs held when the control stream opened. A pass
@@ -5458,16 +5459,19 @@ impl AppUseCase {
             return Ok(());
         }
         if crate::optical::is_preview_job(job_id) {
-            let reason = match refused {
-                TranscodeWorkerRefusal::HoldsAnother(_) => {
-                    crate::optical::refusal::PREVIEW_UNAVAILABLE
+            match refused {
+                TranscodeWorkerRefusal::HoldsAnother(held) => {
+                    self.optical_preview_refused(worker_id, job_id, held).await;
                 }
                 TranscodeWorkerRefusal::SourceSizeOutOfRange | TranscodeWorkerRefusal::Other => {
-                    crate::optical::refusal::READ_INCOMPLETE
+                    self.optical_preview_ended_early(
+                        worker_id,
+                        job_id,
+                        crate::optical::refusal::READ_INCOMPLETE,
+                    )
+                    .await;
                 }
-            };
-            self.optical_preview_ended_early(worker_id, job_id, reason)
-                .await;
+            }
             return Ok(());
         }
         let queue = self.transcode_queue();
@@ -5487,6 +5491,9 @@ impl AppUseCase {
                     .entry(worker_id.to_owned())
                     .or_default()
                     .insert(resource, held);
+                if state.jobs[job_id].optical.is_some() {
+                    return self.optical_read_refused(&mut state, job_id).await;
+                }
                 self.requeue_transcode_job(&mut state, job_id, false).await
             }
             TranscodeWorkerRefusal::SourceSizeOutOfRange => {

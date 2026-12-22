@@ -17159,6 +17159,8 @@ const nl: LocaleDictionary = {
     "Scryer heeft niet genoeg vrije ruimte om de schijf te ontvangen.",
   "optical.refusal.workerDisconnected":
     "De verbinding met de worker is verbroken.",
+  "optical.refusal.workerBusy":
+    "De worker weigerde dit omdat hij bezig was met een andere taak. Probeer het opnieuw.",
   "optical.refusal.readIncomplete":
     "Het lezen stopte voordat de hele schijf was gelezen.",
   "optical.refusal.uploadVerificationFailed":

@@ -16664,6 +16664,8 @@ const ko: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer에 디스크를 받을 여유 공간이 부족합니다.",
   "optical.refusal.workerDisconnected": "워커 연결이 끊어졌습니다.",
+  "optical.refusal.workerBusy":
+    "워커가 다른 작업을 처리하느라 거부했습니다. 다시 시도하세요.",
   "optical.refusal.readIncomplete":
     "디스크 전체를 읽기 전에 읽기가 끝났습니다.",
   "optical.refusal.uploadVerificationFailed":

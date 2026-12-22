@@ -17096,6 +17096,8 @@ const nb: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer har ikke nok ledig plass til å motta platen.",
   "optical.refusal.workerDisconnected": "Arbeideren koblet fra.",
+  "optical.refusal.workerBusy":
+    "Arbeideren avviste dette fordi den var opptatt med en annen jobb. Prøv igjen.",
   "optical.refusal.readIncomplete":
     "Lesingen stoppet før hele platen var lest.",
   "optical.refusal.uploadVerificationFailed":

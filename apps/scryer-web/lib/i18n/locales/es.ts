@@ -17365,6 +17365,8 @@ const es: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer no tiene suficiente espacio libre para recibir el disco.",
   "optical.refusal.workerDisconnected": "El worker se desconectó.",
+  "optical.refusal.workerBusy":
+    "El worker lo rechazó porque estaba ocupado con otra tarea. Inténtelo de nuevo.",
   "optical.refusal.readIncomplete":
     "La lectura terminó antes de leer todo el disco.",
   "optical.refusal.uploadVerificationFailed":

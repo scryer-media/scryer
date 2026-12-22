@@ -16812,6 +16812,8 @@ const tr: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer'ın diski almak için yeterli boş alanı yok.",
   "optical.refusal.workerDisconnected": "Çalışanın bağlantısı kesildi.",
+  "optical.refusal.workerBusy":
+    "Çalışan başka bir işle meşgul olduğu için bunu reddetti. Yeniden deneyin.",
   "optical.refusal.readIncomplete": "Okuma, diskin tamamı okunmadan sona erdi.",
   "optical.refusal.uploadVerificationFailed":
     "Çalışandan alınan kopya doğrulamayı geçemedi.",

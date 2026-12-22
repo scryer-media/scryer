@@ -803,6 +803,10 @@ impl LinkJobs {
             }
         };
         if let Some(served) = removed {
+            if let Some(drive) = &served.drive {
+                self.registry
+                    .drive_job_ended(worker_id, &drive.drive_id, job_id);
+            }
             delete_parts(
                 self.scratch.as_deref(),
                 served.created.into_iter().collect(),
@@ -1134,6 +1138,7 @@ impl LinkJobs {
             keep_from: None,
             mapped: None,
         };
+        self.registry.drive_job_given(worker_id, &start.drive_id);
         self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass)
     }
 
@@ -1710,13 +1715,19 @@ impl LinkJobs {
         if self.navigation_report(worker_id, pass.job(), report.end) {
             return Ok(());
         }
-        let drive_files = self
+        let not_held = report.end == PassEnd::PassNotHeld;
+        let drive = self
             .lock()
             .jobs
             .get(pass.job())
             .filter(|served| served.worker == worker_id)
-            .and_then(|served| served.drive.as_ref().map(|drive| drive.files.clone()));
-        let answer = if let Some(files) = drive_files {
+            .and_then(|served| served.drive.as_ref())
+            .map(|drive| (drive.drive_id.clone(), drive.files.clone()));
+        let answer = if let Some((drive_id, files)) = drive {
+            // The queue gives the drive's next job as soon as this one ends
+            // there; the worker frees the drive only after its answer.
+            self.registry
+                .drive_job_ended(worker_id, &drive_id, pass.job());
             let reason = scryer_application::optical::refusal::PassReason::of(report.end);
             let read = optical_read_report(&report, &files);
             sink.optical_read_ended(worker_id, pass.job(), pass.run(), pass_end(report), reason, read)
@@ -1729,6 +1740,11 @@ impl LinkJobs {
                 warn!(job_id = %pass.job(), worker_id, error = %error, "could not record the end of a transcode pass");
                 busy()
             })?;
+        if not_held {
+            // What kept the worker from taking it is over once a status
+            // says so.
+            self.watch_holds(worker_id);
+        }
         self.act(worker_id, answer);
         Ok(())
     }

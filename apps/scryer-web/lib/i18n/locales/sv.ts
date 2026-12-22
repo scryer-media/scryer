@@ -17117,6 +17117,8 @@ const sv: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer har inte tillräckligt med ledigt utrymme för att ta emot skivan.",
   "optical.refusal.workerDisconnected": "Arbetaren kopplades från.",
+  "optical.refusal.workerBusy":
+    "Arbetaren avvisade detta eftersom den var upptagen med ett annat jobb. Försök igen.",
   "optical.refusal.readIncomplete":
     "Läsningen slutade innan hela skivan hade lästs.",
   "optical.refusal.uploadVerificationFailed":

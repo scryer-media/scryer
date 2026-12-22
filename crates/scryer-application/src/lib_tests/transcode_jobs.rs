@@ -11204,3 +11204,79 @@ async fn a_read_that_keeps_losing_its_disc_ends_failed() {
     assert_eq!(ended.state, TranscodeJobState::Failed);
     assert_eq!(ended.reason.as_deref(), Some(refusal::DISC_REMOVED));
 }
+
+/// A read is given to its worker only once the worker reports the drive
+/// free: the drive's last job may be over here before it is there. The
+/// report starts it, without another pass being asked for.
+#[tokio::test]
+async fn a_read_waits_for_its_worker_to_let_go_of_the_drive() {
+    use scryer_transcode_link::checkin::DriveState;
+    let f = fixture();
+    let worker = queue_disc_read(&f).await;
+    set_disc_drive(&f, &worker, 4, DriveState::Reading, None);
+    f.pass().await;
+    f.pass().await;
+    assert!(disc_read_runs(&f, &worker).is_empty());
+    let waiting = f.job("read-job").await;
+    assert_eq!(waiting.state, TranscodeJobState::Queued);
+    assert_eq!(
+        f.waiting_for(&waiting).await.as_deref(),
+        Some(crate::transcoding::jobs::refusal::WAITING_FOR_FREE_WORKER)
+    );
+
+    set_disc_drive(&f, &worker, 4, DriveState::Ready, None);
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+}
+
+/// A run the worker refused as busy is none of the read's automatic runs,
+/// whether it said so of the job or of its pass, and the read never ends
+/// as if the worker had gone. A worker that refuses without end ends the
+/// read with a reason of its own.
+#[tokio::test]
+async fn a_read_refused_as_busy_starts_again_without_using_a_run() {
+    use crate::transcoding::jobs::{OpticalRead, TranscodeWorkerRefusal};
+    let f = fixture();
+    let worker = queue_disc_read(&f).await;
+    for run in 1..=OpticalRead::MOST_REFUSED_RUNS + 1 {
+        f.pass().await;
+        let running = f.job("read-job").await;
+        assert_eq!(
+            (running.state, running.run),
+            (TranscodeJobState::Running, run)
+        );
+        if run % 2 == 0 {
+            f.app
+                .transcode_pass_ended(
+                    &worker,
+                    "read-job",
+                    run,
+                    pass_end(TranscodePassOutcome::NotHeld, "PASS_NOT_HELD"),
+                )
+                .await
+                .expect("answered");
+        } else {
+            f.app
+                .transcode_job_refused_by_worker(
+                    &worker,
+                    "read-job",
+                    TranscodeWorkerRefusal::HoldsAnother(Some("navigation".into())),
+                )
+                .await
+                .expect("handled");
+            // Not while the worker reports that job.
+            f.app
+                .transcode_worker_still_held(&worker, &[("navigation", Some(0))], true)
+                .await;
+            f.pass().await;
+            assert_eq!(disc_read_runs(&f, &worker).len(), run as usize);
+            f.app.transcode_worker_still_held(&worker, &[], true).await;
+        }
+    }
+    let ended = f.job("read-job").await;
+    assert_eq!(ended.state, TranscodeJobState::Failed);
+    assert_eq!(
+        ended.reason.as_deref(),
+        Some(crate::optical::refusal::ReadReason::WorkerBusy.code())
+    );
+}

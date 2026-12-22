@@ -16867,6 +16867,8 @@ const cs: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer nemá dost volného místa na přijetí disku.",
   "optical.refusal.workerDisconnected": "Worker se odpojil.",
+  "optical.refusal.workerBusy":
+    "Worker to odmítl, protože zpracovával jinou úlohu. Zkuste to znovu.",
   "optical.refusal.readIncomplete":
     "Čtení skončilo dříve, než byl přečten celý disk.",
   "optical.refusal.uploadVerificationFailed":

@@ -423,11 +423,10 @@ mod made {
                 &pass_end(TranscodePassOutcome::Done),
             )
             .await;
+        assert_eq!(answer, TranscodeRunAnswer::Nothing);
         assert_eq!(
-            answer,
-            TranscodeRunAnswer::Drop {
-                job_id: start.job_id.clone()
-            }
+            *harness.link.stopped.lock().unwrap(),
+            [(WORKER.to_owned(), start.job_id.clone())]
         );
         assert!(!uploads.exists());
 
@@ -467,6 +466,100 @@ mod made {
             .unwrap();
         assert_eq!(kept.state, OpticalPreviewState::Ready);
         assert_eq!(harness.link.started.lock().unwrap().len(), 1);
+    }
+
+    /// A worker drops a preview only once it is told to: the next one is
+    /// pushed after that, and one it refuses all the same waits until the
+    /// worker reports the other gone.
+    #[tokio::test]
+    async fn a_preview_a_busy_worker_refuses_waits_for_the_worker() {
+        use crate::optical::test_harness::PreviewCall;
+        use crate::transcoding::jobs::TranscodeWorkerRefusal;
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        harness.link.workers.lock().unwrap().push(WORKER.into());
+        store_listing(&harness);
+        keep_menu(&harness, 2);
+        for page in 0..2 {
+            harness
+                .app
+                .request_optical_title_preview(&harness.admin, IMPORT_ID, background(page))
+                .await
+                .unwrap();
+        }
+        let started = |at: usize| harness.link.started.lock().unwrap()[at].1.job_id.clone();
+        let first = started(0);
+        harness
+            .app
+            .optical_preview_pass_ended(WORKER, &first, &pass_end(TranscodePassOutcome::Failed))
+            .await;
+        let second = started(1);
+        assert_eq!(
+            *harness.link.calls.lock().unwrap(),
+            [
+                PreviewCall::Start(first.clone()),
+                PreviewCall::Stop(first.clone()),
+                PreviewCall::Start(second.clone())
+            ]
+        );
+
+        harness
+            .app
+            .transcode_job_refused_by_worker(
+                WORKER,
+                &second,
+                TranscodeWorkerRefusal::HoldsAnother(Some(first.clone())),
+            )
+            .await
+            .unwrap();
+        let state = async || {
+            harness
+                .app
+                .optical_previews(&harness.admin, IMPORT_ID)
+                .await
+                .unwrap()
+                .into_iter()
+                .find(|preview| preview.request == background(1))
+                .unwrap()
+        };
+        assert_eq!(state().await.state, OpticalPreviewState::Waiting);
+        assert!(
+            harness
+                .app
+                .transcode_worker_still_held(WORKER, &[(first.as_str(), None)], true)
+                .await
+        );
+        harness.app.dispatch_optical_previews().await;
+        assert_eq!(harness.link.started.lock().unwrap().len(), 2);
+        assert!(
+            !harness
+                .app
+                .transcode_worker_still_held(WORKER, &[], true)
+                .await
+        );
+        assert_eq!(harness.link.started.lock().unwrap().len(), 3);
+        assert_eq!(started(2), second);
+
+        // Refused without end, it ends with a reason of its own.
+        for _ in 0..MOST_PREVIEW_REFUSALS {
+            harness
+                .app
+                .optical_preview_pass_ended(
+                    WORKER,
+                    &second,
+                    &pass_end(TranscodePassOutcome::NotHeld),
+                )
+                .await;
+            harness
+                .app
+                .transcode_worker_still_held(WORKER, &[], true)
+                .await;
+        }
+        let ended = state().await;
+        assert_eq!(ended.state, OpticalPreviewState::Failed);
+        assert_eq!(
+            ended.reason.as_deref(),
+            Some(refusal::ReadReason::WorkerBusy.code())
+        );
     }
 
     #[tokio::test]

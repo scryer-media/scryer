@@ -15407,6 +15407,8 @@ const zh_TW: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer 沒有足夠的可用空間來接收光碟。",
   "optical.refusal.workerDisconnected": "工作節點已中斷連線。",
+  "optical.refusal.workerBusy":
+    "工作節點正忙於其他工作，拒絕了此操作。請再試一次。",
   "optical.refusal.readIncomplete": "讀取在整張光碟讀完前就結束了。",
   "optical.refusal.uploadVerificationFailed":
     "從工作節點收到的副本未通過驗證。",

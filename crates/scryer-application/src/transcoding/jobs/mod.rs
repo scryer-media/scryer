@@ -470,6 +470,10 @@ pub struct OpticalRead {
     /// They are not among the [`Self::MOST_AUTOMATIC_RUNS`].
     #[serde(default, skip_serializing_if = "is_zero")]
     pub disc_returns: u32,
+    /// Runs the worker did not take because it held another job: nothing of
+    /// them ran, so they are not among the [`Self::MOST_AUTOMATIC_RUNS`].
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub refused_runs: u32,
     /// The drive's disc generation the last run started at: the disc the
     /// read's files came from. Only that disc is ejected after the read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -583,10 +587,19 @@ impl OpticalRead {
         self.disc_returns < Self::MOST_DISC_RETURNS
     }
 
+    /// Most runs the worker may refuse as busy before the read ends. Each
+    /// waits for the worker to report the drive free, so only a worker that
+    /// reports it free and refuses it again and again gets there.
+    pub const MOST_REFUSED_RUNS: u32 = 50;
+
     /// Whether the job's run `run` may start: the first, one started
-    /// because the read's disc came back, or one of the automatic ones.
+    /// because the read's disc came back, one in place of a run the worker
+    /// refused, or one of the automatic ones.
     pub fn may_start(&self, run: u32) -> bool {
-        u64::from(run) <= 1 + u64::from(self.disc_returns) + u64::from(Self::MOST_AUTOMATIC_RUNS)
+        u64::from(run)
+            <= 1 + u64::from(self.disc_returns)
+                + u64::from(self.refused_runs)
+                + u64::from(Self::MOST_AUTOMATIC_RUNS)
     }
 
     pub fn new(
@@ -605,6 +618,7 @@ impl OpticalRead {
             files,
             disc_hold: None,
             disc_returns: 0,
+            refused_runs: 0,
             read_generation: None,
             resource,
         }

@@ -17083,6 +17083,8 @@ const sr: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer нема довољно слободног простора да прими диск.",
   "optical.refusal.workerDisconnected": "Радник је прекинуо везу.",
+  "optical.refusal.workerBusy":
+    "Радник је ово одбио јер је био заузет другим послом. Покушајте поново.",
   "optical.refusal.readIncomplete":
     "Читање се завршило пре него што је цео диск прочитан.",
   "optical.refusal.uploadVerificationFailed":

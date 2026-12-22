@@ -17455,6 +17455,8 @@ const el: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Το Scryer δεν έχει αρκετό ελεύθερο χώρο για να παραλάβει τον δίσκο.",
   "optical.refusal.workerDisconnected": "Ο εργάτης αποσυνδέθηκε.",
+  "optical.refusal.workerBusy":
+    "Ο εργάτης το απέρριψε, επειδή ήταν απασχολημένος με άλλη εργασία. Δοκιμάστε ξανά.",
   "optical.refusal.readIncomplete":
     "Η ανάγνωση τελείωσε πριν διαβαστεί ολόκληρος ο δίσκος.",
   "optical.refusal.uploadVerificationFailed":

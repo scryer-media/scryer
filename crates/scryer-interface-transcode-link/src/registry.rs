@@ -53,6 +53,11 @@ struct Connection {
     /// Its last check-in, kept only when that check-in says it makes
     /// previews: preview passes are allowed from it.
     preview_check_in: Option<Arc<scryer_transcode_link::checkin::CheckIn>>,
+    /// The drives whose last job ended here, by resource, with that job: the
+    /// worker frees a drive only once it has the answer to the job's end, so
+    /// it holds the drive until a status without the job says otherwise. At
+    /// most one entry per drive.
+    releasing: HashMap<String, String>,
 }
 
 /// A trial pushed down a connection, waiting for its end.
@@ -105,11 +110,43 @@ struct Inner {
     ejects: HashMap<String, EjectWaiter>,
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct OpticalControl<'a> {
     pub id: ConnectionId,
     pub worker: &'a scryer_application::optical::inventory::OpticalWorker,
     pub control: &'a mpsc::Sender<Push>,
     opened: u64,
+    releasing: &'a HashMap<String, String>,
+}
+
+impl OpticalControl<'_> {
+    /// Whether the worker has yet to say it let go of the last job of
+    /// `drive`: its reported state is from before then.
+    pub(crate) fn releasing(&self, drive: &str) -> bool {
+        self.releasing.contains_key(&drive_resource(drive))
+    }
+
+    /// The worker's report, with a drive it has yet to let go of shown as
+    /// the one being read that it is.
+    fn report(&self) -> scryer_application::optical::inventory::OpticalWorker {
+        use scryer_transcode_link::checkin::DriveState;
+        let mut worker = self.worker.clone();
+        for drive in worker
+            .optical
+            .iter_mut()
+            .flat_map(|optical| &mut optical.drives)
+        {
+            if drive.state == DriveState::Ready && self.releasing(&drive.id) {
+                drive.state = DriveState::Reading;
+            }
+        }
+        worker
+    }
+}
+
+/// The resource a job on `drive` holds on its worker.
+pub(crate) fn drive_resource(drive: &str) -> String {
+    format!("drive:{drive}")
 }
 
 impl Inner {
@@ -124,6 +161,7 @@ impl Inner {
                 worker: conn.optical.as_ref()?,
                 control,
                 opened: conn.opened,
+                releasing: &conn.releasing,
             })
         })
     }
@@ -187,6 +225,7 @@ impl Registry {
                 key_files: None,
                 held_keys: Vec::new(),
                 preview_check_in: None,
+                releasing: HashMap::new(),
             },
         );
         Some(known)
@@ -520,17 +559,56 @@ impl Registry {
         let inner = self.lock();
         let mut latest = HashMap::new();
         for conn in inner.optical_controls() {
-            let slot = latest
-                .entry(&conn.worker.worker_id)
-                .or_insert((conn.opened, conn.worker));
-            if conn.opened > slot.0 {
-                *slot = (conn.opened, conn.worker);
+            let slot = latest.entry(&conn.worker.worker_id).or_insert(conn);
+            if conn.opened > slot.opened {
+                *slot = conn;
             }
         }
-        latest
-            .into_values()
-            .map(|(_, worker)| worker.clone())
-            .collect()
+        latest.into_values().map(|conn| conn.report()).collect()
+    }
+
+    /// The job `job` on the worker's `drive` ended here, or is about to:
+    /// the drive counts as held until the worker reports that it let go.
+    pub(crate) fn drive_job_ended(&self, worker: &str, drive: &str, job: &str) {
+        for conn in self.lock().connections.values_mut() {
+            if conn.worker_id == worker {
+                conn.releasing.insert(drive_resource(drive), job.to_owned());
+            }
+        }
+    }
+
+    /// The worker's `drive` was given a job.
+    pub(crate) fn drive_job_given(&self, worker: &str, drive: &str) {
+        for conn in self.lock().connections.values_mut() {
+            if conn.worker_id == worker {
+                conn.releasing.remove(&drive_resource(drive));
+            }
+        }
+    }
+
+    /// Take from a connection's status which drives its worker let go of.
+    /// Returns whether it let go of one. A held entry this core cannot read
+    /// may be any job, so with one nothing is let go.
+    pub fn note_held_jobs(
+        &self,
+        id: ConnectionId,
+        status: &scryer_transcode_link::checkin::Status,
+    ) -> bool {
+        use scryer_transcode_link::checkin::JobState;
+        let mut inner = self.lock();
+        let Some(conn) = inner.connections.get_mut(&id) else {
+            return false;
+        };
+        let held = status.held_jobs();
+        if conn.releasing.is_empty() || held.iter().any(|job| matches!(job, JobState::Unknown)) {
+            return false;
+        }
+        let before = conn.releasing.len();
+        conn.releasing.retain(|_, ended| {
+            held.iter()
+                .any(|state| matches!(state, JobState::Running { job, .. } if job == ended))
+        });
+        conn.releasing.len() != before
     }
 
     /// Submit only on the connection whose inventory we expose. Pin it

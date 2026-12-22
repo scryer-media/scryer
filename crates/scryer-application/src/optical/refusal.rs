@@ -203,6 +203,7 @@ pub const ALL: &[&str] = &[
     TITLE_NOT_RETRYABLE,
     ReadReason::NotAcceptable.code(),
     ReadReason::AnotherDisc.code(),
+    ReadReason::WorkerBusy.code(),
     NO_TRANSCODE_POLICY,
     READER_UNSUITED,
     TITLE_DELETED,
@@ -231,16 +232,20 @@ pub enum ReadReason {
     NotAcceptable,
     /// A read waits for its disc, and the disc in its drive is another one.
     AnotherDisc,
+    /// The worker stayed connected but kept refusing the read, or a
+    /// preview, as busy with another job, more often than Scryer asks.
+    WorkerBusy,
 }
 
 impl ReadReason {
-    pub const ALL: [Self; 2] = [Self::NotAcceptable, Self::AnotherDisc];
+    pub const ALL: [Self; 3] = [Self::NotAcceptable, Self::AnotherDisc, Self::WorkerBusy];
 
     /// The refusal code.
     pub const fn code(self) -> &'static str {
         match self {
             Self::NotAcceptable => "OPTICAL_READ_NOT_ACCEPTABLE",
             Self::AnotherDisc => "OPTICAL_ANOTHER_DISC_IN_DRIVE",
+            Self::WorkerBusy => "OPTICAL_WORKER_BUSY",
         }
     }
 
@@ -289,8 +294,11 @@ pub enum PassReason {
     TitleNotMapped,
     /// A title read's title outgrew its limit: `OPTICAL_TITLE_TOO_LARGE`.
     TitleTooLarge,
-    /// The worker did not hold the job: `OPTICAL_WORKER_DISCONNECTED`.
+    /// The worker went away: `OPTICAL_WORKER_DISCONNECTED`.
     WorkerDisconnected,
+    /// The worker did not take the job, as it held another one:
+    /// `OPTICAL_WORKER_BUSY`.
+    WorkerBusy,
     /// The worker's scratch fell short: `OPTICAL_WORKER_SCRATCH_INSUFFICIENT`.
     WorkerScratchInsufficient,
     /// The pass ended for a reason that is not the disc's or a reader's
@@ -300,7 +308,7 @@ pub enum PassReason {
 }
 
 impl PassReason {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::DiscRemoved,
         Self::DiscChanged,
         Self::DiscUnreadable,
@@ -317,6 +325,7 @@ impl PassReason {
         Self::TitleNotMapped,
         Self::TitleTooLarge,
         Self::WorkerDisconnected,
+        Self::WorkerBusy,
         Self::WorkerScratchInsufficient,
         Self::ReadIncomplete,
     ];
@@ -340,6 +349,7 @@ impl PassReason {
             Self::TitleNotMapped => TITLE_NOT_MAPPED,
             Self::TitleTooLarge => TITLE_TOO_LARGE,
             Self::WorkerDisconnected => WORKER_DISCONNECTED,
+            Self::WorkerBusy => ReadReason::WorkerBusy.code(),
             Self::WorkerScratchInsufficient => WORKER_SCRATCH_INSUFFICIENT,
             Self::ReadIncomplete => READ_INCOMPLETE,
         }
@@ -373,7 +383,7 @@ impl PassReason {
             PassEnd::PassReaderDriveUnresolved => Self::ReaderDriveUnresolved,
             PassEnd::PassTitleNotMapped => Self::TitleNotMapped,
             PassEnd::PassTitleTooLarge => Self::TitleTooLarge,
-            PassEnd::PassNotHeld => Self::WorkerDisconnected,
+            PassEnd::PassNotHeld => Self::WorkerBusy,
             PassEnd::PassScratchLow => Self::WorkerScratchInsufficient,
             // Ends of the pass machinery, not of the disc or a reader.
             PassEnd::PassRefused
@@ -414,6 +424,7 @@ impl PassReason {
             | Self::TitleNotMapped
             | Self::TitleTooLarge
             | Self::WorkerDisconnected
+            | Self::WorkerBusy
             | Self::WorkerScratchInsufficient
             | Self::ReadIncomplete => false,
         }
@@ -481,7 +492,7 @@ mod tests {
             ),
             (PassEnd::PassCancelled, Some(R::ReadIncomplete), false),
             (PassEnd::PassWorkerPanicked, Some(R::ReadIncomplete), false),
-            (PassEnd::PassNotHeld, Some(R::WorkerDisconnected), false),
+            (PassEnd::PassNotHeld, Some(R::WorkerBusy), false),
             (PassEnd::PassStopTimedOut, Some(R::ReadIncomplete), false),
             (PassEnd::PassDiscChanged, Some(R::DiscChanged), false),
             (PassEnd::PassDiscRemoved, Some(R::DiscRemoved), false),

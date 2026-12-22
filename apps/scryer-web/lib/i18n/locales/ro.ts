@@ -17409,6 +17409,8 @@ const ro: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer nu are suficient spațiu liber pentru a primi discul.",
   "optical.refusal.workerDisconnected": "Lucrătorul s-a deconectat.",
+  "optical.refusal.workerBusy":
+    "Lucrătorul a refuzat, deoarece era ocupat cu altă sarcină. Încercați din nou.",
   "optical.refusal.readIncomplete":
     "Citirea s-a încheiat înainte ca discul să fie citit complet.",
   "optical.refusal.uploadVerificationFailed":

@@ -312,16 +312,32 @@ impl AppUseCase {
             .get(read.worker_id.as_str())
             .copied()
             .filter(|view| view.connected && view.worker.revoked_at.is_none());
-        let generation = view.and(self.optical_drive_generation(&read.worker_id, &read.drive_id));
-        let (Some(view), Some(generation)) = (view, generation) else {
+        // Noted before the drive's state is read: a report that comes after
+        // has the queue decide again.
+        self.transcode_queue().note_disc_wait(&read.worker_id);
+        let drive = view.and(self.optical_drive_now(&read.worker_id, &read.drive_id));
+        let (Some(view), Some((generation, drive))) = (view, drive) else {
             self.note_transcode_waiting(state, job_id, refusal::WAITING_FOR_WORKER_RETURN)
                 .await;
             return Ok(());
         };
+        // The worker frees the drive some time after its last job ended
+        // here, and refuses a job until then. Any other state is for the
+        // run to find: its end names what is wrong with the disc or drive.
+        let in_use = match drive {
+            DriveState::Reading | DriveState::Loading => true,
+            DriveState::Ready
+            | DriveState::Empty
+            | DriveState::PermissionDenied
+            | DriveState::Unavailable
+            | DriveState::Faulted
+            | DriveState::Unknown => false,
+        };
         let resource = read.resource().to_owned();
-        if busy
-            .get(&read.worker_id)
-            .is_some_and(|held| held.contains(&resource))
+        if in_use
+            || busy
+                .get(&read.worker_id)
+                .is_some_and(|held| held.contains(&resource))
             || state.held_elsewhere(&read.worker_id, &resource)
             || self
                 .transcode_queue()
@@ -565,6 +581,13 @@ impl AppUseCase {
         said: Option<OpticalPassEnd<'_>>,
     ) -> AppResult<TranscodeRunAnswer> {
         let job_id = job.id.clone();
+        if end.outcome == TranscodePassOutcome::NotHeld {
+            // The worker never took the run, as when it still held the
+            // drive's last job: nothing ran, so nothing is told of a disc
+            // or a reader.
+            self.optical_read_refused(state, &job_id).await?;
+            return Ok(TranscodeRunAnswer::Drop { job_id });
+        }
         // Without the import's reason, only a pass that ended well has none.
         let reason = match &said {
             Some(said) => said.reason,
@@ -646,7 +669,7 @@ impl AppUseCase {
             }
             // The worker gave the job up without a reader's end: its next
             // run starts when the worker can take it, if it may have one.
-            (TranscodePassOutcome::NotHeld | TranscodePassOutcome::Cancelled, _)
+            (TranscodePassOutcome::Cancelled, _)
                 if job
                     .optical
                     .as_ref()
@@ -668,6 +691,43 @@ impl AppUseCase {
                 Ok(drop)
             }
         }
+    }
+
+    /// The worker did not take a read's run, as it held another job: the
+    /// read goes back to the queue with that run not counted, until it was
+    /// refused more often than [`OpticalRead::MOST_REFUSED_RUNS`].
+    pub(super) async fn optical_read_refused(
+        &self,
+        state: &mut QueueState,
+        job_id: &str,
+    ) -> AppResult<()> {
+        let Some(mut job) = state.jobs.get(job_id).cloned() else {
+            return Ok(());
+        };
+        let Some(read) = job.optical.as_mut() else {
+            return Ok(());
+        };
+        read.refused_runs = read.refused_runs.saturating_add(1);
+        let refused = read.refused_runs;
+        if refused > OpticalRead::MOST_REFUSED_RUNS {
+            info!(
+                job_id,
+                refused, "an optical read's worker kept refusing it as busy"
+            );
+            return self
+                .end_optical_read(
+                    state,
+                    job_id,
+                    optical_refusal::ReadReason::WorkerBusy.code(),
+                )
+                .await;
+        }
+        debug!(
+            job_id,
+            refused, "an optical read's worker holds another job; the read waits"
+        );
+        self.store_transcode_job(state, job).await?;
+        self.requeue_optical_read(state, job_id, false).await
     }
 
     /// Hold a read whose run stopped for `cause`: it goes back to the queue,

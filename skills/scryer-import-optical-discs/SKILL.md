@@ -215,7 +215,8 @@ turns on the fallback to it, or asks about it.
 - Reading: `OPTICAL_DRIVE_READ_ERROR` (scratch, dirt or drive fault; clean
   the disc and start again), `OPTICAL_READ_HASH_MISMATCH` (start again),
   `OPTICAL_READ_INCOMPLETE`, `OPTICAL_UPLOAD_VERIFICATION_FAILED`,
-  `OPTICAL_WORKER_DISCONNECTED`, `OPTICAL_WORKER_SCRATCH_INSUFFICIENT` and
+  `OPTICAL_WORKER_DISCONNECTED`, `OPTICAL_WORKER_BUSY` (the worker held
+  another job; start again), `OPTICAL_WORKER_SCRATCH_INSUFFICIENT` and
   `OPTICAL_SCRATCH_INSUFFICIENT` (not enough space on the worker or on
   Scryer), `OPTICAL_NO_TRANSCODE_POLICY` (the title's quality profile has no
   transcode policy, so nothing is copied).

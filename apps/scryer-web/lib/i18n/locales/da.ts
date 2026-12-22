@@ -17066,6 +17066,8 @@ const da: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer har ikke nok ledig plads til at modtage disken.",
   "optical.refusal.workerDisconnected": "Workeren afbrød forbindelsen.",
+  "optical.refusal.workerBusy":
+    "Workeren afviste dette, fordi den var optaget af et andet job. Prøv igen.",
   "optical.refusal.readIncomplete":
     "Læsningen stoppede, før hele disken var læst.",
   "optical.refusal.uploadVerificationFailed":

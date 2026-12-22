@@ -17105,6 +17105,8 @@ const uk: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer бракує вільного місця для прийому диска.",
   "optical.refusal.workerDisconnected": "Обробник від'єднався.",
+  "optical.refusal.workerBusy":
+    "Обробник відмовив, бо був зайнятий іншим завданням. Спробуйте ще раз.",
   "optical.refusal.readIncomplete":
     "Читання завершилося до того, як було прочитано весь диск.",
   "optical.refusal.uploadVerificationFailed":

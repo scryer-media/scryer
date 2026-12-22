@@ -17313,6 +17313,8 @@ const de: LocaleDictionary = {
     "Scryer hat nicht genug freien Speicher, um die Disc zu empfangen.",
   "optical.refusal.workerDisconnected":
     "Die Verbindung zum Worker wurde getrennt.",
+  "optical.refusal.workerBusy":
+    "Der Worker hat dies abgelehnt, weil er mit einem anderen Auftrag beschäftigt war. Versuchen Sie es erneut.",
   "optical.refusal.readIncomplete":
     "Das Lesen endete, bevor die ganze Disc gelesen war.",
   "optical.refusal.uploadVerificationFailed":

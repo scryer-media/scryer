@@ -39,7 +39,14 @@ impl Drop for Request<'_> {
                 job: self.job.to_owned(),
             });
         }
-        inner.navigation.remove(self.job);
+        let ended = inner.navigation.remove(self.job);
+        // The registry's lock is taken before this one, never under it.
+        drop(inner);
+        if let Some(nav) = ended {
+            self.jobs
+                .registry
+                .drive_job_ended(self.worker, &nav.drive, self.job);
+        }
     }
 }
 
@@ -120,6 +127,9 @@ impl LinkJobs {
                     return Err(optical::DISC_CHANGED);
                 }
                 match drive.state {
+                    DriveState::Ready if conn.releasing(drive_id) => {
+                        return Err(optical::DRIVE_BUSY);
+                    }
                     DriveState::Ready => (),
                     DriveState::Reading => return Err(optical::DRIVE_BUSY),
                     DriveState::PermissionDenied => return Err(optical::DRIVE_PERMISSION_DENIED),
@@ -304,6 +314,16 @@ impl LinkJobs {
     }
 
     pub(super) fn navigation_report(&self, worker: &str, job: &str, end: PassEnd) -> bool {
+        // Its caller may give the drive its next job once it has the answer.
+        let drive = self
+            .lock()
+            .navigation
+            .get(job)
+            .filter(|nav| nav.worker == worker)
+            .map(|nav| nav.drive.clone());
+        if let Some(drive) = drive {
+            self.registry.drive_job_ended(worker, &drive, job);
+        }
         let mut inner = self.lock();
         let Some(nav) = inner.navigation.get_mut(job) else {
             // A caller may drop between checking the lease and receiving a report.

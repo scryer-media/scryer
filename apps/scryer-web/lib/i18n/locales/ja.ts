@@ -17075,6 +17075,8 @@ const ja: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer にディスクを受け取るための空き容量が足りません。",
   "optical.refusal.workerDisconnected": "ワーカーの接続が切れました。",
+  "optical.refusal.workerBusy":
+    "ワーカーが別のジョブを処理中のため、拒否されました。もう一度お試しください。",
   "optical.refusal.readIncomplete":
     "ディスク全体を読み取る前に読み取りが終了しました。",
   "optical.refusal.uploadVerificationFailed":

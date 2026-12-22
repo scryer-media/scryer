@@ -17037,6 +17037,8 @@ const fi: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryerillä ei ole tarpeeksi vapaata tilaa levyn vastaanottamiseen.",
   "optical.refusal.workerDisconnected": "Työntekijän yhteys katkesi.",
+  "optical.refusal.workerBusy":
+    "Työntekijä torjui tämän, koska se oli varattu toiselle työlle. Yritä uudelleen.",
   "optical.refusal.readIncomplete":
     "Lukeminen päättyi ennen kuin koko levy oli luettu.",
   "optical.refusal.uploadVerificationFailed":

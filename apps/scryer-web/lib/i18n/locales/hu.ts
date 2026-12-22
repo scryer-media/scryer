@@ -17106,6 +17106,8 @@ const hu: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "A Scryernek nincs elég szabad helye a lemez fogadásához.",
   "optical.refusal.workerDisconnected": "A feldolgozó kapcsolata megszakadt.",
+  "optical.refusal.workerBusy":
+    "A feldolgozó ezt elutasította, mert egy másik feladaton dolgozott. Próbálja újra.",
   "optical.refusal.readIncomplete":
     "Az olvasás véget ért, mielőtt a teljes lemezt beolvasta volna.",
   "optical.refusal.uploadVerificationFailed":

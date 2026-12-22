@@ -25,7 +25,7 @@ use scryer_domain::OpticalReadPhase;
 use scryer_transcode_command as command;
 use scryer_transcode_link::api::Target;
 use serde::{Deserialize, Serialize};
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 use super::indexes::ImportIndexes;
 use super::menu::PREVIEWS_FOLDER;
@@ -54,6 +54,9 @@ pub const MAX_OPEN_PREVIEWS_PER_IMPORT: usize = 4;
 /// The most previews Scryer has waiting or running at once.
 pub const MAX_OPEN_PREVIEWS: usize = 32;
 /// How long a preview may wait and run before it is ended.
+/// Most times one preview is refused by a worker busy with another job
+/// before it ends. Each waits for the worker to report that job gone.
+pub const MOST_PREVIEW_REFUSALS: u32 = 50;
 pub const PREVIEW_DEADLINE: Duration = Duration::from_secs(15 * 60);
 /// The finished previews, in `previews/`.
 pub const PREVIEW_INDEX_FILE: &str = "previews.json";
@@ -286,6 +289,8 @@ struct OpenPreview {
     expected: u32,
     /// The size of each file that arrived, by index.
     arrived: BTreeMap<u32, u64>,
+    /// How often a worker refused it as busy with another job.
+    refused: u32,
 }
 
 impl OpenPreview {
@@ -376,6 +381,10 @@ pub struct OpticalPreviews {
     menus_drawn: AtomicUsize,
     /// In request order.
     open: std::sync::Mutex<Vec<OpenPreview>>,
+    /// The workers that refused a preview as busy, with the job each named:
+    /// none is given one until a status without that job. At most one entry
+    /// per connected worker that makes previews.
+    held_elsewhere: std::sync::Mutex<std::collections::HashMap<String, Option<String>>>,
     /// Each import's kept menu, as `menu.json` holds it.
     pub(crate) menus: ImportIndexes<std::sync::Arc<super::menu::OpticalDiscMenu>>,
     /// What each import's stored navigation files say of its menu.
@@ -399,6 +408,27 @@ impl OpticalPreviews {
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Vec<OpenPreview>> {
         self.open.lock().unwrap_or_else(|error| error.into_inner())
+    }
+
+    fn held_elsewhere(
+        &self,
+    ) -> std::sync::MutexGuard<'_, std::collections::HashMap<String, Option<String>>> {
+        self.held_elsewhere
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+    }
+
+    /// Put the running preview `job_id` that `worker_id` refused back among
+    /// the waiting ones. Returns how often it was refused, `None` when it
+    /// does not run there.
+    fn refused(&self, worker_id: &str, job_id: &str) -> Option<u32> {
+        let mut open = self.lock();
+        let at = Self::running_at(&open, worker_id, job_id)?;
+        let preview = &mut open[at];
+        preview.stage = Stage::Waiting;
+        preview.arrived.clear();
+        preview.refused = preview.refused.saturating_add(1);
+        Some(preview.refused)
     }
 
     /// End the open preview `job_id` with `reason`; returns it as it was.
@@ -1296,6 +1326,7 @@ impl AppUseCase {
                 request,
                 expected,
                 arrived: BTreeMap::new(),
+                refused: 0,
             };
             let view = preview.view();
             open.push(preview);
@@ -1325,6 +1356,11 @@ impl AppUseCase {
         let state = self.optical_previews_state();
         let mut changes = Vec::new();
         let mut gone = Vec::new();
+        let held: Vec<String> = {
+            let mut held = state.held_elsewhere();
+            held.retain(|worker, _| workers.contains(worker));
+            held.keys().cloned().collect()
+        };
         let starts: Vec<(String, OpticalPreviewStart)> = {
             let mut open = state.lock();
             // A preview whose worker went away ends: its pass does not
@@ -1361,9 +1397,10 @@ impl AppUseCase {
                 let mut free: Vec<&String> = workers
                 .iter()
                 .filter(|worker| {
-                    !open.iter().any(|preview| {
-                        matches!(&preview.stage, Stage::Running { worker_id } if worker_id == *worker)
-                    })
+                    !held.contains(worker)
+                        && !open.iter().any(|preview| {
+                            matches!(&preview.stage, Stage::Running { worker_id } if worker_id == *worker)
+                        })
                 })
                 .collect();
                 let mut starts = Vec::new();
@@ -1541,6 +1578,7 @@ impl AppUseCase {
                     deadline: preview.deadline_at,
                     expected: preview.expected,
                     arrived: BTreeMap::new(),
+                    refused: 0,
                 }),
         );
     }
@@ -1760,10 +1798,13 @@ impl AppUseCase {
                 && (0..preview.expected).all(|index| preview.arrived.contains_key(&index));
             let reason = if end.outcome == TranscodePassOutcome::Done {
                 (!complete).then(|| refusal::READ_INCOMPLETE.to_owned())
-            } else if matches!(
-                end.outcome,
-                TranscodePassOutcome::NotHeld | TranscodePassOutcome::Cancelled
-            ) {
+            } else if end.outcome == TranscodePassOutcome::NotHeld {
+                // The worker never took it, as when it still held another.
+                self.optical_preview_refused(worker_id, job_id, None).await;
+                return TranscodeRunAnswer::Drop {
+                    job_id: job_id.to_owned(),
+                };
+            } else if end.outcome == TranscodePassOutcome::Cancelled {
                 Some(refusal::WORKER_DISCONNECTED.to_owned())
             } else {
                 Some(end.guard.clone().unwrap_or_else(|| end.code.clone()))
@@ -1773,10 +1814,75 @@ impl AppUseCase {
                 Some(reason) => self.end_finished_optical_preview(job_id, &reason).await,
             }
         }
+        // The worker holds the preview until it is told to drop it, and
+        // takes its pushes in order: the next one goes after that.
+        self.services
+            .config
+            .transcode_worker_connections
+            .stop_transcode_job(worker_id, job_id);
         self.dispatch_optical_previews().await;
-        TranscodeRunAnswer::Drop {
-            job_id: job_id.to_owned(),
+        TranscodeRunAnswer::Nothing
+    }
+
+    /// `worker_id` did not take the preview `job_id`, as it holds `held` or
+    /// a job it did not name: the preview waits again, and the worker is
+    /// given none until its status shows that job gone. One refused more
+    /// than [`MOST_PREVIEW_REFUSALS`] times ends.
+    pub(crate) async fn optical_preview_refused(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        held: Option<String>,
+    ) {
+        let state = self.optical_previews_state();
+        let Some(refused) = state.refused(worker_id, job_id) else {
+            return;
+        };
+        state.held_elsewhere().insert(worker_id.to_owned(), held);
+        if refused > MOST_PREVIEW_REFUSALS {
+            self.end_finished_optical_preview(job_id, refusal::ReadReason::WorkerBusy.code())
+                .await;
+            return;
         }
+        debug!(
+            worker_id,
+            job_id, refused, "a worker holds another preview; this one waits"
+        );
+        self.record_optical_preview_changes(&[OpticalPreviewChange {
+            job_id: job_id.to_owned(),
+            state: OpticalPreviewState::Waiting,
+            worker_id: None,
+            reason: None,
+        }])
+        .await;
+        // Another worker may be free to take it.
+        self.dispatch_optical_previews().await;
+    }
+
+    /// A status of `worker_id` that reports the jobs `running`: once the
+    /// job it refused a preview for is not among them, the waiting previews
+    /// go to it. Returns whether it still holds that job.
+    pub(crate) async fn optical_preview_still_held(
+        &self,
+        worker_id: &str,
+        running: &[(&str, Option<u32>)],
+    ) -> bool {
+        let state = self.optical_previews_state();
+        {
+            let mut held = state.held_elsewhere();
+            let Some(job) = held.get(worker_id) else {
+                return false;
+            };
+            if job
+                .as_deref()
+                .is_some_and(|job| running.iter().any(|(id, _)| *id == job))
+            {
+                return true;
+            }
+            held.remove(worker_id);
+        }
+        self.dispatch_optical_previews().await;
+        false
     }
 
     /// A preview ended on its worker without a pass end: the worker refused
@@ -1788,6 +1894,11 @@ impl AppUseCase {
             .is_some()
         {
             self.end_finished_optical_preview(job_id, reason).await;
+            // It may hold the preview still, as when its source changed.
+            self.services
+                .config
+                .transcode_worker_connections
+                .stop_transcode_job(worker_id, job_id);
         }
         self.dispatch_optical_previews().await;
     }

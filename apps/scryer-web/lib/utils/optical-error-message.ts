@@ -35,6 +35,7 @@ export const OPTICAL_REFUSAL_KEYS = {
     "optical.refusal.workerScratchInsufficient",
   OPTICAL_SCRATCH_INSUFFICIENT: "optical.refusal.scratchInsufficient",
   OPTICAL_WORKER_DISCONNECTED: "optical.refusal.workerDisconnected",
+  OPTICAL_WORKER_BUSY: "optical.refusal.workerBusy",
   OPTICAL_NAVIGATION_TIMED_OUT: "optical.refusal.navigationTimedOut",
   OPTICAL_READ_INCOMPLETE: "optical.refusal.readIncomplete",
   OPTICAL_UPLOAD_VERIFICATION_FAILED:

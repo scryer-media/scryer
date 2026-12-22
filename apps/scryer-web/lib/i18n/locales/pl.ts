@@ -17211,6 +17211,8 @@ const pl: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer nie ma dość wolnego miejsca, aby odebrać płytę.",
   "optical.refusal.workerDisconnected": "Proces roboczy się rozłączył.",
+  "optical.refusal.workerBusy":
+    "Proces roboczy to odrzucił, ponieważ był zajęty innym zadaniem. Spróbuj ponownie.",
   "optical.refusal.readIncomplete":
     "Odczyt zakończył się, zanim odczytano całą płytę.",
   "optical.refusal.uploadVerificationFailed":
