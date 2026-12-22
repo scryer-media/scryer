@@ -995,3 +995,50 @@ async fn a_disc_title_is_held_to_its_cap_and_its_digest() {
     assert_eq!(refused.kind(), ErrorKind::UploadQuota);
     assert_eq!(drives.sink.pieces.lock().unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn a_check_left_running_by_a_worker_that_never_returns_stops_when_its_job_is_taken_off_it() {
+    let drives = Drives::new("disc-check-abandoned", 1);
+    let worker = worker(0);
+    let files = stream_files(10, &[3 * CHECK_CHUNK]);
+    let bytes = &files[0];
+    let start = read_start("read-abandoned", 1, &files);
+    assert!(drives.jobs.start_optical_read(&worker, &start));
+    let upload = drives
+        .send(&worker, &start, 0, bytes, 0, bytes.len())
+        .await
+        .map_err(|refusal| refusal.error)
+        .unwrap();
+    let folder = drives.folder.0.join("scratch").join("read-abandoned");
+    let part = folder.join("r1-d0.part");
+    let neighbour = folder.join("synthetic neighbour");
+    std::fs::write(&neighbour, b"keep").unwrap();
+    let held = HeldChecks::install(&drives.jobs, 2);
+    let (finished, ()) = tokio::join!(
+        bounded(drives.finish(&worker, &upload, bytes, digest(bytes))),
+        async {
+            held.holds(1).await;
+            drives.registry.close(1);
+            drives.jobs.disconnect_navigation(1);
+            // The lease and its file outlive the connection.
+            assert_eq!(drives.jobs.leased_jobs(&worker), ["read-abandoned"]);
+            assert!(part.exists());
+            // The queue gives up on the worker and takes the job off it.
+            drives.jobs.stop(&worker, "read-abandoned");
+            assert!(drives.jobs.leased_jobs(&worker).is_empty());
+            held.open();
+        }
+    );
+    assert_eq!(finished.unwrap_err().kind(), ErrorKind::LeaseUnknown);
+    assert_eq!(held.chunks(), 2, "no chunk is read after the lease ended");
+    // The file goes off the runtime; wait for it by the file itself.
+    bounded(async {
+        while part.exists() {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await;
+    assert_eq!(files_in(&folder), [neighbour.clone()]);
+    assert_eq!(std::fs::read(&neighbour).unwrap(), b"keep");
+    assert!(drives.sink.pieces.lock().unwrap().is_empty());
+}
