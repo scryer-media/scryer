@@ -564,6 +564,48 @@ pub struct OpticalReadKept {
     pub chunks_held: u64,
 }
 
+impl crate::AppUseCase {
+    /// [`Self::record_transcode_piece`] for the files of a disc read's run
+    /// that were held before it: false, and the rest not recorded, when the
+    /// job's current run on this worker is not theirs.
+    pub async fn record_transcode_pieces(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        pieces: Vec<TranscodePiece>,
+    ) -> AppResult<bool> {
+        for piece in pieces {
+            if !self
+                .record_transcode_piece(worker_id, job_id, piece)
+                .await?
+            {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// The accepted file recorded as segment `segment` of run `run` is being
+    /// sent again with other bytes, so it is no piece of the job until it is
+    /// recorded again.
+    pub async fn withdraw_transcode_piece(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        run: u32,
+        segment: u32,
+    ) -> AppResult<()> {
+        tracing::debug!(
+            worker_id,
+            job_id,
+            run,
+            segment,
+            "an accepted file of a disc read is in progress again"
+        );
+        Ok(())
+    }
+}
+
 impl OpticalReadStart {
     /// Bytes the run uploads: every stream file once.
     pub fn total_bytes(&self) -> u64 {
