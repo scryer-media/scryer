@@ -227,9 +227,9 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
         audio_arguments: pass.audio_arguments.clone(),
         length_us: pass.length_us,
         disc_read: None,
+        title_read: None,
         stills: None,
         preview_clip: None,
-        title_read: None,
         compare: None,
     }
 }
@@ -303,9 +303,9 @@ fn remux_spec(
         audio_arguments: Vec::new(),
         length_us: None,
         disc_read: None,
+        title_read: None,
         stills: None,
         preview_clip: None,
-        title_read: None,
         compare: None,
     }
 }

@@ -227,6 +227,9 @@ pub struct WorkerLiveStatus {
     pub scratch_total_bytes: Option<u64>,
     pub scratch_free_bytes: Option<u64>,
     pub scratch_below_floor: bool,
+    /// Bytes of disc reads kept on its scratch to be sent again. They are
+    /// already missing from `scratch_free_bytes`.
+    pub scratch_kept_bytes: u64,
     pub scratch_write_test: check_in::ScratchWriteTest,
     /// Health problem codes; see [`check_in::health`].
     pub health_problems: Vec<String>,
@@ -456,6 +459,21 @@ pub trait TranscodeWorkerConnections: Send + Sync {
     ) -> bool {
         let _ = (worker_id, start);
         false
+    }
+
+    /// Bytes of the read already held in its import's scratch folder, which
+    /// its next run does not send again.
+    async fn held_optical_bytes(&self, start: &crate::transcoding::jobs::OpticalReadStart) -> u64 {
+        let _ = start;
+        0
+    }
+
+    /// The import is finished, cancelled or expired: nothing more is
+    /// received for its reads, and the workers are told to drop what they
+    /// kept of them. Called before the import's scratch folder is removed;
+    /// calling it again does no harm.
+    async fn release_optical_reads(&self, import_id: &str) {
+        let _ = import_id;
     }
 
     /// Give the worker a comparison, if it is connected. Returns whether a

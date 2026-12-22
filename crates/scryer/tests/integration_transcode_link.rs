@@ -1210,6 +1210,7 @@ fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>
         titles: Vec::new(),
         read_cause: None,
         kept: None,
+        accepted: Vec::new(),
     }
     .encode()
     .expect("report")

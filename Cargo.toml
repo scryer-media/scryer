@@ -188,6 +188,14 @@ opt-level = 3
 [profile.dev.package.simd-adler32]
 opt-level = 3
 
+# A finished upload is read back whole and hashed while its worker waits:
+# BLAKE3, and the link interface's own CRC64.
+[profile.dev.package.blake3]
+opt-level = 3
+
+[profile.dev.package.scryer-interface-transcode-link]
+opt-level = 3
+
 [profile.test]
 debug = 0
 split-debuginfo = "off"

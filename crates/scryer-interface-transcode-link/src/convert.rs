@@ -178,6 +178,7 @@ pub fn live_status(status: &Status) -> WorkerLiveStatus {
         scratch_total_bytes: status.scratch.total_bytes,
         scratch_free_bytes: status.scratch.free_bytes,
         scratch_below_floor: status.scratch.below_floor,
+        scratch_kept_bytes: status.scratch.kept_bytes,
         scratch_write_test: match status.scratch.write_test {
             None => ScratchWriteTest::NotRun,
             Some(test) if test.failure.is_some() => ScratchWriteTest::Failed,

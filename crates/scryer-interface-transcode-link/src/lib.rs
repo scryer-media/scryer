@@ -20,6 +20,7 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 mod assemble;
+mod chunk_store;
 mod config;
 mod convert;
 mod crc;
@@ -27,7 +28,10 @@ mod gate;
 mod handler;
 mod jobs;
 mod policy;
+mod read_record;
+mod refusals;
 mod registry;
+mod released;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -193,6 +197,7 @@ impl TranscodeLink {
             .transcode_link_identity_seed()
             .await
             .map_err(|error| format!("could not load the link identity: {error}"))?;
+        self.jobs.set_sink(Arc::new(app.clone()));
         let serving = self.serving.get_or_init(|| Serving {
             identity: Arc::new(Identity::from_seed(seed)),
             handler: Arc::new(LinkHandler::new(
@@ -268,7 +273,6 @@ impl TranscodeWorkerConnections for TranscodeLink {
         self.jobs
             .optical_navigation(worker_id, job_id, drive_id, generation)
             .await
-            .map_err(drive_request_error)
     }
 
     async fn optical_title_scan(
@@ -285,7 +289,6 @@ impl TranscodeWorkerConnections for TranscodeLink {
         self.jobs
             .optical_title_scan(worker_id, job_id, drive_id, generation, fingerprint)
             .await
-            .map_err(drive_request_error)
     }
 
     async fn eject_optical_disc(
@@ -341,6 +344,17 @@ impl TranscodeWorkerConnections for TranscodeLink {
         start: &scryer_application::transcoding::jobs::OpticalReadStart,
     ) -> bool {
         self.jobs.start_optical_read(worker_id, start)
+    }
+
+    async fn held_optical_bytes(
+        &self,
+        start: &scryer_application::transcoding::jobs::OpticalReadStart,
+    ) -> u64 {
+        self.jobs.held_bytes(start).await
+    }
+
+    async fn release_optical_reads(&self, import_id: &str) {
+        self.jobs.release_import(import_id).await;
     }
 
     fn stop_transcode_job(&self, worker_id: &str, job_id: &str) {
@@ -434,15 +448,6 @@ async fn await_trial(
         Ok(Err(_)) => Err(TrialUnavailable::LinkDropped),
         Err(_) => Err(TrialUnavailable::DeadlinePassed),
     }
-}
-
-/// Why a direct request of a drive gave no answer, from the code it ended
-/// with. A code that names no such reason is a request without an answer.
-fn drive_request_error(
-    code: &'static str,
-) -> scryer_application::optical::refusal::DriveRequestError {
-    use scryer_application::optical::refusal::{DriveRequestError, PassReason};
-    DriveRequestError::parse(code).unwrap_or(PassReason::ReadIncomplete.into())
 }
 
 /// A started worker's failed link, as a reason code.

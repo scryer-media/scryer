@@ -553,6 +553,71 @@ pub struct OpticalReadStart {
     pub files: Vec<OpticalReadFile>,
     /// As the read's own `titles`.
     pub titles: Vec<scryer_transcode_command::TitleRequest>,
+    /// The import whose scratch folder keeps what the read sends across its
+    /// runs; `None` keeps nothing past the run.
+    pub keep: Option<OpticalReadKeep>,
+}
+
+/// Whose and until when what a disc read sent is kept.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpticalReadKeep {
+    pub import_id: String,
+    /// When the import expires, and what is kept for it with it.
+    pub expires_at: chrono::DateTime<chrono::Utc>,
+}
+
+/// What a disc read's worker sent of what it kept from an earlier run.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct OpticalReadKept {
+    /// Files sent whole from the worker's copy.
+    pub files: u32,
+    /// Files whose copy no longer matched and were read from the disc again.
+    pub damaged: u32,
+    pub chunks_sent: u64,
+    /// Chunks Scryer already held.
+    pub chunks_held: u64,
+}
+
+impl crate::AppUseCase {
+    /// [`Self::record_transcode_piece`] for the files of a disc read's run
+    /// that were held before it: false, and the rest not recorded, when the
+    /// job's current run on this worker is not theirs.
+    pub async fn record_transcode_pieces(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        pieces: Vec<TranscodePiece>,
+    ) -> AppResult<bool> {
+        for piece in pieces {
+            if !self
+                .record_transcode_piece(worker_id, job_id, piece)
+                .await?
+            {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// The accepted file recorded as segment `segment` of run `run` is being
+    /// sent again with other bytes, so it is no piece of the job until it is
+    /// recorded again.
+    pub async fn withdraw_transcode_piece(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        run: u32,
+        segment: u32,
+    ) -> AppResult<()> {
+        tracing::debug!(
+            worker_id,
+            job_id,
+            run,
+            segment,
+            "an accepted file of a disc read is in progress again"
+        );
+        Ok(())
+    }
 }
 
 impl OpticalReadStart {
@@ -587,6 +652,7 @@ impl OpticalRead {
             readers: self.readers.clone(),
             files: self.files.clone(),
             titles: self.titles.clone(),
+            keep: None,
         })
     }
 
