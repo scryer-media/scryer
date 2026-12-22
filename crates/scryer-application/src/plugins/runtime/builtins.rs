@@ -142,6 +142,19 @@ impl AppUseCase {
         if let Some(provider) = self.services.integrations.plugin_provider.available() {
             for provider_type in provider.builtin_provider_types() {
                 let provider_key = normalize_provider_key(&provider_type);
+                // The built-in describes itself. The running provider may be an
+                // operator's override of it, or absent while disabled.
+                if let Some(descriptor) = provider.builtin_descriptor_for_provider(&provider_key) {
+                    builtins.push(BuiltinPluginSeed {
+                        sdk_constraint: plugin_descriptor_sdk_constraint(&descriptor),
+                        plugin_type: descriptor.plugin_type().to_string(),
+                        name: descriptor.name,
+                        version: descriptor.version,
+                        sdk_version: descriptor.sdk_version,
+                        provider_type: provider_key,
+                    });
+                    continue;
+                }
                 let Some(name) = provider.plugin_name_for_provider(&provider_key) else {
                     continue;
                 };
@@ -401,6 +414,10 @@ impl AppUseCase {
         reverted.wasm_encoding = PluginWasmEncoding::Identity;
         reverted.wasm_digest_algo = None;
         reverted.source_url = None;
+        reverted.support_tier = PluginSupportTier::Official;
+        reverted.publisher = None;
+        reverted.docs_url = None;
+        reverted.source_repo = None;
         reverted.manifest_url = None;
         reverted.wasm_digest = None;
         reverted.artifact_digest = None;

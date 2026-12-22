@@ -597,3 +597,89 @@ async fn an_operator_override_of_a_native_builtin_is_updated_like_any_download()
     assert_eq!(h.app.plugin_update_count(&admin()).await.unwrap(), 1);
     assert_eq!(auto_update_candidate_ids(&h).await, ["alpha"]);
 }
+
+/// Indexers of `alpha` with a credential and limits, plus a child one of them
+/// manages.
+async fn seed_alpha_indexers(h: &TestHarness) -> serde_json::Value {
+    let mut parent = make_indexer_config("alpha");
+    parent.api_key_encrypted = Some("retained-test-credential".into());
+    parent.rate_limit_seconds = Some(7);
+    parent.max_requests_per_day = Some(100);
+    parent.last_error_message = Some("slow down".into());
+    let mut child = make_indexer_config("alpha");
+    child.managed_parent_config_id = Some(parent.id.clone());
+    child.managed_child_key = Some("child-1".into());
+    let mut configs = h.indexer_config_repo.store.lock().await;
+    configs.extend([parent, child]);
+    serde_json::to_value(&*configs).unwrap()
+}
+
+async fn stored_indexers(h: &TestHarness) -> serde_json::Value {
+    serde_json::to_value(&*h.indexer_config_repo.store.lock().await).unwrap()
+}
+
+#[tokio::test]
+async fn uninstalling_an_override_reverts_to_the_builtin_and_keeps_its_indexers() {
+    for source_kind in [PluginSourceKind::Downloaded, PluginSourceKind::Manual] {
+        for enabled in [true, false] {
+            let (provider, _) = provider_with_builtin_alpha();
+            let h = bootstrap_plugins(Some(provider));
+            let mut original = official_catalog_installation("alpha", "9.9.9");
+            original.source_kind = source_kind;
+            original.support_tier = PluginSupportTier::Unverified;
+            original.publisher = Some("someone".into());
+            original.is_enabled = enabled;
+            seed_auto_update_installation(&h, original.clone()).await;
+            let indexers = seed_alpha_indexers(&h).await;
+
+            h.app.uninstall_plugin(&admin(), "alpha").await.unwrap();
+
+            let reverted = stored_installation(&h, "alpha").await;
+            assert_eq!(reverted.id, original.id);
+            assert_eq!(reverted.name, "Built-in Alpha");
+            assert_eq!(reverted.version, "0.1.0");
+            assert_eq!(reverted.source_kind, PluginSourceKind::Bundled);
+            assert_eq!(reverted.support_tier, PluginSupportTier::Official);
+            assert_eq!(reverted.publisher, None);
+            assert!(reverted.is_builtin);
+            assert_eq!(reverted.is_enabled, enabled);
+            assert_eq!(stored_indexers(&h).await, indexers);
+            let expected: &[&str] = if enabled { &["alpha"] } else { &[] };
+            assert_eq!(
+                h.plugin_provider.as_ref().unwrap().available_provider_types(),
+                expected
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn uninstalling_another_plugin_for_a_builtin_provider_leaves_the_builtin_running() {
+    let (provider, _) = provider_with_builtin_alpha();
+    let h = bootstrap_plugins(Some(provider));
+    let builtin = make_installation("alpha", "0.1.0", true, true);
+    h.plugin_repo
+        .installations
+        .lock()
+        .await
+        .push(builtin.clone());
+    let mut other = official_catalog_installation("other-alpha", "9.9.9");
+    other.provider_type = "alpha".into();
+    seed_auto_update_installation(&h, other).await;
+    let indexers = seed_alpha_indexers(&h).await;
+
+    h.app
+        .uninstall_plugin(&admin(), "other-alpha")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        serde_json::to_value(h.plugin_repo.list_plugin_installations().await.unwrap()).unwrap(),
+        serde_json::to_value([builtin]).unwrap()
+    );
+    assert_eq!(stored_indexers(&h).await, indexers);
+    assert_eq!(
+        h.plugin_provider.as_ref().unwrap().available_provider_types(),
+        ["alpha"]
+    );
+}
