@@ -11469,6 +11469,43 @@ async fn a_read_waits_for_its_worker_to_let_go_of_the_drive() {
     assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
 }
 
+/// A drive its worker never reports free, with no job of the queue on it,
+/// does not keep a read queued without end: the read ends and says the
+/// drive is busy. A drive that was free meanwhile is waited for anew.
+#[tokio::test]
+async fn a_read_whose_drive_never_comes_free_ends() {
+    use scryer_transcode_link::checkin::DriveState;
+    let f = fixture();
+    let worker = queue_disc_read(&f).await;
+    let queue = f.app.transcode_queue();
+    set_disc_drive(&f, &worker, 4, DriveState::Loading, None);
+    f.pass().await;
+    let wait = queue.next_disc_check(tokio::time::Instant::now());
+    assert!(wait.is_some_and(|wait| !wait.is_zero()), "the pass wakes");
+    assert_eq!(f.job("read-job").await.state, TranscodeJobState::Queued);
+
+    queue.drive_waits_are_over();
+    f.pass().await;
+    let ended = f.job("read-job").await;
+    assert_eq!(ended.state, TranscodeJobState::Failed);
+    assert_eq!(
+        ended.reason.as_deref(),
+        Some(crate::optical::refusal::DRIVE_BUSY)
+    );
+    assert!(disc_read_runs(&f, &worker).is_empty());
+    assert_eq!(queue.next_disc_check(tokio::time::Instant::now()), None);
+
+    let f = fixture();
+    let worker = queue_disc_read(&f).await;
+    let queue = f.app.transcode_queue();
+    set_disc_drive(&f, &worker, 4, DriveState::Reading, None);
+    f.pass().await;
+    set_disc_drive(&f, &worker, 4, DriveState::Ready, None);
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+    assert_eq!(queue.next_disc_check(tokio::time::Instant::now()), None);
+}
+
 /// A run the worker refused as busy is none of the read's automatic runs,
 /// whether it said so of the job or of its pass, and the read never ends
 /// as if the worker had gone. A worker that refuses without end ends the

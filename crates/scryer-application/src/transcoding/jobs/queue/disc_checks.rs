@@ -25,6 +25,11 @@ const AGAIN_AFTER_FAILURE: [Duration; 3] = [
 /// How long a check waits after its drive or worker could not take it.
 const AGAIN_AFTER_BUSY: Duration = Duration::from_secs(30);
 
+/// How long a read waits for a drive whose worker reports it reading or
+/// loading, with no job of this queue there, before it ends: longer than
+/// any inspection or preview may hold one.
+const DRIVE_OCCUPIED_LIMIT: Duration = Duration::from_secs(60 * 60);
+
 /// How a check ended, for whether the same disc is checked again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum DiscCheckEnd {
@@ -69,6 +74,16 @@ struct Checked {
 pub(super) struct DiscChecks {
     running: HashMap<String, Running>,
     checked: HashMap<String, Checked>,
+    /// The reads whose drive is taken by something this queue does not know.
+    occupied: HashMap<String, Occupied>,
+}
+
+#[derive(Debug)]
+struct Occupied {
+    /// When the read stops waiting for the drive.
+    until: Instant,
+    /// A pass was asked for once that time came.
+    noted: bool,
 }
 
 /// A check under way: at most one per read and one per drive. Dropping it,
@@ -194,7 +209,29 @@ impl TranscodeQueue {
 
     /// Forget the checks for a read that waits no more.
     pub(super) fn forget_disc_check(&self, job_id: &str) {
-        self.disc_checks().checked.remove(job_id);
+        let mut checks = self.disc_checks();
+        checks.checked.remove(job_id);
+        checks.occupied.remove(job_id);
+    }
+
+    /// The read waits for a drive that something else reads. Whether it has
+    /// waited as long as it may.
+    pub(super) fn drive_stays_occupied(&self, job_id: &str) -> bool {
+        let now = Instant::now();
+        let mut checks = self.disc_checks();
+        let occupied = checks
+            .occupied
+            .entry(job_id.to_string())
+            .or_insert(Occupied {
+                until: now + DRIVE_OCCUPIED_LIMIT,
+                noted: false,
+            });
+        occupied.until <= now
+    }
+
+    /// The read waits for no such drive now.
+    pub(super) fn drive_not_occupied(&self, job_id: &str) {
+        self.disc_checks().occupied.remove(job_id);
     }
 
     /// The worker connected again: the discs in its drives are checked anew.
@@ -213,15 +250,24 @@ impl TranscodeQueue {
         self.note_drives_reported(worker_id);
     }
 
-    /// Let the discs whose next check is due by `now` be checked again.
+    /// Let the discs whose next check is due by `now` be checked again, and
+    /// the reads that waited for a taken drive long enough be decided.
     pub(super) fn note_due_disc_checks(&self, now: Instant) {
         let mut due = false;
-        for checked in self.disc_checks().checked.values_mut() {
+        let mut checks = self.disc_checks();
+        for checked in checks.checked.values_mut() {
             if matches!(checked.again, Again::At(at) if at <= now) {
                 checked.again = Again::Now;
                 due = true;
             }
         }
+        for occupied in checks.occupied.values_mut() {
+            if !occupied.noted && occupied.until <= now {
+                occupied.noted = true;
+                due = true;
+            }
+        }
+        drop(checks);
         if due {
             self.disc_reports
                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -239,16 +285,34 @@ impl TranscodeQueue {
         self.decide_disc_waits();
     }
 
-    /// How long until a disc is due to be checked again.
-    pub(super) fn next_disc_check(&self, now: Instant) -> Option<Duration> {
-        self.disc_checks()
+    /// Make every read that waits for a taken drive have waited long enough.
+    #[cfg(test)]
+    pub(crate) fn drive_waits_are_over(&self) {
+        for occupied in self.disc_checks().occupied.values_mut() {
+            occupied.until = Instant::now();
+        }
+    }
+
+    /// How long until a disc is due to be checked again, or a read has
+    /// waited long enough for a taken drive.
+    pub(crate) fn next_disc_check(&self, now: Instant) -> Option<Duration> {
+        let checks = self.disc_checks();
+        let again = checks
             .checked
             .values()
             .filter_map(|checked| match checked.again {
-                Again::At(at) => Some(at.saturating_duration_since(now)),
+                Again::At(at) => Some(at),
                 Again::Never | Again::Now => None,
-            })
+            });
+        let occupied = checks
+            .occupied
+            .values()
+            .filter(|occupied| !occupied.noted)
+            .map(|occupied| occupied.until);
+        again
+            .chain(occupied)
             .min()
+            .map(|at| at.saturating_duration_since(now))
     }
 }
 

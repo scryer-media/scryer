@@ -317,6 +317,7 @@ impl AppUseCase {
         self.transcode_queue().note_disc_wait(&read.worker_id);
         let drive = view.and(self.optical_drive_now(&read.worker_id, &read.drive_id));
         let (Some(view), Some((generation, drive))) = (view, drive) else {
+            self.transcode_queue().drive_not_occupied(job_id);
             self.note_transcode_waiting(state, job_id, refusal::WAITING_FOR_WORKER_RETURN)
                 .await;
             return Ok(());
@@ -334,11 +335,28 @@ impl AppUseCase {
             | DriveState::Unknown => false,
         };
         let resource = read.resource().to_owned();
+        let job_there = busy
+            .get(&read.worker_id)
+            .is_some_and(|held| held.contains(&resource))
+            || state.held_elsewhere(&read.worker_id, &resource);
+        // Nothing this queue knows of will end: the wait has a limit.
+        if !in_use || job_there {
+            self.transcode_queue().drive_not_occupied(job_id);
+        } else if self.transcode_queue().drive_stays_occupied(job_id) {
+            info!(
+                job_id,
+                "an optical read's drive was never free of what its worker reads there"
+            );
+            return self
+                .end_optical_read(
+                    state,
+                    job_id,
+                    optical_refusal::DriveRequestError::DriveBusy.code(),
+                )
+                .await;
+        }
         if in_use
-            || busy
-                .get(&read.worker_id)
-                .is_some_and(|held| held.contains(&resource))
-            || state.held_elsewhere(&read.worker_id, &resource)
+            || job_there
             || self
                 .transcode_queue()
                 .waits_for_disc_check(&read.worker_id, &read.drive_id)
