@@ -37,7 +37,6 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use crate::plugin_http_host::PluginHttpRequest;
 use bytes::Bytes;
 use scryer_application::{AppError, AppResult};
 use scryer_plugin_sdk::PluginDescriptor;
@@ -52,7 +51,9 @@ use crate::wasmtime_host::command_host::CommandHost;
 use crate::wasmtime_host::family_component_host::{
     DESCRIBE_TIMEOUT, HostCallError, HostCallFailure, stderr_suffix, tail_of,
 };
-use crate::wasmtime_host::held_payload::{self, ComposedHttpError, GuestBodyPart};
+use crate::wasmtime_host::held_payload::{
+    ComposedHead, ComposedHttpError, GuestBodyPart, HeldPayloads,
+};
 use crate::wasmtime_host::host_call_wire::{GuestHttpRequest, GuestHttpResponse};
 use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
 use crate::wasmtime_host::{engine, error, family_component_host, module_cache};
@@ -112,8 +113,10 @@ pub(crate) struct DownloadClientComponentCtx {
     clock_origin: Instant,
     /// When this invocation must be finished, on the same timebase.
     deadline: Instant,
-    /// The torrent or NZB of the add this instance serves.
-    payload: Option<Bytes>,
+    /// Holds the torrent or NZB of the add this instance serves, and nothing
+    /// else.
+    payloads: HeldPayloads,
+    payload: Option<u32>,
 }
 
 impl WasiView for DownloadClientComponentCtx {
@@ -282,15 +285,18 @@ impl contract_v1_1::scryer::download_client::payload::Host for DownloadClientCom
     async fn info(
         &mut self,
     ) -> Option<contract_v1_1::scryer::download_client::payload::PayloadInfo> {
-        self.payload.as_ref().map(|payload| {
+        let length = self.payloads.length(self.payload?).ok()?;
+        Some(
             contract_v1_1::scryer::download_client::payload::PayloadInfo {
-                length: payload.len() as u64,
-            }
-        })
+                length: length as u64,
+            },
+        )
     }
 
     async fn read(&mut self, offset: u64, length: u32) -> Vec<u8> {
-        held_payload::read(self.payload.as_ref(), offset, length)
+        self.payload
+            .and_then(|payload| self.payloads.read(payload, offset, length).ok())
+            .unwrap_or_default()
     }
 }
 
@@ -307,34 +313,41 @@ impl contract_v1_1::scryer::download_client::payload::HostWithStore<DownloadClie
     > {
         use contract_v1_1::scryer::download_client::payload::{HttpError, Part};
 
-        let (command_host, payload) = accessor.with(|mut access| {
+        let (command_host, payloads, payload) = accessor.with(|mut access| {
             let ctx = access.get();
-            (ctx.command_host.clone(), ctx.payload.clone())
+            (ctx.command_host.clone(), ctx.payloads.clone(), ctx.payload)
         });
+        let parts = body
+            .into_iter()
+            .map(|part| match part {
+                Part::Bytes(bytes) => Ok(GuestBodyPart::Bytes(bytes)),
+                Part::Payload => payload
+                    .map(GuestBodyPart::Payload)
+                    .ok_or(HttpError::NoPayload),
+                Part::PayloadBase64 => payload
+                    .map(GuestBodyPart::PayloadBase64)
+                    .ok_or(HttpError::NoPayload),
+            })
+            .collect::<Result<_, _>>()?;
         family_component_host::dispatch_composed_http_request(
             &command_host,
-            payload.as_ref(),
-            PluginHttpRequest {
+            &payloads,
+            ComposedHead {
+                method: head.method,
                 url: head.url,
-                method: Some(head.method),
                 headers: head
                     .headers
                     .into_iter()
                     .map(|header| (header.name, header.value))
                     .collect(),
             },
-            body.into_iter()
-                .map(|part| match part {
-                    Part::Bytes(bytes) => GuestBodyPart::Bytes(bytes),
-                    Part::Payload => GuestBodyPart::Payload,
-                    Part::PayloadBase64 => GuestBodyPart::PayloadBase64,
-                })
-                .collect(),
+            parts,
+            CommandHost::send_http,
         )
         .await
         .map(http_response)
         .map_err(|error| match error {
-            ComposedHttpError::NoPayload => HttpError::NoPayload,
+            ComposedHttpError::Payload(_) => HttpError::NoPayload,
             ComposedHttpError::RepeatedPayload => HttpError::RepeatedPayload,
             ComposedHttpError::PartsTooLarge { .. } => HttpError::PartsTooLarge,
             ComposedHttpError::Transport(kind) => HttpError::Transport(http_transport_error(kind)),
@@ -371,7 +384,8 @@ fn http_transport_error(
         }
         HostHttpErrorKind::Timeout => TransportError::Timeout,
         HostHttpErrorKind::ResponseTooLarge => TransportError::ResponseTooLarge,
-        HostHttpErrorKind::QuotaRefused => TransportError::Cancelled,
+        HostHttpErrorKind::Cancelled | HostHttpErrorKind::QuotaRefused => TransportError::Cancelled,
+        HostHttpErrorKind::Capacity => TransportError::Capacity,
         // Nothing is wrong with the request; the route or the server may change.
         HostHttpErrorKind::Transport
         | HostHttpErrorKind::RouteUnavailable
@@ -523,6 +537,8 @@ impl DownloadClientComponentRuntime {
         timeout: Duration,
     ) -> Result<(Store<DownloadClientComponentCtx>, DownloadClientPlugin), wasmtime::Error> {
         let clock_origin = Instant::now();
+        let payloads = HeldPayloads::open(payload.as_ref().map_or(0, Bytes::len));
+        let payload = payload.and_then(|payload| payloads.supply(payload).ok());
         let mut store = Store::new(
             self.component.engine(),
             DownloadClientComponentCtx {
@@ -532,6 +548,7 @@ impl DownloadClientComponentRuntime {
                 command_host,
                 clock_origin,
                 deadline: clock_origin + timeout,
+                payloads,
                 payload,
             },
         );
@@ -602,26 +619,11 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
         )
     })?;
     // Plugin-produced JSON: decoded with the tolerance plugins were built against.
-    let descriptor = scryer_codec::json::legacy::from_slice::<PluginDescriptor>(&descriptor_json)
-        .map_err(|error| {
+    scryer_codec::json::legacy::from_slice::<PluginDescriptor>(&descriptor_json).map_err(|error| {
         format!(
             "download client component describe returned invalid PluginDescriptor JSON: {error}"
         )
-    })?;
-    // A client that asks for the payload to stay on the host and has no way to
-    // reach it would receive adds without their bytes. Refuse it here, where
-    // it is a load error.
-    let holds_payload = descriptor
-        .download_client()
-        .is_some_and(|client| client.capabilities.host_held_payload);
-    if holds_payload && runtime.contract_version() == DownloadClientContractVersion::V1_0 {
-        return Err(format!(
-            "download client declares host_held_payload, which needs {}, but implements {}",
-            DownloadClientContractVersion::V1_1.as_str(),
-            DownloadClientContractVersion::V1_0.as_str(),
-        ));
-    }
-    Ok(descriptor)
+    })
 }
 
 /// Call `describe` on whichever contract the artifact speaks.
@@ -754,18 +756,7 @@ async fn instrumented_download_client_component(
         stdout: _stdout,
         stderr,
         _scratch,
-    } = {
-        // Creating the scratch folder and opening the client's folders are
-        // blocking filesystem calls.
-        let preopens = spec.preopens.clone();
-        tokio::task::spawn_blocking(move || sandbox::build_component_sandbox(&preopens))
-            .await
-            .map_err(|error| {
-                AppError::Repository(format!(
-                    "download client plugin sandbox setup did not finish: {error}"
-                ))
-            })??
-    };
+    } = sandbox::prepare_component_sandbox(&spec.preopens).await?;
 
     let (mut store, plugin) = match runtime
         .instantiate(

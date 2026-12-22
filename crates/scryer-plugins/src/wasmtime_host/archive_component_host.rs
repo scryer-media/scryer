@@ -8,10 +8,14 @@
 //! — and the crypto/CRC cores, which now back the world's `crypto` import
 //! instead of a hand-registered linker namespace.
 //!
-//! Two package versions are served. `@1.1.0` adds the catalog `crc` import;
-//! its world exports are identical to `@1.0.0`, so both versions' `crypto`
+//! Three package versions are served. `@1.1.0` adds the catalog `crc` import;
+//! its world exports are identical to `@1.0.0`, so both `crypto`
 //! interfaces are registered in one linker and a single `@1.1.0` export
 //! binding drives either kind of guest.
+//!
+//! `@1.2.0` adds the `scryer:payload/held` import to 1.1. An extractor's
+//! content is in its preopened directories, so the interface has nothing to
+//! hold and every call answers `not-available`.
 //!
 //! Instance-per-request, exactly as the command protocol was: one `process`
 //! call per plugin invocation, then the whole `Store` is dropped.
@@ -28,6 +32,9 @@ use wasmtime_wasi::p2::pipe::MemoryOutputPipe;
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 use crate::runtime_backing::PluginInstanceSpec;
+use crate::wasmtime_host::command_host::CommandHost;
+use crate::wasmtime_host::held_payload::HeldPayloads;
+use crate::wasmtime_host::held_payload_host::{self, HeldAccess, HoldsPayloads, PayloadEgress};
 use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
 use crate::wasmtime_host::{crypto_host, engine, error, module_cache};
 
@@ -87,6 +94,17 @@ impl WasiView for ArchiveComponentCtx {
         WasiCtxView {
             ctx: &mut self.wasi,
             table: &mut self.table,
+        }
+    }
+}
+
+impl HoldsPayloads for ArchiveComponentCtx {
+    /// A closed store, and no way out: the family has no content to hold and no
+    /// HTTP of its own.
+    fn held_access(&self) -> HeldAccess {
+        HeldAccess {
+            payloads: HeldPayloads::default(),
+            egress: PayloadEgress::Command(CommandHost::disabled()),
         }
     }
 }
@@ -253,11 +271,14 @@ impl ArchiveComponentRuntime {
             HasSelf<ArchiveComponentCtx>,
         >(&mut linker, |ctx| ctx)
         .map_err(|error| format!("failed to register archive 1.1 component host: {error:#}"))?;
+        held_payload_host::add_to_linker(&mut linker)
+            .map_err(|error| format!("failed to register archive payload host: {error:#}"))?;
         let raw_instance_pre = linker
             .instantiate_pre(&component)
             .map_err(|error| format!("failed to preinstantiate archive component: {error:#}"))?;
-        // The 1.0 and 1.1 worlds export the same functions, so the 1.1 export
-        // binding serves both; only the imports differ, and both are linked.
+        // The 1.0, 1.1 and 1.2 worlds export the same functions, so the 1.1
+        // export binding serves them all; only the imports differ, and all are
+        // linked.
         let instance_pre = contract_v1_1::ArchiveExtractorPre::new(raw_instance_pre).map_err(
             |error| {
                 format!(
@@ -452,7 +473,7 @@ async fn instrumented_archive_component(
         stdout: _stdout,
         stderr,
         _scratch,
-    } = sandbox::build_component_sandbox(&spec.preopens)?;
+    } = sandbox::prepare_component_sandbox(&spec.preopens).await?;
 
     let (mut store, plugin) = match runtime
         .instantiate(wasi, spec.memory_max_bytes, spec.timeout, filesystem_limits)
@@ -1277,5 +1298,60 @@ mod tests {
             error.to_string().contains("ArchivePluginProcessResponse"),
             "{error}"
         );
+    }
+
+    /// 1.2 imports the held payload interface, which has nothing to hold here:
+    /// an extractor is told so, and works as before otherwise.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_1_2_component_runs_and_finds_no_payloads() {
+        use crate::held_guest_tests::{FAULT, GuestReply, GuestWorld, HeldStep, guest};
+
+        let mut descriptor: PluginDescriptor =
+            serde_json::from_str(&archive_descriptor_json()).expect("a descriptor");
+        let scryer_plugin_sdk::ProviderDescriptor::ArchiveExtractor(extractor) =
+            &mut descriptor.provider
+        else {
+            panic!("the fixture is an archive extractor");
+        };
+        extractor.capabilities.host_held_payload = true;
+        for (steps, status, message) in [
+            // Ignored for a number the store does not know, and so harmless.
+            (
+                HeldStep::Release { payload: 0 },
+                ArchivePluginStatus::Ok,
+                None,
+            ),
+            (
+                HeldStep::Create,
+                ArchivePluginStatus::Failed,
+                Some("refused aa"),
+            ),
+        ] {
+            let wasm = guest(
+                GuestWorld::Archive,
+                &descriptor,
+                &[steps],
+                GuestReply::whole(r#"{"status":"ok"}"#),
+                &format!(r#"{{"status":"failed","message":"refused {FAULT}"}}"#),
+            );
+            assert!(
+                archive_component_describe(&wasm)
+                    .expect("the component describes itself")
+                    .host_held_payload()
+            );
+            let response = process_archive_component(
+                &test_spec(wasm),
+                inspect_request_json().as_bytes(),
+                ArchiveInvocation {
+                    plugin_id: "fixture-archive",
+                    plugin_version: "1.0.0",
+                    operation: "Inspect",
+                },
+            )
+            .await
+            .expect("a reply");
+            assert_eq!(response.status, status);
+            assert_eq!(response.message.as_deref(), message);
+        }
     }
 }

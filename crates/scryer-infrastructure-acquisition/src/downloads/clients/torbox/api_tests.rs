@@ -65,7 +65,7 @@ fn nzb_create() -> TorboxUsenetCreate {
     TorboxUsenetCreate {
         source: TorboxUsenetSource::File {
             file_name: "synthetic-fixture.nzb".to_string(),
-            bytes: b"<nzb>synthetic</nzb>".to_vec(),
+            bytes: b"<nzb>synthetic</nzb>".to_vec().into(),
         },
         name: Some("Synthetic.Fixture.Two".to_string()),
         password: Some("synthetic-archive-pass".to_string()),
@@ -194,7 +194,7 @@ async fn create_torrent_from_a_file_uploads_it_as_the_file_part() {
         .create_torrent(TorboxTorrentCreate {
             source: TorboxTorrentSource::File {
                 file_name: "synthetic-fixture.torrent".to_string(),
-                bytes: b"d8:announce0:e".to_vec(),
+                bytes: b"d8:announce0:e".to_vec().into(),
             },
             seed: None,
             allow_zip: true,

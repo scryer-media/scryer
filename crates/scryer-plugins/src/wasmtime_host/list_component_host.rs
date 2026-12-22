@@ -3,8 +3,9 @@
 //! The subtitle host's 1.1 contract is this file's template: a list provider
 //! imports the shared encoded door (`scryer:host/services@1.0.0`) and the
 //! typed, family-neutral runtime (`scryer:runtime/host@1.0.0`), and exports a
-//! synchronous `describe` plus an `async` `process`. There is one contract
-//! revision, so there is no version negotiation here.
+//! synchronous `describe` plus an `async` `process`. Revision 1.1
+//! adds the `scryer:payload/held` import and keeps the exports, so one binding
+//! serves both.
 //!
 //! Nothing in this file implements a service. `host-call` and the typed `http`
 //! both go through [`family_component_host::dispatch_host_call`] into the
@@ -31,6 +32,8 @@ use crate::wasmtime_host::command_host::CommandHost;
 use crate::wasmtime_host::family_component_host::{
     DESCRIBE_TIMEOUT, HostCallError, HostCallFailure, stderr_suffix, tail_of,
 };
+use crate::wasmtime_host::held_payload::HeldPayloads;
+use crate::wasmtime_host::held_payload_host::{self, HeldAccess, HoldsPayloads, PayloadEgress};
 use crate::wasmtime_host::host_call_wire::GuestHttpRequest;
 use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
 use crate::wasmtime_host::{engine, error, family_component_host, module_cache};
@@ -68,6 +71,7 @@ pub(crate) struct ListComponentCtx {
     wasi: WasiCtx,
     limits: HostLimits,
     command_host: CommandHost,
+    payloads: HeldPayloads,
     /// Zero of the monotonic clock reported to the guest; the invocation
     /// deadline is reported on the same timebase.
     clock_origin: Instant,
@@ -79,6 +83,15 @@ impl WasiView for ListComponentCtx {
         WasiCtxView {
             ctx: &mut self.wasi,
             table: &mut self.table,
+        }
+    }
+}
+
+impl HoldsPayloads for ListComponentCtx {
+    fn held_access(&self) -> HeldAccess {
+        HeldAccess {
+            payloads: self.payloads.clone(),
+            egress: PayloadEgress::Command(self.command_host.clone()),
         }
     }
 }
@@ -234,7 +247,8 @@ fn http_transport_error(
         | HostHttpErrorKind::RedirectFailed => TransportError::InvalidRequest,
         HostHttpErrorKind::Timeout => TransportError::Timeout,
         HostHttpErrorKind::ResponseTooLarge => TransportError::ResponseTooLarge,
-        HostHttpErrorKind::QuotaRefused => TransportError::Cancelled,
+        HostHttpErrorKind::Cancelled | HostHttpErrorKind::QuotaRefused => TransportError::Cancelled,
+        HostHttpErrorKind::Capacity => TransportError::Capacity,
         HostHttpErrorKind::Transport => TransportError::Transport,
     }
 }
@@ -273,12 +287,14 @@ impl ListComponentRuntime {
             |ctx| ctx,
         )
         .map_err(|error| format!("failed to register list component host: {error:#}"))?;
+        held_payload_host::add_to_linker(&mut linker)
+            .map_err(|error| format!("failed to register list payload host: {error:#}"))?;
         let pre = linker
             .instantiate_pre(&component)
             .map_err(|error| format!("failed to preinstantiate list component: {error:#}"))?;
         let instance_pre = contract::ListProviderPre::new(pre).map_err(|error| {
             format!(
-                "list component exports are incompatible with scryer:lists/list-provider@1.0.0 ({error:#})"
+                "list component exports are incompatible with scryer:lists/list-provider@1.0.0 and @1.1.0 ({error:#})"
             )
         })?;
         Ok(Self {
@@ -291,6 +307,7 @@ impl ListComponentRuntime {
         &self,
         wasi: WasiCtx,
         command_host: CommandHost,
+        payloads: HeldPayloads,
         memory_max_bytes: Option<usize>,
         timeout: Duration,
     ) -> Result<(Store<ListComponentCtx>, contract::ListProvider), wasmtime::Error> {
@@ -302,6 +319,7 @@ impl ListComponentRuntime {
                 wasi,
                 limits: HostLimits::new(memory_max_bytes),
                 command_host,
+                payloads,
                 clock_origin,
                 deadline: clock_origin + timeout,
             },
@@ -337,7 +355,13 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
     let runtime = ListComponentRuntime::new(engine::shared_async_engine(), wasm)?;
     let (wasi, stderr) = sandbox::build_component_describe_sandbox();
     let (mut store, plugin) = runtime
-        .instantiate(wasi, CommandHost::disabled(), None, DESCRIBE_TIMEOUT)
+        .instantiate(
+            wasi,
+            CommandHost::disabled(),
+            HeldPayloads::default(),
+            None,
+            DESCRIBE_TIMEOUT,
+        )
         .await
         .map_err(|error| format!("failed to instantiate list component for describe: {error:#}"))?;
     let descriptor_json = plugin.call_describe(&mut store).await.map_err(|error| {
@@ -375,10 +399,12 @@ async fn prepare_list_component(
 }
 
 /// Instantiate the list component and run one command request→response
-/// exchange.
+/// exchange. `payloads` is what the guest reaches through
+/// `scryer:payload/held`.
 pub(crate) async fn process_list_component(
     spec: &PluginInstanceSpec,
     request: PluginCommandRequest,
+    payloads: HeldPayloads,
     invocation: ListComponentInvocation<'_>,
 ) -> AppResult<PluginCommandResponse> {
     let span = tracing::info_span!(
@@ -387,7 +413,7 @@ pub(crate) async fn process_list_component(
         plugin_version = invocation.plugin_version,
         operation = invocation.operation,
     );
-    instrumented_list_component(spec, request, invocation)
+    instrumented_list_component(spec, request, payloads, invocation)
         .instrument(span)
         .await
 }
@@ -395,6 +421,7 @@ pub(crate) async fn process_list_component(
 async fn instrumented_list_component(
     spec: &PluginInstanceSpec,
     request: PluginCommandRequest,
+    payloads: HeldPayloads,
     invocation: ListComponentInvocation<'_>,
 ) -> AppResult<PluginCommandResponse> {
     let started = Instant::now();
@@ -420,12 +447,13 @@ async fn instrumented_list_component(
         stdout: _stdout,
         stderr,
         _scratch,
-    } = sandbox::build_component_sandbox(&spec.preopens)?;
+    } = sandbox::prepare_component_sandbox(&spec.preopens).await?;
 
     let (mut store, plugin) = match runtime
         .instantiate(
             wasi,
             spec.command_host.for_invocation(spec.timeout),
+            payloads,
             spec.memory_max_bytes,
             spec.timeout,
         )

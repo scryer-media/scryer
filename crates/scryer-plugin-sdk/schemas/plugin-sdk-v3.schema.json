@@ -1036,6 +1036,10 @@
               "type": "null"
             }
           ]
+        },
+        "host_held_payload": {
+          "description": "The plugin leaves what a `grab` or a sign-in challenge fetches on the\nhost, through the `scryer:payload/held` import, and names it in the\nreply (`held_body`, `heldImage`). Needs SDK 3.24 on both sides, and an\n`sdk_constraint` that starts there.",
+          "type": "boolean"
         }
       }
     },
@@ -1932,6 +1936,10 @@
             "supports_delete_for_upgrade_filter": false,
             "supports_health_warning_filter": false
           }
+        },
+        "host_held_payload": {
+          "description": "The plugin keeps HTTP bodies on the host while it sends a notification: it\ncan fetch a picture and send it on as part of another request through the\n`scryer:payload/held@1.0.0` import. Requests and replies are unchanged.\n\nRequires the `scryer:notification/notification@1.1.0` world and an SDK of\nat least 3.24.0 on both sides. Added in SDK 3.24.0.",
+          "type": "boolean"
         }
       }
     },
@@ -2150,6 +2158,10 @@
           "items": {
             "type": "string"
           }
+        },
+        "host_held_payload": {
+          "description": "The plugin leaves subtitle content on the host: `download`, `generate`\nand `cleanup` name it in `held_content` instead of carrying it in\nbase64, and cleanup receives its input the same way. The content is\nreached through the `scryer:payload/held@1.0.0` import.\n\nRequires the `scryer:subtitle/subtitle-provider@1.2.0` world and an SDK\nof at least 3.24.0 on both sides. Added in SDK 3.24.0.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -2383,6 +2395,10 @@
           "description": "Enforces the caller's `limits` envelope while extracting and staging.",
           "type": "boolean",
           "default": false
+        },
+        "host_held_payload": {
+          "description": "The plugin's component imports `scryer:payload/held@1.0.0`. An extractor\nhas its archive and its output in preopened directories, so the host has\nnothing to hold for it: every call of the interface answers\n`not-available`.\n\nRequires the `scryer:archive/archive-extractor@1.2.0` world and an SDK of\nat least 3.24.0 on both sides. Added in SDK 3.24.0.",
+          "type": "boolean"
         }
       }
     },
@@ -2825,6 +2841,10 @@
           "description": "Every fetch must carry a member credential. The host refuses to invoke\nfetch without one, which is how member-only providers stay member-only.",
           "type": "boolean",
           "default": false
+        },
+        "host_held_payload": {
+          "description": "The plugin keeps HTTP response bodies on the host during a fetch and reads\nthem in pieces through the `scryer:payload/held@1.0.0` import. Requests\nand replies are unchanged.\n\nRequires the `scryer:lists/list-provider@1.1.0` world and an SDK of at\nleast 3.24.0 on both sides. Added in SDK 3.24.0.",
+          "type": "boolean"
         }
       }
     },
@@ -7261,7 +7281,18 @@
       "type": "object",
       "properties": {
         "content_base64": {
-          "type": "string"
+          "description": "Empty when `held_content` names the content.",
+          "type": "string",
+          "default": ""
+        },
+        "held_content": {
+          "description": "The number of the content the host holds, in place of\n`content_base64`. Only for a plugin that declares\n[`SubtitleCapabilities::host_held_payload`]. Added in SDK 3.24.0.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
         },
         "format": {
           "description": "The subtitle format, for example `srt`.",
@@ -7277,7 +7308,6 @@
         }
       },
       "required": [
-        "content_base64",
         "format",
         "language"
       ]
@@ -9682,7 +9712,18 @@
       "type": "object",
       "properties": {
         "content_base64": {
-          "type": "string"
+          "description": "Empty when `held_content` names the content.",
+          "type": "string",
+          "default": ""
+        },
+        "held_content": {
+          "description": "The number of the content the plugin left on the host, in place of\n`content_base64`. Only from a plugin that declares\n[`SubtitleCapabilities::host_held_payload`]. Added in SDK 3.24.0.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
         },
         "format": {
           "type": "string"
@@ -9701,7 +9742,6 @@
         }
       },
       "required": [
-        "content_base64",
         "format"
       ]
     },
@@ -9737,14 +9777,24 @@
       "type": "object",
       "properties": {
         "content_base64": {
-          "type": "string"
+          "description": "Empty when `held_content` names the content.",
+          "type": "string",
+          "default": ""
+        },
+        "held_content": {
+          "description": "The number of the content the plugin left on the host, in place of\n`content_base64`. Only from a plugin that declares\n[`SubtitleCapabilities::host_held_payload`]. Added in SDK 3.24.0.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
         },
         "format": {
           "type": "string"
         }
       },
       "required": [
-        "content_base64",
         "format"
       ]
     },
@@ -10092,7 +10142,18 @@
       "type": "object",
       "properties": {
         "content_base64": {
-          "type": "string"
+          "description": "Empty when `held_content` names the content.",
+          "type": "string",
+          "default": ""
+        },
+        "held_content": {
+          "description": "The number of the content the plugin left on the host, in place of\n`content_base64`. Only from a plugin that declares\n[`SubtitleCapabilities::host_held_payload`]. Added in SDK 3.24.0.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
         },
         "format": {
           "type": "string"
@@ -10106,7 +10167,6 @@
         }
       },
       "required": [
-        "content_base64",
         "format"
       ]
     },
@@ -11708,14 +11768,22 @@
           "type": "string"
         },
         "imageData": {
-          "description": "The image bytes, standard base64.",
+          "description": "The image bytes, standard base64. Empty when `held_image` names them.",
           "type": "string"
+        },
+        "heldImage": {
+          "description": "The image as a payload the host holds, in place of `image_data`. Only\nfor an indexer that declares\n[`host_held_payload`](crate::IndexerCapabilities::host_held_payload).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
         }
       },
       "required": [
         "type",
-        "contentType",
-        "imageData"
+        "contentType"
       ]
     },
     "PluginSearchPlanRequest": {

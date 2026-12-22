@@ -42,6 +42,7 @@ use crate::wasmtime_host::component_host::{
     INDEXER_MEMORY_CAP_ENV, IndexerMemoryPolicy, component_strategy_event_channel,
 };
 use crate::wasmtime_host::engine;
+use crate::wasmtime_host::held_payload::{HeldPayloadScope, HeldPayloads};
 
 /// One configured indexer, backed by its `scryer:indexer` component.
 pub struct WasmIndexerClient {
@@ -1263,11 +1264,14 @@ impl WasmIndexerClient {
 
     /// Run one action that takes no query, for a connection test. `None` is a
     /// plugin that does not offer the action.
-    async fn connection_test_action<T: serde::de::DeserializeOwned>(
+    /// `read` turns the reply into its result while the payloads it names are
+    /// still held.
+    async fn connection_test_action<T: serde::de::DeserializeOwned, R>(
         &self,
         action: &str,
         wrong_shape: impl FnOnce(&dyn std::fmt::Display) -> AppError + Send,
-    ) -> AppResult<Option<T>> {
+        read: impl FnOnce(T, &HeldPayloads) -> R + Send,
+    ) -> AppResult<Option<R>> {
         let operation = IndexerErrorOperation::ConnectionTest;
         let indexer = &self.component;
         // Capture state and request accounting are owned by the component
@@ -1279,6 +1283,7 @@ impl WasmIndexerClient {
         indexer
             .host
             .begin_indexer_error_capture(self.indexer_error_capture(operation));
+        let held = self.hold_payloads();
         let result = match self
             .invoke_action(
                 action,
@@ -1296,11 +1301,11 @@ impl WasmIndexerClient {
             // explicit `Unsupported` reply therefore selects the established
             // generic-search fallback instead of failing the connection test.
             Ok(PluginResult::Err(error)) if error.code == PluginErrorCode::Unsupported => Ok(None),
-            Ok(result) => {
-                decode_command_result(result, "indexer indexer_action component").map(Some)
-            }
+            Ok(result) => decode_command_result(result, "indexer indexer_action component")
+                .map(|reply| Some(read(reply, indexer.host.held_payloads()))),
             Err(error) => Err(error),
         };
+        drop(held);
         let result = indexer
             .host
             .captured_host_policy_error()
@@ -1365,7 +1370,13 @@ impl WasmIndexerClient {
 /// The image a `checkCaptcha` reply carries, as `(content type, base64)`, or
 /// `None` when the sign-in asks for nothing. Only raster images of a bounded
 /// size are passed on to a browser.
-fn decode_login_challenge(response: LoginChallengeResponse) -> AppResult<Option<(String, String)>> {
+///
+/// An image the plugin left on the host is taken from `payloads` and encoded
+/// here, for the one place that shows it.
+fn decode_login_challenge(
+    response: LoginChallengeResponse,
+    payloads: &HeldPayloads,
+) -> AppResult<Option<(String, String)>> {
     use scryer_application::login_challenge_refusal as refusal;
 
     let Some(request) = response.captcha_request else {
@@ -1394,6 +1405,23 @@ fn decode_login_challenge(response: LoginChallengeResponse) -> AppResult<Option<
                 "The indexer's sign-in challenge is a '{content_type}' file, not an image Scryer shows."
             ),
         ));
+    }
+    if let Some(id) = request.held_image {
+        let image = payloads
+            .take(id)
+            .ok()
+            .filter(|image| !image.is_empty() && request.image_data.is_empty())
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    refusal::MALFORMED,
+                    "The indexer plugin's sign-in challenge image could not be read.",
+                )
+            })?;
+        if image.len() > refusal::MAX_IMAGE_BYTES {
+            return Err(image_too_large());
+        }
+        let encoded = scryer_codec::base64::STANDARD.encode(&image);
+        return Ok(Some((content_type, encoded)));
     }
     let mut encoded = request.image_data;
     trim_in_place(&mut encoded);
@@ -1453,6 +1481,9 @@ struct IndexerGrabPayload {
     url: String,
     #[serde(default)]
     body: Vec<u8>,
+    /// The artifact as a payload the host holds, in place of `body`.
+    #[serde(default)]
+    held_body: Option<u32>,
     #[serde(default)]
     file_name: Option<String>,
     #[serde(default)]
@@ -1492,6 +1523,7 @@ enum GrabHeaderText {
 /// hand it to a download client as a torrent.
 fn decode_grab_result(
     result: PluginResult<MaybeEmpty<IndexerGrabPayload>>,
+    payloads: &HeldPayloads,
 ) -> AppResult<Option<ResolvedDownloadArtifact>> {
     let payload = match result {
         // Shipped Newznab-family plugins report unknown actions with an empty
@@ -1517,7 +1549,19 @@ fn decode_grab_result(
             info_hash_hint,
         }));
     }
-    if payload.body.is_empty() {
+    let body = match payload.held_body {
+        None => bytes::Bytes::from(payload.body),
+        Some(id) => payloads
+            .take(id)
+            .ok()
+            .filter(|_| payload.body.is_empty())
+            .ok_or_else(|| {
+                AppError::Repository(
+                    "indexer download resolution returned an invalid grab payload".to_string(),
+                )
+            })?,
+    };
+    if body.is_empty() {
         return Err(AppError::Repository(
             "indexer download resolution returned an empty grab payload".to_string(),
         ));
@@ -1567,7 +1611,7 @@ fn decode_grab_result(
                 .filter(|value| !is_password_protection_marker(value)),
         );
         return Ok(Some(ResolvedDownloadArtifact::Nzb {
-            bytes: payload.body.into(),
+            bytes: body.into(),
             file_name: payload.file_name,
             content_type: payload.content_type,
             password_candidates,
@@ -1575,7 +1619,7 @@ fn decode_grab_result(
     }
 
     Ok(Some(ResolvedDownloadArtifact::TorrentFile {
-        bytes: payload.body.into(),
+        bytes: body.into(),
         file_name: payload.file_name,
         content_type: payload.content_type,
         info_hash_hint: payload.info_hash_hint,
@@ -2901,6 +2945,15 @@ impl PagedRead {
 }
 
 impl WasmIndexerClient {
+    /// Lets this plugin leave payloads on the host until the returned scope
+    /// ends, if it declares that it does. Held under `invocation_lock`, so the
+    /// payloads belong to the one operation it serializes.
+    fn hold_payloads(&self) -> Option<HeldPayloadScope> {
+        self.descriptor
+            .host_held_payload()
+            .then(|| self.component.host.hold_payloads())
+    }
+
     /// Whether the plugin answers searches one provider page at a time and
     /// resumes from a cursor it returns.
     fn paged_search(&self) -> bool {
@@ -3204,19 +3257,20 @@ impl IndexerClient for WasmIndexerClient {
         else {
             return Ok(None);
         };
-        let Some(response) = self
-            .connection_test_action(LOGIN_CHALLENGE_ACTION, |error| {
-                warn!(plugin = self.descriptor.id, error = %error, "login challenge reply was malformed");
-                AppError::validation_refused(
-                    scryer_application::login_challenge_refusal::MALFORMED,
-                    "The indexer plugin's sign-in challenge could not be read.",
-                )
-            })
-            .await?
-        else {
-            return Ok(None);
-        };
-        let Some(challenge) = decode_login_challenge(response)? else {
+        let challenge = self
+            .connection_test_action(
+                LOGIN_CHALLENGE_ACTION,
+                |error| {
+                    warn!(plugin = self.descriptor.id, error = %error, "login challenge reply was malformed");
+                    AppError::validation_refused(
+                        scryer_application::login_challenge_refusal::MALFORMED,
+                        "The indexer plugin's sign-in challenge could not be read.",
+                    )
+                },
+                decode_login_challenge,
+            )
+            .await?;
+        let Some(challenge) = challenge.transpose()?.flatten() else {
             return Ok(None);
         };
         if let Some(key) = self.login_session.as_ref() {
@@ -3248,7 +3302,11 @@ impl IndexerClient for WasmIndexerClient {
             )
         };
         let reply = self
-            .connection_test_action("newznabConnectionTest", |_| invalid())
+            .connection_test_action(
+                "newznabConnectionTest",
+                |_| invalid(),
+                |reply: MaybeEmpty<ConnectionProbeReply>, _| reply,
+            )
             .await?;
         match reply {
             None | Some(MaybeEmpty::Empty) => Ok(false),
@@ -3522,6 +3580,7 @@ impl IndexerClient for WasmIndexerClient {
         indexer.host.begin_indexer_error_capture(
             self.indexer_error_capture(IndexerErrorOperation::IndexerAction),
         );
+        let held = self.hold_payloads();
         let result = self
             .invoke_action(
                 "grab",
@@ -3535,7 +3594,8 @@ impl IndexerClient for WasmIndexerClient {
                 },
             )
             .await
-            .and_then(decode_grab_result);
+            .and_then(|result| decode_grab_result(result, indexer.host.held_payloads()));
+        drop(held);
         let result = indexer
             .host
             .captured_host_policy_error()
@@ -3596,6 +3656,9 @@ fn decode_http_resolve_result(
 mod tests {
     use super::*;
     use std::assert_matches;
+
+    use crate::held_guest_tests::{self, FAULT, GuestReply, GuestWorld, HeldPart, HeldStep, guest};
+    use crate::wasmtime_host::held_payload::PayloadError;
 
     /// The reply a component sends for one action, read as the host reads it.
     fn action_reply<T: serde::de::DeserializeOwned>(
@@ -3712,15 +3775,20 @@ mod tests {
             other => panic!("a challenge reply, not {other:?}"),
         };
         assert_eq!(
-            decode_login_challenge(reply("image", "Image/PNG; q=1", " iVBORw==\n")).unwrap(),
+            decode_login_challenge(
+                reply("image", "Image/PNG; q=1", " iVBORw==\n"),
+                &HeldPayloads::default()
+            )
+            .unwrap(),
             Some(("image/png".to_string(), "iVBORw==".to_string()))
         );
         assert_eq!(
-            decode_login_challenge(LoginChallengeResponse::default()).unwrap(),
+            decode_login_challenge(LoginChallengeResponse::default(), &HeldPayloads::default())
+                .unwrap(),
             None
         );
         let reason = |payload| {
-            decode_login_challenge(payload)
+            decode_login_challenge(payload, &HeldPayloads::default())
                 .unwrap_err()
                 .validation_reason()
         };
@@ -3752,9 +3820,12 @@ mod tests {
         );
         let at_limit = scryer_codec::base64::STANDARD.encode(vec![0u8; refusal::MAX_IMAGE_BYTES]);
         assert!(
-            decode_login_challenge(reply("image", "image/png", &at_limit))
-                .unwrap()
-                .is_some()
+            decode_login_challenge(
+                reply("image", "image/png", &at_limit),
+                &HeldPayloads::default()
+            )
+            .unwrap()
+            .is_some()
         );
         let over_limit =
             scryer_codec::base64::STANDARD.encode(vec![0u8; refusal::MAX_IMAGE_BYTES + 1]);
@@ -4357,6 +4428,7 @@ mod tests {
                 "password_candidates": ["second-synthetic", " synthetic "]
             }))
             .unwrap(),
+            &HeldPayloads::default(),
         )
         .unwrap()
         .unwrap();
@@ -4390,6 +4462,7 @@ mod tests {
                 "password_candidates": ["true", "0", " -1 ", "second-synthetic"]
             }))
             .unwrap(),
+            &HeldPayloads::default(),
         )
         .unwrap()
         .unwrap();
@@ -4418,6 +4491,7 @@ mod tests {
                 "body": [],
             }))
             .unwrap(),
+            &HeldPayloads::default(),
         )
         .expect("magnet payload should decode")
         .expect("grab should resolve a magnet artifact");
@@ -4441,6 +4515,7 @@ mod tests {
                 "file_name": "release.torrent",
             }))
             .unwrap(),
+            &HeldPayloads::default(),
         )
         .expect("torrent payload should decode")
         .expect("grab should resolve a torrent artifact");
@@ -4455,8 +4530,11 @@ mod tests {
     #[test]
     fn grab_empty_legacy_reply_keeps_host_fetch_available() {
         // Newznab, Torznab, and AnimeTosho return {} for unknown actions.
-        let resolved = decode_grab_result(action_reply(serde_json::json!({})).unwrap())
-            .expect("a legacy unsupported grab must retain the host fetch path");
+        let resolved = decode_grab_result(
+            action_reply(serde_json::json!({})).unwrap(),
+            &HeldPayloads::default(),
+        )
+        .expect("a legacy unsupported grab must retain the host fetch path");
 
         assert!(resolved.is_none());
     }
@@ -4479,13 +4557,16 @@ mod tests {
 
     #[test]
     fn grab_unsupported_keeps_router_fallback_available() {
-        let resolved = decode_grab_result(PluginResult::Err(PluginError {
-            code: PluginErrorCode::Unsupported,
-            public_message: "grab is not implemented".to_string(),
-            debug_message: None,
-            retry_after_seconds: None,
-            details: None,
-        }))
+        let resolved = decode_grab_result(
+            PluginResult::Err(PluginError {
+                code: PluginErrorCode::Unsupported,
+                public_message: "grab is not implemented".to_string(),
+                debug_message: None,
+                retry_after_seconds: None,
+                details: None,
+            }),
+            &HeldPayloads::default(),
+        )
         .expect("unsupported grab is an optional capability");
 
         assert!(resolved.is_none());
@@ -4493,13 +4574,16 @@ mod tests {
 
     #[test]
     fn grab_transport_or_auth_failure_propagates() {
-        let error = decode_grab_result(PluginResult::Err(PluginError {
-            code: PluginErrorCode::AuthFailed,
-            public_message: "login expired".to_string(),
-            debug_message: None,
-            retry_after_seconds: None,
-            details: None,
-        }))
+        let error = decode_grab_result(
+            PluginResult::Err(PluginError {
+                code: PluginErrorCode::AuthFailed,
+                public_message: "login expired".to_string(),
+                debug_message: None,
+                retry_after_seconds: None,
+                details: None,
+            }),
+            &HeldPayloads::default(),
+        )
         .expect_err("real grab failures must not silently fall back");
 
         assert!(error.to_string().contains("AuthFailed"));
@@ -4514,6 +4598,7 @@ mod tests {
                 "body": [],
             }))
             .unwrap(),
+            &HeldPayloads::default(),
         )
         .expect_err("an empty non-magnet grab must never reach a download client");
 
@@ -6328,6 +6413,382 @@ mod tests {
             max_parallel_strategies: 1,
         });
         component_client(wasm, descriptor, base_url)
+    }
+
+    /// The reply a guest gives when the host refuses one of its steps.
+    fn step_failed() -> String {
+        serde_json::to_string(&PluginResult::<()>::Err(scryer_plugin_sdk::PluginError {
+            code: PluginErrorCode::Permanent,
+            public_message: format!("refused {FAULT}"),
+            debug_message: None,
+            retry_after_seconds: None,
+            details: None,
+        }))
+        .expect("the reply serializes")
+    }
+
+    fn action_text(payload: serde_json::Value) -> String {
+        serde_json::to_string(&PluginResult::Ok(PluginActionResponse { payload }))
+            .expect("the reply serializes")
+    }
+
+    /// A client of a guest that runs `steps` in every operation.
+    fn guest_client(
+        world: GuestWorld,
+        base_url: &str,
+        host_held_payload: bool,
+        steps: &[HeldStep<'_>],
+        reply: GuestReply<'_>,
+    ) -> WasmIndexerClient {
+        let (_, mut descriptor) = test_component();
+        let ProviderDescriptor::Indexer(indexer) = &mut descriptor.provider else {
+            panic!("the test indexer is an indexer");
+        };
+        indexer.capabilities.host_held_payload = host_held_payload;
+        indexer
+            .config_fields
+            .push(scryer_plugin_sdk::ConfigFieldDef {
+                role: Some(ConfigFieldRole::LoginChallengeAnswer),
+                ..indexer
+                    .config_fields
+                    .first()
+                    .cloned()
+                    .expect("a config field")
+            });
+        let wasm = guest(world, &descriptor, steps, reply, &step_failed());
+        component_client(wasm, descriptor, base_url)
+    }
+
+    const TORRENT: &[u8] = b"d8:announce3:urle";
+
+    async fn file_server(body: &'static [u8], requests: u64) -> wiremock::MockServer {
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::any())
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_bytes(body))
+            .expect(requests)
+            .mount(&server)
+            .await;
+        server
+    }
+
+    fn fetch(url: &str) -> HeldStep<'_> {
+        HeldStep::Http {
+            url,
+            body: &[],
+            max_response_bytes: None,
+        }
+    }
+
+    fn torrent_bytes(artifact: Option<ResolvedDownloadArtifact>) -> bytes::Bytes {
+        match artifact {
+            Some(ResolvedDownloadArtifact::TorrentFile { bytes, .. }) => bytes.into(),
+            _ => panic!("a torrent file"),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_grab_names_the_download_the_host_holds() {
+        let server = file_server(TORRENT, 2).await;
+        let url = format!("{}/release.torrent", server.uri());
+        let reply = action_text(serde_json::json!({
+            "url": url, "held_body": 0, "file_name": "release.torrent",
+        }));
+        let client = guest_client(
+            GuestWorld::Indexer,
+            &server.uri(),
+            true,
+            &[fetch(&url)],
+            GuestReply::whole(&reply),
+        );
+
+        let artifact = client.resolve_download(&url).await.expect("the grab");
+        assert_eq!(torrent_bytes(artifact), TORRENT);
+        assert_eq!(
+            client.component.host.held_payloads().room(),
+            Err(PayloadError::NotAvailable),
+            "nothing is held after the operation"
+        );
+
+        // The second grab holds its download under another number, so the one
+        // this reply repeats names nothing.
+        client
+            .resolve_download(&url)
+            .await
+            .expect_err("a number from an earlier operation");
+    }
+
+    #[tokio::test]
+    async fn a_grab_can_be_content_the_guest_wrote() {
+        let server = file_server(TORRENT, 1).await;
+        let url = format!("{}/release.torrent", server.uri());
+        let reply = action_text(serde_json::json!({
+            "url": url, "held_body": 1, "file_name": "release.torrent",
+        }));
+        let client = guest_client(
+            GuestWorld::Indexer,
+            &server.uri(),
+            true,
+            &[
+                fetch(&url),
+                HeldStep::Create,
+                HeldStep::Append {
+                    payload: 1,
+                    bytes: b"<",
+                },
+                HeldStep::Copy { from: 0, to: 1 },
+                HeldStep::Release { payload: 0 },
+                HeldStep::Append {
+                    payload: 1,
+                    bytes: b">",
+                },
+            ],
+            GuestReply::whole(&reply),
+        );
+
+        let artifact = client.resolve_download(&url).await.expect("the grab");
+        assert_eq!(torrent_bytes(artifact), b"<d8:announce3:urle>".as_slice());
+    }
+
+    #[tokio::test]
+    async fn a_guest_posts_what_the_host_holds() {
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::method("POST"))
+            .and(wiremock::matchers::header("content-length", "9"))
+            .and(wiremock::matchers::body_string("[abc|ZGU="))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_bytes(TORRENT))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let url = format!("{}/add", server.uri());
+        let reply = action_text(serde_json::json!({"url": url, "held_body": 2}));
+        let client = guest_client(
+            GuestWorld::Indexer,
+            &server.uri(),
+            true,
+            &[
+                HeldStep::Create,
+                HeldStep::Append {
+                    payload: 0,
+                    bytes: b"abc",
+                },
+                HeldStep::Create,
+                HeldStep::Append {
+                    payload: 1,
+                    bytes: b"de",
+                },
+                HeldStep::Http {
+                    url: &url,
+                    body: &[
+                        HeldPart::Bytes(b"["),
+                        HeldPart::Payload(0),
+                        HeldPart::Bytes(b"|"),
+                        HeldPart::PayloadBase64(1),
+                    ],
+                    max_response_bytes: None,
+                },
+            ],
+            GuestReply::whole(&reply),
+        );
+        let artifact = client.resolve_download(&url).await.expect("the grab");
+        assert_eq!(torrent_bytes(artifact), TORRENT);
+    }
+
+    /// The letters are the cases of `http-error` and what they carry, in the
+    /// order of the contract.
+    #[tokio::test]
+    async fn a_refused_step_reaches_the_guest_as_its_own_case() {
+        let server = file_server(TORRENT, 1).await;
+        let url = format!("{}/release.torrent", server.uri());
+        for (step, host_held_payload, fault) in [
+            // Not declared: payload(not-available), before anything is sent.
+            (fetch(&url), false, "refused aa"),
+            // response-too-large(4)
+            (
+                HeldStep::Http {
+                    url: &url,
+                    body: &[],
+                    max_response_bytes: Some(4),
+                },
+                true,
+                "refused de",
+            ),
+            // invalid-request
+            (fetch("not a url"), true, "refused e"),
+            // forbidden-origin. The host's own refusal, which names the host
+            // the operator can allow, stands before what the guest makes of it.
+            (
+                fetch("http://elsewhere.invalid/x"),
+                true,
+                "indexer_host_not_allowed: Host elsewhere.invalid",
+            ),
+            // payload(unknown-payload)
+            (
+                HeldStep::Http {
+                    url: &url,
+                    body: &[HeldPart::Payload(7)],
+                    max_response_bytes: None,
+                },
+                true,
+                "refused ab",
+            ),
+            // unknown-payload
+            (
+                HeldStep::Append {
+                    payload: 7,
+                    bytes: b"x",
+                },
+                true,
+                "refused b",
+            ),
+        ] {
+            let client = guest_client(
+                GuestWorld::Indexer,
+                &server.uri(),
+                host_held_payload,
+                &[step],
+                GuestReply::whole("{}"),
+            );
+            let error = client
+                .resolve_download(&url)
+                .await
+                .expect_err("the step is refused")
+                .to_string();
+            assert!(error.contains(fault), "{fault}: {error}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_search_holds_no_payloads() {
+        let client = guest_client(
+            GuestWorld::Indexer,
+            "http://127.0.0.1:9",
+            true,
+            &[HeldStep::Create],
+            GuestReply::whole("{}"),
+        );
+        let error = client
+            .call_search_request(
+                &fixture_search_request(),
+                IndexerErrorOperation::AutomaticSearch,
+                CancellationToken::new(),
+            )
+            .await
+            .err()
+            .expect("the step is refused")
+            .to_string();
+        assert!(error.contains("refused a"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn a_sign_in_image_left_on_the_host_is_shown() {
+        let server = file_server(&[1, 2, 3], 1).await;
+        let url = format!("{}/captcha.png", server.uri());
+        let reply = action_text(serde_json::json!({
+            "captchaRequest": {"type": "image", "contentType": "image/png", "heldImage": 0},
+        }));
+        let client = guest_client(
+            GuestWorld::Indexer,
+            &server.uri(),
+            true,
+            &[fetch(&url)],
+            GuestReply::whole(&reply),
+        );
+        let challenge = client
+            .login_challenge()
+            .await
+            .expect("the challenge")
+            .expect("an image");
+        assert_eq!(challenge.content_type, "image/png");
+        assert_eq!(challenge.image_base64, "AQID");
+    }
+
+    /// Released plugins carry the download in the reply, on either contract.
+    #[tokio::test]
+    async fn a_grab_from_a_released_contract_is_read_as_before() {
+        let reply = action_text(serde_json::json!({
+            "url": "https://tracker.invalid/1", "body": [1, 2, 3], "file_name": "a.torrent",
+        }));
+        for world in [GuestWorld::Indexer, GuestWorld::IndexerV1_0] {
+            let client = guest_client(
+                world,
+                "http://127.0.0.1:9",
+                false,
+                &[],
+                GuestReply::whole(&reply),
+            );
+            let artifact = client
+                .resolve_download("https://tracker.invalid/1")
+                .await
+                .expect("the grab");
+            assert_eq!(torrent_bytes(artifact), [1, 2, 3].as_slice());
+        }
+    }
+
+    #[tokio::test]
+    async fn a_grab_with_two_bodies_or_an_undeclared_one_is_refused() {
+        for payload in [
+            serde_json::json!({"url": "https://tracker.invalid/1", "held_body": 0}),
+            serde_json::json!({"url": "https://tracker.invalid/1", "held_body": 0, "body": [1]}),
+        ] {
+            let payloads = HeldPayloads::default();
+            decode_grab_result(action_reply(payload.clone()).unwrap(), &payloads)
+                .err()
+                .expect("nothing is held");
+            if payload.get("body").is_some() {
+                let payloads = HeldPayloads::open(8);
+                payloads.supply(TORRENT[..4].into()).expect("it fits");
+                decode_grab_result(action_reply(payload).unwrap(), &payloads)
+                    .err()
+                    .expect("two bodies");
+            }
+        }
+    }
+
+    /// Prints what the host holds at its peak during one grab.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "a measurement, not a check"]
+    async fn measure_a_grab() {
+        const MIB: usize = 1024 * 1024;
+        for raw in [MIB, 10 * MIB] {
+            let whole = action_text(serde_json::json!({
+                "url": "https://t.invalid/1", "file_name": "a.torrent", "body": [32],
+            }));
+            let split = whole.find("32]").expect("the array") + 2;
+            let reply = GuestReply {
+                head: &whole[..split],
+                unit: ",32",
+                count: raw - 1,
+                tail: &whole[split..],
+            };
+            let client = guest_client(GuestWorld::Indexer, "http://127.0.0.1:9", false, &[], reply);
+            let (artifact, peak) =
+                held_guest_tests::peak_while(client.resolve_download("https://t.invalid/1")).await;
+            assert_eq!(torrent_bytes(artifact.expect("the grab")).len(), raw);
+            println!(
+                "MEASURE grab contract=1.1 reply=numbers (without its fetch) raw={raw} peak={peak} ({:.2} x raw)",
+                peak as f64 / raw as f64
+            );
+
+            let (url, server) = held_guest_tests::serve_once(raw);
+            let reply = action_text(serde_json::json!({
+                "url": url, "file_name": "a.torrent", "held_body": 0,
+            }));
+            let client = guest_client(
+                GuestWorld::Indexer,
+                &url,
+                true,
+                &[fetch(&url)],
+                GuestReply::whole(&reply),
+            );
+            let (artifact, peak) =
+                held_guest_tests::peak_while(client.resolve_download(&url)).await;
+            assert_eq!(torrent_bytes(artifact.expect("the grab")).len(), raw);
+            server.join().expect("the server finishes");
+            println!(
+                "MEASURE grab contract=1.2 fetched and held raw={raw} peak={peak} ({:.2} x raw)",
+                peak as f64 / raw as f64
+            );
+        }
     }
 
     #[tokio::test]

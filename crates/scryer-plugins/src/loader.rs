@@ -22,6 +22,7 @@ use tracing::{debug, info, warn};
 use crate::archive_adapter::WasmArchiveExtractorClient;
 use crate::download_client_adapter::WasmDownloadClient;
 use crate::embedded_descriptor::embedded_descriptor_from_wasm;
+use crate::held_payload_contract::{HeldPayloadRefusal, check_held_payload_contract};
 use crate::indexer_adapter::WasmIndexerClient;
 use crate::notification_adapter::WasmNotificationClient;
 use crate::process_host::ProcessHost;
@@ -633,6 +634,7 @@ impl WasmIndexerPluginProvider {
         ) {
             return Err("indexer descriptor rejected".to_string());
         }
+        check_held_payload_contract(&descriptor, &plugin.wasm_bytes)?;
         Ok(LoadedPluginRecord::new(
             LoadedPlugin::from_owned(descriptor, plugin.wasm_bytes)
                 .with_load_source(PluginLoadSource::External {
@@ -1546,6 +1548,7 @@ impl WasmDownloadClientPluginProvider {
         ) {
             return Err("download client descriptor rejected".to_string());
         }
+        check_held_payload_contract(&plugin.descriptor, &plugin.wasm_bytes)?;
         Ok(LoadedPluginRecord::new(
             LoadedPlugin::from_owned(plugin.descriptor, plugin.wasm_bytes)
                 .with_installation_id(plugin.installation_id)
@@ -2288,9 +2291,12 @@ fn binding_allowed_for_plugin(
 /// always returns PermissionDenied regardless of a self-declared
 /// `requires_host_process`. This reuses the same first-party trust gate as
 /// first-party host bindings (`can_use_first_party_host_bindings`).
-fn process_host_for_notification(loaded: &LoadedPlugin, config_json: &str) -> ProcessHost {
+fn process_host_for_notification(
+    loaded: &LoadedPlugin,
+    config: Option<&SavedConfig>,
+) -> ProcessHost {
     if loaded.load_source.can_use_first_party_host_bindings() {
-        ProcessHost::from_descriptor(&loaded.descriptor, Some(config_json))
+        ProcessHost::from_descriptor(&loaded.descriptor, config)
     } else {
         ProcessHost::disabled()
     }
@@ -2302,9 +2308,9 @@ fn process_host_for_notification(loaded: &LoadedPlugin, config_json: &str) -> Pr
 /// come from Scryer's first-party descriptor plus the channel config. Community
 /// and operator-supplied plugins receive a disabled host even if they
 /// self-declare socket permissions.
-fn socket_host_for_notification(loaded: &LoadedPlugin, config_json: &str) -> SocketHost {
+fn socket_host_for_notification(loaded: &LoadedPlugin, config: Option<&SavedConfig>) -> SocketHost {
     if loaded.load_source.can_use_first_party_host_bindings() {
-        SocketHost::from_descriptor(&loaded.descriptor, Some(config_json))
+        SocketHost::from_descriptor(&loaded.descriptor, config)
     } else {
         SocketHost::disabled()
     }
@@ -2468,6 +2474,7 @@ impl WasmSubtitlePluginProvider {
         ) {
             return Err("subtitle provider descriptor rejected".to_string());
         }
+        check_held_payload_contract(&plugin.descriptor, &plugin.wasm_bytes)?;
         Ok(LoadedPluginRecord::new(
             LoadedPlugin::from_owned(plugin.descriptor, plugin.wasm_bytes)
                 .with_installation_id(plugin.installation_id)
@@ -3139,6 +3146,7 @@ impl WasmArchiveExtractorPluginProvider {
         ) {
             return Err("archive extractor descriptor rejected".to_string());
         }
+        check_held_payload_contract(&plugin.descriptor, &plugin.wasm_bytes)?;
         if plugin.installation_id.as_deref().is_none_or(str::is_empty) {
             return Err("archive extractor installation identity is unavailable".into());
         }
@@ -3565,7 +3573,7 @@ fn load_single_plugin(wasm_path: &Path) -> Result<(PluginDescriptor, Vec<u8>), S
         .read_blocking(wasm_path)
         .map_err(|e| e.to_string())?;
 
-    load_from_bytes(&wasm_bytes)
+    load_from_bytes(&wasm_bytes).map_err(String::from)
 }
 
 pub(crate) fn parse_config_json_entries(json_str: &str) -> Result<HashMap<String, String>, String> {
@@ -3574,7 +3582,14 @@ pub(crate) fn parse_config_json_entries(json_str: &str) -> Result<HashMap<String
 
 /// A saved configuration as its JSON object. The settings are the operator's
 /// own, so a value may be any JSON.
-fn parse_config_json(json_str: &str) -> Result<serde_json::Map<String, serde_json::Value>, String> {
+pub(crate) type SavedConfig = serde_json::Map<String, serde_json::Value>;
+
+#[cfg(test)]
+pub(crate) fn saved_config(json_str: &str) -> SavedConfig {
+    parse_config_json(json_str).expect("the configuration is a JSON object")
+}
+
+fn parse_config_json(json_str: &str) -> Result<SavedConfig, String> {
     match scryer_codec::json::from_str(json_str).map_err(|error| error.to_string())? {
         serde_json::Value::Object(object) => Ok(object),
         _ => Err("config_json must be a JSON object".to_string()),
@@ -3582,7 +3597,7 @@ fn parse_config_json(json_str: &str) -> Result<serde_json::Map<String, serde_jso
 }
 
 /// Each setting as the text a plugin reads. A `null` setting is not set.
-fn config_entries(config: serde_json::Map<String, serde_json::Value>) -> HashMap<String, String> {
+fn config_entries(config: SavedConfig) -> HashMap<String, String> {
     config
         .into_iter()
         .filter_map(|(key, value)| match value {
@@ -3595,7 +3610,7 @@ fn config_entries(config: serde_json::Map<String, serde_json::Value>) -> HashMap
 
 /// Compute a base URL from host/port/use_ssl/url_base in a saved
 /// configuration.
-fn compute_base_url(parsed: &serde_json::Map<String, serde_json::Value>) -> Option<String> {
+fn compute_base_url(parsed: &SavedConfig) -> Option<String> {
     let host = parsed
         .get("host")
         .and_then(|v| v.as_str())
@@ -3712,7 +3727,58 @@ fn descriptor_source_label(descriptor: &PluginDescriptor) -> &'static str {
     }
 }
 
-pub(crate) fn load_from_bytes(wasm_bytes: &[u8]) -> Result<(PluginDescriptor, Vec<u8>), String> {
+/// Why an artifact is not a plugin this host can load.
+#[derive(Debug)]
+pub(crate) enum PluginLoadError {
+    /// Its descriptor and its component disagree about held payloads.
+    HeldPayload(HeldPayloadRefusal),
+    /// It cannot be read, linked or described.
+    Artifact(String),
+}
+
+impl std::fmt::Display for PluginLoadError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::HeldPayload(refusal) => refusal.fmt(formatter),
+            Self::Artifact(detail) => formatter.write_str(detail),
+        }
+    }
+}
+
+impl std::error::Error for PluginLoadError {}
+
+impl From<String> for PluginLoadError {
+    fn from(detail: String) -> Self {
+        Self::Artifact(detail)
+    }
+}
+
+impl From<HeldPayloadRefusal> for PluginLoadError {
+    fn from(refusal: HeldPayloadRefusal) -> Self {
+        Self::HeldPayload(refusal)
+    }
+}
+
+impl From<PluginLoadError> for String {
+    fn from(error: PluginLoadError) -> Self {
+        error.to_string()
+    }
+}
+
+impl From<PluginLoadError> for AppError {
+    fn from(error: PluginLoadError) -> Self {
+        match error {
+            PluginLoadError::HeldPayload(refusal) => {
+                Self::validation_refused(refusal.reason(), refusal.to_string())
+            }
+            PluginLoadError::Artifact(detail) => Self::Validation(detail),
+        }
+    }
+}
+
+pub(crate) fn load_from_bytes(
+    wasm_bytes: &[u8],
+) -> Result<(PluginDescriptor, Vec<u8>), PluginLoadError> {
     let started_at = Instant::now();
     module_cache::reset_failed_modules(wasm_bytes);
     let bytes = wasm_bytes.to_vec();
@@ -3721,7 +3787,10 @@ pub(crate) fn load_from_bytes(wasm_bytes: &[u8]) -> Result<(PluginDescriptor, Ve
         // `for_artifact` refuses a pre-component artifact here with the
         // upgrade diagnostic, so a stale install fails at load with an
         // actionable message rather than being silently skipped.
-        match PluginRuntimeBacking::for_artifact(&embedded.descriptor, &bytes)? {
+        let backing = PluginRuntimeBacking::for_artifact(&embedded.descriptor, &bytes)?;
+        // Before linking, whose own message would not name the declaration.
+        check_held_payload_contract(&embedded.descriptor, &bytes)?;
+        match backing {
             PluginRuntimeBacking::Archive => {
                 crate::wasmtime_host::validate_archive_component(&bytes)?;
             }
@@ -3758,7 +3827,8 @@ pub(crate) fn load_from_bytes(wasm_bytes: &[u8]) -> Result<(PluginDescriptor, Ve
         return Err(
             "plugins must be WASI Preview 2 components; this artifact is a legacy core \
              wasm module. Upgrade the plugin to a build that targets wasm32-wasip2."
-                .to_string(),
+                .to_string()
+                .into(),
         );
     }
 
@@ -3775,6 +3845,7 @@ pub(crate) fn load_from_bytes(wasm_bytes: &[u8]) -> Result<(PluginDescriptor, Ve
         crate::wasmtime_host::list_component_describe,
     ] {
         if let Ok(descriptor) = describe(&bytes) {
+            check_held_payload_contract(&descriptor, &bytes)?;
             debug!(
                 descriptor_source = descriptor_source_label(&descriptor),
                 descriptor_load_ms = started_at.elapsed().as_millis() as u64,
@@ -3784,7 +3855,9 @@ pub(crate) fn load_from_bytes(wasm_bytes: &[u8]) -> Result<(PluginDescriptor, Ve
             return Ok((descriptor, bytes));
         }
     }
-    Err("WASI Preview 2 indexer components must embed a top-level plugin descriptor".to_string())
+    Err(PluginLoadError::Artifact(
+        "WASI Preview 2 indexer components must embed a top-level plugin descriptor".to_string(),
+    ))
 }
 
 /// Deadline for entering a trusted indexer component once at startup.
@@ -3802,7 +3875,7 @@ impl PluginDescriptorLoader for WasmPluginDescriptorLoader {
     fn load_descriptor_from_wasm_bytes(&self, wasm_bytes: &[u8]) -> AppResult<PluginDescriptor> {
         load_from_bytes(wasm_bytes)
             .map(|(descriptor, _)| descriptor)
-            .map_err(AppError::Validation)
+            .map_err(AppError::from)
     }
 
     fn validate_startup_component(&self, wasm_bytes: &[u8]) -> AppResult<PluginDescriptor> {
@@ -3939,6 +4012,7 @@ impl WasmNotificationPluginProvider {
         if !validate_descriptor_for_type(&plugin.descriptor, Some("notification"), load_source) {
             return Err("notification descriptor rejected".to_string());
         }
+        check_held_payload_contract(&plugin.descriptor, &plugin.wasm_bytes)?;
         Ok(LoadedPluginRecord::new(
             LoadedPlugin::from_owned(plugin.descriptor, plugin.wasm_bytes)
                 .with_load_source(load_source)
@@ -4054,23 +4128,29 @@ impl WasmNotificationPluginProvider {
         // (through the `CommandHost`) and the adapter's per-send cleanup, and
         // because it is an `Arc` clone over shared state, both see the same
         // resolved permission set and the same socket handle table.
-        let mut channel_config = std::collections::BTreeMap::new();
-        match parse_config_json_entries(&config.config_json) {
-            Ok(map) => channel_config.extend(map),
+        let saved = match parse_config_json(&config.config_json) {
+            Ok(saved) => Some(saved),
             Err(error) => {
                 warn!(
                     channel = config.name.as_str(),
                     error = %error,
                     "failed to parse notification channel config_json"
                 );
+                None
             }
-        }
+        };
+        // An unreadable config grants no configured host and no command.
+        let socket_host = socket_host_for_notification(loaded, saved.as_ref());
+        let process_host = process_host_for_notification(loaded, saved.as_ref());
+        let mut channel_config = saved
+            .map(config_entries)
+            .unwrap_or_default()
+            .into_iter()
+            .collect::<std::collections::BTreeMap<_, _>>();
         let allowed_hosts =
             allowed_hosts_for_descriptor(&loaded.descriptor, None, channel_config.values());
         let egress_policy = operator_egress_policy_for_descriptor(None, channel_config.values());
         let timeout = crate::notification_adapter::NOTIFICATION_PLUGIN_TIMEOUT;
-        let socket_host = socket_host_for_notification(loaded, &config.config_json);
-        let process_host = process_host_for_notification(loaded, &config.config_json);
 
         loaded.bind_settings(&mut channel_config);
         let command_host = crate::wasmtime_host::command_host::CommandHost::for_notification(
@@ -4679,6 +4759,7 @@ mod tests {
                     default_base_url: None,
                     allowed_hosts: vec![],
                     capabilities: ArchiveExtractorCapabilities {
+                        host_held_payload: false,
                         enforced_limits: false,
                         formats: vec![
                             ArchivePluginFormat::Rar,
@@ -4750,12 +4831,8 @@ mod tests {
         }
     }
 
-    /// The embedded descriptor short-circuits guest describe execution: the
-    /// fixture component self-describes as something else through its own
-    /// `describe` export, so the loaded descriptor can only have come from the
-    /// custom section.
-    #[test]
-    fn embedded_descriptor_avoids_guest_descriptor_execution() {
+    /// `wasm` with `descriptor` in the custom section plugins embed it in.
+    fn with_embedded_descriptor(mut wasm: Vec<u8>, descriptor: &PluginDescriptor) -> Vec<u8> {
         fn encode_u32_leb(mut value: u32, output: &mut Vec<u8>) {
             loop {
                 let mut byte = (value & 0x7f) as u8;
@@ -4770,9 +4847,7 @@ mod tests {
             }
         }
 
-        let mut wasm = crate::wasmtime_host::subtitle_component_host::tests::fixture_component();
-        let embedded = descriptor("subtitle_provider");
-        let descriptor_json = serde_json::to_vec(&embedded).unwrap();
+        let descriptor_json = serde_json::to_vec(descriptor).unwrap();
         let section_name = crate::embedded_descriptor::PLUGIN_DESCRIPTOR_CUSTOM_SECTION_V1;
         let mut section = Vec::new();
         encode_u32_leb(section_name.len() as u32, &mut section);
@@ -4781,6 +4856,82 @@ mod tests {
         wasm.push(0);
         encode_u32_leb(section.len() as u32, &mut wasm);
         wasm.extend_from_slice(&section);
+        wasm
+    }
+
+    fn declare_host_held_payload(descriptor: &mut PluginDescriptor) {
+        match &mut descriptor.provider {
+            ProviderDescriptor::Indexer(provider) => provider.capabilities.host_held_payload = true,
+            ProviderDescriptor::DownloadClient(provider) => {
+                provider.capabilities.host_held_payload = true
+            }
+            ProviderDescriptor::Subtitle(provider) => {
+                provider.capabilities.host_held_payload = true
+            }
+            ProviderDescriptor::Notification(provider) => {
+                provider.capabilities.host_held_payload = true
+            }
+            ProviderDescriptor::ArchiveExtractor(provider) => {
+                provider.capabilities.host_held_payload = true
+            }
+            ProviderDescriptor::ListProvider(provider) => {
+                provider.capabilities.host_held_payload = true
+            }
+        }
+    }
+
+    /// The refusal names the mismatch, whatever else the component lacks, and
+    /// comes from every way in: the bytes of an install, and a stored plugin.
+    #[test]
+    fn a_held_payload_declaration_without_its_import_is_refused_and_the_reverse() {
+        let plain = wat::parse_str("(component)").unwrap();
+        for (family, import) in [
+            ("torrent_indexer", "scryer:payload/held@1.0.0"),
+            ("subtitle_provider", "scryer:payload/archive@1.0.0"),
+            ("download_client", "scryer:download-client/payload@1.1.0"),
+            ("notification", "scryer:payload/held@1.0.0"),
+            ("archive_extractor", "scryer:payload/held@1.0.0"),
+        ] {
+            let importing =
+                wat::parse_str(format!(r#"(component (import "{import}" (instance)))"#)).unwrap();
+            let undeclared = descriptor(family);
+            let mut declared = descriptor(family);
+            declare_host_held_payload(&mut declared);
+            for (descriptor, component, reason) in [
+                (&declared, &plain, "PLUGIN_HELD_PAYLOAD_NOT_IMPORTED"),
+                (&undeclared, &importing, "PLUGIN_HELD_PAYLOAD_NOT_DECLARED"),
+            ] {
+                let wasm = with_embedded_descriptor(component.clone(), descriptor);
+                let error = WasmPluginDescriptorLoader
+                    .load_descriptor_from_wasm_bytes(&wasm)
+                    .expect_err("the plugin is refused");
+                assert_eq!(error.validation_reason(), Some(reason), "{family}: {error}");
+            }
+        }
+
+        let mut stored = runtime_plugin_load("download_client", "fixture", &[]);
+        stored.wasm_bytes = plain;
+        declare_host_held_payload(&mut stored.descriptor);
+        stored.descriptor.sdk_constraint = ">=3.24.0, <4.0.0".to_string();
+        assert_eq!(
+            WasmDownloadClientPluginProvider::prepare_runtime_plugin_record(stored)
+                .err()
+                .as_deref(),
+            Some(HeldPayloadRefusal::DeclaredNotImported.to_string().as_str())
+        );
+    }
+
+    /// The embedded descriptor short-circuits guest describe execution: the
+    /// fixture component self-describes as something else through its own
+    /// `describe` export, so the loaded descriptor can only have come from the
+    /// custom section.
+    #[test]
+    fn embedded_descriptor_avoids_guest_descriptor_execution() {
+        let embedded = descriptor("subtitle_provider");
+        let wasm = with_embedded_descriptor(
+            crate::wasmtime_host::subtitle_component_host::tests::fixture_component(),
+            &embedded,
+        );
 
         let (loaded_descriptor, loaded_wasm) = load_from_bytes(&wasm).unwrap();
 
@@ -4810,7 +4961,9 @@ mod tests {
         )
         .unwrap();
 
-        let error = load_from_bytes(&core_module).expect_err("a core module must not load");
+        let error = load_from_bytes(&core_module)
+            .expect_err("a core module must not load")
+            .to_string();
 
         assert!(error.contains("wasm32-wasip2"), "got: {error}");
         assert!(error.contains("Upgrade the plugin"), "got: {error}");
@@ -4972,7 +5125,7 @@ mod tests {
         if let ProviderDescriptor::Notification(provider) = &mut descriptor.provider {
             provider.capabilities.requires_host_process = true;
         }
-        let config_json = r#"{"path":"/usr/bin/env"}"#;
+        let config = saved_config(r#"{"path":"/usr/bin/env"}"#);
 
         let first_party = LoadedPlugin::from_owned(descriptor.clone(), Vec::new())
             .with_load_source(PluginLoadSource::External { first_party: true });
@@ -4983,13 +5136,13 @@ mod tests {
 
         // First-party and builtin notifiers keep a working, non-empty allowlist.
         assert!(
-            process_host_for_notification(&first_party, config_json).allowed_command_count() > 0
+            process_host_for_notification(&first_party, Some(&config)).allowed_command_count() > 0
         );
-        assert!(process_host_for_notification(&builtin, config_json).allowed_command_count() > 0);
+        assert!(process_host_for_notification(&builtin, Some(&config)).allowed_command_count() > 0);
         // Operator-supplied (Unverified) notifiers get a disabled host even though
         // the descriptor self-declares `requires_host_process`.
         assert_eq!(
-            process_host_for_notification(&untrusted, config_json).allowed_command_count(),
+            process_host_for_notification(&untrusted, Some(&config)).allowed_command_count(),
             0
         );
     }

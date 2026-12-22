@@ -26,7 +26,7 @@ use scryer_domain::{
 };
 use scryer_plugin_sdk::{
     ArchivePluginFormat, ArchivePluginProcessRequest, ArchivePluginProcessResponse,
-    SubtitleSyncAlignResponse, SubtitleSyncAudioCodec, SubtitleSyncMediaMetadataSnapshot,
+    SubtitleSyncAlignSkipReason, SubtitleSyncAudioCodec, SubtitleSyncMediaMetadataSnapshot,
     SubtitleSyncOptions,
 };
 use std::cmp::Ordering;
@@ -16401,9 +16401,33 @@ pub struct SubtitleSyncJob {
     pub audio_language: Option<String>,
 }
 
+/// A subtitle as the sync engine re-timed it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubtitleSyncRewrite {
+    pub content: Vec<u8>,
+    pub format: String,
+}
+
+/// What an alignment found, and the re-timed subtitle when one was applied.
+#[derive(Debug, Clone)]
+pub struct SubtitleSyncAlignment {
+    pub applied: bool,
+    pub offset_ms: i64,
+    pub rewritten_subtitle: Option<SubtitleSyncRewrite>,
+    pub score: Option<f64>,
+    pub selected_framerate_ratio: Option<f64>,
+    pub consistency_ratio: Option<f64>,
+    pub nosplit_score: Option<f64>,
+    pub split_score: Option<f64>,
+    pub skipped_reason: Option<SubtitleSyncAlignSkipReason>,
+    pub backend: String,
+    pub warnings: Vec<String>,
+    pub message: Option<String>,
+}
+
 #[async_trait]
 pub trait SubtitleSyncClient: Send + Sync {
-    async fn align_subtitle(&self, job: SubtitleSyncJob) -> AppResult<SubtitleSyncAlignResponse>;
+    async fn align_subtitle(&self, job: SubtitleSyncJob) -> AppResult<SubtitleSyncAlignment>;
 }
 
 pub trait NotificationPluginProvider: Send + Sync {

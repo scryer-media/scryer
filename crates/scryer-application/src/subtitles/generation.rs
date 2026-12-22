@@ -713,15 +713,15 @@ impl AppUseCase {
             // Recognition is the long part and its text is usable as it is,
             // so a cleanup that fails does not throw it away: the subtitle
             // is saved uncleaned and can be cleaned later.
-            match cleaner
-                .cleanup(&SubtitleCleanupInput {
-                    content: content.clone(),
-                    format: format.clone(),
-                    language: language.to_string(),
-                    source: SubtitleCleanupOrigin::Ocr,
-                })
-                .await
-            {
+            let recognised = SubtitleCleanupInput {
+                content: std::mem::take(&mut content).into(),
+                format: format.clone(),
+                language: language.to_string(),
+                source: SubtitleCleanupOrigin::Ocr,
+            };
+            let cleanup = cleaner.cleanup(&recognised).await;
+            content = recognised.content.into();
+            match cleanup {
                 Ok(cleaned)
                     if !cleaned.content.is_empty()
                         && cleaned.format.trim().eq_ignore_ascii_case(&format) =>

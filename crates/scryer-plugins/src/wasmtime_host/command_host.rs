@@ -12,18 +12,21 @@ use std::time::{Duration, Instant};
 
 use bytes::Bytes;
 
+use super::held_payload::{HeldPayloads, PayloadError};
 use super::host_call_wire::{
-    EncodeReplyError, ExtractedFile, GuestArchiveRequest, GuestCall, GuestHttpRequest,
-    GuestHttpResponse, HostReply, decode_call, encode_reply, encoded_request_size,
-    encoded_response_size,
+    EncodeReplyError, ExtractedFile, ExtractedReply, GuestArchiveRequest, GuestCall,
+    GuestHttpRequest, GuestHttpResponse, HostReply, decode_call, encode_reply,
+    encoded_request_size, encoded_response_size,
 };
 use crate::http_body::HttpBody;
 use crate::plugin_http_host::{
-    HostHttpError, HostHttpErrorKind, PluginHttpHost, PluginHttpRequest,
+    HostHttpError, HostHttpErrorKind, PluginHttpHost, PluginHttpRequest, PluginHttpResponse,
 };
 use crate::process_host::ProcessHost;
 use crate::socket_host::{SocketCallError, SocketHost, socket_plugin_error};
-use scryer_application::disk::{Access, Disk, EntryKind, Open, Parents, PathReading, Replace};
+use scryer_application::disk::{
+    Access, Disk, EntryKind, Open, Parents, PathReading, Replace, ScratchDir,
+};
 use scryer_application::{AppError, ArchiveExtractorPluginProvider};
 use scryer_plugin_sdk::host::{
     PluginConfigGetResponse, PluginHostRequest, PluginHostResponse, PluginStateGetResponse,
@@ -46,7 +49,7 @@ const MAX_ARCHIVE_ARTIFACT_BYTES: usize = 16 * 1024 * 1024;
 const MAX_ARCHIVE_RESPONSE_BYTES: usize = 15 * 1024 * 1024;
 /// A bound on member count, so a zip bomb of empty entries cannot exhaust the
 /// host through the per-member envelope alone.
-const MAX_ARCHIVE_RESPONSE_FILES: usize = 4096;
+pub(crate) const MAX_ARCHIVE_RESPONSE_FILES: usize = 4096;
 const STAGED_ARCHIVE_OUTPUT_DIR: &str = "output";
 #[derive(Debug)]
 pub(crate) enum CommandHostError {
@@ -350,7 +353,7 @@ impl CommandHost {
             }
             GuestCall::Plain(request) => HostReply::Plain(self.service_request(request)),
         };
-        encode_reply(&reply, MAX_RESPONSE_BYTES).map_err(|error| match error {
+        encode_reply(reply, MAX_RESPONSE_BYTES).map_err(|error| match error {
             EncodeReplyError::TooLarge => CommandHostError::Failed(format!(
                 "encoded host response exceeds {MAX_RESPONSE_BYTES} bytes"
             )),
@@ -368,12 +371,97 @@ impl CommandHost {
             .map_or_else(http_service_error, PluginResult::Ok)
     }
 
-    fn archive_answer(&self, request: GuestArchiveRequest) -> PluginResult<Vec<ExtractedFile>> {
-        let Some(services) = &self.services else {
-            return unsupported();
+    fn archive_answer(&self, request: GuestArchiveRequest) -> Result<ExtractedReply, PluginError> {
+        let services = self.services.as_ref().ok_or_else(unsupported_error)?;
+        let format = parse_archive_format(&request.format);
+        format
+            .and_then(|format| {
+                extract_archive(
+                    services,
+                    ArchiveToExtract {
+                        content: request.content,
+                        format,
+                        filename: request.filename,
+                        password: request.password,
+                    },
+                    &GUEST_REPLY_BOUNDS,
+                )
+            })
+            .and_then(|extraction| {
+                let encoding_failed = |error| {
+                    ArchiveExtractFailure::new(
+                        ArchiveRefusal::Failed,
+                        format!("failed to encode the extracted files: {error}"),
+                    )
+                };
+                let reply = ExtractedReply::of(extraction.files.len(), extraction.listed_bytes())
+                    .map_err(encoding_failed)?;
+                extraction.read_files(reply, |reply, file| {
+                    reply.push(&file).map_err(encoding_failed)
+                })
+            })
+            .map_err(ArchiveExtractFailure::into_plugin_error)
+    }
+
+    /// Extract an archive the host holds and hold its files. The files fit in
+    /// what `payloads` has left, or none of them is held. Blocks.
+    pub(crate) fn extract_held(
+        &self,
+        payloads: &HeldPayloads,
+        archive: ArchiveToExtract,
+    ) -> Result<Vec<HeldFile>, HeldExtractError> {
+        let room = payloads.room().map_err(HeldExtractError::Payload)?;
+        let refused = |failure: ArchiveExtractFailure| {
+            let error = failure.refusal;
+            let message = failure.into_plugin_error().public_message;
+            tracing::debug!(target: "scryer_plugins::archive", %message, "extraction of a held archive failed");
+            match error {
+                ArchiveRefusal::OutputTooLarge => HeldExtractError::Payload(payloads.too_large()),
+                refusal => HeldExtractError::Refused(refusal),
+            }
         };
-        extract_archive(services, request)
-            .map_or_else(ArchiveExtractFailure::into_plugin_result, PluginResult::Ok)
+        let services = self
+            .services
+            .as_ref()
+            .ok_or(HeldExtractError::Refused(ArchiveRefusal::Unsupported))?;
+        let bounds = ExtractionBounds {
+            // The archive was within the store's bound when it was held.
+            input_bytes: archive.content.len(),
+            output_bytes: room,
+            files: MAX_ARCHIVE_RESPONSE_FILES,
+        };
+        let extraction = extract_archive(services, archive, &bounds).map_err(refused)?;
+        let mut held = Vec::with_capacity(extraction.files.len());
+        let mut not_held = None;
+        let outcome = extraction.read_files((), |(), file| {
+            let length = file.content.len();
+            match payloads.supply(file.content.into()) {
+                Ok(content) => {
+                    held.push(HeldFile {
+                        path: file.relative_path,
+                        content,
+                        length,
+                    });
+                    Ok(())
+                }
+                Err(error) => {
+                    not_held = Some(error);
+                    Err(ArchiveExtractFailure::new(
+                        ArchiveRefusal::OutputTooLarge,
+                        "an extracted file could not be held",
+                    ))
+                }
+            }
+        });
+        match outcome {
+            Ok(()) => Ok(held),
+            Err(failure) => {
+                for file in held {
+                    payloads.release(file.content);
+                }
+                Err(not_held.map_or_else(|| refused(failure), HeldExtractError::Payload))
+            }
+        }
     }
 
     /// Service one decoded host request against this host's configured services.
@@ -512,31 +600,50 @@ impl CommandHost {
 
     /// Send one request, under this host's policy and what is left of the
     /// invocation's time. The caller has bounded what the guest supplied.
+    ///
+    /// The answer belongs to this request: a guest may have several in flight.
+    /// `max_response_bytes` can only tighten the plugin's own bound.
+    pub(crate) fn exchange(
+        &self,
+        request: PluginHttpRequest,
+        body: Option<HttpBody>,
+        max_response_bytes: Option<u64>,
+    ) -> Result<PluginHttpResponse, HostHttpError> {
+        let services = self.http_services()?;
+        let timeout = self
+            .remaining_http_timeout(services.timeout)
+            .map_err(|message| HostHttpError::new(HostHttpErrorKind::Timeout, message))?;
+        services.http.exchange(
+            &services.plugin_id,
+            request,
+            body,
+            timeout,
+            max_response_bytes,
+        )
+    }
+
+    /// The largest response body this plugin may receive, whoever holds it.
+    pub(crate) fn max_http_response_bytes(&self) -> Result<u64, HostHttpError> {
+        Ok(self.http_services()?.http.max_response_bytes())
+    }
+
+    /// [`Self::exchange`] for a response that goes to the guest.
     pub(crate) fn send_http(
         &self,
         request: PluginHttpRequest,
         body: Option<HttpBody>,
     ) -> Result<GuestHttpResponse, HostHttpError> {
-        let services = self.http_services()?;
-        let timeout = self
-            .remaining_http_timeout(services.timeout)
-            .map_err(|message| HostHttpError::new(HostHttpErrorKind::Timeout, message))?;
-        let body = services
-            .http
-            .request(&services.plugin_id, request, body, timeout)?;
-        if body.len() > MAX_RESPONSE_BYTES {
+        let answer = self.exchange(request, body, None)?;
+        if answer.body.len() > MAX_RESPONSE_BYTES {
             return Err(HostHttpError::new(
                 HostHttpErrorKind::ResponseTooLarge,
                 "HTTP response exceeds the host response envelope limit",
             ));
         }
         let response = GuestHttpResponse {
-            status: services.http.status_code(&services.plugin_id)?,
-            headers: services
-                .http
-                .headers(&services.plugin_id)?
-                .unwrap_or_default(),
-            body,
+            status: answer.status,
+            headers: answer.headers,
+            body: answer.body,
         };
         let encoded_size = encoded_response_size(&response)
             .map_err(|error| HostHttpError::new(HostHttpErrorKind::Transport, error.to_string()))?;
@@ -708,64 +815,120 @@ fn http_service_error<T>(error: HostHttpError) -> PluginResult<T> {
     service_error(error.to_string())
 }
 
-/// A typed failure of the host-owned archive-extraction service.
-///
-/// The service has three distinct outcomes a guest must be able to tell apart:
-/// nothing installed can open this format (`Unsupported`, retrying is pointless
-/// and the operator has to install an extractor), the request or the archive is
-/// bad (`Permanent`, including a wrong or missing password), and everything
-/// else (`Temporary`).
+/// Why the host-owned archive-extraction service has no files to give.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum ArchiveRefusal {
+    /// No installed extractor handles the format, or not this archive of it.
+    Unsupported,
+    /// The archive is larger than the caller may hand over.
+    ArchiveTooLarge,
+    /// The files are larger than the caller may receive.
+    OutputTooLarge,
+    TooManyFiles,
+    PasswordRequired,
+    PasswordInvalid,
+    /// The request or the archive is itself bad.
+    Refused,
+    /// Anything that may go better on another attempt.
+    Failed,
+}
+
+/// An [`ArchiveRefusal`] with its explanation. A plugin decides on the code: it
+/// tells "install an extractor" (`Unsupported`) from "this artifact is bad"
+/// (`Permanent`, including a wrong or missing password), and everything else
+/// (`Temporary`).
+#[derive(Debug)]
 struct ArchiveExtractFailure {
-    code: PluginErrorCode,
+    refusal: ArchiveRefusal,
     message: String,
 }
 
 impl ArchiveExtractFailure {
-    fn unsupported(message: impl Into<String>) -> Self {
+    fn new(refusal: ArchiveRefusal, message: impl Into<String>) -> Self {
         Self {
-            code: PluginErrorCode::Unsupported,
+            refusal,
             message: message.into(),
         }
     }
 
-    fn permanent(message: impl Into<String>) -> Self {
-        Self {
-            code: PluginErrorCode::Permanent,
-            message: message.into(),
-        }
+    fn failed(message: impl Into<String>) -> Self {
+        Self::new(ArchiveRefusal::Failed, message)
     }
 
-    fn temporary(message: impl Into<String>) -> Self {
-        Self {
-            code: PluginErrorCode::Temporary,
-            message: message.into(),
-        }
+    fn output_too_large(bounds: &ExtractionBounds) -> Self {
+        Self::new(
+            ArchiveRefusal::OutputTooLarge,
+            format!("archive expands beyond {} bytes", bounds.output_bytes),
+        )
     }
 
     fn from_app_error(error: AppError) -> Self {
-        let code = match &error {
-            AppError::ArchiveExtractionPluginRequired { .. } => PluginErrorCode::Unsupported,
+        let refusal = match &error {
+            AppError::ArchiveExtractionPluginRequired { .. } => ArchiveRefusal::Unsupported,
             AppError::Validation(_)
             | AppError::ValidationRefused { .. }
-            | AppError::ValidationRefusedWithCount { .. } => PluginErrorCode::Permanent,
-            _ => PluginErrorCode::Temporary,
+            | AppError::ValidationRefusedWithCount { .. } => ArchiveRefusal::Refused,
+            _ => ArchiveRefusal::Failed,
         };
-        Self {
-            code,
-            message: error.to_string(),
-        }
+        Self::new(refusal, error.to_string())
     }
 
-    fn into_plugin_result<T>(self) -> PluginResult<T> {
+    fn into_plugin_error(self) -> PluginError {
+        let code = match self.refusal {
+            ArchiveRefusal::Unsupported => PluginErrorCode::Unsupported,
+            ArchiveRefusal::ArchiveTooLarge
+            | ArchiveRefusal::OutputTooLarge
+            | ArchiveRefusal::TooManyFiles
+            | ArchiveRefusal::PasswordRequired
+            | ArchiveRefusal::PasswordInvalid
+            | ArchiveRefusal::Refused => PluginErrorCode::Permanent,
+            ArchiveRefusal::Failed => PluginErrorCode::Temporary,
+        };
         let message = scryer_application::redact_archive_diagnostic(&self.message);
-        PluginResult::Err(PluginError {
-            code: self.code,
+        PluginError {
+            code,
             public_message: message.clone(),
             debug_message: Some(message),
             retry_after_seconds: Some(0),
             details: None,
-        })
+        }
     }
+}
+
+/// What one extraction may take and give.
+struct ExtractionBounds {
+    input_bytes: usize,
+    output_bytes: usize,
+    files: usize,
+}
+
+/// The bounds of an extraction whose files go back in one encoded reply.
+const GUEST_REPLY_BOUNDS: ExtractionBounds = ExtractionBounds {
+    input_bytes: MAX_ARCHIVE_ARTIFACT_BYTES,
+    output_bytes: MAX_ARCHIVE_RESPONSE_BYTES,
+    files: MAX_ARCHIVE_RESPONSE_FILES,
+};
+
+pub(crate) struct ArchiveToExtract {
+    pub(crate) content: Bytes,
+    pub(crate) format: ArchivePluginFormat,
+    pub(crate) filename: Option<String>,
+    pub(crate) password: Option<String>,
+}
+
+/// An extracted file whose content the host holds.
+#[derive(Debug, Eq, PartialEq)]
+pub(crate) struct HeldFile {
+    pub(crate) path: String,
+    pub(crate) content: u32,
+    pub(crate) length: usize,
+}
+
+/// Why an extraction into held payloads has no files.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum HeldExtractError {
+    Payload(PayloadError),
+    Refused(ArchiveRefusal),
 }
 
 fn parse_archive_format(format: &str) -> Result<ArchivePluginFormat, ArchiveExtractFailure> {
@@ -774,21 +937,26 @@ fn parse_archive_format(format: &str) -> Result<ArchivePluginFormat, ArchiveExtr
         "zip" => Ok(ArchivePluginFormat::Zip),
         "7z" => Ok(ArchivePluginFormat::SevenZip),
         "xz" => Ok(ArchivePluginFormat::Xz),
-        other => Err(ArchiveExtractFailure::permanent(format!(
-            "'{other}' is not an archive format the host recognizes"
-        ))),
+        other => Err(ArchiveExtractFailure::new(
+            ArchiveRefusal::Refused,
+            format!("'{other}' is not an archive format the host recognizes"),
+        )),
+    }
+}
+
+fn archive_format_name(format: ArchivePluginFormat) -> &'static str {
+    match format {
+        ArchivePluginFormat::Rar => "rar",
+        ArchivePluginFormat::Zip => "zip",
+        ArchivePluginFormat::SevenZip => "7z",
+        ArchivePluginFormat::Xz => "xz",
     }
 }
 
 /// Name the staged archive so extractors that sniff by extension still work,
 /// without letting a guest-supplied name escape the workspace.
 fn staged_archive_name(filename: Option<&str>, format: ArchivePluginFormat) -> String {
-    let extension = match format {
-        ArchivePluginFormat::Rar => "rar",
-        ArchivePluginFormat::Zip => "zip",
-        ArchivePluginFormat::SevenZip => "7z",
-        ArchivePluginFormat::Xz => "xz",
-    };
+    let extension = archive_format_name(format);
     let candidate = filename
         .map(str::trim)
         .filter(|name| !name.is_empty())
@@ -809,14 +977,16 @@ fn staged_archive_name(filename: Option<&str>, format: ArchivePluginFormat) -> S
 
 fn extract_archive(
     services: &CommandHostServices,
-    request: GuestArchiveRequest,
-) -> Result<Vec<ExtractedFile>, ArchiveExtractFailure> {
-    if request.content.len() > MAX_ARCHIVE_ARTIFACT_BYTES {
-        return Err(ArchiveExtractFailure::permanent(format!(
-            "archive artifact exceeds {MAX_ARCHIVE_ARTIFACT_BYTES} bytes"
-        )));
+    request: ArchiveToExtract,
+    bounds: &ExtractionBounds,
+) -> Result<Extraction, ArchiveExtractFailure> {
+    if request.content.len() > bounds.input_bytes {
+        return Err(ArchiveExtractFailure::new(
+            ArchiveRefusal::ArchiveTooLarge,
+            format!("archive artifact exceeds {} bytes", bounds.input_bytes),
+        ));
     }
-    let format = parse_archive_format(&request.format)?;
+    let format = request.format;
     let selection = services
         .archive_provider
         .as_ref()
@@ -825,10 +995,13 @@ fn extract_archive(
         .map_err(ArchiveExtractFailure::from_app_error)?
         .flatten()
         .ok_or_else(|| {
-            ArchiveExtractFailure::unsupported(format!(
-                "no installed archive extractor plugin handles '{}'",
-                request.format
-            ))
+            ArchiveExtractFailure::new(
+                ArchiveRefusal::Unsupported,
+                format!(
+                    "no installed archive extractor plugin handles '{}'",
+                    archive_format_name(format)
+                ),
+            )
         })?;
     let client = selection.client;
     // A captured handle is the normal case; falling back to the ambient one
@@ -839,14 +1012,14 @@ fn extract_archive(
         .clone()
         .or_else(|| tokio::runtime::Handle::try_current().ok())
         .ok_or_else(|| {
-            ArchiveExtractFailure::temporary("archive extraction runtime is unavailable")
+            ArchiveExtractFailure::failed("archive extraction runtime is unavailable")
         })?;
 
-    // The workspace removes itself when it drops, which happens on every
-    // path out of this function including the `?` returns below.
+    // The workspace removes itself when it drops: on every path out of this
+    // function including the `?` returns below, and with the extraction.
     let disk = Disk::process();
     let workspace = disk.scratch_dir_blocking("scry-ex-").map_err(|error| {
-        ArchiveExtractFailure::temporary(format!(
+        ArchiveExtractFailure::failed(format!(
             "failed to create archive extraction workspace: {}",
             error.words()
         ))
@@ -861,7 +1034,7 @@ fn extract_archive(
         Access::Default,
     )
     .map_err(|error| {
-        ArchiveExtractFailure::temporary(format!(
+        ArchiveExtractFailure::failed(format!(
             "failed to stage archive artifact: {}",
             error.words()
         ))
@@ -871,7 +1044,7 @@ fn extract_archive(
     let output_dir = workspace.path().join(STAGED_ARCHIVE_OUTPUT_DIR);
     disk.create_dir_blocking(&output_dir, Parents::Create)
         .map_err(|error| {
-            ArchiveExtractFailure::temporary(format!(
+            ArchiveExtractFailure::failed(format!(
                 "failed to create archive extraction output directory: {}",
                 error.words()
             ))
@@ -888,11 +1061,11 @@ fn extract_archive(
                 },
             },
             scryer_plugin_sdk::ArchiveExtractionLimits {
-                max_input_bytes: MAX_ARCHIVE_ARTIFACT_BYTES as u64,
-                max_output_bytes: MAX_ARCHIVE_RESPONSE_BYTES as u64,
-                max_entries: MAX_ARCHIVE_RESPONSE_FILES as u64,
-                max_directories: MAX_ARCHIVE_RESPONSE_FILES as u64,
-                max_scratch_bytes: MAX_ARCHIVE_RESPONSE_BYTES as u64,
+                max_input_bytes: bounds.input_bytes as u64,
+                max_output_bytes: bounds.output_bytes as u64,
+                max_entries: bounds.files as u64,
+                max_directories: bounds.files as u64,
+                max_scratch_bytes: bounds.output_bytes as u64,
             },
         ))
         .map_err(ArchiveExtractFailure::from_app_error)?;
@@ -900,23 +1073,28 @@ fn extract_archive(
     match response.status {
         ArchivePluginStatus::Ok => {}
         ArchivePluginStatus::UnsupportedFormat => {
-            return Err(ArchiveExtractFailure::unsupported(format!(
-                "the installed archive extractor does not support '{}'",
-                request.format
-            )));
+            return Err(ArchiveExtractFailure::new(
+                ArchiveRefusal::Unsupported,
+                format!(
+                    "the installed archive extractor does not support '{}'",
+                    archive_format_name(format)
+                ),
+            ));
         }
         ArchivePluginStatus::PasswordRequired => {
-            return Err(ArchiveExtractFailure::permanent(
+            return Err(ArchiveExtractFailure::new(
+                ArchiveRefusal::PasswordRequired,
                 "archive requires a password",
             ));
         }
         ArchivePluginStatus::PasswordInvalid => {
-            return Err(ArchiveExtractFailure::permanent(
+            return Err(ArchiveExtractFailure::new(
+                ArchiveRefusal::PasswordInvalid,
                 "archive password is invalid",
             ));
         }
         ArchivePluginStatus::Failed => {
-            return Err(ArchiveExtractFailure::temporary(
+            return Err(ArchiveExtractFailure::failed(
                 response
                     .message
                     .or(response.error_code)
@@ -925,7 +1103,79 @@ fn extract_archive(
         }
     }
 
-    collect_extracted_files(&output_dir)
+    let files = list_extracted_files(&output_dir, bounds)?;
+    Ok(Extraction {
+        files,
+        output_bytes: bounds.output_bytes,
+        _workspace: workspace,
+    })
+}
+
+/// The files of an extracted archive, still on disk.
+#[derive(Debug)]
+struct Extraction {
+    /// Ordered by path.
+    files: Vec<ListedFile>,
+    /// What the contents may add up to.
+    output_bytes: usize,
+    _workspace: ScratchDir,
+}
+
+#[derive(Debug)]
+struct ListedFile {
+    on_disk: std::path::PathBuf,
+    relative_path: String,
+    length: usize,
+}
+
+impl Extraction {
+    /// What the listing says the paths and contents take.
+    fn listed_bytes(&self) -> usize {
+        self.files
+            .iter()
+            .map(|file| file.relative_path.len().saturating_add(file.length))
+            .fold(0, usize::saturating_add)
+    }
+
+    /// Hand the files to `take` one at a time.
+    fn read_files<S>(
+        self,
+        state: S,
+        take: impl FnMut(S, ExtractedFile) -> Result<S, ArchiveExtractFailure>,
+    ) -> Result<S, ArchiveExtractFailure> {
+        read_listed_files(self.files, self.output_bytes, state, take)
+    }
+}
+
+fn read_listed_files<S>(
+    files: Vec<ListedFile>,
+    output_bytes: usize,
+    mut state: S,
+    mut take: impl FnMut(S, ExtractedFile) -> Result<S, ArchiveExtractFailure>,
+) -> Result<S, ArchiveExtractFailure> {
+    let mut left = output_bytes;
+    for file in files {
+        let content = read_without_following(&file, left).map_err(|error| {
+            ArchiveExtractFailure::failed(format!(
+                "failed to read extracted file '{}': {error}",
+                file.relative_path
+            ))
+        })?;
+        left = left.checked_sub(content.len()).ok_or_else(|| {
+            ArchiveExtractFailure::new(
+                ArchiveRefusal::OutputTooLarge,
+                format!("archive expands beyond {output_bytes} bytes"),
+            )
+        })?;
+        state = take(
+            state,
+            ExtractedFile {
+                relative_path: file.relative_path,
+                content,
+            },
+        )?;
+    }
+    Ok(state)
 }
 
 /// Open and read a regular file, refusing a link at the final component.
@@ -934,23 +1184,29 @@ fn extract_archive(
 /// between the listing and the open; the open itself refuses a planted link or
 /// anything that is not a regular file instead of handing the plugin host-side
 /// bytes.
-fn read_without_following(path: &std::path::Path) -> std::io::Result<Vec<u8>> {
+///
+/// Reads one byte past `limit` at most, which tells the caller it was exceeded.
+fn read_without_following(file: &ListedFile, limit: usize) -> std::io::Result<Vec<u8>> {
     use std::io::Read as _;
 
-    let mut file = Disk::process().open_blocking(path, Open::read().without_following_links())?;
-    let mut content = Vec::new();
-    file.read_to_end(&mut content)?;
+    let reader =
+        Disk::process().open_blocking(&file.on_disk, Open::read().without_following_links())?;
+    let mut content = Vec::with_capacity(file.length.min(limit));
+    reader
+        .take((limit as u64).saturating_add(1))
+        .read_to_end(&mut content)?;
     Ok(content)
 }
 
-/// Read the extraction output back into a bounded response.
+/// List the regular files of the extraction output, within `bounds`.
 ///
 /// The walk stays inside `output_dir` by construction: it only descends into
 /// entries whose own metadata says they are directories, and it refuses
 /// symlinks outright rather than following them out of the workspace.
-fn collect_extracted_files(
+fn list_extracted_files(
     output_dir: &std::path::Path,
-) -> Result<Vec<ExtractedFile>, ArchiveExtractFailure> {
+    bounds: &ExtractionBounds,
+) -> Result<Vec<ListedFile>, ArchiveExtractFailure> {
     let mut files = Vec::new();
     let mut total_bytes = 0usize;
     let mut pending = vec![(output_dir.to_path_buf(), String::new())];
@@ -958,7 +1214,7 @@ fn collect_extracted_files(
 
     while let Some((dir, prefix)) = pending.pop() {
         let entries = disk.list_blocking(&dir).map_err(|error| {
-            ArchiveExtractFailure::temporary(format!(
+            ArchiveExtractFailure::failed(format!(
                 "failed to read archive extraction output: {}",
                 error.words()
             ))
@@ -977,7 +1233,7 @@ fn collect_extracted_files(
                 listed => listed,
             };
             let PathReading::Known { kind, len, .. } = reading else {
-                return Err(ArchiveExtractFailure::temporary(format!(
+                return Err(ArchiveExtractFailure::failed(format!(
                     "failed to inspect archive extraction output entry: {}",
                     match reading.exists() {
                         Some(false) => "it does not exist",
@@ -1004,31 +1260,21 @@ fn collect_extracted_files(
             if kind != EntryKind::File {
                 continue;
             }
-            if files.len() >= MAX_ARCHIVE_RESPONSE_FILES {
-                return Err(ArchiveExtractFailure::permanent(format!(
-                    "archive expands to more than {MAX_ARCHIVE_RESPONSE_FILES} files"
-                )));
+            if files.len() >= bounds.files {
+                return Err(ArchiveExtractFailure::new(
+                    ArchiveRefusal::TooManyFiles,
+                    format!("archive expands to more than {} files", bounds.files),
+                ));
             }
-            let next_total = total_bytes.saturating_add(len.unwrap_or_default() as usize);
-            if next_total > MAX_ARCHIVE_RESPONSE_BYTES {
-                return Err(ArchiveExtractFailure::permanent(format!(
-                    "archive expands beyond {MAX_ARCHIVE_RESPONSE_BYTES} bytes"
-                )));
+            let length = usize::try_from(len.unwrap_or_default()).unwrap_or(usize::MAX);
+            total_bytes = total_bytes.saturating_add(length);
+            if total_bytes > bounds.output_bytes {
+                return Err(ArchiveExtractFailure::output_too_large(bounds));
             }
-            let content = read_without_following(&entry.path).map_err(|error| {
-                ArchiveExtractFailure::temporary(format!(
-                    "failed to read extracted file '{relative_path}': {error}"
-                ))
-            })?;
-            total_bytes = total_bytes.saturating_add(content.len());
-            if total_bytes > MAX_ARCHIVE_RESPONSE_BYTES {
-                return Err(ArchiveExtractFailure::permanent(format!(
-                    "archive expands beyond {MAX_ARCHIVE_RESPONSE_BYTES} bytes"
-                )));
-            }
-            files.push(ExtractedFile {
+            files.push(ListedFile {
+                on_disk: entry.path,
                 relative_path,
-                content,
+                length,
             });
         }
     }
@@ -1096,12 +1342,8 @@ mod tests {
             "release password=synthetic-secret",
             "release / synthetic-secret",
         ] {
-            let PluginResult::Err(error) =
-                ArchiveExtractFailure::temporary(format!("could not decode {name}"))
-                    .into_plugin_result::<()>()
-            else {
-                panic!("expected failure")
-            };
+            let error = ArchiveExtractFailure::failed(format!("could not decode {name}"))
+                .into_plugin_error();
             assert!(!error.public_message.contains("synthetic-secret"));
             assert!(!error.debug_message.unwrap().contains("synthetic-secret"));
         }
@@ -1167,9 +1409,14 @@ mod tests {
         std::os::unix::fs::symlink(outside.path(), output.path().join("leak-dir"))
             .expect("plant a directory symlink");
 
-        let Ok(response) = collect_extracted_files(output.path()) else {
-            panic!("collecting the extraction output must succeed");
-        };
+        let response = list_extracted_files(output.path(), &GUEST_REPLY_BOUNDS)
+            .and_then(|files| {
+                read_listed_files(files, 1024, Vec::new(), |mut read, file| {
+                    read.push(file);
+                    Ok(read)
+                })
+            })
+            .expect("collecting the extraction output must succeed");
         let names = response
             .iter()
             .map(|file| file.relative_path.as_str())
@@ -1526,6 +1773,124 @@ mod tests {
         assert_eq!(response.files[1].content, b"hola");
     }
 
+    /// Extract payload 0 with an extractor for zip that answers `status` and
+    /// two files of five and four bytes.
+    async fn extract_from(
+        payloads: &HeldPayloads,
+        status: ArchivePluginStatus,
+        format: ArchivePluginFormat,
+    ) -> Result<Vec<HeldFile>, HeldExtractError> {
+        let host = host_with_stub_provider(StubArchiveProvider {
+            formats: vec![ArchivePluginFormat::Zip],
+            outputs: vec![
+                ("nested/b.srt".to_string(), b"hola".to_vec()),
+                ("a.srt".to_string(), b"hello".to_vec()),
+            ],
+            status,
+        });
+        let payloads = payloads.clone();
+        tokio::task::spawn_blocking(move || {
+            host.extract_held(
+                &payloads,
+                ArchiveToExtract {
+                    content: payloads.share(0).map_err(HeldExtractError::Payload)?,
+                    format,
+                    filename: Some("pack.zip".to_string()),
+                    password: None,
+                },
+            )
+        })
+        .await
+        .expect("the extraction finishes")
+    }
+
+    #[tokio::test]
+    async fn a_held_archive_is_extracted_into_held_files() {
+        let payloads = HeldPayloads::open(16);
+        payloads
+            .supply(Bytes::from_static(b"archive"))
+            .expect("fits");
+        let files = extract_from(&payloads, ArchivePluginStatus::Ok, ArchivePluginFormat::Zip)
+            .await
+            .expect("the files");
+        assert_eq!(
+            files,
+            [
+                HeldFile {
+                    path: "a.srt".to_string(),
+                    content: 1,
+                    length: 5,
+                },
+                HeldFile {
+                    path: "nested/b.srt".to_string(),
+                    content: 2,
+                    length: 4,
+                },
+            ]
+        );
+        assert_eq!(payloads.take(1).expect("held"), "hello");
+        assert_eq!(payloads.take(2).expect("held"), "hola");
+        assert_eq!(payloads.take(0).expect("the archive stays"), "archive");
+    }
+
+    #[tokio::test]
+    async fn a_held_extraction_that_fails_says_why_and_holds_nothing() {
+        // Seven bytes of archive leave eight, and the files take nine.
+        let payloads = HeldPayloads::open(15);
+        payloads
+            .supply(Bytes::from_static(b"archive"))
+            .expect("fits");
+        assert_eq!(
+            extract_from(&payloads, ArchivePluginStatus::Ok, ArchivePluginFormat::Zip).await,
+            Err(HeldExtractError::Payload(PayloadError::TooLarge {
+                limit: 15
+            }))
+        );
+        assert_eq!(payloads.room(), Ok(8), "no file is left behind");
+
+        for (status, format, refusal) in [
+            (
+                ArchivePluginStatus::Ok,
+                ArchivePluginFormat::Rar,
+                ArchiveRefusal::Unsupported,
+            ),
+            (
+                ArchivePluginStatus::UnsupportedFormat,
+                ArchivePluginFormat::Zip,
+                ArchiveRefusal::Unsupported,
+            ),
+            (
+                ArchivePluginStatus::PasswordRequired,
+                ArchivePluginFormat::Zip,
+                ArchiveRefusal::PasswordRequired,
+            ),
+            (
+                ArchivePluginStatus::PasswordInvalid,
+                ArchivePluginFormat::Zip,
+                ArchiveRefusal::PasswordInvalid,
+            ),
+            (
+                ArchivePluginStatus::Failed,
+                ArchivePluginFormat::Zip,
+                ArchiveRefusal::Failed,
+            ),
+        ] {
+            assert_eq!(
+                extract_from(&payloads, status, format).await,
+                Err(HeldExtractError::Refused(refusal))
+            );
+        }
+        assert_eq!(
+            extract_from(
+                &HeldPayloads::default(),
+                ArchivePluginStatus::Ok,
+                ArchivePluginFormat::Zip
+            )
+            .await,
+            Err(HeldExtractError::Payload(PayloadError::NotAvailable))
+        );
+    }
+
     #[tokio::test]
     async fn archive_host_service_rejects_an_oversized_artifact() {
         let host = host_with_stub_provider(StubArchiveProvider {
@@ -1712,6 +2077,7 @@ mod tests {
     }
 
     fn notification_host(descriptor: &PluginDescriptor, config_json: Option<&str>) -> CommandHost {
+        let config = config_json.map(crate::loader::saved_config);
         CommandHost::for_notification(
             descriptor.id.clone(),
             BTreeMap::new(),
@@ -1720,8 +2086,8 @@ mod tests {
             Duration::from_secs(5),
             None,
             None,
-            SocketHost::from_descriptor(descriptor, config_json),
-            ProcessHost::from_descriptor(descriptor, config_json),
+            SocketHost::from_descriptor(descriptor, config.as_ref()),
+            ProcessHost::from_descriptor(descriptor, config.as_ref()),
         )
     }
 

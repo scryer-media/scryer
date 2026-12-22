@@ -32,7 +32,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::{
-    AppError, AppResult, ClientJobLocator, DownloadClient, DownloadClientAddRequest,
+    AppError, AppResult, ArtifactBytes, ClientJobLocator, DownloadClient, DownloadClientAddRequest,
     DownloadClientObservation, DownloadGrabResult, ResolvedDownloadArtifact, torbox_refusal,
 };
 use scryer_domain::{
@@ -2292,7 +2292,7 @@ enum SubmissionSource {
         info_hash: Option<String>,
     },
     Usenet {
-        bytes: Vec<u8>,
+        bytes: ArtifactBytes,
         file_name: String,
     },
 }
@@ -2350,7 +2350,7 @@ async fn submission_source(request: &DownloadClientAddRequest) -> AppResult<Subm
                     .clone()
                     .filter(|name| !name.trim().is_empty())
                     .unwrap_or_else(|| "release.torrent".to_string()),
-                bytes: bytes.to_vec(),
+                bytes: bytes.clone(),
             },
         }),
         Some(ResolvedDownloadArtifact::Nzb {
@@ -2364,7 +2364,7 @@ async fn submission_source(request: &DownloadClientAddRequest) -> AppResult<Subm
             let head = &bytes[..bytes.len().min(scryer_application::NZB_HEAD_PROBE_BYTES)];
             scryer_application::enforce_nzb_category_gate(head, &facet)?;
             Ok(SubmissionSource::Usenet {
-                bytes: bytes.to_vec(),
+                bytes: bytes.clone(),
                 file_name: nzb_file_name(file_name.as_deref()),
             })
         }
@@ -2374,7 +2374,7 @@ async fn submission_source(request: &DownloadClientAddRequest) -> AppResult<Subm
                     crate::downloads::clients::router::read_staged_nzb_bytes(staged).await?;
                 check_nzb_size(&bytes)?;
                 return Ok(SubmissionSource::Usenet {
-                    bytes,
+                    bytes: bytes.into(),
                     file_name: nzb_file_name(None),
                 });
             }

@@ -474,13 +474,12 @@ impl crate::ports::SubtitleSyncClient for StubSyncClient {
     async fn align_subtitle(
         &self,
         job: crate::ports::SubtitleSyncJob,
-    ) -> AppResult<scryer_plugin_sdk::SubtitleSyncAlignResponse> {
-        use base64::Engine as _;
-        Ok(scryer_plugin_sdk::SubtitleSyncAlignResponse {
+    ) -> AppResult<crate::ports::SubtitleSyncAlignment> {
+        Ok(crate::ports::SubtitleSyncAlignment {
             applied: true,
             offset_ms: -1500,
-            rewritten_subtitle: Some(scryer_plugin_sdk::SubtitleSyncRewrittenSubtitle {
-                content_base64: base64::engine::general_purpose::STANDARD.encode(&self.rewrite),
+            rewritten_subtitle: Some(crate::ports::SubtitleSyncRewrite {
+                content: self.rewrite.clone(),
                 format: job.subtitle_format,
             }),
             score: Some(42.0),
@@ -559,7 +558,7 @@ impl crate::SubtitleProviderClient for StubGeneratorClient {
             .cleaned
             .lock()
             .unwrap()
-            .push(request.content.clone());
+            .push(request.content.to_vec());
         let content = self
             .control
             .cleanup_output

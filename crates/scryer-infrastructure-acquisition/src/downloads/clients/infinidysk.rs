@@ -27,7 +27,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use reqwest::{StatusCode, multipart};
 use scryer_application::{
-    AppError, AppResult, ClientJobLocator, DownloadClient, DownloadClientAddRequest,
+    AppError, AppResult, ArtifactBytes, ClientJobLocator, DownloadClient, DownloadClientAddRequest,
     DownloadClientObservation, DownloadClientRetryOutcome, DownloadClientStatus,
     DownloadGrabResult, DownloadSourceKind, PluginFailureReason, RateLimitCooldownAction,
     ResolvedDownloadArtifact,
@@ -292,7 +292,7 @@ impl InfinidyskDownloadClient {
     /// Queue an NZB by upload.
     async fn add_file(
         &self,
-        nzb: Vec<u8>,
+        nzb: ArtifactBytes,
         job: &AddJob<'_>,
     ) -> Result<(StatusCode, Vec<u8>), AppError> {
         let upload_name = format!("{}.nzb", job.nzb_name);
@@ -310,7 +310,7 @@ impl InfinidyskDownloadClient {
         let response = self
             .outbound_http
             .send(self.mutation_policy("infinidysk_addfile"), || {
-                let part = multipart::Part::bytes(nzb.clone())
+                let part = multipart::Part::stream_with_length(nzb.clone(), nzb.len() as u64)
                     .file_name(upload_name.clone())
                     .mime_str("application/x-nzb")
                     .expect("static mime type parses");
@@ -818,7 +818,7 @@ struct AddJob<'a> {
 }
 
 enum NzbSource {
-    Bytes(Vec<u8>),
+    Bytes(ArtifactBytes),
     Url(String),
 }
 
@@ -829,7 +829,7 @@ async fn nzb_source(request: &DownloadClientAddRequest) -> AppResult<NzbSource> 
     if let Some(staged) = request.staged_nzb.as_ref() {
         let bytes = super::router::read_staged_nzb_bytes(staged).await?;
         check_nzb_size(&bytes)?;
-        return Ok(NzbSource::Bytes(bytes));
+        return Ok(NzbSource::Bytes(bytes.into()));
     }
     if let Some(ResolvedDownloadArtifact::Nzb { bytes, .. }) =
         request.resolved_download_artifact.as_ref()
@@ -841,7 +841,7 @@ async fn nzb_source(request: &DownloadClientAddRequest) -> AppResult<NzbSource> 
             .unwrap_or_else(|| request.title.facet.clone());
         let head = &bytes[..bytes.len().min(scryer_application::NZB_HEAD_PROBE_BYTES)];
         scryer_application::enforce_nzb_category_gate(head, &facet)?;
-        return Ok(NzbSource::Bytes(bytes.to_vec()));
+        return Ok(NzbSource::Bytes(bytes.clone()));
     }
     let kind = request
         .source_kind
@@ -1019,7 +1019,7 @@ fn map_outbound_error(operation: &str, error: OutboundHttpError) -> AppError {
 
 async fn read_reply_bytes(response: reqwest::Response, limit: usize) -> Result<Vec<u8>, String> {
     match scryer_outbound_http::read_body_bounded(response, limit).await {
-        Ok(bytes) => Ok(bytes.to_vec()),
+        Ok(bytes) => Ok(bytes),
         Err(scryer_outbound_http::BoundedBodyError::TooLarge { limit }) => {
             Err(format!("reply exceeded {limit} bytes"))
         }

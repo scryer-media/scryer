@@ -270,13 +270,13 @@ pub(crate) async fn fetch_subtitle_file(
 pub(crate) async fn clean_downloaded(
     cleaner: &dyn crate::SubtitleProviderClient,
     language: &str,
-    file: SubtitleFile,
+    mut file: SubtitleFile,
 ) -> SubtitleFile {
     if !file.format.eq_ignore_ascii_case("srt") {
         return file;
     }
     let request = crate::SubtitleCleanupInput {
-        content: file.content.clone(),
+        content: std::mem::take(&mut file.content).into(),
         format: file.format.clone(),
         language: language.to_string(),
         source: crate::SubtitleCleanupOrigin::Download,
@@ -295,10 +295,16 @@ pub(crate) async fn clean_downloaded(
                 ..file
             }
         }
-        Ok(_) => file,
+        Ok(_) => SubtitleFile {
+            content: request.content.into(),
+            ..file
+        },
         Err(error) => {
             tracing::warn!(language, %error, "subtitle cleanup failed; keeping the download as is");
-            file
+            SubtitleFile {
+                content: request.content.into(),
+                ..file
+            }
         }
     }
 }
@@ -384,7 +390,7 @@ mod tests {
             if self.fail {
                 return Err(AppError::Repository("synthetic cleanup failure".into()));
             }
-            let text = String::from_utf8(request.content.clone()).unwrap();
+            let text = String::from_utf8(request.content.to_vec()).unwrap();
             Ok(crate::SubtitleCleanupOutput {
                 content: text.replace("Iike", "like").into_bytes(),
                 format: request.format.clone(),

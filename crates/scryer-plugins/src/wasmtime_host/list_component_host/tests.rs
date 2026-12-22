@@ -153,9 +153,14 @@ fn describe_returns_a_list_provider_descriptor() {
 #[tokio::test(flavor = "multi_thread")]
 async fn process_round_trips_a_fetch_through_the_shared_host_call() {
     let spec = fixtures::test_spec(host_call_fixture(), fixtures::configured_command_host());
-    let response = process_list_component(&spec, fetch_request(), invocation())
-        .await
-        .expect("the fixture must complete one process exchange");
+    let response = process_list_component(
+        &spec,
+        fetch_request(),
+        HeldPayloads::default(),
+        invocation(),
+    )
+    .await
+    .expect("the fixture must complete one process exchange");
     let PluginResult::Ok(fetch) = fetch_result(response) else {
         panic!("a plugin error means the shared host-call did not round-trip intact");
     };
@@ -166,9 +171,14 @@ async fn process_round_trips_a_fetch_through_the_shared_host_call() {
 #[tokio::test(flavor = "multi_thread")]
 async fn process_drives_the_async_export_and_the_typed_runtime() {
     let spec = fixtures::test_spec(runtime_fixture(), fixtures::configured_command_host());
-    let response = process_list_component(&spec, fetch_request(), invocation())
-        .await
-        .expect("the runtime fixture must complete one process exchange");
+    let response = process_list_component(
+        &spec,
+        fetch_request(),
+        HeldPayloads::default(),
+        invocation(),
+    )
+    .await
+    .expect("the runtime fixture must complete one process exchange");
     let PluginResult::Ok(fetch) = fetch_result(response) else {
         panic!("a plugin error means a typed runtime import did not behave as promised");
     };
@@ -178,9 +188,14 @@ async fn process_drives_the_async_export_and_the_typed_runtime() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_disabled_host_answers_in_band_rather_than_failing_the_call() {
     let spec = fixtures::test_spec(host_call_fixture(), CommandHost::disabled());
-    let response = process_list_component(&spec, fetch_request(), invocation())
-        .await
-        .expect("a disabled host must not fail the invocation itself");
+    let response = process_list_component(
+        &spec,
+        fetch_request(),
+        HeldPayloads::default(),
+        invocation(),
+    )
+    .await
+    .expect("a disabled host must not fail the invocation itself");
     assert_matches!(fetch_result(response), PluginResult::Err(_));
 }
 
@@ -196,9 +211,14 @@ async fn an_open_error_code_reaches_the_host_intact() {
     .expect("fixture list component WAT must assemble");
     // A disabled host makes the fixture answer with its failure document.
     let spec = fixtures::test_spec(wasm, CommandHost::disabled());
-    let response = process_list_component(&spec, fetch_request(), invocation())
-        .await
-        .expect("a disabled host must not fail the invocation itself");
+    let response = process_list_component(
+        &spec,
+        fetch_request(),
+        HeldPayloads::default(),
+        invocation(),
+    )
+    .await
+    .expect("a disabled host must not fail the invocation itself");
     let PluginResult::Err(error) = fetch_result(response) else {
         panic!("the fixture must answer with its failure document");
     };
@@ -217,9 +237,14 @@ async fn a_non_json_response_is_a_protocol_failure() {
     ))
     .expect("fixture list component WAT must assemble");
     let spec = fixtures::test_spec(wasm, fixtures::configured_command_host());
-    let error = process_list_component(&spec, fetch_request(), invocation())
-        .await
-        .expect_err("a malformed response document must fail the invocation");
+    let error = process_list_component(
+        &spec,
+        fetch_request(),
+        HeldPayloads::default(),
+        invocation(),
+    )
+    .await
+    .expect_err("a malformed response document must fail the invocation");
     assert!(
         error.to_string().contains("PluginCommandResponse"),
         "{error}"

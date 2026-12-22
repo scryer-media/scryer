@@ -20,9 +20,14 @@ use wasmtime::component::{Component, HasSelf, Linker, ResourceTable};
 use wasmtime::{Engine, Store};
 use wasmtime_wasi::{WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};
 
+use crate::http_body::HttpBody;
 use crate::plugin_http_host::{
-    IndexerErrorCaptureContext, IndexerRequestAccountingContext, PluginHttpHost, ProxyPolicy,
-    enforce_allowed_hosts, shared_plugin_http_runtime,
+    HostHttpErrorKind, IndexerErrorCaptureContext, IndexerRequestAccountingContext, PluginHttpHost,
+    ProxyPolicy, enforce_allowed_hosts, shared_plugin_http_runtime,
+};
+use crate::wasmtime_host::held_payload::{ComposedHead, HeldPayloadScope, HeldPayloads};
+use crate::wasmtime_host::held_payload_host::{
+    self, HeldAccess, HeldAnswer, HoldsPayloads, PayloadEgress,
 };
 use crate::wasmtime_host::sandbox::HostLimits;
 pub(crate) use crate::wasmtime_host::sandbox::{INDEXER_MEMORY_CAP_ENV, IndexerMemoryPolicy};
@@ -133,6 +138,8 @@ struct ComponentHostInner {
     destination_cooldown_key: Option<scryer_outbound_http::DestinationKey>,
     timeout: Duration,
     max_response_bytes: usize,
+    /// Takes payloads only while an operation that can use them runs.
+    held_payloads: HeldPayloads,
     /// Per-Store linear-memory cap (see `DEFAULT_INDEXER_MEMORY_CAP_BYTES`).
     memory_max_bytes: usize,
     clock_origin: std::time::Instant,
@@ -265,6 +272,7 @@ impl ComponentHost {
                 max_response_bytes: max_http_response_bytes
                     .and_then(|value| usize::try_from(value).ok())
                     .unwrap_or(DEFAULT_MAX_HTTP_RESPONSE_BYTES),
+                held_payloads: HeldPayloads::default(),
                 memory_max_bytes: memory_max_bytes
                     .unwrap_or_else(|| IndexerMemoryPolicy::from_env().cap_bytes),
                 clock_origin: std::time::Instant::now(),
@@ -417,7 +425,7 @@ impl ComponentHost {
             .unwrap_or_else(|poisoned| poisoned.into_inner().clone())
     }
 
-    fn remaining_operation_timeout(&self) -> Result<Duration, TransportError> {
+    fn remaining_operation_timeout(&self) -> Result<Duration, HostHttpErrorKind> {
         let deadline = self
             .inner
             .operation_deadline
@@ -427,7 +435,7 @@ impl ComponentHost {
         deadline
             .checked_duration_since(Instant::now())
             .filter(|remaining| !remaining.is_zero())
-            .ok_or(TransportError::Timeout)
+            .ok_or(HostHttpErrorKind::Timeout)
     }
 
     fn provider_profile(&self) -> Option<Vec<u8>> {
@@ -509,29 +517,93 @@ impl ComponentHost {
         ));
     }
 
+    /// Let the plugin leave payloads on the host until the returned scope
+    /// ends. Together they may hold what one response may.
+    pub(crate) fn hold_payloads(&self) -> HeldPayloadScope {
+        self.inner
+            .held_payloads
+            .scope(self.inner.max_response_bytes)
+    }
+
+    pub(crate) fn held_payloads(&self) -> &HeldPayloads {
+        &self.inner.held_payloads
+    }
+
+    pub(crate) fn max_response_bytes(&self) -> usize {
+        self.inner.max_response_bytes
+    }
+
+    /// One request whose response stays on the host, through the same path as
+    /// [`Self::http`].
+    pub(crate) async fn http_held(
+        &self,
+        head: ComposedHead,
+        body: Option<HttpBody>,
+        max_response_bytes: usize,
+    ) -> Result<HeldAnswer, HostHttpErrorKind> {
+        // The typed `http` door reports such a URL as a forbidden origin, which
+        // released guests rely on. This contract has a case of its own for it.
+        if url::Url::parse(&head.url).is_err() {
+            return Err(HostHttpErrorKind::InvalidRequest);
+        }
+        let response = self
+            .send(OutgoingRequest {
+                method: head.method,
+                url: head.url,
+                headers: head
+                    .headers
+                    .into_iter()
+                    .map(|(name, value)| Header { name, value })
+                    .collect(),
+                body,
+                max_response_bytes: max_response_bytes.min(self.inner.max_response_bytes),
+            })
+            .await?;
+        Ok(HeldAnswer {
+            status: response.status,
+            headers: response
+                .headers
+                .into_iter()
+                .map(|header| (header.name, header.value))
+                .collect(),
+            body: response.body,
+        })
+    }
+
+    /// The door of the typed `http` import, whose errors are fixed.
     async fn http(&self, request: HttpRequest) -> Result<HostHttpResponse, TransportError> {
+        self.send(OutgoingRequest {
+            method: request.method,
+            url: request.url,
+            headers: request.headers,
+            body: (!request.body.is_empty()).then(|| Bytes::from(request.body).into()),
+            max_response_bytes: self.inner.max_response_bytes,
+        })
+        .await
+        .map_err(guest_transport_error)
+    }
+
+    async fn send(&self, request: OutgoingRequest) -> Result<HostHttpResponse, HostHttpErrorKind> {
         if self.inner.endpoint_resolution {
-            return Err(TransportError::ForbiddenOrigin);
+            return Err(HostHttpErrorKind::ForbiddenOrigin);
         }
         if self.cancellation().is_cancelled() {
-            return Err(TransportError::Cancelled);
+            return Err(HostHttpErrorKind::Cancelled);
         }
         let per_actor = self.inner.active.fetch_add(1, Ordering::AcqRel) + 1;
         if per_actor > MAX_COMPONENT_HTTP_PER_ACTOR {
             self.inner.active.fetch_sub(1, Ordering::AcqRel);
-            return Err(TransportError::Capacity);
+            return Err(HostHttpErrorKind::Capacity);
         }
         let process = ACTIVE_COMPONENT_HTTP.fetch_add(1, Ordering::AcqRel) + 1;
         if process > MAX_COMPONENT_HTTP_PROCESS {
             ACTIVE_COMPONENT_HTTP.fetch_sub(1, Ordering::AcqRel);
             self.inner.active.fetch_sub(1, Ordering::AcqRel);
-            return Err(TransportError::Capacity);
+            return Err(HostHttpErrorKind::Capacity);
         }
         let _guard = ActiveRequestGuard {
             actor: &self.inner.active,
         };
-        let request = OutgoingRequest::from(request);
-
         if !self.request_host_allowed(&request.url) {
             let mut capture = self
                 .inner
@@ -548,11 +620,11 @@ impl ComponentHost {
                         .map(str::to_owned)
                 });
             }
-            return Err(TransportError::ForbiddenOrigin);
+            return Err(HostHttpErrorKind::ForbiddenOrigin);
         }
         let extra_ca_bundle_pem = shared_plugin_http_runtime()
             .extra_ca_bundle_pem()
-            .map_err(|_| TransportError::Transport)?;
+            .map_err(|_| HostHttpErrorKind::Transport)?;
 
         // A transport proxy carries bytes and solves nothing, so it only
         // changes which client dials. It is decided before the destination is
@@ -591,7 +663,7 @@ impl ComponentHost {
                 transport_proxy::solver_reach_through(&policy.config).map_err(|message| {
                     solver::SolverHealthLedger::shared()
                         .record_failure(&policy.config.id, &message);
-                    TransportError::Transport
+                    HostHttpErrorKind::Transport
                 })?
             }
             None => None,
@@ -609,7 +681,7 @@ impl ComponentHost {
         } else {
             let cancellation = self.cancellation();
             let target = tokio::select! {
-                _ = cancellation.cancelled() => return Err(TransportError::Cancelled),
+                _ = cancellation.cancelled() => return Err(HostHttpErrorKind::Cancelled),
                 result = scryer_outbound_http::prepare_plugin_http_target_with_extra_ca_cached(
                     &request.url,
                     &extra_ca_bundle_pem,
@@ -670,7 +742,7 @@ impl ComponentHost {
             }
         }
         if !request.method.eq_ignore_ascii_case("GET") {
-            return Err(TransportError::Transport);
+            return Err(HostHttpErrorKind::RouteUnavailable);
         }
         let solved = self
             .solve_proxy_request(
@@ -697,9 +769,9 @@ impl ComponentHost {
         policy: &ProxyPolicy,
         request: &OutgoingRequest,
         extra_ca_bundle_pem: &str,
-    ) -> Result<ComponentHttpResult, TransportError> {
+    ) -> Result<ComponentHttpResult, HostHttpErrorKind> {
         if !policy.config.is_enabled {
-            return Err(TransportError::Transport);
+            return Err(HostHttpErrorKind::RouteUnavailable);
         }
         let url =
             scryer_outbound_http::validate_operator_http_url(&request.url, "component plugin HTTP")
@@ -716,7 +788,7 @@ impl ComponentHost {
         &self,
         config: &scryer_domain::ProxyConfig,
         extra_ca_bundle_pem: &str,
-    ) -> Result<reqwest::Client, TransportError> {
+    ) -> Result<reqwest::Client, HostHttpErrorKind> {
         let revision = transport_proxy::transport_proxy_revision(config);
         let mut cached = self
             .inner
@@ -741,7 +813,7 @@ impl ComponentHost {
         )
         .map_err(|message| {
             transport_proxy::record_transport_proxy_failure(config, &message);
-            TransportError::Transport
+            HostHttpErrorKind::Transport
         })?;
         *cached = Some(CachedTransportProxyClient {
             revision,
@@ -757,7 +829,7 @@ impl ComponentHost {
         url: &reqwest::Url,
         request: &OutgoingRequest,
         extra_headers: &[(String, String)],
-    ) -> Result<ComponentHttpResult, TransportError> {
+    ) -> Result<ComponentHttpResult, HostHttpErrorKind> {
         self.send_direct_request_via(client, url, request, extra_headers, None)
             .await
     }
@@ -772,9 +844,9 @@ impl ComponentHost {
         request: &OutgoingRequest,
         extra_headers: &[(String, String)],
         transport_proxy_config: Option<&scryer_domain::ProxyConfig>,
-    ) -> Result<ComponentHttpResult, TransportError> {
+    ) -> Result<ComponentHttpResult, HostHttpErrorKind> {
         let method = reqwest::Method::from_bytes(request.method.as_bytes())
-            .map_err(|_| TransportError::InvalidRequest)?;
+            .map_err(|_| HostHttpErrorKind::InvalidRequest)?;
         let timeout = self.remaining_operation_timeout()?;
         let mut builder = client.request(method, url.clone()).timeout(timeout);
         let merged_cookie = component_merged_cookie(request, extra_headers);
@@ -796,8 +868,14 @@ impl ComponentHost {
                 builder = builder.header(name, value);
             }
         }
-        if !request.body.is_empty() {
-            builder = builder.body(request.body.clone());
+        match request.body.clone() {
+            None => {}
+            Some(HttpBody::Whole(bytes)) => builder = builder.body(bytes),
+            Some(HttpBody::Pieces(pieces)) => {
+                builder = builder
+                    .header(reqwest::header::CONTENT_LENGTH, pieces.length())
+                    .body(pieces.into_client_body());
+            }
         }
         let tally = self.request_tally();
         let cancellation = self.cancellation();
@@ -807,15 +885,14 @@ impl ComponentHost {
                 if let Some(tally) = tally.as_ref() {
                     tally.note_result(IndexerRequestResult::Cancelled);
                 }
-                return Err(TransportError::Cancelled);
+                return Err(HostHttpErrorKind::Cancelled);
             }
             result = async {
                 let request = builder.build().map_err(component_transport_error)?;
                 if let Some(tally) = tally.as_ref()
                     && !tally.try_note_sent_async(request.url().as_str()).await
                 {
-                    self.capture_local_dispatch_refusal(tally.take_dispatch_error());
-                    return Err(TransportError::Cancelled);
+                    return Err(self.local_dispatch_refused(tally));
                 }
                 client.execute(request).await.map_err(|error| {
                     if let Some(config) = transport_proxy_config
@@ -836,7 +913,9 @@ impl ComponentHost {
                 }
             },
         };
-        let result = self.read_response(response).await;
+        let result = self
+            .read_response(response, request.max_response_bytes)
+            .await;
         if let Ok(result) = &result {
             self.keep_prowlarr_refusal(&result.response).await;
         }
@@ -857,9 +936,9 @@ impl ComponentHost {
         policy: &ProxyPolicy,
         solver_route: Option<&scryer_domain::ProxyConfig>,
         extra_ca_bundle_pem: &str,
-    ) -> Result<ComponentHttpResult, TransportError> {
+    ) -> Result<ComponentHttpResult, HostHttpErrorKind> {
         if !policy.config.is_enabled {
-            return Err(TransportError::Transport);
+            return Err(HostHttpErrorKind::RouteUnavailable);
         }
         let provider = policy.config.provider_type;
         let solver_timeout = scryer_outbound_http::effective_proxy_request_timeout(
@@ -884,7 +963,7 @@ impl ComponentHost {
                 &policy.config.id,
                 solver::solver_error_message(provider, solver::SolverErrorKind::Unreachable),
             );
-            TransportError::Transport
+            HostHttpErrorKind::Transport
         })?;
         let endpoint = solver::solver_solve_endpoint(&policy.config.base_url);
         // The solve payload is `request.get` against `request.url`, so the
@@ -899,14 +978,13 @@ impl ComponentHost {
                 if let Some(tally) = solve_tally.as_ref() {
                     tally.note_result(IndexerRequestResult::Cancelled);
                 }
-                return Err(TransportError::Cancelled);
+                return Err(HostHttpErrorKind::Cancelled);
             }
             result = async {
                 if let Some(tally) = solve_tally.as_ref()
                     && !tally.try_note_sent_call_async(CALL_SOLVER).await
                 {
-                    self.capture_local_dispatch_refusal(tally.take_dispatch_error());
-                    return Err(TransportError::Cancelled);
+                    return Err(self.local_dispatch_refused(tally));
                 }
                 proxy_client
                     .post(&endpoint)
@@ -925,10 +1003,13 @@ impl ComponentHost {
                     if let Some(tally) = solve_tally.as_ref() {
                         tally.note_result(IndexerRequestResult::NoResponse);
                     }
-                    if matches!(error, TransportError::Cancelled) {
+                    if matches!(
+                        error,
+                        HostHttpErrorKind::Cancelled | HostHttpErrorKind::QuotaRefused
+                    ) {
                         return Err(error);
                     }
-                    let kind = if matches!(error, TransportError::Timeout) {
+                    let kind = if matches!(error, HostHttpErrorKind::Timeout) {
                         solver::SolverErrorKind::Timeout
                     } else {
                         solver::SolverErrorKind::Unreachable
@@ -951,9 +1032,11 @@ impl ComponentHost {
                 &policy.config.id,
                 solver::solver_error_message(provider, solver::SolverErrorKind::Unavailable),
             );
-            return Err(TransportError::Transport);
+            return Err(HostHttpErrorKind::Transport);
         }
-        let (_, _, _, solver_body) = self.read_raw_response(response).await?;
+        let (_, _, _, solver_body) = self
+            .read_raw_response(response, self.inner.max_response_bytes)
+            .await?;
         let mut solution = match solver::parse_solver_solution(&solver_body) {
             Ok(solution) => solution,
             Err(error) => {
@@ -961,7 +1044,7 @@ impl ComponentHost {
                 if solver::is_solver_service_error_message(message) {
                     solver::SolverHealthLedger::shared().record_failure(&policy.config.id, message);
                 }
-                return Err(TransportError::Transport);
+                return Err(HostHttpErrorKind::Transport);
             }
         };
         solver::SolverHealthLedger::shared().record_success(&policy.config.id);
@@ -978,8 +1061,8 @@ impl ComponentHost {
         }
         let headers = solver::safe_solution_response_headers(solution.headers.as_ref());
         let body = Bytes::from(solution.response.take().unwrap_or_default());
-        if body.len() > self.inner.max_response_bytes {
-            return Err(TransportError::ResponseTooLarge);
+        if body.len() > request.max_response_bytes {
+            return Err(HostHttpErrorKind::ResponseTooLarge);
         }
         let retry_headers = solver::solution_retry_headers(&solution);
         if !retry_headers.is_empty() {
@@ -1011,8 +1094,10 @@ impl ComponentHost {
     async fn read_response(
         &self,
         response: reqwest::Response,
-    ) -> Result<ComponentHttpResult, TransportError> {
-        let (status, headers, captured_headers, body) = self.read_raw_response(response).await?;
+        max_response_bytes: usize,
+    ) -> Result<ComponentHttpResult, HostHttpErrorKind> {
+        let (status, headers, captured_headers, body) =
+            self.read_raw_response(response, max_response_bytes).await?;
         Ok(ComponentHttpResult {
             captured_response: CapturedIndexerHttpResponse {
                 status,
@@ -1030,7 +1115,8 @@ impl ComponentHost {
     async fn read_raw_response(
         &self,
         response: reqwest::Response,
-    ) -> Result<(u16, Vec<Header>, Vec<CapturedIndexerHttpHeader>, Bytes), TransportError> {
+        max_response_bytes: usize,
+    ) -> Result<(u16, Vec<Header>, Vec<CapturedIndexerHttpHeader>, Bytes), HostHttpErrorKind> {
         let status = response.status().as_u16();
         let headers = response
             .headers()
@@ -1054,10 +1140,10 @@ impl ComponentHost {
         // was read of the body.
         let cancellation = self.cancellation();
         let body = tokio::select! {
-            _ = cancellation.cancelled() => return Err(TransportError::Cancelled),
+            _ = cancellation.cancelled() => return Err(HostHttpErrorKind::Cancelled),
             result = scryer_outbound_http::read_body_bounded(
                 response,
-                self.inner.max_response_bytes,
+                max_response_bytes,
             ) => result.map_err(component_body_error)?,
         };
         let body = Bytes::from(body);
@@ -1129,15 +1215,18 @@ impl ComponentHost {
         ))
     }
 
-    fn capture_local_dispatch_refusal(&self, error: Option<scryer_application::AppError>) {
-        let Some(error) = error else {
-            return;
+    /// A request that was not sent: refused by a limit, whose reason is kept
+    /// for the operation, or stopped with the operation.
+    fn local_dispatch_refused(&self, tally: &IndexerRequestTally) -> HostHttpErrorKind {
+        let Some(error) = tally.take_dispatch_error() else {
+            return HostHttpErrorKind::Cancelled;
         };
         if let Ok(mut capture) = self.inner.indexer_error_capture.lock()
             && let Some(capture) = capture.as_mut()
         {
             capture.local_dispatch_refusal.get_or_insert(error);
         }
+        HostHttpErrorKind::QuotaRefused
     }
 
     pub(crate) fn captured_local_dispatch_refusal(&self) -> Option<scryer_application::AppError> {
@@ -1482,17 +1571,24 @@ struct OutgoingRequest {
     method: String,
     url: String,
     headers: Vec<Header>,
-    body: Bytes,
+    body: Option<HttpBody>,
+    max_response_bytes: usize,
 }
 
-impl From<HttpRequest> for OutgoingRequest {
-    fn from(request: HttpRequest) -> Self {
-        Self {
-            method: request.method,
-            url: request.url,
-            headers: request.headers,
-            body: request.body.into(),
+/// The released `transport-error` has fewer cases than the host tells apart.
+fn guest_transport_error(kind: HostHttpErrorKind) -> TransportError {
+    match kind {
+        HostHttpErrorKind::InvalidRequest | HostHttpErrorKind::RequestTooLarge => {
+            TransportError::InvalidRequest
         }
+        HostHttpErrorKind::ForbiddenOrigin => TransportError::ForbiddenOrigin,
+        HostHttpErrorKind::Timeout => TransportError::Timeout,
+        HostHttpErrorKind::ResponseTooLarge => TransportError::ResponseTooLarge,
+        HostHttpErrorKind::Cancelled | HostHttpErrorKind::QuotaRefused => TransportError::Cancelled,
+        HostHttpErrorKind::Capacity => TransportError::Capacity,
+        HostHttpErrorKind::RouteUnavailable
+        | HostHttpErrorKind::RedirectFailed
+        | HostHttpErrorKind::Transport => TransportError::Transport,
     }
 }
 
@@ -1522,41 +1618,43 @@ struct ComponentHttpResult {
     captured_response: CapturedIndexerHttpResponse,
 }
 
-fn component_body_error(error: scryer_outbound_http::BoundedBodyError) -> TransportError {
+fn component_body_error(error: scryer_outbound_http::BoundedBodyError) -> HostHttpErrorKind {
     match error {
-        scryer_outbound_http::BoundedBodyError::TooLarge { .. } => TransportError::ResponseTooLarge,
+        scryer_outbound_http::BoundedBodyError::TooLarge { .. } => {
+            HostHttpErrorKind::ResponseTooLarge
+        }
         scryer_outbound_http::BoundedBodyError::Read(error) => component_transport_error(error),
     }
 }
 
-fn component_transport_error(error: reqwest::Error) -> TransportError {
+fn component_transport_error(error: reqwest::Error) -> HostHttpErrorKind {
     if error.is_timeout() {
-        TransportError::Timeout
+        HostHttpErrorKind::Timeout
     } else if error.is_builder() {
-        TransportError::InvalidRequest
+        HostHttpErrorKind::InvalidRequest
     } else {
-        TransportError::Transport
+        HostHttpErrorKind::Transport
     }
 }
 
 fn component_outbound_destination_error(
     error: scryer_outbound_http::OutboundDestinationError,
-) -> TransportError {
+) -> HostHttpErrorKind {
     use scryer_outbound_http::OutboundDestinationError;
 
     match error {
         OutboundDestinationError::InvalidUrl { .. }
         | OutboundDestinationError::UnsupportedScheme { .. }
-        | OutboundDestinationError::MissingHost { .. } => TransportError::InvalidRequest,
+        | OutboundDestinationError::MissingHost { .. } => HostHttpErrorKind::InvalidRequest,
         OutboundDestinationError::EmbeddedCredentials { .. }
         | OutboundDestinationError::ForbiddenAddress { .. }
         | OutboundDestinationError::BlockedLinkLocalOrMetadata { .. } => {
-            TransportError::ForbiddenOrigin
+            HostHttpErrorKind::ForbiddenOrigin
         }
         OutboundDestinationError::ResolveFailed { .. }
         | OutboundDestinationError::NoResolvedAddresses { .. }
         | OutboundDestinationError::ClientBuild { .. }
-        | OutboundDestinationError::TrustBundle { .. } => TransportError::Transport,
+        | OutboundDestinationError::TrustBundle { .. } => HostHttpErrorKind::Transport,
     }
 }
 
@@ -1667,6 +1765,15 @@ impl WasiView for ComponentCtx {
         WasiCtxView {
             ctx: &mut self.wasi,
             table: &mut self.table,
+        }
+    }
+}
+
+impl HoldsPayloads for ComponentCtx {
+    fn held_access(&self) -> HeldAccess {
+        HeldAccess {
+            payloads: self.host.inner.held_payloads.clone(),
+            egress: PayloadEgress::Indexer(self.host.clone()),
         }
     }
 }
@@ -1924,6 +2031,10 @@ impl ComponentRuntime {
             |ctx| ctx,
         )
         .map_err(|error| format!("failed to register indexer 1.1 component host: {error:#}"))?;
+        // Contract 1.2 is 1.1 plus this import, so its exports are read
+        // through the 1.1 binding. Older artifacts never name it.
+        held_payload_host::add_to_linker(&mut linker)
+            .map_err(|error| format!("failed to register the held payload host: {error:#}"))?;
         let raw_instance_pre = linker
             .instantiate_pre(&component)
             .map_err(|error| format!("failed to preinstantiate indexer component: {error:#}"))?;
@@ -2176,25 +2287,26 @@ mod tests {
             stats: Arc::new(QuotaRefusingStats),
         });
         let url = reqwest::Url::parse("http://127.0.0.1:9/api").unwrap();
-        let request = HttpRequest {
+        let request = OutgoingRequest {
             method: "GET".into(),
             url: url.to_string(),
             headers: Vec::new(),
-            body: Vec::new(),
+            body: None,
+            max_response_bytes: 1024 * 1024,
         };
         let result = tokio::time::timeout(
             Duration::from_mins(1),
             host.send_direct_request(
                 &scryer_outbound_http::no_redirect_reqwest_client(),
                 &url,
-                &request.into(),
+                &request,
                 &[],
             ),
         )
         .await
         .expect("local quota admission should finish");
 
-        assert!(matches!(result, Err(TransportError::Cancelled)));
+        assert!(matches!(result, Err(HostHttpErrorKind::QuotaRefused)));
         assert_eq!(
             host.captured_local_dispatch_refusal()
                 .expect("the adapter must receive the local refusal")
@@ -2334,16 +2446,17 @@ mod tests {
                 .with_destination_cooldown_key(Some(key.clone()))
                 .expect("a new host is not shared");
             let url = reqwest::Url::parse(&format!("{}{route}", server.uri())).unwrap();
-            let request = HttpRequest {
+            let request = OutgoingRequest {
                 method: "GET".into(),
                 url: url.to_string(),
                 headers: Vec::new(),
-                body: Vec::new(),
+                body: None,
+                max_response_bytes: 1024 * 1024,
             };
             host.send_direct_request(
                 &scryer_outbound_http::no_redirect_reqwest_client(),
                 &url,
-                &request.into(),
+                &request,
                 &[],
             )
             .await
@@ -2368,16 +2481,17 @@ mod tests {
             .with_destination_cooldown_key(Some(key.clone()))
             .expect("a new host is not shared");
         let url = reqwest::Url::parse(&format!("{}/limit", server.uri())).unwrap();
-        let request = HttpRequest {
+        let request = OutgoingRequest {
             method: "GET".into(),
             url: url.to_string(),
             headers: Vec::new(),
-            body: Vec::new(),
+            body: None,
+            max_response_bytes: 1024 * 1024,
         };
         host.send_direct_request(
             &scryer_outbound_http::no_redirect_reqwest_client(),
             &url,
-            &request.into(),
+            &request,
             &[],
         )
         .await
@@ -2647,32 +2761,32 @@ mod tests {
                 label: "test",
                 message: "invalid".to_string(),
             }),
-            TransportError::InvalidRequest
+            HostHttpErrorKind::InvalidRequest
         );
         assert_eq!(
             component_outbound_destination_error(OutboundDestinationError::UnsupportedScheme {
                 label: "test",
             }),
-            TransportError::InvalidRequest
+            HostHttpErrorKind::InvalidRequest
         );
         assert_eq!(
             component_outbound_destination_error(OutboundDestinationError::MissingHost {
                 label: "test",
             }),
-            TransportError::InvalidRequest
+            HostHttpErrorKind::InvalidRequest
         );
         assert_eq!(
             component_outbound_destination_error(OutboundDestinationError::EmbeddedCredentials {
                 label: "test",
             }),
-            TransportError::ForbiddenOrigin
+            HostHttpErrorKind::ForbiddenOrigin
         );
         assert_eq!(
             component_outbound_destination_error(OutboundDestinationError::ForbiddenAddress {
                 label: "test",
                 host: "127.0.0.1".to_string(),
             }),
-            TransportError::ForbiddenOrigin
+            HostHttpErrorKind::ForbiddenOrigin
         );
         assert_eq!(
             component_outbound_destination_error(
@@ -2681,7 +2795,7 @@ mod tests {
                     host: "169.254.169.254".to_string(),
                 },
             ),
-            TransportError::ForbiddenOrigin
+            HostHttpErrorKind::ForbiddenOrigin
         );
         assert_eq!(
             component_outbound_destination_error(OutboundDestinationError::ResolveFailed {
@@ -2689,21 +2803,21 @@ mod tests {
                 host: "unresolvable.invalid".to_string(),
                 source: std::io::Error::other("unavailable"),
             }),
-            TransportError::Transport
+            HostHttpErrorKind::Transport
         );
         assert_eq!(
             component_outbound_destination_error(OutboundDestinationError::NoResolvedAddresses {
                 label: "test",
                 host: "empty.example".to_string(),
             }),
-            TransportError::Transport
+            HostHttpErrorKind::Transport
         );
         assert_eq!(
             component_outbound_destination_error(OutboundDestinationError::TrustBundle {
                 label: "test",
                 message: "unavailable".to_string(),
             }),
-            TransportError::Transport
+            HostHttpErrorKind::Transport
         );
     }
 

@@ -921,7 +921,7 @@ pub struct SubtitleGenerationImage {
 /// A text subtitle to repair with a plugin's cleanup rules.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SubtitleCleanupInput {
-    pub content: Vec<u8>,
+    pub content: ArtifactBytes,
     /// The subtitle format, for example `srt`.
     pub format: String,
     /// A code as subtitle search uses it (`eng`, `fra`).
