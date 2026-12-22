@@ -42,15 +42,34 @@ fn http_request_head(url: &str, body_len: usize) -> Vec<u8> {
 /// the shared host call when a URL is given and the add is larger than a page,
 /// and answers with an item id.
 fn adding_component(post: Option<(&str, usize)>) -> Vec<u8> {
-    let answer = serde_json::to_string(&PluginCommandResponse::new(
-        PluginCommandResult::DownloadClient(PluginDownloadClientCommandResult::Add(
-            PluginResult::Ok(PluginDownloadClientAddResponse {
-                client_item_id: "item-1".to_string(),
-                info_hash: None,
-            }),
-        )),
-    ))
-    .expect("the answer serializes");
+    adding_component_reporting(post, None)
+}
+
+/// [`adding_component`], reporting a host call the host refused as an add that
+/// failed with `refused`. It traps on one when there is no code to report.
+fn adding_component_reporting(
+    post: Option<(&str, usize)>,
+    refused: Option<PluginErrorCode>,
+) -> Vec<u8> {
+    let encoded = |result| {
+        serde_json::to_string(&PluginCommandResponse::new(
+            PluginCommandResult::DownloadClient(PluginDownloadClientCommandResult::Add(result)),
+        ))
+        .expect("the answer serializes")
+    };
+    let answer = encoded(PluginResult::Ok(PluginDownloadClientAddResponse {
+        client_item_id: "item-1".to_string(),
+        info_hash: None,
+    }));
+    let refusal = refused.map(|code| {
+        encoded(PluginResult::Err(PluginError {
+            code,
+            public_message: "the add failed".to_string(),
+            debug_message: None,
+            retry_after_seconds: None,
+            details: None,
+        }))
+    });
     let (head, body_len) =
         post.map_or_default(|(url, body_len)| (http_request_head(url, body_len), body_len));
     let http_len = if post.is_some() {
@@ -58,7 +77,24 @@ fn adding_component(post: Option<(&str, usize)>) -> Vec<u8> {
     } else {
         0
     };
-    let heap = (HTTP_PTR + http_len).next_multiple_of(PAGE);
+    let refusal_ptr = HTTP_PTR + http_len;
+    let (refusal_data, on_refusal) = match &refusal {
+        Some(refusal) => (
+            format!(
+                "(data (i32.const {refusal_ptr}) \"{}\")",
+                wat_bytes(refusal.as_bytes())
+            ),
+            format!(
+                "(i32.store8 (i32.const {RETURN_PTR}) (i32.const 0))
+          (i32.store offset=4 (i32.const {RETURN_PTR}) (i32.const {refusal_ptr}))
+          (i32.store offset=8 (i32.const {RETURN_PTR}) (i32.const {}))
+          (return (i32.const {RETURN_PTR}))",
+                refusal.len()
+            ),
+        ),
+        None => (String::new(), "(unreachable)".to_string()),
+    };
+    let heap = (refusal_ptr + refusal.map_or(0, |refusal| refusal.len())).next_multiple_of(PAGE);
     let pages = heap / PAGE;
     wat::parse_str(format!(
         r#"(component
@@ -100,6 +136,7 @@ fn adding_component(post: Option<(&str, usize)>) -> Vec<u8> {
     (import "host" "call" (func $host_call (param i32 i32 i32)))
     (data (i32.const {ANSWER_PTR}) "{answer}")
     (data (i32.const {HTTP_PTR}) "{head}")
+    {refusal_data}
     (func (export "describe") (result i32)
       (i32.store (i32.const {RETURN_PTR}) (i32.const {ANSWER_PTR}))
       (i32.store offset=4 (i32.const {RETURN_PTR}) (i32.const 0))
@@ -109,8 +146,8 @@ fn adding_component(post: Option<(&str, usize)>) -> Vec<u8> {
             (i32.gt_u (local.get $len) (i32.const {PAGE}))) (then
         (call $host_call (i32.const {HTTP_PTR}) (i32.const {http_len})
           (i32.const {HOST_RETURN_PTR}))
-        ;; A refused host call ends the exchange with a trap.
-        (if (i32.load8_u (i32.const {HOST_RETURN_PTR})) (then (unreachable)))))
+        (if (i32.load8_u (i32.const {HOST_RETURN_PTR})) (then
+          {on_refusal}))))
       (i32.store8 (i32.const {RETURN_PTR}) (i32.const 0))
       (i32.store offset=4 (i32.const {RETURN_PTR}) (i32.const {ANSWER_PTR}))
       (i32.store offset=8 (i32.const {RETURN_PTR}) (i32.const {answer_len}))
@@ -755,6 +792,48 @@ async fn a_refused_composed_request_names_its_cause() {
         let item = add(&client, &torrent_request(16)).await;
         assert_eq!(item, expected, "{case}");
     }
+}
+
+/// The host refused the request itself, so the add names the size whatever a
+/// 1.0 client makes of the refusal, a trap included.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_request_the_host_refused_for_its_size_names_the_client_and_the_sizes() {
+    let url = "http://127.0.0.1:9/add";
+    let limit = crate::wasmtime_host::command_host::MAX_HOST_REQUEST_BYTES;
+    let sent = http_request_head(url, limit).len() + limit;
+    for reported in [
+        Some(PluginErrorCode::Temporary),
+        Some(PluginErrorCode::Permanent),
+        None,
+    ] {
+        let client = client(adding_component_reporting(
+            Some((url, limit)),
+            reported.clone(),
+        ));
+        let error = client
+            .submit_download(&torrent_request(2 * PAGE))
+            .await
+            .expect_err("the add is refused");
+        assert_too_large(&error, sent, &format!("{reported:?}"));
+    }
+}
+
+fn assert_too_large(error: &AppError, request_bytes: usize, case: &str) {
+    assert_eq!(
+        DownloadSubmitRefusal::of(error),
+        Some(DownloadSubmitRefusal::PayloadTooLargeForClient),
+        "{case}: {error:?}"
+    );
+    let limit = crate::wasmtime_host::command_host::MAX_HOST_REQUEST_BYTES;
+    assert_eq!(
+        error.refusal_facts(),
+        [
+            scryer_application::RefusalFact::new("clientName", "Fixture"),
+            scryer_application::RefusalFact::new("requestBytes", request_bytes.to_string()),
+            scryer_application::RefusalFact::new("limitBytes", limit.to_string()),
+        ],
+        "{case}"
+    );
 }
 
 /// The host sends the payload again when a redirect keeps the body.

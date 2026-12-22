@@ -118,7 +118,14 @@ pub(crate) async fn dispatch_composed_http_request(
             request.method.as_deref().map_or(0, str::len),
         ])
         .fold(0, usize::saturating_add);
-    let body = compose_body(payload, head_bytes, parts)?;
+    let body = compose_body(payload, head_bytes, parts).inspect_err(|error| match error {
+        ComposedHttpError::PartsTooLarge { supplied_bytes } => {
+            command_host.note_request_too_large(*supplied_bytes);
+        }
+        ComposedHttpError::NoPayload
+        | ComposedHttpError::RepeatedPayload
+        | ComposedHttpError::Transport(_) => {}
+    })?;
     // The host frames the body from its exact size.
     request.headers.retain(|name, _| {
         !name.eq_ignore_ascii_case("content-length")

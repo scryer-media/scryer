@@ -331,7 +331,11 @@ fn http_transport_error(
     use contract_v1_1::scryer::runtime::host::TransportError;
     match kind {
         HostHttpErrorKind::ForbiddenOrigin => TransportError::ForbiddenOrigin,
-        HostHttpErrorKind::InvalidRequest => TransportError::InvalidRequest,
+        // The contract has one case for these, and released guests import it.
+        HostHttpErrorKind::InvalidRequest
+        | HostHttpErrorKind::RequestTooLarge
+        | HostHttpErrorKind::RouteUnavailable
+        | HostHttpErrorKind::RedirectFailed => TransportError::InvalidRequest,
         HostHttpErrorKind::Timeout => TransportError::Timeout,
         HostHttpErrorKind::ResponseTooLarge => TransportError::ResponseTooLarge,
         HostHttpErrorKind::QuotaRefused => TransportError::Cancelled,

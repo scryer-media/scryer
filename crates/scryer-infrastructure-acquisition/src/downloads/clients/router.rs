@@ -16,7 +16,7 @@ use scryer_application::{
     DownloadClientCategorySnapshotStore, DownloadClientConfigRepository,
     DownloadClientFeedbackScope, DownloadClientListing, DownloadClientPluginProvider,
     DownloadClientRemotePathMapping, DownloadClientSnapshotOutcome, DownloadClientStatus,
-    DownloadClientStatusRepository, DownloadGrabResult, DownloadSourceKind,
+    DownloadClientStatusRepository, DownloadGrabResult, DownloadSourceKind, DownloadSubmitRefusal,
     IndexerArtifactResolutionRequest, IndexerArtifactResolver, IndexerConfigRepository,
     PersistedSeedGoals, PreparedIndexerArtifact, ProxyConfigRepository, ResolvedDownloadArtifact,
     ResolvedSeedGoals, SeedGoalRequest, SeedGoalResolver, SeedingProfileRepository,
@@ -2998,6 +2998,9 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         }
 
         let mut last_error: Option<AppError> = None;
+        // A client that cannot carry this payload, kept apart from failures
+        // another attempt could clear.
+        let mut payload_refusal: Option<AppError> = None;
         let staged_nzb = if let Some(staged_nzb) = request.staged_nzb.clone() {
             if let Err(error) = self
                 .staged_nzb_store
@@ -3316,6 +3319,21 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                             format!("download submission failed: {error}"),
                         ));
                     }
+                    match DownloadSubmitRefusal::of(&error) {
+                        Some(DownloadSubmitRefusal::PayloadTooLargeForClient) => {
+                            warn!(
+                                client_id = config.id.as_str(),
+                                client_name = config.name.as_str(),
+                                client_type = config.client_type.as_str(),
+                                reason = error.validation_reason().unwrap_or_default(),
+                                error = %error,
+                                "download client cannot carry this payload; trying the next client"
+                            );
+                            payload_refusal = Some(error);
+                            continue;
+                        }
+                        None => {}
+                    }
                     // A built-in client names what went wrong as a typed
                     // failure (a rejected key, an unreachable host); the next
                     // client may still take the release, as it did when those
@@ -3370,12 +3388,14 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         // Every eligible client in the routing order was tried (or none was
         // eligible). The typed variant is what the acquisition layer keys its
         // retry-later decision on; the final client error rides along as
-        // display-only context.
-        Err(match last_error {
-            Some(error) => AppError::download_submit_failover_exhausted(format!(
+        // display-only context. When every client refused the payload for its
+        // size there is nothing to retry, and the refusal itself is the answer.
+        Err(match (last_error, payload_refusal) {
+            (None, Some(refusal)) => refusal,
+            (Some(error), _) => AppError::download_submit_failover_exhausted(format!(
                 "all prioritized download clients failed to enqueue this release; last client error: {error}"
             )),
-            None => AppError::download_submit_failover_exhausted(
+            (None, None) => AppError::download_submit_failover_exhausted(
                 "all prioritized download clients failed to enqueue this release",
             ),
         })
@@ -4926,6 +4946,8 @@ mod tests {
         SubmitUnavailable,
         /// A reached client's refusal under a named condition.
         Refused(&'static str),
+        /// The payload does not fit what this client can be sent.
+        PayloadTooLarge,
         /// A reached client's limit that clears with time.
         TemporaryLimit(&'static str),
         /// A reached client's answer that an item it needs does not exist.
@@ -4959,6 +4981,11 @@ mod tests {
                     return Err(AppError::validation_refused(
                         reason,
                         "the client refused the release",
+                    ));
+                }
+                Some(MockSubmitError::PayloadTooLarge) => {
+                    return Err(DownloadSubmitRefusal::payload_too_large_for_client(
+                        "Mock", 20, 17,
                     ));
                 }
                 Some(MockSubmitError::TemporaryLimit(reason)) => {
@@ -7668,6 +7695,91 @@ mod tests {
         assert!(matches!(error, AppError::DownloadSubmitRejected(_)));
         assert_eq!(primary.submissions.lock().unwrap().len(), 1);
         assert_eq!(secondary.submissions.lock().unwrap().len(), 0);
+    }
+
+    /// Submit one torrent to two clients in order, each failing as told.
+    /// Returns the outcome and how often each was asked.
+    async fn submit_to_two(
+        primary_error: Option<MockSubmitError>,
+        secondary_error: Option<MockSubmitError>,
+    ) -> (AppResult<DownloadGrabResult>, [usize; 2]) {
+        let primary = Arc::new(MockDownloadClient::default());
+        *primary.submit_error.lock().unwrap() = primary_error;
+        let secondary = Arc::new(MockDownloadClient::default());
+        *secondary.submit_error.lock().unwrap() = secondary_error;
+        let plugin_provider: Arc<dyn DownloadClientPluginProvider> =
+            Arc::new(MockDownloadClientPluginProvider {
+                accepted_inputs: vec!["nzb_url".to_string(), "nzb_file".to_string()],
+                clients: vec![
+                    ("primary".to_string(), primary.clone()),
+                    ("secondary".to_string(), secondary.clone()),
+                ],
+            });
+        let router = PrioritizedDownloadClientRouter::new(
+            Arc::new(MockDownloadClientConfigRepository {
+                configs: vec![
+                    test_config("primary", "Primary", "qbittorrent", 0),
+                    test_config("secondary", "Secondary", "qbittorrent", 1),
+                ],
+            }),
+            Arc::new(MockSettingsRepository::default()),
+            null_staged_nzb_store(),
+            test_pipeline_limit(),
+            Some(plugin_provider),
+        );
+        let mut request = mapped_request("Test Release");
+        request.indexer_id = None;
+        request.indexer_name = None;
+        let outcome = router.submit_download(&request).await;
+        let asked = [&primary, &secondary].map(|client| client.submissions.lock().unwrap().len());
+        (outcome, asked)
+    }
+
+    #[tokio::test]
+    async fn a_payload_too_large_for_one_client_goes_to_the_next() {
+        let (outcome, asked) = submit_to_two(Some(MockSubmitError::PayloadTooLarge), None).await;
+        assert_eq!(outcome.expect("the second client takes it").job_id, "job-1");
+        assert_eq!(asked, [1, 1]);
+    }
+
+    #[tokio::test]
+    async fn a_payload_too_large_for_every_client_is_refused_and_not_retried() {
+        let (outcome, asked) = submit_to_two(
+            Some(MockSubmitError::PayloadTooLarge),
+            Some(MockSubmitError::PayloadTooLarge),
+        )
+        .await;
+        let error = outcome.expect_err("no client takes it");
+        assert_eq!(
+            DownloadSubmitRefusal::of(&error),
+            Some(DownloadSubmitRefusal::PayloadTooLargeForClient)
+        );
+        assert!(!error.is_retryable_download_submit_failure());
+        assert_eq!(asked, [1, 1]);
+    }
+
+    /// The client that failed for another reason may take it later.
+    #[tokio::test]
+    async fn a_payload_too_large_for_one_client_leaves_the_others_retryable() {
+        for errors in [
+            [
+                MockSubmitError::PayloadTooLarge,
+                MockSubmitError::SubmitUnavailable,
+            ],
+            [
+                MockSubmitError::SubmitUnavailable,
+                MockSubmitError::PayloadTooLarge,
+            ],
+        ] {
+            let (outcome, asked) = submit_to_two(Some(errors[0]), Some(errors[1])).await;
+            let error = outcome.expect_err("no client takes it now");
+            assert!(
+                matches!(error, AppError::DownloadSubmitFailoverExhausted(_)),
+                "{error:?}"
+            );
+            assert!(error.is_retryable_download_submit_failure());
+            assert_eq!(asked, [1, 1]);
+        }
     }
 
     #[tokio::test]

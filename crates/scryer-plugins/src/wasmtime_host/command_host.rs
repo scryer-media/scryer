@@ -7,7 +7,7 @@
 //! WASI authority.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
@@ -67,6 +67,26 @@ pub(crate) struct CommandHost {
     services: Option<Arc<CommandHostServices>>,
     read_only_config: Option<Arc<BTreeMap<String, String>>>,
     request_deadline: Option<Instant>,
+    size_refusal: Option<RequestSizeRefusal>,
+}
+
+/// A guest request the host did not send because of its size.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct RefusedRequestSize {
+    pub(crate) request_bytes: u64,
+    pub(crate) limit_bytes: u64,
+}
+
+/// Where a host notes that it refused a guest's request for its size, so the
+/// caller learns it from the host and not from what the guest made of it. It
+/// keeps the first refusal of the invocation it is made for.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct RequestSizeRefusal(Arc<OnceLock<RefusedRequestSize>>);
+
+impl RequestSizeRefusal {
+    pub(crate) fn refused(&self) -> Option<RefusedRequestSize> {
+        self.0.get().copied()
+    }
 }
 
 struct CommandHostServices {
@@ -104,6 +124,7 @@ impl CommandHost {
             services: None,
             read_only_config: None,
             request_deadline: None,
+            size_refusal: None,
         }
     }
 
@@ -151,6 +172,7 @@ impl CommandHost {
                 processes: None,
             })),
             request_deadline: None,
+            size_refusal: None,
         }
     }
 
@@ -201,6 +223,7 @@ impl CommandHost {
                 processes: None,
             })),
             request_deadline: None,
+            size_refusal: None,
         }
     }
 
@@ -254,6 +277,7 @@ impl CommandHost {
                 processes: Some(process_host),
             })),
             request_deadline: None,
+            size_refusal: None,
         }
     }
 
@@ -265,6 +289,27 @@ impl CommandHost {
             services: self.services.clone(),
             read_only_config: self.read_only_config.clone(),
             request_deadline: Some(now.checked_add(timeout).unwrap_or(now)),
+            size_refusal: self.size_refusal.clone(),
+        }
+    }
+
+    /// Clone this host and have it note a request it refuses for its size.
+    pub(crate) fn noting_size_refusal(&self, refusal: &RequestSizeRefusal) -> Self {
+        Self {
+            size_refusal: Some(refusal.clone()),
+            ..self.clone()
+        }
+    }
+
+    /// The guest asked for a request of `request_bytes`, and the host sends at
+    /// most [`MAX_HOST_REQUEST_BYTES`].
+    pub(crate) fn note_request_too_large(&self, request_bytes: usize) {
+        if let Some(refusal) = &self.size_refusal {
+            // A later refusal of the same invocation adds nothing.
+            let _ = refusal.0.set(RefusedRequestSize {
+                request_bytes: request_bytes as u64,
+                limit_bytes: MAX_HOST_REQUEST_BYTES as u64,
+            });
         }
     }
 
@@ -290,6 +335,7 @@ impl CommandHost {
     /// and the response is encoded once at its exact size.
     pub(crate) fn call_bytes(&self, encoded_request: Vec<u8>) -> Result<Vec<u8>, CommandHostError> {
         if encoded_request.len() > MAX_HOST_REQUEST_BYTES {
+            self.note_request_too_large(encoded_request.len());
             return Err(CommandHostError::InvalidRequest(format!(
                 "encoded host request exceeds {MAX_HOST_REQUEST_BYTES} bytes"
             )));
@@ -444,18 +490,13 @@ impl CommandHost {
         request: GuestHttpRequest,
     ) -> Result<GuestHttpResponse, HostHttpError> {
         self.http_services()?;
-        if request.body.len() > MAX_HOST_REQUEST_BYTES {
-            return Err(HostHttpError::new(
-                HostHttpErrorKind::InvalidRequest,
-                "HTTP request exceeds the host request envelope limit",
-            ));
-        }
         let encoded_size = encoded_request_size(&request).map_err(|error| {
             HostHttpError::new(HostHttpErrorKind::InvalidRequest, error.to_string())
         })?;
         if encoded_size > MAX_HOST_REQUEST_BYTES {
+            self.note_request_too_large(encoded_size);
             return Err(HostHttpError::new(
-                HostHttpErrorKind::InvalidRequest,
+                HostHttpErrorKind::RequestTooLarge,
                 "HTTP request exceeds the host request envelope limit",
             ));
         }
@@ -1299,7 +1340,7 @@ mod tests {
         request.body = vec![0; MAX_HOST_REQUEST_BYTES + 1].into();
         assert_eq!(
             host.http_request(request).unwrap_err().kind,
-            HostHttpErrorKind::InvalidRequest
+            HostHttpErrorKind::RequestTooLarge
         );
         assert_matches!(
             CommandHost::disabled().call_bytes(vec![255]),

@@ -336,7 +336,7 @@ impl contract_v1_1::scryer::download_client::payload::HostWithStore<DownloadClie
         .map_err(|error| match error {
             ComposedHttpError::NoPayload => HttpError::NoPayload,
             ComposedHttpError::RepeatedPayload => HttpError::RepeatedPayload,
-            ComposedHttpError::PartsTooLarge => HttpError::PartsTooLarge,
+            ComposedHttpError::PartsTooLarge { .. } => HttpError::PartsTooLarge,
             ComposedHttpError::Transport(kind) => HttpError::Transport(http_transport_error(kind)),
         })
     }
@@ -365,11 +365,17 @@ fn http_transport_error(
     use contract_v1_1::scryer::runtime::host::TransportError;
     match kind {
         HostHttpErrorKind::ForbiddenOrigin => TransportError::ForbiddenOrigin,
-        HostHttpErrorKind::InvalidRequest => TransportError::InvalidRequest,
+        // Sending the same request again cannot help.
+        HostHttpErrorKind::InvalidRequest | HostHttpErrorKind::RequestTooLarge => {
+            TransportError::InvalidRequest
+        }
         HostHttpErrorKind::Timeout => TransportError::Timeout,
         HostHttpErrorKind::ResponseTooLarge => TransportError::ResponseTooLarge,
         HostHttpErrorKind::QuotaRefused => TransportError::Cancelled,
-        HostHttpErrorKind::Transport => TransportError::Transport,
+        // Nothing is wrong with the request; the route or the server may change.
+        HostHttpErrorKind::Transport
+        | HostHttpErrorKind::RouteUnavailable
+        | HostHttpErrorKind::RedirectFailed => TransportError::Transport,
     }
 }
 

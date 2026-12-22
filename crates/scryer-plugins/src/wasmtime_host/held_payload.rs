@@ -25,7 +25,9 @@ pub(crate) enum ComposedHttpError {
     /// The body names the payload more than once.
     RepeatedPayload,
     /// What the guest supplied itself exceeds [`MAX_HOST_REQUEST_BYTES`].
-    PartsTooLarge,
+    PartsTooLarge {
+        supplied_bytes: usize,
+    },
     Transport(HostHttpErrorKind),
 }
 
@@ -58,7 +60,9 @@ pub(crate) fn compose_body(
         }
     }
     if supplied > MAX_HOST_REQUEST_BYTES {
-        return Err(ComposedHttpError::PartsTooLarge);
+        return Err(ComposedHttpError::PartsTooLarge {
+            supplied_bytes: supplied,
+        });
     }
     Ok(HttpBody::from_pieces(pieces))
 }
@@ -125,7 +129,9 @@ mod tests {
         assert_eq!(composed(Some(&payload), 10, at_the_bound), Ok(true));
         assert_eq!(
             composed(Some(&payload), 10, framing(MAX_HOST_REQUEST_BYTES - 9)),
-            Err(ComposedHttpError::PartsTooLarge)
+            Err(ComposedHttpError::PartsTooLarge {
+                supplied_bytes: MAX_HOST_REQUEST_BYTES + 1
+            })
         );
     }
 

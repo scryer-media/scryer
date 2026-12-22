@@ -10,8 +10,8 @@ use scryer_application::disk::{Disk, Open};
 use scryer_application::{
     AppError, AppResult, ArtifactBytes, ClientJobLocator, DownloadClient, DownloadClientAddRequest,
     DownloadClientFeedbackScope, DownloadClientMarkImportedRequest, DownloadClientObservation,
-    DownloadClientStatus, DownloadGrabResult, DownloadSourceKind, ResolvedDownloadArtifact,
-    StagedNzbRef, plugin_codes,
+    DownloadClientStatus, DownloadGrabResult, DownloadSourceKind, DownloadSubmitRefusal,
+    ResolvedDownloadArtifact, StagedNzbRef, plugin_codes,
 };
 use scryer_codec::base64::STANDARD as BASE64;
 use scryer_domain::{
@@ -39,7 +39,7 @@ use crate::types::{
     PluginDownloadListRecentCompletedRequest, PluginDownloadRelease, PluginDownloadRouting,
     PluginDownloadSource, PluginDownloadTitle, PluginTorrentOptions, PluginTorrentQueuePlacement,
 };
-use crate::wasmtime_host::command_host::CommandHost;
+use crate::wasmtime_host::command_host::{CommandHost, RequestSizeRefusal};
 use crate::wasmtime_host::{
     DownloadClientComponentInvocation, SCRATCH_GUEST_PATH, client_folder_unreachable,
     process_download_client_component,
@@ -440,12 +440,15 @@ impl WasmDownloadClient {
         command: PluginDownloadClientCommand,
         operation: &'static str,
     ) -> AppResult<PluginDownloadClientCommandResult> {
-        self.invoke_with_payload(command, operation, None).await
+        self.invoke_on(&self.runtime.command_host, command, operation, None)
+            .await
     }
 
-    /// Run one command. `payload` is what the host holds for it.
-    async fn invoke_with_payload(
+    /// Run one command against `command_host`, this client's own or a clone of
+    /// it. `payload` is what the host holds for the command.
+    async fn invoke_on(
         &self,
+        command_host: &CommandHost,
         command: PluginDownloadClientCommand,
         operation: &'static str,
         payload: Option<ArtifactBytes>,
@@ -463,7 +466,7 @@ impl WasmDownloadClient {
             preopens,
             timeout: DOWNLOAD_CLIENT_PLUGIN_TIMEOUT,
             memory_max_bytes: None,
-            command_host: client.command_host.clone(),
+            command_host: command_host.clone(),
         };
         let request = PluginCommandRequest::new(PluginCommand::DownloadClient(command));
         let response = process_download_client_component(
@@ -1552,19 +1555,41 @@ impl DownloadClient for WasmDownloadClient {
         let payload = source.bytes.as_ref().and_then(AddBytes::held);
         let plugin_request = build_plugin_add_request(request, source_kind, source);
 
-        let result = self
-            .invoke_with_payload(
+        let size_refusal = RequestSizeRefusal::default();
+        let command_host = self.runtime.command_host.noting_size_refusal(&size_refusal);
+        let added = self
+            .invoke_on(
+                &command_host,
                 PluginDownloadClientCommand::Add(plugin_request),
                 "add",
                 payload,
             )
-            .await?;
-        let PluginDownloadClientCommandResult::Add(result) = result else {
-            return Err(AppError::Repository(
-                "download-client command returned the wrong result for add".to_string(),
-            ));
-        };
-        let response = decode_download_add_result(result, "download add")?;
+            .await
+            .and_then(|result| match result {
+                PluginDownloadClientCommandResult::Add(result) => {
+                    decode_download_add_result(result, "download add")
+                }
+                _ => Err(AppError::Repository(
+                    "download-client command returned the wrong result for add".to_string(),
+                )),
+            });
+        // The host refused the request itself, so the add failed for its size
+        // whatever the plugin calls it.
+        let response = added.map_err(|error| match size_refusal.refused() {
+            Some(refused) => {
+                tracing::debug!(
+                    client_id = %self.client_id,
+                    error = %error,
+                    "download client add failed after its request was refused for its size"
+                );
+                DownloadSubmitRefusal::payload_too_large_for_client(
+                    &self.client_name,
+                    refused.request_bytes,
+                    refused.limit_bytes,
+                )
+            }
+            None => error,
+        })?;
         Ok(map_add_response_to_grab_result(
             response,
             request,

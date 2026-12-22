@@ -31,7 +31,15 @@ type HostResult<T> = Result<T, HostHttpError>;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum HostHttpErrorKind {
     ForbiddenOrigin,
+    /// The URL, method or headers do not make a request.
     InvalidRequest,
+    /// The request is larger than the host sends for a guest.
+    RequestTooLarge,
+    /// The proxy or challenge solver assigned to this plugin cannot carry the
+    /// request now: it is disabled, or it only takes GET requests.
+    RouteUnavailable,
+    /// The server redirected too often, or to something that is no URL.
+    RedirectFailed,
     Timeout,
     ResponseTooLarge,
     QuotaRefused,
@@ -841,7 +849,7 @@ impl PluginHttpHost {
         let request_client = if let Some(egress_config) = egress_config {
             if !egress_config.is_enabled {
                 return Err(HostHttpError::new(
-                    HostHttpErrorKind::InvalidRequest,
+                    HostHttpErrorKind::RouteUnavailable,
                     format!("Proxy {} is disabled.", egress_config.name.trim()),
                 ));
             }
@@ -955,7 +963,7 @@ impl PluginHttpHost {
             let method = request.method.as_deref().unwrap_or("GET");
             if !method.eq_ignore_ascii_case("GET") {
                 return Err(HostHttpError::new(
-                    HostHttpErrorKind::InvalidRequest,
+                    HostHttpErrorKind::RouteUnavailable,
                     format!(
                         "proxy only supports GET challenge solving for plugin HTTP requests; got {method}"
                     ),
@@ -1460,7 +1468,7 @@ fn execute_request_with_extra_headers(
         };
         if hops >= scryer_outbound_http::DEFAULT_TRUSTED_REDIRECT_HOPS {
             return Err(HostHttpError::new(
-                HostHttpErrorKind::InvalidRequest,
+                HostHttpErrorKind::RedirectFailed,
                 "plugin HTTP redirect limit exceeded",
             ));
         }
@@ -1470,7 +1478,7 @@ fn execute_request_with_extra_headers(
             .and_then(|location| response.url().join(location).ok())
             .ok_or_else(|| {
                 HostHttpError::new(
-                    HostHttpErrorKind::InvalidRequest,
+                    HostHttpErrorKind::RedirectFailed,
                     "plugin HTTP redirect location is invalid",
                 )
             })?;
@@ -1834,7 +1842,7 @@ fn execute_challenge_solver_request(
     } = options;
     if !policy.config.is_enabled {
         return Err(HostHttpError::new(
-            HostHttpErrorKind::InvalidRequest,
+            HostHttpErrorKind::RouteUnavailable,
             format!("Proxy {} is disabled.", policy.config.name.trim()),
         ));
     }
