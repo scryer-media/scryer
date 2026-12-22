@@ -10411,6 +10411,8 @@ const hu: LocaleDictionary = {
   "setup.appearanceTitle": "Válassza ki a megjelenést",
   "setup.appearanceDescription":
     "Válasszon stílust és színeket a fiókjához. Bármikor módosíthatja őket a profiljában.",
+  "setup.stepVisibility": "Amit látsz",
+  "setup.visibilityTitle": "Válaszd ki, mit látsz",
   "setup.stepPrivacy": "Adatvédelem",
   "setup.privacyTitle": "Az Ön adatainak védelme",
   "setup.privacyDescription":

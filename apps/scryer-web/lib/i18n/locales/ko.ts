@@ -10008,6 +10008,8 @@ const ko: LocaleDictionary = {
   "setup.appearanceTitle": "모양 선택",
   "setup.appearanceDescription":
     "계정의 스타일과 색상을 선택하세요. 프로필에서 언제든지 변경할 수 있습니다.",
+  "setup.stepVisibility": "표시할 항목",
+  "setup.visibilityTitle": "표시할 항목 선택",
   "setup.stepPrivacy": "개인정보",
   "setup.privacyTitle": "개인정보 보호",
   "setup.privacyDescription":

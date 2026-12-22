@@ -10366,6 +10366,8 @@ const sr: LocaleDictionary = {
   "setup.appearanceTitle": "Изаберите изглед",
   "setup.appearanceDescription":
     "Изаберите стил и боје за свој налог. Можете их променити у било ком тренутку у свом профилу.",
+  "setup.stepVisibility": "Шта видите",
+  "setup.visibilityTitle": "Изаберите шта видите",
   "setup.stepPrivacy": "Приватност",
   "setup.privacyTitle": "Ваша приватност",
   "setup.privacyDescription":

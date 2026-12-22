@@ -10352,6 +10352,8 @@ const fi: LocaleDictionary = {
   "setup.appearanceTitle": "Valitse ulkoasu",
   "setup.appearanceDescription":
     "Valitse tilillesi tyyli ja värit. Voit vaihtaa ne milloin tahansa profiilissasi.",
+  "setup.stepVisibility": "Mitä näet",
+  "setup.visibilityTitle": "Valitse, mitä näet",
   "setup.stepPrivacy": "Yksityisyys",
   "setup.privacyTitle": "Yksityisyytesi",
   "setup.privacyDescription":

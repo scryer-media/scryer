@@ -10349,6 +10349,8 @@ const de: LocaleDictionary = {
   "setup.appearanceTitle": "Wähle dein Erscheinungsbild",
   "setup.appearanceDescription":
     "Wähle einen Stil und Farben für dein Konto. Du kannst sie jederzeit in deinem Profil ändern.",
+  "setup.stepVisibility": "Was du siehst",
+  "setup.visibilityTitle": "Wähle, was du siehst",
   "setup.stepPrivacy": "Datenschutz",
   "setup.privacyTitle": "Deine Privatsphäre",
   "setup.privacyDescription":

@@ -10213,6 +10213,8 @@ const tr: LocaleDictionary = {
   "setup.appearanceTitle": "Görünümünüzü seçin",
   "setup.appearanceDescription":
     "Hesabınız için bir stil ve renkler seçin. Bunları istediğiniz zaman profilinizden değiştirebilirsiniz.",
+  "setup.stepVisibility": "Ne görürsünüz",
+  "setup.visibilityTitle": "Ne göreceğinizi seçin",
   "setup.stepPrivacy": "Gizlilik",
   "setup.privacyTitle": "Gizliliğiniz",
   "setup.privacyDescription":

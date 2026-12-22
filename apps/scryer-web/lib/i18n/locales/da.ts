@@ -10403,6 +10403,8 @@ const da: LocaleDictionary = {
   "setup.appearanceTitle": "Vælg dit udseende",
   "setup.appearanceDescription":
     "Vælg en stil og farver til din konto. Du kan altid ændre dem i din profil.",
+  "setup.stepVisibility": "Det du ser",
+  "setup.visibilityTitle": "Vælg, hvad du ser",
   "setup.stepPrivacy": "Privatliv",
   "setup.privacyTitle": "Dit privatliv",
   "setup.privacyDescription":

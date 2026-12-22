@@ -10440,6 +10440,8 @@ const fr: LocaleDictionary = {
   "setup.appearanceTitle": "Choisissez votre apparence",
   "setup.appearanceDescription":
     "Choisissez un style et des couleurs pour votre compte. Vous pourrez les modifier à tout moment dans votre profil.",
+  "setup.stepVisibility": "Ce que vous voyez",
+  "setup.visibilityTitle": "Choisissez ce que vous voyez",
   "setup.stepPrivacy": "Confidentialité",
   "setup.privacyTitle": "Votre vie privée",
   "setup.privacyDescription":

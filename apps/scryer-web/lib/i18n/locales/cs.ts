@@ -7367,6 +7367,8 @@ const cs: LocaleDictionary = {
   "setup.appearanceTitle": "Zvolte si vzhled",
   "setup.appearanceDescription":
     "Vyberte styl a barvy pro svůj účet. Kdykoli je můžete změnit ve svém profilu.",
+  "setup.stepVisibility": "Co uvidíte",
+  "setup.visibilityTitle": "Vyberte, co uvidíte",
   "setup.stepPrivacy": "Soukromí",
   "setup.privacyTitle": "Vaše soukromí",
   "setup.privacyDescription":

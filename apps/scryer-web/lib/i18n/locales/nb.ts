@@ -10402,6 +10402,8 @@ const nb: LocaleDictionary = {
   "setup.appearanceTitle": "Velg utseende",
   "setup.appearanceDescription":
     "Velg en stil og farger for kontoen din. Du kan endre dem når som helst i profilen din.",
+  "setup.stepVisibility": "Det du ser",
+  "setup.visibilityTitle": "Velg hva du ser",
   "setup.stepPrivacy": "Personvern",
   "setup.privacyTitle": "Personvernet ditt",
   "setup.privacyDescription":

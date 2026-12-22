@@ -6827,6 +6827,8 @@ const zh_TW: LocaleDictionary = {
   "setup.appearanceTitle": "選擇外觀",
   "setup.appearanceDescription":
     "為您的帳號選擇樣式和顏色。您可以隨時在個人資料中變更。",
+  "setup.stepVisibility": "顯示內容",
+  "setup.visibilityTitle": "選擇要顯示的內容",
   "setup.stepPrivacy": "隱私",
   "setup.privacyTitle": "您的隱私",
   "setup.privacyDescription":

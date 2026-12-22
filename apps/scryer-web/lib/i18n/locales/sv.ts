@@ -10419,6 +10419,8 @@ const sv: LocaleDictionary = {
   "setup.appearanceTitle": "Välj utseende",
   "setup.appearanceDescription":
     "Välj en stil och färger för ditt konto. Du kan ändra dem när som helst i din profil.",
+  "setup.stepVisibility": "Det du ser",
+  "setup.visibilityTitle": "Välj vad du ser",
   "setup.stepPrivacy": "Integritet",
   "setup.privacyTitle": "Din integritet",
   "setup.privacyDescription":

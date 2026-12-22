@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
+import { useFacets } from "@/lib/facets/use-facets";
 import {
   SETUP_MEDIA_PATH_FIELDS,
   SETUP_MEDIA_PATH_LABEL_KEYS,
@@ -62,6 +63,7 @@ export function SetupMediaPathsView({
   invalidPaths = [],
   validationUnavailable = false,
 }: SetupMediaPathsViewProps) {
+  const { isVisible } = useFacets();
   const [browseTarget, setBrowseTarget] = useState<BrowseTarget>(null);
 
   const browseInitialPath = browseTarget
@@ -95,7 +97,7 @@ export function SetupMediaPathsView({
         subtitle={t("setup.mediaPathsDescription")}
       />
       <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
-        {SETUP_MEDIA_PATH_FIELDS.map((field) => {
+        {SETUP_MEDIA_PATH_FIELDS.filter(isVisible).map((field) => {
           const fieldRoots = roots[field];
           const label = t(SETUP_MEDIA_PATH_LABEL_KEYS[field]);
           return (

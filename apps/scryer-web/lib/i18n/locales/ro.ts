@@ -10587,6 +10587,8 @@ const ro: LocaleDictionary = {
   "setup.appearanceTitle": "Alegeți aspectul",
   "setup.appearanceDescription":
     "Alegeți un stil și culori pentru contul dvs. Le puteți schimba oricând din profilul dvs.",
+  "setup.stepVisibility": "Ce vezi",
+  "setup.visibilityTitle": "Alege ce vezi",
   "setup.stepPrivacy": "Confidențialitate",
   "setup.privacyTitle": "Confidențialitatea dvs.",
   "setup.privacyDescription":

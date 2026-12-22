@@ -3830,6 +3830,13 @@ export const setupPrivacySettingsQuery = `query SetupPrivacySettings {
   }
 }`;
 
+export const setupVisibilitySettingsQuery = `query SetupVisibilitySettings {
+  generalSettings {
+    disabledFacets
+    hiddenSubsystems
+  }
+}`;
+
 export const generalSettingsQuery = `query GeneralSettings {
   generalSettings {
     disabledFacets

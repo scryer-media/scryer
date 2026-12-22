@@ -9131,6 +9131,8 @@ const zh_CN: LocaleDictionary = {
   "setup.appearanceTitle": "选择外观",
   "setup.appearanceDescription":
     "为您的账号选择样式和颜色。您可以随时在个人资料中更改。",
+  "setup.stepVisibility": "显示内容",
+  "setup.visibilityTitle": "选择要显示的内容",
   "setup.stepPrivacy": "隐私",
   "setup.privacyTitle": "您的隐私",
   "setup.privacyDescription":
