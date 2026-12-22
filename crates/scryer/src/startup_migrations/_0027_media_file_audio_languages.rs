@@ -1,4 +1,4 @@
-//! Records the audio languages of files analyzed before schema migration 0398
+//! Records the audio languages of files analyzed before schema migration 0399
 //! gave `media_files.audio_languages` its column, from their stored analyses.
 //!
 //! It runs in the background after startup, one bounded batch at a time, in
@@ -11,7 +11,7 @@ use scryer_infrastructure_sql::runtime::{SqlArg, SqlRuntime, StoreDatastore};
 
 use super::_0020_payload_blob_compression::{BatchLimits, DEFAULT_LIMITS};
 
-pub(crate) const ID: &str = "0026_media_file_audio_languages";
+pub(crate) const ID: &str = "0027_media_file_audio_languages";
 pub(crate) const DESCRIPTION: &str = "record the audio languages of analyzed media files";
 
 const CANDIDATES_SQL: &str = "SELECT a.media_file_id AS file_id, length(a.analysis) AS size

@@ -191,8 +191,8 @@ const MIGRATIONS: &[MigrationSpec] = &[
         legacy_state_key: None,
     },
     MigrationSpec {
-        id: super::_0026_media_file_audio_languages::ID,
-        description: super::_0026_media_file_audio_languages::DESCRIPTION,
+        id: super::_0027_media_file_audio_languages::ID,
+        description: super::_0027_media_file_audio_languages::DESCRIPTION,
         phase: MigrationPhase::ApplicationReady,
         legacy_state_key: None,
     },
@@ -564,11 +564,11 @@ impl ApplicationMigrator {
                         super::_0025_rule_history_source_compression::migrate(&datastore).await
                     }));
                 }
-                super::_0026_media_file_audio_languages::ID => {
+                super::_0027_media_file_audio_languages::ID => {
                     let datastore = datastore.clone();
                     let restore = app.restore_coordinator().clone();
                     std::mem::drop(self.spawn_retryable(restore, spec, async move {
-                        super::_0026_media_file_audio_languages::migrate(&datastore).await
+                        super::_0027_media_file_audio_languages::migrate(&datastore).await
                     }));
                 }
                 super::_0020_payload_blob_compression::ID => {

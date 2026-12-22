@@ -3,7 +3,7 @@
 //!
 //! A page is two reads: the ids of the window in order, then the columns of
 //! those files. The first carries no wide column through a sort, and walks an
-//! index in the page's order where migration 0398 gives it one.
+//! index in the page's order where migration 0399 gives it one.
 
 use scryer_application::{
     AppResult, LibraryMediaFileFilterOptions, LibraryMediaFilePage, LibraryMediaFilePageRequest,
@@ -45,7 +45,7 @@ fn bind_all(values: &[String], args: &mut Vec<SqlArg>) -> String {
 /// The quality label a file shows, empty when nothing tells its quality: the
 /// SQL form of `derive_primary_quality_label`, which the rows are labelled by.
 /// The order, the filter and the filter options all read this one expression.
-/// The text is an index expression of migration 0398 and must stay in step
+/// The text is an index expression of migration 0399 and must stay in step
 /// with it.
 // Mirrors `quality_from_video_dimensions` in scryer-application; the two must change together.
 fn quality_label_expression(alias: &str) -> String {
@@ -63,7 +63,7 @@ fn quality_label_expression(alias: &str) -> String {
 }
 
 /// Ranks a file's quality label, higher is better; 0 for a label outside the
-/// known ladder. The text is an index expression of migration 0398 and must
+/// known ladder. The text is an index expression of migration 0399 and must
 /// stay in step with it.
 fn quality_rank_expression(alias: &str) -> String {
     format!(

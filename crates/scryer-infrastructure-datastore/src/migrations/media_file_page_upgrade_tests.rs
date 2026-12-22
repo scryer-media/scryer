@@ -1,8 +1,8 @@
 use sqlx::sqlite::SqlitePoolOptions;
 
-const SQLITE: &str = include_str!("../../../scryer/src/db/migrations/0398_media_file_page.sql");
+const SQLITE: &str = include_str!("../../../scryer/src/db/migrations/0399_media_file_page.sql");
 const POSTGRES: &str =
-    include_str!("../../../scryer/src/db/postgres/migrations/0398_media_file_page.sql");
+    include_str!("../../../scryer/src/db/postgres/migrations/0399_media_file_page.sql");
 
 const ADDED: [&str; 4] = [
     "idx_media_files_created_order",
