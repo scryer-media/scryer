@@ -13,7 +13,8 @@ use scryer_application::{RefusalFact, RefusalFactValue};
 use scryer_domain::{
     DiscImportTitle, DiscImportTitleState, MediaFacet, OpticalCopyMode, OpticalDiscRelease,
     OpticalDiscType, OpticalEjectCode, OpticalImport, OpticalImportState, OpticalReadPhase,
-    OpticalReaderKind, OpticalSelectionPhase, OpticalTitleReason, OpticalTitleScan,
+    OpticalReaderKind, OpticalReaderPhase, OpticalSelectionPhase, OpticalTitleReason,
+    OpticalTitleScan,
 };
 use scryer_interface_media::types::{Long, ManualImportDiscFolderTitlePayload, MediaFacetValue};
 
@@ -53,6 +54,26 @@ impl From<OpticalImportStateValue> for OpticalImportState {
             OpticalImportStateValue::Cancelled => Self::Cancelled,
             OpticalImportStateValue::Expired => Self::Expired,
             OpticalImportStateValue::Failed => Self::Failed,
+        }
+    }
+}
+
+/// Whether the worker's reader still reads the disc of a running read.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalReaderPhase", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum OpticalReaderPhaseValue {
+    /// The reader is reading the disc.
+    Reading,
+    /// The reader has ended, however far it read; what it read may still be
+    /// on its way to Scryer.
+    Finished,
+}
+
+impl From<OpticalReaderPhase> for OpticalReaderPhaseValue {
+    fn from(value: OpticalReaderPhase) -> Self {
+        match value {
+            OpticalReaderPhase::Reading => Self::Reading,
+            OpticalReaderPhase::Finished => Self::Finished,
         }
     }
 }
@@ -502,6 +523,9 @@ pub struct OpticalImportPayload {
     reader_read_bytes: Option<Long>,
     /// Bytes the worker's reader will read; null when unknown.
     reader_total_bytes: Option<Long>,
+    /// Whether that reader still reads the disc; null when unknown. It can
+    /// finish with `readerReadBytes` short of `readerTotalBytes`.
+    reader_phase: Option<OpticalReaderPhaseValue>,
     /// The library title the read was started for; null until it starts.
     title_id: Option<ID>,
     /// That library title's name; null until the read starts.
@@ -595,6 +619,7 @@ impl OpticalImportPayload {
             reader_total_bytes: row
                 .reader_progress
                 .map(|progress| long(progress.total_bytes)),
+            reader_phase: row.reader_progress.map(|progress| progress.phase.into()),
             title_id: row.title_id.map(ID),
             title_name: row.title_name,
             title_facet: row

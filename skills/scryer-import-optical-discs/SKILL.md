@@ -178,10 +178,11 @@ keeps it as it is.
    read, `SelectOpticalReader.graphql` first (`null` returns to the default
    order: FreeMKV, then MakeMKV for a Blu-ray when `autoFallback` is on).
    Follow `readPhase` (`QUEUED`, `READING`, then `READY`). While
-   `readerReadBytes` is below `readerTotalBytes`, the worker's reader is
-   still reading the disc (MakeMKV reads it all on the worker before
-   Scryer receives a byte); then follow `receivedBytes` of `totalBytes`,
-   the copy to Scryer. Both are written about once a minute, and a read that
+   `readerPhase` is `READING`, the worker's reader is still reading the
+   disc, `readerReadBytes` of `readerTotalBytes` (MakeMKV reads it all on
+   the worker before Scryer receives a byte). Once it is `FINISHED`, which
+   can be short of `readerTotalBytes`, follow `receivedBytes` of
+   `totalBytes`, the copy to Scryer. Both are written about once a minute, and a read that
    `FAILED` keeps them as they were when it stopped. What reached Scryer of
    a whole-disc read is kept with the import: reading the same disc again
    (`StartOpticalImport.graphql` with the same import) goes on from there,

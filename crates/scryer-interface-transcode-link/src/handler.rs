@@ -537,14 +537,20 @@ impl LinkHandler {
                 encoded_us,
                 read_bytes,
                 total_bytes,
+                reader_phase,
             } => {
                 if scryer_application::optical::is_navigation_job(&job) {
                     return;
                 }
                 match (read_bytes, total_bytes) {
                     (Some(read_bytes), Some(total_bytes)) => {
+                        let progress = scryer_application::optical::OpticalReaderProgress::new(
+                            read_bytes,
+                            total_bytes,
+                            reader_phase.and_then(convert::reader_phase),
+                        );
                         self.app
-                            .optical_reader_progress(worker_id, &job, run, read_bytes, total_bytes)
+                            .optical_reader_progress(worker_id, &job, run, progress)
                             .await;
                     }
                     (Some(_), None) | (None, Some(_)) | (None, None) => {

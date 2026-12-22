@@ -54,8 +54,8 @@ pub use read_cause::read_cause;
 pub use records::OpticalImportChangeFilter;
 pub use scryer_domain::{
     OpticalCopyMode, OpticalEjectCode, OpticalReadCause, OpticalReadCauseKind, OpticalReadReport,
-    OpticalReaderKind, OpticalReaderTried, OpticalTitleRead, OpticalTitleReason, OpticalTitleScan,
-    OpticalUnreadableFile,
+    OpticalReaderKind, OpticalReaderPhase, OpticalReaderProgress, OpticalReaderTried,
+    OpticalTitleRead, OpticalTitleReason, OpticalTitleScan, OpticalUnreadableFile,
 };
 pub use suggestions::{
     OpticalEpisodeSuggestion, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionStatus,
