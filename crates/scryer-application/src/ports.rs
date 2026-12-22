@@ -12319,6 +12319,48 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(owners)
     }
 
+    /// One page of the live media files in a scope, with its totals when they
+    /// are asked for. Filtered, ordered, paged, counted and summed by the
+    /// store.
+    async fn library_media_files_page(
+        &self,
+        _request: &crate::LibraryMediaFilePageRequest,
+    ) -> AppResult<crate::LibraryMediaFilePage> {
+        Err(AppError::Repository(
+            "the media file page is unavailable".into(),
+        ))
+    }
+
+    /// The distinct quality labels, best first, and release groups, by name,
+    /// among the live media files in a scope: at most `limit` of each.
+    async fn library_media_file_filter_options(
+        &self,
+        _scope: &crate::LibraryMediaFileScope,
+        _limit: usize,
+    ) -> AppResult<crate::LibraryMediaFileFilterOptions> {
+        Err(AppError::Repository(
+            "media file filter options are unavailable".into(),
+        ))
+    }
+
+    /// `(file id, episode id)` for every episode link of `file_ids`. Order is
+    /// not guaranteed. SQL stores read only the links; the default reads each
+    /// file's.
+    async fn list_media_file_episode_ids(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        let mut links = Vec::new();
+        for file_id in file_ids {
+            if let Some(file) = self.get_media_file_by_id(file_id).await? {
+                for episode_id in self.score_evaluation_episode_ids(&file).await? {
+                    links.push((file_id.clone(), episode_id));
+                }
+            }
+        }
+        Ok(links)
+    }
+
     /// `(file id, stored path)` for each of `file_ids` that has a row, the
     /// path `get_media_file_by_id` reports. Order is not guaranteed. SQL
     /// stores read only the two columns; the default reads each row.

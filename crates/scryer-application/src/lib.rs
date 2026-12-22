@@ -342,6 +342,13 @@ pub use integration::indexer_caps_cache::{
 pub use integration::tracked_downloads;
 pub use library::filesystem_walk;
 pub use library::leftover_title_folders::EmptyDuplicateTitleFolderReport;
+pub use library::media_file_exclusion::{ExcludedMediaFile, MediaFileDeletionExclusion};
+pub use library::media_file_page::{
+    LibraryMediaFileFilter, LibraryMediaFileFilterOptions, LibraryMediaFilePage,
+    LibraryMediaFilePageRequest, LibraryMediaFileProjection, LibraryMediaFileRow,
+    LibraryMediaFileScope, LibraryMediaFileSelection, LibraryMediaFileSortKey,
+    LibraryMediaFileTotals, LibraryMediaFileWindow, MediaFileRequestRefusal,
+};
 pub use library::pending_imports::{
     PENDING_IMPORT_FOLDER_OWNERSHIP_REASON_CODES, PENDING_IMPORT_IGNORE_BATCH_MAX,
     pending_import_item_requires_action,
@@ -486,8 +493,8 @@ pub use catalog::title_artwork::{
 pub use catalog::title_hydration::start_background_title_hydration_loop;
 pub use catalog::title_images::start_background_title_image_loop;
 pub use catalog::workflow::{
-    DeleteEpisodeFilesJobAccepted, DeleteTitlesJobAccepted, DeleteTitlesJobItem,
-    DeleteTitlesJobRequest, SameFilmPairing,
+    DeleteEpisodeFilesJobAccepted, DeleteMediaFilesJobAccepted, DeleteTitlesJobAccepted,
+    DeleteTitlesJobItem, DeleteTitlesJobRequest, SameFilmPairing,
 };
 pub use contracts::{
     AcquisitionScopeCoordinates, AcquisitionScopeKey, AcquisitionScopeStatesQuery,
@@ -588,10 +595,11 @@ pub(crate) use library::rename::{
 pub use location::backfill::start_full_hash_backfill_worker;
 pub use media::language::{
     MAX_SEARCH_LANGUAGES, METADATA_LANGUAGE_CODES, SEARCH_LANGUAGE_CODES,
-    metadata_language_choices, normalize_detected_audio_language_code,
+    audio_languages_from_stored, metadata_language_choices, normalize_detected_audio_language_code,
     normalize_detected_audio_languages, normalize_detected_subtitle_language_code,
     normalize_detected_subtitle_languages, normalize_known_audio_language_code,
     normalize_metadata_language_code, normalize_search_language_code, normalize_search_languages,
+    stored_audio_languages,
 };
 pub use media_file_source::{MediaFileSource, MediaFileSourceFacts, MediaFileSourceKind};
 pub use media_requests::snapshot::{
@@ -724,7 +732,8 @@ pub use jobs::definitions::{
 pub use jobs::handle::{AttachedControls, JobRunHandle, JobRunOutcome, JobRunRegistration};
 pub use jobs::services::{ServiceKey, ServiceState, ServiceStatus, ServiceTracker};
 pub use library::user_delete::{
-    DeleteEpisodeFilePreviewResult, DeleteEpisodeFilesPreview, DeletePreview, DeleteTitlesPreview,
+    DeleteEpisodeFilePreviewResult, DeleteEpisodeFilesPreview, DeleteMediaFilePreviewResult,
+    DeleteMediaFilesPreview, DeletePreview, DeleteTitlesPreview, MAX_BULK_DELETE_MEDIA_FILES,
     MediaFileDisposal, PolicyDeleteAuthorization,
 };
 pub use library_scan::{

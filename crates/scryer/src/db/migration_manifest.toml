@@ -5002,3 +5002,20 @@ kind = "sql"
 file = "postgres/migrations/0397_rule_set_history_sources.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 398
+description = "media file page"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0398_media_file_page.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0398_media_file_page.sql"
+engine = "postgres"
+scope = "all"

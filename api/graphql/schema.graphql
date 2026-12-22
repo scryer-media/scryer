@@ -4177,6 +4177,108 @@ type DeleteMediaFilePayload {
 }
 
 """
+Per-file result within a bulk media-file deletion preview.
+"""
+type DeleteMediaFilePreviewResultPayload {
+	"""
+	Chosen media-file identity.
+	"""
+	fileId: ID!
+	"""
+	Title that holds the file, or null when the file was not found.
+	"""
+	titleId: ID
+	"""
+	Deletion preview for this file, or null when the file is excluded.
+	"""
+	preview: DeletePreviewPayload
+	"""
+	Why the delete leaves this file alone, or null when it is part of the delete.
+	"""
+	exclusionReason: MediaFileDeletionExclusionValue
+}
+
+"""
+Destructive deletion request for an explicit choice of media files.
+"""
+input DeleteMediaFilesInput {
+	"""
+	Media-file identities to delete, 1 to 500, all of titles of one facet.
+	"""
+	fileIds: [ID!]!
+	"""
+	Whether the files are removed from disk.
+	"""
+	deleteFromDisk: Boolean
+	"""
+	Aggregate preview fingerprint required to confirm the current deletion target.
+	"""
+	previewFingerprint: String
+	"""
+	Required typed confirmation for large destructive deletions.
+	"""
+	typedConfirmation: String
+	"""
+	What a delete from disk does with the files. Omitted means `PERMANENT`.
+	"""
+	disposal: MediaFileDisposalValue
+}
+
+"""
+Accepted media-file IDs and background job information for a bulk
+media-file deletion request.
+"""
+type DeleteMediaFilesPayload {
+	"""
+	Background job run tracking the deletion work.
+	"""
+	jobRun: JobRunPayload!
+	"""
+	Media-file identities accepted for processing.
+	"""
+	acceptedFileIds: [ID!]!
+	"""
+	Chosen media files the delete leaves alone, each with the reason.
+	"""
+	excludedFiles: [ExcludedMediaFilePayload!]!
+}
+
+"""
+Input for previewing deletion of an explicit choice of media files.
+"""
+input DeleteMediaFilesPreviewInput {
+	"""
+	Media-file identities to delete, 1 to 500, all of titles of one facet.
+	"""
+	fileIds: [ID!]!
+}
+
+"""
+Combined deletion preview for an explicit choice of media files.
+"""
+type DeleteMediaFilesPreviewPayload {
+	"""
+	Aggregate preview across the files that are part of the delete. Its
+	fingerprint covers every chosen file, excluded ones included, and its
+	`recycleBinEnabled` is true only when the recycle bin is turned on for
+	every file that is part of the delete.
+	"""
+	preview: DeletePreviewPayload!
+	"""
+	Per-file results, ordered by media-file identity.
+	"""
+	items: [DeleteMediaFilePreviewResultPayload!]!
+	"""
+	Number of distinct media files chosen.
+	"""
+	fileCount: Int!
+	"""
+	Number of chosen media files the delete leaves alone.
+	"""
+	failedCount: Int!
+}
+
+"""
 Identity returned after deleting a media-server connection.
 """
 type DeleteMediaServerConnectionPayload {
@@ -4309,8 +4411,8 @@ type DeletePreviewPayload {
 	linkedFilm: LinkedFilmPreviewPayload
 	"""
 	Whether the recycle bin of the file's library root is turned on, so a
-	delete may choose `RECYCLE`. Set only by `deleteMediaFilePreview`;
-	null for every other preview.
+	delete may choose `RECYCLE`. Set only by `deleteMediaFilePreview` and
+	`deleteMediaFilesPreview`; null for every other preview.
 	"""
 	recycleBinEnabled: Boolean
 }
@@ -7616,6 +7718,20 @@ input ExcludeLifecycleSubjectInput {
 	Why the subject is being excluded.
 	"""
 	reason: String
+}
+
+"""
+One chosen media file a bulk delete leaves alone.
+"""
+type ExcludedMediaFilePayload {
+	"""
+	Chosen media-file identity.
+	"""
+	fileId: ID!
+	"""
+	Why the file is left alone.
+	"""
+	reason: MediaFileDeletionExclusionValue!
 }
 
 """
@@ -12553,6 +12669,171 @@ type LibraryGraphNode {
 	Cluster the node belongs to, or -1 when it was not placed in a cluster.
 	"""
 	clusterId: Int!
+}
+
+"""
+Offset-paginated media-file connection.
+"""
+type LibraryMediaFileConnectionPayload {
+	"""
+	Files in the requested page; empty means no files matched.
+	"""
+	items: [LibraryMediaFileRowPayload!]!
+	"""
+	Total matching files before pagination.
+	"""
+	totalCount: Int!
+	"""
+	Combined size of every matching file, in bytes.
+	"""
+	totalSizeBytes: Long!
+}
+
+"""
+Values present among the media files of a scope, for the media-file page's filters.
+"""
+type LibraryMediaFileFilterOptionsPayload {
+	"""
+	Distinct quality labels, best first; at most 500.
+	"""
+	qualityLabels: [String!]!
+	"""
+	Distinct release groups in name order; at most 500. Only of libraries the caller has privileged access to.
+	"""
+	releaseGroups: [String!]!
+}
+
+"""
+One media file as the media-file page lists it, with the title and episode
+it belongs to. A file covering several episodes is one row.
+"""
+type LibraryMediaFileRowPayload {
+	"""
+	Stable media file identifier.
+	"""
+	id: ID!
+	"""
+	Identifier of the title owning this file.
+	"""
+	titleId: ID!
+	"""
+	Name of the title owning this file.
+	"""
+	titleName: String!
+	"""
+	Release year of the title, or null when unknown.
+	"""
+	titleYear: Int
+	"""
+	Identifier of the library holding the title.
+	"""
+	libraryId: ID!
+	"""
+	Media facet of the title.
+	"""
+	facet: MediaFacetValue!
+	"""
+	Lowest-numbered episode this file covers, or null when it covers none.
+	"""
+	episodeId: ID
+	"""
+	Season number of that episode, or null when unknown.
+	"""
+	seasonNumber: String
+	"""
+	Number of that episode within its season, or null when unknown.
+	"""
+	episodeNumber: String
+	"""
+	Title of that episode, or null when unknown.
+	"""
+	episodeTitle: String
+	"""
+	How many episodes this file covers; 0 for a movie or an unassigned file.
+	"""
+	episodeCount: Int!
+	"""
+	File role.
+	"""
+	role: MediaFileRoleValue!
+	"""
+	Absolute path to the media file; the file name alone for a caller without privileged library access.
+	"""
+	filePath: String!
+	"""
+	File size in bytes.
+	"""
+	sizeBytes: Long!
+	"""
+	Human-readable quality label, or null before quality is known.
+	"""
+	qualityLabel: String
+	"""
+	Parsed release group, or null when unavailable.
+	"""
+	releaseGroup: String
+	"""
+	Language codes reported for audio streams.
+	"""
+	audioLanguages: [String!]!
+	"""
+	Codec discovered by media analysis, or null until a scan supplies it.
+	"""
+	videoCodec: String
+	"""
+	Video width in pixels, or null until a scan supplies it.
+	"""
+	videoWidth: Int
+	"""
+	Video height in pixels, or null until a scan supplies it.
+	"""
+	videoHeight: Int
+	"""
+	HDR format reported by the scan, or null when absent or not scanned.
+	"""
+	videoHdrFormat: String
+	"""
+	Audio codec reported by the scan, or null until known.
+	"""
+	audioCodec: String
+	"""
+	Number of audio channels, or null until known.
+	"""
+	audioChannels: Int
+	"""
+	Name of the quality profile the file is held under, or null when none resolves.
+	"""
+	qualityProfileName: String
+	"""
+	Time when the file record was created, in UTC.
+	"""
+	createdAt: DateTime!
+}
+
+"""
+What the media-file page is ordered by. Every order ends with the file ID, so pages are stable.
+"""
+enum LibraryMediaFileSortValue {
+	"""
+	Title sort name, then season, episode and file path.
+	"""
+	TITLE
+	"""
+	File size.
+	"""
+	SIZE
+	"""
+	Quality tier; an unknown quality is the lowest.
+	"""
+	QUALITY
+	"""
+	Release group, ignoring case; a file without one is the lowest.
+	"""
+	RELEASE_GROUP
+	"""
+	When the file was added to the catalog.
+	"""
+	ADDED
 }
 
 """
@@ -19769,6 +20050,48 @@ enum MediaFacetValue {
 }
 
 """
+Why a bulk media-file delete leaves one of the chosen files alone.
+"""
+enum MediaFileDeletionExclusionValue {
+	"""
+	No such file, or it is in a library the caller cannot see.
+	"""
+	MEDIA_FILE_DELETE_NOT_FOUND
+	"""
+	The caller may not manage the library the file is in.
+	"""
+	MEDIA_FILE_DELETE_PERMISSION_DENIED
+	"""
+	The file is a film another title also names; delete it on its own to choose which names go.
+	"""
+	MEDIA_FILE_DELETE_SHARED_WITH_ANOTHER_TITLE
+	"""
+	The title has no folder on record, so nothing proves the file is its.
+	"""
+	MEDIA_FILE_DELETE_TITLE_FOLDER_UNKNOWN
+	"""
+	The recorded path of the file, or of a subtitle that goes with it, is outside its title's folder.
+	"""
+	MEDIA_FILE_DELETE_OUTSIDE_TITLE_FOLDER
+	"""
+	The file or its title's folder is outside the library's root folders, or the title's folder is itself a root.
+	"""
+	MEDIA_FILE_DELETE_OUTSIDE_LIBRARY_ROOTS
+	"""
+	The library root that holds the file cannot be reached.
+	"""
+	MEDIA_FILE_DELETE_LIBRARY_ROOT_UNAVAILABLE
+	"""
+	`RECYCLE` was chosen and the recycle bin of the file's library root is turned off.
+	"""
+	MEDIA_FILE_DELETE_RECYCLE_BIN_DISABLED
+	"""
+	What deleting the file would remove could not be determined.
+	"""
+	MEDIA_FILE_DELETE_PREVIEW_FAILED
+}
+
+"""
 What a single media-file delete does with the file on disk.
 """
 enum MediaFileDisposalValue {
@@ -19782,6 +20105,20 @@ enum MediaFileDisposalValue {
 	recycle bin is turned off.
 	"""
 	RECYCLE
+}
+
+"""
+Role of a media file: the one a title or episode is played from, or an additional one.
+"""
+enum MediaFileRoleValue {
+	"""
+	The file its title or episode is played from.
+	"""
+	PRIMARY
+	"""
+	A further file kept beside the primary one.
+	"""
+	ADDITIONAL
 }
 
 """
@@ -24331,6 +24668,22 @@ type MutationRoot {
 		"""
 		input: DeleteEpisodeFilesInput!
 	): DeleteEpisodeFilesPayload!
+	"""
+	Accept a background job deleting an explicit choice of media files,
+	which may belong to several titles of one facet.
+	
+	The aggregate preview from `deleteMediaFilesPreview` must still match
+	when files are removed from disk; send it the same file IDs. A file the
+	preview excludes is left alone and returned with its reason. Per-file
+	results land on the returned job run: a file that fails is recorded
+	there while the rest still run.
+	"""
+	deleteMediaFiles(
+		"""
+		Media-file identities, disk-deletion choice, disposal, and the aggregate preview fingerprint with optional typed confirmation.
+		"""
+		input: DeleteMediaFilesInput!
+	): DeleteMediaFilesPayload!
 	"""
 	Start a background job renaming the files of the given titles.
 	"""
@@ -31174,6 +31527,89 @@ type QueryRoot {
 		"""
 		input: DeleteEpisodeFilesPreviewInput!
 	): DeleteEpisodeFilesPreviewPayload!
+	"""
+	List a page of the media files of a library facet, or of one title, across the libraries visible to the caller.
+	"""
+	libraryMediaFilesPage(
+		"""
+		Media facet whose files are listed.
+		"""
+		facet: MediaFacetValue!,
+		"""
+		Restrict results to these library IDs; omitted or empty uses all libraries of the facet visible to the caller.
+		"""
+		libraryIds: [ID!],
+		"""
+		Restrict results to the files of this title.
+		"""
+		titleId: ID,
+		"""
+		Restrict results to files covering an episode of this season; needs `titleId`.
+		"""
+		seasonNumber: Int,
+		"""
+		Text the title name or the file name contains; omitted applies no text filter.
+		"""
+		search: String,
+		"""
+		Quality labels to include, at most 500; omitted or empty includes every file.
+		"""
+		qualityLabels: [String!],
+		"""
+		Release groups to include, at most 500; omitted or empty includes every file.
+		"""
+		releaseGroups: [String!],
+		"""
+		File roles to include; omitted or empty includes every file.
+		"""
+		roles: [MediaFileRoleValue!],
+		"""
+		When true, include only series files assigned to no episode; defaults to false.
+		"""
+		unassignedOnly: Boolean! = false,
+		"""
+		Sort key; defaults to TITLE.
+		"""
+		sort: LibraryMediaFileSortValue! = TITLE,
+		"""
+		Sort direction; defaults to ASC.
+		"""
+		direction: SortDirectionValue! = ASC,
+		"""
+		Requested page size; defaults to 100 and is clamped to 1 through 500.
+		"""
+		limit: Int! = 100,
+		"""
+		Zero-based page offset; defaults to 0 and negative values are treated as 0.
+		"""
+		offset: Int! = 0
+	): LibraryMediaFileConnectionPayload!
+	"""
+	Return the quality labels and release groups present among the media files of a library facet, or of one title.
+	"""
+	libraryMediaFileFilterOptions(
+		"""
+		Media facet whose files are read.
+		"""
+		facet: MediaFacetValue!,
+		"""
+		Restrict options to these library IDs; omitted or empty uses all libraries of the facet visible to the caller.
+		"""
+		libraryIds: [ID!],
+		"""
+		Restrict options to the files of this title.
+		"""
+		titleId: ID
+	): LibraryMediaFileFilterOptionsPayload!
+	"""
+	Preview deleting an explicit choice of media files, which may belong to several titles of one facet, without changing files. A file the delete would leave alone is named with its reason.
+	"""
+	deleteMediaFilesPreview(
+		"""
+		Media-file IDs whose deletion would be previewed; no files are changed.
+		"""
+		input: DeleteMediaFilesPreviewInput!
+	): DeleteMediaFilesPreviewPayload!
 	"""
 	Preview deleting one media file without changing files.
 	"""

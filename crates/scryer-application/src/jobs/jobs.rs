@@ -995,6 +995,7 @@ impl AppUseCase {
                         vec![library_id]
                     }
                     (JobKey::MediaFileRescore, "media_file_rescore")
+                    | (JobKey::MediaFileDeletion, "media_file_deletion_batch")
                     | (JobKey::RecycleBinRestore, "recycle_bin_restore_batch")
                     | (JobKey::RecycleBinPurge, "recycle_bin_purge_batch") => {
                         let Some((library_ids, batch_size)) = remainder.rsplit_once(':') else {
