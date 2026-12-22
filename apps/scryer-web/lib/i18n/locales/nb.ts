@@ -10408,10 +10408,6 @@ const nb: LocaleDictionary = {
   "setup.visibilityTitle": "Velg hva du ser",
   "setup.visibilityNote":
     "Alt du slår av her, kan slås på senere i Innstillinger.",
-  "setup.visibilityMovies": "Spillefilmer, hver fulgt som én tittel.",
-  "setup.visibilitySeries": "TV-serier, fulgt etter sesong og episode.",
-  "setup.visibilityAnime":
-    "Animeserier og -filmer, med egen nummerering og egne release-grupper.",
   "setup.visibilitySubtitles":
     "Finner og laster ned undertekster på språkene du velger.",
   "setup.visibilityOverlays":

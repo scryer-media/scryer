@@ -10300,10 +10300,6 @@ const nl: LocaleDictionary = {
   "setup.visibilityTitle": "Kies wat je ziet",
   "setup.visibilityNote":
     "Alles wat je hier uitschakelt, kun je later inschakelen in Instellingen.",
-  "setup.visibilityMovies": "Speelfilms, elk gevolgd als één titel.",
-  "setup.visibilitySeries": "Tv-series, gevolgd per seizoen en aflevering.",
-  "setup.visibilityAnime":
-    "Animeseries en -films, met eigen nummering en releasegroepen.",
   "setup.visibilitySubtitles":
     "Zoekt en downloadt ondertitels in de talen die je kiest.",
   "setup.visibilityOverlays":

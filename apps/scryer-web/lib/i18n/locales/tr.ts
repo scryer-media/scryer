@@ -10219,11 +10219,6 @@ const tr: LocaleDictionary = {
   "setup.visibilityTitle": "Ne göreceğinizi seçin",
   "setup.visibilityNote":
     "Burada kapattığınız her şey daha sonra Ayarlar'dan açılabilir.",
-  "setup.visibilityMovies":
-    "Uzun metrajlı filmler, her biri tek bir başlık olarak izlenir.",
-  "setup.visibilitySeries": "TV dizileri, sezon ve bölüme göre izlenir.",
-  "setup.visibilityAnime":
-    "Kendi numaralandırması ve yayın grupları olan anime dizileri ve filmleri.",
   "setup.visibilitySubtitles":
     "Seçtiğiniz dillerde altyazıları bulur ve indirir.",
   "setup.visibilityOverlays":

@@ -10417,11 +10417,6 @@ const hu: LocaleDictionary = {
   "setup.visibilityTitle": "Válaszd ki, mit látsz",
   "setup.visibilityNote":
     "Amit itt kikapcsol, később bekapcsolhatja a Beállításokban.",
-  "setup.visibilityMovies":
-    "Nagyjátékfilmek, mindegyik egyetlen címként követve.",
-  "setup.visibilitySeries": "Tévésorozatok, évad és epizód szerint követve.",
-  "setup.visibilityAnime":
-    "Animesorozatok és -filmek, saját számozással és kiadói csoportokkal.",
   "setup.visibilitySubtitles":
     "Megkeresi és letölti a feliratokat a kiválasztott nyelveken.",
   "setup.visibilityOverlays":

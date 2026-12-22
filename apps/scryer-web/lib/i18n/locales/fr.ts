@@ -10446,10 +10446,6 @@ const fr: LocaleDictionary = {
   "setup.visibilityTitle": "Choisissez ce que vous voyez",
   "setup.visibilityNote":
     "Tout ce que vous désactivez ici peut être réactivé plus tard dans les Paramètres.",
-  "setup.visibilityMovies": "Longs métrages, chacun suivi comme un seul titre.",
-  "setup.visibilitySeries": "Séries TV, suivies par saison et par épisode.",
-  "setup.visibilityAnime":
-    "Séries et films d'animé, avec leur propre numérotation et leurs groupes de release.",
   "setup.visibilitySubtitles":
     "Trouve et télécharge les sous-titres dans les langues que vous choisissez.",
   "setup.visibilityOverlays":

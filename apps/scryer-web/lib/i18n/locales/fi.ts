@@ -10358,11 +10358,6 @@ const fi: LocaleDictionary = {
   "setup.visibilityTitle": "Valitse, mitä näet",
   "setup.visibilityNote":
     "Kaiken, minkä poistat käytöstä tässä, voi ottaa myöhemmin käyttöön Asetuksissa.",
-  "setup.visibilityMovies":
-    "Pitkät elokuvat, kukin seurattuna yhtenä nimikkeenä.",
-  "setup.visibilitySeries": "TV-sarjat, seurattuna kausittain ja jaksoittain.",
-  "setup.visibilityAnime":
-    "Animesarjat ja -elokuvat, joilla on oma numerointi ja omat julkaisuryhmät.",
   "setup.visibilitySubtitles":
     "Etsii ja lataa tekstitykset valitsemillasi kielillä.",
   "setup.visibilityOverlays":

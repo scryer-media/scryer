@@ -4223,11 +4223,6 @@ const ru: LocaleDictionary = {
   "setup.visibilityTitle": "Выберите, что вы видите",
   "setup.visibilityNote":
     "Всё, что вы отключите здесь, можно включить позже в Настройках.",
-  "setup.visibilityMovies":
-    "Полнометражные фильмы, каждый отслеживается как один тайтл.",
-  "setup.visibilitySeries": "Телесериалы, отслеживаются по сезонам и сериям.",
-  "setup.visibilityAnime":
-    "Аниме-сериалы и фильмы со своей нумерацией и релиз-группами.",
   "setup.visibilitySubtitles":
     "Находит и скачивает субтитры на выбранных вами языках.",
   "setup.visibilityOverlays":

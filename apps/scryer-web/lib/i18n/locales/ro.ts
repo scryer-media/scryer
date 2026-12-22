@@ -10593,11 +10593,6 @@ const ro: LocaleDictionary = {
   "setup.visibilityTitle": "Alege ce vezi",
   "setup.visibilityNote":
     "Tot ce dezactivați aici poate fi activat mai târziu în Setări.",
-  "setup.visibilityMovies":
-    "Filme de lungmetraj, fiecare urmărit ca un singur titlu.",
-  "setup.visibilitySeries": "Seriale TV, urmărite pe sezoane și episoade.",
-  "setup.visibilityAnime":
-    "Seriale și filme anime, cu numerotare și grupuri de lansare proprii.",
   "setup.visibilitySubtitles":
     "Găsește și descarcă subtitrări în limbile pe care le alegeți.",
   "setup.visibilityOverlays":

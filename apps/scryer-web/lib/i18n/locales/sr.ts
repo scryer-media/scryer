@@ -10372,11 +10372,6 @@ const sr: LocaleDictionary = {
   "setup.visibilityTitle": "Изаберите шта видите",
   "setup.visibilityNote":
     "Све што овде искључите може се касније укључити у Подешавањима.",
-  "setup.visibilityMovies":
-    "Дугометражни филмови, сваки се прати као један наслов.",
-  "setup.visibilitySeries": "ТВ серије, прате се по сезонама и епизодама.",
-  "setup.visibilityAnime":
-    "Аниме серије и филмови, са сопственом нумерацијом и групама издања.",
   "setup.visibilitySubtitles":
     "Проналази и преузима титлове на језицима које изаберете.",
   "setup.visibilityOverlays":

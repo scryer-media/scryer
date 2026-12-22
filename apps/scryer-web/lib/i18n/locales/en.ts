@@ -10193,10 +10193,6 @@ const en: LocaleDictionary = {
   "setup.visibilityTitle": "Choose what you see",
   "setup.visibilityNote":
     "Anything you turn off here can be turned on later in Settings.",
-  "setup.visibilityMovies": "Feature films, each tracked as a single title.",
-  "setup.visibilitySeries": "TV shows, tracked by season and episode.",
-  "setup.visibilityAnime":
-    "Anime series and films, with their own numbering and release groups.",
   "setup.visibilitySubtitles":
     "Finds and downloads subtitles in the languages you choose.",
   "setup.visibilityOverlays":

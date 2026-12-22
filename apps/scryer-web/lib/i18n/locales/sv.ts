@@ -10425,10 +10425,6 @@ const sv: LocaleDictionary = {
   "setup.visibilityTitle": "Välj vad du ser",
   "setup.visibilityNote":
     "Allt du stänger av här kan slås på senare i Inställningar.",
-  "setup.visibilityMovies": "Långfilmer, var och en bevakad som en titel.",
-  "setup.visibilitySeries": "Tv-serier, bevakade per säsong och avsnitt.",
-  "setup.visibilityAnime":
-    "Animeserier och -filmer, med egen numrering och egna releasegrupper.",
   "setup.visibilitySubtitles":
     "Hittar och laddar ner undertexter på de språk du väljer.",
   "setup.visibilityOverlays":

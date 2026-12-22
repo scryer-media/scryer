@@ -10392,12 +10392,6 @@ const uk: LocaleDictionary = {
   "setup.visibilityTitle": "Виберіть, що ви бачите",
   "setup.visibilityNote":
     "Усе, що ви вимкнете тут, можна ввімкнути пізніше в Налаштуваннях.",
-  "setup.visibilityMovies":
-    "Повнометражні фільми, кожен відстежується як один тайтл.",
-  "setup.visibilitySeries":
-    "Телесеріали, відстежуються за сезонами та серіями.",
-  "setup.visibilityAnime":
-    "Аніме-серіали та фільми з власною нумерацією та реліз-групами.",
   "setup.visibilitySubtitles":
     "Знаходить і завантажує субтитри вибраними вами мовами.",
   "setup.visibilityOverlays":

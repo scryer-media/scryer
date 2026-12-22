@@ -10484,12 +10484,6 @@ const pl: LocaleDictionary = {
   "setup.visibilityTitle": "Wybierz, co widzisz",
   "setup.visibilityNote":
     "Wszystko, co tutaj wyłączysz, można później włączyć w Ustawieniach.",
-  "setup.visibilityMovies":
-    "Filmy pełnometrażowe, każdy śledzony jako jeden tytuł.",
-  "setup.visibilitySeries":
-    "Seriale telewizyjne, śledzone według sezonów i odcinków.",
-  "setup.visibilityAnime":
-    "Seriale i filmy anime, z własną numeracją i grupami wydającymi.",
   "setup.visibilitySubtitles":
     "Wyszukuje i pobiera napisy w wybranych językach.",
   "setup.visibilityOverlays":

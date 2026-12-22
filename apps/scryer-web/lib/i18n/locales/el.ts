@@ -10613,10 +10613,6 @@ const el: LocaleDictionary = {
   "setup.visibilityTitle": "Επιλέξτε τι βλέπετε",
   "setup.visibilityNote":
     "Ό,τι απενεργοποιήσετε εδώ μπορεί να ενεργοποιηθεί αργότερα στις Ρυθμίσεις.",
-  "setup.visibilityMovies": "Ταινίες μεγάλου μήκους, καθεμία ως ένας τίτλος.",
-  "setup.visibilitySeries": "Τηλεοπτικές σειρές, ανά σεζόν και επεισόδιο.",
-  "setup.visibilityAnime":
-    "Σειρές και ταινίες anime, με δική τους αρίθμηση και ομάδες κυκλοφορίας.",
   "setup.visibilitySubtitles":
     "Βρίσκει και κατεβάζει υπότιτλους στις γλώσσες που επιλέγετε.",
   "setup.visibilityOverlays":

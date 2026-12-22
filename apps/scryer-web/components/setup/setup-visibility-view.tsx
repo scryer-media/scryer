@@ -38,12 +38,6 @@ const DEFAULT_VISIBILITY_SETTINGS: VisibilitySettings = {
   hiddenSubsystems: [],
 };
 
-const FACET_DESCRIPTION_KEYS = {
-  MOVIE: "setup.visibilityMovies",
-  SERIES: "setup.visibilitySeries",
-  ANIME: "setup.visibilityAnime",
-} satisfies Record<Facet, string>;
-
 const SUBSYSTEM_DESCRIPTION_KEYS = {
   SUBTITLES: "setup.visibilitySubtitles",
   POSTER_OVERLAYS: "setup.visibilityOverlays",
@@ -160,7 +154,6 @@ export function SetupVisibilityView({
                 layout="compact"
                 icon={facet.icon}
                 label={t(facet.navLabelKey)}
-                description={t(FACET_DESCRIPTION_KEYS[facet.id])}
                 checked={enabled}
                 disabled={locked || lastEnabled}
                 lockedReason={

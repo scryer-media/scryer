@@ -7371,12 +7371,6 @@ const cs: LocaleDictionary = {
   "setup.visibilityTitle": "Vyberte, co uvidíte",
   "setup.visibilityNote":
     "Vše, co zde vypnete, lze později zapnout v Nastavení.",
-  "setup.visibilityMovies":
-    "Celovečerní filmy, každý sledovaný jako jeden titul.",
-  "setup.visibilitySeries":
-    "Televizní seriály sledované po řadách a epizodách.",
-  "setup.visibilityAnime":
-    "Anime seriály a filmy s vlastním číslováním a release skupinami.",
   "setup.visibilitySubtitles":
     "Vyhledává a stahuje titulky v jazycích, které si zvolíte.",
   "setup.visibilityOverlays":
