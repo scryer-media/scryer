@@ -179,8 +179,9 @@ fn validate_network_endpoints(bytes: &[u8]) -> AppResult<Vec<String>> {
     if bytes.len() > MAX_NETWORK_ENDPOINTS_RESPONSE_BYTES {
         return Err(endpoint_resolution_error());
     }
+    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
     let PluginResult::Ok(response) =
-        scryer_codec::json::from_slice::<PluginResult<PluginActionResponse>>(bytes)
+        scryer_codec::json::legacy::from_slice::<PluginResult<PluginActionResponse>>(bytes)
             .map_err(|_| endpoint_resolution_error())?
     else {
         return Err(endpoint_resolution_error());
@@ -748,11 +749,12 @@ impl WasmIndexerClient {
                 ));
             }
         };
+        // Plugin-produced JSON: decoded with the tolerance plugins were built against.
         let result = if is_search {
-            scryer_codec::json::from_slice::<PluginResult<PluginSearchResponse>>(&bytes)
+            scryer_codec::json::legacy::from_slice::<PluginResult<PluginSearchResponse>>(&bytes)
                 .map(PluginIndexerCommandResult::Search)
         } else {
-            scryer_codec::json::from_slice::<PluginResult<PluginActionResponse>>(&bytes)
+            scryer_codec::json::legacy::from_slice::<PluginResult<PluginActionResponse>>(&bytes)
                 .map(PluginIndexerCommandResult::Action)
         }
         .map_err(|error| {
@@ -1128,8 +1130,9 @@ impl WasmIndexerClient {
                 ),
             )
         })?;
-        let summary =
-            scryer_codec::json::from_slice::<PluginSearchPlanSummary>(&bytes).map_err(|error| {
+        // Plugin-produced JSON: decoded with the tolerance plugins were built against.
+        let summary = scryer_codec::json::legacy::from_slice::<PluginSearchPlanSummary>(&bytes)
+            .map_err(|error| {
                 AppError::Repository(format!(
                     "indexer component {} returned an invalid strategy summary: {error}",
                     self.descriptor.id
@@ -2546,8 +2549,9 @@ async fn forward_component_strategy_event(
     attested: bool,
     sink: &IndexerSearchStrategyEventSink,
 ) -> AppResult<()> {
-    let event =
-        scryer_codec::json::from_slice::<PluginSearchStrategyEvent>(bytes).map_err(|error| {
+    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
+    let event = scryer_codec::json::legacy::from_slice::<PluginSearchStrategyEvent>(bytes)
+        .map_err(|error| {
             AppError::Repository(format!(
                 "indexer component {} emitted an invalid strategy event: {error}",
                 client.descriptor.id
@@ -3050,12 +3054,15 @@ fn decode_config_fields_response(
             "indexer component {plugin} config_fields response exceeds {MAX_CONFIG_FIELDS_RESPONSE_BYTES} bytes"
         )));
     }
-    let result = scryer_codec::json::from_slice::<PluginResult<PluginActionResponse>>(bytes)
-        .map_err(|error| {
-            AppError::Repository(format!(
-                "indexer component {plugin} config_fields returned invalid JSON response: {error}"
-            ))
-        })?;
+    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
+    let result = scryer_codec::json::legacy::from_slice::<PluginResult<PluginActionResponse>>(
+        bytes,
+    )
+    .map_err(|error| {
+        AppError::Repository(format!(
+            "indexer component {plugin} config_fields returned invalid JSON response: {error}"
+        ))
+    })?;
     if let PluginResult::Err(error) = &result
         && error.code == PluginErrorCode::Unsupported
     {
@@ -3735,6 +3742,19 @@ mod tests {
         }))
         .unwrap();
         assert!(decode_config_fields_response("cardigann", &failed).is_err());
+
+        // A reply field the host does not read may hold bytes that are not UTF-8.
+        let raw_bytes = [
+            &br#"{"ok":{"future_field":""#[..],
+            &[0xff, 0xfe],
+            br#"","payload":{"fields":[],"hidden_field_keys":["username"]}}}"#,
+        ]
+        .concat();
+        let decoded = decode_config_fields_response("cardigann", &raw_bytes)
+            .unwrap()
+            .unwrap();
+        assert_eq!(decoded.fields.len(), 0);
+        assert_eq!(decoded.hidden_field_keys, vec!["username".to_string()]);
 
         let malformed = serde_json::to_vec(&PluginResult::Ok(PluginActionResponse {
             payload: serde_json::json!({"fields": "nope"}),

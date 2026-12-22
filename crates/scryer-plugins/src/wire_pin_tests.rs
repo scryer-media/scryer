@@ -225,7 +225,7 @@ fn an_archive_request_keeps_its_bytes() {
 
 #[test]
 fn a_search_reply_with_unknown_and_missing_fields_is_accepted() {
-    let result: PluginResult<PluginSearchResponse> = json::from_slice(
+    let result: PluginResult<PluginSearchResponse> = json::legacy::from_slice(
         concat!(
             r#"{"ok":{"results":[{"title":"Fixture.Release.1080p","link":null,"#,
             r#""size_bytes":1234,"source_kind":"usenet","external_ids":{"tvdb":"7"},"#,
@@ -258,9 +258,10 @@ fn a_search_reply_with_unknown_and_missing_fields_is_accepted() {
 
 #[test]
 fn an_error_reply_is_accepted_with_and_without_its_optional_fields() {
-    let result: PluginResult<PluginActionResponse> =
-        json::from_slice(br#"{"err":{"code":"auth_failed","public_message":"Sign in again"}}"#)
-            .expect("a reply from before the optional fields decodes");
+    let result: PluginResult<PluginActionResponse> = json::legacy::from_slice(
+        br#"{"err":{"code":"auth_failed","public_message":"Sign in again"}}"#,
+    )
+    .expect("a reply from before the optional fields decodes");
     let PluginResult::Err(error) = result else {
         panic!("an error reply");
     };
@@ -270,7 +271,7 @@ fn an_error_reply_is_accepted_with_and_without_its_optional_fields() {
     assert_eq!(error.retry_after_seconds, None);
     assert!(error.details.is_none());
 
-    let result: PluginResult<PluginSearchResponse> = json::from_slice(
+    let result: PluginResult<PluginSearchResponse> = json::legacy::from_slice(
         concat!(
             r#"{"err":{"code":"fixture_custom","public_message":"Partial","debug_message":null,"#,
             r#""retry_after_seconds":30,"details":{"kind":"indexer_search","value":{"#,
@@ -301,12 +302,13 @@ fn an_error_reply_is_accepted_with_and_without_its_optional_fields() {
 #[test]
 fn plan_events_and_summaries_are_accepted() {
     let event: PluginSearchStrategyEvent =
-        json::from_slice(br#"{"strategy_id":"s1","result":{"ok":{}}}"#).expect("event decodes");
+        json::legacy::from_slice(br#"{"strategy_id":"s1","result":{"ok":{}}}"#)
+            .expect("event decodes");
     assert_eq!(event.strategy_id, "s1");
     assert!(matches!(event.result, PluginResult::Ok(response) if response.results.is_empty()));
 
     let summary: PluginSearchPlanSummary =
-        json::from_slice(br#"{"plan_id":"p1"}"#).expect("summary decodes");
+        json::legacy::from_slice(br#"{"plan_id":"p1"}"#).expect("summary decodes");
     assert_eq!(summary.plan_id, "p1");
     assert!(summary.emitted_strategy_ids.is_empty());
 }
@@ -389,6 +391,37 @@ fn invalid_utf8_in_an_ignored_reply_field_is_still_accepted() {
         PluginCommandResult::List(PluginListCommandResult::Health(PluginResult::Ok(health)))
             if health.healthy
     ));
+}
+
+#[test]
+fn invalid_utf8_in_an_ignored_indexer_reply_field_is_still_accepted() {
+    let with_raw_bytes = |before: &[u8], after: &[u8]| [before, &[0xff, 0xfe], after].concat();
+
+    let bytes = with_raw_bytes(
+        br#"{"ok":{"results":[{"title":"Fixture.Release.1080p","future_field":""#,
+        br#"","size_bytes":1234}],"api_max":100}}"#,
+    );
+    let result: PluginResult<PluginSearchResponse> =
+        json::legacy::from_slice(&bytes).expect("the ignored field is not checked");
+    let PluginResult::Ok(response) = result else {
+        panic!("an ok reply");
+    };
+    assert_eq!(response.api_max, Some(100));
+    assert_eq!(response.results.len(), 1);
+    assert_eq!(response.results[0].title, "Fixture.Release.1080p");
+    assert_eq!(response.results[0].size_bytes, Some(1234));
+
+    let bytes = with_raw_bytes(
+        br#"{"future_field":""#,
+        br#"","strategy_id":"s1","result":{"ok":{"results":[{"title":"Fixture.Release"}]}}}"#,
+    );
+    let event: PluginSearchStrategyEvent =
+        json::legacy::from_slice(&bytes).expect("the ignored field is not checked");
+    assert_eq!(event.strategy_id, "s1");
+    let PluginResult::Ok(response) = event.result else {
+        panic!("an ok event");
+    };
+    assert_eq!(response.results[0].title, "Fixture.Release");
 }
 
 #[test]
