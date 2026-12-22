@@ -131,9 +131,12 @@ export function OpticalImportRow({
   progress,
   discRelease = null,
   outcome = null,
+  attempts = [],
   expiresAt,
   busy = false,
   onAction,
+  onView,
+  onCancel,
 }: {
   id: string;
   discLabel: string | null;
@@ -148,10 +151,16 @@ export function OpticalImportRow({
   discRelease?: string | null;
   /** How a read that did not end well ended. */
   outcome?: OpticalReadOutcome | null;
+  /** What to say of the read's attempts, a line each. */
+  attempts?: readonly string[];
   /** When an idle copy of the disc lapses. */
   expiresAt: string | null;
   busy?: boolean;
   onAction?: (action: Exclude<OpticalImportAction, null>) => void;
+  /** Open the import beside an action that does not. */
+  onView?: () => void;
+  /** Cancel an import that waits for a decision. */
+  onCancel?: () => void;
 }) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
@@ -195,6 +204,16 @@ export function OpticalImportRow({
             <OpticalReadProgressBar progress={progress} />
           </div>
         ) : null}
+        {attempts.length > 0 ? (
+          <div
+            id={selectorId(id, "attempts")}
+            className="text-xs text-muted-foreground"
+          >
+            {attempts.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
+        ) : null}
         {attention ? (
           <p className="text-xs text-[var(--scry-warning-text)]">{attention}</p>
         ) : null}
@@ -228,6 +247,31 @@ export function OpticalImportRow({
             onClick={() => onAction(action)}
           >
             {t(ACTION_KEYS[action])}
+          </Button>
+        ) : null}
+        {onView ? (
+          <Button
+            id={selectorId(id, "view")}
+            type="button"
+            variant="outline"
+            size="sm"
+            className="ms-2"
+            onClick={onView}
+          >
+            {t("optical.action.view")}
+          </Button>
+        ) : null}
+        {onCancel ? (
+          <Button
+            id={selectorId(id, "cancel")}
+            type="button"
+            variant="outline"
+            size="sm"
+            className="ms-2"
+            disabled={busy}
+            onClick={onCancel}
+          >
+            {t("uiAttr.Cancel_import")}
           </Button>
         ) : null}
       </TableActionsCell>

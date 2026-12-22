@@ -8054,6 +8054,8 @@ const it: LocaleDictionary = {
     "In attesa che il suo worker si riconnetta.",
   "transcoding.job.reason.waitingForDisc":
     "In attesa che il suo disco venga reinserito nell'unità.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "In attesa di leggere di nuovo il suo disco dopo un tentativo fallito.",
   "transcoding.job.reason.notWorthEncoding":
     "La transcodifica non è più piccola dell'originale, quindi non è stata aggiunta alla libreria.",
   "transcoding.job.reason.outputRejected":
@@ -17544,6 +17546,7 @@ const it: LocaleDictionary = {
   "optical.status.heldForDisc": "In attesa del disco",
   "optical.status.waitingForWorker": "In attesa del worker",
   "optical.status.readFailed": "Lettura non riuscita",
+  "optical.status.readPaused": "In pausa",
   "optical.status.awaitingSelection": "Scegli i titoli",
   "optical.status.importing": "Importazione in corso",
   "optical.status.titleFailed": "Un titolo non è riuscito",
@@ -17706,6 +17709,8 @@ const it: LocaleDictionary = {
   "optical.import.retryAll": "Riprova tutti",
   "optical.import.unreadableHeld":
     "Parte di questo titolo potrebbe non essere stata letta: {{files}}. Usa questa lettura così com'è, oppure pulisci il disco e leggilo di nuovo.",
+  "optical.import.readsDisagreeHeld":
+    "Due letture del disco hanno restituito dati diversi per: {{files}}. Usa la prima copia così com'è, oppure pulisci il disco e leggilo di nuovo.",
   "optical.import.acceptRead": "Usa questa lettura",
   "optical.import.acceptReadAll": "Usa la lettura per tutti",
   "optical.import.unlistedTitle": "Un titolo che il disco non elenca più",
@@ -17713,6 +17718,8 @@ const it: LocaleDictionary = {
     "Non è stato possibile leggere una parte del disco. La causa può essere il disco (un graffio, una macchia o polvere) o l'unità stessa. Pulisci delicatamente il disco dal centro verso l'esterno e leggilo di nuovo. Se si ferma ancora, prova un'altra unità.",
   "optical.refusal.readHashMismatch":
     "Una parte di ciò che è stato letto non corrisponde ai checksum del disco. Rileggere il disco di solito risolve.",
+  "optical.refusal.readsDisagree":
+    "Due letture del disco hanno restituito dati diversi per lo stesso file.",
   "optical.refusal.readerAuthRefused":
     "L'unità non ha permesso al lettore di sbloccare questo disco. Leggilo di nuovo o scegli un altro lettore qui sotto.",
   "optical.refusal.readerDriveUnresolved":
@@ -17765,6 +17772,8 @@ const it: LocaleDictionary = {
     "Non è stato possibile leggere i file di navigazione del disco.",
   "optical.cause.scratchRoom":
     "Il worker non aveva abbastanza spazio libero per copiare il disco.",
+  "optical.cause.rereadRoom":
+    "Il worker non aveva abbastanza spazio libero per copiare di nuovo il disco accanto ai file conservati.",
   "optical.cause.scratchFolder":
     "Il worker non è riuscito a preparare la sua cartella di lavoro.",
   "optical.cause.notStarted":
@@ -17802,6 +17811,8 @@ const it: LocaleDictionary = {
     "Il worker stava ancora usando i file conservati da un tentativo precedente di questa lettura.",
   "optical.cause.damaged":
     "Alcuni file contengono parti che il lettore non è riuscito a leggere.",
+  "optical.cause.readsDisagree":
+    "Due letture del disco hanno restituito dati diversi per alcuni file.",
   "optical.cause.notHeld": "Il disco in lettura non era più nell'unità.",
   "optical.cause.titleNotSent":
     "Alcuni dei titoli scelti non sono stati copiati.",
@@ -17845,6 +17856,13 @@ const it: LocaleDictionary = {
     "Prima FreeMKV, poi MakeMKV per un Blu-ray quando il ripiego automatico è attivo.",
   "optical.read.readerAlone": "Viene usato solo questo lettore, senza ripiego.",
   "optical.read.again": "Leggi di nuovo",
+  "optical.attempt.of": "Tentativo {{attempt}} di {{most}}",
+  "optical.attempt.filesKept":
+    "File completati e conservati: {{finished}} di {{total}}",
+  "optical.attempt.nextAt": "Prossimo tentativo: {{time}}",
+  "optical.attempt.paused":
+    "Tutti i tentativi sono falliti. I file completati sono conservati: riprova per continuare da lì oppure annulla l'importazione.",
+  "optical.attempt.lastFailure": "Ultimo errore: {{reason}}",
   "optical.read.hashesUnverified":
     "Non è stato possibile verificare i checksum del disco in questa lettura, quindi i file sono stati letti senza tale verifica.",
   "optical.disc.removable":

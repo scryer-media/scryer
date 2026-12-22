@@ -4810,6 +4810,8 @@ const cs: LocaleDictionary = {
     "Čeká na opětovné připojení svého workeru.",
   "transcoding.job.reason.waitingForDisc":
     "Čeká, až bude jeho disk vrácen do mechaniky.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Čeká na opětovné přečtení disku po neúspěšném pokusu.",
   "transcoding.job.reason.notWorthEncoding":
     "Překódovaný soubor není menší než originál, proto nebyl přidán do knihovny.",
   "transcoding.job.reason.outputRejected":
@@ -17095,6 +17097,7 @@ const cs: LocaleDictionary = {
   "optical.status.heldForDisc": "Čeká na disk",
   "optical.status.waitingForWorker": "Čeká na worker",
   "optical.status.readFailed": "Čtení selhalo",
+  "optical.status.readPaused": "Pozastaveno",
   "optical.status.awaitingSelection": "Vyberte tituly",
   "optical.status.importing": "Probíhá import",
   "optical.status.titleFailed": "Jeden titul selhal",
@@ -17255,6 +17258,8 @@ const cs: LocaleDictionary = {
   "optical.import.retryAll": "Zkusit vše znovu",
   "optical.import.unreadableHeld":
     "Část tohoto titulu možná nebyla přečtena: {{files}}. Použijte toto čtení tak, jak je, nebo disk očistěte a přečtěte znovu.",
+  "optical.import.readsDisagreeHeld":
+    "Dvě čtení disku vrátila různá data pro: {{files}}. Použijte první kopii tak, jak je, nebo disk očistěte a přečtěte znovu.",
   "optical.import.acceptRead": "Použít toto čtení",
   "optical.import.acceptReadAll": "Použít čtení pro všechny",
   "optical.import.unlistedTitle": "Titul, který disk už neuvádí",
@@ -17262,6 +17267,8 @@ const cs: LocaleDictionary = {
     "Část disku se nepodařilo přečíst. Příčinou může být disk (škrábanec, šmouha nebo prach) nebo samotná mechanika. Disk opatrně otřete od středu k okraji a načtěte ho znovu. Pokud se čtení znovu zastaví, zkuste jinou mechaniku.",
   "optical.refusal.readHashMismatch":
     "Část přečtených dat neodpovídá kontrolním součtům disku. Opětovné čtení to obvykle vyřeší.",
+  "optical.refusal.readsDisagree":
+    "Dvě čtení disku vrátila pro stejný soubor různá data.",
   "optical.refusal.readerAuthRefused":
     "Mechanika nedovolila čtečce tento disk odemknout. Přečtěte ho znovu, nebo níže zvolte jinou čtečku.",
   "optical.refusal.readerDriveUnresolved":
@@ -17313,6 +17320,8 @@ const cs: LocaleDictionary = {
   "optical.cause.navigation": "Navigační soubory disku se nepodařilo přečíst.",
   "optical.cause.scratchRoom":
     "Worker neměl dost volného místa ke zkopírování disku.",
+  "optical.cause.rereadRoom":
+    "Worker neměl dost volného místa, aby disk zkopíroval znovu vedle zachovaných souborů.",
   "optical.cause.scratchFolder":
     "Worker nemohl připravit svou pracovní složku.",
   "optical.cause.notStarted":
@@ -17344,6 +17353,8 @@ const cs: LocaleDictionary = {
     "Worker stále používal soubory, které si ponechal z předchozího pokusu o toto čtení.",
   "optical.cause.damaged":
     "Některé soubory obsahují části, které čtečka nedokázala přečíst.",
+  "optical.cause.readsDisagree":
+    "Dvě čtení disku vrátila u některých souborů různá data.",
   "optical.cause.notHeld": "Čtený disk už nebyl v mechanice.",
   "optical.cause.titleNotSent": "Některé zvolené tituly nebyly zkopírovány.",
   "optical.cause.titleNotMapped":
@@ -17387,6 +17398,13 @@ const cs: LocaleDictionary = {
   "optical.read.readerAlone":
     "Použije se jen tato čtečka, bez přepnutí na jinou.",
   "optical.read.again": "Přečíst znovu",
+  "optical.attempt.of": "Pokus {{attempt}} z {{most}}",
+  "optical.attempt.filesKept":
+    "Dokončené a zachované soubory: {{finished}} z {{total}}",
+  "optical.attempt.nextAt": "Další pokus: {{time}}",
+  "optical.attempt.paused":
+    "Všechny pokusy selhaly. Dokončené soubory zůstávají: zkuste to znovu a naváže se na ně, nebo import zrušte.",
+  "optical.attempt.lastFailure": "Poslední selhání: {{reason}}",
   "optical.read.hashesUnverified":
     "Kontrolní součty disku nebylo možné při tomto čtení ověřit, proto byly jeho soubory přečteny bez této kontroly.",
   "optical.disc.removable":

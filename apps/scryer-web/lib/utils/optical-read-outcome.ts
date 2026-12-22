@@ -89,7 +89,11 @@ function readSoFar(row: OutcomeRow, t: Translate): string | null {
 export function opticalReadEndedBadly(
   row: Pick<OpticalImport, "readPhase" | "readDetail">,
 ): boolean {
-  return row.readPhase === "FAILED" || row.readDetail !== null;
+  return (
+    row.readPhase === "FAILED" ||
+    row.readPhase === "PAUSED" ||
+    row.readDetail !== null
+  );
 }
 
 /** What to say of how a read ended, from its codes, causes and sizes. */

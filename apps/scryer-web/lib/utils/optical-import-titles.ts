@@ -61,18 +61,37 @@ export function opticalTitleRetryable(state: OpticalImportTitleState): boolean {
   return state === "HELD" || state === "FAILED" || state === "CANCELLED";
 }
 
-/** The reason a title is held with for files its read could not read whole. */
-const UNREADABLE_FILES: OpticalRefusalReason = "OPTICAL_DISC_UNREADABLE";
+/**
+ * What to say of a title held for files of its read, by the reason it is
+ * held with: files not read whole, or read twice with different bytes.
+ */
+const FILE_HOLD_KEYS: ReadonlyMap<string, string> = new Map<
+  OpticalRefusalReason,
+  string
+>([
+  ["OPTICAL_DISC_UNREADABLE", "optical.import.unreadableHeld"],
+  ["OPTICAL_READS_DISAGREE", "optical.import.readsDisagreeHeld"],
+]);
+
+/** The i18n key for a title held for files of its read, which it names. */
+export function opticalTitleFileHoldKey(
+  title: Pick<OpticalImportTitle, "reasonCode">,
+): string {
+  return (
+    FILE_HOLD_KEYS.get(title.reasonCode ?? "") ??
+    "optical.import.unreadableHeld"
+  );
+}
 
 /**
  * The stream files a held title plays that its read could not read whole,
- * as its `files` fact names them; null when the title is not held for
+ * or read twice with different bytes, as its `files` fact names them; null when the title is not held for
  * them, so its read cannot be accepted.
  */
 export function opticalTitleUnreadableFiles(
   title: Pick<OpticalImportTitle, "state" | "reasonCode" | "reasonFacts">,
 ): string[] | null {
-  if (title.state !== "HELD" || title.reasonCode !== UNREADABLE_FILES) {
+  if (title.state !== "HELD" || !FILE_HOLD_KEYS.has(title.reasonCode ?? "")) {
     return null;
   }
   const files = title.reasonFacts?.files;

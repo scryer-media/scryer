@@ -7708,6 +7708,8 @@ const sr: LocaleDictionary = {
     "Чекање да се његов радник поново повеже.",
   "transcoding.job.reason.waitingForDisc":
     "Чека да се његов диск врати у уређај.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Чека да поново прочита свој диск после неуспелог покушаја.",
   "transcoding.job.reason.notWorthEncoding":
     "Транскодирана датотека није мања од оригинала, па није додата у библиотеку.",
   "transcoding.job.reason.outputRejected":
@@ -17312,6 +17314,7 @@ const sr: LocaleDictionary = {
   "optical.status.heldForDisc": "Чека се диск",
   "optical.status.waitingForWorker": "Чека се воркер",
   "optical.status.readFailed": "Читање није успело",
+  "optical.status.readPaused": "Паузирано",
   "optical.status.awaitingSelection": "Изаберите наслове",
   "optical.status.importing": "Увоз у току",
   "optical.status.titleFailed": "Један наслов није успео",
@@ -17472,6 +17475,8 @@ const sr: LocaleDictionary = {
   "optical.import.retryAll": "Покушај све поново",
   "optical.import.unreadableHeld":
     "Део овог наслова можда није прочитан: {{files}}. Користите ово читање какво јесте или очистите диск и прочитајте га поново.",
+  "optical.import.readsDisagreeHeld":
+    "Два читања диска дала су различите податке за: {{files}}. Користите прву копију каква јесте или очистите диск и прочитајте га поново.",
   "optical.import.acceptRead": "Користи ово читање",
   "optical.import.acceptReadAll": "Користи читање за све",
   "optical.import.unlistedTitle": "Наслов који диск више не наводи",
@@ -17479,6 +17484,8 @@ const sr: LocaleDictionary = {
     "Део диска није могао да се прочита. Узрок може бити диск (огреботина, мрља или прашина) или сам уређај. Пажљиво обришите диск од средине ка ивици и прочитајте га поново. Ако се поново заустави, пробајте други уређај.",
   "optical.refusal.readHashMismatch":
     "Део прочитаног се не поклапа са контролним збировима диска. Поновно читање то обично реши.",
+  "optical.refusal.readsDisagree":
+    "Два читања диска дала су различите податке за исту датотеку.",
   "optical.refusal.readerAuthRefused":
     "Уређај није дозволио читачу да откључа овај диск. Прочитајте га поново или испод изаберите други читач.",
   "optical.refusal.readerDriveUnresolved":
@@ -17531,6 +17538,8 @@ const sr: LocaleDictionary = {
     "Навигационе датотеке диска нису могле да се прочитају.",
   "optical.cause.scratchRoom":
     "Радник није имао довољно слободног простора да копира диск.",
+  "optical.cause.rereadRoom":
+    "Радник није имао довољно слободног простора да поново копира диск поред сачуваних датотека.",
   "optical.cause.scratchFolder":
     "Радник није могао да припреми своју радну фасциклу.",
   "optical.cause.notStarted":
@@ -17565,6 +17574,8 @@ const sr: LocaleDictionary = {
     "Радник је још користио датотеке које је задржао из ранијег покушаја овог читања.",
   "optical.cause.damaged":
     "Неке датотеке садрже делове које читач није могао да прочита.",
+  "optical.cause.readsDisagree":
+    "Два читања диска дала су различите податке за неке датотеке.",
   "optical.cause.notHeld": "Диск који се читао више није био у уређају.",
   "optical.cause.titleNotSent": "Неки од изабраних наслова нису копирани.",
   "optical.cause.titleNotMapped":
@@ -17606,6 +17617,13 @@ const sr: LocaleDictionary = {
     "Прво FreeMKV, затим MakeMKV за Blu-ray када је аутоматска замена укључена.",
   "optical.read.readerAlone": "Користи се само овај читач, без замене.",
   "optical.read.again": "Прочитај поново",
+  "optical.attempt.of": "Покушај {{attempt}} од {{most}}",
+  "optical.attempt.filesKept":
+    "Завршене и сачуване датотеке: {{finished}} од {{total}}",
+  "optical.attempt.nextAt": "Следећи покушај: {{time}}",
+  "optical.attempt.paused":
+    "Сви покушаји нису успели. Завршене датотеке су сачуване: покушајте поново да наставите од њих или откажите увоз.",
+  "optical.attempt.lastFailure": "Последња грешка: {{reason}}",
   "optical.read.hashesUnverified":
     "Контролни збирови диска нису могли да се провере при овом читању, па су његове датотеке прочитане без те провере.",
   "optical.disc.removable":

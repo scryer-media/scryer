@@ -7731,6 +7731,8 @@ const hu: LocaleDictionary = {
     "Várakozás a feldolgozója újracsatlakozására.",
   "transcoding.job.reason.waitingForDisc":
     "Várja, hogy a lemezét visszategyék a meghajtóba.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Várja, hogy egy sikertelen próbálkozás után újra beolvashassa a lemezét.",
   "transcoding.job.reason.notWorthEncoding":
     "Az átkódolt fájl nem kisebb az eredetinél, ezért a Scryer nem helyezte a könyvtárba.",
   "transcoding.job.reason.outputRejected":
@@ -17343,6 +17345,7 @@ const hu: LocaleDictionary = {
   "optical.status.heldForDisc": "A lemezre vár",
   "optical.status.waitingForWorker": "A workerre vár",
   "optical.status.readFailed": "Az olvasás sikertelen",
+  "optical.status.readPaused": "Szüneteltetve",
   "optical.status.awaitingSelection": "Címek kiválasztása",
   "optical.status.importing": "Importálás folyamatban",
   "optical.status.titleFailed": "Egy cím sikertelen",
@@ -17505,6 +17508,8 @@ const hu: LocaleDictionary = {
   "optical.import.retryAll": "Mind újra",
   "optical.import.unreadableHeld":
     "Előfordulhat, hogy ennek a címnek egy része nem lett beolvasva: {{files}}. Használd ezt a beolvasást így, vagy tisztítsd meg a lemezt, és olvasd be újra.",
+  "optical.import.readsDisagreeHeld":
+    "A lemez két beolvasása eltérő adatokat adott ezekhez: {{files}}. Használd az első másolatot így, vagy tisztítsd meg a lemezt, és olvasd be újra.",
   "optical.import.acceptRead": "Ennek a beolvasásnak a használata",
   "optical.import.acceptReadAll": "A beolvasás használata mindegyikhez",
   "optical.import.unlistedTitle": "Egy cím, amelyet a lemez már nem sorol fel",
@@ -17512,6 +17517,8 @@ const hu: LocaleDictionary = {
     "A lemez egy részét nem sikerült beolvasni. Az ok lehet a lemez (karc, folt vagy por) vagy maga a meghajtó. Óvatosan tisztítsa meg a lemezt középről kifelé haladva, és olvassa be újra. Ha ismét leáll, próbáljon ki egy másik meghajtót.",
   "optical.refusal.readHashMismatch":
     "A beolvasott adatok egy része nem egyezett a lemez saját ellenőrzőösszegeivel. Az újraolvasás ezt általában megoldja.",
+  "optical.refusal.readsDisagree":
+    "A lemez két beolvasása eltérő adatokat adott ugyanahhoz a fájlhoz.",
   "optical.refusal.readerAuthRefused":
     "A meghajtó nem engedte, hogy az olvasó feloldja ezt a lemezt. Olvassa be újra, vagy válasszon lent másik olvasót.",
   "optical.refusal.readerDriveUnresolved":
@@ -17564,6 +17571,8 @@ const hu: LocaleDictionary = {
     "A lemez navigációs fájljait nem sikerült beolvasni.",
   "optical.cause.scratchRoom":
     "A feldolgozónak nem volt elég szabad helye a lemez másolásához.",
+  "optical.cause.rereadRoom":
+    "A feldolgozónak nem volt elég szabad helye, hogy a megtartott fájlok mellett újra lemásolja a lemezt.",
   "optical.cause.scratchFolder":
     "A feldolgozó nem tudta előkészíteni a munkamappáját.",
   "optical.cause.notStarted":
@@ -17601,6 +17610,8 @@ const hu: LocaleDictionary = {
     "A feldolgozó még használta az olvasás egy korábbi kísérletéből megtartott fájlokat.",
   "optical.cause.damaged":
     "Néhány fájlban olyan részek vannak, amelyeket az olvasó nem tudott beolvasni.",
+  "optical.cause.readsDisagree":
+    "A lemez két beolvasása néhány fájlnál eltérő adatokat adott.",
   "optical.cause.notHeld": "Az olvasott lemez már nem volt a meghajtóban.",
   "optical.cause.titleNotSent": "Néhány kiválasztott cím nem lett átmásolva.",
   "optical.cause.titleNotMapped":
@@ -17640,6 +17651,13 @@ const hu: LocaleDictionary = {
     "Először FreeMKV, majd Blu-ray esetén MakeMKV, ha az automatikus váltás be van kapcsolva.",
   "optical.read.readerAlone": "Csak ez az olvasó fut, váltás nélkül.",
   "optical.read.again": "Újraolvasás",
+  "optical.attempt.of": "{{attempt}}. próbálkozás, legfeljebb {{most}}",
+  "optical.attempt.filesKept":
+    "Elkészült és megtartott fájlok: {{finished}}/{{total}}",
+  "optical.attempt.nextAt": "Következő próbálkozás: {{time}}",
+  "optical.attempt.paused":
+    "Minden próbálkozás sikertelen volt. Az elkészült fájlok megmaradnak: próbálja újra a folytatáshoz, vagy szakítsa meg az importálást.",
+  "optical.attempt.lastFailure": "Utolsó hiba: {{reason}}",
   "optical.read.hashesUnverified":
     "A lemez ellenőrzőösszegei ennél az olvasásnál nem voltak ellenőrizhetők, ezért a fájlok ellenőrzés nélkül lettek beolvasva.",
   "optical.disc.removable":

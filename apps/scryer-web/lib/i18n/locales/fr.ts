@@ -8108,6 +8108,8 @@ const fr: LocaleDictionary = {
     "En attente de la reconnexion de son worker.",
   "transcoding.job.reason.waitingForDisc":
     "En attente de la remise de son disque dans le lecteur.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "En attente de relire son disque après une tentative échouée.",
   "transcoding.job.reason.notWorthEncoding":
     "Le transcodage n'est pas plus petit que l'original ; il n'a donc pas été ajouté à la bibliothèque.",
   "transcoding.job.reason.outputRejected":
@@ -17678,6 +17680,7 @@ const fr: LocaleDictionary = {
   "optical.status.heldForDisc": "En attente du disque",
   "optical.status.waitingForWorker": "En attente du worker",
   "optical.status.readFailed": "Échec de la lecture",
+  "optical.status.readPaused": "En pause",
   "optical.status.awaitingSelection": "Choisir les titres",
   "optical.status.importing": "Importation en cours",
   "optical.status.titleFailed": "Un titre a échoué",
@@ -17841,6 +17844,8 @@ const fr: LocaleDictionary = {
   "optical.import.retryAll": "Tout réessayer",
   "optical.import.unreadableHeld":
     "Une partie de ce titre n'a peut-être pas été lue : {{files}}. Utilisez cette lecture telle quelle, ou nettoyez le disque et relisez-le.",
+  "optical.import.readsDisagreeHeld":
+    "Deux lectures du disque ont donné des données différentes pour : {{files}}. Utilisez la première copie telle quelle, ou nettoyez le disque et relisez-le.",
   "optical.import.acceptRead": "Utiliser cette lecture",
   "optical.import.acceptReadAll": "Utiliser la lecture pour tous",
   "optical.import.unlistedTitle": "Un titre que le disque ne liste plus",
@@ -17848,6 +17853,8 @@ const fr: LocaleDictionary = {
     "Une partie du disque n'a pas pu être lue. La cause peut être le disque (une rayure, une trace ou de la poussière) ou le lecteur lui-même. Nettoyez doucement le disque du centre vers l'extérieur, puis relisez-le. S'il s'arrête encore, essayez un autre lecteur.",
   "optical.refusal.readHashMismatch":
     "Une partie de ce qui a été lu ne correspond pas aux sommes de contrôle du disque. Relire le disque règle généralement le problème.",
+  "optical.refusal.readsDisagree":
+    "Deux lectures du disque ont donné des données différentes pour le même fichier.",
   "optical.refusal.readerAuthRefused":
     "Le lecteur n'a pas laissé le programme de lecture déverrouiller ce disque. Relisez-le, ou choisissez un autre programme de lecture ci-dessous.",
   "optical.refusal.readerDriveUnresolved":
@@ -17900,6 +17907,8 @@ const fr: LocaleDictionary = {
     "Les fichiers de navigation du disque n'ont pas pu être lus.",
   "optical.cause.scratchRoom":
     "Le worker n'avait pas assez d'espace libre pour copier le disque.",
+  "optical.cause.rereadRoom":
+    "Le worker n'avait pas assez d'espace libre pour copier à nouveau le disque à côté des fichiers conservés.",
   "optical.cause.scratchFolder":
     "Le worker n'a pas pu préparer son dossier de travail.",
   "optical.cause.notStarted":
@@ -17941,6 +17950,8 @@ const fr: LocaleDictionary = {
     "Le worker utilisait encore les fichiers conservés d'une tentative précédente de cette lecture.",
   "optical.cause.damaged":
     "Certains fichiers contiennent des parties que le programme de lecture n'a pas pu lire.",
+  "optical.cause.readsDisagree":
+    "Deux lectures du disque ont donné des données différentes pour certains fichiers.",
   "optical.cause.notHeld":
     "Le disque en cours de lecture n'était plus dans le lecteur.",
   "optical.cause.titleNotSent":
@@ -17986,6 +17997,13 @@ const fr: LocaleDictionary = {
   "optical.read.readerAlone":
     "Seul ce programme de lecture est utilisé, sans repli.",
   "optical.read.again": "Relire",
+  "optical.attempt.of": "Tentative {{attempt}} sur {{most}}",
+  "optical.attempt.filesKept":
+    "Fichiers terminés et conservés : {{finished}} sur {{total}}",
+  "optical.attempt.nextAt": "Prochaine tentative : {{time}}",
+  "optical.attempt.paused":
+    "Toutes les tentatives ont échoué. Les fichiers terminés sont conservés : réessayez pour reprendre à partir d'eux, ou annulez l'importation.",
+  "optical.attempt.lastFailure": "Dernier échec : {{reason}}",
   "optical.read.hashesUnverified":
     "Les sommes de contrôle du disque n'ont pas pu être vérifiées lors de cette lecture ; ses fichiers ont donc été lus sans cette vérification.",
   "optical.disc.removable":

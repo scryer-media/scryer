@@ -69,6 +69,7 @@ test("every status has an English label", () => {
     "WAITING_FOR_WORKER",
     "READY",
     "FAILED",
+    "PAUSED",
   ] as const;
   const states = ["OPEN", "COMPLETED", "CANCELLED", "EXPIRED", "FAILED"];
   for (const state of states) {
@@ -107,6 +108,12 @@ test("titles can be chosen while the disc is read, and viewed once chosen", () =
     ).action,
     "VIEW",
   );
+});
+
+test("a paused read is offered for retry", () => {
+  const shown = opticalImportPresentation(facts({ readPhase: "PAUSED" }));
+  assert.equal(shown.status, "readPaused");
+  assert.equal(shown.action, "RETRY");
 });
 
 test("a failed FreeMKV read offers MakeMKV only when it is ready and untried", () => {

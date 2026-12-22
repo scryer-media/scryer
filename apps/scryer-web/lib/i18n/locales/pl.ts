@@ -7780,6 +7780,8 @@ const pl: LocaleDictionary = {
     "Oczekiwanie na ponowne połączenie jego procesu roboczego.",
   "transcoding.job.reason.waitingForDisc":
     "Czeka na ponowne włożenie płyty do napędu.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Czeka na ponowne odczytanie płyty po nieudanej próbie.",
   "transcoding.job.reason.notWorthEncoding":
     "Transkod nie jest mniejszy od oryginału, więc nie dodano go do biblioteki.",
   "transcoding.job.reason.outputRejected":
@@ -17447,6 +17449,7 @@ const pl: LocaleDictionary = {
   "optical.status.heldForDisc": "Oczekiwanie na płytę",
   "optical.status.waitingForWorker": "Oczekiwanie na workera",
   "optical.status.readFailed": "Odczyt nie powiódł się",
+  "optical.status.readPaused": "Wstrzymano",
   "optical.status.awaitingSelection": "Wybierz tytuły",
   "optical.status.importing": "Importowanie",
   "optical.status.titleFailed": "Jeden tytuł nie powiódł się",
@@ -17606,6 +17609,8 @@ const pl: LocaleDictionary = {
   "optical.import.retryAll": "Ponów wszystkie",
   "optical.import.unreadableHeld":
     "Część tego tytułu mogła nie zostać odczytana: {{files}}. Użyj tego odczytu takim, jaki jest, albo wyczyść płytę i odczytaj ją ponownie.",
+  "optical.import.readsDisagreeHeld":
+    "Dwa odczyty płyty dały różne dane dla: {{files}}. Użyj pierwszej kopii takiej, jaka jest, albo wyczyść płytę i odczytaj ją ponownie.",
   "optical.import.acceptRead": "Użyj tego odczytu",
   "optical.import.acceptReadAll": "Użyj odczytu dla wszystkich",
   "optical.import.unlistedTitle": "Tytuł, którego płyta już nie wymienia",
@@ -17613,6 +17618,8 @@ const pl: LocaleDictionary = {
     "Nie udało się odczytać części płyty. Przyczyną może być płyta (rysa, smuga lub kurz) albo sam napęd. Delikatnie przetrzyj płytę od środka na zewnątrz i odczytaj ją ponownie. Jeśli odczyt znów się zatrzyma, spróbuj innego napędu.",
   "optical.refusal.readHashMismatch":
     "Część odczytanych danych nie zgadza się z sumami kontrolnymi płyty. Ponowny odczyt zwykle to naprawia.",
+  "optical.refusal.readsDisagree":
+    "Dwa odczyty płyty dały różne dane dla tego samego pliku.",
   "optical.refusal.readerAuthRefused":
     "Napęd nie pozwolił czytnikowi odblokować tej płyty. Odczytaj ją ponownie lub wybierz poniżej inny czytnik.",
   "optical.refusal.readerDriveUnresolved":
@@ -17665,6 +17672,8 @@ const pl: LocaleDictionary = {
     "Nie udało się odczytać plików nawigacyjnych płyty.",
   "optical.cause.scratchRoom":
     "Proces roboczy nie miał dość wolnego miejsca, aby skopiować płytę.",
+  "optical.cause.rereadRoom":
+    "Proces roboczy nie miał dość wolnego miejsca, aby ponownie skopiować płytę obok zachowanych plików.",
   "optical.cause.scratchFolder":
     "Proces roboczy nie mógł przygotować swojego folderu roboczego.",
   "optical.cause.notStarted":
@@ -17705,6 +17714,8 @@ const pl: LocaleDictionary = {
     "Proces roboczy nadal używał plików zachowanych z wcześniejszej próby tego odczytu.",
   "optical.cause.damaged":
     "Niektóre pliki zawierają fragmenty, których program nie mógł odczytać.",
+  "optical.cause.readsDisagree":
+    "Dwa odczyty płyty dały różne dane dla niektórych plików.",
   "optical.cause.notHeld": "Odczytywanej płyty nie było już w napędzie.",
   "optical.cause.titleNotSent":
     "Niektóre z wybranych tytułów nie zostały skopiowane.",
@@ -17749,6 +17760,13 @@ const pl: LocaleDictionary = {
   "optical.read.readerAlone":
     "Używany jest tylko ten czytnik, bez przełączania.",
   "optical.read.again": "Odczytaj ponownie",
+  "optical.attempt.of": "Próba {{attempt}} z {{most}}",
+  "optical.attempt.filesKept":
+    "Ukończone i zachowane pliki: {{finished}} z {{total}}",
+  "optical.attempt.nextAt": "Następna próba: {{time}}",
+  "optical.attempt.paused":
+    "Wszystkie próby się nie powiodły. Ukończone pliki są zachowane: ponów, aby kontynuować od nich, albo anuluj import.",
+  "optical.attempt.lastFailure": "Ostatni błąd: {{reason}}",
   "optical.read.hashesUnverified":
     "Sum kontrolnych płyty nie udało się sprawdzić przy tym odczycie, więc jej pliki odczytano bez tej kontroli.",
   "optical.disc.removable":

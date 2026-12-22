@@ -46,9 +46,14 @@ export function opticalReaderChoosable(
     row.state === "OPEN" &&
     (row.titleId === null || row.copyMode === "WHOLE_DISC") &&
     (row.readPhase === "NONE" ||
-      row.readPhase === "FAILED" ||
+      readStopped(row) ||
       waitsForTheDisc(row, titles))
   );
+}
+
+/** Whether the read ended without its files, tried again or not. */
+function readStopped(row: Pick<OpticalImport, "readPhase">): boolean {
+  return row.readPhase === "FAILED" || row.readPhase === "PAUSED";
 }
 
 type OpticalReadTitle = Pick<
@@ -90,7 +95,7 @@ export function opticalReadFailed(
 ): boolean {
   return (
     row.state === "OPEN" &&
-    (row.readPhase === "FAILED" ||
+    (readStopped(row) ||
       (row.readPhase === "READY" &&
         row.earlierReadKept &&
         opticalCanReadAgain(row, titles)))
@@ -109,7 +114,7 @@ export function opticalCanReadAgain(
   return (
     row.state === "OPEN" &&
     row.titleId !== null &&
-    (row.readPhase === "FAILED" || waitsForTheDisc(row, titles))
+    (readStopped(row) || waitsForTheDisc(row, titles))
   );
 }
 

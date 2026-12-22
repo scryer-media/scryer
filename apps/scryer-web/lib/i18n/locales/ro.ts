@@ -7849,6 +7849,8 @@ const ro: LocaleDictionary = {
     "Se așteaptă reconectarea lucrătorului său.",
   "transcoding.job.reason.waitingForDisc":
     "Așteaptă ca discul său să fie pus înapoi în unitate.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Așteaptă să citească din nou discul după o încercare eșuată.",
   "transcoding.job.reason.notWorthEncoding":
     "Transcodarea nu este mai mică decât originalul, așa că nu a fost adăugată în bibliotecă.",
   "transcoding.job.reason.outputRejected":
@@ -17645,6 +17647,7 @@ const ro: LocaleDictionary = {
   "optical.status.heldForDisc": "Se așteaptă discul",
   "optical.status.waitingForWorker": "Se așteaptă workerul",
   "optical.status.readFailed": "Citirea a eșuat",
+  "optical.status.readPaused": "În pauză",
   "optical.status.awaitingSelection": "Alege titlurile",
   "optical.status.importing": "Se importă",
   "optical.status.titleFailed": "Un titlu a eșuat",
@@ -17807,6 +17810,8 @@ const ro: LocaleDictionary = {
   "optical.import.retryAll": "Reîncearcă toate",
   "optical.import.unreadableHeld":
     "Este posibil ca o parte din acest titlu să nu fi fost citită: {{files}}. Folosește această citire așa cum este sau curăță discul și citește-l din nou.",
+  "optical.import.readsDisagreeHeld":
+    "Două citiri ale discului au dat date diferite pentru: {{files}}. Folosește prima copie așa cum este sau curăță discul și citește-l din nou.",
   "optical.import.acceptRead": "Folosește această citire",
   "optical.import.acceptReadAll": "Folosește citirea pentru toate",
   "optical.import.unlistedTitle": "Un titlu pe care discul nu îl mai listează",
@@ -17814,6 +17819,8 @@ const ro: LocaleDictionary = {
     "O parte a discului nu a putut fi citită. Cauza poate fi discul (o zgârietură, o pată sau praf) sau unitatea însăși. Curățați ușor discul de la centru spre margine și citiți-l din nou. Dacă se oprește din nou, încercați altă unitate.",
   "optical.refusal.readHashMismatch":
     "O parte din ce s-a citit nu corespunde sumelor de control ale discului. O nouă citire rezolvă de obicei problema.",
+  "optical.refusal.readsDisagree":
+    "Două citiri ale discului au dat date diferite pentru același fișier.",
   "optical.refusal.readerAuthRefused":
     "Unitatea nu a permis cititorului să deblocheze acest disc. Citiți-l din nou sau alegeți mai jos alt cititor.",
   "optical.refusal.readerDriveUnresolved":
@@ -17866,6 +17873,8 @@ const ro: LocaleDictionary = {
     "Fișierele de navigare ale discului nu au putut fi citite.",
   "optical.cause.scratchRoom":
     "Lucrătorul nu a avut destul spațiu liber pentru a copia discul.",
+  "optical.cause.rereadRoom":
+    "Lucrătorul nu a avut destul spațiu liber pentru a copia din nou discul pe lângă fișierele păstrate.",
   "optical.cause.scratchFolder":
     "Lucrătorul nu și-a putut pregăti dosarul de lucru.",
   "optical.cause.notStarted":
@@ -17903,6 +17912,8 @@ const ro: LocaleDictionary = {
     "Lucrătorul încă folosea fișierele păstrate de la o încercare anterioară a acestei citiri.",
   "optical.cause.damaged":
     "Unele fișiere conțin părți pe care cititorul nu le-a putut citi.",
+  "optical.cause.readsDisagree":
+    "Două citiri ale discului au dat date diferite pentru unele fișiere.",
   "optical.cause.notHeld": "Discul citit nu mai era în unitate.",
   "optical.cause.titleNotSent":
     "Unele dintre titlurile alese nu au fost copiate.",
@@ -17946,6 +17957,13 @@ const ro: LocaleDictionary = {
     "Întâi FreeMKV, apoi MakeMKV pentru un Blu-ray când comutarea automată este activă.",
   "optical.read.readerAlone": "Se folosește doar acest cititor, fără comutare.",
   "optical.read.again": "Citește din nou",
+  "optical.attempt.of": "Încercarea {{attempt}} din {{most}}",
+  "optical.attempt.filesKept":
+    "Fișiere finalizate și păstrate: {{finished}} din {{total}}",
+  "optical.attempt.nextAt": "Următoarea încercare: {{time}}",
+  "optical.attempt.paused":
+    "Toate încercările au eșuat. Fișierele finalizate sunt păstrate: reîncercați pentru a continua de la ele sau anulați importul.",
+  "optical.attempt.lastFailure": "Ultima eroare: {{reason}}",
   "optical.read.hashesUnverified":
     "Sumele de control ale discului nu au putut fi verificate la această citire, deci fișierele au fost citite fără această verificare.",
   "optical.disc.removable":

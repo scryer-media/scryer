@@ -7992,6 +7992,8 @@ const ja: LocaleDictionary = {
     "担当ワーカーの再接続を待っています。",
   "transcoding.job.reason.waitingForDisc":
     "ディスクがドライブに戻されるのを待っています。",
+  "transcoding.job.reason.waitingToReadAgain":
+    "試行の失敗後、ディスクをもう一度読み取るのを待っています。",
   "transcoding.job.reason.notWorthEncoding":
     "トランスコード結果が元のファイルより小さくないため、ライブラリに追加しませんでした。",
   "transcoding.job.reason.outputRejected":
@@ -17316,6 +17318,7 @@ const ja: LocaleDictionary = {
   "optical.status.heldForDisc": "ディスク待ち",
   "optical.status.waitingForWorker": "ワーカー待ち",
   "optical.status.readFailed": "読み取りに失敗しました",
+  "optical.status.readPaused": "一時停止中",
   "optical.status.awaitingSelection": "タイトルを選択",
   "optical.status.importing": "インポート中",
   "optical.status.titleFailed": "タイトルの 1 つが失敗しました",
@@ -17475,6 +17478,8 @@ const ja: LocaleDictionary = {
   "optical.import.retryAll": "すべて再試行",
   "optical.import.unreadableHeld":
     "このタイトルの一部が読み取れていない可能性があります: {{files}}。この読み取りをそのまま使うか、ディスクを清掃して再度読み取ってください。",
+  "optical.import.readsDisagreeHeld":
+    "ディスクを 2 回読み取った結果、データが異なりました: {{files}}。最初のコピーをそのまま使うか、ディスクを清掃して再度読み取ってください。",
   "optical.import.acceptRead": "この読み取りを使う",
   "optical.import.acceptReadAll": "すべてにこの読み取りを使う",
   "optical.import.unlistedTitle": "ディスクに表示されなくなったタイトル",
@@ -17482,6 +17487,8 @@ const ja: LocaleDictionary = {
     "ディスクの一部を読み取れませんでした。原因はディスク（傷、汚れ、ほこり）の場合も、ドライブ自体の場合もあります。ディスクを中心から外側へ向かってやさしく拭き、もう一度読み取ってください。再び止まる場合は、別のドライブを試してください。",
   "optical.refusal.readHashMismatch":
     "読み取った内容の一部がディスクのチェックサムと一致しませんでした。通常はもう一度読み取ると解決します。",
+  "optical.refusal.readsDisagree":
+    "ディスクを 2 回読み取った結果、同じファイルのデータが異なりました。",
   "optical.refusal.readerAuthRefused":
     "ドライブがリーダーにこのディスクのロック解除を許可しませんでした。もう一度読み取るか、下で別のリーダーを選択してください。",
   "optical.refusal.readerDriveUnresolved":
@@ -17535,6 +17542,8 @@ const ja: LocaleDictionary = {
     "ディスクのナビゲーションファイルを読み取れませんでした。",
   "optical.cause.scratchRoom":
     "ワーカーにディスクをコピーするための空き容量が足りませんでした。",
+  "optical.cause.rereadRoom":
+    "ワーカーに、保持しているファイルとは別にディスクをもう一度コピーする空き容量が足りませんでした。",
   "optical.cause.scratchFolder":
     "ワーカーが作業フォルダーを準備できませんでした。",
   "optical.cause.notStarted":
@@ -17573,6 +17582,8 @@ const ja: LocaleDictionary = {
     "ワーカーが、この読み取りの以前の試行から残していたファイルをまだ使用していました。",
   "optical.cause.damaged":
     "一部のファイルに、リーダーが読み取れなかった部分があります。",
+  "optical.cause.readsDisagree":
+    "ディスクを 2 回読み取った結果、一部のファイルのデータが異なりました。",
   "optical.cause.notHeld":
     "読み取り中のディスクがドライブからなくなっていました。",
   "optical.cause.titleNotSent":
@@ -17618,6 +17629,13 @@ const ja: LocaleDictionary = {
     "まず FreeMKV、自動切り替えがオンなら Blu-ray では次に MakeMKV。",
   "optical.read.readerAlone": "このリーダーだけを使い、切り替えません。",
   "optical.read.again": "もう一度読み取る",
+  "optical.attempt.of": "試行 {{attempt}} / {{most}}",
+  "optical.attempt.filesKept":
+    "完了して保持しているファイル: {{finished}} / {{total}}",
+  "optical.attempt.nextAt": "次の試行: {{time}}",
+  "optical.attempt.paused":
+    "すべての試行が失敗しました。完了したファイルは保持されています。再試行して続きから読み取るか、インポートをキャンセルしてください。",
+  "optical.attempt.lastFailure": "前回の失敗: {{reason}}",
   "optical.read.hashesUnverified":
     "今回の読み取りではディスクのチェックサムを確認できなかったため、ファイルは確認なしで読み取られました。",
   "optical.disc.removable":

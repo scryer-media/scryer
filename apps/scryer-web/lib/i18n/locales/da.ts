@@ -7696,6 +7696,8 @@ const da: LocaleDictionary = {
     "Venter på, at dens arbejder genopretter forbindelsen.",
   "transcoding.job.reason.waitingForDisc":
     "Venter på, at dens disk bliver sat tilbage i drevet.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Venter på at læse sin disk igen efter et mislykket forsøg.",
   "transcoding.job.reason.notWorthEncoding":
     "Transkodningen er ikke mindre end originalen, så den blev ikke føjet til biblioteket.",
   "transcoding.job.reason.outputRejected":
@@ -17300,6 +17302,7 @@ const da: LocaleDictionary = {
   "optical.status.heldForDisc": "Venter på disken",
   "optical.status.waitingForWorker": "Venter på workeren",
   "optical.status.readFailed": "Læsning mislykkedes",
+  "optical.status.readPaused": "Sat på pause",
   "optical.status.awaitingSelection": "Vælg titler",
   "optical.status.importing": "Importeres",
   "optical.status.titleFailed": "En titel mislykkedes",
@@ -17459,6 +17462,8 @@ const da: LocaleDictionary = {
   "optical.import.retryAll": "Prøv alle igen",
   "optical.import.unreadableHeld":
     "En del af denne titel er muligvis ikke blevet læst: {{files}}. Brug denne læsning, som den er, eller rens disken og læs den igen.",
+  "optical.import.readsDisagreeHeld":
+    "To læsninger af disken gav forskellige data for: {{files}}. Brug den første kopi, som den er, eller rens disken og læs den igen.",
   "optical.import.acceptRead": "Brug denne læsning",
   "optical.import.acceptReadAll": "Brug læsningen for alle",
   "optical.import.unlistedTitle": "En titel, som disken ikke længere viser",
@@ -17466,6 +17471,8 @@ const da: LocaleDictionary = {
     "En del af disken kunne ikke læses. Årsagen kan være disken (en ridse, en plet eller støv) eller selve drevet. Rens disken forsigtigt fra midten og udad, og læs den igen. Stopper den igen, så prøv et andet drev.",
   "optical.refusal.readHashMismatch":
     "En del af det læste passede ikke med diskens egne kontrolsummer. Det hjælper som regel at læse disken igen.",
+  "optical.refusal.readsDisagree":
+    "To læsninger af disken gav forskellige data for den samme fil.",
   "optical.refusal.readerAuthRefused":
     "Drevet ville ikke lade læseren låse disken op. Læs den igen, eller vælg en anden læser nedenfor.",
   "optical.refusal.readerDriveUnresolved":
@@ -17517,6 +17524,8 @@ const da: LocaleDictionary = {
   "optical.cause.navigation": "Diskens navigationsfiler kunne ikke læses.",
   "optical.cause.scratchRoom":
     "Workeren havde ikke nok ledig plads til at kopiere disken.",
+  "optical.cause.rereadRoom":
+    "Workeren havde ikke nok ledig plads til at kopiere disken igen ved siden af de filer, den beholdt.",
   "optical.cause.scratchFolder":
     "Workeren kunne ikke klargøre sin arbejdsmappe.",
   "optical.cause.notStarted":
@@ -17549,6 +17558,8 @@ const da: LocaleDictionary = {
     "Workeren brugte stadig de filer, den havde beholdt fra et tidligere forsøg på denne læsning.",
   "optical.cause.damaged":
     "Nogle filer indeholder dele, som læseren ikke kunne læse.",
+  "optical.cause.readsDisagree":
+    "To læsninger af disken gav forskellige data for nogle filer.",
   "optical.cause.notHeld": "Disken, der blev læst, var ikke længere i drevet.",
   "optical.cause.titleNotSent": "Nogle af de valgte titler blev ikke kopieret.",
   "optical.cause.titleNotMapped":
@@ -17590,6 +17601,13 @@ const da: LocaleDictionary = {
     "FreeMKV først, derefter MakeMKV til en Blu-ray, når automatisk reserve er slået til.",
   "optical.read.readerAlone": "Kun denne læser bruges, uden reserve.",
   "optical.read.again": "Læs igen",
+  "optical.attempt.of": "Forsøg {{attempt}} af {{most}}",
+  "optical.attempt.filesKept":
+    "Færdige filer, der er beholdt: {{finished}} af {{total}}",
+  "optical.attempt.nextAt": "Næste forsøg: {{time}}",
+  "optical.attempt.paused":
+    "Alle forsøg mislykkedes. De færdige filer beholdes: prøv igen for at fortsætte fra dem, eller annuller importen.",
+  "optical.attempt.lastFailure": "Seneste fejl: {{reason}}",
   "optical.read.hashesUnverified":
     "Diskens kontrolsummer kunne ikke kontrolleres ved denne læsning, så filerne blev læst uden den kontrol.",
   "optical.disc.removable":

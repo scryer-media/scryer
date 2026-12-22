@@ -7568,6 +7568,8 @@ const en: LocaleDictionary = {
     "Waiting for its worker to reconnect.",
   "transcoding.job.reason.waitingForDisc":
     "Waiting for its disc to be put back in the drive.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Waiting to read its disc again after a failed attempt.",
   "transcoding.job.reason.notWorthEncoding":
     "The transcode is not smaller than the original, so it was not added to the library.",
   "transcoding.job.reason.outputRejected":
@@ -16988,6 +16990,7 @@ const en: LocaleDictionary = {
   "optical.status.heldForDisc": "Waiting for the disc",
   "optical.status.waitingForWorker": "Waiting for the worker",
   "optical.status.readFailed": "Read failed",
+  "optical.status.readPaused": "Paused",
   "optical.status.awaitingSelection": "Choose titles",
   "optical.status.importing": "Importing",
   "optical.status.titleFailed": "A title failed",
@@ -17146,6 +17149,8 @@ const en: LocaleDictionary = {
   "optical.import.retryAll": "Try all again",
   "optical.import.unreadableHeld":
     "Part of this title may not have been read: {{files}}. Use this read as it is, or clean the disc and read it again.",
+  "optical.import.readsDisagreeHeld":
+    "Two reads of the disc returned different data for: {{files}}. Use the first copy as it is, or clean the disc and read it again.",
   "optical.import.acceptRead": "Use this read",
   "optical.import.acceptReadAll": "Use the read for all",
   "optical.import.unlistedTitle": "A title the disc no longer lists",
@@ -17153,6 +17158,8 @@ const en: LocaleDictionary = {
     "Part of the disc could not be read. The cause can be the disc (a scratch, a smudge or dust) or the drive itself. Clean the disc gently from the centre outwards and read it again. If it stops again, try another drive.",
   "optical.refusal.readHashMismatch":
     "Part of what was read did not match the disc's own checksums. Reading the disc again usually fixes this.",
+  "optical.refusal.readsDisagree":
+    "Two reads of the disc returned different data for the same file.",
   "optical.refusal.readerAuthRefused":
     "The drive would not let the reader unlock this disc. Read it again, or choose another reader below.",
   "optical.refusal.readerDriveUnresolved":
@@ -17204,6 +17211,8 @@ const en: LocaleDictionary = {
   "optical.cause.navigation": "The disc's navigation files could not be read.",
   "optical.cause.scratchRoom":
     "The worker did not have enough free space to copy the disc.",
+  "optical.cause.rereadRoom":
+    "The worker did not have enough free space to copy the disc again beside the files it kept.",
   "optical.cause.scratchFolder":
     "The worker could not prepare its working folder.",
   "optical.cause.notStarted":
@@ -17237,6 +17246,8 @@ const en: LocaleDictionary = {
     "The worker was still using the files it kept from an earlier try at this read.",
   "optical.cause.damaged":
     "Some files contain parts the reader could not read.",
+  "optical.cause.readsDisagree":
+    "Two reads of the disc returned different data for some files.",
   "optical.cause.notHeld": "The disc being read was no longer in the drive.",
   "optical.cause.titleNotSent": "Some of the chosen titles were not copied.",
   "optical.cause.titleNotMapped":
@@ -17277,6 +17288,13 @@ const en: LocaleDictionary = {
     "FreeMKV first, then MakeMKV for a Blu-ray when automatic fallback is on.",
   "optical.read.readerAlone": "Only this reader is used, with no fallback.",
   "optical.read.again": "Read again",
+  "optical.attempt.of": "Attempt {{attempt}} of {{most}}",
+  "optical.attempt.filesKept":
+    "Files finished and kept: {{finished}} of {{total}}",
+  "optical.attempt.nextAt": "Next attempt: {{time}}",
+  "optical.attempt.paused":
+    "Every attempt failed. The finished files are kept: retry to go on from them, or cancel the import.",
+  "optical.attempt.lastFailure": "Last failure: {{reason}}",
   "optical.read.hashesUnverified":
     "This disc's checksums could not be checked on this read, so its files were read without that check.",
   "optical.disc.removable":

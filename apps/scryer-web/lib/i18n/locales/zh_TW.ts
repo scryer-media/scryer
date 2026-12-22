@@ -4510,6 +4510,8 @@ const zh_TW: LocaleDictionary = {
     "正在等待其工作節點重新連線。",
   "transcoding.job.reason.waitingForDisc":
     "正在等待將其光碟放回光碟機。",
+  "transcoding.job.reason.waitingToReadAgain":
+    "嘗試失敗後，正在等待重新讀取其光碟。",
   "transcoding.job.reason.notWorthEncoding":
     "轉碼結果不小於原始檔案，因此未加入媒體庫。",
   "transcoding.job.reason.outputRejected":
@@ -15617,6 +15619,7 @@ const zh_TW: LocaleDictionary = {
   "optical.status.heldForDisc": "等待光碟",
   "optical.status.waitingForWorker": "等待工作節點",
   "optical.status.readFailed": "讀取失敗",
+  "optical.status.readPaused": "已暫停",
   "optical.status.awaitingSelection": "選擇標題",
   "optical.status.importing": "正在匯入",
   "optical.status.titleFailed": "有一個標題失敗",
@@ -15768,6 +15771,8 @@ const zh_TW: LocaleDictionary = {
   "optical.import.retryAll": "全部重試",
   "optical.import.unreadableHeld":
     "此標題的部分內容可能未被讀取：{{files}}。依原樣使用這次讀取，或清潔光碟後重新讀取。",
+  "optical.import.readsDisagreeHeld":
+    "兩次讀取光碟時，下列檔案的資料不同：{{files}}。依原樣使用第一份副本，或清潔光碟後重新讀取。",
   "optical.import.acceptRead": "使用這次讀取",
   "optical.import.acceptReadAll": "全部使用這次讀取",
   "optical.import.unlistedTitle": "光碟已不再列出的標題",
@@ -15775,6 +15780,7 @@ const zh_TW: LocaleDictionary = {
     "光碟有部分無法讀取。原因可能是光碟本身（刮痕、汙漬或灰塵），也可能是光碟機。請由中心向外輕輕擦拭光碟，然後重新讀取。如果再次停止，請改用另一台光碟機。",
   "optical.refusal.readHashMismatch":
     "讀取的部分內容與光碟本身的校驗碼不符。再讀取一次通常即可解決。",
+  "optical.refusal.readsDisagree": "兩次讀取光碟時，同一個檔案的資料不同。",
   "optical.refusal.readerAuthRefused":
     "光碟機不允許讀取器解鎖此光碟。請再讀取一次，或在下方選擇其他讀取器。",
   "optical.refusal.readerDriveUnresolved":
@@ -15821,6 +15827,8 @@ const zh_TW: LocaleDictionary = {
   "optical.cause.driveCheck": "開始讀取前無法檢查光碟機。",
   "optical.cause.navigation": "無法讀取光碟的導覽檔案。",
   "optical.cause.scratchRoom": "工作節點沒有足夠的可用空間來複製光碟。",
+  "optical.cause.rereadRoom":
+    "工作節點沒有足夠的可用空間在保留的檔案之外再次複製光碟。",
   "optical.cause.scratchFolder": "工作節點無法準備其工作資料夾。",
   "optical.cause.notStarted": "此讀取程式不能用於這張光碟，因此沒有啟動。",
   "optical.cause.output": "工作節點無法理解讀取程式的回報。",
@@ -15843,6 +15851,7 @@ const zh_TW: LocaleDictionary = {
   "optical.cause.fileKept": "工作節點無法移除其已傳送檔案的副本。",
   "optical.cause.keptInUse": "工作節點仍在使用此次讀取先前嘗試所保留的檔案。",
   "optical.cause.damaged": "部分檔案包含讀取程式無法讀取的內容。",
+  "optical.cause.readsDisagree": "兩次讀取光碟時，部分檔案的資料不同。",
   "optical.cause.notHeld": "正在讀取的光碟已不在光碟機中。",
   "optical.cause.titleNotSent": "部分所選標題未複製。",
   "optical.cause.titleNotMapped": "MakeMKV 沒有提供與此標題相符的單一標題。",
@@ -15878,6 +15887,12 @@ const zh_TW: LocaleDictionary = {
     "先用 FreeMKV，開啟自動備援時 Blu-ray 再用 MakeMKV。",
   "optical.read.readerAlone": "只使用此讀取器，不備援。",
   "optical.read.again": "重新讀取",
+  "optical.attempt.of": "第 {{attempt}} 次嘗試，共 {{most}} 次",
+  "optical.attempt.filesKept": "已完成並保留的檔案：{{finished}} / {{total}}",
+  "optical.attempt.nextAt": "下次嘗試：{{time}}",
+  "optical.attempt.paused":
+    "所有嘗試都失敗了。已完成的檔案會保留：重試可從這些檔案繼續，或取消匯入。",
+  "optical.attempt.lastFailure": "上次失敗：{{reason}}",
   "optical.read.hashesUnverified":
     "本次讀取無法驗證光碟的校驗碼，因此其檔案在未驗證的情況下讀取。",
   "optical.disc.removable":

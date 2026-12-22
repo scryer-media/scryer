@@ -17,6 +17,7 @@ import {
   OPTICAL_TITLE_STATE_KEYS,
   opticalTitleReasonKey,
   opticalTitleRetryable,
+  opticalTitleFileHoldKey,
   opticalTitleUnreadableFiles,
   opticalTitlesPlaced,
 } from "@/lib/utils/optical-import-titles";
@@ -164,7 +165,7 @@ export function OpticalImportTitles({
                     id={selectorId(rowId, "unreadable")}
                     className="text-xs text-muted-foreground"
                   >
-                    {t("optical.import.unreadableHeld", {
+                    {t(opticalTitleFileHoldKey(title), {
                       files: unreadable.join(", "),
                     })}
                   </p>

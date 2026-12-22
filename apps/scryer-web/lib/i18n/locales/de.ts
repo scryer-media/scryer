@@ -8051,6 +8051,8 @@ const de: LocaleDictionary = {
     "Wartet, bis sich sein Worker wieder verbindet.",
   "transcoding.job.reason.waitingForDisc":
     "Wartet, bis seine Disc wieder ins Laufwerk eingelegt wird.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Wartet darauf, seine Disc nach einem fehlgeschlagenen Versuch erneut zu lesen.",
   "transcoding.job.reason.notWorthEncoding":
     "Die transkodierte Datei ist nicht kleiner als das Original und wurde daher nicht in die Bibliothek aufgenommen.",
   "transcoding.job.reason.outputRejected":
@@ -17555,6 +17557,7 @@ const de: LocaleDictionary = {
   "optical.status.heldForDisc": "Wartet auf die Disc",
   "optical.status.waitingForWorker": "Wartet auf den Worker",
   "optical.status.readFailed": "Lesen fehlgeschlagen",
+  "optical.status.readPaused": "Pausiert",
   "optical.status.awaitingSelection": "Titel auswählen",
   "optical.status.importing": "Wird importiert",
   "optical.status.titleFailed": "Ein Titel ist fehlgeschlagen",
@@ -17719,6 +17722,8 @@ const de: LocaleDictionary = {
   "optical.import.retryAll": "Alle erneut versuchen",
   "optical.import.unreadableHeld":
     "Ein Teil dieses Titels wurde möglicherweise nicht gelesen: {{files}}. Verwende diesen Lesevorgang wie er ist, oder reinige die Disc und lies sie erneut.",
+  "optical.import.readsDisagreeHeld":
+    "Zwei Lesevorgänge der Disc haben unterschiedliche Daten geliefert für: {{files}}. Verwende die erste Kopie wie sie ist, oder reinige die Disc und lies sie erneut.",
   "optical.import.acceptRead": "Diesen Lesevorgang verwenden",
   "optical.import.acceptReadAll": "Lesevorgang für alle verwenden",
   "optical.import.unlistedTitle": "Ein Titel, den die Disc nicht mehr aufführt",
@@ -17726,6 +17731,8 @@ const de: LocaleDictionary = {
     "Ein Teil der Disc konnte nicht gelesen werden. Die Ursache kann die Disc sein (ein Kratzer, ein Fleck oder Staub) oder das Laufwerk selbst. Reinigen Sie die Disc vorsichtig von der Mitte nach außen und lesen Sie sie erneut. Bricht es wieder ab, versuchen Sie ein anderes Laufwerk.",
   "optical.refusal.readHashMismatch":
     "Ein Teil des Gelesenen passte nicht zu den Prüfsummen der Disc. Erneutes Lesen behebt das meist.",
+  "optical.refusal.readsDisagree":
+    "Zwei Lesevorgänge der Disc haben für dieselbe Datei unterschiedliche Daten geliefert.",
   "optical.refusal.readerAuthRefused":
     "Das Laufwerk ließ den Reader diese Disc nicht entsperren. Lesen Sie sie erneut oder wählen Sie unten einen anderen Reader.",
   "optical.refusal.readerDriveUnresolved":
@@ -17778,6 +17785,8 @@ const de: LocaleDictionary = {
     "Die Navigationsdateien der Disc konnten nicht gelesen werden.",
   "optical.cause.scratchRoom":
     "Der Worker hatte nicht genug freien Speicherplatz, um die Disc zu kopieren.",
+  "optical.cause.rereadRoom":
+    "Der Worker hatte nicht genug freien Speicherplatz, um die Disc neben den behaltenen Dateien erneut zu kopieren.",
   "optical.cause.scratchFolder":
     "Der Worker konnte seinen Arbeitsordner nicht vorbereiten.",
   "optical.cause.notStarted":
@@ -17819,6 +17828,8 @@ const de: LocaleDictionary = {
     "Der Worker verwendete noch die Dateien, die er von einem früheren Versuch dieses Lesevorgangs behalten hatte.",
   "optical.cause.damaged":
     "Einige Dateien enthalten Teile, die das Leseprogramm nicht lesen konnte.",
+  "optical.cause.readsDisagree":
+    "Zwei Lesevorgänge der Disc haben für einige Dateien unterschiedliche Daten geliefert.",
   "optical.cause.notHeld": "Die gelesene Disc war nicht mehr im Laufwerk.",
   "optical.cause.titleNotSent":
     "Einige der gewählten Titel wurden nicht kopiert.",
@@ -17863,6 +17874,13 @@ const de: LocaleDictionary = {
     "Zuerst FreeMKV, dann MakeMKV für eine Blu-ray, wenn der automatische Wechsel an ist.",
   "optical.read.readerAlone": "Nur dieser Reader wird verwendet, ohne Wechsel.",
   "optical.read.again": "Erneut lesen",
+  "optical.attempt.of": "Versuch {{attempt}} von {{most}}",
+  "optical.attempt.filesKept":
+    "Fertige und behaltene Dateien: {{finished}} von {{total}}",
+  "optical.attempt.nextAt": "Nächster Versuch: {{time}}",
+  "optical.attempt.paused":
+    "Alle Versuche sind fehlgeschlagen. Die fertigen Dateien bleiben erhalten: Versuchen Sie es erneut, um mit ihnen fortzufahren, oder brechen Sie den Import ab.",
+  "optical.attempt.lastFailure": "Letzter Fehler: {{reason}}",
   "optical.read.hashesUnverified":
     "Die Prüfsummen der Disc konnten bei diesem Lesen nicht geprüft werden, daher wurden ihre Dateien ohne diese Prüfung gelesen.",
   "optical.disc.removable":
