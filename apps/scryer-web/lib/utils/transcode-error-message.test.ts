@@ -1038,7 +1038,7 @@ test("Expert job refusals are said from their codes and facts", () => {
   );
   assert.equal(
     job("TRANSCODE_JOB_NOTHING_TO_CHANGE"),
-    "This is a Remux profile, which copies Blu-ray discs only. It leaves a media file as it is.",
+    "This is a Remux profile, which copies Blu-ray and DVD discs only. It leaves a media file as it is.",
   );
 });
 

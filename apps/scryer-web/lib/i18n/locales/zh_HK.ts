@@ -4399,7 +4399,7 @@ const zh_HK: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "轉碼無法讀取此檔案的容器。",
   "transcoding.job.reason.nothingToChange":
-    "這是重新封裝配置，只會複製藍光光碟，不會改動媒體檔案。",
+    "這是重新封裝配置，只會複製藍光或 DVD 光碟，不會改動媒體檔案。",
   "transcoding.job.reason.expertEncoderUnknown":
     "專家影片參數未有指定轉碼可執行的編碼器。請用 -c:v 指定 AV1 或 HEVC 編碼器。",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -14306,11 +14306,11 @@ const zh_HK: LocaleDictionary = {
   "transcoding.profile.kind.REMUX": "重新封裝",
   "transcoding.profile.kindHelp.ENCODE": "重新編碼影片、音訊或兩者。",
   "transcoding.profile.kindHelp.REMUX":
-    "將藍光光碟複製成一個 MKV 檔案。不會重新編碼，其他檔案保持不變。",
+    "將藍光或 DVD 光碟複製成一個 MKV 檔案。不會重新編碼，其他檔案保持不變。",
   "transcoding.profile.videoOffHelp": "關閉時影片原樣複製。",
   "transcoding.profile.audioOffHelp": "關閉時每條音軌原樣複製。",
   "transcoding.profile.appliesTo": "適用於",
-  "transcoding.profile.blurayDiscs": "藍光光碟",
+  "transcoding.profile.blurayDiscs": "藍光或 DVD 光碟",
   "transcoding.profile.remuxDiscs": "複製成一個 MKV",
   "transcoding.profile.otherFiles": "所有其他檔案",
   "transcoding.profile.otherFilesLeft": "保持原樣",

@@ -7449,7 +7449,7 @@ const en: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "A transcode cannot read this file's container.",
   "transcoding.job.reason.nothingToChange":
-    "This is a Remux profile, which copies Blu-ray discs only. It leaves a media file as it is.",
+    "This is a Remux profile, which copies Blu-ray and DVD discs only. It leaves a media file as it is.",
   "transcoding.job.reason.expertEncoderUnknown":
     "The Expert video arguments name no encoder a transcode runs. Name an AV1 or HEVC encoder with -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -15576,11 +15576,11 @@ const en: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "Re-encode the video, the audio, or both.",
   "transcoding.profile.kindHelp.REMUX":
-    "Copy a Blu-ray disc into one MKV file. Nothing is re-encoded, and other files are left alone.",
+    "Copy a Blu-ray or DVD disc into one MKV file. Nothing is re-encoded, and other files are left alone.",
   "transcoding.profile.videoOffHelp": "Off copies the video unchanged.",
   "transcoding.profile.audioOffHelp": "Off copies every audio track unchanged.",
   "transcoding.profile.appliesTo": "Applies to",
-  "transcoding.profile.blurayDiscs": "Blu-ray discs",
+  "transcoding.profile.blurayDiscs": "Blu-ray and DVD discs",
   "transcoding.profile.remuxDiscs": "Copied into one MKV",
   "transcoding.profile.otherFiles": "Every other file",
   "transcoding.profile.otherFilesLeft": "Left as it is",

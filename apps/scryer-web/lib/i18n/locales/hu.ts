@@ -7607,7 +7607,7 @@ const hu: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Az átkódolás nem tudja olvasni ennek a fájlnak a konténerét.",
   "transcoding.job.reason.nothingToChange":
-    "Ez egy Remux-profil, amely csak Blu-ray-lemezeket másol. A médiafájlt változatlanul hagyja.",
+    "Ez egy Remux-profil, amely csak Blu-ray- és DVD-lemezeket másol. A médiafájlt változatlanul hagyja.",
   "transcoding.job.reason.expertEncoderUnknown":
     "A szakértői videóargumentumok nem neveznek meg olyan kódolót, amelyet az átkódolás futtat. Nevezzen meg egy AV1- vagy HEVC-kódolót a -c:v opcióval.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -15899,13 +15899,13 @@ const hu: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "A videó, a hang vagy mindkettő újrakódolása.",
   "transcoding.profile.kindHelp.REMUX":
-    "Blu-ray-lemez másolása egyetlen MKV-fájlba. Semmi sincs újrakódolva, és a többi fájl érintetlen marad.",
+    "Blu-ray- vagy DVD-lemez másolása egyetlen MKV-fájlba. Semmi sincs újrakódolva, és a többi fájl érintetlen marad.",
   "transcoding.profile.videoOffHelp":
     "Kikapcsolva a videó változatlanul másolódik.",
   "transcoding.profile.audioOffHelp":
     "Kikapcsolva minden hangsáv változatlanul másolódik.",
   "transcoding.profile.appliesTo": "Érvényes",
-  "transcoding.profile.blurayDiscs": "Blu-ray-lemezek",
+  "transcoding.profile.blurayDiscs": "Blu-ray- és DVD-lemezek",
   "transcoding.profile.remuxDiscs": "Egyetlen MKV-ba másolva",
   "transcoding.profile.otherFiles": "Minden más fájl",
   "transcoding.profile.otherFilesLeft": "Úgy marad, ahogy van",

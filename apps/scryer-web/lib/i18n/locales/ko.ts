@@ -7708,7 +7708,7 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "트랜스코딩으로 이 파일의 컨테이너를 읽을 수 없습니다.",
   "transcoding.job.reason.nothingToChange":
-    "리먹스 프로필이며 Blu-ray 디스크만 복사합니다. 미디어 파일은 그대로 둡니다.",
+    "리먹스 프로필이며 Blu-ray 또는 DVD 디스크만 복사합니다. 미디어 파일은 그대로 둡니다.",
   "transcoding.job.reason.expertEncoderUnknown":
     "전문가 비디오 인수에 트랜스코딩이 실행하는 인코더가 지정되어 있지 않습니다. -c:v로 AV1 또는 HEVC 인코더를 지정하세요.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -15485,12 +15485,12 @@ const ko: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "비디오, 오디오 또는 둘 다 다시 인코딩합니다.",
   "transcoding.profile.kindHelp.REMUX":
-    "Blu-ray 디스크를 MKV 파일 하나로 복사합니다. 다시 인코딩하지 않으며 다른 파일은 그대로 둡니다.",
+    "Blu-ray 또는 DVD 디스크를 MKV 파일 하나로 복사합니다. 다시 인코딩하지 않으며 다른 파일은 그대로 둡니다.",
   "transcoding.profile.videoOffHelp": "끄면 비디오를 그대로 복사합니다.",
   "transcoding.profile.audioOffHelp":
     "끄면 모든 오디오 트랙을 그대로 복사합니다.",
   "transcoding.profile.appliesTo": "적용 대상",
-  "transcoding.profile.blurayDiscs": "Blu-ray 디스크",
+  "transcoding.profile.blurayDiscs": "Blu-ray 또는 DVD 디스크",
   "transcoding.profile.remuxDiscs": "MKV 하나로 복사",
   "transcoding.profile.otherFiles": "그 밖의 모든 파일",
   "transcoding.profile.otherFilesLeft": "그대로 둠",

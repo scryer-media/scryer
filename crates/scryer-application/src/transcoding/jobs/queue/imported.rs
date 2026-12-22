@@ -120,7 +120,7 @@ impl AppUseCase {
         else {
             return Ok(outcome);
         };
-        // A Remux profile copies Blu-ray discs only: an imported media file
+        // A Remux profile copies Blu-ray and DVD discs only: an imported media file
         // gets no job under it.
         if profile.is_remux() {
             return Ok(outcome);

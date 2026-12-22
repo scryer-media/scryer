@@ -7800,7 +7800,7 @@ const nl: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Een transcode kan de container van dit bestand niet lezen.",
   "transcoding.job.reason.nothingToChange":
-    "Dit is een Remux-profiel, dat alleen Blu-ray-discs kopieert. Een mediabestand laat het zoals het is.",
+    "Dit is een Remux-profiel, dat alleen Blu-ray- en dvd-discs kopieert. Een mediabestand laat het zoals het is.",
   "transcoding.job.reason.expertEncoderUnknown":
     "De Expert-videoargumenten noemen geen encoder die een transcode uitvoert. Noem een AV1- of HEVC-encoder met -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -15946,12 +15946,12 @@ const nl: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "De video, de audio of beide opnieuw coderen.",
   "transcoding.profile.kindHelp.REMUX":
-    "Een Blu-ray-disc naar één MKV-bestand kopiëren. Er wordt niets opnieuw gecodeerd en andere bestanden blijven ongemoeid.",
+    "Een Blu-ray- of dvd-disc naar één MKV-bestand kopiëren. Er wordt niets opnieuw gecodeerd en andere bestanden blijven ongemoeid.",
   "transcoding.profile.videoOffHelp": "Uit kopieert de video ongewijzigd.",
   "transcoding.profile.audioOffHelp":
     "Uit kopieert elk audiospoor ongewijzigd.",
   "transcoding.profile.appliesTo": "Geldt voor",
-  "transcoding.profile.blurayDiscs": "Blu-ray-discs",
+  "transcoding.profile.blurayDiscs": "Blu-ray- en dvd-discs",
   "transcoding.profile.remuxDiscs": "Naar één MKV gekopieerd",
   "transcoding.profile.otherFiles": "Elk ander bestand",
   "transcoding.profile.otherFilesLeft": "Blijft zoals het is",

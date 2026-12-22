@@ -7727,7 +7727,7 @@ const ro: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Transcodarea nu poate citi containerul acestui fișier.",
   "transcoding.job.reason.nothingToChange":
-    "Acesta este un profil Remux, care copiază doar discuri Blu-ray. Lasă un fișier media neschimbat.",
+    "Acesta este un profil Remux, care copiază doar discuri Blu-ray și DVD. Lasă un fișier media neschimbat.",
   "transcoding.job.reason.expertEncoderUnknown":
     "Argumentele video Expert nu numesc niciun encoder pe care îl rulează o transcodare. Numiți un encoder AV1 sau HEVC cu -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -16193,12 +16193,12 @@ const ro: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "Recodifică video, audio sau pe amândouă.",
   "transcoding.profile.kindHelp.REMUX":
-    "Copiază un disc Blu-ray într-un singur fișier MKV. Nimic nu este recodificat, iar celelalte fișiere rămân neatinse.",
+    "Copiază un disc Blu-ray sau DVD într-un singur fișier MKV. Nimic nu este recodificat, iar celelalte fișiere rămân neatinse.",
   "transcoding.profile.videoOffHelp": "Oprit copiază video neschimbat.",
   "transcoding.profile.audioOffHelp":
     "Oprit copiază fiecare pistă audio neschimbată.",
   "transcoding.profile.appliesTo": "Se aplică la",
-  "transcoding.profile.blurayDiscs": "Discuri Blu-ray",
+  "transcoding.profile.blurayDiscs": "Discuri Blu-ray și DVD",
   "transcoding.profile.remuxDiscs": "Copiate într-un singur MKV",
   "transcoding.profile.otherFiles": "Orice alt fișier",
   "transcoding.profile.otherFilesLeft": "Rămâne cum este",

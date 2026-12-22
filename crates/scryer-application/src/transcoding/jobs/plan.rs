@@ -1822,7 +1822,7 @@ fn compose_scanned(
 
 /// Whether `profile` leaves the media file as it is, so the file gets no
 /// job and its original-file setting never acts on it. A Remux profile
-/// applies to Blu-ray discs only, which an import queues as disc jobs: it
+/// applies to Blu-ray and DVD discs only, which an import queues as disc jobs: it
 /// leaves every media file as it is, whatever its container. An Encode
 /// profile always converts something.
 pub fn changes_nothing(profile: &TranscodeProfile) -> bool {

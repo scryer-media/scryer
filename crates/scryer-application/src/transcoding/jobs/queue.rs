@@ -2012,7 +2012,7 @@ impl AppUseCase {
         if plan::changes_nothing(&profile) {
             return Err(AppError::validation_refused(
                 refusal::NOTHING_TO_CHANGE,
-                "A Remux profile copies Blu-ray discs only; it leaves a media file as it is.",
+                "A Remux profile copies Blu-ray and DVD discs only; it leaves a media file as it is.",
             ));
         }
         // A file made from another is planned with what its source had, so a

@@ -7871,7 +7871,7 @@ const ja: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "トランスコードはこのファイルのコンテナーを読み取れません。",
   "transcoding.job.reason.nothingToChange":
-    "これはリマックスプロファイルで、Blu-ray ディスクのみをコピーします。メディアファイルはそのままにします。",
+    "これはリマックスプロファイルで、Blu-ray または DVD ディスクのみをコピーします。メディアファイルはそのままにします。",
   "transcoding.job.reason.expertEncoderUnknown":
     "エキスパートの映像引数に、トランスコードで実行するエンコーダーが指定されていません。AV1 または HEVC のエンコーダーを -c:v で指定してください。",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -15878,13 +15878,13 @@ const ja: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "映像、音声、またはその両方を再エンコードします。",
   "transcoding.profile.kindHelp.REMUX":
-    "Blu-ray ディスクを 1 つの MKV ファイルにコピーします。再エンコードは行わず、ほかのファイルには手を加えません。",
+    "Blu-ray または DVD ディスクを 1 つの MKV ファイルにコピーします。再エンコードは行わず、ほかのファイルには手を加えません。",
   "transcoding.profile.videoOffHelp":
     "オフにすると映像はそのままコピーされます。",
   "transcoding.profile.audioOffHelp":
     "オフにするとすべての音声トラックがそのままコピーされます。",
   "transcoding.profile.appliesTo": "対象",
-  "transcoding.profile.blurayDiscs": "Blu-ray ディスク",
+  "transcoding.profile.blurayDiscs": "Blu-ray または DVD ディスク",
   "transcoding.profile.remuxDiscs": "1 つの MKV にコピー",
   "transcoding.profile.otherFiles": "その他のファイル",
   "transcoding.profile.otherFilesLeft": "そのまま",

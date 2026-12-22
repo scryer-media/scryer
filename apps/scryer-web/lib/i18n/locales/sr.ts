@@ -7588,7 +7588,7 @@ const sr: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Транскодирање не може да прочита контејнер ове датотеке.",
   "transcoding.job.reason.nothingToChange":
-    "Ово је Remux профил, који копира само Blu-ray дискове. Медијску датотеку оставља непромењену.",
+    "Ово је Remux профил, који копира само Blu-ray и DVD дискове. Медијску датотеку оставља непромењену.",
   "transcoding.job.reason.expertEncoderUnknown":
     "Стручни видео аргументи не наводе кодер који транскодирање покреће. Наведите AV1 или HEVC кодер помоћу -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -15902,12 +15902,12 @@ const sr: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "Поново кодирај видео, звук или обоје.",
   "transcoding.profile.kindHelp.REMUX":
-    "Копирај Blu-ray диск у једну MKV датотеку. Ништа се поново не кодира, а остале датотеке остају нетакнуте.",
+    "Копирај Blu-ray или DVD диск у једну MKV датотеку. Ништа се поново не кодира, а остале датотеке остају нетакнуте.",
   "transcoding.profile.videoOffHelp": "Искључено копира видео непромењен.",
   "transcoding.profile.audioOffHelp":
     "Искључено копира сваку звучну нумеру непромењену.",
   "transcoding.profile.appliesTo": "Важи за",
-  "transcoding.profile.blurayDiscs": "Blu-ray дискови",
+  "transcoding.profile.blurayDiscs": "Blu-ray и DVD дискови",
   "transcoding.profile.remuxDiscs": "Копирани у један MKV",
   "transcoding.profile.otherFiles": "Свака друга датотека",
   "transcoding.profile.otherFilesLeft": "Остаје каква јесте",

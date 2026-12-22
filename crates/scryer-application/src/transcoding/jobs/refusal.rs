@@ -19,7 +19,7 @@ pub const QUEUE_FULL: &str = "TRANSCODE_JOB_QUEUE_FULL";
 pub const SOURCE_NOT_ANALYZED: &str = "TRANSCODE_JOB_SOURCE_NOT_ANALYZED";
 /// The media file's container is not one a transcode reads.
 pub const SOURCE_FORMAT_UNSUPPORTED: &str = "TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED";
-/// The profile is a Remux profile, which applies to Blu-ray discs only, so
+/// The profile is a Remux profile, which applies to Blu-ray and DVD discs only, so
 /// a transcode of a media file would change nothing.
 pub const NOTHING_TO_CHANGE: &str = "TRANSCODE_JOB_NOTHING_TO_CHANGE";
 /// The media file has attachments, no track beside the video to carry them

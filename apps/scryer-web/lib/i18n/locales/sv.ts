@@ -7581,7 +7581,7 @@ const sv: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "En omkodning kan inte läsa den här filens behållare.",
   "transcoding.job.reason.nothingToChange":
-    "Det här är en Remux-profil, som bara kopierar Blu-ray-skivor. Den lämnar en mediefil som den är.",
+    "Det här är en Remux-profil, som bara kopierar Blu-ray- och dvd-skivor. Den lämnar en mediefil som den är.",
   "transcoding.job.reason.expertEncoderUnknown":
     "Expert-videoargumenten anger ingen kodare som en omkodning kör. Ange en AV1- eller HEVC-kodare med -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -15929,11 +15929,11 @@ const sv: LocaleDictionary = {
   "transcoding.profile.kind.REMUX": "Remux",
   "transcoding.profile.kindHelp.ENCODE": "Koda om videon, ljudet eller båda.",
   "transcoding.profile.kindHelp.REMUX":
-    "Kopiera en Blu-ray-skiva till en enda MKV-fil. Inget kodas om och andra filer lämnas orörda.",
+    "Kopiera en Blu-ray- eller dvd-skiva till en enda MKV-fil. Inget kodas om och andra filer lämnas orörda.",
   "transcoding.profile.videoOffHelp": "Av kopierar videon oförändrad.",
   "transcoding.profile.audioOffHelp": "Av kopierar varje ljudspår oförändrat.",
   "transcoding.profile.appliesTo": "Gäller",
-  "transcoding.profile.blurayDiscs": "Blu-ray-skivor",
+  "transcoding.profile.blurayDiscs": "Blu-ray- och dvd-skivor",
   "transcoding.profile.remuxDiscs": "Kopieras till en MKV",
   "transcoding.profile.otherFiles": "Alla andra filer",
   "transcoding.profile.otherFilesLeft": "Lämnas som de är",

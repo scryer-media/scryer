@@ -7935,7 +7935,7 @@ const pt_BR: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "A transcodificação não consegue ler o contêiner deste arquivo.",
   "transcoding.job.reason.nothingToChange":
-    "Este é um perfil Remux, que copia apenas discos Blu-ray. Ele deixa um arquivo de mídia como está.",
+    "Este é um perfil Remux, que copia apenas discos Blu-ray e DVD. Ele deixa um arquivo de mídia como está.",
   "transcoding.job.reason.expertEncoderUnknown":
     "Os argumentos de vídeo de Especialista não indicam nenhum codificador que uma transcodificação execute. Indique um codificador AV1 ou HEVC com -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -16053,12 +16053,12 @@ const pt_BR: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "Recodificar o vídeo, o áudio ou ambos.",
   "transcoding.profile.kindHelp.REMUX":
-    "Copiar um disco Blu-ray para um único arquivo MKV. Nada é recodificado e os outros arquivos ficam como estão.",
+    "Copiar um disco Blu-ray ou DVD para um único arquivo MKV. Nada é recodificado e os outros arquivos ficam como estão.",
   "transcoding.profile.videoOffHelp": "Desligado copia o vídeo sem alterações.",
   "transcoding.profile.audioOffHelp":
     "Desligado copia cada faixa de áudio sem alterações.",
   "transcoding.profile.appliesTo": "Aplica-se a",
-  "transcoding.profile.blurayDiscs": "Discos Blu-ray",
+  "transcoding.profile.blurayDiscs": "Discos Blu-ray e DVD",
   "transcoding.profile.remuxDiscs": "Copiados para um único MKV",
   "transcoding.profile.otherFiles": "Qualquer outro arquivo",
   "transcoding.profile.otherFilesLeft": "Fica como está",

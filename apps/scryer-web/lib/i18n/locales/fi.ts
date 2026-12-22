@@ -7554,7 +7554,7 @@ const fi: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Transkoodaus ei pysty lukemaan tämän tiedoston säiliötä.",
   "transcoding.job.reason.nothingToChange":
-    "Tämä on Remux-profiili, joka kopioi vain Blu-ray-levyjä. Se jättää mediatiedoston ennalleen.",
+    "Tämä on Remux-profiili, joka kopioi vain Blu-ray- ja DVD-levyjä. Se jättää mediatiedoston ennalleen.",
   "transcoding.job.reason.expertEncoderUnknown":
     "Asiantuntijan videoargumentit eivät nimeä enkooderia, jota transkoodaus ajaa. Nimeä AV1- tai HEVC-enkooderi valinnalla -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -15835,13 +15835,13 @@ const fi: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "Koodaa video, ääni tai molemmat uudelleen.",
   "transcoding.profile.kindHelp.REMUX":
-    "Kopioi Blu-ray-levy yhteen MKV-tiedostoon. Mitään ei koodata uudelleen, eikä muihin tiedostoihin kosketa.",
+    "Kopioi Blu-ray- tai DVD-levy yhteen MKV-tiedostoon. Mitään ei koodata uudelleen, eikä muihin tiedostoihin kosketa.",
   "transcoding.profile.videoOffHelp":
     "Pois päältä video kopioidaan muuttamattomana.",
   "transcoding.profile.audioOffHelp":
     "Pois päältä jokainen ääniraita kopioidaan muuttamattomana.",
   "transcoding.profile.appliesTo": "Koskee",
-  "transcoding.profile.blurayDiscs": "Blu-ray-levyt",
+  "transcoding.profile.blurayDiscs": "Blu-ray- ja DVD-levyt",
   "transcoding.profile.remuxDiscs": "Kopioidaan yhteen MKV:hen",
   "transcoding.profile.otherFiles": "Kaikki muut tiedostot",
   "transcoding.profile.otherFilesLeft": "Jätetään ennalleen",

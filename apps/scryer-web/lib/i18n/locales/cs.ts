@@ -4695,7 +4695,7 @@ const cs: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Překódování nedokáže číst kontejner tohoto souboru.",
   "transcoding.job.reason.nothingToChange":
-    "Toto je profil Remux, který kopíruje pouze disky Blu-ray. Soubor médií ponechá beze změny.",
+    "Toto je profil Remux, který kopíruje pouze disky Blu-ray a DVD. Soubor médií ponechá beze změny.",
   "transcoding.job.reason.expertEncoderUnknown":
     "Expertní argumenty videa neuvádějí žádný kodér, který překódování spouští. Uveďte kodér AV1 nebo HEVC pomocí -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -15681,12 +15681,12 @@ const cs: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "Znovu zakódovat video, zvuk nebo obojí.",
   "transcoding.profile.kindHelp.REMUX":
-    "Zkopírovat disk Blu-ray do jednoho souboru MKV. Nic se znovu nekóduje a ostatní soubory zůstanou beze změny.",
+    "Zkopírovat disk Blu-ray nebo DVD do jednoho souboru MKV. Nic se znovu nekóduje a ostatní soubory zůstanou beze změny.",
   "transcoding.profile.videoOffHelp": "Vypnuto zkopíruje video beze změny.",
   "transcoding.profile.audioOffHelp":
     "Vypnuto zkopíruje každou zvukovou stopu beze změny.",
   "transcoding.profile.appliesTo": "Platí pro",
-  "transcoding.profile.blurayDiscs": "Disky Blu-ray",
+  "transcoding.profile.blurayDiscs": "Disky Blu-ray a DVD",
   "transcoding.profile.remuxDiscs": "Zkopírováno do jednoho MKV",
   "transcoding.profile.otherFiles": "Každý jiný soubor",
   "transcoding.profile.otherFilesLeft": "Zůstane, jak je",

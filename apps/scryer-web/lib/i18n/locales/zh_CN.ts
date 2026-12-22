@@ -7355,7 +7355,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "转码无法读取此文件的容器。",
   "transcoding.job.reason.nothingToChange":
-    "这是重新封装配置，只复制蓝光光盘，不会改动媒体文件。",
+    "这是重新封装配置，只复制蓝光或 DVD 光盘，不会改动媒体文件。",
   "transcoding.job.reason.expertEncoderUnknown":
     "专家视频参数未指定转码可运行的编码器。请用 -c:v 指定 AV1 或 HEVC 编码器。",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -14287,11 +14287,11 @@ const zh_CN: LocaleDictionary = {
   "transcoding.profile.kind.REMUX": "重新封装",
   "transcoding.profile.kindHelp.ENCODE": "重新编码视频、音频或两者。",
   "transcoding.profile.kindHelp.REMUX":
-    "将蓝光光盘复制为一个 MKV 文件。不会重新编码，其他文件保持不动。",
+    "将蓝光或 DVD 光盘复制为一个 MKV 文件。不会重新编码，其他文件保持不动。",
   "transcoding.profile.videoOffHelp": "关闭时视频原样复制。",
   "transcoding.profile.audioOffHelp": "关闭时每条音轨原样复制。",
   "transcoding.profile.appliesTo": "适用于",
-  "transcoding.profile.blurayDiscs": "蓝光光盘",
+  "transcoding.profile.blurayDiscs": "蓝光或 DVD 光盘",
   "transcoding.profile.remuxDiscs": "复制为一个 MKV",
   "transcoding.profile.otherFiles": "其他所有文件",
   "transcoding.profile.otherFilesLeft": "保持原样",

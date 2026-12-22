@@ -7746,7 +7746,7 @@ const el: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Η διακωδικοποίηση δεν μπορεί να διαβάσει το κοντέινερ αυτού του αρχείου.",
   "transcoding.job.reason.nothingToChange":
-    "Αυτό είναι προφίλ Remux, που αντιγράφει μόνο δίσκους Blu-ray. Αφήνει ένα αρχείο πολυμέσων ως έχει.",
+    "Αυτό είναι προφίλ Remux, που αντιγράφει μόνο δίσκους Blu-ray και DVD. Αφήνει ένα αρχείο πολυμέσων ως έχει.",
   "transcoding.job.reason.expertEncoderUnknown":
     "Τα ορίσματα βίντεο για ειδικούς δεν ορίζουν κωδικοποιητή που εκτελεί η διακωδικοποίηση. Ορίστε κωδικοποιητή AV1 ή HEVC με -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -16229,13 +16229,13 @@ const el: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "Επανακωδικοποίηση του βίντεο, του ήχου ή και των δύο.",
   "transcoding.profile.kindHelp.REMUX":
-    "Αντιγραφή ενός δίσκου Blu-ray σε ένα αρχείο MKV. Τίποτα δεν επανακωδικοποιείται και τα άλλα αρχεία μένουν ως έχουν.",
+    "Αντιγραφή ενός δίσκου Blu-ray ή DVD σε ένα αρχείο MKV. Τίποτα δεν επανακωδικοποιείται και τα άλλα αρχεία μένουν ως έχουν.",
   "transcoding.profile.videoOffHelp":
     "Όταν είναι απενεργοποιημένο, το βίντεο αντιγράφεται αμετάβλητο.",
   "transcoding.profile.audioOffHelp":
     "Όταν είναι απενεργοποιημένο, κάθε κομμάτι ήχου αντιγράφεται αμετάβλητο.",
   "transcoding.profile.appliesTo": "Ισχύει για",
-  "transcoding.profile.blurayDiscs": "Δίσκοι Blu-ray",
+  "transcoding.profile.blurayDiscs": "Δίσκοι Blu-ray και DVD",
   "transcoding.profile.remuxDiscs": "Αντιγράφονται σε ένα MKV",
   "transcoding.profile.otherFiles": "Κάθε άλλο αρχείο",
   "transcoding.profile.otherFilesLeft": "Μένει ως έχει",

@@ -2252,7 +2252,7 @@ const ru: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Перекодирование не может прочитать контейнер этого файла.",
   "transcoding.job.reason.nothingToChange":
-    "Это профиль «Ремукс», который копирует только диски Blu-ray. Медиафайл он оставляет без изменений.",
+    "Это профиль «Ремукс», который копирует только диски Blu-ray и DVD. Медиафайл он оставляет без изменений.",
   "transcoding.job.reason.expertEncoderUnknown":
     "Экспертные аргументы видео не указывают кодировщик, который запускает перекодирование. Укажите кодировщик AV1 или HEVC через -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -16042,13 +16042,13 @@ const ru: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "Перекодировать видео, аудио или и то и другое.",
   "transcoding.profile.kindHelp.REMUX":
-    "Скопировать диск Blu-ray в один файл MKV. Ничего не перекодируется, а остальные файлы не затрагиваются.",
+    "Скопировать диск Blu-ray или DVD в один файл MKV. Ничего не перекодируется, а остальные файлы не затрагиваются.",
   "transcoding.profile.videoOffHelp":
     "Когда выключено, видео копируется без изменений.",
   "transcoding.profile.audioOffHelp":
     "Когда выключено, каждая звуковая дорожка копируется без изменений.",
   "transcoding.profile.appliesTo": "Применяется к",
-  "transcoding.profile.blurayDiscs": "Диски Blu-ray",
+  "transcoding.profile.blurayDiscs": "Диски Blu-ray и DVD",
   "transcoding.profile.remuxDiscs": "Копируются в один MKV",
   "transcoding.profile.otherFiles": "Любой другой файл",
   "transcoding.profile.otherFilesLeft": "Остаётся как есть",

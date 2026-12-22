@@ -7574,7 +7574,7 @@ const da: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "En transkodning kan ikke læse denne fils container.",
   "transcoding.job.reason.nothingToChange":
-    "Dette er en Remux-profil, som kun kopierer Blu-ray-diske. Den lader en mediefil være, som den er.",
+    "Dette er en Remux-profil, som kun kopierer Blu-ray- og dvd-diske. Den lader en mediefil være, som den er.",
   "transcoding.job.reason.expertEncoderUnknown":
     "Ekspert-videoargumenterne angiver ingen encoder, som en transkodning kører. Angiv en AV1- eller HEVC-encoder med -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -15874,12 +15874,12 @@ const da: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "Kod videoen, lyden eller begge dele om.",
   "transcoding.profile.kindHelp.REMUX":
-    "Kopiér en Blu-ray-disk til én MKV-fil. Intet kodes om, og andre filer røres ikke.",
+    "Kopiér en Blu-ray- eller dvd-disk til én MKV-fil. Intet kodes om, og andre filer røres ikke.",
   "transcoding.profile.videoOffHelp": "Slået fra kopieres videoen uændret.",
   "transcoding.profile.audioOffHelp":
     "Slået fra kopieres hvert lydspor uændret.",
   "transcoding.profile.appliesTo": "Gælder for",
-  "transcoding.profile.blurayDiscs": "Blu-ray-diske",
+  "transcoding.profile.blurayDiscs": "Blu-ray- og dvd-diske",
   "transcoding.profile.remuxDiscs": "Kopieret til én MKV",
   "transcoding.profile.otherFiles": "Alle andre filer",
   "transcoding.profile.otherFilesLeft": "Forbliver som de er",

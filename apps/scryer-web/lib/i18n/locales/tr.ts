@@ -7447,7 +7447,7 @@ const tr: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Dönüştürme bu dosyanın kapsayıcısını okuyamaz.",
   "transcoding.job.reason.nothingToChange":
-    "Bu, yalnızca Blu-ray diskleri kopyalayan bir Remux profilidir. Bir medya dosyasını olduğu gibi bırakır.",
+    "Bu, yalnızca Blu-ray ve DVD diskleri kopyalayan bir Remux profilidir. Bir medya dosyasını olduğu gibi bırakır.",
   "transcoding.job.reason.expertEncoderUnknown":
     "Uzman video argümanları, dönüştürmenin çalıştırdığı bir kodlayıcı belirtmiyor. -c:v ile bir AV1 veya HEVC kodlayıcısı belirtin.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -15632,13 +15632,13 @@ const tr: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "Videoyu, sesi ya da ikisini yeniden kodla.",
   "transcoding.profile.kindHelp.REMUX":
-    "Bir Blu-ray diski tek bir MKV dosyasına kopyala. Hiçbir şey yeniden kodlanmaz ve diğer dosyalara dokunulmaz.",
+    "Bir Blu-ray veya DVD diski tek bir MKV dosyasına kopyala. Hiçbir şey yeniden kodlanmaz ve diğer dosyalara dokunulmaz.",
   "transcoding.profile.videoOffHelp":
     "Kapalıyken video değiştirilmeden kopyalanır.",
   "transcoding.profile.audioOffHelp":
     "Kapalıyken her ses parçası değiştirilmeden kopyalanır.",
   "transcoding.profile.appliesTo": "Uygulandığı yer",
-  "transcoding.profile.blurayDiscs": "Blu-ray diskler",
+  "transcoding.profile.blurayDiscs": "Blu-ray ve DVD diskler",
   "transcoding.profile.remuxDiscs": "Tek bir MKV'ye kopyalanır",
   "transcoding.profile.otherFiles": "Diğer her dosya",
   "transcoding.profile.otherFilesLeft": "Olduğu gibi bırakılır",

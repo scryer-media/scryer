@@ -136,7 +136,7 @@ function TranscodeFileDialog({
           { level: "ERROR" },
         );
       }
-      // Remux applies to Blu-ray discs only, never to a library file.
+      // Remux applies to discs only, never to a library file.
       const loaded = (data?.transcodeProfiles ?? []).filter(
         (profile) => profile.kind !== "REMUX",
       );

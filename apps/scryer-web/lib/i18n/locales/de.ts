@@ -7927,7 +7927,7 @@ const de: LocaleDictionary = {
   "transcoding.job.reason.sourceFormatUnsupported":
     "Eine Transkodierung kann den Container dieser Datei nicht lesen.",
   "transcoding.job.reason.nothingToChange":
-    "Dies ist ein Remux-Profil, das nur Blu-ray-Discs kopiert. Eine Mediendatei lässt es unverändert.",
+    "Dies ist ein Remux-Profil, das nur Blu-ray- und DVD-Discs kopiert. Eine Mediendatei lässt es unverändert.",
   "transcoding.job.reason.expertEncoderUnknown":
     "Die Experten-Videoargumente nennen keinen Encoder, den eine Transkodierung ausführt. Nenne einen AV1- oder HEVC-Encoder mit -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -16091,11 +16091,11 @@ const de: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "Video, Audio oder beides neu kodieren.",
   "transcoding.profile.kindHelp.REMUX":
-    "Eine Blu-ray-Disc in eine einzige MKV-Datei kopieren. Nichts wird neu kodiert, und andere Dateien bleiben unberührt.",
+    "Eine Blu-ray- oder DVD-Disc in eine einzige MKV-Datei kopieren. Nichts wird neu kodiert, und andere Dateien bleiben unberührt.",
   "transcoding.profile.videoOffHelp": "Aus kopiert das Video unverändert.",
   "transcoding.profile.audioOffHelp": "Aus kopiert jede Audiospur unverändert.",
   "transcoding.profile.appliesTo": "Gilt für",
-  "transcoding.profile.blurayDiscs": "Blu-ray-Discs",
+  "transcoding.profile.blurayDiscs": "Blu-ray- und DVD-Discs",
   "transcoding.profile.remuxDiscs": "In eine MKV kopiert",
   "transcoding.profile.otherFiles": "Jede andere Datei",
   "transcoding.profile.otherFilesLeft": "Bleibt, wie sie ist",
