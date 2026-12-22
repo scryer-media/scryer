@@ -4843,17 +4843,16 @@ async fn clearing_a_component_blocker_loads_the_recovered_plugin() {
     let provider = h.plugin_provider.clone().unwrap();
     let original = official_catalog_installation("synthetic-recovering", "0.1.0");
     seed_auto_update_installation(&h, original.clone()).await;
-    let replacement = make_runtime_plugin_load(
-        "synthetic-recovering",
-        "indexer",
-        "synthetic-recovering",
+    h.plugin_descriptor_loader.register(
+        AUTO_UPDATE_WASM_BYTES,
+        serde_json::from_str(original.descriptor_json.as_deref().unwrap()).unwrap(),
     );
-    h.plugin_descriptor_loader
-        .register(&replacement.wasm_bytes, replacement.descriptor.clone());
-    h.app
-        .repair_plugin_component_installation(original, Some(replacement))
-        .await
-        .unwrap();
+    assert!(
+        !h.app
+            .repair_plugin_component_installation(original)
+            .await
+            .unwrap()
+    );
     let mut installation = stored_installation(&h, "synthetic-recovering").await;
     installation.scryer_constraint = Some(">=999.0.0".into());
     h.plugin_repo

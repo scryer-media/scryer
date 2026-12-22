@@ -318,6 +318,25 @@ fn same_version_simd_artifact_update_available(
         && catalog_artifact_requires_simd(artifact)
         && !installed_artifact_matches_catalog_artifact(installation, artifact)
 }
+impl AppUseCase {
+    /// Whether to offer the operator this catalog release as an update.
+    ///
+    /// A provider that runs on the host's own built-in is updated with the
+    /// host, so no catalog release is an update to it. An operator's own
+    /// override of a built-in is updated like any other downloaded plugin.
+    fn catalog_plugin_update_offered(
+        &self,
+        installation: &PluginInstallation,
+        resolved: &CatalogPluginResolution,
+    ) -> bool {
+        !self.runs_on_host_builtin(installation)
+            && catalog_plugin_update_available(installation, resolved)
+    }
+}
+/// Whether the selected release supersedes what an installation stores, by
+/// version or by a better artifact of the same version. Says nothing about
+/// whether the installation runs a stored artifact at all; see
+/// [`AppUseCase::catalog_plugin_update_offered`].
 fn catalog_plugin_update_available(
     installation: &PluginInstallation,
     resolved: &CatalogPluginResolution,

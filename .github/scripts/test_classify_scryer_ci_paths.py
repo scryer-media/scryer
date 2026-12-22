@@ -57,7 +57,7 @@ class ClassifyScryerCiPathsTests(unittest.TestCase):
             "rust-toolchain.toml",
             "docker/scryer.Dockerfile",
             "packaging/windows/build-msi.ps1",
-            ".github/actions/download-builtins/action.yml",
+            ".github/actions/configure-sccache-r2/action.yml",
             ".github/workflows/scryer.yml",
         ]:
             with self.subTest(path=path):

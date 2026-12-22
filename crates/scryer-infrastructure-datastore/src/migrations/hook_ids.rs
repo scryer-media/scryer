@@ -28,6 +28,10 @@ pub fn is_known_migration_hook_id(hook_id: &str) -> bool {
         "convert_title_search_overrides" => true,
         "convert_title_layout_options" => true,
         "convert_title_anime_facts" => true,
+        "convert_title_content_certifications" => true,
+        "convert_discovery_content_ratings" => true,
+        "convert_facet_learning_titles" => true,
+        "convert_indexer_client_protocols" => true,
         #[cfg(test)]
         "test_insert_hook_marker" => true,
         _ => false,

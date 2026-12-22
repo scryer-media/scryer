@@ -618,7 +618,7 @@ pub use media_servers::{
 };
 pub use plugins::plugins::{
     ManualPluginPreview, PluginCatalogStatus, RegistryPlugin, RulePackRegistryEntry,
-    RulePackTemplate, VerifiedRulePack,
+    RulePackTemplate, VerifiedRulePack, disabled_builtin_provider_types, is_indexer_plugin_type,
 };
 pub use ports::{MediaServerCatalogItem, MediaServerCatalogItemKind, RuleSetHistoryChange};
 pub use request_rules::{
@@ -733,9 +733,8 @@ pub use library::user_delete::{
 };
 pub use library_scan::{
     AnimeEpisodeMapping, AnimeMapping, AnimeMovie, BulkArtworkUrlResult, BulkMetadataResult,
-    DiscoveryChartSignal, DiscoveryCollectionCompletionInput, DiscoveryCollectionCompletionResult,
-    DiscoveryContentCertification, DiscoveryContentRating, DiscoveryContextChangeType,
-    DiscoveryContextChangedSubjectInput, DiscoveryContextChangesInput,
+    DiscoveryChartSignal, DiscoveryContentCertification, DiscoveryContentRating,
+    DiscoveryContextChangeType, DiscoveryContextChangedSubjectInput, DiscoveryContextChangesInput,
     DiscoveryContextChangesResult, DiscoveryContextMediumMixInput,
     DiscoveryContextSnapshotAckResult, DiscoveryContextSnapshotPageResult,
     DiscoveryContextSnapshotStatusResult, DiscoveryContextSnapshotSubmitInput,

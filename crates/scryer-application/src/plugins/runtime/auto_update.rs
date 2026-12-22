@@ -85,7 +85,8 @@ impl AppUseCase {
             .filter(|installation| {
                 installation_is_catalog_official(installation)
                     || (installation.is_builtin
-                        && installation.source_kind == PluginSourceKind::Bundled)
+                        && installation.source_kind == PluginSourceKind::Bundled
+                        && !self.runs_on_host_builtin(installation))
             })
             .collect::<Vec<_>>();
         if installations.is_empty() {

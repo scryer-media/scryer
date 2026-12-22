@@ -7,8 +7,8 @@ use scryer_application::url_redaction::redact_optional_url_credentials;
 use scryer_application::{
     AcquisitionScopeCoordinates, AcquisitionScopeKey, AcquisitionScopeState,
     AcquisitionScopeStateRepository, AcquisitionScopeStatesQuery, AcquisitionScopeStatus,
-    AcquisitionScopeStatusTally, AppResult, BlocklistMatch, ExplanationRead, BlocklistRepository, ConfirmMediaIssue,
-    DownloadSourceKind, HousekeepingMediaFileRootRow, HousekeepingRepository,
+    AcquisitionScopeStatusTally, AppResult, BlocklistMatch, BlocklistRepository, ConfirmMediaIssue,
+    DownloadSourceKind, ExplanationRead, HousekeepingMediaFileRootRow, HousekeepingRepository,
     LibraryProbeRepository, LibraryProbeSignature, MediaIssueRecycleIntent, NewBlocklistEntry,
     NewMediaIssue, PendingRelease, PendingReleaseObservation, PendingReleasePageSort,
     PendingReleaseRepository, PendingReleaseRole, PendingReleaseStatus, PendingReleasesPageQuery,
@@ -24,6 +24,7 @@ use scryer_domain::{
     MediaIssue, MediaIssueExecutionStatus, MediaIssueStatus, ProfileSlot, SubtitleBlocklistEntry,
     SubtitleDownload,
 };
+use scryer_infrastructure_sql::warning_throttle::WarningThrottle;
 use scryer_plugin_sdk::torrent::normalize_info_hash;
 
 use crate::config_store::{current_encryption_key, decrypt_optional_value, encrypt_optional_value};
@@ -568,6 +569,11 @@ fn release_decision_from_row(
     })
 }
 
+/// Shortest gap between two warnings about an unreadable explanation: a list
+/// can hold many damaged rows and is read again on every refresh.
+static UNREADABLE_EXPLANATION_WARNING: WarningThrottle =
+    WarningThrottle::new(std::time::Duration::from_secs(60));
+
 fn release_decision_explanation_from_row(
     row: &SqlRow,
     column: &str,
@@ -577,11 +583,16 @@ fn release_decision_explanation_from_row(
     match decode_release_decision_explanation_record(encoded.as_deref()) {
         Ok(explanation) => Ok(explanation),
         Err(error) => {
-            tracing::warn!(
-                decision_id,
-                error = %error,
-                "release decision explanation could not be decoded"
-            );
+            if let Some(suppressed) =
+                UNREADABLE_EXPLANATION_WARNING.admit(std::time::Instant::now())
+            {
+                tracing::warn!(
+                    decision_id,
+                    error = %error,
+                    suppressed,
+                    "release decision explanation could not be decoded"
+                );
+            }
             Ok(None)
         }
     }
@@ -597,20 +608,23 @@ fn json_text_from_row(row: &SqlRow, column: &str) -> AppResult<Option<String>> {
 }
 
 fn wanted_row_to_item(row: &SqlRow) -> AppResult<AcquisitionScopeState> {
-    wanted_projected_row_to_item(row, WantedProjection::WithLatestDecision)
+    wanted_projected_row_to_item(
+        row,
+        WantedProjection::WithLatestDecision(ExplanationRead::Read),
+    )
 }
 
 fn wanted_projected_row_to_item(
     row: &SqlRow,
     projection: WantedProjection,
 ) -> AppResult<AcquisitionScopeState> {
-    let latest_decision_id = match projection {
-        WantedProjection::WithLatestDecision => row.opt_text("latest_decision_id")?,
+    let latest_release_decision = match projection {
+        WantedProjection::WithLatestDecision(explanation) => row
+            .opt_text("latest_decision_id")?
+            .map(|id| release_decision_from_row(row, "latest_decision_", id, explanation))
+            .transpose()?,
         WantedProjection::WithoutLatestDecision => None,
     };
-    let latest_release_decision = latest_decision_id
-        .map(|id| release_decision_from_row(row, "latest_decision_", id, ExplanationRead::Read))
-        .transpose()?;
 
     let status = row.text("status")?;
     Ok(AcquisitionScopeState {
@@ -646,7 +660,8 @@ fn wanted_projected_row_to_item(
 /// read it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum WantedProjection {
-    WithLatestDecision,
+    /// With the decision, and its explanation when that is read too.
+    WithLatestDecision(ExplanationRead),
     WithoutLatestDecision,
 }
 
@@ -696,6 +711,13 @@ const WANTED_LATEST_DECISION_COLUMNS_SQL: &str = concat_latest_decision_columns!
 const WANTED_LATEST_DECISION_COLUMNS_WITHOUT_EXPLANATION_SQL: &str =
     concat_latest_decision_columns!("");
 
+fn latest_decision_columns_sql(explanation: ExplanationRead) -> &'static str {
+    match explanation {
+        ExplanationRead::Read => WANTED_LATEST_DECISION_COLUMNS_SQL,
+        ExplanationRead::Skip => WANTED_LATEST_DECISION_COLUMNS_WITHOUT_EXPLANATION_SQL,
+    }
+}
+
 /// Whether the wanted row `w` is eligible for title-mismatch recovery: it is
 /// wanted, has a release decision, and every one of its decisions is a title
 /// mismatch. Both probes are answered from `idx_release_decisions_identity`,
@@ -717,35 +739,31 @@ const WANTED_MISMATCH_RECOVERY_ELIGIBLE_SQL: &str = "(w.status = 'wanted'
 const ID_LIST_CHUNK: usize = 1_000;
 
 fn wanted_item_select_sql() -> String {
-    wanted_item_projection_sql(WantedProjection::WithLatestDecision)
+    wanted_item_projection_sql(WantedProjection::WithLatestDecision(ExplanationRead::Read))
 }
 
 fn wanted_item_projection_sql(projection: WantedProjection) -> String {
-    let with_decision = projection == WantedProjection::WithLatestDecision;
+    let (decision_columns, decision_join) = match projection {
+        WantedProjection::WithLatestDecision(explanation) => (
+            latest_decision_columns_sql(explanation),
+            WANTED_LATEST_DECISION_JOIN_SQL,
+        ),
+        WantedProjection::WithoutLatestDecision => ("", ""),
+    };
     format!(
         "SELECT w.id, w.title_id, t.name AS title_name, t.slug AS title_slug,
             t.facet AS title_facet, t.library_id AS library_id,
             libraries.name AS library_name, libraries.slug AS library_slug,
             w.episode_id, w.collection_id, w.series_movie_link_id,
             e.season_number, e.episode_number, w.media_type,
-            w.last_search_at, w.status, w.grabbed_release, w.profile_slot,{}
+            w.last_search_at, w.status, w.grabbed_release, w.profile_slot,{decision_columns}
             CASE WHEN {WANTED_MISMATCH_RECOVERY_ELIGIBLE_SQL} THEN TRUE ELSE FALSE END
                 AS mismatch_recovery_eligible,
             w.created_at, w.updated_at
        FROM wanted_items w
        LEFT JOIN titles t ON t.id = w.title_id
        LEFT JOIN libraries ON libraries.id = t.library_id
-       LEFT JOIN episodes e ON e.id = w.episode_id{}",
-        if with_decision {
-            WANTED_LATEST_DECISION_COLUMNS_SQL
-        } else {
-            ""
-        },
-        if with_decision {
-            WANTED_LATEST_DECISION_JOIN_SQL
-        } else {
-            ""
-        }
+       LEFT JOIN episodes e ON e.id = w.episode_id{decision_join}"
     )
 }
 
@@ -1427,8 +1445,11 @@ impl AcquisitionScopeStateRepository for WantedStore {
         &self,
         title_ids: &[String],
     ) -> AppResult<Vec<AcquisitionScopeState>> {
-        self.list_states_for_title_ids(title_ids, WantedProjection::WithLatestDecision)
-            .await
+        self.list_states_for_title_ids(
+            title_ids,
+            WantedProjection::WithLatestDecision(ExplanationRead::Read),
+        )
+        .await
     }
 
     async fn list_acquisition_scope_states_for_title_ids_without_decisions(
@@ -1795,7 +1816,20 @@ impl AcquisitionScopeStateRepository for WantedStore {
         &self,
         id: &str,
     ) -> AppResult<Option<AcquisitionScopeState>> {
-        let sql = format!("{} WHERE w.id = {{}}", wanted_item_select_sql());
+        self.get_acquisition_scope_state_by_id_reading(id, ExplanationRead::Read)
+            .await
+    }
+
+    async fn get_acquisition_scope_state_by_id_reading(
+        &self,
+        id: &str,
+        explanation: ExplanationRead,
+    ) -> AppResult<Option<AcquisitionScopeState>> {
+        let projection = WantedProjection::WithLatestDecision(explanation);
+        let sql = format!(
+            "{} WHERE w.id = {{}}",
+            wanted_item_projection_sql(projection)
+        );
         SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
             &sql,
@@ -1803,7 +1837,7 @@ impl AcquisitionScopeStateRepository for WantedStore {
         )
         .await?
         .as_ref()
-        .map(wanted_row_to_item)
+        .map(|row| wanted_projected_row_to_item(row, projection))
         .transpose()
     }
 
@@ -1836,10 +1870,7 @@ impl AcquisitionScopeStateRepository for WantedStore {
         if ids.is_empty() {
             return Ok(decisions);
         }
-        let columns = match explanation {
-            ExplanationRead::Read => WANTED_LATEST_DECISION_COLUMNS_SQL,
-            ExplanationRead::Skip => WANTED_LATEST_DECISION_COLUMNS_WITHOUT_EXPLANATION_SQL,
-        };
+        let columns = latest_decision_columns_sql(explanation);
         let exec = self.datastore.read_exec();
         let (ids, per_statement) = id_list_statements(ids, 1, 0, max_binds(&exec), ID_LIST_CHUNK);
         for chunk in ids.chunks(per_statement) {
@@ -1890,7 +1921,8 @@ impl AcquisitionScopeStateRepository for WantedStore {
         &self,
         query: AcquisitionScopeStatesQuery,
     ) -> AppResult<Vec<AcquisitionScopeState>> {
-        let mut sql = wanted_item_select_sql();
+        let projection = WantedProjection::WithLatestDecision(query.explanation);
+        let mut sql = wanted_item_projection_sql(projection);
         sql.push_str(" WHERE 1=1");
         let mut args = Vec::new();
         let title_search = crate::queries::title_search::ResolvedTitleSearch::resolve(
@@ -1907,7 +1939,7 @@ impl AcquisitionScopeStateRepository for WantedStore {
         SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
             .await?
             .iter()
-            .map(wanted_row_to_item)
+            .map(|row| wanted_projected_row_to_item(row, projection))
             .collect()
     }
 

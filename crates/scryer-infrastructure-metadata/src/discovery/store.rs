@@ -2,25 +2,25 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::{
     AppError, AppResult, CatalogDiscoveryCandidatesRecord, CatalogDiscoverySectionCandidatesRecord,
-    DiscoveryCanonicalTagFilterOption, DiscoveryContentRating, DiscoveryContextIncrementalCommit,
+    ContentRating, DiscoveryCanonicalTagFilterOption, DiscoveryContextIncrementalCommit,
     DiscoveryContextSnapshotCommit, DiscoveryExternalIdRecord, DiscoveryFacetRecord,
     DiscoveryHomeCandidate, DiscoveryHomeFilterOptions, DiscoveryHomeFilters,
     DiscoveryHomeSectionCandidatesRecord, DiscoveryItemLibraryProvenanceRecord,
     DiscoveryItemRecord, DiscoveryItemTargetRecord, DiscoveryItemsPageRecord,
     DiscoveryItemsStorageQuery, DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord,
     DiscoveryPendingContextChangeRecord, DiscoveryPruneReport, DiscoveryPublicFeedCommit,
-    DiscoveryRelatedGroup, DiscoveryRepository,
-    DiscoverySectionRecord, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
-    DiscoverySyncRunRecord, DiscoverySyncStateRecord, DiscoveryValueField, LibraryGraphRunRecord,
-    DiscoveryTopReason, LibraryGraphSnapshotRecord, TitleRatingSummary,
-    discovery_rank::DiscoveryRankComponent,
+    DiscoveryRelatedGroup, DiscoveryRepository, DiscoverySectionRecord, DiscoverySourceTagRecord,
+    DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord, DiscoverySyncStateRecord,
+    DiscoveryTopReason, DiscoveryValueField, LibraryGraphRunRecord, LibraryGraphSnapshotRecord,
+    TitleRatingSummary, discovery_rank::DiscoveryRankComponent,
 };
 use scryer_infrastructure_sql::json::{decode_compressed_json, encode_compressed_json};
 use serde_json::Value as JsonValue;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Instant;
 use tracing::debug;
 
+use super::condition_sql::DISCOVERY_CONTENT_RATINGS;
 use super::rank_blob::{
     MAX_BLOB_BYTES, RankBlobError, components_or_none, decode_rank_blob, encode_rank_blob,
 };
@@ -33,6 +33,9 @@ use crate::queries::sql_runtime::{
     SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, repo_err,
 };
 use crate::storage::sql::json::opt_json_text;
+use scryer_infrastructure_library::media::title_content_ratings::{
+    changed_content_ratings, load_content_ratings, write_content_ratings_tx,
+};
 use scryer_infrastructure_library::media::titles::store::TitleCatalogSqlDialect;
 
 /// What one discovery neighbour cache row holds: the related titles, each
@@ -186,7 +189,6 @@ const TITLE_COLUMNS: &[&str] = &[
     "original_language",
     "origin_country",
     "is_adult",
-    "content_ratings_json",
     "affinity_signals_json",
     "tmdb_collection_id",
     "tmdb_collection_name",
@@ -516,12 +518,16 @@ impl DiscoveryRepository for DiscoveryStore {
         // retryable `Fn` closure does a cheap refcount bump instead of a whole-snapshot
         // deep clone on every attempt.
         let commit = std::sync::Arc::new(commit.clone());
+        let content_ratings =
+            changed_discovery_content_ratings(&datastore, &commit.items, &commit.run.language)
+                .await?;
         SqlRuntime::run_in_transaction(
             &self.datastore,
             "commit_discovery_context_snapshot",
             move |tx| {
                 let datastore = datastore.clone();
                 let commit = std::sync::Arc::clone(&commit);
+                let content_ratings = std::sync::Arc::clone(&content_ratings);
                 Box::pin(async move {
                     upsert_sync_run_tx(tx, &datastore, &commit.run).await?;
                     upsert_sync_state_tx(tx, &commit.state).await?;
@@ -537,6 +543,7 @@ impl DiscoveryRepository for DiscoveryStore {
                     for item in &commit.items {
                         insert_item_tx(tx, &datastore, item, &commit.run.language).await?;
                     }
+                    write_discovery_content_ratings_tx(tx, &content_ratings).await?;
                     insert_item_rank_blobs_tx(tx, &commit.items).await?;
                     delete_stale_discovery_title_children_tx(
                         tx,
@@ -581,12 +588,16 @@ impl DiscoveryRepository for DiscoveryStore {
         let datastore = self.datastore.clone();
         // Arc-share the payload across SQLite busy-retries.
         let commit = std::sync::Arc::new(commit.clone());
+        let content_ratings =
+            changed_discovery_content_ratings(&datastore, &commit.items, &commit.run.language)
+                .await?;
         SqlRuntime::run_in_transaction(
             &self.datastore,
             "commit_discovery_context_incremental",
             move |tx| {
                 let datastore = datastore.clone();
                 let commit = std::sync::Arc::clone(&commit);
+                let content_ratings = std::sync::Arc::clone(&content_ratings);
                 Box::pin(async move {
                     upsert_sync_run_tx(tx, &datastore, &commit.run).await?;
                     upsert_sync_state_tx(tx, &commit.state).await?;
@@ -604,6 +615,7 @@ impl DiscoveryRepository for DiscoveryStore {
                     for item in &commit.items {
                         insert_item_tx(tx, &datastore, item, &commit.run.language).await?;
                     }
+                    write_discovery_content_ratings_tx(tx, &content_ratings).await?;
                     insert_item_rank_blobs_tx(tx, &commit.items).await?;
                     delete_stale_discovery_title_children_tx(
                         tx,
@@ -636,9 +648,13 @@ impl DiscoveryRepository for DiscoveryStore {
         let datastore = self.datastore.clone();
         // Arc-share the payload across SQLite busy-retries.
         let commit = std::sync::Arc::new(commit.clone());
+        let content_ratings =
+            changed_discovery_content_ratings(&datastore, &commit.items, &commit.run.language)
+                .await?;
         SqlRuntime::run_in_transaction(&self.datastore, "commit_discovery_public_feed", move |tx| {
             let datastore = datastore.clone();
             let commit = std::sync::Arc::clone(&commit);
+            let content_ratings = std::sync::Arc::clone(&content_ratings);
             Box::pin(async move {
                 upsert_sync_run_tx(tx, &datastore, &commit.run)
                     .await
@@ -724,6 +740,7 @@ impl DiscoveryRepository for DiscoveryStore {
                             );
                         })?;
                 }
+                write_discovery_content_ratings_tx(tx, &content_ratings).await?;
                 insert_item_rank_blobs_tx(tx, &commit.items)
                     .await
                     .inspect_err(|error| {
@@ -1023,7 +1040,10 @@ impl DiscoveryRepository for DiscoveryStore {
             .unwrap_or_else(|| "eng".to_string());
         let run_id = run_id.to_string();
         let items = items.to_vec();
+        let content_ratings =
+            changed_discovery_content_ratings(&datastore, &items, &language).await?;
         SqlRuntime::run_in_transaction(&self.datastore, "replace_discovery_items", move |tx| {
+            let content_ratings = std::sync::Arc::clone(&content_ratings);
             let datastore = datastore.clone();
             let language = language.clone();
             let run_id = run_id.clone();
@@ -1034,6 +1054,7 @@ impl DiscoveryRepository for DiscoveryStore {
                 for item in &items {
                     insert_item_tx(tx, &datastore, item, &language).await?;
                 }
+                write_discovery_content_ratings_tx(tx, &content_ratings).await?;
                 insert_item_rank_blobs_tx(tx, &items).await?;
                 Ok(())
             })
@@ -1296,12 +1317,8 @@ impl DiscoveryRepository for DiscoveryStore {
         if branches.is_empty() {
             return Ok(Vec::new());
         }
-        let sql = super::condition_sql::value_options_sql(
-            field,
-            TitleCatalogSqlDialect::for_datastore(&self.datastore),
-            &branches.join("\nUNION\n"),
-            limit,
-        );
+        let sql =
+            super::condition_sql::value_options_sql(field, &branches.join("\nUNION\n"), limit);
         let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
         rows.iter().map(|row| row.text("value")).collect()
     }
@@ -1565,6 +1582,8 @@ impl DiscoveryRepository for DiscoveryStore {
             .cloned()
             .collect::<Vec<_>>();
         enrich_recommendation_items_from_normalized(&datastore, &language, &mut items).await?;
+        let content_ratings =
+            changed_discovery_content_ratings(&datastore, &items, &language).await?;
         let items = std::sync::Arc::new(items);
         let card_payloads = std::sync::Arc::new(
             encode_title_recommendation_cards(std::sync::Arc::clone(&items)).await?,
@@ -1577,6 +1596,7 @@ impl DiscoveryRepository for DiscoveryStore {
                 let language = language.clone();
                 let items = std::sync::Arc::clone(&items);
                 let card_payloads = std::sync::Arc::clone(&card_payloads);
+                let content_ratings = std::sync::Arc::clone(&content_ratings);
                 Box::pin(async move {
                     // Only the cards this title referenced a moment ago can be
                     // orphaned by this refresh: nothing else loses a reference
@@ -1622,6 +1642,15 @@ impl DiscoveryRepository for DiscoveryStore {
                         )
                         .await?;
                     }
+                    // A recommendation without a discovery title of its own
+                    // keeps its ratings in the card alone.
+                    let content_ratings = content_ratings
+                        .iter()
+                        .filter(|(id, _)| existing_discovery_title_ids.contains(id))
+                        .map(|(id, ratings)| (id.clone(), ratings.as_slice()))
+                        .collect::<Vec<_>>();
+                    write_content_ratings_tx(tx, &DISCOVERY_CONTENT_RATINGS, &content_ratings)
+                        .await?;
                     let deleted_card_ids =
                         delete_orphan_title_recommendation_cards_for_ids_tx(tx, &previous_card_ids)
                             .await?;
@@ -2404,7 +2433,6 @@ fn discovery_item_projection_with_presentation(
         format!("{title_alias}.original_language AS original_language"),
         format!("{title_alias}.origin_country AS origin_country"),
         format!("{title_alias}.is_adult AS is_adult"),
-        format!("{title_alias}.content_ratings_json AS content_ratings_json"),
         format!("{title_alias}.affinity_signals_json AS affinity_signals_json"),
         typed_null_rating_expression(datastore).to_string(),
         format!("{item_alias}.best_source AS best_source"),
@@ -2431,7 +2459,7 @@ fn discovery_item_projection_with_presentation(
 
 fn discovery_item_row_columns() -> String {
     format!(
-        "{}, is_adult, content_ratings_json, affinity_signals_json, discovery_title_id",
+        "{}, is_adult, affinity_signals_json, discovery_title_id",
         ITEM_COLUMNS.join(", ")
     )
 }
@@ -2464,7 +2492,6 @@ fn title_more_like_this_projection(datastore: &StoreDatastore) -> String {
         "t.original_language AS original_language".to_string(),
         "t.origin_country AS origin_country".to_string(),
         "t.is_adult AS is_adult".to_string(),
-        "t.content_ratings_json AS content_ratings_json".to_string(),
         "t.affinity_signals_json AS affinity_signals_json".to_string(),
         typed_null_rating_expression(datastore).to_string(),
         "title_more_like_this_items.best_source AS best_source".to_string(),
@@ -4811,6 +4838,14 @@ async fn hydrate_discovery_home_hero(
         candidate.item.rating_sources = rating.rating_sources.clone();
         candidate.item.external_ratings = rating.external_ratings.clone();
     }
+    candidate.item.content_ratings = load_content_ratings(
+        datastore.read_exec(),
+        &DISCOVERY_CONTENT_RATINGS,
+        &title_ids,
+    )
+    .await?
+    .remove(&candidate.discovery_title_id)
+    .unwrap_or_default();
     let mut tags = load_discovery_title_metadata_tags(datastore.read_exec(), &title_ids).await?;
     candidate.item.canonical_tags = tags
         .remove(&candidate.discovery_title_id)
@@ -5034,7 +5069,6 @@ fn upsert_discovery_title_sql() -> String {
                 discovery_titles.origin_country
             ),
             is_adult = excluded.is_adult,
-            content_ratings_json = excluded.content_ratings_json,
             affinity_signals_json = excluded.affinity_signals_json,
             tmdb_collection_id = COALESCE(
                 NULLIF(excluded.tmdb_collection_id, ''),
@@ -5433,7 +5467,7 @@ fn item_from_row(row: &SqlRow) -> AppResult<DiscoveryItemRecord> {
         affinity_signals: scryer_codec::json::from_str(&row.text("affinity_signals_json")?)
             .map_err(repo_err)?,
         is_adult: row.bool("is_adult")?,
-        content_ratings: discovery_content_ratings_from_json(&row.text("content_ratings_json")?)?,
+        content_ratings: Vec::new(),
         rating: row.opt_f64("rating")?,
         rating_sources: Vec::new(),
         external_ratings: Vec::new(),
@@ -5619,6 +5653,7 @@ async fn hydrate_discovery_title_children(
         hydrate_title_source_tags(datastore, items, &unique_title_ids, &title_indexes).await?;
     let (rating_summary_rows, rating_source_rows, external_rating_rows) =
         hydrate_title_ratings(datastore, items, &unique_title_ids, &title_indexes).await?;
+    hydrate_title_content_ratings(datastore, items, &unique_title_ids, &title_indexes).await?;
     let external_id_rows =
         hydrate_title_external_ids(datastore, items, &unique_title_ids, &title_indexes).await?;
     Ok(DiscoveryItemHydrationCounts {
@@ -5802,6 +5837,26 @@ async fn hydrate_title_ratings(
         rating_source_rows,
         external_rating_rows,
     ))
+}
+
+async fn hydrate_title_content_ratings(
+    datastore: &StoreDatastore,
+    items: &mut [DiscoveryItemRecord],
+    discovery_title_ids: &[String],
+    title_indexes: &HashMap<String, Vec<usize>>,
+) -> AppResult<()> {
+    let ratings_by_title = load_content_ratings(
+        datastore.read_exec(),
+        &DISCOVERY_CONTENT_RATINGS,
+        discovery_title_ids,
+    )
+    .await?;
+    for (discovery_title_id, ratings) in ratings_by_title {
+        for index in title_indexes.get(&discovery_title_id).into_iter().flatten() {
+            items[*index].content_ratings = ratings.clone();
+        }
+    }
+    Ok(())
 }
 
 async fn hydrate_title_external_ids(
@@ -6345,6 +6400,54 @@ fn insert_into_prefix(table: &str, columns: &[&str]) -> String {
     format!("INSERT INTO {table} ({})", columns.join(", "))
 }
 
+/// Content ratings to store, per discovery title.
+type ContentRatingChanges = Vec<(String, Vec<ContentRating>)>;
+
+/// The discovery titles of `items` whose stored content ratings differ from
+/// the item's, read before the transaction that stores them opens. The last
+/// item of a title decides, as it does for the title row.
+async fn changed_discovery_content_ratings(
+    datastore: &StoreDatastore,
+    items: &[DiscoveryItemRecord],
+    language: &str,
+) -> AppResult<std::sync::Arc<ContentRatingChanges>> {
+    let language = normalize_discovery_language(language);
+    let wanted = items
+        .iter()
+        .map(|item| {
+            (
+                discovery_title_id_for(&discovery_title_target_key_norm(item), &language),
+                item.content_ratings.as_slice(),
+            )
+        })
+        .collect::<BTreeMap<_, _>>();
+    let changed =
+        changed_content_ratings(datastore.read_exec(), &DISCOVERY_CONTENT_RATINGS, &wanted).await?;
+    Ok(std::sync::Arc::new(
+        changed
+            .into_iter()
+            .map(|(discovery_title_id, ratings)| (discovery_title_id, ratings.to_vec()))
+            .collect(),
+    ))
+}
+
+/// Stores what [`changed_discovery_content_ratings`] found. The title rows
+/// have to be written first.
+async fn write_discovery_content_ratings_tx(
+    tx: &mut SqlTx<'_>,
+    changed: &[(String, Vec<ContentRating>)],
+) -> AppResult<()> {
+    write_content_ratings_tx(tx, &DISCOVERY_CONTENT_RATINGS, changed)
+        .await
+        .inspect_err(|error| {
+            tracing::warn!(
+                title_count = changed.len(),
+                error = %error,
+                "failed to persist discovery content ratings"
+            );
+        })
+}
+
 async fn upsert_discovery_title_tx(
     tx: &mut SqlTx<'_>,
     item: &DiscoveryItemRecord,
@@ -6400,18 +6503,12 @@ async fn upsert_discovery_title_tx(
     Ok(discovery_title_id)
 }
 
-fn discovery_content_ratings_from_json(raw: &str) -> AppResult<Vec<DiscoveryContentRating>> {
-    scryer_codec::json::from_str(raw).map_err(repo_err)
-}
-
 fn title_args(
     item: &DiscoveryItemRecord,
     discovery_title_id: &str,
     target_key_norm: &str,
     language: &str,
 ) -> AppResult<Vec<SqlArg>> {
-    let content_ratings_json =
-        scryer_codec::json::to_string(&item.content_ratings).map_err(repo_err)?;
     Ok(vec![
         SqlArg::Text(discovery_title_id.to_string()),
         SqlArg::Text(item.target_key.clone()),
@@ -6432,7 +6529,6 @@ fn title_args(
         SqlArg::OptText(item.original_language.clone()),
         SqlArg::OptText(item.origin_country.clone()),
         SqlArg::Bool(item.is_adult),
-        SqlArg::Text(content_ratings_json),
         SqlArg::Text(scryer_codec::json::to_string(&item.affinity_signals).map_err(repo_err)?),
         SqlArg::OptText(item.tmdb_collection_id.clone()),
         SqlArg::OptText(item.tmdb_collection_name.clone()),
@@ -7231,8 +7327,13 @@ async fn insert_item_rank_blobs_tx(
 ) -> AppResult<()> {
     let mut rows = Vec::new();
     for item in items {
-        if let Some(blob) = encode_rank_blob(&item.rank_components).map_err(rank_blob_write_error)? {
-            rows.push(vec![SqlArg::Text(item.id.clone()), SqlArg::OptBytes(Some(blob))]);
+        if let Some(blob) =
+            encode_rank_blob(&item.rank_components).map_err(rank_blob_write_error)?
+        {
+            rows.push(vec![
+                SqlArg::Text(item.id.clone()),
+                SqlArg::OptBytes(Some(blob)),
+            ]);
         }
     }
     SqlRuntime::execute_batch_insert(
@@ -7326,9 +7427,9 @@ mod tests {
     use super::*;
     use chrono::Utc;
     use scryer_application::{
-        AppError, DISCOVERY_DEFAULT_SCOPE_KEY, DiscoveryContentCertification, DiscoveryItemsQuery,
-        DiscoveryItemsStorageQuery, DiscoveryRankComponentKind, DiscoveryRankComponentSource,
-        TitleExternalRating,
+        AppError, DISCOVERY_DEFAULT_SCOPE_KEY, DiscoveryContentCertification,
+        DiscoveryContentRating, DiscoveryItemsQuery, DiscoveryItemsStorageQuery,
+        DiscoveryRankComponentKind, DiscoveryRankComponentSource, TitleExternalRating,
     };
     use scryer_domain::{CanonicalMediaTag, Id};
     use scryer_infrastructure_datastore::postgres::PostgresServices;
@@ -8008,19 +8109,13 @@ mod tests {
             discovery_title_rating_row_count(&services.pool, "tmdb:movie:604").await,
             3
         );
-        let stored_content_classification: (i64, String) = sqlx::query_as(
-            "SELECT is_adult, content_ratings_json
-               FROM discovery_titles
-              WHERE target_key_norm = 'tmdb:movie:604'",
-        )
-        .fetch_one(&services.pool)
-        .await
-        .expect("stored content classification should load");
-        assert_eq!(stored_content_classification.0, 1);
-        assert!(
-            stored_content_classification
-                .1
-                .contains("\"country\":\"US\"")
+        assert_eq!(
+            stored_content_classification(&services.pool, "tmdb:movie:604").await,
+            (
+                1,
+                vec![("US".to_string(), Some(17))],
+                vec![("US".to_string(), "R".to_string(), Some(3))]
+            )
         );
 
         item.rating = None;
@@ -8036,17 +8131,183 @@ mod tests {
             discovery_title_rating_row_count(&services.pool, "tmdb:movie:604").await,
             0
         );
-        let cleared_content_classification: (i64, String) = sqlx::query_as(
-            "SELECT is_adult, content_ratings_json
-               FROM discovery_titles
-              WHERE target_key_norm = 'tmdb:movie:604'",
-        )
-        .fetch_one(&services.pool)
-        .await
-        .expect("cleared content classification should load");
-        assert_eq!(cleared_content_classification, (0, "[]".to_string()));
+        assert_eq!(
+            stored_content_classification(&services.pool, "tmdb:movie:604").await,
+            (0, vec![], vec![])
+        );
 
         let _ = std::fs::remove_file(db);
+    }
+
+    /// The rows of either content rating table written since the last call, as
+    /// `(operation, title, country)`.
+    async fn drain_rating_writes(pool: &sqlx::SqlitePool) -> Vec<(String, String, String)> {
+        let writes = sqlx::query_as(
+            "SELECT w.operation, t.target_key_norm, w.country
+               FROM content_rating_writes w
+               JOIN discovery_titles t ON t.id = w.discovery_title_id
+              ORDER BY w.rowid",
+        )
+        .fetch_all(pool)
+        .await
+        .expect("recorded writes should load");
+        sqlx::query("DELETE FROM content_rating_writes")
+            .execute(pool)
+            .await
+            .expect("recorded writes should clear");
+        writes
+    }
+
+    #[tokio::test]
+    async fn a_refresh_writes_content_ratings_only_for_titles_whose_ratings_changed() {
+        let db = std::env::temp_dir().join(format!(
+            "scryer_discovery_content_rating_writes_{}.db",
+            Utc::now().timestamp_micros()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("sqlite services should initialize");
+        let store = DiscoveryStore::new(services.datastore());
+        let now = Utc::now();
+        let run_id = "run-content-rating-writes";
+        store
+            .upsert_discovery_sync_run(&discovery_prune_run(
+                run_id,
+                "context_snapshot",
+                "complete",
+                now,
+            ))
+            .await
+            .expect("run should upsert");
+        sqlx::raw_sql(
+            "CREATE TABLE content_rating_writes (operation TEXT, discovery_title_id TEXT, country TEXT);
+             CREATE TRIGGER rating_insert AFTER INSERT ON discovery_title_content_ratings BEGIN
+                 INSERT INTO content_rating_writes VALUES ('insert rating', NEW.discovery_title_id, NEW.country);
+             END;
+             CREATE TRIGGER rating_update AFTER UPDATE ON discovery_title_content_ratings BEGIN
+                 INSERT INTO content_rating_writes VALUES ('update rating', NEW.discovery_title_id, NEW.country);
+             END;
+             CREATE TRIGGER rating_delete AFTER DELETE ON discovery_title_content_ratings BEGIN
+                 INSERT INTO content_rating_writes VALUES ('delete rating', OLD.discovery_title_id, OLD.country);
+             END;
+             CREATE TRIGGER certification_insert AFTER INSERT ON discovery_title_content_certifications BEGIN
+                 INSERT INTO content_rating_writes VALUES ('insert certification', NEW.discovery_title_id, NEW.country);
+             END;",
+        )
+        .execute(&services.pool)
+        .await
+        .expect("write recorder should install");
+
+        let rating = |country: &str, value: &str, age: i32| DiscoveryContentRating {
+            country: country.to_string(),
+            certifications: vec![DiscoveryContentCertification {
+                value: value.to_string(),
+                source: "tmdb".to_string(),
+                release_type: Some(3),
+            }],
+            age_rating: Some(age),
+            age_rating_source: None,
+        };
+        let mut first = discovery_prune_item(run_id, now);
+        first.content_ratings = vec![rating("US", "R", 17)];
+        let mut second = discovery_prune_item(run_id, now);
+        second.id = "item-second".to_string();
+        second.target_key = "tmdb:movie:605".to_string();
+        second.content_ratings = vec![rating("GB", "15", 15)];
+        let mut items = vec![first, second];
+        let write = |operation: &str, target_key: &str, country: &str| {
+            (
+                operation.to_string(),
+                target_key.to_string(),
+                country.to_string(),
+            )
+        };
+
+        store
+            .replace_discovery_items(run_id, &items)
+            .await
+            .expect("items should store");
+        assert_eq!(drain_rating_writes(&services.pool).await.len(), 4);
+
+        items[0].overview = Some("Another overview".to_string());
+        store
+            .replace_discovery_items(run_id, &items)
+            .await
+            .expect("unchanged ratings should refresh");
+        assert_eq!(drain_rating_writes(&services.pool).await, vec![]);
+
+        items[1].content_ratings = vec![rating("GB", "18", 18)];
+        store
+            .replace_discovery_items(run_id, &items)
+            .await
+            .expect("a changed rating should refresh");
+        assert_eq!(
+            drain_rating_writes(&services.pool).await,
+            vec![
+                write("delete rating", "tmdb:movie:605", "GB"),
+                write("insert rating", "tmdb:movie:605", "GB"),
+                write("insert certification", "tmdb:movie:605", "GB"),
+            ]
+        );
+        assert_eq!(
+            stored_content_classification(&services.pool, "tmdb:movie:604").await,
+            (
+                0,
+                vec![("US".to_string(), Some(17))],
+                vec![("US".to_string(), "R".to_string(), Some(3))]
+            )
+        );
+        assert_eq!(
+            stored_content_classification(&services.pool, "tmdb:movie:605").await,
+            (
+                0,
+                vec![("GB".to_string(), Some(18))],
+                vec![("GB".to_string(), "18".to_string(), Some(3))]
+            )
+        );
+
+        let _ = std::fs::remove_file(db);
+    }
+
+    /// `is_adult`, each rating's country and age, and each certification's
+    /// country, value and release type, in stored order.
+    async fn stored_content_classification(
+        pool: &sqlx::SqlitePool,
+        target_key: &str,
+    ) -> (
+        i64,
+        Vec<(String, Option<i64>)>,
+        Vec<(String, String, Option<i64>)>,
+    ) {
+        let is_adult =
+            sqlx::query_scalar("SELECT is_adult FROM discovery_titles WHERE target_key_norm = ?")
+                .bind(target_key)
+                .fetch_one(pool)
+                .await
+                .expect("adult flag should load");
+        let ratings = sqlx::query_as(
+            "SELECT r.country, r.age_rating
+               FROM discovery_title_content_ratings r
+               JOIN discovery_titles t ON t.id = r.discovery_title_id
+              WHERE t.target_key_norm = ?
+              ORDER BY r.sort_index",
+        )
+        .bind(target_key)
+        .fetch_all(pool)
+        .await
+        .expect("content ratings should load");
+        let certifications = sqlx::query_as(
+            "SELECT c.country, c.value, c.release_type
+               FROM discovery_title_content_certifications c
+               JOIN discovery_titles t ON t.id = c.discovery_title_id
+              WHERE t.target_key_norm = ?
+              ORDER BY c.sort_index, c.position",
+        )
+        .bind(target_key)
+        .fetch_all(pool)
+        .await
+        .expect("certifications should load");
+        (is_adult, ratings, certifications)
     }
 
     #[tokio::test]
@@ -8652,7 +8913,7 @@ mod tests {
             .await
             .expect("sqlite services should initialize");
         let store = DiscoveryStore::new(services.datastore());
-        exercise_discovery_conditions(&store, &["not json", "{\"country\":\"US\"}", "[\"US\"]"])
+        exercise_discovery_conditions(&store)
             .await
             .expect("conditions should narrow");
         let _ = std::fs::remove_file(db);
@@ -8693,9 +8954,7 @@ mod tests {
             let services =
                 PostgresServices::new_with_mode(url.to_string(), MigrationMode::Apply).await?;
             let store = DiscoveryStore::new(services.datastore());
-            // Postgres cannot read text that is not JSON at all; the column is
-            // only ever written by the serializer.
-            exercise_discovery_conditions(&store, &["{\"country\":\"US\"}", "[\"US\"]"]).await?;
+            exercise_discovery_conditions(&store).await?;
             services.pool().close().await;
             Ok(())
         }
@@ -8713,10 +8972,7 @@ mod tests {
     /// Three movies in one context run: Alpha has every value, Bravo none,
     /// Charlie different ones. Each condition is checked with its negation,
     /// and Bravo shows how a missing value is read.
-    async fn exercise_discovery_conditions(
-        store: &DiscoveryStore,
-        malformed_content_ratings: &[&str],
-    ) -> AppResult<()> {
+    async fn exercise_discovery_conditions(store: &DiscoveryStore) -> AppResult<()> {
         use scryer_application::{
             DiscoveryConditions, DiscoveryNumberCondition, DiscoveryNumberField,
             DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition,
@@ -9052,28 +9308,6 @@ mod tests {
                 .is_empty(),
             "options follow the caller's readable libraries"
         );
-
-        // A content rating column the condition cannot read counts as no
-        // rating instead of failing the statement. (The row decoder refuses
-        // such a row, so only reads that leave it out are checked.)
-        for malformed in malformed_content_ratings {
-            SqlRuntime::execute_write(
-                &store.datastore,
-                "test_malformed_content_ratings",
-                "UPDATE discovery_titles SET content_ratings_json = {} WHERE target_key = {}",
-                vec![
-                    SqlArg::Text((*malformed).to_string()),
-                    SqlArg::Text("tmdb:movie:902".to_string()),
-                ],
-            )
-            .await?;
-            assert_eq!(
-                matching(value(age, &["PG-13"], &[])).await?,
-                ["Alpha"],
-                "{malformed}"
-            );
-            assert_eq!(options(age).await?, ["PG-13", "R"], "{malformed}");
-        }
         Ok(())
     }
 
@@ -9931,8 +10165,15 @@ mod tests {
         );
         // List reads carry the top reason and never the components; the
         // one-item read returns them, and an item without any has none.
-        assert!(read_items.iter().all(|item| item.rank_components.is_empty()));
-        assert_eq!(read_item.top_reason, Some(DiscoveryTopReason::DirectRelation));
+        assert!(
+            read_items
+                .iter()
+                .all(|item| item.rank_components.is_empty())
+        );
+        assert_eq!(
+            read_item.top_reason,
+            Some(DiscoveryTopReason::DirectRelation)
+        );
         assert_eq!(
             store
                 .discovery_item_rank_components("item-row-1")

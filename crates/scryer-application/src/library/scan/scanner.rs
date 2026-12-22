@@ -334,15 +334,6 @@ pub struct DiscoveryPublicFeedInput {
     pub full_sections: bool,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct DiscoveryCollectionCompletionInput {
-    #[serde(default)]
-    pub library_subjects: Vec<DiscoverySubjectInput>,
-    pub limit: i32,
-    pub include_future: bool,
-}
-
 /// How many owned titles the library holds of each medium.
 ///
 /// Medium is an axis, not a genre: live action, (western) animation and anime
@@ -495,15 +486,6 @@ pub struct DiscoverySnapshotFacetGroup {
 pub struct DiscoverySnapshotFacetValue {
     pub value: String,
     pub count: i32,
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
-pub struct DiscoveryCollectionCompletionResult {
-    #[serde(default)]
-    pub subject_keys: Vec<String>,
-    pub generated_at: String,
-    #[serde(default)]
-    pub results: Vec<DiscoveryTitle>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -1212,16 +1194,6 @@ pub trait MetadataGateway: Send + Sync {
         let _ = input;
         Err(AppError::Repository(
             "metadata gateway discoverPublicFeed is not implemented".into(),
-        ))
-    }
-
-    async fn collection_completions(
-        &self,
-        input: &DiscoveryCollectionCompletionInput,
-    ) -> AppResult<DiscoveryCollectionCompletionResult> {
-        let _ = input;
-        Err(AppError::Repository(
-            "metadata gateway collectionCompletions is not implemented".into(),
         ))
     }
 

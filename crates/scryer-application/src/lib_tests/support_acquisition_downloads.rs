@@ -957,6 +957,7 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
             offset,
             library_ids: _,
             skip_total: _,
+            explanation,
         } = query;
         let latest_decisions = self.release_decisions.lock().await.clone();
         let normalized_title_search = title_search.as_deref().map(str::to_lowercase);
@@ -994,6 +995,14 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
             .skip(offset.max(0) as usize)
             .take(limit.max(0) as usize)
             .cloned()
+            .map(|mut item| {
+                if explanation == crate::ExplanationRead::Skip
+                    && let Some(decision) = item.latest_release_decision.as_mut()
+                {
+                    decision.explanation_json = None;
+                }
+                item
+            })
             .collect();
         if let Some(id) = self.update_after_each_list.lock().await.pop_front()
             && let Some(item) = store.iter_mut().find(|item| item.id == id)

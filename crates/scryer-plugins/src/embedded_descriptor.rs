@@ -93,7 +93,9 @@ mod tests {
     }
 
     fn descriptor_json() -> &'static [u8] {
-        include_bytes!("../builtins/newznab_indexer.descriptor.json")
+        scryer_nab::providers::NabProvider::Newznab
+            .builtin_descriptor_json()
+            .as_bytes()
     }
 
     #[test]

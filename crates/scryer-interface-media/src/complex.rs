@@ -1478,6 +1478,7 @@ impl TitlePayload {
                         offset: i64::from(offset),
                         // The page carries no total.
                         skip_total: true,
+                        explanation: selection.read(),
                     },
                 )
                 .await
@@ -2248,9 +2249,13 @@ impl ReleaseDecisionPayload {
         } else {
             let app = app_from_ctx(ctx)?;
             let actor = actor_from_ctx(ctx)?;
-            app.get_wanted_item(&actor, self.wanted_item_id.as_ref())
-                .await
-                .map_err(to_gql_error)?
+            app.get_wanted_item(
+                &actor,
+                self.wanted_item_id.as_ref(),
+                scryer_application::ExplanationRead::Skip,
+            )
+            .await
+            .map_err(to_gql_error)?
         };
         let Some(item) = item else {
             return Ok(None);
@@ -2296,13 +2301,12 @@ impl ReleaseDecisionPayload {
         Box::pin(async move {
             let app = app_from_ctx(ctx)?;
             let actor = actor_from_ctx(ctx)?;
+            let selection = wanted_item_explanation_selection(ctx);
             let item = app
-                .get_wanted_item(&actor, self.wanted_item_id.as_ref())
+                .get_wanted_item(&actor, self.wanted_item_id.as_ref(), selection.read())
                 .await
                 .map_err(to_gql_error)?
-                .map(|item| {
-                    from_wanted_item_selecting(item, wanted_item_explanation_selection(ctx))
-                })
+                .map(|item| from_wanted_item_selecting(item, selection))
                 .transpose()
                 .map_err(to_gql_error)?;
             Ok(item)

@@ -785,6 +785,7 @@ async fn library_series_scan_hydrates_without_creating_wanted_for_unmonitored_ti
                 library_ids: Vec::new(),
                 mismatch_recovery_eligible_only: false,
                 skip_total: false,
+                explanation: scryer_application::ExplanationRead::Read,
             },
         )
         .await
@@ -2088,6 +2089,7 @@ async fn library_movie_scan_creates_unmonitored_title_and_collection() {
                 library_ids: Vec::new(),
                 mismatch_recovery_eligible_only: false,
                 skip_total: false,
+                explanation: scryer_application::ExplanationRead::Read,
             },
         )
         .await

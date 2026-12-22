@@ -4,11 +4,12 @@
 //! the page, its total and its counts keep one WHERE clause. Title columns
 //! (language, country, studio, network, availability, runtime, name, folder
 //! path, the release date columns) are residual tests on the rows the library
-//! and facet scope already reads. Rating, tag, content rating, collection,
-//! episode and file predicates are `EXISTS` or aggregates keyed on the title
-//! id, each served by an index that starts with `title_id`. The two date kinds
-//! read through an index range instead: release days through
-//! `(release_day, title_id)` and episode air dates through `episodes.air_date`.
+//! and facet scope already reads. Rating, tag, collection, episode and file
+//! predicates are `EXISTS` or aggregates keyed on the title id, each served by
+//! an index that starts with `title_id`. Age ratings and the two date kinds
+//! read through an index range instead: certifications through
+//! `(country, value, title_id)`, release days through `(release_day, title_id)`
+//! and episode air dates through `episodes.air_date`.
 //!
 //! Text matching is `LIKE` with the value escaped. SQLite's `LIKE` ignores
 //! case for ASCII letters only; Postgres uses `ILIKE`, which ignores case for
@@ -361,11 +362,32 @@ pub(super) fn value_field_title_column(field: TitleCatalogValueField) -> Option<
     }
 }
 
-/// The certification values of a title's US content rating rows, as rows
-/// named `catalog_certification` with a `value` column, joined to alias
-/// `catalog_content_rating`.
+/// Where a row's content ratings are stored: a table with one row per rated
+/// country, a table with one row per certification of it, the column naming
+/// the rated row in both, and the rated row's id in the outer query.
+///
+/// The ratings are keyed by `(owner, sort_index)`, the certifications by
+/// `(owner, sort_index, position)`, and the certifications have an index on
+/// [`us_certification_rows`]'s country test, the value
+/// [`CERTIFICATION_VALUE`] compares, and the owner.
+#[derive(Clone, Copy, Debug)]
+pub struct ContentRatingTables {
+    pub ratings: &'static str,
+    pub certifications: &'static str,
+    pub owner_column: &'static str,
+    pub owner_id: &'static str,
+}
+
+/// A library title's content ratings.
+pub const TITLE_CONTENT_RATINGS: ContentRatingTables = ContentRatingTables {
+    ratings: "title_content_ratings",
+    certifications: "title_content_certifications",
+    owner_column: "title_id",
+    owner_id: "titles.id",
+};
+
 /// The US country spellings as a SQL list of literals, for `IN (...)`.
-pub fn us_country_literals() -> String {
+fn us_country_literals() -> String {
     US_COUNTRY_CODES
         .iter()
         .map(|country| sql_string_literal(country))
@@ -373,41 +395,30 @@ pub fn us_country_literals() -> String {
         .join(", ")
 }
 
-pub(super) fn us_certifications_from(dialect: TitleCatalogSqlDialect) -> String {
-    let countries = us_country_literals();
-    match dialect {
-        TitleCatalogSqlDialect::Sqlite => format!(
-            "title_content_ratings catalog_content_rating, \
-             json_each(CASE WHEN json_valid(catalog_content_rating.certifications_json) \
-                            THEN CASE WHEN json_type(catalog_content_rating.certifications_json) = 'array' \
-                                      THEN catalog_content_rating.certifications_json ELSE '[]' END \
-                            ELSE '[]' END) \
-               AS catalog_certification_row \
-             WHERE LOWER(TRIM(catalog_content_rating.country)) IN ({countries})"
-        ),
-        TitleCatalogSqlDialect::Postgres => format!(
-            "title_content_ratings catalog_content_rating \
-             CROSS JOIN LATERAL (SELECT CAST(catalog_content_rating.certifications_json AS jsonb) AS doc) \
-               AS catalog_certifications \
-             CROSS JOIN LATERAL jsonb_array_elements( \
-                 CASE WHEN jsonb_typeof(catalog_certifications.doc) = 'array' \
-                      THEN catalog_certifications.doc \
-                      ELSE CAST('[]' AS jsonb) END) \
-               AS catalog_certification_row(value) \
-             WHERE LOWER(TRIM(catalog_content_rating.country)) IN ({countries})"
-        ),
-    }
+/// The certifications given in the US, as rows `catalog_certification`, ending
+/// in an open `WHERE` the caller extends with `AND`.
+pub fn us_certification_rows(tables: &ContentRatingTables) -> String {
+    format!(
+        "{} catalog_certification \
+          WHERE LOWER(TRIM(catalog_certification.country)) IN ({})",
+        tables.certifications,
+        us_country_literals()
+    )
 }
 
-pub(super) fn certification_value_expression(dialect: TitleCatalogSqlDialect) -> &'static str {
-    match dialect {
-        TitleCatalogSqlDialect::Sqlite => {
-            "UPPER(TRIM(COALESCE(json_extract(catalog_certification_row.value, '$.value'), '')))"
-        }
-        TitleCatalogSqlDialect::Postgres => {
-            "UPPER(TRIM(COALESCE(catalog_certification_row.value ->> 'value', '')))"
-        }
-    }
+/// A [`us_certification_rows`] row's certification, trimmed and upper-cased.
+pub const CERTIFICATION_VALUE: &str = "UPPER(TRIM(catalog_certification.value))";
+
+/// The test that a row holds one of `count` US certifications, bound in the
+/// form [`CERTIFICATION_VALUE`] gives them.
+pub fn us_certification_test(tables: &ContentRatingTables, count: usize) -> String {
+    format!(
+        "{} IN (SELECT catalog_certification.{} FROM {} AND {CERTIFICATION_VALUE} IN ({}))",
+        tables.owner_id,
+        tables.owner_column,
+        us_certification_rows(tables),
+        placeholders(count)
+    )
 }
 
 /// Folds `value` the way the dialect's `LOWER` or `UPPER` folds a column:
@@ -442,14 +453,7 @@ fn value_any_of(
     match field {
         TitleCatalogValueField::AgeRating => {
             args.extend(upper().map(SqlArg::Text));
-            format!(
-                "EXISTS (SELECT 1 FROM {} \
-                   AND catalog_content_rating.title_id = titles.id \
-                   AND {} IN ({}))",
-                us_certifications_from(dialect),
-                certification_value_expression(dialect),
-                placeholders(values.len())
-            )
+            us_certification_test(&TITLE_CONTENT_RATINGS, values.len())
         }
         TitleCatalogValueField::QualityProfile => {
             let Some(scopes) = conditions.quality_profile_ids.as_ref() else {
@@ -843,7 +847,7 @@ fn average_episode_size_expression(dialect: TitleCatalogSqlDialect) -> String {
 
 /// `value_sql`, an upper-cased certification, placed on the certification
 /// ladder; NULL for a label the ladder does not place.
-pub fn certification_level_case(value_sql: &str) -> String {
+fn certification_level_case(value_sql: &str) -> String {
     let arms = CERTIFICATION_LADDER
         .iter()
         .map(|(label, rank)| format!("WHEN {} THEN {rank}", sql_string_literal(label)))
@@ -852,70 +856,54 @@ pub fn certification_level_case(value_sql: &str) -> String {
     format!("CASE {value_sql} {arms} END")
 }
 
-/// The minimum age a title's content ratings imply, read as
+/// The minimum age a row's content ratings imply, read as
 /// `content_ratings_age_rating` reads it: the first US row's age, else the
-/// first row that gives one. Both probes walk the `(title_id, sort_index)`
-/// primary key.
-fn minimum_age_expression() -> String {
+/// first row that gives one. Both probes walk the ratings' primary key.
+pub fn minimum_age_expression(tables: &ContentRatingTables) -> String {
     let countries = us_country_literals();
+    let ContentRatingTables {
+        ratings,
+        owner_column,
+        owner_id,
+        ..
+    } = tables;
     format!(
         "COALESCE(\
-           (SELECT catalog_age_us.age_rating FROM title_content_ratings catalog_age_us \
-             WHERE catalog_age_us.title_id = titles.id \
+           (SELECT catalog_age_us.age_rating FROM {ratings} catalog_age_us \
+             WHERE catalog_age_us.{owner_column} = {owner_id} \
                AND LOWER(TRIM(catalog_age_us.country)) IN ({countries}) \
              ORDER BY catalog_age_us.sort_index LIMIT 1), \
-           (SELECT catalog_age_any.age_rating FROM title_content_ratings catalog_age_any \
-             WHERE catalog_age_any.title_id = titles.id \
+           (SELECT catalog_age_any.age_rating FROM {ratings} catalog_age_any \
+             WHERE catalog_age_any.{owner_column} = {owner_id} \
                AND catalog_age_any.age_rating IS NOT NULL \
              ORDER BY catalog_age_any.sort_index LIMIT 1))"
     )
 }
 
-/// The level of a title's US certification, chosen as
+/// The level of a row's US certification, chosen as
 /// `content_ratings_us_certification_label` chooses it: the first non-empty
 /// certification of the first US row. NULL when there is none or the ladder
-/// does not place it.
-fn certification_level_expression(dialect: TitleCatalogSqlDialect) -> String {
+/// does not place it. Both reads walk a primary key.
+pub fn certification_level_expression(tables: &ContentRatingTables) -> String {
     let countries = us_country_literals();
-    let first_us_row = format!(
-        "catalog_level_rating.title_id = titles.id \
-         AND catalog_level_rating.sort_index = \
-             (SELECT MIN(catalog_level_us.sort_index) FROM title_content_ratings catalog_level_us \
-               WHERE catalog_level_us.title_id = titles.id \
-                 AND LOWER(TRIM(catalog_level_us.country)) IN ({countries}))"
-    );
-    match dialect {
-        TitleCatalogSqlDialect::Sqlite => {
-            let value =
-                "UPPER(TRIM(COALESCE(json_extract(catalog_level_cert.value, '$.value'), '')))";
-            format!(
-                "(SELECT {} FROM title_content_ratings catalog_level_rating, \
-                   json_each(CASE WHEN json_valid(catalog_level_rating.certifications_json) \
-                                  THEN CASE WHEN json_type(catalog_level_rating.certifications_json) = 'array' \
-                                            THEN catalog_level_rating.certifications_json ELSE '[]' END \
-                                  ELSE '[]' END) AS catalog_level_cert \
-                  WHERE {first_us_row} AND {value} <> '' \
-                  ORDER BY catalog_level_cert.key LIMIT 1)",
-                certification_level_case(value)
-            )
-        }
-        TitleCatalogSqlDialect::Postgres => {
-            let value = "UPPER(TRIM(COALESCE(catalog_level_cert.value ->> 'value', '')))";
-            format!(
-                "(SELECT {} FROM title_content_ratings catalog_level_rating \
-                   CROSS JOIN LATERAL (SELECT CAST(catalog_level_rating.certifications_json AS jsonb) AS doc) \
-                     AS catalog_level_certs \
-                   CROSS JOIN LATERAL jsonb_array_elements( \
-                       CASE WHEN jsonb_typeof(catalog_level_certs.doc) = 'array' \
-                            THEN catalog_level_certs.doc \
-                            ELSE CAST('[]' AS jsonb) END) \
-                     WITH ORDINALITY AS catalog_level_cert(value, position) \
-                  WHERE {first_us_row} AND {value} <> '' \
-                  ORDER BY catalog_level_cert.position LIMIT 1)",
-                certification_level_case(value)
-            )
-        }
-    }
+    let ContentRatingTables {
+        ratings,
+        certifications,
+        owner_column,
+        owner_id,
+    } = tables;
+    let value = "UPPER(TRIM(catalog_level_cert.value))";
+    format!(
+        "(SELECT {} FROM {certifications} catalog_level_cert \
+           WHERE catalog_level_cert.{owner_column} = {owner_id} \
+             AND catalog_level_cert.sort_index = \
+                 (SELECT MIN(catalog_level_us.sort_index) FROM {ratings} catalog_level_us \
+                   WHERE catalog_level_us.{owner_column} = {owner_id} \
+                     AND LOWER(TRIM(catalog_level_us.country)) IN ({countries})) \
+             AND {value} <> '' \
+           ORDER BY catalog_level_cert.position LIMIT 1)",
+        certification_level_case(value)
+    )
 }
 
 const SEASON_COUNT_EXPRESSION: &str = "(SELECT COUNT(*) FROM collections catalog_season_count \
@@ -937,8 +925,10 @@ fn number_clause(
             episode_progress_expression(dialect, today, args)
         }
         TitleCatalogNumberField::AverageEpisodeSize => average_episode_size_expression(dialect),
-        TitleCatalogNumberField::MinimumAge => minimum_age_expression(),
-        TitleCatalogNumberField::CertificationLevel => certification_level_expression(dialect),
+        TitleCatalogNumberField::MinimumAge => minimum_age_expression(&TITLE_CONTENT_RATINGS),
+        TitleCatalogNumberField::CertificationLevel => {
+            certification_level_expression(&TITLE_CONTENT_RATINGS)
+        }
     };
     // Bounds bind after the subject's own binds, as their placeholders follow it.
     match condition.comparison {
@@ -1103,10 +1093,10 @@ pub(super) fn value_options_sql(
     match field {
         TitleCatalogValueField::AgeRating => grouped(
             format!(
-                "{} AND catalog_content_rating.title_id IN (SELECT titles.id FROM titles WHERE {scope_sql})",
-                us_certifications_from(dialect)
+                "{} AND catalog_certification.title_id IN (SELECT titles.id FROM titles WHERE {scope_sql})",
+                us_certification_rows(&TITLE_CONTENT_RATINGS)
             ),
-            certification_value_expression(dialect).to_string(),
+            CERTIFICATION_VALUE.to_string(),
         ),
         TitleCatalogValueField::QualityProfile => grouped(
             format!("titles WHERE {scope_sql}"),
@@ -1146,17 +1136,6 @@ pub(super) fn value_options_sql(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn postgres_reads_the_certifications_document_once() {
-        let from = us_certifications_from(TitleCatalogSqlDialect::Postgres);
-        assert_eq!(
-            from.matches("certifications_json AS jsonb").count(),
-            1,
-            "{from}"
-        );
-        assert_eq!(from.matches("CAST('[]' AS jsonb)").count(), 1, "{from}");
-    }
 
     #[test]
     fn binds_fold_case_as_each_dialect_folds_columns() {

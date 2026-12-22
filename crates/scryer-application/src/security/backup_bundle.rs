@@ -603,6 +603,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "title_content_certifications",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "title_awards",
         classification: BackupTableClassification::Export,
     },
@@ -628,6 +632,14 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     },
     BackupTableCatalogEntry {
         table: "discovery_title_metadata_external_ratings",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "discovery_title_content_ratings",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "discovery_title_content_certifications",
         classification: BackupTableClassification::ResetOnRestore,
     },
     BackupTableCatalogEntry {
@@ -856,6 +868,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     // instance relearns it within a few background searches.
     BackupTableCatalogEntry {
         table: "indexer_facet_learning",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "indexer_facet_learning_titles",
         classification: BackupTableClassification::ResetOnRestore,
     },
     BackupTableCatalogEntry {
@@ -3145,6 +3161,7 @@ mod tests {
             "title_metadata_external_ratings",
             "title_credits",
             "title_content_ratings",
+            "title_content_certifications",
             "title_awards",
         ] {
             let classification = BACKUP_TABLE_CATALOG

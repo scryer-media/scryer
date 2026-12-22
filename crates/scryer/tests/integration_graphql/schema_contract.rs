@@ -956,8 +956,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"subtitleCleanupPreview"));
     assert!(query_field_names.contains(&"subtitleOcrGenerators"));
     assert!(query_field_names.contains(&"subtitleGenerationAvailable"));
+    // One item's rank components are read through
+    // `discoveryItemRankComponents`: 271->272.
+    assert!(query_field_names.contains(&"discoveryItemRankComponents"));
     assert_eq!(
-        query_field_count, 271,
+        query_field_count, 272,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2138,9 +2141,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // MediaFileDisposalValue: 1390.
     // An interactive search's results per added quality profile add
     // InteractiveReleaseSearchProfileResultsPayload: 1391.
+    // A discovery item's top reason and rank components add
+    // DiscoveryRankComponentPayload, DiscoveryRankComponentKindValue,
+    // DiscoveryRankComponentSourceValue and DiscoveryTopReasonValue: 1395.
+    // Typed anime settings add AnimeMediaTypeValue and AnimeStatusValue: 1397.
     assert_eq!(
         public_types.len(),
-        1391,
+        1397,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2309,7 +2316,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"SubtitleOcrGeneratorPayload"));
     // InteractiveReleaseSearchProfileResultsPayload: 728->729.
     assert!(public_type_names.contains(&"InteractiveReleaseSearchProfileResultsPayload"));
-    assert_eq!(kind_count("OBJECT"), 729);
+    // DiscoveryRankComponentPayload: 729->730.
+    assert!(public_type_names.contains(&"DiscoveryRankComponentPayload"));
+    assert_eq!(kind_count("OBJECT"), 730);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2443,7 +2452,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // SubsystemValue: 321->322.
     assert!(public_type_names.contains(&"SubsystemValue"));
     // MediaFileDisposalValue: 322->323.
-    assert_eq!(kind_count("ENUM"), 323);
+    // DiscoveryRankComponentKindValue, DiscoveryRankComponentSourceValue and
+    // DiscoveryTopReasonValue: 323->326.
+    assert!(public_type_names.contains(&"DiscoveryTopReasonValue"));
+    // AnimeMediaTypeValue and AnimeStatusValue: 326->328.
+    assert!(public_type_names.contains(&"AnimeStatusValue"));
+    assert_eq!(kind_count("ENUM"), 328);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

@@ -2811,7 +2811,7 @@ impl CatalogQueries {
         let actor = actor_from_ctx(ctx)?;
         let selection = ExplanationSelection::of(ctx.look_ahead().field("latestReleaseDecision"));
         let item = app
-            .get_wanted_item(&actor, id.as_ref())
+            .get_wanted_item(&actor, id.as_ref(), selection.read())
             .await
             .map_err(to_gql_error)?
             .map(|item| from_wanted_item_selecting(item, selection))

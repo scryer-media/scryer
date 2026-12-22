@@ -228,7 +228,8 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
-    /// Uninstall a non-builtin plugin or revert a downloaded builtin override.
+    /// Uninstall a plugin. Uninstalling an override of a provider the host
+    /// ships reverts to the built-in and keeps every indexer that uses it.
     pub async fn uninstall_plugin(&self, actor: &User, plugin_id: &str) -> AppResult<()> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
             .await?;
@@ -246,39 +247,24 @@ impl AppUseCase {
             return Err(AppError::validation_refused(crate::error_reasons::plugins::CANNOT_UNINSTALL_BUILT_PLUGINS, "cannot uninstall built-in plugins; disable them instead".to_string()));
         }
 
-        if installation.is_builtin && installation.source_kind == PluginSourceKind::Downloaded {
-            let mut builtin_by_key = self.builtin_seed_by_key();
-            let builtin_seed = builtin_by_key
-                .remove(&builtin_lookup_key(
-                    &installation.plugin_type,
-                    &installation.provider_type,
-                ))
-                .ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::plugins::CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE, format!(
-                        "cannot revert built-in plugin '{}' because no bundled definition is available",
-                        plugin_id
-                    ))
-                })?;
-            let mut reverted = installation.clone();
-            reverted.name = builtin_seed.name;
-            reverted.version = builtin_seed.version;
-            reverted.sdk_version = builtin_seed.sdk_version;
-            reverted.sdk_constraint = builtin_seed.sdk_constraint;
-            reverted.scryer_constraint = None;
-            reverted.plugin_type = builtin_seed.plugin_type;
-            reverted.provider_type = builtin_seed.provider_type;
-            reverted.source_kind = PluginSourceKind::Bundled;
-            reverted.wasm_encoding = PluginWasmEncoding::Identity;
-            reverted.wasm_digest_algo = None;
-            reverted.source_url = None;
-            reverted.manifest_url = None;
-            reverted.wasm_digest = None;
-            reverted.artifact_digest = None;
-            reverted.updated_at = Utc::now();
-            if let Some(descriptor) = self.bundled_plugin_descriptor(&reverted) {
-                reverted.descriptor_json = Some(persisted_plugin_descriptor_json(&descriptor)?);
-            }
+        // What the host ships decides, not the row's `is_builtin`: a catalog
+        // or uploaded build of a built-in is stored as an ordinary plugin.
+        let builtin = self.reverted_to_bundled(&installation)?;
+        if builtin.is_none()
+            && installation.is_builtin
+            && installation.source_kind == PluginSourceKind::Downloaded
+        {
+            return Err(AppError::validation_refused(crate::error_reasons::plugins::CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE, format!(
+                "cannot revert built-in plugin '{}' because no bundled definition is available",
+                plugin_id
+            )));
+        }
+        let host_ships_provider = builtin.is_some();
 
+        // The built-in's own row is keyed by its provider type.
+        if let Some(reverted) = builtin
+            .filter(|reverted| normalize_provider_key(&reverted.plugin_id) == reverted.provider_type)
+        {
             self.services
                 .customization
                 .plugin_installations
@@ -298,8 +284,9 @@ impl AppUseCase {
             return Ok(());
         }
 
-        // Delete all associated IndexerConfigs for this plugin's provider type.
-        if is_indexer_plugin_type(&installation.plugin_type) {
+        // Delete all associated IndexerConfigs for this plugin's provider type,
+        // unless the host's own built-in goes on serving them.
+        if is_indexer_plugin_type(&installation.plugin_type) && !host_ships_provider {
             let configs = self
                 .services
                 .integrations
@@ -335,6 +322,18 @@ impl AppUseCase {
         self.services.config.settings.invalidate_cache();
 
         self.apply_runtime_plugin_removal(&installation)?;
+        if host_ships_provider
+            && let Some(builtin) = self
+                .services
+                .customization
+                .plugin_installations
+                .get_plugin_installation(&normalize_provider_key(&installation.provider_type))
+                .await?
+            && builtin.is_enabled
+            && self.runs_on_host_builtin(&builtin)
+        {
+            self.apply_runtime_builtin_restore(&builtin).await?;
+        }
         drop(settings_guard);
         self.finalize_runtime_plugin_mutation(&installation.plugin_type, installation.is_enabled)
             .await?;

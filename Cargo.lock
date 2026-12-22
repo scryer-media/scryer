@@ -5327,7 +5327,6 @@ dependencies = [
  "mime_guess",
  "percent-encoding",
  "pin-project-lite",
- "quinn",
  "rustls",
  "rustls-pki-types",
  "rustls-platform-verifier",
@@ -6533,7 +6532,7 @@ dependencies = [
 
 [[package]]
 name = "scryer-nab"
-version = "0.1.0"
+version = "3.2.3"
 dependencies = [
  "bytes",
  "http",
@@ -9651,33 +9650,22 @@ name = "xtask-release"
 version = "0.15.9"
 dependencies = [
  "anyhow",
- "artifact-trust",
- "base64 0.23.1",
  "blake3",
  "chrono",
  "clap",
  "flate2",
  "libc",
  "quick-xml",
- "reqwest",
- "rustls",
- "rustls-pki-types",
- "rustls-webpki",
  "scryer-application",
- "scryer-plugin-sdk",
- "scryer-plugins",
  "semver",
  "serde",
  "serde_json",
  "sha2 0.11.3",
  "tar",
  "tempfile",
- "tokio",
  "toml",
  "toml_edit",
- "x509-cert",
  "xtask-support",
- "zstd",
 ]
 
 [[package]]

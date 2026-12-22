@@ -1,9 +1,9 @@
 //! The built-in Newznab and Torznab indexers run in-process.
 //!
-//! The engine is the one the built-in components are compiled from. It runs
-//! against [`NativeNabContext`], which reaches the same [`ComponentHost`]
-//! capabilities a component's imports do, so egress policy, proxies,
-//! accounting, error capture, state and limits do not depend on the backend.
+//! They have no component. The engine runs against [`NativeNabContext`], which
+//! reaches the same [`ComponentHost`] capabilities a component's imports do, so
+//! egress policy, proxies, accounting, error capture, state and limits do not
+//! depend on the backend.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -22,7 +22,7 @@ use crate::wasmtime_host::component_host::ComponentHost;
 pub(crate) enum IndexerBackend {
     /// The indexer's `scryer:indexer` component.
     Component(std::sync::Arc<crate::wasmtime_host::component_host::ComponentRuntime>),
-    /// The in-process engine of an embedded built-in artifact.
+    /// The in-process engine of a built-in.
     Native(NativeIndexer),
 }
 

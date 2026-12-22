@@ -836,6 +836,39 @@ async fn release_decision_explanations_are_compressed_and_hydrated_across_read_p
         explanation_json
     );
 
+    let unexplained = workflow
+        .list_acquisition_scope_states(AcquisitionScopeStatesQuery {
+            title_id: Some(title.id.clone()),
+            limit: 10,
+            explanation: scryer_application::ExplanationRead::Skip,
+            ..AcquisitionScopeStatesQuery::default()
+        })
+        .await
+        .expect("wanted item should list without its explanation");
+    let mut expected = wanted_items.clone();
+    expected[0]
+        .latest_release_decision
+        .as_mut()
+        .expect("latest decision")
+        .explanation_json = None;
+    assert_eq!(format!("{unexplained:?}"), format!("{expected:?}"));
+    for (explanation, explained) in [
+        (scryer_application::ExplanationRead::Read, true),
+        (scryer_application::ExplanationRead::Skip, false),
+    ] {
+        let single = workflow
+            .get_acquisition_scope_state_by_id_reading(&wanted.id, explanation)
+            .await
+            .expect("wanted item should load")
+            .expect("wanted item exists");
+        let decision = single
+            .latest_release_decision
+            .expect("latest decision is read either way");
+        assert_eq!(decision.id, "decision-explanation");
+        assert_eq!(decision.decision_code, "episode_mismatch");
+        assert_eq!(decision.explanation_json.is_some(), explained);
+    }
+
     sqlx::query("UPDATE release_decisions SET explanation_json = x'0200' WHERE id = ?")
         .bind("decision-explanation")
         .execute(services.pool())

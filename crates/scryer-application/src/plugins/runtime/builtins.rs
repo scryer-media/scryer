@@ -135,6 +135,37 @@ fn builtin_lookup_key(plugin_type: &str, provider_type: &str) -> String {
     };
     format!("{family}::{}", normalize_provider_key(provider_type))
 }
+/// Provider types whose built-in the operator has turned off.
+///
+/// Turning off an override of a built-in turns the provider off, so the
+/// built-in must not take its place. `host_ships` answers, for a plugin type
+/// and provider type, whether the host has a built-in to hold back. A disabled
+/// override counts only while no enabled installation serves its provider.
+pub fn disabled_builtin_provider_types(
+    installations: &[PluginInstallation],
+    host_ships: impl Fn(&str, &str) -> bool,
+) -> Vec<String> {
+    let enabled = installations
+        .iter()
+        .filter(|installation| installation.is_enabled)
+        .map(|installation| {
+            builtin_lookup_key(&installation.plugin_type, &installation.provider_type)
+        })
+        .collect::<std::collections::HashSet<_>>();
+    installations
+        .iter()
+        .filter(|installation| !installation.is_enabled)
+        .filter(|installation| {
+            installation.is_builtin
+                || (host_ships(&installation.plugin_type, &installation.provider_type)
+                    && !enabled.contains(&builtin_lookup_key(
+                        &installation.plugin_type,
+                        &installation.provider_type,
+                    )))
+        })
+        .map(|installation| installation.provider_type.clone())
+        .collect()
+}
 impl AppUseCase {
     fn builtin_plugin_inventory(&self) -> Vec<BuiltinPluginSeed> {
         let mut builtins = Vec::new();
@@ -142,6 +173,19 @@ impl AppUseCase {
         if let Some(provider) = self.services.integrations.plugin_provider.available() {
             for provider_type in provider.builtin_provider_types() {
                 let provider_key = normalize_provider_key(&provider_type);
+                // The built-in describes itself. The running provider may be an
+                // operator's override of it, or absent while disabled.
+                if let Some(descriptor) = provider.builtin_descriptor_for_provider(&provider_key) {
+                    builtins.push(BuiltinPluginSeed {
+                        sdk_constraint: plugin_descriptor_sdk_constraint(&descriptor),
+                        plugin_type: descriptor.plugin_type().to_string(),
+                        name: descriptor.name,
+                        version: descriptor.version,
+                        sdk_version: descriptor.sdk_version,
+                        provider_type: provider_key,
+                    });
+                    continue;
+                }
                 let Some(name) = provider.plugin_name_for_provider(&provider_key) else {
                     continue;
                 };
@@ -344,6 +388,12 @@ impl AppUseCase {
         }
     }
 
+    /// Whether this installation is the host's own built-in rather than a
+    /// stored artifact.
+    fn runs_on_host_builtin(&self, installation: &PluginInstallation) -> bool {
+        self.bundled_plugin_descriptor(installation).is_some()
+    }
+
     fn bundled_plugin_descriptor(
         &self,
         installation: &PluginInstallation,
@@ -351,21 +401,72 @@ impl AppUseCase {
         if installation.source_kind != PluginSourceKind::Bundled {
             return None;
         }
-        if is_indexer_plugin_type(&installation.plugin_type) {
+        self.host_builtin_descriptor(&installation.plugin_type, &installation.provider_type)
+    }
+
+    /// The built-in the host ships for a provider, whatever is installed over
+    /// it.
+    fn host_builtin_descriptor(
+        &self,
+        plugin_type: &str,
+        provider_type: &str,
+    ) -> Option<PluginDescriptor> {
+        if is_indexer_plugin_type(plugin_type) {
             self.services
                 .integrations
                 .plugin_provider
                 .available()?
-                .builtin_descriptor_for_provider(&installation.provider_type)
-        } else if installation.plugin_type == "subtitle_provider" {
+                .builtin_descriptor_for_provider(provider_type)
+        } else if plugin_type == "subtitle_provider" {
             self.services
                 .integrations
                 .subtitle_plugin_provider
                 .available()?
-                .builtin_descriptor_for_provider(&installation.provider_type)
+                .builtin_descriptor_for_provider(provider_type)
         } else {
             None
         }
+    }
+
+    /// The row an installation becomes when it goes back to the host's own
+    /// built-in, or `None` when the host ships none for its provider. The
+    /// installation's identity, enabled preference and install time are kept;
+    /// everything that described a stored artifact is cleared.
+    fn reverted_to_bundled(
+        &self,
+        installation: &PluginInstallation,
+    ) -> AppResult<Option<PluginInstallation>> {
+        let Some(seed) = self.builtin_seed_by_key().remove(&builtin_lookup_key(
+            &installation.plugin_type,
+            &installation.provider_type,
+        )) else {
+            return Ok(None);
+        };
+        let mut reverted = installation.clone();
+        reverted.name = seed.name;
+        reverted.version = seed.version;
+        reverted.sdk_version = seed.sdk_version;
+        reverted.sdk_constraint = seed.sdk_constraint;
+        reverted.scryer_constraint = None;
+        reverted.plugin_type = seed.plugin_type;
+        reverted.provider_type = seed.provider_type;
+        reverted.source_kind = PluginSourceKind::Bundled;
+        reverted.is_builtin = true;
+        reverted.wasm_encoding = PluginWasmEncoding::Identity;
+        reverted.wasm_digest_algo = None;
+        reverted.source_url = None;
+        reverted.support_tier = PluginSupportTier::Official;
+        reverted.publisher = None;
+        reverted.docs_url = None;
+        reverted.source_repo = None;
+        reverted.manifest_url = None;
+        reverted.wasm_digest = None;
+        reverted.artifact_digest = None;
+        reverted.updated_at = Utc::now();
+        if let Some(descriptor) = self.bundled_plugin_descriptor(&reverted) {
+            reverted.descriptor_json = Some(persisted_plugin_descriptor_json(&descriptor)?);
+        }
+        Ok(Some(reverted))
     }
 
     async fn bundled_plugin_settings(

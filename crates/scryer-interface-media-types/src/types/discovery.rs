@@ -803,14 +803,6 @@ pub enum DiscoveryRankComponentKindValue {
     ReleaseWindow,
     /// Position on a curated list.
     Curated,
-    /// IMDb rating signal.
-    ImdbRating,
-    /// Demand signal.
-    Demand,
-    /// Strength of a relation edge.
-    RelationStrength,
-    /// Agreement bonus for several sources asserting a relation.
-    SourceAgreement,
     /// A component this server does not classify.
     Unknown,
 }

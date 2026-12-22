@@ -12845,6 +12845,25 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
         id: &str,
     ) -> AppResult<Option<AcquisitionScopeState>>;
 
+    /// [`Self::get_acquisition_scope_state_by_id`], with the latest release
+    /// decision's explanation left out when `explanation` skips it. The
+    /// default reads the whole row; SQL stores leave the column in storage.
+    async fn get_acquisition_scope_state_by_id_reading(
+        &self,
+        id: &str,
+        explanation: crate::ExplanationRead,
+    ) -> AppResult<Option<AcquisitionScopeState>> {
+        let mut state = self.get_acquisition_scope_state_by_id(id).await?;
+        if explanation == crate::ExplanationRead::Skip
+            && let Some(decision) = state
+                .as_mut()
+                .and_then(|state| state.latest_release_decision.as_mut())
+        {
+            decision.explanation_json = None;
+        }
+        Ok(state)
+    }
+
     /// Batch-load acquisition scope states (wanted items) by id for dataloaders.
     /// Missing ids are absent from the result. The default fans out to
     /// `get_acquisition_scope_state_by_id`; SQL stores override with `IN`.

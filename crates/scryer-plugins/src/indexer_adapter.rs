@@ -179,8 +179,9 @@ fn validate_network_endpoints(bytes: &[u8]) -> AppResult<Vec<String>> {
     if bytes.len() > MAX_NETWORK_ENDPOINTS_RESPONSE_BYTES {
         return Err(endpoint_resolution_error());
     }
+    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
     let PluginResult::Ok(response) =
-        scryer_codec::json::from_slice::<PluginResult<PluginActionResponse>>(bytes)
+        scryer_codec::json::legacy::from_slice::<PluginResult<PluginActionResponse>>(bytes)
             .map_err(|_| endpoint_resolution_error())?
     else {
         return Err(endpoint_resolution_error());
@@ -419,13 +420,7 @@ impl WasmIndexerClient {
             let snapshot = scryer_application::cached_indexer_caps(&config, now)
                 .snapshot
                 .unwrap_or_default();
-            Some(
-                serde_json::from_value(
-                    serde_json::to_value(snapshot)
-                        .map_err(|error| AppError::Repository(error.to_string()))?,
-                )
-                .map_err(|error| AppError::Repository(error.to_string()))?,
-            )
+            Some(crate::types::indexer_caps_to_sdk(snapshot))
         } else {
             None
         };
@@ -754,11 +749,12 @@ impl WasmIndexerClient {
                 ));
             }
         };
+        // Plugin-produced JSON: decoded with the tolerance plugins were built against.
         let result = if is_search {
-            scryer_codec::json::from_slice::<PluginResult<PluginSearchResponse>>(&bytes)
+            scryer_codec::json::legacy::from_slice::<PluginResult<PluginSearchResponse>>(&bytes)
                 .map(PluginIndexerCommandResult::Search)
         } else {
-            scryer_codec::json::from_slice::<PluginResult<PluginActionResponse>>(&bytes)
+            scryer_codec::json::legacy::from_slice::<PluginResult<PluginActionResponse>>(&bytes)
                 .map(PluginIndexerCommandResult::Action)
         }
         .map_err(|error| {
@@ -1134,8 +1130,9 @@ impl WasmIndexerClient {
                 ),
             )
         })?;
-        let summary =
-            scryer_codec::json::from_slice::<PluginSearchPlanSummary>(&bytes).map_err(|error| {
+        // Plugin-produced JSON: decoded with the tolerance plugins were built against.
+        let summary = scryer_codec::json::legacy::from_slice::<PluginSearchPlanSummary>(&bytes)
+            .map_err(|error| {
                 AppError::Repository(format!(
                     "indexer component {} returned an invalid strategy summary: {error}",
                     self.descriptor.id
@@ -2552,8 +2549,9 @@ async fn forward_component_strategy_event(
     attested: bool,
     sink: &IndexerSearchStrategyEventSink,
 ) -> AppResult<()> {
-    let event =
-        scryer_codec::json::from_slice::<PluginSearchStrategyEvent>(bytes).map_err(|error| {
+    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
+    let event = scryer_codec::json::legacy::from_slice::<PluginSearchStrategyEvent>(bytes)
+        .map_err(|error| {
             AppError::Repository(format!(
                 "indexer component {} emitted an invalid strategy event: {error}",
                 client.descriptor.id
@@ -3056,12 +3054,15 @@ fn decode_config_fields_response(
             "indexer component {plugin} config_fields response exceeds {MAX_CONFIG_FIELDS_RESPONSE_BYTES} bytes"
         )));
     }
-    let result = scryer_codec::json::from_slice::<PluginResult<PluginActionResponse>>(bytes)
-        .map_err(|error| {
-            AppError::Repository(format!(
-                "indexer component {plugin} config_fields returned invalid JSON response: {error}"
-            ))
-        })?;
+    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
+    let result = scryer_codec::json::legacy::from_slice::<PluginResult<PluginActionResponse>>(
+        bytes,
+    )
+    .map_err(|error| {
+        AppError::Repository(format!(
+            "indexer component {plugin} config_fields returned invalid JSON response: {error}"
+        ))
+    })?;
     if let PluginResult::Err(error) = &result
         && error.code == PluginErrorCode::Unsupported
     {
@@ -3742,6 +3743,19 @@ mod tests {
         .unwrap();
         assert!(decode_config_fields_response("cardigann", &failed).is_err());
 
+        // A reply field the host does not read may hold bytes that are not UTF-8.
+        let raw_bytes = [
+            &br#"{"ok":{"future_field":""#[..],
+            &[0xff, 0xfe],
+            br#"","payload":{"fields":[],"hidden_field_keys":["username"]}}}"#,
+        ]
+        .concat();
+        let decoded = decode_config_fields_response("cardigann", &raw_bytes)
+            .unwrap()
+            .unwrap();
+        assert_eq!(decoded.fields.len(), 0);
+        assert_eq!(decoded.hidden_field_keys, vec!["username".to_string()]);
+
         let malformed = serde_json::to_vec(&PluginResult::Ok(PluginActionResponse {
             payload: serde_json::json!({"fields": "nope"}),
         }))
@@ -4209,7 +4223,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_host_refuses_recent_paging_with_an_rss_marker_before_the_plugin_runs() {
-        let client = builtin_newznab_client(IndexerMemoryPolicy::default());
+        let client = test_component_client(IndexerMemoryPolicy::default());
         let request = PluginSearchRequest {
             recent_paging: true,
             rss_catch_up: Some(synthetic_rss_marker()),
@@ -5405,7 +5419,7 @@ mod tests {
 
     #[test]
     fn memory_cap_failures_name_the_indexer_and_the_cap() {
-        let client = builtin_newznab_client(IndexerMemoryPolicy::default());
+        let client = test_component_client(IndexerMemoryPolicy::default());
         let error = client.component_call_error(
             "indexer_search",
             Some(usage(64 * 1024 * 1024, true)),
@@ -5437,23 +5451,11 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn raw_search_page_reads_once_and_resumes_without_gaps() {
-        raw_search_page_reads_once_and_resumes_without_gaps_on(IndexerBackendKind::Component).await;
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
     async fn native_raw_search_page_reads_once_and_resumes_without_gaps() {
-        raw_search_page_reads_once_and_resumes_without_gaps_on(IndexerBackendKind::Native).await;
-    }
-
-    async fn raw_search_page_reads_once_and_resumes_without_gaps_on(backend: IndexerBackendKind) {
         use scryer_application::{RawTextSearchPage, RawTextSearchRequest};
         use wiremock::{Mock, MockServer, ResponseTemplate, matchers::query_param};
 
-        for (kind, asset) in [
-            ("newznab", crate::builtins::NEWZNAB),
-            ("torznab", crate::builtins::TORZNAB),
-        ] {
+        for kind in ["newznab", "torznab"] {
             let server = MockServer::start().await;
             Mock::given(query_param("t", "caps"))
                 .respond_with(ResponseTemplate::new(200).set_body_raw(
@@ -5476,32 +5478,8 @@ mod tests {
                 })
                 .mount(&server)
                 .await;
-            let descriptor: PluginDescriptor = serde_json::from_str(asset.descriptor_json).unwrap();
-            let mut config = sample_indexer_config(kind, None);
-            config.base_url = server.uri();
-            config.config_json = Some(
-                serde_json::json!({"base_url": server.uri(), "api_key": "fixture-key"}).to_string(),
-            );
-            let artifact = match backend {
-                IndexerBackendKind::Component => IndexerArtifact::Component(
-                    crate::builtins::decode_builtin_wasm(asset).expect("bundled wasm"),
-                ),
-                IndexerBackendKind::Native => {
-                    IndexerArtifact::Native(asset.native_indexer.expect("pinned built-in").provider)
-                }
-            };
-            let client = WasmIndexerClient::with_artifact(
-                artifact,
-                descriptor,
-                "Raw page fixture".into(),
-                config,
-                None,
-                Arc::new(scryer_application::NullIndexerErrorRecorder),
-                &BTreeMap::new(),
-                chrono::Utc::now(),
-            )
-            .expect("bundled client");
-            assert_eq!(client.component.backend.kind(), backend);
+            let client = native_fixture_client(kind, &server.uri());
+            assert_eq!(client.component.backend.kind(), IndexerBackendKind::Native);
             let mut cursor = None;
             let mut seen = std::collections::HashSet::new();
             // A large limit must not accumulate pages. Nab adapters bound a
@@ -5634,7 +5612,7 @@ mod tests {
         IndexerSearchStrategyRequest {
             strategy_id: "listing".into(),
             labels: vec!["freetext".into()],
-            query: "Example Result".into(),
+            query: LISTING_QUERY.into(),
             ids: std::collections::HashMap::new(),
             category: None,
             facet: None,
@@ -5653,63 +5631,84 @@ mod tests {
         }
     }
 
+    /// The query the test component answers with the listing. The built-ins
+    /// send it to the provider like any other.
+    const LISTING_QUERY: &str = "Paged listing";
+
+    /// Each backend that pages: the tracked test component, and the native
+    /// engine under both built-in protocols.
+    const PAGED_FIXTURES: [(IndexerBackendKind, &str); 3] = [
+        (IndexerBackendKind::Component, "test"),
+        (IndexerBackendKind::Native, "newznab"),
+        (IndexerBackendKind::Native, "torznab"),
+    ];
+
+    fn paged_fixture_client(
+        backend: IndexerBackendKind,
+        kind: &str,
+        base_url: &str,
+    ) -> WasmIndexerClient {
+        match backend {
+            IndexerBackendKind::Component => paged_component_client(base_url),
+            IndexerBackendKind::Native => native_fixture_client(kind, base_url),
+        }
+    }
+
     /// The application plans a strategy tier only for a client that offers a
-    /// plan. A paged built-in offers none on either backend, so its searches
+    /// plan. A paged indexer offers none on either backend, so its searches
     /// come through `search_strategy`, which follows the cursor.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_strategy_search_gathers_every_page_on_both_backends() {
-        for backend in [IndexerBackendKind::Component, IndexerBackendKind::Native] {
-            for kind in ["newznab", "torznab"] {
-                let server = wiremock::MockServer::start().await;
-                mount_listing(&server).await;
-                let client = builtin_fixture_client(backend, kind, &server.uri());
-                assert_eq!(client.component.backend.kind(), backend);
-                assert_eq!(client.search_plan_capability(), None, "{backend:?} {kind}");
+        for (backend, kind) in PAGED_FIXTURES {
+            let server = wiremock::MockServer::start().await;
+            mount_listing(&server).await;
+            let client = paged_fixture_client(backend, kind, &server.uri());
+            assert_eq!(client.component.backend.kind(), backend);
+            assert_eq!(client.search_plan_capability(), None, "{backend:?} {kind}");
 
-                let search = async |cursor, budget| {
-                    tokio::time::timeout(
-                        std::time::Duration::from_mins(1),
-                        client.search_strategy(
-                            listing_strategy(cursor, budget),
-                            SearchMode::Auto,
-                            IndexerErrorOperation::AutomaticSearch,
-                            CancellationToken::new(),
-                        ),
-                    )
-                    .await
-                    .expect("search deadline")
-                    .expect("strategy search")
-                };
+            let search = async |cursor, budget| {
+                tokio::time::timeout(
+                    std::time::Duration::from_mins(1),
+                    client.search_strategy(
+                        listing_strategy(cursor, budget),
+                        SearchMode::Auto,
+                        IndexerErrorOperation::AutomaticSearch,
+                        CancellationToken::new(),
+                    ),
+                )
+                .await
+                .expect("search deadline")
+                .expect("strategy search")
+            };
 
-                // With no page budget one search reads the whole listing.
-                let whole = search(None, None).await;
-                assert_eq!(whole.results.len(), 250, "{backend:?} {kind}");
-                assert_eq!(whole.completion, IndexerSearchCompletion::Complete);
-                assert_eq!(whole.next_cursor, None);
-                assert_eq!(searched_offsets(&server).await, [0, 100, 200]);
+            // With no page budget one search reads the whole listing.
+            let whole = search(None, None).await;
+            assert_eq!(whole.results.len(), 250, "{backend:?} {kind}");
+            assert_eq!(whole.completion, IndexerSearchCompletion::Complete);
+            assert_eq!(whole.next_cursor, None);
+            assert_eq!(searched_offsets(&server).await, [0, 100, 200]);
 
-                // A budget of two pages stops with the cursor of the third,
-                // and the resumed search reads only what is left.
-                let first = search(None, Some(2)).await;
-                assert_eq!(first.results.len(), 200, "{backend:?} {kind}");
-                assert_eq!(
-                    first.completion,
-                    IndexerSearchCompletion::Partial {
-                        reason: None,
-                        retry_after: None,
-                    }
-                );
-                assert_eq!(first.next_cursor.as_deref(), Some("offset:200"));
-                let rest = search(first.next_cursor, Some(2)).await;
-                assert_eq!(rest.results.len(), 50, "{backend:?} {kind}");
-                assert_eq!(rest.completion, IndexerSearchCompletion::Complete);
-                assert_eq!(rest.next_cursor, None);
-                assert_eq!(
-                    searched_offsets(&server).await,
-                    [0, 100, 200, 0, 100, 200],
-                    "{backend:?} {kind}"
-                );
-            }
+            // A budget of two pages stops with the cursor of the third,
+            // and the resumed search reads only what is left.
+            let first = search(None, Some(2)).await;
+            assert_eq!(first.results.len(), 200, "{backend:?} {kind}");
+            assert_eq!(
+                first.completion,
+                IndexerSearchCompletion::Partial {
+                    reason: None,
+                    retry_after: None,
+                }
+            );
+            assert_eq!(first.next_cursor.as_deref(), Some("offset:200"));
+            let rest = search(first.next_cursor, Some(2)).await;
+            assert_eq!(rest.results.len(), 50, "{backend:?} {kind}");
+            assert_eq!(rest.completion, IndexerSearchCompletion::Complete);
+            assert_eq!(rest.next_cursor, None);
+            assert_eq!(
+                searched_offsets(&server).await,
+                [0, 100, 200, 0, 100, 200],
+                "{backend:?} {kind}"
+            );
         }
     }
 
@@ -5717,86 +5716,77 @@ mod tests {
     /// where the next one starts, the same from both backends.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_plan_answers_one_page_and_its_cursor_on_both_backends() {
-        for backend in [IndexerBackendKind::Component, IndexerBackendKind::Native] {
-            for kind in ["newznab", "torznab"] {
-                let server = wiremock::MockServer::start().await;
-                mount_listing(&server).await;
-                let client = builtin_fixture_client(backend, kind, &server.uri());
-                let (sender, mut receiver) = tokio::sync::mpsc::channel(8);
-                let plan = PluginSearchPlanRequest {
-                    plan_id: "plan-fixture".into(),
-                    strategies: vec![PluginSearchStrategyRequest {
-                        strategy_id: "listing".into(),
-                        labels: Vec::new(),
-                        request: PluginSearchRequest {
-                            query: "Example".into(),
-                            limit: 1000,
-                            ..Default::default()
-                        },
-                    }],
-                };
-                tokio::time::timeout(
-                    std::time::Duration::from_mins(1),
-                    client.invoke_component_search_plan(
-                        &plan,
-                        IndexerErrorOperation::AutomaticSearch,
-                        CancellationToken::new(),
-                        &IndexerSearchStrategyEventSink::new(sender),
-                    ),
-                )
-                .await
-                .expect("plan deadline")
-                .expect("plan summary");
-                let event = receiver.recv().await.expect("one event");
-                let response = event.response.expect("strategy result");
-                assert_eq!(response.results.len(), 100, "{backend:?} {kind}");
-                assert_eq!(
-                    response.completion,
-                    IndexerSearchCompletion::Partial {
-                        reason: None,
-                        retry_after: None,
+        for (backend, kind) in PAGED_FIXTURES {
+            let server = wiremock::MockServer::start().await;
+            mount_listing(&server).await;
+            let client = paged_fixture_client(backend, kind, &server.uri());
+            let (sender, mut receiver) = tokio::sync::mpsc::channel(8);
+            let plan = PluginSearchPlanRequest {
+                plan_id: "plan-fixture".into(),
+                strategies: vec![PluginSearchStrategyRequest {
+                    strategy_id: "listing".into(),
+                    labels: Vec::new(),
+                    request: PluginSearchRequest {
+                        query: LISTING_QUERY.into(),
+                        limit: 1000,
+                        ..Default::default()
                     },
-                    "{backend:?} {kind}"
-                );
-                assert_eq!(response.next_cursor.as_deref(), Some("offset:100"));
-                assert!(receiver.recv().await.is_none(), "{backend:?} {kind}");
-                assert_eq!(searched_offsets(&server).await, [0], "{backend:?} {kind}");
-            }
+                }],
+            };
+            tokio::time::timeout(
+                std::time::Duration::from_mins(1),
+                client.invoke_component_search_plan(
+                    &plan,
+                    IndexerErrorOperation::AutomaticSearch,
+                    CancellationToken::new(),
+                    &IndexerSearchStrategyEventSink::new(sender),
+                ),
+            )
+            .await
+            .expect("plan deadline")
+            .expect("plan summary");
+            let event = receiver.recv().await.expect("one event");
+            let response = event.response.expect("strategy result");
+            assert_eq!(response.results.len(), 100, "{backend:?} {kind}");
+            assert_eq!(
+                response.completion,
+                IndexerSearchCompletion::Partial {
+                    reason: None,
+                    retry_after: None,
+                },
+                "{backend:?} {kind}"
+            );
+            assert_eq!(response.next_cursor.as_deref(), Some("offset:100"));
+            assert!(receiver.recv().await.is_none(), "{backend:?} {kind}");
+            assert_eq!(searched_offsets(&server).await, [0], "{backend:?} {kind}");
         }
     }
 
     /// A built-in indexer on the native engine, against a local fixture.
     fn native_fixture_client(kind: &str, base_url: &str) -> WasmIndexerClient {
-        builtin_fixture_client(IndexerBackendKind::Native, kind, base_url)
+        native_fixture_client_with_config(
+            kind,
+            base_url,
+            serde_json::json!({"base_url": base_url, "api_key": "fake-key-0123456789"}).to_string(),
+        )
     }
 
-    /// A built-in indexer on `backend`, against a local fixture.
-    fn builtin_fixture_client(
-        backend: IndexerBackendKind,
+    fn native_fixture_client_with_config(
         kind: &str,
         base_url: &str,
+        config_json: String,
     ) -> WasmIndexerClient {
-        let asset = match kind {
+        let builtin = match kind {
             "torznab" => crate::builtins::TORZNAB,
             _ => crate::builtins::NEWZNAB,
         };
         let descriptor: PluginDescriptor =
-            serde_json::from_str(asset.descriptor_json).expect("built-in descriptor");
+            serde_json::from_str(builtin.descriptor_json()).expect("built-in descriptor");
         let mut config = sample_indexer_config(kind, None);
         config.base_url = base_url.to_string();
-        config.config_json = Some(
-            serde_json::json!({"base_url": base_url, "api_key": "fake-key-0123456789"}).to_string(),
-        );
-        let artifact = match backend {
-            IndexerBackendKind::Component => IndexerArtifact::Component(
-                crate::builtins::decode_builtin_wasm(asset).expect("bundled wasm"),
-            ),
-            IndexerBackendKind::Native => {
-                IndexerArtifact::Native(asset.native_indexer.expect("pinned built-in").provider)
-            }
-        };
+        config.config_json = Some(config_json);
         WasmIndexerClient::with_artifact(
-            artifact,
+            IndexerArtifact::Native(builtin.engine),
             descriptor,
             "Built-in fixture".into(),
             config,
@@ -6199,24 +6189,32 @@ mod tests {
         );
     }
 
-    /// The bundled Newznab component, configured against a closed local port.
-    /// The probes below are actions the component answers without HTTP.
-    fn builtin_newznab_client(policy: IndexerMemoryPolicy) -> WasmIndexerClient {
-        builtin_newznab_client_with_config(policy, None)
+    /// The tracked test indexer component (`test-plugins/test-indexer`), which
+    /// the nextest setup script builds, and its descriptor.
+    fn test_component() -> (Vec<u8>, PluginDescriptor) {
+        let fixtures = std::env::var_os("SCRYER_TEST_PLUGIN_FIXTURES_DIR")
+            .map(std::path::PathBuf::from)
+            .expect("cargo nextest must build the test plugin fixture before this test");
+        let wasm = std::fs::read(fixtures.join("test-indexer").join("plugin.wasm"))
+            .expect("test indexer fixture");
+        let descriptor =
+            scryer_application::PluginDescriptorLoader::load_descriptor_from_wasm_bytes(
+                &crate::WasmPluginDescriptorLoader,
+                &wasm,
+            )
+            .expect("test indexer descriptor");
+        (wasm, descriptor)
     }
 
-    fn builtin_newznab_client_with_config(
-        policy: IndexerMemoryPolicy,
-        config_json: Option<String>,
+    fn component_client(
+        wasm: Vec<u8>,
+        descriptor: PluginDescriptor,
+        base_url: &str,
     ) -> WasmIndexerClient {
-        let asset = crate::builtins::NEWZNAB;
-        let wasm = crate::builtins::decode_builtin_wasm(asset).expect("bundled Newznab wasm");
-        let descriptor: PluginDescriptor =
-            serde_json::from_str(asset.descriptor_json).expect("bundled Newznab descriptor");
-        let mut config = sample_indexer_config("newznab", None);
-        config.base_url = "http://127.0.0.1:9".to_string();
-        config.config_json = config_json;
-        let mut client = WasmIndexerClient::new_component_with_plugin_settings(
+        let mut config = sample_indexer_config(descriptor.provider_type(), None);
+        config.base_url = base_url.to_string();
+        config.config_json = Some(serde_json::json!({"base_url": base_url}).to_string());
+        WasmIndexerClient::new_component_with_plugin_settings(
             wasm,
             descriptor,
             "Test".to_string(),
@@ -6226,11 +6224,37 @@ mod tests {
             &BTreeMap::new(),
             chrono::Utc::now(),
         )
-        .expect("bundled Newznab client");
+        .expect("test indexer client")
+    }
+
+    /// The test component against a closed local port. The probes that use it
+    /// are actions the component answers without HTTP.
+    fn test_component_client(policy: IndexerMemoryPolicy) -> WasmIndexerClient {
+        let (wasm, descriptor) = test_component();
+        let mut client = component_client(wasm, descriptor, "http://127.0.0.1:9");
         Arc::get_mut(&mut client.component)
             .expect("fresh component")
             .memory_policy = policy;
         client
+    }
+
+    /// The test component declaring that it pages and takes strategy plans, as
+    /// a paged catalog plugin does.
+    fn paged_component_client(base_url: &str) -> WasmIndexerClient {
+        let (wasm, mut descriptor) = test_component();
+        let ProviderDescriptor::Indexer(indexer) = &mut descriptor.provider else {
+            panic!("the test indexer is an indexer");
+        };
+        indexer
+            .capabilities
+            .limits
+            .get_or_insert_default()
+            .paged_search = true;
+        indexer.strategy_plan = Some(scryer_plugin_sdk::IndexerStrategyPlanCapability {
+            version: 1,
+            max_parallel_strategies: 1,
+        });
+        component_client(wasm, descriptor, base_url)
     }
 
     #[tokio::test]
@@ -6279,9 +6303,11 @@ mod tests {
 
     #[tokio::test]
     async fn configured_credential_parameter_reaches_host_search_metadata() {
-        let client = builtin_newznab_client_with_config(
-            IndexerMemoryPolicy::default(),
-            Some(serde_json::json!({"provider_profile": "custom", "api_key_parameter": "access.key"}).to_string()),
+        let client = native_fixture_client_with_config(
+            "newznab",
+            "http://127.0.0.1:9",
+            serde_json::json!({"provider_profile": "custom", "api_key_parameter": "access.key"})
+                .to_string(),
         );
         assert_eq!(client.credential_parameter.as_deref(), Some("access.key"));
         let response = serde_json::from_value(serde_json::json!({
@@ -6322,7 +6348,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn small_interactive_store_is_retained_between_calls() {
-        let client = builtin_newznab_client(IndexerMemoryPolicy::default());
+        let client = test_component_client(IndexerMemoryPolicy::default());
         run_probe_action(&client, IndexerErrorOperation::InteractiveSearch).await;
         let actor = client.component.actor.lock().await;
         let usage = actor
@@ -6340,7 +6366,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn store_above_the_watermark_is_dropped_after_the_call() {
-        let client = builtin_newznab_client(IndexerMemoryPolicy {
+        let client = test_component_client(IndexerMemoryPolicy {
             retain_watermark_bytes: 1,
             ..IndexerMemoryPolicy::default()
         });
@@ -6356,7 +6382,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn rss_invocation_always_drops_the_store() {
-        let client = builtin_newznab_client(IndexerMemoryPolicy::default());
+        let client = test_component_client(IndexerMemoryPolicy::default());
         run_probe_action(&client, IndexerErrorOperation::InteractiveSearch).await;
         assert!(client.component.actor.lock().await.is_some());
         run_probe_action(&client, IndexerErrorOperation::RssSync).await;

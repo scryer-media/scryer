@@ -1155,6 +1155,9 @@ pub struct AcquisitionScopeStatesQuery {
     /// The caller reads no total, so it is not counted and comes back as 0.
     /// Only the use case's paged read looks at it; a store ignores it.
     pub skip_total: bool,
+    /// Whether each scope's latest release decision comes back with its
+    /// recorded explanation.
+    pub explanation: ExplanationRead,
 }
 
 /// Which scope an acquisition state row is about, without the rest of the row.

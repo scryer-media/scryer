@@ -1,3 +1,4 @@
+use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 
 use async_trait::async_trait;
@@ -1597,16 +1598,14 @@ impl IndexerSearchLearningRepository for IndexerSearchLearningStore {
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             &format!(
-                "SELECT indexer_id, empty_title_ids, suppressed_until, reprobe_claimed_at, revision
-                   FROM indexer_facet_learning
-                  WHERE facet = {{}} AND indexer_id IN ({placeholders})"
+                "{FACET_LEARNING_SELECT}
+                  WHERE learning.facet = {{}} AND learning.indexer_id IN ({placeholders})
+                  ORDER BY learning.indexer_id, empty_title.position"
             ),
             &args,
         )
         .await?;
-        rows.iter()
-            .map(|row| Ok((row.text("indexer_id")?, row_to_facet_learning_state(row)?)))
-            .collect()
+        facet_learning_states_from_rows(&rows)
     }
 
     async fn record_facet_search_outcome(
@@ -2066,16 +2065,7 @@ impl IndexerSearchLearningStore {
         indexer_id: &str,
         facet: &str,
     ) -> AppResult<Option<IndexerFacetLearningState>> {
-        let row = SqlRuntime::fetch_optional(
-            self.datastore.read_exec(),
-            FACET_LEARNING_STATE_SQL,
-            &[
-                SqlArg::Text(indexer_id.to_string()),
-                SqlArg::Text(facet.to_string()),
-            ],
-        )
-        .await?;
-        row.as_ref().map(row_to_facet_learning_state).transpose()
+        read_facet_learning_state(self.datastore.read_exec(), indexer_id, facet).await
     }
 
     /// Writes `next` only if the row still is `current` (`None`: still
@@ -2088,32 +2078,76 @@ impl IndexerSearchLearningStore {
         next: &IndexerFacetLearningState,
         now: DateTime<Utc>,
     ) -> AppResult<bool> {
-        let (template, args) = facet_learning_write(indexer_id, facet, current, next, now)?;
         let op_name = if current.is_some() {
             "update_indexer_facet_learning"
         } else {
             "insert_indexer_facet_learning"
         };
-        let rows = SqlRuntime::execute_write(&self.datastore, op_name, template, args).await?;
-        Ok(rows > 0)
+        let (indexer_id, facet) = (indexer_id.to_string(), facet.to_string());
+        let (current, next) = (current.cloned(), next.clone());
+        SqlRuntime::run_in_transaction(&self.datastore, op_name, move |tx| {
+            let (indexer_id, facet) = (indexer_id.clone(), facet.clone());
+            let (current, next) = (current.clone(), next.clone());
+            Box::pin(async move {
+                write_facet_learning_tx(tx, &indexer_id, &facet, current.as_ref(), &next, now).await
+            })
+        })
+        .await
     }
 }
 
-fn row_to_facet_learning_state(row: &SqlRow) -> AppResult<IndexerFacetLearningState> {
-    let empty_title_ids = scryer_codec::json::from_str::<Vec<String>>(
-        &row.text("empty_title_ids")?,
+/// A facet's learning row with its empty titles, one result row per title and
+/// one for a learning row with none.
+const FACET_LEARNING_SELECT: &str =
+    "SELECT learning.indexer_id, learning.suppressed_until, learning.reprobe_claimed_at,
+            learning.revision, empty_title.title_id AS empty_title_id
+       FROM indexer_facet_learning learning
+       LEFT JOIN indexer_facet_learning_titles empty_title
+         ON empty_title.indexer_id = learning.indexer_id
+        AND empty_title.facet = learning.facet";
+
+/// The learning states of one facet by indexer id, from
+/// [`FACET_LEARNING_SELECT`] rows in title order.
+fn facet_learning_states_from_rows(
+    rows: &[SqlRow],
+) -> AppResult<HashMap<String, IndexerFacetLearningState>> {
+    let mut states = HashMap::<String, IndexerFacetLearningState>::new();
+    for row in rows {
+        let state = match states.entry(row.text("indexer_id")?) {
+            Entry::Occupied(entry) => entry.into_mut(),
+            Entry::Vacant(entry) => entry.insert(IndexerFacetLearningState {
+                empty_title_ids: Vec::new(),
+                suppressed_until: row.opt_timestamp("suppressed_until")?,
+                reprobe_claimed_at: row.opt_timestamp("reprobe_claimed_at")?,
+                revision: row.i64("revision")?,
+            }),
+        };
+        state
+            .empty_title_ids
+            .extend(row.opt_text("empty_title_id")?);
+    }
+    Ok(states)
+}
+
+async fn read_facet_learning_state(
+    exec: SqlExec<'_, '_>,
+    indexer_id: &str,
+    facet: &str,
+) -> AppResult<Option<IndexerFacetLearningState>> {
+    let rows = SqlRuntime::fetch_all(
+        exec,
+        &format!(
+            "{FACET_LEARNING_SELECT}
+              WHERE learning.indexer_id = {{}} AND learning.facet = {{}}
+              ORDER BY empty_title.position"
+        ),
+        &[
+            SqlArg::Text(indexer_id.to_string()),
+            SqlArg::Text(facet.to_string()),
+        ],
     )
-    .map_err(|error| {
-        AppError::Repository(format!(
-            "indexer_facet_learning.empty_title_ids is not a title list: {error}"
-        ))
-    })?;
-    Ok(IndexerFacetLearningState {
-        empty_title_ids,
-        suppressed_until: row.opt_timestamp("suppressed_until")?,
-        reprobe_claimed_at: row.opt_timestamp("reprobe_claimed_at")?,
-        revision: row.i64("revision")?,
-    })
+    .await?;
+    Ok(facet_learning_states_from_rows(&rows)?.remove(indexer_id))
 }
 
 const SET_LEARNING_SUPPRESSED_SQL: &str = "UPDATE indexer_search_learning
@@ -2257,18 +2291,8 @@ async fn apply_facet_outcomes_in_tx(
         return Ok(Vec::new());
     }
     for _ in 0..FACET_LEARNING_WRITE_ATTEMPTS {
-        let current = SqlRuntime::fetch_optional(
-            SqlExec::Tx(tx),
-            FACET_LEARNING_STATE_SQL,
-            &[
-                SqlArg::Text(batch.indexer_id.clone()),
-                SqlArg::Text(batch.facet.clone()),
-            ],
-        )
-        .await?
-        .as_ref()
-        .map(row_to_facet_learning_state)
-        .transpose()?;
+        let current =
+            read_facet_learning_state(SqlExec::Tx(tx), &batch.indexer_id, &batch.facet).await?;
         let mut state = current.clone().unwrap_or_default();
         let mut changed = false;
         let mut transitions = Vec::with_capacity(batch.facet_outcomes.len());
@@ -2304,14 +2328,16 @@ async fn apply_facet_outcomes_in_tx(
         if !changed {
             return Ok(transitions);
         }
-        let (template, args) = facet_learning_write(
+        if write_facet_learning_tx(
+            tx,
             &batch.indexer_id,
             &batch.facet,
             current.as_ref(),
             &state,
             batch.now,
-        )?;
-        if SqlRuntime::execute(SqlExec::Tx(tx), template, &args).await? > 0 {
+        )
+        .await?
+        {
             return Ok(transitions);
         }
     }
@@ -2360,10 +2386,58 @@ fn spare_carrying_indexer(
     )
 }
 
-const FACET_LEARNING_STATE_SQL: &str =
-    "SELECT empty_title_ids, suppressed_until, reprobe_claimed_at, revision
-       FROM indexer_facet_learning
-      WHERE indexer_id = {} AND facet = {}";
+/// Writes `next` and its empty titles only if the row still is `current`
+/// (`None`: still absent). Returns whether the write landed.
+async fn write_facet_learning_tx(
+    tx: &mut SqlTx<'_>,
+    indexer_id: &str,
+    facet: &str,
+    current: Option<&IndexerFacetLearningState>,
+    next: &IndexerFacetLearningState,
+    now: DateTime<Utc>,
+) -> AppResult<bool> {
+    let (template, args) = facet_learning_write(indexer_id, facet, current, next, now);
+    if SqlRuntime::execute(SqlExec::Tx(tx), template, &args).await? == 0 {
+        return Ok(false);
+    }
+    let stored = current.map_or(&[][..], |current| &current.empty_title_ids);
+    if stored == next.empty_title_ids {
+        return Ok(true);
+    }
+    if !stored.is_empty() {
+        SqlRuntime::execute(
+            SqlExec::Tx(tx),
+            "DELETE FROM indexer_facet_learning_titles WHERE indexer_id = {} AND facet = {}",
+            &[
+                SqlArg::Text(indexer_id.to_string()),
+                SqlArg::Text(facet.to_string()),
+            ],
+        )
+        .await?;
+    }
+    let titles = next
+        .empty_title_ids
+        .iter()
+        .enumerate()
+        .map(|(position, title_id)| {
+            vec![
+                SqlArg::Text(indexer_id.to_string()),
+                SqlArg::Text(facet.to_string()),
+                SqlArg::Text(title_id.clone()),
+                SqlArg::I32(position as i32),
+            ]
+        })
+        .collect();
+    SqlRuntime::execute_batch_insert(
+        tx,
+        "INSERT INTO indexer_facet_learning_titles (indexer_id, facet, title_id, position)",
+        4,
+        titles,
+        "",
+    )
+    .await?;
+    Ok(true)
+}
 
 /// The compare-and-set write of `next` over `current` (`None`: the row is
 /// still absent).
@@ -2373,23 +2447,18 @@ fn facet_learning_write(
     current: Option<&IndexerFacetLearningState>,
     next: &IndexerFacetLearningState,
     now: DateTime<Utc>,
-) -> AppResult<(&'static str, Vec<SqlArg>)> {
-    let empty_title_ids =
-        scryer_codec::json::to_string(&next.empty_title_ids).map_err(|error| {
-            AppError::Repository(format!("failed to encode facet learning titles: {error}"))
-        })?;
-    Ok(match current {
+) -> (&'static str, Vec<SqlArg>) {
+    match current {
         None => (
             "INSERT INTO indexer_facet_learning (
-                indexer_id, facet, empty_title_ids, suppressed_until,
+                indexer_id, facet, suppressed_until,
                 reprobe_claimed_at, revision, updated_at
              )
-             VALUES ({}, {}, {}, {}, {}, 1, {})
+             VALUES ({}, {}, {}, {}, 1, {})
              ON CONFLICT (indexer_id, facet) DO NOTHING",
             vec![
                 SqlArg::Text(indexer_id.to_string()),
                 SqlArg::Text(facet.to_string()),
-                SqlArg::Text(empty_title_ids),
                 SqlArg::OptTimestamp(next.suppressed_until),
                 SqlArg::OptTimestamp(next.reprobe_claimed_at),
                 SqlArg::Timestamp(now),
@@ -2397,12 +2466,11 @@ fn facet_learning_write(
         ),
         Some(current) => (
             "UPDATE indexer_facet_learning
-                SET empty_title_ids = {}, suppressed_until = {},
+                SET suppressed_until = {},
                     reprobe_claimed_at = {}, revision = revision + 1,
                     updated_at = {}
               WHERE indexer_id = {} AND facet = {} AND revision = {}",
             vec![
-                SqlArg::Text(empty_title_ids),
                 SqlArg::OptTimestamp(next.suppressed_until),
                 SqlArg::OptTimestamp(next.reprobe_claimed_at),
                 SqlArg::Timestamp(now),
@@ -2411,7 +2479,7 @@ fn facet_learning_write(
                 SqlArg::I64(current.revision),
             ],
         ),
-    })
+    }
 }
 
 /// Drops the title-text rows of one (indexer, title, facet) beyond
@@ -2492,6 +2560,16 @@ pub(crate) mod tests {
             revision BIGINT NOT NULL DEFAULT 0,
             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
             PRIMARY KEY (indexer_id, facet)
+        ) ON COMMIT PRESERVE ROWS";
+    const POSTGRES_TEST_FACET_LEARNING_TITLES_TABLE: &str =
+        "CREATE TEMP TABLE indexer_facet_learning_titles (
+            indexer_id TEXT NOT NULL,
+            facet TEXT NOT NULL,
+            title_id TEXT NOT NULL,
+            position INTEGER NOT NULL,
+            PRIMARY KEY (indexer_id, facet, title_id),
+            FOREIGN KEY (indexer_id, facet)
+                REFERENCES indexer_facet_learning(indexer_id, facet) ON DELETE CASCADE
         ) ON COMMIT PRESERVE ROWS";
 
     const FACET_POLICY: IndexerFacetLearningPolicy = IndexerFacetLearningPolicy {
@@ -2918,6 +2996,12 @@ pub(crate) mod tests {
         .execute(&pool)
         .await
         .expect("facet learning table should be created");
+        sqlx::query(include_str!(
+            "../../../scryer/src/db/migrations/0407_indexer_facet_learning_titles.sql"
+        ))
+        .execute(&pool)
+        .await
+        .expect("facet learning titles table should be created");
         sqlx::query(include_str!(
             "../../../scryer/src/db/migrations/0314_indexer_search_listings.sql"
         ))
@@ -3586,6 +3670,7 @@ pub(crate) mod tests {
             "CREATE TEMP TABLE titles (id TEXT PRIMARY KEY) ON COMMIT PRESERVE ROWS",
             "CREATE TEMP TABLE indexers (id TEXT PRIMARY KEY) ON COMMIT PRESERVE ROWS",
             POSTGRES_TEST_FACET_LEARNING_TABLE,
+            POSTGRES_TEST_FACET_LEARNING_TITLES_TABLE,
         ] {
             sqlx::query(statement)
                 .execute(&pool)
@@ -3980,6 +4065,10 @@ pub(crate) mod tests {
         .await
         .map_err(repo_err)?;
         sqlx::query(POSTGRES_TEST_FACET_LEARNING_TABLE)
+            .execute(&pool)
+            .await
+            .map_err(repo_err)?;
+        sqlx::query(POSTGRES_TEST_FACET_LEARNING_TITLES_TABLE)
             .execute(&pool)
             .await
             .map_err(repo_err)?;

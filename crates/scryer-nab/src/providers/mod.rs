@@ -24,7 +24,35 @@ pub enum NabProvider {
     Torznab,
 }
 
+/// The engine's version. The built-in indexer descriptors carry it as their
+/// plugin version, so a built-in's version moves only with the engine.
+pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
+
 impl NabProvider {
+    /// Every built-in provider, in the order the host registers them.
+    pub const ALL: [Self; 2] = [Self::Newznab, Self::Torznab];
+
+    /// The plugin descriptor the host registers for this built-in, as JSON.
+    ///
+    /// Tracked beside the engine and changed with it: its `version` is
+    /// [`ENGINE_VERSION`], and the host's tests fail when a field disagrees
+    /// with what the engine reads.
+    pub fn builtin_descriptor_json(self) -> &'static str {
+        match self {
+            Self::Newznab => include_str!("../../descriptors/newznab.descriptor.json"),
+            Self::Torznab => include_str!("../../descriptors/torznab.descriptor.json"),
+        }
+    }
+
+    /// The one-line description shown for this built-in.
+    pub fn builtin_description(self) -> &'static str {
+        match self {
+            Self::Newznab => include_str!("../../descriptors/newznab.description.txt"),
+            Self::Torznab => include_str!("../../descriptors/torznab.description.txt"),
+        }
+        .trim()
+    }
+
     /// The attribute extractor this provider's results go through.
     pub fn extractor(self) -> MetadataExtractor {
         match self {

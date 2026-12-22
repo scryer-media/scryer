@@ -903,10 +903,6 @@ fn from_discovery_rank_component_kind(
         Kind::MatchConfidence => Value::MatchConfidence,
         Kind::ReleaseWindow => Value::ReleaseWindow,
         Kind::Curated => Value::Curated,
-        Kind::ImdbRating => Value::ImdbRating,
-        Kind::Demand => Value::Demand,
-        Kind::RelationStrength => Value::RelationStrength,
-        Kind::SourceAgreement => Value::SourceAgreement,
         Kind::Unknown => Value::Unknown,
     }
 }

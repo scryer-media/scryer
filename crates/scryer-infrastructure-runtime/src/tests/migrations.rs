@@ -382,6 +382,7 @@ async fn specials_convergence_migration_repoints_legacy_season_zero_references()
             id TEXT PRIMARY KEY,
             collection_id TEXT
         )",
+        "ALTER TABLE collections ADD COLUMN special_movies_json TEXT NOT NULL DEFAULT '[]'",
     ] {
         sqlx::query(statement)
             .execute(&pool)

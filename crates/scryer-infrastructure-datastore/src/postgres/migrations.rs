@@ -536,6 +536,15 @@ async fn run_postgres_rust_hook(
         .await
         .map(drop);
     }
+    if let Some(column) = crate::migrations::json_column_rows::column_for_hook_id(&hook_id) {
+        return crate::migrations::json_column_rows::convert_json_column_postgres(
+            tx,
+            column,
+            &hook_context.progress,
+        )
+        .await
+        .map(drop);
+    }
     match hook_id.as_str() {
         "migrate_jellyfin_notification_channels_to_media_server_targets" => {
             crate::migrations::notification_targets::migrate_jellyfin_notification_channels_to_media_server_targets_postgres(
