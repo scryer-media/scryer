@@ -428,6 +428,27 @@ impl TrackedDownload {
         attempts
     }
 
+    /// Puts the import off until the one holding its client job is done. No
+    /// attempt is counted: the wait is always the shortest retry delay.
+    pub(crate) fn wait_for_running_import(&mut self, now: DateTime<Utc>) {
+        let attempts = self
+            .import_execution_retry
+            .as_ref()
+            .map_or(0, |retry| retry.attempts);
+        let next_retry_at = now + import_execution_retry_delay(0);
+        self.import_execution_retry = Some(ImportExecutionRetryState {
+            attempts,
+            next_retry_at,
+        });
+        self.state = TrackedDownloadState::ImportPending;
+        self.waiting_for_completed_history = false;
+        self.status = TrackedDownloadStatus::Warning;
+        self.status_messages = vec![TrackedStatusMessage::from(format!(
+            "Another import of this client job is not finished. Checking again at {}.",
+            next_retry_at.to_rfc3339()
+        ))];
+    }
+
     pub(crate) fn clear_import_execution_retry(&mut self) {
         self.import_execution_retry = None;
     }
