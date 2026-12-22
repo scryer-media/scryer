@@ -299,7 +299,7 @@ impl AppUseCase {
     }
 
     /// Refuse an executor that does not exist, with its own area's code.
-    async fn require_transcode_executor(&self, executor: &ExecutorRef) -> AppResult<()> {
+    pub(super) async fn require_transcode_executor(&self, executor: &ExecutorRef) -> AppResult<()> {
         match executor {
             ExecutorRef::Worker(id) => {
                 self.services
