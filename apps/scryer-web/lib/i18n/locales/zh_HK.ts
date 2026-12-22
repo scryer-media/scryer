@@ -15681,6 +15681,7 @@ const zh_HK: LocaleDictionary = {
   "optical.cause.folder": "工作節點無法在讀取程式的副本中尋找檔案。",
   "optical.cause.upload": "無法將某個檔案從工作節點傳送到 Scryer。",
   "optical.cause.fileKept": "工作節點無法移除其已傳送檔案的副本。",
+  "optical.cause.keptInUse": "工作節點仍在使用此次讀取先前嘗試所保留的檔案。",
   "optical.cause.damaged": "部分檔案包含讀取程式無法讀取的內容。",
   "optical.cause.notHeld": "正在讀取的光碟已不在光碟機中。",
   "optical.cause.titleNotSent": "部分所選標題未複製。",
@@ -15692,6 +15693,8 @@ const zh_HK: LocaleDictionary = {
   "optical.upload.timedOut": "Scryer 未及時回應。",
   "optical.upload.connection": "與 Scryer 的連線失敗。",
   "optical.upload.sourceUnreadable": "工作節點無法讀取正在傳送的檔案。",
+  "optical.upload.sourceDamaged":
+    "工作節點保留待傳送的檔案在從光碟讀取後已有變動。",
   "optical.upload.stopped": "工作節點停止了傳送。",
   "optical.upload.workerFailed": "工作節點發生內部錯誤。",
   "optical.fact.file": "檔案：{{file}}",

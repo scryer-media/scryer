@@ -17377,6 +17377,8 @@ const fi: LocaleDictionary = {
     "Tiedostoa ei voitu lähettää työntekijältä Scryeriin.",
   "optical.cause.fileKept":
     "Työntekijä ei voinut poistaa omaa kopiotaan jo lähetetystä tiedostosta.",
+  "optical.cause.keptInUse":
+    "Työntekijä käytti yhä tiedostoja, jotka se oli säilyttänyt tämän luvun aiemmasta yrityksestä.",
   "optical.cause.damaged":
     "Joissakin tiedostoissa on osia, joita lukija ei voinut lukea.",
   "optical.cause.notHeld": "Luettava levy ei ollut enää asemassa.",
@@ -17393,6 +17395,8 @@ const fi: LocaleDictionary = {
   "optical.upload.connection": "Yhteys Scryeriin katkesi.",
   "optical.upload.sourceUnreadable":
     "Työntekijä ei voinut lukea lähettämäänsä tiedostoa.",
+  "optical.upload.sourceDamaged":
+    "Tiedosto, jonka työntekijä oli säilyttänyt lähetettäväksi, oli muuttunut levyltä lukemisen jälkeen.",
   "optical.upload.stopped": "Työntekijä lopetti lähettämisen.",
   "optical.upload.workerFailed": "Työntekijässä tapahtui sisäinen virhe.",
   "optical.fact.file": "Tiedosto: {{file}}",

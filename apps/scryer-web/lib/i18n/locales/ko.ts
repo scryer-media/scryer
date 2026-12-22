@@ -17002,6 +17002,8 @@ const ko: LocaleDictionary = {
   "optical.cause.upload": "워커에서 Scryer로 파일을 보내지 못했습니다.",
   "optical.cause.fileKept":
     "워커가 이미 보낸 파일의 자체 사본을 제거하지 못했습니다.",
+  "optical.cause.keptInUse":
+    "워커가 이 읽기의 이전 시도에서 보관한 파일을 아직 사용하고 있었습니다.",
   "optical.cause.damaged": "일부 파일에 리더가 읽지 못한 부분이 있습니다.",
   "optical.cause.notHeld": "읽고 있던 디스크가 더 이상 드라이브에 없었습니다.",
   "optical.cause.titleNotSent": "선택한 타이틀 중 일부가 복사되지 않았습니다.",
@@ -17015,6 +17017,8 @@ const ko: LocaleDictionary = {
   "optical.upload.timedOut": "Scryer가 제시간에 응답하지 않았습니다.",
   "optical.upload.connection": "Scryer에 연결하지 못했습니다.",
   "optical.upload.sourceUnreadable": "워커가 보내던 파일을 읽지 못했습니다.",
+  "optical.upload.sourceDamaged":
+    "워커가 보내려고 보관한 파일이 디스크에서 읽은 뒤에 변경되었습니다.",
   "optical.upload.stopped": "워커가 전송을 중지했습니다.",
   "optical.upload.workerFailed": "워커에서 내부 오류가 발생했습니다.",
   "optical.fact.file": "파일: {{file}}",

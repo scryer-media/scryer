@@ -17451,6 +17451,8 @@ const uk: LocaleDictionary = {
   "optical.cause.upload": "Не вдалося надіслати файл з обробника до Scryer.",
   "optical.cause.fileKept":
     "Обробник не зміг видалити свою копію вже надісланого файлу.",
+  "optical.cause.keptInUse":
+    "Обробник усе ще використовував файли, збережені від попередньої спроби цього читання.",
   "optical.cause.damaged":
     "У деяких файлах є ділянки, які програма читання не змогла прочитати.",
   "optical.cause.notHeld": "Диска, що читався, більше не було в приводі.",
@@ -17466,6 +17468,8 @@ const uk: LocaleDictionary = {
   "optical.upload.connection": "З'єднання зі Scryer перервалося.",
   "optical.upload.sourceUnreadable":
     "Обробник не зміг прочитати файл, який надсилав.",
+  "optical.upload.sourceDamaged":
+    "Файл, який обробник зберіг для надсилання, змінився після читання з диска.",
   "optical.upload.stopped": "Обробник припинив надсилання.",
   "optical.upload.workerFailed": "В обробнику сталася внутрішня помилка.",
   "optical.fact.file": "Файл: {{file}}",

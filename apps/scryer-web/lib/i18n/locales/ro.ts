@@ -17754,6 +17754,8 @@ const ro: LocaleDictionary = {
     "Un fișier nu a putut fi trimis de la lucrător la Scryer.",
   "optical.cause.fileKept":
     "Lucrătorul nu și-a putut elimina copia unui fișier deja trimis.",
+  "optical.cause.keptInUse":
+    "Lucrătorul încă folosea fișierele păstrate de la o încercare anterioară a acestei citiri.",
   "optical.cause.damaged":
     "Unele fișiere conțin părți pe care cititorul nu le-a putut citi.",
   "optical.cause.notHeld": "Discul citit nu mai era în unitate.",
@@ -17771,6 +17773,8 @@ const ro: LocaleDictionary = {
   "optical.upload.connection": "Conexiunea la Scryer a eșuat.",
   "optical.upload.sourceUnreadable":
     "Lucrătorul nu a putut citi fișierul pe care îl trimitea.",
+  "optical.upload.sourceDamaged":
+    "Fișierul păstrat de lucrător pentru trimitere se modificase de când fusese citit de pe disc.",
   "optical.upload.stopped": "Lucrătorul a oprit trimiterea.",
   "optical.upload.workerFailed": "Lucrătorul a avut o eroare internă.",
   "optical.fact.file": "Fișier: {{file}}",

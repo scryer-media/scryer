@@ -17199,6 +17199,8 @@ const cs: LocaleDictionary = {
   "optical.cause.upload": "Soubor se nepodařilo odeslat z workeru do Scryeru.",
   "optical.cause.fileKept":
     "Worker nemohl odstranit svou kopii už odeslaného souboru.",
+  "optical.cause.keptInUse":
+    "Worker stále používal soubory, které si ponechal z předchozího pokusu o toto čtení.",
   "optical.cause.damaged":
     "Některé soubory obsahují části, které čtečka nedokázala přečíst.",
   "optical.cause.notHeld": "Čtený disk už nebyl v mechanice.",
@@ -17215,6 +17217,8 @@ const cs: LocaleDictionary = {
   "optical.upload.connection": "Spojení se Scryerem selhalo.",
   "optical.upload.sourceUnreadable":
     "Worker nemohl přečíst soubor, který odesílal.",
+  "optical.upload.sourceDamaged":
+    "Soubor, který si worker ponechal k odeslání, se od přečtení z disku změnil.",
   "optical.upload.stopped": "Worker přestal odesílat.",
   "optical.upload.workerFailed": "Worker narazil na vnitřní chybu.",
   "optical.fact.file": "Soubor: {{file}}",

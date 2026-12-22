@@ -17451,6 +17451,8 @@ const hu: LocaleDictionary = {
     "Egy fájlt nem sikerült elküldeni a feldolgozóról a Scryerbe.",
   "optical.cause.fileKept":
     "A feldolgozó nem tudta eltávolítani egy már elküldött fájl saját másolatát.",
+  "optical.cause.keptInUse":
+    "A feldolgozó még használta az olvasás egy korábbi kísérletéből megtartott fájlokat.",
   "optical.cause.damaged":
     "Néhány fájlban olyan részek vannak, amelyeket az olvasó nem tudott beolvasni.",
   "optical.cause.notHeld": "Az olvasott lemez már nem volt a meghajtóban.",
@@ -17465,6 +17467,8 @@ const hu: LocaleDictionary = {
   "optical.upload.connection": "A kapcsolat a Scryerrel megszakadt.",
   "optical.upload.sourceUnreadable":
     "A feldolgozó nem tudta beolvasni a küldött fájlt.",
+  "optical.upload.sourceDamaged":
+    "A feldolgozó által küldésre megtartott fájl megváltozott a lemezről való beolvasása óta.",
   "optical.upload.stopped": "A feldolgozó abbahagyta a küldést.",
   "optical.upload.workerFailed": "A feldolgozóban belső hiba történt.",
   "optical.fact.file": "Fájl: {{file}}",

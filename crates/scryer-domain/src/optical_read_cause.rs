@@ -60,6 +60,9 @@ pub enum OpticalReadCauseKind {
     UploadFailed,
     /// The file was sent and could not be removed from the worker's scratch.
     FileKept,
+    /// Another pass still used what was kept of this read when this one had
+    /// waited as long as it may.
+    KeptInUse,
     /// Everything was sent, `count` files with damage.
     Damaged,
     /// The drive's disc is no longer the one being read.
@@ -82,7 +85,7 @@ pub enum OpticalReadCauseKind {
 
 impl OpticalReadCauseKind {
     /// Every one, `Unknown` last.
-    pub const ALL: [Self; 36] = [
+    pub const ALL: [Self; 37] = [
         Self::DriveCheckFailed,
         Self::NavigationFailed,
         Self::ScratchRoom,
@@ -110,6 +113,7 @@ impl OpticalReadCauseKind {
         Self::FolderUnlistable,
         Self::UploadFailed,
         Self::FileKept,
+        Self::KeptInUse,
         Self::Damaged,
         Self::DiscNotHeld,
         Self::TitleNotSent,
@@ -151,6 +155,7 @@ impl OpticalReadCauseKind {
             Self::FolderUnlistable => "READ_FOLDER_UNLISTABLE",
             Self::UploadFailed => "READ_UPLOAD_FAILED",
             Self::FileKept => "READ_FILE_KEPT",
+            Self::KeptInUse => "READ_KEPT_IN_USE",
             Self::Damaged => "READ_DAMAGED",
             Self::DiscNotHeld => "READ_DISC_NOT_HELD",
             Self::TitleNotSent => "READ_TITLE_NOT_SENT",
@@ -190,6 +195,8 @@ impl<'de> Deserialize<'de> for OpticalReadCauseKind {
 /// conversion each way.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum OpticalUploadStage {
+    /// Before a byte was sent, while the worker asked what Scryer already held.
+    Ask,
     /// While the file's bytes were sent.
     Block,
     /// After every byte was sent, while Scryer checked the file.
@@ -200,11 +207,12 @@ pub enum OpticalUploadStage {
 
 impl OpticalUploadStage {
     /// Every one, `Unknown` last.
-    pub const ALL: [Self; 3] = [Self::Block, Self::Finish, Self::Unknown];
+    pub const ALL: [Self; 4] = [Self::Ask, Self::Block, Self::Finish, Self::Unknown];
 
     /// The stable code.
     pub const fn code(self) -> &'static str {
         match self {
+            Self::Ask => "UPLOAD_ASK",
             Self::Block => "UPLOAD_BLOCK",
             Self::Finish => "UPLOAD_FINISH",
             Self::Unknown => "UNKNOWN",
@@ -248,6 +256,8 @@ pub enum OpticalUploadFaultKind {
     ConnectionFailed,
     /// The worker could not read what it was sending.
     SourceUnreadable,
+    /// What the worker kept to send is no longer what it read from the disc.
+    SourceDamaged,
     /// The worker stopped sending.
     Stopped,
     /// A fault of the worker's own.
@@ -258,12 +268,13 @@ pub enum OpticalUploadFaultKind {
 
 impl OpticalUploadFaultKind {
     /// Every one, `Unknown` last.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Refused,
         Self::Busy,
         Self::TimedOut,
         Self::ConnectionFailed,
         Self::SourceUnreadable,
+        Self::SourceDamaged,
         Self::Stopped,
         Self::WorkerFailed,
         Self::Unknown,
@@ -277,6 +288,7 @@ impl OpticalUploadFaultKind {
             Self::TimedOut => "UPLOAD_TIMED_OUT",
             Self::ConnectionFailed => "UPLOAD_CONNECTION_FAILED",
             Self::SourceUnreadable => "UPLOAD_SOURCE_UNREADABLE",
+            Self::SourceDamaged => "UPLOAD_SOURCE_DAMAGED",
             Self::Stopped => "UPLOAD_STOPPED",
             Self::WorkerFailed => "UPLOAD_WORKER_FAILED",
             Self::Unknown => "UNKNOWN",
@@ -344,7 +356,8 @@ pub struct OpticalReadCause {
     /// The status the reader exited with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exit_status: Option<i32>,
-    /// With [`OpticalReadCauseKind::UploadFailed`]: where and how.
+    /// With [`OpticalReadCauseKind::UploadFailed`]: where and how. With any
+    /// other kind: how an upload had failed before and was not made good.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub upload: Option<OpticalUploadFault>,
 }

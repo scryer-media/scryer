@@ -17508,6 +17508,8 @@ const nl: LocaleDictionary = {
     "Een bestand kon niet van de worker naar Scryer worden verzonden.",
   "optical.cause.fileKept":
     "De worker kon zijn kopie van een al verzonden bestand niet verwijderen.",
+  "optical.cause.keptInUse":
+    "De worker gebruikte nog de bestanden die hij van een eerdere poging van deze leesbeurt had bewaard.",
   "optical.cause.damaged":
     "Sommige bestanden bevatten delen die de lezer niet kon lezen.",
   "optical.cause.notHeld":
@@ -17525,6 +17527,8 @@ const nl: LocaleDictionary = {
   "optical.upload.connection": "De verbinding met Scryer is mislukt.",
   "optical.upload.sourceUnreadable":
     "De worker kon het bestand dat hij verzond niet lezen.",
+  "optical.upload.sourceDamaged":
+    "Het bestand dat de worker had bewaard om te verzenden, was veranderd sinds het van de schijf werd gelezen.",
   "optical.upload.stopped": "De worker is gestopt met verzenden.",
   "optical.upload.workerFailed": "De worker had een interne fout.",
   "optical.fact.file": "Bestand: {{file}}",

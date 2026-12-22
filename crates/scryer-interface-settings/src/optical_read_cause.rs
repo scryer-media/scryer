@@ -90,6 +90,10 @@ pub enum OpticalReadCauseKindValue {
     /// The file was sent and could not be removed from the worker's scratch.
     #[graphql(name = "READ_FILE_KEPT")]
     FileKept,
+    /// Another pass still used what was kept of this read when this one had
+    /// waited as long as it may.
+    #[graphql(name = "READ_KEPT_IN_USE")]
+    KeptInUse,
     /// Everything was sent, `count` files with damage.
     #[graphql(name = "READ_DAMAGED")]
     Damaged,
@@ -149,6 +153,7 @@ impl From<OpticalReadCauseKind> for OpticalReadCauseKindValue {
             OpticalReadCauseKind::FolderUnlistable => Self::FolderUnlistable,
             OpticalReadCauseKind::UploadFailed => Self::UploadFailed,
             OpticalReadCauseKind::FileKept => Self::FileKept,
+            OpticalReadCauseKind::KeptInUse => Self::KeptInUse,
             OpticalReadCauseKind::Damaged => Self::Damaged,
             OpticalReadCauseKind::DiscNotHeld => Self::DiscNotHeld,
             OpticalReadCauseKind::TitleNotSent => Self::TitleNotSent,
@@ -166,6 +171,9 @@ impl From<OpticalReadCauseKind> for OpticalReadCauseKindValue {
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(name = "OpticalUploadStage")]
 pub enum OpticalUploadStageValue {
+    /// Before a byte was sent, while the worker asked what Scryer already held.
+    #[graphql(name = "UPLOAD_ASK")]
+    Ask,
     /// While the file's bytes were sent.
     #[graphql(name = "UPLOAD_BLOCK")]
     Block,
@@ -180,6 +188,7 @@ pub enum OpticalUploadStageValue {
 impl From<OpticalUploadStage> for OpticalUploadStageValue {
     fn from(value: OpticalUploadStage) -> Self {
         match value {
+            OpticalUploadStage::Ask => Self::Ask,
             OpticalUploadStage::Block => Self::Block,
             OpticalUploadStage::Finish => Self::Finish,
             OpticalUploadStage::Unknown => Self::Unknown,
@@ -206,6 +215,9 @@ pub enum OpticalUploadFaultKindValue {
     /// The worker could not read what it was sending.
     #[graphql(name = "UPLOAD_SOURCE_UNREADABLE")]
     SourceUnreadable,
+    /// What the worker kept to send is no longer what it read from the disc.
+    #[graphql(name = "UPLOAD_SOURCE_DAMAGED")]
+    SourceDamaged,
     /// The worker stopped sending.
     #[graphql(name = "UPLOAD_STOPPED")]
     Stopped,
@@ -225,6 +237,7 @@ impl From<OpticalUploadFaultKind> for OpticalUploadFaultKindValue {
             OpticalUploadFaultKind::TimedOut => Self::TimedOut,
             OpticalUploadFaultKind::ConnectionFailed => Self::ConnectionFailed,
             OpticalUploadFaultKind::SourceUnreadable => Self::SourceUnreadable,
+            OpticalUploadFaultKind::SourceDamaged => Self::SourceDamaged,
             OpticalUploadFaultKind::Stopped => Self::Stopped,
             OpticalUploadFaultKind::WorkerFailed => Self::WorkerFailed,
             OpticalUploadFaultKind::Unknown => Self::Unknown,
@@ -255,11 +268,14 @@ pub struct OpticalReadCausePayload {
     error: Option<Long>,
     /// The status the reader exited with.
     exit_status: Option<i32>,
-    /// With `READ_UPLOAD_FAILED`: which part of the upload failed.
+    /// With `READ_UPLOAD_FAILED`: which part of the upload failed. With another
+    /// kind: that of an earlier upload that was not made good.
     upload_stage: Option<OpticalUploadStageValue>,
-    /// With `READ_UPLOAD_FAILED`: how it failed.
+    /// With `READ_UPLOAD_FAILED`: how it failed. With another
+    /// kind: that of an earlier upload that was not made good.
     upload_fault: Option<OpticalUploadFaultKindValue>,
-    /// With `READ_UPLOAD_FAILED`: the HTTP status Scryer answered.
+    /// With `READ_UPLOAD_FAILED`: the HTTP status Scryer answered. With another
+    /// kind: that of an earlier upload that was not made good.
     upload_status: Option<i32>,
 }
 

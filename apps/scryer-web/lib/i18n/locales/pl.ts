@@ -17557,6 +17557,8 @@ const pl: LocaleDictionary = {
     "Nie udało się przesłać pliku z procesu roboczego do Scryer.",
   "optical.cause.fileKept":
     "Proces roboczy nie mógł usunąć swojej kopii już przesłanego pliku.",
+  "optical.cause.keptInUse":
+    "Proces roboczy nadal używał plików zachowanych z wcześniejszej próby tego odczytu.",
   "optical.cause.damaged":
     "Niektóre pliki zawierają fragmenty, których program nie mógł odczytać.",
   "optical.cause.notHeld": "Odczytywanej płyty nie było już w napędzie.",
@@ -17573,6 +17575,8 @@ const pl: LocaleDictionary = {
   "optical.upload.connection": "Połączenie ze Scryer nie powiodło się.",
   "optical.upload.sourceUnreadable":
     "Proces roboczy nie mógł odczytać przesyłanego pliku.",
+  "optical.upload.sourceDamaged":
+    "Plik zachowany przez proces roboczy do wysłania zmienił się od czasu odczytania go z płyty.",
   "optical.upload.stopped": "Proces roboczy przestał przesyłać.",
   "optical.upload.workerFailed":
     "W procesie roboczym wystąpił błąd wewnętrzny.",

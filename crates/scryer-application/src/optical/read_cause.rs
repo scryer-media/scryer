@@ -62,6 +62,7 @@ fn kind(kind: ReadCauseKind) -> OpticalReadCauseKind {
         ReadCauseKind::FolderUnlistable => OpticalReadCauseKind::FolderUnlistable,
         ReadCauseKind::UploadFailed => OpticalReadCauseKind::UploadFailed,
         ReadCauseKind::FileKept => OpticalReadCauseKind::FileKept,
+        ReadCauseKind::KeptInUse => OpticalReadCauseKind::KeptInUse,
         ReadCauseKind::Damaged => OpticalReadCauseKind::Damaged,
         ReadCauseKind::DiscNotHeld => OpticalReadCauseKind::DiscNotHeld,
         ReadCauseKind::TitleNotSent => OpticalReadCauseKind::TitleNotSent,
@@ -76,6 +77,7 @@ fn kind(kind: ReadCauseKind) -> OpticalReadCauseKind {
 
 fn upload_stage(kind: UploadStage) -> OpticalUploadStage {
     match kind {
+        UploadStage::Ask => OpticalUploadStage::Ask,
         UploadStage::Block => OpticalUploadStage::Block,
         UploadStage::Finish => OpticalUploadStage::Finish,
         UploadStage::Unknown => OpticalUploadStage::Unknown,
@@ -89,6 +91,7 @@ fn upload_fault(kind: UploadFaultKind) -> OpticalUploadFaultKind {
         UploadFaultKind::TimedOut => OpticalUploadFaultKind::TimedOut,
         UploadFaultKind::ConnectionFailed => OpticalUploadFaultKind::ConnectionFailed,
         UploadFaultKind::SourceUnreadable => OpticalUploadFaultKind::SourceUnreadable,
+        UploadFaultKind::SourceDamaged => OpticalUploadFaultKind::SourceDamaged,
         UploadFaultKind::Stopped => OpticalUploadFaultKind::Stopped,
         UploadFaultKind::WorkerFailed => OpticalUploadFaultKind::WorkerFailed,
         UploadFaultKind::Unknown => OpticalUploadFaultKind::Unknown,

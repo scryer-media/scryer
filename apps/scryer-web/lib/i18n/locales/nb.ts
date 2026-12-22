@@ -17432,6 +17432,8 @@ const nb: LocaleDictionary = {
   "optical.cause.upload": "En fil kunne ikke sendes fra arbeideren til Scryer.",
   "optical.cause.fileKept":
     "Arbeideren kunne ikke fjerne sin kopi av en fil den allerede hadde sendt.",
+  "optical.cause.keptInUse":
+    "Arbeideren brukte fortsatt filene den hadde beholdt fra et tidligere forsøk på denne lesingen.",
   "optical.cause.damaged":
     "Noen filer inneholder deler leseren ikke kunne lese.",
   "optical.cause.notHeld": "Platen som ble lest, var ikke lenger i stasjonen.",
@@ -17447,6 +17449,8 @@ const nb: LocaleDictionary = {
   "optical.upload.connection": "Forbindelsen til Scryer mislyktes.",
   "optical.upload.sourceUnreadable":
     "Arbeideren kunne ikke lese filen den var i ferd med å sende.",
+  "optical.upload.sourceDamaged":
+    "Filen arbeideren hadde beholdt for sending, var endret siden den ble lest fra platen.",
   "optical.upload.stopped": "Arbeideren sluttet å sende.",
   "optical.upload.workerFailed": "Arbeideren fikk en intern feil.",
   "optical.fact.file": "Fil: {{file}}",

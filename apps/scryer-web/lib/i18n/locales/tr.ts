@@ -17146,6 +17146,8 @@ const tr: LocaleDictionary = {
   "optical.cause.upload": "Bir dosya çalışandan Scryer'a gönderilemedi.",
   "optical.cause.fileKept":
     "Çalışan, zaten gönderdiği bir dosyanın kendi kopyasını kaldıramadı.",
+  "optical.cause.keptInUse":
+    "Çalışan, bu okumanın önceki bir denemesinden sakladığı dosyaları hâlâ kullanıyordu.",
   "optical.cause.damaged":
     "Bazı dosyalarda okuyucunun okuyamadığı bölümler var.",
   "optical.cause.notHeld": "Okunan disk artık sürücüde değildi.",
@@ -17159,6 +17161,8 @@ const tr: LocaleDictionary = {
   "optical.upload.timedOut": "Scryer zamanında yanıt vermedi.",
   "optical.upload.connection": "Scryer bağlantısı başarısız oldu.",
   "optical.upload.sourceUnreadable": "Çalışan, gönderdiği dosyayı okuyamadı.",
+  "optical.upload.sourceDamaged":
+    "Çalışanın göndermek için sakladığı dosya, diskten okunduğundan beri değişmişti.",
   "optical.upload.stopped": "Çalışan göndermeyi durdurdu.",
   "optical.upload.workerFailed": "Çalışanda dahili bir hata oluştu.",
   "optical.fact.file": "Dosya: {{file}}",

@@ -28633,15 +28633,18 @@ type OpticalReadCause {
 	"""
 	exitStatus: Int
 	"""
-	With `READ_UPLOAD_FAILED`: which part of the upload failed.
+	With `READ_UPLOAD_FAILED`: which part of the upload failed. With another
+	kind: that of an earlier upload that was not made good.
 	"""
 	uploadStage: OpticalUploadStage
 	"""
-	With `READ_UPLOAD_FAILED`: how it failed.
+	With `READ_UPLOAD_FAILED`: how it failed. With another
+	kind: that of an earlier upload that was not made good.
 	"""
 	uploadFault: OpticalUploadFaultKind
 	"""
-	With `READ_UPLOAD_FAILED`: the HTTP status Scryer answered.
+	With `READ_UPLOAD_FAILED`: the HTTP status Scryer answered. With another
+	kind: that of an earlier upload that was not made good.
 	"""
 	uploadStatus: Int
 }
@@ -28758,6 +28761,11 @@ enum OpticalReadCauseKind {
 	The file was sent and could not be removed from the worker's scratch.
 	"""
 	READ_FILE_KEPT
+	"""
+	Another pass still used what was kept of this read when this one had
+	waited as long as it may.
+	"""
+	READ_KEPT_IN_USE
 	"""
 	Everything was sent, `count` files with damage.
 	"""
@@ -29086,6 +29094,10 @@ enum OpticalUploadFaultKind {
 	"""
 	UPLOAD_SOURCE_UNREADABLE
 	"""
+	What the worker kept to send is no longer what it read from the disc.
+	"""
+	UPLOAD_SOURCE_DAMAGED
+	"""
 	The worker stopped sending.
 	"""
 	UPLOAD_STOPPED
@@ -29103,6 +29115,10 @@ enum OpticalUploadFaultKind {
 Which part of a file's upload to Scryer failed.
 """
 enum OpticalUploadStage {
+	"""
+	Before a byte was sent, while the worker asked what Scryer already held.
+	"""
+	UPLOAD_ASK
 	"""
 	While the file's bytes were sent.
 	"""

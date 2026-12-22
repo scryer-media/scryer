@@ -17793,6 +17793,8 @@ const fr: LocaleDictionary = {
     "Un fichier n'a pas pu être envoyé du worker à Scryer.",
   "optical.cause.fileKept":
     "Le worker n'a pas pu supprimer sa copie d'un fichier déjà envoyé.",
+  "optical.cause.keptInUse":
+    "Le worker utilisait encore les fichiers conservés d'une tentative précédente de cette lecture.",
   "optical.cause.damaged":
     "Certains fichiers contiennent des parties que le programme de lecture n'a pas pu lire.",
   "optical.cause.notHeld":
@@ -17811,6 +17813,8 @@ const fr: LocaleDictionary = {
   "optical.upload.connection": "La connexion à Scryer a échoué.",
   "optical.upload.sourceUnreadable":
     "Le worker n'a pas pu lire le fichier qu'il envoyait.",
+  "optical.upload.sourceDamaged":
+    "Le fichier que le worker avait conservé pour l'envoi avait changé depuis sa lecture sur le disque.",
   "optical.upload.stopped": "Le worker a cessé l'envoi.",
   "optical.upload.workerFailed": "Le worker a rencontré une erreur interne.",
   "optical.fact.file": "Fichier : {{file}}",

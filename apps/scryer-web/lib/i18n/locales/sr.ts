@@ -17420,6 +17420,8 @@ const sr: LocaleDictionary = {
     "Датотека није могла да се пошаље са радника у Scryer.",
   "optical.cause.fileKept":
     "Радник није могао да уклони своју копију већ послате датотеке.",
+  "optical.cause.keptInUse":
+    "Радник је још користио датотеке које је задржао из ранијег покушаја овог читања.",
   "optical.cause.damaged":
     "Неке датотеке садрже делове које читач није могао да прочита.",
   "optical.cause.notHeld": "Диск који се читао више није био у уређају.",
@@ -17435,6 +17437,8 @@ const sr: LocaleDictionary = {
   "optical.upload.connection": "Веза са Scryer-ом није успела.",
   "optical.upload.sourceUnreadable":
     "Радник није могао да прочита датотеку коју је слао.",
+  "optical.upload.sourceDamaged":
+    "Датотека коју је радник задржао за слање променила се откако је прочитана са диска.",
   "optical.upload.stopped": "Радник је престао да шаље.",
   "optical.upload.workerFailed": "Радник је имао унутрашњу грешку.",
   "optical.fact.file": "Датотека: {{file}}",

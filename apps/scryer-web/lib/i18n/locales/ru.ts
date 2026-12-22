@@ -17588,6 +17588,8 @@ const ru: LocaleDictionary = {
   "optical.cause.upload": "Не удалось отправить файл с обработчика в Scryer.",
   "optical.cause.fileKept":
     "Обработчик не смог удалить свою копию уже отправленного файла.",
+  "optical.cause.keptInUse":
+    "Обработчик всё ещё использовал файлы, сохранённые от предыдущей попытки этого чтения.",
   "optical.cause.damaged":
     "В некоторых файлах есть участки, которые программа чтения не смогла прочитать.",
   "optical.cause.notHeld": "Читаемого диска больше не было в приводе.",
@@ -17603,6 +17605,8 @@ const ru: LocaleDictionary = {
   "optical.upload.connection": "Соединение со Scryer прервалось.",
   "optical.upload.sourceUnreadable":
     "Обработчик не смог прочитать отправляемый файл.",
+  "optical.upload.sourceDamaged":
+    "Файл, который обработчик сохранил для отправки, изменился с момента чтения с диска.",
   "optical.upload.stopped": "Обработчик прекратил отправку.",
   "optical.upload.workerFailed": "В обработчике произошла внутренняя ошибка.",
   "optical.fact.file": "Файл: {{file}}",

@@ -17425,6 +17425,8 @@ const ja: LocaleDictionary = {
     "ワーカーから Scryer にファイルを送信できませんでした。",
   "optical.cause.fileKept":
     "ワーカーが送信済みファイルの手元のコピーを削除できませんでした。",
+  "optical.cause.keptInUse":
+    "ワーカーが、この読み取りの以前の試行から残していたファイルをまだ使用していました。",
   "optical.cause.damaged":
     "一部のファイルに、リーダーが読み取れなかった部分があります。",
   "optical.cause.notHeld":
@@ -17444,6 +17446,8 @@ const ja: LocaleDictionary = {
   "optical.upload.connection": "Scryer への接続に失敗しました。",
   "optical.upload.sourceUnreadable":
     "ワーカーが送信中のファイルを読み取れませんでした。",
+  "optical.upload.sourceDamaged":
+    "ワーカーが送信用に残していたファイルが、ディスクから読み取った時点から変わっていました。",
   "optical.upload.stopped": "ワーカーが送信を停止しました。",
   "optical.upload.workerFailed": "ワーカーで内部エラーが発生しました。",
   "optical.fact.file": "ファイル: {{file}}",

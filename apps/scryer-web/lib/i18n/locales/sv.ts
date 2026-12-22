@@ -17455,6 +17455,8 @@ const sv: LocaleDictionary = {
     "En fil kunde inte skickas från arbetaren till Scryer.",
   "optical.cause.fileKept":
     "Arbetaren kunde inte ta bort sin kopia av en redan skickad fil.",
+  "optical.cause.keptInUse":
+    "Arbetaren använde fortfarande filerna den hade behållit från ett tidigare försök till denna läsning.",
   "optical.cause.damaged":
     "Vissa filer innehåller delar som läsaren inte kunde läsa.",
   "optical.cause.notHeld": "Skivan som lästes fanns inte längre i enheten.",
@@ -17470,6 +17472,8 @@ const sv: LocaleDictionary = {
   "optical.upload.connection": "Anslutningen till Scryer misslyckades.",
   "optical.upload.sourceUnreadable":
     "Arbetaren kunde inte läsa filen den skickade.",
+  "optical.upload.sourceDamaged":
+    "Filen som arbetaren hade behållit för att skicka hade ändrats sedan den lästes från skivan.",
   "optical.upload.stopped": "Arbetaren slutade skicka.",
   "optical.upload.workerFailed": "Arbetaren fick ett internt fel.",
   "optical.fact.file": "Fil: {{file}}",
