@@ -1,0 +1,13 @@
+# Change what an open import was answered ahead. Needs the operator's yes.
+# Variables: {"importId": "...", "answers": {"acceptUnvouched": true, "existingFiles": "REPLACE"}}
+mutation AnswerOpticalImport($importId: ID!, $answers: OpticalImportAnswersInput!) {
+  answerOpticalImport(importId: $importId, answers: $answers) {
+    id
+    answers {
+      acceptUnvouched
+      acceptedBy
+      acceptedAt
+      existingFiles
+    }
+  }
+}

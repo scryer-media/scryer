@@ -1,7 +1,8 @@
 # Confirm the chosen disc titles and the episodes each holds. Needs the
-# operator's yes. Variables: {"importId": "...", "titles": [{"discTitleId": "...", "episodeIds": []}]}
-mutation ConfirmOpticalImport($importId: ID!, $titles: [OpticalSelectedTitleInput!]!) {
-  confirmOpticalImport(importId: $importId, titles: $titles) {
+# operator's yes. Variables: {"importId": "...", "titles": [{"discTitleId": "...", "episodeIds": []}]}.
+# Add "answers" ({"acceptUnvouched": false, "existingFiles": null}) to change them too.
+mutation ConfirmOpticalImport($importId: ID!, $titles: [OpticalSelectedTitleInput!]!, $answers: OpticalImportAnswersInput) {
+  confirmOpticalImport(importId: $importId, titles: $titles, answers: $answers) {
     id
     driveId
     discLabel
