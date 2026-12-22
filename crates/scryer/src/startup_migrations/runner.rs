@@ -26,6 +26,7 @@ use super::{
     _0013_indexer_request_accounting as migration_0013,
     _0016_maintenance_show_fact_rearm as migration_0016,
     _0017_empty_duplicate_title_folders as migration_0017,
+    _0026_hidden_subsystems_existing_installs as migration_0026,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -190,6 +191,12 @@ const MIGRATIONS: &[MigrationSpec] = &[
         phase: MigrationPhase::ApplicationReady,
         legacy_state_key: None,
     },
+    MigrationSpec {
+        id: migration_0026::ID,
+        description: migration_0026::DESCRIPTION,
+        phase: MigrationPhase::Early,
+        legacy_state_key: None,
+    },
 ];
 
 #[derive(Clone)]
@@ -351,6 +358,14 @@ impl ApplicationMigrator {
                 migration_0016::ID => {
                     let started = Instant::now();
                     migration_0016::migrate(&self.ledger.datastore).await?;
+                    self.record_success(spec, started).await?;
+                }
+                // Required, not retryable: a start that went on without the
+                // recorded decision could take a new install, set up or given
+                // titles in the meantime, for an old one on the next start.
+                migration_0026::ID => {
+                    let started = Instant::now();
+                    migration_0026::migrate(&self.ledger.datastore, &self.settings).await?;
                     self.record_success(spec, started).await?;
                 }
                 _ => unreachable!("early migration registry and dispatcher must agree"),
@@ -998,6 +1013,64 @@ mod tests {
         let epoch = serde_json::from_str::<Option<String>>(after.as_deref().expect("epoch row"))
             .expect("epoch json");
         assert!(epoch.is_some(), "{after:?}");
+    }
+
+    #[tokio::test]
+    async fn a_new_install_set_up_after_its_first_start_keeps_the_hidden_default() {
+        let (_temp, settings, mut migrator) = test_migrator().await;
+        let datastore = migrator.ledger.datastore.clone();
+        let indexers = Arc::new(
+            scryer_infrastructure_acquisition::indexers::config_store::IndexerConfigStore::new(
+                datastore.clone(),
+                Arc::new(std::sync::RwLock::new(None)),
+            ),
+        );
+        let plugins = DatastoreCustomizationStore::new(datastore.clone());
+        migrator
+            .run_early(indexers.clone(), &plugins)
+            .await
+            .expect("first start");
+        assert!(
+            migrator
+                .ledger
+                .applied_ids()
+                .await
+                .unwrap()
+                .contains(migration_0026::ID)
+        );
+
+        settings
+            .upsert_setting_value(
+                SETTINGS_SCOPE_SYSTEM,
+                scryer_application::SETUP_COMPLETE_KEY,
+                None,
+                "true",
+                "setup-wizard",
+                None,
+            )
+            .await
+            .expect("complete setup");
+        ApplicationMigrator::load(datastore, settings.clone())
+            .await
+            .expect("reload application migrator")
+            .run_early(indexers, &plugins)
+            .await
+            .expect("second start");
+
+        let record = settings
+            .get_setting_with_defaults(
+                SETTINGS_SCOPE_SYSTEM,
+                scryer_application::HIDDEN_SUBSYSTEMS_KEY,
+                None,
+            )
+            .await
+            .expect("read hidden subsystems")
+            .expect("definition is seeded");
+        assert!(!record.has_override());
+        assert_eq!(
+            record.effective_value_json,
+            scryer_application::HIDDEN_SUBSYSTEMS_DEFAULT_JSON
+        );
     }
 
     #[tokio::test]

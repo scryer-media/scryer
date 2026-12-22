@@ -318,6 +318,13 @@ impl Subsystem {
         Self::Proxies,
     ];
 
+    /// Hidden on a new install until an administrator shows them, in
+    /// [`Subsystem::ALL`] order. Installs in use before this default existed
+    /// keep everything shown through a startup migration that stores an
+    /// empty list for them.
+    pub const HIDDEN_BY_DEFAULT: [Self; 3] =
+        [Self::Transcoding, Self::PostProcessing, Self::Proxies];
+
     /// The stored code.
     pub fn as_str(self) -> &'static str {
         match self {
@@ -419,14 +426,16 @@ impl AppUseCase {
 
     /// Subsystems an administrator hid in the web app for the whole
     /// instance. Only the web app reads this, to decide what to offer; no
-    /// server work consults it. This is the single place the default (nothing
-    /// hidden) lives.
+    /// server work consults it. Until a list is saved this is the default,
+    /// [`Subsystem::HIDDEN_BY_DEFAULT`]; a saved empty list hides nothing.
     pub async fn hidden_subsystems(&self) -> AppResult<Vec<Subsystem>> {
         let stored = self
             .read_setting_json_value::<Vec<String>>(HIDDEN_SUBSYSTEMS_KEY, None)
-            .await?
-            .unwrap_or_default();
-        Ok(hidden_subsystems_from_stored(&stored))
+            .await?;
+        Ok(stored.map_or_else(
+            || Subsystem::HIDDEN_BY_DEFAULT.to_vec(),
+            |stored| hidden_subsystems_from_stored(&stored),
+        ))
     }
 
     /// Whether `facet` is turned off for the whole instance.
@@ -1129,6 +1138,19 @@ mod tests {
         for subsystem in Subsystem::ALL {
             assert_eq!(Subsystem::parse(subsystem.as_str()), Some(subsystem));
         }
+    }
+
+    #[test]
+    fn the_hidden_subsystems_seed_is_the_default_in_stored_codes() {
+        let codes = Subsystem::HIDDEN_BY_DEFAULT.map(Subsystem::as_str);
+        assert_eq!(
+            crate::HIDDEN_SUBSYSTEMS_DEFAULT_JSON,
+            serde_json::to_string(&codes).expect("encode codes")
+        );
+        assert_eq!(
+            normalize_hidden_subsystems(&Subsystem::HIDDEN_BY_DEFAULT),
+            Subsystem::HIDDEN_BY_DEFAULT
+        );
     }
 
     #[test]

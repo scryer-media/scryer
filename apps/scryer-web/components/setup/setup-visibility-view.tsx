@@ -20,6 +20,7 @@ import {
 } from "@/lib/subsystems/subsystems";
 import type { GeneralSettings } from "@/lib/types/settings";
 import type { Facet } from "@/lib/types/titles";
+import { cn } from "@/lib/utils";
 import {
   SetupBackButton,
   SetupPanel,
@@ -32,7 +33,7 @@ type VisibilitySettings = Pick<
   "disabledFacets" | "hiddenSubsystems"
 >;
 
-/** The shipped defaults, shown until the saved values load: everything on. */
+/** Stands in until the saved values load; not the shipped defaults. */
 const DEFAULT_VISIBILITY_SETTINGS: VisibilitySettings = {
   disabledFacets: [],
   hiddenSubsystems: [],
@@ -182,7 +183,16 @@ export function SetupVisibilityView({
 
       <div className="space-y-2">
         <Label>{t("settings.hiddenSubsystemsLabel")}</Label>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {/* A new install starts with some of these off. Until the saved
+            values load the cards only hold their space, and the key mounts
+            them afresh then, so no switch is seen sliding off. */}
+        <div
+          key={loaded ? "loaded" : "loading"}
+          className={cn(
+            "grid grid-cols-1 gap-3 sm:grid-cols-3",
+            !loaded && "invisible",
+          )}
+        >
           {SUBSYSTEM_REGISTRY.map((subsystem) => {
             // The host's switch wins: while it is set, transcoding shows as
             // off here and cannot be turned on.

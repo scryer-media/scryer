@@ -67,8 +67,11 @@ pub const API_EXPLORER_ENABLED_KEY: &str = "ui.api_explorer_enabled";
 // empty list means every facet is on.
 pub const DISABLED_FACETS_KEY: &str = "ui.disabled_facets";
 // Subsystems an administrator hid in the web app for the whole instance.
-// Absent row or an empty list means nothing is hidden.
+// Absent row means the default below; an empty list means nothing is hidden.
 pub const HIDDEN_SUBSYSTEMS_KEY: &str = "ui.hidden_subsystems";
+/// The bootstrap seed for [`HIDDEN_SUBSYSTEMS_KEY`]: the stored codes of
+/// `Subsystem::HIDDEN_BY_DEFAULT`. A test keeps the two equal.
+pub const HIDDEN_SUBSYSTEMS_DEFAULT_JSON: &str = r#"["transcoding","post_processing","proxies"]"#;
 // Instance-wide opt out for sending the library context to the metadata
 // gateway. Stored in the positive sense; absent row means enabled, so existing
 // installs keep personalized discovery working with no data change.
