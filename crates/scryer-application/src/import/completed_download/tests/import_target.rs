@@ -1948,11 +1948,11 @@ async fn history_and_tracked_retry_share_the_same_source_reservation() {
         repo.clone(),
     );
     let mut tracked = import_pending_observation("title-a", TitleMatchType::Submission);
-    tracked.download_id = repo
-        .canonical_download_id_for_import("import-1")
+    tracked.download_id = scryer_domain::download_identity::DownloadId::new();
+    repo.canonical_ids
+        .lock()
         .await
-        .unwrap()
-        .unwrap();
+        .insert("import-1".to_string(), tracked.download_id);
     let _permit = app
         .runtime
         .imports
