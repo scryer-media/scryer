@@ -198,8 +198,11 @@ impl NabContext for NativeNabContext<'_> {
     }
 }
 
-/// Why the blocking pool has no outcome for a read. A panic is not logged
-/// here: the process panic hook has already logged its message and place.
+/// Why the blocking pool has no outcome for a read. A panic reaches here only
+/// in a build that unwinds, such as a test or development build: release
+/// builds set `panic = "abort"`, so there the process ends. Either way the
+/// process panic hook has already logged its message and place, so it is not
+/// logged here.
 fn read_failure(error: &tokio::task::JoinError) -> ReadFailure {
     if error.is_panic() {
         ReadFailure::Panicked
@@ -315,6 +318,8 @@ mod tests {
         assert_eq!(output, Ok(Some(ReadStop::Cancelled)));
     }
 
+    /// Covers unwinding builds only, as this test build is. In a release build
+    /// the panic aborts the process and no failure is returned.
     #[tokio::test(flavor = "current_thread")]
     async fn a_read_that_panics_off_the_task_is_not_a_cancel() {
         let host = host(Duration::from_secs(600));

@@ -1,18 +1,23 @@
-//! What a parser said was wrong, as a closed enum.
+//! What was wrong with the input, as a closed enum.
 //!
-//! Neither JSON parser exposes its error code: each offers a category, a
-//! position and a sentence. The sentence carries the text around the fault or
-//! the refused value itself, so it may hold a password, a key or a token.
-//! [`JsonCause::read`] turns it into an enum once, here, and the sentence is
-//! dropped. A sentence it does not know becomes no cause, never text.
+//! What a target type raises arrives typed: see [`super::fault`]. This module
+//! reads the rest, the faults a parser finds itself. Neither JSON parser
+//! exposes its error code: each offers a category, a position and a sentence.
+//! The sentence carries the text around the fault or the refused value
+//! itself, so it may hold a password, a key or a token. [`JsonCause::read`]
+//! turns it into an enum once, here, and the sentence is dropped. A sentence
+//! it does not know becomes no cause, never text.
 
 use std::fmt;
 
+use serde::de::Unexpected;
+
 /// What was wrong at the position of a [`JsonError`](super::JsonError).
 ///
-/// Holds nothing from the input. The one text it can hold is a field name
-/// the target type itself declares.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+/// Holds nothing from the input. The text it can hold is `&'static str` that
+/// the target type itself declares: its field names, accepted names and
+/// fixed reasons.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum JsonCause {
     /// A `:` was expected after an object key.
     ExpectedColon,
@@ -22,10 +27,6 @@ pub enum JsonCause {
     ExpectedCommaOrObjectEnd,
     /// A quoted object key was expected.
     ExpectedKey,
-    /// A `{` was expected.
-    ExpectedObject,
-    /// A `[` was expected.
-    ExpectedArray,
     /// Something that begins no JSON value.
     InvalidValue,
     /// A misspelt `true`, `false` or `null`.
@@ -50,17 +51,16 @@ pub enum JsonCause {
     TrailingComma,
     /// Something after the end of the value.
     TrailingCharacters,
-    /// Nesting past the parser's own cap.
-    NestedTooDeep,
     /// The type needs a field the object lacks.
     MissingField(DeclaredName),
     /// The object repeats a field.
     RepeatedField(DeclaredName),
     /// The type refuses a field it does not declare. The name came from the
-    /// input, so it is not kept.
-    UnknownField,
-    /// The value names no variant of the type. The name is not kept.
-    UnknownVariant,
+    /// input, so it is not kept; `accepted` is what the type declares.
+    UnknownField { accepted: &'static [&'static str] },
+    /// The value names no variant of the type. The name is not kept;
+    /// `accepted` is what the type declares.
+    UnknownVariant { accepted: &'static [&'static str] },
     /// The value fits no variant of an untagged type.
     NoMatchingVariant,
     /// A value of the wrong type.
@@ -75,30 +75,28 @@ pub enum JsonCause {
     },
     /// An array or object with the wrong number of items.
     WrongLength { found: usize },
-    /// The type refused a value for a reason of its own.
+    /// The type refused a value for a reason of its own, which is not kept.
     Refused,
+    /// The type refused a value and gave a fixed reason through
+    /// [`refuse`](super::refuse).
+    RefusedBecause(&'static str),
 }
 
 /// The name of a field as its type declares it.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct DeclaredName(Box<str>);
+///
+/// Built only from the `&'static str` a type hands serde's `missing_field`
+/// and `duplicate_field`, so a message that merely reads like one of those
+/// never becomes a name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct DeclaredName(&'static str);
 
 impl DeclaredName {
-    /// Longest name kept.
-    const MAX_LEN: usize = 64;
-
-    pub fn as_str(&self) -> &str {
-        &self.0
+    pub(super) fn new(name: &'static str) -> Self {
+        Self(name)
     }
 
-    /// `name` when it is spelled as a declared field is.
-    fn new(name: &str) -> Option<Self> {
-        let declared = !name.is_empty()
-            && name.len() <= Self::MAX_LEN
-            && name
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'$'));
-        declared.then(|| Self(name.into()))
+    pub fn as_str(&self) -> &'static str {
+        self.0
     }
 }
 
@@ -137,6 +135,13 @@ impl JsonCause {
     }
 
     /// Sentences that never vary. `sonic-rs` first, then `serde_json`.
+    ///
+    /// Only those a decode or encode through the codec can end in. Left out:
+    /// `sonic-rs`'s "'{'" and "'['", written by its lazy iterators, whose
+    /// first byte the stream module checks itself; its trailing comma, which
+    /// the checking pass reports as [`Self::ExpectedKey`] or
+    /// [`Self::InvalidValue`]; both parsers' nesting caps, which the codec's
+    /// own limit stays under; and `serde_json`'s encoder, which is not used.
     fn fixed(sentence: &str) -> Option<Self> {
         Some(match sentence {
             "Expected this character to be a ':' while parsing" | "expected `:`" => {
@@ -149,8 +154,6 @@ impl JsonCause {
             "Expected this character to be '\"' or '}'" | "Expect a quote" | "expected `\"`" => {
                 Self::ExpectedKey
             }
-            "Expected this character to be '{'" => Self::ExpectedObject,
-            "Expected this character to be '['" => Self::ExpectedArray,
             "Invalid JSON value" | "expected value" => Self::InvalidValue,
             "Invalid literal (`true`, `false`, or a `null`) while parsing" | "expected ident" => {
                 Self::InvalidLiteral
@@ -169,59 +172,28 @@ impl JsonCause {
             "Number is bigger than the maximum value of its type" | "number out of range" => {
                 Self::NumberOutOfRange
             }
-            "Float number must be finite, not be Infinity or NaN"
-            | "float key must be finite (got NaN or +/-inf)" => Self::NonFiniteNumber,
+            "Float number must be finite, not be Infinity or NaN" => Self::NonFiniteNumber,
             "key must be a string" => Self::KeyNotAString,
             "Expect a numeric key in Value"
             | "invalid value: expected key to be a number in quotes" => Self::KeyNotANumber,
-            "JSON has a comma after the last value in an array or object" | "trailing comma" => {
-                Self::TrailingComma
-            }
+            // Only `serde_json`, and only when bytes elsewhere in the input
+            // are not UTF-8: any other syntax fault is reported by the
+            // checking pass, which sees a missing value or key instead.
+            "trailing comma" => Self::TrailingComma,
             "JSON has non-whitespace trailing characters after the value"
             | "trailing characters" => Self::TrailingCharacters,
-            "Encountered nesting of JSON maps and arrays more than 128 layers deep"
-            | "recursion limit exceeded" => Self::NestedTooDeep,
             _ => return None,
         })
     }
 
-    /// Sentences serde builds around a name, a value or a count.
+    /// Sentences built around a value.
     fn shaped(sentence: &str) -> Option<Self> {
-        if let Some(name) = sentence.strip_prefix("missing field `") {
-            return declared(name).map(Self::MissingField);
-        }
-        if let Some(name) = sentence.strip_prefix("duplicate field `") {
-            return declared(name).map(Self::RepeatedField);
-        }
-        if sentence.starts_with("unknown field `") {
-            return Some(Self::UnknownField);
-        }
-        if sentence.starts_with("unknown variant `") {
-            return Some(Self::UnknownVariant);
-        }
-        if sentence.starts_with("data did not match any variant of untagged enum ") {
-            return Some(Self::NoMatchingVariant);
-        }
         if sentence.starts_with("Expected the key to be string/bool/number when serializing map") {
             return Some(Self::KeyNotAString);
         }
-        if let Some(rest) = sentence.strip_prefix("invalid type: ") {
-            let (found, expected) = mismatch(rest);
-            return Some(Self::WrongType { found, expected });
-        }
-        if let Some(rest) = sentence.strip_prefix("invalid value: ") {
-            let (found, expected) = mismatch(rest);
-            return Some(Self::WrongValue { found, expected });
-        }
-        let found = sentence.strip_prefix("invalid length ")?;
-        let found = found.split_once(',').map_or(found, |(count, _)| count);
-        found.parse().ok().map(|found| Self::WrongLength { found })
+        let (found, expected) = mismatch(sentence.strip_prefix("invalid type: ")?);
+        Some(Self::WrongType { found, expected })
     }
-}
-
-/// The name in "`name`", when that is all that follows the opening quote.
-fn declared(rest: &str) -> Option<DeclaredName> {
-    DeclaredName::new(rest.strip_suffix('`')?)
 }
 
 /// Both sides of "<value>, expected <type>". The value is read for its type
@@ -234,18 +206,14 @@ fn mismatch(rest: &str) -> (Option<FoundValue>, Option<ExpectedValue>) {
 }
 
 impl FoundValue {
-    /// The type serde names in front of the value.
+    /// The type named in front of the value, in a parser's sentence.
     fn read(rest: &str) -> Option<Self> {
-        const PREFIXES: [(&str, FoundValue); 12] = [
+        const PREFIXES: [(&str, FoundValue); 8] = [
             ("null", FoundValue::Null),
-            ("unit value", FoundValue::Null),
-            ("Option value", FoundValue::Null),
             ("boolean `", FoundValue::Boolean),
             ("integer `", FoundValue::Integer),
             ("floating point `", FoundValue::Float),
-            ("character `", FoundValue::String),
             ("string ", FoundValue::String),
-            ("byte array", FoundValue::String),
             ("unit variant", FoundValue::String),
             ("sequence", FoundValue::Array),
             ("map", FoundValue::Object),
@@ -254,6 +222,29 @@ impl FoundValue {
             .iter()
             .find(|(prefix, _)| rest.starts_with(prefix))
             .map(|(_, found)| *found)
+    }
+
+    /// The type of the value a target type refused; the value is not read.
+    pub(super) fn of(value: Unexpected<'_>) -> Option<Self> {
+        Some(match value {
+            Unexpected::Unit | Unexpected::Option => Self::Null,
+            Unexpected::Bool(_) => Self::Boolean,
+            Unexpected::Unsigned(_) | Unexpected::Signed(_) => Self::Integer,
+            Unexpected::Float(_) => Self::Float,
+            // JSON spells a unit variant as a string.
+            Unexpected::Char(_)
+            | Unexpected::Str(_)
+            | Unexpected::Bytes(_)
+            | Unexpected::UnitVariant => Self::String,
+            Unexpected::Seq => Self::Array,
+            // JSON spells a variant with content as an object.
+            Unexpected::Map
+            | Unexpected::NewtypeVariant
+            | Unexpected::TupleVariant
+            | Unexpected::StructVariant => Self::Object,
+            // An enum may be written as a string or an object.
+            Unexpected::Enum | Unexpected::NewtypeStruct | Unexpected::Other(_) => return None,
+        })
     }
 
     fn describe(self) -> &'static str {
@@ -272,28 +263,35 @@ impl FoundValue {
 impl ExpectedValue {
     /// The target as its visitor describes itself. Only the wording of
     /// serde's own visitors and derives is known.
-    fn read(expected: &str) -> Option<Self> {
+    pub(super) fn read(expected: &str) -> Option<Self> {
         Some(match expected {
             "unit" => Self::Null,
             "a boolean" => Self::Boolean,
-            "i8" | "i16" | "i32" | "i64" | "i128" | "isize" | "u8" | "u16" | "u32" | "u64"
-            | "u128" | "usize" => Self::Integer,
+            "i8" | "i16" | "i32" | "i64" | "isize" | "u8" | "u16" | "u32" | "u64" | "usize" => {
+                Self::Integer
+            }
             "f32" | "f64" => Self::Float,
             "a character" => Self::Character,
-            "a string" | "a borrowed string" | "str" | "string" => Self::String,
+            "a string" | "a borrowed string" => Self::String,
             "a sequence" => Self::Array,
             "a map" | "a JSON object" => Self::Object,
             "variant identifier" | "string or map" => Self::Variant,
             other if other.starts_with("a nonzero ") => Self::Integer,
             other
-                if other.starts_with("tuple ")
+                if other.starts_with("tuple struct ")
+                    || other.starts_with("tuple variant ")
                     || other.starts_with("a tuple of size ")
                     || other.starts_with("an array of length ") =>
             {
                 Self::Array
             }
-            other if other.starts_with("struct ") => Self::Object,
-            other if other.starts_with("enum ") => Self::Variant,
+            other
+                if other.starts_with("struct ")
+                    || other.starts_with("internally tagged enum ")
+                    || other.starts_with("adjacently tagged enum ") =>
+            {
+                Self::Object
+            }
             _ => return None,
         })
     }
@@ -320,8 +318,6 @@ impl fmt::Display for JsonCause {
             Self::ExpectedCommaOrArrayEnd => "expected `,` or `]`",
             Self::ExpectedCommaOrObjectEnd => "expected `,` or `}`",
             Self::ExpectedKey => "expected a quoted key",
-            Self::ExpectedObject => "expected `{`",
-            Self::ExpectedArray => "expected `[`",
             Self::InvalidValue => "expected a value",
             Self::InvalidLiteral => "expected `true`, `false` or `null`",
             Self::InvalidEscape => "invalid escape in a string",
@@ -334,13 +330,17 @@ impl fmt::Display for JsonCause {
             Self::KeyNotANumber => "an object key is not a number",
             Self::TrailingComma => "trailing comma",
             Self::TrailingCharacters => "trailing characters after the value",
-            Self::NestedTooDeep => "nested too deeply",
-            Self::UnknownField => "unknown field",
-            Self::UnknownVariant => "unknown name for an enum",
             Self::NoMatchingVariant => "the value has none of the accepted shapes",
             Self::Refused => "the value was refused by its type",
+            Self::RefusedBecause(reason) => reason,
             Self::MissingField(name) => return write!(f, "missing field `{}`", name.as_str()),
             Self::RepeatedField(name) => return write!(f, "repeated field `{}`", name.as_str()),
+            Self::UnknownField { accepted } => {
+                return describe_unknown(f, "unknown field", accepted);
+            }
+            Self::UnknownVariant { accepted } => {
+                return describe_unknown(f, "unknown name for an enum", accepted);
+            }
             Self::WrongType { found, expected } => {
                 return describe_mismatch(f, "wrong type", *found, *expected);
             }
@@ -350,6 +350,26 @@ impl fmt::Display for JsonCause {
             Self::WrongLength { found } => return write!(f, "wrong number of items ({found})"),
         };
         f.write_str(text)
+    }
+}
+
+/// Most accepted names written out; a longer list ends with the count of the
+/// rest.
+const NAMES_SHOWN: usize = 12;
+
+fn describe_unknown(
+    f: &mut fmt::Formatter<'_>,
+    what: &str,
+    accepted: &'static [&'static str],
+) -> fmt::Result {
+    f.write_str(what)?;
+    for (index, name) in accepted.iter().take(NAMES_SHOWN).enumerate() {
+        let before = if index == 0 { ", accepted: " } else { ", " };
+        write!(f, "{before}`{name}`")?;
+    }
+    match accepted.len().saturating_sub(NAMES_SHOWN) {
+        0 => Ok(()),
+        more => write!(f, " and {more} more"),
     }
 }
 
@@ -375,7 +395,8 @@ fn describe_mismatch(
 
 /// `sentence` up to the position the parser reported, which either parser
 /// writes after its message. `sonic-rs` writes the text around the fault
-/// after that.
+/// after that. The message is always the parser's own: a target type's words
+/// never reach a parser, so they cannot stand in for the position.
 pub(super) fn before_position(sentence: &str, line: usize, column: usize) -> &str {
     if line == 0 {
         return sentence;

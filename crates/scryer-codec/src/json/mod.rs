@@ -36,6 +36,10 @@
 //!   [`to_writer_pretty`]. Serialize from the caller's type directly; never
 //!   build a `Value` to serialize it.
 //!
+//! A type that checks what it read refuses it with [`refuse`] and a fixed
+//! reason, which the error then carries. Text built at run time is dropped:
+//! it may quote the input.
+//!
 //! # Telling broken JSON from the wrong shape
 //!
 //! Neither `sonic-rs` nor `serde_json` reports this reliably on its own: a
@@ -63,6 +67,7 @@
 mod cause;
 mod depth;
 mod error;
+mod fault;
 pub mod legacy;
 pub mod lenient;
 mod stream;
@@ -73,6 +78,7 @@ use serde::de::{DeserializeSeed, IgnoredAny};
 
 pub use cause::{DeclaredName, ExpectedValue, FoundValue, JsonCause};
 pub use error::{CountLimit, JsonError, JsonErrorKind, StreamShape};
+pub use fault::refuse;
 pub use stream::{ArrayItems, array_items, array_items_at};
 pub use write::{to_string, to_string_pretty, to_vec, to_vec_pretty, to_writer, to_writer_pretty};
 
@@ -242,7 +248,7 @@ fn decode_seed_within<'a, S: DeserializeSeed<'a>>(
     let value = match seed.deserialize(Guarded::new(&mut de, budget)) {
         Ok(value) => value,
         Err(error) => {
-            let error = JsonError::from_sonic(error);
+            let error = JsonError::from_fault(error, JsonError::from_sonic);
             if let Some(refusal) = budget.refusal(error.line(), error.column(), error.offset()) {
                 return Err(refusal);
             }

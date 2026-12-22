@@ -4,6 +4,7 @@ use std::io;
 use std::str::Utf8Error;
 
 use super::cause::{JsonCause, before_position};
+use super::fault::Fault;
 
 /// Why a JSON decode or encode failed. Closed: match it exhaustively.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -299,6 +300,17 @@ impl JsonError {
             self.cause = Some(JsonCause::Refused);
         }
         self
+    }
+
+    /// The one conversion from a guarded decode's error: what the target type
+    /// raised, placed by `convert` when a parser carried it.
+    pub(crate) fn from_fault<E>(fault: Fault<E>, convert: impl FnOnce(E) -> Self) -> Self {
+        let (raised, parser) = fault.into_parts();
+        let mut error = parser.map_or_else(|| Self::bare(JsonErrorKind::Data), convert);
+        if raised.is_some() {
+            error.cause = raised;
+        }
+        error.with_cause_for_kind()
     }
 
     pub(crate) fn invalid_utf8(error: Utf8Error) -> Self {

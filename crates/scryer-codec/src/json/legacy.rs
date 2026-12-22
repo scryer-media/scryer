@@ -106,7 +106,7 @@ fn decode<'a, R: serde_json::de::Read<'a>, T: Deserialize<'a>>(
     let value = match T::deserialize(Guarded::new(&mut de, &budget)) {
         Ok(value) => value,
         Err(error) => {
-            let error = JsonError::from_serde_json(error);
+            let error = JsonError::from_fault(error, JsonError::from_serde_json);
             return Err(match budget.refusal(error.line(), error.column(), None) {
                 Some(refusal) => Failure::Settled(refusal),
                 None => Failure::Decode(error),
