@@ -4975,6 +4975,26 @@ const hu: LocaleDictionary = {
     "Nem sikerült menteni a megbízható proxyk beállításait.",
   "mediaInfo.discIntactImport":
     "A Scryer a lemezképet egyetlen fájlként importálja. Epizódokhoz minden szerkesztett címet kifejezetten rendeljen hozzá.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "A lemez saját parancsai döntik el, mit játszik le ez a cím, ezért a tartalma nem ismert.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "A cím részei nem a lemezen felsorolt sorrendben kapcsolódnak egymáshoz, ezért a lejátszási sorrend nem ismert.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "A cím visszatér egy olyan részhez, amelyet már elhagyott, ezért a lejátszási sorrend nem ismert.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "A cím utolsó része visszavezet magába a címbe, ezért nincs egyértelmű vége.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "A címnek több része és több kameraállása van, ezért a lejátszási sorrend nem ismert.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "A cím részeinek eltérőek a sávjai vagy a feliratszínei, ezért nem olvashatók egyetlen címként.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "A cím állóképen megáll, vagy nem sorrendben játszódik le.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "A lemez saját parancsai megváltoztathatják, mit játszik le ez a cím.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "A cím kameraállásai egymásba vannak fűzve, ezért nem különíthetők el.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "A cím egy része állóképen megáll, vagy a lemez egy parancsát futtatja.",
   "mediaInfo.discReviewRequired": "A lemezelemzést át kell nézni",
   "mediaInfo.discImportMovie": "Film importálása",
   "mediaInfo.discSkip": "Kihagyás (hozzárendeletlen)",

@@ -5040,6 +5040,26 @@ const el: LocaleDictionary = {
     "Δεν ήταν δυνατή η αποθήκευση των ρυθμίσεων αξιόπιστων proxy.",
   "mediaInfo.discIntactImport":
     "Η εικόνα δίσκου εισάγεται ως ένα αρχείο. Αντιστοιχίστε ρητά κάθε τίτλο του δίσκου σε επεισόδια.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Οι εντολές του δίσκου καθορίζουν τι αναπαράγει αυτός ο τίτλος, οπότε το περιεχόμενό του δεν είναι γνωστό.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Τα μέρη αυτού του τίτλου δεν συνδέονται με τη σειρά που τα αναφέρει ο δίσκος, οπότε η σειρά αναπαραγωγής δεν είναι γνωστή.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Αυτός ο τίτλος επιστρέφει σε μέρος από το οποίο έχει ήδη φύγει, οπότε η σειρά αναπαραγωγής δεν είναι γνωστή.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Το τελευταίο μέρος αυτού του τίτλου οδηγεί πάλι μέσα στον τίτλο, οπότε δεν έχει σαφές τέλος.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Αυτός ο τίτλος έχει πολλά μέρη και πολλές γωνίες λήψης, οπότε η σειρά αναπαραγωγής δεν είναι γνωστή.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Τα μέρη αυτού του τίτλου έχουν διαφορετικά κομμάτια ή χρώματα υποτίτλων, οπότε δεν μπορούν να διαβαστούν ως ένας τίτλος.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Αυτός ο τίτλος σταματά σε στατική εικόνα ή δεν αναπαράγεται με τη σειρά.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Οι εντολές του δίσκου μπορούν να αλλάξουν το τι αναπαράγει αυτός ο τίτλος.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Οι γωνίες λήψης αυτού του τίτλου είναι πλεγμένες μεταξύ τους, οπότε δεν μπορούν να διακριθούν.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "Μέρος αυτού του τίτλου σταματά σε στατική εικόνα ή εκτελεί μια εντολή του δίσκου.",
   "mediaInfo.discReviewRequired": "Η ανάλυση δίσκου χρειάζεται έλεγχο",
   "mediaInfo.discImportMovie": "Εισαγωγή ταινίας",
   "mediaInfo.discSkip": "Παράλειψη (χωρίς ανάθεση)",

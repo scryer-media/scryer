@@ -11,6 +11,7 @@ import {
 } from "@/lib/utils/disc-review";
 import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 import { importHoldReasonKey } from "@/lib/utils/download-queue";
+import { probeWarningText } from "@/lib/utils/probe-warning";
 import type {
   ManualDiscFolder,
   ManualDiscInventory,
@@ -47,7 +48,7 @@ export function ManualDiscSelectionControl({
       )}
       {report?.warnings.map((warning, index) => (
         <p key={`${warning.code}-${index}`} className="text-muted-foreground">
-          {warning.message}
+          {probeWarningText(warning, t)}
         </p>
       ))}
       {isMovie ? (

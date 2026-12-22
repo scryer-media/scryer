@@ -1,4 +1,7 @@
-import type { MediaDiscMetadata } from "../types/media-analysis";
+import type {
+  MediaDiscMetadata,
+  MediaProbeWarning,
+} from "../types/media-analysis";
 
 export type ManualDiscSelection = {
   titleId: string | null;
@@ -75,7 +78,10 @@ export type ManualImportVideoFacts = {
   videoHeight: number | null;
   durationSeconds: number | null;
   disc?: ManualDiscInventory | null;
-  report?: { status: string; warnings: { code: string; message: string }[] };
+  report?: {
+    status: string;
+    warnings: Pick<MediaProbeWarning, "code" | "message" | "dvdNavigation">[];
+  };
 };
 
 function formatCodec(value: string): string {

@@ -4420,6 +4420,26 @@ const de: LocaleDictionary = {
     "Einstellungen für vertrauenswürdige Proxys konnten nicht gespeichert werden.",
   "mediaInfo.discIntactImport":
     "Das Disc-Image wird als eine Datei importiert. Ordne für Folgen jeden erstellten Titel ausdrücklich zu.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Die Befehle der Disc bestimmen, was dieser Titel abspielt, daher ist sein Inhalt nicht bekannt.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Die Teile dieses Titels sind nicht in der Reihenfolge verknüpft, in der die Disc sie aufführt, daher ist die Abspielreihenfolge nicht bekannt.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Dieser Titel kehrt zu einem Teil zurück, den er bereits verlassen hat, daher ist die Abspielreihenfolge nicht bekannt.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Der letzte Teil dieses Titels verweist zurück in den Titel, daher hat er kein klares Ende.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Dieser Titel hat mehrere Teile und mehrere Kamerawinkel, daher ist die Abspielreihenfolge nicht bekannt.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Die Teile dieses Titels haben unterschiedliche Spuren oder Untertitelfarben und können daher nicht als ein Titel gelesen werden.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Dieser Titel hält auf einem Standbild an oder wird nicht der Reihe nach abgespielt.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Die Befehle der Disc können ändern, was dieser Titel abspielt.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Die Kamerawinkel dieses Titels sind ineinander verschachtelt und lassen sich nicht unterscheiden.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "Ein Teil dieses Titels hält auf einem Standbild an oder führt einen Befehl der Disc aus.",
   "mediaInfo.discReviewRequired": "Disc-Analyse muss geprüft werden",
   "mediaInfo.discImportMovie": "Film importieren",
   "mediaInfo.discSkip": "Überspringen (nicht zugeordnet)",

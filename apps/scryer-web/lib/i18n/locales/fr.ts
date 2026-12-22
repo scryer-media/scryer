@@ -4297,6 +4297,26 @@ const fr: LocaleDictionary = {
     "Impossible d'enregistrer les paramètres des proxys de confiance.",
   "mediaInfo.discIntactImport":
     "L'image disque est importée en un seul fichier. Associez explicitement chaque titre créé à un épisode.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Les commandes du disque décident de ce que lit ce titre ; son contenu n'est donc pas connu.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Les parties de ce titre ne sont pas liées dans l'ordre où le disque les énumère ; l'ordre de lecture n'est donc pas connu.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Ce titre revient à une partie qu'il a déjà quittée ; l'ordre de lecture n'est donc pas connu.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "La dernière partie de ce titre renvoie dans le titre lui-même ; il n'a donc pas de fin claire.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Ce titre comporte plusieurs parties et plusieurs angles de caméra ; l'ordre de lecture n'est donc pas connu.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Les parties de ce titre ont des pistes ou des couleurs de sous-titres différentes ; elles ne peuvent donc pas être lues comme un seul titre.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Ce titre s'arrête sur une image fixe ou n'est pas lu dans l'ordre.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Les commandes du disque peuvent modifier ce que lit ce titre.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Les angles de caméra de ce titre sont entrelacés ; ils ne peuvent donc pas être distingués.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "Une partie de ce titre s'arrête sur une image fixe ou exécute une commande du disque.",
   "mediaInfo.discReviewRequired": "L'analyse du disque doit être vérifiée",
   "mediaInfo.discImportMovie": "Importer le film",
   "mediaInfo.discSkip": "Ignorer (non attribué)",

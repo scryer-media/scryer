@@ -4867,6 +4867,26 @@ const tr: LocaleDictionary = {
     "Güvenilen proksi ayarları kaydedilemedi.",
   "mediaInfo.discIntactImport":
     "Disk görüntüsü tek bir dosya olarak içe aktarılır. Bölümler için hazırlanmış her başlığı açıkça eşleyin.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Bu başlığın ne oynatacağına diskin kendi komutları karar verir, bu nedenle içeriği bilinmiyor.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Bu başlığın bölümleri diskin listelediği sırayla bağlanmamış, bu nedenle oynatma sırası bilinmiyor.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Bu başlık daha önce ayrıldığı bir bölüme geri dönüyor, bu nedenle oynatma sırası bilinmiyor.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Bu başlığın son bölümü yeniden başlığın içine bağlanıyor, bu nedenle belirgin bir sonu yok.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Bu başlığın birden fazla bölümü ve birden fazla kamera açısı var, bu nedenle oynatma sırası bilinmiyor.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Bu başlığın bölümlerinde farklı parçalar veya altyazı renkleri var, bu nedenle tek bir başlık olarak okunamıyor.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Bu başlık bir durağan görüntüde duruyor ya da sırayla oynatılmıyor.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Diskin kendi komutları bu başlığın ne oynatacağını değiştirebilir.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Bu başlığın kamera açıları iç içe kaydedilmiş, bu nedenle birbirinden ayırt edilemiyor.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "Bu başlığın bir kısmı bir durağan görüntüde duruyor ya da diskin bir komutunu çalıştırıyor.",
   "mediaInfo.discReviewRequired": "Disk analizinin incelenmesi gerekiyor",
   "mediaInfo.discImportMovie": "Filmi içe aktar",
   "mediaInfo.discSkip": "Atla (atanmamış)",

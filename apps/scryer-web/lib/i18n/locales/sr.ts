@@ -4948,6 +4948,26 @@ const sr: LocaleDictionary = {
     "Није могуће сачувати подешавања поузданих проксија.",
   "mediaInfo.discIntactImport":
     "Слика диска се увози као једна датотека. За епизоде изричито мапирајте сваки ауторски наслов.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Команде диска одлучују шта овај наслов репродукује, па његов садржај није познат.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Делови овог наслова нису повезани редоследом којим их диск наводи, па редослед репродукције није познат.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Овај наслов се враћа на део који је већ напустио, па редослед репродукције није познат.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Последњи део овог наслова води назад у сам наслов, па он нема јасан крај.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Овај наслов има више делова и више углова камере, па редослед репродукције није познат.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Делови овог наслова имају различите нумере или боје титлова, па се не могу прочитати као један наслов.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Овај наслов се зауставља на статичној слици или се не репродукује по реду.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Команде диска могу да промене шта овај наслов репродукује.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Углови камере овог наслова су испреплетани, па се не могу разликовати.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "Део овог наслова се зауставља на статичној слици или извршава команду диска.",
   "mediaInfo.discReviewRequired": "Анализа диска захтева преглед",
   "mediaInfo.discImportMovie": "Увези филм",
   "mediaInfo.discSkip": "Прескочи (недодељено)",

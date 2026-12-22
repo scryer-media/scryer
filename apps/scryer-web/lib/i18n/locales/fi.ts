@@ -4952,6 +4952,26 @@ const fi: LocaleDictionary = {
     "Luotettujen välityspalvelinten asetuksia ei voitu tallentaa.",
   "mediaInfo.discIntactImport":
     "Levykuva tuodaan yhtenä tiedostona. Kohdista jaksoille kukin levyn toistonimike erikseen.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Levyn omat komennot päättävät, mitä tämä nimike toistaa, joten sen sisältöä ei tiedetä.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Tämän nimikkeen osia ei ole linkitetty levyn ilmoittamassa järjestyksessä, joten toistojärjestystä ei tiedetä.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Tämä nimike palaa osaan, josta se on jo poistunut, joten toistojärjestystä ei tiedetä.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Tämän nimikkeen viimeinen osa johtaa takaisin nimikkeeseen, joten sillä ei ole selvää loppua.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Tässä nimikkeessä on useita osia ja useita kuvakulmia, joten toistojärjestystä ei tiedetä.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Tämän nimikkeen osissa on eri raidat tai tekstitysvärit, joten niitä ei voi lukea yhtenä nimikkeenä.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Tämä nimike pysähtyy pysäytyskuvaan tai ei toistu järjestyksessä.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Levyn omat komennot voivat muuttaa sitä, mitä tämä nimike toistaa.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Tämän nimikkeen kuvakulmat on lomitettu, joten niitä ei voi erottaa toisistaan.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "Osa tästä nimikkeestä pysähtyy pysäytyskuvaan tai suorittaa levyn komennon.",
   "mediaInfo.discReviewRequired": "Levyn analyysi vaatii tarkistuksen",
   "mediaInfo.discImportMovie": "Tuo elokuva",
   "mediaInfo.discSkip": "Ohita (kohdistamaton)",

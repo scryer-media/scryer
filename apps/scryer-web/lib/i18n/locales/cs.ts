@@ -1825,6 +1825,26 @@ const cs: LocaleDictionary = {
     "Nastavení důvěryhodných proxy se nepodařilo uložit.",
   "mediaInfo.discIntactImport":
     "Obraz disku se importuje jako jeden soubor. Pro epizody namapujte explicitně každý autorský titul.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "O tom, co tento titul přehraje, rozhodují příkazy disku, takže jeho obsah není znám.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Části tohoto titulu nejsou propojeny v pořadí, v jakém je disk uvádí, takže pořadí přehrávání není známo.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Tento titul se vrací k části, kterou už opustil, takže pořadí přehrávání není známo.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Poslední část tohoto titulu odkazuje zpět do titulu, takže nemá jasný konec.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Tento titul má více částí a více úhlů kamery, takže pořadí přehrávání není známo.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Části tohoto titulu mají různé stopy nebo barvy titulků, takže je nelze číst jako jeden titul.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Tento titul se zastaví na statickém obrázku nebo se nepřehrává popořadě.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Příkazy disku mohou změnit, co tento titul přehraje.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Úhly kamery tohoto titulu jsou prokládané, takže je nelze rozlišit.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "Část tohoto titulu se zastaví na statickém obrázku nebo spustí příkaz disku.",
   "mediaInfo.discReviewRequired": "Analýza disku vyžaduje kontrolu",
   "mediaInfo.discImportMovie": "Importovat film",
   "mediaInfo.discSkip": "Přeskočit (nepřiřazeno)",

@@ -4954,6 +4954,26 @@ const nb: LocaleDictionary = {
     "Kan ikke lagre innstillingene for klarerte proxyer.",
   "mediaInfo.discIntactImport":
     "Platebildet importeres som én fil. Tilordne hver forfattet tittel eksplisitt for episoder.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Diskens egne kommandoer bestemmer hva denne tittelen spiller av, så innholdet er ukjent.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Delene i denne tittelen er ikke koblet sammen i rekkefølgen disken oppgir, så avspillingsrekkefølgen er ukjent.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Denne tittelen går tilbake til en del den allerede har forlatt, så avspillingsrekkefølgen er ukjent.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Den siste delen av denne tittelen viser tilbake til selve tittelen, så den har ingen tydelig slutt.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Denne tittelen har flere deler og flere kameravinkler, så avspillingsrekkefølgen er ukjent.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Delene i denne tittelen har ulike spor eller undertekstfarger, så de kan ikke leses som én tittel.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Denne tittelen stopper på et stillbilde eller spilles ikke av i rekkefølge.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Diskens egne kommandoer kan endre hva denne tittelen spiller av.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Kameravinklene i denne tittelen er flettet sammen, så de kan ikke skilles fra hverandre.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "En del av denne tittelen stopper på et stillbilde eller kjører en av diskens kommandoer.",
   "mediaInfo.discReviewRequired": "Plateanalysen må gjennomgås",
   "mediaInfo.discImportMovie": "Importer film",
   "mediaInfo.discSkip": "Hopp over (ikke tildelt)",

@@ -5019,6 +5019,26 @@ const ro: LocaleDictionary = {
     "Setările proxy-urilor de încredere nu au putut fi salvate.",
   "mediaInfo.discIntactImport":
     "Imaginea discului este importată ca un singur fișier. Pentru episoade, mapați explicit fiecare titlu al discului.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Comenzile discului decid ce redă acest titlu, deci conținutul lui nu este cunoscut.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Părțile acestui titlu nu sunt legate în ordinea în care le enumeră discul, deci ordinea de redare nu este cunoscută.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Acest titlu revine la o parte pe care a părăsit-o deja, deci ordinea de redare nu este cunoscută.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Ultima parte a acestui titlu trimite înapoi în titlu, deci nu are un sfârșit clar.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Acest titlu are mai multe părți și mai multe unghiuri de cameră, deci ordinea de redare nu este cunoscută.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Părțile acestui titlu au piste sau culori de subtitrare diferite, deci nu pot fi citite ca un singur titlu.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Acest titlu se oprește pe o imagine statică sau nu este redat în ordine.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Comenzile discului pot schimba ce redă acest titlu.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Unghiurile de cameră ale acestui titlu sunt întrețesute, deci nu pot fi deosebite.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "O parte din acest titlu se oprește pe o imagine statică sau execută o comandă a discului.",
   "mediaInfo.discReviewRequired": "Analiza discului necesită verificare",
   "mediaInfo.discImportMovie": "Importă filmul",
   "mediaInfo.discSkip": "Omite (neatribuit)",

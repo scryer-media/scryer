@@ -4899,6 +4899,26 @@ const en: LocaleDictionary = {
   "settings.trustedProxiesSaveError": "Unable to save trusted proxy settings.",
   "mediaInfo.discIntactImport":
     "The disc image is imported as one file. Map each authored title explicitly for episodes.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "The disc's own commands choose what this title plays, so its content is not known.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "This title's parts are not linked in the order the disc lists them, so its play order is not known.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "This title returns to a part it has already left, so its play order is not known.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "This title's last part links back into the title, so it has no clear end.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "This title has several parts and several camera angles, so its play order is not known.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "This title's parts have different tracks or subtitle colors, so they cannot be read as one title.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "This title stops on a still picture or does not play in order.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "The disc's own commands can change what this title plays.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "This title's camera angles are interleaved, so they cannot be told apart.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "Part of this title stops on a still picture or runs one of the disc's commands.",
   "mediaInfo.discReviewRequired": "Disc analysis needs review",
   "mediaInfo.discImportMovie": "Import movie",
   "mediaInfo.discSkip": "Skip (unassigned)",
