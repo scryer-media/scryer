@@ -2879,7 +2879,7 @@ impl TitleRepository for ManualImportCleanupTitleRepo {
         _: &str,
         _: Option<String>,
         _: Option<MediaFacet>,
-        _: Option<scryer_domain::TitleSettings>,
+        _: Option<scryer_domain::TitleSettingsPatch>,
         _: Option<String>,
     ) -> AppResult<Title> {
         Err(AppError::Repository("not configured".into()))

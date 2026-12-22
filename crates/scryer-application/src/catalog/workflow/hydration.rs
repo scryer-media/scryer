@@ -1773,11 +1773,13 @@ impl AppUseCase {
         let titles = &self.services.catalog.titles;
         let restored = async {
             let layout_writes = library_layout_write_lock().lock().await;
-            let Some(current) = titles.get_by_id(&previous.id).await? else {
+            if titles.get_by_id(&previous.id).await?.is_none() {
                 return Ok(None);
+            }
+            let settings = scryer_domain::TitleSettingsPatch {
+                library_numbering: Some(numbering),
+                ..Default::default()
             };
-            let mut settings = current.settings();
-            settings.options.library_numbering = numbering;
             // The switch allowance: the files are still named for `previous`.
             let restored = titles
                 .update_metadata_for_numbering_switch(

@@ -595,7 +595,8 @@ impl TitleMutations {
         let mut settings = tags
             .as_deref()
             .map(parse_submitted_title_tags)
-            .transpose()?;
+            .transpose()?
+            .map(scryer_domain::TitleSettingsPatch::from);
         let mut root_folder_id = None;
         let mut metadata_language_override = None;
         let mut monitor_selection_update = None;
@@ -616,10 +617,6 @@ impl TitleMutations {
                         format!("title {title_id}"),
                     ))
                 })?;
-            let mut base = match settings.take() {
-                Some(settings) => settings,
-                None => title.settings(),
-            };
             let target_facet = facet.as_ref().unwrap_or(&title.facet);
             let resolved_options =
                 resolve_update_title_options(&app, &actor, &title, target_facet, options).await?;
@@ -638,10 +635,11 @@ impl TitleMutations {
                 preferred_audio_languages: resolved_options.preferred_audio_languages.clone(),
                 ..TitleOptionsPatch::default()
             };
-            resolved_options
-                .to_application_patch()
-                .apply_to(&mut base.options);
-            settings = Some(base);
+            settings = Some(
+                settings
+                    .unwrap_or_default()
+                    .overlaid_with(resolved_options.to_application_patch().settings_patch()),
+            );
         }
 
         let mut title = app

@@ -2505,21 +2505,19 @@ async fn stored_title(app: &AppUseCase, title_id: &str) -> Title {
 }
 
 /// Settings carrying only these labels, as a whole-bag tag write did.
-fn labels_settings(labels: &[&str]) -> scryer_domain::TitleSettings {
+fn labels_settings(labels: &[&str]) -> scryer_domain::TitleSettingsPatch {
     scryer_domain::TitleSettings {
         labels: labels.iter().map(|label| (*label).to_string()).collect(),
         options: scryer_domain::TitleOptions::default(),
     }
+    .into()
 }
 
-/// Settings carrying only this monitor type and no labels.
-fn monitor_settings(monitor_type: MonitorType) -> scryer_domain::TitleSettings {
-    scryer_domain::TitleSettings {
-        labels: Vec::new(),
-        options: scryer_domain::TitleOptions {
-            monitor_type: Some(monitor_type),
-            ..Default::default()
-        },
+/// A change to the monitor type alone.
+fn monitor_settings(monitor_type: MonitorType) -> scryer_domain::TitleSettingsPatch {
+    scryer_domain::TitleSettingsPatch {
+        monitor_type: Some(Some(monitor_type)),
+        ..Default::default()
     }
 }
 
@@ -4506,8 +4504,10 @@ async fn change_monitor_type(
     monitor_type: &str,
 ) -> Title {
     let previous = app.get_title(user, title_id).await.unwrap().unwrap();
-    let mut settings = previous.settings();
-    settings.options.monitor_type = scryer_domain::MonitorType::from_code(monitor_type);
+    let settings = scryer_domain::TitleSettingsPatch {
+        monitor_type: Some(scryer_domain::MonitorType::from_code(monitor_type)),
+        ..Default::default()
+    };
     app.update_title_metadata(user, title_id, None, None, Some(settings))
         .await
         .expect("monitor type should be saved");
@@ -4585,7 +4585,7 @@ async fn naming_a_monitor_type_on_a_title_without_one_applies_it() {
         &title.id,
         None,
         None,
-        Some(scryer_domain::TitleSettings::default()),
+        Some(scryer_domain::TitleSettings::default().into()),
     )
     .await
     .expect("monitor type should be cleared");

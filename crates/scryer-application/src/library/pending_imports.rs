@@ -1716,8 +1716,7 @@ impl AppUseCase {
         self.ensure_facet_enabled(&title.facet, "Choosing library numbering")
             .await?;
         if title.options.effective_library_numbering() != numbering {
-            let settings =
-                crate::library::rename::settings_with_library_numbering(&title, numbering);
+            let settings = crate::library::rename::library_numbering_patch(numbering);
             let updated = self
                 .update_title_metadata_checked(
                     actor,

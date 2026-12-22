@@ -239,12 +239,11 @@ async fn chain_head_destination(
     std::path::PathBuf::from(head)
 }
 
-fn community_settings(title: &Title) -> scryer_domain::TitleSettings {
-    let mut settings = title.settings();
-    settings
-        .options
-        .set_library_numbering(LibraryNumbering::Community);
-    settings
+fn numbering_patch(numbering: LibraryNumbering) -> scryer_domain::TitleSettingsPatch {
+    scryer_domain::TitleSettingsPatch {
+        library_numbering: Some(Some(numbering)),
+        ..Default::default()
+    }
 }
 
 #[tokio::test]
@@ -261,7 +260,7 @@ async fn a_plain_update_cannot_change_the_numbering_of_a_title_with_files() {
             &chain.title_id,
             None,
             None,
-            Some(community_settings(&title)),
+            Some(numbering_patch(LibraryNumbering::Community)),
         )
         .await
         .expect_err("a title with files keeps its numbering");
@@ -281,7 +280,7 @@ async fn a_plain_update_cannot_change_the_numbering_of_a_title_with_files() {
             &chain.title_id,
             None,
             None,
-            Some(community_settings(&title)),
+            Some(numbering_patch(LibraryNumbering::Community)),
             None,
         )
         .await
@@ -297,7 +296,13 @@ async fn a_plain_update_cannot_change_the_numbering_of_a_title_with_files() {
 
     // A save that leaves the numbering as it is still goes through.
     ctx.app
-        .update_title_metadata(&actor, &chain.title_id, None, None, Some(title.settings()))
+        .update_title_metadata(
+            &actor,
+            &chain.title_id,
+            None,
+            None,
+            Some(numbering_patch(LibraryNumbering::Official)),
+        )
         .await
         .expect("an unchanged numbering saves");
 }
@@ -726,8 +731,10 @@ async fn a_layout_written_after_a_switch_without_a_stored_bridge_drops_the_appli
         let (ctx, media_root) = renaming_context().await;
         let chain = seed_chain_title(&ctx, media_root.path()).await;
         if let Some(value) = release_numbering {
-            let mut settings = stored_title(&ctx, &chain.title_id).await.settings();
-            settings.options.release_numbering = Some(value);
+            let settings = scryer_domain::TitleSettingsPatch {
+                release_numbering: Some(Some(value)),
+                ..Default::default()
+            };
             ctx.titles
                 .update_metadata(&chain.title_id, None, None, Some(settings), None)
                 .await
@@ -1042,10 +1049,7 @@ async fn a_title_without_files_switches_with_no_rename() {
     assert!(layout_applied(&ctx, &title.id).await);
 
     // The plain update is open to it too.
-    let mut settings = stored_title(&ctx, &title.id).await.settings();
-    settings
-        .options
-        .set_library_numbering(LibraryNumbering::Official);
+    let settings = numbering_patch(LibraryNumbering::Official);
     ctx.app
         .update_title_metadata(&actor, &title.id, None, None, Some(settings))
         .await
@@ -1138,7 +1142,7 @@ async fn lay_out_chain_directly(ctx: &TestContext, chain: &ChainTitle) {
             &chain.title_id,
             None,
             None,
-            Some(community_settings(&title)),
+            Some(numbering_patch(LibraryNumbering::Community)),
             None,
         )
         .await

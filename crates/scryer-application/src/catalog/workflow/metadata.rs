@@ -729,7 +729,7 @@ impl AppUseCase {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        settings: Option<scryer_domain::TitleSettings>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
     ) -> AppResult<Title> {
         let title = self
             .services
@@ -752,7 +752,7 @@ impl AppUseCase {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        settings: Option<scryer_domain::TitleSettings>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
     ) -> AppResult<Title> {
         self.update_title_metadata_with_root_folder_id(actor, id, name, facet, settings, None)
             .await
@@ -796,7 +796,7 @@ impl AppUseCase {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        settings: Option<scryer_domain::TitleSettings>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
         root_folder_id: Option<Option<String>>,
     ) -> AppResult<Title> {
         self.update_title_metadata_checked(
@@ -824,7 +824,7 @@ impl AppUseCase {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        settings: Option<scryer_domain::TitleSettings>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
         root_folder_id: Option<Option<String>>,
         numbering_switch: bool,
         caller_writes_layout: bool,
@@ -836,7 +836,11 @@ impl AppUseCase {
             ));
         }
         // Match registry writers' lock order: registry, then title ownership.
-        let _registry_guard = if settings.is_some() {
+        // Only a write that states labels depends on the registry.
+        let states_labels = settings
+            .as_ref()
+            .is_some_and(|settings| settings.labels.is_some());
+        let _registry_guard = if states_labels {
             Some(TITLE_TAG_REGISTRY_MUTATION.lock().await)
         } else {
             None
@@ -901,17 +905,24 @@ impl AppUseCase {
         let previous_library_numbering = title.options.effective_library_numbering();
         let mut settings = settings;
         if let Some(settings) = settings.as_mut() {
-            settings.labels = crate::helpers::normalize_tags(&settings.labels);
-            self.canonicalize_title_quality_profile_id(&mut settings.options.quality_profile_id)
-                .await?;
-            // A label the registry does not define is refused by name.
-            self.require_registered_title_tags(&settings.labels).await?;
+            if let Some(quality_profile_id) = settings.quality_profile_id.as_mut() {
+                self.canonicalize_title_quality_profile_id(quality_profile_id)
+                    .await?;
+            }
+            if let Some(labels) = settings.labels.as_mut() {
+                *labels = crate::helpers::normalize_tags(labels);
+                // A label the registry does not define is refused by name.
+                self.require_registered_title_tags(labels).await?;
+            }
         }
 
-        let numbering_changes = settings.as_ref().is_some_and(|settings| {
-            title.facet != MediaFacet::Movie
-                && settings.options.effective_library_numbering() != previous_library_numbering
-        });
+        let numbering_changes = title.facet != MediaFacet::Movie
+            && settings
+                .as_ref()
+                .and_then(|settings| settings.library_numbering)
+                .is_some_and(|numbering| {
+                    numbering.unwrap_or_default() != previous_library_numbering
+                });
         // Changing the numbering of a title with files would leave every file
         // named for the old one, so that goes through the switch, which
         // renames them. The store decides this again inside the write; this

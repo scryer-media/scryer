@@ -179,8 +179,7 @@ impl AppUseCase {
         let titles = &self.services.catalog.titles;
         let changes = title.options.effective_library_numbering() != numbering;
         if changes {
-            let settings =
-                crate::library::rename::settings_with_library_numbering(title, numbering);
+            let settings = crate::library::rename::library_numbering_patch(numbering);
             let layout_writes = crate::catalog::workflow::library_layout_write_lock()
                 .lock()
                 .await;

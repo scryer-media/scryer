@@ -1547,12 +1547,9 @@ async fn anime_movies_create_series_movie_links_without_collection_metadata() {
         &title.id,
         None,
         None,
-        Some(scryer_domain::TitleSettings {
-            labels: Vec::new(),
-            options: scryer_domain::TitleOptions {
-                monitor_type: Some(scryer_domain::MonitorType::AllEpisodes),
-                ..Default::default()
-            },
+        Some(scryer_domain::TitleSettingsPatch {
+            monitor_type: Some(Some(scryer_domain::MonitorType::AllEpisodes)),
+            ..Default::default()
         }),
     )
     .await
@@ -1577,12 +1574,9 @@ async fn anime_movies_create_series_movie_links_without_collection_metadata() {
         &title.id,
         None,
         None,
-        Some(scryer_domain::TitleSettings {
-            labels: Vec::new(),
-            options: scryer_domain::TitleOptions {
-                monitor_type: Some(scryer_domain::MonitorType::MissingAndFutureEpisodes),
-                ..Default::default()
-            },
+        Some(scryer_domain::TitleSettingsPatch {
+            monitor_type: Some(Some(scryer_domain::MonitorType::MissingAndFutureEpisodes)),
+            ..Default::default()
         }),
     )
     .await
@@ -1605,12 +1599,9 @@ async fn anime_movies_create_series_movie_links_without_collection_metadata() {
         &title.id,
         None,
         None,
-        Some(scryer_domain::TitleSettings {
-            labels: Vec::new(),
-            options: scryer_domain::TitleOptions {
-                monitor_type: Some(scryer_domain::MonitorType::AllEpisodes),
-                ..Default::default()
-            },
+        Some(scryer_domain::TitleSettingsPatch {
+            monitor_type: Some(Some(scryer_domain::MonitorType::AllEpisodes)),
+            ..Default::default()
         }),
     )
     .await

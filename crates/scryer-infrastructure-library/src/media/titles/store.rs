@@ -945,7 +945,7 @@ impl TitleStore {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        settings: Option<scryer_domain::TitleSettings>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
         root_folder_id: Option<String>,
         numbering_change: NumberingChange,
     ) -> AppResult<Title> {
@@ -988,14 +988,13 @@ impl TitleStore {
                 let previous_options = title.options.clone();
                 let mut missing_labels = MissingLabels::LeaveOut;
                 if let Some(settings) = settings {
-                    title.tags = settings.labels;
-                    missing_labels = MissingLabels::Register;
-                    // Hydration alone records whether SMG serves a community
-                    // layout; the reconcile below decides the applied flag.
-                    title.options = scryer_domain::TitleOptions {
-                        community_layout_available: previous_options.community_layout_available,
-                        ..settings.options
-                    };
+                    // Applied to the title just read, so what the caller left
+                    // out keeps its stored value.
+                    settings.apply_to_options(&mut title.options);
+                    if let Some(labels) = settings.labels {
+                        title.tags = labels;
+                        missing_labels = MissingLabels::Register;
+                    }
                 }
                 if let Some(root_folder_id) = root_folder_id {
                     title.root_folder_id = root_folder_id;
@@ -4042,7 +4041,7 @@ impl TitleRepository for TitleStore {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        settings: Option<scryer_domain::TitleSettings>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title> {
         self.update_metadata_with(
@@ -4061,7 +4060,7 @@ impl TitleRepository for TitleStore {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        settings: Option<scryer_domain::TitleSettings>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title> {
         self.update_metadata_with(
@@ -12072,8 +12071,8 @@ mod tests {
             &id,
             None,
             None,
-            Some(scryer_domain::TitleSettings {
-                labels: vec!["synthetic-plain-tag".to_string()],
+            Some(scryer_domain::TitleSettingsPatch {
+                labels: Some(vec!["synthetic-plain-tag".to_string()]),
                 ..Default::default()
             }),
             None,

@@ -4443,9 +4443,22 @@ impl AppUseCase {
                         .await?
                         .is_none()
                     && self.resolve_use_season_folders(&title).await? != use_season_folders
+                    // The walk may have been long; a choice made on the title
+                    // since it was read stands.
+                    && self
+                        .services
+                        .catalog
+                        .titles
+                        .get_by_id(&title.id)
+                        .await?
+                        .is_some_and(|current| {
+                            crate::import_workflow::season_folder_override(&current).is_none()
+                        })
                 {
-                    let mut settings = title.settings();
-                    settings.options.use_season_folders = Some(use_season_folders);
+                    let settings = scryer_domain::TitleSettingsPatch {
+                        use_season_folders: Some(Some(use_season_folders)),
+                        ..Default::default()
+                    };
                     let db_started = Instant::now();
                     self.apply_title_metadata_update(actor, &title.id, None, None, Some(settings))
                         .await?;

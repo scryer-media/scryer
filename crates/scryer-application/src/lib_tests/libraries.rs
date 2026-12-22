@@ -1659,12 +1659,9 @@ async fn title_add_and_update_reject_unknown_quality_profile_tags() {
             &title.id,
             None,
             None,
-            Some(scryer_domain::TitleSettings {
-                labels: Vec::new(),
-                options: scryer_domain::TitleOptions {
-                    quality_profile_id: Some("missing-profile".to_string()),
-                    ..Default::default()
-                },
+            Some(scryer_domain::TitleSettingsPatch {
+                quality_profile_id: Some(Some("missing-profile".to_string())),
+                ..Default::default()
             }),
         )
         .await
@@ -1730,12 +1727,9 @@ async fn title_add_and_update_canonicalize_legacy_case_quality_profile_tags() {
             &title.id,
             None,
             None,
-            Some(scryer_domain::TitleSettings {
-                labels: Vec::new(),
-                options: scryer_domain::TitleOptions {
-                    quality_profile_id: Some("WIZARD-series".to_string()),
-                    ..Default::default()
-                },
+            Some(scryer_domain::TitleSettingsPatch {
+                quality_profile_id: Some(Some("WIZARD-series".to_string())),
+                ..Default::default()
             }),
         )
         .await

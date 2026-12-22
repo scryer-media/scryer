@@ -1515,7 +1515,7 @@ impl TitleRepository for MockTitleRepo {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        settings: Option<scryer_domain::TitleSettings>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title> {
         let mut list = self.store.lock().await;
@@ -1543,8 +1543,10 @@ impl TitleRepository for MockTitleRepo {
         }
 
         if let Some(settings) = settings {
-            title.tags = settings.labels;
-            title.options = settings.options;
+            settings.apply_to_options(&mut title.options);
+            if let Some(labels) = settings.labels {
+                title.tags = labels;
+            }
         }
 
         if let Some(root_folder_id) = root_folder_id {

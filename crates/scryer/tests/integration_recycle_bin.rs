@@ -3217,9 +3217,12 @@ async fn laid_out_recycle_entry_of_row(
         &title_id,
         None,
         None,
-        Some(scryer_domain::TitleSettings::from_tag_bag(&[
-            "scryer:library-numbering:community".to_string(),
-        ])),
+        Some(
+            scryer_domain::TitleSettings::from_tag_bag(&[
+                "scryer:library-numbering:community".to_string()
+            ])
+            .into(),
+        ),
         None,
     )
     .await
