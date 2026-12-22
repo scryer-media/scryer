@@ -499,6 +499,8 @@ const IMPORT_ATTENTION_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN",
   IMPORT_DOWNLOAD_NO_LONGER_TRACKED:
     "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED",
+  // On a queue row the download waits for another grab of its client job.
+  IMPORT_DOWNLOAD_ALREADY_BEING_IMPORTED: "queue.attention.importWaitsForOther",
   IMPORT_RETRY_LIMIT_REACHED: "error.reason.IMPORT_RETRY_LIMIT_REACHED",
   IMPORT_UPGRADE_PREPARATION_FAILED:
     "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED",

@@ -4137,6 +4137,8 @@ const de: LocaleDictionary = {
     "Der Dateipfad liegt außerhalb aller konfigurierten Bibliotheksordner. Bibliotheksordner oder Titelordner korrigieren und Vorschau erneuern.",
   "queue.attention.downloadPasswordRetry":
     "Eine Passwort-Wiederholung für den Download wartet auf Abgleich. Entferne diesen Download, wenn der Client den Auftrag nicht mehr hat.",
+  "queue.attention.importWaitsForOther":
+    "Ein anderer Import desselben Client-Auftrags ist noch nicht abgeschlossen. Dieser Import startet danach von selbst.",
   "titleDelete.refusal.recycle":
     "Der Titel wurde gelöscht, aber einige Papierkorbeinträge konnten nicht entfernt werden.",
   "titleDelete.refusal.retry":

@@ -232,6 +232,16 @@ pub struct NoVideoImportRetryState {
 pub struct ImportExecutionRetryState {
     pub attempts: u32,
     pub next_retry_at: DateTime<Utc>,
+    pub cause: RetryCause,
+}
+
+/// Why a download waits for its next automatic attempt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RetryCause {
+    /// The last attempt failed, or could not find what it needs.
+    Failure,
+    /// Another import holds the client job; nothing of this one was tried.
+    RunningImport,
 }
 
 /// Consecutive passes that import nothing new, each ending in an outcome a
@@ -276,6 +286,8 @@ pub struct TrackedDownloadQueueMetadata {
     /// When the next automatic import attempt is due, while one waits out its
     /// backoff.
     pub import_retry_at: Option<DateTime<Utc>>,
+    /// The import waits for another import of its client job.
+    pub waits_for_running_import: bool,
 }
 
 impl From<&TrackedDownload> for TrackedDownloadQueueMetadata {
@@ -297,6 +309,8 @@ impl From<&TrackedDownload> for TrackedDownloadQueueMetadata {
             match_type: value.match_type,
             import_hold: value.import_hold,
             import_retry_at: value.import_retry_at(),
+            waits_for_running_import: value.state == TrackedDownloadState::ImportPending
+                && value.waits_for_running_import(),
         }
     }
 }
@@ -418,6 +432,7 @@ impl TrackedDownload {
         self.import_execution_retry = Some(ImportExecutionRetryState {
             attempts,
             next_retry_at,
+            cause: RetryCause::Failure,
         });
         self.state = TrackedDownloadState::ImportPending;
         self.waiting_for_completed_history = false;
@@ -439,6 +454,7 @@ impl TrackedDownload {
         self.import_execution_retry = Some(ImportExecutionRetryState {
             attempts,
             next_retry_at,
+            cause: RetryCause::RunningImport,
         });
         self.state = TrackedDownloadState::ImportPending;
         self.waiting_for_completed_history = false;
@@ -447,6 +463,13 @@ impl TrackedDownload {
             "Another import of this client job is not finished. Checking again at {}.",
             next_retry_at.to_rfc3339()
         ))];
+    }
+
+    /// Whether the last attempt found another import holding the client job.
+    pub(crate) fn waits_for_running_import(&self) -> bool {
+        self.import_execution_retry
+            .as_ref()
+            .is_some_and(|retry| retry.cause == RetryCause::RunningImport)
     }
 
     pub(crate) fn clear_import_execution_retry(&mut self) {
@@ -5282,6 +5305,7 @@ mod tests {
         let execution_retry = ImportExecutionRetryState {
             attempts: 3,
             next_retry_at: Utc::now() + Duration::minutes(5),
+            cause: RetryCause::Failure,
         };
         finished.import_execution_retry = Some(execution_retry.clone());
 
@@ -5316,6 +5340,7 @@ mod tests {
         tracked.import_execution_retry = Some(ImportExecutionRetryState {
             attempts: 2,
             next_retry_at: Utc::now() + Duration::minutes(2),
+            cause: RetryCause::Failure,
         });
         tracked.skip_reacquire_on_failure = true;
 
@@ -5385,6 +5410,28 @@ mod tests {
         tracked.no_video_import_retry = Some(no_video_retry_state(1, now + Duration::seconds(30)));
         assert!(tracked.import_retry_deferred(now));
         assert!(!tracked.import_retry_deferred(now + Duration::seconds(30)));
+    }
+
+    #[test]
+    fn the_queue_snapshot_says_when_an_import_waits_for_another_one() {
+        let mut tracked = build_tracked_download("dl-waits");
+        let now = Utc::now();
+        let waits = |tracked: &TrackedDownload| {
+            TrackedDownloadQueueMetadata::from(tracked).waits_for_running_import
+        };
+        assert!(!waits(&tracked));
+
+        tracked.wait_for_running_import(now);
+        assert!(waits(&tracked));
+
+        // The next attempt runs, and still knows what the last one found.
+        tracked.state = TrackedDownloadState::Importing;
+        assert!(!waits(&tracked));
+        assert!(tracked.waits_for_running_import());
+
+        tracked.schedule_import_execution_retry(now, |_, _| String::new());
+        assert!(!waits(&tracked));
+        assert!(!tracked.waits_for_running_import());
     }
 
     #[test]
@@ -8337,6 +8384,7 @@ mod tests {
             tracked.import_execution_retry = Some(ImportExecutionRetryState {
                 attempts: 1,
                 next_retry_at: Utc::now() + chrono::Duration::minutes(5),
+                cause: RetryCause::Failure,
             });
             tracked_ids.push(tracked.id.clone());
             tracker.cache.insert(tracked.download_id, tracked);

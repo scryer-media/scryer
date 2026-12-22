@@ -4122,6 +4122,8 @@ const it: LocaleDictionary = {
     "Il percorso del file è esterno a tutte le radici della libreria configurate. Correggi le radici della libreria o la cartella del titolo e aggiorna l’anteprima.",
   "queue.attention.downloadPasswordRetry":
     "Un nuovo tentativo con password del download è in attesa di riconciliazione. Rimuovi questo download se il client non ha più il processo.",
+  "queue.attention.importWaitsForOther":
+    "Un'altra importazione dello stesso processo del client non è terminata. Questa importazione partirà da sola subito dopo.",
   "titleDelete.refusal.recycle":
     "Il titolo è stato eliminato, ma alcune voci del cestino non sono state rimosse.",
   "titleDelete.refusal.retry":

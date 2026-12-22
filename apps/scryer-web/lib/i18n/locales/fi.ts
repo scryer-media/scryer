@@ -4675,6 +4675,8 @@ const fi: LocaleDictionary = {
     "Tiedostopolku on kaikkien määritettyjen kirjaston juurten ulkopuolella. Korjaa kirjaston juuret tai nimikkeen kansio ja esikatsele uudelleen.",
   "queue.attention.downloadPasswordRetry":
     "Latauksen salasanan uudelleenyritys odottaa täsmäytystä. Poista tämä lataus, jos latauspalvelulla ei enää ole tehtävää.",
+  "queue.attention.importWaitsForOther":
+    "Saman latauspalvelun tehtävän toinen tuonti on vielä kesken. Tämä tuonti alkaa sen jälkeen itsestään.",
   "titleDelete.refusal.recycle":
     "Nimike poistettiin, mutta joitakin roskakorin merkintöjä ei voitu tyhjentää.",
   "titleDelete.refusal.retry":

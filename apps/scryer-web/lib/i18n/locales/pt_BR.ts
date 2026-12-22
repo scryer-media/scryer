@@ -4131,6 +4131,8 @@ const pt_BR: LocaleDictionary = {
     "O caminho do arquivo está fora de todas as raízes de biblioteca configuradas. Corrija as raízes da biblioteca ou a pasta do título e gere outra prévia.",
   "queue.attention.downloadPasswordRetry":
     "Uma nova tentativa de senha do download aguarda reconciliação. Remova este download se o cliente não tiver mais a tarefa.",
+  "queue.attention.importWaitsForOther":
+    "Outra importação da mesma tarefa do cliente ainda não terminou. Esta importação começará sozinha em seguida.",
   "titleDelete.refusal.recycle":
     "O título foi excluído, mas algumas entradas da lixeira não puderam ser removidas.",
   "titleDelete.refusal.retry":

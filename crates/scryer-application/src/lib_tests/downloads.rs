@@ -3937,6 +3937,7 @@ async fn list_download_import_page_uses_runtime_tracked_snapshot_cache() {
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
                 import_retry_at: None,
+                waits_for_running_import: false,
             },
         );
     let mut projected_item = history_item;
@@ -4084,6 +4085,7 @@ async fn download_import_page_renders_importing_state_from_runtime_snapshot() {
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
                 import_retry_at: None,
+                waits_for_running_import: false,
             },
         );
     history_item.tracked_state = Some(TrackedDownloadState::Importing);
@@ -16635,6 +16637,7 @@ async fn list_download_history_page_includes_tracked_terminal_rows_when_client_h
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
                 import_retry_at: None,
+                waits_for_running_import: false,
             },
         );
     tracked_history_item.facet = Some("movie".to_string());

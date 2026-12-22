@@ -4086,6 +4086,8 @@ const nl: LocaleDictionary = {
     "Het bestandspad ligt buiten alle geconfigureerde bibliotheekhoofdmappen. Corrigeer de bibliotheekhoofdmappen of de titelmap en bekijk een nieuw voorbeeld.",
   "queue.attention.downloadPasswordRetry":
     "Een nieuwe wachtwoordpoging voor de download wacht op afstemming. Verwijder deze download als de client de taak niet meer heeft.",
+  "queue.attention.importWaitsForOther":
+    "Een andere import van dezelfde clienttaak is nog niet klaar. Deze import start daarna vanzelf.",
   "titleDelete.refusal.recycle":
     "De titel is verwijderd, maar sommige prullenbakitems konden niet worden gewist.",
   "titleDelete.refusal.retry":

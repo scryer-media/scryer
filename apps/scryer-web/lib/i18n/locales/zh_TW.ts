@@ -1135,6 +1135,8 @@ const zh_TW: LocaleDictionary = {
     "檔案路徑不在任何已設定的媒體庫根目錄內。請修正媒體庫根目錄或標題資料夾後重新預覽。",
   "queue.attention.downloadPasswordRetry":
     "下載密碼重試正在等待核對。如果用戶端已不再有該工作，請移除此下載。",
+  "queue.attention.importWaitsForOther":
+    "同一用戶端工作的另一個匯入尚未完成。完成後，此匯入會自動開始。",
   "titleDelete.refusal.recycle": "作品已刪除，但部分資源回收筒項目無法清除。",
   "titleDelete.refusal.retry": "目錄清理失敗。請取得新的預覽後再試一次。",
   "titleDelete.refusal.recycleBinChanged":

@@ -281,6 +281,7 @@ fn apply_tracked_download_queue_metadata(
     item.tracked_status_messages.clone_from(&tracked.status_messages);
     item.tracked_match_type = Some(tracked.match_type);
     item.tracked_import_retry_at = tracked.import_retry_at.map(|at| at.to_rfc3339());
+    apply_running_import_wait(item, tracked);
     if let Some(source_title) = tracked
         .source_title
         .as_deref()
@@ -304,6 +305,22 @@ fn apply_tracked_download_queue_metadata(
         item.seeding.clone_from(&tracked.client_item.seeding);
     }
 }
+/// Names the wait for another import of the client job by its code, and takes
+/// it back once the wait is over. An import's own error keeps its reason.
+fn apply_running_import_wait(item: &mut DownloadQueueItem, tracked: &TrackedDownloadQueueMetadata) {
+    const WAITING: &str = crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED;
+    if tracked.waits_for_running_import {
+        item.attention_reason_code = Some(WAITING.to_string());
+        item.attention_reason = tracked.status_messages.first().cloned();
+        item.attention_declared_extent = None;
+    } else if item.import_error_message.is_none()
+        && item.attention_reason_code.as_deref() == Some(WAITING)
+    {
+        item.attention_reason_code = None;
+        item.attention_reason = None;
+    }
+}
+
 fn apply_tracked_download_activity_projection(
     item: &mut DownloadQueueItem,
     tracked: &TrackedDownloadQueueMetadata,

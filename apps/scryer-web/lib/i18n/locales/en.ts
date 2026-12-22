@@ -4632,6 +4632,8 @@ const en: LocaleDictionary = {
     "The file path is outside every configured library root. Fix the library roots or the title folder and preview again.",
   "queue.attention.downloadPasswordRetry":
     "A download password retry is awaiting reconciliation. Remove this download if the client no longer has the job.",
+  "queue.attention.importWaitsForOther":
+    "Another import of the same client job is not finished. This import starts on its own afterwards.",
   "titleDelete.refusal.recycle":
     "The title was deleted, but some recycle entries could not be purged.",
   "titleDelete.refusal.retry":

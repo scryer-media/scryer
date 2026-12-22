@@ -83,6 +83,7 @@ pub async fn process_failed(app: &AppUseCase, td: &mut TrackedDownload) {
                     attempts,
                     next_retry_at: chrono::Utc::now()
                         + crate::tracked_downloads::import_execution_retry_delay(attempts),
+                    cause: crate::tracked_downloads::RetryCause::Failure,
                 });
             warn_download_not_grabbed(td);
             td.state = TrackedDownloadState::Downloading;

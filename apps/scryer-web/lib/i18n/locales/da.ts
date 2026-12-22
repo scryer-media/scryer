@@ -4675,6 +4675,8 @@ const da: LocaleDictionary = {
     "Filstien ligger uden for alle konfigurerede biblioteksrodmapper. Ret biblioteksrodmapperne eller titelmappen, og forhåndsvis igen.",
   "queue.attention.downloadPasswordRetry":
     "Et nyt forsøg med downloadadgangskode afventer afstemning. Fjern denne download, hvis klienten ikke længere har jobbet.",
+  "queue.attention.importWaitsForOther":
+    "En anden import af samme klientjob er ikke færdig. Denne import starter af sig selv bagefter.",
   "titleDelete.refusal.recycle":
     "Titlen blev slettet, men nogle poster i papirkurven kunne ikke tømmes.",
   "titleDelete.refusal.retry":

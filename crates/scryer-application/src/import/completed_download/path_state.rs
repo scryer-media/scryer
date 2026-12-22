@@ -61,6 +61,7 @@ pub(super) fn evaluate_completed_download_path(
     td.import_execution_retry = Some(crate::tracked_downloads::ImportExecutionRetryState {
         attempts: 1,
         next_retry_at: now + Duration::minutes(5),
+        cause: crate::tracked_downloads::RetryCause::Failure,
     });
     CompletedDownloadPathState::RetryAfterGrace
 }

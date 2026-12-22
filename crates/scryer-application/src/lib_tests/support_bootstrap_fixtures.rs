@@ -2234,6 +2234,7 @@ pub(super) async fn insert_tracked_download_snapshot(
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
                 import_retry_at: None,
+                waits_for_running_import: false,
             },
         );
 }
