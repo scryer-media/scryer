@@ -10515,14 +10515,42 @@ pub trait ImportRepository: Send + Sync {
 
     /// End the navigations that no task of this process still runs, on
     /// `worker_id`'s drives or on every drive, failing them with `code`.
-    /// Returns the ids that were ended.
+    /// One that only scanned MakeMKV's titles stays open, its scan failed.
+    /// Returns those that were ended.
     async fn end_stale_optical_navigation(
         &self,
         _worker_id: Option<&str>,
         _running: &std::collections::HashSet<String>,
         _code: &str,
         _at: chrono::DateTime<chrono::Utc>,
-    ) -> AppResult<Vec<String>> {
+    ) -> AppResult<Vec<scryer_domain::EndedOpticalNavigation>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Take the drive of the open import `id` to scan MakeMKV's titles of
+    /// its disc, while no read of it is queued, running or done: the import
+    /// is `navigating` until the scan ends.
+    async fn start_optical_title_scan(
+        &self,
+        _id: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<scryer_domain::OpticalTitleScanStart> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// End the scan of the import `id`, its titles known or `failed` with a
+    /// code, and let its drive go. Returns whether the scan was still the
+    /// import's: not once it was cancelled or ended as stale.
+    async fn finish_optical_title_scan(
+        &self,
+        _id: &str,
+        _failed: Option<&str>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
         Err(AppError::Repository(
             "optical inspections are unavailable".into(),
         ))
@@ -10542,10 +10570,42 @@ pub trait ImportRepository: Send + Sync {
     }
 
     /// Write a change to a read while the inspection is open and its read
-    /// is `job_id`'s. Returns whether it was written.
+    /// is `job_id`'s. Returns whether it was written. A change to a read
+    /// that ends without its files (`Failed` or `None`) goes back to the
+    /// earlier read it was started over instead, when there is one: that one
+    /// is ready again, and a failure's code stays with it.
     async fn change_optical_read(
         &self,
         _change: &scryer_domain::OpticalReadChange,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Note that `held_bytes` of the failed read `job_id` of the open import
+    /// `id` are held for its next one, when that is more than it shows.
+    /// Returns whether it was written.
+    async fn note_optical_read_held(
+        &self,
+        _id: &str,
+        _job_id: &str,
+        _held_bytes: u64,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Take back the read `job_id` of `id`, whose job was never queued: the
+    /// import goes back to the earlier read it was started over, or has no
+    /// read, and names the job no more. Returns whether it was taken back.
+    async fn unqueue_optical_read(
+        &self,
+        _id: &str,
+        _job_id: &str,
+        _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
         Err(AppError::Repository(
             "optical inspections are unavailable".into(),
@@ -10573,7 +10633,8 @@ pub trait ImportRepository: Send + Sync {
     }
 
     /// Fail the reads of `ids` that still have no read job open, with
-    /// `code`, ending their space reservations. Returns those it failed.
+    /// `code`, ending their space reservations; one started over an earlier
+    /// read goes back to that one, with `code`. Returns those it changed.
     async fn fail_optical_reads_without_job(
         &self,
         _ids: &[String],
@@ -10677,11 +10738,19 @@ pub trait ImportRepository: Send + Sync {
     }
 
     /// Keep what the worker said of the read job `job_id`'s pass on the
-    /// open import it reads. Returns whether an import took it.
+    /// open import it reads. Returns whether an import took it. When the
+    /// pass `delivered` its files they replace an earlier read's, and what
+    /// was kept of that one ends here, before any file moves; until then a
+    /// pass started over an earlier read changes only what tells of the
+    /// pass itself. A pass that did not read the disc
+    /// ([`scryer_domain::OpticalReadReport::read_the_disc`]) leaves the
+    /// reader, the readers tried, the unverified hashes and the unreadable
+    /// files as an earlier pass told them.
     async fn note_optical_read_report(
         &self,
         _job_id: &str,
         _report: &scryer_domain::OpticalReadReport,
+        _delivered: bool,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
         Err(AppError::Repository(
@@ -10827,12 +10896,13 @@ pub trait ImportRepository: Send + Sync {
 
     /// Return the titles of a disc import held because they play a file
     /// its read could not read whole to pending, accepted so they are not
-    /// held for that again: `disc_title_id`'s, or every one. Returns how
-    /// many.
+    /// held for that again: `disc_title_id`'s, or every one. Keeps which
+    /// user accepted and when. Returns how many.
     async fn accept_unreadable_disc_import_titles(
         &self,
         _import_id: &str,
         _disc_title_id: Option<&str>,
+        _accepted_by: &str,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<u64> {
         Err(AppError::Repository(
@@ -10847,7 +10917,7 @@ pub trait ImportRepository: Send + Sync {
         &self,
         _id: &str,
         _eject: scryer_domain::OpticalDiscEject,
-        _code: Option<&str>,
+        _code: Option<scryer_domain::OpticalEjectCode>,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
         Err(AppError::Repository(
@@ -10886,7 +10956,9 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
-    async fn ready_optical_imports(&self) -> AppResult<Vec<(String, Option<String>)>> {
+    async fn ready_optical_imports(
+        &self,
+    ) -> AppResult<Vec<(String, Option<String>, scryer_domain::OpticalCopyMode)>> {
         Err(AppError::Repository(
             "optical inspections are unavailable".into(),
         ))

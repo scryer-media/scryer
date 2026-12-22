@@ -39,6 +39,15 @@ pub const READ_HASH_MISMATCH: &str = "OPTICAL_READ_HASH_MISMATCH";
 /// The drive refused the reader the disc's volume id, and no other
 /// reader was left to try. The read may be started again.
 pub const READER_AUTH_REFUSED: &str = "OPTICAL_READER_AUTH_REFUSED";
+/// MakeMKV did not list the drive exactly once, so it could not be told
+/// which drive to read; nothing was read. The read may be started again.
+pub const READER_DRIVE_UNRESOLVED: &str = "OPTICAL_READER_DRIVE_UNRESOLVED";
+/// MakeMKV offers no single title of its own that is the disc title, so
+/// reading only chosen titles cannot deliver it.
+pub const TITLE_NOT_MAPPED: &str = "OPTICAL_TITLE_NOT_MAPPED";
+/// A title MakeMKV read is larger than the space set aside for it, so it
+/// was not sent.
+pub const TITLE_TOO_LARGE: &str = "OPTICAL_TITLE_TOO_LARGE";
 /// The worker lacks scratch space for this disc.
 pub const WORKER_SCRATCH_INSUFFICIENT: &str = "OPTICAL_WORKER_SCRATCH_INSUFFICIENT";
 /// The core lacks scratch space for this import.
@@ -114,11 +123,6 @@ pub const TITLE_UNSUPPORTED: &str = "OPTICAL_TITLE_UNSUPPORTED";
 /// The title, or every title, has not ended without a file: nothing to try
 /// again.
 pub const TITLE_NOT_RETRYABLE: &str = "OPTICAL_TITLE_NOT_RETRYABLE";
-/// No chosen title, or not that one, is held for a file its read could not
-/// read whole: there is no read to accept.
-pub const READ_NOT_ACCEPTABLE: &str = "OPTICAL_READ_NOT_ACCEPTABLE";
-/// A read waits for its disc, and the disc in its drive is another one.
-pub const ANOTHER_DISC: &str = "OPTICAL_ANOTHER_DISC_IN_DRIVE";
 /// The library title was deleted before the disc title was placed.
 pub const TITLE_DELETED: &str = "OPTICAL_TITLE_DELETED";
 /// The optical import was cancelled before the disc title was placed.
@@ -147,6 +151,9 @@ pub const EPISODE_IDS_FACT: &str = "episodeIds";
 /// The fact naming the disc's stream files a code is about, by their path
 /// on the disc.
 pub const FILES_FACT: &str = "files";
+/// The fact carrying the worker's own words on a read that failed, for
+/// showing only.
+pub const WORKER_SAID_FACT: &str = "workerSaid";
 
 pub const ALL: &[&str] = &[
     DISABLED,
@@ -197,8 +204,17 @@ pub const ALL: &[&str] = &[
     TITLE_DUPLICATE,
     TITLE_UNSUPPORTED,
     TITLE_NOT_RETRYABLE,
-    READ_NOT_ACCEPTABLE,
-    ANOTHER_DISC,
+    ReadReason::NotAcceptable.code(),
+    ReadReason::AnotherDisc.code(),
+    ReadReason::WorkerBusy.code(),
+    ReadReason::TitlesModeUnavailable.code(),
+    ReadReason::TitleScanRequired.code(),
+    ReadReason::TitleScanTimedOut.code(),
+    ReadReason::TitleNotOffered.code(),
+    PassReason::UploadFailed.code(),
+    PassReason::ReaderStalled.code(),
+    PassReason::WorkerFailed.code(),
+    PassReason::WorkerRefused.code(),
     NO_TRANSCODE_POLICY,
     READER_UNSUITED,
     TITLE_DELETED,
@@ -206,6 +222,9 @@ pub const ALL: &[&str] = &[
     DRIVE_READ_ERROR,
     READ_HASH_MISMATCH,
     READER_AUTH_REFUSED,
+    READER_DRIVE_UNRESOLVED,
+    TITLE_NOT_MAPPED,
+    TITLE_TOO_LARGE,
     MENU_PICTURE_NOT_FOUND,
     PREVIEW_NOT_FOUND,
     PREVIEW_TIMED_OUT,
@@ -213,6 +232,61 @@ pub const ALL: &[&str] = &[
     PREVIEW_TICKET_INVALID,
     PREVIEW_TICKET_EXPIRED,
 ];
+
+/// Why a disc's read is not settled as asked, or waits. Its wire form is
+/// the refusal code; [`ReadReason::code`] and [`ReadReason::parse`] are the
+/// one conversion each way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ReadReason {
+    /// No chosen title, or not that one, is held for a file its read could
+    /// not read whole: there is no read to accept.
+    NotAcceptable,
+    /// A read waits for its disc, and the disc in its drive is another one.
+    AnotherDisc,
+    /// The worker stayed connected but kept refusing the read, or a
+    /// preview, as busy with another job, more often than Scryer asks.
+    WorkerBusy,
+    /// The drive's worker has no MakeMKV that reads chosen titles alone.
+    TitlesModeUnavailable,
+    /// MakeMKV has not listed the disc's titles yet, which a read of chosen
+    /// titles needs.
+    TitleScanRequired,
+    /// Listing the disc's titles took longer than Scryer waits.
+    TitleScanTimedOut,
+    /// MakeMKV cannot deliver a title that was chosen for a read of chosen
+    /// titles.
+    TitleNotOffered,
+}
+
+impl ReadReason {
+    pub const ALL: [Self; 7] = [
+        Self::NotAcceptable,
+        Self::AnotherDisc,
+        Self::WorkerBusy,
+        Self::TitlesModeUnavailable,
+        Self::TitleScanRequired,
+        Self::TitleScanTimedOut,
+        Self::TitleNotOffered,
+    ];
+
+    /// The refusal code.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::NotAcceptable => "OPTICAL_READ_NOT_ACCEPTABLE",
+            Self::AnotherDisc => "OPTICAL_ANOTHER_DISC_IN_DRIVE",
+            Self::WorkerBusy => "OPTICAL_WORKER_BUSY",
+            Self::TitlesModeUnavailable => "OPTICAL_TITLES_MODE_UNAVAILABLE",
+            Self::TitleScanRequired => "OPTICAL_TITLE_SCAN_REQUIRED",
+            Self::TitleScanTimedOut => "OPTICAL_TITLE_SCAN_TIMED_OUT",
+            Self::TitleNotOffered => "OPTICAL_TITLE_NOT_OFFERED",
+        }
+    }
+
+    /// The reason a code names; `None` for any other code.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|reason| reason.code() == code)
+    }
+}
 
 /// Why a disc pass, a navigation or a read, ended without what it was
 /// for, as the import acts on it: one variant per refusal a pass end maps
@@ -246,18 +320,37 @@ pub enum PassReason {
     ReadHashMismatch,
     /// The drive refused the reader's authentication: `OPTICAL_READER_AUTH_REFUSED`.
     ReaderAuthRefused,
-    /// The worker did not hold the job: `OPTICAL_WORKER_DISCONNECTED`.
+    /// The reader could not name the drive in its own terms:
+    /// `OPTICAL_READER_DRIVE_UNRESOLVED`.
+    ReaderDriveUnresolved,
+    /// A title read's title is none of MakeMKV's: `OPTICAL_TITLE_NOT_MAPPED`.
+    TitleNotMapped,
+    /// A title read's title outgrew its limit: `OPTICAL_TITLE_TOO_LARGE`.
+    TitleTooLarge,
+    /// The worker went away: `OPTICAL_WORKER_DISCONNECTED`.
     WorkerDisconnected,
+    /// The worker did not take the job, as it held another one:
+    /// `OPTICAL_WORKER_BUSY`.
+    WorkerBusy,
     /// The worker's scratch fell short: `OPTICAL_WORKER_SCRATCH_INSUFFICIENT`.
     WorkerScratchInsufficient,
-    /// The pass ended for a reason that is not the disc's or a reader's
-    /// (a worker fault, a stall, an upload that failed, an end this build
-    /// does not know): `OPTICAL_READ_INCOMPLETE`.
+    /// A file of the read did not reach Scryer: `OPTICAL_READ_UPLOAD_FAILED`.
+    UploadFailed,
+    /// The pass stopped making progress: `OPTICAL_READER_STALLED`.
+    ReaderStalled,
+    /// The worker had a fault of its own: `OPTICAL_WORKER_FAILED`.
+    WorkerFailed,
+    /// The worker refused the pass for a reason of its own:
+    /// `OPTICAL_WORKER_REFUSED`.
+    WorkerRefused,
+    /// The pass ended before it was done with nothing more to say of it: it
+    /// was cancelled, ended as only a transcode does, or ended in a way this
+    /// build does not know. `OPTICAL_READ_INCOMPLETE`.
     ReadIncomplete,
 }
 
 impl PassReason {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 23] = [
         Self::DiscRemoved,
         Self::DiscChanged,
         Self::DiscUnreadable,
@@ -270,13 +363,21 @@ impl PassReason {
         Self::DriveReadError,
         Self::ReadHashMismatch,
         Self::ReaderAuthRefused,
+        Self::ReaderDriveUnresolved,
+        Self::TitleNotMapped,
+        Self::TitleTooLarge,
         Self::WorkerDisconnected,
+        Self::WorkerBusy,
         Self::WorkerScratchInsufficient,
+        Self::UploadFailed,
+        Self::ReaderStalled,
+        Self::WorkerFailed,
+        Self::WorkerRefused,
         Self::ReadIncomplete,
     ];
 
     /// The refusal code.
-    pub fn code(self) -> &'static str {
+    pub const fn code(self) -> &'static str {
         match self {
             Self::DiscRemoved => DISC_REMOVED,
             Self::DiscChanged => DISC_CHANGED,
@@ -290,8 +391,16 @@ impl PassReason {
             Self::DriveReadError => DRIVE_READ_ERROR,
             Self::ReadHashMismatch => READ_HASH_MISMATCH,
             Self::ReaderAuthRefused => READER_AUTH_REFUSED,
+            Self::ReaderDriveUnresolved => READER_DRIVE_UNRESOLVED,
+            Self::TitleNotMapped => TITLE_NOT_MAPPED,
+            Self::TitleTooLarge => TITLE_TOO_LARGE,
             Self::WorkerDisconnected => WORKER_DISCONNECTED,
+            Self::WorkerBusy => ReadReason::WorkerBusy.code(),
             Self::WorkerScratchInsufficient => WORKER_SCRATCH_INSUFFICIENT,
+            Self::UploadFailed => "OPTICAL_READ_UPLOAD_FAILED",
+            Self::ReaderStalled => "OPTICAL_READER_STALLED",
+            Self::WorkerFailed => "OPTICAL_WORKER_FAILED",
+            Self::WorkerRefused => "OPTICAL_WORKER_REFUSED",
             Self::ReadIncomplete => READ_INCOMPLETE,
         }
     }
@@ -321,30 +430,30 @@ impl PassReason {
             PassEnd::PassReaderReadError => Self::DriveReadError,
             PassEnd::PassReaderHashMismatch => Self::ReadHashMismatch,
             PassEnd::PassReaderAuthRefused => Self::ReaderAuthRefused,
-            PassEnd::PassNotHeld => Self::WorkerDisconnected,
+            PassEnd::PassReaderDriveUnresolved => Self::ReaderDriveUnresolved,
+            PassEnd::PassTitleNotMapped => Self::TitleNotMapped,
+            PassEnd::PassTitleTooLarge => Self::TitleTooLarge,
+            PassEnd::PassNotHeld => Self::WorkerBusy,
             PassEnd::PassScratchLow => Self::WorkerScratchInsufficient,
-            // Ends of the pass machinery, not of the disc or a reader.
-            PassEnd::PassRefused
+            PassEnd::PassUploadFailed => Self::UploadFailed,
+            PassEnd::PassStalled => Self::ReaderStalled,
+            PassEnd::PassWorkerError | PassEnd::PassWorkerPanicked | PassEnd::PassStopTimedOut => {
+                Self::WorkerFailed
+            }
+            PassEnd::PassRefused => Self::WorkerRefused,
+            // A pass stopped on request, and ends only a transcode has.
+            PassEnd::PassCancelled
             | PassEnd::PassFfmpegFailed
-            | PassEnd::PassStalled
-            | PassEnd::PassUploadFailed
-            | PassEnd::PassWorkerError
             | PassEnd::PassSourceFailed
-            | PassEnd::PassCancelled
-            | PassEnd::PassWorkerPanicked
-            | PassEnd::PassStopTimedOut
             | PassEnd::PassFieldScanTimedOut
-            | PassEnd::PassReaderDriveUnresolved
-            | PassEnd::PassTitleNotMapped
-            | PassEnd::PassTitleTooLarge
             | PassEnd::Unknown => Self::ReadIncomplete,
         })
     }
 
     /// Whether the next reader of a read's list may try the same disc after
-    /// a reader ended this way (plan 194, 4.2): a reader that is missing,
-    /// lacks keys, cannot open the disc, failed on its own, or was refused
-    /// authentication by the drive. A read error, a hash mismatch, a
+    /// a reader ended this way: a reader that is missing,
+    /// lacks keys, cannot open the disc, failed on its own, was refused
+    /// authentication by the drive, or could not tell which drive to read. A read error, a hash mismatch, a
     /// damaged, removed or changed disc and a missing registration end the
     /// read instead.
     pub fn lets_next_reader_try(self) -> bool {
@@ -353,7 +462,8 @@ impl PassReason {
             | Self::ReaderKeysMissing
             | Self::ReaderCannotOpen
             | Self::ReaderFailed
-            | Self::ReaderAuthRefused => true,
+            | Self::ReaderAuthRefused
+            | Self::ReaderDriveUnresolved => true,
             Self::DiscRemoved
             | Self::DiscChanged
             | Self::DiscUnreadable
@@ -361,10 +471,114 @@ impl PassReason {
             | Self::ReaderRegistrationRequired
             | Self::DriveReadError
             | Self::ReadHashMismatch
+            | Self::TitleNotMapped
+            | Self::TitleTooLarge
             | Self::WorkerDisconnected
+            | Self::WorkerBusy
             | Self::WorkerScratchInsufficient
+            | Self::UploadFailed
+            | Self::ReaderStalled
+            | Self::WorkerFailed
+            | Self::WorkerRefused
             | Self::ReadIncomplete => false,
         }
+    }
+}
+
+/// Why a direct request of a drive, for its disc's navigation data or its
+/// titles, gave no answer: Scryer or the worker did not take it, or its
+/// pass ended without one. Its wire form is the refusal code;
+/// [`DriveRequestError::code`] and [`DriveRequestError::parse`] are the one
+/// conversion each way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DriveRequestError {
+    /// The worker has no such drive: `OPTICAL_DRIVE_NOT_FOUND`.
+    DriveNotFound,
+    /// Another job has the drive, or it is not free again yet:
+    /// `OPTICAL_DRIVE_BUSY`.
+    DriveBusy,
+    /// The worker may not open the drive: `OPTICAL_DRIVE_PERMISSION_DENIED`.
+    DrivePermissionDenied,
+    /// The worker cannot read chosen titles alone:
+    /// `OPTICAL_TITLES_MODE_UNAVAILABLE`.
+    TitlesModeUnavailable,
+    /// The uploaded data failed its check: `OPTICAL_UPLOAD_VERIFICATION_FAILED`.
+    UploadVerificationFailed,
+    /// How the request's pass ended, or would have on this disc.
+    Pass(PassReason),
+}
+
+impl DriveRequestError {
+    /// The reasons that are not a pass's.
+    const OWN: [Self; 5] = [
+        Self::DriveNotFound,
+        Self::DriveBusy,
+        Self::DrivePermissionDenied,
+        Self::TitlesModeUnavailable,
+        Self::UploadVerificationFailed,
+    ];
+
+    /// The refusal code.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::DriveNotFound => DRIVE_NOT_FOUND,
+            Self::DriveBusy => DRIVE_BUSY,
+            Self::DrivePermissionDenied => DRIVE_PERMISSION_DENIED,
+            Self::TitlesModeUnavailable => ReadReason::TitlesModeUnavailable.code(),
+            Self::UploadVerificationFailed => UPLOAD_VERIFICATION_FAILED,
+            Self::Pass(reason) => reason.code(),
+        }
+    }
+
+    /// The reason a refusal code names; `None` for a code no direct
+    /// request ends with.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::OWN
+            .into_iter()
+            .find(|reason| reason.code() == code)
+            .or_else(|| PassReason::parse(code).map(Self::Pass))
+    }
+
+    /// Whether the request says nothing about the disc, as its drive or
+    /// worker was not free for it or went away: it may be asked again.
+    pub fn is_busy(self) -> bool {
+        match self {
+            Self::DriveBusy => true,
+            Self::DriveNotFound
+            | Self::DrivePermissionDenied
+            | Self::TitlesModeUnavailable
+            | Self::UploadVerificationFailed => false,
+            Self::Pass(reason) => match reason {
+                PassReason::WorkerBusy | PassReason::WorkerDisconnected => true,
+                PassReason::DiscRemoved
+                | PassReason::DiscChanged
+                | PassReason::DiscUnreadable
+                | PassReason::NavigationTooLarge
+                | PassReason::ReaderUnavailable
+                | PassReason::ReaderKeysMissing
+                | PassReason::ReaderRegistrationRequired
+                | PassReason::ReaderCannotOpen
+                | PassReason::ReaderFailed
+                | PassReason::DriveReadError
+                | PassReason::ReadHashMismatch
+                | PassReason::ReaderAuthRefused
+                | PassReason::ReaderDriveUnresolved
+                | PassReason::TitleNotMapped
+                | PassReason::TitleTooLarge
+                | PassReason::WorkerScratchInsufficient
+                | PassReason::UploadFailed
+                | PassReason::ReaderStalled
+                | PassReason::WorkerFailed
+                | PassReason::WorkerRefused
+                | PassReason::ReadIncomplete => false,
+            },
+        }
+    }
+}
+
+impl From<PassReason> for DriveRequestError {
+    fn from(reason: PassReason) -> Self {
+        Self::Pass(reason)
     }
 }
 
@@ -387,6 +601,10 @@ mod tests {
                 code.bytes()
                     .all(|c| c.is_ascii_uppercase() || c == b'_' || c.is_ascii_digit())
             );
+        }
+        for reason in ReadReason::ALL {
+            assert!(ALL.contains(&reason.code()));
+            assert_eq!(ReadReason::parse(reason.code()), Some(reason));
         }
         assert_eq!(pass_reason(PassEnd::PassDone), None);
         assert_eq!(pass_reason(PassEnd::PassDiscChanged), Some(DISC_CHANGED));
@@ -412,11 +630,11 @@ mod tests {
         use PassReason as R;
         let expected = [
             (PassEnd::PassDone, None, false),
-            (PassEnd::PassRefused, Some(R::ReadIncomplete), false),
+            (PassEnd::PassRefused, Some(R::WorkerRefused), false),
             (PassEnd::PassFfmpegFailed, Some(R::ReadIncomplete), false),
-            (PassEnd::PassStalled, Some(R::ReadIncomplete), false),
-            (PassEnd::PassUploadFailed, Some(R::ReadIncomplete), false),
-            (PassEnd::PassWorkerError, Some(R::ReadIncomplete), false),
+            (PassEnd::PassStalled, Some(R::ReaderStalled), false),
+            (PassEnd::PassUploadFailed, Some(R::UploadFailed), false),
+            (PassEnd::PassWorkerError, Some(R::WorkerFailed), false),
             (PassEnd::PassSourceFailed, Some(R::ReadIncomplete), false),
             (
                 PassEnd::PassScratchLow,
@@ -424,9 +642,9 @@ mod tests {
                 false,
             ),
             (PassEnd::PassCancelled, Some(R::ReadIncomplete), false),
-            (PassEnd::PassWorkerPanicked, Some(R::ReadIncomplete), false),
-            (PassEnd::PassNotHeld, Some(R::WorkerDisconnected), false),
-            (PassEnd::PassStopTimedOut, Some(R::ReadIncomplete), false),
+            (PassEnd::PassWorkerPanicked, Some(R::WorkerFailed), false),
+            (PassEnd::PassNotHeld, Some(R::WorkerBusy), false),
+            (PassEnd::PassStopTimedOut, Some(R::WorkerFailed), false),
             (PassEnd::PassDiscChanged, Some(R::DiscChanged), false),
             (PassEnd::PassDiscRemoved, Some(R::DiscRemoved), false),
             (PassEnd::PassDiscUnreadable, Some(R::DiscUnreadable), false),
@@ -474,11 +692,11 @@ mod tests {
             ),
             (
                 PassEnd::PassReaderDriveUnresolved,
-                Some(R::ReadIncomplete),
-                false,
+                Some(R::ReaderDriveUnresolved),
+                true,
             ),
-            (PassEnd::PassTitleNotMapped, Some(R::ReadIncomplete), false),
-            (PassEnd::PassTitleTooLarge, Some(R::ReadIncomplete), false),
+            (PassEnd::PassTitleNotMapped, Some(R::TitleNotMapped), false),
+            (PassEnd::PassTitleTooLarge, Some(R::TitleTooLarge), false),
             (PassEnd::Unknown, Some(R::ReadIncomplete), false),
         ];
         assert_eq!(expected.len(), PassEnd::ALL.len(), "every end is listed");
@@ -500,5 +718,33 @@ mod tests {
             assert_eq!(PassReason::parse(reason.code()), Some(reason));
         }
         assert_eq!(PassReason::parse(SELECTION_LOCKED), None);
+    }
+
+    /// Each reason of a direct request has one code and one spelling, and
+    /// only a drive or worker that was not free is worth asking again.
+    #[test]
+    fn a_drive_requests_reasons_convert_and_say_when_to_ask_again() {
+        let reasons = || {
+            DriveRequestError::OWN
+                .into_iter()
+                .chain(PassReason::ALL.map(DriveRequestError::Pass))
+        };
+        let mut seen = std::collections::HashSet::new();
+        for reason in reasons() {
+            assert!(ALL.contains(&reason.code()), "{reason:?}");
+            assert!(seen.insert(reason.code()), "{reason:?}");
+            assert_eq!(DriveRequestError::parse(reason.code()), Some(reason));
+        }
+        assert_eq!(DriveRequestError::parse(SELECTION_LOCKED), None);
+        assert_eq!(
+            reasons()
+                .filter(|reason| reason.is_busy())
+                .collect::<Vec<_>>(),
+            [
+                DriveRequestError::DriveBusy,
+                PassReason::WorkerDisconnected.into(),
+                PassReason::WorkerBusy.into(),
+            ]
+        );
     }
 }

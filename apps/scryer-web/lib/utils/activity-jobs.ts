@@ -4,6 +4,7 @@ import {
   graphQlErrorExtension,
   userFacingGraphQlErrorMessage,
 } from "../graphql/error-message.ts";
+import { OPTICAL_REFUSAL_KEYS } from "./optical-error-message.ts";
 import {
   transcodeErrorMessage,
   transcodeJobReasonMessage,
@@ -823,8 +824,21 @@ export function jobRunOutcomeKey(reason: string | null): string | null {
     keyFor(JOB_RUN_OUTCOME_KEYS, reason) ??
     keyFor(IMAGE_JOB_REASON_KEYS, reason) ??
     keyFor(SUBTITLE_OCR_JOB_REASON_KEYS, reason) ??
-    keyFor(TRANSCODE_JOB_REASON_KEYS, reason)
+    keyFor(TRANSCODE_JOB_REASON_KEYS, reason) ??
+    keyFor(OPTICAL_REFUSAL_KEYS, reason)
   );
+}
+
+/**
+ * The worker's own words on a disc read that failed, kept with the run's
+ * reason: shown as they are, below the translated reason. Null when it said
+ * nothing.
+ */
+export function jobRunWorkerSaid(
+  run: Pick<ActivityJobRun, "outcomeFacts">,
+): string | null {
+  const said = run.outcomeFacts.find((fact) => fact.key === "workerSaid");
+  return said?.values?.[0] || null;
 }
 
 /**

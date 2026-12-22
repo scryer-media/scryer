@@ -221,6 +221,7 @@ fn a_clear_disc_lists_its_film_candidates_and_marks_the_automatic_choice() {
             part_of: None,
             part_count: 0,
             play_all: false,
+            possible_play_all: false,
         }]
     );
 }
@@ -804,4 +805,180 @@ fn a_film_disc_list_marks_no_play_all() {
         assert!(!listed.titles.is_empty());
         assert!(listed.titles.iter().all(|title| !title.play_all));
     }
+}
+
+/// A title that plays `parts` one after another: each a clip with the
+/// seconds it starts and ends at.
+fn playing(id: &str, parts: &[(&str, f64, f64)]) -> DiscTitle {
+    let seconds = parts.iter().map(|(_, from, to)| to - from).sum();
+    let mut title = title(id, seconds, parts[0].0);
+    title.segments = parts
+        .iter()
+        .map(|(clip, from, to)| DiscSegment {
+            path: format!("BDMV/STREAM/{clip}.M2TS"),
+            in_seconds: *from,
+            out_seconds: *to,
+            angle: 1,
+            ..Default::default()
+        })
+        .collect();
+    title.play_items = vec![title.play_items[0].clone(); parts.len()];
+    title
+}
+
+/// The titles of `titles` a series list marks: play-alls, then those that
+/// may be.
+fn marked(titles: Vec<DiscTitle>) -> (Vec<String>, Vec<String>) {
+    let disc = DiscMetadata {
+        disc_type: "bluray".into(),
+        titles,
+        ..Default::default()
+    };
+    let listed = list_series_titles(&disc, 300.0, None);
+    let ids = |marked: fn(&DiscFolderTitle) -> bool| {
+        listed
+            .titles
+            .iter()
+            .filter(|title| marked(title))
+            .map(|title| title.id.clone())
+            .collect()
+    };
+    (
+        ids(|title| title.play_all),
+        ids(|title| title.possible_play_all),
+    )
+}
+
+fn none() -> Vec<String> {
+    Vec::new()
+}
+
+/// A playlist of six items and no playlist per episode: the playlist is the
+/// play-all, and its six items are what is offered.
+#[test]
+fn a_playlist_of_six_listed_items_is_a_play_all() {
+    let clips = ["00011", "00012", "00013", "00014", "00015", "00016"];
+    let all: Vec<(&str, f64, f64)> = clips.iter().map(|clip| (*clip, 0.0, 1400.0)).collect();
+    let mut titles = vec![playing("00001", &all)];
+    for (item, part) in all.iter().enumerate() {
+        let mut title = playing(&format!("00001.{}", item + 1), &[*part]);
+        title.part_of = Some(scryer_media_types::DiscTitlePart {
+            title_id: "00001".into(),
+            item: item as u32,
+        });
+        titles.push(title);
+    }
+    assert_eq!(marked(titles), (vec!["00001".to_string()], none()));
+}
+
+/// One long episode also listed in two halves, by the disc or by its
+/// reader, cannot be told from a play-all of two episodes: it is said to be
+/// possible and stays offered.
+#[test]
+fn a_long_episode_also_listed_in_two_halves_is_only_a_possible_play_all() {
+    let halves = [("00011", 0.0, 1400.0), ("00012", 0.0, 1400.0)];
+    let possible = (none(), vec!["00800".to_string()]);
+    assert_eq!(
+        marked(vec![
+            playing("00800", &halves),
+            playing("00801", &halves[..1]),
+            playing("00802", &halves[1..]),
+        ]),
+        possible
+    );
+    let mut parts = vec![playing("00800", &halves)];
+    for item in 0..2_usize {
+        let mut part = playing(&format!("00800.{}", item + 1), &halves[item..=item]);
+        part.part_of = Some(scryer_media_types::DiscTitlePart {
+            title_id: "00800".into(),
+            item: item as u32,
+        });
+        parts.push(part);
+    }
+    assert_eq!(marked(parts), possible);
+    // The halves can be stretches of one clip, too.
+    assert_eq!(
+        marked(vec![
+            playing("00800", &[("00011", 0.0, 2800.0)]),
+            playing("00801", &[("00011", 0.0, 1400.0)]),
+            playing("00802", &[("00011", 1400.02, 2800.0)]),
+        ]),
+        possible
+    );
+}
+
+/// A title that holds others but plays much more, or plays them over each
+/// other or in another order, is an episode of its own.
+#[test]
+fn a_title_the_others_do_not_account_for_is_no_play_all() {
+    // Two recap playlists cut from a long episode.
+    assert_eq!(
+        marked(vec![
+            playing("00800", &[("00011", 0.0, 3600.0)]),
+            playing("00801", &[("00011", 0.0, 400.0)]),
+            playing("00802", &[("00011", 2000.0, 2400.0)]),
+            playing("00803", &[("00011", 3000.0, 3400.0)]),
+        ]),
+        (none(), none())
+    );
+    // Three cuts of one episode that overlap.
+    assert_eq!(
+        marked(vec![
+            playing("00800", &[("00011", 0.0, 3000.0)]),
+            playing("00801", &[("00011", 0.0, 2000.0)]),
+            playing("00802", &[("00011", 500.0, 2500.0)]),
+            playing("00803", &[("00011", 1000.0, 3000.0)]),
+        ]),
+        (none(), none())
+    );
+    // The clips of one title, played the other way round by another.
+    let (one, two, three) = (
+        ("00011", 0.0, 1400.0),
+        ("00012", 0.0, 1400.0),
+        ("00013", 0.0, 1400.0),
+    );
+    assert_eq!(
+        marked(vec![
+            playing("00800", &[one, two, three]),
+            playing("00801", &[two, one]),
+        ]),
+        (none(), none())
+    );
+}
+
+/// A play-all with a logo between its episodes, on a disc that also lists
+/// an episode twice and two of them together, is still one.
+#[test]
+fn a_play_all_with_a_logo_and_duplicate_episodes_is_marked() {
+    let (one, two, three) = (
+        ("00011", 0.0, 1400.0),
+        ("00012", 0.0, 1400.0),
+        ("00013", 0.0, 1400.0),
+    );
+    assert_eq!(
+        marked(vec![
+            playing("00800", &[one, ("00099", 0.0, 10.0), two, three]),
+            playing("00801", &[one]),
+            playing("00802", &[two]),
+            playing("00803", &[three]),
+            playing("00901", &[one]),
+            playing("00902", &[two, three]),
+        ]),
+        (vec!["00800".to_string()], vec!["00902".to_string()])
+    );
+}
+
+/// Thousands of playlists of the same clips end the search; it marks
+/// nothing it did not find.
+#[test]
+fn a_disc_of_countless_like_playlists_is_searched_only_so_far() {
+    let titles: Vec<DiscTitle> = (0..3000)
+        .map(|at| {
+            playing(
+                &format!("{at:05}"),
+                &[("00011", 0.0, 1400.0 + f64::from(at))],
+            )
+        })
+        .collect();
+    assert_eq!(marked(titles), (none(), none()));
 }

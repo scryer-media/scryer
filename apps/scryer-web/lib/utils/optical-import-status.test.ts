@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import type { OpticalEjectCode } from "../graphql/optical.ts";
 import en from "../i18n/locales/en.ts";
 import {
   type OpticalImportFacts,
@@ -14,9 +15,11 @@ import {
   opticalDiscReleaseMessage,
   opticalReadProgress,
   opticalReadProgressLabel,
+  opticalReadStoppedAt,
 } from "./optical-import-status.ts";
 import {
   opticalDriveActions,
+  opticalDriveChoices,
   opticalOpenImportsByDrive,
 } from "./optical-drives.ts";
 import {
@@ -177,6 +180,7 @@ test("progress is bytes read of the disc's size, while the read runs", () => {
     readPhase: "READING",
     totalBytes: 40_000_000_000,
     receivedBytes: 10_000_000_000,
+    readerProgress: { readBytes: 40_000_000_000, totalBytes: 40_000_000_000 },
   });
   const progress = opticalReadProgress(reading);
   assert.equal(progress?.fraction, 0.25);
@@ -212,7 +216,10 @@ test("a reader reading on the worker shows its stage, then the copy", () => {
     /^Reading the disc on the worker: \S+ \S+ of \S+ \S+$/,
   );
   // A reader that sends as it reads: its own stage, the bytes not added.
-  const streaming = opticalReadProgress({ ...reading, receivedBytes: 8_000_000_000 });
+  const streaming = opticalReadProgress({
+    ...reading,
+    receivedBytes: 8_000_000_000,
+  });
   assert.equal(streaming?.fraction, 0.2);
   // The reader is done: the copy to Scryer.
   const copy = opticalReadProgress({
@@ -222,6 +229,34 @@ test("a reader reading on the worker shows its stage, then the copy", () => {
   });
   assert.equal(copy?.stage, "COPY_TO_SCRYER");
   assert.equal(copy?.fraction, 0.5);
+});
+
+test("a read going on with an earlier one says so until its reader reports", () => {
+  const reading = facts({
+    readPhase: "READING",
+    totalBytes: 40_000_000_000,
+    receivedBytes: 30_000_000_000,
+    readerProgress: null,
+  });
+  const resuming = opticalReadProgress(reading);
+  assert.equal(resuming?.stage, "RESUMING");
+  assert.equal(resuming?.fraction, 0.75);
+  assert.match(
+    opticalReadProgressLabel(resuming!, t),
+    /^Going on with the earlier read: \S+ \S+ of \S+ \S+ already received$/,
+  );
+  // Nothing held: a read that begins from nothing.
+  assert.equal(
+    opticalReadProgress({ ...reading, receivedBytes: 0 })?.stage,
+    "COPY_TO_SCRYER",
+  );
+  assert.equal(
+    opticalReadProgress({
+      ...reading,
+      readerProgress: { readBytes: 1, totalBytes: 2 },
+    })?.stage,
+    "WORKER_READ",
+  );
 });
 
 test("titles without an episode and episodes held twice are flagged", () => {
@@ -255,7 +290,7 @@ test("an import as the API serves it reads as its facts", () => {
     receivedBytes: 12_500_000_000,
     readerReadBytes: null,
     readerTotalBytes: null,
-    readersTried: [{ reader: "FREE_MKV", endCode: null }],
+    readersTried: [{ reader: "FREE_MKV", endCode: null, cause: null }],
   });
   assert.equal(read.totalBytes, 50_000_000_000);
   assert.equal(read.receivedBytes, 12_500_000_000);
@@ -330,14 +365,61 @@ test("a drive imports a ready disc, and opens or cancels its open import", () =>
     },
   );
   // Someone else's import opens for viewing but is not cancelled here.
+  // It holds no drive while it waits, so another disc can be imported.
   assert.deepEqual(opticalDriveActions({ state: "READY" }, open.get("w:2")!), {
-    import: false,
+    import: true,
     view: true,
     cancel: false,
     eject: true,
   });
   assert.equal(opticalDriveActions({ state: "EMPTY" }, null).eject, true);
   assert.equal(opticalDriveActions({ state: "FAULTED" }, null).eject, false);
+});
+
+test("a drive offers a new disc beside an import that no longer holds it", () => {
+  const row = (
+    id: string,
+    driveId: string,
+    readPhase: "READING" | "QUEUED" | "READY" | "HELD_FOR_DISC",
+    titleId: string,
+  ) => ({ id, driveId, readPhase, titleId, state: "OPEN" as const });
+  const drives = [
+    { id: "w:1", state: "READY" as const },
+    { id: "w:2", state: "READING" as const },
+    { id: "w:3", state: "EMPTY" as const },
+    { id: "w:4", state: "READY" as const },
+  ];
+  const { byDrive, elsewhere } = opticalDriveChoices(
+    drives,
+    [
+      row("other", "w:1", "READY", "t2"),
+      row("own", "w:1", "READY", "t1"),
+      row("own-second", "w:1", "READY", "t1"),
+      row("waiting", "w:2", "READY", "t1"),
+      row("reading", "w:2", "READING", "t2"),
+      row("held", "w:3", "HELD_FOR_DISC", "t1"),
+      row("gone", "w:9", "READY", "t1"),
+      row("gone-other", "w:9", "READY", "t2"),
+    ],
+    "t1",
+  );
+  const offered = (drive: string) => {
+    const choice = byDrive.get(drive);
+    return [choice?.inspect, choice?.view?.id ?? null];
+  };
+  // A finished read keeps its import, not the drive: this title's first.
+  assert.deepEqual(offered("w:1"), [true, "own"]);
+  // The import that reads the disc holds the drive.
+  assert.deepEqual(offered("w:2"), [false, "reading"]);
+  assert.deepEqual(offered("w:3"), [false, "held"]);
+  assert.deepEqual(offered("w:4"), [true, null]);
+  // This title's other imports are still offered: a second on one drive, one
+  // whose drive another title's import holds, and one on a drive no worker
+  // reports now.
+  assert.deepEqual(
+    elsewhere.map((each) => each.id),
+    ["own-second", "waiting", "gone"],
+  );
 });
 
 test("only an inspected import without a title waits for its read to start", () => {
@@ -378,7 +460,7 @@ test("an open import says when its disc can leave the drive", () => {
   const release = (
     discRelease: "NEEDED" | "REMOVABLE" | "EJECTED" | "EJECT_FAILED",
     state: "OPEN" | "COMPLETED" = "OPEN",
-    discEjectCode: string | null = null,
+    discEjectCode: OpticalEjectCode | null = null,
   ) => opticalDiscReleaseMessage({ state, discRelease, discEjectCode }, t);
   assert.equal(release("NEEDED"), null);
   assert.equal(release("REMOVABLE"), en["optical.disc.removable"]);
@@ -387,4 +469,27 @@ test("an open import says when its disc can leave the drive", () => {
   const failed = release("EJECT_FAILED", "OPEN", "OPTICAL_DRIVE_BUSY");
   assert.ok(failed?.includes(en["optical.refusal.driveBusy"]));
   assert.ok(!failed?.includes("{{"));
+});
+
+test("a failed read says how much of it had arrived, when any had", () => {
+  const said: unknown[] = [];
+  const say = (key: string, values?: Record<string, unknown>) => {
+    said.push(values);
+    return key;
+  };
+  const failed = {
+    readPhase: "FAILED",
+    receivedBytes: "1024",
+    totalBytes: "4096",
+  } as const;
+  assert.equal(opticalReadStoppedAt(failed, say), "optical.read.gotAsFar");
+  assert.equal(said.length, 1);
+  assert.equal(
+    opticalReadStoppedAt({ ...failed, receivedBytes: 0 }, say),
+    null,
+  );
+  assert.equal(
+    opticalReadStoppedAt({ ...failed, readPhase: "READING" }, say),
+    null,
+  );
 });

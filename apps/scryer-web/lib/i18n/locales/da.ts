@@ -16365,6 +16365,7 @@ const da: LocaleDictionary = {
   "transcoding.workers.memory": "Hukommelse",
   "transcoding.workers.scratch": "Arbejdsplads",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} ledig af {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} beholdt fra disklæsninger",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Ikke fundet",
   "transcoding.workers.ffmpegNoRelease": "Intet udgivelsesnummer",
@@ -17088,8 +17089,18 @@ const da: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer har ikke nok ledig plads til at modtage disken.",
   "optical.refusal.workerDisconnected": "Workeren afbrød forbindelsen.",
+  "optical.refusal.workerBusy":
+    "Workeren afviste dette, fordi den var optaget af et andet job. Prøv igen.",
   "optical.refusal.readIncomplete":
     "Læsningen stoppede, før hele disken var læst.",
+  "optical.refusal.uploadFailed":
+    "Kopieringen fra workeren til Scryer mislykkedes. Prøv igen.",
+  "optical.refusal.readerStalled":
+    "Disklæseren kom ikke længere videre. Rengør disken om nødvendigt, og prøv igen.",
+  "optical.refusal.workerFailed":
+    "Drevets worker fik en intern fejl. Prøv igen.",
+  "optical.refusal.workerRefused":
+    "Drevets worker afviste på grund af et problem hos sig selv. Tjek workeren, og prøv igen.",
   "optical.refusal.uploadVerificationFailed":
     "Kopien modtaget fra workeren bestod ikke kontrollen.",
   "optical.refusal.selectionStale":
@@ -17135,6 +17146,7 @@ const da: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Menuen kunne ikke tegnes i tide.",
   "optical.drive.import": "Importér",
   "optical.drive.viewImport": "Vis import",
+  "optical.drive.viewTitleImport": "Vis denne titels import",
   "optical.drive.eject": "Skub ud",
   "optical.ejected": "Drevets skuffe blev åbnet.",
   "optical.importCancelled": "Diskimporten blev annulleret.",
@@ -17206,6 +17218,8 @@ const da: LocaleDictionary = {
     "Læser disken på arbejderen: {{read}} af {{total}}",
   "optical.progress.copyOf": "Kopierer til Scryer: {{received}} af {{total}}",
   "optical.progress.copySoFar": "Kopierer til Scryer: {{received}} indtil nu",
+  "optical.progress.resuming":
+    "Fortsætter den tidligere læsning: {{received}} af {{total}} er allerede modtaget",
   "optical.action.view": "Vis",
   "optical.action.review": "Gennemse",
   "optical.action.tryMakemkv": "Prøv MakeMKV",
@@ -17213,6 +17227,30 @@ const da: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV kontakter sin udgiver over netværket, når det kører, og Scryer kan ikke slå det fra.",
+  "optical.copy.heading": "Hvad der skal kopieres fra en disk",
+  "optical.copy.settingHelp":
+    "Bruges, medmindre en import vælger noget andet. En disk, der ikke kan læses titel for titel, kopieres helt.",
+  "optical.copy.wholeDisc": "Hele disken",
+  "optical.copy.wholeDiscHelp":
+    "Kopierer alt på disken. Du kan vælge titler, mens den læses, og senere uden disken.",
+  "optical.copy.selectedTitles": "Kun de titler, jeg vælger (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Til Blu-ray og UHD. Du vælger titlerne før læsningen. Diskmenuen, billeder og klip kræver hele disken, og en titel, der tilføjes senere, kræver disken igen.",
+  "optical.copy.choose":
+    "Vælg, hvad der skal kopieres fra denne disk, og start derefter læsningen.",
+  "optical.copy.chosenBanner":
+    "Kun de titler, du har valgt, læses. Det kræver disken igen at tilføje en titel senere.",
+  "optical.copy.scan": "Vis titler",
+  "optical.copy.scanIntro":
+    "MakeMKV viser først de titler, det kan læse fra denne disk. Det åbner disken og tager cirka et minut.",
+  "optical.copy.scanning": "MakeMKV finder diskens titler…",
+  "optical.copy.scanFailed": "Titlerne kunne ikke vises: {{reason}}",
+  "optical.copy.notOffered": "Titler, der ikke kan læses for sig",
+  "optical.copy.notOfferedHelp":
+    "Kopiér hele disken for at importere dem, for eksempel afsnit, som MakeMKV kun tilbyder som én lang titel.",
+  "optical.copy.noneOffered":
+    "Ingen af diskens titler kan læses for sig. Vælg hele disken for at importere dem.",
+  "optical.copy.readTitles": "Læs valgte titler",
   "optical.reader.ready": "{{reader}} klar",
   "optical.reader.missingExecutable": "{{reader}}: ikke installeret",
   "optical.reader.missingKeys": "{{reader}}: nøglefil mangler",
@@ -17236,6 +17274,8 @@ const da: LocaleDictionary = {
     "Afspiller sine {{count}} elementer efter hinanden",
   "optical.mapping.playAllNotOffered":
     "Afspil alle: den afspiller diskens andre titler efter hinanden og importeres ikke. Giv episoderne til de titler.",
+  "optical.mapping.possiblePlayAll":
+    "Afspiller to af de viste titler efter hinanden. Tilknyt enten denne titel eller de to.",
   "optical.mapping.menuButton": "Menuknap til {{title}}",
   "optical.mapping.chooseEpisodes": "Afsnit for {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Vælg afsnit",
@@ -17250,6 +17290,9 @@ const da: LocaleDictionary = {
     "Ingen nøglefiler tilføjet. Workerne bruger de nøgler, de allerede har.",
   "optical.keyFiles.added": "Tilføjet {{date}}",
   "optical.keyFiles.heldBy": "Holdes af workers: {{count}}",
+  "optical.keyFiles.unrecorded": "Nøglefil uden registrering",
+  "optical.keyFiles.unrecordedHelp":
+    "Den ligger i Scryers nøglemappe, men ikke i databasen, for eksempel efter gendannelse af en ældre sikkerhedskopi. Den sendes ikke til workers. Scryer beholder den, indtil du fjerner den.",
   "optical.keyFiles.addedStatus": "Nøglefilen er tilføjet.",
   "optical.keyFiles.removedStatus": "Nøglefilen er fjernet.",
   "optical.keyFiles.uploading": "Uploader nøglefil… {{percent}} %",
@@ -17314,14 +17357,120 @@ const da: LocaleDictionary = {
     "En del af det læste passede ikke med diskens egne kontrolsummer. Det hjælper som regel at læse disken igen.",
   "optical.refusal.readerAuthRefused":
     "Drevet ville ikke lade læseren låse disken op. Læs den igen, eller vælg en anden læser nedenfor.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV kunne ikke afgøre, hvilket drev der indeholder denne disk, så intet blev læst. Læs den igen, eller vælg en anden læser nedenfor.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV tilbyder ikke denne titel for sig. Kopiér hele disken for at importere den.",
+  "optical.refusal.titleTooLarge":
+    "Denne titel blev større end den plads, der var afsat til den, så den blev ikke sendt. Læs den igen.",
+  "optical.refusal.titlesModeUnavailable":
+    "Workerens MakeMKV kan ikke læse enkelte titler. Kopiér hele disken i stedet.",
+  "optical.refusal.titleScanRequired":
+    "Få først MakeMKV til at vise diskens titler.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV var for længe om at vise diskens titler. Prøv igen, eller kopiér hele disken.",
+  "optical.refusal.titleNotOffered":
+    "En valgt titel kan ikke læses for sig. Vælg andre, eller kopiér hele disken.",
+  "optical.refusal.titleNotListed": "MakeMKV viser ikke denne titel.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV tilbyder kun dette som en del af en længere titel.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV viser mere end én titel, der kan være denne.",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKV's udgave af denne titel afspiller andre videofiler.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV oplyser for lidt om denne titel til at læse den for sig.",
+  "optical.refusal.titlePartOfClip":
+    "Denne titel afspiller kun en del af en videofil, som MakeMKV ikke kan læse for sig.",
+  "optical.refusal.titleReadError":
+    "Disken kunne ikke læses for denne titel. Rengør disken, og læs den igen.",
+  "optical.refusal.titleHashMismatch":
+    "Denne titel nåede ikke frem, som workeren læste den. Læs den igen.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV kunne ikke lave en fil af denne titel. Læs den igen, eller kopiér hele disken.",
+  "optical.refusal.titleNotRead":
+    "Denne titel blev ikke læst. Sæt disken i igen, og læs den på ny.",
   "optical.read.stoppedTitle": "Læsningen stoppede før slutningen",
   "optical.read.stoppedUnknown":
     "Læsningen stoppede af en grund, Scryer ikke kunne angive.",
   "optical.read.nothingLost":
     "Intet er tabt: disken og dine valg forbliver som de er, og læsningen kan starte igen.",
+  "optical.read.earlierKept":
+    "Den forrige læsning er bevaret med alle sine filer. Du kan stadig bruge den til titlerne nedenfor eller læse disken igen.",
   "optical.read.triedHeading": "Afprøvede læsere",
   "optical.read.triedFinished": "Færdig",
   "optical.read.triedSame": "Stoppede af grunden ovenfor",
+  "optical.read.workerSaid": "Det sagde workeren",
+  "optical.cause.driveCheck":
+    "Drevet kunne ikke kontrolleres, før læsningen startede.",
+  "optical.cause.navigation": "Diskens navigationsfiler kunne ikke læses.",
+  "optical.cause.scratchRoom":
+    "Workeren havde ikke nok ledig plads til at kopiere disken.",
+  "optical.cause.scratchFolder":
+    "Workeren kunne ikke klargøre sin arbejdsmappe.",
+  "optical.cause.notStarted":
+    "Denne læser kan ikke bruges til denne disk, så den blev ikke startet.",
+  "optical.cause.output": "Workeren kunne ikke forstå det, læseren meldte.",
+  "optical.cause.message": "Læseren stoppede med sin egen meddelelse.",
+  "optical.cause.error": "Læseren meldte en fejl.",
+  "optical.cause.exited": "Læseren lukkede med en fejl.",
+  "optical.cause.killed": "Workerens system afsluttede læseren.",
+  "optical.cause.noEnd": "Læseren stoppede uden at sige, hvordan det endte.",
+  "optical.cause.noTree":
+    "Læseren blev færdig, men efterlod ingen brugbar kopi af disken.",
+  "optical.cause.scanTimedOut": "Det tog for lang tid at finde diskens titler.",
+  "optical.cause.scanTooLarge":
+    "MakeMKV's liste over diskens titler var for stor eller ufuldstændig.",
+  "optical.cause.fileNotReported":
+    "Læseren meldte aldrig en af diskens filer som kopieret.",
+  "optical.cause.fileIncomplete": "Læseren kopierede kun en del af en fil.",
+  "optical.cause.fileMissing": "Der mangler en fil i læserens kopi.",
+  "optical.cause.fileAmbiguous":
+    "Workeren kunne ikke afgøre, hvilken kopieret fil der er den rigtige.",
+  "optical.cause.fileLength": "En kopieret fil har den forkerte størrelse.",
+  "optical.cause.fileUnopened": "Workeren kunne ikke åbne en kopieret fil.",
+  "optical.cause.folder":
+    "Workeren kunne ikke lede efter en fil i læserens kopi.",
+  "optical.cause.upload": "En fil kunne ikke sendes fra workeren til Scryer.",
+  "optical.cause.fileKept":
+    "Workeren kunne ikke fjerne sin kopi af en fil, den allerede havde sendt.",
+  "optical.cause.keptInUse":
+    "Workeren brugte stadig de filer, den havde beholdt fra et tidligere forsøg på denne læsning.",
+  "optical.cause.damaged":
+    "Nogle filer indeholder dele, som læseren ikke kunne læse.",
+  "optical.cause.notHeld": "Disken, der blev læst, var ikke længere i drevet.",
+  "optical.cause.titleNotSent": "Nogle af de valgte titler blev ikke kopieret.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV tilbyder ikke én enkelt titel, der svarer til denne.",
+  "optical.cause.titleTooLarge":
+    "Titlen er større end den plads, der er afsat til den.",
+  "optical.cause.titleNoFile": "MakeMKV lavede ingen fil til denne titel.",
+  "optical.upload.refused": "Scryer afviste filen.",
+  "optical.upload.busy": "Scryer havde for travlt til at tage imod filen.",
+  "optical.upload.timedOut": "Scryer svarede ikke i tide.",
+  "optical.upload.connection": "Forbindelsen til Scryer mislykkedes.",
+  "optical.upload.sourceUnreadable":
+    "Workeren kunne ikke læse den fil, den var ved at sende.",
+  "optical.upload.sourceDamaged":
+    "Den fil, workeren havde beholdt til afsendelse, var ændret, siden den blev læst fra disken.",
+  "optical.upload.storeFull":
+    "Scryers midlertidige mappe til transkodning er fuld.",
+  "optical.upload.storeFailed":
+    "Scryer kunne ikke skrive til sin midlertidige mappe til transkodning.",
+  "optical.upload.chunkMismatch":
+    "En del af filen nåede ikke frem, som den blev sendt.",
+  "optical.upload.incomplete": "Dele af filen nåede ikke frem.",
+  "optical.upload.stopped": "Workeren holdt op med at sende.",
+  "optical.upload.workerFailed": "Workeren fik en intern fejl.",
+  "optical.fact.file": "Fil: {{file}}",
+  "optical.fact.affected": "Berørt: {{count}} af {{total}}",
+  "optical.fact.expected": "Forventet: {{size}}",
+  "optical.fact.found": "Fundet: {{size}}",
+  "optical.fact.needed": "Nødvendigt: {{size}}",
+  "optical.fact.free": "Ledigt: {{size}}",
+  "optical.fact.code": "Kode: {{code}}",
+  "optical.read.gotAsFar":
+    "{{received}} af {{total}} var nået frem til Scryer, da læsningen stoppede.",
   "optical.read.readerLabel": "Læser til næste læsning",
   "optical.read.readerAutomatic": "Automatisk",
   "optical.read.readerAutomaticHelp":

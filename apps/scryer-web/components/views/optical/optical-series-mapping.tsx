@@ -77,6 +77,9 @@ export type OpticalMappingTitle = DiscMenuTitle & {
   partCount?: number;
   /** A play-all: it plays listed titles one after another, not offered. */
   playAll?: boolean;
+  /** It plays two listed titles: a play-all of two episodes, or one long
+      episode the disc also lists in halves. */
+  possiblePlayAll?: boolean;
 };
 
 /** An episode of the series, with the season it belongs to. */
@@ -258,6 +261,14 @@ export function OpticalMappingTable({
                       {t("optical.mapping.playsParts", {
                         count: title.partCount ?? 0,
                       })}
+                    </div>
+                  ) : null}
+                  {title.possiblePlayAll ? (
+                    <div
+                      id={selectorId(rowId, "possible-play-all")}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {t("optical.mapping.possiblePlayAll")}
                     </div>
                   ) : null}
                   {button ? (
@@ -456,6 +467,7 @@ type SuggestionNotice =
  */
 export function OpticalSeriesMapping({
   id = "optical-series-mapping",
+  showMenu = true,
   menu,
   menuDrawing = false,
   menuStopped = null,
@@ -471,6 +483,9 @@ export function OpticalSeriesMapping({
   onAssignmentsChange,
 }: {
   id?: string;
+  /** Without it the table stands alone, as when no copy of the whole disc
+      is made to read a menu from. */
+  showMenu?: boolean;
   /** Null until it is first read. */
   menu: DiscMenu | null;
   /** The server is drawing the menu. */
@@ -858,143 +873,150 @@ export function OpticalSeriesMapping({
   return (
     <div
       id={id}
-      className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+      className={cn(
+        "grid gap-4",
+        showMenu && "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]",
+      )}
     >
-      <div className="min-w-0 space-y-2">
-        {assigning ? (
-          <div id={selectorId(id, "linking")} className="space-y-2">
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <label
-                  htmlFor={selectorId(id, "linking", "episode")}
-                  className="text-xs font-medium text-muted-foreground"
-                >
-                  {t("optical.assign.episode")}
-                </label>
-                <Select
-                  value={linking ?? ""}
-                  onValueChange={(value) => {
-                    setPicked(value);
-                    setNotice(null);
-                  }}
-                >
-                  <SelectTrigger
-                    id={selectorId(id, "linking", "episode")}
-                    size="compact"
-                    className="w-full"
+      {showMenu ? (
+        <div className="min-w-0 space-y-2">
+          {assigning ? (
+            <div id={selectorId(id, "linking")} className="space-y-2">
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <label
+                    htmlFor={selectorId(id, "linking", "episode")}
+                    className="text-xs font-medium text-muted-foreground"
                   >
-                    <SelectValue
-                      placeholder={t(
-                        linking === null
-                          ? "optical.assign.allLinked"
-                          : "optical.assign.choose",
-                      )}
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(season === null ? seasons : [season]).map((label) => (
-                      <SelectGroup key={label}>
-                        {seasons.length > 1 ? (
-                          <SelectLabel>{label}</SelectLabel>
-                        ) : null}
-                        {offered
-                          .filter((episode) => episode.season === label)
-                          .map((episode) => {
-                            const on = holders.get(episode.id);
-                            return (
-                              <SelectItem key={episode.id} value={episode.id}>
-                                {episode.label}
-                                {on !== undefined ? (
-                                  <span className="ml-1 text-muted-foreground">
-                                    {t("optical.assign.onTitle", {
-                                      title: titleName(on),
-                                    })}
-                                  </span>
-                                ) : null}
-                              </SelectItem>
-                            );
-                          })}
-                      </SelectGroup>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              {linkingTitle !== null ? (
-                <Button
-                  id={selectorId(id, "linking", "unlink")}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={unlink}
-                >
-                  <Unlink aria-hidden="true" />
-                  {t("optical.assign.unlink")}
-                </Button>
-              ) : null}
-            </div>
-            <div
-              id={selectorId(id, "linking", "status")}
-              role="status"
-              aria-live="polite"
-              className="flex min-h-5 flex-wrap items-center gap-x-2 text-xs"
-            >
-              {notice ? (
-                <>
-                  <span
-                    className={
-                      warns
-                        ? "text-[var(--scry-warning-text)]"
-                        : "text-muted-foreground"
-                    }
+                    {t("optical.assign.episode")}
+                  </label>
+                  <Select
+                    value={linking ?? ""}
+                    onValueChange={(value) => {
+                      setPicked(value);
+                      setNotice(null);
+                    }}
                   >
-                    {noticeText(notice)}
-                  </span>
-                  {undoable ? (
-                    <Button
-                      id={selectorId(id, "linking", "undo")}
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => undo(undoable.episodeId, undoable.outcome)}
+                    <SelectTrigger
+                      id={selectorId(id, "linking", "episode")}
+                      size="compact"
+                      className="w-full"
                     >
-                      <Undo2 aria-hidden="true" />
-                      {t("optical.assign.undo")}
-                    </Button>
-                  ) : null}
-                </>
-              ) : null}
+                      <SelectValue
+                        placeholder={t(
+                          linking === null
+                            ? "optical.assign.allLinked"
+                            : "optical.assign.choose",
+                        )}
+                      />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(season === null ? seasons : [season]).map((label) => (
+                        <SelectGroup key={label}>
+                          {seasons.length > 1 ? (
+                            <SelectLabel>{label}</SelectLabel>
+                          ) : null}
+                          {offered
+                            .filter((episode) => episode.season === label)
+                            .map((episode) => {
+                              const on = holders.get(episode.id);
+                              return (
+                                <SelectItem key={episode.id} value={episode.id}>
+                                  {episode.label}
+                                  {on !== undefined ? (
+                                    <span className="ml-1 text-muted-foreground">
+                                      {t("optical.assign.onTitle", {
+                                        title: titleName(on),
+                                      })}
+                                    </span>
+                                  ) : null}
+                                </SelectItem>
+                              );
+                            })}
+                        </SelectGroup>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                {linkingTitle !== null ? (
+                  <Button
+                    id={selectorId(id, "linking", "unlink")}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={unlink}
+                  >
+                    <Unlink aria-hidden="true" />
+                    {t("optical.assign.unlink")}
+                  </Button>
+                ) : null}
+              </div>
+              <div
+                id={selectorId(id, "linking", "status")}
+                role="status"
+                aria-live="polite"
+                className="flex min-h-5 flex-wrap items-center gap-x-2 text-xs"
+              >
+                {notice ? (
+                  <>
+                    <span
+                      className={
+                        warns
+                          ? "text-[var(--scry-warning-text)]"
+                          : "text-muted-foreground"
+                      }
+                    >
+                      {noticeText(notice)}
+                    </span>
+                    {undoable ? (
+                      <Button
+                        id={selectorId(id, "linking", "undo")}
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() =>
+                          undo(undoable.episodeId, undoable.outcome)
+                        }
+                      >
+                        <Undo2 aria-hidden="true" />
+                        {t("optical.assign.undo")}
+                      </Button>
+                    ) : null}
+                  </>
+                ) : null}
+              </div>
             </div>
-          </div>
-        ) : null}
-        <DiscMenuPanel
-          menu={menu}
-          drawing={menuDrawing}
-          stopped={menuStopped}
-          titles={titles}
-          selected={selected}
-          backgroundPath={(page) => previews?.backgroundPath(page) ?? null}
-          onPageShown={previews?.requestBackground}
-          onBackgroundGone={previews?.backgroundGone}
-          idPrefix={selectorId(id, "menu")}
-          reachesUnlisted={onTitleWanted !== undefined}
-          tags={tags}
-          suggestedTags={suggestedTags.size > 0 ? suggestedTags : undefined}
-          hint={assigning ? t("optical.assign.instructions") : undefined}
-          onChoosePlayAll={
-            assigning
-              ? () => {
-                  if (linking === null) return;
-                  setNotice({
-                    kind: "LINK",
-                    episodeId: linking,
-                    outcome: { kind: "PLAY_ALL" },
-                  });
-                }
-              : undefined
-          }
-          onChooseTitle={chooseTitle}
-        />
-      </div>
+          ) : null}
+          <DiscMenuPanel
+            menu={menu}
+            drawing={menuDrawing}
+            stopped={menuStopped}
+            titles={titles}
+            selected={selected}
+            backgroundPath={(page) => previews?.backgroundPath(page) ?? null}
+            onPageShown={previews?.requestBackground}
+            onBackgroundGone={previews?.backgroundGone}
+            idPrefix={selectorId(id, "menu")}
+            reachesUnlisted={onTitleWanted !== undefined}
+            tags={tags}
+            suggestedTags={suggestedTags.size > 0 ? suggestedTags : undefined}
+            hint={assigning ? t("optical.assign.instructions") : undefined}
+            onChoosePlayAll={
+              assigning
+                ? () => {
+                    if (linking === null) return;
+                    setNotice({
+                      kind: "LINK",
+                      episodeId: linking,
+                      outcome: { kind: "PLAY_ALL" },
+                    });
+                  }
+                : undefined
+            }
+            onChooseTitle={chooseTitle}
+          />
+        </div>
+      ) : null}
       <div className="min-w-0 space-y-3">
         {locked ? (
           <div className="flex flex-wrap items-center justify-between gap-2">

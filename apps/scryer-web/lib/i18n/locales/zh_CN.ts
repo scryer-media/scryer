@@ -14736,6 +14736,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.memory": "内存",
   "transcoding.workers.scratch": "临时工作空间",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 中可用 {{free}}",
+  "transcoding.workers.scratchKept": "保留了光盘读取的 {{kept}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "未找到",
   "transcoding.workers.ffmpegNoRelease": "无版本号",
@@ -15386,7 +15387,15 @@ const zh_CN: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer 没有足够的可用空间来接收光盘。",
   "optical.refusal.workerDisconnected": "工作节点已断开连接。",
+  "optical.refusal.workerBusy":
+    "工作节点正忙于其他任务，拒绝了此操作。请重试。",
   "optical.refusal.readIncomplete": "读取在整张光盘读完前就结束了。",
+  "optical.refusal.uploadFailed": "从工作节点复制到 Scryer 失败。请重试。",
+  "optical.refusal.readerStalled":
+    "光盘读取程序不再有进展。如有需要请清洁光盘，然后重试。",
+  "optical.refusal.workerFailed": "光驱所在的工作节点发生内部错误。请重试。",
+  "optical.refusal.workerRefused":
+    "光驱所在的工作节点因自身问题拒绝了操作。请检查工作节点后重试。",
   "optical.refusal.uploadVerificationFailed":
     "从工作节点收到的副本未通过校验。",
   "optical.refusal.selectionStale": "光盘的标题已变化。请重新检查所选内容。",
@@ -15422,6 +15431,7 @@ const zh_CN: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "未能及时绘制菜单。",
   "optical.drive.import": "导入",
   "optical.drive.viewImport": "查看导入",
+  "optical.drive.viewTitleImport": "查看此标题的导入",
   "optical.drive.eject": "弹出",
   "optical.ejected": "光驱托盘已打开。",
   "optical.importCancelled": "光盘导入已取消。",
@@ -15486,6 +15496,8 @@ const zh_CN: LocaleDictionary = {
   "optical.progress.workerReadOf": "正在工作节点上读取光碟：{{read}} / {{total}}",
   "optical.progress.copyOf": "正在复制到 Scryer：{{received}} / {{total}}",
   "optical.progress.copySoFar": "正在复制到 Scryer：已复制 {{received}}",
+  "optical.progress.resuming":
+    "正在继续之前的读取：已接收 {{received}} / {{total}}",
   "optical.action.view": "查看",
   "optical.action.review": "审核",
   "optical.action.tryMakemkv": "尝试 MakeMKV",
@@ -15493,6 +15505,29 @@ const zh_CN: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV 运行时会通过网络联系其开发商，Scryer 无法关闭此行为。",
+  "optical.copy.heading": "从光盘复制的内容",
+  "optical.copy.settingHelp":
+    "除非导入时另行选择，否则使用此项。无法按标题读取的光盘会整张复制。",
+  "optical.copy.wholeDisc": "整张光盘",
+  "optical.copy.wholeDiscHelp":
+    "复制光盘上的全部内容。可以在读取时选择标题，之后没有光盘也可以选择。",
+  "optical.copy.selectedTitles": "仅我选择的标题 (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "适用于 Blu-ray 和 UHD。需在读取前选择标题。光盘菜单、画面和片段需要整张光盘，之后添加标题需要再次放入光盘。",
+  "optical.copy.choose": "选择要从此光盘复制的内容，然后开始读取。",
+  "optical.copy.chosenBanner":
+    "仅读取您选择的标题。之后添加其他标题需要再次放入光盘。",
+  "optical.copy.scan": "列出标题",
+  "optical.copy.scanIntro":
+    "MakeMKV 会先列出它能从此光盘读取的标题。这需要打开光盘，大约耗时一分钟。",
+  "optical.copy.scanning": "MakeMKV 正在列出光盘的标题…",
+  "optical.copy.scanFailed": "无法列出标题：{{reason}}",
+  "optical.copy.notOffered": "无法单独读取的标题",
+  "optical.copy.notOfferedHelp":
+    "要导入这些标题，请复制整张光盘，例如 MakeMKV 仅作为一个长标题提供的剧集。",
+  "optical.copy.noneOffered":
+    "此光盘没有可单独读取的标题。请选择整张光盘以导入它们。",
+  "optical.copy.readTitles": "读取所选标题",
   "optical.reader.ready": "{{reader}} 就绪",
   "optical.reader.missingExecutable": "{{reader}}：未安装",
   "optical.reader.missingKeys": "{{reader}}：缺少密钥文件",
@@ -15514,6 +15549,8 @@ const zh_CN: LocaleDictionary = {
   "optical.mapping.playsParts": "依次播放其 {{count}} 个项目",
   "optical.mapping.playAllNotOffered":
     "全部播放：依次播放光碟的其他标题，不会导入。请将剧集分配给这些标题。",
+  "optical.mapping.possiblePlayAll":
+    "依次播放列表中的两个标题。请关联此标题，或关联那两个标题。",
   "optical.mapping.menuButton": "{{title}} 的菜单按钮",
   "optical.mapping.chooseEpisodes": "{{title}} 的剧集",
   "optical.mapping.chooseEpisodesPlaceholder": "选择剧集",
@@ -15526,6 +15563,9 @@ const zh_CN: LocaleDictionary = {
   "optical.keyFiles.empty": "尚未添加密钥文件。工作节点使用其已有的密钥。",
   "optical.keyFiles.added": "添加于 {{date}}",
   "optical.keyFiles.heldBy": "持有的工作节点：{{count}}",
+  "optical.keyFiles.unrecorded": "没有记录的密钥文件",
+  "optical.keyFiles.unrecordedHelp":
+    "它位于 Scryer 的密钥文件夹中，但不在数据库中，例如在恢复较旧的备份之后。它不会发送给工作节点。在您移除之前，Scryer 会一直保留它。",
   "optical.keyFiles.addedStatus": "已添加密钥文件。",
   "optical.keyFiles.removedStatus": "已移除密钥文件。",
   "optical.keyFiles.uploading": "正在上传密钥文件… {{percent}}%",
@@ -15588,13 +15628,99 @@ const zh_CN: LocaleDictionary = {
     "读取的部分内容与光盘自身的校验和不符。再读取一次通常即可解决。",
   "optical.refusal.readerAuthRefused":
     "光驱不允许读取器解锁此光盘。请再读取一次，或在下方选择其他读取器。",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV 无法确定此光盘在哪个光驱中，因此未读取任何内容。请再读取一次，或在下方选择其他读取器。",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV 不单独提供此标题。请复制整张光盘以导入它。",
+  "optical.refusal.titleTooLarge":
+    "此标题超出了为其预留的空间，因此未发送。请重新读取。",
+  "optical.refusal.titlesModeUnavailable":
+    "工作节点的 MakeMKV 无法读取单个标题。请改为复制整张光盘。",
+  "optical.refusal.titleScanRequired": "请先用 MakeMKV 列出光盘的标题。",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV 列出光盘标题耗时过长。请重试，或复制整张光盘。",
+  "optical.refusal.titleNotOffered":
+    "所选标题中有无法单独读取的标题。请选择其他标题，或复制整张光盘。",
+  "optical.refusal.titleNotListed": "MakeMKV 未列出此标题。",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV 仅将其作为更长标题的一部分提供。",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV 列出了多个可能是此标题的标题。",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKV 中的此标题播放的是其他视频文件。",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV 提供的此标题信息过少，无法单独读取。",
+  "optical.refusal.titlePartOfClip":
+    "此标题仅播放视频文件的一部分，MakeMKV 无法单独读取该部分。",
+  "optical.refusal.titleReadError":
+    "无法为此标题读取光盘。请清洁光盘，然后重新读取。",
+  "optical.refusal.titleHashMismatch":
+    "收到的此标题与工作节点读取的不一致。请重新读取。",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV 无法为此标题生成文件。请重新读取，或复制整张光盘。",
+  "optical.refusal.titleNotRead": "此标题未读取。请重新放入光盘并再次读取。",
   "optical.read.stoppedTitle": "读取在结束前停止了",
   "optical.read.stoppedUnknown": "读取因 Scryer 无法确定的原因停止。",
   "optical.read.nothingLost":
     "没有任何损失：光盘和你的选择保持不变，可以重新开始读取。",
+  "optical.read.earlierKept":
+    "上一次读取及其所有文件均已保留。你仍可将其用于下面的标题，或重新读取光盘。",
   "optical.read.triedHeading": "已尝试的读取器",
   "optical.read.triedFinished": "已完成",
   "optical.read.triedSame": "因上述原因停止",
+  "optical.read.workerSaid": "工作节点的说明",
+  "optical.cause.driveCheck": "开始读取前无法检查光驱。",
+  "optical.cause.navigation": "无法读取光盘的导航文件。",
+  "optical.cause.scratchRoom": "工作节点没有足够的可用空间来复制光盘。",
+  "optical.cause.scratchFolder": "工作节点无法准备其工作文件夹。",
+  "optical.cause.notStarted": "此读取程序不能用于这张光盘，因此没有启动。",
+  "optical.cause.output": "工作节点无法理解读取程序的报告。",
+  "optical.cause.message": "读取程序给出自己的消息后停止。",
+  "optical.cause.error": "读取程序报告了错误。",
+  "optical.cause.exited": "读取程序出错退出。",
+  "optical.cause.killed": "工作节点的系统终止了读取程序。",
+  "optical.cause.noEnd": "读取程序停止时没有说明结果。",
+  "optical.cause.noTree": "读取程序已结束，但没有留下可用的光盘副本。",
+  "optical.cause.scanTimedOut": "列出光盘标题耗时过长。",
+  "optical.cause.scanTooLarge": "MakeMKV 给出的光盘标题列表过大或不完整。",
+  "optical.cause.fileNotReported": "读取程序始终没有报告光盘的某个文件已复制。",
+  "optical.cause.fileIncomplete": "读取程序只复制了某个文件的一部分。",
+  "optical.cause.fileMissing": "读取程序的副本中缺少一个文件。",
+  "optical.cause.fileAmbiguous": "工作节点无法判断哪个已复制的文件才是所需的。",
+  "optical.cause.fileLength": "某个已复制的文件大小不正确。",
+  "optical.cause.fileUnopened": "工作节点无法打开某个已复制的文件。",
+  "optical.cause.folder": "工作节点无法在读取程序的副本中查找文件。",
+  "optical.cause.upload": "无法将某个文件从工作节点发送到 Scryer。",
+  "optical.cause.fileKept": "工作节点无法删除其已发送文件的副本。",
+  "optical.cause.keptInUse": "工作节点仍在使用此次读取先前尝试所保留的文件。",
+  "optical.cause.damaged": "部分文件包含读取程序无法读取的内容。",
+  "optical.cause.notHeld": "正在读取的光盘已不在光驱中。",
+  "optical.cause.titleNotSent": "部分所选标题未复制。",
+  "optical.cause.titleNotMapped": "MakeMKV 没有提供与此标题匹配的单个标题。",
+  "optical.cause.titleTooLarge": "标题超出了为其预留的空间。",
+  "optical.cause.titleNoFile": "MakeMKV 没有为此标题生成文件。",
+  "optical.upload.refused": "Scryer 拒绝了该文件。",
+  "optical.upload.busy": "Scryer 过于繁忙，无法接收该文件。",
+  "optical.upload.timedOut": "Scryer 未及时响应。",
+  "optical.upload.connection": "与 Scryer 的连接失败。",
+  "optical.upload.sourceUnreadable": "工作节点无法读取正在发送的文件。",
+  "optical.upload.sourceDamaged":
+    "工作节点保留待发送的文件在从光盘读取后已发生变化。",
+  "optical.upload.storeFull": "Scryer 的转码临时文件夹已满。",
+  "optical.upload.storeFailed": "Scryer 无法写入其转码临时文件夹。",
+  "optical.upload.chunkMismatch": "文件的一部分到达时与发送的内容不一致。",
+  "optical.upload.incomplete": "文件的部分内容未送达。",
+  "optical.upload.stopped": "工作节点停止了发送。",
+  "optical.upload.workerFailed": "工作节点发生内部错误。",
+  "optical.fact.file": "文件：{{file}}",
+  "optical.fact.affected": "受影响：{{count}}/{{total}}",
+  "optical.fact.expected": "预期：{{size}}",
+  "optical.fact.found": "实际：{{size}}",
+  "optical.fact.needed": "需要：{{size}}",
+  "optical.fact.free": "可用：{{size}}",
+  "optical.fact.code": "代码：{{code}}",
+  "optical.read.gotAsFar":
+    "读取停止时，{{total}} 中已有 {{received}} 到达 Scryer。",
   "optical.read.readerLabel": "下次读取使用的读取器",
   "optical.read.readerAutomatic": "自动",
   "optical.read.readerAutomaticHelp":

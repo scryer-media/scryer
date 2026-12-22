@@ -752,6 +752,7 @@ async fn adopt_cut_side(
         size: size.unwrap_or_default(),
         crc: None,
         item: None,
+        blake3: None,
     });
     Some(CutSide {
         run: prev,

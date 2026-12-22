@@ -16173,6 +16173,7 @@ const cs: LocaleDictionary = {
   "transcoding.workers.memory": "Paměť",
   "transcoding.workers.scratch": "Pracovní prostor",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} volných z {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} uchováno ze čtení disků",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Nenalezen",
   "transcoding.workers.ffmpegNoRelease": "Bez čísla verze",
@@ -16889,8 +16890,18 @@ const cs: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer nemá dost volného místa na přijetí disku.",
   "optical.refusal.workerDisconnected": "Worker se odpojil.",
+  "optical.refusal.workerBusy":
+    "Worker to odmítl, protože zpracovával jinou úlohu. Zkuste to znovu.",
   "optical.refusal.readIncomplete":
     "Čtení skončilo dříve, než byl přečten celý disk.",
+  "optical.refusal.uploadFailed":
+    "Kopírování z workeru do Scryeru selhalo. Zkuste to znovu.",
+  "optical.refusal.readerStalled":
+    "Čtečka disku přestala postupovat. V případě potřeby disk očistěte a zkuste to znovu.",
+  "optical.refusal.workerFailed":
+    "Worker této mechaniky narazil na vnitřní chybu. Zkuste to znovu.",
+  "optical.refusal.workerRefused":
+    "Worker této mechaniky to odmítl kvůli vlastnímu problému. Zkontrolujte worker a zkuste to znovu.",
   "optical.refusal.uploadVerificationFailed":
     "Kopie přijatá od workeru neprošla ověřením.",
   "optical.refusal.selectionStale":
@@ -16934,6 +16945,7 @@ const cs: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Nabídku se nepodařilo včas vykreslit.",
   "optical.drive.import": "Importovat",
   "optical.drive.viewImport": "Zobrazit import",
+  "optical.drive.viewTitleImport": "Zobrazit import tohoto titulu",
   "optical.drive.eject": "Vysunout",
   "optical.ejected": "Mechanika disku byla otevřena.",
   "optical.importCancelled": "Import disku byl zrušen.",
@@ -17003,6 +17015,8 @@ const cs: LocaleDictionary = {
     "Čtení disku na pracovním uzlu: {{read}} z {{total}}",
   "optical.progress.copyOf": "Kopírování do Scryeru: {{received}} z {{total}}",
   "optical.progress.copySoFar": "Kopírování do Scryeru: zatím {{received}}",
+  "optical.progress.resuming":
+    "Pokračuje se v dřívějším čtení: {{received}} z {{total}} už přijato",
   "optical.action.view": "Zobrazit",
   "optical.action.review": "Zkontrolovat",
   "optical.action.tryMakemkv": "Zkusit MakeMKV",
@@ -17010,6 +17024,30 @@ const cs: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV se při spuštění spojí po síti se svým výrobcem a Scryer to nemůže vypnout.",
+  "optical.copy.heading": "Co z disku kopírovat",
+  "optical.copy.settingHelp":
+    "Použije se, pokud import neurčí jinak. Disk, který nelze číst po titulech, se zkopíruje celý.",
+  "optical.copy.wholeDisc": "Celý disk",
+  "optical.copy.wholeDiscHelp":
+    "Zkopíruje vše, co na disku je. Tituly můžete vybírat během čtení i později bez disku.",
+  "optical.copy.selectedTitles": "Jen tituly, které vyberu (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Pro Blu-ray a UHD. Tituly vyberete před čtením. Nabídka disku, snímky a ukázky vyžadují celý disk a pro pozdější přidání titulu je disk potřeba znovu.",
+  "optical.copy.choose":
+    "Vyberte, co z tohoto disku kopírovat, a pak spusťte čtení.",
+  "optical.copy.chosenBanner":
+    "Čtou se jen tituly, které jste vybrali. Pro pozdější přidání dalšího titulu bude disk potřeba znovu.",
+  "optical.copy.scan": "Vypsat tituly",
+  "optical.copy.scanIntro":
+    "MakeMKV nejprve vypíše tituly, které z tohoto disku umí přečíst. Otevře přitom disk a trvá to asi minutu.",
+  "optical.copy.scanning": "MakeMKV vypisuje tituly disku…",
+  "optical.copy.scanFailed": "Tituly se nepodařilo vypsat: {{reason}}",
+  "optical.copy.notOffered": "Tituly, které nelze přečíst samostatně",
+  "optical.copy.notOfferedHelp":
+    "Chcete-li je importovat, zkopírujte celý disk. Týká se to třeba epizod, které MakeMKV nabízí jen jako jeden dlouhý titul.",
+  "optical.copy.noneOffered":
+    "Žádný titul tohoto disku nelze přečíst samostatně. Chcete-li je importovat, zvolte celý disk.",
+  "optical.copy.readTitles": "Přečíst vybrané tituly",
   "optical.reader.ready": "{{reader}} připraven",
   "optical.reader.missingExecutable": "{{reader}}: není nainstalován",
   "optical.reader.missingKeys": "{{reader}}: chybí soubor s klíči",
@@ -17032,6 +17070,8 @@ const cs: LocaleDictionary = {
   "optical.mapping.playsParts": "Přehraje postupně svých {{count}} položek",
   "optical.mapping.playAllNotOffered":
     "Přehrát vše: přehrává jiné tituly disku jeden po druhém a neimportuje se. Přiřaďte epizody těmto titulům.",
+  "optical.mapping.possiblePlayAll":
+    "Přehraje dva z uvedených titulů po sobě. Propojte buď tento titul, nebo ty dva.",
   "optical.mapping.menuButton": "Tlačítko nabídky pro {{title}}",
   "optical.mapping.chooseEpisodes": "Epizody pro {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Vybrat epizody",
@@ -17046,6 +17086,9 @@ const cs: LocaleDictionary = {
     "Nejsou přidány žádné soubory s klíči. Workery používají klíče, které už mají.",
   "optical.keyFiles.added": "Přidáno {{date}}",
   "optical.keyFiles.heldBy": "Drží workery: {{count}}",
+  "optical.keyFiles.unrecorded": "Soubor s klíči bez záznamu",
+  "optical.keyFiles.unrecordedHelp":
+    "Je ve složce klíčů Scryeru, ale ne v jeho databázi, například po obnovení starší zálohy. Workerům se neposílá. Scryer ho ponechá, dokud ho neodeberete.",
   "optical.keyFiles.addedStatus": "Soubor s klíči byl přidán.",
   "optical.keyFiles.removedStatus": "Soubor s klíči byl odebrán.",
   "optical.keyFiles.uploading": "Nahrávání souboru s klíči… {{percent}} %",
@@ -17110,14 +17153,120 @@ const cs: LocaleDictionary = {
     "Část přečtených dat neodpovídá kontrolním součtům disku. Opětovné čtení to obvykle vyřeší.",
   "optical.refusal.readerAuthRefused":
     "Mechanika nedovolila čtečce tento disk odemknout. Přečtěte ho znovu, nebo níže zvolte jinou čtečku.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV nedokázal určit, ve které mechanice tento disk je, takže se nic nepřečetlo. Přečtěte ho znovu, nebo níže zvolte jinou čtečku.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV tento titul samostatně nenabízí. Chcete-li ho importovat, zkopírujte celý disk.",
+  "optical.refusal.titleTooLarge":
+    "Tento titul vyšel větší než místo, které pro něj bylo vyhrazeno, takže nebyl odeslán. Přečtěte ho znovu.",
+  "optical.refusal.titlesModeUnavailable":
+    "MakeMKV na workeru neumí číst jednotlivé tituly. Zkopírujte místo toho celý disk.",
+  "optical.refusal.titleScanRequired":
+    "Nejprve nechte MakeMKV vypsat tituly disku.",
+  "optical.refusal.titleScanTimedOut":
+    "Vypisování titulů disku trvalo MakeMKV příliš dlouho. Zkuste to znovu, nebo zkopírujte celý disk.",
+  "optical.refusal.titleNotOffered":
+    "Vybraný titul nelze přečíst samostatně. Vyberte jiné, nebo zkopírujte celý disk.",
+  "optical.refusal.titleNotListed": "MakeMKV tento titul neuvádí.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV to nabízí jen jako součást delšího titulu.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV uvádí více titulů, které by mohly být tímto.",
+  "optical.refusal.titleClipsDiffer":
+    "Verze tohoto titulu v MakeMKV přehrává jiné videosoubory.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV o tomto titulu uvádí příliš málo, než aby ho šlo přečíst samostatně.",
+  "optical.refusal.titlePartOfClip":
+    "Tento titul přehrává jen část videosouboru, kterou MakeMKV samostatně přečíst neumí.",
+  "optical.refusal.titleReadError":
+    "Disk se pro tento titul nepodařilo přečíst. Očistěte disk a přečtěte ho znovu.",
+  "optical.refusal.titleHashMismatch":
+    "Tento titul nedorazil tak, jak ho worker přečetl. Přečtěte ho znovu.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV z tohoto titulu nedokázal vytvořit soubor. Přečtěte ho znovu, nebo zkopírujte celý disk.",
+  "optical.refusal.titleNotRead":
+    "Tento titul nebyl přečten. Vložte disk zpět a přečtěte ho znovu.",
   "optical.read.stoppedTitle": "Čtení se zastavilo před koncem",
   "optical.read.stoppedUnknown":
     "Čtení se zastavilo z důvodu, který Scryer nedokázal určit.",
   "optical.read.nothingLost":
     "Nic se neztratilo: disk i vaše volby zůstávají, jak jsou, a čtení lze spustit znovu.",
+  "optical.read.earlierKept":
+    "Předchozí čtení zůstává zachováno se všemi soubory. Můžete ho stále použít pro tituly níže, nebo disk přečíst znovu.",
   "optical.read.triedHeading": "Vyzkoušené čtečky",
   "optical.read.triedFinished": "Dokončeno",
   "optical.read.triedSame": "Zastaveno z výše uvedeného důvodu",
+  "optical.read.workerSaid": "Co ohlásil worker",
+  "optical.cause.driveCheck":
+    "Mechaniku se před začátkem čtení nepodařilo zkontrolovat.",
+  "optical.cause.navigation": "Navigační soubory disku se nepodařilo přečíst.",
+  "optical.cause.scratchRoom":
+    "Worker neměl dost volného místa ke zkopírování disku.",
+  "optical.cause.scratchFolder":
+    "Worker nemohl připravit svou pracovní složku.",
+  "optical.cause.notStarted":
+    "Tuto čtečku nelze pro tento disk použít, takže nebyla spuštěna.",
+  "optical.cause.output": "Worker nerozuměl tomu, co čtečka hlásila.",
+  "optical.cause.message": "Čtečka skončila s vlastní zprávou.",
+  "optical.cause.error": "Čtečka ohlásila chybu.",
+  "optical.cause.exited": "Čtečka se ukončila s chybou.",
+  "optical.cause.killed": "Systém workeru čtečku ukončil.",
+  "optical.cause.noEnd": "Čtečka skončila, aniž by řekla jak.",
+  "optical.cause.noTree":
+    "Čtečka skončila, ale nezanechala použitelnou kopii disku.",
+  "optical.cause.scanTimedOut": "Vypsání titulů disku trvalo příliš dlouho.",
+  "optical.cause.scanTooLarge":
+    "Seznam titulů disku od MakeMKV byl příliš velký nebo neúplný.",
+  "optical.cause.fileNotReported":
+    "Čtečka u jednoho souboru disku nikdy nehlásila, že je zkopírovaný.",
+  "optical.cause.fileIncomplete": "Čtečka zkopírovala jen část souboru.",
+  "optical.cause.fileMissing": "V kopii od čtečky chybí soubor.",
+  "optical.cause.fileAmbiguous":
+    "Worker nedokázal určit, který zkopírovaný soubor je ten potřebný.",
+  "optical.cause.fileLength": "Zkopírovaný soubor má špatnou velikost.",
+  "optical.cause.fileUnopened": "Worker nemohl otevřít zkopírovaný soubor.",
+  "optical.cause.folder": "Worker nemohl v kopii od čtečky vyhledat soubor.",
+  "optical.cause.upload": "Soubor se nepodařilo odeslat z workeru do Scryeru.",
+  "optical.cause.fileKept":
+    "Worker nemohl odstranit svou kopii už odeslaného souboru.",
+  "optical.cause.keptInUse":
+    "Worker stále používal soubory, které si ponechal z předchozího pokusu o toto čtení.",
+  "optical.cause.damaged":
+    "Některé soubory obsahují části, které čtečka nedokázala přečíst.",
+  "optical.cause.notHeld": "Čtený disk už nebyl v mechanice.",
+  "optical.cause.titleNotSent": "Některé zvolené tituly nebyly zkopírovány.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV nenabízí jediný titul, který by tomuto odpovídal.",
+  "optical.cause.titleTooLarge":
+    "Titul je větší než místo, které pro něj bylo vyhrazeno.",
+  "optical.cause.titleNoFile":
+    "MakeMKV pro tento titul nevytvořil žádný soubor.",
+  "optical.upload.refused": "Scryer soubor odmítl.",
+  "optical.upload.busy": "Scryer byl příliš vytížený, než aby soubor přijal.",
+  "optical.upload.timedOut": "Scryer neodpověděl včas.",
+  "optical.upload.connection": "Spojení se Scryerem selhalo.",
+  "optical.upload.sourceUnreadable":
+    "Worker nemohl přečíst soubor, který odesílal.",
+  "optical.upload.sourceDamaged":
+    "Soubor, který si worker ponechal k odeslání, se od přečtení z disku změnil.",
+  "optical.upload.storeFull":
+    "Pracovní složka Scryeru pro překódování je plná.",
+  "optical.upload.storeFailed":
+    "Scryer nemohl zapisovat do své pracovní složky pro překódování.",
+  "optical.upload.chunkMismatch":
+    "Část souboru nedorazila tak, jak byla odeslána.",
+  "optical.upload.incomplete": "Některé části souboru nedorazily.",
+  "optical.upload.stopped": "Worker přestal odesílat.",
+  "optical.upload.workerFailed": "Worker narazil na vnitřní chybu.",
+  "optical.fact.file": "Soubor: {{file}}",
+  "optical.fact.affected": "Dotčeno: {{count}} z {{total}}",
+  "optical.fact.expected": "Očekáváno: {{size}}",
+  "optical.fact.found": "Zjištěno: {{size}}",
+  "optical.fact.needed": "Potřeba: {{size}}",
+  "optical.fact.free": "Volné: {{size}}",
+  "optical.fact.code": "Kód: {{code}}",
+  "optical.read.gotAsFar":
+    "Když se čtení zastavilo, do Scryeru dorazilo {{received}} z {{total}}.",
   "optical.read.readerLabel": "Čtečka pro další čtení",
   "optical.read.readerAutomatic": "Automaticky",
   "optical.read.readerAutomaticHelp":

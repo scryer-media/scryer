@@ -5172,3 +5172,71 @@ kind = "sql"
 file = "postgres/migrations/0407_optical_reader_progress.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 408
+description = "disc read accepted by"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0408_disc_read_accepted_by.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0408_disc_read_accepted_by.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 409
+description = "optical read detail"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0409_optical_read_detail.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0409_optical_read_detail.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 410
+description = "optical copy mode"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0410_optical_copy_mode.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0410_optical_copy_mode.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 411
+description = "optical earlier read"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0411_optical_earlier_read.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0411_optical_earlier_read.sql"
+engine = "postgres"
+scope = "all"

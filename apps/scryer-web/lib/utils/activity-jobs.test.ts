@@ -21,6 +21,7 @@ import {
   jobRunOutcomeKey,
   jobRunPhaseKey,
   jobRunOutcomeText,
+  jobRunWorkerSaid,
   jobRunRefusalKey,
   jobRunRetryOffered,
   jobRunSourceText,
@@ -250,6 +251,19 @@ test("outcome reasons translate and unknown ones are left to the caller", () => 
   );
   assert.equal(jobRunOutcomeKey("JOB_RUN_SOMETHING_NEW"), null);
   assert.equal(jobRunOutcomeKey(null), null);
+});
+
+test("a failed disc read says why, with the worker's own words apart", () => {
+  const run = {
+    outcomeReason: "OPTICAL_READER_FAILED",
+    outcomeFacts: [{ key: "workerSaid", values: ["synthetic reader words"] }],
+  };
+  assert.equal(
+    jobRunOutcomeText(run, (key) => key),
+    "optical.refusal.readerFailed",
+  );
+  assert.equal(jobRunWorkerSaid(run), "synthetic reader words");
+  assert.equal(jobRunWorkerSaid({ outcomeFacts: [] }), null);
 });
 
 test("a transcode that kept failing says how its last pass ended", () => {

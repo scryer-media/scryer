@@ -3,10 +3,18 @@ import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useTranslate } from "@/lib/context/translate-context";
-import type { OpticalImport, OpticalReaderKind } from "@/lib/graphql/optical";
+import type {
+  OpticalImport,
+  OpticalReadCause,
+  OpticalReaderKind,
+} from "@/lib/graphql/optical";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { opticalReasonMessage } from "@/lib/utils/optical-error-message";
-import { opticalAttentionMessage } from "@/lib/utils/optical-import-status";
+import {
+  opticalAttentionMessage,
+  opticalReadStoppedAt,
+} from "@/lib/utils/optical-import-status";
+import { opticalReadCauseText } from "@/lib/utils/optical-read-cause";
 import { opticalReaderOptions } from "@/lib/utils/optical-read-failure";
 
 const READER_NAME_KEYS: Record<OpticalReaderKind, string> = {
@@ -19,7 +27,8 @@ const AUTOMATIC = "AUTOMATIC";
 /**
  * A read that stopped: what happened in plain words, each reader tried and
  * how it ended, the reader for the next read, and reading the disc again.
- * Nothing the disc held is lost; the read can simply run again.
+ * Nothing the disc held is lost; the read can simply run again, and one an
+ * earlier read stands behind says that one can still be used.
  */
 export function OpticalReadFailure({
   id,
@@ -41,6 +50,11 @@ export function OpticalReadFailure({
     | "readersTried"
     | "readerChoice"
     | "attentionCode"
+    | "readDetail"
+    | "readCause"
+    | "receivedBytes"
+    | "totalBytes"
+    | "earlierReadKept"
   >;
   canReadAgain: boolean;
   canChooseReader: boolean;
@@ -55,7 +69,8 @@ export function OpticalReadFailure({
   const what =
     opticalAttentionMessage(row.attentionCode, t) ??
     t("optical.read.stoppedUnknown");
-  const options = opticalReaderOptions(row);
+  // The bytes of a kept read are not how far the failed one got.
+  const gotAsFar = row.earlierReadKept ? null : opticalReadStoppedAt(row, t);
   return (
     <section
       id={id}
@@ -69,8 +84,22 @@ export function OpticalReadFailure({
         <p id={selectorId(id, "what")} className="text-[var(--scry-ink2)]">
           {what}
         </p>
+        <OpticalReadCauseLine
+          id={selectorId(id, "cause")}
+          cause={
+            row.readCause ??
+            (row.readersTried.length === 1 ? row.readersTried[0].cause : null)
+          }
+        />
+        {gotAsFar ? (
+          <p id={selectorId(id, "got-as-far")} className="text-xs">
+            {gotAsFar}
+          </p>
+        ) : null}
         <p className="text-xs text-muted-foreground">
-          {t("optical.read.nothingLost")}
+          {row.earlierReadKept
+            ? t("optical.read.earlierKept")
+            : t("optical.read.nothingLost")}
         </p>
       </div>
       {/* One reader's outcome is the text above; the list shows what each
@@ -97,11 +126,112 @@ export function OpticalReadFailure({
                       : (opticalReasonMessage(tried.endCode, t) ??
                         t("optical.status.attentionUnknown"))}
                 </span>
+                <OpticalReadCauseLine
+                  id={selectorId(id, "tried", String(index), "cause")}
+                  cause={tried.cause}
+                />
               </li>
             ))}
           </ul>
         </div>
       ) : null}
+      {row.readDetail ? (
+        <OpticalWorkerSaid id={selectorId(id, "worker-said")}>
+          {row.readDetail}
+        </OpticalWorkerSaid>
+      ) : null}
+      <OpticalReadAgain
+        id={id}
+        row={row}
+        canReadAgain={canReadAgain}
+        canChooseReader={canChooseReader}
+        reading={reading}
+        choosing={choosing}
+        onReadAgain={onReadAgain}
+        onChooseReader={onChooseReader}
+      />
+    </section>
+  );
+}
+
+/** What ended a read or a reader and its facts; nothing when it is unknown. */
+function OpticalReadCauseLine({
+  id,
+  cause,
+}: {
+  id: string;
+  cause: OpticalReadCause | null;
+}) {
+  const t = useTranslate();
+  const text = opticalReadCauseText(cause, t);
+  if (!text) return null;
+  return (
+    <div id={id} className="w-full text-xs text-muted-foreground">
+      <p>{text.sentences.join(" ")}</p>
+      {text.facts.length > 0 ? (
+        <ul className="flex flex-wrap gap-x-3 break-all">
+          {text.facts.map((fact) => (
+            <li key={fact}>{fact}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+/** The worker's own words on a read, as it said them: never translated. */
+export function OpticalWorkerSaid({
+  id,
+  children,
+}: {
+  id: string;
+  children: string;
+}) {
+  const t = useTranslate();
+  return (
+    <div id={id} className="space-y-1">
+      <h4 className="text-xs font-medium text-muted-foreground">
+        {t("optical.read.workerSaid")}
+      </h4>
+      <p
+        dir="ltr"
+        className="max-h-32 overflow-y-auto font-mono text-xs break-words whitespace-pre-line text-muted-foreground"
+      >
+        {children}
+      </p>
+    </div>
+  );
+}
+
+/** The reader for the next read, and reading the disc again. */
+export function OpticalReadAgain({
+  id,
+  row,
+  canReadAgain,
+  canChooseReader,
+  reading,
+  choosing,
+  onReadAgain,
+  onChooseReader,
+}: {
+  id: string;
+  row: Pick<
+    OpticalImport,
+    "state" | "readPhase" | "discType" | "readersTried" | "readerChoice"
+  >;
+  canReadAgain: boolean;
+  canChooseReader: boolean;
+  /** A read again is being asked for. */
+  reading: boolean;
+  /** A reader choice is being saved. */
+  choosing: boolean;
+  onReadAgain: () => void;
+  onChooseReader: (reader: OpticalReaderKind | null) => void;
+}) {
+  const t = useTranslate();
+  const options = opticalReaderOptions(row);
+  return (
+    <>
       {canChooseReader ? (
         <fieldset className="space-y-2">
           <legend className="mb-1 text-xs font-medium text-muted-foreground">
@@ -175,6 +305,6 @@ export function OpticalReadFailure({
           </Button>
         </div>
       ) : null}
-    </section>
+    </>
   );
 }

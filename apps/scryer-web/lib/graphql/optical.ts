@@ -3,6 +3,43 @@ export type OpticalSettings = {
   enabled: boolean;
   autoFallback: boolean;
   ejectAfterRead: boolean;
+  /** What a disc read copies unless its start says otherwise. */
+  copyMode: OpticalCopyMode;
+};
+
+/** What a disc read copies. */
+export type OpticalCopyMode = "WHOLE_DISC" | "SELECTED_TITLES";
+
+/** How an import's disc can be read, and how it is unless said otherwise. */
+export type OpticalCopyChoices = {
+  default: OpticalCopyMode;
+  available: OpticalCopyMode[];
+};
+
+/** Where MakeMKV's scan of a disc for its titles stands. */
+export type OpticalTitleScan = "NONE" | "SCANNING" | "READY" | "FAILED";
+
+/** Why a disc title cannot be, or was not, read alone. */
+export type OpticalTitleReason =
+  | "OPTICAL_TITLE_NOT_MAPPED"
+  | "OPTICAL_TITLE_NOT_LISTED"
+  | "OPTICAL_TITLE_CLIP_NOT_OFFERED"
+  | "OPTICAL_TITLE_LISTED_MORE_THAN_ONCE"
+  | "OPTICAL_TITLE_CLIPS_DIFFER"
+  | "OPTICAL_TITLE_CLIPS_UNKNOWN"
+  | "OPTICAL_TITLE_OUTPUT_UNNAMED"
+  | "OPTICAL_TITLE_PART_OF_CLIP"
+  | "OPTICAL_TITLE_TOO_LARGE"
+  | "OPTICAL_TITLE_READ_ERROR"
+  | "OPTICAL_TITLE_HASH_MISMATCH"
+  | "OPTICAL_TITLE_READ_FAILED"
+  | "OPTICAL_TITLE_READ_SKIPPED"
+  | "OPTICAL_TITLE_NOT_READ";
+
+/** A title of the disc MakeMKV cannot deliver alone. */
+export type OpticalTitleNotOffered = {
+  discTitleId: string;
+  reason: OpticalTitleReason;
 };
 
 export type OpticalDriveState =
@@ -30,7 +67,8 @@ export type OpticalDrive = {
 const SETTINGS_FIELDS = `
     enabled
     autoFallback
-    ejectAfterRead`;
+    ejectAfterRead
+    copyMode`;
 
 export const opticalSettingsQuery = `query OpticalSettings {
   opticalSettings {${SETTINGS_FIELDS}
@@ -69,8 +107,24 @@ export const inspectOpticalDiscMutation = `mutation InspectOpticalDisc($driveId:
 }`;
 
 // The quality profile is the one the title resolves to on the server.
-export const startOpticalImportMutation = `mutation StartOpticalImport($importId: ID!, $titleId: ID!) {
-  startOpticalImport(importId: $importId, titleId: $titleId)
+export const startOpticalImportMutation = `mutation StartOpticalImport($importId: ID!, $titleId: ID!, $copyMode: OpticalCopyMode, $titles: [OpticalSelectedTitleInput!]) {
+  startOpticalImport(importId: $importId, titleId: $titleId, copyMode: $copyMode, titles: $titles)
+}`;
+
+export const opticalCopyChoicesQuery = `query OpticalCopyChoices($importId: ID!) {
+  opticalCopyChoices(importId: $importId) { default available }
+}`;
+
+// MakeMKV opens the disc and lists its titles; `titleScan` says how far.
+export const scanOpticalTitlesMutation = `mutation ScanOpticalTitles($importId: ID!) {
+  scanOpticalTitles(importId: $importId) {
+    id
+    titleScan
+  }
+}`;
+
+export const opticalTitlesNotOfferedQuery = `query OpticalTitlesNotOffered($importId: ID!) {
+  opticalTitlesNotOffered(importId: $importId) { discTitleId reason }
 }`;
 
 export const selectOpticalReaderMutation = `mutation SelectOpticalReader($importId: ID!, $reader: OpticalReaderKind) {
@@ -101,6 +155,96 @@ export type OpticalReaderKind = "FREE_MKV" | "MAKE_MKV";
 /** The kind of disc an import holds. */
 export type OpticalDiscType = "BLU_RAY" | "UHD" | "DVD";
 
+/** Why the disc of an import was not ejected. */
+export type OpticalEjectCode =
+  | "OPTICAL_DISABLED"
+  | "OPTICAL_DRIVE_NOT_FOUND"
+  | "OPTICAL_DRIVE_BUSY"
+  | "OPTICAL_DRIVE_PERMISSION_DENIED"
+  | "OPTICAL_DISC_CHANGED"
+  | "OPTICAL_DISC_REMOVED"
+  | "OPTICAL_DISC_UNREADABLE"
+  | "OPTICAL_WORKER_DISCONNECTED"
+  | "OPTICAL_EJECT_FAILED";
+
+/** What ended a disc read, or one of its readers. */
+export type OpticalReadCauseKind =
+  | "READ_DRIVE_CHECK_FAILED"
+  | "READ_NAVIGATION_FAILED"
+  | "READ_SCRATCH_ROOM"
+  | "READ_SCRATCH_FOLDER"
+  | "READ_READER_NOT_STARTED"
+  | "READ_READER_OUTPUT_OVERLONG"
+  | "READ_READER_OUTPUT_GARBLED"
+  | "READ_READER_MESSAGE"
+  | "READ_READER_ERROR"
+  | "READ_READER_EXITED"
+  | "READ_READER_KILLED"
+  | "READ_READER_NO_END"
+  | "READ_READER_NO_TREE"
+  | "READ_SCAN_TIMED_OUT"
+  | "READ_SCAN_TOO_LONG"
+  | "READ_SCAN_TOO_MANY"
+  | "READ_FILE_NOT_REPORTED"
+  | "READ_FILE_INCOMPLETE"
+  | "READ_FILE_MISSING"
+  | "READ_FILE_AMBIGUOUS"
+  | "READ_FILE_SHARED"
+  | "READ_FILE_LENGTH"
+  | "READ_FILE_UNOPENED"
+  | "READ_FOLDER_TOO_MANY"
+  | "READ_FOLDER_UNLISTABLE"
+  | "READ_UPLOAD_FAILED"
+  | "READ_FILE_KEPT"
+  | "READ_KEPT_IN_USE"
+  | "READ_DAMAGED"
+  | "READ_DISC_NOT_HELD"
+  | "READ_TITLE_NOT_SENT"
+  | "READ_TITLE_NOT_MAPPED"
+  | "READ_TITLE_ESTIMATE_TOO_LARGE"
+  | "READ_TITLE_TOO_LARGE"
+  | "READ_TITLE_UNNAMED"
+  | "READ_TITLE_NO_FILE"
+  | "UNKNOWN";
+
+/** How a file's upload from the worker to Scryer failed. */
+export type OpticalUploadFaultKind =
+  | "UPLOAD_REFUSED"
+  | "UPLOAD_BUSY"
+  | "UPLOAD_TIMED_OUT"
+  | "UPLOAD_CONNECTION_FAILED"
+  | "UPLOAD_SOURCE_UNREADABLE"
+  | "UPLOAD_SOURCE_DAMAGED"
+  | "UPLOAD_STOPPED"
+  | "UPLOAD_WORKER_FAILED"
+  | "UNKNOWN";
+
+/** Why Scryer did not take a file; UNKNOWN is one the server cannot name. */
+export type OpticalUploadRefusal =
+  | "UPLOAD_STORE_FULL"
+  | "UPLOAD_STORE_FAILED"
+  | "UPLOAD_CHUNK_MISMATCH"
+  | "UPLOAD_INCOMPLETE"
+  | "UNKNOWN";
+
+/** A cause and its facts; a fact is null when it does not apply. */
+export type OpticalReadCause = {
+  kind: OpticalReadCauseKind;
+  /** The path on the disc of the first file affected. */
+  file: string | null;
+  /** Long scalars, as the API sends them. */
+  count: number | string | null;
+  of: number | string | null;
+  expectedBytes: number | string | null;
+  actualBytes: number | string | null;
+  message: number | string | null;
+  error: number | string | null;
+  exitStatus: number | null;
+  uploadFault: OpticalUploadFaultKind | null;
+  uploadStatus: number | null;
+  uploadRefusal: OpticalUploadRefusal | null;
+};
+
 /** Whether an import still needs its disc in the drive. */
 export type OpticalDiscRelease =
   "NEEDED" | "REMOVABLE" | "EJECTED" | "EJECT_FAILED";
@@ -116,21 +260,44 @@ export type OpticalImport = {
   readPhase: OpticalReadPhase;
   selectionPhase: OpticalSelectionPhase;
   attentionCode: string | null;
-  readersTried: { reader: OpticalReaderKind; endCode: string | null }[];
+  readersTried: {
+    reader: OpticalReaderKind;
+    endCode: string | null;
+    /** What made it end so; null when the worker told nothing. */
+    cause: OpticalReadCause | null;
+  }[];
+  /**
+   * The worker's own words on a read that did not end well, untranslated;
+   * null when it said nothing. For showing only.
+   */
+  readDetail: string | null;
+  /** What ended the last read before any reader took part. */
+  readCause: OpticalReadCause | null;
   /** The reader named for the next read; null reads in the default order. */
   readerChoice: OpticalReaderKind | null;
   /** The last read could not check the disc's hashes. Not a failure. */
   hashesUnverified: boolean;
+  /**
+   * Reading the disc again failed and the import went back to the read
+   * before it. `attentionCode` and `readersTried` are about the one that
+   * failed.
+   */
+  earlierReadKept: boolean;
   /** Whether the disc can leave the drive. */
   discRelease: OpticalDiscRelease;
   /** Why ejecting the disc after its read failed; null otherwise. */
-  discEjectCode: string | null;
+  discEjectCode: OpticalEjectCode | null;
   /** Long scalars, as the API sends them. */
   totalBytes: number | string;
   receivedBytes: number | string;
   /** Bytes the worker's reader has read and will read; null when unknown. */
   readerReadBytes: number | string | null;
   readerTotalBytes: number | string | null;
+  /** What the last read copied, or the next one would. */
+  copyMode: OpticalCopyMode;
+  titleScan: OpticalTitleScan;
+  /** Why the scan failed, as an `OPTICAL_*` code; null otherwise. */
+  titleScanCode: string | null;
   titleId: string | null;
   /** The library title's name; null until the read starts. */
   titleName: string | null;
@@ -144,6 +311,8 @@ export type OpticalImport = {
   updatedAt: string;
 };
 
+const CAUSE_FIELDS = `kind file count of expectedBytes actualBytes message error exitStatus uploadFault uploadStatus uploadRefusal`;
+
 const IMPORT_FIELDS = `
     id
     driveId
@@ -154,15 +323,21 @@ const IMPORT_FIELDS = `
     readPhase
     selectionPhase
     attentionCode
-    readersTried { reader endCode }
+    readersTried { reader endCode cause { ${CAUSE_FIELDS} } }
+    readDetail
+    readCause { ${CAUSE_FIELDS} }
     readerChoice
     hashesUnverified
+    earlierReadKept
     discRelease
     discEjectCode
     totalBytes
     receivedBytes
     readerReadBytes
     readerTotalBytes
+    copyMode
+    titleScan
+    titleScanCode
     titleId
     titleName
     titleFacet
@@ -180,15 +355,20 @@ export const opticalImportsQuery = `query OpticalImports($first: Int, $after: St
   }
 }`;
 
-// The open imports, to offer a drive's import where a disc is chosen. A
-// drive holds at most one open import.
-export const opticalOpenImportsQuery = `query OpticalOpenImports {
-  opticalImports(first: 200, state: OPEN) {
+// The open imports, to offer a drive's import where a disc is chosen. Read
+// page by page: a drive can have several, of which at most one holds it.
+export const opticalOpenImportsQuery = `query OpticalOpenImports($after: String) {
+  opticalImports(first: 200, after: $after, state: OPEN) {
     items {
       id
       driveId
       state
+      readPhase
+      titleId
+      discLabel
     }
+    endCursor
+    hasNextPage
   }
 }`;
 
@@ -197,8 +377,8 @@ export const opticalImportQuery = `query OpticalImport($id: ID!) {
   }
 }`;
 
-export const opticalDiscTitlesQuery = `query OpticalDiscTitles($importId: ID!, $first: Int, $after: String, $ids: [String!]) {
-  opticalDiscTitles(importId: $importId, first: $first, after: $after, ids: $ids) {
+export const opticalDiscTitlesQuery = `query OpticalDiscTitles($importId: ID!, $first: Int, $after: String, $ids: [String!], $titleId: ID) {
+  opticalDiscTitles(importId: $importId, first: $first, after: $after, ids: $ids, titleId: $titleId) {
     holdReasonCode
     automaticTitleId
     titleCount
@@ -216,14 +396,15 @@ export const opticalDiscTitlesQuery = `query OpticalDiscTitles($importId: ID!, $
       partOf { titleId item }
       partCount
       playAll
+      possiblePlayAll
     }
     endCursor
     hasNextPage
   }
 }`;
 
-export const opticalEpisodeSuggestionsQuery = `query OpticalEpisodeSuggestions($importId: ID!, $first: Int, $after: String) {
-  opticalEpisodeSuggestions(importId: $importId, first: $first, after: $after) {
+export const opticalEpisodeSuggestionsQuery = `query OpticalEpisodeSuggestions($importId: ID!, $first: Int, $after: String, $titleId: ID) {
+  opticalEpisodeSuggestions(importId: $importId, first: $first, after: $after, titleId: $titleId) {
     status
     suggestions { titleId episodeId }
     endCursor
@@ -244,18 +425,27 @@ export const opticalImportChangedSubscription = `subscription OpticalImportChang
   opticalImportChanged
 }`;
 
+/**
+ * RECORDED: the operator added it and Scryer keeps its record. UNRECORDED: it
+ * is in the key folder without a record, and is sent to no worker.
+ */
+export type OpticalKeyFileState = "RECORDED" | "UNRECORDED";
+
 /** One of the operator's own disc key files. Its id is not for display. */
 export type OpticalKeyFileRecord = {
   id: string;
-  name: string;
-  sizeBytes: number;
-  createdAt: string;
+  state: OpticalKeyFileState;
+  /** Null, like `createdAt`, for a file without a record. */
+  name: string | null;
+  sizeBytes: number | null;
+  createdAt: string | null;
   /** Connected workers that hold the file and use it. */
   heldBy: number;
 };
 
 const KEY_FILE_FIELDS = `
     id
+    state
     name
     sizeBytes
     createdAt

@@ -20,6 +20,7 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 mod assemble;
+mod chunk_store;
 mod config;
 mod convert;
 mod crc;
@@ -27,7 +28,10 @@ mod gate;
 mod handler;
 mod jobs;
 mod policy;
+mod read_record;
+mod refusals;
 mod registry;
+mod released;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -35,6 +39,7 @@ use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use scryer_application::AppUseCase;
+use scryer_application::optical::OpticalEjectCode;
 use scryer_application::transcoding::started_workers::{self, StartedWorker, WorkerStream};
 use scryer_application::transcoding::trials::{TrialStop, TrialUnavailable};
 use scryer_application::transcoding::workers::{
@@ -192,6 +197,7 @@ impl TranscodeLink {
             .transcode_link_identity_seed()
             .await
             .map_err(|error| format!("could not load the link identity: {error}"))?;
+        self.jobs.set_sink(Arc::new(app.clone()));
         let serving = self.serving.get_or_init(|| Serving {
             identity: Arc::new(Identity::from_seed(seed)),
             handler: Arc::new(LinkHandler::new(
@@ -263,9 +269,25 @@ impl TranscodeWorkerConnections for TranscodeLink {
         job_id: &str,
         drive_id: &str,
         generation: u64,
-    ) -> Result<Vec<u8>, &'static str> {
+    ) -> Result<Vec<u8>, scryer_application::optical::refusal::DriveRequestError> {
         self.jobs
             .optical_navigation(worker_id, job_id, drive_id, generation)
+            .await
+    }
+
+    async fn optical_title_scan(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        drive_id: &str,
+        generation: u64,
+        fingerprint: [u8; 32],
+    ) -> Result<
+        scryer_transcode_link::titles::TitleScan,
+        scryer_application::optical::refusal::DriveRequestError,
+    > {
+        self.jobs
+            .optical_title_scan(worker_id, job_id, drive_id, generation, fingerprint)
             .await
     }
 
@@ -275,8 +297,7 @@ impl TranscodeWorkerConnections for TranscodeLink {
         drive_id: &str,
         generation: u64,
         request: &str,
-    ) -> Result<Option<String>, &'static str> {
-        use scryer_application::optical::refusal as optical;
+    ) -> Result<(), OpticalEjectCode> {
         let pending = self
             .registry
             .begin_eject(worker_id, drive_id, generation, request)?;
@@ -290,8 +311,10 @@ impl TranscodeWorkerConnections for TranscodeLink {
         }
         let _forget = Forget(&self.registry, request);
         tokio::select! {
-            outcome = pending.outcome => outcome.map_err(|_| optical::WORKER_DISCONNECTED),
-            _ = pending.control.closed() => Err(optical::WORKER_DISCONNECTED),
+            outcome = pending.outcome => {
+                outcome.unwrap_or(Err(OpticalEjectCode::WorkerDisconnected))
+            }
+            _ = pending.control.closed() => Err(OpticalEjectCode::WorkerDisconnected),
         }
     }
 
@@ -321,6 +344,17 @@ impl TranscodeWorkerConnections for TranscodeLink {
         start: &scryer_application::transcoding::jobs::OpticalReadStart,
     ) -> bool {
         self.jobs.start_optical_read(worker_id, start)
+    }
+
+    async fn held_optical_bytes(
+        &self,
+        start: &scryer_application::transcoding::jobs::OpticalReadStart,
+    ) -> u64 {
+        self.jobs.held_bytes(start).await
+    }
+
+    async fn release_optical_reads(&self, import_id: &str) {
+        self.jobs.release_import(import_id).await;
     }
 
     fn stop_transcode_job(&self, worker_id: &str, job_id: &str) {

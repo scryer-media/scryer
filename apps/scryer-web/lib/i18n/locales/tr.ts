@@ -16121,6 +16121,7 @@ const tr: LocaleDictionary = {
   "transcoding.workers.memory": "Bellek",
   "transcoding.workers.scratch": "Geçici alan",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} boş / {{total}}",
+  "transcoding.workers.scratchKept": "Disk okumalarından {{kept}} saklanıyor",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Bulunamadı",
   "transcoding.workers.ffmpegNoRelease": "Sürüm numarası yok",
@@ -16835,7 +16836,17 @@ const tr: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer'ın diski almak için yeterli boş alanı yok.",
   "optical.refusal.workerDisconnected": "Çalışanın bağlantısı kesildi.",
+  "optical.refusal.workerBusy":
+    "Çalışan başka bir işle meşgul olduğu için bunu reddetti. Yeniden deneyin.",
   "optical.refusal.readIncomplete": "Okuma, diskin tamamı okunmadan sona erdi.",
+  "optical.refusal.uploadFailed":
+    "Çalışandan Scryer'a kopyalama başarısız oldu. Yeniden deneyin.",
+  "optical.refusal.readerStalled":
+    "Disk okuyucu ilerlemeyi durdurdu. Gerekirse diski temizleyip yeniden deneyin.",
+  "optical.refusal.workerFailed":
+    "Sürücünün çalışanında dahili bir hata oluştu. Yeniden deneyin.",
+  "optical.refusal.workerRefused":
+    "Sürücünün çalışanı kendi sorunu nedeniyle reddetti. Çalışanı kontrol edip yeniden deneyin.",
   "optical.refusal.uploadVerificationFailed":
     "Çalışandan alınan kopya doğrulamayı geçemedi.",
   "optical.refusal.selectionStale":
@@ -16880,6 +16891,7 @@ const tr: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Menü zamanında çizilemedi.",
   "optical.drive.import": "İçe aktar",
   "optical.drive.viewImport": "İçe aktarmayı görüntüle",
+  "optical.drive.viewTitleImport": "Bu başlığın içe aktarmasını görüntüle",
   "optical.drive.eject": "Çıkar",
   "optical.ejected": "Sürücünün tepsisi açıldı.",
   "optical.importCancelled": "Disk içe aktarması iptal edildi.",
@@ -16950,6 +16962,8 @@ const tr: LocaleDictionary = {
   "optical.progress.copyOf": "Scryer'a kopyalanıyor: {{received}} / {{total}}",
   "optical.progress.copySoFar":
     "Scryer'a kopyalanıyor: şu ana kadar {{received}}",
+  "optical.progress.resuming":
+    "Önceki okuma sürdürülüyor: {{received}} / {{total}} zaten alındı",
   "optical.action.view": "Görüntüle",
   "optical.action.review": "İncele",
   "optical.action.tryMakemkv": "MakeMKV'yi dene",
@@ -16957,6 +16971,30 @@ const tr: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV çalışırken ağ üzerinden üreticisiyle iletişim kurar ve Scryer bunu kapatamaz.",
+  "optical.copy.heading": "Diskten ne kopyalansın",
+  "optical.copy.settingHelp":
+    "Bir içe aktarma başka bir seçim yapmadıkça kullanılır. Başlık başlık okunamayan disk bütünüyle kopyalanır.",
+  "optical.copy.wholeDisc": "Diskin tamamı",
+  "optical.copy.wholeDiscHelp":
+    "Diskteki her şeyi kopyalar. Başlıkları disk okunurken ve daha sonra disk olmadan seçebilirsiniz.",
+  "optical.copy.selectedTitles": "Yalnızca seçtiğim başlıklar (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Blu-ray ve UHD içindir. Başlıkları okumadan önce seçersiniz. Disk menüsü, görüntüler ve klipler diskin tamamını gerektirir; sonradan başlık eklemek için disk yeniden gerekir.",
+  "optical.copy.choose":
+    "Bu diskten ne kopyalanacağını seçin, ardından okumayı başlatın.",
+  "optical.copy.chosenBanner":
+    "Yalnızca seçtiğiniz başlıklar okunur. Sonradan başka bir başlık eklemek için disk yeniden gerekir.",
+  "optical.copy.scan": "Başlıkları listele",
+  "optical.copy.scanIntro":
+    "MakeMKV önce bu diskten okuyabildiği başlıkları listeler. Bunun için diski açar ve bu yaklaşık bir dakika sürer.",
+  "optical.copy.scanning": "MakeMKV diskin başlıklarını listeliyor…",
+  "optical.copy.scanFailed": "Başlıklar listelenemedi: {{reason}}",
+  "optical.copy.notOffered": "Tek başına okunamayan başlıklar",
+  "optical.copy.notOfferedHelp":
+    "Bunları içe aktarmak için diskin tamamını kopyalayın; örneğin MakeMKV'nin yalnızca tek bir uzun başlık olarak sunduğu bölümler.",
+  "optical.copy.noneOffered":
+    "Bu diskin hiçbir başlığı tek başına okunamıyor. İçe aktarmak için diskin tamamını seçin.",
+  "optical.copy.readTitles": "Seçilen başlıkları oku",
   "optical.reader.ready": "{{reader}} hazır",
   "optical.reader.missingExecutable": "{{reader}}: yüklü değil",
   "optical.reader.missingKeys": "{{reader}}: anahtar dosyası eksik",
@@ -16979,6 +17017,8 @@ const tr: LocaleDictionary = {
   "optical.mapping.playsParts": "{{count}} parçasını sırayla oynatır",
   "optical.mapping.playAllNotOffered":
     "Tümünü oynat: diskin diğer başlıklarını art arda oynatır ve içe aktarılmaz. Bölümleri o başlıklara atayın.",
+  "optical.mapping.possiblePlayAll":
+    "Listedeki başlıklardan ikisini art arda oynatır. Ya bu başlığı ya da o ikisini bağlayın.",
   "optical.mapping.menuButton": "{{title}} için menü düğmesi",
   "optical.mapping.chooseEpisodes": "{{title}} için bölümler",
   "optical.mapping.chooseEpisodesPlaceholder": "Bölümleri seçin",
@@ -16993,6 +17033,9 @@ const tr: LocaleDictionary = {
     "Anahtar dosyası eklenmedi. Worker'lar zaten sahip oldukları anahtarları kullanır.",
   "optical.keyFiles.added": "Eklenme: {{date}}",
   "optical.keyFiles.heldBy": "Sahip olan worker'lar: {{count}}",
+  "optical.keyFiles.unrecorded": "Kaydı olmayan anahtar dosyası",
+  "optical.keyFiles.unrecordedHelp":
+    "Scryer'ın anahtar klasöründe var ama veritabanında yok; örneğin eski bir yedek geri yüklendikten sonra böyle olabilir. Worker'lara gönderilmez. Siz kaldırana kadar Scryer onu saklar.",
   "optical.keyFiles.addedStatus": "Anahtar dosyası eklendi.",
   "optical.keyFiles.removedStatus": "Anahtar dosyası kaldırıldı.",
   "optical.keyFiles.uploading": "Anahtar dosyası yükleniyor… %{{percent}}",
@@ -17058,14 +17101,115 @@ const tr: LocaleDictionary = {
     "Okunanların bir kısmı diskin sağlama toplamlarıyla eşleşmedi. Diski yeniden okumak genellikle bunu düzeltir.",
   "optical.refusal.readerAuthRefused":
     "Sürücü, okuyucunun bu diskin kilidini açmasına izin vermedi. Yeniden okuyun veya aşağıdan başka bir okuyucu seçin.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV bu diskin hangi sürücüde olduğunu belirleyemedi, bu yüzden hiçbir şey okunmadı. Yeniden okuyun veya aşağıdan başka bir okuyucu seçin.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV bu başlığı tek başına sunmuyor. İçe aktarmak için diskin tamamını kopyalayın.",
+  "optical.refusal.titleTooLarge":
+    "Bu başlık kendisi için ayrılan alandan büyük çıktı, bu yüzden gönderilmedi. Yeniden okuyun.",
+  "optical.refusal.titlesModeUnavailable":
+    "Çalışandaki MakeMKV tek tek başlıkları okuyamıyor. Bunun yerine diskin tamamını kopyalayın.",
+  "optical.refusal.titleScanRequired":
+    "Önce diskin başlıklarını MakeMKV ile listeleyin.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV'nin diskin başlıklarını listelemesi çok uzun sürdü. Yeniden deneyin ya da diskin tamamını kopyalayın.",
+  "optical.refusal.titleNotOffered":
+    "Seçilen bir başlık tek başına okunamıyor. Başkalarını seçin ya da diskin tamamını kopyalayın.",
+  "optical.refusal.titleNotListed": "MakeMKV bu başlığı listelemiyor.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV bunu yalnızca daha uzun bir başlığın parçası olarak sunuyor.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV bu başlık olabilecek birden fazla başlık listeliyor.",
+  "optical.refusal.titleClipsDiffer":
+    "Bu başlığın MakeMKV'deki sürümü farklı video dosyaları oynatıyor.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV bu başlık hakkında tek başına okunamayacak kadar az bilgi veriyor.",
+  "optical.refusal.titlePartOfClip":
+    "Bu başlık bir video dosyasının yalnızca bir bölümünü oynatıyor; MakeMKV bunu tek başına okuyamaz.",
+  "optical.refusal.titleReadError":
+    "Disk bu başlık için okunamadı. Diski temizleyin ve yeniden okuyun.",
+  "optical.refusal.titleHashMismatch":
+    "Bu başlık çalışanın okuduğu gibi ulaşmadı. Yeniden okuyun.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV bu başlıktan bir dosya oluşturamadı. Yeniden okuyun ya da diskin tamamını kopyalayın.",
+  "optical.refusal.titleNotRead":
+    "Bu başlık okunmadı. Diski yeniden takın ve tekrar okuyun.",
   "optical.read.stoppedTitle": "Okuma sona ermeden durdu",
   "optical.read.stoppedUnknown":
     "Okuma, Scryer'ın belirleyemediği bir nedenle durdu.",
   "optical.read.nothingLost":
     "Hiçbir şey kaybolmadı: disk ve seçimleriniz olduğu gibi kalır ve okuma yeniden başlayabilir.",
+  "optical.read.earlierKept":
+    "Önceki okuma tüm dosyalarıyla saklandı. Aşağıdaki başlıklar için onu hâlâ kullanabilir veya diski yeniden okuyabilirsiniz.",
   "optical.read.triedHeading": "Denenen okuyucular",
   "optical.read.triedFinished": "Tamamlandı",
   "optical.read.triedSame": "Yukarıdaki nedenle durdu",
+  "optical.read.workerSaid": "Çalışanın bildirdiği",
+  "optical.cause.driveCheck": "Okuma başlamadan önce sürücü denetlenemedi.",
+  "optical.cause.navigation": "Diskin gezinme dosyaları okunamadı.",
+  "optical.cause.scratchRoom":
+    "Çalışanda diski kopyalamak için yeterli boş alan yoktu.",
+  "optical.cause.scratchFolder": "Çalışan, çalışma klasörünü hazırlayamadı.",
+  "optical.cause.notStarted":
+    "Bu okuyucu bu disk için kullanılamıyor, bu yüzden başlatılmadı.",
+  "optical.cause.output": "Çalışan, okuyucunun bildirdiklerini anlayamadı.",
+  "optical.cause.message": "Okuyucu kendi iletisiyle durdu.",
+  "optical.cause.error": "Okuyucu bir hata bildirdi.",
+  "optical.cause.exited": "Okuyucu bir hatayla kapandı.",
+  "optical.cause.killed": "Çalışanın sistemi okuyucuyu sonlandırdı.",
+  "optical.cause.noEnd": "Okuyucu nasıl bittiğini bildirmeden durdu.",
+  "optical.cause.noTree":
+    "Okuyucu bitirdi ancak diskin kullanılabilir bir kopyasını bırakmadı.",
+  "optical.cause.scanTimedOut":
+    "Diskin başlıklarını listelemek çok uzun sürdü.",
+  "optical.cause.scanTooLarge":
+    "MakeMKV'nin disk başlıkları listesi çok büyüktü veya eksikti.",
+  "optical.cause.fileNotReported":
+    "Okuyucu, diskin dosyalarından birini hiçbir zaman kopyalandı olarak bildirmedi.",
+  "optical.cause.fileIncomplete":
+    "Okuyucu bir dosyanın yalnızca bir bölümünü kopyaladı.",
+  "optical.cause.fileMissing": "Okuyucunun kopyasında bir dosya eksik.",
+  "optical.cause.fileAmbiguous":
+    "Çalışan, kopyalanan dosyalardan hangisinin gereken dosya olduğunu belirleyemedi.",
+  "optical.cause.fileLength": "Kopyalanan bir dosyanın boyutu yanlış.",
+  "optical.cause.fileUnopened": "Çalışan, kopyalanan bir dosyayı açamadı.",
+  "optical.cause.folder": "Çalışan, okuyucunun kopyasında dosya arayamadı.",
+  "optical.cause.upload": "Bir dosya çalışandan Scryer'a gönderilemedi.",
+  "optical.cause.fileKept":
+    "Çalışan, zaten gönderdiği bir dosyanın kendi kopyasını kaldıramadı.",
+  "optical.cause.keptInUse":
+    "Çalışan, bu okumanın önceki bir denemesinden sakladığı dosyaları hâlâ kullanıyordu.",
+  "optical.cause.damaged":
+    "Bazı dosyalarda okuyucunun okuyamadığı bölümler var.",
+  "optical.cause.notHeld": "Okunan disk artık sürücüde değildi.",
+  "optical.cause.titleNotSent": "Seçilen başlıklardan bazıları kopyalanmadı.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV bununla eşleşen tek bir başlık sunmuyor.",
+  "optical.cause.titleTooLarge": "Başlık, kendisi için ayrılan alandan büyük.",
+  "optical.cause.titleNoFile": "MakeMKV bu başlık için dosya oluşturmadı.",
+  "optical.upload.refused": "Scryer dosyayı reddetti.",
+  "optical.upload.busy": "Scryer dosyayı alamayacak kadar meşguldü.",
+  "optical.upload.timedOut": "Scryer zamanında yanıt vermedi.",
+  "optical.upload.connection": "Scryer bağlantısı başarısız oldu.",
+  "optical.upload.sourceUnreadable": "Çalışan, gönderdiği dosyayı okuyamadı.",
+  "optical.upload.sourceDamaged":
+    "Çalışanın göndermek için sakladığı dosya, diskten okunduğundan beri değişmişti.",
+  "optical.upload.storeFull": "Scryer'ın dönüştürme geçici klasörü dolu.",
+  "optical.upload.storeFailed": "Scryer, dönüştürme geçici klasörüne yazamadı.",
+  "optical.upload.chunkMismatch":
+    "Dosyanın bir bölümü gönderildiği gibi ulaşmadı.",
+  "optical.upload.incomplete": "Dosyanın bazı bölümleri ulaşmadı.",
+  "optical.upload.stopped": "Çalışan göndermeyi durdurdu.",
+  "optical.upload.workerFailed": "Çalışanda dahili bir hata oluştu.",
+  "optical.fact.file": "Dosya: {{file}}",
+  "optical.fact.affected": "Etkilenen: {{count}}/{{total}}",
+  "optical.fact.expected": "Beklenen: {{size}}",
+  "optical.fact.found": "Bulunan: {{size}}",
+  "optical.fact.needed": "Gereken: {{size}}",
+  "optical.fact.free": "Boş: {{size}}",
+  "optical.fact.code": "Kod: {{code}}",
+  "optical.read.gotAsFar":
+    "Okuma durduğunda {{total}} içinden {{received}} Scryer'a ulaşmıştı.",
   "optical.read.readerLabel": "Sonraki okuma için okuyucu",
   "optical.read.readerAutomatic": "Otomatik",
   "optical.read.readerAutomaticHelp":

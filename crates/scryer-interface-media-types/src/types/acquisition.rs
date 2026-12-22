@@ -1732,6 +1732,8 @@ pub struct ManualImportDiscFolderTitlePayload {
     pub part_count: i32,
     /// A series disc's play-all: it plays two or more of the listed titles one after another, is not offered, and is refused with OPTICAL_TITLE_PLAY_ALL. Always false for a film's list.
     pub play_all: bool,
+    /// A series disc's title that plays two of the listed titles one after another: a play-all of two episodes, or one long episode the disc also lists in two halves. It can be chosen, but not together with a title it plays.
+    pub possible_play_all: bool,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1803,6 +1805,7 @@ impl From<scryer_application::DiscFolderTitle> for ManualImportDiscFolderTitlePa
             }),
             part_count: count(title.part_count),
             play_all: title.play_all,
+            possible_play_all: title.possible_play_all,
         }
     }
 }

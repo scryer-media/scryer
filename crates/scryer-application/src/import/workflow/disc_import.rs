@@ -992,6 +992,7 @@ pub(super) async fn start_disc_import(
                             facet: Some(title.facet.clone()),
                             disc: remux,
                             sole_copy: true,
+                            delivered: None,
                         },
                         &policy.transcode_profile_id,
                         crate::transcoding::jobs::TranscodeJobOrigin {

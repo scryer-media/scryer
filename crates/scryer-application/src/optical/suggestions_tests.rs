@@ -173,7 +173,7 @@ fn store_listing(harness: &Harness, paths: &[&str]) {
 async fn ask(harness: &Harness, actor: &User) -> AppResult<OpticalEpisodeSuggestionPage> {
     harness
         .app
-        .optical_episode_suggestions(actor, IMPORT_ID, None, None)
+        .optical_episode_suggestions(actor, IMPORT_ID, None, None, None)
         .await
 }
 
@@ -378,7 +378,7 @@ mod reading {
             let app = &harness.app;
             let admin = &harness.admin;
             async move {
-                app.optical_episode_suggestions(admin, IMPORT_ID, Some(1), after)
+                app.optical_episode_suggestions(admin, IMPORT_ID, Some(1), after, None)
                     .await
             }
         };

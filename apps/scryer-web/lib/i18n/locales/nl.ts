@@ -16446,6 +16446,8 @@ const nl: LocaleDictionary = {
   "transcoding.workers.memory": "Geheugen",
   "transcoding.workers.scratch": "Werkruimte",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} vrij van {{total}}",
+  "transcoding.workers.scratchKept":
+    "{{kept}} bewaard van het lezen van schijven",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Niet gevonden",
   "transcoding.workers.ffmpegNoRelease": "Geen versienummer",
@@ -17181,8 +17183,18 @@ const nl: LocaleDictionary = {
     "Scryer heeft niet genoeg vrije ruimte om de schijf te ontvangen.",
   "optical.refusal.workerDisconnected":
     "De verbinding met de worker is verbroken.",
+  "optical.refusal.workerBusy":
+    "De worker weigerde dit omdat hij bezig was met een andere taak. Probeer het opnieuw.",
   "optical.refusal.readIncomplete":
     "Het lezen stopte voordat de hele schijf was gelezen.",
+  "optical.refusal.uploadFailed":
+    "Het kopiëren van de worker naar Scryer is mislukt. Probeer het opnieuw.",
+  "optical.refusal.readerStalled":
+    "De schijflezer kwam niet meer vooruit. Maak de schijf zo nodig schoon en probeer het opnieuw.",
+  "optical.refusal.workerFailed":
+    "De worker van het station had een interne fout. Probeer het opnieuw.",
+  "optical.refusal.workerRefused":
+    "De worker van het station weigerde vanwege een eigen probleem. Controleer de worker en probeer het opnieuw.",
   "optical.refusal.uploadVerificationFailed":
     "De kopie die van de worker is ontvangen, is niet door de controle gekomen.",
   "optical.refusal.selectionStale":
@@ -17230,6 +17242,7 @@ const nl: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Het menu kon niet op tijd worden getekend.",
   "optical.drive.import": "Importeren",
   "optical.drive.viewImport": "Import bekijken",
+  "optical.drive.viewTitleImport": "Import van deze titel bekijken",
   "optical.drive.eject": "Uitwerpen",
   "optical.ejected": "De lade van het station is geopend.",
   "optical.importCancelled": "De schijfimport is geannuleerd.",
@@ -17302,6 +17315,8 @@ const nl: LocaleDictionary = {
     "Schijf wordt gelezen op de worker: {{read}} van {{total}}",
   "optical.progress.copyOf": "Kopiëren naar Scryer: {{received}} van {{total}}",
   "optical.progress.copySoFar": "Kopiëren naar Scryer: tot nu toe {{received}}",
+  "optical.progress.resuming":
+    "De eerdere leesbeurt wordt voortgezet: {{received}} van {{total}} al ontvangen",
   "optical.action.view": "Bekijken",
   "optical.action.review": "Beoordelen",
   "optical.action.tryMakemkv": "MakeMKV proberen",
@@ -17309,6 +17324,32 @@ const nl: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV neemt tijdens het draaien via het netwerk contact op met de leverancier, en Scryer kan dat niet uitschakelen.",
+  "optical.copy.heading": "Wat van een schijf wordt gekopieerd",
+  "optical.copy.settingHelp":
+    "Wordt gebruikt tenzij een import iets anders kiest. Een schijf die niet per titel kan worden gelezen, wordt helemaal gekopieerd.",
+  "optical.copy.wholeDisc": "De hele schijf",
+  "optical.copy.wholeDiscHelp":
+    "Kopieert alles op de schijf. Je kunt de titels kiezen terwijl de schijf wordt gelezen, en later zonder de schijf.",
+  "optical.copy.selectedTitles": "Alleen de titels die ik kies (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Voor Blu-ray en UHD. Je kiest de titels vóór het lezen. Het schijfmenu, beelden en clips hebben de hele schijf nodig, en om later een titel toe te voegen is de schijf opnieuw nodig.",
+  "optical.copy.choose":
+    "Kies wat van deze schijf wordt gekopieerd en start daarna het lezen.",
+  "optical.copy.chosenBanner":
+    "Alleen de titels die je hebt gekozen, worden gelezen. Om later nog een titel toe te voegen is de schijf opnieuw nodig.",
+  "optical.copy.scan": "Titels weergeven",
+  "optical.copy.scanIntro":
+    "MakeMKV geeft eerst de titels weer die het van deze schijf kan lezen. Daarvoor wordt de schijf geopend, wat ongeveer een minuut duurt.",
+  "optical.copy.scanning": "MakeMKV zoekt de titels van de schijf op…",
+  "optical.copy.scanFailed":
+    "De titels konden niet worden weergegeven: {{reason}}",
+  "optical.copy.notOffered":
+    "Titels die niet afzonderlijk kunnen worden gelezen",
+  "optical.copy.notOfferedHelp":
+    "Kopieer de hele schijf om deze te importeren, bijvoorbeeld afleveringen die MakeMKV alleen als één lange titel aanbiedt.",
+  "optical.copy.noneOffered":
+    "Geen van de titels op deze schijf kan afzonderlijk worden gelezen. Kies de hele schijf om ze te importeren.",
+  "optical.copy.readTitles": "Gekozen titels lezen",
   "optical.reader.ready": "{{reader}} gereed",
   "optical.reader.missingExecutable": "{{reader}}: niet geïnstalleerd",
   "optical.reader.missingKeys": "{{reader}}: sleutelbestand ontbreekt",
@@ -17331,6 +17372,8 @@ const nl: LocaleDictionary = {
   "optical.mapping.playsParts": "Speelt zijn {{count}} onderdelen na elkaar af",
   "optical.mapping.playAllNotOffered":
     "Alles afspelen: speelt andere titels van de schijf na elkaar af en wordt niet geïmporteerd. Wijs de afleveringen toe aan die titels.",
+  "optical.mapping.possiblePlayAll":
+    "Speelt twee van de vermelde titels na elkaar af. Koppel deze titel of die twee.",
   "optical.mapping.menuButton": "Menuknop voor {{title}}",
   "optical.mapping.chooseEpisodes": "Afleveringen voor {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Afleveringen kiezen",
@@ -17345,6 +17388,9 @@ const nl: LocaleDictionary = {
     "Geen sleutelbestanden toegevoegd. Workers gebruiken de sleutels die ze al hebben.",
   "optical.keyFiles.added": "Toegevoegd op {{date}}",
   "optical.keyFiles.heldBy": "In bezit van workers: {{count}}",
+  "optical.keyFiles.unrecorded": "Sleutelbestand zonder registratie",
+  "optical.keyFiles.unrecordedHelp":
+    "Het staat in de sleutelmap van Scryer maar niet in de database, bijvoorbeeld na het terugzetten van een oudere back-up. Het wordt niet naar workers gestuurd. Scryer bewaart het totdat u het verwijdert.",
   "optical.keyFiles.addedStatus": "Sleutelbestand toegevoegd.",
   "optical.keyFiles.removedStatus": "Sleutelbestand verwijderd.",
   "optical.keyFiles.uploading": "Sleutelbestand uploaden… {{percent}}%",
@@ -17409,14 +17455,128 @@ const nl: LocaleDictionary = {
     "Een deel van wat gelezen is, klopte niet met de controlesommen van de schijf. Opnieuw lezen lost dit meestal op.",
   "optical.refusal.readerAuthRefused":
     "De drive liet de lezer deze schijf niet ontgrendelen. Lees hem opnieuw of kies hieronder een andere lezer.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV kon niet bepalen in welke drive deze schijf zit, dus er is niets gelezen. Lees de schijf opnieuw of kies hieronder een andere lezer.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV biedt deze titel niet afzonderlijk aan. Kopieer de hele schijf om hem te importeren.",
+  "optical.refusal.titleTooLarge":
+    "Deze titel werd groter dan de ruimte die ervoor was gereserveerd en is dus niet verzonden. Lees hem opnieuw.",
+  "optical.refusal.titlesModeUnavailable":
+    "MakeMKV op de worker kan geen losse titels lezen. Kopieer in plaats daarvan de hele schijf.",
+  "optical.refusal.titleScanRequired":
+    "Laat MakeMKV eerst de titels van de schijf weergeven.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV deed er te lang over om de titels van de schijf weer te geven. Probeer het opnieuw of kopieer de hele schijf.",
+  "optical.refusal.titleNotOffered":
+    "Een gekozen titel kan niet afzonderlijk worden gelezen. Kies andere of kopieer de hele schijf.",
+  "optical.refusal.titleNotListed": "MakeMKV geeft deze titel niet weer.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV biedt dit alleen aan als deel van een langere titel.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV geeft meer dan één titel weer die deze kan zijn.",
+  "optical.refusal.titleClipsDiffer":
+    "De versie van deze titel in MakeMKV speelt andere videobestanden af.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV geeft te weinig over deze titel op om hem afzonderlijk te lezen.",
+  "optical.refusal.titlePartOfClip":
+    "Deze titel speelt maar een deel van een videobestand af, dat MakeMKV niet afzonderlijk kan lezen.",
+  "optical.refusal.titleReadError":
+    "De schijf kon voor deze titel niet worden gelezen. Maak de schijf schoon en lees hem opnieuw.",
+  "optical.refusal.titleHashMismatch":
+    "Deze titel kwam niet aan zoals de worker hem las. Lees hem opnieuw.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV kon van deze titel geen bestand maken. Lees hem opnieuw of kopieer de hele schijf.",
+  "optical.refusal.titleNotRead":
+    "Deze titel is niet gelezen. Plaats de schijf terug en lees hem opnieuw.",
   "optical.read.stoppedTitle": "Het lezen stopte voor het einde",
   "optical.read.stoppedUnknown":
     "Het lezen stopte om een reden die Scryer niet kon benoemen.",
   "optical.read.nothingLost":
     "Er gaat niets verloren: de schijf en je keuzes blijven zoals ze zijn, en het lezen kan opnieuw starten.",
+  "optical.read.earlierKept":
+    "De vorige leesbeurt blijft met alle bestanden bewaard. Je kunt die nog steeds gebruiken voor de titels hieronder, of de schijf opnieuw lezen.",
   "optical.read.triedHeading": "Geprobeerde lezers",
   "optical.read.triedFinished": "Klaar",
   "optical.read.triedSame": "Gestopt om de reden hierboven",
+  "optical.read.workerSaid": "Wat de worker meldde",
+  "optical.cause.driveCheck":
+    "Het station kon niet worden gecontroleerd voordat het lezen begon.",
+  "optical.cause.navigation":
+    "De navigatiebestanden van de schijf konden niet worden gelezen.",
+  "optical.cause.scratchRoom":
+    "De worker had niet genoeg vrije ruimte om de schijf te kopiëren.",
+  "optical.cause.scratchFolder":
+    "De worker kon zijn werkmap niet voorbereiden.",
+  "optical.cause.notStarted":
+    "Deze lezer kan niet voor deze schijf worden gebruikt en is dus niet gestart.",
+  "optical.cause.output": "De worker begreep niet wat de lezer meldde.",
+  "optical.cause.message": "De lezer stopte met een eigen melding.",
+  "optical.cause.error": "De lezer meldde een fout.",
+  "optical.cause.exited": "De lezer sloot af met een fout.",
+  "optical.cause.killed": "Het systeem van de worker heeft de lezer beëindigd.",
+  "optical.cause.noEnd": "De lezer stopte zonder te melden hoe het afliep.",
+  "optical.cause.noTree":
+    "De lezer was klaar, maar liet geen bruikbare kopie van de schijf achter.",
+  "optical.cause.scanTimedOut":
+    "Het opsommen van de titels van de schijf duurde te lang.",
+  "optical.cause.scanTooLarge":
+    "De titellijst van MakeMKV voor de schijf was te groot of onvolledig.",
+  "optical.cause.fileNotReported":
+    "De lezer heeft een van de bestanden op de schijf nooit als gekopieerd gemeld.",
+  "optical.cause.fileIncomplete":
+    "De lezer heeft maar een deel van een bestand gekopieerd.",
+  "optical.cause.fileMissing":
+    "Er ontbreekt een bestand in de kopie van de lezer.",
+  "optical.cause.fileAmbiguous":
+    "De worker kon niet bepalen welk gekopieerd bestand het juiste is.",
+  "optical.cause.fileLength":
+    "Een gekopieerd bestand heeft de verkeerde grootte.",
+  "optical.cause.fileUnopened":
+    "De worker kon een gekopieerd bestand niet openen.",
+  "optical.cause.folder":
+    "De worker kon in de kopie van de lezer niet naar een bestand zoeken.",
+  "optical.cause.upload":
+    "Een bestand kon niet van de worker naar Scryer worden verzonden.",
+  "optical.cause.fileKept":
+    "De worker kon zijn kopie van een al verzonden bestand niet verwijderen.",
+  "optical.cause.keptInUse":
+    "De worker gebruikte nog de bestanden die hij van een eerdere poging van deze leesbeurt had bewaard.",
+  "optical.cause.damaged":
+    "Sommige bestanden bevatten delen die de lezer niet kon lezen.",
+  "optical.cause.notHeld":
+    "De schijf die werd gelezen, zat niet meer in het station.",
+  "optical.cause.titleNotSent": "Sommige gekozen titels zijn niet gekopieerd.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV biedt geen enkele titel die met deze overeenkomt.",
+  "optical.cause.titleTooLarge":
+    "De titel is groter dan de ruimte die ervoor is gereserveerd.",
+  "optical.cause.titleNoFile":
+    "MakeMKV heeft geen bestand voor deze titel gemaakt.",
+  "optical.upload.refused": "Scryer weigerde het bestand.",
+  "optical.upload.busy": "Scryer had het te druk om het bestand aan te nemen.",
+  "optical.upload.timedOut": "Scryer antwoordde niet op tijd.",
+  "optical.upload.connection": "De verbinding met Scryer is mislukt.",
+  "optical.upload.sourceUnreadable":
+    "De worker kon het bestand dat hij verzond niet lezen.",
+  "optical.upload.sourceDamaged":
+    "Het bestand dat de worker had bewaard om te verzenden, was veranderd sinds het van de schijf werd gelezen.",
+  "optical.upload.storeFull": "De tijdelijke transcodeermap van Scryer is vol.",
+  "optical.upload.storeFailed":
+    "Scryer kon niet naar zijn tijdelijke transcodeermap schrijven.",
+  "optical.upload.chunkMismatch":
+    "Een deel van het bestand kwam niet aan zoals het was verzonden.",
+  "optical.upload.incomplete": "Delen van het bestand zijn niet aangekomen.",
+  "optical.upload.stopped": "De worker is gestopt met verzenden.",
+  "optical.upload.workerFailed": "De worker had een interne fout.",
+  "optical.fact.file": "Bestand: {{file}}",
+  "optical.fact.affected": "Betreft: {{count}} van {{total}}",
+  "optical.fact.expected": "Verwacht: {{size}}",
+  "optical.fact.found": "Gevonden: {{size}}",
+  "optical.fact.needed": "Nodig: {{size}}",
+  "optical.fact.free": "Vrij: {{size}}",
+  "optical.fact.code": "Code: {{code}}",
+  "optical.read.gotAsFar":
+    "{{received}} van {{total}} was bij Scryer aangekomen toen het lezen stopte.",
   "optical.read.readerLabel": "Lezer voor de volgende keer lezen",
   "optical.read.readerAutomatic": "Automatisch",
   "optical.read.readerAutomaticHelp":

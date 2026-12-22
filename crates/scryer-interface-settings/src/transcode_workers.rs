@@ -282,6 +282,10 @@ pub struct TranscodeWorkerPayload {
     last_seen_at: Option<chrono::DateTime<chrono::Utc>>,
     /// Whether it is connected to Scryer now.
     connected: bool,
+    /// Bytes of disc reads it keeps in its scratch folder, so that a read
+    /// started again does not begin from nothing. They make way for a job
+    /// that needs the room. 0 while it is not connected.
+    scratch_kept_bytes: Long,
     /// The version it reported.
     worker_version: Option<String>,
     /// The link protocol version it reported.
@@ -359,6 +363,7 @@ impl From<domain::TranscodeWorkerView> for TranscodeWorkerPayload {
             revoked_at: worker.revoked_at,
             last_seen_at: worker.last_heartbeat_at,
             connected: value.connected,
+            scratch_kept_bytes: long(Some(value.scratch_kept_bytes)).unwrap_or(Long(0)),
             worker_version: worker.worker_version,
             protocol_version: worker.protocol_version.map(Long),
             busy: worker.current_run_id.is_some(),

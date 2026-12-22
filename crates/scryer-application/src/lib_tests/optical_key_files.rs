@@ -338,3 +338,79 @@ async fn a_dropped_upload_still_records_the_key_file_it_kept() {
     assert_eq!(rows.len(), 1);
     assert_eq!(kept_names(&root), [format!("{}.key", rows[0].id)]);
 }
+
+/// An older database restored beside a newer key folder leaves a finished
+/// key file without its row: it is the operator's, so start-up keeps it,
+/// and it is listed and goes only when it is removed by hand.
+#[tokio::test]
+async fn a_key_file_without_its_row_survives_start_up_until_it_is_removed() {
+    use crate::optical::OpticalKeyFileView;
+
+    let (app, imports, root) = app_with_key_folder();
+    let admin = test_admin_user();
+    let kept = app
+        .add_optical_key_file_streamed(&admin, "kept.cfg", body(&[b"synthetic kept"]))
+        .await
+        .expect("the first key file is kept");
+    let lost = app
+        .add_optical_key_file_streamed(&admin, "lost.cfg", body(&[b"synthetic lost"]))
+        .await
+        .expect("the second key file is kept");
+    // The restored database is older than the second key file.
+    imports
+        .optical_key_files
+        .lock()
+        .await
+        .retain(|file| file.id == kept.id);
+    let dir = root.path().join("optical-keys");
+    let staged = ".scryer-0a1b2c3d4.partial";
+    std::fs::write(dir.join(staged), b"synthetic staged upload").unwrap();
+    std::fs::write(dir.join("operator-notes.txt"), b"synthetic notes").unwrap();
+
+    app.sweep_optical_key_folder().await;
+
+    let mut expected = vec![
+        format!("{}.key", kept.id),
+        format!("{}.key", lost.id),
+        "operator-notes.txt".to_string(),
+    ];
+    expected.sort();
+    assert_eq!(kept_names(&root), expected);
+    assert_eq!(
+        std::fs::read(dir.join(format!("{}.key", lost.id))).unwrap(),
+        b"synthetic lost"
+    );
+    let listed = app.optical_key_files(&admin).await.expect("listed");
+    assert!(
+        matches!(&listed[..], [
+            OpticalKeyFileView::Recorded { file, .. },
+            OpticalKeyFileView::Unrecorded(found),
+        ] if file.id == kept.id && found.id == lost.id && found.size_bytes == Some(14)),
+        "{listed:?}"
+    );
+    // Workers are offered only the recorded one.
+    let offered = app.optical_key_file_offer().await.expect("offer").0;
+    assert!(offered.iter().all(|file| file.id != lost.id));
+
+    let viewer = library_permission_user_with_grants("key-file-viewer", &[]);
+    assert!(
+        app.remove_optical_key_file(&viewer, &lost.id)
+            .await
+            .is_err()
+    );
+    assert_eq!(kept_names(&root), expected);
+
+    app.remove_optical_key_file(&admin, &lost.id)
+        .await
+        .expect("removed by hand");
+    expected.retain(|name| *name != format!("{}.key", lost.id));
+    assert_eq!(kept_names(&root), expected);
+    let error = app
+        .remove_optical_key_file(&admin, &lost.id)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error.reason(),
+        Some(crate::optical::refusal::KEY_FILE_NOT_FOUND)
+    );
+}

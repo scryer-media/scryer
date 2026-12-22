@@ -199,6 +199,15 @@ pub(crate) struct PreviewLink {
     pub(crate) started: Mutex<Vec<(String, crate::optical::OpticalPreviewStart)>>,
     /// The jobs it was told to stop, with their workers.
     pub(crate) stopped: Mutex<Vec<(String, String)>>,
+    /// Its starts and stops, in order.
+    pub(crate) calls: Mutex<Vec<PreviewCall>>,
+}
+
+/// A preview's job pushed to a worker, or its stop.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum PreviewCall {
+    Start(String),
+    Stop(String),
 }
 
 #[async_trait]
@@ -218,6 +227,10 @@ impl TranscodeWorkerConnections for PreviewLink {
             .lock()
             .unwrap()
             .push((worker_id.to_owned(), start.clone()));
+        self.calls
+            .lock()
+            .unwrap()
+            .push(PreviewCall::Start(start.job_id.clone()));
         true
     }
 
@@ -226,6 +239,10 @@ impl TranscodeWorkerConnections for PreviewLink {
             .lock()
             .unwrap()
             .push((worker_id.to_owned(), job_id.to_owned()));
+        self.calls
+            .lock()
+            .unwrap()
+            .push(PreviewCall::Stop(job_id.to_owned()));
     }
 }
 
@@ -292,10 +309,5 @@ impl Harness {
 
 /// A caller with no library permission at all.
 pub(crate) fn stranger() -> User {
-    let mut user = User::new_admin("stranger");
-    user.authorization = scryer_domain::UserAuthorization {
-        loaded: true,
-        ..Default::default()
-    };
-    user
+    crate::identity::authorization::caller_without_permissions("stranger")
 }

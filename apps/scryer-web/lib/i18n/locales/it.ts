@@ -16592,6 +16592,7 @@ const it: LocaleDictionary = {
   "transcoding.workers.memory": "Memoria",
   "transcoding.workers.scratch": "Spazio di lavoro",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} liberi su {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} conservati da letture di dischi",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Non trovato",
   "transcoding.workers.ffmpegNoRelease": "Nessun numero di versione",
@@ -17325,8 +17326,18 @@ const it: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer non ha spazio libero sufficiente per ricevere il disco.",
   "optical.refusal.workerDisconnected": "Il worker si è disconnesso.",
+  "optical.refusal.workerBusy":
+    "Il worker ha rifiutato perché era occupato con un'altra attività. Riprova.",
   "optical.refusal.readIncomplete":
     "La lettura si è interrotta prima della fine del disco.",
+  "optical.refusal.uploadFailed":
+    "La copia dal worker a Scryer non è riuscita. Riprova.",
+  "optical.refusal.readerStalled":
+    "Il lettore del disco non avanzava più. Pulisci il disco se necessario, poi riprova.",
+  "optical.refusal.workerFailed":
+    "Il worker dell'unità ha avuto un errore interno. Riprova.",
+  "optical.refusal.workerRefused":
+    "Il worker dell'unità ha rifiutato per un proprio problema. Controlla il worker, poi riprova.",
   "optical.refusal.uploadVerificationFailed":
     "La copia ricevuta dal worker non ha superato la verifica.",
   "optical.refusal.selectionStale":
@@ -17376,6 +17387,7 @@ const it: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Impossibile disegnare il menu in tempo.",
   "optical.drive.import": "Importa",
   "optical.drive.viewImport": "Visualizza importazione",
+  "optical.drive.viewTitleImport": "Visualizza l'importazione di questo titolo",
   "optical.drive.eject": "Espelli",
   "optical.ejected": "Il cassetto dell'unità è stato aperto.",
   "optical.importCancelled": "L'importazione del disco è stata annullata.",
@@ -17449,6 +17461,8 @@ const it: LocaleDictionary = {
     "Lettura del disco sul worker: {{read}} di {{total}}",
   "optical.progress.copyOf": "Copia su Scryer: {{received}} di {{total}}",
   "optical.progress.copySoFar": "Copia su Scryer: {{received}} finora",
+  "optical.progress.resuming":
+    "Ripresa della lettura precedente: {{received}} di {{total}} già ricevuti",
   "optical.action.view": "Visualizza",
   "optical.action.review": "Rivedi",
   "optical.action.tryMakemkv": "Prova MakeMKV",
@@ -17456,6 +17470,30 @@ const it: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV contatta il suo produttore tramite la rete quando è in esecuzione, e Scryer non può disattivarlo.",
+  "optical.copy.heading": "Cosa copiare da un disco",
+  "optical.copy.settingHelp":
+    "Si usa se un'importazione non sceglie diversamente. Un disco che non può essere letto per titoli viene copiato per intero.",
+  "optical.copy.wholeDisc": "L'intero disco",
+  "optical.copy.wholeDiscHelp":
+    "Copia tutto il contenuto del disco. Puoi scegliere i titoli durante la lettura e anche dopo, senza il disco.",
+  "optical.copy.selectedTitles": "Solo i titoli che scelgo (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Per Blu-ray e UHD. Scegli i titoli prima della lettura. Il menu del disco, le immagini e le clip richiedono l'intero disco, e aggiungere un titolo in seguito richiede di nuovo il disco.",
+  "optical.copy.choose":
+    "Scegli cosa copiare da questo disco, poi avvia la lettura.",
+  "optical.copy.chosenBanner":
+    "Vengono letti solo i titoli che hai scelto. Aggiungere un altro titolo in seguito richiede di nuovo il disco.",
+  "optical.copy.scan": "Elenca i titoli",
+  "optical.copy.scanIntro":
+    "MakeMKV elenca prima i titoli che può leggere da questo disco. Per farlo apre il disco e impiega circa un minuto.",
+  "optical.copy.scanning": "MakeMKV sta elencando i titoli del disco…",
+  "optical.copy.scanFailed": "Impossibile elencare i titoli: {{reason}}",
+  "optical.copy.notOffered": "Titoli che non possono essere letti da soli",
+  "optical.copy.notOfferedHelp":
+    "Copia l'intero disco per importarli, ad esempio episodi che MakeMKV offre solo come un unico titolo lungo.",
+  "optical.copy.noneOffered":
+    "Nessun titolo di questo disco può essere letto da solo. Scegli l'intero disco per importarli.",
+  "optical.copy.readTitles": "Leggi i titoli scelti",
   "optical.reader.ready": "{{reader}} pronto",
   "optical.reader.missingExecutable": "{{reader}}: non installato",
   "optical.reader.missingKeys": "{{reader}}: file delle chiavi mancante",
@@ -17479,6 +17517,8 @@ const it: LocaleDictionary = {
     "Riproduce i suoi {{count}} elementi uno dopo l'altro",
   "optical.mapping.playAllNotOffered":
     "Riproduci tutto: riproduce altri titoli del disco uno dopo l'altro e non viene importato. Assegna gli episodi a quei titoli.",
+  "optical.mapping.possiblePlayAll":
+    "Riproduce due dei titoli elencati uno dopo l'altro. Collega questo titolo oppure quei due.",
   "optical.mapping.menuButton": "Pulsante del menu per {{title}}",
   "optical.mapping.chooseEpisodes": "Episodi per {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Scegli gli episodi",
@@ -17493,6 +17533,9 @@ const it: LocaleDictionary = {
     "Nessun file di chiavi aggiunto. I worker usano le chiavi che hanno già.",
   "optical.keyFiles.added": "Aggiunto il {{date}}",
   "optical.keyFiles.heldBy": "Presente sui worker: {{count}}",
+  "optical.keyFiles.unrecorded": "File di chiavi senza registrazione",
+  "optical.keyFiles.unrecordedHelp":
+    "Si trova nella cartella delle chiavi di Scryer ma non nel database, ad esempio dopo il ripristino di un backup precedente. Non viene inviato ai worker. Scryer lo conserva finché non lo rimuovi.",
   "optical.keyFiles.addedStatus": "File delle chiavi aggiunto.",
   "optical.keyFiles.removedStatus": "File delle chiavi rimosso.",
   "optical.keyFiles.uploading":
@@ -17558,14 +17601,128 @@ const it: LocaleDictionary = {
     "Una parte di ciò che è stato letto non corrisponde ai checksum del disco. Rileggere il disco di solito risolve.",
   "optical.refusal.readerAuthRefused":
     "L'unità non ha permesso al lettore di sbloccare questo disco. Leggilo di nuovo o scegli un altro lettore qui sotto.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV non è riuscito a stabilire quale unità contiene questo disco, quindi non è stato letto nulla. Rileggilo o scegli un altro lettore qui sotto.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV non offre questo titolo da solo. Copia l'intero disco per importarlo.",
+  "optical.refusal.titleTooLarge":
+    "Questo titolo è risultato più grande dello spazio riservato, quindi non è stato inviato. Rileggilo.",
+  "optical.refusal.titlesModeUnavailable":
+    "Il MakeMKV del worker non può leggere singoli titoli. Copia invece l'intero disco.",
+  "optical.refusal.titleScanRequired":
+    "Elenca prima i titoli del disco con MakeMKV.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV ha impiegato troppo tempo per elencare i titoli del disco. Riprova o copia l'intero disco.",
+  "optical.refusal.titleNotOffered":
+    "Un titolo scelto non può essere letto da solo. Scegline altri o copia l'intero disco.",
+  "optical.refusal.titleNotListed": "MakeMKV non elenca questo titolo.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV offre questo solo come parte di un titolo più lungo.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV elenca più di un titolo che potrebbe essere questo.",
+  "optical.refusal.titleClipsDiffer":
+    "La versione di questo titolo in MakeMKV riproduce file video diversi.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV fornisce troppo poche informazioni su questo titolo per leggerlo da solo.",
+  "optical.refusal.titlePartOfClip":
+    "Questo titolo riproduce solo una parte di un file video, che MakeMKV non può leggere da sola.",
+  "optical.refusal.titleReadError":
+    "Impossibile leggere il disco per questo titolo. Pulisci il disco e rileggilo.",
+  "optical.refusal.titleHashMismatch":
+    "Questo titolo non è arrivato come il worker lo ha letto. Rileggilo.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV non è riuscito a creare un file da questo titolo. Rileggilo o copia l'intero disco.",
+  "optical.refusal.titleNotRead":
+    "Questo titolo non è stato letto. Reinserisci il disco e rileggilo.",
   "optical.read.stoppedTitle": "La lettura si è fermata prima della fine",
   "optical.read.stoppedUnknown":
     "La lettura si è fermata per un motivo che Scryer non è riuscito a identificare.",
   "optical.read.nothingLost":
     "Non si perde nulla: il disco e le tue scelte restano come sono e la lettura può ripartire.",
+  "optical.read.earlierKept":
+    "La lettura precedente è conservata con tutti i suoi file. Puoi ancora usarla per i titoli qui sotto o leggere di nuovo il disco.",
   "optical.read.triedHeading": "Lettori provati",
   "optical.read.triedFinished": "Completato",
   "optical.read.triedSame": "Fermato per il motivo indicato sopra",
+  "optical.read.workerSaid": "Cosa ha segnalato il worker",
+  "optical.cause.driveCheck":
+    "Non è stato possibile controllare l'unità prima di iniziare la lettura.",
+  "optical.cause.navigation":
+    "Non è stato possibile leggere i file di navigazione del disco.",
+  "optical.cause.scratchRoom":
+    "Il worker non aveva abbastanza spazio libero per copiare il disco.",
+  "optical.cause.scratchFolder":
+    "Il worker non è riuscito a preparare la sua cartella di lavoro.",
+  "optical.cause.notStarted":
+    "Questo lettore non può essere usato per questo disco, quindi non è stato avviato.",
+  "optical.cause.output":
+    "Il worker non è riuscito a interpretare quanto segnalato dal lettore.",
+  "optical.cause.message": "Il lettore si è fermato con un proprio messaggio.",
+  "optical.cause.error": "Il lettore ha segnalato un errore.",
+  "optical.cause.exited": "Il lettore si è chiuso con un errore.",
+  "optical.cause.killed": "Il sistema del worker ha terminato il lettore.",
+  "optical.cause.noEnd": "Il lettore si è fermato senza dire com'è finita.",
+  "optical.cause.noTree":
+    "Il lettore ha finito ma non ha lasciato una copia utilizzabile del disco.",
+  "optical.cause.scanTimedOut":
+    "L'elenco dei titoli del disco ha richiesto troppo tempo.",
+  "optical.cause.scanTooLarge":
+    "L'elenco dei titoli del disco di MakeMKV era troppo grande o incompleto.",
+  "optical.cause.fileNotReported":
+    "Il lettore non ha mai segnalato come copiato uno dei file del disco.",
+  "optical.cause.fileIncomplete":
+    "Il lettore ha copiato solo una parte di un file.",
+  "optical.cause.fileMissing": "Nella copia del lettore manca un file.",
+  "optical.cause.fileAmbiguous":
+    "Il worker non è riuscito a capire quale file copiato sia quello necessario.",
+  "optical.cause.fileLength": "Un file copiato ha la dimensione sbagliata.",
+  "optical.cause.fileUnopened":
+    "Il worker non è riuscito ad aprire un file copiato.",
+  "optical.cause.folder":
+    "Il worker non è riuscito a cercare un file nella copia del lettore.",
+  "optical.cause.upload":
+    "Non è stato possibile inviare un file dal worker a Scryer.",
+  "optical.cause.fileKept":
+    "Il worker non è riuscito a rimuovere la sua copia di un file già inviato.",
+  "optical.cause.keptInUse":
+    "Il worker stava ancora usando i file conservati da un tentativo precedente di questa lettura.",
+  "optical.cause.damaged":
+    "Alcuni file contengono parti che il lettore non è riuscito a leggere.",
+  "optical.cause.notHeld": "Il disco in lettura non era più nell'unità.",
+  "optical.cause.titleNotSent":
+    "Alcuni dei titoli scelti non sono stati copiati.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV non offre un singolo titolo che corrisponda a questo.",
+  "optical.cause.titleTooLarge":
+    "Il titolo è più grande dello spazio riservato.",
+  "optical.cause.titleNoFile":
+    "MakeMKV non ha prodotto alcun file per questo titolo.",
+  "optical.upload.refused": "Scryer ha rifiutato il file.",
+  "optical.upload.busy": "Scryer era troppo occupato per ricevere il file.",
+  "optical.upload.timedOut": "Scryer non ha risposto in tempo.",
+  "optical.upload.connection": "La connessione a Scryer non è riuscita.",
+  "optical.upload.sourceUnreadable":
+    "Il worker non è riuscito a leggere il file che stava inviando.",
+  "optical.upload.sourceDamaged":
+    "Il file che il worker aveva conservato per l'invio era cambiato da quando era stato letto dal disco.",
+  "optical.upload.storeFull":
+    "La cartella temporanea di transcodifica di Scryer è piena.",
+  "optical.upload.storeFailed":
+    "Scryer non è riuscito a scrivere nella sua cartella temporanea di transcodifica.",
+  "optical.upload.chunkMismatch":
+    "Una parte del file non è arrivata come era stata inviata.",
+  "optical.upload.incomplete": "Alcune parti del file non sono arrivate.",
+  "optical.upload.stopped": "Il worker ha interrotto l'invio.",
+  "optical.upload.workerFailed": "Il worker ha avuto un errore interno.",
+  "optical.fact.file": "File: {{file}}",
+  "optical.fact.affected": "Interessati: {{count}} di {{total}}",
+  "optical.fact.expected": "Previsto: {{size}}",
+  "optical.fact.found": "Trovato: {{size}}",
+  "optical.fact.needed": "Necessario: {{size}}",
+  "optical.fact.free": "Libero: {{size}}",
+  "optical.fact.code": "Codice: {{code}}",
+  "optical.read.gotAsFar":
+    "{{received}} di {{total}} erano arrivati a Scryer quando la lettura si è fermata.",
   "optical.read.readerLabel": "Lettore per la prossima lettura",
   "optical.read.readerAutomatic": "Automatico",
   "optical.read.readerAutomaticHelp":

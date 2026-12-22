@@ -176,6 +176,13 @@ export function TranscodeWorkerDetail({
           total: formatBytes(checkIn.scratchTotalBytes),
         })
       : null;
+  // What disc reads left there makes way for a job that needs the room.
+  const scratchKept =
+    Number(worker.scratchKeptBytes) > 0
+      ? t("transcoding.workers.scratchKept", {
+          kept: formatBytes(worker.scratchKeptBytes),
+        })
+      : null;
   const os = [checkIn?.osName, checkIn?.osVersion].filter(Boolean).join(" ");
   const cpu = checkIn?.cpuModel
     ? checkIn.cpuThreads
@@ -296,7 +303,10 @@ export function TranscodeWorkerDetail({
                 : null
             }
           />
-          <Fact label={t("transcoding.workers.scratch")} value={scratch} />
+          <Fact
+            label={t("transcoding.workers.scratch")}
+            value={[scratch, scratchKept].filter(Boolean).join(" · ") || null}
+          />
           <Fact
             label={t("transcoding.workers.ffmpeg")}
             value={

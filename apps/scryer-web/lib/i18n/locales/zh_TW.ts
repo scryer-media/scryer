@@ -14775,6 +14775,7 @@ const zh_TW: LocaleDictionary = {
   "transcoding.workers.memory": "記憶體",
   "transcoding.workers.scratch": "暫存工作空間",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 中可用 {{free}}",
+  "transcoding.workers.scratchKept": "保留了光碟讀取的 {{kept}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "找不到",
   "transcoding.workers.ffmpegNoRelease": "沒有版本號碼",
@@ -15428,7 +15429,16 @@ const zh_TW: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer 沒有足夠的可用空間來接收光碟。",
   "optical.refusal.workerDisconnected": "工作節點已中斷連線。",
+  "optical.refusal.workerBusy":
+    "工作節點正忙於其他工作，拒絕了此操作。請再試一次。",
   "optical.refusal.readIncomplete": "讀取在整張光碟讀完前就結束了。",
+  "optical.refusal.uploadFailed": "從工作節點複製到 Scryer 失敗。請再試一次。",
+  "optical.refusal.readerStalled":
+    "光碟讀取程式不再有進展。如有需要請清潔光碟，然後再試一次。",
+  "optical.refusal.workerFailed":
+    "光碟機所在的工作節點發生內部錯誤。請再試一次。",
+  "optical.refusal.workerRefused":
+    "光碟機所在的工作節點因自身問題拒絕了操作。請檢查工作節點後再試一次。",
   "optical.refusal.uploadVerificationFailed":
     "從工作節點收到的副本未通過驗證。",
   "optical.refusal.selectionStale": "光碟的標題已變更。請重新檢查選取內容。",
@@ -15464,6 +15474,7 @@ const zh_TW: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "未能及時繪製選單。",
   "optical.drive.import": "匯入",
   "optical.drive.viewImport": "檢視匯入",
+  "optical.drive.viewTitleImport": "檢視此標題的匯入",
   "optical.drive.eject": "退出",
   "optical.ejected": "光碟機托盤已開啟。",
   "optical.importCancelled": "光碟匯入已取消。",
@@ -15528,6 +15539,8 @@ const zh_TW: LocaleDictionary = {
   "optical.progress.workerReadOf": "正在工作節點上讀取光碟：{{read}} / {{total}}",
   "optical.progress.copyOf": "正在複製到 Scryer：{{received}} / {{total}}",
   "optical.progress.copySoFar": "正在複製到 Scryer：已複製 {{received}}",
+  "optical.progress.resuming":
+    "正在繼續先前的讀取：已接收 {{received}} / {{total}}",
   "optical.action.view": "檢視",
   "optical.action.review": "審閱",
   "optical.action.tryMakemkv": "嘗試 MakeMKV",
@@ -15535,6 +15548,29 @@ const zh_TW: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV 執行時會透過網路聯絡其開發商，Scryer 無法關閉此行為。",
+  "optical.copy.heading": "從光碟複製的內容",
+  "optical.copy.settingHelp":
+    "除非匯入時另行選擇，否則使用此項。無法依標題讀取的光碟會整張複製。",
+  "optical.copy.wholeDisc": "整張光碟",
+  "optical.copy.wholeDiscHelp":
+    "複製光碟上的所有內容。可以在讀取時選擇標題，之後沒有光碟也能選擇。",
+  "optical.copy.selectedTitles": "僅我選擇的標題 (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "適用於 Blu-ray 和 UHD。需在讀取前選擇標題。光碟選單、畫面和片段需要整張光碟，之後新增標題需要再次放入光碟。",
+  "optical.copy.choose": "選擇要從此光碟複製的內容，然後開始讀取。",
+  "optical.copy.chosenBanner":
+    "僅讀取您選擇的標題。之後新增其他標題需要再次放入光碟。",
+  "optical.copy.scan": "列出標題",
+  "optical.copy.scanIntro":
+    "MakeMKV 會先列出它能從此光碟讀取的標題。這需要開啟光碟，約需一分鐘。",
+  "optical.copy.scanning": "MakeMKV 正在列出光碟的標題…",
+  "optical.copy.scanFailed": "無法列出標題：{{reason}}",
+  "optical.copy.notOffered": "無法單獨讀取的標題",
+  "optical.copy.notOfferedHelp":
+    "要匯入這些標題，請複製整張光碟，例如 MakeMKV 僅以一個長標題提供的劇集。",
+  "optical.copy.noneOffered":
+    "此光碟沒有可單獨讀取的標題。請選擇整張光碟以匯入它們。",
+  "optical.copy.readTitles": "讀取所選標題",
   "optical.reader.ready": "{{reader}} 就緒",
   "optical.reader.missingExecutable": "{{reader}}：未安裝",
   "optical.reader.missingKeys": "{{reader}}：缺少金鑰檔案",
@@ -15556,6 +15592,8 @@ const zh_TW: LocaleDictionary = {
   "optical.mapping.playsParts": "依序播放其 {{count}} 個項目",
   "optical.mapping.playAllNotOffered":
     "全部播放：依序播放光碟的其他標題，不會匯入。請將劇集指派給這些標題。",
+  "optical.mapping.possiblePlayAll":
+    "依序播放清單中的兩個標題。請連結此標題，或連結那兩個標題。",
   "optical.mapping.menuButton": "{{title}} 的選單按鈕",
   "optical.mapping.chooseEpisodes": "{{title}} 的集數",
   "optical.mapping.chooseEpisodesPlaceholder": "選擇集數",
@@ -15568,6 +15606,9 @@ const zh_TW: LocaleDictionary = {
   "optical.keyFiles.empty": "尚未新增金鑰檔案。工作節點會使用其既有的金鑰。",
   "optical.keyFiles.added": "新增於 {{date}}",
   "optical.keyFiles.heldBy": "持有的工作節點：{{count}}",
+  "optical.keyFiles.unrecorded": "沒有記錄的金鑰檔案",
+  "optical.keyFiles.unrecordedHelp":
+    "它位於 Scryer 的金鑰資料夾中，但不在資料庫中，例如在還原較舊的備份之後。它不會傳送給工作節點。在您移除之前，Scryer 會一直保留它。",
   "optical.keyFiles.addedStatus": "已新增金鑰檔案。",
   "optical.keyFiles.removedStatus": "已移除金鑰檔案。",
   "optical.keyFiles.uploading": "正在上傳金鑰檔案… {{percent}}%",
@@ -15630,13 +15671,99 @@ const zh_TW: LocaleDictionary = {
     "讀取的部分內容與光碟本身的校驗碼不符。再讀取一次通常即可解決。",
   "optical.refusal.readerAuthRefused":
     "光碟機不允許讀取器解鎖此光碟。請再讀取一次，或在下方選擇其他讀取器。",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV 無法確定此光碟在哪個光碟機中，因此未讀取任何內容。請再讀取一次，或在下方選擇其他讀取器。",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV 不單獨提供此標題。請複製整張光碟以匯入它。",
+  "optical.refusal.titleTooLarge":
+    "此標題超出了為其預留的空間，因此未傳送。請重新讀取。",
+  "optical.refusal.titlesModeUnavailable":
+    "工作節點的 MakeMKV 無法讀取個別標題。請改為複製整張光碟。",
+  "optical.refusal.titleScanRequired": "請先用 MakeMKV 列出光碟的標題。",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV 列出光碟標題耗時過長。請再試一次，或複製整張光碟。",
+  "optical.refusal.titleNotOffered":
+    "所選標題中有無法單獨讀取的標題。請選擇其他標題，或複製整張光碟。",
+  "optical.refusal.titleNotListed": "MakeMKV 未列出此標題。",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV 僅將其作為較長標題的一部分提供。",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV 列出了多個可能是此標題的標題。",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKV 中的此標題播放的是其他影片檔案。",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV 提供的此標題資訊過少，無法單獨讀取。",
+  "optical.refusal.titlePartOfClip":
+    "此標題僅播放影片檔案的一部分，MakeMKV 無法單獨讀取該部分。",
+  "optical.refusal.titleReadError":
+    "無法為此標題讀取光碟。請清潔光碟，然後重新讀取。",
+  "optical.refusal.titleHashMismatch":
+    "收到的此標題與工作節點讀取的不一致。請重新讀取。",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV 無法為此標題產生檔案。請重新讀取，或複製整張光碟。",
+  "optical.refusal.titleNotRead": "此標題未讀取。請重新放入光碟並再次讀取。",
   "optical.read.stoppedTitle": "讀取在結束前停止了",
   "optical.read.stoppedUnknown": "讀取因 Scryer 無法確定的原因停止。",
   "optical.read.nothingLost":
     "沒有任何損失：光碟和你的選擇保持不變，可以重新開始讀取。",
+  "optical.read.earlierKept":
+    "上一次讀取及其所有檔案均已保留。你仍可將其用於下方的標題，或重新讀取光碟。",
   "optical.read.triedHeading": "已嘗試的讀取器",
   "optical.read.triedFinished": "已完成",
   "optical.read.triedSame": "因上述原因停止",
+  "optical.read.workerSaid": "工作節點的說明",
+  "optical.cause.driveCheck": "開始讀取前無法檢查光碟機。",
+  "optical.cause.navigation": "無法讀取光碟的導覽檔案。",
+  "optical.cause.scratchRoom": "工作節點沒有足夠的可用空間來複製光碟。",
+  "optical.cause.scratchFolder": "工作節點無法準備其工作資料夾。",
+  "optical.cause.notStarted": "此讀取程式不能用於這張光碟，因此沒有啟動。",
+  "optical.cause.output": "工作節點無法理解讀取程式的回報。",
+  "optical.cause.message": "讀取程式給出自己的訊息後停止。",
+  "optical.cause.error": "讀取程式回報了錯誤。",
+  "optical.cause.exited": "讀取程式發生錯誤而結束。",
+  "optical.cause.killed": "工作節點的系統終止了讀取程式。",
+  "optical.cause.noEnd": "讀取程式停止時沒有說明結果。",
+  "optical.cause.noTree": "讀取程式已結束，但沒有留下可用的光碟副本。",
+  "optical.cause.scanTimedOut": "列出光碟標題耗時過長。",
+  "optical.cause.scanTooLarge": "MakeMKV 給出的光碟標題清單過大或不完整。",
+  "optical.cause.fileNotReported": "讀取程式始終沒有回報光碟的某個檔案已複製。",
+  "optical.cause.fileIncomplete": "讀取程式只複製了某個檔案的一部分。",
+  "optical.cause.fileMissing": "讀取程式的副本中缺少一個檔案。",
+  "optical.cause.fileAmbiguous": "工作節點無法判斷哪個已複製的檔案才是所需的。",
+  "optical.cause.fileLength": "某個已複製的檔案大小不正確。",
+  "optical.cause.fileUnopened": "工作節點無法開啟某個已複製的檔案。",
+  "optical.cause.folder": "工作節點無法在讀取程式的副本中尋找檔案。",
+  "optical.cause.upload": "無法將某個檔案從工作節點傳送到 Scryer。",
+  "optical.cause.fileKept": "工作節點無法移除其已傳送檔案的副本。",
+  "optical.cause.keptInUse": "工作節點仍在使用此次讀取先前嘗試所保留的檔案。",
+  "optical.cause.damaged": "部分檔案包含讀取程式無法讀取的內容。",
+  "optical.cause.notHeld": "正在讀取的光碟已不在光碟機中。",
+  "optical.cause.titleNotSent": "部分所選標題未複製。",
+  "optical.cause.titleNotMapped": "MakeMKV 沒有提供與此標題相符的單一標題。",
+  "optical.cause.titleTooLarge": "標題超出了為其預留的空間。",
+  "optical.cause.titleNoFile": "MakeMKV 沒有為此標題產生檔案。",
+  "optical.upload.refused": "Scryer 拒絕了該檔案。",
+  "optical.upload.busy": "Scryer 過於忙碌，無法接收該檔案。",
+  "optical.upload.timedOut": "Scryer 未及時回應。",
+  "optical.upload.connection": "與 Scryer 的連線失敗。",
+  "optical.upload.sourceUnreadable": "工作節點無法讀取正在傳送的檔案。",
+  "optical.upload.sourceDamaged":
+    "工作節點保留待傳送的檔案在從光碟讀取後已有變動。",
+  "optical.upload.storeFull": "Scryer 的轉碼暫存資料夾已滿。",
+  "optical.upload.storeFailed": "Scryer 無法寫入其轉碼暫存資料夾。",
+  "optical.upload.chunkMismatch": "檔案的一部分送達時與傳送的內容不一致。",
+  "optical.upload.incomplete": "檔案的部分內容未送達。",
+  "optical.upload.stopped": "工作節點停止了傳送。",
+  "optical.upload.workerFailed": "工作節點發生內部錯誤。",
+  "optical.fact.file": "檔案：{{file}}",
+  "optical.fact.affected": "受影響：{{count}}/{{total}}",
+  "optical.fact.expected": "預期：{{size}}",
+  "optical.fact.found": "實際：{{size}}",
+  "optical.fact.needed": "需要：{{size}}",
+  "optical.fact.free": "可用：{{size}}",
+  "optical.fact.code": "代碼：{{code}}",
+  "optical.read.gotAsFar":
+    "讀取停止時，{{total}} 中已有 {{received}} 到達 Scryer。",
   "optical.read.readerLabel": "下次讀取使用的讀取器",
   "optical.read.readerAutomatic": "自動",
   "optical.read.readerAutomaticHelp":

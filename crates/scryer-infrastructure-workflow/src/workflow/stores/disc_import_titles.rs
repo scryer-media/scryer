@@ -286,15 +286,19 @@ pub(super) async fn reset(
 /// read could not read whole to pending, marked accepted: `disc_title_id`'s
 /// alone, or every one. Such a hold is `OPTICAL_DISC_UNREADABLE` with its
 /// `files` fact; the same code without facts is a disc whose navigation
-/// could not be read, which acceptance does not cure. Returns how many.
+/// could not be read, which acceptance does not cure. Keeps the accepting
+/// user and the time. Returns how many.
 pub(super) async fn accept_unreadable(
     db: &StoreDatastore,
     import_id: &str,
     disc_title_id: Option<&str>,
+    accepted_by: &str,
     at: chrono::DateTime<chrono::Utc>,
 ) -> AppResult<u64> {
     let mut args = vec![
         SqlArg::Bool(true),
+        SqlArg::Text(accepted_by.to_owned()),
+        SqlArg::Timestamp(at),
         SqlArg::Timestamp(at),
         SqlArg::Text(import_id.to_owned()),
         SqlArg::Text(scryer_application::optical::refusal::DISC_UNREADABLE.to_owned()),
@@ -312,7 +316,8 @@ pub(super) async fn accept_unreadable(
         &format!(
             "UPDATE disc_import_titles
              SET state = 'pending', reason_code = NULL, reason_facts_json = NULL,
-                 unreadable_accepted = {{}}, updated_at = {{}}
+                 unreadable_accepted = {{}}, unreadable_accepted_by = {{}},
+                 unreadable_accepted_at = {{}}, updated_at = {{}}
              WHERE import_id = {{}} AND state = 'held' AND reason_code = {{}}
                AND reason_facts_json IS NOT NULL {one}"
         ),
@@ -449,6 +454,11 @@ mod tests {
         include_str!("../../../../scryer/src/db/migrations/0396_optical_imports.sql");
     const UNREADABLE: &str =
         include_str!("../../../../scryer/src/db/migrations/0405_optical_unreadable_files.sql");
+    const ACCEPTED_BY: &str =
+        include_str!("../../../../scryer/src/db/migrations/0408_disc_read_accepted_by.sql");
+    const ACCEPTED_BY_POSTGRES: &str = include_str!(
+        "../../../../scryer/src/db/postgres/migrations/0408_disc_read_accepted_by.sql"
+    );
     const UNREADABLE_POSTGRES: &str = include_str!(
         "../../../../scryer/src/db/postgres/migrations/0405_optical_unreadable_files.sql"
     );
@@ -472,6 +482,12 @@ mod tests {
             )
             .replace("text", "TEXT");
         assert_eq!(translated, UNREADABLE);
+        assert_eq!(
+            ACCEPTED_BY_POSTGRES
+                .replace("timestamp with time zone", "TEXT")
+                .replace("text", "TEXT"),
+            ACCEPTED_BY
+        );
     }
 
     /// The tables 0395 reads, as far as it reads them, with one disc
@@ -517,6 +533,7 @@ mod tests {
         sqlx::raw_sql(OPTICAL).execute(&pool).await.unwrap();
         sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
         sqlx::raw_sql(UNREADABLE).execute(&pool).await.unwrap();
+        sqlx::raw_sql(ACCEPTED_BY).execute(&pool).await.unwrap();
         (
             ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default())),
             pool,
@@ -545,6 +562,37 @@ mod tests {
             created_at: now.clone(),
             updated_at: now,
         }
+    }
+
+    #[tokio::test]
+    async fn an_accepted_read_keeps_who_accepted_it_and_when() {
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let (store, pool) = seeded().await;
+            for (title, facts) in [("00810", Some("{}")), ("00811", None)] {
+                sqlx::query(
+                    "INSERT INTO disc_import_titles
+                     (import_id, disc_title_id, episode_ids_json, state, reason_code, reason_facts_json, created_at, updated_at)
+                     VALUES ('import-ended', ?, '[]', 'held', 'OPTICAL_DISC_UNREADABLE', ?, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+                )
+                .bind(title).bind(facts).execute(&pool).await.unwrap();
+            }
+            let at = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
+            assert_eq!(
+                store.accept_unreadable_disc_import_titles("import-ended", None, "operator", at).await.unwrap(),
+                1
+            );
+            let kept: Vec<(String, i64, Option<String>, Option<String>)> = sqlx::query_as(
+                "SELECT disc_title_id, unreadable_accepted, unreadable_accepted_by, unreadable_accepted_at
+                 FROM disc_import_titles WHERE disc_title_id IN ('00810', '00811') ORDER BY disc_title_id",
+            )
+            .fetch_all(&pool).await.unwrap();
+            assert_eq!((kept[0].1, kept[0].2.as_deref()), (1, Some("operator")));
+            let when = chrono::DateTime::parse_from_rfc3339(kept[0].3.as_deref().unwrap()).unwrap();
+            assert_eq!(when, at);
+            assert_eq!(kept[1], ("00811".to_owned(), 0, None, None));
+        })
+        .await
+        .expect("bounded");
     }
 
     #[tokio::test]

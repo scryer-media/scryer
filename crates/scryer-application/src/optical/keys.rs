@@ -8,7 +8,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use scryer_disk::{Access, Disk, Open, Parents, ReadAt, Remove, Replace, Staged};
+use scryer_disk::{Access, Disk, EntryKind, Open, Parents, ReadAt, Remove, Replace, Staged};
 use scryer_domain::{MAX_OPTICAL_KEY_FILES, OpticalKeyFile};
 use scryer_transcode_link::keys::{KEY_FILE_CHUNK, KeyFile, MAX_KEY_FILE_BYTES};
 use tracing::warn;
@@ -21,12 +21,31 @@ const KEY_FILE_SUFFIX: &str = ".key";
 /// Longest display name, in bytes.
 const MAX_KEY_FILE_NAME_BYTES: usize = 255;
 
+/// Most key files without a record that are listed at once.
+const MAX_UNRECORDED_LISTED: usize = 64;
+
 /// A key file as the operator sees it: never its bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OpticalKeyFileView {
-    pub file: OpticalKeyFile,
-    /// Connected workers that say they hold and use it.
-    pub held_by: u32,
+pub enum OpticalKeyFileView {
+    /// The operator added it, and Scryer hands it to workers.
+    Recorded {
+        file: OpticalKeyFile,
+        /// Connected workers that say they hold and use it.
+        held_by: u32,
+    },
+    /// It lies in the key folder under a name Scryer builds, and no record
+    /// names it: an older database was restored, or an add or removal
+    /// stopped half way. It may be the operator's only copy, so it stays
+    /// until they remove it, and is handed to no worker.
+    Unrecorded(UnrecordedKeyFile),
+}
+
+/// A finished key file in the key folder that no record names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnrecordedKeyFile {
+    pub id: String,
+    /// `None` when it could not be read.
+    pub size_bytes: Option<u64>,
 }
 
 /// A plain file name: no folder in it, no control character, not `.` or
@@ -222,52 +241,102 @@ fn built_staging_name(name: &str) -> bool {
         })
 }
 
-/// Remove, with one listing of `dir`, every file under a name Scryer builds
-/// for a key file whose id is not in `kept`: a copy left by an add that
-/// stopped before its row was stored, or by a removal that stopped after
-/// its row was deleted. A staged upload an add left unfinished goes too:
-/// the sweep runs at start-up, before the transcode link starts and before
-/// the web app takes any upload, so no staging file in the folder is live.
-/// Nothing else in the folder is touched, and a folder that does not exist
-/// yet holds nothing. Returns how many went.
-fn remove_orphan_key_files_blocking(dir: &Path, kept: &BTreeSet<String>) -> usize {
-    let disk = Disk::process();
-    let listed = match disk.list_blocking(dir) {
-        Ok(listed) => listed,
-        Err(error) => {
-            let missing = std::error::Error::source(&error)
+/// Each regular file of the key folder by name, with one listing. A folder
+/// that does not exist yet holds nothing.
+fn each_key_folder_file_blocking(
+    dir: &Path,
+    mut each: impl FnMut(&str, &scryer_disk::Visited),
+) -> Result<(), scryer_disk::DiskError> {
+    let visited = Disk::process().visit_blocking(dir, |entry| {
+        if let Ok(entry) = entry
+            && let Some(name) = entry.name().to_str()
+            && (built_staging_name(name) || built_key_file_id(name).is_some())
+            && matches!(entry.kind(), Ok(EntryKind::File))
+        {
+            each(name, &entry);
+        }
+        std::ops::ControlFlow::Continue(())
+    });
+    match visited {
+        Err(error)
+            if std::error::Error::source(&error)
                 .and_then(|source| source.downcast_ref::<std::io::Error>())
-                .is_some_and(|source| source.kind() == std::io::ErrorKind::NotFound);
-            if !missing {
-                warn!(error = %error.words(), "could not list the key folder");
-            }
-            return 0;
+                .is_some_and(|source| source.kind() == std::io::ErrorKind::NotFound) =>
+        {
+            Ok(())
         }
-    };
-    let mut removed = 0;
-    for entry in listed {
-        let Some(name) = entry.path.file_name().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        if built_staging_name(name) {
-            match disk.remove_blocking(&dir.join(name), Remove::File) {
-                Ok(_) => removed += 1,
-                Err(error) => warn!(error = %error.words(), "could not remove a staged key file"),
-            }
-            continue;
-        }
-        let Some(id) = built_key_file_id(name) else {
-            continue;
-        };
-        if kept.contains(id) {
-            continue;
-        }
-        match remove_key_file_blocking(dir, id) {
-            Ok(()) => removed += 1,
-            Err(error) => warn!(error = %error.words(), "could not remove a key file no row keeps"),
+        other => other,
+    }
+}
+
+/// What a sweep of the key folder did and found.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct KeyFolderSweep {
+    /// Unfinished uploads removed.
+    removed: usize,
+    /// Finished key files whose id is not among the recorded ones. They are
+    /// only counted.
+    unrecorded: usize,
+}
+
+/// Remove, with one listing of `dir`, the staged uploads an add left
+/// unfinished, by the staging name the disk service builds. The sweep runs
+/// at start-up, before the transcode link starts and before the web app
+/// takes any upload, so none of them is live. Nothing else in the folder is
+/// touched: a finished key file is the operator's, recorded or not.
+fn sweep_key_folder_blocking(dir: &Path, recorded: &BTreeSet<String>) -> KeyFolderSweep {
+    let mut swept = KeyFolderSweep::default();
+    let mut staged = Vec::new();
+    let listed = each_key_folder_file_blocking(dir, |name, _| match built_key_file_id(name) {
+        Some(id) => swept.unrecorded += usize::from(!recorded.contains(id)),
+        None => staged.push(dir.join(name)),
+    });
+    if let Err(error) = listed {
+        warn!(error = %error.words(), "could not list the key folder");
+    }
+    for path in staged {
+        match Disk::process().remove_blocking(&path, Remove::File) {
+            Ok(_) => swept.removed += 1,
+            Err(error) => warn!(error = %error.words(), "could not remove a staged key file"),
         }
     }
-    removed
+    swept
+}
+
+/// The finished key files in `dir` whose id is not among the recorded ones,
+/// by id and at most [`MAX_UNRECORDED_LISTED`].
+fn unrecorded_key_files_blocking(
+    dir: &Path,
+    recorded: &BTreeSet<String>,
+) -> Result<Vec<UnrecordedKeyFile>, scryer_disk::DiskError> {
+    let mut found = Vec::new();
+    each_key_folder_file_blocking(dir, |name, entry| {
+        if found.len() < MAX_UNRECORDED_LISTED
+            && let Some(id) = built_key_file_id(name)
+            && !recorded.contains(id)
+        {
+            found.push(UnrecordedKeyFile {
+                id: id.to_owned(),
+                size_bytes: entry.len().ok(),
+            });
+        }
+    })?;
+    found.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok(found)
+}
+
+/// Remove the finished key file `id` that no record names. False when the
+/// folder holds none under the name Scryer builds for it.
+fn remove_unrecorded_key_file_blocking(
+    dir: &Path,
+    id: &str,
+) -> Result<bool, scryer_disk::DiskError> {
+    let mut held = false;
+    each_key_folder_file_blocking(dir, |name, _| held |= built_key_file_id(name) == Some(id))?;
+    if held {
+        remove_key_file_blocking(dir, id)?;
+    }
+    Ok(held)
 }
 
 fn read_chunk_blocking(dir: &Path, id: &str, offset: u64, length: u64) -> AppResult<Vec<u8>> {
@@ -322,25 +391,39 @@ impl AppUseCase {
         ))
     }
 
-    /// At start-up, remove the key folder's files that Scryer built a name
-    /// for and no kept key file owns. Holds the key file lock, so no add or
-    /// removal runs meanwhile.
-    pub async fn remove_orphan_optical_key_files(&self) {
+    /// At start-up, remove the unfinished uploads an interrupted add left in
+    /// the key folder, and say how many finished key files have no record;
+    /// those stay, and [`Self::optical_key_files`] lists them. Holds the key
+    /// file lock, so no add or removal runs meanwhile.
+    pub async fn sweep_optical_key_folder(&self) {
         let _held = self.runtime.imports.optical_key_files.lock().await;
-        let kept: BTreeSet<String> = match self.services.workflow.imports.optical_key_files().await
-        {
-            Ok(files) => files.into_iter().map(|file| file.id).collect(),
-            Err(error) => {
-                warn!(error = %error, "could not read the kept key files");
-                return;
-            }
-        };
+        let recorded: BTreeSet<String> =
+            match self.services.workflow.imports.optical_key_files().await {
+                Ok(files) => files.into_iter().map(|file| file.id).collect(),
+                Err(error) => {
+                    warn!(error = %error, "could not read the kept key files");
+                    return;
+                }
+            };
         let dir = self.optical_keys_dir();
-        match tokio::task::spawn_blocking(move || remove_orphan_key_files_blocking(&dir, &kept))
-            .await
+        let folder = dir.clone();
+        match tokio::task::spawn_blocking(move || sweep_key_folder_blocking(&dir, &recorded)).await
         {
-            Ok(0) => {}
-            Ok(removed) => tracing::info!(removed, "removed key files no row keeps"),
+            Ok(KeyFolderSweep {
+                removed,
+                unrecorded,
+            }) => {
+                if removed > 0 {
+                    tracing::info!(removed, "removed unfinished key file uploads");
+                }
+                if unrecorded > 0 {
+                    warn!(
+                        count = unrecorded,
+                        folder = %folder.display(),
+                        "the key folder holds key files the database has no record of; they are kept, sent to no worker, and can be removed under Settings, Transcoding, Optical discs"
+                    );
+                }
+            }
             Err(error) => warn!(error = %error, "the key folder sweep stopped"),
         }
     }
@@ -360,11 +443,28 @@ impl AppUseCase {
     }
 
     /// The operator's key files, oldest first, each with how many connected
-    /// workers hold it.
+    /// workers hold it; then the key files in the key folder without a
+    /// record, by id and at most 64.
     pub async fn optical_key_files(&self, actor: &User) -> AppResult<Vec<OpticalKeyFileView>> {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
             .await?;
+        // An add or removal under way has a file without its row for a
+        // moment.
+        let lock = self.runtime.imports.optical_key_files.lock().await;
         let files = self.services.workflow.imports.optical_key_files().await?;
+        let recorded: BTreeSet<String> = files.iter().map(|file| file.id.clone()).collect();
+        let dir = self.optical_keys_dir();
+        let unrecorded =
+            tokio::task::spawn_blocking(move || unrecorded_key_files_blocking(&dir, &recorded))
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!("key folder listing failed: {error}"))
+                })?
+                .unwrap_or_else(|error| {
+                    warn!(error = %error.words(), "could not list the key folder");
+                    Vec::new()
+                });
+        drop(lock);
         let held = self
             .services
             .config
@@ -377,11 +477,12 @@ impl AppUseCase {
                     .iter()
                     .filter(|(_, ids)| ids.contains(&file.id))
                     .count();
-                OpticalKeyFileView {
+                OpticalKeyFileView::Recorded {
                     file,
                     held_by: u32::try_from(held_by).unwrap_or(u32::MAX),
                 }
             })
+            .chain(unrecorded.into_iter().map(OpticalKeyFileView::Unrecorded))
             .collect())
     }
 
@@ -549,7 +650,8 @@ impl AppUseCase {
     }
 
     /// Stop keeping a key file: every worker is told to drop it, and its
-    /// kept file, by the name Scryer built, is removed. Refuses with
+    /// kept file, by the name Scryer built, is removed. A key file without a
+    /// record is removed from the key folder. Refuses with
     /// `OPTICAL_KEY_FILE_NOT_FOUND`.
     pub async fn remove_optical_key_file(&self, actor: &User, id: &str) -> AppResult<()> {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
@@ -557,7 +659,27 @@ impl AppUseCase {
         let mut cached = self.runtime.imports.optical_key_files.lock().await;
         let kept = self.services.workflow.imports.optical_key_files().await?;
         let Some(file) = kept.into_iter().find(|file| file.id == id) else {
-            return Err(not_found());
+            let (dir, built) = (self.optical_keys_dir(), id.to_owned());
+            let removed = tokio::task::spawn_blocking(move || {
+                remove_unrecorded_key_file_blocking(&dir, &built)
+            })
+            .await
+            .map_err(|error| AppError::Repository(format!("key file removal failed: {error}")))?
+            .map_err(|error| {
+                AppError::Repository(format!("could not remove a key file: {error}"))
+            })?;
+            if !removed {
+                return Err(not_found());
+            }
+            drop(cached);
+            self.emit_configuration_changed_event(
+                actor,
+                "optical_key_files",
+                Some(id.to_owned()),
+                scryer_domain::ConfigurationChangeAction::Deleted,
+            )
+            .await;
+            return Ok(());
         };
         if !self
             .services
@@ -683,11 +805,14 @@ mod tests {
     }
 
     #[test]
-    fn the_key_folder_sweep_removes_only_built_names_no_row_keeps() {
+    fn the_key_folder_sweep_removes_only_unfinished_uploads() {
         let root = tempfile::tempdir().unwrap();
         let dir = root.path().join("optical-keys");
         // Nothing to list yet: nothing happens.
-        assert_eq!(remove_orphan_key_files_blocking(&dir, &BTreeSet::new()), 0);
+        assert_eq!(
+            sweep_key_folder_blocking(&dir, &BTreeSet::new()),
+            KeyFolderSweep::default()
+        );
 
         let kept = "0123456789abcdef0123456789abcdef";
         let orphan = "fedcba9876543210fedcba9876543210";
@@ -717,8 +842,18 @@ mod tests {
         std::fs::write(&sibling, b"kept").unwrap();
 
         let rows = BTreeSet::from([kept.to_string()]);
-        assert_eq!(remove_orphan_key_files_blocking(&dir, &rows), 2);
-        assert!(!key_path(&dir, orphan).exists());
+        assert_eq!(
+            sweep_key_folder_blocking(&dir, &rows),
+            KeyFolderSweep {
+                removed: 1,
+                unrecorded: 1
+            }
+        );
+        // A finished key file without a row is the operator's.
+        assert_eq!(
+            std::fs::read(key_path(&dir, orphan)).unwrap(),
+            b"synthetic orphan"
+        );
         assert!(!dir.join(staged).exists());
         assert_eq!(
             std::fs::read(key_path(&dir, kept)).unwrap(),
@@ -728,8 +863,34 @@ mod tests {
             assert_eq!(std::fs::read(dir.join(stray)).unwrap(), b"kept", "{stray}");
         }
         assert_eq!(std::fs::read(&sibling).unwrap(), b"kept");
-        // A second pass finds nothing more.
-        assert_eq!(remove_orphan_key_files_blocking(&dir, &rows), 0);
+        // A second pass finds nothing more to remove.
+        assert_eq!(
+            sweep_key_folder_blocking(&dir, &rows),
+            KeyFolderSweep {
+                removed: 0,
+                unrecorded: 1
+            }
+        );
+        assert_eq!(
+            unrecorded_key_files_blocking(&dir, &rows).unwrap(),
+            [UnrecordedKeyFile {
+                id: orphan.into(),
+                size_bytes: Some(16)
+            }]
+        );
+
+        // Removing it by hand takes that file only, and only by a built id.
+        for other in ["operator-notes", "../fedcba9876543210fedcba9876543210", ""] {
+            assert!(!remove_unrecorded_key_file_blocking(&dir, other).unwrap());
+        }
+        assert!(remove_unrecorded_key_file_blocking(&dir, orphan).unwrap());
+        assert!(!key_path(&dir, orphan).exists());
+        assert!(!remove_unrecorded_key_file_blocking(&dir, orphan).unwrap());
+        assert!(key_path(&dir, kept).exists());
+        for stray in strays {
+            assert_eq!(std::fs::read(dir.join(stray)).unwrap(), b"kept", "{stray}");
+        }
+        assert_eq!(std::fs::read(&sibling).unwrap(), b"kept");
     }
 
     #[cfg(unix)]

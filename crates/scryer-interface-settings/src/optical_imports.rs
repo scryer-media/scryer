@@ -1,16 +1,19 @@
 //! Optical imports as the API gives them: one import, a page of them, and
 //! the titles of an import's disc.
 
+use crate::optical_read_cause::OpticalReadCausePayload;
 use async_graphql::{Enum, ID, Json, SimpleObject};
 use chrono::{DateTime, Utc};
 use scryer_application::optical::{
-    OpticalDiscTitlePage, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionStatus,
-    OpticalImportPage, OpticalImportViewer, optical_attention_facts, optical_readers_tried,
+    OpticalCopyChoices, OpticalDiscTitlePage, OpticalEpisodeSuggestionPage,
+    OpticalEpisodeSuggestionStatus, OpticalImportPage, OpticalImportViewer,
+    optical_attention_facts, optical_readers_tried,
 };
 use scryer_application::{RefusalFact, RefusalFactValue};
 use scryer_domain::{
-    DiscImportTitle, DiscImportTitleState, MediaFacet, OpticalDiscRelease, OpticalDiscType,
-    OpticalImport, OpticalImportState, OpticalReadPhase, OpticalReaderKind, OpticalSelectionPhase,
+    DiscImportTitle, DiscImportTitleState, MediaFacet, OpticalCopyMode, OpticalDiscRelease,
+    OpticalDiscType, OpticalEjectCode, OpticalImport, OpticalImportState, OpticalReadPhase,
+    OpticalReaderKind, OpticalSelectionPhase, OpticalTitleReason, OpticalTitleScan,
 };
 use scryer_interface_media::types::{Long, ManualImportDiscFolderTitlePayload, MediaFacetValue};
 
@@ -76,6 +79,57 @@ impl From<OpticalDiscRelease> for OpticalDiscReleaseValue {
             OpticalDiscRelease::Removable => Self::Removable,
             OpticalDiscRelease::Ejected => Self::Ejected,
             OpticalDiscRelease::EjectFailed => Self::EjectFailed,
+        }
+    }
+}
+
+/// Why the disc of an import was not ejected. Each value is the refusal
+/// reason of the same name.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalEjectCode")]
+pub enum OpticalEjectCodeValue {
+    /// Disc reading is off on the worker.
+    #[graphql(name = "OPTICAL_DISABLED")]
+    Disabled,
+    /// The worker no longer has the drive, or its system gave no reason.
+    #[graphql(name = "OPTICAL_DRIVE_NOT_FOUND")]
+    DriveNotFound,
+    /// Something else holds the drive.
+    #[graphql(name = "OPTICAL_DRIVE_BUSY")]
+    DriveBusy,
+    /// The worker may not open the drive.
+    #[graphql(name = "OPTICAL_DRIVE_PERMISSION_DENIED")]
+    DrivePermissionDenied,
+    /// The drive holds another disc by now.
+    #[graphql(name = "OPTICAL_DISC_CHANGED")]
+    DiscChanged,
+    /// The drive is empty.
+    #[graphql(name = "OPTICAL_DISC_REMOVED")]
+    DiscRemoved,
+    /// The drive is not ready.
+    #[graphql(name = "OPTICAL_DISC_UNREADABLE")]
+    DiscUnreadable,
+    /// The worker disconnected or did not answer in time.
+    #[graphql(name = "OPTICAL_WORKER_DISCONNECTED")]
+    WorkerDisconnected,
+    /// The eject failed for a reason Scryer does not know, or Scryer
+    /// stopped before it was done.
+    #[graphql(name = "OPTICAL_EJECT_FAILED")]
+    Failed,
+}
+
+impl From<OpticalEjectCode> for OpticalEjectCodeValue {
+    fn from(value: OpticalEjectCode) -> Self {
+        match value {
+            OpticalEjectCode::Disabled => Self::Disabled,
+            OpticalEjectCode::DriveNotFound => Self::DriveNotFound,
+            OpticalEjectCode::DriveBusy => Self::DriveBusy,
+            OpticalEjectCode::DrivePermissionDenied => Self::DrivePermissionDenied,
+            OpticalEjectCode::DiscChanged => Self::DiscChanged,
+            OpticalEjectCode::DiscRemoved => Self::DiscRemoved,
+            OpticalEjectCode::DiscUnreadable => Self::DiscUnreadable,
+            OpticalEjectCode::WorkerDisconnected => Self::WorkerDisconnected,
+            OpticalEjectCode::Failed => Self::Failed,
         }
     }
 }
@@ -189,6 +243,174 @@ impl From<OpticalDiscType> for OpticalDiscTypeValue {
     }
 }
 
+/// What a disc's read copies.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalCopyMode", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum OpticalCopyModeValue {
+    /// The whole disc, decrypted; titles are copied from it after the read.
+    WholeDisc,
+    /// Only the titles chosen before the read, each remuxed by MakeMKV.
+    /// Not for a DVD.
+    SelectedTitles,
+}
+
+impl From<OpticalCopyMode> for OpticalCopyModeValue {
+    fn from(value: OpticalCopyMode) -> Self {
+        match value {
+            OpticalCopyMode::WholeDisc => Self::WholeDisc,
+            OpticalCopyMode::SelectedTitles => Self::SelectedTitles,
+        }
+    }
+}
+
+impl From<OpticalCopyModeValue> for OpticalCopyMode {
+    fn from(value: OpticalCopyModeValue) -> Self {
+        match value {
+            OpticalCopyModeValue::WholeDisc => Self::WholeDisc,
+            OpticalCopyModeValue::SelectedTitles => Self::SelectedTitles,
+        }
+    }
+}
+
+/// How an import's disc can be read.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalCopyChoices")]
+pub struct OpticalCopyChoicesPayload {
+    /// What a read copies when its start names no mode.
+    default: OpticalCopyModeValue,
+    /// The modes a start may name now. `SELECTED_TITLES` is missing for a
+    /// DVD, and without a connected worker whose MakeMKV is registered and
+    /// reads titles.
+    available: Vec<OpticalCopyModeValue>,
+}
+
+impl From<OpticalCopyChoices> for OpticalCopyChoicesPayload {
+    fn from(value: OpticalCopyChoices) -> Self {
+        let mut available = vec![OpticalCopyModeValue::WholeDisc];
+        if value.titles {
+            available.push(OpticalCopyModeValue::SelectedTitles);
+        }
+        Self {
+            default: value.default.into(),
+            available,
+        }
+    }
+}
+
+/// Where MakeMKV's scan of a disc for its titles stands.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalTitleScan", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum OpticalTitleScanValue {
+    /// The disc was not scanned.
+    None,
+    /// MakeMKV scans the disc now.
+    Scanning,
+    /// The scan ended: `opticalTitlesNotOffered` tells what it found.
+    Ready,
+    /// The scan failed, for the reason in `titleScanCode`.
+    Failed,
+}
+
+impl From<OpticalTitleScan> for OpticalTitleScanValue {
+    fn from(value: OpticalTitleScan) -> Self {
+        match value {
+            OpticalTitleScan::None => Self::None,
+            OpticalTitleScan::Scanning => Self::Scanning,
+            OpticalTitleScan::Ready => Self::Ready,
+            OpticalTitleScan::Failed => Self::Failed,
+        }
+    }
+}
+
+/// Why a title of a disc cannot be, or was not, read alone. Each value is
+/// the title reason of the same name.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalTitleReason")]
+pub enum OpticalTitleReasonValue {
+    /// MakeMKV has no title that matches it.
+    #[graphql(name = "OPTICAL_TITLE_NOT_MAPPED")]
+    NotMapped,
+    /// MakeMKV does not list its playlist.
+    #[graphql(name = "OPTICAL_TITLE_NOT_LISTED")]
+    NotListed,
+    /// MakeMKV offers it only as part of a longer title.
+    #[graphql(name = "OPTICAL_TITLE_CLIP_NOT_OFFERED")]
+    ClipNotOffered,
+    /// MakeMKV lists its playlist as more than one title.
+    #[graphql(name = "OPTICAL_TITLE_LISTED_MORE_THAN_ONCE")]
+    ListedMoreThanOnce,
+    /// MakeMKV's title plays other clips.
+    #[graphql(name = "OPTICAL_TITLE_CLIPS_DIFFER")]
+    ClipsDiffer,
+    /// MakeMKV does not say which clips its title plays.
+    #[graphql(name = "OPTICAL_TITLE_CLIPS_UNKNOWN")]
+    ClipsUnknown,
+    /// MakeMKV does not name the file it would write.
+    #[graphql(name = "OPTICAL_TITLE_OUTPUT_UNNAMED")]
+    OutputUnnamed,
+    /// It plays only a part of its clip.
+    #[graphql(name = "OPTICAL_TITLE_PART_OF_CLIP")]
+    PartOfClip,
+    /// Its file grew larger than it may.
+    #[graphql(name = "OPTICAL_TITLE_TOO_LARGE")]
+    TooLarge,
+    /// The disc could not be read where it is.
+    #[graphql(name = "OPTICAL_TITLE_READ_ERROR")]
+    ReadError,
+    /// The disc's hashes do not match where it is.
+    #[graphql(name = "OPTICAL_TITLE_HASH_MISMATCH")]
+    HashMismatch,
+    /// MakeMKV did not make its file.
+    #[graphql(name = "OPTICAL_TITLE_READ_FAILED")]
+    Failed,
+    /// The read ended before its turn.
+    #[graphql(name = "OPTICAL_TITLE_READ_SKIPPED")]
+    Skipped,
+    /// No read delivered it yet.
+    #[graphql(name = "OPTICAL_TITLE_NOT_READ")]
+    NotRead,
+}
+
+impl From<OpticalTitleReason> for OpticalTitleReasonValue {
+    fn from(value: OpticalTitleReason) -> Self {
+        match value {
+            OpticalTitleReason::NotMapped => Self::NotMapped,
+            OpticalTitleReason::NotListed => Self::NotListed,
+            OpticalTitleReason::ClipNotOffered => Self::ClipNotOffered,
+            OpticalTitleReason::ListedMoreThanOnce => Self::ListedMoreThanOnce,
+            OpticalTitleReason::ClipsDiffer => Self::ClipsDiffer,
+            OpticalTitleReason::ClipsUnknown => Self::ClipsUnknown,
+            OpticalTitleReason::OutputUnnamed => Self::OutputUnnamed,
+            OpticalTitleReason::PartOfClip => Self::PartOfClip,
+            OpticalTitleReason::TooLarge => Self::TooLarge,
+            OpticalTitleReason::ReadError => Self::ReadError,
+            OpticalTitleReason::HashMismatch => Self::HashMismatch,
+            OpticalTitleReason::Failed => Self::Failed,
+            OpticalTitleReason::Skipped => Self::Skipped,
+            OpticalTitleReason::NotRead => Self::NotRead,
+        }
+    }
+}
+
+/// A title of a disc MakeMKV cannot deliver alone.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalTitleNotOffered")]
+pub struct OpticalTitleNotOfferedPayload {
+    /// The disc title, as `opticalDiscTitles` names it.
+    disc_title_id: ID,
+    /// Why MakeMKV cannot deliver it.
+    reason: OpticalTitleReasonValue,
+}
+
+impl From<(String, OpticalTitleReason)> for OpticalTitleNotOfferedPayload {
+    fn from((disc_title_id, reason): (String, OpticalTitleReason)) -> Self {
+        Self {
+            disc_title_id: ID(disc_title_id),
+            reason: reason.into(),
+        }
+    }
+}
+
 /// One reader a read tried, and how it ended.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalReaderTried")]
@@ -198,6 +420,8 @@ pub struct OpticalReaderTriedPayload {
     /// The code it ended with; null while it runs or when its files were
     /// used.
     end_code: Option<String>,
+    /// What made it end so and the facts of it, when the worker told.
+    cause: Option<OpticalReadCausePayload>,
 }
 
 /// An optical import: a disc inspected in a drive, its read, and where it
@@ -234,17 +458,40 @@ pub struct OpticalImportPayload {
     reader_kind: Option<OpticalReaderKindValue>,
     /// The readers the read tried, in order.
     readers_tried: Vec<OpticalReaderTriedPayload>,
+    /// What the worker said of a read that did not end well, in its own
+    /// words and untranslated: a line for each reader it has a cause for,
+    /// at most 4096 bytes. For people; `attentionCode` and `readersTried`
+    /// say what happened. Null when it said nothing.
+    read_detail: Option<String>,
+    /// What ended the last read before any reader took part, and the facts
+    /// of it; null when a reader ended it (see `readersTried`) or the worker
+    /// told nothing.
+    read_cause: Option<OpticalReadCausePayload>,
     /// The reader named for the next read, which then runs alone without
     /// fallback; null reads with the default order.
     reader_choice: Option<OpticalReaderKindValue>,
     /// The last read's reader could not check the disc's hashes, so its
     /// files were read without that check. Not a failure.
     hashes_unverified: bool,
+    /// Reading the disc again failed before it delivered its files, and the
+    /// import went back to the read before it: `readPhase` is `READY` with
+    /// that read's files, which can still be accepted. `attentionCode`,
+    /// `readersTried`, `readDetail` and `readCause` tell of the read that
+    /// failed.
+    earlier_read_kept: bool,
     /// Whether the import still needs its disc in the drive.
     disc_release: OpticalDiscReleaseValue,
-    /// Why ejecting the disc after its read failed, as an `OPTICAL_*` code;
-    /// null unless `discRelease` is `EJECT_FAILED`.
-    disc_eject_code: Option<String>,
+    /// Why ejecting the disc after its read failed; null unless
+    /// `discRelease` is `EJECT_FAILED`.
+    disc_eject_code: Option<OpticalEjectCodeValue>,
+    /// What the last started read copies; the whole disc before one started.
+    copy_mode: OpticalCopyModeValue,
+    /// Where MakeMKV's scan of the disc for its titles stands, which a read
+    /// of chosen titles needs first.
+    title_scan: OpticalTitleScanValue,
+    /// Why that scan failed, as an `OPTICAL_*` code; null unless
+    /// `titleScan` is `FAILED`.
+    title_scan_code: Option<String>,
     /// The disc's size in bytes; 0 while it is unknown.
     total_bytes: Long,
     /// Bytes Scryer has received from the worker so far.
@@ -313,6 +560,7 @@ impl OpticalImportPayload {
             .map(|tried| OpticalReaderTriedPayload {
                 reader: tried.reader.into(),
                 end_code: tried.end,
+                cause: tried.cause.map(Into::into),
             })
             .collect();
         Self {
@@ -329,10 +577,16 @@ impl OpticalImportPayload {
             attention_facts,
             reader_kind: row.reader_kind.map(Into::into),
             readers_tried,
+            read_detail: row.read_detail,
+            read_cause: row.read_cause.map(Into::into),
             reader_choice: row.reader_choice.map(Into::into),
             hashes_unverified: row.hashes_unverified,
+            earlier_read_kept: row.earlier_read_kept,
             disc_release,
-            disc_eject_code: row.disc_eject_code,
+            disc_eject_code: row.disc_eject_code.map(Into::into),
+            copy_mode: row.copy_mode.into(),
+            title_scan: row.title_scan.into(),
+            title_scan_code: row.title_scan_code,
             total_bytes: long(row.total_bytes),
             received_bytes: long(row.received_bytes),
             reader_read_bytes: row

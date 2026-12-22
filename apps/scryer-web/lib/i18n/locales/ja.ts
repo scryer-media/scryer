@@ -16373,6 +16373,8 @@ const ja: LocaleDictionary = {
   "transcoding.workers.memory": "メモリ",
   "transcoding.workers.scratch": "作業領域",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 中 {{free}} 空き",
+  "transcoding.workers.scratchKept":
+    "ディスクの読み取り分として {{kept}} を保持",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "見つかりません",
   "transcoding.workers.ffmpegNoRelease": "バージョン番号なし",
@@ -17097,8 +17099,18 @@ const ja: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer にディスクを受け取るための空き容量が足りません。",
   "optical.refusal.workerDisconnected": "ワーカーの接続が切れました。",
+  "optical.refusal.workerBusy":
+    "ワーカーが別のジョブを処理中のため、拒否されました。もう一度お試しください。",
   "optical.refusal.readIncomplete":
     "ディスク全体を読み取る前に読み取りが終了しました。",
+  "optical.refusal.uploadFailed":
+    "ワーカーから Scryer へのコピーに失敗しました。もう一度お試しください。",
+  "optical.refusal.readerStalled":
+    "ディスクの読み取りが進まなくなりました。必要に応じてディスクを拭いてから、もう一度お試しください。",
+  "optical.refusal.workerFailed":
+    "ドライブのワーカーで内部エラーが発生しました。もう一度お試しください。",
+  "optical.refusal.workerRefused":
+    "ドライブのワーカーが自身の問題のため拒否しました。ワーカーを確認してから、もう一度お試しください。",
   "optical.refusal.uploadVerificationFailed":
     "ワーカーから受け取ったコピーが検証に失敗しました。",
   "optical.refusal.selectionStale":
@@ -17149,6 +17161,7 @@ const ja: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "メニューを時間内に描画できませんでした。",
   "optical.drive.import": "インポート",
   "optical.drive.viewImport": "インポートを表示",
+  "optical.drive.viewTitleImport": "このタイトルのインポートを表示",
   "optical.drive.eject": "取り出し",
   "optical.ejected": "ドライブのトレイを開きました。",
   "optical.importCancelled": "ディスクのインポートをキャンセルしました。",
@@ -17219,6 +17232,8 @@ const ja: LocaleDictionary = {
   "optical.progress.workerReadOf": "ワーカーでディスクを読み取り中: {{total}} 中 {{read}}",
   "optical.progress.copyOf": "Scryer へコピー中: {{total}} 中 {{received}}",
   "optical.progress.copySoFar": "Scryer へコピー中: これまでに {{received}}",
+  "optical.progress.resuming":
+    "前回の読み取りを再開しています: {{total}} 中 {{received}} を受信済み",
   "optical.action.view": "表示",
   "optical.action.review": "確認",
   "optical.action.tryMakemkv": "MakeMKV を試す",
@@ -17226,6 +17241,30 @@ const ja: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV は実行時にネットワーク経由で提供元に接続します。Scryer はこれを無効にできません。",
+  "optical.copy.heading": "ディスクからコピーする内容",
+  "optical.copy.settingHelp":
+    "インポートで別の指定をしない限り使用されます。タイトル単位で読み取れないディスクは全体をコピーします。",
+  "optical.copy.wholeDisc": "ディスク全体",
+  "optical.copy.wholeDiscHelp":
+    "ディスクの内容をすべてコピーします。タイトルは読み取り中にも、後からディスクなしでも選択できます。",
+  "optical.copy.selectedTitles": "選択したタイトルのみ (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Blu-ray と UHD 用です。タイトルは読み取り前に選択します。ディスクメニュー、画像、クリップにはディスク全体が必要で、後からタイトルを追加するにはディスクが再度必要です。",
+  "optical.copy.choose":
+    "このディスクからコピーする内容を選択してから、読み取りを開始してください。",
+  "optical.copy.chosenBanner":
+    "選択したタイトルだけが読み取られます。後から別のタイトルを追加するには、ディスクが再度必要です。",
+  "optical.copy.scan": "タイトルを一覧表示",
+  "optical.copy.scanIntro":
+    "まず MakeMKV が、このディスクから読み取れるタイトルを一覧にします。ディスクを開くため、約 1 分かかります。",
+  "optical.copy.scanning": "MakeMKV がディスクのタイトルを一覧にしています…",
+  "optical.copy.scanFailed": "タイトルを一覧にできませんでした: {{reason}}",
+  "optical.copy.notOffered": "単独では読み取れないタイトル",
+  "optical.copy.notOfferedHelp":
+    "これらをインポートするにはディスク全体をコピーしてください。MakeMKV が 1 つの長いタイトルとしてしか提供しないエピソードなどが該当します。",
+  "optical.copy.noneOffered":
+    "このディスクには単独で読み取れるタイトルがありません。インポートするにはディスク全体を選択してください。",
+  "optical.copy.readTitles": "選択したタイトルを読み取る",
   "optical.reader.ready": "{{reader}} 準備完了",
   "optical.reader.missingExecutable": "{{reader}}: 未インストール",
   "optical.reader.missingKeys": "{{reader}}: キーファイルがありません",
@@ -17248,6 +17287,8 @@ const ja: LocaleDictionary = {
   "optical.mapping.playsParts": "{{count}} 個の項目を順に再生します",
   "optical.mapping.playAllNotOffered":
     "すべて再生: ディスクの他のタイトルを順に再生するもので、インポートされません。エピソードはそれらのタイトルに割り当ててください。",
+  "optical.mapping.possiblePlayAll":
+    "一覧のタイトルのうち 2 つを続けて再生します。このタイトルか、その 2 つのどちらかをリンクしてください。",
   "optical.mapping.menuButton": "{{title}} のメニューボタン",
   "optical.mapping.chooseEpisodes": "{{title}} のエピソード",
   "optical.mapping.chooseEpisodesPlaceholder": "エピソードを選択",
@@ -17262,6 +17303,9 @@ const ja: LocaleDictionary = {
     "キーファイルは追加されていません。ワーカーは既に持っているキーを使います。",
   "optical.keyFiles.added": "追加日: {{date}}",
   "optical.keyFiles.heldBy": "保持しているワーカー: {{count}}",
+  "optical.keyFiles.unrecorded": "記録のないキーファイル",
+  "optical.keyFiles.unrecordedHelp":
+    "Scryer のキーフォルダーにはありますが、データベースにはありません。古いバックアップを復元した後などに起こります。ワーカーには送られません。削除するまで Scryer が保持します。",
   "optical.keyFiles.addedStatus": "キーファイルを追加しました。",
   "optical.keyFiles.removedStatus": "キーファイルを削除しました。",
   "optical.keyFiles.uploading": "キーファイルをアップロード中… {{percent}}%",
@@ -17327,14 +17371,132 @@ const ja: LocaleDictionary = {
     "読み取った内容の一部がディスクのチェックサムと一致しませんでした。通常はもう一度読み取ると解決します。",
   "optical.refusal.readerAuthRefused":
     "ドライブがリーダーにこのディスクのロック解除を許可しませんでした。もう一度読み取るか、下で別のリーダーを選択してください。",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV はこのディスクが入っているドライブを特定できなかったため、何も読み取られませんでした。もう一度読み取るか、下で別のリーダーを選んでください。",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV はこのタイトルを単独では提供していません。インポートするにはディスク全体をコピーしてください。",
+  "optical.refusal.titleTooLarge":
+    "このタイトルは確保した容量より大きくなったため、送信されませんでした。もう一度読み取ってください。",
+  "optical.refusal.titlesModeUnavailable":
+    "ワーカーの MakeMKV は個別のタイトルを読み取れません。代わりにディスク全体をコピーしてください。",
+  "optical.refusal.titleScanRequired":
+    "先に MakeMKV でディスクのタイトルを一覧にしてください。",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV によるディスクのタイトル一覧の作成に時間がかかりすぎました。もう一度試すか、ディスク全体をコピーしてください。",
+  "optical.refusal.titleNotOffered":
+    "選択したタイトルに単独で読み取れないものがあります。別のタイトルを選択するか、ディスク全体をコピーしてください。",
+  "optical.refusal.titleNotListed":
+    "MakeMKV の一覧にこのタイトルはありません。",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV では、より長いタイトルの一部としてのみ提供されています。",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV の一覧に、このタイトルに該当しうるものが複数あります。",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKV 側のこのタイトルは、別の動画ファイルを再生します。",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV から得られるこのタイトルの情報が少なすぎるため、単独では読み取れません。",
+  "optical.refusal.titlePartOfClip":
+    "このタイトルは動画ファイルの一部だけを再生するため、MakeMKV では単独で読み取れません。",
+  "optical.refusal.titleReadError":
+    "このタイトルのディスク読み取りに失敗しました。ディスクを清掃してから、もう一度読み取ってください。",
+  "optical.refusal.titleHashMismatch":
+    "このタイトルは、ワーカーが読み取ったとおりに届きませんでした。もう一度読み取ってください。",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV はこのタイトルのファイルを作成できませんでした。もう一度読み取るか、ディスク全体をコピーしてください。",
+  "optical.refusal.titleNotRead":
+    "このタイトルは読み取られていません。ディスクを入れ直して、もう一度読み取ってください。",
   "optical.read.stoppedTitle": "読み取りが最後まで終わる前に止まりました",
   "optical.read.stoppedUnknown":
     "Scryer が特定できない理由で読み取りが止まりました。",
   "optical.read.nothingLost":
     "失われたものはありません。ディスクと選択内容はそのままで、読み取りはもう一度始められます。",
+  "optical.read.earlierKept":
+    "前回の読み取りは、すべてのファイルとともに残っています。下のタイトルに引き続き使うことも、ディスクをもう一度読み取ることもできます。",
   "optical.read.triedHeading": "試したリーダー",
   "optical.read.triedFinished": "完了",
   "optical.read.triedSame": "上記の理由で停止しました",
+  "optical.read.workerSaid": "ワーカーからのメッセージ",
+  "optical.cause.driveCheck":
+    "読み取りを始める前にドライブを確認できませんでした。",
+  "optical.cause.navigation":
+    "ディスクのナビゲーションファイルを読み取れませんでした。",
+  "optical.cause.scratchRoom":
+    "ワーカーにディスクをコピーするための空き容量が足りませんでした。",
+  "optical.cause.scratchFolder":
+    "ワーカーが作業フォルダーを準備できませんでした。",
+  "optical.cause.notStarted":
+    "このリーダーはこのディスクに使用できないため、起動されませんでした。",
+  "optical.cause.output":
+    "リーダーの報告内容をワーカーが解釈できませんでした。",
+  "optical.cause.message": "リーダーが独自のメッセージを出して停止しました。",
+  "optical.cause.error": "リーダーがエラーを報告しました。",
+  "optical.cause.exited": "リーダーがエラーで終了しました。",
+  "optical.cause.killed": "ワーカーのシステムがリーダーを終了させました。",
+  "optical.cause.noEnd": "リーダーが結果を報告せずに停止しました。",
+  "optical.cause.noTree":
+    "リーダーは終了しましたが、使用できるディスクのコピーがありません。",
+  "optical.cause.scanTimedOut":
+    "ディスクのタイトル一覧の取得に時間がかかりすぎました。",
+  "optical.cause.scanTooLarge":
+    "MakeMKV が出力したディスクのタイトル一覧が大きすぎるか、不完全でした。",
+  "optical.cause.fileNotReported":
+    "ディスクのファイルの 1 つについて、リーダーからコピー完了の報告がありませんでした。",
+  "optical.cause.fileIncomplete":
+    "リーダーはファイルの一部しかコピーできませんでした。",
+  "optical.cause.fileMissing": "リーダーのコピーにファイルが不足しています。",
+  "optical.cause.fileAmbiguous":
+    "コピーされたどのファイルが必要なものか、ワーカーが判別できませんでした。",
+  "optical.cause.fileLength":
+    "コピーされたファイルのサイズが正しくありません。",
+  "optical.cause.fileUnopened":
+    "ワーカーがコピーされたファイルを開けませんでした。",
+  "optical.cause.folder":
+    "ワーカーがリーダーのコピー内でファイルを検索できませんでした。",
+  "optical.cause.upload":
+    "ワーカーから Scryer にファイルを送信できませんでした。",
+  "optical.cause.fileKept":
+    "ワーカーが送信済みファイルの手元のコピーを削除できませんでした。",
+  "optical.cause.keptInUse":
+    "ワーカーが、この読み取りの以前の試行から残していたファイルをまだ使用していました。",
+  "optical.cause.damaged":
+    "一部のファイルに、リーダーが読み取れなかった部分があります。",
+  "optical.cause.notHeld":
+    "読み取り中のディスクがドライブからなくなっていました。",
+  "optical.cause.titleNotSent":
+    "選択したタイトルの一部がコピーされませんでした。",
+  "optical.cause.titleNotMapped":
+    "MakeMKV には、このタイトルに一致する単独のタイトルがありません。",
+  "optical.cause.titleTooLarge":
+    "タイトルが確保した容量より大きくなっています。",
+  "optical.cause.titleNoFile":
+    "MakeMKV はこのタイトルのファイルを出力しませんでした。",
+  "optical.upload.refused": "Scryer がファイルを拒否しました。",
+  "optical.upload.busy":
+    "Scryer が混み合っていてファイルを受け取れませんでした。",
+  "optical.upload.timedOut": "Scryer が時間内に応答しませんでした。",
+  "optical.upload.connection": "Scryer への接続に失敗しました。",
+  "optical.upload.sourceUnreadable":
+    "ワーカーが送信中のファイルを読み取れませんでした。",
+  "optical.upload.sourceDamaged":
+    "ワーカーが送信用に残していたファイルが、ディスクから読み取った時点から変わっていました。",
+  "optical.upload.storeFull":
+    "Scryer のトランスコード用一時フォルダーがいっぱいです。",
+  "optical.upload.storeFailed":
+    "Scryer がトランスコード用一時フォルダーに書き込めませんでした。",
+  "optical.upload.chunkMismatch":
+    "ファイルの一部が送信時と異なる内容で届きました。",
+  "optical.upload.incomplete": "ファイルの一部が届きませんでした。",
+  "optical.upload.stopped": "ワーカーが送信を停止しました。",
+  "optical.upload.workerFailed": "ワーカーで内部エラーが発生しました。",
+  "optical.fact.file": "ファイル: {{file}}",
+  "optical.fact.affected": "該当: {{total}} 件中 {{count}} 件",
+  "optical.fact.expected": "想定: {{size}}",
+  "optical.fact.found": "実際: {{size}}",
+  "optical.fact.needed": "必要: {{size}}",
+  "optical.fact.free": "空き: {{size}}",
+  "optical.fact.code": "コード: {{code}}",
+  "optical.read.gotAsFar":
+    "読み取りが止まった時点で、{{total}} 中 {{received}} が Scryer に届いていました。",
   "optical.read.readerLabel": "次の読み取りに使うリーダー",
   "optical.read.readerAutomatic": "自動",
   "optical.read.readerAutomaticHelp":

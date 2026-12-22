@@ -18,9 +18,41 @@ mutation AcceptOpticalRead($importId: ID!, $discTitleId: ID) {
     readersTried {
       reader
       endCode
+      cause {
+        kind
+        file
+        count
+        of
+        expectedBytes
+        actualBytes
+        message
+        error
+        exitStatus
+        uploadStage
+        uploadFault
+        uploadStatus
+        uploadRefusal
+      }
+    }
+    readDetail
+    readCause {
+      kind
+      file
+      count
+      of
+      expectedBytes
+      actualBytes
+      message
+      error
+      exitStatus
+      uploadStage
+      uploadFault
+      uploadStatus
+      uploadRefusal
     }
     readerChoice
     hashesUnverified
+    earlierReadKept
     totalBytes
     receivedBytes
     titleId

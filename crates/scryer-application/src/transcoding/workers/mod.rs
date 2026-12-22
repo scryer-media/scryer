@@ -167,6 +167,9 @@ pub struct TranscodeWorkerView {
     pub takes_jobs: bool,
     /// Whether the link holds a connection from it now.
     pub connected: bool,
+    /// Bytes of disc reads a connected worker keeps on its scratch to go on
+    /// with; they make way for a job that needs the room.
+    pub scratch_kept_bytes: u64,
     /// How many parked jobs Scryer holds for it, released ones not counted;
     /// `None` when they were not counted for this view.
     pub parked_jobs: Option<usize>,
@@ -228,6 +231,9 @@ pub struct WorkerLiveStatus {
     pub scratch_total_bytes: Option<u64>,
     pub scratch_free_bytes: Option<u64>,
     pub scratch_below_floor: bool,
+    /// Bytes of disc reads kept on its scratch to be sent again. They are
+    /// already missing from `scratch_free_bytes`.
+    pub scratch_kept_bytes: u64,
     pub scratch_write_test: check_in::ScratchWriteTest,
     pub health_problems: Vec<check_in::WorkerHealth>,
     /// Jobs the worker parked since its state folder was made.
@@ -388,25 +394,41 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         job_id: &str,
         drive_id: &str,
         generation: u64,
-    ) -> Result<Vec<u8>, &'static str> {
+    ) -> Result<Vec<u8>, crate::optical::refusal::DriveRequestError> {
         let _ = (worker_id, job_id, drive_id, generation);
-        Err(crate::optical::refusal::WORKER_DISCONNECTED)
+        Err(crate::optical::refusal::PassReason::WorkerDisconnected.into())
+    }
+
+    /// Ask for the titles MakeMKV finds on the disc of `fingerprint`, on
+    /// this connection only. Dropping the future cancels the scan on the
+    /// worker.
+    async fn optical_title_scan(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        drive_id: &str,
+        generation: u64,
+        fingerprint: [u8; 32],
+    ) -> Result<scryer_transcode_link::titles::TitleScan, crate::optical::refusal::DriveRequestError>
+    {
+        let _ = (worker_id, job_id, drive_id, generation, fingerprint);
+        Err(crate::optical::refusal::PassReason::WorkerDisconnected.into())
     }
 
     /// Ask the worker to eject the disc of `generation` from its drive
     /// `drive_id`, on its latest connection only, and wait for its outcome:
-    /// `None` when the tray opened, else the worker's code. Refused with an
-    /// optical code when the drive or worker is not there or the disc
-    /// changed. A lost connection ends the wait.
+    /// `Ok` when the tray opened, else why it did not, as the worker said or
+    /// because the drive or worker is not there or the disc changed. A lost
+    /// connection ends the wait.
     async fn eject_optical_disc(
         &self,
         worker_id: &str,
         drive_id: &str,
         generation: u64,
         request: &str,
-    ) -> Result<Option<String>, &'static str> {
+    ) -> Result<(), scryer_domain::OpticalEjectCode> {
         let _ = (worker_id, drive_id, generation, request);
-        Err(crate::optical::refusal::WORKER_DISCONNECTED)
+        Err(scryer_domain::OpticalEjectCode::WorkerDisconnected)
     }
 
     /// Tell the worker, if it is connected, that a parked job was released.
@@ -440,6 +462,21 @@ pub trait TranscodeWorkerConnections: Send + Sync {
     ) -> bool {
         let _ = (worker_id, start);
         false
+    }
+
+    /// Bytes of the read already held in its import's scratch folder, which
+    /// its next run does not send again.
+    async fn held_optical_bytes(&self, start: &crate::transcoding::jobs::OpticalReadStart) -> u64 {
+        let _ = start;
+        0
+    }
+
+    /// The import is finished, cancelled or expired: nothing more is
+    /// received for its reads, and the workers are told to drop what they
+    /// kept of them. Called before the import's scratch folder is removed;
+    /// calling it again does no harm.
+    async fn release_optical_reads(&self, import_id: &str) {
+        let _ = import_id;
     }
 
     /// Give the worker a comparison, if it is connected. Returns whether a
@@ -676,6 +713,9 @@ fn view(
     // A revoked worker's connection is ending; it is not shown as live.
     let live = live.filter(|_| worker.revoked_at.is_none());
     let connected = live.is_some();
+    let scratch_kept_bytes = live
+        .and_then(|live| live.status.as_ref())
+        .map_or(0, |status| status.scratch_kept_bytes);
     let worker = match live {
         Some(live) => with_live(worker, live),
         None => worker,
@@ -718,6 +758,7 @@ fn view(
         problems,
         takes_jobs,
         connected,
+        scratch_kept_bytes,
         worker,
         parked_jobs: None,
         parked_for_failures: false,
@@ -1184,6 +1225,13 @@ impl AppUseCase {
     /// for its disc is decided again.
     pub fn transcode_optical_drives_reported(&self, worker_id: &str) {
         self.transcode_queue().note_drives_reported(worker_id);
+    }
+
+    /// A worker opened its control stream: a disc read waiting there for its
+    /// disc has the disc in its drive checked anew.
+    pub fn transcode_optical_worker_connected(&self, worker_id: &str) {
+        self.transcode_queue()
+            .note_optical_worker_connected(worker_id);
     }
 
     /// Keep what a worker's ffmpeg and hardware can do, from its check-in.

@@ -1,5 +1,6 @@
+use super::super::navigation::{drive_ready, refused_frame, refused_request};
 use super::*;
-use scryer_application::optical::refusal as optical;
+use scryer_application::optical::refusal::{DriveRequestError, PassReason};
 use scryer_transcode_command::PassKind;
 use scryer_transcode_link::checkin::{Drive, DriveState, OPTICAL_CONTRACT, Optical};
 use std::time::Duration;
@@ -11,6 +12,7 @@ fn ready(jobs: &LinkJobs, id: ConnectionId, generation: u64) {
         id,
         false,
         Some(Optical {
+            resume_reads: false,
             contract: OPTICAL_CONTRACT,
             readers: vec![],
             drives: vec![Drive {
@@ -28,7 +30,7 @@ fn ready(jobs: &LinkJobs, id: ConnectionId, generation: u64) {
 fn start<'a>(
     jobs: &'a LinkJobs,
     pushes: &mut mpsc::Receiver<Push>,
-) -> std::pin::Pin<Box<impl Future<Output = Result<Vec<u8>, &'static str>> + use<'a>>> {
+) -> std::pin::Pin<Box<impl Future<Output = Result<Vec<u8>, DriveRequestError>> + use<'a>>> {
     let mut reply = Box::pin(jobs.optical_navigation(WORKER, JOB, "drive", 5));
     assert!(
         reply
@@ -61,7 +63,7 @@ async fn navigation_delivers_only_verified_frame_after_report() {
     let reply = start(&f.jobs, &mut f.pushes);
     assert_eq!(
         bounded(f.jobs.optical_navigation(WORKER, "other", "drive", 5)).await,
-        Err(optical::DRIVE_BUSY)
+        Err(DriveRequestError::DriveBusy)
     );
     assert!(
         f.jobs
@@ -105,6 +107,148 @@ async fn navigation_delivers_only_verified_frame_after_report() {
     assert!(!f.job_folder().exists());
 }
 
+/// The drive's last check-in said it was ready before its job; the worker
+/// frees it only after the job's end is answered, so until a status without
+/// that job the drive counts as in use, here and in what the app is told.
+#[tokio::test]
+async fn a_drive_takes_its_next_job_only_after_a_status_without_the_last() {
+    use scryer_transcode_link::checkin::{JobState, Status};
+    let mut f = Fixture::new("navigation-release", 16);
+    ready(&f.jobs, 1, 5);
+    let reply = start(&f.jobs, &mut f.pushes);
+    bounded(f.jobs.report(
+        &f.sink,
+        WORKER,
+        &f.pass_lease(0),
+        report(PassEnd::PassDiscUnreadable),
+    ))
+    .await
+    .unwrap();
+    assert!(bounded(reply).await.is_err());
+    assert!(matches!(f.pushes.try_recv(), Ok(Push::Cancel { job }) if job == JOB));
+
+    let state = || {
+        f.jobs.registry.optical_workers()[0]
+            .optical
+            .as_ref()
+            .unwrap()
+            .drives[0]
+            .state
+    };
+    let held = |job: JobState| Status {
+        jobs: vec![job],
+        ..Default::default()
+    };
+    let still = held(JobState::Running {
+        job: JOB.into(),
+        run: None,
+    });
+    for status in [&still, &held(JobState::Unknown)] {
+        // A check-in sent before the worker let go says ready still.
+        ready(&f.jobs, 1, 5);
+        assert!(!f.jobs.registry.note_held_jobs(1, status));
+        assert_eq!(state(), DriveState::Reading);
+        assert_eq!(
+            bounded(f.jobs.optical_navigation(WORKER, "next", "drive", 5)).await,
+            Err(DriveRequestError::DriveBusy)
+        );
+    }
+    assert!(f.pushes.try_recv().is_err());
+
+    assert!(f.jobs.registry.note_held_jobs(1, &Status::default()));
+    assert_eq!(state(), DriveState::Ready);
+    let _next = start(&f.jobs, &mut f.pushes);
+}
+
+/// A scan of MakeMKV's titles names the disc it is for, uploads nothing and
+/// answers with the list its report carries; a worker that reads no titles
+/// is not asked.
+#[tokio::test]
+async fn a_title_scan_answers_with_the_reports_list_for_the_disc_it_names() {
+    use scryer_transcode_link::checkin::{Reader, ReaderMissing};
+    use scryer_transcode_link::titles::{ScannedSource, ScannedTitle, TitleScan};
+    const DISC: [u8; 32] = [9; 32];
+    let mut f = Fixture::new("title-scan", 16);
+    ready(&f.jobs, 1, 5);
+    assert_eq!(
+        bounded(f.jobs.optical_title_scan(WORKER, JOB, "drive", 5, DISC)).await,
+        Err(DriveRequestError::TitlesModeUnavailable)
+    );
+    assert!(f.jobs.leased_jobs(WORKER).is_empty());
+
+    let scan = TitleScan {
+        count: 1,
+        titles: vec![ScannedTitle {
+            index: 0,
+            source: ScannedSource::Playlist {
+                number: 1,
+                part: None,
+            },
+            clips: Some(vec![1]),
+            duration_ms: None,
+            chapters: None,
+            bytes: Some(1_000),
+            named: true,
+        }],
+    };
+    for (list, wanted) in [
+        (Some(scan.clone()), Ok(scan)),
+        (
+            None,
+            Err(DriveRequestError::Pass(PassReason::ReadIncomplete)),
+        ),
+    ] {
+        f.jobs.registry.note_held_jobs(1, &Default::default());
+        f.jobs.registry.note_optical(
+            1,
+            false,
+            Some(Optical {
+                resume_reads: false,
+                contract: OPTICAL_CONTRACT,
+                readers: vec![Reader {
+                    kind: scryer_transcode_command::ReaderKind::MakeMkv,
+                    version: None,
+                    ready: true,
+                    missing: ReaderMissing::None,
+                    registration: None,
+                    title_read: true,
+                }],
+                drives: vec![Drive {
+                    id: "drive".into(),
+                    generation: 5,
+                    label: None,
+                    formats: vec![],
+                    state: DriveState::Ready,
+                }],
+            }),
+        );
+        while f.pushes.try_recv().is_ok() {}
+        let mut reply = Box::pin(f.jobs.optical_title_scan(WORKER, JOB, "drive", 5, DISC));
+        assert!(
+            reply
+                .as_mut()
+                .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+                .is_pending()
+        );
+        assert!(matches!(
+            f.pushes.try_recv(),
+            Ok(Push::Job { drive: Some(d), .. })
+                if d.generation == 5 && d.fingerprint == Some(DISC)
+        ));
+        assert!(matches!(
+            f.pushes.try_recv(),
+            Ok(Push::Pass { spec, .. })
+                if spec.kind == PassKind::DiscTitleScan && spec.validate().is_ok()
+        ));
+        let mut end = report(PassEnd::PassDone);
+        end.title_scan = list;
+        bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), end))
+            .await
+            .unwrap();
+        assert_eq!(bounded(reply).await, wanted);
+    }
+}
+
 #[tokio::test]
 async fn navigation_bad_crc_and_missing_finish_never_publish() {
     let mut f = Fixture::new("navigation-crc", 16);
@@ -138,13 +282,21 @@ async fn navigation_bad_crc_and_missing_finish_never_publish() {
     assert_eq!(bad.kind(), ErrorKind::UploadMismatch);
     assert_eq!(
         bounded(reply).await,
-        Err(optical::UPLOAD_VERIFICATION_FAILED)
+        Err(DriveRequestError::UploadVerificationFailed)
     );
     assert!(matches!(f.pushes.try_recv(), Ok(Push::Cancel { job }) if job == JOB));
     for (end, reason) in [
-        (PassEnd::PassDone, optical::READ_INCOMPLETE),
-        (PassEnd::PassDiscChanged, optical::DISC_CHANGED),
+        (
+            PassEnd::PassDone,
+            DriveRequestError::Pass(PassReason::ReadIncomplete),
+        ),
+        (
+            PassEnd::PassDiscChanged,
+            DriveRequestError::Pass(PassReason::DiscChanged),
+        ),
     ] {
+        // The worker let go of the drive after the answer.
+        assert!(f.jobs.registry.note_held_jobs(1, &Default::default()));
         let reply = start(&f.jobs, &mut f.pushes);
         bounded(
             f.jobs
@@ -170,7 +322,7 @@ async fn navigation_follows_current_connection_and_disconnect_only_ends_its_leas
     ready(&f.jobs, 0, 5);
     assert_eq!(
         bounded(f.jobs.optical_navigation(WORKER, JOB, "drive", 4)).await,
-        Err(optical::DISC_CHANGED)
+        Err(DriveRequestError::Pass(PassReason::DiscChanged))
     );
     assert!(newer.try_recv().is_err());
     f.jobs.grant(WORKER, "encoder", &f.file_source());
@@ -183,7 +335,10 @@ async fn navigation_follows_current_connection_and_disconnect_only_ends_its_leas
     f.jobs.disconnect_navigation(1);
     assert!(f.jobs.leases().current(&f.pass_lease(0)));
     f.jobs.disconnect_navigation(0);
-    assert_eq!(bounded(reply).await, Err(optical::WORKER_DISCONNECTED));
+    assert_eq!(
+        bounded(reply).await,
+        Err(DriveRequestError::Pass(PassReason::WorkerDisconnected))
+    );
     assert!(f.pushes.try_recv().is_err());
     assert_eq!(f.jobs.leased_jobs(WORKER), ["encoder"]);
 }
@@ -197,7 +352,7 @@ async fn navigation_refusal_identifies_a_drive_that_disappeared_before_dispatch(
         f.jobs
             .refuse_navigation(1, JOB, JobRefusal::ResourceUnavailable)
     );
-    assert_eq!(bounded(reply).await, Err(optical::DRIVE_NOT_FOUND));
+    assert_eq!(bounded(reply).await, Err(DriveRequestError::DriveNotFound));
     assert!(f.jobs.leased_jobs(WORKER).is_empty());
 }
 
@@ -209,22 +364,30 @@ async fn navigation_reserves_cancel_before_dispatch_and_releases_on_drop() {
     f.jobs.registry.set_control(1, sender);
     assert_eq!(
         bounded(f.jobs.optical_navigation(WORKER, JOB, "drive", 5)).await,
-        Err(optical::WORKER_DISCONNECTED)
+        Err(DriveRequestError::Pass(PassReason::WorkerDisconnected))
     );
     assert!(full.try_recv().is_err());
     assert!(f.jobs.leased_jobs(WORKER).is_empty());
     let (sender, mut pushes) = mpsc::channel(3);
     f.jobs.registry.set_control(1, sender);
     let reply = start(&f.jobs, &mut pushes);
+    for _ in 0..3 {
+        f.jobs.refusals().block(WORKER, JOB, TARGET, &busy());
+    }
+    assert_eq!(f.jobs.refusals().unlogged(WORKER, JOB), 2);
     drop(reply);
+    assert_eq!(f.jobs.refusals().unlogged(WORKER, JOB), 0);
     assert!(matches!(pushes.try_recv(), Ok(Push::Cancel { job }) if job == JOB));
     assert!(f.jobs.leased_jobs(WORKER).is_empty());
+    f.jobs
+        .registry
+        .note_held_jobs(1, &scryer_transcode_link::checkin::Status::default());
     let retry = start(&f.jobs, &mut pushes);
     assert!(
         f.jobs
             .refuse_navigation(1, JOB, JobRefusal::WorkerHoldsAnother)
     );
-    assert_eq!(bounded(retry).await, Err(optical::DRIVE_BUSY));
+    assert_eq!(bounded(retry).await, Err(DriveRequestError::DriveBusy));
 }
 
 #[test]
@@ -249,16 +412,111 @@ fn disc_digest_checks_every_read_back_chunk_even_when_crc_matches() {
         crc: crc64(&data),
         blake3: Some(*blake3::hash(&data).as_bytes()),
     };
-    verify_upload(&part, target, &finish).unwrap();
+    verify_upload(&part, target, &finish, || Ok(())).unwrap();
     finish.blake3 = Some(*blake3::hash(&data[..CHECK_CHUNK]).as_bytes());
     assert_eq!(
-        verify_upload(&part, target, &finish).unwrap_err().kind(),
+        verify_upload(&part, target, &finish, || Ok(()))
+            .unwrap_err()
+            .kind(),
         ErrorKind::UploadMismatch
     );
     finish.blake3 = None;
     assert_eq!(
-        verify_upload(&part, target, &finish).unwrap_err().kind(),
+        verify_upload(&part, target, &finish, || Ok(()))
+            .unwrap_err()
+            .kind(),
         ErrorKind::UploadMismatch
     );
-    verify_upload(&part, Target::Side { run: 0 }, &finish).unwrap();
+    verify_upload(&part, Target::Side { run: 0 }, &finish, || Ok(())).unwrap();
+}
+
+#[test]
+fn a_navigation_error_keeps_its_released_code() {
+    use DriveRequestError as Error;
+    for (error, code) in [
+        (Error::DriveNotFound, "OPTICAL_DRIVE_NOT_FOUND"),
+        (Error::DriveBusy, "OPTICAL_DRIVE_BUSY"),
+        (
+            Error::DrivePermissionDenied,
+            "OPTICAL_DRIVE_PERMISSION_DENIED",
+        ),
+        (Error::Pass(PassReason::DiscChanged), "OPTICAL_DISC_CHANGED"),
+        (Error::Pass(PassReason::DiscRemoved), "OPTICAL_DISC_REMOVED"),
+        (
+            Error::Pass(PassReason::DiscUnreadable),
+            "OPTICAL_DISC_UNREADABLE",
+        ),
+        (
+            Error::Pass(PassReason::WorkerDisconnected),
+            "OPTICAL_WORKER_DISCONNECTED",
+        ),
+        (
+            Error::Pass(PassReason::ReadIncomplete),
+            "OPTICAL_READ_INCOMPLETE",
+        ),
+        (
+            Error::UploadVerificationFailed,
+            "OPTICAL_UPLOAD_VERIFICATION_FAILED",
+        ),
+        (
+            Error::Pass(PassReason::NavigationTooLarge),
+            "OPTICAL_NAVIGATION_TOO_LARGE",
+        ),
+    ] {
+        assert_eq!(error.code(), code);
+    }
+    for reason in PassReason::ALL {
+        assert_eq!(Error::Pass(reason).code(), reason.code());
+    }
+}
+
+#[test]
+fn a_navigation_failure_is_named_by_its_cause() {
+    use DriveRequestError as Error;
+    for (kind, error) in [
+        (ErrorKind::UploadMismatch, Error::UploadVerificationFailed),
+        // Scryer's own fault says nothing of the frame.
+        (ErrorKind::Io, Error::Pass(PassReason::ReadIncomplete)),
+        (ErrorKind::Busy, Error::Pass(PassReason::ReadIncomplete)),
+    ] {
+        assert_eq!(refused_frame(kind), error, "{kind:?}");
+    }
+    for (reason, error) in [
+        (JobRefusal::WorkerHoldsAnother, Error::DriveBusy),
+        (JobRefusal::ResourceUnavailable, Error::DriveNotFound),
+        (
+            JobRefusal::SourceSizeOutOfRange,
+            Error::Pass(PassReason::ReadIncomplete),
+        ),
+        (JobRefusal::Unknown, Error::Pass(PassReason::ReadIncomplete)),
+    ] {
+        assert_eq!(refused_request(reason), error, "{reason:?}");
+    }
+    for (state, ready) in [
+        (DriveState::Ready, Ok(())),
+        (DriveState::Reading, Err(Error::DriveBusy)),
+        (
+            DriveState::PermissionDenied,
+            Err(Error::DrivePermissionDenied),
+        ),
+        (DriveState::Empty, Err(Error::Pass(PassReason::DiscRemoved))),
+        (
+            DriveState::Loading,
+            Err(Error::Pass(PassReason::DiscUnreadable)),
+        ),
+        (
+            DriveState::Unavailable,
+            Err(Error::Pass(PassReason::DiscUnreadable)),
+        ),
+        (
+            DriveState::Faulted,
+            Err(Error::Pass(PassReason::DiscUnreadable)),
+        ),
+        (
+            DriveState::Unknown,
+            Err(Error::Pass(PassReason::DiscUnreadable)),
+        ),
+    ] {
+        assert_eq!(drive_ready(state), ready, "{state:?}");
+    }
 }

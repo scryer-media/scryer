@@ -2,8 +2,8 @@ use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult,
 use chrono::{DateTime, Utc};
 use scryer_application::AppUseCase;
 use scryer_application::optical::{
-    OpticalImportViewer, OpticalKeyFileView, OpticalWorkerReading, OpticalWorkerView,
-    inventory::OpticalDrive, settings::OpticalSettings,
+    OpticalImportViewer, OpticalKeyFileView, OpticalReadChoice, OpticalWorkerReading,
+    OpticalWorkerView, inventory::OpticalDrive, settings::OpticalSettings,
 };
 use scryer_domain::User;
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
@@ -13,9 +13,10 @@ use scryer_transcode_link::checkin::{DiscFormat, DriveState, Reader, ReaderMissi
 use scryer_transcode_link::messages::ReaderKind;
 
 use crate::optical_imports::{
-    OpticalDiscTitleConnectionPayload, OpticalEpisodeSuggestionConnectionPayload,
-    OpticalImportConnectionPayload, OpticalImportPayload, OpticalImportStateValue,
-    OpticalImportTitlePayload, OpticalReaderKindValue,
+    OpticalCopyChoicesPayload, OpticalCopyModeValue, OpticalDiscTitleConnectionPayload,
+    OpticalEpisodeSuggestionConnectionPayload, OpticalImportConnectionPayload,
+    OpticalImportPayload, OpticalImportStateValue, OpticalImportTitlePayload,
+    OpticalReaderKindValue, OpticalTitleNotOfferedPayload,
 };
 use crate::optical_menus::{
     OpticalDiscMenuPayload, OpticalPreviewPayload, OpticalPreviewRequestInput,
@@ -60,6 +61,9 @@ pub struct OpticalSettingsPayload {
     auto_fallback: bool,
     /// Whether the tray opens once a read ends well.
     eject_after_read: bool,
+    /// What a disc read copies unless its start says otherwise; the whole
+    /// disc by default.
+    copy_mode: OpticalCopyModeValue,
 }
 
 impl From<OpticalSettings> for OpticalSettingsPayload {
@@ -68,6 +72,7 @@ impl From<OpticalSettings> for OpticalSettingsPayload {
             enabled: value.enabled,
             auto_fallback: value.auto_fallback,
             eject_after_read: value.eject_after_read,
+            copy_mode: value.copy_mode.into(),
         }
     }
 }
@@ -81,6 +86,8 @@ pub struct UpdateOpticalSettingsInput {
     auto_fallback: bool,
     /// Whether the tray opens once a read ends well.
     eject_after_read: bool,
+    /// What a disc read copies unless its start says otherwise.
+    copy_mode: OpticalCopyModeValue,
 }
 
 impl From<UpdateOpticalSettingsInput> for OpticalSettings {
@@ -89,8 +96,21 @@ impl From<UpdateOpticalSettingsInput> for OpticalSettings {
             enabled: value.enabled,
             auto_fallback: value.auto_fallback,
             eject_after_read: value.eject_after_read,
+            copy_mode: value.copy_mode.into(),
         }
     }
+}
+
+/// Whether Scryer has a record of a key file.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalKeyFileState", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum OpticalKeyFileStateValue {
+    /// The operator added it, and workers that read discs are sent it.
+    Recorded,
+    /// It is in Scryer's key folder and not in its database, for example
+    /// after an older backup was restored. No worker is sent it, and it stays
+    /// until it is removed with `removeOpticalKeyFile`.
+    Unrecorded,
 }
 
 /// One of the operator's own disc key files: never its bytes.
@@ -99,24 +119,38 @@ impl From<UpdateOpticalSettingsInput> for OpticalSettings {
 pub struct OpticalKeyFilePayload {
     /// The key file, for removing it.
     id: ID,
-    /// What the operator named the file.
-    name: String,
-    /// Its size in bytes.
-    size_bytes: Long,
-    /// When it was added.
-    created_at: DateTime<Utc>,
+    /// Whether Scryer has a record of it.
+    state: OpticalKeyFileStateValue,
+    /// What the operator named the file; null without a record.
+    name: Option<String>,
+    /// Its size in bytes; null when it could not be read.
+    size_bytes: Option<Long>,
+    /// When it was added; null without a record.
+    created_at: Option<DateTime<Utc>>,
     /// Connected workers that hold the file and use it.
     held_by: i32,
 }
 
 impl From<OpticalKeyFileView> for OpticalKeyFilePayload {
     fn from(value: OpticalKeyFileView) -> Self {
-        Self {
-            id: ID(value.file.id),
-            name: value.file.name,
-            size_bytes: Long(i64::try_from(value.file.size_bytes).unwrap_or(i64::MAX)),
-            created_at: value.file.created_at,
-            held_by: i32::try_from(value.held_by).unwrap_or(i32::MAX),
+        let long = |bytes: u64| Long(i64::try_from(bytes).unwrap_or(i64::MAX));
+        match value {
+            OpticalKeyFileView::Recorded { file, held_by } => Self {
+                id: ID(file.id),
+                state: OpticalKeyFileStateValue::Recorded,
+                name: Some(file.name),
+                size_bytes: Some(long(file.size_bytes)),
+                created_at: Some(file.created_at),
+                held_by: i32::try_from(held_by).unwrap_or(i32::MAX),
+            },
+            OpticalKeyFileView::Unrecorded(file) => Self {
+                id: ID(file.id),
+                state: OpticalKeyFileStateValue::Unrecorded,
+                name: None,
+                size_bytes: file.size_bytes.map(long),
+                created_at: None,
+                held_by: 0,
+            },
         }
     }
 }
@@ -373,7 +407,8 @@ impl OpticalQueries {
     }
 
     /// The operator's own key files, oldest first, each with how many
-    /// connected workers hold it. Needs the system settings permission.
+    /// connected workers hold it, then up to 64 files of Scryer's key folder
+    /// without a record. Needs the system settings permission.
     async fn optical_key_files(&self, ctx: &Context<'_>) -> GqlResult<Vec<OpticalKeyFilePayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -487,6 +522,10 @@ impl OpticalQueries {
             desc = "List only these titles, by id, whatever their length; at most 200. Unsupported titles and ids the disc lacks are left out."
         )]
         ids: Option<Vec<String>>,
+        #[graphql(
+            desc = "List as for this library title until the import has one of its own. Needs `RESOLVE_IMPORTS` in the title's library."
+        )]
+        title_id: Option<ID>,
     ) -> GqlResult<OpticalDiscTitleConnectionPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -496,6 +535,7 @@ impl OpticalQueries {
             first.map(|first| usize::try_from(first).unwrap_or(0)),
             after.as_deref(),
             ids.as_deref(),
+            title_id.as_ref().map(|id| id.as_str()),
         )
         .await
         .map(Into::into)
@@ -513,6 +553,10 @@ impl OpticalQueries {
         #[graphql(desc = "The optical import.")] import_id: ID,
         #[graphql(desc = "Suggestions to list: 50 when omitted, at most 200.")] first: Option<i32>,
         #[graphql(desc = "The `endCursor` of the page before.")] after: Option<String>,
+        #[graphql(
+            desc = "Suggest for this library title until the import has one of its own. Needs `RESOLVE_IMPORTS` in the title's library."
+        )]
+        title_id: Option<ID>,
     ) -> GqlResult<OpticalEpisodeSuggestionConnectionPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -521,6 +565,7 @@ impl OpticalQueries {
             import_id.as_str(),
             first.map(|first| usize::try_from(first).unwrap_or(0)),
             after.as_deref(),
+            title_id.as_ref().map(|id| id.as_str()),
         )
         .await
         .map(Into::into)
@@ -540,6 +585,37 @@ impl OpticalQueries {
         app.optical_import_titles(&actor, import_id.as_str())
             .await
             .map(|titles| titles.into_iter().map(Into::into).collect())
+            .map_err(to_gql_error)
+    }
+
+    /// How an import's disc can be read, by its drive's worker as it is
+    /// now, and how it is unless the start says otherwise.
+    async fn optical_copy_choices(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+    ) -> GqlResult<OpticalCopyChoicesPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.optical_copy_choices(&actor, import_id.as_str())
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// The titles of an import's disc MakeMKV cannot deliver alone, each
+    /// with why, as its scan of the disc says; every other title it can.
+    /// Null before `scanOpticalTitles` left `titleScan` `READY`.
+    async fn optical_titles_not_offered(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+    ) -> GqlResult<Option<Vec<OpticalTitleNotOfferedPayload>>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.optical_titles_not_offered(&actor, import_id.as_str())
+            .await
+            .map(|titles| titles.map(|titles| titles.into_iter().map(Into::into).collect()))
             .map_err(to_gql_error)
     }
 
@@ -651,8 +727,9 @@ impl OpticalMutations {
             .map_err(to_gql_error)
     }
 
-    /// Stop keeping a key file; every worker is told to drop it. Needs the
-    /// system settings permission. Refused with `OPTICAL_KEY_FILE_NOT_FOUND`.
+    /// Stop keeping a key file; every worker is told to drop it. One without
+    /// a record is removed from Scryer's key folder. Needs the system settings
+    /// permission. Refused with `OPTICAL_KEY_FILE_NOT_FOUND`.
     async fn remove_optical_key_file(
         &self,
         ctx: &Context<'_>,
@@ -684,6 +761,28 @@ impl OpticalMutations {
             .map_err(to_gql_error)
     }
 
+    /// Have MakeMKV list the titles of an inspected disc, which a read of
+    /// `SELECTED_TITLES` needs first. It opens the disc, which takes about a
+    /// minute, and MakeMKV contacts its vendor over the network. Returns at
+    /// once; `titleScan` tells when it ended and `opticalImportChanged`
+    /// names the import then. A scan already running is left to run.
+    /// Refused as `startOpticalImport` refuses that mode, with
+    /// `OPTICAL_IMPORT_NOT_READY` while the disc is read, and with
+    /// `OPTICAL_DRIVE_BUSY` while something else holds the drive.
+    async fn scan_optical_titles(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+    ) -> GqlResult<OpticalImportPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let viewer = import_viewer(ctx, &app, &actor, false).await?;
+        app.scan_optical_titles(&actor, import_id.as_str())
+            .await
+            .map(|row| OpticalImportPayload::new(row, viewer.as_ref()))
+            .map_err(to_gql_error)
+    }
+
     /// Queue the read of an inspected disc for a library title and return
     /// the read job's id. Scryer's share of the space is reserved first. A
     /// start while the read is queued or running returns that read's job.
@@ -692,6 +791,16 @@ impl OpticalMutations {
     /// `requiredBytes` and `availableBytes` beside it, and a quality
     /// profile with no transcode policy is refused with
     /// `OPTICAL_NO_TRANSCODE_POLICY`.
+    ///
+    /// A read of `SELECTED_TITLES` needs the disc scanned first
+    /// (`scanOpticalTitles`, else `OPTICAL_TITLE_SCAN_REQUIRED`) and
+    /// confirms `titles` with its start, with the refusals of
+    /// `confirmOpticalImport`; `OPTICAL_TITLE_NOT_OFFERED` names in
+    /// `titleIds` the titles MakeMKV cannot deliver. It is refused with
+    /// `OPTICAL_READER_UNSUITED` for a DVD, and with
+    /// `OPTICAL_TITLES_MODE_UNAVAILABLE`,
+    /// `OPTICAL_READER_REGISTRATION_REQUIRED` or
+    /// `OPTICAL_WORKER_DISCONNECTED` when the drive's worker cannot do it.
     async fn start_optical_import(
         &self,
         ctx: &Context<'_>,
@@ -701,6 +810,14 @@ impl OpticalMutations {
             desc = "The quality profile whose transcode policy copies the chosen titles. Absent: the profile the title resolves to, its own or the one it inherits."
         )]
         quality_profile_id: Option<ID>,
+        #[graphql(
+            desc = "What the read copies. Absent: as the optical settings say, or the whole disc where the disc or its worker does not allow reading titles alone."
+        )]
+        copy_mode: Option<OpticalCopyModeValue>,
+        #[graphql(
+            desc = "The titles a read of `SELECTED_TITLES` reads, each once. Absent: those already chosen that still need the disc. None for a whole disc."
+        )]
+        titles: Option<Vec<OpticalSelectedTitleInput>>,
     ) -> GqlResult<ID> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -709,6 +826,14 @@ impl OpticalMutations {
             import_id.as_str(),
             title_id.as_str(),
             quality_profile_id.as_ref().map(|id| id.as_str()),
+            OpticalReadChoice {
+                mode: copy_mode.map(Into::into),
+                titles: titles
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(Into::into)
+                    .collect(),
+            },
         )
         .await
         .map(ID)

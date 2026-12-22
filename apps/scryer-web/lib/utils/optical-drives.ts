@@ -49,23 +49,90 @@ export function opticalDriveCanInspect(drive: Pick<OpticalDrive, "state">) {
   return drive.state === "READY";
 }
 
-/** The open import of each drive, by drive id. One pass over the imports. */
+/**
+ * Whether an open import holds its drive: its disc is being inspected or
+ * read, or its read is queued. Any other open import leaves the drive free
+ * for another disc.
+ */
+export function opticalImportHoldsDrive(
+  row: Pick<OpticalImport, "state" | "readPhase">,
+): boolean {
+  return (
+    row.state === "OPEN" &&
+    (row.readPhase === "NAVIGATING" ||
+      row.readPhase === "QUEUED" ||
+      row.readPhase === "READING")
+  );
+}
+
+/**
+ * The open import to show for each drive, by drive id: the one that holds
+ * it, else the first listed. One pass over the imports.
+ */
 export function opticalOpenImportsByDrive<
-  T extends Pick<OpticalImport, "driveId" | "state">,
+  T extends Pick<OpticalImport, "driveId" | "state" | "readPhase">,
 >(imports: readonly T[]): Map<string, T> {
   const byDrive = new Map<string, T>();
   for (const row of imports) {
-    if (row.state === "OPEN" && !byDrive.has(row.driveId)) {
+    if (row.state !== "OPEN") continue;
+    if (!byDrive.has(row.driveId) || opticalImportHoldsDrive(row)) {
       byDrive.set(row.driveId, row);
     }
   }
   return byDrive;
 }
 
+/** What a drive offers where a disc is chosen for one library title. */
+export type OpticalDriveChoice<T> = {
+  /** Its disc can be inspected. */
+  inspect: boolean;
+  /** An open import on it to show: this title's own before any other. */
+  view: T | null;
+};
+
 /**
- * The actions a drive offers. A disc ready in a drive with no open import is
- * imported; a drive with one opens it, and cancels it for a viewer who may. The tray opens while the
- * disc is neither inspected nor read; the server has the last word.
+ * What each drive offers for the library title `titleId`, by drive id, and
+ * every other open import of the title: one whose drive is not listed now, or
+ * offers another import. A drive held by an import offers that import alone.
+ */
+export function opticalDriveChoices<
+  T extends Pick<
+    OpticalImport,
+    "id" | "driveId" | "state" | "readPhase" | "titleId"
+  >,
+>(
+  drives: readonly Pick<OpticalDrive, "id" | "state">[],
+  imports: readonly T[],
+  titleId: string,
+): { byDrive: Map<string, OpticalDriveChoice<T>>; elsewhere: T[] } {
+  const shown = opticalOpenImportsByDrive(imports);
+  const own = imports.filter(
+    (row) => row.state === "OPEN" && row.titleId === titleId,
+  );
+  const ownByDrive = opticalOpenImportsByDrive(own);
+  const viewed = new Set<string>();
+  const byDrive = new Map<string, OpticalDriveChoice<T>>();
+  for (const drive of drives) {
+    const open = shown.get(drive.id) ?? null;
+    const held = open !== null && opticalImportHoldsDrive(open);
+    const view = held ? open : (ownByDrive.get(drive.id) ?? open);
+    if (view) viewed.add(view.id);
+    byDrive.set(drive.id, {
+      inspect: !held && opticalDriveCanInspect(drive),
+      view,
+    });
+  }
+  return {
+    byDrive,
+    elsewhere: own.filter((row) => !viewed.has(row.id)),
+  };
+}
+
+/**
+ * The actions a drive offers. A disc ready in a drive no import holds is
+ * imported; a drive with an open import opens it, and cancels it for a
+ * viewer who may. The tray opens while the disc is neither inspected nor
+ * read; the server has the last word.
  */
 export function opticalDriveActions(
   drive: Pick<OpticalDrive, "state">,
@@ -80,7 +147,9 @@ export function opticalDriveActions(
     openImport?.readPhase === "NAVIGATING" ||
     openImport?.readPhase === "READING";
   return {
-    import: openImport === null && opticalDriveCanInspect(drive),
+    import:
+      (openImport === null || !opticalImportHoldsDrive(openImport)) &&
+      opticalDriveCanInspect(drive),
     view: openImport !== null,
     cancel: openImport !== null && opticalImportCanCancel(openImport),
     eject: !busy && (drive.state === "READY" || drive.state === "EMPTY"),

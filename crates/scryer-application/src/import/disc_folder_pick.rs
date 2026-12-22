@@ -147,6 +147,10 @@ pub struct DiscFolderTitle {
     /// A series disc's play-all, which is not offered: its episodes are the
     /// titles it plays.
     pub play_all: bool,
+    /// A series disc's title that plays two others: a play-all of two
+    /// episodes, or one long episode the disc also lists in two halves. It
+    /// is offered; the operator tells which.
+    pub possible_play_all: bool,
 }
 
 /// The playlist a title made of one play item comes from.
@@ -210,7 +214,11 @@ pub(crate) fn list_titles(
     };
     let mut candidates = disc_selection::candidates(disc);
     candidates.truncate(LISTED_TITLE_LIMIT);
-    let titles = folder_titles(disc, &candidates, &HashSet::new());
+    let titles = folder_titles(
+        disc,
+        &candidates,
+        &crate::media::disc_selection::SeriesPlayAlls::default(),
+    );
     DiscFolderTitles {
         hold_reason,
         automatic_title_id,
@@ -252,7 +260,7 @@ pub(crate) fn list_series_titles(
 fn folder_titles(
     disc: &DiscMetadata,
     candidates: &[crate::media::disc_selection::FilmCandidate<'_>],
-    play_alls: &HashSet<&str>,
+    play_alls: &crate::media::disc_selection::SeriesPlayAlls<'_>,
 ) -> Vec<DiscFolderTitle> {
     use crate::media::disc_selection;
     let listed: HashSet<&str> = candidates
@@ -307,7 +315,8 @@ fn folder_titles(
                     item: of.item,
                 }),
                 part_count: part_counts.get(title.id.as_str()).copied().unwrap_or(0),
-                play_all: play_alls.contains(title.id.as_str()),
+                play_all: play_alls.sure.contains(title.id.as_str()),
+                possible_play_all: play_alls.possible.contains(title.id.as_str()),
             }
         })
         .collect()

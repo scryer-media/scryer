@@ -55,6 +55,8 @@ export type ManualDiscFolderTitle = {
    * and is not offered; asked for only where it is shown.
    */
   playAll?: boolean;
+  /** A series disc's title that plays two others; it can be chosen. */
+  possiblePlayAll?: boolean;
 };
 
 /** The titles of a Blu-ray folder to pick the film from, longest first. */

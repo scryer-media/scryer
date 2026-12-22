@@ -16,15 +16,50 @@ query OpticalImport($id: ID!) {
     readersTried {
       reader
       endCode
+      cause {
+        kind
+        file
+        count
+        of
+        expectedBytes
+        actualBytes
+        message
+        error
+        exitStatus
+        uploadStage
+        uploadFault
+        uploadStatus
+        uploadRefusal
+      }
+    }
+    readDetail
+    readCause {
+      kind
+      file
+      count
+      of
+      expectedBytes
+      actualBytes
+      message
+      error
+      exitStatus
+      uploadStage
+      uploadFault
+      uploadStatus
+      uploadRefusal
     }
     readerChoice
     hashesUnverified
+    earlierReadKept
     discRelease
     discEjectCode
     totalBytes
     receivedBytes
     readerReadBytes
     readerTotalBytes
+    copyMode
+    titleScan
+    titleScanCode
     titleId
     titleName
     titleFacet

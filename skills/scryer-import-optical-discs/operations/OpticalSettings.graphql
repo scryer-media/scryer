@@ -4,5 +4,6 @@ query OpticalSettings {
     enabled
     autoFallback
     ejectAfterRead
+    copyMode
   }
 }

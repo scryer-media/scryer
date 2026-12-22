@@ -9,10 +9,12 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use chrono::{DateTime, Utc};
+use scryer_application::optical::OpticalEjectCode;
 use scryer_application::transcoding::trials::{TrialStop, TrialUnavailable};
 use scryer_application::transcoding::workers::{LiveTranscodeWorker, WorkerLiveStatus};
 use scryer_transcode_command::{TrialEnd, TrialSpec};
 use scryer_transcode_link::accept::Closer;
+use scryer_transcode_link::chunks::ReadId;
 use scryer_transcode_link::messages::{Push, TRIAL_CANCELLED};
 use tokio::sync::{mpsc, oneshot};
 
@@ -52,6 +54,26 @@ struct Connection {
     /// Its last check-in, kept only when that check-in says it makes
     /// previews: preview passes are allowed from it.
     preview_check_in: Option<Arc<scryer_transcode_link::checkin::CheckIn>>,
+    /// The drives whose last job ended here, by resource, with that job: the
+    /// worker frees a drive only once it has the answer to the job's end, so
+    /// it holds the drive until a status without the job says otherwise. At
+    /// most one entry per drive.
+    releasing: HashMap<String, String>,
+    /// Whether it was told which disc reads were released while its worker
+    /// was away.
+    released_offered: bool,
+}
+
+impl Connection {
+    /// Its control stream, when its worker keeps disc reads to resume them.
+    fn resumes_reads(&self) -> Option<&mpsc::Sender<Push>> {
+        self.optical
+            .as_ref()?
+            .optical
+            .as_ref()
+            .filter(|optical| optical.resume_reads)?;
+        self.control.as_ref().filter(|control| !control.is_closed())
+    }
 }
 
 /// A trial pushed down a connection, waiting for its end.
@@ -64,15 +86,15 @@ struct TrialWaiter {
 }
 
 /// An eject pushed down a connection, waiting for the worker's outcome:
-/// `None` when the tray opened, else the worker's code.
+/// `Ok` when the tray opened, else why it did not.
 struct EjectWaiter {
     connection: ConnectionId,
-    answer: oneshot::Sender<Option<String>>,
+    answer: oneshot::Sender<Result<(), OpticalEjectCode>>,
 }
 
 /// An eject the registry pushed, and how to wait for its outcome.
 pub(crate) struct EjectRequest {
-    pub outcome: oneshot::Receiver<Option<String>>,
+    pub outcome: oneshot::Receiver<Result<(), OpticalEjectCode>>,
     /// The connection's control stream: its closing ends the wait.
     pub control: mpsc::Sender<Push>,
 }
@@ -104,11 +126,43 @@ struct Inner {
     ejects: HashMap<String, EjectWaiter>,
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct OpticalControl<'a> {
     pub id: ConnectionId,
     pub worker: &'a scryer_application::optical::inventory::OpticalWorker,
     pub control: &'a mpsc::Sender<Push>,
     opened: u64,
+    releasing: &'a HashMap<String, String>,
+}
+
+impl OpticalControl<'_> {
+    /// Whether the worker has yet to say it let go of the last job of
+    /// `drive`: its reported state is from before then.
+    pub(crate) fn releasing(&self, drive: &str) -> bool {
+        self.releasing.contains_key(&drive_resource(drive))
+    }
+
+    /// The worker's report, with a drive it has yet to let go of shown as
+    /// the one being read that it is.
+    fn report(&self) -> scryer_application::optical::inventory::OpticalWorker {
+        use scryer_transcode_link::checkin::DriveState;
+        let mut worker = self.worker.clone();
+        for drive in worker
+            .optical
+            .iter_mut()
+            .flat_map(|optical| &mut optical.drives)
+        {
+            if drive.state == DriveState::Ready && self.releasing(&drive.id) {
+                drive.state = DriveState::Reading;
+            }
+        }
+        worker
+    }
+}
+
+/// The resource a job on `drive` holds on its worker.
+pub(crate) fn drive_resource(drive: &str) -> String {
+    format!("drive:{drive}")
 }
 
 impl Inner {
@@ -123,6 +177,7 @@ impl Inner {
                 worker: conn.optical.as_ref()?,
                 control,
                 opened: conn.opened,
+                releasing: &conn.releasing,
             })
         })
     }
@@ -186,6 +241,8 @@ impl Registry {
                 key_files: None,
                 held_keys: Vec::new(),
                 preview_check_in: None,
+                releasing: HashMap::new(),
+                released_offered: false,
             },
         );
         Some(known)
@@ -320,6 +377,47 @@ impl Registry {
             }
         }
         taken
+    }
+
+    /// Queue the release of these disc reads on every open control stream
+    /// whose worker keeps reads. One that cannot take it is offered all
+    /// released reads again at its next check-in.
+    pub fn release_reads(&self, reads: Vec<ReadId>) {
+        let push = Push::ReleaseReads { reads };
+        let mut inner = self.lock();
+        let Inner {
+            connections, ended, ..
+        } = &mut *inner;
+        for connection in connections.values_mut() {
+            if ended.contains(&connection.worker_id) {
+                continue;
+            }
+            if let Some(control) = connection.resumes_reads()
+                && control.try_send(push.clone()).is_err()
+            {
+                connection.released_offered = false;
+            }
+        }
+    }
+
+    /// Whether connection `id` keeps disc reads and was not yet told which
+    /// were released while its worker was away.
+    pub fn wants_released(&self, id: ConnectionId) -> bool {
+        self.lock().connections.get(&id).is_some_and(|connection| {
+            !connection.released_offered && connection.resumes_reads().is_some()
+        })
+    }
+
+    /// Tell connection `id`, unless it was told, which disc reads were
+    /// released while its worker was away; none is told by saying nothing.
+    pub fn offer_released(&self, id: ConnectionId, reads: Vec<ReadId>) {
+        if let Some(connection) = self.lock().connections.get_mut(&id)
+            && !connection.released_offered
+            && let Some(control) = connection.resumes_reads()
+        {
+            connection.released_offered =
+                reads.is_empty() || control.try_send(Push::ReleaseReads { reads }).is_ok();
+        }
     }
 
     /// Keep connection `id`'s check-in when it says the worker makes
@@ -519,17 +617,56 @@ impl Registry {
         let inner = self.lock();
         let mut latest = HashMap::new();
         for conn in inner.optical_controls() {
-            let slot = latest
-                .entry(&conn.worker.worker_id)
-                .or_insert((conn.opened, conn.worker));
-            if conn.opened > slot.0 {
-                *slot = (conn.opened, conn.worker);
+            let slot = latest.entry(&conn.worker.worker_id).or_insert(conn);
+            if conn.opened > slot.opened {
+                *slot = conn;
             }
         }
-        latest
-            .into_values()
-            .map(|(_, worker)| worker.clone())
-            .collect()
+        latest.into_values().map(|conn| conn.report()).collect()
+    }
+
+    /// The job `job` on the worker's `drive` ended here, or is about to:
+    /// the drive counts as held until the worker reports that it let go.
+    pub(crate) fn drive_job_ended(&self, worker: &str, drive: &str, job: &str) {
+        for conn in self.lock().connections.values_mut() {
+            if conn.worker_id == worker {
+                conn.releasing.insert(drive_resource(drive), job.to_owned());
+            }
+        }
+    }
+
+    /// The worker's `drive` was given a job.
+    pub(crate) fn drive_job_given(&self, worker: &str, drive: &str) {
+        for conn in self.lock().connections.values_mut() {
+            if conn.worker_id == worker {
+                conn.releasing.remove(&drive_resource(drive));
+            }
+        }
+    }
+
+    /// Take from a connection's status which drives its worker let go of.
+    /// Returns whether it let go of one. A held entry this core cannot read
+    /// may be any job, so with one nothing is let go.
+    pub fn note_held_jobs(
+        &self,
+        id: ConnectionId,
+        status: &scryer_transcode_link::checkin::Status,
+    ) -> bool {
+        use scryer_transcode_link::checkin::JobState;
+        let mut inner = self.lock();
+        let Some(conn) = inner.connections.get_mut(&id) else {
+            return false;
+        };
+        let held = status.held_jobs();
+        if conn.releasing.is_empty() || held.iter().any(|job| matches!(job, JobState::Unknown)) {
+            return false;
+        }
+        let before = conn.releasing.len();
+        conn.releasing.retain(|_, ended| {
+            held.iter()
+                .any(|state| matches!(state, JobState::Running { job, .. } if job == ended))
+        });
+        conn.releasing.len() != before
     }
 
     /// Submit only on the connection whose inventory we expose. Pin it
@@ -557,29 +694,28 @@ impl Registry {
         drive: &str,
         generation: u64,
         request: &str,
-    ) -> Result<EjectRequest, &'static str> {
-        use scryer_application::optical::refusal as optical;
+    ) -> Result<EjectRequest, OpticalEjectCode> {
         let mut inner = self.lock();
         let (connection, control) = {
             let conn = inner
                 .optical_controls()
                 .filter(|conn| conn.worker.worker_id == worker)
                 .max_by_key(|conn| conn.opened)
-                .ok_or(optical::WORKER_DISCONNECTED)?;
+                .ok_or(OpticalEjectCode::WorkerDisconnected)?;
             let found = conn
                 .worker
                 .optical
                 .as_ref()
                 .filter(|_| !conn.worker.off)
                 .and_then(|optical| optical.drives.iter().find(|known| known.id == drive))
-                .ok_or(optical::DRIVE_NOT_FOUND)?;
+                .ok_or(OpticalEjectCode::DriveNotFound)?;
             if found.generation != generation {
-                return Err(optical::DISC_CHANGED);
+                return Err(OpticalEjectCode::DiscChanged);
             }
             (conn.id, conn.control.clone())
         };
         if inner.ejects.contains_key(request) {
-            return Err(optical::DRIVE_BUSY);
+            return Err(OpticalEjectCode::DriveBusy);
         }
         control
             .try_send(Push::Eject {
@@ -587,7 +723,7 @@ impl Registry {
                 generation,
                 request: request.to_string(),
             })
-            .map_err(|_| optical::WORKER_DISCONNECTED)?;
+            .map_err(|_| OpticalEjectCode::WorkerDisconnected)?;
         let (answer, outcome) = oneshot::channel();
         inner
             .ejects
@@ -597,7 +733,12 @@ impl Registry {
 
     /// An eject's outcome arrived on connection `id`. Returns whether a
     /// waiter took it: one for that request, waiting on that connection.
-    pub fn ejected(&self, id: ConnectionId, request: &str, reason: Option<String>) -> bool {
+    pub fn ejected(
+        &self,
+        id: ConnectionId,
+        request: &str,
+        outcome: Result<(), OpticalEjectCode>,
+    ) -> bool {
         let mut inner = self.lock();
         if inner
             .ejects
@@ -609,7 +750,7 @@ impl Registry {
         inner
             .ejects
             .remove(request)
-            .is_some_and(|waiter| waiter.answer.send(reason).is_ok())
+            .is_some_and(|waiter| waiter.answer.send(outcome).is_ok())
     }
 
     /// Stop waiting for an eject's outcome.
@@ -935,6 +1076,7 @@ mod tests {
             1,
             false,
             Some(scryer_transcode_link::checkin::Optical {
+                resume_reads: false,
                 contract: 1,
                 readers: vec![],
                 drives: vec![],
@@ -1270,6 +1412,7 @@ mod tests {
             let (sender, pushes) = mpsc::channel(8);
             registry.set_control(id, sender);
             let optical = drives.then(|| scryer_transcode_link::checkin::Optical {
+                resume_reads: false,
                 contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
                 readers: vec![],
                 drives: vec![],
@@ -1353,6 +1496,7 @@ mod tests {
             let (sender, pushes) = mpsc::channel(8);
             registry.set_control(id, sender);
             let optical = drives.then(|| scryer_transcode_link::checkin::Optical {
+                resume_reads: false,
                 contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
                 readers: vec![],
                 drives: vec![],

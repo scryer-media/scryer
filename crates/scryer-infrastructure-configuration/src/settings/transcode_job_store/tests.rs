@@ -295,6 +295,7 @@ async fn every_column_reads_back_as_written() {
         size: 15,
         crc: Some(u64::MAX),
         item: None,
+        blake3: None,
     });
     written.output_path = Some("/synthetic-scratch/job-a/r3-joined.mkv".to_string());
     written.output_size = Some(30);
@@ -347,6 +348,7 @@ async fn a_ledger_write_changes_only_the_ledger_its_count_and_the_update_time() 
             size: 15,
             crc: None,
             item: None,
+            blake3: None,
         },
         TranscodePiece {
             run: 2,
@@ -355,6 +357,7 @@ async fn a_ledger_write_changes_only_the_ledger_its_count_and_the_update_time() 
             size: 40,
             crc: Some(7),
             item: None,
+            blake3: None,
         },
     ];
     passed.updated_at = stored.queued_at + Duration::minutes(3);
@@ -1208,6 +1211,7 @@ fn disc_job(id: &str, import_id: &str, minute: u32) -> TranscodeJob {
         appended: 0,
         dolby_vision_layer: Some(0x1015),
         dvd: None,
+        delivered: false,
     });
     disc
 }

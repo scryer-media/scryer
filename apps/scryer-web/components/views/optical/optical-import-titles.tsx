@@ -18,6 +18,12 @@ import {
   opticalTitleUnreadableFiles,
   opticalTitlesPlaced,
 } from "@/lib/utils/optical-import-titles";
+import { opticalTitleNotDelivered } from "@/lib/utils/optical-read-failure";
+
+/** Whether trying a title again can help: not without its disc. */
+function retryable(title: OpticalImportTitle): boolean {
+  return opticalTitleRetryable(title.state) && !opticalTitleNotDelivered(title);
+}
 
 const STATE_TONE: Record<OpticalImportTitleState, string> = {
   PENDING: STATUS_TONE_CLASS.muted,
@@ -67,9 +73,7 @@ export function OpticalImportTitles({
   const t = useTranslate();
   if (titles.length === 0) return null;
   const { placed, total } = opticalTitlesPlaced(titles);
-  const retryable = titles.filter((title) =>
-    opticalTitleRetryable(title.state),
-  ).length;
+  const retryableCount = titles.filter(retryable).length;
   const acceptable = titles.filter(
     (title) => opticalTitleUnreadableFiles(title) !== null,
   ).length;
@@ -104,7 +108,7 @@ export function OpticalImportTitles({
               {t("optical.import.acceptReadAll")}
             </Button>
           ) : null}
-          {canRetry && retryable > 1 ? (
+          {canRetry && retryableCount > 1 ? (
             <Button
               id={selectorId(id, "retry-all")}
               type="button"
@@ -190,7 +194,7 @@ export function OpticalImportTitles({
                     {t("optical.import.acceptRead")}
                   </Button>
                 ) : null}
-                {canRetry && opticalTitleRetryable(title.state) ? (
+                {canRetry && retryable(title) ? (
                   <Button
                     id={selectorId(rowId, "retry")}
                     type="button"

@@ -6,7 +6,8 @@
 use chrono::{DateTime, Utc};
 use scryer_domain::{
     DEFAULT_OPTICAL_IMPORTS_PAGE, LibraryPermission, MAX_OPTICAL_IMPORTS_PAGE, OpticalDiscEject,
-    OpticalImport, OpticalImportListing, OpticalImportState, OpticalReadPhase, OpticalReaderTried,
+    OpticalDiscRelease, OpticalEjectCode, OpticalImport, OpticalImportListing, OpticalImportState,
+    OpticalReadPhase, OpticalReaderTried,
 };
 use scryer_transcode_link::checkin::{Drive, OPTICAL_CONTRACT, Reader};
 use tracing::info;
@@ -16,6 +17,9 @@ use crate::{AppError, AppResult, AppUseCase, RefusalFact, User};
 
 /// How long Scryer waits for a worker to say how an eject went.
 const EJECT_DEADLINE: std::time::Duration = std::time::Duration::from_secs(120);
+/// How long a disc waits after its read for its worker to report the drive
+/// free. A worker says so within seconds.
+const DRIVE_RELEASE_WAIT: std::time::Duration = std::time::Duration::from_secs(120);
 
 /// Who is looking at optical imports, read once for a request: decides
 /// what they may do to each import without a read per import.
@@ -181,6 +185,7 @@ pub fn optical_attention_facts(row: &OpticalImport) -> Vec<RefusalFact> {
         refusal::DISC_UNREADABLE,
         refusal::DRIVE_READ_ERROR,
         refusal::READER_AUTH_REFUSED,
+        refusal::READER_DRIVE_UNRESOLVED,
     ];
     if names_drive.contains(&code) && !has(&facts, "driveId") {
         facts.push(RefusalFact::new(
@@ -342,6 +347,7 @@ impl AppUseCase {
         first: Option<usize>,
         after: Option<&str>,
         ids: Option<&[String]>,
+        title_id: Option<&str>,
     ) -> AppResult<OpticalDiscTitlePage> {
         if ids.is_some_and(|ids| ids.len() > MAX_OPTICAL_DISC_TITLES_PAGE) {
             return Err(AppError::validation_refused(
@@ -349,7 +355,13 @@ impl AppUseCase {
                 "Too many disc titles are asked for at once.",
             ));
         }
-        let row = self.optical_import(actor, import_id).await?;
+        let mut row = self.optical_import(actor, import_id).await?;
+        if row.title_id.is_none()
+            && let Some(title_id) = title_id
+        {
+            self.require_library_of(actor, title_id).await?;
+            row.title_id = Some(title_id.to_owned());
+        }
         let listed = self.optical_listed_titles(&row, ids).await?;
         let start = match after {
             None => 0,
@@ -459,7 +471,9 @@ impl AppUseCase {
             .ok_or_else(not_ready)?
             .to_path_buf();
         let id = row.id.clone();
-        let read = row.read_phase == OpticalReadPhase::Ready;
+        // A read of chosen titles leaves no disc folder: its disc is known
+        // from the stored navigation throughout.
+        let read = row.disc_is_here();
         tokio::task::spawn_blocking(move || {
             if read {
                 super::titles::probe_tree_blocking(&scratch, &id)
@@ -538,6 +552,12 @@ impl AppUseCase {
                     .close_import(import_id)
                     .await;
             }
+            // A scan of the disc's titles frees its drive now.
+            if let Some(scan) =
+                super::records::lock(&self.runtime.imports.optical_title_scans).get(id)
+            {
+                scan.cancel();
+            }
             if let Some(job_id) = row.read_job_id.as_deref() {
                 self.cancel_transcode_job_now(job_id).await?;
             }
@@ -600,7 +620,8 @@ impl AppUseCase {
     /// says the tray opened. While an import is open on the drive only its
     /// owner or an administrator may; while it inspects or reads, no one
     /// may (`OPTICAL_DRIVE_BUSY`). A worker that could not eject refuses
-    /// with its code when it is an optical one, else `OPTICAL_EJECT_FAILED`.
+    /// with its reason, or `OPTICAL_EJECT_FAILED` for one Scryer does not
+    /// know.
     pub async fn eject_optical_disc(&self, actor: &User, drive_id: &str) -> AppResult<()> {
         let drives = self.optical_drives(actor).await?;
         let Some(drive) = drives.into_iter().find(|drive| drive.id == drive_id) else {
@@ -634,9 +655,13 @@ impl AppUseCase {
         let ejected = self
             .eject_disc_in(&drive.worker_id, &drive.drive.id, drive.drive.generation)
             .await;
-        let code = match ejected {
+        let code: OpticalEjectCode = match ejected {
             Ok(()) => {
-                if let Some((id, _, OpticalReadPhase::Ready)) = open {
+                if let Some((id, _, OpticalReadPhase::Ready)) = open
+                    && self
+                        .disc_is_the_reads_own(&id, drive.drive.generation)
+                        .await
+                {
                     self.note_disc_eject(&id, OpticalDiscEject::Ejected, None)
                         .await;
                 }
@@ -645,22 +670,53 @@ impl AppUseCase {
             Err(code) => code,
         };
         Err(AppError::validation_refused_with_facts(
-            code,
+            code.as_str(),
             "The disc was not ejected.",
             vec![RefusalFact::new("driveId", drive_id)],
         ))
     }
 
+    /// Whether the disc at `generation` in the drive is the one the files
+    /// of import `id` came from. A disc that cannot be told is not: the
+    /// import then says its disc can be removed, as before.
+    async fn disc_is_the_reads_own(&self, id: &str, generation: u64) -> bool {
+        let read_job = match self
+            .services
+            .workflow
+            .imports
+            .optical_import_summary(id)
+            .await
+        {
+            Ok(row) => row.and_then(|row| row.read_job_id),
+            Err(error) => {
+                tracing::warn!(optical_import_id = id, error = %error, "could not read an import whose drive was ejected");
+                return false;
+            }
+        };
+        let Some(read_job) = read_job else {
+            return false;
+        };
+        match self.services.config.transcode_jobs.get(&read_job).await {
+            Ok(job) => job
+                .and_then(|job| job.optical)
+                .is_some_and(|read| read.read_generation == Some(generation)),
+            Err(error) => {
+                tracing::warn!(optical_import_id = id, error = %error, "could not read the read of an import whose drive was ejected");
+                false
+            }
+        }
+    }
+
     /// Eject the disc at `generation` in the drive, and wait for the worker
-    /// to say how it went: `Err` with an optical code when it did not.
+    /// to say how it went: `Err` with why when it did not.
     async fn eject_disc_in(
         &self,
         worker_id: &str,
         drive_id: &str,
         generation: u64,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), OpticalEjectCode> {
         let request = scryer_domain::Id::new().0;
-        let outcome = tokio::time::timeout(
+        tokio::time::timeout(
             EJECT_DEADLINE,
             self.services
                 .config
@@ -668,21 +724,17 @@ impl AppUseCase {
                 .eject_optical_disc(worker_id, drive_id, generation, &request),
         )
         .await
-        .unwrap_or(Err(refusal::WORKER_DISCONNECTED));
-        match outcome {
-            Ok(None) => Ok(()),
-            Ok(Some(code)) => Err(refusal::ALL
-                .iter()
-                .copied()
-                .find(|known| *known == code)
-                .unwrap_or(refusal::EJECT_FAILED)),
-            Err(code) => Err(code),
-        }
+        .unwrap_or(Err(OpticalEjectCode::WorkerDisconnected))
     }
 
     /// Keep on the import what became of its disc. A failure to keep it
     /// is logged: the eject itself is done.
-    async fn note_disc_eject(&self, id: &str, eject: OpticalDiscEject, code: Option<&str>) {
+    async fn note_disc_eject(
+        &self,
+        id: &str,
+        eject: OpticalDiscEject,
+        code: Option<OpticalEjectCode>,
+    ) {
         if let Err(error) = self
             .services
             .workflow
@@ -694,16 +746,47 @@ impl AppUseCase {
         }
     }
 
+    /// The operator's choice settled what the read of `row` could not read:
+    /// when that kept its disc in the drive, eject it now, as the read's
+    /// end would have. Runs beside the request.
+    pub(super) fn eject_disc_once_settled(&self, row: &OpticalImport) {
+        if !row.unreadable_pending {
+            return;
+        }
+        let Some(job_id) = row.read_job_id.clone() else {
+            return;
+        };
+        let (app, id) = (self.clone(), row.id.clone());
+        self.transcode_queue()
+            .spawn_optical_until(|stop| async move {
+                match app.services.config.transcode_jobs.get(&job_id).await {
+                    Ok(Some(job)) => {
+                        if let Some(read) = job.optical {
+                            app.eject_disc_after_read(&id, &read, &stop).await;
+                        }
+                    }
+                    Ok(None) => {}
+                    Err(error) => {
+                        tracing::warn!(optical_import_id = %id, error = %error, "could not read the read of a settled import");
+                    }
+                }
+            });
+    }
+
     /// After a read that ended with every file, eject its disc when the
-    /// operator asked for that. Only the disc the read's files came from is
-    /// ejected, and only while its drive is idle and ready: a drive being
-    /// read or inspected, holding another disc, or whose worker is away is
-    /// left alone. The worker refuses too while any job holds the drive.
-    /// A failed eject is kept on the import and logged; the import goes on.
+    /// operator asked for that and the import needs it no more: not while a
+    /// title waits for the operator to accept what could not be read. Only
+    /// the disc the read's files came from is ejected, and only while its
+    /// drive is idle and ready: a drive being read or inspected, holding
+    /// another disc, or whose worker is away is left alone. The worker
+    /// refuses too while any job holds the drive. A failed eject, or one
+    /// Scryer stopped before it was done (`stop`), is kept on the import
+    /// and logged; the import goes on.
     pub(crate) async fn eject_disc_after_read(
         &self,
         id: &str,
         read: &crate::transcoding::jobs::OpticalRead,
+        stop: &tokio_util::sync::CancellationToken,
     ) {
         match self
             .read_setting_bool_value(super::settings::EJECT_AFTER_READ, None)
@@ -719,21 +802,50 @@ impl AppUseCase {
         let Some(generation) = read.read_generation else {
             return;
         };
-        let ready_now = matches!(
-            self.optical_drive_now(&read.worker_id, &read.drive_id),
-            Some((now, scryer_transcode_link::checkin::DriveState::Ready)) if now == generation
-        );
-        if !ready_now {
+        match self
+            .services
+            .workflow
+            .imports
+            .optical_import_summary(id)
+            .await
+        {
+            Ok(Some(row)) if row.disc_release() == OpticalDiscRelease::Removable => {}
+            Ok(_) => {
+                info!(
+                    optical_import_id = id,
+                    "the disc was not ejected after its read: its import still needs it"
+                );
+                return;
+            }
+            Err(error) => {
+                tracing::warn!(optical_import_id = id, error = %error, "could not read whether an import still needs its disc");
+                return;
+            }
+        }
+        let eject = async {
+            if self
+                .drive_ready_after_read(&read.worker_id, &read.drive_id, generation)
+                .await
+            {
+                let ejected = self.eject_disc_in(&read.worker_id, &read.drive_id, generation);
+                Some(ejected.await)
+            } else {
+                None
+            }
+        };
+        let ejected = tokio::select! {
+            biased;
+            () = stop.cancelled() => Some(Err(OpticalEjectCode::Failed)),
+            ejected = eject => ejected,
+        };
+        let Some(ejected) = ejected else {
             info!(
                 optical_import_id = id,
                 "the disc was not ejected after its read: its drive no longer holds it ready"
             );
             return;
-        }
-        match self
-            .eject_disc_in(&read.worker_id, &read.drive_id, generation)
-            .await
-        {
+        };
+        match ejected {
             Ok(()) => {
                 self.note_disc_eject(id, OpticalDiscEject::Ejected, None)
                     .await
@@ -741,13 +853,50 @@ impl AppUseCase {
             Err(code) => {
                 tracing::warn!(
                     optical_import_id = id,
-                    code,
+                    code = code.as_str(),
                     "the disc was not ejected after its read"
                 );
                 self.note_disc_eject(id, OpticalDiscEject::Failed, Some(code))
                     .await
             }
         }
+    }
+
+    /// Whether the drive holds the disc at `generation` ready. A drive its
+    /// worker has not let go of yet is waited for, at most
+    /// [`DRIVE_RELEASE_WAIT`]; any other state answers at once.
+    async fn drive_ready_after_read(
+        &self,
+        worker_id: &str,
+        drive_id: &str,
+        generation: u64,
+    ) -> bool {
+        use scryer_transcode_link::checkin::DriveState;
+        let mut reports = self.transcode_queue().drive_reports();
+        let released = async {
+            loop {
+                match self.optical_drive_now(worker_id, drive_id) {
+                    Some((now, state)) if now == generation => match state {
+                        DriveState::Ready => return true,
+                        DriveState::Reading | DriveState::Loading => {}
+                        DriveState::Empty
+                        | DriveState::PermissionDenied
+                        | DriveState::Unavailable
+                        | DriveState::Faulted
+                        | DriveState::Unknown => {
+                            return false;
+                        }
+                    },
+                    _ => return false,
+                }
+                if reports.changed().await.is_err() {
+                    return false;
+                }
+            }
+        };
+        tokio::time::timeout(DRIVE_RELEASE_WAIT, released)
+            .await
+            .unwrap_or(false)
     }
 
     /// The worker's disc reading for its detail screen, the same for every

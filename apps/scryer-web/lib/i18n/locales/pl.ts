@@ -16513,6 +16513,7 @@ const pl: LocaleDictionary = {
   "transcoding.workers.memory": "Pamięć",
   "transcoding.workers.scratch": "Miejsce robocze",
   "transcoding.workers.scratchFreeOfTotal": "wolne: {{free}} z {{total}}",
+  "transcoding.workers.scratchKept": "zachowane z odczytów płyt: {{kept}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Nie znaleziono",
   "transcoding.workers.ffmpegNoRelease": "Brak numeru wydania",
@@ -17235,8 +17236,18 @@ const pl: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer nie ma dość wolnego miejsca, aby odebrać płytę.",
   "optical.refusal.workerDisconnected": "Proces roboczy się rozłączył.",
+  "optical.refusal.workerBusy":
+    "Proces roboczy to odrzucił, ponieważ był zajęty innym zadaniem. Spróbuj ponownie.",
   "optical.refusal.readIncomplete":
     "Odczyt zakończył się, zanim odczytano całą płytę.",
+  "optical.refusal.uploadFailed":
+    "Kopiowanie z procesu roboczego do Scryer nie powiodło się. Spróbuj ponownie.",
+  "optical.refusal.readerStalled":
+    "Program odczytujący płytę przestał robić postępy. W razie potrzeby wyczyść płytę i spróbuj ponownie.",
+  "optical.refusal.workerFailed":
+    "W procesie roboczym napędu wystąpił błąd wewnętrzny. Spróbuj ponownie.",
+  "optical.refusal.workerRefused":
+    "Proces roboczy napędu odmówił z powodu własnego problemu. Sprawdź proces roboczy i spróbuj ponownie.",
   "optical.refusal.uploadVerificationFailed":
     "Kopia otrzymana od procesu roboczego nie przeszła weryfikacji.",
   "optical.refusal.selectionStale":
@@ -17282,6 +17293,7 @@ const pl: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Nie udało się narysować menu na czas.",
   "optical.drive.import": "Importuj",
   "optical.drive.viewImport": "Pokaż import",
+  "optical.drive.viewTitleImport": "Pokaż import tego tytułu",
   "optical.drive.eject": "Wysuń",
   "optical.ejected": "Tacka napędu została otwarta.",
   "optical.importCancelled": "Import płyty został anulowany.",
@@ -17353,6 +17365,8 @@ const pl: LocaleDictionary = {
     "Odczyt płyty na workerze: {{read}} z {{total}}",
   "optical.progress.copyOf": "Kopiowanie do Scryera: {{received}} z {{total}}",
   "optical.progress.copySoFar": "Kopiowanie do Scryera: dotąd {{received}}",
+  "optical.progress.resuming":
+    "Wznowienie wcześniejszego odczytu: odebrano już {{received}} z {{total}}",
   "optical.action.view": "Pokaż",
   "optical.action.review": "Przejrzyj",
   "optical.action.tryMakemkv": "Spróbuj MakeMKV",
@@ -17360,6 +17374,30 @@ const pl: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV podczas działania łączy się przez sieć ze swoim producentem i Scryer nie może tego wyłączyć.",
+  "optical.copy.heading": "Co kopiować z płyty",
+  "optical.copy.settingHelp":
+    "Używane, jeśli import nie wybierze inaczej. Płyta, której nie można odczytać tytułami, jest kopiowana w całości.",
+  "optical.copy.wholeDisc": "Cała płyta",
+  "optical.copy.wholeDiscHelp":
+    "Kopiuje całą zawartość płyty. Tytuły można wybrać podczas odczytu, a także później, bez płyty.",
+  "optical.copy.selectedTitles": "Tylko wybrane tytuły (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Dla płyt Blu-ray i UHD. Tytuły wybiera się przed odczytem. Menu płyty, obrazy i klipy wymagają całej płyty, a późniejsze dodanie tytułu wymaga ponownego włożenia płyty.",
+  "optical.copy.choose":
+    "Wybierz, co skopiować z tej płyty, a następnie rozpocznij odczyt.",
+  "optical.copy.chosenBanner":
+    "Odczytywane są tylko wybrane tytuły. Późniejsze dodanie kolejnego tytułu wymaga ponownego włożenia płyty.",
+  "optical.copy.scan": "Wyświetl tytuły",
+  "optical.copy.scanIntro":
+    "MakeMKV najpierw wyświetla tytuły, które może odczytać z tej płyty. Otwiera przy tym płytę, co trwa około minuty.",
+  "optical.copy.scanning": "MakeMKV wczytuje listę tytułów płyty…",
+  "optical.copy.scanFailed": "Nie udało się wyświetlić tytułów: {{reason}}",
+  "optical.copy.notOffered": "Tytuły, których nie można odczytać osobno",
+  "optical.copy.notOfferedHelp":
+    "Aby je zaimportować, skopiuj całą płytę. Dotyczy to na przykład odcinków, które MakeMKV oferuje tylko jako jeden długi tytuł.",
+  "optical.copy.noneOffered":
+    "Żadnego tytułu z tej płyty nie można odczytać osobno. Wybierz całą płytę, aby je zaimportować.",
+  "optical.copy.readTitles": "Odczytaj wybrane tytuły",
   "optical.reader.ready": "{{reader}} gotowy",
   "optical.reader.missingExecutable": "{{reader}}: nie zainstalowano",
   "optical.reader.missingKeys": "{{reader}}: brak pliku kluczy",
@@ -17382,6 +17420,8 @@ const pl: LocaleDictionary = {
   "optical.mapping.playsParts": "Odtwarza kolejno swoje elementy ({{count}})",
   "optical.mapping.playAllNotOffered":
     "Odtwórz wszystko: odtwarza inne tytuły płyty jeden po drugim i nie jest importowany. Przypisz odcinki tym tytułom.",
+  "optical.mapping.possiblePlayAll":
+    "Odtwarza po kolei dwa z wymienionych tytułów. Połącz albo ten tytuł, albo tamte dwa.",
   "optical.mapping.menuButton": "Przycisk menu dla {{title}}",
   "optical.mapping.chooseEpisodes": "Odcinki dla {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Wybierz odcinki",
@@ -17396,6 +17436,9 @@ const pl: LocaleDictionary = {
     "Nie dodano plików kluczy. Workery używają kluczy, które już mają.",
   "optical.keyFiles.added": "Dodano {{date}}",
   "optical.keyFiles.heldBy": "Ma go workerów: {{count}}",
+  "optical.keyFiles.unrecorded": "Plik kluczy bez wpisu",
+  "optical.keyFiles.unrecordedHelp":
+    "Znajduje się w folderze kluczy Scryera, ale nie w jego bazie danych, na przykład po przywróceniu starszej kopii zapasowej. Nie jest wysyłany do workerów. Scryer zachowa go, dopóki go nie usuniesz.",
   "optical.keyFiles.addedStatus": "Dodano plik kluczy.",
   "optical.keyFiles.removedStatus": "Usunięto plik kluczy.",
   "optical.keyFiles.uploading": "Przesyłanie pliku kluczy… {{percent}}%",
@@ -17460,14 +17503,131 @@ const pl: LocaleDictionary = {
     "Część odczytanych danych nie zgadza się z sumami kontrolnymi płyty. Ponowny odczyt zwykle to naprawia.",
   "optical.refusal.readerAuthRefused":
     "Napęd nie pozwolił czytnikowi odblokować tej płyty. Odczytaj ją ponownie lub wybierz poniżej inny czytnik.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV nie mógł ustalić, w którym napędzie jest ta płyta, więc nic nie odczytano. Odczytaj ją ponownie lub wybierz poniżej inny czytnik.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV nie oferuje tego tytułu osobno. Skopiuj całą płytę, aby go zaimportować.",
+  "optical.refusal.titleTooLarge":
+    "Ten tytuł okazał się większy niż zarezerwowane dla niego miejsce, więc nie został przesłany. Odczytaj go ponownie.",
+  "optical.refusal.titlesModeUnavailable":
+    "MakeMKV w procesie roboczym nie może odczytywać pojedynczych tytułów. Zamiast tego skopiuj całą płytę.",
+  "optical.refusal.titleScanRequired":
+    "Najpierw wyświetl tytuły płyty za pomocą MakeMKV.",
+  "optical.refusal.titleScanTimedOut":
+    "Wyświetlanie tytułów płyty przez MakeMKV trwało zbyt długo. Spróbuj ponownie lub skopiuj całą płytę.",
+  "optical.refusal.titleNotOffered":
+    "Wybranego tytułu nie można odczytać osobno. Wybierz inne lub skopiuj całą płytę.",
+  "optical.refusal.titleNotListed": "MakeMKV nie wyświetla tego tytułu.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV oferuje to tylko jako część dłuższego tytułu.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV wyświetla więcej niż jeden tytuł, który może być tym.",
+  "optical.refusal.titleClipsDiffer":
+    "Wersja tego tytułu w MakeMKV odtwarza inne pliki wideo.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV podaje zbyt mało informacji o tym tytule, aby odczytać go osobno.",
+  "optical.refusal.titlePartOfClip":
+    "Ten tytuł odtwarza tylko część pliku wideo, której MakeMKV nie może odczytać osobno.",
+  "optical.refusal.titleReadError":
+    "Nie udało się odczytać płyty dla tego tytułu. Wyczyść płytę i odczytaj ją ponownie.",
+  "optical.refusal.titleHashMismatch":
+    "Ten tytuł nie dotarł w postaci odczytanej przez proces roboczy. Odczytaj go ponownie.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV nie mógł utworzyć pliku z tego tytułu. Odczytaj go ponownie lub skopiuj całą płytę.",
+  "optical.refusal.titleNotRead":
+    "Ten tytuł nie został odczytany. Włóż płytę ponownie i odczytaj go jeszcze raz.",
   "optical.read.stoppedTitle": "Odczyt zatrzymał się przed końcem",
   "optical.read.stoppedUnknown":
     "Odczyt zatrzymał się z powodu, którego Scryer nie potrafił określić.",
   "optical.read.nothingLost":
     "Nic nie przepadło: płyta i Twoje wybory pozostają bez zmian, a odczyt można zacząć ponownie.",
+  "optical.read.earlierKept":
+    "Poprzedni odczyt został zachowany ze wszystkimi plikami. Nadal możesz użyć go dla poniższych tytułów albo odczytać płytę ponownie.",
   "optical.read.triedHeading": "Wypróbowane czytniki",
   "optical.read.triedFinished": "Zakończono",
   "optical.read.triedSame": "Zatrzymano z powodu podanego wyżej",
+  "optical.read.workerSaid": "Komunikat procesu roboczego",
+  "optical.cause.driveCheck":
+    "Nie udało się sprawdzić napędu przed rozpoczęciem odczytu.",
+  "optical.cause.navigation":
+    "Nie udało się odczytać plików nawigacyjnych płyty.",
+  "optical.cause.scratchRoom":
+    "Proces roboczy nie miał dość wolnego miejsca, aby skopiować płytę.",
+  "optical.cause.scratchFolder":
+    "Proces roboczy nie mógł przygotować swojego folderu roboczego.",
+  "optical.cause.notStarted":
+    "Tego programu nie można użyć do tej płyty, więc nie został uruchomiony.",
+  "optical.cause.output":
+    "Proces roboczy nie zrozumiał tego, co zgłosił program odczytujący.",
+  "optical.cause.message":
+    "Program odczytujący zatrzymał się z własnym komunikatem.",
+  "optical.cause.error": "Program odczytujący zgłosił błąd.",
+  "optical.cause.exited": "Program odczytujący zakończył działanie z błędem.",
+  "optical.cause.killed":
+    "System procesu roboczego zakończył program odczytujący.",
+  "optical.cause.noEnd":
+    "Program odczytujący zatrzymał się, nie podając wyniku.",
+  "optical.cause.noTree":
+    "Program odczytujący zakończył pracę, ale nie zostawił użytecznej kopii płyty.",
+  "optical.cause.scanTimedOut":
+    "Tworzenie listy tytułów płyty trwało zbyt długo.",
+  "optical.cause.scanTooLarge":
+    "Lista tytułów płyty z MakeMKV była zbyt duża lub niepełna.",
+  "optical.cause.fileNotReported":
+    "Program odczytujący nigdy nie zgłosił jednego z plików płyty jako skopiowanego.",
+  "optical.cause.fileIncomplete":
+    "Program odczytujący skopiował tylko część pliku.",
+  "optical.cause.fileMissing": "W kopii programu odczytującego brakuje pliku.",
+  "optical.cause.fileAmbiguous":
+    "Proces roboczy nie mógł ustalić, który skopiowany plik jest potrzebny.",
+  "optical.cause.fileLength": "Skopiowany plik ma niewłaściwy rozmiar.",
+  "optical.cause.fileUnopened":
+    "Proces roboczy nie mógł otworzyć skopiowanego pliku.",
+  "optical.cause.folder":
+    "Proces roboczy nie mógł wyszukać pliku w kopii programu odczytującego.",
+  "optical.cause.upload":
+    "Nie udało się przesłać pliku z procesu roboczego do Scryer.",
+  "optical.cause.fileKept":
+    "Proces roboczy nie mógł usunąć swojej kopii już przesłanego pliku.",
+  "optical.cause.keptInUse":
+    "Proces roboczy nadal używał plików zachowanych z wcześniejszej próby tego odczytu.",
+  "optical.cause.damaged":
+    "Niektóre pliki zawierają fragmenty, których program nie mógł odczytać.",
+  "optical.cause.notHeld": "Odczytywanej płyty nie było już w napędzie.",
+  "optical.cause.titleNotSent":
+    "Niektóre z wybranych tytułów nie zostały skopiowane.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV nie oferuje pojedynczego tytułu odpowiadającego temu.",
+  "optical.cause.titleTooLarge":
+    "Tytuł jest większy niż zarezerwowane dla niego miejsce.",
+  "optical.cause.titleNoFile": "MakeMKV nie utworzył pliku dla tego tytułu.",
+  "optical.upload.refused": "Scryer odrzucił plik.",
+  "optical.upload.busy": "Scryer był zbyt zajęty, aby przyjąć plik.",
+  "optical.upload.timedOut": "Scryer nie odpowiedział na czas.",
+  "optical.upload.connection": "Połączenie ze Scryer nie powiodło się.",
+  "optical.upload.sourceUnreadable":
+    "Proces roboczy nie mógł odczytać przesyłanego pliku.",
+  "optical.upload.sourceDamaged":
+    "Plik zachowany przez proces roboczy do wysłania zmienił się od czasu odczytania go z płyty.",
+  "optical.upload.storeFull":
+    "Folder roboczy transkodowania Scryera jest pełny.",
+  "optical.upload.storeFailed":
+    "Scryer nie mógł zapisać w swoim folderze roboczym transkodowania.",
+  "optical.upload.chunkMismatch":
+    "Część pliku nie dotarła w takiej postaci, w jakiej została wysłana.",
+  "optical.upload.incomplete": "Niektóre części pliku nie dotarły.",
+  "optical.upload.stopped": "Proces roboczy przestał przesyłać.",
+  "optical.upload.workerFailed":
+    "W procesie roboczym wystąpił błąd wewnętrzny.",
+  "optical.fact.file": "Plik: {{file}}",
+  "optical.fact.affected": "Dotyczy: {{count}} z {{total}}",
+  "optical.fact.expected": "Oczekiwano: {{size}}",
+  "optical.fact.found": "Znaleziono: {{size}}",
+  "optical.fact.needed": "Potrzeba: {{size}}",
+  "optical.fact.free": "Wolne: {{size}}",
+  "optical.fact.code": "Kod: {{code}}",
+  "optical.read.gotAsFar":
+    "Gdy odczyt się zatrzymał, do Scryer dotarło {{received}} z {{total}}.",
   "optical.read.readerLabel": "Czytnik do następnego odczytu",
   "optical.read.readerAutomatic": "Automatycznie",
   "optical.read.readerAutomaticHelp":

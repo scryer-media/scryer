@@ -6,17 +6,20 @@ use scryer_application::optical::OpticalReaderKind;
 use scryer_application::optical::refusal as optical;
 use scryer_application::transcoding::jobs::OpticalReadFile;
 use scryer_transcode_command::PassKind;
-use scryer_transcode_link::checkin::{Drive, DriveState, OPTICAL_CONTRACT, Optical};
+use scryer_transcode_link::checkin::{
+    Drive, DriveState, OPTICAL_CONTRACT, Optical, Reader, ReaderMissing,
+};
 use scryer_transcode_link::messages::validate_push;
 use std::time::Duration;
 
-const DRIVE: &str = "drive";
-const GENERATION: u64 = 5;
-const FINGERPRINT: [u8; 32] = [7; 32];
+pub(super) const DRIVE: &str = "drive";
+pub(super) const GENERATION: u64 = 5;
+pub(super) const FINGERPRINT: [u8; 32] = [7; 32];
 const BLOCK: usize = 1000;
 
-fn optical_inventory() -> Optical {
+pub(super) fn optical_inventory() -> Optical {
     Optical {
+        resume_reads: false,
         contract: OPTICAL_CONTRACT,
         readers: vec![],
         drives: vec![Drive {
@@ -29,12 +32,12 @@ fn optical_inventory() -> Optical {
     }
 }
 
-fn worker(index: usize) -> String {
+pub(super) fn worker(index: usize) -> String {
     format!("drive-worker-{index}")
 }
 
 /// Distinct synthetic stream files, one per length.
-fn stream_files(seed: u8, lengths: &[usize]) -> Vec<Vec<u8>> {
+pub(super) fn stream_files(seed: u8, lengths: &[usize]) -> Vec<Vec<u8>> {
     lengths
         .iter()
         .enumerate()
@@ -47,7 +50,7 @@ fn stream_files(seed: u8, lengths: &[usize]) -> Vec<Vec<u8>> {
         .collect()
 }
 
-fn read_start(job: &str, run: u32, files: &[Vec<u8>]) -> OpticalReadStart {
+pub(super) fn read_start(job: &str, run: u32, files: &[Vec<u8>]) -> OpticalReadStart {
     OpticalReadStart {
         job_id: job.to_string(),
         run,
@@ -63,10 +66,12 @@ fn read_start(job: &str, run: u32, files: &[Vec<u8>]) -> OpticalReadStart {
                 length: bytes.len() as u64,
             })
             .collect(),
+        titles: Vec::new(),
+        keep: None,
     }
 }
 
-async fn bounded<T>(work: impl Future<Output = T>) -> T {
+pub(super) async fn bounded<T>(work: impl Future<Output = T>) -> T {
     tokio::time::timeout(Duration::from_secs(60), work)
         .await
         .expect("a disc read stalled")
@@ -76,7 +81,7 @@ async fn bounded<T>(work: impl Future<Output = T>) -> T {
 struct Drives {
     folder: Folder,
     registry: Arc<Registry>,
-    jobs: LinkJobs,
+    jobs: Arc<LinkJobs>,
     pushes: Vec<mpsc::Receiver<Push>>,
     sink: Sink,
 }
@@ -97,7 +102,10 @@ impl Drives {
             );
             pushes.push(Self::connect(&registry, index + 1, &fingerprint));
         }
-        let jobs = LinkJobs::new(registry.clone(), Some(folder.0.join("scratch")));
+        let jobs = Arc::new(LinkJobs::new(
+            registry.clone(),
+            Some(folder.0.join("scratch")),
+        ));
         Self {
             folder,
             registry,
@@ -254,6 +262,7 @@ impl Drives {
                 spec,
                 keep_from: None,
                 mapped: None,
+                resume: None,
             } => {
                 assert_eq!((job.as_str(), run), (start.job_id.as_str(), start.run));
                 assert_eq!(spec.kind, PassKind::DiscRead);
@@ -273,7 +282,7 @@ impl Drives {
     }
 }
 
-fn digest(bytes: &[u8]) -> [u8; 32] {
+pub(super) fn digest(bytes: &[u8]) -> [u8; 32] {
     *blake3::hash(bytes).as_bytes()
 }
 
@@ -342,16 +351,25 @@ async fn a_disc_file_that_fails_its_digest_is_refused_and_a_reader_end_keeps_its
 
 #[test]
 fn a_read_report_names_its_readers_in_scryer_terms() {
-    use scryer_application::optical::{OpticalReaderKind, OpticalReaderTried};
+    use scryer_application::optical::{
+        OpticalReadCause, OpticalReadCauseKind, OpticalReaderKind, OpticalReaderTried,
+    };
+    use scryer_application::transcoding::jobs::OpticalReadFile;
     use scryer_transcode_command::ReaderKind;
     use scryer_transcode_link::messages::ReaderAttempt;
+    use scryer_transcode_link::read_cause::{ReadCause, ReadCauseKind};
     let mut report = report(PassEnd::PassDone);
     report.reader = Some(ReaderKind::MakeMkv);
     report.tried = vec![
         ReaderAttempt {
             reader: ReaderKind::FreeMkv,
             end: PassEnd::PassReaderCannotOpen,
-            cause: None,
+            cause: Some(ReadCause {
+                file: Some(1),
+                expected_bytes: Some(2048),
+                actual_bytes: Some(150),
+                ..ReadCause::new(ReadCauseKind::FileLength)
+            }),
         },
         ReaderAttempt {
             reader: ReaderKind::Unknown,
@@ -364,7 +382,12 @@ fn a_read_report_names_its_readers_in_scryer_terms() {
             cause: None,
         },
     ];
-    let read = super::super::optical_read_report(&report, &[]);
+    report.read_cause = Some(ReadCause::new(ReadCauseKind::DriveCheckFailed));
+    let files = ["00800", "00801"].map(|name| OpticalReadFile {
+        path: format!("BDMV/STREAM/{name}.m2ts"),
+        length: 2048,
+    });
+    let read = super::super::optical_read_report(&report, &files);
     assert_eq!(read.reader, Some(OpticalReaderKind::MakeMkv));
     assert_eq!(
         read.tried,
@@ -372,12 +395,25 @@ fn a_read_report_names_its_readers_in_scryer_terms() {
             OpticalReaderTried {
                 reader: OpticalReaderKind::FreeMkv,
                 end: Some(optical::READER_CANNOT_OPEN.into()),
+                cause: Some(OpticalReadCause {
+                    file: Some("BDMV/STREAM/00801.m2ts".into()),
+                    expected_bytes: Some(2048),
+                    actual_bytes: Some(150),
+                    ..OpticalReadCause::new(OpticalReadCauseKind::FileLength)
+                }),
             },
             OpticalReaderTried {
                 reader: OpticalReaderKind::MakeMkv,
                 end: None,
+                cause: None,
             },
         ]
+    );
+    assert_eq!(
+        read.cause,
+        Some(OpticalReadCause::new(
+            OpticalReadCauseKind::DriveCheckFailed
+        ))
     );
     assert!(!read.hashes_unverified);
     assert!(read.unreadable.is_empty());
@@ -405,14 +441,9 @@ fn a_read_report_names_its_unreadable_files_by_path_and_says_the_hashes_went_unc
             index: 1,
             bytes: Some(4096),
         },
-        // Named twice, and past the read's files: each is said once, and
-        // one the read does not have is left out.
+        // Named twice: said once.
         Unreadable {
             index: 1,
-            bytes: None,
-        },
-        Unreadable {
-            index: 7,
             bytes: None,
         },
         Unreadable {
@@ -435,6 +466,14 @@ fn a_read_report_names_its_unreadable_files_by_path_and_says_the_hashes_went_unc
             },
         ]
     );
+
+    // One the read does not have: which files are unreadable is not known.
+    report.unreadable.push(Unreadable {
+        index: 7,
+        bytes: None,
+    });
+    let read = super::super::optical_read_report(&report, &files);
+    assert!(read.unreadable.is_empty());
 }
 
 #[tokio::test]
@@ -614,4 +653,560 @@ async fn five_drive_workers_read_at_once_and_one_failing_leaves_the_others() {
     }
     let recorded = drives.sink.piece_jobs.lock().unwrap().len();
     assert_eq!(recorded, 5 * 2 - 1);
+}
+
+/// A read of chosen titles asks for those alone, keeps each MKV under its
+/// digest and tells the import how each title ended.
+#[tokio::test]
+async fn a_read_of_chosen_titles_keeps_each_mkv_and_reports_each_title() {
+    use scryer_application::optical::OpticalTitleReason;
+    use scryer_transcode_command::{TitleRequest, TitleSource};
+    use scryer_transcode_link::checkin::{Reader, ReaderMissing};
+    use scryer_transcode_link::titles::{TitleOutcome, TitleResult, TitleUnmapped};
+    let mut drives = Drives::new("title-read", 1);
+    let worker = worker(0);
+    let request = |number: u32| TitleRequest {
+        source: TitleSource::Playlist { number },
+        clips: vec![number],
+        max_bytes: 4 * BLOCK as u64,
+    };
+    let names = ["00001", "00002", "00003"];
+    let start = OpticalReadStart {
+        readers: vec![OpticalReaderKind::MakeMkv],
+        files: names
+            .iter()
+            .map(|name| OpticalReadFile {
+                path: (*name).to_string(),
+                length: 4 * BLOCK as u64,
+            })
+            .collect(),
+        titles: vec![request(1), request(2), request(3)],
+        ..read_start("read-titles", 1, &[])
+    };
+    // The worker reads no titles, so nothing is sent.
+    assert!(!drives.jobs.start_optical_read(&worker, &start));
+    assert!(drives.pushes[0].try_recv().is_err());
+    let mut inventory = optical_inventory();
+    inventory.readers.push(Reader {
+        kind: scryer_transcode_command::ReaderKind::MakeMkv,
+        version: None,
+        ready: true,
+        missing: ReaderMissing::None,
+        registration: None,
+        title_read: true,
+    });
+    drives.registry.note_optical(1, false, Some(inventory));
+    assert!(drives.jobs.start_optical_read(&worker, &start));
+    assert!(matches!(
+        drives.pushes[0].try_recv(),
+        Ok(Push::Job { drive: Some(drive), .. })
+            if drive.fingerprint == Some(FINGERPRINT)
+    ));
+    match drives.pushes[0].try_recv().expect("the pass") {
+        Push::Pass { spec, .. } => {
+            assert_eq!(spec.kind, PassKind::DiscTitleRead);
+            assert!(spec.validate().is_ok());
+            assert!(spec.disc_read.is_none());
+            assert_eq!(spec.title_read.expect("titles").titles, start.titles);
+        }
+        other => panic!("not a pass: {other:?}"),
+    }
+
+    let mkv = pattern(2 * BLOCK + 3);
+    // A title that fails its digest is refused; one that has it is kept.
+    for (index, hash) in [(2, [0; 32]), (0, digest(&mkv))] {
+        let target = Target::Title { run: 1, index };
+        let upload = drives.upload_lease(&worker, "read-titles", target);
+        for (at, data) in mkv.chunks(BLOCK).enumerate() {
+            bounded(drives.jobs.upload_block(
+                &drives.sink,
+                &worker,
+                &upload,
+                (at * BLOCK) as u64,
+                Bytes::copy_from_slice(data),
+                Some(crc64(data)),
+            ))
+            .await
+            .map_err(|refusal| refusal.error)
+            .unwrap();
+        }
+        let ended = bounded(drives.finish(&worker, &upload, &mkv, hash)).await;
+        assert_eq!(
+            ended.err().map(|error| error.kind()),
+            (index == 2).then_some(ErrorKind::UploadMismatch)
+        );
+    }
+    let pieces = drives.sink.pieces.lock().unwrap().clone();
+    assert_eq!(pieces.len(), 1);
+    assert_eq!((pieces[0].run, pieces[0].item), (1, Some(0)));
+    assert_eq!(
+        pieces[0].blake3.as_deref(),
+        Some(blake3::hash(&mkv).to_hex().as_str())
+    );
+    assert_eq!(std::fs::read(&pieces[0].path).unwrap(), mkv);
+
+    let ended = |index, outcome, unmapped| TitleResult {
+        index,
+        outcome,
+        unmapped,
+        bytes: (outcome == TitleOutcome::Done).then_some(mkv.len() as u64),
+        makemkv_title: None,
+        cause: None,
+    };
+    let mut end = report(PassEnd::PassDiscUnreadable);
+    end.titles = vec![
+        ended(0, TitleOutcome::Done, None),
+        ended(
+            1,
+            TitleOutcome::NotMapped,
+            Some(TitleUnmapped::ClipNotOffered),
+        ),
+        ended(2, TitleOutcome::ReadError, None),
+    ];
+    bounded(drives.jobs.report(
+        &drives.sink,
+        &worker,
+        &drives.pass_lease(&worker, "read-titles", 1),
+        end,
+    ))
+    .await
+    .unwrap();
+    let reports = drives.sink.read_reports.lock().unwrap().clone();
+    assert_eq!(
+        reports[0]
+            .titles
+            .iter()
+            .map(|title| (title.disc_title_id.as_str(), title.reason))
+            .collect::<Vec<_>>(),
+        [
+            ("00001", None),
+            ("00002", Some(OpticalTitleReason::ClipNotOffered)),
+            ("00003", Some(OpticalTitleReason::ReadError)),
+        ]
+    );
+}
+
+/// Holds the checks of finished uploads at one of their chunks until opened.
+struct HeldChecks {
+    /// The call, counted from 1 over all checks, from which they wait.
+    from: usize,
+    state: std::sync::Mutex<(usize, bool)>,
+    opened: std::sync::Condvar,
+    waiting: Semaphore,
+}
+
+impl HeldChecks {
+    fn install(jobs: &LinkJobs, from: usize) -> Arc<Self> {
+        let held = Arc::new(Self {
+            from,
+            state: std::sync::Mutex::new((0, false)),
+            opened: std::sync::Condvar::new(),
+            waiting: Semaphore::new(0),
+        });
+        let on_check = held.clone();
+        *jobs.on_check.lock().unwrap() = Some(Arc::new(move || {
+            on_check.chunk();
+            Ok(())
+        }));
+        held
+    }
+
+    fn chunk(&self) {
+        let mut state = self.state.lock().unwrap();
+        state.0 += 1;
+        if state.0 < self.from || state.1 {
+            return;
+        }
+        self.waiting.add_permits(1);
+        let (state, _) = self
+            .opened
+            .wait_timeout_while(state, Duration::from_secs(60), |state| !state.1)
+            .unwrap();
+        assert!(state.1, "a held check was never let go");
+    }
+
+    /// Wait until `count` checks are held.
+    async fn holds(&self, count: u32) {
+        bounded(self.waiting.acquire_many(count))
+            .await
+            .unwrap()
+            .forget();
+    }
+
+    fn open(&self) {
+        self.state.lock().unwrap().1 = true;
+        self.opened.notify_all();
+    }
+
+    fn chunks(&self) -> usize {
+        self.state.lock().unwrap().0
+    }
+}
+
+#[tokio::test]
+async fn a_finish_sent_again_is_busy_while_checked_and_then_answered_as_taken() {
+    let drives = Drives::new("disc-finish-again", 1);
+    let worker = worker(0);
+    let files = stream_files(3, &[2 * BLOCK + 9]);
+    let start = read_start("read-again", 1, &files);
+    assert!(drives.jobs.start_optical_read(&worker, &start));
+    let bytes = &files[0];
+    let upload = drives
+        .send(&worker, &start, 0, bytes, 0, bytes.len())
+        .await
+        .map_err(|refusal| refusal.error)
+        .unwrap();
+    let held = HeldChecks::install(&drives.jobs, 1);
+    let finish = || drives.finish(&worker, &upload, bytes, digest(bytes));
+
+    let (first, ()) = tokio::join!(bounded(finish()), async {
+        held.holds(1).await;
+        let again = bounded(finish()).await.unwrap_err();
+        assert_eq!(again.kind(), ErrorKind::Busy);
+        assert!(drives.sink.pieces.lock().unwrap().is_empty());
+        held.open();
+    });
+    let first = first.unwrap();
+    let chunks = held.chunks();
+    assert_eq!(bounded(finish()).await.unwrap(), first);
+    // The answer is the piece already taken: nothing is read back again.
+    assert_eq!(held.chunks(), chunks);
+
+    let piece = drives.piece("read-again", 1, 0);
+    assert_eq!(std::fs::read(&piece).unwrap(), *bytes);
+    let left: Vec<PathBuf> = std::fs::read_dir(piece.parent().unwrap())
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    assert_eq!(left, [piece.clone()]);
+    let pieces = drives.sink.pieces.lock().unwrap();
+    assert_eq!(pieces.len(), 2);
+    assert!(
+        pieces
+            .iter()
+            .all(|taken| Path::new(&taken.path) == piece && taken.size == bytes.len() as u64)
+    );
+}
+
+#[tokio::test]
+async fn a_check_stops_at_its_next_chunk_when_its_lease_ends_but_not_when_its_worker_disconnects() {
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Meanwhile {
+        JobEnds,
+        WorkerIsRevoked,
+        WorkerDisconnects,
+    }
+    for meanwhile in [
+        Meanwhile::JobEnds,
+        Meanwhile::WorkerIsRevoked,
+        Meanwhile::WorkerDisconnects,
+    ] {
+        let drives = Drives::new("disc-check-stops", 1);
+        let worker = worker(0);
+        let files = stream_files(4, &[3 * CHECK_CHUNK]);
+        let start = read_start("read-stops", 1, &files);
+        assert!(drives.jobs.start_optical_read(&worker, &start));
+        let bytes = &files[0];
+        let upload = drives
+            .send(&worker, &start, 0, bytes, 0, bytes.len())
+            .await
+            .map_err(|refusal| refusal.error)
+            .unwrap();
+        // Held before the first chunk of the file is read.
+        let held = HeldChecks::install(&drives.jobs, 2);
+        let (finished, ()) = tokio::join!(
+            bounded(drives.finish(&worker, &upload, bytes, digest(bytes))),
+            async {
+                held.holds(1).await;
+                match meanwhile {
+                    Meanwhile::JobEnds => drives.jobs.end(&worker, "read-stops"),
+                    Meanwhile::WorkerIsRevoked => drives.jobs.end_worker(&worker),
+                    Meanwhile::WorkerDisconnects => {
+                        drives.registry.close(1);
+                        drives.jobs.disconnect_navigation(1);
+                    }
+                }
+                held.open();
+            }
+        );
+        let piece = drives.piece("read-stops", 1, 0);
+        if meanwhile == Meanwhile::WorkerDisconnects {
+            finished.unwrap();
+            assert_eq!(std::fs::read(&piece).unwrap(), *bytes);
+        } else {
+            assert_eq!(
+                finished.unwrap_err().kind(),
+                ErrorKind::LeaseUnknown,
+                "{meanwhile:?}"
+            );
+            assert_eq!(held.chunks(), 2, "{meanwhile:?}");
+            assert!(!piece.exists(), "{meanwhile:?}");
+            assert!(drives.sink.pieces.lock().unwrap().is_empty());
+        }
+    }
+}
+
+#[tokio::test]
+async fn long_checks_do_not_hold_up_another_jobs_blocks() {
+    let drives = Arc::new(Drives::new("disc-checks-beside", 2));
+    let files = Arc::new(stream_files(5, &[BLOCK; CHECK_PERMITS]));
+    let start = Arc::new(read_start("read-checked", 1, &files));
+    assert!(drives.jobs.start_optical_read(&worker(0), &start));
+    let held = HeldChecks::install(&drives.jobs, 1);
+    let mut checks = tokio::task::JoinSet::new();
+    for index in 0..CHECK_PERMITS {
+        let (drives, files, start) = (drives.clone(), files.clone(), start.clone());
+        checks.spawn(async move {
+            let bytes = &files[index];
+            drives
+                .upload_file(&worker(0), &start, index as u32, bytes, digest(bytes))
+                .await
+        });
+    }
+    held.holds(CHECK_PERMITS as u32).await;
+
+    let other = stream_files(6, &[3 * BLOCK]);
+    let beside = read_start("read-beside", 1, &other);
+    assert!(drives.jobs.start_optical_read(&worker(1), &beside));
+    let sent = bounded(drives.send(&worker(1), &beside, 0, &other[0], 0, other[0].len())).await;
+    assert!(sent.is_ok());
+
+    held.open();
+    while let Some(checked) = bounded(checks.join_next()).await {
+        checked.unwrap().unwrap();
+    }
+}
+
+fn files_in(folder: &Path) -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = std::fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    files.sort();
+    files
+}
+
+#[tokio::test]
+async fn a_finish_scryer_could_not_check_is_checked_when_it_is_sent_again() {
+    let drives = Drives::new("disc-check-io", 1);
+    let worker = worker(0);
+    let files = stream_files(7, &[2 * BLOCK + 9, BLOCK]);
+    let start = read_start("read-io", 1, &files);
+    assert!(drives.jobs.start_optical_read(&worker, &start));
+    let mut uploads = Vec::new();
+    for (index, bytes) in files.iter().enumerate() {
+        uploads.push(
+            drives
+                .send(&worker, &start, index as u32, bytes, 0, bytes.len())
+                .await
+                .map_err(|refusal| refusal.error)
+                .unwrap(),
+        );
+    }
+    let fail = |failing: bool| {
+        *drives.jobs.on_check.lock().unwrap() = failing.then(|| -> Arc<OnCheck> {
+            Arc::new(|| Err(LinkError::new(ErrorKind::Io, "synthetic read failure")))
+        });
+    };
+    fail(true);
+    for (upload, bytes) in uploads.iter().zip(&files) {
+        for _ in 0..2 {
+            let refused = bounded(drives.finish(&worker, upload, bytes, digest(bytes)))
+                .await
+                .unwrap_err();
+            assert_eq!(refused.kind(), ErrorKind::Io);
+        }
+    }
+    fail(false);
+    bounded(drives.finish(&worker, &uploads[0], &files[0], digest(&files[0])))
+        .await
+        .unwrap();
+    assert_eq!(
+        std::fs::read(drives.piece("read-io", 1, 0)).unwrap(),
+        files[0]
+    );
+    // Another finish than the one that was sealed is still a mismatch, and a
+    // final one.
+    for digest in [[0; 32], digest(&files[1])] {
+        let refused = bounded(drives.finish(&worker, &uploads[1], &files[1], digest))
+            .await
+            .unwrap_err();
+        assert_eq!(refused.kind(), ErrorKind::UploadMismatch);
+    }
+    assert!(!drives.piece("read-io", 1, 1).exists());
+}
+
+#[tokio::test]
+async fn an_upload_that_could_not_be_renamed_is_renamed_when_its_finish_is_sent_again() {
+    let drives = Drives::new("disc-rename-io", 1);
+    let worker = worker(0);
+    let files = stream_files(8, &[2 * BLOCK]);
+    let bytes = &files[0];
+    let start = read_start("read-rename", 1, &files);
+    assert!(drives.jobs.start_optical_read(&worker, &start));
+    let upload = drives
+        .send(&worker, &start, 0, bytes, 0, bytes.len())
+        .await
+        .map_err(|refusal| refusal.error)
+        .unwrap();
+    // A folder with a file in it is in the way of the piece.
+    let piece = drives.piece("read-rename", 1, 0);
+    let neighbour = piece.join("synthetic neighbour");
+    std::fs::create_dir(&piece).unwrap();
+    std::fs::write(&neighbour, b"keep").unwrap();
+    let checks = HeldChecks::install(&drives.jobs, usize::MAX);
+    for _ in 0..2 {
+        let refused = bounded(drives.finish(&worker, &upload, bytes, digest(bytes)))
+            .await
+            .unwrap_err();
+        assert_eq!(refused.kind(), ErrorKind::Io);
+        assert!(drives.sink.pieces.lock().unwrap().is_empty());
+        assert_eq!(std::fs::read(&neighbour).unwrap(), b"keep");
+    }
+    let chunks = checks.chunks();
+    std::fs::remove_file(&neighbour).unwrap();
+    std::fs::remove_dir(&piece).unwrap();
+    bounded(drives.finish(&worker, &upload, bytes, digest(bytes)))
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read(&piece).unwrap(), *bytes);
+    assert_eq!(files_in(piece.parent().unwrap()), [piece.clone()]);
+    assert_eq!(drives.sink.pieces.lock().unwrap().len(), 1);
+    assert_eq!(checks.chunks(), chunks, "it was verified once");
+}
+
+/// Lease a title read of titles of at most `caps` bytes to the worker.
+fn lease_titles(drives: &Drives, worker: &str, job: &str, caps: &[usize]) {
+    use scryer_transcode_command::{PassKind, TitleRead, TitleRequest, TitleSource};
+    let lengths: Vec<Vec<u8>> = caps.iter().map(|&cap| vec![0; cap]).collect();
+    let start = read_start(job, 1, &lengths);
+    drives.jobs.grant_drive(worker, &start);
+    let mut spec = crate::convert::disc_read_spec(&start);
+    spec.kind = PassKind::DiscTitleRead;
+    spec.disc_read = None;
+    spec.title_read = Some(TitleRead {
+        titles: caps
+            .iter()
+            .zip(1..)
+            .map(|(&cap, number)| TitleRequest {
+                source: TitleSource::Playlist { number },
+                clips: vec![number],
+                max_bytes: cap as u64,
+            })
+            .collect(),
+    });
+    let mut optical = optical_inventory();
+    optical.readers = vec![Reader {
+        kind: scryer_transcode_command::ReaderKind::MakeMkv,
+        version: None,
+        ready: true,
+        missing: ReaderMissing::None,
+        registration: None,
+        title_read: true,
+    }];
+    assert!(
+        drives
+            .jobs
+            .leases()
+            .allow_title_pass(worker, job, 1, &spec, &optical)
+    );
+}
+
+#[tokio::test]
+async fn a_disc_title_is_held_to_its_cap_and_its_digest() {
+    let drives = Drives::new("disc-title", 1);
+    let worker = worker(0);
+    let titles = stream_files(9, &[2 * BLOCK + 5, BLOCK, BLOCK + 1]);
+    // The first two are under their caps, the third is past its own.
+    lease_titles(
+        &drives,
+        &worker,
+        "read-titles",
+        &[3 * BLOCK, 2 * BLOCK, BLOCK],
+    );
+    let send = |index: u32, bytes: Vec<u8>| {
+        let upload = drives.upload_lease(&worker, "read-titles", Target::Title { run: 1, index });
+        let (jobs, sink, worker) = (&drives.jobs, &drives.sink, &worker);
+        async move {
+            let data = Bytes::from(bytes);
+            let crc = crc64(&data);
+            jobs.upload_block(sink, worker, &upload, 0, data, Some(crc))
+                .await
+                .map(|()| upload)
+                .map_err(|refusal| refusal.error)
+        }
+    };
+    let folder = drives.folder.0.join("scratch").join("read-titles");
+
+    let upload = send(0, titles[0].clone()).await.unwrap();
+    bounded(drives.finish(&worker, &upload, &titles[0], digest(&titles[0])))
+        .await
+        .unwrap();
+    let piece = folder.join("r1-t0.mkv");
+    assert_eq!(std::fs::read(&piece).unwrap(), titles[0]);
+    let taken = drives.sink.pieces.lock().unwrap().clone();
+    assert_eq!(taken.len(), 1);
+    assert_eq!(
+        (taken[0].run, taken[0].item, taken[0].segment, taken[0].size),
+        (1, Some(0), Some(0), titles[0].len() as u64)
+    );
+    assert_eq!(Path::new(&taken[0].path), piece);
+
+    // Bytes that match their checksum and not their digest are refused.
+    let upload = send(1, titles[1].clone()).await.unwrap();
+    let refused = bounded(drives.finish(&worker, &upload, &titles[1], digest(&titles[0])))
+        .await
+        .unwrap_err();
+    assert_eq!(refused.kind(), ErrorKind::UploadMismatch);
+
+    let refused = send(2, titles[2].clone()).await.unwrap_err();
+    assert_eq!(refused.kind(), ErrorKind::UploadQuota);
+    assert_eq!(drives.sink.pieces.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_check_left_running_by_a_worker_that_never_returns_stops_when_its_job_is_taken_off_it() {
+    let drives = Drives::new("disc-check-abandoned", 1);
+    let worker = worker(0);
+    let files = stream_files(10, &[3 * CHECK_CHUNK]);
+    let bytes = &files[0];
+    let start = read_start("read-abandoned", 1, &files);
+    assert!(drives.jobs.start_optical_read(&worker, &start));
+    let upload = drives
+        .send(&worker, &start, 0, bytes, 0, bytes.len())
+        .await
+        .map_err(|refusal| refusal.error)
+        .unwrap();
+    let folder = drives.folder.0.join("scratch").join("read-abandoned");
+    let part = folder.join("r1-d0.part");
+    let neighbour = folder.join("synthetic neighbour");
+    std::fs::write(&neighbour, b"keep").unwrap();
+    let held = HeldChecks::install(&drives.jobs, 2);
+    let (finished, ()) = tokio::join!(
+        bounded(drives.finish(&worker, &upload, bytes, digest(bytes))),
+        async {
+            held.holds(1).await;
+            drives.registry.close(1);
+            drives.jobs.disconnect_navigation(1);
+            // The lease and its file outlive the connection.
+            assert_eq!(drives.jobs.leased_jobs(&worker), ["read-abandoned"]);
+            assert!(part.exists());
+            // The queue gives up on the worker and takes the job off it.
+            drives.jobs.stop(&worker, "read-abandoned");
+            assert!(drives.jobs.leased_jobs(&worker).is_empty());
+            held.open();
+        }
+    );
+    assert_eq!(finished.unwrap_err().kind(), ErrorKind::LeaseUnknown);
+    assert_eq!(held.chunks(), 2, "no chunk is read after the lease ended");
+    // The file goes off the runtime; wait for it by the file itself.
+    bounded(async {
+        while part.exists() {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await;
+    assert_eq!(files_in(&folder), [neighbour.clone()]);
+    assert_eq!(std::fs::read(&neighbour).unwrap(), b"keep");
+    assert!(drives.sink.pieces.lock().unwrap().is_empty());
 }

@@ -3,6 +3,7 @@ mod mutation;
 mod optical;
 mod optical_imports;
 mod optical_menus;
+mod optical_read_cause;
 mod single_sign_on;
 mod transcode_executors;
 mod transcode_jobs;

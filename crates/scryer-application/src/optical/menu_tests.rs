@@ -1,6 +1,7 @@
 use super::*;
 use crate::optical::folder::{LISTING_FILE, ListedFile, Listing, NAV_FOLDER, TREE_FOLDER};
 use crate::optical::test_harness::{Harness, IMPORT_ID, stranger};
+use scryer_domain::OpticalReadPhase;
 
 const STREAM: &str = "BDMV/STREAM/00001.m2ts";
 const INDEX: &str = "BDMV/index.bdmv";

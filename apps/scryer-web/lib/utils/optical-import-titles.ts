@@ -6,6 +6,7 @@ import type {
 } from "../graphql/optical.ts";
 import {
   OPTICAL_REFUSAL_KEYS,
+  type OpticalRefusalReason,
   isOpticalRefusalReason,
 } from "./optical-error-message.ts";
 
@@ -60,6 +61,9 @@ export function opticalTitleRetryable(state: OpticalImportTitleState): boolean {
   return state === "HELD" || state === "FAILED" || state === "CANCELLED";
 }
 
+/** The reason a title is held with for files its read could not read whole. */
+const UNREADABLE_FILES: OpticalRefusalReason = "OPTICAL_DISC_UNREADABLE";
+
 /**
  * The stream files a held title plays that its read could not read whole,
  * as its `files` fact names them; null when the title is not held for
@@ -68,12 +72,14 @@ export function opticalTitleRetryable(state: OpticalImportTitleState): boolean {
 export function opticalTitleUnreadableFiles(
   title: Pick<OpticalImportTitle, "state" | "reasonCode" | "reasonFacts">,
 ): string[] | null {
-  if (title.state !== "HELD" || title.reasonCode !== "OPTICAL_DISC_UNREADABLE") {
+  if (title.state !== "HELD" || title.reasonCode !== UNREADABLE_FILES) {
     return null;
   }
   const files = title.reasonFacts?.files;
   if (!Array.isArray(files)) return null;
-  const named = files.filter((file): file is string => typeof file === "string");
+  const named = files.filter(
+    (file): file is string => typeof file === "string",
+  );
   return named.length > 0 ? named : null;
 }
 

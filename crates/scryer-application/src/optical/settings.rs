@@ -7,11 +7,14 @@ use std::sync::Arc;
 
 use super::refusal;
 use crate::{AppError, AppResult, AppUseCase, User};
-use scryer_domain::AppPermission;
+use scryer_domain::{AppPermission, OpticalCopyMode};
 
 pub const ENABLED: &str = "optical.enabled";
 pub const AUTO_FALLBACK: &str = "optical.auto_fallback";
 pub const EJECT_AFTER_READ: &str = "optical.eject_after_read";
+/// What a disc read copies unless its start says otherwise, as an
+/// [`OpticalCopyMode`]'s code.
+pub const COPY_MODE: &str = "optical.copy_mode";
 /// The ids of the workers Scryer reads no disc on, as a JSON list. A worker
 /// not listed reads discs.
 pub const DISABLED_WORKERS: &str = "optical.disabled_workers";
@@ -39,6 +42,7 @@ pub struct OpticalSettings {
     pub enabled: bool,
     pub auto_fallback: bool,
     pub eject_after_read: bool,
+    pub copy_mode: OpticalCopyMode,
 }
 
 impl Default for OpticalSettings {
@@ -47,6 +51,7 @@ impl Default for OpticalSettings {
             enabled: false,
             auto_fallback: true,
             eject_after_read: false,
+            copy_mode: OpticalCopyMode::WholeDisc,
         }
     }
 }
@@ -66,6 +71,10 @@ impl OpticalSettings {
             (
                 EJECT_AFTER_READ.to_owned(),
                 serde_json::json!(self.eject_after_read).to_string(),
+            ),
+            (
+                COPY_MODE.to_owned(),
+                serde_json::json!(self.copy_mode.as_str()).to_string(),
             ),
         ])
     }
@@ -95,6 +104,15 @@ impl AppUseCase {
             .read_setting_bool_value(ENABLED, None)
             .await?
             .unwrap_or(false))
+    }
+
+    /// What a disc read copies when its start does not say.
+    pub(crate) async fn optical_copy_mode(&self) -> AppResult<OpticalCopyMode> {
+        Ok(OpticalCopyMode::of_setting(
+            self.read_setting_string_value(COPY_MODE, None)
+                .await?
+                .as_deref(),
+        ))
     }
 
     /// The workers Scryer reads no disc on. A stored list that does not
@@ -178,6 +196,7 @@ impl AppUseCase {
                 .read_setting_bool_value(EJECT_AFTER_READ, None)
                 .await?
                 .unwrap_or(false),
+            copy_mode: self.optical_copy_mode().await?,
         })
     }
 
@@ -260,7 +279,7 @@ mod tests {
         let settings = OpticalSettings::default();
         assert!(!settings.enabled && !settings.eject_after_read);
         assert!(settings.auto_fallback);
-        assert_eq!(settings.setting_values().unwrap().len(), 3);
+        assert_eq!(settings.setting_values().unwrap().len(), 4);
         assert!(valid_worker_id("local"));
         assert!(valid_worker_id("worker-1.lan:7"));
         for bad in ["", "a b", "../x", "a\nb", &"w".repeat(257)] {

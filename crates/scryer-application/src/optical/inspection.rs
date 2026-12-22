@@ -136,7 +136,8 @@ impl AppUseCase {
                 &drive.drive.id,
                 drive.drive.generation,
             )
-            .await?;
+            .await
+            .map_err(refusal::DriveRequestError::code)?;
         same_disc(drive, connections.optical_workers())?;
         let id = id.to_owned();
         tokio::task::spawn_blocking(move || {
@@ -250,6 +251,7 @@ mod tests {
                     name: worker.into(),
                     off: false,
                     optical: Some(Optical {
+                        resume_reads: false,
                         contract: OPTICAL_CONTRACT,
                         readers: vec![],
                         drives: vec![Drive {

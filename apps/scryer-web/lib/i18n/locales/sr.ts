@@ -16391,6 +16391,7 @@ const sr: LocaleDictionary = {
   "transcoding.workers.memory": "Меморија",
   "transcoding.workers.scratch": "Радни простор",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} слободно од {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} сачувано од читања дискова",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Није пронађен",
   "transcoding.workers.ffmpegNoRelease": "Нема броја издања",
@@ -17105,8 +17106,18 @@ const sr: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer нема довољно слободног простора да прими диск.",
   "optical.refusal.workerDisconnected": "Радник је прекинуо везу.",
+  "optical.refusal.workerBusy":
+    "Радник је ово одбио јер је био заузет другим послом. Покушајте поново.",
   "optical.refusal.readIncomplete":
     "Читање се завршило пре него што је цео диск прочитан.",
+  "optical.refusal.uploadFailed":
+    "Копирање са радника у Scryer није успело. Покушајте поново.",
+  "optical.refusal.readerStalled":
+    "Читач диска је престао да напредује. По потреби очистите диск, па покушајте поново.",
+  "optical.refusal.workerFailed":
+    "Радник уређаја је имао унутрашњу грешку. Покушајте поново.",
+  "optical.refusal.workerRefused":
+    "Радник уређаја је одбио због сопственог проблема. Проверите радника, па покушајте поново.",
   "optical.refusal.uploadVerificationFailed":
     "Копија примљена од радника није прошла проверу.",
   "optical.refusal.selectionStale":
@@ -17152,6 +17163,7 @@ const sr: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Мени није могао да се исцрта на време.",
   "optical.drive.import": "Увези",
   "optical.drive.viewImport": "Прикажи увоз",
+  "optical.drive.viewTitleImport": "Прикажи увоз овог наслова",
   "optical.drive.eject": "Избаци",
   "optical.ejected": "Фиока уређаја је отворена.",
   "optical.importCancelled": "Увоз диска је отказан.",
@@ -17220,6 +17232,8 @@ const sr: LocaleDictionary = {
     "Читање диска на воркеру: {{read}} од {{total}}",
   "optical.progress.copyOf": "Копирање у Scryer: {{received}} од {{total}}",
   "optical.progress.copySoFar": "Копирање у Scryer: до сада {{received}}",
+  "optical.progress.resuming":
+    "Наставља се раније читање: већ примљено {{received}} од {{total}}",
   "optical.action.view": "Прикажи",
   "optical.action.review": "Прегледај",
   "optical.action.tryMakemkv": "Пробај MakeMKV",
@@ -17227,6 +17241,30 @@ const sr: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV се током рада повезује преко мреже са својим произвођачем, и Scryer то не може да искључи.",
+  "optical.copy.heading": "Шта копирати са диска",
+  "optical.copy.settingHelp":
+    "Користи се осим ако увоз не изабере другачије. Диск који не може да се чита по насловима копира се цео.",
+  "optical.copy.wholeDisc": "Цео диск",
+  "optical.copy.wholeDiscHelp":
+    "Копира све што је на диску. Наслове можете изабрати током читања, а и касније, без диска.",
+  "optical.copy.selectedTitles": "Само наслови које изаберем (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "За Blu-ray и UHD. Наслове бирате пре читања. Мени диска, слике и исечци захтевају цео диск, а за касније додавање наслова диск је поново потребан.",
+  "optical.copy.choose":
+    "Изаберите шта да се копира са овог диска, па покрените читање.",
+  "optical.copy.chosenBanner":
+    "Читају се само наслови које сте изабрали. За касније додавање другог наслова диск је поново потребан.",
+  "optical.copy.scan": "Прикажи наслове",
+  "optical.copy.scanIntro":
+    "MakeMKV прво приказује наслове које може да прочита са овог диска. При томе отвара диск, што траје око минут.",
+  "optical.copy.scanning": "MakeMKV прави списак наслова на диску…",
+  "optical.copy.scanFailed": "Наслови нису могли да се прикажу: {{reason}}",
+  "optical.copy.notOffered": "Наслови који не могу да се прочитају засебно",
+  "optical.copy.notOfferedHelp":
+    "Копирајте цео диск да бисте их увезли, на пример епизоде које MakeMKV нуди само као један дуг наслов.",
+  "optical.copy.noneOffered":
+    "Ниједан наслов са овог диска не може да се прочита засебно. Изаберите цео диск да бисте их увезли.",
+  "optical.copy.readTitles": "Прочитај изабране наслове",
   "optical.reader.ready": "{{reader}} спреман",
   "optical.reader.missingExecutable": "{{reader}}: није инсталиран",
   "optical.reader.missingKeys": "{{reader}}: недостаје датотека кључева",
@@ -17249,6 +17287,8 @@ const sr: LocaleDictionary = {
   "optical.mapping.playsParts": "Пушта своје ставке редом: {{count}}",
   "optical.mapping.playAllNotOffered":
     "Пусти све: пушта друге наслове диска један за другим и не увози се. Доделите епизоде тим насловима.",
+  "optical.mapping.possiblePlayAll":
+    "Пушта два наслова са списка један за другим. Повежите или овај наслов или та два.",
   "optical.mapping.menuButton": "Дугме менија за {{title}}",
   "optical.mapping.chooseEpisodes": "Епизоде за {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Изабери епизоде",
@@ -17263,6 +17303,9 @@ const sr: LocaleDictionary = {
     "Нема додатих датотека кључева. Воркери користе кључеве које већ имају.",
   "optical.keyFiles.added": "Додато {{date}}",
   "optical.keyFiles.heldBy": "Имају га workerи: {{count}}",
+  "optical.keyFiles.unrecorded": "Датотека кључева без записа",
+  "optical.keyFiles.unrecordedHelp":
+    "Налази се у фасцикли кључева Scryer-а, али не и у бази података, на пример после враћања старије резервне копије. Не шаље се workerима. Scryer је чува док је не уклоните.",
   "optical.keyFiles.addedStatus": "Датотека кључева је додата.",
   "optical.keyFiles.removedStatus": "Датотека кључева је уклоњена.",
   "optical.keyFiles.uploading": "Отпремање датотеке кључева… {{percent}}%",
@@ -17327,14 +17370,123 @@ const sr: LocaleDictionary = {
     "Део прочитаног се не поклапа са контролним збировима диска. Поновно читање то обично реши.",
   "optical.refusal.readerAuthRefused":
     "Уређај није дозволио читачу да откључа овај диск. Прочитајте га поново или испод изаберите други читач.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV није могао да утврди у ком уређају је овај диск, па ништа није прочитано. Прочитајте га поново или изаберите други читач испод.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV не нуди овај наслов засебно. Копирајте цео диск да бисте га увезли.",
+  "optical.refusal.titleTooLarge":
+    "Овај наслов је испао већи од простора који је за њега одвојен, па није послат. Прочитајте га поново.",
+  "optical.refusal.titlesModeUnavailable":
+    "MakeMKV на раднику не може да чита појединачне наслове. Уместо тога копирајте цео диск.",
+  "optical.refusal.titleScanRequired":
+    "Прво прикажите наслове диска помоћу програма MakeMKV.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV је предуго правио списак наслова на диску. Покушајте поново или копирајте цео диск.",
+  "optical.refusal.titleNotOffered":
+    "Изабрани наслов не може да се прочита засебно. Изаберите друге или копирајте цео диск.",
+  "optical.refusal.titleNotListed": "MakeMKV не приказује овај наслов.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV ово нуди само као део дужег наслова.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV приказује више наслова који би могли бити овај.",
+  "optical.refusal.titleClipsDiffer":
+    "Верзија овог наслова у програму MakeMKV пушта друге видео датотеке.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV даје премало података о овом наслову да би се прочитао засебно.",
+  "optical.refusal.titlePartOfClip":
+    "Овај наслов пушта само део видео датотеке, који MakeMKV не може да прочита засебно.",
+  "optical.refusal.titleReadError":
+    "Диск није могао да се прочита за овај наслов. Очистите диск, па га прочитајте поново.",
+  "optical.refusal.titleHashMismatch":
+    "Овај наслов није стигао онакав какав га је радник прочитао. Прочитајте га поново.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV није могао да направи датотеку од овог наслова. Прочитајте га поново или копирајте цео диск.",
+  "optical.refusal.titleNotRead":
+    "Овај наслов није прочитан. Вратите диск и прочитајте га поново.",
   "optical.read.stoppedTitle": "Читање је стало пре краја",
   "optical.read.stoppedUnknown":
     "Читање је стало из разлога који Scryer није могао да утврди.",
   "optical.read.nothingLost":
     "Ништа није изгубљено: диск и ваши избори остају какви јесу, а читање може поново да почне.",
+  "optical.read.earlierKept":
+    "Претходно читање је сачувано са свим датотекама. И даље можете да га употребите за наслове испод или да поново прочитате диск.",
   "optical.read.triedHeading": "Испробани читачи",
   "optical.read.triedFinished": "Завршено",
   "optical.read.triedSame": "Заустављено из горе наведеног разлога",
+  "optical.read.workerSaid": "Шта је радник пријавио",
+  "optical.cause.driveCheck":
+    "Уређај није могао да се провери пре почетка читања.",
+  "optical.cause.navigation":
+    "Навигационе датотеке диска нису могле да се прочитају.",
+  "optical.cause.scratchRoom":
+    "Радник није имао довољно слободног простора да копира диск.",
+  "optical.cause.scratchFolder":
+    "Радник није могао да припреми своју радну фасциклу.",
+  "optical.cause.notStarted":
+    "Овај читач не може да се користи за овај диск, па није покренут.",
+  "optical.cause.output": "Радник није могао да разуме шта је читач пријавио.",
+  "optical.cause.message": "Читач је стао са сопственом поруком.",
+  "optical.cause.error": "Читач је пријавио грешку.",
+  "optical.cause.exited": "Читач се затворио са грешком.",
+  "optical.cause.killed": "Систем радника је прекинуо читач.",
+  "optical.cause.noEnd": "Читач је стао не рекавши како се завршило.",
+  "optical.cause.noTree":
+    "Читач је завршио, али није оставио употребљиву копију диска.",
+  "optical.cause.scanTimedOut": "Навођење наслова диска је трајало предуго.",
+  "optical.cause.scanTooLarge":
+    "MakeMKV-ова листа наслова диска била је превелика или непотпуна.",
+  "optical.cause.fileNotReported":
+    "Читач никада није пријавио једну од датотека диска као копирану.",
+  "optical.cause.fileIncomplete": "Читач је копирао само део датотеке.",
+  "optical.cause.fileMissing": "У копији читача недостаје датотека.",
+  "optical.cause.fileAmbiguous":
+    "Радник није могао да утврди која је копирана датотека потребна.",
+  "optical.cause.fileLength": "Копирана датотека има погрешну величину.",
+  "optical.cause.fileUnopened":
+    "Радник није могао да отвори копирану датотеку.",
+  "optical.cause.folder":
+    "Радник није могао да претражи копију читача у потрази за датотеком.",
+  "optical.cause.upload":
+    "Датотека није могла да се пошаље са радника у Scryer.",
+  "optical.cause.fileKept":
+    "Радник није могао да уклони своју копију већ послате датотеке.",
+  "optical.cause.keptInUse":
+    "Радник је још користио датотеке које је задржао из ранијег покушаја овог читања.",
+  "optical.cause.damaged":
+    "Неке датотеке садрже делове које читач није могао да прочита.",
+  "optical.cause.notHeld": "Диск који се читао више није био у уређају.",
+  "optical.cause.titleNotSent": "Неки од изабраних наслова нису копирани.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV не нуди јединствен наслов који одговара овом.",
+  "optical.cause.titleTooLarge":
+    "Наслов је већи од простора који је за њега одвојен.",
+  "optical.cause.titleNoFile": "MakeMKV није направио датотеку за овај наслов.",
+  "optical.upload.refused": "Scryer је одбио датотеку.",
+  "optical.upload.busy": "Scryer је био презаузет да прими датотеку.",
+  "optical.upload.timedOut": "Scryer није одговорио на време.",
+  "optical.upload.connection": "Веза са Scryer-ом није успела.",
+  "optical.upload.sourceUnreadable":
+    "Радник није могао да прочита датотеку коју је слао.",
+  "optical.upload.sourceDamaged":
+    "Датотека коју је радник задржао за слање променила се откако је прочитана са диска.",
+  "optical.upload.storeFull":
+    "Радна фасцикла за транскодирање у Scryer-у је пуна.",
+  "optical.upload.storeFailed":
+    "Scryer није могао да упише у своју радну фасциклу за транскодирање.",
+  "optical.upload.chunkMismatch":
+    "Део датотеке није стигао онако како је послат.",
+  "optical.upload.incomplete": "Делови датотеке нису стигли.",
+  "optical.upload.stopped": "Радник је престао да шаље.",
+  "optical.upload.workerFailed": "Радник је имао унутрашњу грешку.",
+  "optical.fact.file": "Датотека: {{file}}",
+  "optical.fact.affected": "Захваћено: {{count}} од {{total}}",
+  "optical.fact.expected": "Очекивано: {{size}}",
+  "optical.fact.found": "Нађено: {{size}}",
+  "optical.fact.needed": "Потребно: {{size}}",
+  "optical.fact.free": "Слободно: {{size}}",
+  "optical.fact.code": "Код: {{code}}",
+  "optical.read.gotAsFar":
+    "Када је читање стало, у Scryer је стигло {{received}} од {{total}}.",
   "optical.read.readerLabel": "Читач за следеће читање",
   "optical.read.readerAutomatic": "Аутоматски",
   "optical.read.readerAutomaticHelp":

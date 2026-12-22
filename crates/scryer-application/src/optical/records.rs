@@ -10,10 +10,8 @@ use tracing::{debug, warn};
 use super::{folder, refusal};
 use crate::{AppResult, AppUseCase, User};
 
-pub(crate) fn lock(
-    set: &std::sync::Mutex<HashSet<String>>,
-) -> std::sync::MutexGuard<'_, HashSet<String>> {
-    set.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+pub(crate) fn lock<T>(held: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    held.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// The optical import changes one subscriber may see, from its permissions
@@ -125,9 +123,14 @@ impl AppUseCase {
             .await;
         match ended {
             Ok(ended) => {
-                for id in ended {
+                for ended in ended {
+                    let id = ended.id;
                     debug!(optical_import_id = %id, reason = refusal::WORKER_DISCONNECTED, "ended an optical inspection no worker connection runs");
-                    self.remove_optical_folder(&id).await;
+                    // One that only lost the scan of its titles keeps what
+                    // its inspection stored.
+                    if !ended.still_open {
+                        self.remove_optical_folder(&id).await;
+                    }
                     self.announce_optical_import(&id).await;
                 }
             }
@@ -151,6 +154,8 @@ impl AppUseCase {
             .await;
         match expired {
             Ok(expired) => {
+                // A read held for its disc is still a queued job.
+                self.cancel_optical_reads_of(&expired).await;
                 for id in expired {
                     debug!(optical_import_id = %id, reason = refusal::COPY_EXPIRED, "an optical import's copy expired");
                     self.end_optical_previews_of(&id, refusal::COPY_EXPIRED)
@@ -194,10 +199,27 @@ impl AppUseCase {
                 for id in failed {
                     debug!(optical_import_id = %id, reason = refusal::READ_INCOMPLETE, "an optical read had no job; it can be started again");
                     self.announce_optical_import(&id).await;
+                    self.hold_titles_of_earlier_read(&id);
                 }
             }
             Err(error) => warn!(error = %error, "could not fail the optical reads without a job"),
         }
+    }
+
+    /// The titles a read that ended without its files had let go of go back
+    /// to what the earlier read decides of them, when the import went back to
+    /// one; otherwise it is not ready and nothing happens. From its own task:
+    /// their copies queue through the queue's lock.
+    pub(crate) fn hold_titles_of_earlier_read(&self, id: &str) {
+        let (app, id) = (self.clone(), id.to_owned());
+        self.transcode_queue()
+            .spawn_optical_until(|stop| async move {
+                tokio::select! {
+                    biased;
+                    () = stop.cancelled() => {}
+                    () = app.queue_optical_titles_if_ready(&id) => {}
+                }
+            });
     }
 
     /// At start-up, check that every import a read left ready still holds
@@ -223,8 +245,14 @@ impl AppUseCase {
             tokio::task::spawn_blocking(move || {
                 ready
                     .into_iter()
-                    .filter(|(id, _)| {
-                        !folder::tree_holds_streams_blocking(&scratch, id).unwrap_or(false)
+                    .filter(|(id, _, mode)| match mode {
+                        scryer_domain::OpticalCopyMode::WholeDisc => {
+                            !folder::tree_holds_streams_blocking(&scratch, id).unwrap_or(false)
+                        }
+                        scryer_domain::OpticalCopyMode::SelectedTitles => {
+                            super::chosen_titles::titles_read_blocking(&scratch, id)
+                                .map_or(true, |read| read.arrived.is_empty())
+                        }
                     })
                     .collect::<Vec<_>>()
             })
@@ -233,7 +261,7 @@ impl AppUseCase {
         let Ok(lost) = checked else {
             return;
         };
-        for (id, job_id) in lost {
+        for (id, job_id, _) in lost {
             let change = scryer_domain::OpticalReadChange {
                 id: id.clone(),
                 job_id: job_id.unwrap_or_default(),
@@ -314,6 +342,13 @@ impl AppUseCase {
     pub(crate) async fn remove_optical_folder(&self, id: &str) {
         let _folder = self.optical_previews_state().folders.lock(id).await;
         self.end_optical_previews_of(id, refusal::IMPORT_ENDED)
+            .await;
+        // Nothing more is received into its reads, and the workers drop what
+        // they kept of them.
+        self.services
+            .config
+            .transcode_worker_connections
+            .release_optical_reads(id)
             .await;
         let Some(scratch) = self.transcode_scratch().map(Path::to_path_buf) else {
             self.forget_optical_previews(id).await;

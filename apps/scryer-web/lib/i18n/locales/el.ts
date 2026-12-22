@@ -16739,6 +16739,8 @@ const el: LocaleDictionary = {
   "transcoding.workers.memory": "Μνήμη",
   "transcoding.workers.scratch": "Προσωρινός χώρος",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} ελεύθερα από {{total}}",
+  "transcoding.workers.scratchKept":
+    "{{kept}} κρατούνται από αναγνώσεις δίσκων",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Δεν βρέθηκε",
   "transcoding.workers.ffmpegNoRelease": "Χωρίς αριθμό έκδοσης",
@@ -17477,8 +17479,18 @@ const el: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Το Scryer δεν έχει αρκετό ελεύθερο χώρο για να παραλάβει τον δίσκο.",
   "optical.refusal.workerDisconnected": "Ο εργάτης αποσυνδέθηκε.",
+  "optical.refusal.workerBusy":
+    "Ο εργάτης το απέρριψε, επειδή ήταν απασχολημένος με άλλη εργασία. Δοκιμάστε ξανά.",
   "optical.refusal.readIncomplete":
     "Η ανάγνωση τελείωσε πριν διαβαστεί ολόκληρος ο δίσκος.",
+  "optical.refusal.uploadFailed":
+    "Η αντιγραφή από τον εργάτη στο Scryer απέτυχε. Δοκιμάστε ξανά.",
+  "optical.refusal.readerStalled":
+    "Το πρόγραμμα ανάγνωσης σταμάτησε να προχωρά. Καθαρίστε τον δίσκο αν χρειάζεται και δοκιμάστε ξανά.",
+  "optical.refusal.workerFailed":
+    "Ο εργάτης της μονάδας παρουσίασε εσωτερικό σφάλμα. Δοκιμάστε ξανά.",
+  "optical.refusal.workerRefused":
+    "Ο εργάτης της μονάδας αρνήθηκε λόγω δικού του προβλήματος. Ελέγξτε τον εργάτη και δοκιμάστε ξανά.",
   "optical.refusal.uploadVerificationFailed":
     "Το αντίγραφο που ελήφθη από τον εργάτη απέτυχε στον έλεγχο.",
   "optical.refusal.selectionStale":
@@ -17529,6 +17541,7 @@ const el: LocaleDictionary = {
     "Δεν ήταν δυνατή η σχεδίαση του μενού εγκαίρως.",
   "optical.drive.import": "Εισαγωγή",
   "optical.drive.viewImport": "Προβολή εισαγωγής",
+  "optical.drive.viewTitleImport": "Προβολή εισαγωγής αυτού του τίτλου",
   "optical.drive.eject": "Εξαγωγή δίσκου",
   "optical.ejected": "Η θήκη της μονάδας άνοιξε.",
   "optical.importCancelled": "Η εισαγωγή δίσκου ακυρώθηκε.",
@@ -17604,6 +17617,8 @@ const el: LocaleDictionary = {
   "optical.progress.copyOf": "Αντιγραφή στο Scryer: {{received}} από {{total}}",
   "optical.progress.copySoFar":
     "Αντιγραφή στο Scryer: {{received}} μέχρι στιγμής",
+  "optical.progress.resuming":
+    "Συνέχεια της προηγούμενης ανάγνωσης: {{received}} από {{total}} έχουν ήδη ληφθεί",
   "optical.action.view": "Προβολή",
   "optical.action.review": "Έλεγχος",
   "optical.action.tryMakemkv": "Δοκιμή MakeMKV",
@@ -17611,6 +17626,31 @@ const el: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "Το MakeMKV επικοινωνεί μέσω δικτύου με τον κατασκευαστή του όταν εκτελείται, και το Scryer δεν μπορεί να το απενεργοποιήσει.",
+  "optical.copy.heading": "Τι να αντιγραφεί από έναν δίσκο",
+  "optical.copy.settingHelp":
+    "Ισχύει εκτός αν μια εισαγωγή επιλέξει κάτι άλλο. Ένας δίσκος που δεν διαβάζεται ανά τίτλο αντιγράφεται ολόκληρος.",
+  "optical.copy.wholeDisc": "Ολόκληρος ο δίσκος",
+  "optical.copy.wholeDiscHelp":
+    "Αντιγράφει όλο το περιεχόμενο του δίσκου. Μπορείτε να επιλέξετε τίτλους όσο διαβάζεται, αλλά και αργότερα χωρίς τον δίσκο.",
+  "optical.copy.selectedTitles": "Μόνο οι τίτλοι που επιλέγω (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Για Blu-ray και UHD. Επιλέγετε τους τίτλους πριν από την ανάγνωση. Το μενού δίσκου, οι εικόνες και τα αποσπάσματα χρειάζονται ολόκληρο τον δίσκο, και η προσθήκη τίτλου αργότερα χρειάζεται ξανά τον δίσκο.",
+  "optical.copy.choose":
+    "Επιλέξτε τι θα αντιγραφεί από αυτόν τον δίσκο και μετά ξεκινήστε την ανάγνωση.",
+  "optical.copy.chosenBanner":
+    "Διαβάζονται μόνο οι τίτλοι που επιλέξατε. Η προσθήκη άλλου τίτλου αργότερα χρειάζεται ξανά τον δίσκο.",
+  "optical.copy.scan": "Εμφάνιση τίτλων",
+  "optical.copy.scanIntro":
+    "Το MakeMKV εμφανίζει πρώτα τους τίτλους που μπορεί να διαβάσει από αυτόν τον δίσκο. Αυτό ανοίγει τον δίσκο και διαρκεί περίπου ένα λεπτό.",
+  "optical.copy.scanning": "Το MakeMKV καταγράφει τους τίτλους του δίσκου…",
+  "optical.copy.scanFailed":
+    "Δεν ήταν δυνατή η εμφάνιση των τίτλων: {{reason}}",
+  "optical.copy.notOffered": "Τίτλοι που δεν μπορούν να διαβαστούν ξεχωριστά",
+  "optical.copy.notOfferedHelp":
+    "Αντιγράψτε ολόκληρο τον δίσκο για να τους εισαγάγετε, όπως επεισόδια που το MakeMKV προσφέρει μόνο ως έναν μεγάλο τίτλο.",
+  "optical.copy.noneOffered":
+    "Κανένας τίτλος αυτού του δίσκου δεν μπορεί να διαβαστεί ξεχωριστά. Επιλέξτε ολόκληρο τον δίσκο για να τους εισαγάγετε.",
+  "optical.copy.readTitles": "Ανάγνωση επιλεγμένων τίτλων",
   "optical.reader.ready": "{{reader}} έτοιμο",
   "optical.reader.missingExecutable": "{{reader}}: δεν είναι εγκατεστημένο",
   "optical.reader.missingKeys": "{{reader}}: λείπει το αρχείο κλειδιών",
@@ -17634,6 +17674,8 @@ const el: LocaleDictionary = {
     "Αναπαράγει τα {{count}} στοιχεία του διαδοχικά",
   "optical.mapping.playAllNotOffered":
     "Αναπαραγωγή όλων: παίζει άλλους τίτλους του δίσκου τον έναν μετά τον άλλον και δεν εισάγεται. Αντιστοιχίστε τα επεισόδια σε αυτούς τους τίτλους.",
+  "optical.mapping.possiblePlayAll":
+    "Αναπαράγει δύο από τους τίτλους της λίστας τον έναν μετά τον άλλο. Συνδέστε είτε αυτόν τον τίτλο είτε εκείνους τους δύο.",
   "optical.mapping.menuButton": "Κουμπί μενού για {{title}}",
   "optical.mapping.chooseEpisodes": "Επεισόδια για {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Επιλογή επεισοδίων",
@@ -17648,6 +17690,9 @@ const el: LocaleDictionary = {
     "Δεν έχουν προστεθεί αρχεία κλειδιών. Οι workers χρησιμοποιούν τα κλειδιά που έχουν ήδη.",
   "optical.keyFiles.added": "Προστέθηκε {{date}}",
   "optical.keyFiles.heldBy": "Τη διαθέτουν workers: {{count}}",
+  "optical.keyFiles.unrecorded": "Αρχείο κλειδιών χωρίς καταχώριση",
+  "optical.keyFiles.unrecordedHelp":
+    "Βρίσκεται στον φάκελο κλειδιών του Scryer αλλά όχι στη βάση δεδομένων του, για παράδειγμα μετά την επαναφορά παλαιότερου αντιγράφου ασφαλείας. Δεν αποστέλλεται σε workers. Το Scryer το διατηρεί μέχρι να το αφαιρέσετε.",
   "optical.keyFiles.addedStatus": "Το αρχείο κλειδιών προστέθηκε.",
   "optical.keyFiles.removedStatus": "Το αρχείο κλειδιών αφαιρέθηκε.",
   "optical.keyFiles.uploading": "Μεταφόρτωση αρχείου κλειδιών… {{percent}}%",
@@ -17712,14 +17757,133 @@ const el: LocaleDictionary = {
     "Μέρος όσων διαβάστηκαν δεν ταίριαξε με τα αθροίσματα ελέγχου του δίσκου. Μια νέα ανάγνωση συνήθως το διορθώνει.",
   "optical.refusal.readerAuthRefused":
     "Η μονάδα δεν επέτρεψε στον αναγνώστη να ξεκλειδώσει αυτόν τον δίσκο. Διαβάστε τον ξανά ή επιλέξτε άλλον αναγνώστη παρακάτω.",
+  "optical.refusal.readerDriveUnresolved":
+    "Το MakeMKV δεν μπόρεσε να αναγνωρίσει ποια μονάδα περιέχει αυτόν τον δίσκο, οπότε δεν διαβάστηκε τίποτα. Διαβάστε τον ξανά ή επιλέξτε άλλον αναγνώστη παρακάτω.",
+  "optical.refusal.titleNotMapped":
+    "Το MakeMKV δεν προσφέρει αυτόν τον τίτλο ξεχωριστά. Αντιγράψτε ολόκληρο τον δίσκο για να τον εισαγάγετε.",
+  "optical.refusal.titleTooLarge":
+    "Αυτός ο τίτλος βγήκε μεγαλύτερος από τον χώρο που είχε δεσμευτεί για αυτόν, οπότε δεν στάλθηκε. Διαβάστε τον ξανά.",
+  "optical.refusal.titlesModeUnavailable":
+    "Το MakeMKV του εργάτη δεν μπορεί να διαβάσει μεμονωμένους τίτλους. Αντιγράψτε ολόκληρο τον δίσκο.",
+  "optical.refusal.titleScanRequired":
+    "Εμφανίστε πρώτα τους τίτλους του δίσκου με το MakeMKV.",
+  "optical.refusal.titleScanTimedOut":
+    "Το MakeMKV άργησε πολύ να εμφανίσει τους τίτλους του δίσκου. Δοκιμάστε ξανά ή αντιγράψτε ολόκληρο τον δίσκο.",
+  "optical.refusal.titleNotOffered":
+    "Ένας επιλεγμένος τίτλος δεν μπορεί να διαβαστεί ξεχωριστά. Επιλέξτε άλλους ή αντιγράψτε ολόκληρο τον δίσκο.",
+  "optical.refusal.titleNotListed": "Το MakeMKV δεν εμφανίζει αυτόν τον τίτλο.",
+  "optical.refusal.titleClipNotOffered":
+    "Το MakeMKV το προσφέρει μόνο ως μέρος μεγαλύτερου τίτλου.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "Το MakeMKV εμφανίζει περισσότερους από έναν τίτλους που θα μπορούσαν να είναι αυτός.",
+  "optical.refusal.titleClipsDiffer":
+    "Η εκδοχή αυτού του τίτλου στο MakeMKV αναπαράγει διαφορετικά αρχεία βίντεο.",
+  "optical.refusal.titleUndescribed":
+    "Το MakeMKV δίνει πολύ λίγα στοιχεία για αυτόν τον τίτλο ώστε να διαβαστεί ξεχωριστά.",
+  "optical.refusal.titlePartOfClip":
+    "Αυτός ο τίτλος αναπαράγει μόνο μέρος ενός αρχείου βίντεο, το οποίο το MakeMKV δεν μπορεί να διαβάσει ξεχωριστά.",
+  "optical.refusal.titleReadError":
+    "Ο δίσκος δεν μπόρεσε να διαβαστεί για αυτόν τον τίτλο. Καθαρίστε τον δίσκο και διαβάστε τον ξανά.",
+  "optical.refusal.titleHashMismatch":
+    "Αυτός ο τίτλος δεν έφτασε όπως τον διάβασε ο εργάτης. Διαβάστε τον ξανά.",
+  "optical.refusal.titleReadFailed":
+    "Το MakeMKV δεν μπόρεσε να δημιουργήσει αρχείο από αυτόν τον τίτλο. Διαβάστε τον ξανά ή αντιγράψτε ολόκληρο τον δίσκο.",
+  "optical.refusal.titleNotRead":
+    "Αυτός ο τίτλος δεν διαβάστηκε. Βάλτε ξανά τον δίσκο και διαβάστε τον πάλι.",
   "optical.read.stoppedTitle": "Η ανάγνωση σταμάτησε πριν από το τέλος",
   "optical.read.stoppedUnknown":
     "Η ανάγνωση σταμάτησε για λόγο που το Scryer δεν μπόρεσε να προσδιορίσει.",
   "optical.read.nothingLost":
     "Τίποτα δεν χάθηκε: ο δίσκος και οι επιλογές σας μένουν ως έχουν και η ανάγνωση μπορεί να ξεκινήσει ξανά.",
+  "optical.read.earlierKept":
+    "Η προηγούμενη ανάγνωση διατηρείται με όλα τα αρχεία της. Μπορείτε ακόμη να τη χρησιμοποιήσετε για τους παρακάτω τίτλους ή να διαβάσετε ξανά τον δίσκο.",
   "optical.read.triedHeading": "Αναγνώστες που δοκιμάστηκαν",
   "optical.read.triedFinished": "Ολοκληρώθηκε",
   "optical.read.triedSame": "Σταμάτησε για τον παραπάνω λόγο",
+  "optical.read.workerSaid": "Τι ανέφερε ο εργάτης",
+  "optical.cause.driveCheck":
+    "Δεν ήταν δυνατός ο έλεγχος της μονάδας πριν ξεκινήσει η ανάγνωση.",
+  "optical.cause.navigation":
+    "Δεν ήταν δυνατή η ανάγνωση των αρχείων πλοήγησης του δίσκου.",
+  "optical.cause.scratchRoom":
+    "Ο εργάτης δεν είχε αρκετό ελεύθερο χώρο για να αντιγράψει τον δίσκο.",
+  "optical.cause.scratchFolder":
+    "Ο εργάτης δεν μπόρεσε να προετοιμάσει τον φάκελο εργασίας του.",
+  "optical.cause.notStarted":
+    "Αυτό το πρόγραμμα ανάγνωσης δεν μπορεί να χρησιμοποιηθεί για αυτόν τον δίσκο, οπότε δεν ξεκίνησε.",
+  "optical.cause.output":
+    "Ο εργάτης δεν μπόρεσε να κατανοήσει όσα ανέφερε το πρόγραμμα ανάγνωσης.",
+  "optical.cause.message":
+    "Το πρόγραμμα ανάγνωσης σταμάτησε με δικό του μήνυμα.",
+  "optical.cause.error": "Το πρόγραμμα ανάγνωσης ανέφερε σφάλμα.",
+  "optical.cause.exited": "Το πρόγραμμα ανάγνωσης έκλεισε με σφάλμα.",
+  "optical.cause.killed":
+    "Το σύστημα του εργάτη τερμάτισε το πρόγραμμα ανάγνωσης.",
+  "optical.cause.noEnd":
+    "Το πρόγραμμα ανάγνωσης σταμάτησε χωρίς να πει πώς τελείωσε.",
+  "optical.cause.noTree":
+    "Το πρόγραμμα ανάγνωσης ολοκληρώθηκε αλλά δεν άφησε χρησιμοποιήσιμο αντίγραφο του δίσκου.",
+  "optical.cause.scanTimedOut":
+    "Η καταγραφή των τίτλων του δίσκου διήρκεσε πολύ.",
+  "optical.cause.scanTooLarge":
+    "Η λίστα τίτλων του δίσκου από το MakeMKV ήταν πολύ μεγάλη ή ελλιπής.",
+  "optical.cause.fileNotReported":
+    "Το πρόγραμμα ανάγνωσης δεν ανέφερε ποτέ ένα αρχείο του δίσκου ως αντιγραμμένο.",
+  "optical.cause.fileIncomplete":
+    "Το πρόγραμμα ανάγνωσης αντέγραψε μόνο μέρος ενός αρχείου.",
+  "optical.cause.fileMissing":
+    "Λείπει ένα αρχείο από το αντίγραφο του προγράμματος ανάγνωσης.",
+  "optical.cause.fileAmbiguous":
+    "Ο εργάτης δεν μπόρεσε να διακρίνει ποιο αντιγραμμένο αρχείο είναι αυτό που χρειάζεται.",
+  "optical.cause.fileLength": "Ένα αντιγραμμένο αρχείο έχει λάθος μέγεθος.",
+  "optical.cause.fileUnopened":
+    "Ο εργάτης δεν μπόρεσε να ανοίξει ένα αντιγραμμένο αρχείο.",
+  "optical.cause.folder":
+    "Ο εργάτης δεν μπόρεσε να αναζητήσει ένα αρχείο στο αντίγραφο του προγράμματος ανάγνωσης.",
+  "optical.cause.upload":
+    "Δεν ήταν δυνατή η αποστολή ενός αρχείου από τον εργάτη στο Scryer.",
+  "optical.cause.fileKept":
+    "Ο εργάτης δεν μπόρεσε να αφαιρέσει το αντίγραφό του από αρχείο που είχε ήδη στείλει.",
+  "optical.cause.keptInUse":
+    "Ο εργάτης χρησιμοποιούσε ακόμη τα αρχεία που είχε κρατήσει από προηγούμενη προσπάθεια αυτής της ανάγνωσης.",
+  "optical.cause.damaged":
+    "Ορισμένα αρχεία περιέχουν τμήματα που το πρόγραμμα ανάγνωσης δεν μπόρεσε να διαβάσει.",
+  "optical.cause.notHeld": "Ο δίσκος που διαβαζόταν δεν ήταν πια στη μονάδα.",
+  "optical.cause.titleNotSent":
+    "Ορισμένοι από τους επιλεγμένους τίτλους δεν αντιγράφηκαν.",
+  "optical.cause.titleNotMapped":
+    "Το MakeMKV δεν προσφέρει έναν μοναδικό τίτλο που να αντιστοιχεί σε αυτόν.",
+  "optical.cause.titleTooLarge":
+    "Ο τίτλος είναι μεγαλύτερος από τον χώρο που δεσμεύτηκε για αυτόν.",
+  "optical.cause.titleNoFile":
+    "Το MakeMKV δεν δημιούργησε αρχείο για αυτόν τον τίτλο.",
+  "optical.upload.refused": "Το Scryer απέρριψε το αρχείο.",
+  "optical.upload.busy":
+    "Το Scryer ήταν πολύ απασχολημένο για να δεχτεί το αρχείο.",
+  "optical.upload.timedOut": "Το Scryer δεν απάντησε εγκαίρως.",
+  "optical.upload.connection": "Η σύνδεση με το Scryer απέτυχε.",
+  "optical.upload.sourceUnreadable":
+    "Ο εργάτης δεν μπόρεσε να διαβάσει το αρχείο που έστελνε.",
+  "optical.upload.sourceDamaged":
+    "Το αρχείο που είχε κρατήσει ο εργάτης για αποστολή είχε αλλάξει από τότε που διαβάστηκε από τον δίσκο.",
+  "optical.upload.storeFull":
+    "Ο προσωρινός φάκελος διακωδικοποίησης του Scryer είναι γεμάτος.",
+  "optical.upload.storeFailed":
+    "Το Scryer δεν μπόρεσε να γράψει στον προσωρινό φάκελο διακωδικοποίησης.",
+  "optical.upload.chunkMismatch":
+    "Ένα μέρος του αρχείου δεν έφτασε όπως στάλθηκε.",
+  "optical.upload.incomplete": "Ορισμένα μέρη του αρχείου δεν έφτασαν.",
+  "optical.upload.stopped": "Ο εργάτης σταμάτησε την αποστολή.",
+  "optical.upload.workerFailed": "Ο εργάτης παρουσίασε εσωτερικό σφάλμα.",
+  "optical.fact.file": "Αρχείο: {{file}}",
+  "optical.fact.affected": "Επηρεάζονται: {{count}} από {{total}}",
+  "optical.fact.expected": "Αναμενόμενο: {{size}}",
+  "optical.fact.found": "Βρέθηκε: {{size}}",
+  "optical.fact.needed": "Απαιτούμενο: {{size}}",
+  "optical.fact.free": "Ελεύθερο: {{size}}",
+  "optical.fact.code": "Κωδικός: {{code}}",
+  "optical.read.gotAsFar":
+    "{{received}} από {{total}} είχαν φτάσει στο Scryer όταν σταμάτησε η ανάγνωση.",
   "optical.read.readerLabel": "Αναγνώστης για την επόμενη ανάγνωση",
   "optical.read.readerAutomatic": "Αυτόματα",
   "optical.read.readerAutomaticHelp":

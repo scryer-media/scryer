@@ -3,6 +3,9 @@
 //! stand-in for the worker link. Each dispatch pass is run by the test, so
 //! nothing races a background dispatcher.
 
+#[cfg(feature = "runtime-media-analysis")]
+mod resumed_reads;
+
 use std::sync::Mutex as StdMutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering as AtomicOrdering};
 use std::time::Duration;
@@ -51,10 +54,22 @@ struct RecordingLink {
     navigation: StdMutex<HashMap<u64, Vec<u8>>>,
     /// The drive generations a navigation was asked for, in order.
     navigations: StdMutex<Vec<u64>>,
+    /// Why the next navigations fail, first to last.
+    navigation_errors:
+        StdMutex<std::collections::VecDeque<crate::optical::refusal::DriveRequestError>>,
+    /// The drives a navigation runs on now: another there is refused.
+    navigating: StdMutex<std::collections::HashSet<String>>,
     /// Every eject asked for: the drive and its generation.
     ejects: StdMutex<Vec<(String, u64)>>,
+    /// Bytes of a disc read its import holds, as the link counts them.
+    optical_held: std::sync::atomic::AtomicU64,
+    /// Every import whose reads were let go of, and whether its folder was
+    /// there then.
+    optical_released: StdMutex<Vec<(String, bool)>>,
+    /// Scryer's scratch, for `optical_released`.
+    scratch: StdMutex<Option<std::path::PathBuf>>,
     /// The code the worker refuses an eject with; `None` ejects.
-    eject_refusal: StdMutex<Option<String>>,
+    eject_refusal: StdMutex<Option<scryer_domain::OpticalEjectCode>>,
 }
 
 type TrialAnswer = tokio::sync::oneshot::Receiver<
@@ -102,34 +117,65 @@ impl TranscodeWorkerConnections for RecordingLink {
         true
     }
 
+    async fn held_optical_bytes(&self, _start: &crate::transcoding::jobs::OpticalReadStart) -> u64 {
+        self.optical_held.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    async fn release_optical_reads(&self, optical_import_id: &str) {
+        let there = self
+            .scratch
+            .lock()
+            .unwrap()
+            .as_deref()
+            .is_some_and(|scratch| {
+                crate::optical::folder::import_folder(scratch, optical_import_id)
+                    .is_some_and(|folder| folder.exists())
+            });
+        self.optical_released
+            .lock()
+            .unwrap()
+            .push((optical_import_id.to_owned(), there));
+    }
+
     async fn eject_optical_disc(
         &self,
         _worker_id: &str,
         drive_id: &str,
         generation: u64,
         _request: &str,
-    ) -> Result<Option<String>, &'static str> {
+    ) -> Result<(), scryer_domain::OpticalEjectCode> {
         self.ejects
             .lock()
             .unwrap()
             .push((drive_id.to_owned(), generation));
-        Ok(self.eject_refusal.lock().unwrap().clone())
+        match *self.eject_refusal.lock().unwrap() {
+            Some(code) => Err(code),
+            None => Ok(()),
+        }
     }
 
     async fn optical_navigation(
         &self,
         _worker_id: &str,
         _job_id: &str,
-        _drive_id: &str,
+        drive_id: &str,
         generation: u64,
-    ) -> Result<Vec<u8>, &'static str> {
+    ) -> Result<Vec<u8>, crate::optical::refusal::DriveRequestError> {
         self.navigations.lock().unwrap().push(generation);
+        if !self.navigating.lock().unwrap().insert(drive_id.to_owned()) {
+            return Err(crate::optical::refusal::DriveRequestError::DriveBusy);
+        }
+        tokio::task::yield_now().await;
+        self.navigating.lock().unwrap().remove(drive_id);
+        if let Some(error) = self.navigation_errors.lock().unwrap().pop_front() {
+            return Err(error);
+        }
         self.navigation
             .lock()
             .unwrap()
             .get(&generation)
             .cloned()
-            .ok_or(crate::optical::refusal::DISC_UNREADABLE)
+            .ok_or(crate::optical::refusal::PassReason::DiscUnreadable.into())
     }
 
     fn stop_transcode_job(&self, worker_id: &str, job_id: &str) {
@@ -1919,6 +1965,7 @@ async fn a_lost_run_that_kept_new_segments_starts_the_count_over() {
                     size: 15,
                     crc: None,
                     item: None,
+                    blake3: None,
                 },
             )
             .await
@@ -1994,6 +2041,7 @@ async fn a_job_whose_worker_stays_away_goes_to_another_and_the_old_one_is_droppe
                     size: 15,
                     crc: None,
                     item: None,
+                    blake3: None,
                 },
             )
             .await
@@ -2681,6 +2729,7 @@ async fn a_finished_run_waits_with_its_pieces_for_a_join() {
                         size: 15,
                         crc: Some(7),
                         item: None,
+                        blake3: None,
                     },
                 )
                 .await
@@ -3063,6 +3112,7 @@ async fn jobs_whose_sources_scryer_moved_together_follow_in_one_write() {
             size: 15,
             crc: Some(7),
             item: None,
+            blake3: None,
         });
     w.f.jobs.inner.update(&running, None).await.expect("stored");
     // A new process holds the queue, so the joining job is in it.
@@ -3341,6 +3391,7 @@ async fn a_join_waits_for_scratch_space_instead_of_failing() {
                     size: 15,
                     crc: Some(7),
                     item: None,
+                    blake3: None,
                 },
             )
             .await
@@ -3390,6 +3441,7 @@ async fn keeping_a_piece_writes_only_the_ledger_once() {
         size: 15,
         crc: None,
         item: None,
+        blake3: None,
     };
 
     let writes = f.jobs.writes();
@@ -3460,6 +3512,7 @@ async fn joins_waiting_for_scratch_share_one_recheck_that_writes_nothing() {
                         size: 15,
                         crc: None,
                         item: None,
+                        blake3: None,
                     },
                 )
                 .await
@@ -3588,6 +3641,7 @@ async fn freed_room_for_one_join_lets_one_waiting_join_through() {
                         size: 15,
                         crc: None,
                         item: None,
+                        blake3: None,
                     },
                 )
                 .await
@@ -3713,6 +3767,7 @@ async fn a_cancel_does_not_interrupt_a_placement_that_has_begun() {
                     size: 15,
                     crc: Some(7),
                     item: None,
+                    blake3: None,
                 },
             )
             .await
@@ -3905,6 +3960,7 @@ async fn a_running_job_s_room_counts_against_other_starts_and_not_its_own_upload
                 size: 1_000,
                 crc: None,
                 item: None,
+                blake3: None,
             },
         )
         .await
@@ -3956,6 +4012,7 @@ async fn removals_from_scratch_do_not_hold_the_queue() {
                 size: 5,
                 crc: None,
                 item: None,
+                blake3: None,
             },
         )
         .await
@@ -4897,6 +4954,7 @@ async fn job_with_pieces(f: &Fixture, scratch: &std::path::Path) -> (TranscodeJo
                     size: 15,
                     crc: Some(7),
                     item: None,
+                    blake3: None,
                 },
             )
             .await
@@ -5443,6 +5501,7 @@ fn synthetic_disc(
         appended: 0,
         dolby_vision_layer: None,
         dvd: None,
+        delivered: false,
     }
 }
 
@@ -5590,6 +5649,7 @@ async fn disc_fixture_using(
                 facet: None,
                 disc,
                 sole_copy: true,
+                delivered: None,
             },
             &profile,
             crate::transcoding::jobs::TranscodeJobOrigin {
@@ -5653,6 +5713,7 @@ impl DiscFixture {
                     size: 15,
                     crc: None,
                     item: None,
+                    blake3: None,
                 },
             )
             .await
@@ -8004,6 +8065,7 @@ async fn paused_with_pieces(
                         size: 17,
                         crc: Some(7),
                         item: None,
+                        blake3: None,
                     },
                 )
                 .await
@@ -8339,6 +8401,42 @@ async fn queue_disc_read_of(
     reports: Vec<scryer_transcode_link::checkin::Reader>,
     fingerprint: String,
 ) -> String {
+    let file = crate::transcoding::jobs::OpticalReadFile {
+        path: "BDMV/STREAM/00800.m2ts".into(),
+        length: 6144,
+    };
+    queue_disc_read_into(f, readers, reports, fingerprint, "optical-1", file).await
+}
+
+/// [`queue_disc_read_of`] for the optical import `import`, of the one
+/// stream file `file`.
+async fn queue_disc_read_into(
+    f: &Fixture,
+    readers: Vec<scryer_domain::OpticalReaderKind>,
+    reports: Vec<scryer_transcode_link::checkin::Reader>,
+    fingerprint: String,
+    import: &str,
+    file: crate::transcoding::jobs::OpticalReadFile,
+) -> String {
+    queue_disc_read_as(f, reports, import, |worker| {
+        crate::transcoding::jobs::OpticalRead::new(
+            worker,
+            "drive-1".into(),
+            fingerprint,
+            readers,
+            vec![file],
+        )
+    })
+    .await
+}
+
+/// [`queue_disc_read_into`] of what `read` makes for the worker.
+async fn queue_disc_read_as(
+    f: &Fixture,
+    reports: Vec<scryer_transcode_link::checkin::Reader>,
+    import: &str,
+    read: impl FnOnce(String) -> crate::transcoding::jobs::OpticalRead,
+) -> String {
     use scryer_transcode_link::checkin::{Drive, DriveState, OPTICAL_CONTRACT, Optical};
     let worker = f.worker("Drive", software_worker()).await;
     f.link
@@ -8350,6 +8448,7 @@ async fn queue_disc_read_of(
             name: "Drive".into(),
             off: false,
             optical: Some(Optical {
+                resume_reads: false,
                 contract: OPTICAL_CONTRACT,
                 readers: reports,
                 drives: vec![Drive {
@@ -8365,7 +8464,7 @@ async fn queue_disc_read_of(
     let job = TranscodeJob {
         id: "read-job".into(),
         subject: crate::transcoding::jobs::TranscodeSubject::OpticalDisc {
-            optical_import_id: "optical-1".into(),
+            optical_import_id: import.into(),
         },
         title_id: "title-1".into(),
         facet: Some(scryer_domain::MediaFacet::Movie),
@@ -8381,16 +8480,7 @@ async fn queue_disc_read_of(
         plan: crate::transcoding::jobs::TranscodePlan::optical_read(),
         ledger: Default::default(),
         disc: None,
-        optical: Some(crate::transcoding::jobs::OpticalRead::new(
-            worker.clone(),
-            "drive-1".into(),
-            fingerprint,
-            readers,
-            vec![crate::transcoding::jobs::OpticalReadFile {
-                path: "BDMV/STREAM/00800.m2ts".into(),
-                length: 6144,
-            }],
-        )),
+        optical: Some(read(worker.clone())),
         source_path: String::new(),
         source_size: 0,
         output_path: None,
@@ -8408,7 +8498,7 @@ async fn queue_disc_read_of(
         finished_at: None,
         original: None,
         started_by: crate::JobTriggerSource::Manual,
-        started_by_ref_id: Some("optical-1".into()),
+        started_by_ref_id: Some(import.into()),
         placement_settle: false,
     };
     f.app.queue_optical_read_job(job).await.expect("queued");
@@ -8503,6 +8593,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
                         size: 6144,
                         crc: None,
                         item: None,
+                        blake3: None,
                     },
                 )
                 .await
@@ -8529,10 +8620,15 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
                     tried: vec![scryer_domain::OpticalReaderTried {
                         reader,
                         end: Some(reason.code().into()),
+                        cause: None,
                     }],
                     unreadable: Vec::new(),
                     hashes_unverified: false,
+                    detail: None,
+                    cause: None,
+                    titles: Vec::new(),
                 },
+                None,
             )
             .await
             .expect("answered")
@@ -8595,6 +8691,49 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
     );
     f.pass().await;
     assert_eq!(started_readers(&f).len(), 2, "no third run");
+
+    // The worker could not start MakeMKV, so the reader that failed is
+    // FreeMKV, and MakeMKV is not asked for again.
+    let f = with_imports();
+    let worker = queue_disc_read_with(&f, both.clone(), vec![]).await;
+    f.pass().await;
+    accept(&f, worker.clone(), 1).await;
+    let reason = refusal::PassReason::ReaderCannotOpen;
+    f.app
+        .optical_read_pass_ended(
+            &worker,
+            "read-job",
+            1,
+            pass_end(TranscodePassOutcome::Failed, "PASS_READER_CANNOT_OPEN"),
+            Some(reason),
+            &scryer_domain::OpticalReadReport {
+                tried: vec![
+                    scryer_domain::OpticalReaderTried {
+                        reader: FreeMkv,
+                        end: Some(reason.code().into()),
+                        cause: None,
+                    },
+                    scryer_domain::OpticalReaderTried {
+                        reader: MakeMkv,
+                        end: Some(refusal::READER_REGISTRATION_REQUIRED.into()),
+                        cause: Some(scryer_domain::OpticalReadCause::new(
+                            scryer_domain::OpticalReadCauseKind::ReaderNotStarted,
+                        )),
+                    },
+                ],
+                ..Default::default()
+            },
+            None,
+        )
+        .await
+        .expect("answered");
+    let ended = f.job("read-job").await;
+    assert_eq!(
+        (ended.state, ended.reason.as_deref()),
+        (TranscodeJobState::Failed, Some(refusal::READER_CANNOT_OPEN))
+    );
+    f.pass().await;
+    assert_eq!(started_readers(&f), [both.clone()]);
 
     // The drive refused MakeMKV's authentication after a file was
     // accepted: FreeMKV, after it in the list, runs next with key files.
@@ -8732,6 +8871,7 @@ async fn a_running_titles_progress_is_read_from_its_job() {
                     size: 2048,
                     crc: None,
                     item: None,
+                    blake3: None,
                 },
             )
             .await
@@ -8770,6 +8910,7 @@ async fn an_imports_copy_jobs_are_cancelled_in_one_write() {
                     facet: None,
                     disc,
                     sole_copy: false,
+                    delivered: None,
                 },
                 &profile,
                 crate::transcoding::jobs::TranscodeJobOrigin {
@@ -8825,23 +8966,32 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
         let worker = queue_disc_read(&f).await;
         f.pass().await;
         assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+        // The worker's words are longer than Scryer keeps: their end is kept.
+        let said = format!("{}\nMakeMKV ended {code}", "x".repeat(8192));
+        let mut end = pass_end(TranscodePassOutcome::Failed, code);
+        end.detail = said.clone();
         let answer = f
             .app
             .optical_read_pass_ended(
                 &worker,
                 "read-job",
                 1,
-                pass_end(TranscodePassOutcome::Failed, code),
+                end,
                 Some(reason),
                 &scryer_domain::OpticalReadReport {
                     reader: None,
                     tried: vec![scryer_domain::OpticalReaderTried {
                         reader: scryer_domain::OpticalReaderKind::MakeMkv,
                         end: Some(reason.code().into()),
+                        cause: None,
                     }],
                     unreadable: Vec::new(),
                     hashes_unverified: true,
+                    detail: None,
+                    cause: None,
+                    titles: Vec::new(),
                 },
+                None,
             )
             .await
             .expect("answered");
@@ -8857,6 +9007,18 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
         assert_eq!(reports[0].0, "read-job");
         assert!(reports[0].1.hashes_unverified, "{code}");
         assert_eq!(reports[0].1.tried[0].end.as_deref(), Some(reason.code()));
+        let kept = reports[0].1.detail.clone().expect("the worker's words");
+        assert!(kept.len() <= 4096 && said.ends_with(&kept), "{code}");
+        assert_eq!(ended.detail.as_deref(), Some(kept.as_str()), "{code}");
+        // Its run in Activity carries them beside the reason.
+        assert_eq!(
+            ended.reason_facts,
+            [crate::RefusalFact::new(
+                crate::optical::refusal::WORKER_SAID_FACT,
+                kept
+            )],
+            "{code}"
+        );
         f.pass().await;
         assert_eq!(
             disc_read_runs(&f, &worker).len(),
@@ -8914,6 +9076,7 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
             name: "Drive".into(),
             off: false,
             optical: Some(Optical {
+                resume_reads: false,
                 contract: OPTICAL_CONTRACT,
                 readers: vec![
                     Reader {
@@ -8993,6 +9156,33 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
         .await
         .expect("FreeMKV reads a DVD");
     assert_eq!(dvd.reader_choice, Some(OpticalReaderKind::FreeMkv));
+
+    // Denied: a caller who may resolve no imports. Wrong object: one who
+    // may, for an import of no library yet that another user started.
+    let mut member = test_user_with_app_permissions("member", AppPermissionMask::NONE);
+    let choose = |caller: User| {
+        let app = f.app.clone();
+        async move {
+            app.select_optical_reader(&caller, "dvd", None)
+                .await
+                .expect_err("refused")
+        }
+    };
+    let denied = choose(member.clone()).await;
+    assert!(
+        matches!(denied, AppError::UnauthorizedReason { .. }),
+        "{denied:?}"
+    );
+    member.authorization.default_library =
+        scryer_domain::LibraryPermissionMask::RESOLVE_IMPORTS.normalized_for_storage();
+    let wrong = choose(member).await;
+    assert_eq!(wrong.reason(), Some(refusal::IMPORT_NOT_FOUND));
+    let dvd = f.app.optical_import(&f.admin, "dvd").await.expect("read");
+    assert_eq!(
+        dvd.reader_choice,
+        Some(OpticalReaderKind::FreeMkv),
+        "a refused choice changes nothing"
+    );
 }
 
 #[tokio::test]
@@ -9880,15 +10070,27 @@ async fn a_title_playing_an_unreadable_file_is_held_with_the_file_named_until_it
             held("00002"),
         ]
     );
-    // Nothing is left to accept for that title.
+    // Accepting it again changes nothing; a title that is neither held nor
+    // accepted is refused.
+    f.app
+        .accept_optical_read(&f.admin, FREE, Some("00001"))
+        .await
+        .expect("accepted already");
+    assert_eq!(
+        disc_title_holds(&imports, &import).await,
+        [
+            ("00001".to_string(), Pending, None, None, true),
+            held("00002"),
+        ]
+    );
     let refused = f
         .app
-        .accept_optical_read(&f.admin, FREE, Some("00001"))
+        .accept_optical_read(&f.admin, FREE, Some("00009"))
         .await
         .expect_err("no such hold");
     assert_eq!(
         refused.validation_reason(),
-        Some(refusal::READ_NOT_ACCEPTABLE)
+        Some(refusal::ReadReason::NotAcceptable.code())
     );
     // Trying the held title again does not get past its hold.
     imports.disc_titles.lock().await[1].state = scryer_domain::DiscImportTitleState::Pending;
@@ -9919,7 +10121,6 @@ async fn a_title_playing_an_unreadable_file_is_held_with_the_file_named_until_it
 #[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
 async fn only_a_caller_resolving_imports_in_the_titles_library_may_accept_a_read() {
-    use crate::optical::refusal;
     use scryer_domain::{DiscImportTitleState, OpticalReaderKind};
     const ID: &str = "6c1e3a49-8d5f-4b0c-93e7-2a9f4d1b5c83";
     let mut f = fixture();
@@ -10008,15 +10209,12 @@ async fn only_a_caller_resolving_imports_in_the_titles_library_may_accept_a_read
             .all(|title| title.4),
         "both accepted"
     );
-    let ended = f
-        .app
+    // Asked again, as by a second click, nothing changes.
+    f.app
         .accept_optical_read(&f.admin, ID, None)
         .await
-        .expect_err("nothing left to accept");
-    assert_eq!(
-        ended.validation_reason(),
-        Some(refusal::READ_NOT_ACCEPTABLE)
-    );
+        .expect("accepted already");
+    assert_eq!(held().await, 0);
 }
 
 /// A navigation frame of a synthetic disc whose index file holds `marker`,
@@ -10081,6 +10279,7 @@ async fn end_read_with_disc_gone(
                     size: 6144,
                     crc: None,
                     item: None,
+                    blake3: None,
                 },
             )
             .await
@@ -10099,10 +10298,15 @@ async fn end_read_with_disc_gone(
                 tried: vec![scryer_domain::OpticalReaderTried {
                     reader: scryer_domain::OpticalReaderKind::FreeMkv,
                     end: Some(reason.code().into()),
+                    cause: None,
                 }],
                 unreadable: Vec::new(),
                 hashes_unverified: false,
+                detail: None,
+                cause: None,
+                titles: Vec::new(),
             },
+            None,
         )
         .await
         .expect("answered");
@@ -10212,7 +10416,7 @@ async fn a_read_whose_disc_was_removed_waits_and_starts_again_only_for_its_own_d
     set_disc_drive(&f, &worker, 5, DriveState::Ready, Some(other));
     f.pass().await;
     let hold = disc_hold_once(&f, |hold| {
-        hold.is_some_and(|hold| hold.checked_generation == Some(5))
+        hold.is_some_and(|hold| hold.cause == DiscHoldCause::OtherDisc)
     })
     .await;
     assert_eq!(hold.map(|hold| hold.cause), Some(DiscHoldCause::OtherDisc));
@@ -10220,7 +10424,7 @@ async fn a_read_whose_disc_was_removed_waits_and_starts_again_only_for_its_own_d
         last_read_change(&imports).await,
         (
             OpticalReadPhase::HeldForDisc,
-            Some(refusal::ANOTHER_DISC.into()),
+            Some(refusal::ReadReason::AnotherDisc.code().into()),
             false
         )
     );
@@ -10297,7 +10501,7 @@ async fn a_disc_swapped_during_a_read_places_nothing_and_another_disc_is_never_r
     );
     f.pass().await;
     let hold = disc_hold_once(&f, |hold| {
-        hold.is_some_and(|hold| hold.checked_generation == Some(5))
+        hold.is_some_and(|hold| hold.cause == DiscHoldCause::OtherDisc)
     })
     .await;
     assert_eq!(hold.map(|hold| hold.cause), Some(DiscHoldCause::OtherDisc));
@@ -10307,10 +10511,26 @@ async fn a_disc_swapped_during_a_read_places_nothing_and_another_disc_is_never_r
         last_read_change(&imports).await,
         (
             OpticalReadPhase::HeldForDisc,
-            Some(refusal::ANOTHER_DISC.into()),
+            Some(refusal::ReadReason::AnotherDisc.code().into()),
             false
         )
     );
+}
+
+/// Keep optical settings with eject after read set to `eject`.
+async fn set_eject_after_read(f: &mut Fixture, eject: bool) {
+    f.app.services.config.settings = Arc::new(StoredSettingsRepo::default());
+    f.app
+        .update_optical_settings(
+            &f.admin,
+            crate::optical::settings::OpticalSettings {
+                enabled: true,
+                eject_after_read: eject,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("settings kept");
 }
 
 /// A fixture whose read of `read-job` ran once at the drive's generation 4,
@@ -10321,19 +10541,22 @@ async fn read_once_for_eject(eject: bool) -> (Fixture, Arc<TrackingImportRepo>, 
     f.app = f
         .app
         .with_test_overrides(|services| services.with_imports(imports.clone()));
-    f.app.services.config.settings = Arc::new(StoredSettingsRepo::default());
-    let admin = f.admin.clone();
-    f.app
-        .update_optical_settings(
-            &admin,
-            crate::optical::settings::OpticalSettings {
-                enabled: true,
-                eject_after_read: eject,
-                ..Default::default()
-            },
-        )
+    set_eject_after_read(&mut f, eject).await;
+    imports
+        .optical_rows
+        .lock()
         .await
-        .expect("settings kept");
+        .push(scryer_domain::OpticalImport {
+            read_phase: scryer_domain::OpticalReadPhase::Ready,
+            read_job_id: Some("read-of-the-row".into()),
+            ..scryer_domain::OpticalImport::navigating(
+                "optical-1".into(),
+                f.admin.id.clone(),
+                "worker".into(),
+                "drive-1".into(),
+                Utc::now() + chrono::Duration::days(1),
+            )
+        });
     let worker =
         queue_disc_read_with(&f, vec![scryer_domain::OpticalReaderKind::FreeMkv], vec![]).await;
     f.pass().await;
@@ -10344,7 +10567,13 @@ async fn read_once_for_eject(eject: bool) -> (Fixture, Arc<TrackingImportRepo>, 
 async fn eject_read_job(f: &Fixture) {
     let read = f.job("read-job").await.optical.expect("a read");
     assert_eq!(read.read_generation, Some(4));
-    f.app.eject_disc_after_read("optical-1", &read).await;
+    f.app
+        .eject_disc_after_read(
+            "optical-1",
+            &read,
+            &tokio_util::sync::CancellationToken::new(),
+        )
+        .await;
 }
 
 /// With eject after read on, the disc the read's files came from is
@@ -10373,9 +10602,28 @@ async fn a_read_that_ended_keeps_its_disc_unless_asked_to_eject() {
     assert!(imports.disc_ejects.lock().await.is_empty());
 }
 
+/// The worker reports the drive free a moment after the read it ended:
+/// the disc is ejected then.
+#[tokio::test]
+async fn an_eject_waits_for_the_worker_to_let_go_of_the_drive() {
+    use scryer_transcode_link::checkin::DriveState;
+    let (f, _imports, worker) = read_once_for_eject(true).await;
+    set_disc_drive(&f, &worker, 4, DriveState::Reading, None);
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        tokio::join!(eject_read_job(&f), async {
+            assert!(f.link.ejects.lock().unwrap().is_empty());
+            set_disc_drive(&f, &worker, 4, DriveState::Ready, None);
+            f.app.transcode_optical_drives_reported(&worker);
+        });
+    })
+    .await
+    .expect("the eject ends once the drive is free");
+    assert_eq!(*f.link.ejects.lock().unwrap(), [("drive-1".to_string(), 4)]);
+}
+
 /// A drive that is being read, or holds another disc by now, is never
 /// ejected for the read.
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_disc_is_never_ejected_while_its_drive_is_busy_or_holds_another_disc() {
     use scryer_transcode_link::checkin::DriveState;
     let (f, imports, worker) = read_once_for_eject(true).await;
@@ -10387,20 +10635,79 @@ async fn a_disc_is_never_ejected_while_its_drive_is_busy_or_holds_another_disc()
     assert!(imports.disc_ejects.lock().await.is_empty());
 }
 
+/// The operator ejecting a drive marks the import read from it as ejected
+/// only when the disc is the one its files came from: another disc put in
+/// since is ejected, and the import still says its own can be removed.
+#[tokio::test]
+async fn ejecting_a_drive_marks_only_the_import_its_disc_was_read_for() {
+    use scryer_transcode_link::checkin::DriveState;
+    let (f, imports, worker) = read_once_for_eject(false).await;
+    {
+        let mut rows = imports.optical_rows.lock().await;
+        rows[0].worker_id = worker.clone();
+        rows[0].read_job_id = Some("read-job".into());
+    }
+    let drive = f.app.optical_drives(&f.admin).await.expect("drives")[0]
+        .id
+        .clone();
+    set_disc_drive(&f, &worker, 5, DriveState::Ready, None);
+    f.app
+        .eject_optical_disc(&f.admin, &drive)
+        .await
+        .expect("another disc is ejected");
+    assert!(imports.disc_ejects.lock().await.is_empty());
+
+    set_disc_drive(&f, &worker, 4, DriveState::Ready, None);
+    f.app
+        .eject_optical_disc(&f.admin, &drive)
+        .await
+        .expect("the import's disc is ejected");
+    assert_eq!(
+        *imports.disc_ejects.lock().await,
+        [(
+            "optical-1".to_string(),
+            scryer_domain::OpticalDiscEject::Ejected,
+            None
+        )]
+    );
+}
+
 /// An eject the worker refuses is kept on the import with its code; the
 /// import goes on.
 #[tokio::test]
 async fn a_failed_eject_after_a_read_is_kept_with_its_code() {
-    use crate::optical::refusal;
     let (f, imports, _worker) = read_once_for_eject(true).await;
-    *f.link.eject_refusal.lock().unwrap() = Some(refusal::DRIVE_BUSY.into());
+    let busy = scryer_domain::OpticalEjectCode::DriveBusy;
+    *f.link.eject_refusal.lock().unwrap() = Some(busy);
     eject_read_job(&f).await;
     assert_eq!(
         *imports.disc_ejects.lock().await,
         [(
             "optical-1".to_string(),
             scryer_domain::OpticalDiscEject::Failed,
-            Some(refusal::DRIVE_BUSY.to_string())
+            Some(busy)
+        )]
+    );
+}
+
+/// Scryer stopping while the drive is not free yet keeps the disc in it,
+/// and the import says the eject was not done.
+#[tokio::test]
+async fn an_eject_stopped_before_the_drive_was_free_is_kept_as_failed() {
+    use scryer_transcode_link::checkin::DriveState;
+    let (f, imports, worker) = read_once_for_eject(true).await;
+    set_disc_drive(&f, &worker, 4, DriveState::Reading, None);
+    let read = f.job("read-job").await.optical.expect("a read");
+    let stop = tokio_util::sync::CancellationToken::new();
+    stop.cancel();
+    f.app.eject_disc_after_read("optical-1", &read, &stop).await;
+    assert!(f.link.ejects.lock().unwrap().is_empty());
+    assert_eq!(
+        *imports.disc_ejects.lock().await,
+        [(
+            "optical-1".to_string(),
+            scryer_domain::OpticalDiscEject::Failed,
+            Some(scryer_domain::OpticalEjectCode::Failed)
         )]
     );
 }
@@ -10467,6 +10774,7 @@ async fn a_read_with_reader_progress_and_no_received_bytes_reports_that_progress
                     size: 6144,
                     crc: None,
                     item: None,
+                    blake3: None,
                 },
             )
             .await
@@ -10484,7 +10792,11 @@ async fn a_read_with_reader_progress_and_no_received_bytes_reports_that_progress
                 tried: vec![],
                 unreadable: Vec::new(),
                 hashes_unverified: false,
+                detail: None,
+                cause: None,
+                titles: Vec::new(),
             },
+            None,
         )
         .await
         .expect("answered");
@@ -10493,4 +10805,1361 @@ async fn a_read_with_reader_progress_and_no_received_bytes_reports_that_progress
         changes.last().and_then(|change| change.reader_progress),
         None
     );
+}
+
+/// A confirmed import whose read runs as `read-job` with eject after read
+/// on, for [`end_seeded_read`].
+#[cfg(feature = "runtime-media-analysis")]
+struct RunningRead {
+    f: Fixture,
+    imports: Arc<TrackingImportRepo>,
+    scratch: tempfile::TempDir,
+    worker: String,
+    /// The disc's one stream file.
+    clip: Vec<u8>,
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+const RUNNING_READ: &str = "7d2f4b5a-9e60-4c1d-84f8-3bafe52c6d94";
+
+#[cfg(feature = "runtime-media-analysis")]
+async fn running_read(reader: scryer_domain::OpticalReaderKind) -> RunningRead {
+    use scryer_domain::OpticalReadPhase;
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    set_eject_after_read(&mut f, true).await;
+    seed_read_disc(
+        &f,
+        &imports,
+        scratch.path(),
+        RUNNING_READ,
+        reader,
+        &["00001", "00002"],
+    )
+    .await;
+    {
+        let mut rows = imports.optical_rows.lock().await;
+        let row = rows.last_mut().expect("the import");
+        row.read_phase = OpticalReadPhase::Queued;
+        row.read_job_id = Some("read-job".into());
+        row.reader_kind = None;
+    }
+    let path = "BDMV/STREAM/00001.m2ts";
+    let (files, _) = crate::optical::titles::tests::disc();
+    let (_, clip) = files
+        .into_iter()
+        .find(|(name, _)| *name == path)
+        .expect("the clip");
+    let file = crate::transcoding::jobs::OpticalReadFile {
+        path: path.into(),
+        length: clip.len() as u64,
+    };
+    let worker = queue_disc_read_into(
+        &f,
+        vec![reader],
+        vec![],
+        "ab".repeat(32),
+        RUNNING_READ,
+        file,
+    )
+    .await;
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+    RunningRead {
+        f,
+        imports,
+        scratch,
+        worker,
+        clip,
+    }
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+impl RunningRead {
+    /// Accept the read's one file, unless the disc delivered none.
+    async fn accept_file(&self) {
+        let from = self.scratch.path().join("r1-00001.m2ts");
+        std::fs::write(&from, &self.clip).expect("the piece");
+        assert!(
+            self.f
+                .app
+                .record_transcode_piece(
+                    &self.worker,
+                    "read-job",
+                    TranscodePiece {
+                        run: 1,
+                        segment: Some(0),
+                        path: from.to_string_lossy().into_owned(),
+                        size: self.clip.len() as u64,
+                        crc: None,
+                        item: Some(0),
+                        blake3: None,
+                    },
+                )
+                .await
+                .expect("recorded")
+        );
+    }
+
+    /// End the read's run with `reason` and `report`, and wait for what its
+    /// end started.
+    async fn end(
+        &self,
+        outcome: TranscodePassOutcome,
+        code: &str,
+        reason: Option<crate::optical::refusal::PassReason>,
+        report: scryer_domain::OpticalReadReport,
+    ) {
+        self.f
+            .app
+            .optical_read_pass_ended(
+                &self.worker,
+                "read-job",
+                1,
+                pass_end(outcome, code),
+                reason,
+                &report,
+                None,
+            )
+            .await
+            .expect("answered");
+        self.settled().await;
+    }
+
+    async fn settled(&self) {
+        tokio::time::timeout(
+            Duration::from_secs(60),
+            self.f.app.transcode_queue().optical_tasks_ended(),
+        )
+        .await
+        .expect("the read's tasks ended");
+    }
+
+    async fn release(&self) -> scryer_domain::OpticalDiscRelease {
+        use crate::ImportRepository;
+        self.imports
+            .optical_import_summary(RUNNING_READ)
+            .await
+            .expect("read")
+            .expect("the import")
+            .disc_release()
+    }
+
+    fn ejected(&self) -> usize {
+        self.f.link.ejects.lock().unwrap().len()
+    }
+}
+
+/// A read's end alone ejects its disc: one that delivered every file whole
+/// does, one that failed or waits for its disc does not.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn only_a_read_that_ended_whole_ejects_its_disc_at_its_end() {
+    use crate::optical::refusal::PassReason;
+    use scryer_domain::{OpticalDiscRelease, OpticalReadReport, OpticalReaderKind};
+    let whole = running_read(OpticalReaderKind::FreeMkv).await;
+    whole.accept_file().await;
+    let report = OpticalReadReport {
+        reader: Some(OpticalReaderKind::FreeMkv),
+        ..Default::default()
+    };
+    whole
+        .end(
+            TranscodePassOutcome::Done,
+            "PASS_DONE",
+            None,
+            report.clone(),
+        )
+        .await;
+    assert_eq!(whole.ejected(), 1);
+    assert_eq!(whole.release().await, OpticalDiscRelease::Ejected);
+
+    for (code, reason) in [
+        ("PASS_FAILED", PassReason::ReadIncomplete),
+        ("PASS_DISC_REMOVED", PassReason::DiscRemoved),
+    ] {
+        let other = running_read(OpticalReaderKind::FreeMkv).await;
+        other.accept_file().await;
+        other
+            .end(
+                TranscodePassOutcome::Failed,
+                code,
+                Some(reason),
+                report.clone(),
+            )
+            .await;
+        assert_eq!(other.ejected(), 0, "{code}");
+        assert_eq!(other.release().await, OpticalDiscRelease::Needed, "{code}");
+    }
+}
+
+/// A disc some titles still need stays in the drive and is said to be
+/// needed: while a title is held for a file the read could not read whole.
+/// Once every such title's read is accepted it is ejected.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_disc_with_titles_held_for_unreadable_files_is_ejected_only_once_they_are_accepted() {
+    use crate::optical::refusal::PassReason;
+    use scryer_domain::{
+        OpticalDiscRelease, OpticalReadReport, OpticalReaderKind, OpticalUnreadableFile,
+    };
+    for reader in [OpticalReaderKind::FreeMkv, OpticalReaderKind::MakeMkv] {
+        let read = running_read(reader).await;
+        read.accept_file().await;
+        read.end(
+            TranscodePassOutcome::Failed,
+            "PASS_DISC_UNREADABLE",
+            Some(PassReason::DiscUnreadable),
+            OpticalReadReport {
+                reader: Some(reader),
+                unreadable: vec![OpticalUnreadableFile {
+                    path: "BDMV/STREAM/00001.m2ts".into(),
+                    bytes: Some(4096),
+                }],
+                ..Default::default()
+            },
+        )
+        .await;
+        assert_eq!(read.ejected(), 0, "{reader:?}");
+        assert_eq!(read.release().await, OpticalDiscRelease::Needed);
+
+        for (title, ejected, release) in [
+            ("00001", 0, OpticalDiscRelease::Needed),
+            ("00002", 1, OpticalDiscRelease::Ejected),
+        ] {
+            read.f
+                .app
+                .accept_optical_read(&read.f.admin, RUNNING_READ, Some(title))
+                .await
+                .expect("the owner accepts the read");
+            read.settled().await;
+            assert_eq!(read.ejected(), ejected, "{reader:?} {title}");
+            assert_eq!(read.release().await, release, "{reader:?} {title}");
+        }
+    }
+}
+
+/// Reading a disc again fails before it delivered its files: the titles it
+/// had let go of are held again as the earlier read left them, whose files
+/// are still there, and that read can still be accepted.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_read_again_that_fails_leaves_the_earlier_read_acceptable() {
+    use crate::optical::refusal::{self, PassReason};
+    use scryer_domain::{
+        DiscImportTitleState, OpticalCopyMode, OpticalReadPhase, OpticalReadReport,
+        OpticalReaderKind,
+    };
+    let read = running_read(OpticalReaderKind::MakeMkv).await;
+    read.imports.earlier_reads.lock().await.insert(
+        RUNNING_READ.into(),
+        ("earlier-job".into(), OpticalCopyMode::WholeDisc),
+    );
+    read.imports.optical_rows.lock().await[0].reader_kind = Some(OpticalReaderKind::MakeMkv);
+    read.end(
+        TranscodePassOutcome::Failed,
+        "PASS_FAILED",
+        Some(PassReason::ReadIncomplete),
+        OpticalReadReport {
+            reader: Some(OpticalReaderKind::FreeMkv),
+            ..Default::default()
+        },
+    )
+    .await;
+    let row = read.imports.optical_rows.lock().await[0].clone();
+    assert_eq!(row.read_phase, OpticalReadPhase::Ready);
+    assert_eq!(row.read_job_id.as_deref(), Some("earlier-job"));
+    assert_eq!(row.reader_kind, Some(OpticalReaderKind::MakeMkv));
+    assert_eq!(
+        row.attention_code.as_deref(),
+        Some(refusal::READ_INCOMPLETE)
+    );
+    assert!(row.earlier_read_kept);
+    let import = format!("import-{RUNNING_READ}");
+    let held = disc_title_holds(&read.imports, &import).await;
+    assert_eq!(held.len(), 2);
+    assert!(
+        held.iter()
+            .all(|title| title.1 == DiscImportTitleState::Held)
+    );
+
+    read.f
+        .app
+        .accept_optical_read(&read.f.admin, RUNNING_READ, None)
+        .await
+        .expect("the earlier read is accepted");
+    read.settled().await;
+    let accepted = disc_title_holds(&read.imports, &import).await;
+    assert!(accepted.iter().all(|title| title.4), "{accepted:?}");
+}
+
+/// A disc that could not be read before every file arrived, as when the
+/// drive faults, fails its read as unreadable: nothing is placed, and the
+/// import does not say files are merely missing.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn an_unreadable_disc_that_delivered_no_file_fails_its_read_as_unreadable() {
+    use crate::optical::refusal::{self, PassReason};
+    use scryer_domain::{OpticalReadPhase, OpticalReadReport, OpticalReaderKind};
+    let read = running_read(OpticalReaderKind::FreeMkv).await;
+    read.end(
+        TranscodePassOutcome::Failed,
+        "PASS_DISC_UNREADABLE",
+        Some(PassReason::DiscUnreadable),
+        OpticalReadReport::default(),
+    )
+    .await;
+    assert_eq!(
+        last_read_change(&read.imports).await,
+        (
+            OpticalReadPhase::Failed,
+            Some(refusal::DISC_UNREADABLE.into()),
+            true
+        )
+    );
+    assert_eq!(read.ejected(), 0);
+}
+
+/// A read that fails keeps on its import how much of it had arrived, with
+/// the reason of its own that a failed upload has.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_read_whose_upload_failed_keeps_how_far_it_got() {
+    use crate::optical::refusal::PassReason;
+    use scryer_domain::{OpticalReadPhase, OpticalReadReport, OpticalReaderKind};
+    let read = running_read(OpticalReaderKind::FreeMkv).await;
+    read.accept_file().await;
+    read.end(
+        TranscodePassOutcome::Failed,
+        "PASS_UPLOAD_FAILED",
+        Some(PassReason::UploadFailed),
+        OpticalReadReport::default(),
+    )
+    .await;
+    let changes = read.imports.optical_reads.lock().await;
+    let last = changes.last().expect("a change");
+    assert_eq!(
+        (last.read_phase, last.attention_code.as_deref()),
+        (OpticalReadPhase::Failed, Some("OPTICAL_READ_UPLOAD_FAILED"))
+    );
+    assert_eq!(last.received_bytes, read.clip.len() as u64);
+    assert!(last.release_reservation);
+}
+
+/// An unreadable disc whose report names no file, or whose reader it does
+/// not name, leaves open which files are damaged: every title that plays a
+/// file of the read is held, none is placed.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn an_unreadable_read_that_names_no_file_holds_every_title() {
+    use crate::optical::refusal::{self, PassReason};
+    use scryer_domain::{DiscImportTitleState, OpticalReadReport, OpticalReaderKind};
+    let read = running_read(OpticalReaderKind::FreeMkv).await;
+    read.accept_file().await;
+    read.end(
+        TranscodePassOutcome::Failed,
+        "PASS_DISC_UNREADABLE",
+        Some(PassReason::DiscUnreadable),
+        OpticalReadReport::default(),
+    )
+    .await;
+    let titles = disc_title_holds(&read.imports, &format!("import-{RUNNING_READ}")).await;
+    assert_eq!(titles.len(), 2);
+    for (id, state, reason, facts, accepted) in titles {
+        assert_eq!(state, DiscImportTitleState::Held, "{id}");
+        assert_eq!(reason.as_deref(), Some(refusal::DISC_UNREADABLE), "{id}");
+        assert_eq!(
+            facts,
+            Some(serde_json::json!({ "files": ["BDMV/STREAM/00001.m2ts"] })),
+            "{id}"
+        );
+        assert!(!accepted, "{id}");
+    }
+}
+
+/// A read's end sent again once the read ended changes nothing: neither
+/// what was kept of its files nor a title already accepted.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_read_end_sent_again_does_not_replace_its_report() {
+    use crate::optical::refusal::PassReason;
+    use scryer_domain::{OpticalReadReport, OpticalReaderKind};
+    let read = running_read(OpticalReaderKind::FreeMkv).await;
+    read.accept_file().await;
+    for _ in 0..2 {
+        read.end(
+            TranscodePassOutcome::Failed,
+            "PASS_DISC_UNREADABLE",
+            Some(PassReason::DiscUnreadable),
+            OpticalReadReport::default(),
+        )
+        .await;
+    }
+    assert_eq!(read.imports.read_reports.lock().await.len(), 1);
+}
+
+/// What the operator accepted of one read does not cover the next: a title
+/// accepted before is held again when the new read left its file damaged.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_title_accepted_for_one_read_is_held_again_after_the_next() {
+    use crate::optical::refusal::PassReason;
+    use scryer_domain::{DiscImportTitleState, OpticalReadReport, OpticalReaderKind};
+    let read = running_read(OpticalReaderKind::FreeMkv).await;
+    for title in read.imports.disc_titles.lock().await.iter_mut() {
+        title.unreadable_accepted = true;
+    }
+    read.accept_file().await;
+    read.end(
+        TranscodePassOutcome::Failed,
+        "PASS_DISC_UNREADABLE",
+        Some(PassReason::DiscUnreadable),
+        OpticalReadReport::default(),
+    )
+    .await;
+    for title in read.imports.disc_titles.lock().await.iter() {
+        assert_eq!(title.state, DiscImportTitleState::Held);
+        assert!(!title.unreadable_accepted);
+    }
+}
+
+/// An import held for its disc that lapses takes its read with it: the disc
+/// put back later is neither checked nor read.
+#[tokio::test]
+async fn a_read_held_for_its_disc_ends_when_its_import_expires() {
+    use crate::optical::refusal;
+    use scryer_domain::{OpticalImport, OpticalImportState, OpticalReadPhase};
+    use scryer_transcode_link::checkin::DriveState;
+    for cancelled_with_the_import in [true, false] {
+        let mut f = fixture();
+        let imports = Arc::new(TrackingImportRepo::default());
+        f.app = f
+            .app
+            .with_test_overrides(|services| services.with_imports(imports.clone()));
+        let (own, fingerprint) = synthetic_disc_frame(1);
+        let worker = queue_disc_read_of(
+            &f,
+            vec![scryer_domain::OpticalReaderKind::FreeMkv],
+            vec![],
+            fingerprint,
+        )
+        .await;
+        imports.optical_rows.lock().await.push(OpticalImport {
+            read_phase: OpticalReadPhase::HeldForDisc,
+            read_job_id: Some("read-job".into()),
+            ..OpticalImport::navigating(
+                "optical-1".into(),
+                f.admin.id.clone(),
+                worker.clone(),
+                "drive-1".into(),
+                Utc::now() - chrono::Duration::days(30),
+            )
+        });
+        f.pass().await;
+        end_read_with_disc_gone(
+            &f,
+            &worker,
+            1,
+            "PASS_DISC_REMOVED",
+            refusal::PassReason::DiscRemoved,
+        )
+        .await;
+        if cancelled_with_the_import {
+            f.app.expire_optical_imports().await;
+            assert_eq!(f.job("read-job").await.state, TranscodeJobState::Cancelled);
+        } else {
+            // Scryer stopped between the two.
+            imports.optical_rows.lock().await[0].state = OpticalImportState::Expired;
+        }
+        assert_eq!(
+            imports.optical_rows.lock().await[0].state,
+            OpticalImportState::Expired
+        );
+        set_disc_drive(&f, &worker, 5, DriveState::Ready, Some(own));
+        f.pass().await;
+        f.app.transcode_queue().optical_tasks_ended().await;
+        f.pass().await;
+        assert!(f.link.navigations.lock().unwrap().is_empty());
+        assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+        assert_eq!(f.job("read-job").await.state, TranscodeJobState::Cancelled);
+    }
+}
+
+/// A held read whose drive holds its own disc at generation 5, and the
+/// worker's id. Nothing has been checked yet.
+async fn held_read_with_its_disc_back() -> (Fixture, String) {
+    use crate::optical::refusal;
+    use scryer_transcode_link::checkin::DriveState;
+    let mut f = fixture();
+    f.app = f.app.with_test_overrides(|services| {
+        services.with_imports(Arc::new(TrackingImportRepo::default()))
+    });
+    let (own, fingerprint) = synthetic_disc_frame(1);
+    let worker = queue_disc_read_of(
+        &f,
+        vec![scryer_domain::OpticalReaderKind::FreeMkv],
+        vec![],
+        fingerprint,
+    )
+    .await;
+    f.pass().await;
+    end_read_with_disc_gone(
+        &f,
+        &worker,
+        1,
+        "PASS_DISC_REMOVED",
+        refusal::PassReason::DiscRemoved,
+    )
+    .await;
+    set_disc_drive(&f, &worker, 5, DriveState::Ready, Some(own));
+    (f, worker)
+}
+
+/// Pass the queue until the checks it started have ended.
+async fn check_held_disc(f: &Fixture) {
+    f.pass().await;
+    f.app.transcode_queue().optical_tasks_ended().await;
+}
+
+/// A check the drive was too busy for, or that failed, says nothing about
+/// the disc: the same disc is checked again once the wait is over, not
+/// before, and a disc that keeps failing is left alone in the end.
+#[tokio::test]
+async fn a_returned_disc_whose_check_failed_is_checked_again_later() {
+    use crate::optical::refusal;
+    use crate::transcoding::jobs::DiscHoldCause;
+    let hold = |job: TranscodeJob| job.optical.unwrap().disc_hold.map(|hold| hold.cause);
+    let (f, worker) = held_read_with_its_disc_back().await;
+    let queue = f.app.transcode_queue();
+    f.link.navigation_errors.lock().unwrap().extend([
+        refusal::DriveRequestError::DriveBusy,
+        refusal::PassReason::DiscUnreadable.into(),
+    ]);
+
+    check_held_disc(&f).await;
+    assert_eq!(
+        hold(f.job("read-job").await),
+        Some(DiscHoldCause::Removed),
+        "a busy drive found nothing"
+    );
+    check_held_disc(&f).await;
+    assert_eq!(
+        *f.link.navigations.lock().unwrap(),
+        [5],
+        "not before its time"
+    );
+
+    queue.disc_checks_are_due();
+    check_held_disc(&f).await;
+    assert_eq!(
+        hold(f.job("read-job").await),
+        Some(DiscHoldCause::Unchecked)
+    );
+    queue.disc_checks_are_due();
+    check_held_disc(&f).await;
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4), (2, 5)]);
+
+    let (f, worker) = held_read_with_its_disc_back().await;
+    let queue = f.app.transcode_queue();
+    f.link
+        .navigation_errors
+        .lock()
+        .unwrap()
+        .extend([refusal::DriveRequestError::from(refusal::PassReason::DiscUnreadable); 10]);
+    for _ in 0..8 {
+        check_held_disc(&f).await;
+        queue.disc_checks_are_due();
+    }
+    assert_eq!(*f.link.navigations.lock().unwrap(), [5; 4]);
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+}
+
+/// A drive or worker that was not free for the check, however it said so,
+/// uses none of the checks a disc may have and says nothing of the disc.
+#[tokio::test]
+async fn a_check_refused_as_busy_is_none_of_the_discs_checks() {
+    use crate::optical::refusal::{DriveRequestError, PassReason};
+    use crate::transcoding::jobs::DiscHoldCause;
+    let (f, worker) = held_read_with_its_disc_back().await;
+    let queue = f.app.transcode_queue();
+    let busy = [
+        DriveRequestError::DriveBusy,
+        PassReason::WorkerBusy.into(),
+        PassReason::WorkerDisconnected.into(),
+    ];
+    // More than the checks one disc may have.
+    let refused = busy.into_iter().cycle().take(12);
+    f.link.navigation_errors.lock().unwrap().extend(refused);
+    for asked in 1..=12 {
+        check_held_disc(&f).await;
+        assert_eq!(f.link.navigations.lock().unwrap().len(), asked);
+        let held = f.job("read-job").await.optical.unwrap().disc_hold;
+        assert_eq!(held.map(|hold| hold.cause), Some(DiscHoldCause::Removed));
+        queue.disc_checks_are_due();
+    }
+    check_held_disc(&f).await;
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4), (2, 5)]);
+}
+
+/// A worker that connects again may count its drives' discs from the start,
+/// so the read's own disc can come at a generation already checked: it is
+/// checked again.
+#[tokio::test]
+async fn a_disc_at_a_generation_checked_before_its_worker_restarted_is_checked_again() {
+    use crate::transcoding::jobs::DiscHoldCause;
+    use scryer_transcode_link::checkin::DriveState;
+    let (f, worker) = held_read_with_its_disc_back().await;
+    let (own, _) = synthetic_disc_frame(1);
+    let (other, _) = synthetic_disc_frame(2);
+    set_disc_drive(&f, &worker, 5, DriveState::Ready, Some(other));
+    check_held_disc(&f).await;
+    let held = f.job("read-job").await.optical.unwrap().disc_hold;
+    assert_eq!(held.map(|hold| hold.cause), Some(DiscHoldCause::OtherDisc));
+
+    set_disc_drive(&f, &worker, 5, DriveState::Ready, Some(own));
+    check_held_disc(&f).await;
+    assert_eq!(*f.link.navigations.lock().unwrap(), [5]);
+    f.app.transcode_optical_worker_connected(&worker);
+    check_held_disc(&f).await;
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4), (2, 5)]);
+}
+
+/// Two reads held on one drive check its disc one after the other, so the
+/// one it belongs to starts whichever was asked first.
+#[tokio::test]
+async fn two_reads_held_on_one_drive_check_its_disc_in_turn() {
+    use crate::transcoding::jobs::{DiscHold, DiscHoldCause};
+    let (f, worker) = held_read_with_its_disc_back().await;
+    let (_, other) = synthetic_disc_frame(2);
+    let mut second = f.job("read-job").await;
+    second.id = "read-job-2".into();
+    second.subject = crate::transcoding::jobs::TranscodeSubject::OpticalDisc {
+        optical_import_id: "optical-2".into(),
+    };
+    second.run = 0;
+    let read = second.optical.as_mut().unwrap();
+    read.fingerprint = other;
+    read.disc_hold = Some(DiscHold {
+        cause: DiscHoldCause::Removed,
+    });
+    f.app.queue_optical_read_job(second).await.expect("queued");
+    let held_for = async || {
+        let read = f.job("read-job-2").await.optical.unwrap();
+        read.disc_hold.map(|hold| hold.cause)
+    };
+    check_held_disc(&f).await;
+    check_held_disc(&f).await;
+    f.pass().await;
+    // The first read's check found its disc, and its run has the drive.
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4), (2, 5)]);
+    assert_eq!(*f.link.navigations.lock().unwrap(), [5]);
+    assert_eq!(held_for().await, Some(DiscHoldCause::Removed));
+
+    // That run over, the second read's check has its turn, and finds
+    // another disc than its own.
+    f.app
+        .transcode_pass_ended(
+            &worker,
+            "read-job",
+            2,
+            pass_end(TranscodePassOutcome::Failed, "PASS_FFMPEG_FAILED"),
+        )
+        .await
+        .expect("answered");
+    assert_eq!(f.job("read-job").await.state, TranscodeJobState::Failed);
+    check_held_disc(&f).await;
+    assert_eq!(*f.link.navigations.lock().unwrap(), [5, 5]);
+    assert_eq!(held_for().await, Some(DiscHoldCause::OtherDisc));
+    assert_eq!(f.job("read-job-2").await.state, TranscodeJobState::Queued);
+}
+
+/// A drive that loses its disc again and again does not restart the read
+/// without end: after its last automatic return the read fails.
+#[tokio::test]
+async fn a_read_that_keeps_losing_its_disc_ends_failed() {
+    use crate::optical::refusal;
+    use crate::transcoding::jobs::OpticalRead;
+    use scryer_transcode_link::checkin::DriveState;
+    let mut f = fixture();
+    f.app = f.app.with_test_overrides(|services| {
+        services.with_imports(Arc::new(TrackingImportRepo::default()))
+    });
+    let (own, fingerprint) = synthetic_disc_frame(1);
+    let worker = queue_disc_read_of(
+        &f,
+        vec![scryer_domain::OpticalReaderKind::FreeMkv],
+        vec![],
+        fingerprint,
+    )
+    .await;
+    f.pass().await;
+    for lost in 1..=OpticalRead::MOST_DISC_RETURNS {
+        end_read_with_disc_gone(
+            &f,
+            &worker,
+            lost,
+            "PASS_DISC_REMOVED",
+            refusal::PassReason::DiscRemoved,
+        )
+        .await;
+        set_disc_drive(
+            &f,
+            &worker,
+            4 + u64::from(lost),
+            DriveState::Ready,
+            Some(own.clone()),
+        );
+        f.pass().await;
+        assert_eq!(disc_hold_once(&f, |hold| hold.is_none()).await, None);
+        f.pass().await;
+        assert_eq!(f.job("read-job").await.run, lost + 1);
+    }
+    end_read_with_disc_gone(
+        &f,
+        &worker,
+        OpticalRead::MOST_DISC_RETURNS + 1,
+        "PASS_DISC_REMOVED",
+        refusal::PassReason::DiscRemoved,
+    )
+    .await;
+    let ended = f.job("read-job").await;
+    assert_eq!(ended.state, TranscodeJobState::Failed);
+    assert_eq!(ended.reason.as_deref(), Some(refusal::DISC_REMOVED));
+}
+
+/// A read is given to its worker only once the worker reports the drive
+/// free: the drive's last job may be over here before it is there. The
+/// report starts it, without another pass being asked for.
+#[tokio::test]
+async fn a_read_waits_for_its_worker_to_let_go_of_the_drive() {
+    use scryer_transcode_link::checkin::DriveState;
+    let f = fixture();
+    let worker = queue_disc_read(&f).await;
+    set_disc_drive(&f, &worker, 4, DriveState::Reading, None);
+    f.pass().await;
+    f.pass().await;
+    assert!(disc_read_runs(&f, &worker).is_empty());
+    let waiting = f.job("read-job").await;
+    assert_eq!(waiting.state, TranscodeJobState::Queued);
+    assert_eq!(
+        f.waiting_for(&waiting).await.as_deref(),
+        Some(crate::transcoding::jobs::refusal::WAITING_FOR_FREE_WORKER)
+    );
+
+    set_disc_drive(&f, &worker, 4, DriveState::Ready, None);
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+}
+
+/// A drive its worker never reports free, with no job of the queue on it,
+/// does not keep a read queued without end: the read ends and says the
+/// drive is busy. A drive that was free meanwhile is waited for anew.
+#[tokio::test]
+async fn a_read_whose_drive_never_comes_free_ends() {
+    use scryer_transcode_link::checkin::DriveState;
+    let f = fixture();
+    let worker = queue_disc_read(&f).await;
+    let queue = f.app.transcode_queue();
+    set_disc_drive(&f, &worker, 4, DriveState::Loading, None);
+    f.pass().await;
+    let wait = queue.next_disc_check(tokio::time::Instant::now());
+    assert!(wait.is_some_and(|wait| !wait.is_zero()), "the pass wakes");
+    assert_eq!(f.job("read-job").await.state, TranscodeJobState::Queued);
+
+    queue.drive_waits_are_over();
+    f.pass().await;
+    let ended = f.job("read-job").await;
+    assert_eq!(ended.state, TranscodeJobState::Failed);
+    assert_eq!(
+        ended.reason.as_deref(),
+        Some(crate::optical::refusal::DRIVE_BUSY)
+    );
+    assert!(disc_read_runs(&f, &worker).is_empty());
+    assert_eq!(queue.next_disc_check(tokio::time::Instant::now()), None);
+
+    let f = fixture();
+    let worker = queue_disc_read(&f).await;
+    let queue = f.app.transcode_queue();
+    set_disc_drive(&f, &worker, 4, DriveState::Reading, None);
+    f.pass().await;
+    set_disc_drive(&f, &worker, 4, DriveState::Ready, None);
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+    assert_eq!(queue.next_disc_check(tokio::time::Instant::now()), None);
+}
+
+/// A run the worker refused as busy is none of the read's automatic runs,
+/// whether it said so of the job or of its pass, and the read never ends
+/// as if the worker had gone. A worker that refuses without end ends the
+/// read with a reason of its own.
+#[tokio::test]
+async fn a_read_refused_as_busy_starts_again_without_using_a_run() {
+    use crate::transcoding::jobs::{OpticalRead, TranscodeWorkerRefusal};
+    let f = fixture();
+    let worker = queue_disc_read(&f).await;
+    for run in 1..=OpticalRead::MOST_REFUSED_RUNS + 1 {
+        f.pass().await;
+        let running = f.job("read-job").await;
+        assert_eq!(
+            (running.state, running.run),
+            (TranscodeJobState::Running, run)
+        );
+        // Both are said of every run, and either may arrive first.
+        let report = async || {
+            f.app
+                .transcode_pass_ended(
+                    &worker,
+                    "read-job",
+                    run,
+                    pass_end(TranscodePassOutcome::NotHeld, "PASS_NOT_HELD"),
+                )
+                .await
+                .expect("answered");
+        };
+        if run % 2 == 0 {
+            report().await;
+        }
+        f.app
+            .transcode_job_refused_by_worker(
+                &worker,
+                "read-job",
+                TranscodeWorkerRefusal::HoldsAnother(Some("navigation".into())),
+            )
+            .await
+            .expect("handled");
+        if run % 2 == 1 {
+            report().await;
+        }
+        // Not while the worker reports that job.
+        f.app
+            .transcode_worker_still_held(&worker, &[("navigation", Some(0))], true)
+            .await;
+        f.pass().await;
+        assert_eq!(disc_read_runs(&f, &worker).len(), run as usize);
+        f.app.transcode_worker_still_held(&worker, &[], true).await;
+    }
+    let ended = f.job("read-job").await;
+    assert_eq!(ended.state, TranscodeJobState::Failed);
+    assert_eq!(
+        ended.reason.as_deref(),
+        Some(crate::optical::refusal::ReadReason::WorkerBusy.code())
+    );
+}
+
+/// A worker refuses one run twice over, of the job and of its pass, and
+/// either may arrive first, even after the next run started: the run counts
+/// once, and the read then waits for what holds its drive.
+#[tokio::test]
+async fn a_run_refused_twice_over_counts_once() {
+    use crate::transcoding::jobs::TranscodeWorkerRefusal;
+    for (report_first, next_started) in [(false, false), (true, false), (true, true)] {
+        let f = fixture();
+        let worker = queue_disc_read(&f).await;
+        f.pass().await;
+        let report = async || {
+            f.app
+                .transcode_pass_ended(
+                    &worker,
+                    "read-job",
+                    1,
+                    pass_end(TranscodePassOutcome::NotHeld, "PASS_NOT_HELD"),
+                )
+                .await
+                .expect("answered");
+        };
+        let notice = async || {
+            f.app
+                .transcode_job_refused_by_worker(
+                    &worker,
+                    "read-job",
+                    TranscodeWorkerRefusal::HoldsAnother(Some("navigation".into())),
+                )
+                .await
+                .expect("handled");
+        };
+        if report_first {
+            report().await;
+            if next_started {
+                f.pass().await;
+            }
+            notice().await;
+        } else {
+            notice().await;
+            report().await;
+        }
+        let read = f.job("read-job").await;
+        let case = (report_first, next_started);
+        assert_eq!(read.optical.unwrap().refused_runs, 1, "{case:?}");
+        let (state, runs) = match next_started {
+            true => (TranscodeJobState::Running, 2),
+            false => (TranscodeJobState::Queued, 1),
+        };
+        assert_eq!(read.state, state, "{case:?}");
+        f.pass().await;
+        assert_eq!(disc_read_runs(&f, &worker).len(), runs, "{case:?}");
+        if next_started {
+            // The next run's own refusal counts.
+            notice().await;
+            let read = f.job("read-job").await;
+            assert_eq!(read.optical.unwrap().refused_runs, 2);
+        }
+    }
+}
+
+/// Accepting a title held for an unreadable file has it copied: a job of
+/// its own copies the title, and the one not accepted stays held.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn an_accepted_title_is_copied_and_the_other_stays_held() {
+    use scryer_domain::DiscImportTitleState::{Held, Running};
+    const ID: &str = "6c1e3a49-8d5f-4bac-83e7-2a9f4d1b5c83";
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    f.app.services.config.transcode_scratch_floor = 0;
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    f.app
+        .services
+        .catalog
+        .titles
+        .create(catalog_title(
+            "title-synthetic",
+            scryer_domain::MediaFacet::Movie,
+            &[],
+        ))
+        .await
+        .expect("title stored");
+    let profile = f
+        .app
+        .create_transcode_profile(
+            &f.admin,
+            crate::transcode_profiles::tests::remux_draft("Remux"),
+        )
+        .await
+        .expect("profile created");
+    f.app
+        .services
+        .config
+        .transcode_profiles
+        .set_quality_profile_transcoding(crate::transcode_profiles::QualityProfileTranscoding {
+            quality_profile_id: "profile".into(),
+            transcode_profile_id: profile.id,
+            original: crate::transcode_profiles::TranscodeOriginal::Keep,
+        })
+        .await
+        .expect("stored");
+    seed_read_disc(
+        &f,
+        &imports,
+        scratch.path(),
+        ID,
+        scryer_domain::OpticalReaderKind::MakeMkv,
+        &["00001", "00002"],
+    )
+    .await;
+    let import = format!("import-{ID}");
+    f.app.queue_optical_titles_if_ready(ID).await;
+    let states = async || {
+        disc_title_holds(&imports, &import)
+            .await
+            .into_iter()
+            .map(|(_, state, reason, _, _)| (state, reason))
+            .collect::<Vec<_>>()
+    };
+    let unreadable = Some(crate::optical::refusal::DISC_UNREADABLE.to_string());
+    assert_eq!(
+        states().await,
+        [(Held, unreadable.clone()), (Held, unreadable.clone())]
+    );
+
+    f.app
+        .accept_optical_read(&f.admin, ID, Some("00001"))
+        .await
+        .expect("accepted");
+    assert_eq!(states().await, [(Running, None), (Held, unreadable)]);
+    let copy = f
+        .app
+        .open_disc_import_title_job(&import, "00001")
+        .await
+        .expect("read")
+        .expect("the title's copy is queued");
+    assert_eq!(f.job(&copy).await.state, TranscodeJobState::Queued);
+}
+
+/// A read of the titles 00001 and 00002 alone, running for the confirmed
+/// import that chose them, whose disc is nowhere in the scratch.
+#[cfg(feature = "runtime-media-analysis")]
+async fn running_titles_read() -> RunningRead {
+    use scryer_domain::{OpticalCopyMode, OpticalReadPhase, OpticalReaderKind};
+    use scryer_transcode_command::{TitleRequest, TitleSource};
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    set_eject_after_read(&mut f, true).await;
+    seed_read_disc(
+        &f,
+        &imports,
+        scratch.path(),
+        RUNNING_READ,
+        OpticalReaderKind::MakeMkv,
+        &["00001", "00002"],
+    )
+    .await;
+    // The disc itself is never read.
+    let stream = crate::optical::folder::import_folder(scratch.path(), RUNNING_READ)
+        .expect("the folder")
+        .join(crate::optical::folder::TREE_FOLDER)
+        .join("BDMV/STREAM/00001.m2ts");
+    std::fs::remove_file(stream).expect("no stream file");
+    {
+        let mut rows = imports.optical_rows.lock().await;
+        let row = rows.last_mut().expect("the import");
+        row.read_phase = OpticalReadPhase::Queued;
+        row.copy_mode = OpticalCopyMode::SelectedTitles;
+        row.read_job_id = Some("read-job".into());
+        row.reader_kind = None;
+    }
+    let request = |number: u32, clips: &[u32]| TitleRequest {
+        source: TitleSource::Playlist { number },
+        clips: clips.to_vec(),
+        max_bytes: 1 << 20,
+    };
+    let titles = vec![
+        ("00001".to_string(), request(1, &[1])),
+        ("00002".to_string(), request(2, &[1, 1])),
+    ];
+    let worker = queue_disc_read_as(&f, vec![], RUNNING_READ, |worker| {
+        crate::transcoding::jobs::OpticalRead::of_titles(
+            worker,
+            "drive-1".into(),
+            "ab".repeat(32),
+            titles,
+        )
+    })
+    .await;
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+    RunningRead {
+        f,
+        imports,
+        scratch,
+        worker,
+        clip: b"synthetic title".to_vec(),
+    }
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+impl RunningRead {
+    /// Accept the title at `item` as an MKV of its own.
+    async fn accept_title(&self, item: u32) {
+        let from = self.scratch.path().join(format!("r1-title-{item}.mkv"));
+        std::fs::write(&from, &self.clip).expect("the piece");
+        assert!(
+            self.f
+                .app
+                .record_transcode_piece(
+                    &self.worker,
+                    "read-job",
+                    TranscodePiece {
+                        run: 1,
+                        segment: Some(item),
+                        path: from.to_string_lossy().into_owned(),
+                        size: self.clip.len() as u64,
+                        crc: None,
+                        item: Some(item),
+                        blake3: Some(blake3::hash(&self.clip).to_hex().to_string()),
+                    },
+                )
+                .await
+                .expect("recorded")
+        );
+    }
+
+    fn titles_report(
+        &self,
+        ends: &[(&str, Option<scryer_domain::OpticalTitleReason>)],
+    ) -> scryer_domain::OpticalReadReport {
+        scryer_domain::OpticalReadReport {
+            reader: Some(scryer_domain::OpticalReaderKind::MakeMkv),
+            titles: ends
+                .iter()
+                .map(|(id, reason)| scryer_domain::OpticalTitleRead {
+                    disc_title_id: (*id).into(),
+                    reason: *reason,
+                })
+                .collect(),
+            ..Default::default()
+        }
+    }
+}
+
+/// Chosen titles are read alone only from a Blu-ray in the drive of a
+/// connected worker whose registered MakeMKV reads titles; anything else says
+/// why, and leaves the whole disc.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn chosen_titles_are_offered_only_where_makemkv_reads_them() {
+    use crate::optical::refusal::{self, ReadReason};
+    use scryer_domain::{OpticalCopyMode, OpticalDiscType};
+    use scryer_transcode_link::checkin::{Reader, ReaderKind, ReaderMissing, Registration};
+    let read = running_titles_read().await;
+    let app = &read.f.app;
+    let makemkv = |title_read, missing, registration| Reader {
+        kind: ReaderKind::MakeMkv,
+        version: None,
+        ready: missing == ReaderMissing::None,
+        missing,
+        registration,
+        title_read,
+    };
+    let mut row = read.imports.optical_rows.lock().await[0].clone();
+    row.worker_id = read.worker.clone();
+    row.disc_type = Some(OpticalDiscType::BluRay);
+    // No library decides who may see it yet: its owner does.
+    row.library_id = None;
+    row.created_by = read.f.admin.id.clone();
+    read.imports.optical_rows.lock().await[0] = row.clone();
+    let said = |readers: Vec<Reader>, disc| {
+        for worker in read.f.link.optical.lock().unwrap().iter_mut() {
+            worker.optical.as_mut().expect("optical").readers = readers.clone();
+        }
+        let mut row = row.clone();
+        row.disc_type = Some(disc);
+        app.optical_titles_mode(&row)
+            .err()
+            .and_then(|error| error.reason())
+    };
+    let (none, missing) = (ReaderMissing::None, ReaderMissing::Registration);
+    let blu_ray = OpticalDiscType::BluRay;
+    let unavailable = ReadReason::TitlesModeUnavailable.code();
+    for (readers, disc, reason) in [
+        (vec![], blu_ray, Some(unavailable)),
+        (vec![makemkv(false, none, None)], blu_ray, Some(unavailable)),
+        (
+            vec![makemkv(true, missing, None)],
+            blu_ray,
+            Some(refusal::READER_REGISTRATION_REQUIRED),
+        ),
+        (
+            vec![makemkv(true, none, Some(Registration::None))],
+            blu_ray,
+            Some(refusal::READER_REGISTRATION_REQUIRED),
+        ),
+        (
+            vec![makemkv(true, none, Some(Registration::Worker))],
+            OpticalDiscType::Dvd,
+            Some(refusal::READER_UNSUITED),
+        ),
+        (
+            vec![makemkv(true, none, Some(Registration::Worker))],
+            OpticalDiscType::Uhd,
+            None,
+        ),
+        (vec![makemkv(true, none, None)], blu_ray, None),
+    ] {
+        assert_eq!(said(readers.clone(), disc), reason, "{readers:?} {disc:?}");
+    }
+
+    let id = row.id.as_str();
+    let choices = app.optical_copy_choices(&read.f.admin, id).await.unwrap();
+    assert!(choices.titles);
+    assert_eq!(choices.default, OpticalCopyMode::WholeDisc);
+    // Denied: a caller who may resolve no imports. Wrong object: one who
+    // may, for an import another user started.
+    let mut member = test_user_with_app_permissions("member", AppPermissionMask::NONE);
+    let denied = app.optical_copy_choices(&member, id).await;
+    assert!(
+        matches!(denied, Err(AppError::UnauthorizedReason { .. })),
+        "{denied:?}"
+    );
+    member.authorization.default_library =
+        scryer_domain::LibraryPermissionMask::RESOLVE_IMPORTS.normalized_for_storage();
+    let wrong = app.optical_copy_choices(&member, id).await;
+    assert_eq!(
+        wrong.expect_err("refused").reason(),
+        Some(refusal::IMPORT_NOT_FOUND)
+    );
+    read.f.link.optical.lock().unwrap().clear();
+    let choices = app.optical_copy_choices(&read.f.admin, id).await.unwrap();
+    assert!(!choices.titles);
+}
+
+/// Each title of a read of chosen titles stands alone: the one that
+/// arrived is kept in the import's folder and waits for the operator, as
+/// after any MakeMKV read, and the other is held with why it did not.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_read_of_chosen_titles_keeps_each_that_arrived_and_says_why_another_did_not() {
+    use crate::optical::{chosen_titles, refusal::DISC_UNREADABLE, refusal::PassReason};
+    use scryer_domain::{DiscImportTitleState::Held, OpticalReadPhase, OpticalTitleReason};
+    let read = running_titles_read().await;
+    let neighbour = read.scratch.path().join("r1-another.mkv");
+    std::fs::write(&neighbour, b"neighbour").expect("a neighbour");
+    read.accept_title(0).await;
+    let report = read.titles_report(&[
+        ("00001", None),
+        ("00002", Some(OpticalTitleReason::ReadError)),
+    ]);
+    read.end(
+        TranscodePassOutcome::Failed,
+        "PASS_DISC_UNREADABLE",
+        Some(PassReason::DiscUnreadable),
+        report,
+    )
+    .await;
+
+    let job = read.f.job("read-job").await;
+    assert_eq!(job.state, TranscodeJobState::Placed);
+    assert_eq!(
+        last_read_change(&read.imports).await.0,
+        OpticalReadPhase::Ready
+    );
+    let kept = chosen_titles::title_path(read.scratch.path(), RUNNING_READ, "00001").unwrap();
+    assert_eq!(std::fs::read(kept).expect("the title"), read.clip);
+    assert_eq!(std::fs::read(&neighbour).unwrap(), b"neighbour");
+    let holds: Vec<_> = disc_title_holds(&read.imports, &format!("import-{RUNNING_READ}"))
+        .await
+        .into_iter()
+        .map(|(id, state, reason, _, _)| (id, state, reason))
+        .collect();
+    assert_eq!(
+        holds,
+        [
+            ("00001".into(), Held, Some(DISC_UNREADABLE.to_string())),
+            (
+                "00002".into(),
+                Held,
+                Some(OpticalTitleReason::ReadError.as_str().to_string())
+            ),
+        ]
+    );
+}
+
+/// A read of chosen titles that delivered none fails with its own reason,
+/// and a title whose file arrived but whose end the worker did not name is
+/// none.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_read_of_chosen_titles_that_delivered_none_fails() {
+    use crate::optical::refusal::{self, PassReason};
+    use scryer_domain::{OpticalReadPhase, OpticalTitleReason};
+    let read = running_titles_read().await;
+    read.accept_title(0).await;
+    let report = read.titles_report(&[("00002", Some(OpticalTitleReason::Failed))]);
+    read.end(
+        TranscodePassOutcome::Failed,
+        "PASS_DISC_UNREADABLE",
+        Some(PassReason::DiscUnreadable),
+        report,
+    )
+    .await;
+    assert_eq!(
+        last_read_change(&read.imports).await,
+        (
+            OpticalReadPhase::Failed,
+            Some(refusal::DISC_UNREADABLE.into()),
+            true
+        )
+    );
+    assert_eq!(read.ejected(), 0);
+}
+
+/// Accepting a title that arrived as its own file goes straight on from
+/// it: no worker copies anything of the disc, and a profile that encodes
+/// has the MKV as its source. The file stays in the import's folder when
+/// that job ends, for a retry.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn an_accepted_chosen_title_is_transcoded_from_its_own_file() {
+    use crate::optical::{chosen_titles, refusal::PassReason};
+    use crate::transcoding::jobs::disc::DiscStage;
+    let mut read = running_titles_read().await;
+    read.f.app.services.library.media_analyzer = Arc::new(DiscTitleAnalyzer);
+    read.f.app.services.config.transcode_scratch_floor = 0;
+    read.f
+        .app
+        .services
+        .catalog
+        .titles
+        .create(catalog_title(
+            "title-synthetic",
+            scryer_domain::MediaFacet::Movie,
+            &[],
+        ))
+        .await
+        .expect("title stored");
+    let profile = read
+        .f
+        .profile("Archive", TranscodeHardware::PreferGpu)
+        .await;
+    read.f
+        .app
+        .services
+        .config
+        .transcode_profiles
+        .set_quality_profile_transcoding(crate::transcode_profiles::QualityProfileTranscoding {
+            quality_profile_id: "profile".into(),
+            transcode_profile_id: profile,
+            original: crate::transcode_profiles::TranscodeOriginal::Keep,
+        })
+        .await
+        .expect("stored");
+    read.accept_title(0).await;
+    let report = read.titles_report(&[("00001", None)]);
+    read.end(
+        TranscodePassOutcome::Failed,
+        "PASS_DISC_UNREADABLE",
+        Some(PassReason::DiscUnreadable),
+        report,
+    )
+    .await;
+
+    read.f
+        .app
+        .accept_optical_read(&read.f.admin, RUNNING_READ, Some("00001"))
+        .await
+        .expect("accepted");
+    let import = format!("import-{RUNNING_READ}");
+    let id = read
+        .f
+        .app
+        .open_disc_import_title_job(&import, "00001")
+        .await
+        .expect("read")
+        .expect("the title's job");
+    let job = wait_for("the title to go on to its encode", || async {
+        let job = read.f.job(&id).await;
+        job.disc
+            .as_ref()
+            .is_some_and(|disc| disc.stage == DiscStage::Encode)
+            .then_some(job)
+    })
+    .await;
+    let kept = chosen_titles::title_path(read.scratch.path(), RUNNING_READ, "00001").unwrap();
+    assert_eq!(job.source_path, kept.to_string_lossy());
+    assert_eq!(job.source_size, read.clip.len() as u64);
+    assert_eq!(job.state, TranscodeJobState::Queued);
+
+    read.f
+        .app
+        .cancel_transcode_job_now(&id)
+        .await
+        .expect("cancelled");
+    scratch_tidied(&read.f.app).await;
+    assert_eq!(std::fs::read(&kept).expect("the title"), read.clip);
 }

@@ -16395,6 +16395,7 @@ const nb: LocaleDictionary = {
   "transcoding.workers.memory": "Minne",
   "transcoding.workers.scratch": "Midlertidig lagringsplass",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} ledig av {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} beholdt fra platelesinger",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Ikke funnet",
   "transcoding.workers.ffmpegNoRelease": "Ikke noe utgivelsesnummer",
@@ -17118,8 +17119,18 @@ const nb: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer har ikke nok ledig plass til å motta platen.",
   "optical.refusal.workerDisconnected": "Arbeideren koblet fra.",
+  "optical.refusal.workerBusy":
+    "Arbeideren avviste dette fordi den var opptatt med en annen jobb. Prøv igjen.",
   "optical.refusal.readIncomplete":
     "Lesingen stoppet før hele platen var lest.",
+  "optical.refusal.uploadFailed":
+    "Kopieringen fra arbeideren til Scryer mislyktes. Prøv igjen.",
+  "optical.refusal.readerStalled":
+    "Plateleseren kom ikke lenger videre. Rengjør platen om nødvendig, og prøv igjen.",
+  "optical.refusal.workerFailed":
+    "Stasjonens arbeider fikk en intern feil. Prøv igjen.",
+  "optical.refusal.workerRefused":
+    "Stasjonens arbeider avviste på grunn av et problem hos seg selv. Sjekk arbeideren, og prøv igjen.",
   "optical.refusal.uploadVerificationFailed":
     "Kopien som ble mottatt fra arbeideren, besto ikke kontrollen.",
   "optical.refusal.selectionStale":
@@ -17163,6 +17174,7 @@ const nb: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "Menyen kunne ikke tegnes i tide.",
   "optical.drive.import": "Importer",
   "optical.drive.viewImport": "Vis import",
+  "optical.drive.viewTitleImport": "Vis importen for denne tittelen",
   "optical.drive.eject": "Løs ut",
   "optical.ejected": "Skuffen i stasjonen ble åpnet.",
   "optical.importCancelled": "Plateimporten ble avbrutt.",
@@ -17233,6 +17245,8 @@ const nb: LocaleDictionary = {
     "Leser disken på arbeideren: {{read}} av {{total}}",
   "optical.progress.copyOf": "Kopierer til Scryer: {{received}} av {{total}}",
   "optical.progress.copySoFar": "Kopierer til Scryer: {{received}} så langt",
+  "optical.progress.resuming":
+    "Fortsetter den tidligere lesingen: {{received}} av {{total}} er allerede mottatt",
   "optical.action.view": "Vis",
   "optical.action.review": "Gå gjennom",
   "optical.action.tryMakemkv": "Prøv MakeMKV",
@@ -17240,6 +17254,30 @@ const nb: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV kontakter leverandøren sin over nettverket når det kjører, og Scryer kan ikke slå det av.",
+  "optical.copy.heading": "Hva som skal kopieres fra en plate",
+  "optical.copy.settingHelp":
+    "Brukes med mindre en import velger noe annet. En plate som ikke kan leses tittel for tittel, kopieres i sin helhet.",
+  "optical.copy.wholeDisc": "Hele platen",
+  "optical.copy.wholeDiscHelp":
+    "Kopierer alt på platen. Du kan velge titler mens den leses, og senere uten platen.",
+  "optical.copy.selectedTitles": "Bare titlene jeg velger (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "For Blu-ray og UHD. Du velger titlene før lesingen. Platemenyen, bilder og klipp krever hele platen, og en tittel som legges til senere, krever platen på nytt.",
+  "optical.copy.choose":
+    "Velg hva som skal kopieres fra denne platen, og start deretter lesingen.",
+  "optical.copy.chosenBanner":
+    "Bare titlene du valgte, leses. Å legge til en annen tittel senere krever platen på nytt.",
+  "optical.copy.scan": "Vis titler",
+  "optical.copy.scanIntro":
+    "MakeMKV viser først titlene det kan lese fra denne platen. Det åpner platen og tar omtrent ett minutt.",
+  "optical.copy.scanning": "MakeMKV finner titlene på platen…",
+  "optical.copy.scanFailed": "Titlene kunne ikke vises: {{reason}}",
+  "optical.copy.notOffered": "Titler som ikke kan leses for seg selv",
+  "optical.copy.notOfferedHelp":
+    "Kopier hele platen for å importere disse, for eksempel episoder MakeMKV bare tilbyr som én lang tittel.",
+  "optical.copy.noneOffered":
+    "Ingen av titlene på denne platen kan leses for seg selv. Velg hele platen for å importere dem.",
+  "optical.copy.readTitles": "Les valgte titler",
   "optical.reader.ready": "{{reader}} klar",
   "optical.reader.missingExecutable": "{{reader}}: ikke installert",
   "optical.reader.missingKeys": "{{reader}}: nøkkelfil mangler",
@@ -17263,6 +17301,8 @@ const nb: LocaleDictionary = {
     "Spiller av sine {{count}} elementer etter hverandre",
   "optical.mapping.playAllNotOffered":
     "Spill alle: den spiller diskens andre titler etter hverandre og importeres ikke. Gi episodene til de titlene.",
+  "optical.mapping.possiblePlayAll":
+    "Spiller av to av titlene i listen etter hverandre. Koble enten denne tittelen eller de to.",
   "optical.mapping.menuButton": "Menyknapp for {{title}}",
   "optical.mapping.chooseEpisodes": "Episoder for {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Velg episoder",
@@ -17277,6 +17317,9 @@ const nb: LocaleDictionary = {
     "Ingen nøkkelfiler lagt til. Workerne bruker nøklene de allerede har.",
   "optical.keyFiles.added": "Lagt til {{date}}",
   "optical.keyFiles.heldBy": "Holdes av workere: {{count}}",
+  "optical.keyFiles.unrecorded": "Nøkkelfil uten oppføring",
+  "optical.keyFiles.unrecordedHelp":
+    "Den ligger i nøkkelmappen til Scryer, men ikke i databasen, for eksempel etter at en eldre sikkerhetskopi ble gjenopprettet. Den sendes ikke til workere. Scryer beholder den til du fjerner den.",
   "optical.keyFiles.addedStatus": "Nøkkelfilen er lagt til.",
   "optical.keyFiles.removedStatus": "Nøkkelfilen er fjernet.",
   "optical.keyFiles.uploading": "Laster opp nøkkelfil … {{percent}} %",
@@ -17341,14 +17384,121 @@ const nb: LocaleDictionary = {
     "En del av det som ble lest, stemte ikke med platens egne kontrollsummer. Det hjelper som regel å lese platen på nytt.",
   "optical.refusal.readerAuthRefused":
     "Stasjonen lot ikke leseren låse opp denne platen. Les den på nytt, eller velg en annen leser nedenfor.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV kunne ikke avgjøre hvilken stasjon denne platen ligger i, så ingenting ble lest. Les den på nytt, eller velg en annen leser nedenfor.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV tilbyr ikke denne tittelen for seg selv. Kopier hele platen for å importere den.",
+  "optical.refusal.titleTooLarge":
+    "Denne tittelen ble større enn plassen som var satt av til den, så den ble ikke sendt. Les den på nytt.",
+  "optical.refusal.titlesModeUnavailable":
+    "MakeMKV på arbeideren kan ikke lese enkelttitler. Kopier hele platen i stedet.",
+  "optical.refusal.titleScanRequired":
+    "La først MakeMKV vise titlene på platen.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV brukte for lang tid på å vise titlene på platen. Prøv igjen, eller kopier hele platen.",
+  "optical.refusal.titleNotOffered":
+    "En valgt tittel kan ikke leses for seg selv. Velg andre, eller kopier hele platen.",
+  "optical.refusal.titleNotListed": "MakeMKV viser ikke denne tittelen.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV tilbyr dette bare som del av en lengre tittel.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV viser mer enn én tittel som kan være denne.",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKVs versjon av denne tittelen spiller av andre videofiler.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV oppgir for lite om denne tittelen til å lese den for seg selv.",
+  "optical.refusal.titlePartOfClip":
+    "Denne tittelen spiller bare av en del av en videofil, som MakeMKV ikke kan lese for seg selv.",
+  "optical.refusal.titleReadError":
+    "Platen kunne ikke leses for denne tittelen. Rengjør platen, og les den på nytt.",
+  "optical.refusal.titleHashMismatch":
+    "Denne tittelen kom ikke frem slik arbeideren leste den. Les den på nytt.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV kunne ikke lage en fil av denne tittelen. Les den på nytt, eller kopier hele platen.",
+  "optical.refusal.titleNotRead":
+    "Denne tittelen ble ikke lest. Sett inn platen igjen, og les den på nytt.",
   "optical.read.stoppedTitle": "Lesingen stoppet før slutten",
   "optical.read.stoppedUnknown":
     "Lesingen stoppet av en grunn Scryer ikke kunne angi.",
   "optical.read.nothingLost":
     "Ingenting er tapt: platen og valgene dine forblir som de er, og lesingen kan starte på nytt.",
+  "optical.read.earlierKept":
+    "Den forrige lesingen er beholdt med alle filene. Du kan fortsatt bruke den for titlene nedenfor, eller lese platen på nytt.",
   "optical.read.triedHeading": "Leser som er prøvd",
   "optical.read.triedFinished": "Ferdig",
   "optical.read.triedSame": "Stoppet av grunnen ovenfor",
+  "optical.read.workerSaid": "Dette sa arbeideren",
+  "optical.cause.driveCheck":
+    "Stasjonen kunne ikke kontrolleres før lesingen startet.",
+  "optical.cause.navigation": "Platens navigasjonsfiler kunne ikke leses.",
+  "optical.cause.scratchRoom":
+    "Arbeideren hadde ikke nok ledig plass til å kopiere platen.",
+  "optical.cause.scratchFolder":
+    "Arbeideren kunne ikke klargjøre arbeidsmappen sin.",
+  "optical.cause.notStarted":
+    "Denne leseren kan ikke brukes til denne platen, så den ble ikke startet.",
+  "optical.cause.output": "Arbeideren kunne ikke forstå det leseren meldte.",
+  "optical.cause.message": "Leseren stoppet med en egen melding.",
+  "optical.cause.error": "Leseren meldte en feil.",
+  "optical.cause.exited": "Leseren avsluttet med en feil.",
+  "optical.cause.killed": "Arbeiderens system avsluttet leseren.",
+  "optical.cause.noEnd": "Leseren stoppet uten å si hvordan det endte.",
+  "optical.cause.noTree":
+    "Leseren ble ferdig, men etterlot ingen brukbar kopi av platen.",
+  "optical.cause.scanTimedOut":
+    "Det tok for lang tid å liste opp platens titler.",
+  "optical.cause.scanTooLarge":
+    "MakeMKVs liste over platens titler var for stor eller ufullstendig.",
+  "optical.cause.fileNotReported":
+    "Leseren meldte aldri en av platens filer som kopiert.",
+  "optical.cause.fileIncomplete": "Leseren kopierte bare en del av en fil.",
+  "optical.cause.fileMissing": "Det mangler en fil i leserens kopi.",
+  "optical.cause.fileAmbiguous":
+    "Arbeideren kunne ikke avgjøre hvilken kopiert fil som er den riktige.",
+  "optical.cause.fileLength": "En kopiert fil har feil størrelse.",
+  "optical.cause.fileUnopened": "Arbeideren kunne ikke åpne en kopiert fil.",
+  "optical.cause.folder":
+    "Arbeideren kunne ikke lete etter en fil i leserens kopi.",
+  "optical.cause.upload": "En fil kunne ikke sendes fra arbeideren til Scryer.",
+  "optical.cause.fileKept":
+    "Arbeideren kunne ikke fjerne sin kopi av en fil den allerede hadde sendt.",
+  "optical.cause.keptInUse":
+    "Arbeideren brukte fortsatt filene den hadde beholdt fra et tidligere forsøk på denne lesingen.",
+  "optical.cause.damaged":
+    "Noen filer inneholder deler leseren ikke kunne lese.",
+  "optical.cause.notHeld": "Platen som ble lest, var ikke lenger i stasjonen.",
+  "optical.cause.titleNotSent": "Noen av de valgte titlene ble ikke kopiert.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV tilbyr ingen enkelt tittel som samsvarer med denne.",
+  "optical.cause.titleTooLarge":
+    "Tittelen er større enn plassen som er satt av til den.",
+  "optical.cause.titleNoFile": "MakeMKV laget ingen fil for denne tittelen.",
+  "optical.upload.refused": "Scryer avviste filen.",
+  "optical.upload.busy": "Scryer var for opptatt til å ta imot filen.",
+  "optical.upload.timedOut": "Scryer svarte ikke i tide.",
+  "optical.upload.connection": "Forbindelsen til Scryer mislyktes.",
+  "optical.upload.sourceUnreadable":
+    "Arbeideren kunne ikke lese filen den var i ferd med å sende.",
+  "optical.upload.sourceDamaged":
+    "Filen arbeideren hadde beholdt for sending, var endret siden den ble lest fra platen.",
+  "optical.upload.storeFull":
+    "Den midlertidige omkodingsmappen til Scryer er full.",
+  "optical.upload.storeFailed":
+    "Scryer kunne ikke skrive til den midlertidige omkodingsmappen sin.",
+  "optical.upload.chunkMismatch":
+    "En del av filen kom ikke fram slik den ble sendt.",
+  "optical.upload.incomplete": "Deler av filen kom ikke fram.",
+  "optical.upload.stopped": "Arbeideren sluttet å sende.",
+  "optical.upload.workerFailed": "Arbeideren fikk en intern feil.",
+  "optical.fact.file": "Fil: {{file}}",
+  "optical.fact.affected": "Berørt: {{count}} av {{total}}",
+  "optical.fact.expected": "Forventet: {{size}}",
+  "optical.fact.found": "Funnet: {{size}}",
+  "optical.fact.needed": "Nødvendig: {{size}}",
+  "optical.fact.free": "Ledig: {{size}}",
+  "optical.fact.code": "Kode: {{code}}",
+  "optical.read.gotAsFar":
+    "{{received}} av {{total}} hadde kommet fram til Scryer da lesingen stoppet.",
   "optical.read.readerLabel": "Leser for neste lesing",
   "optical.read.readerAutomatic": "Automatisk",
   "optical.read.readerAutomaticHelp":

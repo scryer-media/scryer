@@ -243,6 +243,8 @@ export type TranscodeWorker = {
   takesJobs: boolean;
   /** Whether the worker link holds a connection from it now. */
   connected: boolean;
+  /** Bytes of disc reads kept on its scratch to go on with; a Long scalar. */
+  scratchKeptBytes: number | string;
   problems: TranscodeWorkerProblem[];
   ffmpegRelease: string | null;
   ffmpegSource: TranscodeWorkerFfmpegSource;
@@ -418,6 +420,7 @@ export const TRANSCODE_WORKER_FIELDS = `
     busy
     takesJobs
     connected
+    scratchKeptBytes
     problems { code ffmpegRelease minimumFfmpegRelease }
     ffmpegRelease
     ffmpegSource

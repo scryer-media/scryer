@@ -14,6 +14,11 @@ mod common;
 #[path = "transcode_link/disc_e2e.rs"]
 mod disc_e2e;
 
+/// A whole-disc read that ends early and goes on, over the real link and the
+/// real queue.
+#[path = "transcode_link/resumed_disc_read.rs"]
+mod resumed_disc_read;
+
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -90,6 +95,7 @@ fn status(rev: u64, health: Vec<Problem>) -> Status {
             free_bytes: Some(1 << 39),
             below_floor: false,
             spill_bytes: 0,
+            kept_bytes: 0,
             write_test: Some(WriteTest {
                 age_s: 1,
                 failure: None,
@@ -1208,6 +1214,8 @@ fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>
         title_scan: None,
         titles: Vec::new(),
         read_cause: None,
+        kept: None,
+        accepted: Vec::new(),
     }
     .encode()
     .expect("report")

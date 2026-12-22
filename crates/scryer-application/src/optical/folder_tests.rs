@@ -216,3 +216,23 @@ fn parents_are_made_only_under_a_folder_that_still_exists() {
         b"keep"
     );
 }
+
+#[test]
+fn only_files_under_an_imports_reads_are_kept_reads() {
+    let scratch = Path::new("/synthetic-scratch");
+    let id = "4c9f0a52-7d3e-4b18-9a6c-1e2f3a4b5c6d";
+    let kept = |path: String| is_kept_read(scratch, Path::new(&path));
+    assert!(kept(format!(
+        "/synthetic-scratch/optical/{id}/{READS_FOLDER}/ab/0.done"
+    )));
+    for path in [
+        format!("/synthetic-scratch/optical/{id}/{READS_FOLDER}"),
+        format!("/synthetic-scratch/optical/{id}/{TREE_FOLDER}/ab/0.done"),
+        format!("/synthetic-scratch/optical/{READS_FOLDER}/ab/0.done"),
+        format!("/synthetic-scratch/optical/not-an-id/{READS_FOLDER}/0.done"),
+        format!("/synthetic-scratch/job-1/{READS_FOLDER}/0.done"),
+        format!("/elsewhere/optical/{id}/{READS_FOLDER}/ab/0.done"),
+    ] {
+        assert!(!kept(path.clone()), "{path}");
+    }
+}

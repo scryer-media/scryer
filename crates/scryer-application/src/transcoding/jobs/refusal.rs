@@ -122,9 +122,6 @@ pub const WAITING_FOR_FFMPEG_FIX: &str = "TRANSCODE_JOB_WAITING_FOR_FFMPEG_FIX";
 pub const WAITING_IN_QUEUE: &str = "TRANSCODE_JOB_WAITING_IN_QUEUE";
 /// Waiting: the job's worker disconnected and the job waits for it.
 pub const WAITING_FOR_WORKER_RETURN: &str = "TRANSCODE_JOB_WAITING_FOR_WORKER_RETURN";
-/// Waiting: a disc read's disc left its drive, or another took its place,
-/// and the read waits for its own disc to be put back.
-pub const WAITING_FOR_DISC: &str = "TRANSCODE_JOB_WAITING_FOR_DISC";
 /// Waiting: the job's last run was lost to its host or connection, and the
 /// next one starts at `retryAt`. `lostRuns` holds the runs lost in a row
 /// without new finished segments.
@@ -309,6 +306,32 @@ pub const EXPERT_DURATION_UNKNOWN: &str = "TRANSCODE_JOB_EXPERT_DURATION_UNKNOWN
 /// AV1, HEVC or H.264 video in Matroska; the original is left as it was.
 pub const EXPERT_OUTPUT_FORMAT: &str = "TRANSCODE_JOB_EXPERT_OUTPUT_FORMAT";
 
+/// Reasons owned by transcode jobs, as variants; the constants above are
+/// the older ones. [`JobReason::code`] and [`JobReason::parse`] are the one
+/// conversion each way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum JobReason {
+    /// Waiting: a disc read's disc left its drive, or another took its
+    /// place, and the read waits for its own disc to be put back.
+    WaitingForDisc,
+}
+
+impl JobReason {
+    pub const EACH: [Self; 1] = [Self::WaitingForDisc];
+
+    /// The reason's stored and wire form.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::WaitingForDisc => "TRANSCODE_JOB_WAITING_FOR_DISC",
+        }
+    }
+
+    /// The reason a code names; `None` for any other code.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::EACH.into_iter().find(|reason| reason.code() == code)
+    }
+}
+
 /// Every reason owned by transcode jobs.
 pub const ALL: &[&str] = &[
     NOT_FOUND,
@@ -350,7 +373,7 @@ pub const ALL: &[&str] = &[
     WAITING_FOR_FFMPEG_FIX,
     WAITING_IN_QUEUE,
     WAITING_FOR_WORKER_RETURN,
-    WAITING_FOR_DISC,
+    JobReason::WaitingForDisc.code(),
     WAITING_AFTER_LOST_RUN,
     RUNS_KEPT_BEING_LOST,
     WORKER_AWAY_TOO_LONG,
@@ -609,6 +632,10 @@ mod tests {
                 "{reason}"
             );
             assert!(unique.insert(reason), "{reason} is listed twice");
+        }
+        for reason in JobReason::EACH {
+            assert!(unique.contains(&reason.code()));
+            assert_eq!(JobReason::parse(reason.code()), Some(reason));
         }
     }
 

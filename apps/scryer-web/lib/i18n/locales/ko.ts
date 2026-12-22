@@ -15975,6 +15975,7 @@ const ko: LocaleDictionary = {
   "transcoding.workers.memory": "메모리",
   "transcoding.workers.scratch": "작업 공간",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 중 {{free}} 여유",
+  "transcoding.workers.scratchKept": "디스크 읽기에서 {{kept}} 보관 중",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "찾을 수 없음",
   "transcoding.workers.ffmpegNoRelease": "버전 번호 없음",
@@ -16686,8 +16687,18 @@ const ko: LocaleDictionary = {
   "optical.refusal.scratchInsufficient":
     "Scryer에 디스크를 받을 여유 공간이 부족합니다.",
   "optical.refusal.workerDisconnected": "워커 연결이 끊어졌습니다.",
+  "optical.refusal.workerBusy":
+    "워커가 다른 작업을 처리하느라 거부했습니다. 다시 시도하세요.",
   "optical.refusal.readIncomplete":
     "디스크 전체를 읽기 전에 읽기가 끝났습니다.",
+  "optical.refusal.uploadFailed":
+    "워커에서 Scryer로 복사하지 못했습니다. 다시 시도하세요.",
+  "optical.refusal.readerStalled":
+    "디스크 리더가 더 이상 진행하지 못했습니다. 필요하면 디스크를 닦은 뒤 다시 시도하세요.",
+  "optical.refusal.workerFailed":
+    "드라이브의 워커에서 내부 오류가 발생했습니다. 다시 시도하세요.",
+  "optical.refusal.workerRefused":
+    "드라이브의 워커가 자체 문제로 거부했습니다. 워커를 확인한 뒤 다시 시도하세요.",
   "optical.refusal.uploadVerificationFailed":
     "워커에서 받은 사본이 검증에 실패했습니다.",
   "optical.refusal.selectionStale":
@@ -16736,6 +16747,7 @@ const ko: LocaleDictionary = {
   "optical.refusal.menuTimedOut": "메뉴를 제시간에 그리지 못했습니다.",
   "optical.drive.import": "가져오기",
   "optical.drive.viewImport": "가져오기 보기",
+  "optical.drive.viewTitleImport": "이 타이틀의 가져오기 보기",
   "optical.drive.eject": "꺼내기",
   "optical.ejected": "드라이브 트레이가 열렸습니다.",
   "optical.importCancelled": "디스크 가져오기가 취소되었습니다.",
@@ -16805,6 +16817,8 @@ const ko: LocaleDictionary = {
   "optical.progress.workerReadOf": "워커에서 디스크 읽는 중: {{total}} 중 {{read}}",
   "optical.progress.copyOf": "Scryer로 복사 중: {{total}} 중 {{received}}",
   "optical.progress.copySoFar": "Scryer로 복사 중: 지금까지 {{received}}",
+  "optical.progress.resuming":
+    "이전 읽기를 이어서 진행 중: {{total}} 중 {{received}} 이미 수신됨",
   "optical.action.view": "보기",
   "optical.action.review": "검토",
   "optical.action.tryMakemkv": "MakeMKV 시도",
@@ -16812,6 +16826,30 @@ const ko: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV는 실행될 때 네트워크를 통해 제작사에 연결하며, Scryer는 이를 끌 수 없습니다.",
+  "optical.copy.heading": "디스크에서 복사할 항목",
+  "optical.copy.settingHelp":
+    "가져오기에서 다르게 선택하지 않으면 사용됩니다. 타이틀별로 읽을 수 없는 디스크는 전체를 복사합니다.",
+  "optical.copy.wholeDisc": "디스크 전체",
+  "optical.copy.wholeDiscHelp":
+    "디스크의 모든 내용을 복사합니다. 읽는 동안은 물론 나중에 디스크 없이도 타이틀을 선택할 수 있습니다.",
+  "optical.copy.selectedTitles": "선택한 타이틀만(MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Blu-ray 및 UHD용입니다. 읽기 전에 타이틀을 선택합니다. 디스크 메뉴, 이미지, 클립에는 디스크 전체가 필요하며, 나중에 타이틀을 추가하려면 디스크가 다시 필요합니다.",
+  "optical.copy.choose":
+    "이 디스크에서 복사할 항목을 선택한 다음 읽기를 시작하세요.",
+  "optical.copy.chosenBanner":
+    "선택한 타이틀만 읽습니다. 나중에 다른 타이틀을 추가하려면 디스크가 다시 필요합니다.",
+  "optical.copy.scan": "타이틀 목록 가져오기",
+  "optical.copy.scanIntro":
+    "먼저 MakeMKV가 이 디스크에서 읽을 수 있는 타이틀을 나열합니다. 디스크를 열어야 하므로 1분 정도 걸립니다.",
+  "optical.copy.scanning": "MakeMKV가 디스크의 타이틀을 나열하는 중…",
+  "optical.copy.scanFailed": "타이틀을 나열하지 못했습니다: {{reason}}",
+  "optical.copy.notOffered": "단독으로 읽을 수 없는 타이틀",
+  "optical.copy.notOfferedHelp":
+    "이 타이틀을 가져오려면 디스크 전체를 복사하세요. MakeMKV가 하나의 긴 타이틀로만 제공하는 에피소드 등이 해당됩니다.",
+  "optical.copy.noneOffered":
+    "이 디스크에는 단독으로 읽을 수 있는 타이틀이 없습니다. 가져오려면 디스크 전체를 선택하세요.",
+  "optical.copy.readTitles": "선택한 타이틀 읽기",
   "optical.reader.ready": "{{reader}} 준비됨",
   "optical.reader.missingExecutable": "{{reader}}: 설치되지 않음",
   "optical.reader.missingKeys": "{{reader}}: 키 파일 없음",
@@ -16834,6 +16872,8 @@ const ko: LocaleDictionary = {
   "optical.mapping.playsParts": "{{count}}개 항목을 차례로 재생합니다",
   "optical.mapping.playAllNotOffered":
     "모두 재생: 디스크의 다른 타이틀을 차례로 재생하며 가져오지 않습니다. 에피소드는 해당 타이틀에 지정하세요.",
+  "optical.mapping.possiblePlayAll":
+    "목록의 타이틀 두 개를 이어서 재생합니다. 이 타이틀 또는 그 두 개 중 하나만 연결하세요.",
   "optical.mapping.menuButton": "{{title}}의 메뉴 버튼",
   "optical.mapping.chooseEpisodes": "{{title}}의 에피소드",
   "optical.mapping.chooseEpisodesPlaceholder": "에피소드 선택",
@@ -16848,6 +16888,9 @@ const ko: LocaleDictionary = {
     "추가된 키 파일이 없습니다. 워커는 이미 가진 키를 사용합니다.",
   "optical.keyFiles.added": "{{date}}에 추가됨",
   "optical.keyFiles.heldBy": "보유한 워커: {{count}}",
+  "optical.keyFiles.unrecorded": "기록이 없는 키 파일",
+  "optical.keyFiles.unrecordedHelp":
+    "Scryer의 키 폴더에는 있지만 데이터베이스에는 없습니다. 예를 들어 이전 백업을 복원한 뒤에 생길 수 있습니다. 워커로 전송되지 않으며, 제거할 때까지 Scryer가 보관합니다.",
   "optical.keyFiles.addedStatus": "키 파일을 추가했습니다.",
   "optical.keyFiles.removedStatus": "키 파일을 제거했습니다.",
   "optical.keyFiles.uploading": "키 파일 업로드 중… {{percent}}%",
@@ -16913,14 +16956,116 @@ const ko: LocaleDictionary = {
     "읽은 내용의 일부가 디스크의 체크섬과 일치하지 않았습니다. 디스크를 다시 읽으면 대개 해결됩니다.",
   "optical.refusal.readerAuthRefused":
     "드라이브가 리더의 디스크 잠금 해제를 허용하지 않았습니다. 다시 읽거나 아래에서 다른 리더를 선택하세요.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV가 이 디스크가 든 드라이브를 확인하지 못해 아무것도 읽지 않았습니다. 다시 읽거나 아래에서 다른 리더를 선택하세요.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV가 이 타이틀을 단독으로 제공하지 않습니다. 가져오려면 디스크 전체를 복사하세요.",
+  "optical.refusal.titleTooLarge":
+    "이 타이틀이 확보해 둔 공간보다 커서 전송되지 않았습니다. 다시 읽으세요.",
+  "optical.refusal.titlesModeUnavailable":
+    "워커의 MakeMKV는 개별 타이틀을 읽을 수 없습니다. 대신 디스크 전체를 복사하세요.",
+  "optical.refusal.titleScanRequired":
+    "먼저 MakeMKV로 디스크의 타이틀을 나열하세요.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV가 디스크의 타이틀을 나열하는 데 너무 오래 걸렸습니다. 다시 시도하거나 디스크 전체를 복사하세요.",
+  "optical.refusal.titleNotOffered":
+    "선택한 타이틀 중 단독으로 읽을 수 없는 것이 있습니다. 다른 타이틀을 선택하거나 디스크 전체를 복사하세요.",
+  "optical.refusal.titleNotListed": "MakeMKV 목록에 이 타이틀이 없습니다.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV는 이것을 더 긴 타이틀의 일부로만 제공합니다.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV 목록에 이 타이틀일 수 있는 항목이 둘 이상 있습니다.",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKV의 이 타이틀은 다른 비디오 파일을 재생합니다.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV가 이 타이틀에 대해 제공하는 정보가 너무 적어 단독으로 읽을 수 없습니다.",
+  "optical.refusal.titlePartOfClip":
+    "이 타이틀은 비디오 파일의 일부만 재생하며, MakeMKV는 그 부분만 읽을 수 없습니다.",
+  "optical.refusal.titleReadError":
+    "이 타이틀을 디스크에서 읽지 못했습니다. 디스크를 닦은 다음 다시 읽으세요.",
+  "optical.refusal.titleHashMismatch":
+    "이 타이틀이 워커가 읽은 그대로 도착하지 않았습니다. 다시 읽으세요.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV가 이 타이틀로 파일을 만들지 못했습니다. 다시 읽거나 디스크 전체를 복사하세요.",
+  "optical.refusal.titleNotRead":
+    "이 타이틀을 읽지 않았습니다. 디스크를 다시 넣고 다시 읽으세요.",
   "optical.read.stoppedTitle": "읽기가 끝나기 전에 멈췄습니다",
   "optical.read.stoppedUnknown":
     "Scryer가 알 수 없는 이유로 읽기가 멈췄습니다.",
   "optical.read.nothingLost":
     "잃은 것은 없습니다. 디스크와 선택 내용은 그대로이며 읽기를 다시 시작할 수 있습니다.",
+  "optical.read.earlierKept":
+    "이전 읽기는 모든 파일과 함께 그대로 보관됩니다. 아래 타이틀에 계속 사용하거나 디스크를 다시 읽을 수 있습니다.",
   "optical.read.triedHeading": "시도한 리더",
   "optical.read.triedFinished": "완료",
   "optical.read.triedSame": "위의 이유로 멈췄습니다",
+  "optical.read.workerSaid": "워커가 보낸 메시지",
+  "optical.cause.driveCheck":
+    "읽기를 시작하기 전에 드라이브를 확인하지 못했습니다.",
+  "optical.cause.navigation": "디스크의 탐색 파일을 읽지 못했습니다.",
+  "optical.cause.scratchRoom":
+    "워커에 디스크를 복사할 여유 공간이 부족했습니다.",
+  "optical.cause.scratchFolder": "워커가 작업 폴더를 준비하지 못했습니다.",
+  "optical.cause.notStarted":
+    "이 리더는 이 디스크에 사용할 수 없어 시작되지 않았습니다.",
+  "optical.cause.output": "워커가 리더의 보고 내용을 이해하지 못했습니다.",
+  "optical.cause.message": "리더가 자체 메시지를 내고 중지되었습니다.",
+  "optical.cause.error": "리더가 오류를 보고했습니다.",
+  "optical.cause.exited": "리더가 오류와 함께 종료되었습니다.",
+  "optical.cause.killed": "워커의 시스템이 리더를 종료했습니다.",
+  "optical.cause.noEnd": "리더가 결과를 알리지 않고 중지되었습니다.",
+  "optical.cause.noTree":
+    "리더가 끝났지만 사용할 수 있는 디스크 사본이 없습니다.",
+  "optical.cause.scanTimedOut":
+    "디스크의 타이틀 목록을 만드는 데 너무 오래 걸렸습니다.",
+  "optical.cause.scanTooLarge":
+    "MakeMKV의 디스크 타이틀 목록이 너무 크거나 불완전했습니다.",
+  "optical.cause.fileNotReported":
+    "리더가 디스크의 파일 하나를 복사했다고 보고하지 않았습니다.",
+  "optical.cause.fileIncomplete": "리더가 파일의 일부만 복사했습니다.",
+  "optical.cause.fileMissing": "리더의 사본에 파일이 하나 없습니다.",
+  "optical.cause.fileAmbiguous":
+    "워커가 복사된 파일 중 어느 것이 필요한 파일인지 구별하지 못했습니다.",
+  "optical.cause.fileLength": "복사된 파일의 크기가 올바르지 않습니다.",
+  "optical.cause.fileUnopened": "워커가 복사된 파일을 열지 못했습니다.",
+  "optical.cause.folder": "워커가 리더의 사본에서 파일을 찾아볼 수 없었습니다.",
+  "optical.cause.upload": "워커에서 Scryer로 파일을 보내지 못했습니다.",
+  "optical.cause.fileKept":
+    "워커가 이미 보낸 파일의 자체 사본을 제거하지 못했습니다.",
+  "optical.cause.keptInUse":
+    "워커가 이 읽기의 이전 시도에서 보관한 파일을 아직 사용하고 있었습니다.",
+  "optical.cause.damaged": "일부 파일에 리더가 읽지 못한 부분이 있습니다.",
+  "optical.cause.notHeld": "읽고 있던 디스크가 더 이상 드라이브에 없었습니다.",
+  "optical.cause.titleNotSent": "선택한 타이틀 중 일부가 복사되지 않았습니다.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV에 이 타이틀과 일치하는 단일 타이틀이 없습니다.",
+  "optical.cause.titleTooLarge": "타이틀이 확보해 둔 공간보다 큽니다.",
+  "optical.cause.titleNoFile":
+    "MakeMKV가 이 타이틀의 파일을 만들지 않았습니다.",
+  "optical.upload.refused": "Scryer가 파일을 거부했습니다.",
+  "optical.upload.busy": "Scryer가 너무 바빠서 파일을 받지 못했습니다.",
+  "optical.upload.timedOut": "Scryer가 제시간에 응답하지 않았습니다.",
+  "optical.upload.connection": "Scryer에 연결하지 못했습니다.",
+  "optical.upload.sourceUnreadable": "워커가 보내던 파일을 읽지 못했습니다.",
+  "optical.upload.sourceDamaged":
+    "워커가 보내려고 보관한 파일이 디스크에서 읽은 뒤에 변경되었습니다.",
+  "optical.upload.storeFull": "Scryer의 트랜스코딩 임시 폴더가 가득 찼습니다.",
+  "optical.upload.storeFailed":
+    "Scryer가 트랜스코딩 임시 폴더에 쓰지 못했습니다.",
+  "optical.upload.chunkMismatch":
+    "파일의 일부가 보낸 내용과 다르게 도착했습니다.",
+  "optical.upload.incomplete": "파일의 일부가 도착하지 않았습니다.",
+  "optical.upload.stopped": "워커가 전송을 중지했습니다.",
+  "optical.upload.workerFailed": "워커에서 내부 오류가 발생했습니다.",
+  "optical.fact.file": "파일: {{file}}",
+  "optical.fact.affected": "해당: {{total}}개 중 {{count}}개",
+  "optical.fact.expected": "예상: {{size}}",
+  "optical.fact.found": "실제: {{size}}",
+  "optical.fact.needed": "필요: {{size}}",
+  "optical.fact.free": "여유: {{size}}",
+  "optical.fact.code": "코드: {{code}}",
+  "optical.read.gotAsFar":
+    "읽기가 멈췄을 때 {{total}} 중 {{received}}이(가) Scryer에 도착했습니다.",
   "optical.read.readerLabel": "다음 읽기에 사용할 리더",
   "optical.read.readerAutomatic": "자동",
   "optical.read.readerAutomaticHelp":

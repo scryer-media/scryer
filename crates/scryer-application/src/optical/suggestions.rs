@@ -64,15 +64,24 @@ impl AppUseCase {
     /// `first` (default 50, at most 200) after the title id `after`, in disc
     /// title order. Asks nothing while the lookup is off. A record or its
     /// absence is kept for a while by the lookup; an outage is not, so the
-    /// next call asks again. Refuses as `optical_disc_titles` does.
+    /// next call asks again. Until the import has a library title of its
+    /// own the suggestions are for `title_id`'s, as the disc's titles are.
+    /// Refuses as `optical_disc_titles` does.
     pub async fn optical_episode_suggestions(
         &self,
         actor: &User,
         import_id: &str,
         first: Option<usize>,
         after: Option<&str>,
+        title_id: Option<&str>,
     ) -> AppResult<OpticalEpisodeSuggestionPage> {
-        let row = self.optical_import(actor, import_id).await?;
+        let mut row = self.optical_import(actor, import_id).await?;
+        if row.title_id.is_none()
+            && let Some(title_id) = title_id
+        {
+            self.require_library_of(actor, title_id).await?;
+            row.title_id = Some(title_id.to_owned());
+        }
         // The port is absent in every assembly that does not wire the
         // production adapter; then the setting is not read either.
         let Some(lookup) = self.services.integrations.disc_db_lookup.available() else {

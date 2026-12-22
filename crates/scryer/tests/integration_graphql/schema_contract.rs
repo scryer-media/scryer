@@ -982,8 +982,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"opticalEpisodeSuggestions"));
     // The managed transcode worker adds `transcodeManagedWorker`: 284->285.
     assert!(query_field_names.contains(&"transcodeManagedWorker"));
+    // Reading chosen disc titles adds `opticalCopyChoices` and
+    // `opticalTitlesNotOffered`: 285->287.
+    assert!(query_field_names.contains(&"opticalCopyChoices"));
+    assert!(query_field_names.contains(&"opticalTitlesNotOffered"));
     assert_eq!(
-        query_field_count, 285,
+        query_field_count, 287,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1305,8 +1309,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Restarting Scryer's own transcode worker adds
     // `restartTranscodeLocalWorker`: 421->422.
     assert!(mutation_field_names.contains(&"restartTranscodeLocalWorker"));
+    // Finding MakeMKV's own titles of a disc adds `scanOpticalTitles`:
+    // 422->423.
+    assert!(mutation_field_names.contains(&"scanOpticalTitles"));
     assert_eq!(
-        mutation_field_count, 422,
+        mutation_field_count, 423,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2216,10 +2223,16 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalEpisodeSuggestionConnection and OpticalEpisodeSuggestionStatus:
     // 1440. A transcode record names what its field samples found with
     // TranscodeRecordFields: 1441. The managed transcode worker adds
-    // TranscodeManagedWorker: 1442.
+    // TranscodeManagedWorker: 1442. What a disc read ended with adds
+    // OpticalReadCause, OpticalReadCauseKind, OpticalUploadStage,
+    // OpticalUploadFaultKind, OpticalDiscRelease and OpticalEjectCode: 1448.
+    // Reading chosen titles adds OpticalCopyChoices, OpticalTitleNotOffered,
+    // OpticalCopyMode, OpticalTitleScan and OpticalTitleReason: 1453. Why
+    // Scryer did not take a file adds OpticalUploadRefusal: 1454. A key file
+    // without a record adds OpticalKeyFileState: 1455.
     assert_eq!(
         public_types.len(),
-        1442,
+        1455,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2411,7 +2424,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"OpticalEpisodeSuggestionConnection"));
     // TranscodeManagedWorker: 755->756.
     assert!(public_type_names.contains(&"TranscodeManagedWorker"));
-    assert_eq!(kind_count("OBJECT"), 756);
+    // OpticalReadCause, OpticalCopyChoices and OpticalTitleNotOffered:
+    // 756->759.
+    assert!(public_type_names.contains(&"OpticalReadCause"));
+    assert_eq!(kind_count("OBJECT"), 759);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2556,8 +2572,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalMenuResolvedKind, OpticalPreviewKind and OpticalPreviewState:
     // 332->338. OpticalImportTitleState: 338->339.
     // OpticalEpisodeSuggestionStatus: 339->340. TranscodeRecordFields:
-    // 340->341.
-    assert_eq!(kind_count("ENUM"), 341);
+    // 340->341. OpticalDiscRelease, OpticalEjectCode, OpticalReadCauseKind,
+    // OpticalUploadStage and OpticalUploadFaultKind: 341->346.
+    // OpticalCopyMode, OpticalTitleScan and OpticalTitleReason: 346->349.
+    // OpticalUploadRefusal and OpticalKeyFileState: 349->351.
+    assert_eq!(kind_count("ENUM"), 351);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
@@ -3861,6 +3880,8 @@ async fn graphql_introspection_begin_manual_import_selection_uses_input_object()
             "sameClipsCopiedTitleId",
             "partOf",
             "partCount",
+            "playAll",
+            "possiblePlayAll",
         ]
     );
 }

@@ -2685,6 +2685,9 @@ pub struct AppRuntimeImportState {
     pub(crate) archive_workspace_upkeep: crate::import::archive_extraction::ArchiveWorkspaceUpkeep,
     /// The optical inspections a task of this process is running now, by id.
     pub(crate) optical_inspections: Arc<std::sync::Mutex<HashSet<String>>>,
+    /// Ends the scan of an import's disc for MakeMKV's titles, by import.
+    pub(crate) optical_title_scans:
+        Arc<std::sync::Mutex<HashMap<String, tokio_util::sync::CancellationToken>>>,
     /// Held while a read's scratch space is checked and reserved.
     pub(crate) optical_reservations: Arc<tokio::sync::Mutex<()>>,
     /// Each optical import's lock over its titles.
@@ -3169,6 +3172,7 @@ impl AppRuntimeState {
                 archive_extractions_in_flight: Default::default(),
                 archive_workspace_upkeep: Default::default(),
                 optical_inspections: Default::default(),
+                optical_title_scans: Default::default(),
                 optical_reservations: Default::default(),
                 optical_import_locks: Default::default(),
                 optical_key_files: Default::default(),

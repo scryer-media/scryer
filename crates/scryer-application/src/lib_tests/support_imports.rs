@@ -1689,12 +1689,22 @@ pub(super) struct TrackingImportRepo {
     pub(super) optical_reads: Arc<Mutex<Vec<scryer_domain::OpticalReadChange>>>,
     /// Optical imports, as the store keeps them.
     pub(super) optical_rows: Arc<Mutex<Vec<scryer_domain::OpticalImport>>>,
+    /// The earlier read each import being read again goes back to: the
+    /// import, that read's job and what it copied.
+    pub(super) earlier_reads: Arc<Mutex<HashMap<String, (String, scryer_domain::OpticalCopyMode)>>>,
     /// Each read report kept, with its read job.
     pub(super) read_reports: Arc<Mutex<Vec<(String, scryer_domain::OpticalReadReport)>>>,
     /// Each disc eject kept: the import, what became of the disc, and why
     /// an eject failed.
-    pub(super) disc_ejects:
-        Arc<Mutex<Vec<(String, scryer_domain::OpticalDiscEject, Option<String>)>>>,
+    pub(super) disc_ejects: Arc<
+        Mutex<
+            Vec<(
+                String,
+                scryer_domain::OpticalDiscEject,
+                Option<scryer_domain::OpticalEjectCode>,
+            )>,
+        >,
+    >,
 }
 
 fn tracking_payload_has_hold(record: &ImportRecord) -> bool {
@@ -2434,17 +2444,62 @@ impl ImportRepository for TrackingImportRepo {
         Ok(titles)
     }
 
-    async fn optical_import_summary(
+    /// The store's rule for a read whose unreadable files wait for the
+    /// operator, over what this double holds.
+    async fn open_optical_import_on_drive(
         &self,
-        id: &str,
-    ) -> AppResult<Option<scryer_domain::OpticalImport>> {
+        worker_id: &str,
+        drive_id: &str,
+    ) -> AppResult<Option<(String, String, scryer_domain::OpticalReadPhase)>> {
         Ok(self
             .optical_rows
             .lock()
             .await
             .iter()
+            .filter(|row| {
+                row.state == scryer_domain::OpticalImportState::Open
+                    && row.worker_id == worker_id
+                    && row.drive_id == drive_id
+            })
+            .max_by_key(|row| row.created_at)
+            .map(|row| (row.id.clone(), row.created_by.clone(), row.read_phase)))
+    }
+
+    async fn optical_import_summary(
+        &self,
+        id: &str,
+    ) -> AppResult<Option<scryer_domain::OpticalImport>> {
+        use scryer_domain::{DiscImportTitleState, OpticalImportState, OpticalReadPhase};
+        let Some(mut row) = self
+            .optical_rows
+            .lock()
+            .await
+            .iter()
             .find(|row| row.id == id)
-            .cloned())
+            .cloned()
+        else {
+            return Ok(None);
+        };
+        let unreadable = row.reader_kind == Some(scryer_domain::OpticalReaderKind::MakeMkv)
+            || !self.optical_unreadable_files(id).await?.is_empty();
+        let titles = self.disc_titles.lock().await;
+        row.unreadable_pending = row.state == OpticalImportState::Open
+            && row.read_phase == OpticalReadPhase::Ready
+            && unreadable
+            && (row.selection_phase != scryer_domain::OpticalSelectionPhase::Confirmed
+                || titles.iter().any(|title| {
+                    Some(&title.import_id) == row.import_id.as_ref()
+                        && match title.state {
+                            DiscImportTitleState::Pending => !title.unreadable_accepted,
+                            DiscImportTitleState::Held => {
+                                title.reason_code.as_deref()
+                                    == Some(crate::optical::refusal::DISC_UNREADABLE)
+                                    && title.reason_facts_json.is_some()
+                            }
+                            _ => false,
+                        }
+                }));
+        Ok(Some(row))
     }
 
     async fn optical_import(&self, id: &str) -> AppResult<Option<scryer_domain::OpticalImport>> {
@@ -2517,12 +2572,40 @@ impl ImportRepository for TrackingImportRepo {
         &self,
         job_id: &str,
         report: &scryer_domain::OpticalReadReport,
+        delivered: bool,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
         self.read_reports
             .lock()
             .await
             .push((job_id.to_string(), report.clone()));
+        if let Some(row) = self
+            .optical_rows
+            .lock()
+            .await
+            .iter_mut()
+            .find(|row| row.read_job_id.as_deref() == Some(job_id))
+        {
+            let mut earlier = self.earlier_reads.lock().await;
+            if delivered {
+                earlier.remove(&row.id);
+            } else if earlier.contains_key(&row.id) {
+                return Ok(true);
+            }
+            if !report.read_the_disc() && !delivered {
+                return Ok(true);
+            }
+            if report.read_the_disc() {
+                row.reader_kind = report.reader;
+                row.hashes_unverified = report.hashes_unverified;
+            }
+            for title in self.disc_titles.lock().await.iter_mut().filter(|title| {
+                Some(&title.import_id) == row.import_id.as_ref()
+                    && title.state != scryer_domain::DiscImportTitleState::Placed
+            }) {
+                title.unreadable_accepted = false;
+            }
+        }
         Ok(true)
     }
 
@@ -2539,7 +2622,7 @@ impl ImportRepository for TrackingImportRepo {
                 && row.state == OpticalImportState::Open
                 && matches!(
                     row.read_phase,
-                    OpticalReadPhase::None | OpticalReadPhase::Failed
+                    OpticalReadPhase::None | OpticalReadPhase::Failed | OpticalReadPhase::Ready
                 )
         }) else {
             return Ok(false);
@@ -2570,11 +2653,57 @@ impl ImportRepository for TrackingImportRepo {
         Ok(true)
     }
 
+    async fn note_optical_read_held(
+        &self,
+        id: &str,
+        job_id: &str,
+        held_bytes: u64,
+        _at: chrono::DateTime<Utc>,
+    ) -> AppResult<bool> {
+        let mut rows = self.optical_rows.lock().await;
+        let Some(row) = rows.iter_mut().find(|row| {
+            row.id == id
+                && row.state == scryer_domain::OpticalImportState::Open
+                && row.read_phase == scryer_domain::OpticalReadPhase::Failed
+                && row.read_job_id.as_deref() == Some(job_id)
+                && row.received_bytes < held_bytes
+        }) else {
+            return Ok(false);
+        };
+        row.received_bytes = held_bytes;
+        Ok(true)
+    }
+
     async fn change_optical_read(
         &self,
         change: &scryer_domain::OpticalReadChange,
     ) -> AppResult<bool> {
         self.optical_reads.lock().await.push(change.clone());
+        if let Some(row) = self.optical_rows.lock().await.iter_mut().find(|row| {
+            row.id == change.id
+                && row.state == scryer_domain::OpticalImportState::Open
+                && row.read_job_id.as_deref() == Some(change.job_id.as_str())
+        }) {
+            row.state = change.state;
+            row.read_phase = change.read_phase;
+            row.attention_code = change.attention_code.clone();
+            row.attempt = change.attempt;
+            row.received_bytes = change.received_bytes;
+            row.reader_progress = change.reader_progress;
+            row.earlier_read_kept = false;
+            if matches!(
+                change.read_phase,
+                scryer_domain::OpticalReadPhase::Failed | scryer_domain::OpticalReadPhase::None
+            ) && let Some((job, mode)) = self.earlier_reads.lock().await.remove(&row.id)
+            {
+                row.read_phase = scryer_domain::OpticalReadPhase::Ready;
+                row.read_job_id = Some(job);
+                row.copy_mode = mode;
+                row.earlier_read_kept = change.attention_code.is_some();
+            }
+            row.disc_eject = None;
+            row.disc_eject_code = None;
+        }
         Ok(true)
     }
 
@@ -2631,6 +2760,7 @@ impl ImportRepository for TrackingImportRepo {
         &self,
         import_id: &str,
         disc_title_id: Option<&str>,
+        _accepted_by: &str,
         at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<u64> {
         let mut accepted = 0;
@@ -2656,13 +2786,23 @@ impl ImportRepository for TrackingImportRepo {
         &self,
         id: &str,
         eject: scryer_domain::OpticalDiscEject,
-        code: Option<&str>,
+        code: Option<scryer_domain::OpticalEjectCode>,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
         self.disc_ejects
             .lock()
             .await
-            .push((id.to_owned(), eject, code.map(str::to_owned)));
+            .push((id.to_owned(), eject, code));
+        if let Some(row) = self
+            .optical_rows
+            .lock()
+            .await
+            .iter_mut()
+            .find(|row| row.id == id)
+        {
+            row.disc_eject = Some(eject);
+            row.disc_eject_code = code;
+        }
         Ok(true)
     }
 

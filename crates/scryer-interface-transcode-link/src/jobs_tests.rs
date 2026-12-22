@@ -45,11 +45,24 @@ struct Sink {
     ends: Mutex<Vec<TranscodePassEnd>>,
     changed: Mutex<Vec<(String, Option<u64>)>>,
     no_room: AtomicBool,
+    /// Holds each question about scratch room until it is let go.
+    room_gate: Mutex<Option<Arc<RoomGate>>>,
     /// The jobs whose pieces were recorded, in order.
     piece_jobs: Mutex<Vec<String>>,
     /// Disc read ends: job, run and the import's reason.
     reads: Mutex<Vec<(String, u32, Option<&'static str>)>>,
     read_reports: Mutex<Vec<scryer_application::optical::OpticalReadReport>>,
+    /// What ended disc reads sent of files kept from an earlier run.
+    kept: Mutex<Vec<OpticalReadKept>>,
+    /// Accepted files put back in progress: job, run and file.
+    withdrawn: Mutex<Vec<(String, u32, u32)>>,
+    /// Recording a piece panics.
+    broken: AtomicBool,
+}
+
+struct RoomGate {
+    asked: Semaphore,
+    let_go: Semaphore,
 }
 
 #[async_trait]
@@ -60,12 +73,27 @@ impl JobSink for Sink {
         job_id: &str,
         piece: TranscodePiece,
     ) -> AppResult<bool> {
+        assert!(!self.broken.load(Ordering::Relaxed), "a test's panic");
         if self.refuse_pieces.load(Ordering::Relaxed) {
             return Ok(false);
         }
         self.piece_jobs.lock().unwrap().push(job_id.to_string());
         self.pieces.lock().unwrap().push(piece);
         Ok(true)
+    }
+
+    async fn withdraw_piece(
+        &self,
+        _worker_id: &str,
+        job_id: &str,
+        run: u32,
+        segment: u32,
+    ) -> AppResult<()> {
+        self.withdrawn
+            .lock()
+            .unwrap()
+            .push((job_id.to_string(), run, segment));
+        Ok(())
     }
 
     async fn pass_ended(
@@ -92,6 +120,11 @@ impl JobSink for Sink {
     }
 
     async fn scratch_room(&self, _job_id: &str) -> bool {
+        let gate = self.room_gate.lock().unwrap().clone();
+        if let Some(gate) = gate {
+            gate.asked.add_permits(1);
+            gate.let_go.acquire().await.unwrap().forget();
+        }
         !self.no_room.load(Ordering::Relaxed)
     }
 
@@ -103,8 +136,10 @@ impl JobSink for Sink {
         _end: TranscodePassEnd,
         reason: Option<scryer_application::optical::refusal::PassReason>,
         report: scryer_application::optical::OpticalReadReport,
+        kept: Option<OpticalReadKept>,
     ) -> AppResult<TranscodeRunAnswer> {
         self.read_reports.lock().unwrap().push(report);
+        self.kept.lock().unwrap().extend(kept);
         self.reads.lock().unwrap().push((
             job_id.to_string(),
             run,
@@ -131,7 +166,7 @@ struct Fixture {
     folder: Folder,
     source: PathBuf,
     data: Vec<u8>,
-    jobs: LinkJobs,
+    jobs: Arc<LinkJobs>,
     pushes: mpsc::Receiver<Push>,
     sink: Sink,
 }
@@ -155,7 +190,7 @@ impl Fixture {
             .unwrap();
         let (sender, pushes) = mpsc::channel(CONTROL_QUEUE);
         registry.set_control(1, sender);
-        let jobs = LinkJobs::new(registry, Some(folder.0.join("scratch")));
+        let jobs = Arc::new(LinkJobs::new(registry, Some(folder.0.join("scratch"))));
         Self {
             folder,
             source,
@@ -275,6 +310,8 @@ fn report(end: PassEnd) -> PassReport {
         title_scan: None,
         titles: Vec::new(),
         read_cause: None,
+        kept: None,
+        accepted: Vec::new(),
     }
 }
 
@@ -283,6 +320,9 @@ mod navigation_tests;
 
 #[path = "read_tests.rs"]
 mod read_tests;
+
+#[path = "resume_tests.rs"]
+mod resume_tests;
 
 fn copy_pass() -> TranscodePass {
     TranscodePass {
@@ -457,6 +497,7 @@ async fn an_upload_is_checked_renamed_into_a_piece_and_recorded() {
             path: piece_path.to_string_lossy().into_owned(),
             size: output.len() as u64,
             crc: Some(crc64(&output)),
+            blake3: None,
         }]
     );
 
@@ -503,6 +544,98 @@ async fn an_empty_side_stream_finishes_as_an_empty_piece() {
             .len(),
         0
     );
+}
+
+#[tokio::test]
+async fn an_empty_side_stream_that_found_no_room_is_taken_when_its_finish_is_sent_again() {
+    let fixture = Fixture::new("side-no-room", 10);
+    fixture.grant();
+    fixture.jobs.leases().allow_run(WORKER, JOB, 2);
+    let upload = fixture.upload_lease(Target::Side { run: 2 });
+    let finish = || {
+        fixture.jobs.finish(
+            &fixture.sink,
+            WORKER,
+            &upload,
+            UploadFinish {
+                blake3: None,
+                size: 0,
+                crc: crc64(&[]),
+            },
+        )
+    };
+    fixture.sink.no_room.store(true, Ordering::Relaxed);
+    assert_eq!(finish().await.unwrap_err().kind(), ErrorKind::Busy);
+    assert!(!fixture.job_folder().exists());
+    fixture.sink.no_room.store(false, Ordering::Relaxed);
+    finish().await.unwrap();
+    assert_eq!(fixture.sink.pieces.lock().unwrap().len(), 1);
+    assert!(fixture.job_folder().join("r2-side.mkv").exists());
+}
+
+#[tokio::test]
+async fn an_upload_whose_job_ends_while_it_asks_for_room_creates_nothing() {
+    let fixture = Fixture::new("room-ended", 10);
+    fixture.grant();
+    fixture.jobs.leases().allow_run(WORKER, JOB, 1);
+    let upload = fixture.upload_lease(Target::Video { run: 1, index: 0 });
+    let gate = Arc::new(RoomGate {
+        asked: Semaphore::new(0),
+        let_go: Semaphore::new(0),
+    });
+    *fixture.sink.room_gate.lock().unwrap() = Some(gate.clone());
+    let data = Bytes::from(pattern(100));
+    let crc = crc64(&data);
+
+    let (sent, ()) = tokio::join!(
+        fixture
+            .jobs
+            .upload_block(&fixture.sink, WORKER, &upload, 0, data, Some(crc)),
+        async {
+            gate.asked.acquire().await.unwrap().forget();
+            fixture.jobs.end(WORKER, JOB);
+            // The same job given again is another lease.
+            fixture.grant();
+            gate.let_go.add_permits(1);
+        }
+    );
+    assert_eq!(sent.err().unwrap().error.kind(), ErrorKind::LeaseUnknown);
+    assert!(!fixture.job_folder().exists());
+}
+
+#[tokio::test]
+async fn an_upload_whose_job_ends_while_it_waits_for_file_work_creates_nothing() {
+    let fixture = Fixture::new("queued-ended", 10);
+    fixture.grant();
+    fixture.jobs.leases().allow_run(WORKER, JOB, 1);
+    let upload = fixture.upload_lease(Target::Video { run: 1, index: 0 });
+    let data = Bytes::from(pattern(100));
+    let crc = crc64(&data);
+    let all = fixture
+        .jobs
+        .io
+        .clone()
+        .acquire_many_owned(IO_PERMITS as u32)
+        .await
+        .unwrap();
+    let mut sent =
+        Box::pin(
+            fixture
+                .jobs
+                .upload_block(&fixture.sink, WORKER, &upload, 0, data, Some(crc)),
+        );
+    assert!(
+        sent.as_mut()
+            .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+            .is_pending()
+    );
+    fixture.jobs.end(WORKER, JOB);
+    drop(all);
+    assert_eq!(
+        sent.await.err().unwrap().error.kind(),
+        ErrorKind::LeaseUnknown
+    );
+    assert!(!fixture.job_folder().exists());
 }
 
 #[tokio::test]
@@ -714,6 +847,7 @@ async fn a_report_goes_to_the_queue_and_its_answer_is_pushed() {
             run,
             keep_from,
             spec,
+            resume: None,
             mapped,
         } => {
             assert_eq!((job.as_str(), run, keep_from), (JOB, 2, Some(0)));
@@ -949,17 +1083,32 @@ fn pass_ends_map_to_what_the_queue_does() {
         outcome(PassEnd::PassCancelled),
         TranscodePassOutcome::Cancelled
     );
-    for end in [
-        PassEnd::PassFfmpegFailed,
-        PassEnd::PassStalled,
-        PassEnd::PassUploadFailed,
-        PassEnd::PassWorkerError,
-        PassEnd::PassSourceFailed,
-        PassEnd::PassScratchLow,
-        PassEnd::PassWorkerPanicked,
-        PassEnd::Unknown,
-    ] {
+    let told_apart = [
+        PassEnd::PassDone,
+        PassEnd::PassRefused,
+        PassEnd::PassNotHeld,
+        PassEnd::PassCancelled,
+    ];
+    let failed: Vec<PassEnd> = PassEnd::ALL
+        .iter()
+        .copied()
+        .filter(|end| !told_apart.contains(end))
+        .collect();
+    assert!(failed.contains(&PassEnd::Unknown));
+    // A mapped read's failure counts only with the end it explains.
+    for end in failed {
         assert_eq!(outcome(end), TranscodePassOutcome::Failed, "{end:?}");
+        let mut mapped = report(end);
+        mapped.source = Some(scryer_transcode_link::messages::SourceUse {
+            mode: SourceMode::Mapped,
+            fallback: Some(link_mapped::codes::READ_FAILED.to_string()),
+        });
+        let expected = if end == PassEnd::PassSourceFailed {
+            TranscodePassOutcome::MappedReadFailed
+        } else {
+            TranscodePassOutcome::Failed
+        };
+        assert_eq!(pass_end(mapped).outcome, expected, "{end:?}");
     }
 }
 
@@ -1134,15 +1283,14 @@ fn upload_files_outside_the_scratch_folder_are_never_deleted() {
     let inside = scratch.join(JOB).join("r1-v0.part");
     std::fs::write(&outside, b"keep").unwrap();
     std::fs::write(&inside, b"part").unwrap();
-    // Outside a runtime the deletion runs in place.
-    delete_parts(
+    remove_parts(
         Some(&scratch),
         vec![outside.clone(), climbing, inside.clone()],
     );
     assert!(outside.exists());
     assert!(!inside.exists());
     std::fs::write(&inside, b"part").unwrap();
-    delete_parts(None, vec![inside.clone()]);
+    remove_parts(None, vec![inside.clone()]);
     assert!(
         inside.exists(),
         "nothing is deleted without a scratch folder"
@@ -1332,6 +1480,177 @@ fn a_run_of_another_source_is_given_the_source_before_its_pass() {
     ));
 }
 
+/// A run that cannot go on is stopped, and the next one the queue gives
+/// reaches the worker on the same connection, with a lease of its own.
+#[test]
+fn a_run_after_one_that_could_not_go_on_is_given_with_its_job() {
+    let mut fixture = Fixture::new("continue-refused", 10);
+    let handle = fixture.grant();
+    fixture.jobs.leases().end(WORKER, JOB);
+    fixture.jobs.act(
+        WORKER,
+        TranscodeRunAnswer::Continue {
+            job_id: JOB.to_string(),
+            run: 1,
+        },
+    );
+    assert!(matches!(
+        fixture.pushes.try_recv(),
+        Ok(Push::Cancel { job }) if job == JOB
+    ));
+    assert!(fixture.pushes.try_recv().is_err());
+    // The worker's next status, which shows no job, settles the run.
+    assert_eq!(
+        fixture.jobs.take_settle(WORKER),
+        Some(HashMap::from([(JOB.to_string(), 1)]))
+    );
+
+    fixture.jobs.act(
+        WORKER,
+        TranscodeRunAnswer::Start {
+            job_id: JOB.to_string(),
+            run: 2,
+            pass: copy_pass(),
+            mapped: None,
+            source: fixture.file_source(),
+        },
+    );
+    assert!(matches!(
+        fixture.pushes.try_recv(),
+        Ok(Push::Job { job, handle: given, .. }) if job == JOB && given == handle
+    ));
+    assert!(matches!(
+        fixture.pushes.try_recv(),
+        Ok(Push::Pass { job, run: 2, .. }) if job == JOB
+    ));
+    assert_eq!(fixture.jobs.leased_jobs(WORKER), [JOB]);
+    fixture.pass_lease(2);
+    assert_eq!(fixture.jobs.take_settle(WORKER), None);
+}
+
+/// The tracks a job's second run copied are checked against what that run
+/// was served, as its first run's are.
+#[tokio::test]
+async fn a_later_runs_copied_tracks_are_checked_against_what_it_was_served() {
+    use crate::assemble::MatroskaJoinAssembler;
+    use scryer_application::transcoding::jobs::output_check::{
+        CHECK_CONTENT, CopiedTrack, OutputCheck, SourceTiming,
+    };
+    use scryer_application::transcoding::jobs::{
+        AssemblyCheck, AssemblyRequest, AssemblySide, TranscodeAssembler,
+    };
+    use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+
+    let file = SynthFile {
+        scale: 1_000_000,
+        tracks: vec![SynthTrack::video(1, 0xA1), SynthTrack::opus(2, 0xB1)],
+        ..Default::default()
+    };
+    let mut packets: Vec<SynthPacket> = (0..100)
+        .map(|k| SynthPacket::simple(1, k * 40, k % 25 == 0, packet_bytes(1, k as u64, 64)))
+        .collect();
+    packets.extend(
+        (0..200).map(|k| SynthPacket::simple(2, k * 20, true, packet_bytes(2, k as u64, 32))),
+    );
+    packets.sort_by_key(|packet| (packet.ts, packet.track));
+    let bytes = file.to_bytes(&packets);
+    // An audio packet inside the cluster at 2 s, which has one after it.
+    let audio = packet_bytes(2, 110, 32);
+    let at = bytes
+        .windows(audio.len())
+        .position(|window| window == &audio[..])
+        .expect("the packet");
+    let mut changed = bytes.clone();
+    changed[at + 10] ^= 0x01;
+
+    for (name, side_bytes, differs) in [
+        ("later-run-untouched", &bytes, false),
+        ("later-run-changed", &changed, true),
+    ] {
+        let mut fixture = Fixture::new(name, 10);
+        std::fs::write(&fixture.source, &bytes).unwrap();
+        fixture.data = bytes.clone();
+        // The first run was served the head of the source and failed.
+        let handle = fixture.grant();
+        let source = fixture.file_source();
+        fixture.jobs.leases().allow_run(WORKER, JOB, 1);
+        ServedTaps::process().begin(JOB, 1, &source);
+        let head = fixture.source_lease(&handle, 0, 100);
+        fixture
+            .jobs
+            .read(&fixture.sink, WORKER, &head, 0, 100)
+            .await
+            .unwrap();
+        *fixture.sink.answer.lock().unwrap() = Some(TranscodeRunAnswer::Start {
+            job_id: JOB.to_string(),
+            run: 2,
+            pass: copy_pass(),
+            mapped: None,
+            source,
+        });
+        let pass = fixture.pass_lease(1);
+        fixture
+            .jobs
+            .report(
+                &fixture.sink,
+                WORKER,
+                &pass,
+                report(PassEnd::PassFfmpegFailed),
+            )
+            .await
+            .unwrap();
+        assert!(matches!(
+            fixture.pushes.try_recv(),
+            Ok(Push::Pass { run: 2, .. })
+        ));
+        for offset in (0..bytes.len() as u64).step_by(UNIT as usize) {
+            let length = UNIT.min(bytes.len() as u64 - offset);
+            let lease = fixture.source_lease(&handle, offset, length);
+            fixture
+                .jobs
+                .read(&fixture.sink, WORKER, &lease, offset, length)
+                .await
+                .unwrap();
+        }
+
+        let side = fixture.folder.0.join("r2-side.mkv");
+        std::fs::write(&side, side_bytes).unwrap();
+        let joined = MatroskaJoinAssembler
+            .assemble(AssemblyRequest {
+                check: Some(AssemblyCheck {
+                    check: OutputCheck {
+                        timing: SourceTiming::default(),
+                        tracks: vec![0, 1],
+                        encoded: None,
+                        turn: None,
+                    },
+                    source: fixture.source.clone(),
+                    run: 2,
+                    copies: [(0, 1), (1, 2)]
+                        .map(|(index, source_track)| CopiedTrack {
+                            output_index: index,
+                            stream: index as u32,
+                            source_track,
+                        })
+                        .to_vec(),
+                }),
+                job_id: JOB.into(),
+                video_segments: vec![],
+                video_turn: None,
+                side: vec![AssemblySide::whole(side, 2)],
+                side_tracks: 2,
+                output: fixture.folder.0.join("r2-joined.mkv"),
+                metadata: None,
+            })
+            .await
+            .expect("copied");
+        let found = joined
+            .copy_mismatch
+            .map(|mismatch| (mismatch.stream, mismatch.check));
+        assert_eq!(found, differs.then_some((Some(1), CHECK_CONTENT)), "{name}");
+    }
+}
+
 #[test]
 fn only_a_full_volume_or_quota_makes_an_upload_wait_for_scratch() {
     for kind in [io::ErrorKind::StorageFull, io::ErrorKind::QuotaExceeded] {
@@ -1343,5 +1662,146 @@ fn only_a_full_volume_or_quota_makes_an_upload_wait_for_scratch() {
         io::ErrorKind::Other,
     ] {
         assert!(!out_of_space(&io::Error::from(kind)), "{kind:?}");
+    }
+}
+
+#[test]
+fn an_ended_lease_deletes_nothing_a_later_one_made_for_the_same_run() {
+    let fixture = Fixture::new("same-names", 10);
+    let folder = fixture.folder.0.join("scratch").join(JOB);
+    let scratch = Some(fixture.folder.0.join("scratch"));
+    let (part, left, piece) = (
+        folder.join("r1-0.part"),
+        folder.join("r1-1.part"),
+        folder.join("r1-0.piece"),
+    );
+    let (old, new) = {
+        let mut inner = fixture.jobs.lock();
+        (inner.lease(JOB, 1), inner.lease(JOB, 2))
+    };
+    for path in [&part, &left] {
+        drop(old.open_part(&folder, path, false).unwrap());
+        std::fs::write(path, b"earlier bytes").unwrap();
+    }
+    old.ended.store(true, Ordering::Release);
+    assert_eq!(
+        old.open_part(&folder, &part, false).unwrap_err().kind(),
+        ErrorKind::LeaseUnknown
+    );
+
+    // The job is leased again and starts the same upload before the ended
+    // lease's files were deleted. It does not go on in the old file.
+    drop(new.open_part(&folder, &part, false).unwrap());
+    assert_eq!(std::fs::read(&part).unwrap(), b"");
+    std::fs::write(&part, b"later bytes").unwrap();
+    old.delete_parts(scratch.as_deref());
+    assert_eq!(std::fs::read(&part).unwrap(), b"later bytes");
+    assert!(!left.exists());
+    new.place(&part, &piece).unwrap();
+    old.delete_parts(scratch.as_deref());
+    old.delete_piece(scratch.as_deref(), piece.clone());
+    assert_eq!(std::fs::read(&piece).unwrap(), b"later bytes");
+    new.delete_piece(scratch.as_deref(), piece.clone());
+    assert!(!piece.exists());
+}
+
+#[test]
+fn a_job_with_no_lease_left_keeps_no_table_of_files() {
+    let fixture = Fixture::new("file-tables", 10);
+    let mut inner = fixture.jobs.lock();
+    for job in 0..20 {
+        drop(inner.lease(&format!("job-{job}"), 1));
+    }
+    assert_eq!(inner.files.len(), 1);
+}
+
+#[test]
+fn a_rename_that_panics_leaves_its_upload_to_be_finished_again() {
+    let fixture = Fixture::new("rename-panics", 10);
+    fixture.grant();
+    let target = Target::Video { run: 1, index: 0 };
+    let part = fixture.folder.0.join("scratch").join("r1-0.part");
+    let lease = {
+        let mut inner = fixture.jobs.lock();
+        let served = inner.jobs.get_mut(JOB).unwrap();
+        served.taken.insert(
+            target,
+            Taken {
+                piece: TranscodePiece {
+                    run: 1,
+                    segment: Some(0),
+                    item: None,
+                    path: String::new(),
+                    size: 1,
+                    crc: None,
+                    blake3: None,
+                },
+                place: Place::Moving,
+            },
+        );
+        served.lease.clone()
+    };
+    let placing = || Placing {
+        inner: fixture.jobs.inner.clone(),
+        job: JOB.to_string(),
+        target,
+        lease: lease.clone(),
+        part: part.clone(),
+        placed: false,
+    };
+    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _placing = placing();
+        panic!("a test's panic");
+    }));
+    assert!(panicked.is_err());
+    let waits = |part: &Path| {
+        matches!(&fixture.jobs.lock().jobs[JOB].taken[&target].place,
+            Place::Waiting(at) if at == part)
+    };
+    assert!(waits(&part));
+    let mut placed = placing();
+    placed.ended(true);
+    drop(placed);
+    assert!(matches!(
+        fixture.jobs.lock().jobs[JOB].taken[&target].place,
+        Place::Done
+    ));
+}
+
+#[test]
+fn a_job_whose_lease_ends_is_no_longer_counted_for_refusals() {
+    let fixture = Fixture::new("refused-count", 10);
+    let blocks = fixture.jobs.refusals();
+    let target = Target::Video { run: 1, index: 0 };
+    let refuse = |job: &str| {
+        for _ in 0..3 {
+            blocks.block(WORKER, job, target, &busy());
+        }
+        assert_eq!(blocks.unlogged(WORKER, job), 2);
+    };
+    let source = fixture.file_source();
+    let other_source = TranscodeSource::File {
+        path: fixture.source.clone(),
+        size: 5,
+    };
+    type End = (&'static str, Box<dyn Fn(&LinkJobs)>);
+    let ends: [End; 3] = [
+        ("ended", Box::new(|jobs| jobs.end(WORKER, JOB))),
+        ("revoked", Box::new(|jobs| jobs.end_worker(WORKER))),
+        (
+            "replaced",
+            Box::new(move |jobs| {
+                jobs.grant(WORKER, JOB, &other_source);
+            }),
+        ),
+    ];
+    for (how, end) in ends {
+        fixture.jobs.grant(WORKER, JOB, &source);
+        refuse(JOB);
+        // Given again as it was, the lease goes on, and so does the count.
+        fixture.jobs.grant(WORKER, JOB, &source);
+        assert_eq!(blocks.unlogged(WORKER, JOB), 2, "{how}");
+        end(&fixture.jobs);
+        assert_eq!(blocks.unlogged(WORKER, JOB), 0, "{how}");
     }
 }

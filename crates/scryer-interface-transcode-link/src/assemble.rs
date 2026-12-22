@@ -1610,6 +1610,7 @@ mod tests {
                 appended: 0,
                 dolby_vision_layer: None,
                 dvd: None,
+                delivered: false,
             }
         }
 

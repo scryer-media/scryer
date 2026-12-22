@@ -122,6 +122,7 @@ mod tests {
             name: id.into(),
             off,
             optical: Some(Optical {
+                resume_reads: false,
                 contract,
                 readers: vec![],
                 drives: vec![Drive {
