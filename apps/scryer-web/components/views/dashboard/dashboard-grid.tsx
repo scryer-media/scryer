@@ -2,13 +2,7 @@ import "react-grid-layout/css/styles.css";
 import "./dashboard-grid.css";
 
 import * as React from "react";
-import {
-  GripVertical,
-  Plus,
-  Settings2,
-  X,
-  Undo2,
-} from "lucide-react";
+import { GripVertical, Plus, Settings2, X, Undo2 } from "lucide-react";
 import {
   ReactGridLayout,
   noCompactor,
@@ -36,6 +30,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import type { ItemMenuRequest } from "@/components/ui/item-menu";
 import {
   Sheet,
   SheetContent,
@@ -299,6 +294,8 @@ type DashboardGridProps = {
   data: DashboardPanelData;
   editing: boolean;
   onEditingChange: (editing: boolean) => void;
+  /** Opens the dashboard's one item menu for a row in a panel. */
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
 };
 
 function toGridLayout(
@@ -353,6 +350,7 @@ export function DashboardGrid({
   data,
   editing,
   onEditingChange,
+  onOpenItemMenu,
 }: DashboardGridProps) {
   const t = useTranslate();
   const client = useClient();
@@ -770,6 +768,8 @@ export function DashboardGrid({
                 breakpoint,
                 panelId,
                 settings: entry.settings,
+                // A held finger drags a panel while the grid is arranged.
+                onOpenItemMenu: editing ? undefined : onOpenItemMenu,
               })}
               {editing ? (
                 <div
@@ -824,7 +824,7 @@ export function DashboardGrid({
           (element): element is React.ReactElement<Record<string, unknown>> =>
             element !== null,
         ),
-    [breakpoint, data, editing, items, t, updateDraft],
+    [breakpoint, data, editing, items, onOpenItemMenu, t, updateDraft],
   );
 
   // The panel whose settings dialog is open, while it is still placed here.

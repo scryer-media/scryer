@@ -20,6 +20,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Tag,
+  ThumbsDown,
   X,
 } from "lucide-react";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -27,6 +28,14 @@ import { useInstanceFeatures } from "@/lib/context/instance-features-context";
 import { HorizontalRail } from "@/components/common/horizontal-scroll-fade";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  ITEM_MENU_HOLD_CLASS,
+  ItemMenuButton,
+  useItemMenu,
+  useItemMenuGesture,
+  type ItemMenuEntry,
+  type ItemMenuRequest,
+} from "@/components/ui/item-menu";
 import {
   Select,
   SelectContent,
@@ -211,6 +220,47 @@ function defaultMaximumDiscoveryYear() {
 
 function itemStableKey(item: DiscoveryHomeCard) {
   return `${item.targetKind}:${item.targetKey}`;
+}
+
+/** The menu is a title's; the space around the cards keeps the browser's. */
+const DISCOVERY_MENU_ITEMS = { items: "[data-discovery-item-key]" };
+
+/** What a title's card, or the featured title, offers through its buttons. */
+function discoveryItemMenuContents({
+  t,
+  item,
+  canManageTitle,
+  canRequestMedia,
+  onAction,
+  onDismiss,
+}: {
+  t: ReturnType<typeof useTranslate>;
+  item: DiscoveryHomeCard;
+  canManageTitle: boolean;
+  canRequestMedia: boolean;
+  onAction: (item: DiscoveryHomeCard) => void;
+  onDismiss?: (item: DiscoveryHomeCard) => void;
+}): Pick<ItemMenuRequest, "heading" | "entries"> {
+  const entries: ItemMenuEntry[] = [];
+  if (!item.ownedInInput && (canManageTitle || canRequestMedia)) {
+    entries.push({
+      kind: "action",
+      id: canManageTitle ? "add" : "request",
+      label: t(canManageTitle ? "discovery.add" : "discovery.request"),
+      icon: canManageTitle ? Plus : Send,
+      onSelect: () => onAction(item),
+    });
+  }
+  if (onDismiss) {
+    entries.push({
+      kind: "action",
+      id: "not-interested",
+      label: t("discovery.notInterested"),
+      icon: ThumbsDown,
+      onSelect: () => onDismiss(item),
+    });
+  }
+  return { heading: discoveryItemDisplayTitle(item), entries };
 }
 
 function itemIdentityKey(item: DiscoveryHomeCard) {
@@ -471,6 +521,7 @@ function DiscoveryRailCard({
   onAction,
   onDismiss,
   dismissLabel,
+  onOpenItemMenu,
 }: {
   item: DiscoveryHomeCard;
   size?: "sm" | "md";
@@ -481,7 +532,9 @@ function DiscoveryRailCard({
   onAction: (item: DiscoveryHomeCard) => void;
   onDismiss?: (item: DiscoveryHomeCard) => void;
   dismissLabel?: string;
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
 }) {
+  const t = useTranslate();
   const compactSize = size === "sm";
   const upcoming = variant === "upcoming" && !compactSize;
   const owned = item.ownedInInput;
@@ -498,10 +551,15 @@ function DiscoveryRailCard({
     () => (onDismiss ? () => onDismiss(item) : undefined),
     [onDismiss, item],
   );
+  const hasMenu =
+    onOpenItemMenu !== undefined &&
+    (addable || requestable || onDismiss !== undefined);
   return (
     <div
+      data-discovery-item-key={hasMenu ? itemStableKey(item) : undefined}
       className={cn(
         "flex-none",
+        hasMenu && ITEM_MENU_HOLD_CLASS,
         fillHeight
           ? "w-[152px] lg:aspect-[2/3] lg:h-full lg:w-auto"
           : compactSize
@@ -523,6 +581,27 @@ function DiscoveryRailCard({
         dismissLabel={dismissLabel}
         onAdd={addable ? handleAction : undefined}
         onRequest={requestable ? handleAction : undefined}
+        menuControl={
+          hasMenu ? (
+            <ItemMenuButton
+              menu={{ open: onOpenItemMenu }}
+              label={t("title.menuActionsFor", {
+                name: discoveryItemDisplayTitle(item),
+              })}
+              request={() =>
+                discoveryItemMenuContents({
+                  t,
+                  item,
+                  canManageTitle,
+                  canRequestMedia,
+                  onAction,
+                  onDismiss,
+                })
+              }
+              className="h-7 w-7 bg-[var(--scry-bg)] no-hover:h-9 no-hover:w-9"
+            />
+          ) : null
+        }
       />
     </div>
   );
@@ -534,6 +613,7 @@ function DiscoverySectionRail({
   requestableFacets,
   onAction,
   onDismissItem,
+  onOpenItemMenu,
   compact = false,
   fillHeight = false,
   variant = "default",
@@ -543,6 +623,7 @@ function DiscoverySectionRail({
   requestableFacets: ReadonlySet<Facet>;
   onAction: (item: DiscoveryHomeCard) => void;
   onDismissItem?: (item: DiscoveryHomeCard) => void;
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
   compact?: boolean;
   fillHeight?: boolean;
   variant?: "default" | "upcoming";
@@ -612,6 +693,7 @@ function DiscoverySectionRail({
               onAction={onAction}
               onDismiss={onDismissItem}
               dismissLabel={dismissLabel}
+              onOpenItemMenu={onOpenItemMenu}
             />
           );
         })}
@@ -701,6 +783,7 @@ function DiscoverySectionGrid({
   requestableFacets,
   onAction,
   onDismissItem,
+  onOpenItemMenu,
   onBack,
 }: {
   grid: DiscoverySectionGridModel;
@@ -710,6 +793,7 @@ function DiscoverySectionGrid({
   requestableFacets: ReadonlySet<Facet>;
   onAction: (item: DiscoveryHomeCard) => void;
   onDismissItem: (item: DiscoveryHomeCard) => void;
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
   onBack: () => void;
 }) {
   const t = useTranslate();
@@ -830,6 +914,7 @@ function DiscoverySectionGrid({
                 onAction={onAction}
                 onDismiss={onDismissItem}
                 dismissLabel={dismissLabel}
+                onOpenItemMenu={onOpenItemMenu}
               />
             );
           })}
@@ -894,7 +979,13 @@ function DiscoveryHero({
   return (
     <section
       id="discovery-hero"
-      className="group relative min-h-[340px] overflow-hidden rounded-[18px] border border-[var(--scry-border2)] bg-slate-950 lg:h-full"
+      data-discovery-item-key={
+        heroActionAvailable ? itemStableKey(item) : undefined
+      }
+      className={cn(
+        "group relative min-h-[340px] overflow-hidden rounded-[18px] border border-[var(--scry-border2)] bg-slate-950 lg:h-full",
+        heroActionAvailable && ITEM_MENU_HOLD_CLASS,
+      )}
     >
       {displayedBackdropUrl ? (
         <img
@@ -1912,6 +2003,52 @@ export function DiscoveryView({
     onShowHidden: resetHidden,
   };
 
+  const itemMenu = useItemMenu();
+  const openItemMenu = itemMenu.open;
+  const showsGrid = sectionGrid !== null;
+  const menuItemsByKey = React.useMemo(() => {
+    const shown: DiscoveryHomeCard[] = showsGrid
+      ? gridItems
+      : [
+          ...(heroItem ? [heroItem] : []),
+          ...(heroRailSectionWithoutHero?.items ?? []),
+          ...railSections.flatMap((section) => section.items),
+        ];
+    return new Map(shown.map((item) => [itemStableKey(item), item]));
+  }, [
+    gridItems,
+    heroItem,
+    heroRailSectionWithoutHero,
+    railSections,
+    showsGrid,
+  ]);
+  const menuGesture = useItemMenuGesture((ask) => {
+    const element = ask.target.closest("[data-discovery-item-key]");
+    const key = element?.getAttribute("data-discovery-item-key");
+    const item = key ? menuItemsByKey.get(key) : undefined;
+    if (!element || !item) return;
+    const facet = itemFacet(item);
+    // The featured title has no "not interested" control, so its menu has none.
+    const featured =
+      !showsGrid && heroItem !== null && itemStableKey(heroItem) === key;
+    openItemMenu({
+      ...discoveryItemMenuContents({
+        t,
+        item,
+        canManageTitle: facet !== null && manageableFacetSet.has(facet),
+        canRequestMedia: facet !== null && requestableFacetSet.has(facet),
+        onAction,
+        onDismiss: featured ? undefined : hideItem,
+      }),
+      label: t("title.menuActionsFor", {
+        name: discoveryItemDisplayTitle(item),
+      }),
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      opener: element.querySelector("button"),
+    });
+  }, DISCOVERY_MENU_ITEMS);
+
   const browseLabels = home?.browseLabels ?? [];
   const genreBrowseLabels = browseLabels.filter(
     (label) => label.family === "GENRE",
@@ -1934,7 +2071,11 @@ export function DiscoveryView({
       data-ui="discovery-view"
       className="flex min-h-0 flex-1"
     >
-      <main className="min-w-0 flex-1 overflow-y-auto px-7 py-6 pb-16 max-sm:px-4">
+      {itemMenu.element}
+      <main
+        {...menuGesture}
+        className="min-w-0 flex-1 overflow-y-auto px-7 py-6 pb-16 max-sm:px-4"
+      >
         <div
           className={cn(
             "mb-5 items-center justify-between gap-3",
@@ -1997,6 +2138,7 @@ export function DiscoveryView({
             requestableFacets={requestableFacetSet}
             onAction={onAction}
             onDismissItem={hideItem}
+            onOpenItemMenu={openItemMenu}
             onBack={() => {
               setSelectedGenres([]);
               setSelectedThemes([]);
@@ -2029,6 +2171,7 @@ export function DiscoveryView({
                 requestableFacets={requestableFacetSet}
                 onAction={onAction}
                 onDismissItem={hideItem}
+                onOpenItemMenu={openItemMenu}
               />
             ) : null}
           </div>
@@ -2043,6 +2186,7 @@ export function DiscoveryView({
               requestableFacets={requestableFacetSet}
               onAction={onAction}
               onDismissItem={hideItem}
+              onOpenItemMenu={openItemMenu}
             />
           ))
         ) : !loading && !hasRenderableContent ? (
@@ -2075,6 +2219,7 @@ export function DiscoveryView({
                 requestableFacets={requestableFacetSet}
                 onAction={onAction}
                 onDismissItem={hideItem}
+                onOpenItemMenu={openItemMenu}
               />
             ))}
       </main>

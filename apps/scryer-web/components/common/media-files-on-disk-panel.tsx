@@ -1,8 +1,13 @@
 import * as React from "react";
 import { FileScoreSummary } from "@/components/common/score-breakdown";
-import { RefreshScoresButton } from "@/components/common/refresh-scores-button";
+import {
+  RefreshScoresButton,
+  useScoreRefresh,
+  type ScoreRefresh,
+} from "@/components/common/refresh-scores-button";
 import { ReportMediaIssueDialog } from "@/components/common/report-media-issue-dialog";
 import {
+  Calculator,
   Captions,
   Disc3,
   File as FileIcon,
@@ -10,6 +15,8 @@ import {
   Info,
   Layers,
   ListOrdered,
+  Repeat2,
+  Sparkles,
   Star,
   Trash2,
   FileWarning,
@@ -42,10 +49,14 @@ import {
   MediaInfoButton,
   MediaInfoDialog,
 } from "@/components/common/media-info-dialog";
-import { TranscodeInfoButton } from "@/components/common/transcode-info-dialog";
+import {
+  TranscodeInfoButton,
+  TranscodeInfoDialog,
+} from "@/components/common/transcode-info-dialog";
 import {
   OriginalReplacedBadge,
   TranscodeFileButton,
+  TranscodeFileDialog,
 } from "@/components/common/transcode-file-dialog";
 import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 import {
@@ -136,6 +147,35 @@ function discAnalysisOf(file: MediaFileOnDisk) {
     : null;
 }
 
+/** Holds a file's score refresh until the returned function is called. */
+type RegisterScoreRefresh = (
+  fileId: string,
+  refresh: ScoreRefresh,
+) => () => void;
+
+/** A file's score refresh button, sharing its state with the file's menu. */
+function FileScoreRefreshButton({
+  id,
+  fileId,
+  register,
+}: {
+  id: string;
+  fileId: string;
+  register: RegisterScoreRefresh;
+}) {
+  const refresh = useScoreRefresh();
+  React.useEffect(() => register(fileId, refresh), [fileId, refresh, register]);
+  return (
+    <RefreshScoresButton
+      single
+      appearance="icon"
+      id={id}
+      selection={{ fileIds: [fileId] }}
+      refresh={refresh}
+    />
+  );
+}
+
 type MediaFilesOnDiskPanelProps<TFile extends MediaFileOnDisk> = {
   title?: string;
   emptyMessage: string;
@@ -213,9 +253,11 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
   const canReport = canReportMediaIssue(user, libraryId);
   const canViewPaths = hasPrivilegedLibraryAccess(user, libraryId);
   // Queueing a transcode needs the server's system-settings permission.
-  const canTranscode =
-    useTranscodingAvailable() &&
-    hasAppPermission(user, APP_PERMISSIONS.manageSystemSettings);
+  const canManageSystemSettings = hasAppPermission(
+    user,
+    APP_PERMISSIONS.manageSystemSettings,
+  );
+  const canTranscode = useTranscodingAvailable() && canManageSystemSettings;
   const [reportedFile, setReportedFile] = React.useState<{
     id: string;
     label: string;
@@ -301,7 +343,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
   const itemMenu = useItemMenu();
   // The dialogs a row's own buttons open for themselves, opened by its menu.
   const [menuDialog, setMenuDialog] = React.useState<{
-    kind: "info" | "disc";
+    kind: "info" | "transcode-info" | "disc" | "transcode";
     fileId: string;
   } | null>(null);
   const filesById = React.useMemo(() => {
@@ -312,9 +354,21 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
       numbered.map((entry, ordinal) => [entry.id, { entry, ordinal }]),
     );
   }, [orderedMediaFiles, qualityProfileGroups]);
+  const scoreRefreshes = React.useRef(new Map<string, ScoreRefresh>());
+  const registerScoreRefresh = React.useCallback<RegisterScoreRefresh>(
+    (fileId, refresh) => {
+      const refreshes = scoreRefreshes.current;
+      refreshes.set(fileId, refresh);
+      return () => {
+        refreshes.delete(fileId);
+      };
+    },
+    [],
+  );
   const fileMenuEntries = (
     file: TFile,
     reportLabel: string,
+    scoreRefresh: ScoreRefresh | undefined,
   ): ItemMenuEntry[] => {
     const entries: ItemMenuEntry[] = [
       {
@@ -325,6 +379,16 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
         onSelect: () => setMenuDialog({ kind: "info", fileId: file.id }),
       },
     ];
+    if (file.source?.kind === "TRANSCODE" && canManageSystemSettings) {
+      entries.push({
+        kind: "action",
+        id: "transcode-info",
+        label: t("transcoding.record.button"),
+        icon: Sparkles,
+        onSelect: () =>
+          setMenuDialog({ kind: "transcode-info", fileId: file.id }),
+      });
+    }
     if (canSearchSubtitles) {
       entries.push({
         kind: "action",
@@ -337,6 +401,24 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
             filePath: file.filePath,
           }),
       });
+    }
+    if (canRefreshScores && scoreRefresh) {
+      entries.push({
+        kind: "action",
+        id: "refresh-score",
+        label: t("scoring.refreshOne"),
+        icon: Calculator,
+        disabled: scoreRefresh.pending || scoreRefresh.active,
+        onSelect: () => void scoreRefresh.start({ fileIds: [file.id] }),
+      });
+      if (scoreRefresh.active) {
+        entries.push({
+          kind: "action",
+          id: "refresh-score-cancel",
+          label: t("label.cancel"),
+          onSelect: scoreRefresh.cancel,
+        });
+      }
     }
     if (file.role?.toLowerCase() === "additional" && onMakePrimaryFile) {
       entries.push({
@@ -389,6 +471,15 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
         onSelect: () => setReportedFile({ id: file.id, label: reportLabel }),
       });
     }
+    if (canTranscode) {
+      entries.push({
+        kind: "action",
+        id: "transcode",
+        label: t("transcoding.queue.action"),
+        icon: Repeat2,
+        onSelect: () => setMenuDialog({ kind: "transcode", fileId: file.id }),
+      });
+    }
     if (onDeleteFile) {
       entries.push(
         { kind: "separator" },
@@ -415,7 +506,11 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
       byKeyboard: ask.byKeyboard,
       heading: reportLabel,
       label: t("title.menuActionsFor", { name: reportLabel }),
-      entries: fileMenuEntries(file, reportLabel),
+      entries: fileMenuEntries(
+        file,
+        reportLabel,
+        scoreRefreshes.current.get(file.id),
+      ),
       opener: document.getElementById(selectorId(mediaInfoIdPrefix, file.id)),
     });
   }, FILE_MENU_ITEMS);
@@ -742,11 +837,10 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                   </IconButton>
                 ) : null}
                 {canRefreshScores ? (
-                  <RefreshScoresButton
-                    single
-                    appearance="icon"
+                  <FileScoreRefreshButton
                     id={selectorId(fileRowIdPrefix, "refresh-score", file.id)}
-                    selection={{ fileIds: [file.id] }}
+                    fileId={file.id}
+                    register={registerScoreRefresh}
                   />
                 ) : null}
                 {isAdditionalFile && onMakePrimaryFile ? (
@@ -914,6 +1008,25 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
             analysisAttempt: menuDialogFile.analysisAttempt,
             videoBitrateKbps: menuDialogFile.videoBitrateKbps,
           }}
+        />
+      ) : null}
+      {menuDialog?.kind === "transcode-info" && menuDialogFile ? (
+        <TranscodeInfoDialog
+          key={menuDialogFile.id}
+          mediaFileId={menuDialogFile.id}
+          onOpenChange={onMenuDialogOpenChange}
+        />
+      ) : null}
+      {menuDialog?.kind === "transcode" && menuDialogFile ? (
+        <TranscodeFileDialog
+          key={menuDialogFile.id}
+          id={selectorId(
+            fileRowIdPrefix,
+            "transcode-menu-dialog",
+            menuDialogFile.id,
+          )}
+          mediaFileId={menuDialogFile.id}
+          onOpenChange={onMenuDialogOpenChange}
         />
       ) : null}
       {canReport &&

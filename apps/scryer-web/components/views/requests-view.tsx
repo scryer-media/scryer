@@ -71,7 +71,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MixedRequestQueue } from "@/components/views/media-issue-review";
+import {
+  ITEM_MENU_HOLD_CLASS,
+  useItemMenu,
+  useItemMenuGesture,
+  type ItemMenuAsk,
+  type ItemMenuEntry,
+} from "@/components/ui/item-menu";
+import {
+  MixedRequestQueue,
+  type MediaIssueMenu,
+  type RegisterMediaIssueMenu,
+} from "@/components/views/media-issue-review";
 import {
   RequestQueueCard,
   RequestQueueFact,
@@ -169,6 +180,10 @@ type QualityProfileOption = {
 };
 
 type RequestsMode = "admin" | "mine";
+
+const REQUEST_SELECTOR = "[data-media-request-id]";
+const REPORT_SELECTOR = "[data-media-issue-id]";
+const REQUEST_MENU_ITEMS = { items: `${REQUEST_SELECTOR}, ${REPORT_SELECTOR}` };
 
 /// Radix selects cannot hold an empty value, so "every requester" needs a
 /// sentinel that no user id can take.
@@ -1160,7 +1175,122 @@ export function RequestsView({
     closeEditDialog();
   };
 
+  // Claim actions belong to whoever manages the library; admin mode only ever
+  // lists requests in libraries the reader manages, so the mode is the check.
+  const canManageRequestClaims = (request: MediaRequestRecord) =>
+    mode === "admin" &&
+    request.status === "APPROVED" &&
+    Boolean(request.createdTitleId);
+
+  const requestMenuEntries = (request: MediaRequestRecord): ItemMenuEntry[] => {
+    const disabled = actionRequestId !== null;
+    const rowActions = mediaRequestRowActions(mode, request.status);
+    const entries: ItemMenuEntry[] = [];
+    if (rowActions.resolve) {
+      entries.push(
+        {
+          kind: "action",
+          id: "approve",
+          label: t("requests.approve"),
+          icon: Check,
+          disabled,
+          onSelect: () => openApprovalDialog(request),
+        },
+        {
+          kind: "action",
+          id: "dismiss",
+          label: t("requests.dismiss"),
+          icon: ThumbsDown,
+          disabled,
+          onSelect: () => onDismiss(request),
+        },
+      );
+    }
+    if (rowActions.reopen) {
+      entries.push({
+        kind: "action",
+        id: "reopen",
+        label: t("requests.reopen"),
+        icon: Undo2,
+        disabled,
+        onSelect: () => onReopen(request),
+      });
+    }
+    if (rowActions.editOwn) {
+      entries.push(
+        {
+          kind: "action",
+          id: "modify",
+          label: t("requests.modify"),
+          icon: Edit,
+          disabled,
+          onSelect: () => openEditDialog(request),
+        },
+        {
+          kind: "action",
+          id: "cancel-request",
+          label: t("requests.cancelRequest"),
+          icon: XCircle,
+          disabled,
+          onSelect: () => onCancelRequest(request),
+        },
+      );
+    }
+    if (canManageRequestClaims(request)) {
+      entries.push({
+        kind: "action",
+        id: "claims",
+        label: t(
+          openClaimsRequestId === request.id
+            ? "requests.claimsHide"
+            : "requests.claimsShow",
+        ),
+        icon: Timer,
+        onSelect: () => toggleClaimsPanel(request),
+      });
+    }
+    return entries;
+  };
+
+  const itemMenu = useItemMenu();
+  const requestsById = React.useMemo(
+    () => new Map(displayedRequests.map((request) => [request.id, request])),
+    [displayedRequests],
+  );
+  const issueMenus = React.useRef(new Map<string, MediaIssueMenu>());
+  const registerIssueMenu = React.useCallback<RegisterMediaIssueMenu>(
+    (issueId, menu) => {
+      const menus = issueMenus.current;
+      menus.set(issueId, menu);
+      return () => {
+        menus.delete(issueId);
+      };
+    },
+    [],
+  );
+  const menuGesture = useItemMenuGesture((ask: ItemMenuAsk) => {
+    const requestCard = ask.target.closest<HTMLElement>(REQUEST_SELECTOR);
+    const reportCard = ask.target.closest<HTMLElement>(REPORT_SELECTOR);
+    const request = requestsById.get(requestCard?.dataset.mediaRequestId ?? "");
+    const menu = request
+      ? { name: request.title, entries: requestMenuEntries(request) }
+      : issueMenus.current.get(reportCard?.dataset.mediaIssueId ?? "");
+    if (!menu) return;
+    itemMenu.open({
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      heading: menu.name,
+      label: t("title.menuActionsFor", { name: menu.name }),
+      entries: menu.entries,
+      opener: (requestCard ?? reportCard)?.querySelector<HTMLElement>(
+        "[data-request-actions] button",
+      ),
+    });
+  }, REQUEST_MENU_ITEMS);
+
   const renderRequestCard = (request: MediaRequestRecord) => {
+    // A request with no actions of its own keeps the browser's menu.
+    const hasMenu = requestMenuEntries(request).length > 0;
     const requesters = requesterLabel(request);
     const imdbId = requestExternalIdValue(request, "imdb");
     const tvdbId = requestExternalIdValue(request, "tvdb");
@@ -1190,12 +1320,7 @@ export function RequestsView({
     const canReopenRequest = rowActions.reopen;
     const decision = request.decision ?? null;
     const policyTags = request.policyTags ?? [];
-    // Claim actions belong to whoever manages the library; admin mode only ever
-    // lists requests in libraries the reader manages, so the mode is the check.
-    const canManageClaims =
-      mode === "admin" &&
-      request.status === "APPROVED" &&
-      Boolean(request.createdTitleId);
+    const canManageClaims = canManageRequestClaims(request);
     const claimsOpen = openClaimsRequestId === request.id;
     // A denial's "why" is the decision's reasons; there is no separate field,
     // and a requester is permitted exactly this much of it.
@@ -1257,6 +1382,8 @@ export function RequestsView({
         title={request.title}
         poster={request.posterUrl}
         background={request.backgroundUrl}
+        data-media-request-id={hasMenu ? request.id : undefined}
+        className={hasMenu ? ITEM_MENU_HOLD_CLASS : undefined}
         data-request-status={request.status}
         data-request-title={request.title}
         data-request-facet={request.facet.toLowerCase()}
@@ -1311,7 +1438,10 @@ export function RequestsView({
               {request.year ?? t("label.yearUnknown")}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2 xl:justify-end">
+          <div
+            data-request-actions
+            className="flex flex-wrap gap-2 xl:justify-end"
+          >
             {canResolveRequest ? (
               <>
                 <Button
@@ -1537,6 +1667,7 @@ export function RequestsView({
       id="requests-view"
       className="scry-scroll flex min-h-0 flex-1 overflow-y-auto bg-transparent [scrollbar-gutter:stable]"
     >
+      {itemMenu.element}
       <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 py-5 pb-[calc(env(safe-area-inset-bottom)+5rem)] sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
         <PageHeader
           className="mb-2"
@@ -1712,7 +1843,7 @@ export function RequestsView({
           </div>
         </div>
 
-        <div className="grid gap-4">
+        <div {...menuGesture} className="grid gap-4">
           {showReports ? (
             <MixedRequestQueue
               key={JSON.stringify([
@@ -1727,6 +1858,7 @@ export function RequestsView({
               reporterUserId={selectedRequesterId}
               requests={displayedRequests}
               renderRequest={renderRequestCard}
+              registerIssueMenu={registerIssueMenu}
               loading={loading}
               empty={
                 <div

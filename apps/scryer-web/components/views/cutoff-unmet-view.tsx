@@ -1,8 +1,18 @@
-import { Fragment } from "react";
+import { Fragment, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  ITEM_MENU_HOLD_CLASS,
+  useItemMenuGesture,
+  type ItemMenuAsk,
+  type ItemMenuRequest,
+} from "@/components/ui/item-menu";
 import { ActivityProgressBar } from "@/components/views/activity-progress-bar";
 import { ConvergenceBadge } from "@/components/views/convergence-badge";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+} from "@/components/views/series-overview/series-item-menu";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { SearchResultBuckets } from "@/components/common/release-search-results";
 import {
@@ -22,11 +32,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Search,
-  Zap,
-} from "lucide-react";
-import { Link } from "react-router";
+import { Search, Zap } from "lucide-react";
+import { Link, useNavigate } from "react-router";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
 import { buildOverviewDetailPath } from "@/lib/utils/routing";
@@ -45,6 +52,10 @@ import {
   type QualityProfileAssignment,
 } from "@/lib/types/title-quality-profiles";
 import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import { cn } from "@/lib/utils";
+
+const CUTOFF_ITEM_SELECTOR = "[data-cutoff-item-key]";
+const CUTOFF_MENU_ITEMS = { items: CUTOFF_ITEM_SELECTOR };
 
 export type CutoffUnmetItem = {
   titleId: string;
@@ -318,8 +329,15 @@ export function CutoffUnmetHeaderActions({
   );
 }
 
-export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
+export function CutoffUnmetView({
+  state,
+  onOpenItemMenu,
+}: {
+  state: CutoffUnmetViewState;
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
+}) {
   const t = useTranslate();
+  const navigate = useNavigate();
   const isMobile = useIsMobile();
   const {
     items,
@@ -349,6 +367,54 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
   const bulkSearching = jobRunning || searchJobStarting;
   const hasPrev = offset > 0;
   const hasNext = offset + limit < total;
+
+  const itemsByKey = useMemo(
+    () => new Map(items.map((item) => [cutoffItemKey(item), item])),
+    [items],
+  );
+  const menuGesture = useItemMenuGesture((ask: ItemMenuAsk) => {
+    const row = ask.target.closest<HTMLElement>(CUTOFF_ITEM_SELECTOR);
+    const itemKey = row?.dataset.cutoffItemKey ?? "";
+    const item = itemsByKey.get(itemKey);
+    if (!row || !item) return;
+    const titleHref = cutoffOverviewHref(item, false);
+    const disabled =
+      autoSearchingId === itemKey ||
+      interactiveSearchingId === itemKey ||
+      bulkSearching;
+    onOpenItemMenu?.({
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      heading: item.titleName,
+      label: t("title.menuActionsFor", { name: item.titleName }),
+      entries: joinMenuGroups([
+        // Goes where the row's title links to.
+        openMenuEntries(t, titleHref === null, () => {
+          if (titleHref !== null) void navigate(titleHref);
+        }),
+        [
+          {
+            kind: "action",
+            id: "auto-search",
+            label: t("label.autoSearch"),
+            icon: Zap,
+            disabled,
+            onSelect: () => void triggerAutoSearch(item),
+          },
+          {
+            kind: "action",
+            id: "interactive-search",
+            label: t("label.interactiveSearch"),
+            icon: Search,
+            disabled,
+            onSelect: () => void triggerInteractiveSearch(item),
+          },
+        ],
+      ]),
+      opener: row.querySelector<HTMLElement>("a[href], button"),
+    });
+  }, CUTOFF_MENU_ITEMS);
+  const menuHandlers = onOpenItemMenu ? menuGesture : undefined;
 
   return (
     <Card className="overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none">
@@ -400,7 +466,7 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
               {t("cutoff.noItems")}
             </p>
           ) : (
-            <div className="space-y-3">
+            <div {...menuHandlers} className="space-y-3">
               {items.map((item) => {
                 const itemKey = cutoffItemKey(item);
                 const searchResults = searchResultsByItemId[itemKey] ?? [];
@@ -409,7 +475,11 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
                 return (
                   <div
                     key={itemKey}
-                    className="space-y-3 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3 shadow-[0_12px_28px_rgba(2,6,23,0.10)]"
+                    data-cutoff-item-key={itemKey}
+                    className={cn(
+                      "space-y-3 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3 shadow-[0_12px_28px_rgba(2,6,23,0.10)]",
+                      onOpenItemMenu && ITEM_MENU_HOLD_CLASS,
+                    )}
                   >
                     <div className="space-y-3">
                       <TitleCell item={item} />
@@ -453,7 +523,10 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
             {t("cutoff.noItems")}
           </p>
         ) : (
-          <div className={`overflow-hidden ${TABLE_FRAME_CLASS}`}>
+          <div
+            {...menuHandlers}
+            className={`overflow-hidden ${TABLE_FRAME_CLASS}`}
+          >
             <Table
               overflow="auto"
               layout="fixed"
@@ -489,7 +562,12 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
 
                   return (
                     <Fragment key={itemKey}>
-                      <TableRow>
+                      <TableRow
+                        data-cutoff-item-key={itemKey}
+                        className={
+                          onOpenItemMenu ? ITEM_MENU_HOLD_CLASS : undefined
+                        }
+                      >
                         <TableCell className="align-top">
                           <TitleCell item={item} />
                         </TableCell>

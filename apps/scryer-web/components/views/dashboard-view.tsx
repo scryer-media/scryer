@@ -38,12 +38,20 @@ import {
   usageTagLabelKey,
   usageToneStyle,
 } from "@/components/views/dashboard/usage-tone-style";
+import { joinMenuGroups } from "@/components/views/series-overview/series-item-menu";
 import { facetPillStyle } from "@/components/setup/import/facet-style";
 import { TitlePoster } from "@/components/title-poster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { IconButton } from "@/components/ui/icon-button";
+import {
+  ITEM_MENU_HOLD_CLASS,
+  useItemMenu,
+  useItemMenuGesture,
+  type ItemMenuEntry,
+  type ItemMenuRequest,
+} from "@/components/ui/item-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -103,6 +111,15 @@ import type {
 import { buildOverviewDetailPath, buildViewPath } from "@/lib/utils/routing";
 import { episodeTitleOrTba } from "@/lib/utils/episode-title";
 import { useFacets } from "@/lib/facets/use-facets";
+
+/** Opens the dashboard's one item menu; omitted = rows have no menu. */
+type OpenItemMenu = (request: ItemMenuRequest) => void;
+
+/** A menu is a row's; everything around the rows keeps the browser's. */
+const PLUGIN_MENU_ITEMS = { items: "[data-dashboard-plugin-id]" };
+const REQUEST_MENU_ITEMS = { items: "[data-dashboard-request-id]" };
+const IMPORT_MENU_ITEMS = { items: "[data-dashboard-import-id]" };
+const INDEXER_MENU_ITEMS = { items: "[data-dashboard-indexer-id]" };
 
 /** List panels scroll inside whatever height their grid cell gives them. */
 const PREVIEW_PANE_CLASS = "overflow-y-auto";
@@ -177,8 +194,8 @@ export type DashboardViewProps = {
   /** Whether the grid is being arranged; the header's Edit control hides. */
   editing: boolean;
   onEdit: () => void;
-  /** The panel grid. */
-  children: React.ReactNode;
+  /** The panel grid, given the way to open the dashboard's item menu. */
+  children: (onOpenItemMenu: OpenItemMenu) => React.ReactNode;
 };
 
 /** A panel's own loading and error state around its content, filling its cell. */
@@ -234,6 +251,7 @@ export function DashboardView({
   onEdit,
   children,
 }: DashboardViewProps) {
+  const itemMenu = useItemMenu();
   const indexerHealth = React.useMemo(
     () => summarizeIndexerHealth(overview?.indexers ?? []),
     [overview?.indexers],
@@ -256,9 +274,11 @@ export function DashboardView({
         updatingPluginIds={updatingPluginIds}
         onUpdatePlugin={onUpdatePlugin}
         onUpdateAllPlugins={onUpdateAllPlugins}
+        onOpenItemMenu={itemMenu.open}
       />
 
-      {children}
+      {children(itemMenu.open)}
+      {itemMenu.element}
     </div>
   );
 }
@@ -349,13 +369,42 @@ function PluginUpdateStrip({
   updatingPluginIds,
   onUpdatePlugin,
   onUpdateAllPlugins,
+  onOpenItemMenu,
 }: {
   updates: DashboardPluginUpdate[];
   updatingPluginIds: string[];
   onUpdatePlugin: (pluginId: string) => void;
   onUpdateAllPlugins: () => void;
+  onOpenItemMenu: OpenItemMenu;
 }) {
   const t = useTranslate();
+  const updatesById = React.useMemo(
+    () => new Map(updates.map((update) => [update.id, update])),
+    [updates],
+  );
+  const menuGesture = useItemMenuGesture((ask) => {
+    const row = ask.target.closest("[data-dashboard-plugin-id]");
+    const id = row?.getAttribute("data-dashboard-plugin-id");
+    const update = id ? updatesById.get(id) : undefined;
+    if (!row || !update) return;
+    onOpenItemMenu({
+      heading: update.name,
+      entries: [
+        {
+          kind: "action",
+          id: "update",
+          label: t("label.update"),
+          icon: ArrowUpCircle,
+          disabled: updatingPluginIds.includes(update.id),
+          onSelect: () => onUpdatePlugin(update.id),
+        },
+      ],
+      label: t("title.menuActionsFor", { name: update.name }),
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      opener: row.querySelector("button"),
+    });
+  }, PLUGIN_MENU_ITEMS);
   // The strip must occupy no space at all when nothing needs updating.
   if (updates.length === 0) {
     return null;
@@ -378,11 +427,18 @@ function PluginUpdateStrip({
           : t("dashboard.pluginUpdateCount", { count: updates.length })}
       </span>
 
-      <ul className="hidden min-w-0 flex-wrap items-center gap-2 min-[761px]:flex">
+      <ul
+        {...menuGesture}
+        className="hidden min-w-0 flex-wrap items-center gap-2 min-[761px]:flex"
+      >
         {updates.map((update) => (
           <li
             key={update.id}
-            className="flex min-w-0 items-center gap-1.5 rounded-md border border-[var(--scry-warning-border)] px-2 py-0.5 text-[11px]"
+            data-dashboard-plugin-id={update.id}
+            className={cn(
+              "flex min-w-0 items-center gap-1.5 rounded-md border border-[var(--scry-warning-border)] px-2 py-0.5 text-[11px]",
+              ITEM_MENU_HOLD_CLASS,
+            )}
           >
             <span className="truncate text-[var(--scry-ink2)]">
               {update.name}
@@ -635,6 +691,7 @@ export function RequestsPanel({
   actionRequestId,
   onApprove,
   onDismiss,
+  onOpenItemMenu,
   tier,
 }: {
   tier: DashboardTier;
@@ -643,8 +700,46 @@ export function RequestsPanel({
   actionRequestId: string | null;
   onApprove: (request: DashboardRequest) => void;
   onDismiss: (request: DashboardRequest) => void;
+  onOpenItemMenu?: OpenItemMenu;
 }) {
   const t = useTranslate();
+  const requestsById = React.useMemo(
+    () => new Map(requests.map((request) => [request.id, request])),
+    [requests],
+  );
+  const menuGesture = useItemMenuGesture((ask) => {
+    const row = ask.target.closest("[data-dashboard-request-id]");
+    const id = row?.getAttribute("data-dashboard-request-id");
+    const request = id ? requestsById.get(id) : undefined;
+    if (!onOpenItemMenu || !row || !request) return;
+    const name = request.title;
+    const disabled = actionRequestId === request.id;
+    onOpenItemMenu({
+      heading: name,
+      entries: [
+        {
+          kind: "action",
+          id: "approve",
+          label: t("dashboard.approveRequest", { name }),
+          icon: Check,
+          disabled,
+          onSelect: () => onApprove(request),
+        },
+        {
+          kind: "action",
+          id: "dismiss",
+          label: t("dashboard.dismissRequest", { name }),
+          icon: ThumbsDown,
+          disabled,
+          onSelect: () => onDismiss(request),
+        },
+      ],
+      label: t("title.menuActionsFor", { name }),
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      opener: row.querySelector("button"),
+    });
+  }, REQUEST_MENU_ITEMS);
 
   return (
     <DashboardPanel
@@ -658,14 +753,18 @@ export function RequestsPanel({
       {requests.length === 0 ? (
         <DashboardPanelEmpty message={t("dashboard.emptyRequests")} />
       ) : (
-        <ul>
+        <ul {...(onOpenItemMenu ? menuGesture : undefined)}>
           {requests.map((request) => {
             const requester = request.requesters[0];
             const busy = actionRequestId === request.id;
             return (
               <li
                 key={request.id}
-                className="flex min-w-0 items-center gap-2 border-b border-border px-3 py-[7px] last:border-b-0"
+                data-dashboard-request-id={request.id}
+                className={cn(
+                  "flex min-w-0 items-center gap-2 border-b border-border px-3 py-[7px] last:border-b-0",
+                  onOpenItemMenu && ITEM_MENU_HOLD_CLASS,
+                )}
               >
                 <RowPoster
                   posterUrl={request.posterUrl}
@@ -781,6 +880,7 @@ export function ManualImportsPanel({
   onMarkFailed,
   onRetryImportNow,
   onRemove,
+  onOpenItemMenu,
   tier,
 }: {
   tier: DashboardTier;
@@ -791,8 +891,75 @@ export function ManualImportsPanel({
   onMarkFailed: (item: DownloadQueueItem) => void;
   onRetryImportNow: (item: DownloadQueueItem) => void;
   onRemove: (item: DownloadQueueItem) => void;
+  onOpenItemMenu?: OpenItemMenu;
 }) {
   const t = useTranslate();
+  const itemsById = React.useMemo(
+    () => new Map(items.map((item) => [item.id, item])),
+    [items],
+  );
+  const menuGesture = useItemMenuGesture((ask) => {
+    const row = ask.target.closest("[data-dashboard-import-id]");
+    const id = row?.getAttribute("data-dashboard-import-id");
+    const item = id ? itemsById.get(id) : undefined;
+    if (!onOpenItemMenu || !row || !item) return;
+    const presentation = deriveQueueRowPresentation(item, t);
+    const disabled = busyItemId === item.id;
+    const actions: ItemMenuEntry[] = [];
+    if (
+      presentation.canInteractiveManualImport ||
+      presentation.canDirectManualImport
+    ) {
+      actions.push({
+        kind: "action",
+        id: "manual-import",
+        label: t("queue.manualImportTooltip"),
+        icon: FileInput,
+        disabled,
+        onSelect: () => onImport(item),
+      });
+    }
+    if (presentation.canRetryImportNow) {
+      actions.push({
+        kind: "action",
+        id: "retry-import-now",
+        label: t("queue.retryImportNow"),
+        icon: RotateCcw,
+        disabled,
+        onSelect: () => onRetryImportNow(item),
+      });
+    }
+    const destructive: ItemMenuEntry[] = [
+      {
+        kind: "action",
+        id: "delete",
+        label: t("queue.removeFromDownloader"),
+        icon: ListX,
+        tone: "danger",
+        disabled,
+        onSelect: () => onRemove(item),
+      },
+    ];
+    if (presentation.canMarkFailed) {
+      destructive.push({
+        kind: "action",
+        id: "mark-failed-search-again",
+        label: t("queue.markFailedSearchAgain"),
+        icon: Replace,
+        tone: "danger",
+        disabled,
+        onSelect: () => onMarkFailed(item),
+      });
+    }
+    onOpenItemMenu({
+      heading: presentation.displayTitle,
+      entries: joinMenuGroups([actions, destructive]),
+      label: t("title.menuActionsFor", { name: presentation.displayTitle }),
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      opener: row.querySelector("button"),
+    });
+  }, IMPORT_MENU_ITEMS);
 
   return (
     <DashboardPanel
@@ -806,10 +973,11 @@ export function ManualImportsPanel({
       {items.length === 0 ? (
         <DashboardPanelEmpty message={t("dashboard.emptyImports")} />
       ) : (
-        <ul>
+        <ul {...(onOpenItemMenu ? menuGesture : undefined)}>
           {items.map((item) => (
             <ImportActivityRow
               key={item.id}
+              hasMenu={onOpenItemMenu !== undefined}
               item={item}
               tier={tier}
               busy={busyItemId === item.id}
@@ -826,6 +994,7 @@ export function ManualImportsPanel({
 }
 
 function ImportActivityRow({
+  hasMenu,
   item,
   tier,
   busy,
@@ -834,6 +1003,7 @@ function ImportActivityRow({
   onRetryImportNow,
   onRemove,
 }: {
+  hasMenu: boolean;
   item: DownloadQueueItem;
   tier: DashboardTier;
   busy: boolean;
@@ -863,7 +1033,13 @@ function ImportActivityRow({
       : "text-[var(--scry-muted)]";
 
   return (
-    <li className="flex min-w-0 items-center gap-2 border-b border-border px-3 py-[7px] last:border-b-0">
+    <li
+      data-dashboard-import-id={item.id}
+      className={cn(
+        "flex min-w-0 items-center gap-2 border-b border-border px-3 py-[7px] last:border-b-0",
+        hasMenu && ITEM_MENU_HOLD_CLASS,
+      )}
+    >
       <StateIcon
         className={cn("h-4 w-4 shrink-0", stateClass)}
         aria-hidden="true"
@@ -1154,8 +1330,10 @@ export function RecentlyImportedPanel({
 
 export function IndexersPanel({
   overview,
+  onOpenItemMenu,
 }: {
   overview: DashboardOverview | null;
+  onOpenItemMenu?: OpenItemMenu;
 }) {
   const t = useTranslate();
   const { user } = useAuth();
@@ -1199,6 +1377,33 @@ export function IndexersPanel({
       compareProviderRows(entry(left), entry(right)),
     );
   }, [indexers, statsById]);
+  const indexersById = React.useMemo(
+    () => new Map(indexers.map((indexer) => [indexer.id, indexer])),
+    [indexers],
+  );
+  const menuGesture = useItemMenuGesture((ask) => {
+    const row = ask.target.closest("[data-dashboard-indexer-id]");
+    const id = row?.getAttribute("data-dashboard-indexer-id");
+    const indexer = id ? indexersById.get(id) : undefined;
+    if (!onOpenItemMenu || !row || !indexer) return;
+    onOpenItemMenu({
+      heading: indexer.name,
+      entries: [
+        {
+          kind: "action",
+          id: "error-history",
+          label: t("indexerErrors.history"),
+          icon: TriangleAlert,
+          onSelect: () =>
+            setErrorHistoryIndexer({ id: indexer.id, name: indexer.name }),
+        },
+      ],
+      label: t("title.menuActionsFor", { name: indexer.name }),
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      opener: row.querySelector("button"),
+    });
+  }, INDEXER_MENU_ITEMS);
 
   return (
     <DashboardPanel
@@ -1228,7 +1433,11 @@ export function IndexersPanel({
       {indexers.length === 0 ? (
         <DashboardPanelEmpty message={t("dashboard.emptyIndexers")} />
       ) : (
-        <Table density="dense" wrapperClassName={PROVIDER_TABLE_PANE_CLASS}>
+        <Table
+          density="dense"
+          wrapperClassName={PROVIDER_TABLE_PANE_CLASS}
+          {...(onOpenItemMenu ? menuGesture : undefined)}
+        >
           <TableHeader>
             <TableRow>
               <TableHead className={TABLE_HEAD_CLASS}>
@@ -1264,8 +1473,23 @@ export function IndexersPanel({
             {sortedIndexers.map((indexer) => {
               const stat = statsById.get(indexer.id);
               const failed = stat?.failedLast24H ?? 0;
+              // Only a row whose status opens the error history has an action.
+              const hasMenu =
+                onOpenItemMenu !== undefined &&
+                canViewErrorHistory &&
+                indexer.isEnabled &&
+                !isProviderCoolingDown(indexer.rateLimitedUntil) &&
+                isProviderErroring(
+                  indexer.isEnabled,
+                  indexer.lastHealthStatus,
+                  indexer.lastErrorMessage,
+                );
               return (
-                <TableRow key={indexer.id}>
+                <TableRow
+                  key={indexer.id}
+                  data-dashboard-indexer-id={hasMenu ? indexer.id : undefined}
+                  className={hasMenu ? ITEM_MENU_HOLD_CLASS : undefined}
+                >
                   <TableCell className="px-3 py-[7px]">
                     <span
                       className="block max-w-[160px] truncate text-[12px] text-[var(--scry-ink2)]"

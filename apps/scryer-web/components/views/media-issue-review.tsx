@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   BookOpen,
   Check,
@@ -15,6 +15,10 @@ import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { DeletePreviewSummary } from "@/components/common/delete-preview-summary";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  ITEM_MENU_HOLD_CLASS,
+  type ItemMenuEntry,
+} from "@/components/ui/item-menu";
 import {
   RequestQueueCard,
   RequestQueueFact,
@@ -66,6 +70,22 @@ function selectMediaIssueRecyclePreview(
 
 const PAGE_SIZE = 25;
 
+/**
+ * One report's menu. A report keeps its open details and its confirmation to
+ * itself, so it supplies its own menu and the screen, which has the gesture,
+ * looks it up by the report's id.
+ */
+export type MediaIssueMenu = {
+  name: string;
+  entries: readonly ItemMenuEntry[];
+};
+
+/** Holds a report's menu until the returned function is called. */
+export type RegisterMediaIssueMenu = (
+  issueId: string,
+  menu: MediaIssueMenu,
+) => () => void;
+
 const executionKeys = {
   NONE: "mediaIssue.notStarted",
   BLOCKED: "mediaIssue.blocked",
@@ -113,6 +133,7 @@ export function MixedRequestQueue({
   renderRequest,
   loading,
   empty,
+  registerIssueMenu,
 }: {
   libraries: Pick<LibraryRecord, "id" | "name">[];
   status: MediaIssueStatus | null;
@@ -121,6 +142,7 @@ export function MixedRequestQueue({
   renderRequest: (request: MediaRequestRecord) => ReactNode;
   loading: boolean;
   empty: ReactNode;
+  registerIssueMenu?: RegisterMediaIssueMenu;
 }) {
   const t = useTranslate();
   const [previousPages, setPreviousPages] = useState<MediaIssue[]>([]);
@@ -171,6 +193,7 @@ export function MixedRequestQueue({
             libraryName={libraryNames.get(entry.record.libraryId)}
             onReviewed={reload}
             onFailed={reload}
+            registerMenu={registerIssueMenu}
           />
         ),
       )}
@@ -203,11 +226,13 @@ function IssueRow({
   libraryName,
   onReviewed,
   onFailed,
+  registerMenu,
 }: {
   issue: MediaIssue;
   libraryName?: string;
   onReviewed: () => void;
   onFailed: () => void;
+  registerMenu?: RegisterMediaIssueMenu;
 }) {
   const t = useTranslate();
   const dateFormat = useUiDateTimeFormat();
@@ -219,6 +244,49 @@ function IssueRow({
   const deleteOffered = mediaIssueDeleteOffered(issue);
   const markOnlyRequested = pending && issue.remediation === "MARK_BAD";
   const title = issue.title?.name ?? issue.fileName ?? t("label.unknown");
+  const menuEntries: ItemMenuEntry[] = [];
+  if (pending) {
+    menuEntries.push(
+      {
+        kind: "action",
+        id: "mark-bad",
+        label: t("mediaIssue.markBadKeepFile"),
+        icon: Check,
+        onSelect: () => setAction("approve"),
+      },
+      {
+        kind: "action",
+        id: "reject",
+        label: t("mediaIssue.reject"),
+        icon: ThumbsDown,
+        onSelect: () => setAction("reject"),
+      },
+    );
+  }
+  menuEntries.push({
+    kind: "action",
+    id: "view-report",
+    label: t(expanded ? "mediaIssue.hideReport" : "mediaIssue.viewReport"),
+    icon: ScrollText,
+    onSelect: () => setExpanded(!expanded),
+  });
+  if (deleteOffered) {
+    menuEntries.push(
+      { kind: "separator" },
+      {
+        kind: "action",
+        id: "delete-and-search",
+        label: t("mediaIssue.deleteAndSearch"),
+        icon: Replace,
+        tone: "danger",
+        onSelect: () => setAction("delete"),
+      },
+    );
+  }
+  // Keeps the screen's copy of the menu as fresh as the last render.
+  useEffect(() =>
+    registerMenu?.(issue.id, { name: title, entries: menuEntries }),
+  );
 
   return (
     <RequestQueueCard
@@ -226,6 +294,8 @@ function IssueRow({
       poster={issue.title?.posterUrl}
       background={issue.title?.backgroundUrl}
       data-ui="media-issue-row"
+      data-media-issue-id={issue.id}
+      className={registerMenu ? ITEM_MENU_HOLD_CLASS : undefined}
     >
       <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
         <div className="min-w-0">
@@ -242,7 +312,10 @@ function IssueRow({
             </p>
           ) : null}
         </div>
-        <div className="flex flex-wrap gap-2 xl:justify-end">
+        <div
+          data-request-actions
+          className="flex flex-wrap gap-2 xl:justify-end"
+        >
           {deleteOffered ? (
             <Button
               type="button"

@@ -1,10 +1,7 @@
 import * as React from "react";
 import { useClient } from "urql";
-import { Link } from "react-router";
-import {
-  Captions,
-  RefreshCw,
-} from "lucide-react";
+import { Link, useNavigate } from "react-router";
+import { Captions, RefreshCw } from "lucide-react";
 
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { LoadingMark } from "@/components/common/loading-mark";
@@ -13,6 +10,12 @@ import type { ViewId } from "@/components/root/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  ITEM_MENU_HOLD_CLASS,
+  useItemMenuGesture,
+  type ItemMenuAsk,
+  type ItemMenuRequest,
+} from "@/components/ui/item-menu";
 import {
   Select,
   SelectContent,
@@ -28,6 +31,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  episodeMenuContents,
+  openMenuEntries,
+  selectMenuEntry,
+} from "@/components/views/series-overview/series-item-menu";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
@@ -47,6 +55,8 @@ import { buildOverviewDetailPath } from "@/lib/utils/routing";
 import { subtitleMissingSearchErrorMessage } from "@/lib/utils/episode-subtitle-search";
 
 const PAGE_SIZE = 50;
+const SUBTITLE_FILE_SELECTOR = "[data-subtitle-missing-id]";
+const SUBTITLE_FILE_MENU_ITEMS = { items: SUBTITLE_FILE_SELECTOR };
 
 type MissingLanguage = {
   code: string;
@@ -124,11 +134,14 @@ function titleHref(
 export function SubtitleMissingView({
   libraries,
   librariesLoading,
+  onOpenItemMenu,
 }: {
   libraries: LibraryRecord[];
   librariesLoading: boolean;
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
 }) {
   const client = useClient();
+  const navigate = useNavigate();
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
   const setStatus = useGlobalStatus();
@@ -276,6 +289,56 @@ export function SubtitleMissingView({
       .filter(Boolean)
       .join(" ");
 
+  const itemsById = React.useMemo(
+    () => new Map(items.map((item) => [item.mediaFileId, item])),
+    [items],
+  );
+  const menuGesture = useItemMenuGesture((ask: ItemMenuAsk) => {
+    const row = ask.target.closest<HTMLElement>(SUBTITLE_FILE_SELECTOR);
+    const item = itemsById.get(row?.dataset.subtitleMissingId ?? "");
+    if (!row || !item) return;
+    const name = item.fileName || item.titleName;
+    const href = titleHref(item, librarySlugs.get(item.libraryId));
+    const isSelected = selected.has(item.mediaFileId);
+    onOpenItemMenu?.({
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      label: t("title.menuActionsFor", { name }),
+      ...episodeMenuContents({
+        t,
+        name,
+        selected: isSelected,
+        selection: {
+          selecting: selected.size > 0,
+          count: selected.size,
+          entries: [
+            {
+              kind: "action",
+              id: "search-selected",
+              label: t("subtitleMissing.searchSelected", {
+                count: selected.size,
+              }),
+              icon: Captions,
+              disabled: submitting || selected.size === 0,
+              onSelect: () => void search([...selected]),
+            },
+          ],
+        },
+        // Goes where the row's title links to.
+        open: openMenuEntries(t, href === null, () => {
+          if (href !== null) void navigate(href);
+        }),
+        actions: [],
+        select: [
+          selectMenuEntry(t, isSelected, false, () =>
+            toggle(item.mediaFileId, !isSelected),
+          ),
+        ],
+      }),
+      opener: row.querySelector<HTMLElement>("a[href], button"),
+    });
+  }, SUBTITLE_FILE_MENU_ITEMS);
+
   return (
     <Card className="overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none">
       <CardContent>
@@ -374,7 +437,10 @@ export function SubtitleMissingView({
             {t("subtitleMissing.noItems")}
           </p>
         ) : (
-          <div className={TABLE_FRAME_CLASS}>
+          <div
+            {...(onOpenItemMenu ? menuGesture : undefined)}
+            className={TABLE_FRAME_CLASS}
+          >
             <Table>
               <TableHeader>
                 <TableRow>
@@ -405,7 +471,13 @@ export function SubtitleMissingView({
                     librarySlugs.get(item.libraryId),
                   );
                   return (
-                    <TableRow key={item.mediaFileId}>
+                    <TableRow
+                      key={item.mediaFileId}
+                      data-subtitle-missing-id={item.mediaFileId}
+                      className={
+                        onOpenItemMenu ? ITEM_MENU_HOLD_CLASS : undefined
+                      }
+                    >
                       <TableCell>
                         <Checkbox
                           size="table"

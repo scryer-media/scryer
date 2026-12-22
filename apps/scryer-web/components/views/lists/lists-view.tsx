@@ -8,6 +8,7 @@ import { UnderlineFilterButton } from "@/components/common/underline-filter-butt
 import type { ListsSection } from "@/components/root/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useItemMenu } from "@/components/ui/item-menu";
 import {
   GutterPanel,
   GutterPanelButton,
@@ -147,6 +148,8 @@ export function ListsView(props: ListsViewProps) {
     detail,
   } = props;
   const t = useTranslate();
+  const itemMenu = useItemMenu();
+  const openItemMenu = itemMenu.open;
   const [followTarget, setFollowTarget] =
     React.useState<FollowListTarget | null>(null);
   const canManageSubscriptions = canManageLists || section === "personal";
@@ -346,6 +349,7 @@ export function ListsView(props: ListsViewProps) {
               busyIds={busyIds}
               onAdd={props.onAddExclusion}
               onRemove={props.onRemoveExclusion}
+              onOpenItemMenu={openItemMenu}
             />
           ) : (
             <div className="space-y-8">
@@ -390,6 +394,7 @@ export function ListsView(props: ListsViewProps) {
                     }
                     onSetEnabled={props.onSetEnabled}
                     onSyncNow={props.onSyncNow}
+                    onOpenItemMenu={openItemMenu}
                   />
                 )}
               </section>
@@ -411,6 +416,7 @@ export function ListsView(props: ListsViewProps) {
                   onManage={props.onManageAccounts}
                   onUnlink={props.onUnlinkAccount}
                   onPreviewSource={props.onPreviewSource}
+                  onOpenItemMenu={openItemMenu}
                   onFollow={(manifest, item, source, name) =>
                     setFollowTarget({
                       kind: "new",
@@ -439,6 +445,7 @@ export function ListsView(props: ListsViewProps) {
                     onPreviewSource={props.onPreviewSource}
                     providerSettings={props.providerSettings}
                     onSaveProviderSettings={props.onSaveProviderSettings}
+                    onOpenItemMenu={openItemMenu}
                   />
                 </section>
               ) : null}
@@ -457,6 +464,8 @@ export function ListsView(props: ListsViewProps) {
           {plugins}
         </GutterPanel>
       ) : null}
+
+      {itemMenu.element}
 
       <ListDetailPanel
         detail={detail}

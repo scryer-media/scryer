@@ -12,6 +12,11 @@ import {
   integerInputProps,
   sanitizeDigits,
 } from "@/components/ui/input";
+import {
+  ITEM_MENU_HOLD_CLASS,
+  useItemMenuGesture,
+  type ItemMenuRequest,
+} from "@/components/ui/item-menu";
 import { SingleSelectField } from "@/components/ui/select";
 import {
   Table,
@@ -40,6 +45,9 @@ import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 const ALL_LISTS = "__all__";
 
+/** The menu is an exclusion's; the header keeps the browser's. */
+const EXCLUSION_MENU_ITEMS = { items: "[data-exclusion-id]" };
+
 type ExclusionsTableProps = {
   exclusions: ListExclusion[];
   subscriptions: ListSubscription[];
@@ -47,6 +55,8 @@ type ExclusionsTableProps = {
   busyIds: ReadonlySet<string>;
   onAdd: (input: AddListExclusionInput) => Promise<boolean>;
   onRemove: (exclusion: ListExclusion) => Promise<boolean>;
+  /** Opens the screen's one item menu; omitted = rows have no menu. */
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
 };
 
 /** Titles no list may add, for every list or for one public list. */
@@ -57,6 +67,7 @@ export function ExclusionsTable({
   busyIds,
   onAdd,
   onRemove,
+  onOpenItemMenu,
 }: ExclusionsTableProps) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
@@ -71,6 +82,38 @@ export function ExclusionsTable({
     React.useState<ListExclusion | null>(null);
   const parsedIds = parseExternalIdList(ids);
   const canAdd = !adding && title.trim().length > 0 && parsedIds.length > 0;
+
+  const exclusionsById = React.useMemo(
+    () => new Map(exclusions.map((exclusion) => [exclusion.id, exclusion])),
+    [exclusions],
+  );
+  const menuGesture = useItemMenuGesture((ask) => {
+    if (!onOpenItemMenu) return;
+    const id = ask.target
+      .closest("[data-exclusion-id]")
+      ?.getAttribute("data-exclusion-id");
+    const exclusion = id ? exclusionsById.get(id) : undefined;
+    if (!exclusion) return;
+    const name = exclusion.displayTitle;
+    onOpenItemMenu({
+      heading: name,
+      entries: [
+        {
+          kind: "action",
+          id: "remove",
+          label: t("lists.exclusions.remove", { name }),
+          icon: CircleMinus,
+          tone: "danger",
+          disabled: busyIds.has(exclusion.id),
+          onSelect: () => setPendingRemoval(exclusion),
+        },
+      ],
+      label: t("title.menuActionsFor", { name }),
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      opener: document.getElementById(`list-exclusions-remove-${exclusion.id}`),
+    });
+  }, EXCLUSION_MENU_ITEMS);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -206,7 +249,11 @@ export function ExclusionsTable({
           {t("lists.exclusions.empty")}
         </p>
       ) : (
-        <Table id="list-exclusions-table" wrapperClassName={TABLE_FRAME_CLASS}>
+        <Table
+          id="list-exclusions-table"
+          wrapperClassName={TABLE_FRAME_CLASS}
+          {...(onOpenItemMenu ? menuGesture : undefined)}
+        >
           <TableHeader>
             <TableRow>
               <TableHead>{t("lists.exclusions.titleLabel")}</TableHead>
@@ -228,6 +275,7 @@ export function ExclusionsTable({
                 key={exclusion.id}
                 id={`list-exclusion-${exclusion.id}`}
                 data-exclusion-id={exclusion.id}
+                className={onOpenItemMenu ? ITEM_MENU_HOLD_CLASS : undefined}
               >
                 <TableCell>
                   <span className="block text-[13.5px] font-medium text-[var(--scry-ink2)]">

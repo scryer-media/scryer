@@ -1,15 +1,21 @@
 import * as React from "react";
-import {
-  ChevronDown,
-  Search,
-  ScanSearch,
-} from "lucide-react";
+import { ChevronDown, Search, ScanSearch } from "lucide-react";
 import { Link } from "react-router";
 
 import { TitlePoster } from "@/components/title-poster";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  ITEM_MENU_HOLD_CLASS,
+  type ItemMenuEntry,
+  type ItemMenuRequest,
+} from "@/components/ui/item-menu";
+import type { TitleMenuSelection } from "@/components/views/media-content/title-item-menu";
+import {
+  joinMenuGroups,
+  selectMenuEntry,
+} from "@/components/views/series-overview/series-item-menu";
 import {
   Collapsible,
   CollapsibleContent,
@@ -27,6 +33,7 @@ import {
   isResolvableConflict,
 } from "@/lib/pending-import-conflicts";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { cn } from "@/lib/utils";
 
 type MetadataSearchResult = {
   tvdbId: string;
@@ -47,6 +54,20 @@ type MetadataSearchResult = {
   sortTitle: string | null;
   existingTitleId?: string | null;
 };
+
+/** One card's menu, which the screen looks up by the import's id. */
+export type PendingImportMenu = {
+  name: string;
+  contents: (
+    selection: TitleMenuSelection,
+  ) => Pick<ItemMenuRequest, "heading" | "entries">;
+};
+
+/** Holds a card's menu until the returned function is called. */
+export type RegisterPendingImportMenu = (
+  pendingImportId: string,
+  menu: PendingImportMenu,
+) => () => void;
 
 export type PendingImportCardProps = {
   item: PendingImportItem;
@@ -102,6 +123,7 @@ export type PendingImportCardProps = {
   onSearchQueryChange: (value: string) => void;
   onSearchYearChange: (value: number | null) => void;
   onClearActiveItem: () => void;
+  registerMenu?: RegisterPendingImportMenu;
 };
 
 export const PendingImportCard = React.memo(function PendingImportCard({
@@ -141,6 +163,7 @@ export const PendingImportCard = React.memo(function PendingImportCard({
   onSearchQueryChange,
   onSearchYearChange,
   onClearActiveItem,
+  registerMenu,
 }: PendingImportCardProps) {
   const t = useTranslate();
   // Both codes describe a folder-ownership problem rather than a metadata one,
@@ -172,10 +195,135 @@ export const PendingImportCard = React.memo(function PendingImportCard({
     item.reason === "anime_numbering_ambiguous" &&
     Boolean(onAssignEpisode);
 
+  const menuActions: ItemMenuEntry[] = [];
+  if (isResolvableConflict(item) && onResolveConflict) {
+    menuActions.push(
+      {
+        kind: "action",
+        id: "adopt-all",
+        label: t("pendingImports.conflict.adoptAll"),
+        disabled: isBusy || conflictBusy,
+        onSelect: () => onResolveConflict(item, "ADOPT_ALL"),
+      },
+      {
+        kind: "action",
+        id: "keep-one",
+        label: t("pendingImports.conflict.keepOne"),
+        disabled: isBusy || conflictBusy,
+        onSelect: () => onResolveConflict(item, "KEEP_ONE"),
+      },
+    );
+  }
+  if (canFixMatch) {
+    menuActions.push({
+      kind: "action",
+      id: "fix-match",
+      label: t("title.fixMatchAction"),
+      icon: ScanSearch,
+      disabled: isBusy || conflictBusy,
+      onSelect: () => onOpenSearch(item),
+    });
+  }
+  if (isLayoutChoice && item.status === "PENDING" && onChooseLibraryNumbering) {
+    menuActions.push(
+      {
+        kind: "action",
+        id: "layout-official",
+        label: t("pendingImports.layoutChoice.official"),
+        disabled: isBusy,
+        onSelect: () => onChooseLibraryNumbering(item, "OFFICIAL"),
+      },
+      {
+        kind: "action",
+        id: "layout-community",
+        label: t("pendingImports.layoutChoice.community"),
+        disabled: isBusy,
+        onSelect: () => onChooseLibraryNumbering(item, "COMMUNITY"),
+      },
+    );
+  }
+  if (canAssignEpisode) {
+    menuActions.push({
+      kind: "action",
+      id: "assign-episode",
+      label: t("episodeAssign.action"),
+      disabled: isBusy,
+      onSelect: () => onAssignEpisode?.(item),
+    });
+  }
+  if (canSearchOrBind) {
+    menuActions.push({
+      kind: "action",
+      id: "search",
+      label: t(
+        item.titleId
+          ? "pendingImports.bindEpisodes"
+          : "pendingImports.searchAction",
+      ),
+      icon: item.titleId ? undefined : Search,
+      disabled: isBusy,
+      onSelect: () => onOpenSearch(item),
+    });
+  }
+  const isSelected = selected ?? false;
+  const menuSelect: ItemMenuEntry[] =
+    item.status === "PENDING" && onSelectedChange
+      ? [
+          selectMenuEntry(t, isSelected, isBusy || conflictBusy === true, () =>
+            onSelectedChange(item, !isSelected),
+          ),
+        ]
+      : [];
+  const menuIgnore: ItemMenuEntry[] =
+    item.status === "PENDING"
+      ? [
+          {
+            kind: "action",
+            id: "ignore",
+            label: t("pendingImports.ignore"),
+            tone: "danger",
+            disabled: isBusy,
+            onSelect: () => onRequestIgnore(item),
+          },
+        ]
+      : [];
+  // A card with nothing to offer keeps the browser's menu.
+  const hasMenu =
+    registerMenu !== undefined &&
+    menuActions.length + menuSelect.length + menuIgnore.length > 0;
+  // An ignored import cannot be selected, so its own actions always stand.
+  const menuContents: PendingImportMenu["contents"] = (selection) => {
+    if (selection.selecting && menuSelect.length > 0) {
+      return isSelected
+        ? {
+            heading: t("pendingImports.conflict.selected", {
+              count: selection.count,
+            }),
+            entries: joinMenuGroups([selection.entries, menuSelect]),
+          }
+        : { heading: item.displayName, entries: menuSelect };
+    }
+    return {
+      heading: item.displayName,
+      entries: joinMenuGroups([menuActions, menuSelect, menuIgnore]),
+    };
+  };
+  // Keeps the screen's copy of the menu as fresh as the last render.
+  React.useEffect(() =>
+    registerMenu?.(item.id, {
+      name: item.displayName,
+      contents: menuContents,
+    }),
+  );
+
   return (
     <Card
       id={`pending-import-card-${item.id}`}
-      className="border-border/80 bg-card/60"
+      data-pending-import-id={hasMenu ? item.id : undefined}
+      className={cn(
+        "border-border/80 bg-card/60",
+        hasMenu && ITEM_MENU_HOLD_CLASS,
+      )}
     >
       <CardHeader className="space-y-2">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
