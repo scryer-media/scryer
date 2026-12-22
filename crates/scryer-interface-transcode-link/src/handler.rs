@@ -36,7 +36,6 @@ use tracing::{debug, info, warn};
 
 use crate::convert;
 use crate::jobs::{LinkJobs, worker_refusal};
-use crate::refusals::finish_refused;
 use crate::registry::{ConnectionId, Known, Registry};
 
 pub struct LinkHandler {
@@ -321,12 +320,14 @@ impl LinkHandler {
     fn log_refused(&self, worker_id: &str, asked: Option<&UploadAsked>, error: &LinkError) {
         match asked {
             Some(asked) if asked.finish => {
-                finish_refused(worker_id, &asked.job, asked.target, None, error);
+                self.jobs
+                    .refusals()
+                    .finish(worker_id, &asked.job, asked.target, None, error);
             }
             Some(asked) => {
                 self.jobs
-                    .refused_blocks()
-                    .refused(worker_id, &asked.job, asked.target, error);
+                    .refusals()
+                    .block(worker_id, &asked.job, asked.target, error);
             }
             None => {}
         }
@@ -585,8 +586,8 @@ impl LinkHandler {
 
     fn chunk_refused(&self, worker_id: &str, upload: &UploadLease, error: &LinkError) {
         self.jobs
-            .refused_blocks()
-            .refused(worker_id, upload.job(), upload.target(), error);
+            .refusals()
+            .block(worker_id, upload.job(), upload.target(), error);
     }
 
     /// A request on a job the worker holds a lease on.
@@ -645,7 +646,7 @@ impl LinkHandler {
                 let data = match read_body(&mut body, MAX_UPLOAD_BLOCK).await {
                     Ok(data) => data,
                     Err(error) => {
-                        self.jobs.refused_blocks().refused(
+                        self.jobs.refusals().block(
                             worker_id,
                             upload.job(),
                             upload.target(),
@@ -661,7 +662,7 @@ impl LinkHandler {
                 {
                     Ok(()) => Ok(()),
                     Err(refusal) => {
-                        self.jobs.refused_blocks().refused(
+                        self.jobs.refusals().block(
                             worker_id,
                             upload.job(),
                             upload.target(),
@@ -692,7 +693,13 @@ impl LinkHandler {
                 {
                     Ok(finish) => finish,
                     Err(error) => {
-                        finish_refused(worker_id, upload.job(), upload.target(), None, &error);
+                        self.jobs.refusals().finish(
+                            worker_id,
+                            upload.job(),
+                            upload.target(),
+                            None,
+                            &error,
+                        );
                         return refuse(&mut respond, &error);
                     }
                 };
@@ -701,9 +708,12 @@ impl LinkHandler {
                     .jobs
                     .finish(&self.app, worker_id, &upload, finish)
                     .await;
-                self.jobs
-                    .refused_blocks()
-                    .finished(worker_id, upload.job(), upload.target());
+                self.jobs.refusals().finished(
+                    worker_id,
+                    upload.job(),
+                    upload.target(),
+                    finished.is_ok(),
+                );
                 match finished {
                     Ok(keep_from) => {
                         let response = http::Response::builder()
@@ -716,7 +726,7 @@ impl LinkHandler {
                         return;
                     }
                     Err(error) => {
-                        finish_refused(
+                        self.jobs.refusals().finish(
                             worker_id,
                             upload.job(),
                             upload.target(),
@@ -782,11 +792,20 @@ impl LinkHandler {
                     }
                     Err(error) => Err(error),
                 };
-                self.jobs
-                    .refused_blocks()
-                    .finished(worker_id, upload.job(), upload.target());
+                self.jobs.refusals().finished(
+                    worker_id,
+                    upload.job(),
+                    upload.target(),
+                    finished.is_ok(),
+                );
                 if let Err(error) = &finished {
-                    finish_refused(worker_id, upload.job(), upload.target(), size, error);
+                    self.jobs.refusals().finish(
+                        worker_id,
+                        upload.job(),
+                        upload.target(),
+                        size,
+                        error,
+                    );
                 }
                 finished
             }
@@ -974,18 +993,27 @@ impl LinkHandler {
             .filter(|a| !passed.contains(&a.job_id))
             .map(|a| (a.job_id.clone(), a.run))
             .collect();
-        self.jobs.settle_on_open(&worker.worker_id, expected);
+        // Every lease stands before a status can settle its run.
+        let mut kept = Vec::new();
         for assignment in assignments.iter().filter(|a| !given.contains(&a.job_id)) {
             // A disc read is given again only while its drive holds the
             // disc it reads; otherwise its next run waits for the drive.
             let job = match &assignment.drive {
-                Some(start) => self.jobs.grant_drive(&worker.worker_id, start),
+                Some(start) => {
+                    let job = self.jobs.grant_drive(&worker.worker_id, start);
+                    self.jobs.recall_form(&worker.worker_id, start).await;
+                    job
+                }
                 None if assignment.drive_read => continue,
                 None => self
                     .jobs
                     .grant(&worker.worker_id, &assignment.job_id, &assignment.source),
             };
-            if !send_push(&mut stream, &job).await {
+            kept.push(job);
+        }
+        self.jobs.settle_on_open(&worker.worker_id, expected);
+        for job in &kept {
+            if !send_push(&mut stream, job).await {
                 return;
             }
         }

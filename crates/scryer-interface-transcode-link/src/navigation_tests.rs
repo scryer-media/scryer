@@ -225,13 +225,11 @@ async fn navigation_reserves_cancel_before_dispatch_and_releases_on_drop() {
     f.jobs.registry.set_control(1, sender);
     let reply = start(&f.jobs, &mut pushes);
     for _ in 0..3 {
-        f.jobs
-            .refused_blocks()
-            .refused(WORKER, JOB, TARGET, &busy());
+        f.jobs.refusals().block(WORKER, JOB, TARGET, &busy());
     }
-    assert_eq!(f.jobs.refused_blocks().unlogged(WORKER, JOB), 2);
+    assert_eq!(f.jobs.refusals().unlogged(WORKER, JOB), 2);
     drop(reply);
-    assert_eq!(f.jobs.refused_blocks().unlogged(WORKER, JOB), 0);
+    assert_eq!(f.jobs.refusals().unlogged(WORKER, JOB), 0);
     assert!(matches!(pushes.try_recv(), Ok(Push::Cancel { job }) if job == JOB));
     assert!(f.jobs.leased_jobs(WORKER).is_empty());
     let retry = start(&f.jobs, &mut pushes);
