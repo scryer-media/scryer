@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">Server</string>
+    <string name="notice_starting">Wordt gestart</string>
+    <string name="notice_running">Actief</string>
+    <string name="notice_stopping">Wordt gestopt</string>
+    <string name="notice_restarting">Wordt opnieuw gestart</string>
+    <string name="welcome_title">Scryer instellen</string>
+    <string name="welcome_body">Scryer draait op dit apparaat en blijft op de achtergrond actief. Het instellen gaat verder in Scryer zodra het is gestart.</string>
+    <string name="action_start">Starten</string>
+    <string name="status_starting">Scryer wordt gestart</string>
+    <string name="status_running">Scryer is actief</string>
+    <string name="status_stopping">Scryer wordt gestopt</string>
+    <string name="status_restarting">Scryer wordt opnieuw gestart</string>
+    <string name="status_stopped">Scryer is gestopt</string>
+    <string name="status_failed">Scryer kon niet starten</string>
+    <string name="fault_missing_binary">Deze build bevat de Scryer-server niet.</string>
+    <string name="fault_certificates">De certificaten die dit apparaat vertrouwt, konden niet worden gelezen.</string>
+    <string name="fault_start_failed">De server kon niet worden gestart.</string>
+    <string name="fault_exited">De server is gestopt met code %1$d.</string>
+    <string name="fault_gave_up">De server bleef stoppen met code %1$d, dus Scryer probeert het niet meer.</string>
+    <string name="row_this_device">Op dit apparaat</string>
+    <string name="row_network">Op je netwerk</string>
+    <string name="row_network_off">Alleen dit apparaat</string>
+    <string name="row_version">Versie</string>
+    <string name="row_start_on_boot">Starten wanneer het apparaat opstart</string>
+    <string name="value_on">Aan</string>
+    <string name="value_off">Uit</string>
+    <string name="action_open">Scryer openen</string>
+    <string name="action_start_server">Server starten</string>
+    <string name="action_stop_server">Server stoppen</string>
+    <string name="heading_recent_log">Laatste regels van de server</string>
+    <string name="link_no_app">Geen app op dit apparaat opent die link.</string>
+</resources>

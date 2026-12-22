@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">Server</string>
+    <string name="notice_starting">Wird gestartet</string>
+    <string name="notice_running">Läuft</string>
+    <string name="notice_stopping">Wird beendet</string>
+    <string name="notice_restarting">Wird neu gestartet</string>
+    <string name="welcome_title">Scryer einrichten</string>
+    <string name="welcome_body">Scryer läuft auf diesem Gerät und bleibt im Hintergrund aktiv. Die Einrichtung geht in Scryer weiter, sobald es gestartet ist.</string>
+    <string name="action_start">Starten</string>
+    <string name="status_starting">Scryer wird gestartet</string>
+    <string name="status_running">Scryer läuft</string>
+    <string name="status_stopping">Scryer wird beendet</string>
+    <string name="status_restarting">Scryer wird neu gestartet</string>
+    <string name="status_stopped">Scryer ist beendet</string>
+    <string name="status_failed">Scryer konnte nicht gestartet werden</string>
+    <string name="fault_missing_binary">Dieser Build enthält den Scryer-Server nicht.</string>
+    <string name="fault_certificates">Die Zertifikate, denen dieses Gerät vertraut, konnten nicht gelesen werden.</string>
+    <string name="fault_start_failed">Der Server konnte nicht gestartet werden.</string>
+    <string name="fault_exited">Der Server wurde mit Code %1$d beendet.</string>
+    <string name="fault_gave_up">Der Server wurde wiederholt mit Code %1$d beendet, daher hat Scryer die Versuche eingestellt.</string>
+    <string name="row_this_device">Auf diesem Gerät</string>
+    <string name="row_network">In deinem Netzwerk</string>
+    <string name="row_network_off">Nur dieses Gerät</string>
+    <string name="row_version">Version</string>
+    <string name="row_start_on_boot">Beim Gerätestart starten</string>
+    <string name="value_on">Ein</string>
+    <string name="value_off">Aus</string>
+    <string name="action_open">Scryer öffnen</string>
+    <string name="action_start_server">Server starten</string>
+    <string name="action_stop_server">Server beenden</string>
+    <string name="heading_recent_log">Letzte Zeilen des Servers</string>
+    <string name="link_no_app">Keine App auf diesem Gerät öffnet diesen Link.</string>
+</resources>

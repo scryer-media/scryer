@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">サーバー</string>
+    <string name="notice_starting">起動中</string>
+    <string name="notice_running">実行中</string>
+    <string name="notice_stopping">停止中</string>
+    <string name="notice_restarting">再起動中</string>
+    <string name="welcome_title">Scryer のセットアップ</string>
+    <string name="welcome_body">Scryer はこのデバイス上で動作し、バックグラウンドで動き続けます。起動後、セットアップは Scryer 内で続きます。</string>
+    <string name="action_start">開始</string>
+    <string name="status_starting">Scryer を起動しています</string>
+    <string name="status_running">Scryer は実行中です</string>
+    <string name="status_stopping">Scryer を停止しています</string>
+    <string name="status_restarting">Scryer を再起動しています</string>
+    <string name="status_stopped">Scryer は停止しています</string>
+    <string name="status_failed">Scryer を起動できませんでした</string>
+    <string name="fault_missing_binary">このビルドには Scryer サーバーが含まれていません。</string>
+    <string name="fault_certificates">このデバイスが信頼する証明書を読み取れませんでした。</string>
+    <string name="fault_start_failed">サーバーを起動できませんでした。</string>
+    <string name="fault_exited">サーバーがコード %1$d で停止しました。</string>
+    <string name="fault_gave_up">サーバーがコード %1$d で停止し続けたため、Scryer は再試行をやめました。</string>
+    <string name="row_this_device">このデバイス</string>
+    <string name="row_network">ネットワーク上</string>
+    <string name="row_network_off">このデバイスのみ</string>
+    <string name="row_version">バージョン</string>
+    <string name="row_start_on_boot">デバイスの起動時に開始</string>
+    <string name="value_on">オン</string>
+    <string name="value_off">オフ</string>
+    <string name="action_open">Scryer を開く</string>
+    <string name="action_start_server">サーバーを起動</string>
+    <string name="action_stop_server">サーバーを停止</string>
+    <string name="heading_recent_log">サーバーの最後の出力</string>
+    <string name="link_no_app">このデバイスにはそのリンクを開けるアプリがありません。</string>
+</resources>

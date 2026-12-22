@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">Сервер</string>
+    <string name="notice_starting">Покретање</string>
+    <string name="notice_running">Ради</string>
+    <string name="notice_stopping">Заустављање</string>
+    <string name="notice_restarting">Поновно покретање</string>
+    <string name="welcome_title">Подешавање Scryer-а</string>
+    <string name="welcome_body">Scryer ради на овом уређају и наставља да ради у позадини. Подешавање се наставља у Scryer-у чим се покрене.</string>
+    <string name="action_start">Покрени</string>
+    <string name="status_starting">Scryer се покреће</string>
+    <string name="status_running">Scryer ради</string>
+    <string name="status_stopping">Scryer се зауставља</string>
+    <string name="status_restarting">Scryer се поново покреће</string>
+    <string name="status_stopped">Scryer је заустављен</string>
+    <string name="status_failed">Scryer није могао да се покрене</string>
+    <string name="fault_missing_binary">Ово издање не садржи Scryer сервер.</string>
+    <string name="fault_certificates">Сертификати којима овај уређај верује нису могли да се прочитају.</string>
+    <string name="fault_start_failed">Сервер није могао да се покрене.</string>
+    <string name="fault_exited">Сервер се зауставио са кодом %1$d.</string>
+    <string name="fault_gave_up">Сервер се стално заустављао са кодом %1$d, па је Scryer одустао од покушаја.</string>
+    <string name="row_this_device">На овом уређају</string>
+    <string name="row_network">На вашој мрежи</string>
+    <string name="row_network_off">Само овај уређај</string>
+    <string name="row_version">Верзија</string>
+    <string name="row_start_on_boot">Покрени када се уређај покрене</string>
+    <string name="value_on">Укључено</string>
+    <string name="value_off">Искључено</string>
+    <string name="action_open">Отвори Scryer</string>
+    <string name="action_start_server">Покрени сервер</string>
+    <string name="action_stop_server">Заустави сервер</string>
+    <string name="heading_recent_log">Последњи редови са сервера</string>
+    <string name="link_no_app">Ниједна апликација на овом уређају не отвара ту везу.</string>
+</resources>

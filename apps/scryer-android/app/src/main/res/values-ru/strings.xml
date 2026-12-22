@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">Сервер</string>
+    <string name="notice_starting">Запуск</string>
+    <string name="notice_running">Работает</string>
+    <string name="notice_stopping">Остановка</string>
+    <string name="notice_restarting">Повторный запуск</string>
+    <string name="welcome_title">Настройка Scryer</string>
+    <string name="welcome_body">Scryer работает на этом устройстве и продолжает работать в фоновом режиме. Настройка продолжится в Scryer после запуска.</string>
+    <string name="action_start">Запустить</string>
+    <string name="status_starting">Scryer запускается</string>
+    <string name="status_running">Scryer работает</string>
+    <string name="status_stopping">Scryer останавливается</string>
+    <string name="status_restarting">Scryer запускается снова</string>
+    <string name="status_stopped">Scryer остановлен</string>
+    <string name="status_failed">Не удалось запустить Scryer</string>
+    <string name="fault_missing_binary">Эта сборка не содержит сервер Scryer.</string>
+    <string name="fault_certificates">Не удалось прочитать сертификаты, которым доверяет это устройство.</string>
+    <string name="fault_start_failed">Не удалось запустить сервер.</string>
+    <string name="fault_exited">Сервер остановился с кодом %1$d.</string>
+    <string name="fault_gave_up">Сервер продолжал останавливаться с кодом %1$d, поэтому Scryer прекратил попытки.</string>
+    <string name="row_this_device">На этом устройстве</string>
+    <string name="row_network">В вашей сети</string>
+    <string name="row_network_off">Только это устройство</string>
+    <string name="row_version">Версия</string>
+    <string name="row_start_on_boot">Запускать при включении устройства</string>
+    <string name="value_on">Вкл.</string>
+    <string name="value_off">Выкл.</string>
+    <string name="action_open">Открыть Scryer</string>
+    <string name="action_start_server">Запустить сервер</string>
+    <string name="action_stop_server">Остановить сервер</string>
+    <string name="heading_recent_log">Последние строки сервера</string>
+    <string name="link_no_app">На этом устройстве нет приложения, которое открывает эту ссылку.</string>
+</resources>

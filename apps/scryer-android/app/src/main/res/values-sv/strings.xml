@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">Server</string>
+    <string name="notice_starting">Startar</string>
+    <string name="notice_running">Körs</string>
+    <string name="notice_stopping">Stoppar</string>
+    <string name="notice_restarting">Startar igen</string>
+    <string name="welcome_title">Konfigurera Scryer</string>
+    <string name="welcome_body">Scryer körs på den här enheten och fortsätter att köras i bakgrunden. Konfigurationen fortsätter i Scryer när den har startat.</string>
+    <string name="action_start">Starta</string>
+    <string name="status_starting">Scryer startar</string>
+    <string name="status_running">Scryer körs</string>
+    <string name="status_stopping">Scryer stoppas</string>
+    <string name="status_restarting">Scryer startar igen</string>
+    <string name="status_stopped">Scryer är stoppad</string>
+    <string name="status_failed">Scryer kunde inte starta</string>
+    <string name="fault_missing_binary">Den här versionen innehåller inte Scryer-servern.</string>
+    <string name="fault_certificates">Certifikaten som den här enheten litar på kunde inte läsas.</string>
+    <string name="fault_start_failed">Servern kunde inte startas.</string>
+    <string name="fault_exited">Servern stoppades med kod %1$d.</string>
+    <string name="fault_gave_up">Servern fortsatte att stoppas med kod %1$d, så Scryer slutade försöka.</string>
+    <string name="row_this_device">På den här enheten</string>
+    <string name="row_network">På ditt nätverk</string>
+    <string name="row_network_off">Endast den här enheten</string>
+    <string name="row_version">Version</string>
+    <string name="row_start_on_boot">Starta när enheten startar</string>
+    <string name="value_on">På</string>
+    <string name="value_off">Av</string>
+    <string name="action_open">Öppna Scryer</string>
+    <string name="action_start_server">Starta servern</string>
+    <string name="action_stop_server">Stoppa servern</string>
+    <string name="heading_recent_log">Senaste raderna från servern</string>
+    <string name="link_no_app">Ingen app på den här enheten öppnar den länken.</string>
+</resources>

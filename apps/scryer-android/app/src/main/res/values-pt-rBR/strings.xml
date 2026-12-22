@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">Servidor</string>
+    <string name="notice_starting">Iniciando</string>
+    <string name="notice_running">Em execução</string>
+    <string name="notice_stopping">Parando</string>
+    <string name="notice_restarting">Iniciando novamente</string>
+    <string name="welcome_title">Configurar o Scryer</string>
+    <string name="welcome_body">O Scryer é executado neste dispositivo e continua em execução em segundo plano. A configuração continua no Scryer assim que ele iniciar.</string>
+    <string name="action_start">Iniciar</string>
+    <string name="status_starting">O Scryer está iniciando</string>
+    <string name="status_running">O Scryer está em execução</string>
+    <string name="status_stopping">O Scryer está parando</string>
+    <string name="status_restarting">O Scryer está iniciando novamente</string>
+    <string name="status_stopped">O Scryer está parado</string>
+    <string name="status_failed">Não foi possível iniciar o Scryer</string>
+    <string name="fault_missing_binary">Esta compilação não inclui o servidor do Scryer.</string>
+    <string name="fault_certificates">Não foi possível ler os certificados em que este dispositivo confia.</string>
+    <string name="fault_start_failed">Não foi possível iniciar o servidor.</string>
+    <string name="fault_exited">O servidor parou com o código %1$d.</string>
+    <string name="fault_gave_up">O servidor continuou parando com o código %1$d, então o Scryer desistiu de tentar.</string>
+    <string name="row_this_device">Neste dispositivo</string>
+    <string name="row_network">Na sua rede</string>
+    <string name="row_network_off">Somente este dispositivo</string>
+    <string name="row_version">Versão</string>
+    <string name="row_start_on_boot">Iniciar quando o dispositivo ligar</string>
+    <string name="value_on">Ativado</string>
+    <string name="value_off">Desativado</string>
+    <string name="action_open">Abrir o Scryer</string>
+    <string name="action_start_server">Iniciar servidor</string>
+    <string name="action_stop_server">Parar servidor</string>
+    <string name="heading_recent_log">Últimas linhas do servidor</string>
+    <string name="link_no_app">Nenhum app neste dispositivo abre esse link.</string>
+</resources>

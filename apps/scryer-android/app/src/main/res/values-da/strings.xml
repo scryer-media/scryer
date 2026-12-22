@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">Server</string>
+    <string name="notice_starting">Starter</string>
+    <string name="notice_running">Kører</string>
+    <string name="notice_stopping">Stopper</string>
+    <string name="notice_restarting">Starter igen</string>
+    <string name="welcome_title">Konfigurer Scryer</string>
+    <string name="welcome_body">Scryer kører på denne enhed og bliver ved med at køre i baggrunden. Konfigurationen fortsætter i Scryer, når den er startet.</string>
+    <string name="action_start">Start</string>
+    <string name="status_starting">Scryer starter</string>
+    <string name="status_running">Scryer kører</string>
+    <string name="status_stopping">Scryer stopper</string>
+    <string name="status_restarting">Scryer starter igen</string>
+    <string name="status_stopped">Scryer er stoppet</string>
+    <string name="status_failed">Scryer kunne ikke starte</string>
+    <string name="fault_missing_binary">Denne version indeholder ikke Scryer-serveren.</string>
+    <string name="fault_certificates">De certifikater, som denne enhed har tillid til, kunne ikke læses.</string>
+    <string name="fault_start_failed">Serveren kunne ikke startes.</string>
+    <string name="fault_exited">Serveren stoppede med koden %1$d.</string>
+    <string name="fault_gave_up">Serveren blev ved med at stoppe med koden %1$d, så Scryer holdt op med at prøve.</string>
+    <string name="row_this_device">På denne enhed</string>
+    <string name="row_network">På dit netværk</string>
+    <string name="row_network_off">Kun denne enhed</string>
+    <string name="row_version">Version</string>
+    <string name="row_start_on_boot">Start, når enheden starter</string>
+    <string name="value_on">Til</string>
+    <string name="value_off">Fra</string>
+    <string name="action_open">Åbn Scryer</string>
+    <string name="action_start_server">Start serveren</string>
+    <string name="action_stop_server">Stop serveren</string>
+    <string name="heading_recent_log">Seneste linjer fra serveren</string>
+    <string name="link_no_app">Ingen app på denne enhed kan åbne det link.</string>
+</resources>

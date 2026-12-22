@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">服务器</string>
+    <string name="notice_starting">正在启动</string>
+    <string name="notice_running">正在运行</string>
+    <string name="notice_stopping">正在停止</string>
+    <string name="notice_restarting">正在重新启动</string>
+    <string name="welcome_title">设置 Scryer</string>
+    <string name="welcome_body">Scryer 在此设备上运行，并在后台持续运行。启动后，设置将在 Scryer 中继续。</string>
+    <string name="action_start">开始</string>
+    <string name="status_starting">Scryer 正在启动</string>
+    <string name="status_running">Scryer 正在运行</string>
+    <string name="status_stopping">Scryer 正在停止</string>
+    <string name="status_restarting">Scryer 正在重新启动</string>
+    <string name="status_stopped">Scryer 已停止</string>
+    <string name="status_failed">Scryer 无法启动</string>
+    <string name="fault_missing_binary">此版本不包含 Scryer 服务器。</string>
+    <string name="fault_certificates">无法读取此设备信任的证书。</string>
+    <string name="fault_start_failed">无法启动服务器。</string>
+    <string name="fault_exited">服务器已停止，代码为 %1$d。</string>
+    <string name="fault_gave_up">服务器持续以代码 %1$d 停止，因此 Scryer 已不再尝试。</string>
+    <string name="row_this_device">在此设备上</string>
+    <string name="row_network">在你的网络上</string>
+    <string name="row_network_off">仅此设备</string>
+    <string name="row_version">版本</string>
+    <string name="row_start_on_boot">设备启动时启动</string>
+    <string name="value_on">开</string>
+    <string name="value_off">关</string>
+    <string name="action_open">打开 Scryer</string>
+    <string name="action_start_server">启动服务器</string>
+    <string name="action_stop_server">停止服务器</string>
+    <string name="heading_recent_log">服务器的最后几行输出</string>
+    <string name="link_no_app">此设备上没有可打开该链接的应用。</string>
+</resources>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">Server</string>
+    <string name="notice_starting">Se pornește</string>
+    <string name="notice_running">Rulează</string>
+    <string name="notice_stopping">Se oprește</string>
+    <string name="notice_restarting">Se pornește din nou</string>
+    <string name="welcome_title">Configurează Scryer</string>
+    <string name="welcome_body">Scryer rulează pe acest dispozitiv și continuă să ruleze în fundal. Configurarea continuă în Scryer după ce a pornit.</string>
+    <string name="action_start">Pornește</string>
+    <string name="status_starting">Scryer pornește</string>
+    <string name="status_running">Scryer rulează</string>
+    <string name="status_stopping">Scryer se oprește</string>
+    <string name="status_restarting">Scryer pornește din nou</string>
+    <string name="status_stopped">Scryer este oprit</string>
+    <string name="status_failed">Scryer nu a putut porni</string>
+    <string name="fault_missing_binary">Această versiune nu include serverul Scryer.</string>
+    <string name="fault_certificates">Certificatele în care are încredere acest dispozitiv nu au putut fi citite.</string>
+    <string name="fault_start_failed">Serverul nu a putut fi pornit.</string>
+    <string name="fault_exited">Serverul s-a oprit cu codul %1$d.</string>
+    <string name="fault_gave_up">Serverul s-a tot oprit cu codul %1$d, așa că Scryer a renunțat să mai încerce.</string>
+    <string name="row_this_device">Pe acest dispozitiv</string>
+    <string name="row_network">În rețeaua ta</string>
+    <string name="row_network_off">Doar acest dispozitiv</string>
+    <string name="row_version">Versiune</string>
+    <string name="row_start_on_boot">Pornește la pornirea dispozitivului</string>
+    <string name="value_on">Pornit</string>
+    <string name="value_off">Oprit</string>
+    <string name="action_open">Deschide Scryer</string>
+    <string name="action_start_server">Pornește serverul</string>
+    <string name="action_stop_server">Oprește serverul</string>
+    <string name="heading_recent_log">Ultimele rânduri de la server</string>
+    <string name="link_no_app">Nicio aplicație de pe acest dispozitiv nu deschide acel link.</string>
+</resources>
