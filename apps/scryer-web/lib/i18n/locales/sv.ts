@@ -6585,7 +6585,7 @@ const sv: LocaleDictionary = {
     "Experimentella funktioner kan ändras när som helst utan förvarning. Vi gör vårt bästa för att bevara kompatibiliteten med tidigare ändringar, men kan inte garantera den.",
   "settings.personalizedDiscoveryLabel": "Personligt Upptäck",
   "settings.personalizedDiscoveryHelp":
-    "Skickar en sammanfattning av ditt bibliotek till metadatagatewayen så att Upptäck kan rekommendera titlar utifrån vad du äger. Stäng av för att begränsa Upptäck till offentliga flöden.",
+    "Skickar en sammanfattning av ditt bibliotek till metadatagatewayen så att Upptäck kan rekommendera titlar utifrån vad du äger. Visningsdata skickas INTE till gatewayen: det du och dina användare tittar på stannar på din server. Stäng av för att begränsa Upptäck till offentliga flöden.",
   "settings.hiddenSubsystemsLabel": "Funktioner",
   "settings.hiddenSubsystemsHelp":
     "Stäng av en funktion som ingen här använder för att ta bort den från menyerna och sökningen för alla. Det ändrar bara vad som visas: allt som redan är inställt fortsätter att köras och inget tas bort.",
@@ -10518,7 +10518,7 @@ const sv: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Skickar bara metadata-ID:n (TMDB, TVDB, AniDB och liknande) för titlarna i dina bibliotek till Scryers metadatagateway, så att Upptäck kan rekommendera titlar som liknar dem du har.",
   "setup.privacyDiscoveryIsNot":
-    "Datan behandlas anonymt och sparas inte. Gatewayen behåller den bara medan den tar fram dina rekommendationer och raderar den sedan. Den innehåller aldrig personligt identifierbar information.",
+    "Visningsdata skickas INTE till gatewayen: det du och dina användare tittar på stannar på din server. Biblioteksdatan behandlas anonymt och sparas inte. Gatewayen behåller den bara medan den tar fram dina rekommendationer och raderar den sedan. Den innehåller aldrig personligt identifierbar information.",
   "setup.privacySrrdbIs":
     "När en nedladdning från SABnzbd eller NZBGet har förvrängda filnamn skickar Scryer varje videofils kontrollsumma och storlek till srrdb.com för att hitta dess riktiga namn.",
   "setup.privacySrrdbIsNot":

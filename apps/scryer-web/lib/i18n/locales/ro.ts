@@ -6716,7 +6716,7 @@ const ro: LocaleDictionary = {
     "Funcțiile experimentale se pot schimba oricând, fără notificare. Facem tot posibilul să păstrăm compatibilitatea cu modificările anterioare, dar nu o putem garanta.",
   "settings.personalizedDiscoveryLabel": "Descoperire personalizată",
   "settings.personalizedDiscoveryHelp":
-    "Trimite un rezumat al bibliotecii dvs. la gateway-ul de metadate, astfel încât Descoperirea să poată recomanda titluri pe baza a ceea ce dețineți. Opriți-o pentru a limita Descoperirea la fluxurile publice.",
+    "Trimite un rezumat al bibliotecii dvs. la gateway-ul de metadate, astfel încât Descoperirea să poată recomanda titluri pe baza a ceea ce dețineți. Datele de vizionare NU sunt trimise la gateway: ceea ce vizionați dvs. și utilizatorii rămâne pe serverul dvs. Opriți-o pentru a limita Descoperirea la fluxurile publice.",
   "settings.hiddenSubsystemsLabel": "Funcții",
   "settings.hiddenSubsystemsHelp":
     "Dezactivează o funcție pe care nu o folosește nimeni aici pentru a o elimina din meniuri și din căutare pentru toți. Se schimbă doar ce este afișat: tot ce este deja configurat continuă să ruleze și nimic nu se șterge.",
@@ -10687,7 +10687,7 @@ const ro: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Trimite doar ID-uri de metadate (TMDB, TVDB, AniDB și altele similare) pentru titlurile din bibliotecile dvs. către gateway-ul de metadate Scryer, astfel încât Descoperirea să poată recomanda titluri asemănătoare cu cele pe care le aveți.",
   "setup.privacyDiscoveryIsNot":
-    "Datele sunt procesate anonim și nu sunt păstrate. Gateway-ul le reține doar cât timp vă pregătește recomandările, apoi le șterge. Nu includ niciodată informații de identificare personală.",
+    "Datele de vizionare NU sunt trimise la gateway: ceea ce vizionați dvs. și utilizatorii rămâne pe serverul dvs. Datele bibliotecii sunt procesate anonim și nu sunt păstrate. Gateway-ul le reține doar cât timp vă pregătește recomandările, apoi le șterge. Nu includ niciodată informații de identificare personală.",
   "setup.privacySrrdbIs":
     "Când o descărcare din SABnzbd sau NZBGet are nume de fișiere obfuscate, Scryer trimite suma de control și dimensiunea fiecărui fișier video către srrdb.com pentru a-i afla numele real.",
   "setup.privacySrrdbIsNot":

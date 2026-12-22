@@ -6049,7 +6049,7 @@ const zh_CN: LocaleDictionary = {
     "显示仍在为此实例上的所有人完善的功能：在媒体库和根目录之间移动条目，以及生命周期规则。",
   "settings.personalizedDiscoveryLabel": "个性化发现",
   "settings.personalizedDiscoveryHelp":
-    "将你的媒体库摘要发送到元数据网关，让发现页可以根据你拥有的内容推荐条目。关闭后，发现页仅使用公共信息流。",
+    "将你的媒体库摘要发送到元数据网关，让发现页可以根据你拥有的内容推荐条目。观看数据绝不会发送到网关：你和你的用户观看的内容只保留在你的服务器上。关闭后，发现页仅使用公共信息流。",
   "settings.hiddenSubsystemsLabel": "功能",
   "settings.hiddenSubsystemsHelp":
     "关闭这里没人使用的功能，它会从所有人的菜单和搜索中移除。这只改变显示的内容：已设置的一切会继续运行，不会删除任何内容。",
@@ -9215,7 +9215,7 @@ const zh_CN: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "仅将您媒体库中条目的元数据 ID（TMDB、TVDB、AniDB 等）发送到 Scryer 元数据网关，让发现页可以推荐与您拥有的内容相似的条目。",
   "setup.privacyDiscoveryIsNot":
-    "这些数据以匿名方式处理，不会被保存。网关只在生成推荐期间保留数据，之后即删除。数据绝不包含个人身份信息。",
+    "观看数据绝不会发送到网关：你和你的用户观看的内容只保留在你的服务器上。媒体库数据以匿名方式处理，不会被保存。网关只在生成推荐期间保留数据，之后即删除。数据绝不包含个人身份信息。",
   "setup.privacySrrdbIs":
     "当来自 SABnzbd 或 NZBGet 的下载文件名被混淆时，Scryer 会将每个视频文件的校验和与大小发送到 srrdb.com，以查找其真实名称。",
   "setup.privacySrrdbIsNot":

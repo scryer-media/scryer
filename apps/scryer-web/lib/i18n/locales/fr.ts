@@ -6472,7 +6472,7 @@ const fr: LocaleDictionary = {
     "Affiche les fonctionnalités encore en cours de finalisation pour tous sur cette instance : le déplacement de titres entre bibliothèques et racines, et les règles de cycle de vie.",
   "settings.personalizedDiscoveryLabel": "Découverte personnalisée",
   "settings.personalizedDiscoveryHelp":
-    "Envoie un résumé de votre bibliothèque à la passerelle de métadonnées afin que la Découverte puisse recommander des titres en fonction de ce que vous possédez. Désactivez cette option pour limiter la Découverte aux flux publics.",
+    "Envoie un résumé de votre bibliothèque à la passerelle de métadonnées afin que la Découverte puisse recommander des titres en fonction de ce que vous possédez. Les données de visionnage ne sont PAS envoyées à la passerelle : ce que vous et vos utilisateurs regardez reste sur votre serveur. Désactivez cette option pour limiter la Découverte aux flux publics.",
   "settings.hiddenSubsystemsLabel": "Fonctionnalités",
   "settings.hiddenSubsystemsHelp":
     "Désactivez une fonctionnalité que personne n'utilise ici pour la retirer des menus et de la recherche pour tout le monde. Cela ne change que l'affichage : ce qui est déjà configuré continue de fonctionner et rien n'est supprimé.",
@@ -10541,7 +10541,7 @@ const fr: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Envoie uniquement des identifiants de métadonnées (TMDB, TVDB, AniDB et similaires) des titres de vos bibliothèques à la passerelle de métadonnées de Scryer, afin que la Découverte puisse recommander des titres proches de ceux que vous avez.",
   "setup.privacyDiscoveryIsNot":
-    "Les données sont traitées de façon anonyme et ne sont pas conservées. La passerelle ne les garde que le temps de préparer vos recommandations, puis les supprime. Elles ne contiennent jamais d'informations permettant de vous identifier.",
+    "Les données de visionnage ne sont PAS envoyées à la passerelle : ce que vous et vos utilisateurs regardez reste sur votre serveur. Les données de la bibliothèque sont traitées de façon anonyme et ne sont pas conservées. La passerelle ne les garde que le temps de préparer vos recommandations, puis les supprime. Elles ne contiennent jamais d'informations permettant de vous identifier.",
   "setup.privacySrrdbIs":
     "Lorsqu'un téléchargement de SABnzbd ou NZBGet a des noms de fichiers obfusqués, Scryer envoie la somme de contrôle et la taille de chaque fichier vidéo à srrdb.com pour retrouver son vrai nom.",
   "setup.privacySrrdbIsNot":

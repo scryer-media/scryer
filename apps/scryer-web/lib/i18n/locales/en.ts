@@ -6496,7 +6496,7 @@ const en: LocaleDictionary = {
     "Experimental features can change at any time without notice. We make a best effort to preserve compatibility with previous changes, but cannot guarantee it.",
   "settings.personalizedDiscoveryLabel": "Personalized discovery",
   "settings.personalizedDiscoveryHelp":
-    "Sends a summary of your library to the metadata gateway so Discovery can recommend titles based on what you own. Turn off to keep Discovery to public feeds only.",
+    "Sends a summary of your library to the metadata gateway so Discovery can recommend titles based on what you own. Watch data is NOT sent to the gateway: what you and your users watch stays on your server. Turn off to keep Discovery to public feeds only.",
   "settings.hiddenSubsystemsLabel": "Features",
   "settings.hiddenSubsystemsHelp":
     "Turn off a feature nobody here uses to remove it from the menus and search for everyone. This only changes what is shown: anything already set up keeps running, and nothing is deleted.",
@@ -10287,7 +10287,7 @@ const en: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Only sends metadata IDs (TMDB, TVDB, AniDB and similar) for the titles in your libraries to the Scryer metadata gateway, so Discovery can recommend titles like the ones you have.",
   "setup.privacyDiscoveryIsNot":
-    "The data is processed anonymously and is not kept. The gateway holds it only while it builds your recommendations, then deletes it. It never includes personally identifying information.",
+    "Watch data is NOT sent to the gateway: what you and your users watch stays on your server. The library data is processed anonymously and is not kept. The gateway holds it only while it builds your recommendations, then deletes it. It never includes personally identifying information.",
   "setup.privacySrrdbIs":
     "When a SABnzbd or NZBGet download has scrambled file names, Scryer sends each video file's checksum and size to srrdb.com to find its real name.",
   "setup.privacySrrdbIsNot":

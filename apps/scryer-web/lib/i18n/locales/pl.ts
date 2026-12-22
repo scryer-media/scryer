@@ -6658,7 +6658,7 @@ const pl: LocaleDictionary = {
     "Funkcje eksperymentalne mogą się zmienić w dowolnej chwili bez uprzedzenia. Staramy się zachować zgodność z wcześniejszymi zmianami, ale nie możemy jej zagwarantować.",
   "settings.personalizedDiscoveryLabel": "Spersonalizowane odkrywanie",
   "settings.personalizedDiscoveryHelp":
-    "Wysyła podsumowanie twojej biblioteki do bramy metadanych, aby Odkrywanie mogło polecać tytuły na podstawie tego, co masz. Wyłącz, aby Odkrywanie korzystało tylko z publicznych kanałów.",
+    "Wysyła podsumowanie twojej biblioteki do bramy metadanych, aby Odkrywanie mogło polecać tytuły na podstawie tego, co masz. Dane o oglądaniu NIE są wysyłane do bramy: to, co oglądasz ty i twoi użytkownicy, pozostaje na twoim serwerze. Wyłącz, aby Odkrywanie korzystało tylko z publicznych kanałów.",
   "settings.hiddenSubsystemsLabel": "Funkcje",
   "settings.hiddenSubsystemsHelp":
     "Wyłącz funkcję, której nikt tutaj nie używa, aby usunąć ją z menu i wyszukiwania u wszystkich. Zmienia to tylko to, co jest wyświetlane: wszystko, co już skonfigurowano, działa dalej i nic nie jest usuwane.",
@@ -10577,7 +10577,7 @@ const pl: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Wysyła do bramy metadanych Scryer tylko identyfikatory metadanych (TMDB, TVDB, AniDB i podobne) tytułów z twoich bibliotek, aby Odkrywanie mogło polecać tytuły podobne do tych, które masz.",
   "setup.privacyDiscoveryIsNot":
-    "Dane są przetwarzane anonimowo i nie są przechowywane. Brama trzyma je tylko na czas tworzenia twoich rekomendacji, a potem je usuwa. Nigdy nie zawierają danych umożliwiających identyfikację osoby.",
+    "Dane o oglądaniu NIE są wysyłane do bramy: to, co oglądasz ty i twoi użytkownicy, pozostaje na twoim serwerze. Dane biblioteki są przetwarzane anonimowo i nie są przechowywane. Brama trzyma je tylko na czas tworzenia twoich rekomendacji, a potem je usuwa. Nigdy nie zawierają danych umożliwiających identyfikację osoby.",
   "setup.privacySrrdbIs":
     "Gdy pobieranie z SABnzbd lub NZBGet ma zaciemnione nazwy plików, Scryer wysyła sumę kontrolną i rozmiar każdego pliku wideo do srrdb.com, aby ustalić jego prawdziwą nazwę.",
   "setup.privacySrrdbIsNot":

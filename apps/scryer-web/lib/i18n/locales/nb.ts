@@ -6579,7 +6579,7 @@ const nb: LocaleDictionary = {
     "Eksperimentelle funksjoner kan endres når som helst uten varsel. Vi gjør vårt beste for å bevare kompatibilitet med tidligere endringer, men kan ikke garantere det.",
   "settings.personalizedDiscoveryLabel": "Personlig tilpasset Utforsk",
   "settings.personalizedDiscoveryHelp":
-    "Sender et sammendrag av biblioteket ditt til metadata-gatewayen, slik at Utforsk kan anbefale titler ut fra det du eier. Slå av for å begrense Utforsk til offentlige feeder.",
+    "Sender et sammendrag av biblioteket ditt til metadata-gatewayen, slik at Utforsk kan anbefale titler ut fra det du eier. Visningsdata sendes IKKE til gatewayen: Det du og brukerne dine ser på, blir på serveren din. Slå av for å begrense Utforsk til offentlige feeder.",
   "settings.hiddenSubsystemsLabel": "Funksjoner",
   "settings.hiddenSubsystemsHelp":
     "Slå av en funksjon ingen her bruker, for å fjerne den fra menyene og søket for alle. Dette endrer bare hva som vises: alt som allerede er satt opp, fortsetter å kjøre, og ingenting slettes.",
@@ -10501,7 +10501,7 @@ const nb: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Sender bare metadata-ID-er (TMDB, TVDB, AniDB og lignende) for titlene i bibliotekene dine til Scryers metadata-gateway, slik at Utforsk kan anbefale titler som ligner på dem du har.",
   "setup.privacyDiscoveryIsNot":
-    "Dataene behandles anonymt og lagres ikke. Gatewayen beholder dem bare mens den lager anbefalingene dine, og sletter dem deretter. De inneholder aldri personidentifiserende opplysninger.",
+    "Visningsdata sendes IKKE til gatewayen: Det du og brukerne dine ser på, blir på serveren din. Bibliotekdataene behandles anonymt og lagres ikke. Gatewayen beholder dem bare mens den lager anbefalingene dine, og sletter dem deretter. De inneholder aldri personidentifiserende opplysninger.",
   "setup.privacySrrdbIs":
     "Når en nedlasting fra SABnzbd eller NZBGet har tilslørte filnavn, sender Scryer kontrollsummen og størrelsen til hver videofil til srrdb.com for å finne det riktige navnet.",
   "setup.privacySrrdbIsNot":

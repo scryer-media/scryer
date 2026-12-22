@@ -6567,7 +6567,7 @@ const da: LocaleDictionary = {
     "Eksperimentelle funktioner kan ændres når som helst uden varsel. Vi gør vores bedste for at bevare kompatibiliteten med tidligere ændringer, men kan ikke garantere den.",
   "settings.personalizedDiscoveryLabel": "Personlig opdagelse",
   "settings.personalizedDiscoveryHelp":
-    "Sender et resumé af dit bibliotek til metadatagatewayen, så Opdagelse kan anbefale titler ud fra det, du har. Slå fra for kun at bruge offentlige feeds i Opdagelse.",
+    "Sender et resumé af dit bibliotek til metadatagatewayen, så Opdagelse kan anbefale titler ud fra det, du har. Visningsdata sendes IKKE til gatewayen: Det, du og dine brugere ser, bliver på din server. Slå fra for kun at bruge offentlige feeds i Opdagelse.",
   "settings.hiddenSubsystemsLabel": "Funktioner",
   "settings.hiddenSubsystemsHelp":
     "Slå en funktion fra, som ingen her bruger, for at fjerne den fra menuerne og søgningen for alle. Det ændrer kun, hvad der vises: alt, der allerede er sat op, kører videre, og intet slettes.",
@@ -10502,7 +10502,7 @@ const da: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Sender kun metadata-id'er (TMDB, TVDB, AniDB og lignende) for titlerne i dine biblioteker til Scryers metadatagateway, så Opdagelse kan anbefale titler, der minder om dem, du har.",
   "setup.privacyDiscoveryIsNot":
-    "Dataene behandles anonymt og gemmes ikke. Gatewayen beholder dem kun, mens den laver dine anbefalinger, og sletter dem derefter. De indeholder aldrig personhenførbare oplysninger.",
+    "Visningsdata sendes IKKE til gatewayen: Det, du og dine brugere ser, bliver på din server. Biblioteksdataene behandles anonymt og gemmes ikke. Gatewayen beholder dem kun, mens den laver dine anbefalinger, og sletter dem derefter. De indeholder aldrig personhenførbare oplysninger.",
   "setup.privacySrrdbIs":
     "Når en download fra SABnzbd eller NZBGet har slørede filnavne, sender Scryer hver videofils kontrolsum og størrelse til srrdb.com for at finde dens rigtige navn.",
   "setup.privacySrrdbIsNot":

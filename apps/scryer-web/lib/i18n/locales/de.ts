@@ -6447,7 +6447,7 @@ const de: LocaleDictionary = {
     "Zeigt Funktionen, die für alle auf dieser Instanz noch fertiggestellt werden: das Verschieben von Titeln zwischen Bibliotheken und Stammverzeichnissen sowie Lebenszyklusregeln.",
   "settings.personalizedDiscoveryLabel": "Personalisierte Entdeckung",
   "settings.personalizedDiscoveryHelp":
-    "Sendet eine Zusammenfassung Ihrer Bibliothek an das Metadaten-Gateway, damit die Entdeckung Titel auf Basis Ihres Bestands empfehlen kann. Deaktivieren Sie dies, um die Entdeckung auf öffentliche Feeds zu beschränken.",
+    "Sendet eine Zusammenfassung Ihrer Bibliothek an das Metadaten-Gateway, damit die Entdeckung Titel auf Basis Ihres Bestands empfehlen kann. Wiedergabedaten werden NICHT an das Gateway gesendet: Was Sie und Ihre Benutzer ansehen, bleibt auf Ihrem Server. Deaktivieren Sie dies, um die Entdeckung auf öffentliche Feeds zu beschränken.",
   "settings.hiddenSubsystemsLabel": "Funktionen",
   "settings.hiddenSubsystemsHelp":
     "Schalte eine Funktion aus, die hier niemand nutzt, um sie für alle aus den Menüs und der Suche zu entfernen. Das ändert nur, was angezeigt wird: Alles bereits Eingerichtete läuft weiter, und nichts wird gelöscht.",
@@ -10451,7 +10451,7 @@ const de: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Sendet nur Metadaten-IDs (TMDB, TVDB, AniDB und ähnliche) der Titel in deinen Bibliotheken an das Scryer-Metadaten-Gateway, damit die Entdeckung Titel empfehlen kann, die deinen ähneln.",
   "setup.privacyDiscoveryIsNot":
-    "Die Daten werden anonym verarbeitet und nicht gespeichert. Das Gateway hält sie nur, solange es deine Empfehlungen erstellt, und löscht sie danach. Sie enthalten nie personenbezogene Daten.",
+    "Wiedergabedaten werden NICHT an das Gateway gesendet: Was du und deine Benutzer ansehen, bleibt auf deinem Server. Die Bibliotheksdaten werden anonym verarbeitet und nicht gespeichert. Das Gateway hält sie nur, solange es deine Empfehlungen erstellt, und löscht sie danach. Sie enthalten nie personenbezogene Daten.",
   "setup.privacySrrdbIs":
     "Wenn ein Download aus SABnzbd oder NZBGet verschleierte Dateinamen hat, sendet Scryer die Prüfsumme und Größe jeder Videodatei an srrdb.com, um ihren echten Namen zu finden.",
   "setup.privacySrrdbIsNot":

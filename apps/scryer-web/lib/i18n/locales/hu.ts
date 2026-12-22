@@ -6615,7 +6615,7 @@ const hu: LocaleDictionary = {
     "A kísérleti funkciók bármikor, előzetes értesítés nélkül változhatnak. Igyekszünk megőrizni a kompatibilitást a korábbi változásokkal, de ezt nem tudjuk garantálni.",
   "settings.personalizedDiscoveryLabel": "Személyre szabott felfedezés",
   "settings.personalizedDiscoveryHelp":
-    "A könyvtára összefoglalóját elküldi a metaadat-átjárónak, hogy a Felfedezés a meglévő tartalmai alapján ajánlhasson címeket. Kapcsolja ki, ha a Felfedezés csak nyilvános hírfolyamokat használjon.",
+    "A könyvtára összefoglalóját elküldi a metaadat-átjárónak, hogy a Felfedezés a meglévő tartalmai alapján ajánlhasson címeket. A megtekintési adatok NEM kerülnek el az átjáróhoz: amit Ön és a felhasználói néznek, az a saját kiszolgálóján marad. Kapcsolja ki, ha a Felfedezés csak nyilvános hírfolyamokat használjon.",
   "settings.hiddenSubsystemsLabel": "Funkciók",
   "settings.hiddenSubsystemsHelp":
     "Kapcsolj ki egy funkciót, amelyet itt senki sem használ, és mindenkinél eltűnik a menükből és a keresésből. Ez csak a megjelenítést változtatja meg: ami már be van állítva, tovább működik, és semmi sem törlődik.",
@@ -10511,7 +10511,7 @@ const hu: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Csak a könyvtáraiban lévő címek metaadat-azonosítóit (TMDB, TVDB, AniDB és hasonlók) küldi el a Scryer metaadat-átjárójának, hogy a Felfedezés a meglévőkhöz hasonló címeket ajánlhasson.",
   "setup.privacyDiscoveryIsNot":
-    "Az adatok feldolgozása névtelenül történik, és nem tárolódnak. Az átjáró csak addig őrzi őket, amíg elkészíti az ajánlásait, utána törli őket. Soha nem tartalmaznak személyazonosításra alkalmas adatot.",
+    "A megtekintési adatok NEM kerülnek el az átjáróhoz: amit Ön és a felhasználói néznek, az a saját kiszolgálóján marad. A könyvtár adatainak feldolgozása névtelenül történik, és nem tárolódnak. Az átjáró csak addig őrzi őket, amíg elkészíti az ajánlásait, utána törli őket. Soha nem tartalmaznak személyazonosításra alkalmas adatot.",
   "setup.privacySrrdbIs":
     "Ha egy SABnzbd- vagy NZBGet-letöltés fájlnevei álcázottak, a Scryer minden videofájl ellenőrzőösszegét és méretét elküldi az srrdb.com-nak, hogy megtalálja a valódi nevét.",
   "setup.privacySrrdbIsNot":
