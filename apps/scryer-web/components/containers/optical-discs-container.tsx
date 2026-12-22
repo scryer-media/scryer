@@ -1,5 +1,5 @@
 import { Disc3 } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
 import {
@@ -28,6 +28,7 @@ import {
   type OpticalImport,
 } from "@/lib/graphql/optical";
 import { transcodeWorkersChangedSubscription } from "@/lib/graphql/transcoding";
+import { useOpenItemParam } from "@/lib/hooks/use-open-item-param";
 import { useRefreshOnChange } from "@/lib/hooks/use-refresh-on-change";
 import { OpticalCancelConfirm } from "@/components/views/optical/optical-cancel-confirm";
 import { selectorId } from "@/lib/utils/dom-ids";
@@ -80,6 +81,13 @@ export function OpticalDiscsContainer() {
   const [busy, setBusy] = useState<Busy>(null);
   /** The import open in the dialog, by id. */
   const [viewing, setViewing] = useState<string | null>(null);
+  // A link names the import to open, listed on this page or not.
+  const [openImportId, clearOpenImportId] = useOpenItemParam();
+  useEffect(() => {
+    if (openImportId === null) return;
+    setViewing(openImportId);
+    clearOpenImportId();
+  }, [openImportId, clearOpenImportId]);
   /** The drive a library title is being chosen for. */
   const [importing, setImporting] = useState<OpticalDrive | null>(null);
   const importFlow = useOpticalImportForTitle();

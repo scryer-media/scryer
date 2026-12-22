@@ -6,6 +6,7 @@ import en from "../i18n/locales/en.ts";
 import {
   OPTICAL_REFUSAL_KEYS,
   opticalErrorMessage,
+  opticalImportLoadFailure,
   opticalReasonMessage,
 } from "./optical-error-message.ts";
 import {
@@ -125,4 +126,20 @@ test("a preview that failed on a seek says why in translation", () => {
   );
   // A pass end this client has no text for leaves the general sentence.
   assert.equal(opticalReasonMessage("PASS_FFMPEG_FAILED", t), null);
+});
+
+test("an import that does not exist says so and offers no retry", () => {
+  const missing = refusal("not found: optical import", {
+    code: "NOT_FOUND",
+    reason: "OPTICAL_IMPORT_NOT_FOUND",
+  });
+  assert.deepEqual(opticalImportLoadFailure(missing, t), {
+    message: dictionary["optical.refusal.importNotFound"],
+    canRetry: false,
+  });
+  const offline = { networkError: new Error("synthetic"), graphQLErrors: [] };
+  assert.deepEqual(opticalImportLoadFailure(offline, t), {
+    message: dictionary["error.disconnected"],
+    canRetry: true,
+  });
 });

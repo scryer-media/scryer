@@ -213,7 +213,8 @@ keeps it as it is.
    `scrubStrip` of a title, a `clip` from `startMs`, or a menu page's
    `background`. `OpticalPreviews.graphql` shows when each is `READY`.
    Pictures and clips are for the operator's eyes: point them to the
-   import in the web UI, where the disc dialog shows them. Previews are a
+   import in the web UI, at `/activity/optical?open=<import id>`, where the
+   disc dialog shows them. Previews are a
    selection aid only; they change nothing. For a series, the dialog also
    links episodes from the menu: the operator picks an episode, then
    clicks through the menu to the button that plays it, and the dialog

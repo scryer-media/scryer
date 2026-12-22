@@ -79,6 +79,7 @@ import {
 } from "@/lib/utils/episode-target";
 import {
   opticalErrorMessage,
+  opticalImportLoadFailure,
   opticalReasonMessage,
   opticalRefusalFacts,
   opticalRefusalReason,
@@ -396,6 +397,15 @@ export function OpticalImportDialog({
   const titlesSeq = useRef(0);
   const progressSeq = useRef(0);
 
+  // Why the import could not be shown at all, and the import on screen: a
+  // later read of it that fails leaves it there.
+  const [loadFailure, setLoadFailure] = useState<{
+    importId: string;
+    message: string;
+    canRetry: boolean;
+  } | null>(null);
+  const shownImport = useRef<string | null>(null);
+
   const load = useCallback(
     async (id: string) => {
       const seq = ++loadSeq.current;
@@ -409,13 +419,22 @@ export function OpticalImportDialog({
           .toPromise();
         if (seq !== loadSeq.current) return;
         if (error) throw error;
-        setRow(data?.opticalImport ?? null);
+        if (!data?.opticalImport) {
+          throw new Error(t("status.failedToLoad"));
+        }
+        setRow(data.opticalImport);
+        shownImport.current = id;
+        setLoadFailure(null);
       } catch (error) {
         if (seq !== loadSeq.current) return;
-        setGlobalStatus(
-          opticalErrorMessage(error, t, t("status.failedToLoad")),
-          { level: "ERROR" },
-        );
+        const failure = opticalImportLoadFailure(error, t);
+        if (shownImport.current === id) {
+          setGlobalStatus(failure.message, { level: "ERROR" });
+          return;
+        }
+        setRow(null);
+        shownImport.current = null;
+        setLoadFailure({ importId: id, ...failure });
       }
     },
     [client, setGlobalStatus, t],
@@ -502,6 +521,10 @@ export function OpticalImportDialog({
 
   useEffect(() => {
     if (importId === null) {
+      // A read still under way answers for a dialog that closed.
+      loadSeq.current += 1;
+      shownImport.current = null;
+      setLoadFailure(null);
       setRow(null);
       setFolder(null);
       setTarget(null);
@@ -1258,7 +1281,30 @@ export function OpticalImportDialog({
           id="optical-import-body"
           className="-mx-6 min-h-0 flex-1 overflow-y-auto px-6 py-1 [scrollbar-gutter:stable]"
         >
-          {row === null || presentation === null ? (
+          {loadFailure !== null && loadFailure.importId === importId ? (
+            <div
+              id="optical-import-load-failed"
+              className="flex flex-wrap items-center justify-between gap-2 text-sm"
+            >
+              <p role="alert" className="text-[var(--scry-danger-text)]">
+                {loadFailure.message}
+              </p>
+              {loadFailure.canRetry ? (
+                <Button
+                  id="optical-import-load-retry"
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setLoadFailure(null);
+                    void refreshImport();
+                  }}
+                >
+                  {t("label.retry")}
+                </Button>
+              ) : null}
+            </div>
+          ) : row === null || presentation === null ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <LoadingMark className="h-4 w-4" />
               {t("label.loading")}
