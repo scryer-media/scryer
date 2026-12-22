@@ -22,6 +22,8 @@ pub(crate) mod download_client_component_host;
 pub(crate) mod engine;
 mod error;
 mod family_component_host;
+mod held_payload;
+mod host_call_wire;
 pub(crate) mod list_component_host;
 pub(crate) mod module_cache;
 pub(crate) mod notification_component_host;

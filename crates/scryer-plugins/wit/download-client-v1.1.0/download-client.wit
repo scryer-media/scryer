@@ -1,0 +1,104 @@
+package scryer:download-client@1.1.0;
+
+/// The torrent or NZB that belongs to the current `add`, held by the host.
+///
+/// In contract 1.0 the payload travels as base64 inside the JSON request, and
+/// the guest sends it back inside an HTTP body. Here it stays on the host: the
+/// guest describes the body it wants sent and names the place the payload goes,
+/// and the host writes both to the connection.
+///
+/// A payload exists only while `process` runs an `add` that carries one. Every
+/// other command, and an `add` of a link or a magnet, has none.
+interface payload {
+  use scryer:runtime/host@1.0.0.{header, http-response, transport-error};
+
+  record payload-info {
+    /// The size of the payload in bytes, before any encoding.
+    length: u64,
+  }
+
+  /// One piece of a request body. Pieces are sent in order with nothing
+  /// between them.
+  variant part {
+    /// Bytes the guest supplies: a multipart boundary, the JSON or XML around
+    /// a base64 string, a form field.
+    bytes(list<u8>),
+    /// The payload as it is.
+    payload,
+    /// The payload in base64: the standard alphabet, padded, no line breaks.
+    payload-base64,
+  }
+
+  /// The request line and headers. The host sets `content-length` from the
+  /// body and ignores one supplied here.
+  record http-head {
+    method: string,
+    url: string,
+    headers: list<header>,
+  }
+
+  variant http-error {
+    /// The body names the payload, and this command has none.
+    no-payload,
+    /// The body names the payload more than once. One request carries it once,
+    /// raw or in base64.
+    repeated-payload,
+    /// The URL, the headers and the `bytes` parts together exceed 17 MiB. The
+    /// payload does not count towards this.
+    parts-too-large,
+    /// The request was not sent, or no response came back.
+    transport(transport-error),
+  }
+
+  /// The payload of this command, or none.
+  info: func() -> option<payload-info>;
+
+  /// Up to `length` bytes of the payload from `offset`, and at most 1 MiB in
+  /// one call. A list shorter than `length` does not mark the end. An empty one
+  /// does: `offset` is at or past the end, or there is no payload.
+  read: func(offset: u64, length: u32) -> list<u8>;
+
+  /// Perform one HTTP request whose body is built from `body`.
+  ///
+  /// The same allowed hosts, proxy, redirect rules, response cap and
+  /// invocation deadline apply as for `http` in `scryer:runtime/host`. The body
+  /// goes out in pieces with an exact `content-length`. When a redirect keeps
+  /// the method and the body, the host sends the body again; the guest does
+  /// nothing. An empty list sends no body.
+  http: async func(head: http-head, body: list<part>) -> result<http-response, http-error>;
+}
+
+/// The download-client contract.
+///
+/// `describe` and `process` exchange the same UTF-8 JSON as contract 1.0: a
+/// `PluginDescriptor`, and a `PluginCommandRequest` for a
+/// `PluginCommandResponse`. There are three differences.
+///
+/// - **The payload stays on the host.** When the descriptor's download-client
+///   capabilities set `host_held_payload`, an `add` of torrent or NZB bytes
+///   arrives with `torrent_bytes_base64` and `nzb_bytes_base64` absent, and the
+///   bytes are reached through `payload`. `source.kind` still says which of the
+///   two they are. Without the capability the request is that of 1.0.
+/// - **`process` is an `async func`**, so a guest can await `http` and `sleep`
+///   and observe cancellation.
+/// - **`scryer:runtime/host@1.0.0` is imported**, which adds typed HTTP, clocks,
+///   the deadline, config and plugin state beside the encoded `host-call`.
+///
+/// The host reads which contract an artifact speaks from its imports, and
+/// keeps serving 1.0 artifacts as before. The guest instance does not survive
+/// a `process` call; plugin state does. A client is given no folders except the
+/// ones its own settings name, and has no sockets or process execution.
+world download-client {
+  import scryer:host/services@1.0.0;
+  import scryer:runtime/host@1.0.0;
+  import payload;
+
+  enum invocation-error {
+    failed,
+    cancelled,
+    invalid-response,
+  }
+
+  export describe: func() -> list<u8>;
+  export process: async func(request: list<u8>) -> result<list<u8>, invocation-error>;
+}
