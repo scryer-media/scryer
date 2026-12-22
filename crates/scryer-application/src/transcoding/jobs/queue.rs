@@ -254,6 +254,9 @@ pub struct TranscodeQueue {
     /// Counts the drive reports from those workers, so a pass decides again
     /// after one even when nothing else changed.
     disc_reports: std::sync::atomic::AtomicU64,
+    /// Bumped with every report of a worker's drives, for what waits for a
+    /// drive beside the queue.
+    drives_changed: tokio::sync::watch::Sender<u64>,
     /// The checks of the discs put in for reads that wait for theirs.
     disc_checks: std::sync::Mutex<disc_checks::DiscChecks>,
     /// The work beside the queue's lock that a disc read's end or its
@@ -414,11 +417,18 @@ impl TranscodeQueue {
     /// A worker reported its drives. When a disc read waits there for its
     /// disc, a pass decides again whether it may start.
     pub(crate) fn note_drives_reported(&self, worker_id: &str) {
+        self.drives_changed
+            .send_modify(|reports| *reports = reports.wrapping_add(1));
         if self.disc_waits().contains(worker_id) {
             self.disc_reports
                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             self.ring();
         }
+    }
+
+    /// The reports of the workers' drives from now on.
+    pub(crate) fn drive_reports(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.drives_changed.subscribe()
     }
 
     /// Note that a disc read on `worker_id` waits for its disc.

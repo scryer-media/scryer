@@ -10445,9 +10445,28 @@ async fn a_read_that_ended_keeps_its_disc_unless_asked_to_eject() {
     assert!(imports.disc_ejects.lock().await.is_empty());
 }
 
+/// The worker reports the drive free a moment after the read it ended:
+/// the disc is ejected then.
+#[tokio::test]
+async fn an_eject_waits_for_the_worker_to_let_go_of_the_drive() {
+    use scryer_transcode_link::checkin::DriveState;
+    let (f, _imports, worker) = read_once_for_eject(true).await;
+    set_disc_drive(&f, &worker, 4, DriveState::Reading, None);
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        tokio::join!(eject_read_job(&f), async {
+            assert!(f.link.ejects.lock().unwrap().is_empty());
+            set_disc_drive(&f, &worker, 4, DriveState::Ready, None);
+            f.app.transcode_optical_drives_reported(&worker);
+        });
+    })
+    .await
+    .expect("the eject ends once the drive is free");
+    assert_eq!(*f.link.ejects.lock().unwrap(), [("drive-1".to_string(), 4)]);
+}
+
 /// A drive that is being read, or holds another disc by now, is never
 /// ejected for the read.
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_disc_is_never_ejected_while_its_drive_is_busy_or_holds_another_disc() {
     use scryer_transcode_link::checkin::DriveState;
     let (f, imports, worker) = read_once_for_eject(true).await;

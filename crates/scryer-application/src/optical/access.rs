@@ -17,6 +17,9 @@ use crate::{AppError, AppResult, AppUseCase, RefusalFact, User};
 
 /// How long Scryer waits for a worker to say how an eject went.
 const EJECT_DEADLINE: std::time::Duration = std::time::Duration::from_secs(120);
+/// How long a disc waits after its read for its worker to report the drive
+/// free. A worker says so within seconds.
+const DRIVE_RELEASE_WAIT: std::time::Duration = std::time::Duration::from_secs(120);
 
 /// Who is looking at optical imports, read once for a request: decides
 /// what they may do to each import without a read per import.
@@ -804,11 +807,12 @@ impl AppUseCase {
                 return;
             }
         }
-        let ready_now = matches!(
-            self.optical_drive_now(&read.worker_id, &read.drive_id),
-            Some((now, scryer_transcode_link::checkin::DriveState::Ready)) if now == generation
-        );
-        if !ready_now {
+        let ready = tokio::select! {
+            biased;
+            () = stop.cancelled() => return,
+            ready = self.drive_ready_after_read(&read.worker_id, &read.drive_id, generation) => ready,
+        };
+        if !ready {
             info!(
                 optical_import_id = id,
                 "the disc was not ejected after its read: its drive no longer holds it ready"
@@ -835,6 +839,43 @@ impl AppUseCase {
                     .await
             }
         }
+    }
+
+    /// Whether the drive holds the disc at `generation` ready. A drive its
+    /// worker has not let go of yet is waited for, at most
+    /// [`DRIVE_RELEASE_WAIT`]; any other state answers at once.
+    async fn drive_ready_after_read(
+        &self,
+        worker_id: &str,
+        drive_id: &str,
+        generation: u64,
+    ) -> bool {
+        use scryer_transcode_link::checkin::DriveState;
+        let mut reports = self.transcode_queue().drive_reports();
+        let released = async {
+            loop {
+                match self.optical_drive_now(worker_id, drive_id) {
+                    Some((now, state)) if now == generation => match state {
+                        DriveState::Ready => return true,
+                        DriveState::Reading | DriveState::Loading => {}
+                        DriveState::Empty
+                        | DriveState::PermissionDenied
+                        | DriveState::Unavailable
+                        | DriveState::Faulted
+                        | DriveState::Unknown => {
+                            return false;
+                        }
+                    },
+                    _ => return false,
+                }
+                if reports.changed().await.is_err() {
+                    return false;
+                }
+            }
+        };
+        tokio::time::timeout(DRIVE_RELEASE_WAIT, released)
+            .await
+            .unwrap_or(false)
     }
 
     /// The worker's disc reading for its detail screen, the same for every
