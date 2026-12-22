@@ -307,6 +307,12 @@ async fn facet_learning_titles_move_to_rows() {
         ("indexer-b", "movie", "not json"),
         ("indexer-b", "series", r#"["title-a",7,null]"#),
         ("indexer-c", "movie", ""),
+        // Postgres text cannot hold the NUL, so neither database keeps it.
+        (
+            "indexer-d",
+            "movie",
+            r#"["title-d\u0000","title-d","title-\u0000e"]"#,
+        ),
     ] {
         sqlx::query(
             "INSERT INTO indexer_facet_learning (indexer_id, facet, empty_title_ids, revision)
@@ -344,13 +350,15 @@ async fn facet_learning_titles_move_to_rows() {
             row("indexer-a", "movie", "title-a", 1),
             row("indexer-a", "movie", "title-b", 2),
             row("indexer-b", "series", "title-a", 0),
+            row("indexer-d", "movie", "title-d", 0),
+            row("indexer-d", "movie", "title-e", 1),
         ]
     );
     let revisions: Vec<i64> = sqlx::query_scalar("SELECT revision FROM indexer_facet_learning")
         .fetch_all(&pool)
         .await
         .unwrap();
-    assert_eq!(revisions, vec![4; 5], "the learning rows are left alone");
+    assert_eq!(revisions, vec![4; 6], "the learning rows are left alone");
 
     let details = plan(
         &pool,

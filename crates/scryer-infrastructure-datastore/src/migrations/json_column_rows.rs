@@ -445,7 +445,7 @@ async fn write_facet_learning_titles(
     for source in batch {
         let mut seen = HashSet::new();
         for entry in array_entries::<Scalar<'_>>(source.document.as_deref(), counts) {
-            let Some(title_id) = entry.as_str().map(str::to_owned) else {
+            let Some(title_id) = entry.as_str().map(stored_text) else {
                 counts.skipped_entries += 1;
                 continue;
             };
