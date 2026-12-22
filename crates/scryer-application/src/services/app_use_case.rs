@@ -12,7 +12,7 @@ pub struct AppUseCase {
     pub(crate) jwt_signing_keys_seed_lock: Arc<Mutex<()>>,
     /// The pairing code on offer on the device's own screen, if any.
     pub(crate) pairing_desk: Arc<crate::identity::pairing::PairingDesk>,
-    pub webauthn: RuntimeFeature<Arc<webauthn_rs::Webauthn>>,
+    pub webauthn: RuntimeFeature<Arc<scryer_media_auth::passkey::Webauthn>>,
 }
 
 impl AppUseCase {

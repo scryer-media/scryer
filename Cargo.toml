@@ -7,7 +7,6 @@ members = [
     "crates/scryer-domain",
     "crates/scryer-disk",
     "crates/scryer-application",
-    "crates/scryer-webauthn",
     "crates/scryer-outbound-http",
     "crates/scryer-release-parser",
     "crates/scryer-image-processing",
@@ -72,13 +71,12 @@ chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1.29", features = ["v4", "serde"] }
 async-graphql = { version = "=8.0.0-rc.5", default-features = false, features = ["chrono", "dataloader", "tokio"] }
 async-graphql-parser = "=8.0.0-rc.5"
-# OAuth 2 and OpenID Connect, the client's half. Development branch only: a path
-# outside this repository, until the crate's first published version (0.1.0)
-# takes its place. Never in a release.
-oauth-client = { path = "../../../oauth-client" }
+# OpenID Connect and OAuth 2 (the client's half), passkeys and one-time codes.
+# Development branch only: a path outside this repository, until the crate's
+# first published version (0.1.0) takes its place. Never in a release.
+scryer-media-auth = { path = "../../../scryer-media-auth", features = ["passkey", "otp"] }
 jsonwebtoken = { version = "12", default-features = false, features = ["aws_lc_rs"] }
 rand_core = "0.10"
-webauthn-rs = { package = "scryer-webauthn", path = "crates/scryer-webauthn" }
 # SQLite is compiled in via sqlx-sqlite -> libsqlite3-sys bundled mode for single-executable
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-aws-lc-rs", "sqlite-bundled", "postgres", "json", "chrono", "migrate"] }
 argon2 = "0.6"

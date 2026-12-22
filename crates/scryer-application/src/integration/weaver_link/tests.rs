@@ -6,8 +6,10 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use chrono::{DateTime, TimeDelta, TimeZone, Utc};
-use oauth_client::http::{HttpRequest, HttpResponse, HttpTransport, RequestBody, TransportError};
 use scryer_domain::{DownloadClientConfig, User};
+use scryer_media_auth::http::{
+    HttpRequest, HttpResponse, HttpTransport, RequestBody, TransportError,
+};
 use serde_json::json;
 use tokio::sync::Semaphore;
 use url::Url;
@@ -182,7 +184,7 @@ impl Model {
                 form["code"] == "code-1"
                     && client == form["client_id"]
                     && self.registered[&client] == form["redirect_uri"]
-                    && oauth_client::pkce::verify_s256(&form["code_verifier"], &challenge)
+                    && scryer_media_auth::pkce::verify_s256(&form["code_verifier"], &challenge)
             })
         };
         if !allowed {

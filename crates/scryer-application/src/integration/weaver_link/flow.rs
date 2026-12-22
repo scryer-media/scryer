@@ -5,10 +5,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use oauth_client::client::{self, ClientConfig};
-use oauth_client::linking::{self, RegistrationRequest, ServerMetadata};
-use oauth_client::{Error as OAuthError, HttpTransport, OsRandom, Secret};
 use scryer_domain::{AppPermission, ConfigurationChangeAction, DownloadClientConfig, User};
+use scryer_media_auth::client::{self, ClientConfig};
+use scryer_media_auth::linking::{self, RegistrationRequest, ServerMetadata};
+use scryer_media_auth::{Error as OAuthError, HttpTransport, OsRandom, Secret};
 use url::Url;
 
 use super::tokens::revoke_link;

@@ -6,10 +6,10 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use chrono::Utc;
-use oauth_client::oidc::claims::{GroupsClaimName, MAX_GROUP_LEN};
-use oauth_client::oidc::{OidcProvider, ProviderSettings};
-use oauth_client::{Endpoint, Error as OAuthError, Secret};
 use scryer_domain::{AppPermission, Id, User};
+use scryer_media_auth::oidc::claims::{GroupsClaimName, MAX_GROUP_LEN};
+use scryer_media_auth::oidc::{OidcProvider, ProviderSettings};
+use scryer_media_auth::{Endpoint, Error as OAuthError, Secret};
 use scryer_outbound_http::OAuthTransport;
 
 use super::flows::{CachedProvider, OidcClient};
@@ -135,14 +135,14 @@ fn blank_to_none(value: Option<String>) -> Option<String> {
 
 /// The transport to a provider whose certificates may come from a private CA.
 fn provider_transport(ca_certificate_pem: Option<&str>) -> AppResult<OAuthTransport> {
-    OAuthTransport::with_extra_ca(ca_certificate_pem, oauth_client::http::DEFAULT_TIMEOUT)
+    OAuthTransport::with_extra_ca(ca_certificate_pem, scryer_media_auth::http::DEFAULT_TIMEOUT)
         .map_err(|error| protocol_refusal(&error))
 }
 
 /// Builds the protocol client for these settings.
 pub(crate) fn build_client(record: &OidcProviderRecord) -> AppResult<OidcClient> {
     let http = provider_transport(record.ca_certificate_pem.as_deref())?;
-    oauth_client::client::parse_redirect_uri(&record.callback_url)
+    scryer_media_auth::client::parse_redirect_uri(&record.callback_url)
         .map_err(|error| protocol_refusal(&error))?;
     let groups_claim =
         GroupsClaimName::new(&record.groups_claim).map_err(|error| protocol_refusal(&error))?;
@@ -258,7 +258,7 @@ impl AppUseCase {
     async fn checked_oidc_record(&self, input: OidcProviderInput) -> AppResult<OidcProviderRecord> {
         let existing = self.services.identity.oidc.get_provider().await?;
         let display_name = check_display_name(&input.display_name)?;
-        oauth_client::oidc::metadata::parse_issuer(&input.issuer)
+        scryer_media_auth::oidc::metadata::parse_issuer(&input.issuer)
             .map_err(|error| protocol_refusal(&error))?;
         let issuer = input.issuer.trim().to_string();
         let client_id = check_client_id(&input.client_id)?;
