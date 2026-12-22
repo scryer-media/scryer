@@ -4,10 +4,6 @@ pub(super) fn discovery_section_limit(limit: usize) -> usize {
     if limit == 0 { 25 } else { limit.clamp(1, 100) }
 }
 
-pub(super) fn public_home_candidate_limit(section_limit: usize) -> usize {
-    (section_limit.max(1) * 4).clamp(section_limit, 100)
-}
-
 pub(super) fn top_rated_home_candidate_limit(section_limit: usize) -> usize {
     (section_limit.max(25) * 80).clamp(DISCOVERY_HOME_MIN_CANDIDATES, DISCOVERY_HOME_MAX_CANDIDATES)
 }

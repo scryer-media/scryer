@@ -134,13 +134,17 @@ impl Default for DiscoveryContextDefaults {
     }
 }
 
+/// Titles asked of the gateway for each public section, the most it answers
+/// with. A section may hold fewer.
+pub(crate) const DISCOVERY_PUBLIC_FEED_SECTION_LIMIT: usize = 100;
+
 impl DiscoveryContextDefaults {
     pub(crate) fn public_feed_input(&self) -> DiscoveryPublicFeedInput {
         DiscoveryPublicFeedInput {
             region: self.region.clone(),
             language: self.language.clone(),
             section_types: Vec::new(),
-            limit_per_section: 25,
+            limit_per_section: DISCOVERY_PUBLIC_FEED_SECTION_LIMIT as i32,
             include_unresolved: self.include_unresolved,
             full_sections: true,
         }
@@ -682,7 +686,9 @@ impl AppUseCase {
             DiscoveryLibraryAffinityProfile::default()
         };
 
-        let public_candidate_limit = public_home_candidate_limit(limit);
+        // A rail refills from as deep as the feed goes: how many of a section's
+        // titles earlier rails claim does not depend on the rail's size.
+        let public_candidate_limit = limit.max(DISCOVERY_PUBLIC_FEED_SECTION_LIMIT);
         let mut public_sections = Vec::<DiscoverySectionResult>::new();
         if query.include_public {
             if let Some(public_run_id) = status.state.last_public_feed_generation_id.as_deref() {

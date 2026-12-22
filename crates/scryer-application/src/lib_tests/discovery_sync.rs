@@ -5256,6 +5256,7 @@ async fn discovery_sync_public_feed_runs_while_scan_and_context_backoff_are_acti
         public_feed_inputs[0].section_types.is_empty(),
         "public feed input should let SMG choose its public default sections"
     );
+    assert_eq!(public_feed_inputs[0].limit_per_section, 100);
     drop(public_feed_inputs);
     assert!(gateway.submitted_inputs.lock().await.is_empty());
     assert!(gateway.change_inputs.lock().await.is_empty());
