@@ -3925,6 +3925,10 @@ const cs: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Zobrazit náhled a použít přejmenování pro vybrané tituly ({{count}}).",
   "title.selectTitle": "Vybrat {{name}}",
+  "title.menuOpen": "Otevřít",
+  "title.menuSelect": "Vybrat",
+  "title.menuDeselect": "Zrušit výběr",
+  "title.menuActionsFor": "Akce pro {{name}}",
   "title.selectAllTitles": "Vybrat všechny zobrazené tituly",
   "title.seasonMonitored": "Řada sledována",
   "title.episodeMonitored": "Epizoda sledována",

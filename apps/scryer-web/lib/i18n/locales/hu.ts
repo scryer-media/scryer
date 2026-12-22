@@ -7099,6 +7099,10 @@ const hu: LocaleDictionary = {
   "title.bulkRenameDescription":
     "{{count}} kijelölt cím átnevezésének előnézete és alkalmazása.",
   "title.selectTitle": "Kijelölés: {{name}}",
+  "title.menuOpen": "Megnyitás",
+  "title.menuSelect": "Kijelölés",
+  "title.menuDeselect": "Kijelölés megszüntetése",
+  "title.menuActionsFor": "Műveletek: {{name}}",
   "title.selectAllTitles": "Minden látható cím kijelölése",
   "title.seasonMonitored": "Évad figyelve",
   "title.episodeMonitored": "Epizód figyelve",

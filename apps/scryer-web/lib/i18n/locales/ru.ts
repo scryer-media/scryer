@@ -1785,6 +1785,10 @@ const ru: LocaleDictionary = {
   "title.bulkDeleteDescription":
     "Удалить из каталога {{count}} выбранных материалов.",
   "title.selectTitle": "Выбрать {{name}}",
+  "title.menuOpen": "Открыть",
+  "title.menuSelect": "Выбрать",
+  "title.menuDeselect": "Снять выбор",
+  "title.menuActionsFor": "Действия: {{name}}",
   "title.selectAllTitles": "Выбрать все отображаемые материалы",
   "title.seasonMonitored": "Сезон отслеживается",
   "title.episodeMonitored": "Эпизод отслеживается",

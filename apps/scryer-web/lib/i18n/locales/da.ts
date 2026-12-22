@@ -7058,6 +7058,10 @@ const da: LocaleDictionary = {
   "title.bulkRenameDescription.one":
     "Forhåndsvis og udfør omdøbninger for {{count}} valgt titel.",
   "title.selectTitle": "Vælg {{name}}",
+  "title.menuOpen": "Åbn",
+  "title.menuSelect": "Vælg",
+  "title.menuDeselect": "Fravælg",
+  "title.menuActionsFor": "Handlinger for {{name}}",
   "title.selectAllTitles": "Vælg alle synlige titler",
   "title.seasonMonitored": "Sæson overvåget",
   "title.episodeMonitored": "Afsnit overvåget",

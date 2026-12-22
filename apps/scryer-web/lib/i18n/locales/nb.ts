@@ -7066,6 +7066,10 @@ const nb: LocaleDictionary = {
   "title.bulkRenameDescription.one":
     "Forhåndsvis og bruk navneendringer for {{count}} valgt tittel.",
   "title.selectTitle": "Velg {{name}}",
+  "title.menuOpen": "Åpne",
+  "title.menuSelect": "Velg",
+  "title.menuDeselect": "Fjern markering",
+  "title.menuActionsFor": "Handlinger for {{name}}",
   "title.selectAllTitles": "Velg alle synlige titler",
   "title.seasonMonitored": "Sesong overvåket",
   "title.episodeMonitored": "Episode overvåket",

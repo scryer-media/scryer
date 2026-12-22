@@ -7149,6 +7149,10 @@ const pl: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Podejrzyj i zastosuj zmianę nazw zaznaczonych tytułów ({{count}}).",
   "title.selectTitle": "Zaznacz {{name}}",
+  "title.menuOpen": "Otwórz",
+  "title.menuSelect": "Zaznacz",
+  "title.menuDeselect": "Odznacz",
+  "title.menuActionsFor": "Akcje: {{name}}",
   "title.selectAllTitles": "Zaznacz wszystkie widoczne tytuły",
   "title.seasonMonitored": "Sezon monitorowany",
   "title.episodeMonitored": "Odcinek monitorowany",

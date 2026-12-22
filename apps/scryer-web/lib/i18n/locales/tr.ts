@@ -6959,6 +6959,10 @@ const tr: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Seçili {{count}} yapım için yeniden adlandırmaları önizleyin ve uygulayın.",
   "title.selectTitle": "Seç: {{name}}",
+  "title.menuOpen": "Aç",
+  "title.menuSelect": "Seç",
+  "title.menuDeselect": "Seçimi kaldır",
+  "title.menuActionsFor": "{{name}} için işlemler",
   "title.selectAllTitles": "Görünen tüm yapımları seç",
   "title.seasonMonitored": "Sezon takip ediliyor",
   "title.episodeMonitored": "Bölüm takip ediliyor",

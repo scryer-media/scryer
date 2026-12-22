@@ -6933,6 +6933,10 @@ const de: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Umbenennungen für {{count}} ausgewählte Titel in der Vorschau ansehen und anwenden.",
   "title.selectTitle": "{{name}} auswählen",
+  "title.menuOpen": "Öffnen",
+  "title.menuSelect": "Auswählen",
+  "title.menuDeselect": "Abwählen",
+  "title.menuActionsFor": "Aktionen für {{name}}",
   "title.selectAllTitles": "Alle sichtbaren Titel auswählen",
   "title.seasonMonitored": "Staffel überwacht",
   "title.episodeMonitored": "Episode überwacht",

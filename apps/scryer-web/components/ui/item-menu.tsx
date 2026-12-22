@@ -405,6 +405,12 @@ export interface ItemMenuGestureOptions {
    * what the browser's did: open in a new tab, and copy the link.
    */
   overLinks?: boolean;
+  /**
+   * For handlers spread on a list: a selector for its items. Anywhere else
+   * in the list (a header, an empty state) the gesture does nothing, so the
+   * browser's menu and a long press there behave as they always did.
+   */
+  items?: string;
 }
 
 const EDITABLE = "input, textarea, select, [contenteditable]";
@@ -425,8 +431,13 @@ function selectionCovers(target: Node): boolean {
  */
 export function useItemMenuGesture(
   onAsk: (ask: ItemMenuAsk) => void,
-  { overLinks = false }: ItemMenuGestureOptions = {},
+  { overLinks = false, items }: ItemMenuGestureOptions = {},
 ) {
+  const onItem = (target: HTMLElement, opener: HTMLElement) => {
+    if (items === undefined) return true;
+    const item = target.closest(items);
+    return item !== null && opener.contains(item);
+  };
   const press = React.useRef<{
     timer: number;
     start: MenuPoint;
@@ -467,12 +478,16 @@ export function useItemMenuGesture(
       lastPointer.current = event.pointerType;
       swallowClick.current = false;
     },
+    onKeyDownCapture: () => {
+      // The menu key and shift+F10 arrive as a right click with no pointer.
+      lastPointer.current = "keyboard";
+    },
     onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
       endPress();
       if (event.pointerType === "mouse") return;
       const opener = event.currentTarget;
       const target = event.target as HTMLElement;
-      if (native(target, opener, false)) return;
+      if (!onItem(target, opener) || native(target, opener, false)) return;
       const start = { x: event.clientX, y: event.clientY };
       const timer = window.setTimeout(() => {
         if (press.current === null) return;
@@ -505,7 +520,12 @@ export function useItemMenuGesture(
     onContextMenu: (event: React.MouseEvent<HTMLElement>) => {
       const opener = event.currentTarget;
       const target = event.target as HTMLElement;
-      if (lastPointer.current !== "mouse" && press.current !== null) {
+      if (!onItem(target, opener)) return;
+      if (
+        lastPointer.current !== "mouse" &&
+        lastPointer.current !== "keyboard" &&
+        press.current !== null
+      ) {
         // A phone reports its own hold as a right click; ours has it.
         event.preventDefault();
         return;
@@ -516,7 +536,9 @@ export function useItemMenuGesture(
       const box = (
         target === opener || opener.contains(target) ? target : opener
       ).getBoundingClientRect();
-      const byKeyboard = pointOutside(point, opener.getBoundingClientRect());
+      const byKeyboard =
+        lastPointer.current === "keyboard" ||
+        pointOutside(point, opener.getBoundingClientRect());
       onAsk({
         anchor: {
           kind: "point",
@@ -548,7 +570,7 @@ export function ItemMenuButton({
   React.ComponentProps<typeof IconButton>,
   "label" | "onClick" | "children"
 > & {
-  menu: ItemMenu;
+  menu: Pick<ItemMenu, "open">;
   /** Names the button, such as "Actions for Dune". */
   label: string;
   /** The menu's contents, read when the button is pressed. */

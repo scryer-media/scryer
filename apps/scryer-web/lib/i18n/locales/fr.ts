@@ -6985,6 +6985,10 @@ const fr: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Prévisualiser et appliquer les renommages des {{count}} titres sélectionnés.",
   "title.selectTitle": "Sélectionner {{name}}",
+  "title.menuOpen": "Ouvrir",
+  "title.menuSelect": "Sélection",
+  "title.menuDeselect": "Désélectionner",
+  "title.menuActionsFor": "Actions pour {{name}}",
   "title.selectAllTitles": "Sélectionner tous les titres visibles",
   "title.seasonMonitored": "Saison surveillée",
   "title.episodeMonitored": "Épisode surveillé",

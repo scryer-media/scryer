@@ -52,6 +52,7 @@ import { useActiveDownloadTitleIds } from "@/lib/hooks/use-active-download-title
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
 import {
   Popover,
   PopoverContent,
@@ -149,6 +150,7 @@ import {
   useScrollOverflow,
 } from "./media-content/catalog-filters-panel";
 import type { CatalogSavedFiltersBinding } from "./media-content/catalog-saved-filters-bar";
+import type { TitleMenuSelection } from "./media-content/title-item-menu";
 import { TitleTable } from "./media-content/title-table";
 import { CompactTitleTable } from "./media-content/compact-title-table";
 import {
@@ -2719,6 +2721,94 @@ export function MediaContentView({
       monitoredTitles.filter((title) => selectedTitleIds.has(title.id)).length,
     [monitoredTitles, selectedTitleIds],
   );
+  const itemMenu = useItemMenu();
+  // The bulk bar's actions, in its order, for the menu of a selected title.
+  const menuSelection = React.useMemo<TitleMenuSelection>(() => {
+    const entries: ItemMenuEntry[] = [
+      {
+        kind: "action",
+        id: "bulk-monitor",
+        label: t("title.monitorAction"),
+        icon: Eye,
+        disabled: bulkActionBusy,
+        onSelect: () => void bulkMonitorTitles(true),
+      },
+      {
+        kind: "action",
+        id: "bulk-unmonitor",
+        label: t("title.unmonitorAction"),
+        icon: EyeOff,
+        disabled: bulkActionBusy,
+        onSelect: () => void bulkMonitorTitles(false),
+      },
+      {
+        kind: "action",
+        id: "bulk-edit",
+        label: t("label.edit"),
+        icon: Edit,
+        disabled: bulkActionBusy,
+        onSelect: openBulkTitleEdit,
+      },
+    ];
+    if (canRenameSelectedTitles) {
+      entries.push({
+        kind: "action",
+        id: "bulk-rename",
+        label: t("title.renameAction"),
+        icon: FolderPen,
+        disabled: bulkActionBusy,
+        onSelect: openBulkTitleRename,
+      });
+    }
+    if (canMoveSelectedTitles) {
+      entries.push({
+        kind: "action",
+        id: "bulk-move",
+        label: t("title.moveAction"),
+        icon: FolderInput,
+        disabled: bulkActionBusy,
+        onSelect: openBulkTitleMove,
+      });
+    }
+    entries.push(
+      {
+        kind: "action",
+        id: "bulk-delete",
+        label: t("label.delete"),
+        icon: Trash2,
+        tone: "danger",
+        disabled: bulkActionBusy,
+        onSelect: openBulkTitleDelete,
+      },
+      { kind: "separator" },
+      {
+        kind: "action",
+        id: "bulk-clear",
+        label: t("label.clear"),
+        icon: Eraser,
+        disabled: bulkActionBusy,
+        onSelect: clearSelectedTitles,
+      },
+    );
+    return {
+      selecting: selectedTitleIds.size > 0,
+      count: compactSelectedVisibleCount,
+      entries,
+    };
+  }, [
+    bulkActionBusy,
+    bulkMonitorTitles,
+    canMoveSelectedTitles,
+    canRenameSelectedTitles,
+    clearSelectedTitles,
+    compactSelectedVisibleCount,
+    selectedTitleIds,
+    openBulkTitleDelete,
+    openBulkTitleEdit,
+    openBulkTitleMove,
+    openBulkTitleRename,
+    t,
+  ]);
   const bulkPosterStackTitles = React.useMemo(
     () =>
       monitoredTitles
@@ -4313,6 +4403,8 @@ export function MediaContentView({
                       onDelete={handleDeleteCatalogTitle}
                       onAutoQueue={queueExisting}
                       isDeletingById={isDeletingCatalogTitleById}
+                      onToggleMonitored={toggleTitleMonitored}
+                      isTogglingMonitoredById={isTogglingTitleMonitoredById}
                       overviewTargetView={overviewTargetView}
                       showScanLibraryAction={
                         showEmptyStateActions && showInitialScanAction
@@ -4332,6 +4424,8 @@ export function MediaContentView({
                       onToggleSelected={toggleTitleSelection}
                       selectionMode={multiSelectActive}
                       bulkActionBusy={bulkActionBusy}
+                      onOpenItemMenu={itemMenu.open}
+                      menuSelection={menuSelection}
                     />
                   );
                 } else if (collectionViewMode === "graph") {
@@ -4410,6 +4504,8 @@ export function MediaContentView({
                       onToggleSelectAll={toggleAllVisibleTitles}
                       selectionMode={multiSelectActive}
                       bulkActionBusy={bulkActionBusy}
+                      onOpenItemMenu={itemMenu.open}
+                      menuSelection={menuSelection}
                       showScanLibraryAction={
                         showEmptyStateActions && showInitialScanAction
                       }
@@ -4459,6 +4555,8 @@ export function MediaContentView({
                       onToggleSelectAll={toggleAllVisibleTitles}
                       selectionMode={multiSelectActive}
                       bulkActionBusy={bulkActionBusy}
+                      onOpenItemMenu={itemMenu.open}
+                      menuSelection={menuSelection}
                       showScanLibraryAction={
                         showEmptyStateActions && showInitialScanAction
                       }
@@ -4855,6 +4953,7 @@ export function MediaContentView({
           queueExisting={queueExisting}
         />
       )}
+      {itemMenu.element}
     </div>
   );
 }

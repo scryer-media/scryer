@@ -7059,6 +7059,10 @@ const fi: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Esikatsele ja toteuta valittujen nimikkeiden uudelleennimeäminen ({{count}} kpl).",
   "title.selectTitle": "Valitse {{name}}",
+  "title.menuOpen": "Avaa",
+  "title.menuSelect": "Valitse",
+  "title.menuDeselect": "Poista valinta",
+  "title.menuActionsFor": "Toiminnot: {{name}}",
   "title.selectAllTitles": "Valitse kaikki näkyvät nimikkeet",
   "title.seasonMonitored": "Kautta valvotaan",
   "title.episodeMonitored": "Jaksoa valvotaan",
