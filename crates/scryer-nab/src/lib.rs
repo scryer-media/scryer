@@ -59,8 +59,8 @@ pub use gates::{
 use error::plugin_error;
 use error::{NabError as Error, NabErrorCode as Code};
 use feed::{
-    ApiLimits, FeedFailure, FeedFormat, FeedOptions, FeedPage, ParsedFeed, ProviderError, StopWhen,
-    parse_feed, parse_feed_probed, provider_error_of,
+    ApiLimits, FeedFailure, FeedFormat, FeedOptions, FeedPage, ParsedFeed, ProviderError,
+    READ_TO_END, parse_feed, provider_error_of,
 };
 
 /// Emit one diagnostic through the operation's context.
@@ -159,7 +159,10 @@ pub const NEWZNAB_MAX_PAGE_SIZE: usize = 100;
 /// Prefix of the page cursors a paged search hands the host; the rest is the
 /// provider offset the next page starts at.
 const PAGE_CURSOR_OFFSET_PREFIX: &str = "offset:";
-const DEFAULT_REQUEST_INTERVAL_MS: u64 = 500;
+/// Milliseconds between two request starts to an indexer whose configuration
+/// and provider profile name no interval. The one source of that number: the
+/// configuration field's default and the generic provider profile read it.
+pub const DEFAULT_REQUEST_INTERVAL_MS: u64 = 2_000;
 /// Time an RSS catch-up keeps in hand before the operation deadline. A page is
 /// only started with at least this much left, so the pages already read are
 /// returned instead of being lost to a host timeout.
@@ -483,9 +486,9 @@ pub fn standard_config_fields(default_base_url: Option<&str>) -> Vec<ConfigField
             role: None,
             host_binding: None,
             options: vec![],
-            help_text: Some(
-                "Minimum delay between upstream request starts; defaults to 2000 ms.".to_string(),
-            ),
+            help_text: Some(format!(
+                "Minimum delay between upstream request starts; defaults to {DEFAULT_REQUEST_INTERVAL_MS} ms."
+            )),
             advanced: true,
             ..Default::default()
         },
@@ -780,7 +783,7 @@ async fn read_feed<C: NabContext>(
             profile: profile.filter(|_| with_profile),
             keep_overflow,
         };
-        parse_feed_probed(body, options, &StopWhen(stop))
+        parse_feed(body, options, stop)
     })
     .await
     .map_err(Error::from)?
@@ -3213,13 +3216,8 @@ async fn polite_http_get_redacting<C: NabContext>(
         if status == 429 {
             let retry_after_seconds = retry_delay_from_headers(ctx, &headers)
                 .map(|delay| i64::try_from(delay.as_secs()).unwrap_or(i64::MAX));
-            let format = if body.trim_start().starts_with('<') {
-                FeedFormat::Xml
-            } else {
-                FeedFormat::Json
-            };
-            let parsed_error =
-                provider_error_of(&body, format).map(|error| (error.code, error.description));
+            let parsed_error = provider_error_of(&body, FeedFormat::detect_markup(&body))
+                .map(|error| (error.code, error.description));
             let quota = parsed_error
                 .as_ref()
                 .is_some_and(|(code, description)| is_quota_error(code, description));
@@ -4539,7 +4537,8 @@ fn validate_newznab_connection_feed(
             profile: None,
             keep_overflow: false,
         },
-    );
+        READ_TO_END,
+    )?;
     if let Some(error) = parsed.provider_error {
         return Err(classify_and_format_error(&error.code, &error.description));
     }
@@ -5027,7 +5026,7 @@ use feed::{
 /// Whether a body offers no releases, as the search tiers judge it.
 #[cfg(test)]
 fn is_empty_response(body: &str) -> bool {
-    parse_feed(
+    feed::parse_whole_feed(
         body,
         FeedOptions {
             limit: 0,
@@ -5042,7 +5041,7 @@ fn is_empty_response(body: &str) -> bool {
 /// Read a body the way a search tier does, with the base extractor.
 #[cfg(test)]
 fn read_page(body: &str, limit: usize, keep_overflow: bool) -> ParsedFeed {
-    parse_feed(
+    feed::parse_whole_feed(
         body,
         FeedOptions {
             limit,
@@ -7860,7 +7859,11 @@ mod tests {
         assert_eq!(fields[2].key, "api_path");
         assert_eq!(fields[3].key, "additional_params");
         assert_eq!(fields[4].key, "request_interval_ms");
-        assert_eq!(fields[4].default_value.as_deref(), Some("500"));
+        assert_eq!(fields[4].default_value.as_deref(), Some("2000"));
+        assert_eq!(
+            fields[4].help_text.as_deref(),
+            Some("Minimum delay between upstream request starts; defaults to 2000 ms.")
+        );
 
         // Connecting needs a URL and a key; the rest is tuning and sits behind
         // the advanced disclosure. Shared with Torznab, which uses these fields
@@ -7908,10 +7911,7 @@ mod tests {
     #[test]
     fn http_behavior_defaults_keep_generic_caps() {
         let behavior = NewznabHttpBehavior::default();
-        assert_eq!(
-            behavior.pre_request_delay,
-            Duration::from_millis(DEFAULT_REQUEST_INTERVAL_MS)
-        );
+        assert_eq!(behavior.pre_request_delay, Duration::from_millis(2_000));
         assert_eq!(behavior.retry_max_attempts, 1);
         assert_eq!(behavior.max_search_pages, DEFAULT_MAX_SEARCH_PAGES);
         assert!(behavior.hit_budget.is_none());
@@ -7925,11 +7925,11 @@ mod tests {
         );
         assert_eq!(
             request_interval_from_config(Some("0")),
-            Duration::from_millis(DEFAULT_REQUEST_INTERVAL_MS)
+            Duration::from_millis(2_000)
         );
         assert_eq!(
             request_interval_from_config(Some("invalid")),
-            Duration::from_millis(DEFAULT_REQUEST_INTERVAL_MS)
+            Duration::from_millis(2_000)
         );
     }
 
@@ -9230,6 +9230,199 @@ mod tests {
                     }
                     assert_eq!(response.results.len(), 1);
                 }
+            }
+
+            /// An automatic episode search with a TVDB id, answered with
+            /// `body` whatever is asked: the outcome, and the mode, id and
+            /// text of every search request sent.
+            fn episode_search_answered(
+                body: &str,
+            ) -> (Result<SearchResponse, Error>, Vec<[Option<String>; 3]>) {
+                install_script();
+                SCRIPT.with(|script| {
+                    script
+                        .borrow_mut()
+                        .pages
+                        .insert(("tvsearch".to_string(), 0), body.to_string())
+                });
+                let request = SearchRequest {
+                    ids: HashMap::from([("tvdb_id".to_string(), "990001".to_string())]),
+                    facet: Some("series".to_string()),
+                    season: Some(1),
+                    episode: Some(5),
+                    ..text_request("Sample Show", PluginSearchOrigin::Automatic, &[], 0)
+                };
+                let outcome = run(&config(10), &request);
+                let requests = sent()
+                    .into_iter()
+                    .map(|params| ["t", "tvdbid", "q"].map(|key| params.get(key).cloned()))
+                    .collect();
+                (outcome, requests)
+            }
+
+            fn by_id() -> [Option<String>; 3] {
+                [Some("tvsearch".into()), Some("990001".into()), None]
+            }
+
+            fn by_name() -> [Option<String>; 3] {
+                [Some("tvsearch".into()), None, Some("Sample Show".into())]
+            }
+
+            #[test]
+            fn a_channel_without_items_falls_back_to_the_name_whatever_its_form() {
+                for (body, kind) in [
+                    (r#"{"channel":{}}"#, None),
+                    (
+                        r#"{"channel":null}"#,
+                        Some(IndexerSearchInvalidResponseKind::InvalidRoot),
+                    ),
+                    (
+                        r#"{"channel":[]}"#,
+                        Some(IndexerSearchInvalidResponseKind::MalformedBody),
+                    ),
+                    (
+                        r#"{"channel":[{"item":[]}]}"#,
+                        Some(IndexerSearchInvalidResponseKind::MalformedBody),
+                    ),
+                    (
+                        r#"{"channel":""}"#,
+                        Some(IndexerSearchInvalidResponseKind::MalformedBody),
+                    ),
+                    (
+                        r#"{"channel":0}"#,
+                        Some(IndexerSearchInvalidResponseKind::MalformedBody),
+                    ),
+                ] {
+                    let (outcome, requests) = episode_search_answered(body);
+                    assert_eq!(requests, [by_id(), by_name()], "{body}");
+                    assert_eq!(invalid_kind(outcome), kind, "{body}");
+                }
+            }
+
+            #[test]
+            fn an_unreadable_document_is_not_followed_by_the_name() {
+                for (body, kind) in [
+                    ("{}", IndexerSearchInvalidResponseKind::InvalidRoot),
+                    (
+                        r#"{"channel":[]"#,
+                        IndexerSearchInvalidResponseKind::MalformedBody,
+                    ),
+                    (
+                        r#"{"channel":{"item":""}}"#,
+                        IndexerSearchInvalidResponseKind::MalformedBody,
+                    ),
+                ] {
+                    let (outcome, requests) = episode_search_answered(body);
+                    assert_eq!(requests, [by_id()], "{body}");
+                    assert_eq!(invalid_kind(outcome), Some(kind), "{body}");
+                }
+            }
+
+            /// The invalid-response kind of a failed search, `None` for one
+            /// that completed.
+            fn invalid_kind(
+                outcome: Result<SearchResponse, Error>,
+            ) -> Option<IndexerSearchInvalidResponseKind> {
+                let error = match outcome {
+                    Ok(_) => return None,
+                    Err(error) => error,
+                };
+                match error
+                    .as_plugin_error()
+                    .and_then(|error| error.details.as_ref())
+                {
+                    Some(PluginErrorDetails::IndexerSearch(
+                        IndexerSearchPluginError::InvalidResponse { kind },
+                    )) => Some(*kind),
+                    other => panic!("expected an invalid response, got {other:?}"),
+                }
+            }
+
+            #[test]
+            fn an_error_behind_a_byte_order_mark_ends_the_search() {
+                for body in [
+                    "\u{feff}<error code=\"100\" description=\"Incorrect user credentials\"/>",
+                    "\u{feff}<?xml version=\"1.0\"?>\n<error code=\"100\" description=\"Incorrect user credentials\"/>",
+                    "\u{feff}{\"error\":{\"@attributes\":{\"code\":\"100\",\"description\":\"Incorrect user credentials\"}}}",
+                ] {
+                    let (outcome, requests) = episode_search_answered(body);
+                    assert_eq!(requests, [by_id()], "{body}");
+                    let error = outcome.expect_err("a provider error");
+                    assert_eq!(
+                        error.as_plugin_error().map(|error| error.code.clone()),
+                        Some(PluginErrorCode::from(Code::InvalidApiKey)),
+                        "{body}"
+                    );
+                }
+            }
+
+            #[test]
+            fn every_spelling_of_an_error_document_keeps_its_classification() {
+                for (code, description, expected) in [
+                    ("100", "Incorrect user credentials", Code::InvalidApiKey),
+                    ("101", "Account suspended", Code::AccountDisabled),
+                    ("300", "No such item", Code::ItemNotFound),
+                    ("500", "Request limit reached", Code::QuotaExceeded),
+                    ("unknown", "Account banned", Code::AccountBanned),
+                ] {
+                    for name in ["error", "Error", "newznab:error", "newznab:Error"] {
+                        for mark in ["", "\u{feff}"] {
+                            let body = format!(
+                                r#"{mark}<{name} code="{code}" description="{description}"/>"#
+                            );
+                            let (outcome, requests) = episode_search_answered(&body);
+                            assert_eq!(requests, [by_id()], "{body}");
+                            let error = outcome.expect_err("a provider error");
+                            assert_eq!(
+                                error.as_plugin_error().map(|error| error.code.clone()),
+                                Some(PluginErrorCode::from(expected)),
+                                "{body}"
+                            );
+                        }
+                    }
+                }
+            }
+
+            #[test]
+            fn a_key_in_a_providers_error_never_reaches_the_debug_text() {
+                for text in [
+                    "Invalid apikey=MARKER-SECRET",
+                    "Bad request /api?t=tvsearch&amp;r=MARKER-SECRET",
+                    "See https://user:MARKER-SECRET@nab.example.invalid/api?t=tvsearch&amp;passkey=MARKER-SECRET",
+                ] {
+                    let xml = format!(r#"<error code="100" description="{text}"/>"#);
+                    let json = format!(
+                        r#"{{"error":{{"@attributes":{{"code":"100","description":"{}"}}}}}}"#,
+                        text.replace("&amp;", "&")
+                    );
+                    for body in [xml, json] {
+                        let (outcome, _) = episode_search_answered(&body);
+                        let error = outcome.expect_err("a provider error").into_plugin_error();
+                        assert_eq!(error.code, PluginErrorCode::from(Code::InvalidApiKey));
+                        let debug = error.debug_message.expect("the provider's text");
+                        assert!(debug.starts_with("Newznab API key error 100: "), "{debug}");
+                        assert!(debug.contains("<redacted>"), "{debug}");
+                        assert!(!debug.contains("MARKER-SECRET"), "{debug}");
+                        assert!(!error.public_message.contains("MARKER-SECRET"));
+                    }
+                }
+            }
+
+            #[test]
+            fn a_failure_that_quotes_a_url_is_redacted_in_the_debug_text() {
+                let error = plugin_error(PluginErrorCode::UpstreamUnavailable, "unreachable")
+                    .debug(
+                        "error sending request for url \
+                         (https://user:MARKER-SECRET@nab.example.invalid/api?t=search&apikey=MARKER-SECRET)",
+                    )
+                    .build();
+                assert_eq!(
+                    error.debug_message.as_deref(),
+                    Some(
+                        "error sending request for url \
+                         (https://<redacted>@nab.example.invalid/api?t=<redacted>&apikey=<redacted>)"
+                    )
+                );
             }
 
             #[test]

@@ -14,7 +14,7 @@ fn options(limit: usize) -> FeedOptions<'static> {
 }
 
 fn read(body: &str) -> ParsedFeed {
-    parse_feed(body, options(100))
+    parse_whole_feed(body, options(100))
 }
 
 fn page(body: &str) -> FeedPage {
@@ -159,6 +159,44 @@ fn a_provider_error_document_is_found_and_is_not_a_feed() {
 }
 
 #[test]
+fn an_error_document_is_read_in_any_spelling() {
+    for body in [
+        r#"<error code="100" description="Incorrect user credentials"/>"#,
+        r#"<Error code="100" description="Incorrect user credentials"/>"#,
+        r#"<ERROR Code="100" Description="Incorrect user credentials"></ERROR>"#,
+        r#"<newznab:error code="100" description="Incorrect user credentials"/>"#,
+        r#"<nz:Error xmlns:nz="http://www.newznab.com/DTD/2010/feeds/attributes/" code="100" description="Incorrect user credentials"/>"#,
+        "<Error\n code='100' description='Incorrect user credentials' />",
+        r#"<?xml version="1.0"?><Error code="100" description="Incorrect user credentials"/>"#,
+        r#"<rss><Error code="100" description="Incorrect user credentials"/></rss>"#,
+    ] {
+        for body in [body.to_string(), format!("\u{feff}{body}")] {
+            assert_eq!(FeedFormat::detect(&body), FeedFormat::Xml, "{body}");
+            assert_eq!(
+                read(&body).provider_error,
+                Some(ProviderError {
+                    code: "100".into(),
+                    description: "Incorrect user credentials".into(),
+                }),
+                "{body}"
+            );
+        }
+    }
+    // Other names stay what they were.
+    for body in [
+        r#"<errata code="100" description="x"/>"#,
+        r#"<my-error code="100" description="x"/>"#,
+        r#"<error:note code="100" description="x"/>"#,
+    ] {
+        assert_eq!(read(body).provider_error, None, "{body}");
+    }
+    let in_item = r#"<rss><channel><item><title>Example.One</title><x:Error code="1" description="x"/></item></channel></rss>"#;
+    let parsed = read(in_item);
+    assert_eq!(parsed.provider_error, None);
+    assert_eq!(parsed.page.expect("a complete feed").results.len(), 1);
+}
+
+#[test]
 fn an_error_after_the_items_is_still_found() {
     let body = r#"<rss><channel>
   <item><title>Example.One</title></item>
@@ -231,7 +269,7 @@ fn items_past_the_limit_are_counted_and_still_validated() {
   <item><title>Example.Two</title></item>
   <item><title>Example.Three</title></item>
 </channel></rss>"#;
-    let parsed = parse_feed(complete, options(1))
+    let parsed = parse_whole_feed(complete, options(1))
         .page
         .expect("complete feed");
     assert_eq!(parsed.item_count, 3);
@@ -242,7 +280,7 @@ fn items_past_the_limit_are_counted_and_still_validated() {
   <item><title>Example.One</title></item>
   <item><title>Example.Two</guid></item>
 </channel></rss>"#;
-    let failure = parse_feed(broken_late, options(1))
+    let failure = parse_whole_feed(broken_late, options(1))
         .page
         .expect_err("a malformed item past the limit fails the page");
     assert_eq!(
@@ -258,7 +296,7 @@ fn kept_overflow_holds_the_releases_past_the_limit() {
   <item><title></title></item>
   <item><title>Example.Three</title></item>
 </channel></rss>"#;
-    let mut parsed = parse_feed(
+    let mut parsed = parse_whole_feed(
         body,
         FeedOptions {
             keep_overflow: true,
@@ -317,7 +355,9 @@ fn json_single_item_and_arrays_read_alike() {
 #[test]
 fn json_limit_counts_items_titled_or_not() {
     let body = r#"{"channel":{"item":[{"guid":"untitled"},{"title":"Example.Two"}]}}"#;
-    let page = parse_feed(body, options(1)).page.expect("complete feed");
+    let page = parse_whole_feed(body, options(1))
+        .page
+        .expect("complete feed");
     assert_eq!(page.item_count, 2);
     assert!(page.results.is_empty());
 }
@@ -364,6 +404,48 @@ fn empty_answers_are_told_from_full_ones() {
 }
 
 #[test]
+fn a_channel_that_is_no_object_is_an_empty_unreadable_answer() {
+    for channel in ["[]", "[1]", r#""""#, r#""items""#, "0", "-1", "1.5", "true"] {
+        let parsed = read(&format!(r#"{{"channel":{channel}}}"#));
+        assert!(parsed.looks_empty, "{channel}");
+        let failure = parsed.page.expect_err("no feed");
+        assert_eq!(
+            failure.kind,
+            IndexerSearchInvalidResponseKind::MalformedBody,
+            "{channel}"
+        );
+        assert_eq!(
+            failure.to_string(),
+            "invalid Newznab JSON feed: channel is not an object"
+        );
+    }
+    let null = read(r#"{"channel":null}"#);
+    assert!(null.looks_empty);
+    assert_eq!(
+        null.page.expect_err("no feed").kind,
+        IndexerSearchInvalidResponseKind::InvalidRoot
+    );
+    // Without the key, or cut short, the answer is broken rather than empty.
+    assert!(!read("{}").looks_empty);
+    assert!(!read(r#"{"channel":[]"#).looks_empty);
+}
+
+#[test]
+fn a_byte_order_mark_is_skipped_in_either_format() {
+    for body in [
+        "\u{feff}<rss><channel><item><title>Example.One</title></item></channel></rss>",
+        "\u{feff}<?xml version=\"1.0\"?><rss><channel><item><title>Example.One</title></item></channel></rss>",
+        "\u{feff}{\"channel\":{\"item\":[{\"title\":\"Example.One\"}]}}",
+    ] {
+        let parsed = read(body);
+        assert!(!parsed.looks_empty, "{body}");
+        let page = parsed.page.expect("a complete feed");
+        assert_eq!(page.results.len(), 1, "{body}");
+        assert_eq!(page.results[0].title, "Example.One", "{body}");
+    }
+}
+
+#[test]
 fn invalid_utf8_is_replaced_rather_than_refused() {
     let mut bytes = b"<rss><channel><item><title>Example.".to_vec();
     bytes.push(0xff);
@@ -395,7 +477,7 @@ fn the_provider_profile_reaches_the_extractor() {
         (Vec::new(), None, extra)
     }
     let body = "<rss><channel><item><title>Example</title></item></channel></rss>";
-    let page = parse_feed(
+    let page = parse_whole_feed(
         body,
         FeedOptions {
             extract: profile_marker,
@@ -445,10 +527,13 @@ fn json_strings_borrow_from_the_body_unless_escaped() {
     assert!(is_borrowed(item.title.as_ref()));
     assert!(is_borrowed(item.guid.as_ref()));
     assert!(is_borrowed(item.link.as_ref()));
-    let attrs = item.attr.expect("attrs").into_iter().collect::<Vec<_>>();
-    let attr = attrs[0].attributes.as_ref().expect("attr");
-    assert!(is_borrowed(attr.name.as_ref()));
-    assert!(is_borrowed(attr.value.as_ref()));
+    let Some(Lenient(JsonAttributes(attributes))) = item.attr else {
+        panic!("no attributes");
+    };
+    assert!(matches!(
+        attributes.as_slice(),
+        [(Cow::Borrowed("size"), Cow::Borrowed("1024"))]
+    ));
     for category in item.category.expect("categories").into_iter() {
         assert!(matches!(category, Text(Cow::Borrowed(_))));
     }
@@ -461,7 +546,7 @@ fn json_strings_borrow_from_the_body_unless_escaped() {
 #[test]
 fn json_items_past_the_limit_are_counted_and_validated_but_not_built() {
     let body = r#"{"channel":{"item":[{"title":"One"},{"title":"Two"},{"title":"Three"}]}}"#;
-    let parsed = parse_feed(body, options(1));
+    let parsed = parse_whole_feed(body, options(1));
     let page = parsed.page.expect("a page");
     assert_eq!(page.item_count, 3);
     assert_eq!(page.results.len(), 1);
@@ -470,7 +555,7 @@ fn json_items_past_the_limit_are_counted_and_validated_but_not_built() {
 
     // A malformed item past the limit still fails the whole page.
     let body = r#"{"channel":{"item":[{"title":"One"},{"title":["not","text"]}]}}"#;
-    let failure = parse_feed(body, options(1))
+    let failure = parse_whole_feed(body, options(1))
         .page
         .expect_err("a malformed page");
     assert_eq!(
@@ -484,7 +569,6 @@ fn a_json_number_in_a_string_field_fails_the_page() {
     for body in [
         r#"{"channel":{"item":{"title":1917}}}"#,
         r#"{"channel":{"item":{"title":"Example","guid":42}}}"#,
-        r#"{"channel":{"item":{"title":"Example","attr":{"@attributes":{"name":"size","value":1024}}}}}"#,
     ] {
         let failure = failure(body);
         assert_eq!(
@@ -495,6 +579,83 @@ fn a_json_number_in_a_string_field_fails_the_page() {
         assert!(
             matches!(failure.detail, FeedFailureDetail::Json(_)),
             "{body}"
+        );
+    }
+}
+
+/// The attribute names and values of the one item `attr` is put on.
+fn attributes_read(key: &str, attr: &str) -> Vec<(String, String)> {
+    let body = format!(
+        r#"{{"channel":{{"item":[{{"title":"Example.One","{key}":{attr},"guid":"example-1"}}]}}}}"#
+    );
+    let page = page(&body);
+    assert_eq!(page.item_count, 1, "{attr}");
+    assert_eq!(page.results.len(), 1, "{attr}");
+    assert_eq!(page.results[0].title, "Example.One", "{attr}");
+    assert_eq!(page.results[0].guid.as_deref(), Some("example-1"), "{attr}");
+    page.results[0]
+        .attributes
+        .iter()
+        .map(|attribute| (attribute.name.clone(), attribute.value.clone()))
+        .collect()
+}
+
+#[test]
+fn a_malformed_json_attribute_is_dropped_and_its_item_kept() {
+    let malformed = [
+        r#"{"@attributes":{"name":"size","value":true}}"#,
+        r#"{"@attributes":{"name":"size","value":1024}}"#,
+        r#"{"@attributes":{"name":"size","value":-1.5}}"#,
+        r#"{"@attributes":{"name":"size","value":99999999999999999999999999}}"#,
+        r#"{"@attributes":{"name":"size","value":["3000"]}}"#,
+        r#"{"@attributes":{"name":"size","value":{"text":"3000"}}}"#,
+        r#"{"@attributes":{"name":"size","value":null}}"#,
+        r#"{"@attributes":{"name":5,"value":"3000"}}"#,
+        r#"{"@attributes":{"name":"size"}}"#,
+        r#"{"@attributes":{"name":"size","value":"1","value":"2"}}"#,
+        r#"{"@attributes":"size"}"#,
+        r#"{"@attributes":["size","3000"]}"#,
+        r#"{"@attributes":null}"#,
+        r#"{"name":"size","value":"3000"}"#,
+        "{}",
+        "[]",
+        "null",
+        "7",
+        "true",
+        r#""size""#,
+    ];
+    let good = r#"{"@attributes":{"name":"grabs","value":"4"}}"#;
+    let none: Vec<(String, String)> = Vec::new();
+    let kept = vec![("grabs".to_string(), "4".to_string())];
+    for key in ["attr", "newznab:attr", "torznab:attr"] {
+        for bad in malformed {
+            // Alone, as the only element, and beside a well-formed one.
+            assert_eq!(attributes_read(key, bad), none, "{key} {bad}");
+            assert_eq!(
+                attributes_read(key, &format!("[{bad}]")),
+                none,
+                "{key} {bad}"
+            );
+            for pair in [format!("[{bad},{good}]"), format!("[{good},{bad}]")] {
+                assert_eq!(attributes_read(key, &pair), kept, "{key} {pair}");
+            }
+        }
+        assert_eq!(attributes_read(key, good), kept);
+    }
+}
+
+#[test]
+fn broken_json_inside_an_attribute_still_fails_the_page() {
+    for attr in [
+        r#"[{"@attributes":{"name":"size","value":tru}}]"#,
+        r#"[{"@attributes":{"name":"size" "value":"1"}}]"#,
+        r#"[{"@attributes":{"name":"size","value":"1"}]"#,
+    ] {
+        let body = format!(r#"{{"channel":{{"item":[{{"title":"Example.One","attr":{attr}}}]}}}}"#);
+        assert_eq!(
+            failure(&body).kind,
+            IndexerSearchInvalidResponseKind::MalformedBody,
+            "{attr}"
         );
     }
 }
@@ -535,7 +696,7 @@ fn json_duplicate_keys_and_null_values_keep_their_outcomes() {
     ));
     assert!(matches!(
         failure(r#"{"channel":null}"#).detail,
-        FeedFailureDetail::MissingJsonChannel
+        FeedFailureDetail::NullJsonChannel
     ));
     assert_eq!(page(r#"{"channel":{"item":null}}"#).item_count, 0);
 }
@@ -602,7 +763,7 @@ fn xml_items_past_the_limit_are_counted_without_decoding_their_fields() {
     let large = wide_xml_page(10_000);
     let measure = |body: &str, options: FeedOptions<'_>| {
         let before = crate::test_alloc::allocations();
-        let parsed = parse_feed(body, options);
+        let parsed = parse_whole_feed(body, options);
         (crate::test_alloc::allocations() - before, parsed)
     };
 
@@ -627,7 +788,7 @@ fn xml_items_past_the_limit_are_counted_without_decoding_their_fields() {
     );
 
     // A read that keeps the overflow still builds every release.
-    let overflow = parse_feed(
+    let overflow = parse_whole_feed(
         &large,
         FeedOptions {
             keep_overflow: true,
@@ -650,7 +811,7 @@ fn xml_items_past_the_limit_are_counted_without_decoding_their_fields() {
         broken.len() - "</channel></rss>".len(),
         "<item><title>Cut</item>",
     );
-    assert!(parse_feed(&broken, options(100)).page.is_err());
+    assert!(parse_whole_feed(&broken, options(100)).page.is_err());
 }
 
 fn wide_json_page(items: usize) -> String {
@@ -661,68 +822,49 @@ fn wide_json_page(items: usize) -> String {
     format!(r#"{{"channel":{{"item":[{items}]}}}}"#)
 }
 
-/// Says stop at its `stop_at`th check, and counts the checks it was asked.
-struct StopAtCheck {
+/// Read `body`, told to stop at the `stop_at`th check: the outcome, and how
+/// many checks were made.
+fn read_stopped_at(
+    body: &str,
+    limit: usize,
     stop_at: usize,
-    checks: std::cell::Cell<usize>,
-}
-
-impl StopAtCheck {
-    fn new(stop_at: usize) -> Self {
-        Self {
-            stop_at,
-            checks: std::cell::Cell::new(0),
-        }
-    }
-}
-
-impl ReadProbe for StopAtCheck {
-    type Stop = usize;
-
-    fn check(&self) -> Result<(), usize> {
-        let checks = self.checks.get() + 1;
-        self.checks.set(checks);
-        if checks >= self.stop_at {
-            Err(checks)
-        } else {
-            Ok(())
-        }
-    }
+) -> (Result<ParsedFeed, ReadStop>, usize) {
+    let checks = std::cell::Cell::new(0);
+    let stop = || {
+        checks.set(checks.get() + 1);
+        (checks.get() >= stop_at).then_some(ReadStop::Cancelled)
+    };
+    let outcome = parse_feed(body, options(limit), &stop);
+    (outcome, checks.get())
 }
 
 #[test]
 fn a_read_is_asked_every_256_items_and_stops_when_told() {
     for body in [wide_xml_page(1_000), wide_json_page(1_000)] {
         // Asked after items 256, 512 and 768; never told to stop.
-        let probe = StopAtCheck::new(usize::MAX);
-        let parsed = parse_feed_probed(&body, options(100), &probe).expect("not stopped");
-        assert_eq!(probe.checks.get(), 3);
-        let page = parsed.page.expect("complete feed");
+        let (parsed, checks) = read_stopped_at(&body, 100, usize::MAX);
+        assert_eq!(checks, 3);
+        let page = parsed.expect("not stopped").page.expect("complete feed");
         assert_eq!(page.item_count, 1_000);
         assert_eq!(page.results.len(), 100);
 
         // Told to stop at the second check: the read ends there, past the
         // limit, with nothing kept.
-        let probe = StopAtCheck::new(2);
-        assert_eq!(
-            parse_feed_probed(&body, options(100), &probe).map(|_| ()),
-            Err(2)
-        );
-        assert_eq!(probe.checks.get(), 2);
+        let (parsed, checks) = read_stopped_at(&body, 100, 2);
+        assert_eq!(parsed.map(|_| ()), Err(ReadStop::Cancelled));
+        assert_eq!(checks, 2);
 
         // Told before the limit is reached.
-        let probe = StopAtCheck::new(1);
-        assert_eq!(
-            parse_feed_probed(&body, options(1_000), &probe).map(|_| ()),
-            Err(1)
-        );
+        let (parsed, checks) = read_stopped_at(&body, 1_000, 1);
+        assert_eq!(parsed.map(|_| ()), Err(ReadStop::Cancelled));
+        assert_eq!(checks, 1);
     }
 
     // A page shorter than one interval is never asked.
-    let probe = StopAtCheck::new(1);
-    let parsed = parse_feed_probed(&wide_xml_page(255), options(100), &probe).expect("not asked");
-    assert_eq!(parsed.page.expect("complete feed").item_count, 255);
-    assert_eq!(probe.checks.get(), 0);
+    let (parsed, checks) = read_stopped_at(&wide_xml_page(255), 100, 1);
+    let page = parsed.expect("not asked").page.expect("complete feed");
+    assert_eq!(page.item_count, 255);
+    assert_eq!(checks, 0);
 }
 
 #[test]
@@ -731,7 +873,7 @@ fn a_stop_closure_ends_the_read_with_its_reason() {
         let told = std::cell::Cell::new(false);
         let stop = || told.replace(true).then_some(reason);
         assert_eq!(
-            parse_feed_probed(&wide_json_page(600), options(100), &StopWhen(&stop)).map(|_| ()),
+            parse_feed(&wide_json_page(600), options(100), &stop).map(|_| ()),
             Err(reason)
         );
     }

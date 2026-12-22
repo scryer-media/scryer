@@ -13,6 +13,7 @@ mod alloc;
 mod runner;
 
 use std::borrow::Cow;
+use std::collections::{BTreeMap, HashMap};
 
 use quick_xml::events::Event;
 use scryer_codec::{json, xml};
@@ -105,6 +106,123 @@ fn history_json(items: usize) -> Vec<u8> {
     json::to_vec(&page).expect("synthetic page serializes")
 }
 
+/// An indexer plugin's reply to a search: the envelope around `items`
+/// releases, each with the fields a torrent indexer fills and one the reader
+/// ignores.
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum ReplyOut {
+    Ok(SearchOut),
+}
+
+#[derive(Serialize)]
+struct SearchOut {
+    results: Vec<ReleaseOut>,
+    api_current: u32,
+    api_max: u32,
+}
+
+#[derive(Serialize)]
+struct ReleaseOut {
+    title: String,
+    download_url: String,
+    size_bytes: u64,
+    published_at: &'static str,
+    grabs: i64,
+    languages: Vec<&'static str>,
+    guid: String,
+    info_url: String,
+    external_ids: BTreeMap<&'static str, String>,
+    categories: Vec<&'static str>,
+    seeders: i64,
+    peers: i64,
+    download_volume_factor: f64,
+    upload_volume_factor: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unread: Option<&'static str>,
+}
+
+/// What the host reads from a search reply.
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[allow(dead_code)]
+enum Reply {
+    Ok(SearchRead),
+}
+
+#[derive(Deserialize)]
+#[allow(dead_code)]
+struct SearchRead {
+    results: Vec<ReleaseRead>,
+    api_current: Option<u32>,
+    api_max: Option<u32>,
+}
+
+#[derive(Deserialize)]
+#[allow(dead_code)]
+struct ReleaseRead {
+    title: String,
+    download_url: Option<String>,
+    size_bytes: Option<i64>,
+    published_at: Option<String>,
+    grabs: Option<i64>,
+    #[serde(default)]
+    languages: Vec<String>,
+    guid: Option<String>,
+    info_url: Option<String>,
+    #[serde(default)]
+    external_ids: HashMap<String, String>,
+    #[serde(default)]
+    categories: Vec<String>,
+    seeders: Option<i64>,
+    peers: Option<i64>,
+    download_volume_factor: Option<f64>,
+    upload_volume_factor: Option<f64>,
+}
+
+const UNREAD: &str = "UNREAD";
+
+fn search_reply_json(items: usize) -> Vec<u8> {
+    let reply = ReplyOut::Ok(SearchOut {
+        results: (0..items as u64)
+            .map(|id| ReleaseOut {
+                title: format!(
+                    "Synthetic.Title.S01E{:02}.1080p.WEB-DL-GRP{id}",
+                    id % 24 + 1
+                ),
+                download_url: format!("https://indexer.example/download/{id}?format=torrent"),
+                size_bytes: 1_000_000_000 + id * 12_345,
+                published_at: "2026-01-02T03:04:05Z",
+                grabs: (id % 500) as i64,
+                languages: vec!["en"],
+                guid: format!("https://indexer.example/details/{id}"),
+                info_url: format!("https://indexer.example/details/{id}"),
+                external_ids: BTreeMap::from([("tvdb_id", (id % 9_000).to_string())]),
+                categories: vec!["5000", "5040"],
+                seeders: (id % 90) as i64,
+                peers: (id % 120) as i64,
+                download_volume_factor: 0.5,
+                upload_volume_factor: 1.0,
+                unread: (id == 0).then_some(UNREAD),
+            })
+            .collect(),
+        api_current: 12,
+        api_max: 1_000,
+    });
+    json::to_vec(&reply).expect("synthetic reply serializes")
+}
+
+/// `reply` with a byte that is not UTF-8 in the field the reader ignores.
+fn with_invalid_utf8(reply: &[u8]) -> Vec<u8> {
+    let mut reply = reply.to_vec();
+    let at = reply
+        .windows(UNREAD.len())
+        .position(|window| window == UNREAD.as_bytes())
+        .expect("the reply holds the ignored field");
+    reply[at] = 0xff;
+    reply
+}
+
 /// An indexer feed: `items` entries, each with a title, a GUID and
 /// attribute elements, some carrying entity references.
 fn feed_xml(items: usize) -> Vec<u8> {
@@ -166,6 +284,8 @@ fn main() {
 
     let history = history_json(items);
     let feed = feed_xml(items);
+    let reply = search_reply_json(items);
+    let reply_invalid = with_invalid_utf8(&reply);
 
     println!("{}", runner::Report::header());
     let reports = [
@@ -179,6 +299,12 @@ fn main() {
         // codec's UTF-8 check and depth guard.
         runner::measure("sonic-rs direct, borrowed", &history, runs, |bytes| {
             sonic_rs::from_slice::<PageBorrowed<'_>>(bytes).expect("decodes")
+        }),
+        runner::measure("plugin reply, tolerant", &reply, runs, |bytes| {
+            json::legacy::from_slice::<Reply>(bytes).expect("decodes")
+        }),
+        runner::measure("plugin reply, bad UTF-8", &reply_invalid, runs, |bytes| {
+            json::legacy::from_slice::<Reply>(bytes).expect("decodes")
         }),
         runner::measure("xml feed, streaming scan", &feed, runs, scan_feed),
     ];

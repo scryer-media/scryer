@@ -29,8 +29,8 @@
 //!   [`array_items`] / [`array_items_at`], one element at a time.
 //! - Third-party JSON whose fields change type, arrive as numbers in
 //!   strings, or repeat keys: decode into the field types of [`lenient`].
-//! - `serde_json` itself, for the two documented exceptions only:
-//!   [`legacy`].
+//! - A reply from a legacy WASM plugin, or a library API that requires
+//!   `serde_json` itself: [`legacy`], for those two exceptions only.
 //! - Encoding: [`to_vec`], [`to_string`], [`to_writer`]; human-readable
 //!   files and logs: [`to_vec_pretty`], [`to_string_pretty`],
 //!   [`to_writer_pretty`]. Serialize from the caller's type directly; never
@@ -97,10 +97,10 @@ pub struct Limits {
     pub max_bytes: usize,
     /// Deepest accepted nesting of arrays and objects, counting the outermost
     /// container as level 1. Values above the parser's own cap are treated as
-    /// one level below that parser's own cap: 253 for `sonic-rs`, 126 for the
-    /// [`legacy`] path. The parser checks its cap before the codec's guard
-    /// sees the container, so staying below it keeps every refusal
-    /// [`JsonErrorKind::TooDeep`].
+    /// one level below that parser's own cap: 253 for `sonic-rs`, 126 where
+    /// the [`legacy`] module decodes with `serde_json`. The parser checks its
+    /// cap before the codec's guard sees the container, so staying below it
+    /// keeps every refusal [`JsonErrorKind::TooDeep`].
     pub max_depth: usize,
     /// Most elements in any one array and members in any one object. Every
     /// element and member the decode reads counts, a member a struct does

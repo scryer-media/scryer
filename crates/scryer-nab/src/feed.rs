@@ -38,46 +38,50 @@ pub(crate) struct FeedOptions<'a> {
     pub(crate) keep_overflow: bool,
 }
 
-/// Items read between two checks of a [`ReadProbe`].
-const PROBE_EVERY_ITEMS: usize = 256;
+/// Items read between two calls of a [`StopCheck`].
+const CHECK_EVERY_ITEMS: usize = 256;
 
-/// What a long read asks, every [`PROBE_EVERY_ITEMS`] items, to learn
-/// whether to stop.
-pub(crate) trait ReadProbe {
-    /// What a stopped read returns.
-    type Stop;
-    fn check(&self) -> Result<(), Self::Stop>;
-}
+/// What a long read asks, every [`CHECK_EVERY_ITEMS`] items, to learn whether
+/// to stop. Nothing a stopped read held is kept.
+///
+/// A trait object, not a type parameter: every caller shares one compiled
+/// copy of the readers, which a plugin component would otherwise carry twice.
+pub(crate) type StopCheck<'a> = &'a dyn Fn() -> Option<ReadStop>;
 
-/// A read nothing stops.
-pub(crate) struct Unstoppable;
+/// The check of a read nothing stops.
+pub(crate) const READ_TO_END: StopCheck<'static> = &|| None;
 
-impl ReadProbe for Unstoppable {
-    type Stop = std::convert::Infallible;
-
-    fn check(&self) -> Result<(), Self::Stop> {
-        Ok(())
-    }
-}
-
-/// A read that stops once `0` names a reason to. Nothing it read is kept.
-pub(crate) struct StopWhen<'a>(pub(crate) &'a dyn Fn() -> Option<ReadStop>);
-
-impl ReadProbe for StopWhen<'_> {
-    type Stop = ReadStop;
-
-    fn check(&self) -> Result<(), Self::Stop> {
-        (self.0)().map_or(Ok(()), Err)
-    }
-}
-
-/// Ask `probe` after every [`PROBE_EVERY_ITEMS`]th item.
-fn probe_after_item<P: ReadProbe>(probe: &P, items_read: usize) -> Result<(), P::Stop> {
-    if items_read.is_multiple_of(PROBE_EVERY_ITEMS) {
-        probe.check()
+/// Ask `stop` after every [`CHECK_EVERY_ITEMS`]th item.
+fn check_after_item(stop: StopCheck<'_>, items_read: usize) -> Result<(), ReadStop> {
+    if items_read.is_multiple_of(CHECK_EVERY_ITEMS) {
+        stop().map_or(Ok(()), Err)
     } else {
         Ok(())
     }
+}
+
+/// `body` past a leading byte order mark, which carries no content.
+fn without_byte_order_mark(body: &str) -> &str {
+    body.trim_start().strip_prefix('\u{feff}').unwrap_or(body)
+}
+
+/// Whether an element name says `error`, whatever its case or namespace
+/// prefix.
+fn is_error_name(qualified_name: &str) -> bool {
+    let local = qualified_name
+        .rsplit_once(':')
+        .map_or(qualified_name, |(_, local)| local);
+    local.eq_ignore_ascii_case("error")
+}
+
+/// Whether `document` opens with an `error` element, in any spelling
+/// [`is_error_name`] accepts.
+fn opens_with_error(document: &str) -> bool {
+    document.strip_prefix('<').is_some_and(|rest| {
+        rest.split(|c: char| c.is_whitespace() || matches!(c, '/' | '>'))
+            .next()
+            .is_some_and(is_error_name)
+    })
 }
 
 /// The wire format a body is read as.
@@ -91,11 +95,22 @@ impl FeedFormat {
     /// XML when the document starts like one of the Newznab XML answers,
     /// JSON otherwise.
     pub(crate) fn detect(body: &str) -> Self {
-        let trimmed = body.trim_start();
+        let trimmed = without_byte_order_mark(body).trim_start();
         if trimmed.starts_with("<?xml")
             || trimmed.starts_with("<rss")
             || trimmed.starts_with("<error")
+            || opens_with_error(trimmed)
         {
+            Self::Xml
+        } else {
+            Self::Json
+        }
+    }
+
+    /// XML for any markup at all, JSON otherwise: how a refused request's
+    /// body is searched for the provider's error.
+    pub(crate) fn detect_markup(body: &str) -> Self {
+        if without_byte_order_mark(body).trim_start().starts_with('<') {
             Self::Xml
         } else {
             Self::Json
@@ -167,6 +182,11 @@ pub(crate) enum FeedFailureDetail {
     Xml(XmlError),
     /// The JSON document has no `channel`.
     MissingJsonChannel,
+    /// The JSON document's `channel` is null.
+    NullJsonChannel,
+    /// The JSON document's `channel` is an array, a string or another value
+    /// that holds no items.
+    JsonChannelNotAnObject,
     /// The JSON decoder rejected the document.
     Json(JsonError),
     /// The body is larger than a feed read accepts; nothing of it was read.
@@ -187,14 +207,34 @@ impl fmt::Display for FeedFailureDetail {
                 formatter.write_str("invalid Newznab XML feed: missing rss/channel root")
             }
             Self::Xml(error) => write!(formatter, "invalid Newznab XML feed: {error}"),
-            Self::MissingJsonChannel => {
+            Self::MissingJsonChannel | Self::NullJsonChannel => {
                 formatter.write_str("invalid Newznab JSON feed: missing channel root")
+            }
+            Self::JsonChannelNotAnObject => {
+                formatter.write_str("invalid Newznab JSON feed: channel is not an object")
             }
             Self::Json(error) => write!(formatter, "invalid Newznab JSON feed: {error}"),
             Self::TooLarge { bytes, max_bytes } => write!(
                 formatter,
                 "Newznab response of {bytes} bytes exceeds the {max_bytes}-byte feed limit"
             ),
+        }
+    }
+}
+
+impl FeedFailureDetail {
+    /// Whether a JSON document that failed this way still says it offers no
+    /// releases: it is complete, and its `channel` holds nothing.
+    fn json_offers_nothing(&self) -> bool {
+        match self {
+            Self::NullJsonChannel | Self::JsonChannelNotAnObject => true,
+            Self::IncompatibleFormat
+            | Self::UnexpectedXmlRoot(_)
+            | Self::MissingXmlStructure
+            | Self::Xml(_)
+            | Self::MissingJsonChannel
+            | Self::Json(_)
+            | Self::TooLarge { .. } => false,
         }
     }
 }
@@ -219,7 +259,7 @@ pub(crate) struct ParsedFeed {
     pub(crate) provider_error: Option<ProviderError>,
     pub(crate) page: Result<FeedPage, FeedFailure>,
     /// Whether the answer offers no releases at all: a JSON document whose
-    /// channel has no items, a markup document with no `item` element, or a
+    /// channel has no items or is not an object, a markup document with no `item` element, or a
     /// body that is neither. A search tier with such an answer falls back to
     /// the next one.
     pub(crate) looks_empty: bool,
@@ -244,19 +284,14 @@ impl ParsedFeed {
     }
 }
 
-/// Read `body` once, in the format it starts like.
-pub(crate) fn parse_feed(body: &str, options: FeedOptions<'_>) -> ParsedFeed {
-    parse_feed_as(body, FeedFormat::detect(body), options)
-}
-
-/// Read `body` once, in the format it starts like, stopping when `probe`
+/// Read `body` once, in the format it starts like, ending early when `stop`
 /// says to.
-pub(crate) fn parse_feed_probed<P: ReadProbe>(
+pub(crate) fn parse_feed(
     body: &str,
     options: FeedOptions<'_>,
-    probe: &P,
-) -> Result<ParsedFeed, P::Stop> {
-    parse_feed_as_probed(body, FeedFormat::detect(body), options, probe)
+    stop: StopCheck<'_>,
+) -> Result<ParsedFeed, ReadStop> {
+    parse_feed_as(body, FeedFormat::detect(body), options, stop)
 }
 
 /// The provider error a body carries, read as `format`, without building
@@ -268,25 +303,19 @@ pub(crate) fn provider_error_of(body: &str, format: FeedFormat) -> Option<Provid
         profile: None,
         keep_overflow: false,
     };
-    parse_feed_as(body, format, options).provider_error
+    parse_feed_as(body, format, options, READ_TO_END)
+        .ok()
+        .and_then(|parsed| parsed.provider_error)
 }
 
 /// Read `body` once as `format`.
-pub(crate) fn parse_feed_as(
+fn parse_feed_as(
     body: &str,
     format: FeedFormat,
     options: FeedOptions<'_>,
-) -> ParsedFeed {
-    let Ok(parsed) = parse_feed_as_probed(body, format, options, &Unstoppable);
-    parsed
-}
-
-fn parse_feed_as_probed<P: ReadProbe>(
-    body: &str,
-    format: FeedFormat,
-    options: FeedOptions<'_>,
-    probe: &P,
-) -> Result<ParsedFeed, P::Stop> {
+    stop: StopCheck<'_>,
+) -> Result<ParsedFeed, ReadStop> {
+    let body = without_byte_order_mark(body);
     let trimmed = body.trim_start();
     let incompatible = trimmed.starts_with("<!DOCTYPE html")
         || trimmed.starts_with("<html")
@@ -310,11 +339,14 @@ fn parse_feed_as_probed<P: ReadProbe>(
         });
     }
     let (provider_error, page) = match format {
-        FeedFormat::Xml => read_xml(body, options, probe)?,
-        FeedFormat::Json => read_json(body, options, probe)?,
+        FeedFormat::Xml => read_xml(body, options, stop)?,
+        FeedFormat::Json => read_json(body, options, stop)?,
     };
     let looks_empty = if trimmed.starts_with('{') {
-        page.as_ref().is_ok_and(|page| page.item_count == 0)
+        match &page {
+            Ok(page) => page.item_count == 0,
+            Err(detail) => detail.json_offers_nothing(),
+        }
     } else if trimmed.starts_with('<') {
         // Over the whole body, not the elements read before a reader error:
         // a malformed page that holds an item is a failure, never an empty
@@ -350,10 +382,12 @@ fn failure_kind(
         FeedFailureDetail::IncompatibleFormat => {
             IndexerSearchInvalidResponseKind::UnexpectedContentType
         }
-        FeedFailureDetail::UnexpectedXmlRoot(_) | FeedFailureDetail::MissingJsonChannel => {
-            IndexerSearchInvalidResponseKind::InvalidRoot
+        FeedFailureDetail::UnexpectedXmlRoot(_)
+        | FeedFailureDetail::MissingJsonChannel
+        | FeedFailureDetail::NullJsonChannel => IndexerSearchInvalidResponseKind::InvalidRoot,
+        FeedFailureDetail::JsonChannelNotAnObject | FeedFailureDetail::TooLarge { .. } => {
+            IndexerSearchInvalidResponseKind::MalformedBody
         }
-        FeedFailureDetail::TooLarge { .. } => IndexerSearchInvalidResponseKind::MalformedBody,
         FeedFailureDetail::MissingXmlStructure
         | FeedFailureDetail::Xml(_)
         | FeedFailureDetail::Json(_) => {
@@ -539,16 +573,24 @@ impl ItemText {
 }
 
 /// The provider error an `<error>` or `<account>` element carries, if any.
-fn xml_provider_error(element: &quick_xml::events::BytesStart<'_>) -> Option<ProviderError> {
+///
+/// An `error` element is known in any case and under any namespace prefix,
+/// its attributes in any case; inside an item, where a feed may use the name
+/// for something else, only the plain spelling counts.
+fn xml_provider_error(
+    element: &quick_xml::events::BytesStart<'_>,
+    in_item: bool,
+) -> Option<ProviderError> {
     match element.name().as_ref() {
-        "error" => {
+        name if name == "error" || (!in_item && is_error_name(name)) => {
             let mut code = None;
             let mut description = None;
             for attr in element.attributes().flatten() {
-                match attr.key.as_ref() {
-                    "code" => code = Some(unescaped_attr_value(&attr)),
-                    "description" => description = Some(unescaped_attr_value(&attr)),
-                    _ => {}
+                let key = attr.key.as_ref();
+                if key.eq_ignore_ascii_case("code") {
+                    code = Some(unescaped_attr_value(&attr));
+                } else if key.eq_ignore_ascii_case("description") {
+                    description = Some(unescaped_attr_value(&attr));
                 }
             }
             (code.is_some() || description.is_some())
@@ -567,11 +609,11 @@ fn xml_provider_error(element: &quick_xml::events::BytesStart<'_>) -> Option<Pro
 type FeedRead = (Option<ProviderError>, Result<FeedPage, FeedFailureDetail>);
 
 /// Read an XML body: the provider error and the page.
-fn read_xml<P: ReadProbe>(
+fn read_xml(
     body: &str,
     options: FeedOptions<'_>,
-    probe: &P,
-) -> Result<FeedRead, P::Stop> {
+    stop: StopCheck<'_>,
+) -> Result<FeedRead, ReadStop> {
     // Text is not trimmed per event: an element's content arrives as several
     // events split at every entity, so the whitespace around `&amp;` belongs
     // to the value. It is trimmed once, when the element closes.
@@ -611,7 +653,7 @@ fn read_xml<P: ReadProbe>(
         };
         if let Event::Start(element) | Event::Empty(element) = &event {
             if provider_error.is_none() {
-                provider_error = xml_provider_error(element);
+                provider_error = xml_provider_error(element, in_item);
             }
         }
         if failure.is_some() {
@@ -711,7 +753,7 @@ fn read_xml<P: ReadProbe>(
                     in_item = false;
                     skip_item = false;
                     page.item_count += 1;
-                    probe_after_item(probe, page.item_count)?;
+                    check_after_item(stop, page.item_count)?;
                     if page.results.len() < options.limit {
                         if let Some(result) = item.finish(options) {
                             page.results.push(result);
@@ -958,11 +1000,11 @@ struct JsonItem<'a> {
     #[serde(borrow)]
     enclosure: Option<JsonAttributesNode<JsonEnclosureAttrs<'a>>>,
     #[serde(borrow)]
-    attr: Option<OneOrMany<JsonAttributesNode<JsonAttributeAttrs<'a>>>>,
+    attr: Option<Lenient<JsonAttributes<'a>>>,
     #[serde(rename = "newznab:attr", borrow)]
-    newznab_attr: Option<OneOrMany<JsonAttributesNode<JsonAttributeAttrs<'a>>>>,
+    newznab_attr: Option<Lenient<JsonAttributes<'a>>>,
     #[serde(rename = "torznab:attr", borrow)]
-    torznab_attr: Option<OneOrMany<JsonAttributesNode<JsonAttributeAttrs<'a>>>>,
+    torznab_attr: Option<Lenient<JsonAttributes<'a>>>,
     #[serde(default, borrow)]
     category: Option<OneOrMany<Text<'a>>>,
 }
@@ -977,12 +1019,170 @@ struct JsonEnclosureAttrs<'a> {
     mime_type: Option<Text<'a>>,
 }
 
-#[derive(Deserialize)]
-struct JsonAttributeAttrs<'a> {
-    #[serde(borrow)]
-    name: Option<Text<'a>>,
-    #[serde(borrow)]
-    value: Option<Text<'a>>,
+/// A value decoded whatever its JSON type is. A form `T` does not read is
+/// passed over and leaves `T::default()`, so one malformed attribute never
+/// costs its item or the page. Broken JSON is still an error.
+struct Lenient<T>(T);
+
+/// The JSON forms a [`Lenient`] value reads. Each one not overridden is
+/// passed over.
+trait LenientForm<'de>: Default {
+    fn from_text(_text: Cow<'de, str>) -> Self {
+        Self::default()
+    }
+
+    fn from_seq<A: SeqAccess<'de>>(mut seq: A) -> Result<Self, A::Error> {
+        while seq.next_element::<de::IgnoredAny>()?.is_some() {}
+        Ok(Self::default())
+    }
+
+    fn from_map<A: MapAccess<'de>>(mut map: A) -> Result<Self, A::Error> {
+        while map
+            .next_entry::<de::IgnoredAny, de::IgnoredAny>()?
+            .is_some()
+        {}
+        Ok(Self::default())
+    }
+}
+
+impl<'de, T: LenientForm<'de>> Deserialize<'de> for Lenient<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct LenientVisitor<T>(std::marker::PhantomData<T>);
+
+        impl<'de, T: LenientForm<'de>> Visitor<'de> for LenientVisitor<T> {
+            type Value = T;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("any value")
+            }
+
+            fn visit_unit<E: de::Error>(self) -> Result<T, E> {
+                Ok(T::default())
+            }
+
+            fn visit_bool<E: de::Error>(self, _value: bool) -> Result<T, E> {
+                Ok(T::default())
+            }
+
+            fn visit_i64<E: de::Error>(self, _value: i64) -> Result<T, E> {
+                Ok(T::default())
+            }
+
+            fn visit_u64<E: de::Error>(self, _value: u64) -> Result<T, E> {
+                Ok(T::default())
+            }
+
+            fn visit_f64<E: de::Error>(self, _value: f64) -> Result<T, E> {
+                Ok(T::default())
+            }
+
+            fn visit_borrowed_str<E: de::Error>(self, value: &'de str) -> Result<T, E> {
+                Ok(T::from_text(Cow::Borrowed(value)))
+            }
+
+            fn visit_str<E: de::Error>(self, value: &str) -> Result<T, E> {
+                Ok(T::from_text(Cow::Owned(value.to_owned())))
+            }
+
+            fn visit_string<E: de::Error>(self, value: String) -> Result<T, E> {
+                Ok(T::from_text(Cow::Owned(value)))
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<T, A::Error> {
+                T::from_seq(seq)
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<T, A::Error> {
+                T::from_map(map)
+            }
+        }
+
+        deserializer
+            .deserialize_any(LenientVisitor(std::marker::PhantomData))
+            .map(Lenient)
+    }
+}
+
+/// A string, or nothing when the value is anything else. A number or boolean
+/// is not turned into text.
+#[derive(Default)]
+struct TextOnly<'a>(Option<Cow<'a, str>>);
+
+impl<'de: 'a, 'a> LenientForm<'de> for TextOnly<'a> {
+    fn from_text(text: Cow<'de, str>) -> Self {
+        Self(Some(text))
+    }
+}
+
+/// The name and value of one attribute; nothing unless both are strings
+/// written once.
+type NameAndValue<'a> = Option<(Cow<'a, str>, Cow<'a, str>)>;
+
+/// The `@attributes` object of one `attr` node.
+#[derive(Default)]
+struct JsonAttributePair<'a>(NameAndValue<'a>);
+
+impl<'de: 'a, 'a> LenientForm<'de> for JsonAttributePair<'a> {
+    fn from_map<A: MapAccess<'de>>(mut map: A) -> Result<Self, A::Error> {
+        let (mut name, mut value) = (None, None);
+        let mut repeated = false;
+        while let Some(key) = map.next_key::<Text<'de>>()? {
+            let slot = match &*key {
+                "name" => &mut name,
+                "value" => &mut value,
+                _ => {
+                    map.next_value::<de::IgnoredAny>()?;
+                    continue;
+                }
+            };
+            let Lenient(TextOnly(text)) = map.next_value()?;
+            repeated |= slot.replace(text).is_some();
+        }
+        if repeated {
+            return Ok(Self::default());
+        }
+        Ok(Self(name.flatten().zip(value.flatten())))
+    }
+}
+
+/// One `attr` node: `{"@attributes": {"name": .., "value": ..}}`.
+#[derive(Default)]
+struct JsonAttribute<'a>(NameAndValue<'a>);
+
+impl<'de: 'a, 'a> LenientForm<'de> for JsonAttribute<'a> {
+    fn from_map<A: MapAccess<'de>>(mut map: A) -> Result<Self, A::Error> {
+        let mut pair = None;
+        let mut repeated = false;
+        while let Some(key) = map.next_key::<Text<'de>>()? {
+            if &*key == "@attributes" {
+                let Lenient(JsonAttributePair(read)) = map.next_value()?;
+                repeated |= pair.replace(read).is_some();
+            } else {
+                map.next_value::<de::IgnoredAny>()?;
+            }
+        }
+        Ok(Self(pair.flatten().filter(|_| !repeated)))
+    }
+}
+
+/// The well-formed attributes of an item, written as one node or an array of
+/// them.
+#[derive(Default)]
+struct JsonAttributes<'a>(Vec<(Cow<'a, str>, Cow<'a, str>)>);
+
+impl<'de: 'a, 'a> LenientForm<'de> for JsonAttributes<'a> {
+    fn from_seq<A: SeqAccess<'de>>(mut seq: A) -> Result<Self, A::Error> {
+        let mut attributes = Vec::new();
+        while let Some(Lenient(JsonAttribute(attribute))) = seq.next_element()? {
+            attributes.extend(attribute);
+        }
+        Ok(Self(attributes))
+    }
+
+    fn from_map<A: MapAccess<'de>>(map: A) -> Result<Self, A::Error> {
+        JsonAttribute::from_map(map)
+            .map(|JsonAttribute(attribute)| Self(attribute.into_iter().collect()))
+    }
 }
 
 #[derive(Deserialize)]
@@ -995,23 +1195,23 @@ struct JsonErrorAttrs<'a> {
 
 /// Where decoded items go: straight into the page, one at a time, so items
 /// past the limit are validated and counted but never built or held.
-struct ItemSink<'p, 'o, P: ReadProbe> {
+struct ItemSink<'p, 'o> {
     page: &'p mut FeedPage,
     pairs: &'p mut Vec<(String, String)>,
     options: FeedOptions<'o>,
-    probe: &'o P,
-    /// Set when the probe stopped the read; the decoder is then failed to
+    stop: StopCheck<'o>,
+    /// Set when the check stopped the read; the decoder is then failed to
     /// unwind it, and this, not the decoder's error, is the outcome.
-    stopped: &'p mut Option<P::Stop>,
+    stopped: &'p mut Option<ReadStop>,
 }
 
-impl<P: ReadProbe> ItemSink<'_, '_, P> {
-    fn reborrow(&mut self) -> ItemSink<'_, '_, P> {
+impl ItemSink<'_, '_> {
+    fn reborrow(&mut self) -> ItemSink<'_, '_> {
         ItemSink {
             page: self.page,
             pairs: self.pairs,
             options: self.options,
-            probe: self.probe,
+            stop: self.stop,
             stopped: self.stopped,
         }
     }
@@ -1029,7 +1229,7 @@ impl<P: ReadProbe> ItemSink<'_, '_, P> {
                 }
             }
         }
-        if let Err(stop) = probe_after_item(self.probe, self.page.item_count) {
+        if let Err(stop) = check_after_item(self.stop, self.page.item_count) {
             *self.stopped = Some(stop);
             return Err(E::custom("the feed read was stopped"));
         }
@@ -1040,10 +1240,17 @@ impl<P: ReadProbe> ItemSink<'_, '_, P> {
 /// Everything the document holds besides its items.
 #[derive(Default)]
 struct JsonEnvelopeParts<'a> {
-    /// `None` when the document has no `channel`, or a null one.
-    channel: Option<JsonChannelParts<'a>>,
+    /// `None` when the document has no `channel`.
+    channel: Option<JsonChannel<'a>>,
     error: Option<JsonAttributesNode<JsonErrorAttrs<'a>>>,
     limits: Option<JsonLimitsNode<'a>>,
+}
+
+/// What the document's `channel` turned out to be.
+enum JsonChannel<'a> {
+    Null,
+    NotAnObject,
+    Object(JsonChannelParts<'a>),
 }
 
 #[derive(Default)]
@@ -1061,9 +1268,9 @@ fn first_time<E: de::Error>(seen: &mut bool, field: &'static str) -> Result<(), 
 }
 
 /// The document: `channel`, `error` and `limits` (or `apilimits`).
-struct EnvelopeSeed<'p, 'o, P: ReadProbe>(ItemSink<'p, 'o, P>);
+struct EnvelopeSeed<'p, 'o>(ItemSink<'p, 'o>);
 
-impl<'de, P: ReadProbe> de::DeserializeSeed<'de> for EnvelopeSeed<'_, '_, P> {
+impl<'de> de::DeserializeSeed<'de> for EnvelopeSeed<'_, '_> {
     type Value = JsonEnvelopeParts<'de>;
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
@@ -1071,7 +1278,7 @@ impl<'de, P: ReadProbe> de::DeserializeSeed<'de> for EnvelopeSeed<'_, '_, P> {
     }
 }
 
-impl<'de, P: ReadProbe> Visitor<'de> for EnvelopeSeed<'_, '_, P> {
+impl<'de> Visitor<'de> for EnvelopeSeed<'_, '_> {
     type Value = JsonEnvelopeParts<'de>;
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -1086,7 +1293,7 @@ impl<'de, P: ReadProbe> Visitor<'de> for EnvelopeSeed<'_, '_, P> {
             match &*key {
                 "channel" => {
                     first_time(&mut channel, "channel")?;
-                    parts.channel = map.next_value_seed(ChannelSeed(sink.reborrow()))?;
+                    parts.channel = Some(map.next_value_seed(ChannelSeed(sink.reborrow()))?);
                 }
                 "error" => {
                     first_time(&mut error, "error")?;
@@ -1105,34 +1312,53 @@ impl<'de, P: ReadProbe> Visitor<'de> for EnvelopeSeed<'_, '_, P> {
     }
 }
 
-/// The `channel` value: null, or an object with `item` and `account`.
-struct ChannelSeed<'p, 'o, P: ReadProbe>(ItemSink<'p, 'o, P>);
+/// The `channel` value: an object with `item` and `account`. Null and every
+/// other form are told apart rather than refused, so the document is read to
+/// its end.
+struct ChannelSeed<'p, 'o>(ItemSink<'p, 'o>);
 
-impl<'de, P: ReadProbe> de::DeserializeSeed<'de> for ChannelSeed<'_, '_, P> {
-    type Value = Option<JsonChannelParts<'de>>;
+impl<'de> de::DeserializeSeed<'de> for ChannelSeed<'_, '_> {
+    type Value = JsonChannel<'de>;
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
-        deserializer.deserialize_option(self)
+        deserializer.deserialize_any(self)
     }
 }
 
-impl<'de, P: ReadProbe> Visitor<'de> for ChannelSeed<'_, '_, P> {
-    type Value = Option<JsonChannelParts<'de>>;
+impl<'de> Visitor<'de> for ChannelSeed<'_, '_> {
+    type Value = JsonChannel<'de>;
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str("a channel object or null")
     }
 
-    fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
-        Ok(None)
-    }
-
     fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
-        Ok(None)
+        Ok(JsonChannel::Null)
     }
 
-    fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
-        deserializer.deserialize_map(self)
+    fn visit_bool<E: de::Error>(self, _value: bool) -> Result<Self::Value, E> {
+        Ok(JsonChannel::NotAnObject)
+    }
+
+    fn visit_i64<E: de::Error>(self, _value: i64) -> Result<Self::Value, E> {
+        Ok(JsonChannel::NotAnObject)
+    }
+
+    fn visit_u64<E: de::Error>(self, _value: u64) -> Result<Self::Value, E> {
+        Ok(JsonChannel::NotAnObject)
+    }
+
+    fn visit_f64<E: de::Error>(self, _value: f64) -> Result<Self::Value, E> {
+        Ok(JsonChannel::NotAnObject)
+    }
+
+    fn visit_str<E: de::Error>(self, _value: &str) -> Result<Self::Value, E> {
+        Ok(JsonChannel::NotAnObject)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        while seq.next_element::<de::IgnoredAny>()?.is_some() {}
+        Ok(JsonChannel::NotAnObject)
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
@@ -1154,15 +1380,15 @@ impl<'de, P: ReadProbe> Visitor<'de> for ChannelSeed<'_, '_, P> {
                 }
             }
         }
-        Ok(Some(parts))
+        Ok(JsonChannel::Object(parts))
     }
 }
 
 /// The `item` value: null, one item, or an array of them, each handed to the
 /// sink as soon as it is decoded.
-struct ItemsSeed<'p, 'o, P: ReadProbe>(ItemSink<'p, 'o, P>);
+struct ItemsSeed<'p, 'o>(ItemSink<'p, 'o>);
 
-impl<'de, P: ReadProbe> de::DeserializeSeed<'de> for ItemsSeed<'_, '_, P> {
+impl<'de> de::DeserializeSeed<'de> for ItemsSeed<'_, '_> {
     type Value = ();
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
@@ -1170,7 +1396,7 @@ impl<'de, P: ReadProbe> de::DeserializeSeed<'de> for ItemsSeed<'_, '_, P> {
     }
 }
 
-impl<'de, P: ReadProbe> Visitor<'de> for ItemsSeed<'_, '_, P> {
+impl<'de> Visitor<'de> for ItemsSeed<'_, '_> {
     type Value = ();
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -1205,11 +1431,11 @@ impl<'de, P: ReadProbe> Visitor<'de> for ItemsSeed<'_, '_, P> {
     }
 }
 
-fn read_json<P: ReadProbe>(
+fn read_json(
     body: &str,
     options: FeedOptions<'_>,
-    probe: &P,
-) -> Result<FeedRead, P::Stop> {
+    stop: StopCheck<'_>,
+) -> Result<FeedRead, ReadStop> {
     let mut page = FeedPage::default();
     let mut pairs = Vec::new();
     let mut stopped = None;
@@ -1217,7 +1443,7 @@ fn read_json<P: ReadProbe>(
         page: &mut page,
         pairs: &mut pairs,
         options,
-        probe,
+        stop,
         stopped: &mut stopped,
     };
     let decoded = crate::codec::decode_json_str_seed(body, EnvelopeSeed(sink));
@@ -1234,21 +1460,28 @@ fn read_json<P: ReadProbe>(
         limits,
     } = parts;
 
+    let (account, unreadable) = match channel {
+        Some(JsonChannel::Object(channel)) => (channel.account, None),
+        Some(JsonChannel::Null) => (None, Some(FeedFailureDetail::NullJsonChannel)),
+        None => (None, Some(FeedFailureDetail::MissingJsonChannel)),
+        // Not a Newznab document at all: nothing else in it is trusted, an
+        // `error` included.
+        Some(JsonChannel::NotAnObject) => {
+            return Ok((None, Err(FeedFailureDetail::JsonChannelNotAnObject)));
+        }
+    };
     let provider_error = match error.and_then(|error| error.attributes) {
         Some(attrs) => Some(ProviderError::from_parts(
             attrs.code.map(Text::into_owned),
             attrs.description.map(Text::into_owned),
         )),
-        None => channel
-            .as_ref()
-            .and_then(|channel| channel.account.as_ref())
-            .and_then(|account| account.attributes.as_ref())
-            .and_then(|attrs| attrs.status.as_deref())
-            .and_then(ProviderError::from_account_status),
+        None => account
+            .and_then(|account| account.attributes)
+            .and_then(|attrs| attrs.status)
+            .and_then(|status| ProviderError::from_account_status(&status)),
     };
-
-    if channel.is_none() {
-        return Ok((provider_error, Err(FeedFailureDetail::MissingJsonChannel)));
+    if let Some(detail) = unreadable {
+        return Ok((provider_error, Err(detail)));
     }
     page.limits = limits
         .map(|node| {
@@ -1290,24 +1523,21 @@ fn json_result(
         (Some("newznab"), item.newznab_attr),
         (Some("torznab"), item.torznab_attr),
     ] {
-        for node in group.into_iter().flat_map(OneOrMany::into_iter) {
-            if let Some(JsonAttributeAttrs {
-                name: Some(name),
-                value: Some(value),
-            }) = node.attributes
-            {
-                push_attribute(
-                    &mut attributes,
-                    pairs,
-                    PluginReleaseAttribute {
-                        origin: PluginReleaseAttributeOrigin::Attribute,
-                        namespace: namespace.map(str::to_owned),
-                        namespace_uri: None,
-                        name: name.into_owned(),
-                        value: value.into_owned(),
-                    },
-                );
-            }
+        for (name, value) in group
+            .into_iter()
+            .flat_map(|Lenient(JsonAttributes(attributes))| attributes)
+        {
+            push_attribute(
+                &mut attributes,
+                pairs,
+                PluginReleaseAttribute {
+                    origin: PluginReleaseAttributeOrigin::Attribute,
+                    namespace: namespace.map(str::to_owned),
+                    namespace_uri: None,
+                    name: name.into_owned(),
+                    value: value.into_owned(),
+                },
+            );
         }
     }
     for category in item.category.into_iter().flat_map(OneOrMany::into_iter) {
@@ -1346,6 +1576,12 @@ fn test_options(limit: usize, extract: MetadataExtractor) -> FeedOptions<'static
     }
 }
 
+/// Read a whole body in the format it starts like.
+#[cfg(test)]
+pub(crate) fn parse_whole_feed(body: &str, options: FeedOptions<'_>) -> ParsedFeed {
+    parse_feed(body, options, READ_TO_END).expect("nothing stops this read")
+}
+
 /// The page of a body read as XML, before any content-type judgement.
 #[cfg(test)]
 pub(crate) fn parse_newznab_xml(
@@ -1353,7 +1589,8 @@ pub(crate) fn parse_newznab_xml(
     limit: usize,
     extract: MetadataExtractor,
 ) -> Result<ParsedPage, FeedFailure> {
-    let Ok((_, page)) = read_xml(body, test_options(limit, extract), &Unstoppable);
+    let (_, page) =
+        read_xml(body, test_options(limit, extract), READ_TO_END).expect("nothing stops this read");
     test_page(body, FeedFormat::Xml, page)
 }
 
@@ -1364,7 +1601,8 @@ pub(crate) fn parse_newznab_json(
     limit: usize,
     extract: MetadataExtractor,
 ) -> Result<ParsedPage, FeedFailure> {
-    let Ok((_, page)) = read_json(body, test_options(limit, extract), &Unstoppable);
+    let (_, page) = read_json(body, test_options(limit, extract), READ_TO_END)
+        .expect("nothing stops this read");
     test_page(body, FeedFormat::Json, page)
 }
 
@@ -1394,7 +1632,8 @@ pub(crate) fn parse_newznab_feed(
     } else {
         FeedFormat::Json
     };
-    parse_feed_as(body, format, test_options(limit, extract))
+    parse_feed_as(body, format, test_options(limit, extract), READ_TO_END)
+        .expect("nothing stops this read")
         .page
         .map(|page| (page.results, page.limits, page.item_count))
 }

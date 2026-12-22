@@ -1,7 +1,10 @@
 //! Secrets kept out of debug text.
 //!
-//! The same rules as the plugin development kit's `redact_secrets`, which
-//! this crate cannot depend on: a plugin and Scryer redact one failure alike.
+//! The rules of the plugin development kit's `redact_secrets`, which this
+//! crate cannot depend on, and one more: a provider's error text may name a
+//! key without a whole URL around it.
+
+use crate::is_sensitive_query_key;
 
 /// What a redacted secret is replaced with.
 const REDACTED: &str = "<redacted>";
@@ -16,8 +19,8 @@ const SECRET_PATH_MARKERS: &[&str] = &["webhooks", "webhook", "hooks", "services
 /// The shortest path segment the shape heuristic treats as an opaque token.
 const MIN_TOKEN_SEGMENT: usize = 20;
 
-/// Replace the secrets a URL can carry with [`REDACTED`], everywhere a URL
-/// appears in `text`.
+/// Replace the secrets a URL can carry with [`REDACTED`], everywhere a URL,
+/// a relative URL or a bare key parameter appears in `text`.
 ///
 /// Meant for debug text — a transport error, an upstream body — that may quote
 /// the request URL of a channel whose URL *is* the credential. Inside every
@@ -32,7 +35,9 @@ const MIN_TOKEN_SEGMENT: usize = 20;
 /// * any other path segment that looks like an opaque token: at least
 ///   20 characters of `[A-Za-z0-9-_.~:=+%]` mixing letters and digits.
 ///
-/// Text outside URLs is returned unchanged.
+/// Outside a `scheme://…` it redacts every query value of a relative URL
+/// (`/api?t=search&r=…`) and the value of a key parameter on its own
+/// (`apikey=…`, `passkey=…`). Other text is returned unchanged.
 pub(crate) fn redact_secrets(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -44,21 +49,89 @@ pub(crate) fn redact_secrets(text: &str) -> String {
             .map_or(0, |(index, c)| index + c.len_utf8());
         if scheme_start == separator {
             // `://` with no scheme in front of it is not a URL.
-            out.push_str(&rest[..separator + 3]);
+            push_outside_url(&mut out, &rest[..separator + 3]);
             rest = &rest[separator + 3..];
             continue;
         }
         let end = rest[separator + 3..]
-            .find(|c: char| {
-                c.is_whitespace() || matches!(c, '"' | '\'' | '`' | '<' | '>' | ')' | ']' | '}')
-            })
+            .find(ends_url)
             .map_or(rest.len(), |index| separator + 3 + index);
-        out.push_str(&rest[..scheme_start]);
+        push_outside_url(&mut out, &rest[..scheme_start]);
         out.push_str(&redact_url(&rest[scheme_start..end]));
         rest = &rest[end..];
     }
-    out.push_str(rest);
+    push_outside_url(&mut out, rest);
     out
+}
+
+/// Whether `c` ends a URL quoted in running text.
+fn ends_url(c: char) -> bool {
+    c.is_whitespace() || matches!(c, '"' | '\'' | '`' | '<' | '>' | ')' | ']' | '}')
+}
+
+/// Append text that holds no `scheme://…`, one run between URL delimiters at
+/// a time.
+fn push_outside_url(out: &mut String, text: &str) {
+    for run in text.split_inclusive(ends_url) {
+        let word = run.trim_end_matches(ends_url);
+        let (head, query) = match word.split_once('?') {
+            Some((head, query)) => (head, Some(query)),
+            None => (word, None),
+        };
+        for pair in head.split_inclusive(['&', ';', ',']) {
+            push_bare_pair(out, pair);
+        }
+        if let Some(query) = query {
+            out.push('?');
+            push_query(out, query);
+        }
+        out.push_str(&run[word.len()..]);
+    }
+}
+
+/// Append `key=value` with its value replaced when the key names a
+/// credential. `pair` may end with its separator, and other characters may
+/// stand before the key.
+fn push_bare_pair(out: &mut String, pair: &str) {
+    let value_end = pair.trim_end_matches(['&', ';', ',']).len();
+    if let Some((before, value)) = pair[..value_end].split_once('=')
+        && !value.is_empty()
+    {
+        let key = before
+            .rsplit(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '-')))
+            .next()
+            .unwrap_or(before);
+        if is_sensitive_query_key(key) {
+            out.push_str(before);
+            out.push('=');
+            out.push_str(REDACTED);
+            out.push_str(&pair[value_end..]);
+            return;
+        }
+    }
+    out.push_str(pair);
+}
+
+/// Append a URL query with every value replaced.
+fn push_query(out: &mut String, query: &str) {
+    for (index, pair) in query.split('&').enumerate() {
+        if index > 0 {
+            out.push('&');
+        }
+        match pair.split_once('=') {
+            Some((key, value)) if !value.is_empty() => {
+                out.push_str(key);
+                out.push('=');
+                out.push_str(REDACTED);
+            }
+            Some((key, _)) => {
+                out.push_str(key);
+                out.push('=');
+            }
+            None if looks_like_token(pair) => out.push_str(REDACTED),
+            None => out.push_str(pair),
+        }
+    }
 }
 
 fn redact_url(url: &str) -> String {
@@ -109,24 +182,7 @@ fn redact_url(url: &str) -> String {
 
     if let Some(query) = query {
         out.push('?');
-        for (index, pair) in query.split('&').enumerate() {
-            if index > 0 {
-                out.push('&');
-            }
-            match pair.split_once('=') {
-                Some((key, value)) if !value.is_empty() => {
-                    out.push_str(key);
-                    out.push('=');
-                    out.push_str(REDACTED);
-                }
-                Some((key, _)) => {
-                    out.push_str(key);
-                    out.push('=');
-                }
-                None if looks_like_token(pair) => out.push_str(REDACTED),
-                None => out.push_str(pair),
-            }
-        }
+        push_query(&mut out, query);
     }
     if let Some(fragment) = fragment {
         out.push('#');
@@ -243,6 +299,47 @@ mod tests {
             redact_secrets("http://signal.invalid:8080/v2/send"),
             "http://signal.invalid:8080/v2/send"
         );
+    }
+
+    #[test]
+    fn redacts_a_key_named_outside_a_url() {
+        for (text, expected) in [
+            (
+                "Invalid key apikey=MARKER-SECRET",
+                "Invalid key apikey=<redacted>",
+            ),
+            (
+                "(passkey=MARKER-SECRET) refused",
+                "(passkey=<redacted>) refused",
+            ),
+            (
+                "bad request: /api?t=search&r=MARKER-SECRET&q=example",
+                "bad request: /api?t=<redacted>&r=<redacted>&q=<redacted>",
+            ),
+            (
+                "t=search&APIKEY=MARKER-SECRET&q=example",
+                "t=search&APIKEY=<redacted>&q=example",
+            ),
+            (
+                "api_key=MARKER-SECRET; token=MARKER-SECRET, done",
+                "api_key=<redacted>; token=<redacted>, done",
+            ),
+            (
+                "GET api?r=MARKER-SECRET via https://u:MARKER-SECRET@x.invalid/a?r=MARKER-SECRET then r=MARKER-SECRET",
+                "GET api?r=<redacted> via https://<redacted>@x.invalid/a?r=<redacted> then r=<redacted>",
+            ),
+        ] {
+            assert_eq!(redact_secrets(text), expected);
+        }
+        for text in [
+            "Why? Because limit=5 and q=example",
+            "Request limit reached (50/50); try again, later",
+            "apikey= is empty",
+            "  spaced \t text \u{ff1a} kept \n",
+            "",
+        ] {
+            assert_eq!(redact_secrets(text), text);
+        }
     }
 
     #[test]
