@@ -2034,6 +2034,10 @@ mod series_plan_tests {
                 "Copper.Lanterns.Keeper.S01E03.1080p.WEB-DL-GRP.mkv",
                 "Lanterns.Keeper.Harbor.S01E03.1080p.WEB-DL-GRP.mkv",
                 "Copper Lanterns Keeper/Season 01/S01E03.mkv",
+                // A number in front of the name belongs to another title.
+                "7.Lanterns.Keeper.S01E03.1080p.WEB-DL-GRP.mkv",
+                "7 Lanterns Keeper S01E03.mkv",
+                "7 Lanterns Keeper/Season 01/S01E03.mkv",
             ] {
                 let draft = member_draft(&title, member);
                 assert!(is_title_mismatch(&draft), "{member}: {draft:?}");
