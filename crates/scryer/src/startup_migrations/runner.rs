@@ -214,7 +214,7 @@ const MIGRATIONS: &[MigrationSpec] = &[
     MigrationSpec {
         id: super::_0027_media_file_audio_languages::ID,
         description: super::_0027_media_file_audio_languages::DESCRIPTION,
-        phase: MigrationPhase::ApplicationReady,
+        phase: MigrationPhase::Background,
         legacy_state_key: None,
     },
     MigrationSpec {
@@ -919,7 +919,7 @@ mod tests {
             .copied()
             .filter(|spec| spec.phase.blocks_startup())
             .collect::<Vec<_>>();
-        assert_eq!((blocking.len(), MIGRATIONS.len()), (13, 25));
+        assert_eq!((blocking.len(), MIGRATIONS.len()), (14, 27));
 
         for spec in &blocking[1..] {
             migrator.ledger.record(*spec, 0).await.expect("record");
