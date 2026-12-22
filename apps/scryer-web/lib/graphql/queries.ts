@@ -4259,6 +4259,7 @@ export const authRuntimeStateQuery = `query AuthRuntimeState {
     passwordMinLength
     effectiveFormLoginEnabled
     skipLoginForLocalIps
+    deviceSession
     passkeyEnabled
     defaultPersistSession
     envOverrideActive

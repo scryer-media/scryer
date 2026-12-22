@@ -1468,6 +1468,11 @@ type AuthRuntimeStatePayload {
 	"""
 	skipLoginForLocalIps: Boolean!
 	"""
+	Whether this request comes from the screen of the app that runs this
+	instance on a phone or TV. That screen is never asked to sign in.
+	"""
+	deviceSession: Boolean!
+	"""
 	Whether passkey authentication is enabled.
 	"""
 	passkeyEnabled: Boolean!

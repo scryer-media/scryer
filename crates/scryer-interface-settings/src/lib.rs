@@ -992,6 +992,7 @@ fn from_auth_runtime_state(
         password_min_length: security_settings.password_min_length,
         effective_form_login_enabled: auth_runtime.effective_form_login_enabled,
         skip_login_for_local_ips: auth_runtime.skip_login_for_local_ips,
+        device_session: false,
         passkey_enabled: auth_runtime.passkey_enabled,
         default_persist_session,
         env_override_active: auth_runtime.env_override_active,
@@ -1448,6 +1449,9 @@ impl SettingsQueries {
             default_persist_session_from_ctx(ctx),
         );
         payload.initial_authentication_stage = setup.as_ref().map(|state| state.stage().to_owned());
+        payload.device_session = actor_from_ctx(ctx).is_ok_and(|actor| {
+            actor.caller().authentication == scryer_domain::CallerAuthentication::DeviceSession
+        });
         let choice_pending = matches!(
             setup,
             Some(scryer_application::initial_auth::SetupState::Choice)

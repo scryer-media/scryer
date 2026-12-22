@@ -567,6 +567,8 @@ export type AuthRuntimeState = {
   passwordMinLength?: number;
   effectiveFormLoginEnabled: boolean;
   skipLoginForLocalIps: boolean;
+  /** This is the screen of the app that runs the instance; it never signs in. */
+  deviceSession?: boolean;
   passkeyEnabled: boolean;
   defaultPersistSession: boolean;
   envOverrideActive: boolean;

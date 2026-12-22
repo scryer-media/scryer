@@ -755,11 +755,38 @@ fn transcode_worker_executable() -> Option<std::path::PathBuf> {
 /// process starts later inherits it and no dump of the environment shows it.
 fn take_device_session_secret() -> Option<std::ffi::OsString> {
     let value = std::env::var_os(device_session::ENVIRONMENT)?;
+    #[cfg(unix)]
+    scrub_environment_value(device_session::ENVIRONMENT);
     // SAFETY: called as the first statement of `main`, before this process
     // has started a thread or a runtime, so nothing else reads or writes the
     // environment at the same time.
     unsafe { std::env::remove_var(device_session::ENVIRONMENT) };
     Some(value)
+}
+
+/// Overwrites a variable's value where the process was given it. Removing a
+/// variable only drops the pointer to it: the bytes stay in the block the
+/// kernel shows as this process's starting environment.
+#[cfg(unix)]
+fn scrub_environment_value(name: &str) {
+    let Ok(name) = std::ffi::CString::new(name) else {
+        return;
+    };
+    // SAFETY: called from the first statement of `main`, before any thread
+    // exists, so nothing else reads or changes the environment. `getenv`
+    // returns null or a pointer to the NUL-terminated value inside the
+    // process's own writable environment block; exactly the value's bytes,
+    // up to and not including its terminator, are overwritten.
+    unsafe {
+        let value = libc::getenv(name.as_ptr());
+        if value.is_null() {
+            return;
+        }
+        let length = libc::strlen(value);
+        for offset in 0..length {
+            std::ptr::write_volatile(value.add(offset).cast::<u8>(), b'x');
+        }
+    }
 }
 
 fn main() -> std::process::ExitCode {
@@ -2638,6 +2665,15 @@ async fn bootstrap_application(
                 env = RECOVERY_ADMIN_PASSWORD_ENV,
                 "running with authentication enabled in recovery mode; recovery-admin credentials are available for this boot"
             );
+        } else if device_session_active {
+            // The owner needs no password: the app's own screen is let in by
+            // the device session, and other devices by pairing.
+            tracing::info!("running with a device session; sign-in is required of other callers");
+            startup_auth::ensure_default_admin_password_changed(&app_use_case).await?;
+            app_use_case
+                .find_or_create_default_user()
+                .await
+                .map_err(|error| format!("failed to ensure the device owner's account: {error}"))?;
         } else {
             tracing::info!("running with authentication enabled");
             ensure_admin_password_configured(&app_use_case).await?;

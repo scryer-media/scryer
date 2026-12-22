@@ -1119,6 +1119,9 @@ pub struct AuthRuntimeStatePayload {
     pub effective_form_login_enabled: bool,
     /// Whether local IPs may skip login.
     pub skip_login_for_local_ips: bool,
+    /// Whether this request comes from the screen of the app that runs this
+    /// instance on a phone or TV. That screen is never asked to sign in.
+    pub device_session: bool,
     /// Whether passkey authentication is enabled.
     pub passkey_enabled: bool,
     /// Whether this request's network provenance defaults sessions to persistent storage.
