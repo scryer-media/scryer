@@ -524,6 +524,16 @@ async fn a_device_pairs_with_the_code_on_the_screen_until_it_is_removed() {
         .await
         .expect("the right code pairs the device");
     assert_eq!(paired.owner.id, admin.id);
+    // The reply carries what the owner may do, so the new page shows it at once.
+    assert!(
+        paired
+            .owner
+            .authorization
+            .app_permissions()
+            .to_permissions()
+            .contains(&scryer_domain::AppPermission::ManageSystemSettings),
+        "the paired owner's permissions are loaded"
+    );
     assert_eq!(paired.device.browser, PairedBrowser::Safari);
     assert_eq!(paired.device.platform, PairedPlatform::MacOs);
 

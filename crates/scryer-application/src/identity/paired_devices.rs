@@ -260,6 +260,8 @@ impl AppUseCase {
             })
             .await?;
         let token = self.issue_paired_device_token(&owner, &device.id).await?;
+        // The reply tells the new device what its owner may do.
+        let owner = self.attach_user_authorization(owner).await?;
         tracing::info!(device_id = %device.id, "a device was paired");
         Ok(PairedDeviceSession {
             token,

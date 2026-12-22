@@ -441,9 +441,19 @@ fn current_restart_spec() -> io::Result<RestartSpec> {
     Ok(restart_spec_from_parts(executable, args, env, current_dir))
 }
 
+/// The status a server run by an app exits with to be started again.
+const APP_OWNED_RESTART_STATUS: i32 = 75;
+
 #[cfg(unix)]
 fn restart_current_process(spec: &RestartSpec) -> io::Result<()> {
     use std::os::unix::process::CommandExt;
+
+    // An app that runs this server gave it a device-session secret, which is
+    // gone from the environment by now: a copy of this process started from
+    // here would have none. The app starts the next one, with a new secret.
+    if middleware::device_session_installed() {
+        std::process::exit(APP_OWNED_RESTART_STATUS);
+    }
 
     let mut command = Command::new(&spec.executable);
     command.current_dir(&spec.current_dir);

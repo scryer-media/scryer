@@ -237,6 +237,12 @@ class ScryerService : Service() {
             finishStopped()
             return
         }
+        if (status == RESTART_REQUESTED_STATUS) {
+            // The server asked to be started again, to apply a saved setting. Not a failure.
+            setState { ServerState(phase = Phase.RESTARTING, restartInMs = 0) }
+            main.post(restart)
+            return
+        }
         val healthy = readyAt > 0 && SystemClock.elapsedRealtime() - readyAt >= CrashBackoff.HEALTHY_RUN_MS
         val delay = backoff.onUnexpectedExit(healthy)
         if (delay == null) {
@@ -317,6 +323,8 @@ class ScryerService : Service() {
          * on a 4-core device, about 320 MB resident fell to about 200 MB.
          */
         const val ALLOCATOR_ENVIRONMENT = "_RJEM_MALLOC_CONF"
+        /** The status a server exits with when it wants the app to start it again. */
+        const val RESTART_REQUESTED_STATUS = 75
         const val STACK_ENVIRONMENT = "RUST_MIN_STACK"
         const val DEBUG_STACK_BYTES = "16777216"
         const val ALLOCATOR_SETTINGS = "background_thread:true,narenas:4"

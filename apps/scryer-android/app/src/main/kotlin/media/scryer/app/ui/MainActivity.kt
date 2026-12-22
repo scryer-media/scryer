@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
 
     /** Scryer's interface opens by itself the first time the server answers, and not again after the person leaves it. */
     private var openedOnce = false
+    private var reopenWhenReady = false
 
     /** The storage screen, opened again from the status screen. */
     private var storageOpen = false
@@ -111,10 +112,12 @@ class MainActivity : ComponentActivity() {
         }
         if (web != null) {
             if (state.ready) return
+            // The server went away under the page; show the page again when it is back.
+            reopenWhenReady = true
             closeWeb()
             return
         }
-        if (state.ready && !openedOnce) {
+        if (state.ready && (!openedOnce || reopenWhenReady)) {
             openWeb(state)
             return
         }
@@ -173,6 +176,7 @@ class MainActivity : ComponentActivity() {
         val origin = state.origin ?: return
         if (!state.ready) return
         openedOnce = true
+        reopenWhenReady = false
         val screen = WebScreen(this, origin, app.model.deviceSecret, app.isTv, onLost = ::closeWeb)
         web = screen
         leaveWeb.isEnabled = true
