@@ -986,14 +986,14 @@ impl TitleStore {
                     title.facet = facet;
                 }
                 let previous_options = title.options.clone();
-                let mut missing_labels = MissingLabels::LeaveOut;
+                let mut states_labels = false;
                 if let Some(settings) = settings {
                     // Applied to the title just read, so what the caller left
                     // out keeps its stored value.
                     settings.apply_to_options(&mut title.options);
                     if let Some(labels) = settings.labels {
                         title.tags = labels;
-                        missing_labels = MissingLabels::Register;
+                        states_labels = true;
                     }
                 }
                 if let Some(root_folder_id) = root_folder_id {
@@ -1007,6 +1007,11 @@ impl TitleStore {
                     numbering_change,
                 )
                 .await?;
+                let missing_labels = if states_labels {
+                    MissingLabels::Register(&title.tags)
+                } else {
+                    MissingLabels::LeaveOut
+                };
                 persist_title_tx(tx, &title, HydrationStateWrite::Preserve, missing_labels).await?;
                 load_title_tx_or_not_found(tx, &id, true).await
             })
@@ -1452,7 +1457,7 @@ impl TitleRepository for TitleStore {
                     tx,
                     &title,
                     HydrationStateWrite::Preserve,
-                    MissingLabels::Register,
+                    MissingLabels::Register(&add),
                 )
                 .await?;
                 load_title_tx_or_not_found(tx, &title_id, true).await
@@ -7788,7 +7793,7 @@ async fn create_title_tx(
     if let Some(folder) = folder {
         assign_title_folders_tx(tx, proof, &[TitleFolderWrite::assign(&title.id, folder)]).await?;
     }
-    replace_title_settings_rows_tx(tx, title, MissingLabels::Register).await?;
+    replace_title_settings_rows_tx(tx, title, MissingLabels::Register(&title.tags)).await?;
     replace_title_search_projection_sql_tx(tx, title).await?;
     replace_title_external_ids_projection_sql_tx(tx, title).await?;
     Ok(())
@@ -8266,13 +8271,13 @@ async fn reconcile_library_numbering_change_tx(
 }
 
 /// Write a whole title. `missing_labels` is [`MissingLabels::Register`] only
-/// where the operator supplied the labels in this write; a title read from
+/// for the labels the operator supplied in this write; a title read from
 /// storage and saved again must not bring a deleted tag back.
 async fn persist_title_tx(
     tx: &mut SqlTx<'_>,
     title: &Title,
     hydration_state: HydrationStateWrite,
-    missing_labels: MissingLabels,
+    missing_labels: MissingLabels<'_>,
 ) -> AppResult<()> {
     // Another title in this library may already own one of these ids (an
     // upstream mapping error, or an anime mapping that points at a sibling

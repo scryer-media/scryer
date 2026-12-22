@@ -256,6 +256,47 @@ async fn saving_a_loaded_title_does_not_bring_a_deleted_tag_back() {
     assert_eq!(kept, vec!["cinder"]);
 }
 
+#[tokio::test]
+async fn adding_a_label_registers_only_that_label() {
+    let (_store, pool) = store_with_title(title_with_lists()).await;
+    let mut patched = title_with_lists();
+    patched.tags.push("ash".into());
+    sqlx::query(
+        "DELETE FROM title_tags
+          WHERE tag_id = (SELECT id FROM title_tag_definitions WHERE label = 'ember')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("DELETE FROM title_tag_definitions WHERE label = 'ember'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let mut tx = SqlTx::Sqlite(pool.begin().await.unwrap());
+    super::replace_title_settings_rows_tx(
+        &mut tx,
+        &patched,
+        super::MissingLabels::Register(&["ash".to_string()]),
+    )
+    .await
+    .expect("rows should save");
+    match tx {
+        SqlTx::Sqlite(tx) => tx.commit().await.unwrap(),
+        SqlTx::Postgres(_) => unreachable!("the fixture is SQLite"),
+    }
+
+    assert_eq!(registered(&pool).await, vec!["ash", "cinder"]);
+    let kept: Vec<String> = sqlx::query_scalar(
+        "SELECT d.label FROM title_tags t JOIN title_tag_definitions d ON d.id = t.tag_id
+          ORDER BY t.position",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(kept, vec!["cinder", "ash"]);
+}
+
 /// The change a library scan saves when it finds a title's season folders.
 fn season_folders_patch() -> TitleSettingsPatch {
     TitleSettingsPatch {
