@@ -17508,6 +17508,8 @@ const it: LocaleDictionary = {
   "optical.preview.hide": "Nascondi anteprima",
   "optical.preview.notReadYet":
     "Le anteprime sono disponibili dopo la lettura del disco.",
+  "optical.preview.titleNotCopiedYet":
+    "Anteprima disponibile dopo la copia di questo titolo dal disco.",
   "optical.preview.readFailed":
     "Impossibile leggere il disco, quindi non c’è una copia da cui creare le anteprime.",
   "optical.preview.selectedTitlesOnly":

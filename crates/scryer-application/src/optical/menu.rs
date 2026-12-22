@@ -6,7 +6,8 @@
 //! a button number and a state. The cache goes with the import's folder.
 //! The menu is drawn on a task of its own as the read ends, and again when
 //! the metadata language changes; a request that finds it not drawn waits
-//! for that task, never drawing on its own. Before the read ends, whether
+//! for that task, never drawing on its own. While the disc arrives it is
+//! drawn as soon as every file it shows is here. Before that, whether
 //! the disc runs a Java menu or has none is answered from the stored
 //! navigation files alone, read once.
 
@@ -18,6 +19,9 @@ use serde::{Deserialize, Serialize};
 use super::menu_targets::ResolvedMenuTarget;
 use super::previews::OpticalPreviews;
 use super::{folder, refusal};
+#[cfg(feature = "runtime-media-analysis")]
+use crate::transcoding::jobs::OpticalRead;
+use crate::transcoding::jobs::TranscodeJob;
 use crate::{AppError, AppResult, AppUseCase, User};
 
 /// The previews of an import, in its folder.
@@ -319,6 +323,7 @@ mod reading {
     use std::collections::BTreeMap;
 
     use super::super::menu_targets::{MenuDisc, resolve_button_targets};
+    use super::super::preview_availability::ArrivedFiles;
     use super::super::titles;
 
     fn state_of(state: ButtonState) -> OpticalMenuButtonState {
@@ -466,6 +471,21 @@ mod reading {
             return Err(refusal::MENU_TIMED_OUT);
         }
         Ok(menu)
+    }
+
+    /// The menu in `language` from the files of the import that `arrived`
+    /// so far, as [`read_tree_menu_until_blocking`] reads the whole disc's.
+    pub(super) fn read_arriving_menu_blocking(
+        scratch: &Path,
+        id: &str,
+        arrived: &ArrivedFiles,
+        language: Option<&str>,
+        deadline: std::time::Instant,
+    ) -> Result<titles::ArrivingRead<DiscMenu>, &'static str> {
+        titles::with_arriving_disc_blocking(scratch, id, arrived, deadline, |disc| match language {
+            Some(language) => mediaprobe::read_disc_menu_in(disc, language),
+            None => mediaprobe::read_disc_menu(disc),
+        })
     }
 
     /// The disc as its stored navigation files describe it, for resolving
@@ -736,7 +756,8 @@ impl AppUseCase {
     /// [`Self::optical_menu_picture`]. Drawn once, as the read ends, into
     /// the import's `previews/menu/`, and again when the metadata language
     /// changes; a call that finds it not drawn in the current language
-    /// waits for the draw on its own task. Before the read a Java menu or
+    /// waits for the draw on its own task. While the disc arrives it is drawn
+    /// as soon as every file it shows is here. Before that a Java menu or
     /// none is known from the navigation files, read once; anything else
     /// is [`OpticalMenuStatus::NotReady`]. Refused with
     /// `OPTICAL_IMPORT_ENDED` once the import completed, expired or was
@@ -978,6 +999,166 @@ fn draw_menu_blocking(
         let _ = (kept, language, deadline);
         Err(refusal::DISABLED)
     }
+}
+
+/// What an import's menu waits for while its disc arrives.
+#[cfg(feature = "runtime-media-analysis")]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum MenuWait {
+    /// It is being read now.
+    Reading,
+    /// This stream file, by its disc path.
+    File(String),
+    /// Nothing before the read's end: it is drawn, or cannot be earlier.
+    ReadEnd,
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+impl AppUseCase {
+    /// A file of the read `job` arrived. The menu of its import `id` is
+    /// drawn once every file it shows is here: which those are is known only
+    /// by reading it, so a read that needs one not yet here names it, and
+    /// the next read of the menu waits for that file.
+    pub(crate) fn draw_optical_menu_as_it_arrives(&self, job: &TranscodeJob, id: &str) {
+        let waits = &self.runtime.imports.optical_previews.menu_waits;
+        match waits.get(id) {
+            Some(MenuWait::Reading | MenuWait::ReadEnd) => return,
+            Some(MenuWait::File(path)) if !has_arrived(job, &path) => return,
+            Some(MenuWait::File(_)) | None => {}
+        }
+        if job.optical.as_ref().is_none_or(OpticalRead::reads_titles) {
+            return;
+        }
+        waits.put(id, MenuWait::Reading);
+        let (app, id) = (self.clone(), id.to_owned());
+        self.transcode_queue().spawn_optical(async move {
+            app.draw_arriving_optical_menu(&id).await;
+        });
+    }
+
+    /// Read the menu of the import `id` from what arrived, and again while
+    /// the file it needed came meanwhile.
+    async fn draw_arriving_optical_menu(&self, id: &str) {
+        let previews = self.runtime.imports.optical_previews.clone();
+        loop {
+            let wait = self
+                .read_arriving_optical_menu(id)
+                .await
+                .unwrap_or(MenuWait::ReadEnd);
+            previews.menu_waits.put(id, wait.clone());
+            let MenuWait::File(path) = wait else {
+                return;
+            };
+            // One that came during the read rang for nothing.
+            let came = match self.optical_import_under_lock(id).await {
+                Ok(row) => match self.optical_read_on_its_way(&row).await {
+                    Ok(Some(job)) => has_arrived(&job, &path),
+                    Ok(None) | Err(_) => false,
+                },
+                Err(_) => false,
+            };
+            if !came {
+                return;
+            }
+        }
+    }
+
+    /// One read of the arriving menu, drawn and kept when all it shows is
+    /// here; `None` when it is left to the read's end.
+    async fn read_arriving_optical_menu(&self, id: &str) -> Option<MenuWait> {
+        let scratch = self.transcode_scratch().map(Path::to_path_buf)?;
+        let language = self.optical_menu_language().await;
+        let previews = self.runtime.imports.optical_previews.clone();
+        let folder_lock = previews.folders.lock(id).await;
+        let row = self.optical_import_under_lock(id).await.ok()?;
+        if is_ended(row.state) {
+            return None;
+        }
+        let arrived = self.optical_files_arrived(&row, &scratch).await.ok()?;
+        if arrived.is_empty() {
+            return None;
+        }
+        let drawing = previews.drawing.clone().lock_owned().await;
+        let deadline = std::time::Instant::now() + MENU_DRAW_DEADLINE;
+        let import = id.to_owned();
+        let read = tokio::task::spawn_blocking(move || {
+            let read = (|| {
+                if cached_menu_blocking(&previews, &scratch, &import)?.is_some() {
+                    return Ok(None);
+                }
+                let menu = match reading::read_arriving_menu_blocking(
+                    &scratch, &import, &arrived, language, deadline,
+                )? {
+                    super::titles::ArrivingRead::Needs(path) => {
+                        return Ok(Some(MenuWait::File(path)));
+                    }
+                    super::titles::ArrivingRead::Lapsed => return Err(refusal::MENU_TIMED_OUT),
+                    super::titles::ArrivingRead::Whole(menu) => menu,
+                };
+                // What is no menu now is told apart from the whole disc.
+                if menu.status != scryer_media_types::DiscMenuStatus::Available {
+                    return Ok(None);
+                }
+                let disc = reading::navigation_disc_blocking(&scratch, &import);
+                previews.note_menu_drawn();
+                reading::cache_menu_until_blocking(
+                    &previews,
+                    &scratch,
+                    &import,
+                    &menu,
+                    &disc,
+                    language,
+                    Some(deadline),
+                )?;
+                Ok::<_, &'static str>(Some(MenuWait::ReadEnd))
+            })();
+            drop(drawing);
+            drop(folder_lock);
+            read
+        })
+        .await
+        .unwrap_or(Err(refusal::READ_INCOMPLETE));
+        match read {
+            Ok(Some(MenuWait::ReadEnd)) => {
+                self.announce_optical_import(id).await;
+                Some(MenuWait::ReadEnd)
+            }
+            Ok(wait) => wait,
+            Err(reason) => {
+                tracing::debug!(
+                    optical_import_id = id,
+                    reason,
+                    "an arriving disc's menu was not drawn"
+                );
+                None
+            }
+        }
+    }
+}
+
+/// Whether the current run of the read `job` delivered the disc file `path`.
+#[cfg(feature = "runtime-media-analysis")]
+fn has_arrived(job: &TranscodeJob, path: &str) -> bool {
+    job.optical
+        .as_ref()
+        .and_then(|read| {
+            read.files
+                .iter()
+                .position(|file| file.path.eq_ignore_ascii_case(path))
+        })
+        .and_then(|index| u32::try_from(index).ok())
+        .is_some_and(|index| {
+            job.ledger
+                .pieces
+                .iter()
+                .any(|piece| piece.run == job.run && piece.item == Some(index))
+        })
+}
+
+/// Without the disc reader no menu is drawn.
+#[cfg(not(feature = "runtime-media-analysis"))]
+impl AppUseCase {
+    pub(crate) fn draw_optical_menu_as_it_arrives(&self, _: &TranscodeJob, _: &str) {}
 }
 
 /// How long one menu may take to be read and drawn.

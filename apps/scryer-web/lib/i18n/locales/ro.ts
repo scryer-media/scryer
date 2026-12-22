@@ -17610,6 +17610,8 @@ const ro: LocaleDictionary = {
   "optical.preview.hide": "Ascunde previzualizarea",
   "optical.preview.notReadYet":
     "Previzualizările sunt disponibile după ce discul a fost citit.",
+  "optical.preview.titleNotCopiedYet":
+    "Previzualizarea este disponibilă după ce acest titlu a fost copiat de pe disc.",
   "optical.preview.readFailed":
     "Discul nu a putut fi citit, așa că nu există o copie din care să se facă previzualizări.",
   "optical.preview.selectedTitlesOnly":

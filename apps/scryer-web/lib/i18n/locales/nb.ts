@@ -17292,6 +17292,8 @@ const nb: LocaleDictionary = {
   "optical.preview.hide": "Skjul forhåndsvisning",
   "optical.preview.notReadYet":
     "Forhåndsvisninger er tilgjengelige når platen er lest.",
+  "optical.preview.titleNotCopiedYet":
+    "Forhåndsvisning er tilgjengelig når denne tittelen er kopiert fra platen.",
   "optical.preview.readFailed":
     "Platen kunne ikke leses, så det finnes ingen kopi å lage forhåndsvisninger av.",
   "optical.preview.selectedTitlesOnly":

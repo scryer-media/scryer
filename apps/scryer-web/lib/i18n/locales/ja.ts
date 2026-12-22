@@ -17280,6 +17280,8 @@ const ja: LocaleDictionary = {
   "optical.preview.hide": "プレビューを隠す",
   "optical.preview.notReadYet":
     "プレビューは、ディスクの読み取りが終わると利用できます。",
+  "optical.preview.titleNotCopiedYet":
+    "プレビューは、このタイトルがディスクからコピーされると利用できます。",
   "optical.preview.readFailed":
     "ディスクを読み取れなかったため、プレビューの作成に使うコピーがありません。",
   "optical.preview.selectedTitlesOnly":

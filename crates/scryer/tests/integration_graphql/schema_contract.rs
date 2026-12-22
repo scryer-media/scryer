@@ -986,8 +986,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `opticalTitlesNotOffered`: 285->287.
     assert!(query_field_names.contains(&"opticalCopyChoices"));
     assert!(query_field_names.contains(&"opticalTitlesNotOffered"));
+    // Whether each disc title can be previewed yet adds
+    // `opticalPreviewAvailability`: 287->288.
+    assert!(query_field_names.contains(&"opticalPreviewAvailability"));
     assert_eq!(
-        query_field_count, 287,
+        query_field_count, 288,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2235,10 +2238,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Scryer did not take a file adds OpticalUploadRefusal: 1454. A key file
     // without a record adds OpticalKeyFileState: 1455. Where a MakeMKV
     // registration comes from adds OpticalReaderRegistration: 1456. Whether a
-    // disc's reader still reads it adds OpticalReaderPhase: 1457.
+    // disc's reader still reads it adds OpticalReaderPhase: 1457. Whether a
+    // disc title can be previewed yet adds OpticalPreviewAvailability and
+    // OpticalTitlePreviewAvailability: 1459.
     assert_eq!(
         public_types.len(),
-        1457,
+        1459,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2433,7 +2438,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalReadCause, OpticalCopyChoices and OpticalTitleNotOffered:
     // 756->759.
     assert!(public_type_names.contains(&"OpticalReadCause"));
-    assert_eq!(kind_count("OBJECT"), 759);
+    // OpticalTitlePreviewAvailability: 759->760.
+    assert_eq!(kind_count("OBJECT"), 760);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2583,7 +2589,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalCopyMode, OpticalTitleScan and OpticalTitleReason: 346->349.
     // OpticalUploadRefusal and OpticalKeyFileState: 349->351.
     // OpticalReaderRegistration: 351->352. OpticalReaderPhase: 352->353.
-    assert_eq!(kind_count("ENUM"), 353);
+    // OpticalPreviewAvailability: 353->354.
+    assert_eq!(kind_count("ENUM"), 354);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

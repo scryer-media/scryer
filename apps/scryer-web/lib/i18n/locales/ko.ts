@@ -16865,6 +16865,8 @@ const ko: LocaleDictionary = {
   "optical.preview.hide": "미리 보기 숨기기",
   "optical.preview.notReadYet":
     "디스크를 읽고 나면 미리 보기를 사용할 수 있습니다.",
+  "optical.preview.titleNotCopiedYet":
+    "이 타이틀이 디스크에서 복사되면 미리 보기를 사용할 수 있습니다.",
   "optical.preview.readFailed":
     "디스크를 읽지 못해 미리 보기를 만들 사본이 없습니다.",
   "optical.preview.selectedTitlesOnly":

@@ -17642,6 +17642,8 @@ const fr: LocaleDictionary = {
   "optical.preview.hide": "Masquer l’aperçu",
   "optical.preview.notReadYet":
     "Les aperçus sont disponibles une fois le disque lu.",
+  "optical.preview.titleNotCopiedYet":
+    "Aperçu disponible une fois ce titre copié depuis le disque.",
   "optical.preview.readFailed":
     "Le disque n’a pas pu être lu : il n’y a donc aucune copie à partir de laquelle créer des aperçus.",
   "optical.preview.selectedTitlesOnly":

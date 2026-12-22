@@ -26528,7 +26528,7 @@ type MutationRoot {
 		id: ID!
 	): OpticalImport!
 	"""
-	Ask for a preview of a ready import, made on a connected worker that
+	Ask for a preview of an import's disc, made on a connected worker that
 	makes previews. A preview kept or open for the same request is
 	returned as it is; one that failed, or that browsers cannot draw, is
 	asked for again. The oldest kept previews of the import are dropped
@@ -26538,7 +26538,8 @@ type MutationRoot {
 	`OPTICAL_PREVIEW_UNAVAILABLE` when no such worker is connected,
 	`OPTICAL_PREVIEW_LIMIT` when the open previews alone leave no room,
 	`OPTICAL_PREVIEW_NOT_FOUND` for a page or title the disc does not
-	have, and `OPTICAL_IMPORT_NOT_READY` before the read has ended.
+	have, and `OPTICAL_IMPORT_NOT_READY` before every file the preview
+	reads has arrived, as `opticalPreviewAvailability` tells.
 	"""
 	requestOpticalPreview(
 		"""
@@ -28625,6 +28626,32 @@ type OpticalPreview {
 }
 
 """
+Whether a title of an import's disc can be previewed, and why not.
+"""
+enum OpticalPreviewAvailability {
+	"""
+	Every file the title plays is here.
+	"""
+	AVAILABLE
+	"""
+	A file the title plays has not arrived yet.
+	"""
+	NOT_COPIED_YET
+	"""
+	The disc could not be read.
+	"""
+	READ_FAILED
+	"""
+	Only chosen titles are read, so the disc's own files never arrive.
+	"""
+	SELECTED_TITLES_ONLY
+	"""
+	The import completed, expired or was cancelled.
+	"""
+	IMPORT_ENDED
+}
+
+"""
 One file of a finished preview.
 """
 type OpticalPreviewFile {
@@ -29171,6 +29198,20 @@ type OpticalTitleNotOffered {
 	Why MakeMKV cannot deliver it.
 	"""
 	reason: OpticalTitleReason!
+}
+
+"""
+Whether one title of an import's disc can be previewed.
+"""
+type OpticalTitlePreviewAvailability {
+	"""
+	The disc title.
+	"""
+	titleId: String!
+	"""
+	Whether it can be previewed now, or why not.
+	"""
+	availability: OpticalPreviewAvailability!
 }
 
 """
@@ -34818,9 +34859,10 @@ type QueryRoot {
 	pictures, and what each button leads to. Drawn when the read ends,
 	in the menu language `language` names; a call made while it is
 	drawn, or after the metadata language changed, waits for the
-	drawing. Before the read, a Java menu or none is known from the
-	navigation files and anything else is `NOT_READY`. Visible to
-	whoever may see the import.
+	drawing. During a read of the whole disc it is drawn as soon as
+	every file it shows has arrived. Before that, a Java menu or none is
+	known from the navigation files and anything else is `NOT_READY`.
+	Visible to whoever may see the import.
 	"""
 	opticalDiscMenu(
 		"""
@@ -34828,6 +34870,24 @@ type QueryRoot {
 		"""
 		importId: ID!
 	): OpticalDiscMenu!
+	"""
+	Whether each of some titles of an import's disc can be previewed
+	now, in the order asked. A title can be once every file it plays has
+	arrived, which may be before the rest of the disc has;
+	`opticalImportChanged` names the import as files arrive. Ids the disc
+	lacks are left out. Refused with `OPTICAL_PREVIEW_LIMIT` for more
+	than 200 ids. Visible to whoever may see the import.
+	"""
+	opticalPreviewAvailability(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		The disc titles' ids; at most 200.
+		"""
+		ids: [String!]!
+	): [OpticalTitlePreviewAvailability!]!
 	"""
 	An import's previews: those kept, in the order they finished, then
 	those waiting, running or failed, in request order. A kept still

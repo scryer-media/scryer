@@ -17278,6 +17278,8 @@ const sr: LocaleDictionary = {
   "optical.preview.show": "Преглед",
   "optical.preview.hide": "Сакриј преглед",
   "optical.preview.notReadYet": "Прегледи су доступни када се диск прочита.",
+  "optical.preview.titleNotCopiedYet":
+    "Преглед је доступан када се овај наслов копира са диска.",
   "optical.preview.readFailed":
     "Диск није могао да се прочита, па нема копије од које би се направили прегледи.",
   "optical.preview.selectedTitlesOnly":

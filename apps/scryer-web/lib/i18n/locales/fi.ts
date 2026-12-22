@@ -17238,6 +17238,8 @@ const fi: LocaleDictionary = {
   "optical.preview.hide": "Piilota esikatselu",
   "optical.preview.notReadYet":
     "Esikatselut ovat käytettävissä, kun levy on luettu.",
+  "optical.preview.titleNotCopiedYet":
+    "Esikatselu on käytettävissä, kun tämä nimike on kopioitu levyltä.",
   "optical.preview.readFailed":
     "Levyä ei voitu lukea, joten esikatselujen tekemiseen ei ole kopiota.",
   "optical.preview.selectedTitlesOnly":

@@ -17061,6 +17061,8 @@ const cs: LocaleDictionary = {
   "optical.preview.show": "Náhled",
   "optical.preview.hide": "Skrýt náhled",
   "optical.preview.notReadYet": "Náhledy budou k dispozici po načtení disku.",
+  "optical.preview.titleNotCopiedYet":
+    "Náhled bude k dispozici, jakmile se tento titul zkopíruje z disku.",
   "optical.preview.readFailed":
     "Disk se nepodařilo načíst, takže není kopie, ze které by se daly náhledy vytvořit.",
   "optical.preview.selectedTitlesOnly":

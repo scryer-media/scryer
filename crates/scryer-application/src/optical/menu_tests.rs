@@ -229,6 +229,61 @@ mod drawn {
         }
     }
 
+    /// A menu whose files arrived is drawn before the read's end, and
+    /// answered from then on.
+    #[tokio::test]
+    async fn a_menu_drawn_while_the_disc_arrives_is_served_before_the_read_ends() {
+        let harness = Harness::new(OpticalReadPhase::Reading);
+        store_navigation(&harness, Some(&index_bdmv([0; 12])));
+        let ask = || async {
+            harness
+                .app
+                .optical_disc_menu(&harness.admin, IMPORT_ID)
+                .await
+                .unwrap()
+        };
+        assert_ne!(ask().await.status, OpticalMenuStatus::Available);
+        let kept = cache_menu_blocking(
+            &harness.previews(),
+            harness.scratch(),
+            IMPORT_ID,
+            &synthetic_menu(),
+            &DiscMetadata::default(),
+            harness.menu_language().await,
+        )
+        .unwrap();
+        assert_eq!(ask().await, *kept);
+    }
+
+    /// The menu is not read again for each file, only for the one it needs;
+    /// what turns out to be no menu is left to the read's end.
+    #[tokio::test]
+    async fn an_arriving_menu_is_read_again_only_for_the_file_it_needs() {
+        use crate::optical::test_harness::{piece, read_job};
+        let harness = Harness::new(OpticalReadPhase::Reading);
+        store_navigation(&harness, None);
+        let waits = harness.previews();
+        waits
+            .menu_waits
+            .put(IMPORT_ID, MenuWait::File(STREAM.into()));
+        let mut job = read_job(&[("BDMV/STREAM/00099.m2ts", 4), (STREAM, 4)]);
+        let accepted = harness.scratch().join("accepted");
+        std::fs::write(&accepted, b"\x47\x00\x00\x00").unwrap();
+        job.ledger.pieces.push(piece(0, &accepted, 4));
+        harness.start_read(&job).await;
+        harness.app.draw_optical_menu_as_it_arrives(&job, IMPORT_ID);
+        assert_eq!(
+            waits.menu_waits.get(IMPORT_ID),
+            Some(MenuWait::File(STREAM.into()))
+        );
+        job.ledger.pieces.push(piece(1, &accepted, 4));
+        assert!(has_arrived(&job, STREAM));
+        harness.store_read(&job).await;
+        harness.app.draw_arriving_optical_menu(IMPORT_ID).await;
+        assert_eq!(waits.menu_waits.get(IMPORT_ID), Some(MenuWait::ReadEnd));
+        assert_eq!(menus_drawn(&harness), 0);
+    }
+
     #[tokio::test]
     async fn a_kept_menu_serves_its_pictures_by_number_and_refuses_others() {
         let harness = Harness::new(OpticalReadPhase::Ready);

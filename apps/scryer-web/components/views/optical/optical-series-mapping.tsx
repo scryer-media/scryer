@@ -63,7 +63,11 @@ import {
   openSuggestions,
   undoSuggestions,
 } from "@/lib/utils/optical-episode-suggestions";
-import type { PreviewsUnavailable } from "@/lib/utils/optical-previews";
+import type { OpticalPreviewAvailability } from "@/lib/graphql/optical";
+import {
+  titlePreviewsUnavailable,
+  type PreviewsUnavailable,
+} from "@/lib/utils/optical-previews";
 import {
   type OpticalEpisodeAssignments,
   type OpticalMappingRefusal,
@@ -120,6 +124,7 @@ export function OpticalMappingTable({
   highlighted,
   previews,
   previewsUnavailable,
+  previewAvailability = null,
   buttons = null,
   locked = false,
   refusal = null,
@@ -137,11 +142,19 @@ export function OpticalMappingTable({
   /** Titles the chosen menu button leads to. */
   highlighted: ReadonlySet<string>;
   previews: OpticalPreviews;
-  /** Why no preview can be asked for; null when they can. */
+  /** Why no title can be previewed; null when titles can be. */
   previewsUnavailable: PreviewsUnavailable | null;
+  /**
+   * Which titles can be previewed while the disc is copied; null once every
+   * title is here.
+   */
+  previewAvailability?: ReadonlyMap<string, OpticalPreviewAvailability> | null;
   /** The menu button that leads to each title, when the menu is read. */
   buttons?: ReadonlyMap<string, MenuButtonPlace> | null;
-  /** A confirmed mapping is shown, not edited. */
+  /**
+   * A confirmed mapping is shown, not edited, and offers no previews: they
+   * help to choose.
+   */
   locked?: boolean;
   /** The last confirmation's refusal, shown on the rows it concerns. */
   refusal?: OpticalMappingRefusal | null;
@@ -159,6 +172,11 @@ export function OpticalMappingTable({
   const t = useTranslate();
   const [playing, setPlaying] = useState<string | null>(null);
   const unavailableId = selectorId(id, "previews-unavailable");
+  // A choice opened again starts with every preview closed.
+  useEffect(() => {
+    if (locked) setPlaying(null);
+  }, [locked]);
+  const columns = locked ? 3 : 4;
   // Each title the disc reader made of a playlist's items is listed under
   // that playlist, in item order.
   const rows = useMemo(() => opticalTitlesGrouped(titles), [titles]);
@@ -230,7 +248,7 @@ export function OpticalMappingTable({
           <TableHead>{t("optical.mapping.discTitle")}</TableHead>
           <TableHead>{t("label.duration")}</TableHead>
           <TableHead>{t("optical.mapping.episodes")}</TableHead>
-          <TableHead />
+          {locked ? null : <TableHead />}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -243,7 +261,21 @@ export function OpticalMappingTable({
           const ownSeason = opticalTitleSeason(chosen, seasonOf);
           const offered = offeredFor(ownSeason, chosen);
           const refused = refusal?.titleIds.has(title.id) ?? false;
-          const isPlaying = playing === title.id;
+          const isPlaying = !locked && playing === title.id;
+          const noPreview = titlePreviewsUnavailable(
+            previewsUnavailable,
+            previewAvailability,
+            title.id,
+          );
+          // Said once over the table when it holds for every title, else in
+          // the title's own row.
+          const ownReason =
+            !locked && previewsUnavailable === null ? noPreview : null;
+          const ownReasonId = selectorId(
+            rowId,
+            "preview",
+            isPlaying ? "unavailable" : "not-yet",
+          );
           const button = buttons?.get(title.id);
           const thumbnail =
             button && hasMenuButtonThumbnail(button) ? button : undefined;
@@ -405,38 +437,52 @@ export function OpticalMappingTable({
                       {refusal.message}
                     </p>
                   ) : null}
+                  {ownReason && !isPlaying ? (
+                    <div className="mt-1">
+                      <OpticalPreviewsUnavailable
+                        id={ownReasonId}
+                        reason={ownReason}
+                      />
+                    </div>
+                  ) : null}
                 </TableCell>
-                <TableCell className="align-top">
-                  <Button
-                    id={selectorId(rowId, "clip")}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    aria-expanded={isPlaying}
-                    aria-describedby={
-                      previewsUnavailable ? unavailableId : undefined
-                    }
-                    title={
-                      isPlaying
-                        ? t("optical.preview.hide")
-                        : t("optical.preview.show")
-                    }
-                    onClick={() =>
-                      setPlaying((current) =>
-                        current === title.id ? null : title.id,
-                      )
-                    }
-                  >
-                    <Eye aria-hidden="true" />
-                    {/* Beside the menu the column is narrow: the icon alone
-                        until the dialog is wide enough for the word. */}
-                    <span className="sr-only xl:not-sr-only">
-                      {isPlaying
-                        ? t("optical.preview.hide")
-                        : t("optical.preview.show")}
-                    </span>
-                  </Button>
-                </TableCell>
+                {locked ? null : (
+                  <TableCell className="align-top">
+                    <Button
+                      id={selectorId(rowId, "clip")}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-expanded={isPlaying}
+                      aria-describedby={
+                        previewsUnavailable
+                          ? unavailableId
+                          : ownReason
+                            ? ownReasonId
+                            : undefined
+                      }
+                      title={
+                        isPlaying
+                          ? t("optical.preview.hide")
+                          : t("optical.preview.show")
+                      }
+                      onClick={() =>
+                        setPlaying((current) =>
+                          current === title.id ? null : title.id,
+                        )
+                      }
+                    >
+                      <Eye aria-hidden="true" />
+                      {/* Beside the menu the column is narrow: the icon alone
+                          until the dialog is wide enough for the word. */}
+                      <span className="sr-only xl:not-sr-only">
+                        {isPlaying
+                          ? t("optical.preview.hide")
+                          : t("optical.preview.show")}
+                      </span>
+                    </Button>
+                  </TableCell>
+                )}
               </TableRow>
               {thumbnail ? (
                 // A line of its own: a wide button must not set the width of
@@ -448,7 +494,7 @@ export function OpticalMappingTable({
                   )}
                 >
                   <TableCell
-                    colSpan={4}
+                    colSpan={columns}
                     className={cn("max-w-0 pt-0", title.partOf && "pl-8")}
                   >
                     <MenuButtonThumbnail
@@ -465,13 +511,13 @@ export function OpticalMappingTable({
                 <TableRow id={selectorId(rowId, "previews")}>
                   {/* The frames scroll inside the cell; they never widen
                       the table past its column. */}
-                  <TableCell colSpan={4} className="max-w-0">
+                  <TableCell colSpan={columns} className="max-w-0">
                     {/* Without previews the row still opens and says why,
                         as the line over a long table may be out of view. */}
-                    {previewsUnavailable ? (
+                    {noPreview ? (
                       <OpticalPreviewsUnavailable
                         id={selectorId(rowId, "preview", "unavailable")}
-                        reason={previewsUnavailable}
+                        reason={noPreview}
                       />
                     ) : (
                       <OpticalTitlePreviews
@@ -492,7 +538,7 @@ export function OpticalMappingTable({
   );
   return (
     <div className="space-y-3">
-      {previewsUnavailable ? (
+      {previewsUnavailable && !locked ? (
         <OpticalPreviewsUnavailable
           id={unavailableId}
           reason={previewsUnavailable}
@@ -533,6 +579,7 @@ export function OpticalSeriesMapping({
   menuStopped = null,
   previews,
   previewsUnavailable,
+  previewAvailability = null,
   titles,
   episodes,
   assignments,
@@ -554,8 +601,13 @@ export function OpticalSeriesMapping({
   /** The menu's last read was refused. */
   menuStopped?: DiscMenuStop | null;
   previews: OpticalPreviews;
-  /** Why no preview can be asked for; null when they can. */
+  /** Why no title can be previewed; null when titles can be. */
   previewsUnavailable: PreviewsUnavailable | null;
+  /**
+   * Which titles can be previewed while the disc is copied; null once every
+   * title is here.
+   */
+  previewAvailability?: ReadonlyMap<string, OpticalPreviewAvailability> | null;
   titles: readonly OpticalMappingTitle[];
   episodes: readonly OpticalMappingEpisode[];
   assignments: OpticalEpisodeAssignments;
@@ -1023,8 +1075,8 @@ export function OpticalSeriesMapping({
             titles={titles}
             selected={selected}
             backgroundPath={(page) => previews.backgroundPath(page)}
-            onPageShown={previews.requestBackground}
-            onBackgroundGone={previews.backgroundGone}
+            onPageShown={locked ? undefined : previews.requestBackground}
+            onBackgroundGone={locked ? undefined : previews.backgroundGone}
             idPrefix={selectorId(id, "menu")}
             reachesUnlisted={onTitleWanted !== undefined}
             tags={tags}
@@ -1212,6 +1264,7 @@ export function OpticalSeriesMapping({
           highlighted={selected}
           previews={previews}
           previewsUnavailable={previewsUnavailable}
+          previewAvailability={previewAvailability}
           buttons={buttons}
           locked={locked}
           refusal={refusal}

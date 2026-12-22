@@ -264,3 +264,42 @@ test("a preview button without previews works and is tied to the reason", () => 
   const ready = renderMapping([]);
   assert.ok(!ready.includes("previews-unavailable"));
 });
+
+test("a title not copied yet says so in its own row, and the others do not", () => {
+  const html = renderMapping([], {
+    previewAvailability: new Map([
+      ["t1", "AVAILABLE"],
+      ["t2", "NOT_COPIED_YET"],
+    ]),
+  });
+  assert.ok(!html.includes('id="map-titles-previews-unavailable"'));
+  assert.ok(!html.includes('id="map-titles-title-0-preview-not-yet"'));
+  assert.ok(html.includes('id="map-titles-title-1-preview-not-yet"'));
+  assert.ok(
+    !element(html, "map-titles-title-0-clip", "button").includes(
+      "aria-describedby",
+    ),
+  );
+  assert.ok(
+    element(html, "map-titles-title-1-clip", "button").includes(
+      'aria-describedby="map-titles-title-1-preview-not-yet"',
+    ),
+  );
+});
+
+test("a confirmed mapping offers no previews until it is opened again", () => {
+  const assignments: [string, string[]][] = [["t1", ["e1"]]];
+  const over = { previewAvailability: new Map([["t1", "NOT_COPIED_YET"]]) };
+  assert.ok(renderMapping(assignments, over).includes("title-0-clip"));
+  for (const previewsUnavailable of [null, "NOT_READ_YET"]) {
+    const html = renderMapping(assignments, {
+      ...over,
+      previewsUnavailable,
+      locked: true,
+    });
+    assert.ok(html.includes('id="map-titles-title-0"'));
+    assert.ok(!html.includes("title-0-clip"));
+    assert.ok(!html.includes("previews-unavailable"));
+    assert.ok(!html.includes("preview-not-yet"));
+  }
+});

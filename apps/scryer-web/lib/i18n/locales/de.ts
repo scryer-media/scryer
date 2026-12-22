@@ -17519,6 +17519,8 @@ const de: LocaleDictionary = {
   "optical.preview.hide": "Vorschau ausblenden",
   "optical.preview.notReadYet":
     "Vorschauen sind verfügbar, sobald die Disc gelesen wurde.",
+  "optical.preview.titleNotCopiedYet":
+    "Vorschau verfügbar, sobald dieser Titel von der Disc kopiert wurde.",
   "optical.preview.readFailed":
     "Die Disc konnte nicht gelesen werden, daher gibt es keine Kopie, aus der Vorschauen erstellt werden können.",
   "optical.preview.selectedTitlesOnly":

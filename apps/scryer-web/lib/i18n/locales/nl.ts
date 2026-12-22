@@ -17362,6 +17362,8 @@ const nl: LocaleDictionary = {
   "optical.preview.hide": "Voorbeeld verbergen",
   "optical.preview.notReadYet":
     "Voorbeelden zijn beschikbaar zodra de schijf is gelezen.",
+  "optical.preview.titleNotCopiedYet":
+    "Voorbeeld beschikbaar zodra deze titel van de schijf is gekopieerd.",
   "optical.preview.readFailed":
     "De schijf kon niet worden gelezen, dus er is geen kopie om voorbeelden van te maken.",
   "optical.preview.selectedTitlesOnly":

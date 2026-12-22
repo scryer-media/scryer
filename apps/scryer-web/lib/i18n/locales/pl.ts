@@ -17411,6 +17411,8 @@ const pl: LocaleDictionary = {
   "optical.preview.show": "Podgląd",
   "optical.preview.hide": "Ukryj podgląd",
   "optical.preview.notReadYet": "Podglądy będą dostępne po odczytaniu płyty.",
+  "optical.preview.titleNotCopiedYet":
+    "Podgląd będzie dostępny po skopiowaniu tego tytułu z płyty.",
   "optical.preview.readFailed":
     "Nie udało się odczytać płyty, więc nie ma kopii, z której można utworzyć podglądy.",
   "optical.preview.selectedTitlesOnly":
