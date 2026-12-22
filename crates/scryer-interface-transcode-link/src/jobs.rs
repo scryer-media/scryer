@@ -22,6 +22,11 @@
 //! all of it (`keep_from` 0) with every pass and every accepted piece.
 //!
 //! File work runs off the async runtime, at most [`IO_PERMITS`] at a time.
+//! Checking a finished upload reads the whole file back, which can take
+//! minutes: at most [`CHECK_PERMITS`] run at a time, beside the other file
+//! work rather than in its place, and a check stops at its next chunk once
+//! the job's lease ends. A worker that only disconnects keeps its lease, so
+//! its check goes on and the finish it sends again finds the result.
 //! Nothing here stats the source per block: it is opened, and its size
 //! checked, once per job.
 
@@ -29,8 +34,8 @@ use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::Instant;
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use bytes::Bytes;
@@ -74,6 +79,8 @@ use crate::registry::{CONTROL_QUEUE, ConnectionId, Registry};
 
 /// Most file reads and writes the link runs at once.
 pub const IO_PERMITS: usize = 8;
+/// Most finished uploads read back at once.
+pub const CHECK_PERMITS: usize = 8;
 /// The least a job's uploads may hold, whatever its source's size.
 const MIN_OUTPUT_BUDGET: u64 = 1 << 30;
 /// Bytes read at a time when a finished upload is checked.
@@ -258,9 +265,32 @@ struct Part {
     file: Arc<File>,
 }
 
+/// What a running check is for: the job's lease, and the finish that asked.
+/// Either one gone, the check has no one to answer and stops.
+struct Wanted {
+    lease: Weak<()>,
+    asked: Weak<()>,
+}
+
+impl Wanted {
+    fn still(&self) -> Result<(), LinkError> {
+        if self.lease.strong_count() == 0 || self.asked.strong_count() == 0 {
+            return Err(unknown());
+        }
+        Ok(())
+    }
+}
+
 /// Read the persisted bytes once. Disc files carry a digest in addition
-/// to the transport checksum.
-fn verify_upload(check: &Part, target: Target, finish: &UploadFinish) -> Result<(), LinkError> {
+/// to the transport checksum. `chunk` runs before each chunk is read, and
+/// its error ends the check.
+fn verify_upload(
+    check: &Part,
+    target: Target,
+    finish: &UploadFinish,
+    chunk: impl Fn() -> Result<(), LinkError>,
+) -> Result<(), LinkError> {
+    chunk()?;
     let size = finish.size;
     let expected = finish.crc;
     check
@@ -272,6 +302,7 @@ fn verify_upload(check: &Part, target: Target, finish: &UploadFinish) -> Result<
     let mut buf = vec![0u8; CHECK_CHUNK];
     let mut at = 0u64;
     while at < size {
+        chunk()?;
         let len = (size - at).min(CHECK_CHUNK as u64) as usize;
         match Disk::process().read_exact_at_blocking(&check.path, &check.file, &mut buf[..len], at)
         {
@@ -304,6 +335,7 @@ fn verify_upload(check: &Part, target: Target, finish: &UploadFinish) -> Result<
             "the disc file does not match its BLAKE3 digest",
         ));
     }
+    chunk()?;
     check
         .file
         .sync_all()
@@ -330,6 +362,8 @@ struct Served {
     committed: HashMap<Target, TranscodePiece>,
     /// The grant that last gave the job, in the order grants were made.
     granted: u64,
+    /// Held for as long as the job is served; a running check watches it.
+    lease: Arc<()>,
 }
 
 #[derive(Default)]
@@ -365,7 +399,11 @@ pub struct LinkJobs {
     /// Where uploads go: one folder per job. Without one, no job is given.
     scratch: Option<PathBuf>,
     io: Arc<Semaphore>,
+    checks: Arc<Semaphore>,
     inner: Mutex<Inner>,
+    /// Called before each chunk a check reads.
+    #[cfg(test)]
+    on_check: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
 }
 
 fn unknown() -> LinkError {
@@ -697,7 +735,10 @@ impl LinkJobs {
             registry,
             scratch,
             io: Arc::new(Semaphore::new(IO_PERMITS)),
+            checks: Arc::new(Semaphore::new(CHECK_PERMITS)),
             inner: Mutex::new(Inner::default()),
+            #[cfg(test)]
+            on_check: Mutex::new(None),
         }
     }
 
@@ -714,10 +755,62 @@ impl LinkJobs {
         &self,
         work: impl FnOnce() -> Result<T, LinkError> + Send + 'static,
     ) -> Result<T, LinkError> {
-        let _permit = self.io.acquire().await.map_err(|_| busy())?;
-        tokio::task::spawn_blocking(work)
-            .await
-            .map_err(|_| LinkError::new(ErrorKind::Io, "a file task did not finish"))?
+        Self::blocking_within(&self.io, work).await
+    }
+
+    /// Run blocking file work off the runtime within `permits`. The work
+    /// holds its permit itself, so a caller that goes away does not free it
+    /// early.
+    async fn blocking_within<T: Send + 'static>(
+        permits: &Arc<Semaphore>,
+        work: impl FnOnce() -> Result<T, LinkError> + Send + 'static,
+    ) -> Result<T, LinkError> {
+        let permit = permits.clone().acquire_owned().await.map_err(|_| busy())?;
+        tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            work()
+        })
+        .await
+        .map_err(|_| LinkError::new(ErrorKind::Io, "a file task did not finish"))?
+    }
+
+    /// Check a finished upload against what is on disk. Returns how long it
+    /// took once it ran.
+    async fn check(
+        &self,
+        worker_id: &str,
+        upload: &UploadLease,
+        part: Part,
+        finish: UploadFinish,
+    ) -> Result<Duration, LinkError> {
+        let target = upload.target();
+        let asked = Arc::new(());
+        let wanted = Wanted {
+            lease: self
+                .lock()
+                .jobs
+                .get(upload.job())
+                .filter(|served| served.worker == worker_id)
+                .map(|served| Arc::downgrade(&served.lease))
+                .ok_or_else(unknown)?,
+            asked: Arc::downgrade(&asked),
+        };
+        #[cfg(test)]
+        let on_check = self.on_check.lock().unwrap().clone();
+        let verified = Self::blocking_within(&self.checks, move || {
+            let started = Instant::now();
+            verify_upload(&part, target, &finish, || {
+                #[cfg(test)]
+                if let Some(on_check) = &on_check {
+                    on_check();
+                }
+                wanted.still()
+            })?;
+            Ok(started.elapsed())
+        })
+        .await;
+        drop(asked);
+        verified
     }
 
     /// Lease the job to the worker and return the push that gives it. The
@@ -770,6 +863,7 @@ impl LinkJobs {
                         created: HashSet::new(),
                         committed: HashMap::new(),
                         granted,
+                        lease: Arc::new(()),
                     },
                 )
             }
@@ -1080,6 +1174,7 @@ impl LinkJobs {
                     created: HashSet::new(),
                     committed: HashMap::new(),
                     granted,
+                    lease: Arc::new(()),
                 });
         }
         Push::Job {
@@ -1584,14 +1679,7 @@ impl LinkJobs {
         let part = self.part(sink, worker_id, upload).await?;
         let size = finish.size;
         let expected = finish.crc;
-        let check = part.clone();
-        let verified_in = self
-            .blocking(move || {
-                let started = Instant::now();
-                verify_upload(&check, target, &finish)?;
-                Ok(started.elapsed())
-            })
-            .await?;
+        let verified_in = self.check(worker_id, upload, part.clone(), finish).await?;
         let half = CompareHalf::of_target(target);
         let piece_path = part.path.with_extension(match (half, target) {
             (Some(_), _) | (None, Target::Clip { .. }) => "mp4",

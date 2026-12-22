@@ -249,16 +249,20 @@ fn disc_digest_checks_every_read_back_chunk_even_when_crc_matches() {
         crc: crc64(&data),
         blake3: Some(*blake3::hash(&data).as_bytes()),
     };
-    verify_upload(&part, target, &finish).unwrap();
+    verify_upload(&part, target, &finish, || Ok(())).unwrap();
     finish.blake3 = Some(*blake3::hash(&data[..CHECK_CHUNK]).as_bytes());
     assert_eq!(
-        verify_upload(&part, target, &finish).unwrap_err().kind(),
+        verify_upload(&part, target, &finish, || Ok(()))
+            .unwrap_err()
+            .kind(),
         ErrorKind::UploadMismatch
     );
     finish.blake3 = None;
     assert_eq!(
-        verify_upload(&part, target, &finish).unwrap_err().kind(),
+        verify_upload(&part, target, &finish, || Ok(()))
+            .unwrap_err()
+            .kind(),
         ErrorKind::UploadMismatch
     );
-    verify_upload(&part, Target::Side { run: 0 }, &finish).unwrap();
+    verify_upload(&part, Target::Side { run: 0 }, &finish, || Ok(())).unwrap();
 }

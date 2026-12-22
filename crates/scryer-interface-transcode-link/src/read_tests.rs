@@ -615,3 +615,146 @@ async fn five_drive_workers_read_at_once_and_one_failing_leaves_the_others() {
     let recorded = drives.sink.piece_jobs.lock().unwrap().len();
     assert_eq!(recorded, 5 * 2 - 1);
 }
+
+/// Holds the checks of finished uploads at one of their chunks until opened.
+struct HeldChecks {
+    /// The call, counted from 1 over all checks, from which they wait.
+    from: usize,
+    state: std::sync::Mutex<(usize, bool)>,
+    opened: std::sync::Condvar,
+    waiting: Semaphore,
+}
+
+impl HeldChecks {
+    fn install(jobs: &LinkJobs, from: usize) -> Arc<Self> {
+        let held = Arc::new(Self {
+            from,
+            state: std::sync::Mutex::new((0, false)),
+            opened: std::sync::Condvar::new(),
+            waiting: Semaphore::new(0),
+        });
+        let on_check = held.clone();
+        *jobs.on_check.lock().unwrap() = Some(Arc::new(move || on_check.chunk()));
+        held
+    }
+
+    fn chunk(&self) {
+        let mut state = self.state.lock().unwrap();
+        state.0 += 1;
+        if state.0 < self.from || state.1 {
+            return;
+        }
+        self.waiting.add_permits(1);
+        let (state, _) = self
+            .opened
+            .wait_timeout_while(state, Duration::from_secs(60), |state| !state.1)
+            .unwrap();
+        assert!(state.1, "a held check was never let go");
+    }
+
+    /// Wait until `count` checks are held.
+    async fn holds(&self, count: u32) {
+        bounded(self.waiting.acquire_many(count))
+            .await
+            .unwrap()
+            .forget();
+    }
+
+    fn open(&self) {
+        self.state.lock().unwrap().1 = true;
+        self.opened.notify_all();
+    }
+
+    fn chunks(&self) -> usize {
+        self.state.lock().unwrap().0
+    }
+}
+
+#[tokio::test]
+async fn a_check_stops_at_its_next_chunk_when_its_lease_ends_but_not_when_its_worker_disconnects() {
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Meanwhile {
+        JobEnds,
+        WorkerIsRevoked,
+        WorkerDisconnects,
+    }
+    for meanwhile in [
+        Meanwhile::JobEnds,
+        Meanwhile::WorkerIsRevoked,
+        Meanwhile::WorkerDisconnects,
+    ] {
+        let drives = Drives::new("disc-check-stops", 1);
+        let worker = worker(0);
+        let files = stream_files(4, &[3 * CHECK_CHUNK]);
+        let start = read_start("read-stops", 1, &files);
+        assert!(drives.jobs.start_optical_read(&worker, &start));
+        let bytes = &files[0];
+        let upload = drives
+            .send(&worker, &start, 0, bytes, 0, bytes.len())
+            .await
+            .map_err(|refusal| refusal.error)
+            .unwrap();
+        // Held before the first chunk of the file is read.
+        let held = HeldChecks::install(&drives.jobs, 2);
+        let (finished, ()) = tokio::join!(
+            bounded(drives.finish(&worker, &upload, bytes, digest(bytes))),
+            async {
+                held.holds(1).await;
+                match meanwhile {
+                    Meanwhile::JobEnds => drives.jobs.end(&worker, "read-stops"),
+                    Meanwhile::WorkerIsRevoked => drives.jobs.end_worker(&worker),
+                    Meanwhile::WorkerDisconnects => {
+                        drives.registry.close(1);
+                        drives.jobs.disconnect_navigation(1);
+                    }
+                }
+                held.open();
+            }
+        );
+        let piece = drives.piece("read-stops", 1, 0);
+        if meanwhile == Meanwhile::WorkerDisconnects {
+            finished.unwrap();
+            assert_eq!(std::fs::read(&piece).unwrap(), *bytes);
+        } else {
+            assert_eq!(
+                finished.unwrap_err().kind(),
+                ErrorKind::LeaseUnknown,
+                "{meanwhile:?}"
+            );
+            assert_eq!(held.chunks(), 2, "{meanwhile:?}");
+            assert!(!piece.exists(), "{meanwhile:?}");
+            assert!(drives.sink.pieces.lock().unwrap().is_empty());
+        }
+    }
+}
+
+#[tokio::test]
+async fn long_checks_do_not_hold_up_another_jobs_blocks() {
+    let drives = Arc::new(Drives::new("disc-checks-beside", 2));
+    let files = Arc::new(stream_files(5, &[BLOCK; CHECK_PERMITS]));
+    let start = Arc::new(read_start("read-checked", 1, &files));
+    assert!(drives.jobs.start_optical_read(&worker(0), &start));
+    let held = HeldChecks::install(&drives.jobs, 1);
+    let mut checks = tokio::task::JoinSet::new();
+    for index in 0..CHECK_PERMITS {
+        let (drives, files, start) = (drives.clone(), files.clone(), start.clone());
+        checks.spawn(async move {
+            let bytes = &files[index];
+            drives
+                .upload_file(&worker(0), &start, index as u32, bytes, digest(bytes))
+                .await
+        });
+    }
+    held.holds(CHECK_PERMITS as u32).await;
+
+    let other = stream_files(6, &[3 * BLOCK]);
+    let beside = read_start("read-beside", 1, &other);
+    assert!(drives.jobs.start_optical_read(&worker(1), &beside));
+    let sent = bounded(drives.send(&worker(1), &beside, 0, &other[0], 0, other[0].len())).await;
+    assert!(sent.is_ok());
+
+    held.open();
+    while let Some(checked) = bounded(checks.join_next()).await {
+        checked.unwrap().unwrap();
+    }
+}
