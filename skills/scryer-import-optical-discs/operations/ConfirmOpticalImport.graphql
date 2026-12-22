@@ -16,6 +16,8 @@ mutation ConfirmOpticalImport($importId: ID!, $titles: [OpticalSelectedTitleInpu
     readersTried {
       reader
       endCode
+      readBytes
+      totalBytes
       cause {
         kind
         file

@@ -29025,6 +29025,17 @@ type OpticalReaderTried {
 	What made it end so and the facts of it, when the worker told.
 	"""
 	cause: OpticalReadCause
+	"""
+	Bytes it said it had read, never more than `totalBytes`; null when
+	it did not start to read or that is not known.
+	"""
+	readBytes: Long
+	"""
+	Bytes there were for it to read, null with `readBytes`. Of a read of
+	chosen titles the most they may take, so a reader that ends well can
+	stay below it.
+	"""
+	totalBytes: Long
 }
 
 """

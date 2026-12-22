@@ -131,6 +131,35 @@ async fn an_optical_import_says_when_its_reader_has_finished() {
     }
 }
 
+/// Each reader a read tried says how far it got; one that did not start, and
+/// one stored without its counts, says nothing.
+#[tokio::test]
+async fn an_optical_import_says_how_far_each_reader_got() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    seed_import(&ctx, &admin).await;
+    sqlx::query("UPDATE optical_imports SET readers_tried_json = ? WHERE id = ?")
+        .bind(
+            r#"[{"reader":"free_mkv","end":"OPTICAL_READER_CANNOT_OPEN","read_bytes":0,"total_bytes":8275587072},{"reader":"make_mkv","end":"OPTICAL_READER_REGISTRATION_REQUIRED"}]"#,
+        )
+        .bind(IMPORT_ID)
+        .execute(ctx.db.pool())
+        .await
+        .expect("set the readers tried");
+    let query = format!(
+        r#"{{ opticalImport(id: "{IMPORT_ID}") {{ readersTried {{ reader readBytes totalBytes }} }} }}"#
+    );
+    let body = schema_exec(&ctx, &query, Some(admin)).await;
+    assert_no_errors(&body);
+    assert_eq!(
+        body["data"]["opticalImport"]["readersTried"],
+        json!([
+            { "reader": "FREE_MKV", "readBytes": 0, "totalBytes": 8_275_587_072_u64 },
+            { "reader": "MAKE_MKV", "readBytes": null, "totalBytes": null },
+        ])
+    );
+}
+
 /// Collects every log line written on the test's thread.
 #[derive(Clone, Default)]
 struct LogLines(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);

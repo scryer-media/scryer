@@ -370,16 +370,15 @@ fn a_read_report_names_its_readers_in_scryer_terms() {
                 actual_bytes: Some(150),
                 ..ReadCause::new(ReadCauseKind::FileLength)
             }),
+            // Past its total: it is told as all of it.
+            read_bytes: Some(5000),
+            total_bytes: Some(4096),
         },
+        ReaderAttempt::new(ReaderKind::Unknown, PassEnd::PassReaderFailed),
+        // A count without its total is none.
         ReaderAttempt {
-            reader: ReaderKind::Unknown,
-            end: PassEnd::PassReaderFailed,
-            cause: None,
-        },
-        ReaderAttempt {
-            reader: ReaderKind::MakeMkv,
-            end: PassEnd::PassDone,
-            cause: None,
+            read_bytes: Some(4096),
+            ..ReaderAttempt::new(ReaderKind::MakeMkv, PassEnd::PassDone)
         },
     ];
     report.read_cause = Some(ReadCause::new(ReadCauseKind::DriveCheckFailed));
@@ -401,11 +400,15 @@ fn a_read_report_names_its_readers_in_scryer_terms() {
                     actual_bytes: Some(150),
                     ..OpticalReadCause::new(OpticalReadCauseKind::FileLength)
                 }),
+                read_bytes: Some(4096),
+                total_bytes: Some(4096),
             },
             OpticalReaderTried {
                 reader: OpticalReaderKind::MakeMkv,
                 end: None,
                 cause: None,
+                read_bytes: None,
+                total_bytes: None,
             },
         ]
     );

@@ -347,7 +347,15 @@ test("an import as the API serves it reads as its facts", () => {
     readerReadBytes: null,
     readerTotalBytes: null,
     readerPhase: null,
-    readersTried: [{ reader: "FREE_MKV", endCode: null, cause: null }],
+    readersTried: [
+      {
+        reader: "FREE_MKV",
+        endCode: null,
+        cause: null,
+        readBytes: null,
+        totalBytes: null,
+      },
+    ],
   };
   const read = opticalImportFacts(row);
   assert.equal(read.totalBytes, 50_000_000_000);
