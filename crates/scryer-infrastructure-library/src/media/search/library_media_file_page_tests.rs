@@ -15,7 +15,25 @@ const SECOND: &str = "series-second-library";
 const MOVIES: &str = "movie_default_library";
 
 /// `(id, library, facet, name, sort key, year)`.
-const TITLES: &[(&str, &str, &str, &str, &str, Option<i32>)] = &[
+type SeededTitle = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    Option<i32>,
+);
+
+/// `(id, width, height, quality label, resolution)`.
+type QualityFile<'a> = (
+    String,
+    Option<i32>,
+    Option<i32>,
+    Option<&'a str>,
+    Option<&'a str>,
+);
+
+const TITLES: &[SeededTitle] = &[
     (
         "t-ember",
         MAIN,
@@ -654,7 +672,7 @@ async fn check_filter_options_are_distinct_ordered_scoped_and_capped(store: &Med
 async fn seed_quality_files(
     datastore: &StoreDatastore,
     title: &str,
-    files: &[(String, Option<i32>, Option<i32>, Option<&str>, Option<&str>)],
+    files: &[QualityFile<'_>],
 ) -> LibraryMediaFilePageRequest {
     let root = scryer_domain::root_folder_id_for_path(&format!("/data/{MOVIES}"));
     execute(
