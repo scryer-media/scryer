@@ -116,8 +116,11 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   Operator fixes the cause, then retries the import from the queue item.
 - `IMPORT_DOWNLOAD_NO_LONGER_TRACKED`: an automatic import sat unfinished for
   longer than the history retention and Scryer no longer tracks its download,
-  so housekeeping marked it failed. No file was touched and nothing was
-  searched again. It leaves the history after one more retention period.
+  so housekeeping marked it failed. The same code ends a waiting import at
+  once when its download was ignored, removed or replaced and the same client
+  job, such as a torrent, was then grabbed again. No file was touched and
+  nothing was searched again. It leaves the history after one more retention
+  period.
 - `IMPORT_UPGRADE_PREPARATION_FAILED`: preparing an upgrade failed, so the
   existing library file was kept and nothing was placed.
 - `IMPORT_DESTINATION_OTHER_QUALITY_PROFILE`: the import's destination path

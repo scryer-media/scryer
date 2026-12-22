@@ -174,6 +174,19 @@ fn expired_result(
     result
 }
 
+/// The stored result of a pending import that ends because Scryer no longer
+/// tracks its download.
+pub fn untracked_import_result_json(
+    record: &ImportRecord,
+    now: DateTime<Utc>,
+) -> Result<String, serde_json::Error> {
+    serde_json::to_string(&expired_result(
+        record,
+        ImportExpiryReason::DownloadNoLongerTracked,
+        now,
+    ))
+}
+
 impl AppUseCase {
     /// Mark failed every automatic import that is past `retention_days` and
     /// whose download is proven to be no longer tracked. Returns how many.
@@ -216,9 +229,7 @@ impl AppUseCase {
                 if is_tracked(record) || import_is_held(record) {
                     continue;
                 }
-                let result =
-                    expired_result(record, ImportExpiryReason::DownloadNoLongerTracked, now);
-                match serde_json::to_string(&result) {
+                match untracked_import_result_json(record, now) {
                     Ok(result_json) => expired.push(ExpiredImport {
                         import_id: record.id.clone(),
                         result_json,

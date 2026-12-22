@@ -1716,7 +1716,9 @@ pub(crate) mod lib_tests;
 #[cfg(test)]
 pub(crate) mod test_wait;
 
-pub use import::expiry::{ExpiredImport, ImportExpiryCutoffs, ImportExpiryReason};
+pub use import::expiry::{
+    ExpiredImport, ImportExpiryCutoffs, ImportExpiryReason, untracked_import_result_json,
+};
 pub use library::profile_slots::{
     BulkQualityProfileSwitchOutcome, BulkQualityProfileSwitchSkip, LibraryProfileSlotInput,
     LibraryProfileSlotView, MAX_BULK_QUALITY_PROFILE_SWITCH_TITLES, TitleProfileSlotOverrideInput,
