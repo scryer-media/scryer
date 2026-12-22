@@ -3617,6 +3617,7 @@ const de: LocaleDictionary = {
   "pendingImports.conflict.leftoverFiles": "Verbleibende Dateien",
   "pendingImports.conflict.renamedFiles": "{{count}} umbenannt",
   "pendingImports.conflict.filesBytes": "{{count}} Dateien · {{bytes}}",
+  "pendingImports.conflict.filesBytes.one": "{{count}} Datei · {{bytes}}",
   "pendingImports.conflict.apply": "Lösung anwenden",
   "pendingImports.conflict.permanentTitle": "Dateien endgültig löschen?",
   "pendingImports.conflict.permanentDescription":
@@ -9763,6 +9764,9 @@ const de: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Überwachen Sie Füllfilme",
   "settings.monitorFillerMoviesDescription":
     "Als Füllmaterial eingestufte Filme in die Download-Warteschlange aufnehmen",
+  "settings.afterFileDelete": "Nach dem Löschen einer Datei",
+  "settings.afterFileDeleteStopMonitoring": "Nicht mehr überwachen",
+  "settings.afterFileDeleteKeepMonitoring": "Weiter überwachen",
   "settings.importModeLabel": "Importmodus",
   "settings.importModeDescription":
     "Wähle, ob Scryer die Datei auf der Download-Seite behält oder sie nach einem geprüften Bibliotheksimport entfernt.",

@@ -5103,6 +5103,24 @@ pub trait ShowRepository: Send + Sync {
         &self,
         link: scryer_domain::SeriesMovieLink,
     ) -> AppResult<scryer_domain::SeriesMovieLink>;
+    /// Set the monitoring of every link in `link_ids` as the operator's own
+    /// choice, which metadata refreshes keep; nothing else of a link changes
+    /// and an id without a link is ignored. The default writes one link at a
+    /// time; SQL stores write them in one transaction.
+    async fn set_series_movie_links_monitored(
+        &self,
+        link_ids: &[String],
+        monitored: bool,
+    ) -> AppResult<()> {
+        for link_id in link_ids {
+            if let Some(mut link) = self.get_series_movie_link_by_id(link_id).await? {
+                link.monitored = monitored;
+                link.monitoring_override = Some(monitored);
+                self.upsert_series_movie_link(link).await?;
+            }
+        }
+        Ok(())
+    }
     async fn delete_stale_series_movie_links(
         &self,
         title_id: &str,
@@ -12793,6 +12811,20 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
 
     async fn delete_acquisition_scope_states_for_title(&self, title_id: &str) -> AppResult<()>;
 
+    /// [`Self::delete_acquisition_scope_states_for_title`] for every title in
+    /// `title_ids`. The default issues one call per title and stops at the
+    /// first failure; SQL stores delete the rows in one transaction.
+    async fn delete_acquisition_scope_states_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<()> {
+        for title_id in title_ids {
+            self.delete_acquisition_scope_states_for_title(title_id)
+                .await?;
+        }
+        Ok(())
+    }
+
     async fn delete_acquisition_scope_states_for_collection(
         &self,
         collection_id: &str,
@@ -12802,6 +12834,21 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
         &self,
         series_movie_link_id: &str,
     ) -> AppResult<()>;
+
+    /// [`Self::delete_acquisition_scope_states_for_series_movie_link`] for
+    /// every link in `series_movie_link_ids`. The default issues one call per
+    /// link and stops at the first failure; SQL stores delete the rows in one
+    /// transaction.
+    async fn delete_acquisition_scope_states_for_series_movie_links(
+        &self,
+        series_movie_link_ids: &[String],
+    ) -> AppResult<()> {
+        for link_id in series_movie_link_ids {
+            self.delete_acquisition_scope_states_for_series_movie_link(link_id)
+                .await?;
+        }
+        Ok(())
+    }
 
     async fn delete_acquisition_scope_states_for_episode(&self, episode_id: &str) -> AppResult<()>;
 

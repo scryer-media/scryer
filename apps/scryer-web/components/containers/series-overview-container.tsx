@@ -77,6 +77,7 @@ import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { useDownloadConflictConfirmation } from "@/components/common/download-conflict-confirmation";
 import { DeletePreviewSummary } from "@/components/common/delete-preview-summary";
 import { useMediaFileDeletion } from "@/components/common/media-file-deletion";
+import { StopMonitoringField } from "@/components/common/stop-monitoring-field";
 import { useManualImportLauncher } from "@/components/common/manual-import-launcher";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { OverviewTitleTarget } from "@/components/root/types";
@@ -99,6 +100,7 @@ import type { JobRun } from "@/lib/types/jobs";
 import {
   episodeIdsCoveredByEpisodeFileDelete,
   linkedFilmDeleteInput,
+  stopMonitoringInput,
   type DeleteEpisodeFilesPreview,
   type LinkedFilmChoice,
 } from "@/lib/types/delete-preview";
@@ -538,6 +540,10 @@ export const SeriesOverviewContainer = React.memo(
       episodeFilesDeleteTypedConfirmation,
       setEpisodeFilesDeleteTypedConfirmation,
     ] = React.useState("");
+    const [
+      episodeFilesDeleteStopMonitoring,
+      setEpisodeFilesDeleteStopMonitoring,
+    ] = React.useState<boolean | null>(null);
     const [episodeSelectionResetToken, setEpisodeSelectionResetToken] =
       React.useState(0);
     // Episodes whose media files are being deleted by an in-flight job; their
@@ -1821,6 +1827,7 @@ export const SeriesOverviewContainer = React.memo(
       (episodeIds: string[]) => {
         if (episodeIds.length === 0) return;
         setEpisodeFilesDeleteTypedConfirmation("");
+        setEpisodeFilesDeleteStopMonitoring(null);
         setEpisodeFilesToDelete([...episodeIds].sort());
       },
       [],
@@ -1857,6 +1864,7 @@ export const SeriesOverviewContainer = React.memo(
               previewFingerprint: episodeFilesDeletePreview.fingerprint,
               typedConfirmation:
                 episodeFilesDeleteTypedConfirmation.trim() || undefined,
+              ...stopMonitoringInput(episodeFilesDeleteStopMonitoring),
             },
           })
           .toPromise();
@@ -1907,6 +1915,7 @@ export const SeriesOverviewContainer = React.memo(
       client,
       episodeFilesDeletePreview,
       episodeFilesDeletePreviewPayload,
+      episodeFilesDeleteStopMonitoring,
       episodeFilesDeleteTypedConfirmation,
       episodeFilesToDelete,
       markEpisodeFileDeletionPending,
@@ -2531,6 +2540,19 @@ export const SeriesOverviewContainer = React.memo(
               typedConfirmationPromptId="series-overview-delete-episode-files-typed-confirmation-prompt"
               typedConfirmationInputId="series-overview-delete-episode-files-typed-confirmation"
             />
+            {episodeFilesDeletePreviewPayload &&
+            episodeFilesDeletePreviewPayload.fileCount > 0 &&
+            !episodeFilesDeletePreviewLoading ? (
+              <StopMonitoringField
+                id="series-overview-delete-episode-files-stop-monitoring"
+                settingsDefault={
+                  episodeFilesDeletePreviewPayload.stopMonitoringDefault
+                }
+                choice={episodeFilesDeleteStopMonitoring}
+                onChoiceChange={setEpisodeFilesDeleteStopMonitoring}
+                disabled={episodeFilesDeleteLoading}
+              />
+            ) : null}
           </div>
         </ConfirmDialog>
         {manualImport.dialog}

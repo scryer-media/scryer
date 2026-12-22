@@ -9752,6 +9752,9 @@ const uk: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Відстежувати філерні фільми",
   "settings.monitorFillerMoviesDescription":
     "Включати фільми, класифіковані як філер, до черги завантажень",
+  "settings.afterFileDelete": "Після видалення файлу",
+  "settings.afterFileDeleteStopMonitoring": "Припинити відстеження",
+  "settings.afterFileDeleteKeepMonitoring": "Продовжити відстеження",
   "settings.importModeLabel": "Режим імпорту",
   "settings.importModeDescription":
     "Виберіть, чи зберігає Scryer файл на боці завантаження, чи вилучає його після перевіреного імпорту до бібліотеки.",

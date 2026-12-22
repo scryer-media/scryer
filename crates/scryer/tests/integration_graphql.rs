@@ -1485,6 +1485,15 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
     ctx.settings_store
         .batch_ensure_setting_definitions(vec![
             SettingDefinitionSeed {
+                category: "media".into(),
+                scope: "system".into(),
+                key_name: "media.after_file_delete".into(),
+                data_type: "string".into(),
+                default_value_json: "\"stop_monitoring\"".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
                 category: "subtitles".into(),
                 scope: "system".into(),
                 key_name: "subtitles.enabled".into(),

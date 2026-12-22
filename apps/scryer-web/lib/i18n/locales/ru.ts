@@ -3641,6 +3641,9 @@ const ru: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Отслеживать фильмы-филлеры",
   "settings.monitorFillerMoviesDescription":
     "Включать фильмы, классифицированные как филлеры, в очередь загрузки",
+  "settings.afterFileDelete": "После удаления файла",
+  "settings.afterFileDeleteStopMonitoring": "Прекратить отслеживание",
+  "settings.afterFileDeleteKeepMonitoring": "Продолжить отслеживание",
   "settings.importModeLabel": "Режим импорта",
   "settings.importModeDescription":
     "Выберите, должен ли Scryer сохранять исходный файл после импорта в библиотеку или удалять его.",
@@ -14630,6 +14633,10 @@ const ru: LocaleDictionary = {
   "pendingImports.conflict.leftoverFiles": "Остальные файлы",
   "pendingImports.conflict.renamedFiles": "Переименовано: {{count}}",
   "pendingImports.conflict.filesBytes": "Файлов: {{count}} · {{bytes}}",
+  "pendingImports.conflict.filesBytes.one": "{{count}} файл · {{bytes}}",
+  "pendingImports.conflict.filesBytes.few": "{{count}} файла · {{bytes}}",
+  "pendingImports.conflict.filesBytes.many": "{{count}} файлов · {{bytes}}",
+  "pendingImports.conflict.filesBytes.other": "{{count}} файла · {{bytes}}",
   "pendingImports.conflict.apply": "Применить разрешение",
   "pendingImports.conflict.permanentTitle": "Удалить файлы безвозвратно?",
   "pendingImports.conflict.permanentDescription":

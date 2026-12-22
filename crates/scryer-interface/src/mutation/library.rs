@@ -90,6 +90,7 @@ fn library_settings_draft(
         nfo_write_on_import: input.nfo_write_on_import,
         plexmatch_write_on_import: input.plexmatch_write_on_import,
         import_mode,
+        after_file_delete: input.after_file_delete.map(Into::into),
         set_permissions_linux: input.set_permissions_linux,
         file_chmod: input.file_chmod,
         folder_chmod: input.folder_chmod,
@@ -742,8 +743,15 @@ impl LibraryMutations {
             // preview recorded; an omitted disposal is permanent.
             Some(confirmation) if delete_from_disk => {
                 let disposal = crate::mappers::to_media_file_disposal(input.disposal);
-                app.start_dispose_media_file_job(&actor, &file_id, confirmation, linked, disposal)
-                    .await
+                app.start_dispose_media_file_job(
+                    &actor,
+                    &file_id,
+                    confirmation,
+                    linked,
+                    disposal,
+                    input.stop_monitoring,
+                )
+                .await
             }
             confirmation => {
                 app.start_delete_media_file_job_with_linked_film(
@@ -752,6 +760,7 @@ impl LibraryMutations {
                     delete_from_disk,
                     confirmation,
                     linked,
+                    input.stop_monitoring,
                 )
                 .await
             }
@@ -828,6 +837,7 @@ impl LibraryMutations {
                         preview_fingerprint,
                         typed_confirmation: input.typed_confirmation,
                     }),
+                input.stop_monitoring,
             )
             .await
             .map_err(to_gql_error)?;
@@ -869,6 +879,7 @@ impl LibraryMutations {
                         typed_confirmation: input.typed_confirmation,
                     }),
                 crate::mappers::to_media_file_disposal(input.disposal),
+                input.stop_monitoring,
             )
             .await
             .map_err(to_gql_error)?;

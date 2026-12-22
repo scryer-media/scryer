@@ -213,6 +213,7 @@ impl ProfilesFixture {
                     nfo_write_on_import: None,
                     plexmatch_write_on_import: None,
                     import_mode: None,
+                    after_file_delete: None,
                     set_permissions_linux: None,
                     file_chmod: None,
                     folder_chmod: None,

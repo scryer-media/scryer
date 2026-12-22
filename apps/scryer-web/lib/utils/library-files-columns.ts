@@ -72,23 +72,29 @@ type ColumnContext = {
   hasEpisodes: boolean;
   /** Whether the rows have checkboxes. */
   selectable: boolean;
+  /** Whether the viewer may see which group released any of the files. */
+  showReleaseGroup: boolean;
 };
 
-/** The columns the table shows, in order. */
+/**
+ * The columns the table shows, in order. The last two stay at the right edge
+ * while a table wider than its frame scrolls.
+ */
 export function shownLibraryFileColumns(
-  { hasEpisodes, selectable }: ColumnContext,
+  { hasEpisodes, selectable, showReleaseGroup }: ColumnContext,
   hidden: ReadonlySet<OptionalLibraryFileColumn>,
 ): LibraryFileColumn[] {
   const columns: LibraryFileColumn[] = [];
   if (selectable) columns.push("select");
   columns.push("title");
   if (hasEpisodes) columns.push("episode");
-  columns.push("version", "quality", "releaseGroup");
+  columns.push("version", "quality");
+  if (showReleaseGroup) columns.push("releaseGroup");
   if (!hidden.has("video")) columns.push("video");
   if (!hidden.has("audio")) columns.push("audio");
-  columns.push("languages", "size");
+  columns.push("languages");
   if (!hidden.has("added")) columns.push("added");
-  columns.push("menu");
+  columns.push("size", "menu");
   return columns;
 }
 

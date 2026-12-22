@@ -3558,6 +3558,7 @@ const ko: LocaleDictionary = {
   "pendingImports.conflict.leftoverFiles": "남은 파일",
   "pendingImports.conflict.renamedFiles": "{{count}}개 이름 변경",
   "pendingImports.conflict.filesBytes": "파일 {{count}}개 · {{bytes}}",
+  "pendingImports.conflict.filesBytes.one": "파일 {{count}}개 · {{bytes}}",
   "pendingImports.conflict.apply": "해결 적용",
   "pendingImports.conflict.permanentTitle": "파일을 영구 삭제할까요?",
   "pendingImports.conflict.permanentDescription":
@@ -9452,6 +9453,9 @@ const ko: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "필러 영화 모니터링",
   "settings.monitorFillerMoviesDescription":
     "다운로드 대기열에 필러로 분류된 영화 포함",
+  "settings.afterFileDelete": "파일 삭제 후",
+  "settings.afterFileDeleteStopMonitoring": "모니터링 중지",
+  "settings.afterFileDeleteKeepMonitoring": "모니터링 유지",
   "settings.importModeLabel": "가져오기 모드",
   "settings.importModeDescription":
     "검증된 라이브러리 가져오기 후 Scryer가 다운로드 쪽 파일을 보존할지 제거할지 선택하세요.",

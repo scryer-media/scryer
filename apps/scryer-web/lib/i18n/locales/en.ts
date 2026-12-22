@@ -77,6 +77,7 @@ const en: LocaleDictionary = {
   "pendingImports.conflict.leftoverFiles": "Remaining files",
   "pendingImports.conflict.renamedFiles": "{{count}} renamed",
   "pendingImports.conflict.filesBytes": "{{count}} files · {{bytes}}",
+  "pendingImports.conflict.filesBytes.one": "{{count}} file · {{bytes}}",
   "pendingImports.conflict.apply": "Apply resolution",
   "pendingImports.conflict.permanentTitle": "Delete files permanently?",
   "pendingImports.conflict.permanentDescription":
@@ -9567,6 +9568,9 @@ const en: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Monitor Filler Movies",
   "settings.monitorFillerMoviesDescription":
     "Include movies classified as filler in the download queue",
+  "settings.afterFileDelete": "After deleting a file",
+  "settings.afterFileDeleteStopMonitoring": "Stop monitoring",
+  "settings.afterFileDeleteKeepMonitoring": "Keep monitoring",
   "settings.importModeLabel": "Import mode",
   "settings.importModeDescription":
     "Choose whether Scryer preserves the download-side file or removes it after a verified library import.",

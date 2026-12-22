@@ -989,6 +989,67 @@ body {
   background: var(--scry-card2);
 }
 
+/* Columns that stay at the right edge while a table wider than its frame
+ * scrolls. Each cell is opaque, painting what its panel shows (the panel's
+ * tint over the page), so the cells scrolling under it do not show through.
+ * The row's hover and selection are drawn over that, as its other cells show
+ * them: the row's fill, then in dark the band each cell carries. */
+[data-pinned-column] {
+  position: sticky;
+  z-index: 1;
+}
+
+[data-pinned-column="first"] {
+  box-shadow:
+    inset 1px 0 0 var(--scry-line2),
+    -10px 0 12px -12px rgba(15, 23, 42, 0.45);
+}
+
+.dark [data-pinned-column="first"] {
+  box-shadow:
+    inset 1px 0 0 var(--scry-line2),
+    -10px 0 12px -12px rgba(0, 0, 0, 0.8);
+}
+
+.dark [data-slot="table-header"] [data-pinned-column="first"] {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    inset 1px 0 0 var(--scry-line2),
+    -10px 0 12px -12px rgba(0, 0, 0, 0.8);
+}
+
+[data-slot="table-body"] [data-pinned-column] {
+  background:
+    linear-gradient(var(--scry-surfC), var(--scry-surfC)), var(--scry-shell-bg) !important;
+  background-size: cover !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  background-attachment: fixed !important;
+}
+
+[data-slot="table-body"] [data-pinned-column]::before,
+[data-slot="table-body"] [data-pinned-column]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+[data-slot="table-body"] [data-pinned-column]::before {
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+[data-slot="table-body"]
+  > :is(:hover, [data-state="selected"])
+  > [data-pinned-column]::before {
+  background-color: var(--scry-rowHover);
+}
+
+.dark [data-slot="table-body"] > :hover > [data-pinned-column]::after {
+  background: var(--scry-table-hover-bg);
+}
+
 /* Standard tables keep the original per-cell dark hover gradient. Catalog and
  * settings rows (excluded here) span the same gradient across the whole row.
  * A row opts in by carrying one of the data-ui values listed below, so both

@@ -218,6 +218,19 @@ async fn an_entry_of_an_upgrade_chain_purges_while_the_last_file_is_live() {
     assert!(fixture.purge(&b_entry).await);
     assert!(!a_entry.exists() && !b_entry.exists());
     assert!(c_path.exists(), "the live file is untouched");
+    let title = fixture
+        .app
+        .services
+        .catalog
+        .titles
+        .get_by_id(&title_id)
+        .await
+        .expect("read the title")
+        .expect("the title stays");
+    assert_eq!(
+        title.monitored, fixture.title.monitored,
+        "a purge never changes monitoring"
+    );
 }
 
 #[tokio::test]

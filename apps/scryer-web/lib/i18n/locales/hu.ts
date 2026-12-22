@@ -79,6 +79,7 @@ const hu: LocaleDictionary = {
   "pendingImports.conflict.leftoverFiles": "Fennmaradó fájlok",
   "pendingImports.conflict.renamedFiles": "{{count}} átnevezve",
   "pendingImports.conflict.filesBytes": "{{count}} fájl · {{bytes}}",
+  "pendingImports.conflict.filesBytes.one": "{{count}} fájl · {{bytes}}",
   "pendingImports.conflict.apply": "Feloldás alkalmazása",
   "pendingImports.conflict.permanentTitle": "Véglegesen törli a fájlokat?",
   "pendingImports.conflict.permanentDescription":
@@ -9779,6 +9780,9 @@ const hu: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Töltelékfilmek figyelése",
   "settings.monitorFillerMoviesDescription":
     "A töltelékként besorolt filmek felvétele a letöltési sorba",
+  "settings.afterFileDelete": "Fájl törlése után",
+  "settings.afterFileDeleteStopMonitoring": "Figyelés leállítása",
+  "settings.afterFileDeleteKeepMonitoring": "Figyelés folytatása",
   "settings.importModeLabel": "Importálási mód",
   "settings.importModeDescription":
     "Válassza ki, hogy a Scryer megőrizze-e a letöltési oldalon lévő fájlt, vagy eltávolítsa egy ellenőrzött könyvtári importálás után.",

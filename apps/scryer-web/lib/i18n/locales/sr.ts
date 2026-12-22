@@ -9739,6 +9739,9 @@ const sr: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Прати филер филмове",
   "settings.monitorFillerMoviesDescription":
     "Укључује филмове класификоване као филер у ред преузимања",
+  "settings.afterFileDelete": "Након брисања датотеке",
+  "settings.afterFileDeleteStopMonitoring": "Престани праћење",
+  "settings.afterFileDeleteKeepMonitoring": "Настави праћење",
   "settings.importModeLabel": "Режим увоза",
   "settings.importModeDescription":
     "Изаберите да ли Scryer чува датотеку на страни преузимања или је уклања после провереног увоза у библиотеку.",

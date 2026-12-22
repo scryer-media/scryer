@@ -6,7 +6,7 @@ import type {
   MediaRequestLeaseRecord,
   RequestRuleDecisionRecord,
 } from "./request-rule-sets";
-import type { ImportMode } from "./settings";
+import type { AfterFileDelete, ImportMode } from "./settings";
 
 export type { CanonicalMediaTag };
 
@@ -510,6 +510,8 @@ export type LibrarySettingsRecord = {
   plexmatchWriteOnImport: boolean | null;
   importModeOverride: ImportMode | null;
   importMode: ImportMode;
+  afterFileDeleteOverride: AfterFileDelete | null;
+  afterFileDelete: AfterFileDelete;
   setPermissionsLinuxOverride: boolean | null;
   setPermissionsLinux: boolean;
   fileChmodOverride: string | null;
@@ -549,6 +551,7 @@ export type LibrarySettingsDraft = {
   nfoWriteOnImport: boolean | null;
   plexmatchWriteOnImport: boolean | null;
   importMode: ImportMode | null;
+  afterFileDelete: AfterFileDelete | null;
   setPermissionsLinux: boolean | null;
   fileChmod: string | null;
   folderChmod: string | null;

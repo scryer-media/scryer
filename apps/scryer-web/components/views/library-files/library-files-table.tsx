@@ -51,6 +51,7 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import {
   libraryFileColumnWidths,
   shownLibraryFileColumns,
+  type LibraryFileColumn,
   type OptionalLibraryFileColumn,
 } from "@/lib/utils/library-files-columns";
 import { formatMediaFileSize } from "@/lib/utils/media-info-format";
@@ -66,6 +67,12 @@ const HEAD_CLASS = cn(
   "overflow-hidden break-words px-2 text-xs leading-4",
 );
 const CELL_CLASS = "overflow-hidden px-2";
+
+/** Marks a cell as one that stays at the right edge, and says how far in. */
+type PinnedCellProps = {
+  "data-pinned-column": "first" | "last";
+  style: { right: number };
+};
 
 /** What the table and the phone's cards both need to show and act on files. */
 export type LibraryFileListProps = {
@@ -98,6 +105,7 @@ function SortableHead({
   direction,
   onSort,
   className,
+  pinned,
 }: {
   label: string;
   column: LibraryFileSort;
@@ -105,6 +113,7 @@ function SortableHead({
   direction: LibraryFileSortDirection;
   onSort: (column: LibraryFileSort) => void;
   className?: string;
+  pinned?: PinnedCellProps;
 }) {
   const active = sort === column;
   const ascending = direction === "ASC";
@@ -114,6 +123,7 @@ function SortableHead({
       scope="col"
       aria-sort={active ? (ascending ? "ascending" : "descending") : undefined}
       className={cn(HEAD_CLASS, className)}
+      {...pinned}
     >
       <button
         id={selectorId("library-files-sort", column)}
@@ -142,12 +152,14 @@ export function LibraryFilesTable({
   itemMenu,
   menuContents,
   menuGesture,
+  showReleaseGroup,
   hiddenColumns,
   width,
   sort,
   direction,
   onSort,
 }: LibraryFileListProps & {
+  showReleaseGroup: boolean;
   hiddenColumns: ReadonlySet<OptionalLibraryFileColumn>;
   /** The width the table has, in pixels. */
   width: number;
@@ -162,18 +174,33 @@ export function LibraryFilesTable({
   const showAdded = !hiddenColumns.has("added");
   const sortHead = { sort, direction, onSort };
   const columns = libraryFileColumnWidths(
-    shownLibraryFileColumns({ hasEpisodes, selectable }, hiddenColumns),
+    shownLibraryFileColumns(
+      { hasEpisodes, selectable, showReleaseGroup },
+      hiddenColumns,
+    ),
     width,
   );
+  const tableWidth = columns.reduce((sum, column) => sum + column.width, 0);
+  // Only while the table scrolls: with room for every column nothing is under.
+  const scrolls = tableWidth > width;
+  const pinnedMenu: PinnedCellProps | undefined = scrolls
+    ? { "data-pinned-column": "last", style: { right: 0 } }
+    : undefined;
+  const pinnedSize: PinnedCellProps | undefined = scrolls
+    ? {
+        "data-pinned-column": "first",
+        style: { right: columns.at(-1)?.width ?? 0 },
+      }
+    : undefined;
+  const pinnedCell = (column: LibraryFileColumn) =>
+    column === "size" ? pinnedSize : column === "menu" ? pinnedMenu : undefined;
 
   return (
     <Table
       id="library-files-table"
       density="dense"
       layout="fixed"
-      style={{
-        minWidth: columns.reduce((sum, column) => sum + column.width, 0),
-      }}
+      style={{ minWidth: tableWidth }}
       aria-label={t("title.files")}
       aria-busy={loading}
     >
@@ -214,11 +241,13 @@ export function LibraryFilesTable({
             column="QUALITY"
             {...sortHead}
           />
-          <SortableHead
-            label={t("mediaInfo.releaseGroup")}
-            column="RELEASE_GROUP"
-            {...sortHead}
-          />
+          {showReleaseGroup ? (
+            <SortableHead
+              label={t("mediaInfo.releaseGroup")}
+              column="RELEASE_GROUP"
+              {...sortHead}
+            />
+          ) : null}
           {showVideo ? (
             <TableHead scope="col" className={HEAD_CLASS}>
               {t("transcoding.profile.video")}
@@ -232,12 +261,6 @@ export function LibraryFilesTable({
           <TableHead scope="col" className={HEAD_CLASS}>
             {t("transcoding.field.languages")}
           </TableHead>
-          <SortableHead
-            label={t("mediaInfo.size")}
-            column="SIZE"
-            className="text-right"
-            {...sortHead}
-          />
           {showAdded ? (
             <SortableHead
               label={t("mediaInfo.added")}
@@ -245,7 +268,14 @@ export function LibraryFilesTable({
               {...sortHead}
             />
           ) : null}
-          <TableActionsHead scope="col" className="w-auto px-1">
+          <SortableHead
+            label={t("mediaInfo.size")}
+            column="SIZE"
+            className="text-right"
+            pinned={pinnedSize}
+            {...sortHead}
+          />
+          <TableActionsHead scope="col" className="w-auto px-1" {...pinnedMenu}>
             <span className="sr-only">{t("label.actions")}</span>
           </TableActionsHead>
         </TableRow>
@@ -258,6 +288,7 @@ export function LibraryFilesTable({
                   <TableCell
                     key={column}
                     className={cn(CELL_CLASS, "h-[53px]")}
+                    {...pinnedCell(column)}
                   >
                     <Skeleton className="h-4 w-full" />
                   </TableCell>
@@ -305,9 +336,11 @@ export function LibraryFilesTable({
                   <TableCell className={CELL_CLASS}>
                     <QualityPill label={file.qualityLabel} />
                   </TableCell>
-                  <TableCell className={cn(CELL_CLASS, "break-words")}>
-                    {file.releaseGroup ?? EMPTY_VALUE}
-                  </TableCell>
+                  {showReleaseGroup ? (
+                    <TableCell className={cn(CELL_CLASS, "break-words")}>
+                      {file.releaseGroup ?? EMPTY_VALUE}
+                    </TableCell>
+                  ) : null}
                   {showVideo ? (
                     <TableCell className={CELL_CLASS}>
                       {fileVideoLabel(file)}
@@ -321,14 +354,6 @@ export function LibraryFilesTable({
                   <TableCell className={cn(CELL_CLASS, "break-words")}>
                     {fileLanguagesLabel(file)}
                   </TableCell>
-                  <TableCell
-                    className={cn(
-                      CELL_CLASS,
-                      "whitespace-nowrap text-right tabular-nums",
-                    )}
-                  >
-                    {formatMediaFileSize(file.sizeBytes)}
-                  </TableCell>
                   {showAdded ? (
                     <TableCell className={cn(CELL_CLASS, "whitespace-nowrap")}>
                       {formatUiDate(file.createdAt, dateTimeFormat, {
@@ -336,7 +361,16 @@ export function LibraryFilesTable({
                       })}
                     </TableCell>
                   ) : null}
-                  <TableActionsCell className="w-auto px-1">
+                  <TableCell
+                    className={cn(
+                      CELL_CLASS,
+                      "whitespace-nowrap text-right tabular-nums",
+                    )}
+                    {...pinnedSize}
+                  >
+                    {formatMediaFileSize(file.sizeBytes)}
+                  </TableCell>
+                  <TableActionsCell className="w-auto px-1" {...pinnedMenu}>
                     <ItemMenuButton
                       id={libraryFileMenuButtonId(file.id)}
                       menu={itemMenu}
