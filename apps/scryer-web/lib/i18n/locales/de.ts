@@ -16125,7 +16125,7 @@ const de: LocaleDictionary = {
   "transcoding.settings.saved": "Transkodierungseinstellungen gespeichert.",
   "transcoding.settings.schedule": "Zeitplan",
   "transcoding.settings.scheduleHelp":
-    "Transkodierung läuft nur innerhalb dieser Zeitfenster, in der Ortszeit dieser Instanz.",
+    "Transkodierung läuft nur innerhalb dieser Zeitfenster, in der Ortszeit dieser Instanz. Ein Worker kann einen eigenen Zeitplan erhalten.",
   "transcoding.settings.windowEnd": "Ende",
   "transcoding.settings.windowHelp":
     "Ein Zeitfenster, dessen Ende nicht nach dem Beginn liegt, läuft über Mitternacht; gleicher Beginn und gleiches Ende bedeutet volle 24 Stunden ab dem Beginn.",
@@ -16583,6 +16583,8 @@ const de: LocaleDictionary = {
     "Zeitfenster {{window}} hat eine ungültige Start- oder Endzeit.",
   "transcoding.refusal.windowWithoutDays":
     "Für Zeitfenster {{window}} sind keine Tage ausgewählt.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Hier können nur eigene Zeitfenster eines Workers festgelegt werden.",
   "transcoding.refusal.workerAlreadyRevoked":
     "Dieser Worker ist bereits widerrufen.",
   "transcoding.refusal.workerLimitReached":
@@ -16910,6 +16912,18 @@ const de: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Pfad in Scryer",
   "transcoding.mappings.hostPath": "Pfad auf diesem Rechner",
   "transcoding.mappings.path": "Pfad",
+  "transcoding.workerSchedule.title": "Zeitplan für {{name}}",
+  "transcoding.workerSchedule.help":
+    "Wann dieser Worker Kodierungen ausführen darf. Das Pausieren der Transkodierung hält weiterhin alle Worker an, und Discs werden jederzeit gelesen.",
+  "transcoding.workerSchedule.followInstance":
+    "Dem Zeitplan der Instanz folgen",
+  "transcoding.workerSchedule.ownWindows": "Eigene Zeitfenster",
+  "transcoding.workerSchedule.always": "Immer erlaubt",
+  "transcoding.workerSchedule.noWindows":
+    "Noch keine Zeitfenster: Füge mindestens eines hinzu.",
+  "transcoding.workerSchedule.outside": "Gerade außerhalb seines Zeitplans",
+  "transcoding.workerSchedule.outsideUntil":
+    "Bis {{time}} außerhalb seines Zeitplans",
   "transcoding.threads.open": "CPU-Threads",
   "transcoding.threads.openCount": "CPU-Threads: {{count}}",
   "transcoding.threads.title": "CPU-Threads für {{name}}",

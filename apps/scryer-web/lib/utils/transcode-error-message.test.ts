@@ -94,6 +94,21 @@ test("a schedule refusal names the window by its position", () => {
   assert.ok(!message.includes("{{"), message);
 });
 
+test("a worker schedule's refusals have their own words", () => {
+  const messages = [
+    "TRANSCODE_WORKER_SCHEDULE_NO_WINDOWS",
+    "TRANSCODE_WORKER_SCHEDULE_WINDOWS_NOT_TAKEN",
+  ].map((reason) =>
+    transcodeErrorMessage(
+      refusal("validation: x", { code: "VALIDATION_ERROR", reason }),
+      t,
+      "Save failed",
+    ),
+  );
+  assert.equal(new Set(messages).size, 2);
+  assert.ok(!messages.includes("Save failed"), messages.join("\n"));
+});
+
 test("a not-found refusal is read from the NOT_FOUND code", () => {
   const error = refusal("not found: transcode worker w1", {
     code: "NOT_FOUND",

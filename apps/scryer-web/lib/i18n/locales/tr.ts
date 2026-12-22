@@ -15665,7 +15665,7 @@ const tr: LocaleDictionary = {
   "transcoding.settings.saved": "Dönüştürme ayarları kaydedildi.",
   "transcoding.settings.schedule": "Zamanlama",
   "transcoding.settings.scheduleHelp":
-    "Dönüştürme yalnızca bu pencerelerin içinde, bu kurulumun yerel saatiyle çalışır.",
+    "Dönüştürme yalnızca bu pencerelerin içinde, bu kurulumun yerel saatiyle çalışır. Bir çalışana kendi zamanlaması verilebilir.",
   "transcoding.settings.windowEnd": "Bitiş",
   "transcoding.settings.windowHelp":
     "Bitişi başlangıcından sonra olmayan bir pencere gece yarısını geçer; aynı başlangıç ve bitiş, başlangıçtan itibaren tam 24 saat anlamına gelir.",
@@ -16111,6 +16111,8 @@ const tr: LocaleDictionary = {
     "{{window}}. pencerenin başlangıç veya bitiş saati geçerli değil.",
   "transcoding.refusal.windowWithoutDays":
     "{{window}}. pencerede seçili gün yok.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Burada yalnızca bir çalışanın kendi pencereleri ayarlanabilir.",
   "transcoding.refusal.workerAlreadyRevoked": "Bu çalışan zaten iptal edildi.",
   "transcoding.refusal.workerLimitReached":
     "En fazla {{max}} çalışan kaydedebilirsiniz.",
@@ -16429,6 +16431,17 @@ const tr: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Scryer'daki yol",
   "transcoding.mappings.hostPath": "Bu makinedeki yol",
   "transcoding.mappings.path": "Yol",
+  "transcoding.workerSchedule.title": "Zamanlama: {{name}}",
+  "transcoding.workerSchedule.help":
+    "Bu çalışanın ne zaman kodlama yapabileceği. Dönüştürmeyi duraklatmak yine tüm çalışanları durdurur; disk okumaları ise her zaman çalışır.",
+  "transcoding.workerSchedule.followInstance": "Kurulumun zamanlamasını izle",
+  "transcoding.workerSchedule.ownWindows": "Kendi pencereleri",
+  "transcoding.workerSchedule.always": "Her zaman izinli",
+  "transcoding.workerSchedule.noWindows":
+    "Henüz pencere yok: en az bir tane ekleyin.",
+  "transcoding.workerSchedule.outside": "Şu anda zamanlamasının dışında",
+  "transcoding.workerSchedule.outsideUntil":
+    "Zamanlamasının dışında; bitiş: {{time}}",
   "transcoding.threads.open": "CPU iş parçacıkları",
   "transcoding.threads.openCount": "CPU iş parçacıkları: {{count}}",
   "transcoding.threads.title": "CPU iş parçacıkları: {{name}}",

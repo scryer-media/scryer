@@ -15979,7 +15979,7 @@ const nl: LocaleDictionary = {
   "transcoding.settings.saved": "Transcodeerinstellingen opgeslagen.",
   "transcoding.settings.schedule": "Schema",
   "transcoding.settings.scheduleHelp":
-    "Transcoderen draait alleen binnen deze tijdvakken, in de lokale tijd van deze instantie.",
+    "Transcoderen draait alleen binnen deze tijdvakken, in de lokale tijd van deze instantie. Een worker kan een eigen schema krijgen.",
   "transcoding.settings.windowEnd": "Einde",
   "transcoding.settings.windowHelp":
     "Een tijdvak waarvan het einde niet na het begin ligt, loopt over middernacht; hetzelfde begin en einde betekent volle 24 uur vanaf het begin.",
@@ -16436,6 +16436,8 @@ const nl: LocaleDictionary = {
     "Tijdvak {{window}} heeft een ongeldige begin- of eindtijd.",
   "transcoding.refusal.windowWithoutDays":
     "Voor tijdvak {{window}} zijn geen dagen gekozen.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Hier kunnen alleen eigen tijdvakken van een worker worden ingesteld.",
   "transcoding.refusal.workerAlreadyRevoked": "Deze worker is al ingetrokken.",
   "transcoding.refusal.workerLimitReached":
     "Je kunt maximaal {{max}} workers registreren.",
@@ -16759,6 +16761,16 @@ const nl: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Pad in Scryer",
   "transcoding.mappings.hostPath": "Pad op deze machine",
   "transcoding.mappings.path": "Pad",
+  "transcoding.workerSchedule.title": "Schema voor {{name}}",
+  "transcoding.workerSchedule.help":
+    "Wanneer deze worker coderingen mag uitvoeren. Transcoderen pauzeren stopt nog steeds elke worker, en schijven worden op elk moment gelezen.",
+  "transcoding.workerSchedule.followInstance": "Schema van de instantie volgen",
+  "transcoding.workerSchedule.ownWindows": "Eigen tijdvakken",
+  "transcoding.workerSchedule.always": "Altijd toegestaan",
+  "transcoding.workerSchedule.noWindows":
+    "Nog geen tijdvakken: voeg er minstens één toe.",
+  "transcoding.workerSchedule.outside": "Nu buiten het schema",
+  "transcoding.workerSchedule.outsideUntil": "Tot {{time}} buiten het schema",
   "transcoding.threads.open": "CPU-threads",
   "transcoding.threads.openCount": "CPU-threads: {{count}}",
   "transcoding.threads.title": "CPU-threads voor {{name}}",

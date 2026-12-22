@@ -122,11 +122,30 @@ export type TranscodeWindow = {
   endLocal: string;
 };
 
+/** Why transcoding may not run now. */
+export type TranscodeBlock = "PAUSED" | "OUTSIDE_WINDOW";
+
 export type TranscodeSettings = {
   paused: boolean;
   windows: TranscodeWindow[];
   allowedNow: boolean;
-  blockedBy: "PAUSED" | "OUTSIDE_WINDOW" | null;
+  blockedBy: TranscodeBlock | null;
+  changesAt: string | null;
+};
+
+/** Which schedule a transcode worker keeps to. */
+export type TranscodeWorkerScheduleMode =
+  "FOLLOW_INSTANCE" | "OWN_WINDOWS" | "ALWAYS";
+
+/** When a transcode worker may run jobs, and whether it may now. */
+export type TranscodeWorkerSchedule = {
+  /** Names the worker to `setTranscodeWorkerSchedule`. */
+  workerId: string;
+  mode: TranscodeWorkerScheduleMode;
+  /** Its own windows; empty unless `mode` is `OWN_WINDOWS`. */
+  windows: TranscodeWindow[];
+  allowedNow: boolean;
+  blockedBy: TranscodeBlock | null;
   changesAt: string | null;
 };
 
@@ -259,6 +278,11 @@ export type TranscodeWorker = {
   cpuThreads: TranscodeExecutorThreads;
 };
 
+/** A worker as the workers list shows it, with its schedule. */
+export type ListedTranscodeWorker = TranscodeWorker & {
+  schedule: TranscodeWorkerSchedule;
+};
+
 /** A job a worker parked after its passes kept failing. */
 export type TranscodeWorkerParkedJob = {
   jobId: string;
@@ -383,7 +407,7 @@ export type TranscodeWorkerCapabilities = {
 };
 
 export type TranscodeWorkers = {
-  workers: TranscodeWorker[];
+  workers: ListedTranscodeWorker[];
   latestVersion: string | null;
 };
 
@@ -407,6 +431,12 @@ const SETTINGS_FIELDS = `
     allowedNow
     blockedBy
     changesAt`;
+
+export const TRANSCODE_WORKER_SCHEDULE_FIELDS = `
+    schedule {
+      workerId mode windows { days startLocal endLocal }
+      allowedNow blockedBy changesAt
+    }`;
 
 export const TRANSCODE_WORKER_FIELDS = `
     id
@@ -817,6 +847,8 @@ export const setTranscodeLocalFfmpegEnabledMutation = `mutation SetTranscodeLoca
 export type TranscodeLocalWorker = {
   /** Its worker record; null before it first started. */
   worker: TranscodeWorker | null;
+  /** When it may run jobs; there before it first starts. */
+  schedule: TranscodeWorkerSchedule;
   /** How its last process ended (`TRANSCODE_LOCAL_WORKER_EXIT_*`). */
   lastExitReason: string | null;
   /** When it starts again, while it waits after ending. */
@@ -826,7 +858,7 @@ export type TranscodeLocalWorker = {
 export const transcodeLocalWorkerQuery = `query TranscodeLocalWorker {
   transcodeLocalWorker {
     worker {${TRANSCODE_WORKER_FIELDS}
-    }
+    }${TRANSCODE_WORKER_SCHEDULE_FIELDS}
     lastExitReason
     restartingAt
   }
@@ -835,7 +867,7 @@ export const transcodeLocalWorkerQuery = `query TranscodeLocalWorker {
 export const restartTranscodeLocalWorkerMutation = `mutation RestartTranscodeLocalWorker {
   restartTranscodeLocalWorker {
     worker {${TRANSCODE_WORKER_FIELDS}
-    }
+    }${TRANSCODE_WORKER_SCHEDULE_FIELDS}
     lastExitReason
     restartingAt
   }
@@ -853,7 +885,7 @@ export const transcodeWorkersChangedSubscription = `subscription TranscodeWorker
 export const transcodeWorkersQuery = `query TranscodeWorkers {
   transcodeWorkers {
     latestVersion
-    workers {${TRANSCODE_WORKER_FIELDS}
+    workers {${TRANSCODE_WORKER_FIELDS}${TRANSCODE_WORKER_SCHEDULE_FIELDS}
     }
   }
 }`;
@@ -947,7 +979,7 @@ export const registerTranscodeWorkerMutation = `mutation RegisterTranscodeWorker
   registerTranscodeWorker(name: $name) {
     enrolmentToken
     enrolmentString
-    worker {${TRANSCODE_WORKER_FIELDS}
+    worker {${TRANSCODE_WORKER_FIELDS}${TRANSCODE_WORKER_SCHEDULE_FIELDS}
     }
   }
 }`;
@@ -1017,6 +1049,17 @@ export const setTranscodeExecutorThreadsMutation = `mutation SetTranscodeExecuto
   setTranscodeExecutorThreads(executorKind: $executorKind, executorId: $executorId, threads: $threads) {
     mode
     count
+  }
+}`;
+
+export const setTranscodeWorkerScheduleMutation = `mutation SetTranscodeWorkerSchedule($workerId: ID!, $schedule: TranscodeWorkerScheduleInput!) {
+  setTranscodeWorkerSchedule(workerId: $workerId, schedule: $schedule) {
+    workerId
+    mode
+    windows { days startLocal endLocal }
+    allowedNow
+    blockedBy
+    changesAt
   }
 }`;
 
