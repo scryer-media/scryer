@@ -206,12 +206,6 @@ const MIGRATIONS: &[MigrationSpec] = &[
         legacy_state_key: None,
     },
     MigrationSpec {
-        id: super::_0028_media_analysis_attempt_move::ID,
-        description: super::_0028_media_analysis_attempt_move::DESCRIPTION,
-        phase: MigrationPhase::Background,
-        legacy_state_key: None,
-    },
-    MigrationSpec {
         id: migration_0026::ID,
         description: migration_0026::DESCRIPTION,
         phase: MigrationPhase::Early,
@@ -221,6 +215,12 @@ const MIGRATIONS: &[MigrationSpec] = &[
         id: super::_0027_media_file_audio_languages::ID,
         description: super::_0027_media_file_audio_languages::DESCRIPTION,
         phase: MigrationPhase::ApplicationReady,
+        legacy_state_key: None,
+    },
+    MigrationSpec {
+        id: super::_0028_media_analysis_attempt_move::ID,
+        description: super::_0028_media_analysis_attempt_move::DESCRIPTION,
+        phase: MigrationPhase::Background,
         legacy_state_key: None,
     },
 ];
@@ -1208,7 +1208,7 @@ mod tests {
             )
             .await
             .expect("complete setup");
-        ApplicationMigrator::load(datastore, settings.clone())
+        ApplicationMigrator::load(datastore, settings.clone(), MigrationProgress::default())
             .await
             .expect("reload application migrator")
             .run_early(indexers, &plugins)

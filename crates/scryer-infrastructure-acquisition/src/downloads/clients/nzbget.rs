@@ -1308,6 +1308,7 @@ fn merge_nzbget_postqueue(body: &str, queue: &mut QueueListing) {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: size_to_bytes(size_mb),
+            downloaded_bytes: None,
             remaining_seconds,
             queued_at: None,
             last_updated_at: updated_at,
