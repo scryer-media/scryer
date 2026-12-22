@@ -639,6 +639,8 @@ const fr: LocaleDictionary = {
     "Le dossier {{folder}} des paramètres du client de téléchargement ne peut pas être utilisé. Vérifiez qu'il s'agit du chemin complet d'un dossier existant auquel Scryer peut accéder.",
   "error.weaverVersionUnsupportedNamed":
     "Les torrents nécessitent Weaver {{requiredVersion}} ou une version plus récente ; ce Weaver indique la version {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "Le client de téléchargement {{clientName}} ne peut pas accepter cette release : il lui faut une requête de {{requestBytes}}, et la limite pour ce client est de {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Un lien créé à la destination n'a pas pu être prouvé comme étant la source et n'a pas pu être supprimé ; il se trouve donc toujours à {{leftBehindPath}}. La source a été conservée ; vérifiez ce chemin avant de réessayer.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -2673,6 +2675,10 @@ const fr: LocaleDictionary = {
     "Le remplacement du composant a modifié l'identité du plugin.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "La mise à niveau du plugin est bloquée par des composants installés.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "Le plugin déclare des données conservées par Scryer, mais son composant n'importe pas l'interface qui permet d'y accéder.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "Le composant du plugin importe l'interface des données conservées par Scryer, mais son descripteur ne les déclare pas.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Le contenu décompressé dépasse sa taille maximale.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
@@ -3630,6 +3636,8 @@ const fr: LocaleDictionary = {
     "Le profil de partage n'est pas valide.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Ce client de téléchargement ne peut pas supprimer les fichiers d'un téléchargement.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Ce client de téléchargement ne peut pas accepter cette release : la requête nécessaire est plus volumineuse que ce que Scryer envoie à ce client.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "Une importation utilise encore les fichiers de ce téléchargement. Retirez-le sans ses fichiers ou réessayez plus tard.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":

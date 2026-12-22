@@ -236,6 +236,8 @@ const tr: LocaleDictionary = {
     "Gönderim profili geçersiz.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Bu indirme istemcisi bir indirmenin dosyalarını silemez.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Bu indirme istemcisi bu sürümü alamaz: gereken istek, Scryer'ın bu istemciye gönderdiğinden daha büyük.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "Bir içe aktarma bu indirmenin dosyalarını hâlâ kullanıyor. Dosyalar olmadan kaldırın ya da daha sonra yeniden deneyin.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -1143,6 +1145,8 @@ const tr: LocaleDictionary = {
     "İndirme istemcisi ayarlarındaki {{folder}} klasörü kullanılamıyor. Scryer'ın erişebildiği, var olan bir klasörün tam yolu olduğunu kontrol edin.",
   "error.weaverVersionUnsupportedNamed":
     "Torrentler Weaver {{requiredVersion}} veya daha yenisini gerektirir; bu Weaver'ın bildirdiği sürüm: {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "{{clientName}} indirme istemcisi bu sürümü alamaz: gereken istek boyutu {{requestBytes}}, bu istemcinin sınırı ise {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Hedefte oluşturulan bir bağlantının kaynak olduğu kanıtlanamadı ve kaldırılamadı, bu yüzden hâlâ şurada: {{leftBehindPath}}. Kaynak korundu; yeniden denemeden önce o yolu denetleyin.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -3122,6 +3126,10 @@ const tr: LocaleDictionary = {
     "Bileşen değişimi eklenti kimliğini değiştirdi.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "Eklenti yükseltmesi kurulu bileşenler tarafından engelleniyor.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "Eklenti, Scryer'ın tuttuğu verileri bildiriyor, ancak bileşeni bunlara erişen arayüzü içe aktarmıyor.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "Eklentinin bileşeni, Scryer'ın tuttuğu verilere yönelik arayüzü içe aktarıyor, ancak tanımlayıcısı bunları bildirmiyor.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Açılmış içerik en büyük boyutunu aşıyor.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":

@@ -234,6 +234,8 @@ const en: LocaleDictionary = {
     "The seeding profile is invalid.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "This download client cannot delete a download's files.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "This download client cannot take this release: the request it needs is larger than Scryer sends for this client.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "An import is still using this download's files. Remove it without them, or try again later.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -1148,6 +1150,8 @@ const en: LocaleDictionary = {
     "The folder {{folder}} in the download client's settings cannot be used. Check that it is the full path of an existing folder that Scryer can access.",
   "error.weaverVersionUnsupportedNamed":
     "Torrents need Weaver {{requiredVersion}} or newer; this Weaver reports version {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "The download client {{clientName}} cannot take this release: it needs a request of {{requestBytes}}, and the limit for this client is {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "A link made at the destination could not be proven to be the source and could not be removed, so it is still at {{leftBehindPath}}. The source was preserved; check that path before trying again.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -3140,6 +3144,10 @@ const en: LocaleDictionary = {
     "Component replacement changed plugin identity.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "The plugin upgrade is blocked by installed components.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "The plugin declares payloads held by Scryer, but its component does not import the interface that reaches them.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "The plugin's component imports the interface for payloads held by Scryer, but its descriptor does not declare them.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "The decompressed payload exceeds its maximum size.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":

@@ -7444,6 +7444,8 @@ const ru: LocaleDictionary = {
     "Недопустимый профиль сидирования.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Этот клиент загрузки не может удалить файлы загрузки.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Этот клиент загрузки не может принять этот релиз: необходимый запрос больше, чем Scryer отправляет этому клиенту.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "Импорт всё ещё использует файлы этой загрузки. Удалите её без файлов или повторите попытку позже.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -8366,6 +8368,8 @@ const ru: LocaleDictionary = {
     "Не удаётся использовать папку {{folder}} из настроек клиента загрузки. Убедитесь, что это полный путь к существующей папке, к которой у Scryer есть доступ.",
   "error.weaverVersionUnsupportedNamed":
     "Для торрентов требуется Weaver {{requiredVersion}} или новее; этот Weaver сообщает версию {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "Клиент загрузки {{clientName}} не может принять этот релиз: ему нужен запрос размером {{requestBytes}}, а ограничение для этого клиента — {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Ссылку, созданную в месте назначения, не удалось подтвердить как источник и не удалось удалить, поэтому она осталась по пути {{leftBehindPath}}. Источник сохранён; проверьте этот путь перед повторной попыткой.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -10372,6 +10376,10 @@ const ru: LocaleDictionary = {
     "Замена компонента изменила идентификатор плагина.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "Обновление плагина заблокировано установленными компонентами.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "Плагин объявляет данные, хранимые в Scryer, но его компонент не импортирует интерфейс для доступа к ним.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "Компонент плагина импортирует интерфейс для данных, хранимых в Scryer, но его дескриптор их не объявляет.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Распакованные данные превышают максимальный размер.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":

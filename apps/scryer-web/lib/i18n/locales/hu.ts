@@ -238,6 +238,8 @@ const hu: LocaleDictionary = {
     "A seedelési profil érvénytelen.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Ez a letöltőkliens nem tudja törölni egy letöltés fájljait.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Ez a letöltőkliens nem tudja fogadni ezt a kiadást: a szükséges kérés nagyobb annál, mint amekkorát a Scryer ennek a kliensnek küld.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "Egy importálás még használja ennek a letöltésnek a fájljait. Távolítsa el a fájlok nélkül, vagy próbálja újra később.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -1172,6 +1174,8 @@ const hu: LocaleDictionary = {
     "A letöltőkliens beállításaiban megadott {{folder}} mappa nem használható. Ellenőrizze, hogy egy létező mappa teljes elérési útja-e, és hogy a Scryer hozzáfér-e.",
   "error.weaverVersionUnsupportedNamed":
     "A torrentekhez Weaver {{requiredVersion}} vagy újabb kell; ez a Weaver a következő verziót jelzi: {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "A(z) {{clientName}} letöltőkliens nem tudja fogadni ezt a kiadást: a szükséges kérés mérete {{requestBytes}}, a kliensre vonatkozó korlát pedig {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "A célhelyen létrehozott hivatkozásról nem sikerült igazolni, hogy a forrásra mutat, és eltávolítani sem sikerült, ezért továbbra is itt van: {{leftBehindPath}}. A forrás megmaradt; újrapróbálás előtt ellenőrizze ezt az útvonalat.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -3185,6 +3189,10 @@ const hu: LocaleDictionary = {
     "Az összetevő cseréje megváltoztatta a bővítmény azonosságát.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "A bővítmény frissítését telepített összetevők akadályozzák.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "A bővítmény a Scryer által megőrzött adatokat deklarál, de az összetevője nem importálja az elérésükhöz szükséges interfészt.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "A bővítmény összetevője importálja a Scryer által megőrzött adatok interfészét, de a leírója nem deklarálja ezeket.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "A kibontott tartalom meghaladja a megengedett legnagyobb méretet.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":

@@ -639,6 +639,8 @@ const de: LocaleDictionary = {
     "Der Ordner {{folder}} aus den Einstellungen des Download-Clients kann nicht verwendet werden. Prüfe, ob es der vollständige Pfad eines vorhandenen Ordners ist, auf den Scryer zugreifen kann.",
   "error.weaverVersionUnsupportedNamed":
     "Torrents benötigen Weaver {{requiredVersion}} oder neuer; dieser Weaver meldet Version {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "Der Download-Client {{clientName}} kann dieses Release nicht annehmen: Er benötigt eine Anfrage von {{requestBytes}}, und das Limit für diesen Client liegt bei {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Für eine am Ziel angelegte Verknüpfung ließ sich nicht nachweisen, dass sie auf die Quelle zeigt, und sie konnte nicht entfernt werden. Sie liegt daher noch unter {{leftBehindPath}}. Die Quelle wurde behalten; prüfe diesen Pfad, bevor du es erneut versuchst.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -2682,6 +2684,10 @@ const de: LocaleDictionary = {
     "Das Ersetzen der Komponente hat die Identität des Plugins geändert.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "Das Plugin-Upgrade wird durch installierte Komponenten blockiert.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "Das Plugin deklariert von Scryer gehaltene Nutzdaten, aber seine Komponente importiert die Schnittstelle für den Zugriff darauf nicht.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "Die Komponente des Plugins importiert die Schnittstelle für von Scryer gehaltene Nutzdaten, aber ihr Deskriptor deklariert sie nicht.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Die dekomprimierte Nutzlast überschreitet ihre maximale Größe.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
@@ -3754,6 +3760,8 @@ const de: LocaleDictionary = {
     "Das Seeding-Profil ist ungültig.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Dieser Download-Client kann die Dateien eines Downloads nicht löschen.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Dieser Download-Client kann dieses Release nicht annehmen: Die nötige Anfrage ist größer, als Scryer sie an diesen Client sendet.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "Ein Import verwendet die Dateien dieses Downloads noch. Entferne ihn ohne die Dateien oder versuche es später erneut.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":

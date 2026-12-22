@@ -633,6 +633,8 @@ const nl: LocaleDictionary = {
     "De map {{folder}} uit de instellingen van de downloadclient kan niet worden gebruikt. Controleer of het het volledige pad is van een bestaande map waar Scryer bij kan.",
   "error.weaverVersionUnsupportedNamed":
     "Torrents vereisen Weaver {{requiredVersion}} of nieuwer; deze Weaver meldt versie {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "De downloadclient {{clientName}} kan deze release niet aannemen: er is een verzoek van {{requestBytes}} nodig en de limiet voor deze client is {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Van een koppeling op de bestemming kon niet worden aangetoond dat het de bron is, en ze kon niet worden verwijderd, dus ze staat nog op {{leftBehindPath}}. De bron is bewaard; controleer dat pad voordat je het opnieuw probeert.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -2660,6 +2662,10 @@ const nl: LocaleDictionary = {
     "Het vervangen van de component heeft de identiteit van de plugin gewijzigd.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "De upgrade van de plugin wordt geblokkeerd door geïnstalleerde componenten.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "De plugin declareert gegevens die Scryer bewaart, maar de component importeert de interface niet waarmee ze bereikbaar zijn.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "De component van de plugin importeert de interface voor gegevens die Scryer bewaart, maar de descriptor declareert ze niet.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "De gedecomprimeerde inhoud overschrijdt de maximale grootte.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
@@ -3712,6 +3718,8 @@ const nl: LocaleDictionary = {
     "Het seedingprofiel is ongeldig.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Deze downloadclient kan de bestanden van een download niet verwijderen.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Deze downloadclient kan deze release niet aannemen: het benodigde verzoek is groter dan Scryer naar deze client verstuurt.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "Een import gebruikt de bestanden van deze download nog. Verwijder hem zonder de bestanden of probeer het later opnieuw.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":

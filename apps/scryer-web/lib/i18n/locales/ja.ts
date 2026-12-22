@@ -640,6 +640,8 @@ const ja: LocaleDictionary = {
     "ダウンロードクライアントの設定にあるフォルダー {{folder}} を使用できません。Scryer がアクセスできる既存のフォルダーのフルパスであることを確認してください。",
   "error.weaverVersionUnsupportedNamed":
     "トレントには Weaver {{requiredVersion}} 以降が必要です。この Weaver のバージョンは {{reportedVersion}} です。",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "ダウンロードクライアント {{clientName}} はこのリリースを受け取れません。必要なリクエストは {{requestBytes}} ですが、このクライアントの上限は {{limitBytes}} です。",
   "error.unprovenLinkLeftBehindNamed":
     "移動先に作成したリンクがソースであることを確認できず、削除もできなかったため、{{leftBehindPath}} に残っています。ソースは保持されています。再試行する前にそのパスを確認してください。",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -2681,6 +2683,10 @@ const ja: LocaleDictionary = {
     "コンポーネントの置き換えによってプラグインの識別情報が変わりました。",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "インストール済みのコンポーネントにより、プラグインのアップグレードがブロックされています。",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "プラグインは Scryer が保持するペイロードを宣言していますが、そのコンポーネントはアクセスに必要なインターフェースをインポートしていません。",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "プラグインのコンポーネントは Scryer が保持するペイロードのインターフェースをインポートしていますが、記述子で宣言されていません。",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "展開後のペイロードが最大サイズを超えています。",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
@@ -3748,6 +3754,8 @@ const ja: LocaleDictionary = {
     "シードプロファイルが無効です。",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "このダウンロードクライアントはダウンロードのファイルを削除できません。",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "このダウンロードクライアントはこのリリースを受け取れません。必要なリクエストが、Scryer がこのクライアントに送信できるサイズを超えています。",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "インポートがまだこのダウンロードのファイルを使用しています。ファイルを残して削除するか、後でもう一度お試しください。",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":

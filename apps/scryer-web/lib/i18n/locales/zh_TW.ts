@@ -856,6 +856,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID": "做種設定檔無效。",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "此下載用戶端無法刪除下載的檔案。",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "此下載用戶端無法接收此發行：所需的請求超出 Scryer 傳送給此用戶端的大小上限。",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "匯入仍在使用此下載的檔案。請在保留檔案的情況下移除，或稍後再試。",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -10506,6 +10508,8 @@ const zh_TW: LocaleDictionary = {
     "無法使用下載用戶端設定中的資料夾 {{folder}}。請確認它是 Scryer 可以存取的現有資料夾的完整路徑。",
   "error.weaverVersionUnsupportedNamed":
     "Torrent 需要 Weaver {{requiredVersion}} 或更新版本；此 Weaver 回報的版本為 {{reportedVersion}}。",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "下載用戶端 {{clientName}} 無法接收此發行：所需的請求大小為 {{requestBytes}}，而此用戶端的上限為 {{limitBytes}}。",
   "error.unprovenLinkLeftBehindNamed":
     "在目的地建立的連結無法證明是來源檔案，且無法移除，因此仍位於 {{leftBehindPath}}。來源已保留；再試之前請先檢查該路徑。",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -12315,6 +12319,10 @@ const zh_TW: LocaleDictionary = {
     "元件取代變更了外掛身分。",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "外掛升級被已安裝的元件封鎖。",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "外掛宣告了由 Scryer 保存的資料，但其元件未匯入用於存取這些資料的介面。",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "外掛的元件匯入了用於存取 Scryer 所保存資料的介面，但其描述未宣告這些資料。",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "解壓縮後的內容超過大小上限。",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":

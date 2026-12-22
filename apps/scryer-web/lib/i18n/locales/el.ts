@@ -247,6 +247,8 @@ const el: LocaleDictionary = {
     "Το προφίλ seeding δεν είναι έγκυρο.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Αυτό το πρόγραμμα λήψης δεν μπορεί να διαγράψει τα αρχεία μιας λήψης.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Αυτό το πρόγραμμα λήψης δεν μπορεί να δεχτεί αυτήν την κυκλοφορία: το αίτημα που χρειάζεται είναι μεγαλύτερο από όσο στέλνει το Scryer σε αυτό το πρόγραμμα.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "Μια εισαγωγή χρησιμοποιεί ακόμα τα αρχεία αυτής της λήψης. Αφαιρέστε τη χωρίς αυτά ή δοκιμάστε ξανά αργότερα.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -1188,6 +1190,8 @@ const el: LocaleDictionary = {
     "Δεν είναι δυνατή η χρήση του φακέλου {{folder}} από τις ρυθμίσεις του προγράμματος λήψης. Ελέγξτε ότι είναι η πλήρης διαδρομή ενός υπάρχοντος φακέλου στον οποίο έχει πρόσβαση το Scryer.",
   "error.weaverVersionUnsupportedNamed":
     "Τα torrent χρειάζονται Weaver {{requiredVersion}} ή νεότερο· αυτό το Weaver αναφέρει έκδοση {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "Το πρόγραμμα λήψης {{clientName}} δεν μπορεί να δεχτεί αυτήν την κυκλοφορία: χρειάζεται αίτημα {{requestBytes}} και το όριο για αυτό το πρόγραμμα είναι {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Ένας σύνδεσμος που δημιουργήθηκε στον προορισμό δεν αποδείχθηκε ότι είναι η πηγή και δεν ήταν δυνατή η αφαίρεσή του, οπότε βρίσκεται ακόμα στο {{leftBehindPath}}. Η πηγή διατηρήθηκε· ελέγξτε αυτή τη διαδρομή πριν δοκιμάσετε ξανά.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -3223,6 +3227,10 @@ const el: LocaleDictionary = {
     "Η αντικατάσταση του στοιχείου άλλαξε την ταυτότητα του πρόσθετου.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "Η αναβάθμιση του πρόσθετου αποκλείεται από εγκατεστημένα στοιχεία.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "Το πρόσθετο δηλώνει δεδομένα που διατηρεί το Scryer, αλλά το στοιχείο του δεν εισάγει τη διεπαφή που δίνει πρόσβαση σε αυτά.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "Το στοιχείο του πρόσθετου εισάγει τη διεπαφή για δεδομένα που διατηρεί το Scryer, αλλά ο περιγραφέας του δεν τα δηλώνει.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Το αποσυμπιεσμένο περιεχόμενο υπερβαίνει το μέγιστο μέγεθός του.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":

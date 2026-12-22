@@ -244,6 +244,8 @@ const ro: LocaleDictionary = {
     "Profilul de partajare nu este valid.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Acest client de descărcare nu poate șterge fișierele unei descărcări.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Acest client de descărcare nu poate prelua această lansare: cererea necesară este mai mare decât cele pe care Scryer le trimite acestui client.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "Un import folosește încă fișierele acestei descărcări. Eliminați-o fără ele sau încercați din nou mai târziu.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -1183,6 +1185,8 @@ const ro: LocaleDictionary = {
     "Folderul {{folder}} din setările clientului de descărcare nu poate fi folosit. Verificați că este calea completă a unui folder existent la care Scryer are acces.",
   "error.weaverVersionUnsupportedNamed":
     "Torrentele necesită Weaver {{requiredVersion}} sau mai nou; acest Weaver raportează versiunea {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "Clientul de descărcare {{clientName}} nu poate prelua această lansare: are nevoie de o cerere de {{requestBytes}}, iar limita pentru acest client este {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Nu s-a putut dovedi că o legătură creată la destinație este sursa și nici nu a putut fi eliminată, așa că se află încă la {{leftBehindPath}}. Sursa a fost păstrată; verificați acea cale înainte de a încerca din nou.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -3214,6 +3218,10 @@ const ro: LocaleDictionary = {
     "Înlocuirea componentei a schimbat identitatea pluginului.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "Actualizarea pluginului este blocată de componentele instalate.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "Pluginul declară date păstrate de Scryer, dar componenta sa nu importă interfața care oferă acces la ele.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "Componenta pluginului importă interfața pentru date păstrate de Scryer, dar descriptorul său nu le declară.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Conținutul decomprimat depășește dimensiunea maximă.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":

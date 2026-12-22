@@ -236,6 +236,8 @@ const fi: LocaleDictionary = {
     "Jakoprofiili on virheellinen.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Tämä latauspalvelu ei voi poistaa latauksen tiedostoja.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Tämä latauspalvelu ei voi ottaa tätä julkaisua vastaan: tarvittava pyyntö on suurempi kuin Scryer lähettää tälle palvelulle.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "Tuonti käyttää yhä tämän latauksen tiedostoja. Poista se ilman niitä tai yritä myöhemmin uudelleen.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -1157,6 +1159,8 @@ const fi: LocaleDictionary = {
     "Latauspalvelun asetuksissa olevaa kansiota {{folder}} ei voi käyttää. Tarkista, että se on olemassa olevan kansion koko polku ja että Scryer pääsee siihen.",
   "error.weaverVersionUnsupportedNamed":
     "Torrentit vaativat Weaverin version {{requiredVersion}} tai uudemman; tämä Weaver ilmoittaa versioksi {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "Latauspalvelu {{clientName}} ei voi ottaa tätä julkaisua vastaan: tarvittavan pyynnön koko on {{requestBytes}}, ja tämän palvelun raja on {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Kohteeseen tehtyä linkkiä ei voitu todentaa lähteeksi eikä sitä voitu poistaa, joten se on yhä polussa {{leftBehindPath}}. Lähde säilytettiin; tarkista kyseinen polku ennen uutta yritystä.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -3165,6 +3169,10 @@ const fi: LocaleDictionary = {
     "Komponentin korvaaminen muutti liitännäisen tunnisteen.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "Asennetut komponentit estävät liitännäisen päivityksen.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "Liitännäinen ilmoittaa käyttävänsä Scryerin säilyttämää sisältöä, mutta sen komponentti ei tuo rajapintaa, jolla siihen päästään.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "Liitännäisen komponentti tuo rajapinnan Scryerin säilyttämään sisältöön, mutta sen kuvaaja ei ilmoita sitä.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Purettu sisältö ylittää enimmäiskokonsa.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":

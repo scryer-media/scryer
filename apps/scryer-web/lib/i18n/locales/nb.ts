@@ -241,6 +241,8 @@ const nb: LocaleDictionary = {
     "Delingsprofilen er ugyldig.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Denne nedlastingsklienten kan ikke slette filene til en nedlasting.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Denne nedlastingsklienten kan ikke ta imot denne utgivelsen: forespørselen den trenger, er større enn det Scryer sender til denne klienten.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "En import bruker fortsatt filene til denne nedlastingen. Fjern den uten filene, eller prøv igjen senere.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -1159,6 +1161,8 @@ const nb: LocaleDictionary = {
     "Mappen {{folder}} i nedlastingsklientens innstillinger kan ikke brukes. Kontroller at det er den fullstendige banen til en eksisterende mappe som Scryer har tilgang til.",
   "error.weaverVersionUnsupportedNamed":
     "Torrenter krever Weaver {{requiredVersion}} eller nyere; denne Weaver oppgir versjon {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "Nedlastingsklienten {{clientName}} kan ikke ta imot denne utgivelsen: den trenger en forespørsel på {{requestBytes}}, og grensen for denne klienten er {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "En lenke laget på målet kunne ikke bekreftes å peke til kilden og kunne ikke fjernes, så den ligger fortsatt i {{leftBehindPath}}. Kilden ble bevart; kontroller den stien før du prøver igjen.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -3163,6 +3167,10 @@ const nb: LocaleDictionary = {
     "Utskiftingen av komponenten endret identiteten til programtillegget.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "Oppgraderingen av programtillegget blokkeres av installerte komponenter.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "Programtillegget oppgir data som Scryer oppbevarer, men komponenten importerer ikke grensesnittet som gir tilgang til dem.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "Programtilleggets komponent importerer grensesnittet for data som Scryer oppbevarer, men beskrivelsen oppgir dem ikke.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Det dekomprimerte innholdet overskrider maksimal størrelse.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":

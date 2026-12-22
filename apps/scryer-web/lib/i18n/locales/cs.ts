@@ -1238,6 +1238,8 @@ const cs: LocaleDictionary = {
     "Profil seedování je neplatný.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Tento klient pro stahování neumí smazat soubory stažení.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Tento klient pro stahování nemůže toto vydání převzít: potřebný požadavek je větší, než jaký Scryer tomuto klientovi posílá.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "Soubory tohoto stažení stále používá import. Odeberte ho bez nich, nebo to zkuste později.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -11847,6 +11849,8 @@ const cs: LocaleDictionary = {
     "Složku {{folder}} z nastavení klienta pro stahování nelze použít. Zkontrolujte, že jde o úplnou cestu k existující složce, ke které má Scryer přístup.",
   "error.weaverVersionUnsupportedNamed":
     "Torrenty vyžadují Weaver {{requiredVersion}} nebo novější; tento Weaver hlásí verzi {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "Klient pro stahování {{clientName}} nemůže toto vydání převzít: potřebuje požadavek o velikosti {{requestBytes}} a limit pro tohoto klienta je {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "U odkazu vytvořeného v cíli se nepodařilo prokázat, že odpovídá zdroji, a nepodařilo se ho odstranit, takže stále existuje v {{leftBehindPath}}. Zdroj byl zachován; před dalším pokusem tuto cestu zkontrolujte.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -13537,6 +13541,10 @@ const cs: LocaleDictionary = {
     "Náhrada komponenty změnila identitu pluginu.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "Aktualizaci pluginu blokují nainstalované komponenty.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "Plugin deklaruje data uchovávaná ve Scryeru, ale jeho komponenta neimportuje rozhraní, které k nim přistupuje.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "Komponenta pluginu importuje rozhraní pro data uchovávaná ve Scryeru, ale její deskriptor je nedeklaruje.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Dekomprimovaná data překračují maximální velikost.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":

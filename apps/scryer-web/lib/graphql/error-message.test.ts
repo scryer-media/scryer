@@ -1,6 +1,7 @@
 import { PUBLIC_ERROR_REASON_CODES } from "./public-error-reason-codes.ts";
 import { AVAILABLE_LANGUAGES, t, loadLocaleDictionary } from "../i18n/index.ts";
 import { MEDIA_FILES_REFUSAL_KEYS } from "../utils/media-files-refusal-keys.ts";
+import { formatByteCount } from "../utils/byte-size.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -207,6 +208,63 @@ test("an unreachable download-client folder names the folder from its facts", ()
     assert.equal(
       userFacingGraphQlErrorMessage(refusal(facts), "Failed"),
       "A folder in the download client's settings cannot be used. Check that it is the full path of an existing folder that Scryer can access.",
+    );
+  }
+});
+
+test("a payload too large for a download client names the client and both sizes", () => {
+  const refusal = (facts: Record<string, unknown>) => ({
+    graphQLErrors: [
+      {
+        message: "server sentence",
+        extensions: {
+          code: "VALIDATION_ERROR",
+          reason: "DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT",
+          ...facts,
+        },
+      },
+    ],
+  });
+  const facts = {
+    clientName: "Seedbox",
+    requestBytes: "20971520",
+    limitBytes: "17825792",
+  };
+  assert.equal(
+    userFacingGraphQlErrorMessage(refusal(facts), "Failed"),
+    `The download client Seedbox cannot take this release: it needs a request of ${formatByteCount(20971520)}, and the limit for this client is ${formatByteCount(17825792)}.`,
+  );
+  for (const broken of [
+    {},
+    { ...facts, clientName: "" },
+    { ...facts, requestBytes: "many" },
+    { ...facts, limitBytes: null },
+  ]) {
+    assert.equal(
+      userFacingGraphQlErrorMessage(refusal(broken), "Failed"),
+      "This download client cannot take this release: the request it needs is larger than Scryer sends for this client.",
+    );
+  }
+});
+
+test("held payload refusals use their own copy", () => {
+  for (const reason of [
+    "PLUGIN_HELD_PAYLOAD_NOT_IMPORTED",
+    "PLUGIN_HELD_PAYLOAD_NOT_DECLARED",
+  ]) {
+    assert.equal(
+      userFacingGraphQlErrorMessage(
+        {
+          graphQLErrors: [
+            {
+              message: "server sentence",
+              extensions: { code: "VALIDATION_ERROR", reason },
+            },
+          ],
+        },
+        "Failed",
+      ),
+      t(`error.reason.${reason}`, "en"),
     );
   }
 });

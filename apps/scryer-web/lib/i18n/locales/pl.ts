@@ -248,6 +248,8 @@ const pl: LocaleDictionary = {
     "Profil seedowania jest nieprawidłowy.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Ten klient pobierania nie może usuwać plików pobierania.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Ten klient pobierania nie może przyjąć tego wydania: potrzebne żądanie jest większe niż te, które Scryer wysyła do tego klienta.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "Import nadal korzysta z plików tego pobierania. Usuń je bez plików albo spróbuj ponownie później.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -1181,6 +1183,8 @@ const pl: LocaleDictionary = {
     "Nie można użyć folderu {{folder}} z ustawień klienta pobierania. Sprawdź, czy to pełna ścieżka istniejącego folderu, do którego Scryer ma dostęp.",
   "error.weaverVersionUnsupportedNamed":
     "Torrenty wymagają Weavera {{requiredVersion}} lub nowszego; ten Weaver zgłasza wersję {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "Klient pobierania {{clientName}} nie może przyjąć tego wydania: potrzebuje żądania o rozmiarze {{requestBytes}}, a limit dla tego klienta wynosi {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Nie udało się potwierdzić, że dowiązanie utworzone w miejscu docelowym wskazuje źródło, ani go usunąć, więc nadal znajduje się w {{leftBehindPath}}. Źródło zostało zachowane; sprawdź tę ścieżkę przed ponowną próbą.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -3205,6 +3209,10 @@ const pl: LocaleDictionary = {
     "Zastąpienie komponentu zmieniło tożsamość wtyczki.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "Aktualizację wtyczki blokują zainstalowane komponenty.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "Wtyczka deklaruje dane przechowywane przez Scryera, ale jej komponent nie importuje interfejsu, który daje do nich dostęp.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "Komponent wtyczki importuje interfejs danych przechowywanych przez Scryera, ale jej deskryptor ich nie deklaruje.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Zdekompresowane dane przekraczają maksymalny rozmiar.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":

@@ -241,6 +241,8 @@ const sr: LocaleDictionary = {
     "Профил донирања није важећи.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Овај клијент за преузимање не може да обрише датотеке преузимања.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Овај клијент за преузимање не може да прихвати ово издање: потребан захтев је већи од оних које Scryer шаље овом клијенту.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "Увоз још користи датотеке овог преузимања. Уклоните га без њих или покушајте касније.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -1157,6 +1159,8 @@ const sr: LocaleDictionary = {
     "Фасцикла {{folder}} из подешавања клијента за преузимање не може да се користи. Проверите да ли је то пуна путања постојеће фасцикле којој Scryer може да приступи.",
   "error.weaverVersionUnsupportedNamed":
     "Торентима је потребан Weaver {{requiredVersion}} или новији; овај Weaver пријављује верзију {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "Клијент за преузимање {{clientName}} не може да прихвати ово издање: потребан му је захтев величине {{requestBytes}}, а ограничење за овог клијента је {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Није могло да се докаже да је веза направљена на одредишту извор, а није могла ни да се уклони, па је и даље на {{leftBehindPath}}. Извор је сачуван; проверите ту путању пре новог покушаја.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -3162,6 +3166,10 @@ const sr: LocaleDictionary = {
     "Замена компоненте је променила идентитет додатка.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "Инсталиране компоненте блокирају надоградњу додатка.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "Додатак декларише податке које чува Scryer, али његова компонента не увози интерфејс који им приступа.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "Компонента додатка увози интерфејс за податке које чува Scryer, али их њен дескриптор не декларише.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Декомпресовани садржај премашује највећу величину.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":

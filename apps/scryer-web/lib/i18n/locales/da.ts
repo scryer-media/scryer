@@ -241,6 +241,8 @@ const da: LocaleDictionary = {
     "Seedingprofilen er ugyldig.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Denne downloadklient kan ikke slette en downloads filer.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Denne downloadklient kan ikke modtage denne udgivelse: den nødvendige anmodning er større, end Scryer sender til denne klient.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "En import bruger stadig denne downloads filer. Fjern den uden dem, eller prøv igen senere.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -1162,6 +1164,8 @@ const da: LocaleDictionary = {
     "Mappen {{folder}} i downloadklientens indstillinger kan ikke bruges. Kontrollér, at det er den fulde sti til en eksisterende mappe, som Scryer har adgang til.",
   "error.weaverVersionUnsupportedNamed":
     "Torrents kræver Weaver {{requiredVersion}} eller nyere; denne Weaver oplyser version {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "Downloadklienten {{clientName}} kan ikke modtage denne udgivelse: den kræver en anmodning på {{requestBytes}}, og grænsen for denne klient er {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Et link oprettet på destinationen kunne ikke bevises at være kilden og kunne ikke fjernes, så det ligger stadig på {{leftBehindPath}}. Kilden blev bevaret; kontrollér den sti, før du prøver igen.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -3174,6 +3178,10 @@ const da: LocaleDictionary = {
     "Udskiftning af komponenten ændrede pluginnets identitet.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "Opgraderingen af pluginnet er blokeret af installerede komponenter.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "Pluginnet erklærer data, som Scryer opbevarer, men dets komponent importerer ikke den grænseflade, der giver adgang til dem.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "Pluginnets komponent importerer grænsefladen til data, som Scryer opbevarer, men dets beskrivelse erklærer dem ikke.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Det dekomprimerede indhold overskrider sin maksimale størrelse.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":

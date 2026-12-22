@@ -248,6 +248,8 @@ const uk: LocaleDictionary = {
     "Профіль роздачі недійсний.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Цей клієнт завантаження не може видаляти файли завантаження.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Цей клієнт завантаження не може прийняти цей реліз: потрібний запит більший, ніж Scryer надсилає цьому клієнту.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "Імпорт досі використовує файли цього завантаження. Вилучіть його без них або спробуйте пізніше.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -1167,6 +1169,8 @@ const uk: LocaleDictionary = {
     "Не вдається використати теку {{folder}} з налаштувань клієнта завантаження. Переконайтеся, що це повний шлях до наявної теки, до якої Scryer має доступ.",
   "error.weaverVersionUnsupportedNamed":
     "Торренти потребують Weaver {{requiredVersion}} або новішого; цей Weaver повідомляє версію {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "Клієнт завантаження {{clientName}} не може прийняти цей реліз: йому потрібен запит розміром {{requestBytes}}, а обмеження для цього клієнта — {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Посилання, створене в місці призначення, не вдалося підтвердити як джерело й не вдалося вилучити, тож воно досі в {{leftBehindPath}}. Джерело збережено; перевірте цей шлях, перш ніж пробувати знову.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -3164,6 +3168,10 @@ const uk: LocaleDictionary = {
     "Заміна компонента змінила ідентичність плагіна.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "Оновлення плагіна заблоковано встановленими компонентами.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "Плагін оголошує дані, які зберігає Scryer, але його компонент не імпортує інтерфейс для доступу до них.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "Компонент плагіна імпортує інтерфейс для даних, які зберігає Scryer, але його дескриптор їх не оголошує.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Розпаковане корисне навантаження перевищує максимально дозволений розмір.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":

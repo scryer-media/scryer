@@ -629,6 +629,8 @@ const ko: LocaleDictionary = {
     "다운로드 클라이언트 설정의 폴더 {{folder}}을(를) 사용할 수 없습니다. Scryer가 접근할 수 있는 기존 폴더의 전체 경로인지 확인하세요.",
   "error.weaverVersionUnsupportedNamed":
     "토렌트에는 Weaver {{requiredVersion}} 이상이 필요합니다. 이 Weaver의 버전은 {{reportedVersion}}입니다.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "다운로드 클라이언트 {{clientName}}에서 이 릴리스를 받을 수 없습니다. 필요한 요청 크기는 {{requestBytes}}이고 이 클라이언트의 한도는 {{limitBytes}}입니다.",
   "error.unprovenLinkLeftBehindNamed":
     "대상에 만든 링크가 소스와 같은 파일임을 확인할 수 없었고 제거할 수도 없어 {{leftBehindPath}}에 남아 있습니다. 소스는 보존되었습니다. 다시 시도하기 전에 해당 경로를 확인하세요.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -2636,6 +2638,10 @@ const ko: LocaleDictionary = {
     "컴포넌트 교체로 플러그인 식별 정보가 변경되었습니다.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "설치된 컴포넌트 때문에 플러그인 업그레이드가 차단되었습니다.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "플러그인이 Scryer가 보관하는 페이로드를 선언했지만, 해당 컴포넌트가 이에 접근하는 인터페이스를 가져오지 않습니다.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "플러그인의 컴포넌트가 Scryer가 보관하는 페이로드용 인터페이스를 가져오지만, 디스크립터에 선언되어 있지 않습니다.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "압축 해제된 데이터가 최대 크기를 초과합니다.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
@@ -3690,6 +3696,8 @@ const ko: LocaleDictionary = {
     "시딩 프로필이 올바르지 않습니다.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "이 다운로드 클라이언트는 다운로드의 파일을 삭제할 수 없습니다.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "이 다운로드 클라이언트는 이 릴리스를 받을 수 없습니다. 필요한 요청이 Scryer가 이 클라이언트에 보내는 크기보다 큽니다.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "가져오기가 아직 이 다운로드의 파일을 사용 중입니다. 파일 없이 제거하거나 나중에 다시 시도하세요.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":

@@ -567,6 +567,8 @@ const zh_CN: LocaleDictionary = {
     "无法使用下载客户端设置中的文件夹 {{folder}}。请确认它是 Scryer 可以访问的现有文件夹的完整路径。",
   "error.weaverVersionUnsupportedNamed":
     "Torrent 需要 Weaver {{requiredVersion}} 或更新版本；此 Weaver 报告的版本为 {{reportedVersion}}。",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "下载客户端 {{clientName}} 无法接收此发布：所需的请求大小为 {{requestBytes}}，而此客户端的上限为 {{limitBytes}}。",
   "error.unprovenLinkLeftBehindNamed":
     "在目的地创建的链接无法证明是来源文件，且无法移除，因此仍位于 {{leftBehindPath}}。来源已保留；再试之前请先检查该路径。",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -2366,6 +2368,10 @@ const zh_CN: LocaleDictionary = {
     "元件取代变更了插件身分。",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "插件升级被已安装的元件封锁。",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "插件声明了由 Scryer 保存的数据，但其元件未导入用于访问这些数据的接口。",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "插件的元件导入了用于访问 Scryer 所保存数据的接口，但其描述未声明这些数据。",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "解压缩后的内容超过大小上限。",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
@@ -3314,6 +3320,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID": "做种配置文件无效。",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "此下载客户端无法删除下载的文件。",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "此下载客户端无法接收此发布：所需的请求超出 Scryer 向此客户端发送的大小上限。",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "导入仍在使用此下载的文件。请在保留文件的情况下移除，或稍后再试。",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
