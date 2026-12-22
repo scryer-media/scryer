@@ -275,6 +275,7 @@ fn report(end: PassEnd) -> PassReport {
         title_scan: None,
         titles: Vec::new(),
         read_cause: None,
+        kept: None,
     }
 }
 
@@ -716,6 +717,7 @@ async fn a_report_goes_to_the_queue_and_its_answer_is_pushed() {
             keep_from,
             spec,
             mapped,
+            resume: None,
         } => {
             assert_eq!((job.as_str(), run, keep_from), (JOB, 2, Some(0)));
             assert!(spec.video.is_none());

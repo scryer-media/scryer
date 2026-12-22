@@ -173,6 +173,13 @@ impl Handler for LinkHandler {
                     .await
                     .unwrap_or(Ok(())),
                 Route::Control => return self.control(id, &worker, body, respond).await,
+                // Chunked uploads are not taken here: refused as an unknown
+                // request is.
+                Route::HeldChunks { .. } | Route::UploadChunk { .. } => {
+                    let error =
+                        LinkError::new(ErrorKind::Protocol, "chunked uploads are not supported");
+                    return refuse(&mut respond, &error);
+                }
                 // Nothing below reaches a job except through the worker's lease.
                 Route::Read { .. }
                 | Route::UploadBlock { .. }

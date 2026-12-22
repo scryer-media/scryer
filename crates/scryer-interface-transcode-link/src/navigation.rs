@@ -289,6 +289,7 @@ impl LinkJobs {
                     spec: Box::new(spec),
                     keep_from: None,
                     mapped: None,
+                    resume: None,
                 };
                 for (slot, push) in slots.zip([grant, pass]) {
                     slot.send(push);

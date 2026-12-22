@@ -966,6 +966,7 @@ impl LinkJobs {
             spec: Box::new(convert::pass_spec(&start.pass)),
             keep_from: Some(KEEP_FROM),
             mapped: start.mapped.as_ref().map(mapped_source),
+            resume: None,
         };
         let given = self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass);
         if given {
@@ -994,6 +995,7 @@ impl LinkJobs {
             spec: Box::new(start.spec.clone()),
             keep_from: Some(KEEP_FROM),
             mapped: start.mapped.as_ref().map(mapped_source),
+            resume: None,
         };
         let given = self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass);
         if !given {
@@ -1051,6 +1053,7 @@ impl LinkJobs {
             spec: Box::new(start.spec.clone()),
             keep_from: Some(KEEP_FROM),
             mapped: None,
+            resume: None,
         };
         let given = self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass);
         if !given {
@@ -1162,6 +1165,7 @@ impl LinkJobs {
             spec: Box::new(convert::disc_read_spec(start)),
             keep_from: None,
             mapped: None,
+            resume: None,
         };
         self.registry.drive_job_given(worker_id, &start.drive_id);
         self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass)
@@ -1237,6 +1241,7 @@ impl LinkJobs {
                     spec: Box::new(convert::pass_spec(&pass)),
                     keep_from: Some(KEEP_FROM),
                     mapped: mapped.as_ref().map(mapped_source),
+                    resume: None,
                 };
                 if !self.registry.push(worker_id, &pass) {
                     debug!(job_id = %job_id, worker_id, "no control stream took a transcode pass");

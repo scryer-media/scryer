@@ -8417,6 +8417,7 @@ async fn queue_disc_read_as(
             name: "Drive".into(),
             off: false,
             optical: Some(Optical {
+                resume_reads: false,
                 contract: OPTICAL_CONTRACT,
                 readers: reports,
                 drives: vec![Drive {
@@ -9041,6 +9042,7 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
             name: "Drive".into(),
             off: false,
             optical: Some(Optical {
+                resume_reads: false,
                 contract: OPTICAL_CONTRACT,
                 readers: vec![
                     Reader {

@@ -250,6 +250,7 @@ mod tests {
                     name: worker.into(),
                     off: false,
                     optical: Some(Optical {
+                        resume_reads: false,
                         contract: OPTICAL_CONTRACT,
                         readers: vec![],
                         drives: vec![Drive {

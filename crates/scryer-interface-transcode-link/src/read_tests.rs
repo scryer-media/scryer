@@ -17,6 +17,7 @@ const BLOCK: usize = 1000;
 
 fn optical_inventory() -> Optical {
     Optical {
+        resume_reads: false,
         contract: OPTICAL_CONTRACT,
         readers: vec![],
         drives: vec![Drive {
@@ -255,6 +256,7 @@ impl Drives {
                 spec,
                 keep_from: None,
                 mapped: None,
+                resume: None,
             } => {
                 assert_eq!((job.as_str(), run), (start.job_id.as_str(), start.run));
                 assert_eq!(spec.kind, PassKind::DiscRead);

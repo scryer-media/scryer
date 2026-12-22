@@ -1018,6 +1018,7 @@ mod tests {
             1,
             false,
             Some(scryer_transcode_link::checkin::Optical {
+                resume_reads: false,
                 contract: 1,
                 readers: vec![],
                 drives: vec![],
@@ -1353,6 +1354,7 @@ mod tests {
             let (sender, pushes) = mpsc::channel(8);
             registry.set_control(id, sender);
             let optical = drives.then(|| scryer_transcode_link::checkin::Optical {
+                resume_reads: false,
                 contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
                 readers: vec![],
                 drives: vec![],
@@ -1436,6 +1438,7 @@ mod tests {
             let (sender, pushes) = mpsc::channel(8);
             registry.set_control(id, sender);
             let optical = drives.then(|| scryer_transcode_link::checkin::Optical {
+                resume_reads: false,
                 contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
                 readers: vec![],
                 drives: vec![],
