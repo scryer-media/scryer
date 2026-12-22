@@ -899,6 +899,7 @@ async fn list_download_queue_reads_cached_observed_items_without_client_calls() 
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: None,
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: None,
         last_updated_at: None,
@@ -991,6 +992,7 @@ async fn list_download_queue_uses_live_queue_only_for_all_activity() {
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: None,
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: None,
         last_updated_at: Some("100".to_string()),
@@ -1110,6 +1112,7 @@ async fn list_download_queue_for_title_filters_the_shared_cache() {
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: None,
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: None,
         last_updated_at: None,
@@ -2646,7 +2649,7 @@ async fn a_second_grab_of_an_ignored_torrent_gets_an_import_of_its_own() {
     assert!(
         shared
             .import_repo
-            .download_import_sources(&shared.second_grab)
+            .download_import_sources(Some(&shared.second_grab), &SharedTorrentGrabs::job())
             .await
             .expect("the second download's sources")
             .library_holds_payload
@@ -3934,9 +3937,11 @@ async fn list_download_import_page_uses_runtime_tracked_snapshot_cache() {
                 state: TrackedDownloadState::ImportBlocked,
                 status: scryer_domain::TrackedDownloadStatus::Warning,
                 status_messages: vec!["moving files to nas".to_string()],
+                stalled: None,
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
                 import_retry_at: None,
+                waits_for_running_import: false,
             },
         );
     let mut projected_item = history_item;
@@ -4081,9 +4086,11 @@ async fn download_import_page_renders_importing_state_from_runtime_snapshot() {
                 state: TrackedDownloadState::Importing,
                 status: scryer_domain::TrackedDownloadStatus::Ok,
                 status_messages: vec!["Moving files to library.".to_string()],
+                stalled: None,
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
                 import_retry_at: None,
+                waits_for_running_import: false,
             },
         );
     history_item.tracked_state = Some(TrackedDownloadState::Importing);
@@ -5942,6 +5949,8 @@ async fn external_weaver_idless_bad_observed_item_blocks_after_history_retry() {
 struct HeldSourceCase {
     /// An import of the download holds its sources.
     held: bool,
+    /// That import was recorded for another grab of the same client job.
+    other_grab: bool,
     /// The cleanup runs in a reconcile tick.
     tick: bool,
 }
@@ -5961,7 +5970,11 @@ async fn run_unclaimed_failed_tracked_cleanup(
     String,
     HeldSourceReads,
 ) {
-    let HeldSourceCase { held, tick } = case;
+    let HeldSourceCase {
+        held,
+        other_grab,
+        tick,
+    } = case;
     let download_client = Arc::new(StubDownloadClient::default());
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
@@ -6016,11 +6029,14 @@ async fn run_unclaimed_failed_tracked_cleanup(
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         });
-        import_repo
-            .canonical_ids
-            .lock()
-            .await
-            .insert("held-import".to_string(), download_id);
+        import_repo.canonical_ids.lock().await.insert(
+            "held-import".to_string(),
+            if other_grab {
+                scryer_domain::download_identity::DownloadId::new()
+            } else {
+                download_id
+            },
+        );
     }
     let source_root = tempfile::tempdir().expect("source root");
     let absent_payload = source_root.path().join("Failed.Cleanup");
@@ -6127,20 +6143,31 @@ async fn failed_tracked_cleanup_uses_facet_routing_and_exact_client_id() {
 /// A download without a cleanup claim of its own waits, as a claimed one
 /// does, while an import of it still holds its sources: nothing is removed
 /// from the client, and the cleanup is tried again later. Each attempt reads
-/// that one download's sources, right before its cleanup, in a tick or not.
+/// that one client job's sources, right before its cleanup, in a tick or not,
+/// and an import recorded for another grab of the job holds them the same way.
 #[tokio::test]
 async fn unclaimed_tracked_cleanup_waits_while_an_import_holds_the_sources() {
     use crate::import::import::TerminalDownloadCleanupOutcome::{Removed, RetryableFailure};
 
     for tick in [false, true] {
-        let (outcome, deleted, _, reads) =
-            run_unclaimed_failed_tracked_cleanup(HeldSourceCase { held: true, tick }).await;
-        assert_eq!(outcome, RetryableFailure);
-        assert!(deleted.is_empty(), "{deleted:?}");
-        assert_eq!(reads, 1);
+        for other_grab in [false, true] {
+            let (outcome, deleted, _, reads) =
+                run_unclaimed_failed_tracked_cleanup(HeldSourceCase {
+                    held: true,
+                    other_grab,
+                    tick,
+                })
+                .await;
+            assert_eq!(outcome, RetryableFailure, "other grab: {other_grab}");
+            assert!(deleted.is_empty(), "{deleted:?}");
+            assert_eq!(reads, 1);
+        }
 
-        let (outcome, _, _, reads) =
-            run_unclaimed_failed_tracked_cleanup(HeldSourceCase { held: false, tick }).await;
+        let (outcome, _, _, reads) = run_unclaimed_failed_tracked_cleanup(HeldSourceCase {
+            tick,
+            ..Default::default()
+        })
+        .await;
         assert_eq!(outcome, Removed);
         assert_eq!(reads, 1);
     }
@@ -16613,9 +16640,11 @@ async fn list_download_history_page_includes_tracked_terminal_rows_when_client_h
                 state: TrackedDownloadState::Imported,
                 status: scryer_domain::TrackedDownloadStatus::Ok,
                 status_messages: Vec::new(),
+                stalled: None,
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
                 import_retry_at: None,
+                waits_for_running_import: false,
             },
         );
     tracked_history_item.facet = Some("movie".to_string());
@@ -16899,6 +16928,7 @@ async fn download_queue_subscription_bootstraps_from_runtime_cache_without_clien
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: None,
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: None,
         last_updated_at: None,
@@ -19297,7 +19327,14 @@ async fn a_history_retry_whose_cleanup_finds_the_library_file_is_imported_and_ke
         .expect("the retried import carries the download's identity");
     let sources = fixture
         .import_repo
-        .download_import_sources(&download_id)
+        .download_import_sources(
+            Some(&download_id),
+            &ClientJobLocator::new(
+                Some(&fixture.completed.client_id),
+                &fixture.completed.client_type,
+                &fixture.completed.download_client_item_id,
+            ),
+        )
         .await
         .expect("sources read");
     assert!(sources.library_holds_payload, "{sources:?}");
@@ -26179,6 +26216,7 @@ pub(super) fn foreign_client_history_item(item_id: &str) -> DownloadQueueItem {
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: None,
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: None,
         last_updated_at: None,
@@ -33761,6 +33799,63 @@ async fn operator_removal_refuses_to_delete_files_a_client_cannot_delete() {
             Some(crate::error_reasons::integration::DOWNLOAD_FILES_DELETE_UNSUPPORTED)
         );
     }
+}
+
+/// The torrent was grabbed twice, and the other grab's import left its file in
+/// the library: the operator's removal may not take the files.
+#[tokio::test]
+async fn operator_removal_keeps_files_another_grab_left_in_the_library() {
+    let mut fixture = operator_removal_fixture("client-qbit", "qbittorrent").await;
+    let imports = Arc::new(TrackingImportRepo::default());
+    let import_id = imports
+        .queue_import_request_with_identity_for_download(
+            ClientJobLocator::new(Some("client-qbit"), "qbittorrent", OPERATOR_REMOVAL_JOB),
+            "movie_download".into(),
+            "{}".into(),
+            None,
+            Some(&scryer_domain::download_identity::DownloadId::new()),
+        )
+        .await
+        .expect("the other grab's import");
+    assert!(
+        imports
+            .record_library_holds_download_payload(&import_id)
+            .await
+            .expect("mark the import")
+    );
+    fixture.app.services.workflow.imports = imports;
+
+    let error = fixture
+        .remove("client-qbit", "qbittorrent", true)
+        .await
+        .expect_err("the library's files are not deleted");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::integration::DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES)
+    );
+    assert!(fixture.commands.queued.lock().await.is_empty());
+
+    // One queued before the mark was made removes the entry alone.
+    let id = fixture
+        .commands
+        .seed_pending(
+            Some("client-qbit"),
+            "qbittorrent",
+            OPERATOR_REMOVAL_JOB,
+            false,
+        )
+        .await;
+    fixture
+        .commands
+        .queued
+        .lock()
+        .await
+        .iter_mut()
+        .for_each(|record| record.remove_data = true);
+    assert_eq!(
+        fixture.run_queued(&id).await,
+        vec![(OPERATOR_REMOVAL_JOB.to_string(), false)]
+    );
 }
 
 #[tokio::test]

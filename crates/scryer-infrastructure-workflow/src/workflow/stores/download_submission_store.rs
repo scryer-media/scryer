@@ -4,10 +4,10 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, CanonicalDownloadIdentityDisposition, ClientJobLocator, DownloadOrigin,
-    DownloadSubmission, DownloadSubmissionActorSnapshot, DownloadSubmissionIdentity,
-    DownloadSubmissionRepository, DownloadTitleReassignment, DownloadTitleReferences,
-    GrabbedFileName, IdentityTrackedStateTarget, ImportBlockedSubmission, PersistedSeedGoals,
-    SeedGoalResolutionSource, TerminalDownloadHistoryRow,
+    DownloadStallRecord, DownloadSubmission, DownloadSubmissionActorSnapshot,
+    DownloadSubmissionIdentity, DownloadSubmissionRepository, DownloadTitleReassignment,
+    DownloadTitleReferences, GrabbedFileName, IdentityTrackedStateTarget, ImportBlockedSubmission,
+    PersistedSeedGoals, SeedGoalResolutionSource, TerminalDownloadHistoryRow,
 };
 use scryer_domain::{Id, TrackedDownloadState, download_identity::DownloadId};
 
@@ -1042,6 +1042,75 @@ fn submissions_for_client_item_ids_sql(datastore: &StoreDatastore, count: usize)
 
 #[async_trait]
 impl DownloadSubmissionRepository for DownloadSubmissionStore {
+    async fn list_download_stall_records(
+        &self,
+        download_ids: &[DownloadId],
+    ) -> AppResult<std::collections::HashMap<DownloadId, DownloadStallRecord>> {
+        let mut records = std::collections::HashMap::new();
+        for chunk in download_ids.chunks(DOWNLOAD_SUBMISSION_BATCH_LOOKUP_CHUNK_SIZE) {
+            let sql = format!(
+                "SELECT id, stalled_seconds, stalled_bytes_done
+                   FROM download_submissions
+                  WHERE id IN ({}) AND stalled_seconds IS NOT NULL",
+                placeholders(chunk.len())
+            );
+            let args = chunk
+                .iter()
+                .map(|id| SqlArg::Text(id.to_string()))
+                .collect::<Vec<_>>();
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                let id = row.text("id")?;
+                let id = DownloadId::parse(&id).ok_or_else(|| {
+                    AppError::Repository(format!("invalid canonical download ID {id}"))
+                })?;
+                if let (Some(stalled_seconds), Some(bytes_done)) = (
+                    row.opt_i64("stalled_seconds")?,
+                    row.opt_i64("stalled_bytes_done")?,
+                ) {
+                    records.insert(
+                        id,
+                        DownloadStallRecord {
+                            stalled_seconds,
+                            bytes_done,
+                        },
+                    );
+                }
+            }
+        }
+        Ok(records)
+    }
+
+    async fn save_download_stall_records(
+        &self,
+        records: &[(DownloadId, Option<DownloadStallRecord>)],
+    ) -> AppResult<()> {
+        if records.is_empty() {
+            return Ok(());
+        }
+        let records = records.to_vec();
+        SqlRuntime::run_in_transaction(&self.datastore, "save_download_stall_records", move |tx| {
+            let records = records.clone();
+            Box::pin(async move {
+                for (id, record) in records {
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE download_submissions
+                                SET stalled_seconds = {}, stalled_bytes_done = {}
+                              WHERE id = {}",
+                        &[
+                            SqlArg::OptI64(record.map(|record| record.stalled_seconds)),
+                            SqlArg::OptI64(record.map(|record| record.bytes_done)),
+                            SqlArg::Text(id.to_string()),
+                        ],
+                    )
+                    .await?;
+                }
+                Ok(())
+            })
+        })
+        .await
+    }
+
     async fn claim_password_retry(
         &self,
         claim: &DownloadPasswordRetryClaim,
@@ -3237,6 +3306,9 @@ mod seed_goal_tests {
              );
              CREATE TABLE imports (
                  id TEXT PRIMARY KEY,
+                 source_client_id TEXT,
+                 source_system TEXT NOT NULL DEFAULT '',
+                 source_ref TEXT NOT NULL DEFAULT '',
                  canonical_download_id TEXT,
                  import_type TEXT NOT NULL DEFAULT 'movie_download',
                  payload_json TEXT NOT NULL DEFAULT '{}',
@@ -3313,6 +3385,12 @@ mod seed_goal_tests {
         .execute(&pool)
         .await
         .expect("client item id index migration should apply");
+        sqlx::raw_sql(include_str!(
+            "../../../../scryer/src/db/migrations/0398_download_submission_stall_record.sql"
+        ))
+        .execute(&pool)
+        .await
+        .expect("stall record migration should apply");
         // 0354 also treats tables this fixture does not hold; only its
         // statements for the two tables built above are applied. Comments go
         // first, because one of them holds a semicolon.
@@ -4293,6 +4371,48 @@ mod seed_goal_tests {
         assert_eq!(loaded.len(), 1);
         assert_eq!(loaded[0].1, zero);
         assert!(loaded[0].1.has_goals());
+    }
+
+    #[tokio::test]
+    async fn stall_records_are_stored_and_cleared_without_touching_other_downloads() {
+        let store = store().await;
+        let (stalled, neighbour, plain) = (DownloadId::new(), DownloadId::new(), DownloadId::new());
+        for (id, item) in [(stalled, "job-1"), (neighbour, "job-2"), (plain, "job-3")] {
+            store
+                .record_submission(submission(id, item, "title-1"))
+                .await
+                .expect("submission should persist");
+        }
+        let record = |stalled_seconds| DownloadStallRecord {
+            stalled_seconds,
+            bytes_done: 5_000_000_000,
+        };
+        store
+            .save_download_stall_records(&[
+                (stalled, Some(record(3600))),
+                (neighbour, Some(record(7200))),
+            ])
+            .await
+            .expect("records should store");
+        assert_eq!(
+            store
+                .list_download_stall_records(&[stalled, neighbour, plain])
+                .await
+                .expect("records should load"),
+            std::collections::HashMap::from([(stalled, record(3600)), (neighbour, record(7200)),])
+        );
+
+        store
+            .save_download_stall_records(&[(stalled, None)])
+            .await
+            .expect("record should clear");
+        assert_eq!(
+            store
+                .list_download_stall_records(&[stalled, neighbour, plain])
+                .await
+                .expect("records should load"),
+            std::collections::HashMap::from([(neighbour, record(7200))])
+        );
     }
 
     #[tokio::test]
@@ -7214,7 +7334,12 @@ mod seed_goal_tests {
 
     #[tokio::test]
     async fn cleanup_replays_settled_outcomes_after_restart() {
-        for outcome in ["policy_retained", "handed_off", "seeding_entry_kept"] {
+        for outcome in [
+            "policy_retained",
+            "handed_off",
+            "seeding_entry_kept",
+            "stalled_entry_kept",
+        ] {
             let store = store().await;
             let id = DownloadId::new();
             store

@@ -377,6 +377,7 @@ async fn retry_tracked_snapshot(
     );
     let item = scryer_domain::DownloadQueueItem {
         client_job_protocol: None,
+        downloaded_bytes: None,
         supports_pause: true,
         supports_resume: true,
         id: id.clone(),
@@ -602,6 +603,14 @@ pub(crate) enum TerminalFailureOrigin {
     ClientFailure,
     ImportGate,
     ManualBlocklist,
+    /// The stall clock failed a torrent that never finished downloading. It
+    /// has nothing to seed, so its partial data goes with the entry unless its
+    /// profile never removes or the client reports it as private.
+    StalledUnfinished,
+    /// The stall clock failed a torrent that has all of its data by now. It is
+    /// removed on the terms of a failure in the client: the client's verdict
+    /// and the seeding gate both have to release it.
+    StalledFinished,
 }
 
 /// Whether a terminal download is a torrent whose import Scryer refused.
@@ -611,7 +620,8 @@ pub(crate) enum TerminalFailureOrigin {
 /// client is asked to remove it (or stop it, or hand it off, as the profile
 /// says). With no goal it is removed at once. A download that failed in the
 /// client, a warning that outlasted its timeout, and every Usenet download
-/// keep following "Remove failed".
+/// keep following "Remove failed". So does a torrent that stalled: no import
+/// refused it.
 pub(crate) fn rejected_torrent_goes_to_seeding_gate(
     app: &AppUseCase,
     tracked: &crate::tracked_downloads::TrackedDownload,
@@ -667,10 +677,9 @@ pub(crate) async fn should_remove_terminal_download(
     }
 }
 
-/// What the imports of a download say about its sources, for a cleanup
-/// without a claim of its own: read by its canonical id, or by its client
-/// entry when Scryer holds none. `None` when an import holds them, or when
-/// that could not be read, so nothing is removed or changed.
+/// What the imports of a download's client job say about its sources, for a
+/// cleanup without a claim of its own. `None` when an import holds them, or
+/// when that could not be read, so nothing is removed or changed.
 async fn unclaimed_cleanup_sources(
     app: &AppUseCase,
     canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
@@ -678,17 +687,14 @@ async fn unclaimed_cleanup_sources(
     client_type: &str,
     download_client_item_id: &str,
 ) -> Option<crate::DownloadImportSources> {
-    let read = match canonical_download_id {
-        Some(download_id) => sources_held_by_import(app, download_id).await,
-        None => {
-            let locator = crate::ClientJobLocator::new(
-                Some(client_id).filter(|id| !id.trim().is_empty()),
-                client_type,
-                download_client_item_id,
-            );
-            sources_held_by_import_for_entry(app, &locator).await
-        }
-    };
+    let locator =
+        crate::ClientJobLocator::new(Some(client_id), client_type, download_client_item_id);
+    let read = app
+        .services
+        .workflow
+        .imports
+        .download_import_sources(canonical_download_id, &locator)
+        .await;
     match read {
         Ok(sources) if sources.held => None,
         Ok(sources) => Some(sources),
@@ -707,7 +713,8 @@ async fn unclaimed_cleanup_sources(
 /// so for torrent-protocol items an `Imported` state is no longer sufficient
 /// on its own — the gate has to agree that the seeding obligation is
 /// discharged. Automatic failed-torrent cleanup also honors frozen profile
-/// obligations and requires the client's removal verdict. An ignored download
+/// obligations and requires the client's removal verdict, except for a torrent
+/// that stalled before it finished, which has neither. An ignored download
 /// is never removed; blocklisting remains independent.
 ///
 /// Once a removal is agreed, the payload goes with the entry (`remove_data`,
@@ -801,13 +808,43 @@ async fn reconcile_terminal_download_cleanup(
     };
 
     let is_torrent = crate::seeding_gate::download_job_is_torrent(app, client_type, job_protocol);
+    let is_blackhole = client_type
+        .trim()
+        .eq_ignore_ascii_case(crate::seeding_gate::TORRENT_BLACKHOLE_CLIENT_TYPE);
     if state == TrackedDownloadState::Failed
         && is_torrent
-        && failure_origin == TerminalFailureOrigin::ClientFailure
         && observed_can_remove != Some(true)
     {
-        return TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::RetryableFailure);
+        match failure_origin {
+            TerminalFailureOrigin::ClientFailure => {
+                return TerminalDownloadCleanup::bare(
+                    TerminalDownloadCleanupOutcome::RetryableFailure,
+                );
+            }
+            // Its data is complete, so it waits like any other finished
+            // torrent the client has not released. A blackhole never gives a
+            // verdict; the gate below keeps its entry for good.
+            TerminalFailureOrigin::StalledFinished if !is_blackhole => {
+                return TerminalDownloadCleanup::gated(
+                    TerminalDownloadCleanupOutcome::HeldForSeeding,
+                    report(
+                        if observed_can_remove == Some(false) {
+                            crate::seeding_gate::reason::CLIENT_LIMIT_UNMET
+                        } else {
+                            crate::seeding_gate::reason::CLIENT_VERDICT_UNKNOWN
+                        },
+                        None,
+                    ),
+                );
+            }
+            TerminalFailureOrigin::StalledFinished
+            | TerminalFailureOrigin::StalledUnfinished
+            | TerminalFailureOrigin::ImportGate
+            | TerminalFailureOrigin::ManualBlocklist => {}
+        }
     }
+    let stalled_unfinished = state == TrackedDownloadState::Failed
+        && failure_origin == TerminalFailureOrigin::StalledUnfinished;
     let mut seeding_report = None;
     if !manual_cleanup
         && (state.counts_as_imported() || (state == TrackedDownloadState::Failed && is_torrent))
@@ -822,14 +859,26 @@ async fn reconcile_terminal_download_cleanup(
             job_protocol,
             client_reported_protocol: None,
         };
-        let decision = crate::seeding_gate::evaluate_seeding_gate_with(
-            app,
-            &key,
-            present_in_client,
-            observation,
-            cache.map(TerminalCleanupTickCache::goal_batch),
-        )
-        .await;
+        let goal_batch = cache.map(TerminalCleanupTickCache::goal_batch);
+        let decision = if stalled_unfinished {
+            crate::seeding_gate::evaluate_unfinished_torrent_with(
+                app,
+                &key,
+                present_in_client,
+                observation,
+                goal_batch,
+            )
+            .await
+        } else {
+            crate::seeding_gate::evaluate_seeding_gate_with(
+                app,
+                &key,
+                present_in_client,
+                observation,
+                goal_batch,
+            )
+            .await
+        };
         match decision.outcome {
             crate::seeding_gate::SeedingGateOutcome::NotApplicable => {}
             crate::seeding_gate::SeedingGateOutcome::Vanished => {
@@ -850,6 +899,27 @@ async fn reconcile_terminal_download_cleanup(
                 return TerminalDownloadCleanup::gated(
                     TerminalDownloadCleanupOutcome::HandedOff,
                     report(decision.reason, Some(SeedingReleaseAction::HandedOff)),
+                );
+            }
+            crate::seeding_gate::SeedingGateOutcome::UnfinishedKept => {
+                tracing::info!(
+                    client_id,
+                    client_type,
+                    download_client_item_id,
+                    reason = decision.reason,
+                    "stalled torrent never finished; its entry and data stay in the client"
+                );
+                return TerminalDownloadCleanup::gated(
+                    TerminalDownloadCleanupOutcome::StalledEntryKept,
+                    report(decision.reason, Some(SeedingReleaseAction::Kept)),
+                );
+            }
+            // No seeding goal will release an unfinished torrent: the inputs
+            // could not be read, and the next attempt reads them again.
+            crate::seeding_gate::SeedingGateOutcome::Hold if stalled_unfinished => {
+                return TerminalDownloadCleanup::gated(
+                    TerminalDownloadCleanupOutcome::RetryableFailure,
+                    report(decision.reason, None),
                 );
             }
             crate::seeding_gate::SeedingGateOutcome::Hold => {
@@ -944,27 +1014,30 @@ async fn reconcile_terminal_download_cleanup(
     //   or failed by the operator. A failure the client reported also needs
     //   the client's `can_remove` verdict and the seeding gate above: failure
     //   cannot erase a frozen profile obligation, private rail, or
-    //   `never_remove` policy.
+    //   `never_remove` policy. A torrent that stalled before it finished has
+    //   no verdict to wait for: the gate above kept it if its profile never
+    //   removes or the client reports it as private.
     // - `Ignored` never reaches here: ignoring stops tracking and leaves the
     //   client entry and its data alone.
     //
     // `torrent-blackhole` never removes data. Its "remove" is a
     // `remove_dir_all` on a watch folder some *other* client is seeding from.
-    let torrent_data_removal_allowed = is_torrent
-        && !client_type
-            .trim()
-            .eq_ignore_ascii_case(crate::seeding_gate::TORRENT_BLACKHOLE_CLIENT_TYPE);
+    let torrent_data_removal_allowed = is_torrent && !is_blackhole;
     let remove_data_by_state = match state {
         TrackedDownloadState::Failed if manual_cleanup => true,
         TrackedDownloadState::Imported | TrackedDownloadState::ImportedSeeding => {
             !is_torrent || torrent_data_removal_allowed
         }
         TrackedDownloadState::Failed if !is_torrent => true,
-        TrackedDownloadState::Failed if failure_origin == TerminalFailureOrigin::ImportGate => {
-            torrent_data_removal_allowed
-        }
         TrackedDownloadState::Failed => {
-            observed_can_remove == Some(true) && torrent_data_removal_allowed
+            torrent_data_removal_allowed
+                && match failure_origin {
+                    TerminalFailureOrigin::ImportGate
+                    | TerminalFailureOrigin::StalledUnfinished
+                    | TerminalFailureOrigin::ManualBlocklist => true,
+                    TerminalFailureOrigin::ClientFailure
+                    | TerminalFailureOrigin::StalledFinished => observed_can_remove == Some(true),
+                }
         }
         _ => false,
     };
@@ -1534,17 +1607,13 @@ async fn client_deletes_its_payload(app: &AppUseCase, client_id: &str, client_ty
 /// download is not refused here and is settled when the removal runs.
 pub(crate) async fn operator_file_deletion_refusal(
     app: &AppUseCase,
-    client_id: Option<&str>,
-    client_type: &str,
+    job: &crate::ClientJobLocator,
     download_id: Option<&scryer_domain::download_identity::DownloadId>,
     settle_unsettled: bool,
 ) -> AppResult<Option<&'static str>> {
     use crate::error_reasons::integration as reasons;
-    let client_id = client_id.map(str::trim).unwrap_or_default();
-    if client_type
-        .trim()
-        .eq_ignore_ascii_case(crate::seeding_gate::TORRENT_BLACKHOLE_CLIENT_TYPE)
-        || !client_deletes_its_payload(app, client_id, client_type).await
+    if job.client_type == crate::seeding_gate::TORRENT_BLACKHOLE_CLIENT_TYPE
+        || !client_deletes_its_payload(app, job.client_id_or_empty(), &job.client_type).await
     {
         return Ok(Some(reasons::DOWNLOAD_FILES_DELETE_UNSUPPORTED));
     }
@@ -1557,7 +1626,7 @@ pub(crate) async fn operator_file_deletion_refusal(
         .services
         .workflow
         .imports
-        .download_import_sources(download_id)
+        .download_import_sources(Some(download_id), job)
         .await?;
     if sources.held {
         return Ok(Some(reasons::DOWNLOAD_FILES_IN_USE));

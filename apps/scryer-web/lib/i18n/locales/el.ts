@@ -4046,6 +4046,8 @@ const el: LocaleDictionary = {
     "Το διάστημα ελέγχου απόκτησης πρέπει να είναι τουλάχιστον 1 δευτερόλεπτο.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Τα κατώφλια απόκτησης δεν μπορούν να είναι αρνητικά.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Το χρονικό όριο για κολλημένα torrent πρέπει να είναι από 1 έως 720 ώρες.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Το διάστημα του κύκλου απόκτησης πρέπει να είναι τουλάχιστον 1 δευτερόλεπτο.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4754,6 +4756,8 @@ const el: LocaleDictionary = {
     "Η διαδρομή του αρχείου βρίσκεται έξω από κάθε ρυθμισμένο ριζικό φάκελο βιβλιοθήκης. Διορθώστε τους ριζικούς φακέλους ή τον φάκελο του τίτλου και κάντε ξανά προεπισκόπηση.",
   "queue.attention.downloadPasswordRetry":
     "Μια επανάληψη λήψης με κωδικό πρόσβασης περιμένει συμφωνία. Αφαιρέστε αυτή τη λήψη αν το πρόγραμμα λήψης δεν έχει πλέον την εργασία.",
+  "queue.attention.importWaitsForOther":
+    "Μια άλλη εισαγωγή της ίδιας εργασίας του προγράμματος λήψης δεν έχει ολοκληρωθεί. Αυτή η εισαγωγή θα ξεκινήσει μόνη της αμέσως μετά.",
   "titleDelete.refusal.recycle":
     "Ο τίτλος διαγράφηκε, αλλά ορισμένες εγγραφές του κάδου ανακύκλωσης δεν μπόρεσαν να εκκαθαριστούν.",
   "titleDelete.refusal.retry":
@@ -4833,6 +4837,10 @@ const el: LocaleDictionary = {
     "Το TorBox αναφέρει ότι αυτή η λήψη απέτυχε.",
   "error.reason.TORBOX_ITEM_MISSING":
     "Το TorBox δεν διαθέτει πλέον αυτή τη λήψη.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Αυτό το torrent έχει κολλήσει: δεν υπήρξε πρόοδος λήψης για το καθορισμένο διάστημα.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Αυτό το torrent σταμάτησε να κατεβαίνει και δεν ολοκληρώθηκε ποτέ. Παραμένει στο πρόγραμμα λήψης με τα ημιτελή δεδομένα του, επειδή το προφίλ seeding του δεν αφαιρεί ποτέ ή το πρόγραμμα το αναφέρει ως ιδιωτικό. Αφαιρέστε το εκεί μόνοι σας αν δεν το θέλετε πια.",
   "error.reason.TORBOX_STALLED": "Αυτή η λήψη έχει κολλήσει στο TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Τα ονόματα αρχείων αυτής της λήψης TorBox δεν μπορούν να αποθηκευτούν σε αυτό το σύστημα.",
@@ -5121,6 +5129,7 @@ const el: LocaleDictionary = {
   "label.createEnabled": "Δημιουργία ως ενεργού",
   "label.createDisabled": "Δημιουργία ως ανενεργού",
   "unit.seconds": "δευτερόλεπτα",
+  "unit.hours": "ώρες",
   "unit.days": "ημέρες",
   "label.enable": "Ενεργοποίηση",
   "label.disable": "Απενεργοποίηση",
@@ -6099,6 +6108,12 @@ const el: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Στοιχεία ανά αναζήτηση",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Ο μέγιστος αριθμός αναζητούμενων στοιχείων που εξετάζει μία αναζήτηση βιβλιοθήκης. Τα όρια ρυθμού των indexer καθορίζουν πόσες αναζητήσεις στέλνονται πραγματικά.",
+  "settings.stalledTorrentRecovery": "Αποκατάσταση κολλημένων torrent",
+  "settings.stalledTorrentRecoveryHelp":
+    "Όταν ένα torrent που πήρε το Scryer δεν κατεβάζει τίποτα για το παρακάτω διάστημα, το Scryer το σημειώνει ως αποτυχημένο, αποκλείει τη συγκεκριμένη κυκλοφορία και αναζητά άλλη. Όταν η ρύθμιση «Αφαίρεση αποτυχημένων» του προγράμματος λήψης είναι ενεργή, το torrent αφαιρείται μαζί με τα ημιτελή δεδομένα του, εκτός αν το προφίλ seeding του δεν αφαιρεί ποτέ ή το πρόγραμμα αναφέρει το torrent ως ιδιωτικό.",
+  "settings.stalledTorrentTimeout": "Αποτυχία torrent μετά από",
+  "settings.stalledTorrentTimeoutHelp":
+    "Χρόνος χωρίς καμία πρόοδο λήψης, από 1 έως 720 ώρες.",
   "settings.acquisitionReconvergeDays": "Νέα αναζήτηση μετά από",
   "settings.acquisitionReconvergeDaysHelp":
     "Αφού ένα στοιχείο αναζητηθεί σε κάθε indexer, οι ροές RSS παρακολουθούν για νέες κυκλοφορίες. Ορίστε αριθμό ημερών για να αναζητηθεί ξανά ούτως ή άλλως, σε περίπτωση που μια ροή χάσει κάτι. Το 0 το απενεργοποιεί.",
@@ -10001,6 +10016,44 @@ const el: LocaleDictionary = {
   "status.mediaFileDeleteQueued":
     "Η διαγραφή του αρχείου πολυμέσων μπήκε στην ουρά",
   "status.mediaFileDeleted": "Το αρχείο πολυμέσων διαγράφηκε",
+  "libraryFiles.manage": "Διαχείριση αρχείων",
+  "libraryFiles.openTitle": "Άνοιγμα τίτλου",
+  "libraryFiles.allSeasons": "Όλες οι σεζόν",
+  "libraryFiles.unassignedOnly": "Μόνο χωρίς ανάθεση",
+  "libraryFiles.noMatches": "Κανένα αρχείο δεν ταιριάζει με αυτά τα φίλτρα.",
+  "libraryFiles.clearFilters": "Εκκαθάριση φίλτρων",
+  "libraryFiles.selectPage": "Επιλογή όλων των αρχείων σε αυτήν τη σελίδα",
+  "libraryFiles.deleteFiles": "Διαγραφή αρχείων",
+  "libraryFiles.deleteRecycleHint":
+    "Η διαγραφή μετακινεί τα αρχεία στον κάδο ανακύκλωσης, από όπου μπορούν να επαναφερθούν. Τα αρχεία .nfo και υποτίτλων τους παραμένουν στη θέση τους.",
+  "libraryFiles.excludedCount": "Δεν διαγράφονται: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Αυτό το αρχείο είναι κοινό με συνδεδεμένη ταινία άλλου τίτλου.",
+  "libraryFiles.excluded.preview":
+    "Δεν ήταν δυνατός ο έλεγχος της διαγραφής αυτού του αρχείου.",
+  "libraryFiles.excluded.folderUnknown":
+    "Ο φάκελος του τίτλου δεν είναι γνωστός.",
+  "libraryFiles.excluded.outsideFolder":
+    "Το αρχείο ή κάποιος από τους υπότιτλούς του βρίσκεται έξω από τον φάκελο του τίτλου.",
+  "libraryFiles.excluded.outsideRoots":
+    "Το αρχείο ή ο φάκελος του τίτλου του δεν βρίσκεται μέσα σε ριζικό φάκελο βιβλιοθήκης.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Ο ριζικός φάκελος βιβλιοθήκης που περιέχει αυτό το αρχείο δεν είναι διαθέσιμος.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Ο κάδος ανακύκλωσης είναι απενεργοποιημένος για τον ριζικό φάκελο βιβλιοθήκης αυτού του αρχείου.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Επιλέξτε τίτλο πριν επιλέξετε σεζόν.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Σε ένα φίλτρο έχουν επιλεγεί πάρα πολλές τιμές.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Επιλέξτε τουλάχιστον ένα αρχείο.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Έχουν επιλεγεί πάρα πολλά αρχεία για μία διαγραφή.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Όλα τα επιλεγμένα αρχεία πρέπει να είναι του ίδιου τύπου πολυμέσων.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Κανένα από τα επιλεγμένα αρχεία δεν μπορεί να διαγραφεί.",
+  "status.mediaFilesDeleteQueued": "Διαγραφή αρχείων στην ουρά: {{count}}",
+  "status.mediaFilesDeleted": "Διαγράφηκαν αρχεία: {{count}}",
   "status.queuedLatest": "Η πιο πρόσφατη κυκλοφορία μπήκε στην ουρά: {{name}}",
   "status.nothingFound": "Δεν βρέθηκαν αποτελέσματα.",
   "status.searchingTvdb": "Αναζήτηση μεταδεδομένων TVDB για «{{query}}».",
@@ -10622,6 +10675,20 @@ const el: LocaleDictionary = {
     "Επιλέξτε στυλ και χρώματα για τον λογαριασμό σας. Μπορείτε να τα αλλάξετε οποιαδήποτε στιγμή από το προφίλ σας.",
   "setup.stepVisibility": "Τι βλέπετε",
   "setup.visibilityTitle": "Επιλέξτε τι βλέπετε",
+  "setup.visibilityNote":
+    "Ό,τι απενεργοποιήσετε εδώ μπορεί να ενεργοποιηθεί αργότερα στις Ρυθμίσεις.",
+  "setup.visibilitySubtitles":
+    "Βρίσκει και κατεβάζει υπότιτλους στις γλώσσες που επιλέγετε.",
+  "setup.visibilityOverlays":
+    "Προσθέτει σήματα, όπως ανάλυση και ήχο, στις αφίσες του διακομιστή πολυμέσων σας.",
+  "setup.visibilityTranscoding":
+    "Μετατρέπει αρχεία σε μορφές και μεγέθη που αναπαράγουν οι συσκευές σας.",
+  "setup.visibilityPostProcessing":
+    "Εκτελεί τα δικά σας σενάρια μετά την εισαγωγή μιας λήψης.",
+  "setup.visibilityLists":
+    "Ακολουθεί δημόσιες λίστες και κατατάξεις και προσθέτει αυτόματα τους τίτλους τους.",
+  "setup.visibilityProxies":
+    "Στέλνει την κίνηση των indexer και των λήψεων μέσω proxy που ορίζετε.",
   "setup.stepPrivacy": "Απόρρητο",
   "setup.privacyTitle": "Το απόρρητό σας",
   "setup.privacyDescription":

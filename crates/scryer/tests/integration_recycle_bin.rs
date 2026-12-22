@@ -4068,6 +4068,89 @@ async fn single_file_recycle_moves_only_the_media_file_and_restore_brings_it_bac
     );
 }
 
+#[tokio::test]
+async fn bulk_recycle_moves_only_the_chosen_files_and_restore_brings_each_back() {
+    let ctx = TestContext::new().await;
+    let fixture = single_file_delete_fixture(&ctx, "recycle-chosen").await;
+    let extra_path = fixture.title_dir.join("Quiet.Harbour.2031.extra.mkv");
+    std::fs::write(&extra_path, b"extra").expect("write extra file");
+    let extra_id = fixture.track_extra_file(&ctx, &extra_path).await;
+    let kept_path = fixture.title_dir.join("Quiet.Harbour.2031.kept.mkv");
+    std::fs::write(&kept_path, b"kept!").expect("write kept file");
+    let kept_id = fixture.track_extra_file(&ctx, &kept_path).await;
+    let chosen = vec![fixture.file_id.clone(), extra_id.clone()];
+
+    let preview = ctx
+        .app
+        .preview_delete_media_files(&fixture.manager, &chosen)
+        .await
+        .expect("preview the chosen files");
+    assert_eq!(preview.preview.recycle_bin_enabled, Some(true));
+    assert!(
+        preview.items.iter().all(|item| item.exclusion.is_none()),
+        "{preview:?}"
+    );
+    let accepted = ctx
+        .app
+        .start_delete_media_files_job(
+            &fixture.manager,
+            &chosen,
+            true,
+            Some(scryer_application::DeleteExecutionConfirmation {
+                preview_fingerprint: preview.preview.fingerprint,
+                typed_confirmation: None,
+            }),
+            scryer_application::MediaFileDisposal::Recycle,
+        )
+        .await
+        .expect("bulk recycle accepted");
+    let run = wait_for_terminal_job(
+        &ctx,
+        &fixture.manager,
+        JobKey::MediaFileDeletion,
+        &accepted.job_run.id,
+    )
+    .await;
+    assert_eq!(run.status, JobRunStatus::Completed, "{run:?}");
+    assert!(!fixture.file_path.exists());
+    assert!(!extra_path.exists());
+    assert!(!fixture.row_exists(&ctx).await);
+    assert_untouched_file(&kept_path, b"kept!");
+    assert!(
+        ctx.media_files
+            .get_media_file_by_id(&kept_id)
+            .await
+            .expect("load the kept row")
+            .is_some()
+    );
+    assert_untouched_file(&fixture.nfo_path, b"<movie/>");
+    fixture.assert_neighbours_untouched();
+
+    let items = ctx
+        .app
+        .list_recycled_items(&fixture.manager, None)
+        .await
+        .expect("list recycled items");
+    assert_eq!(items.len(), 2, "one bin entry a file: {items:?}");
+    for item in items {
+        let accepted = ctx
+            .app
+            .start_restore_recycled_item_job(&fixture.manager, &item.id, false)
+            .await
+            .expect("start restore");
+        let restored = wait_for_terminal_job(
+            &ctx,
+            &fixture.manager,
+            JobKey::RecycleBinRestore,
+            &accepted.job_run.id,
+        )
+        .await;
+        assert_eq!(restored.status, JobRunStatus::Completed, "{restored:?}");
+    }
+    assert_untouched_file(&fixture.file_path, b"quiet harbour media");
+    assert_untouched_file(&extra_path, b"extra");
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn single_file_recycle_moves_a_mount_link_as_a_link_and_restore_brings_it_back() {

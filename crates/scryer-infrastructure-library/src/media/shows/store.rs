@@ -2215,7 +2215,7 @@ fn calendar_filter_sql(
 /// A stored episode or season number read as a number: its trailing digits,
 /// NULL when it ends in none. SQLite would read such text as 0, so it is
 /// guarded to give NULL there as Postgres does.
-fn calendar_number(postgres: bool, column: &str) -> String {
+pub(crate) fn calendar_number(postgres: bool, column: &str) -> String {
     let number = owned_probe::probe_numeric_expression(postgres, column);
     if postgres {
         number

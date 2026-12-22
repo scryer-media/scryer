@@ -49,6 +49,8 @@ mod lifecycle_rule_targets_upgrade_tests;
 #[cfg(test)]
 mod list_search_mode_upgrade_tests;
 #[cfg(test)]
+mod media_file_page_upgrade_tests;
+#[cfg(test)]
 mod media_server_season_items_upgrade_tests;
 #[cfg(test)]
 #[path = "migration_progress_tests.rs"]

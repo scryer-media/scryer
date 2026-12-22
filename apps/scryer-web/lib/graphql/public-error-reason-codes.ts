@@ -1,6 +1,7 @@
 import { FILM_LINK_REFUSAL_KEYS } from "../utils/film-link-error-message.ts";
 import { GROUP_REFUSAL_CODES } from "../utils/group-refusal-keys.ts";
 import { MEDIA_REFUSAL_KEYS } from "../utils/media-error-message.ts";
+import { MEDIA_FILES_REFUSAL_KEYS } from "../utils/media-files-refusal-keys.ts";
 import { OIDC_REFUSAL_CODES } from "../utils/oidc-refusal-keys.ts";
 import { QUALITY_PROFILE_REFUSAL_KEYS } from "../utils/quality-profile-refusal-keys.ts";
 import { TORBOX_REFUSAL_CODES } from "../utils/torbox-error-message.ts";
@@ -56,6 +57,10 @@ const GROUPS: readonly {
   },
   { codes: ["VALIDATION_ERROR"], reasons: Object.keys(MEDIA_REFUSAL_KEYS) },
   { codes: ["VALIDATION_ERROR"], reasons: Object.keys(FILM_LINK_REFUSAL_KEYS) },
+  {
+    codes: ["VALIDATION_ERROR"],
+    reasons: Object.keys(MEDIA_FILES_REFUSAL_KEYS),
+  },
   {
     codes: ["VALIDATION_ERROR"],
     reasons: Object.keys(QUALITY_PROFILE_REFUSAL_KEYS),
@@ -2325,6 +2330,7 @@ const GROUPS: readonly {
       "SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE",
       "SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE",
       "SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE",
+      "SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE",
       "SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY",
       "SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME",
       "SETTINGS_AUDIO_LANGUAGE_UNKNOWN",

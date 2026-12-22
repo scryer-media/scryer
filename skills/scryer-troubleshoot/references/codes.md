@@ -116,11 +116,17 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   Operator fixes the cause, then retries the import from the queue item.
 - `IMPORT_DOWNLOAD_NO_LONGER_TRACKED`: an automatic import sat unfinished for
   longer than the history retention and Scryer no longer tracks its download,
-  so housekeeping marked it failed. The same code ends a waiting import at
-  once when its download was ignored, removed or replaced and the same client
-  job, such as a torrent, was then grabbed again. No file was touched and
+  so housekeeping marked it failed. The same code ends an unfinished import
+  whose download was ignored, removed or replaced, once a later grab of the
+  same client job, such as a torrent, has finished downloading and its own
+  import is queued. No file was touched and
   nothing was searched again. It leaves the history after one more retention
   period.
+- `IMPORT_DOWNLOAD_ALREADY_BEING_IMPORTED`: the same client job was grabbed
+  more than once and the import of another grab is not finished. The queue
+  item stays IMPORT_PENDING and checks again every 30 seconds, without
+  counting toward the retry limit, and imports on its own once the other
+  import ends. Operator looks at the other import if the wait does not end.
 - `IMPORT_UPGRADE_PREPARATION_FAILED`: preparing an upgrade failed, so the
   existing library file was kept and nothing was placed.
 - `IMPORT_DESTINATION_OTHER_QUALITY_PROFILE`: the import's destination path
@@ -253,6 +259,21 @@ retry time, not a block. After a client refresh or restart the block keeps
 its code and sentence; a kept path is named only in the sentence.
 `passwordFailureCode`: ARCHIVE_PASSWORD_REQUIRED,
 ARCHIVE_PASSWORD_OR_CORRUPTION.
+
+DOWNLOAD_FAILURE_STALLED: a torrent Scryer grabbed made no download progress
+for the configured hours, so Scryer marked it FAILED, blocklisted the release
+and searched again (an operator's own grab is only recorded). Happens only
+while stalled torrent recovery is on: Settings → Acquisition, off by default.
+With the download client set to remove failed downloads, a torrent that never
+finished is removed with its partial data; otherwise nothing is removed. One
+that has all its data by now waits for its seeding goal like any finished
+torrent.
+
+DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT: a stalled torrent that never finished stays
+in the download client with its data, even when that client is set to remove
+failed downloads, because its seeding profile never removes or the client
+reports it as private. Scryer is done with it; the user removes it in the client
+if they no longer want it.
 
 `importErrorCode` → likely cause:
 

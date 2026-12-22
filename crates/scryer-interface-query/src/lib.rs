@@ -2600,6 +2600,157 @@ impl CatalogQueries {
         Ok(from_delete_episode_files_preview(preview))
     }
 
+    /// List a page of the media files of a library facet, or of one title, across the libraries visible to the caller.
+    async fn library_media_files_page(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Media facet whose files are listed.")] facet: MediaFacetValue,
+        #[graphql(
+            desc = "Restrict results to these library IDs; omitted or empty uses all libraries of the facet visible to the caller."
+        )]
+        library_ids: Option<Vec<ID>>,
+        #[graphql(desc = "Restrict results to the files of this title.")] title_id: Option<ID>,
+        #[graphql(
+            desc = "Restrict results to files covering an episode of this season; needs `titleId`."
+        )]
+        season_number: Option<i32>,
+        #[graphql(
+            desc = "Text the title name or the file name contains; omitted applies no text filter."
+        )]
+        search: Option<String>,
+        #[graphql(
+            desc = "Quality labels to include, at most 500; omitted or empty includes every file."
+        )]
+        quality_labels: Option<Vec<String>>,
+        #[graphql(
+            desc = "Release groups to include, at most 500; omitted or empty includes every file."
+        )]
+        release_groups: Option<Vec<String>>,
+        #[graphql(desc = "File roles to include; omitted or empty includes every file.")]
+        roles: Option<Vec<MediaFileRoleValue>>,
+        #[graphql(
+            default = false,
+            desc = "When true, include only series files assigned to no episode; defaults to false."
+        )]
+        unassigned_only: bool,
+        #[graphql(
+            default_with = "LibraryMediaFileSortValue::Title",
+            desc = "Sort key; defaults to TITLE."
+        )]
+        sort: LibraryMediaFileSortValue,
+        #[graphql(
+            default_with = "SortDirectionValue::Asc",
+            desc = "Sort direction; defaults to ASC."
+        )]
+        direction: SortDirectionValue,
+        #[graphql(
+            default = 100,
+            desc = "Requested page size; defaults to 100 and is clamped to 1 through 500."
+        )]
+        limit: i32,
+        #[graphql(
+            default = 0,
+            desc = "Zero-based page offset; defaults to 0 and negative values are treated as 0."
+        )]
+        offset: i32,
+    ) -> GqlResult<LibraryMediaFileConnectionPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let selected = ctx.look_ahead();
+        let page = app
+            .library_media_files_page(
+                &actor,
+                scryer_application::LibraryMediaFileSelection {
+                    facet: facet.into_domain(),
+                    library_ids: optional_ids_to_strings(library_ids).unwrap_or_default(),
+                    title_id: title_id.map(String::from),
+                },
+                scryer_application::LibraryMediaFileFilter {
+                    season_number,
+                    search,
+                    quality_labels: quality_labels.unwrap_or_default(),
+                    release_groups: release_groups.unwrap_or_default(),
+                    roles: roles
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(MediaFileRoleValue::into_application)
+                        .collect(),
+                    unassigned_only,
+                },
+                scryer_application::LibraryMediaFileWindow {
+                    sort: sort.into_application(),
+                    direction: direction.into_application(),
+                    limit: limit.clamp(1, 500) as usize,
+                    offset: offset.max(0) as usize,
+                },
+                scryer_application::LibraryMediaFileProjection {
+                    items: selected.field("items").exists(),
+                    totals: selected.field("totalCount").exists()
+                        || selected.field("totalSizeBytes").exists(),
+                    quality_profile_names: selected
+                        .field("items")
+                        .field("qualityProfileName")
+                        .exists(),
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(scryer_interface_media::mappers::from_library_media_file_page(page))
+    }
+
+    /// Return the quality labels and release groups present among the media files of a library facet, or of one title.
+    async fn library_media_file_filter_options(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Media facet whose files are read.")] facet: MediaFacetValue,
+        #[graphql(
+            desc = "Restrict options to these library IDs; omitted or empty uses all libraries of the facet visible to the caller."
+        )]
+        library_ids: Option<Vec<ID>>,
+        #[graphql(desc = "Restrict options to the files of this title.")] title_id: Option<ID>,
+    ) -> GqlResult<LibraryMediaFileFilterOptionsPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let options = app
+            .library_media_file_filter_options(
+                &actor,
+                scryer_application::LibraryMediaFileSelection {
+                    facet: facet.into_domain(),
+                    library_ids: optional_ids_to_strings(library_ids).unwrap_or_default(),
+                    title_id: title_id.map(String::from),
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(LibraryMediaFileFilterOptionsPayload {
+            quality_labels: options.quality_labels,
+            release_groups: options.release_groups,
+        })
+    }
+
+    /// Preview deleting an explicit choice of media files, which may belong to several titles of one facet, without changing files. A file the delete would leave alone is named with its reason.
+    async fn delete_media_files_preview(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(
+            desc = "Media-file IDs whose deletion would be previewed; no files are changed."
+        )]
+        input: DeleteMediaFilesPreviewInput,
+    ) -> GqlResult<DeleteMediaFilesPreviewPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let file_ids = input
+            .file_ids
+            .into_iter()
+            .map(String::from)
+            .collect::<Vec<_>>();
+        let preview = app
+            .preview_delete_media_files(&actor, &file_ids)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(scryer_interface_media::mappers::from_delete_media_files_preview(preview))
+    }
+
     /// Preview deleting one media file without changing files.
     async fn delete_media_file_preview(
         &self,

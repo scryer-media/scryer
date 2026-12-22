@@ -1816,16 +1816,28 @@ pub struct TitleCatalogProfileNames {
 impl TitleCatalogProfileNames {
     /// The name of `title`'s effective quality profile.
     pub fn name_for(&self, title: &Title) -> Option<&str> {
-        let override_name = title
-            .options
-            .quality_profile_id
-            .as_deref()
+        self.name_for_scopes(
+            title.options.quality_profile_id.as_deref(),
+            &title.library_id,
+            &title.facet,
+        )
+    }
+
+    /// The name of the effective quality profile of a title with this profile
+    /// of its own, in this library and facet.
+    pub fn name_for_scopes(
+        &self,
+        quality_profile_id: Option<&str>,
+        library_id: &str,
+        facet: &scryer_domain::MediaFacet,
+    ) -> Option<&str> {
+        let override_name = quality_profile_id
             .map(|profile_id| profile_id.trim().to_ascii_lowercase())
             .filter(|profile_id| !profile_id.is_empty())
             .and_then(|profile_id| self.by_profile_id.get(&profile_id));
         override_name
-            .or_else(|| self.by_library_id.get(&title.library_id))
-            .or_else(|| self.by_facet.get(title.facet.as_str()))
+            .or_else(|| self.by_library_id.get(library_id))
+            .or_else(|| self.by_facet.get(facet.as_str()))
             .or(self.global.as_ref())
             .map(String::as_str)
     }

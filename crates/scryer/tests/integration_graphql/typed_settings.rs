@@ -972,6 +972,71 @@ async fn graphql_acquisition_walk_intensity_defaults_and_survives_older_clients(
     );
 }
 
+/// Stalled torrent recovery is off with a day's timeout until it is set, a
+/// client that predates it keeps whatever is stored, and a timeout outside
+/// the accepted range is refused with a reason.
+#[tokio::test]
+async fn graphql_stalled_torrent_recovery_defaults_bounds_and_older_clients() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let defaults = gql(
+        &ctx,
+        "query { acquisitionSettings { stalledTorrentRecoveryEnabled stalledTorrentTimeoutHours } }",
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&defaults);
+    assert_eq!(
+        defaults["data"]["acquisitionSettings"],
+        json!({ "stalledTorrentRecoveryEnabled": false, "stalledTorrentTimeoutHours": 24 })
+    );
+
+    let mutation = r#"
+        mutation UpdateAcquisitionSettings($input: UpdateAcquisitionSettingsInput!) {
+          updateAcquisitionSettings(input: $input) {
+            stalledTorrentRecoveryEnabled
+            stalledTorrentTimeoutHours
+          }
+        }
+        "#;
+    let input = |recovery: Option<i32>| {
+        let mut input = json!({
+            "enabled": true,
+            "pollIntervalSeconds": 60,
+            "longTailBackfillMaxScopesPerCycle": 500,
+            "longTailReconvergeDays": 0
+        });
+        if let Some(hours) = recovery {
+            input["stalledTorrentRecoveryEnabled"] = json!(true);
+            input["stalledTorrentTimeoutHours"] = json!(hours);
+        }
+        json!({ "input": input })
+    };
+    for hours in [1, 720, 48] {
+        let set = gql(&ctx, mutation, input(Some(hours))).await;
+        assert_no_errors(&set);
+        assert_eq!(
+            set["data"]["updateAcquisitionSettings"],
+            json!({ "stalledTorrentRecoveryEnabled": true, "stalledTorrentTimeoutHours": hours })
+        );
+    }
+    for hours in [0, 721] {
+        let refused = gql(&ctx, mutation, input(Some(hours))).await;
+        assert_eq!(
+            refused["errors"][0]["extensions"]["reason"],
+            "SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE",
+            "{refused}"
+        );
+    }
+
+    let older_client = gql(&ctx, mutation, input(None)).await;
+    assert_no_errors(&older_client);
+    assert_eq!(
+        older_client["data"]["updateAcquisitionSettings"],
+        json!({ "stalledTorrentRecoveryEnabled": true, "stalledTorrentTimeoutHours": 48 })
+    );
+}
+
 /// The movie availability settings live on the Movie facet. The acquisition
 /// fields they moved from stay in the schema for 0.21.18 clients: reads
 /// report the Movie facet values and writes are ignored.
@@ -1810,11 +1875,11 @@ async fn graphql_hidden_subsystems_round_trip_and_reach_every_signed_in_user() {
     assert_no_errors(&defaults);
     assert_eq!(
         defaults["data"]["generalSettings"]["hiddenSubsystems"],
-        json!([])
+        json!(["TRANSCODING", "POST_PROCESSING", "PROXIES"])
     );
     assert_eq!(
         defaults["data"]["instanceFeatures"]["hiddenSubsystems"],
-        json!([])
+        json!(["TRANSCODING", "POST_PROCESSING", "PROXIES"])
     );
 
     // Saved in registry order without duplicates, whatever order was sent.
@@ -1890,6 +1955,13 @@ async fn graphql_hidden_subsystems_round_trip_and_reach_every_signed_in_user() {
     assert_no_errors(&restore);
     assert_eq!(
         restore["data"]["updateGeneralSettings"]["hiddenSubsystems"],
+        json!([])
+    );
+    // The saved empty list stands; the default does not come back.
+    let shown = gql(&ctx, read, json!({})).await;
+    assert_no_errors(&shown);
+    assert_eq!(
+        shown["data"]["instanceFeatures"]["hiddenSubsystems"],
         json!([])
     );
 }

@@ -120,20 +120,80 @@ enum MediaFileJobDisposal {
     FileOnly,
 }
 
-/// One media file that could not be deleted during a batch episode-file delete.
+/// One media file that could not be deleted during a batch delete.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct DeleteEpisodeFileFailure {
+pub(crate) struct MediaFileBatchFailure {
     file_id: String,
     error: String,
 }
 
-/// Outcome of the batch episode-file deletion run loop. Internal to the job;
-/// it is persisted as the run's `summary_json` rather than returned to callers.
+/// Outcome of the batch deletion run loop. Internal to the job; it is
+/// persisted as the run's `summary_json` rather than returned to callers.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct DeleteEpisodeFilesOutcome {
+pub(crate) struct MediaFileBatchOutcome {
     deleted_file_ids: Vec<String>,
-    failed: Vec<DeleteEpisodeFileFailure>,
+    failed: Vec<MediaFileBatchFailure>,
+}
+
+/// How the files of a batch delete were chosen, and what authorized taking
+/// each off the disk.
+#[derive(Clone, Debug)]
+enum MediaFileBatch {
+    /// Every file of chosen episodes of one title, covered by one aggregate
+    /// preview.
+    Episodes { title_id: String },
+    /// An explicit choice of files. Each leaves the disk as the single-file
+    /// delete takes it, against its own confirmed preview.
+    Chosen {
+        disposal: crate::MediaFileDisposal,
+        typed_confirmation: Option<String>,
+        excluded: Vec<crate::ExcludedMediaFile>,
+    },
+}
+
+impl MediaFileBatch {
+    /// The one title an episode batch works on; a choice of files may span
+    /// several.
+    fn title_id(&self) -> Option<&str> {
+        match self {
+            Self::Episodes { title_id } => Some(title_id),
+            Self::Chosen { .. } => None,
+        }
+    }
+}
+
+/// One file of a batch delete.
+#[derive(Clone, Debug)]
+struct MediaFileBatchItem {
+    file_id: String,
+    title_id: String,
+    episode_ids: Vec<String>,
+    /// The fingerprint of the file's own confirmed preview, or why that
+    /// preview could not be built. `None` when no preview was needed: the
+    /// file stays on disk.
+    preview: Option<Result<String, String>>,
+}
+
+/// Where a batch delete is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+enum MediaFileBatchPhase {
+    /// Registered; no file worked on yet.
+    Queued,
+    /// Taking files off the disk and out of the catalog.
+    DeletingFiles,
+    /// Taking files out of the catalog; they stay on disk.
+    CleaningCatalog,
+    /// Every file was worked on.
+    Completed,
+}
+
+fn serialize_job_run_status<S: serde::Serializer>(
+    status: &JobRunStatus,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(status.as_str())
 }
 
 /// Accepted batch episode-file deletion: the background run plus the media
@@ -144,12 +204,23 @@ pub struct DeleteEpisodeFilesJobAccepted {
     pub accepted_file_ids: Vec<String>,
 }
 
+/// Accepted deletion of an explicit choice of media files: the background run,
+/// the files it will work through, and the chosen files it leaves alone.
+#[derive(Clone, Debug)]
+pub struct DeleteMediaFilesJobAccepted {
+    pub job_run: JobRun,
+    pub accepted_file_ids: Vec<String>,
+    pub excluded: Vec<crate::ExcludedMediaFile>,
+}
+
 #[derive(Clone, Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
-struct EpisodeFileDeletionProgress {
-    status: String,
-    phase: String,
-    title_id: String,
+struct MediaFileBatchProgress {
+    #[serde(serialize_with = "serialize_job_run_status")]
+    status: JobRunStatus,
+    phase: MediaFileBatchPhase,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title_id: Option<String>,
     delete_from_disk: bool,
     total: usize,
     processed: usize,
@@ -160,11 +231,15 @@ struct EpisodeFileDeletionProgress {
 
 #[derive(Clone, Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
-struct EpisodeFileDeletionSummary {
-    title_id: String,
+struct MediaFileBatchSummary {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title_id: Option<String>,
     delete_from_disk: bool,
     deleted_file_ids: Vec<String>,
-    failed: Vec<DeleteEpisodeFileFailure>,
+    failed: Vec<MediaFileBatchFailure>,
+    /// Chosen files the run leaves alone, each with the reason.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    excluded: Vec<crate::ExcludedMediaFile>,
     /// Episodes the run stopped monitoring because their files were deleted.
     unmonitored_episode_ids: Vec<String>,
     /// Seasons that followed their episodes out of monitoring.
@@ -2446,11 +2521,194 @@ impl AppUseCase {
                 )
             })?;
 
+        let accepted_file_ids = preview
+            .items
+            .iter()
+            .map(|item| item.file_id.clone())
+            .collect::<Vec<_>>();
+        let items = preview
+            .items
+            .into_iter()
+            .map(|item| MediaFileBatchItem {
+                file_id: item.file_id,
+                title_id: title_id.to_string(),
+                episode_ids: item.episode_ids,
+                preview: Some(match item.error {
+                    Some(error) => Err(error),
+                    None => Ok(item
+                        .preview
+                        .map(|preview| preview.fingerprint)
+                        .unwrap_or_default()),
+                }),
+            })
+            .collect::<Vec<_>>();
+        let operation_type =
+            format!("media_file_deletion:{library_id}:episodes:{}", items.len());
+        let job_run = self
+            .start_media_file_batch(
+                actor,
+                operation_type,
+                MediaFileBatch::Episodes {
+                    title_id: title_id.to_string(),
+                },
+                items,
+                delete_from_disk,
+            )
+            .await?;
+        Ok(DeleteEpisodeFilesJobAccepted {
+            job_run,
+            accepted_file_ids,
+        })
+    }
+
+    /// Start a background job deleting an explicit choice of media files, which
+    /// may belong to several titles of one facet.
+    ///
+    /// With `delete_from_disk` the choice is previewed again as
+    /// [`Self::preview_delete_media_files`] does and must still match what was
+    /// confirmed, file for file. Every accepted file then leaves the disk as
+    /// the single-file delete takes it: validated once more against its own
+    /// preview when its turn comes, and disposed of as `disposal` says.
+    /// Without it only catalog records go and nothing on disk is read.
+    ///
+    /// A chosen file the single-file delete would refuse, and a film file
+    /// another title also names, is left alone and named in the result.
+    /// Refused when nothing is left to delete.
+    pub async fn start_delete_media_files_job(
+        &self,
+        actor: &User,
+        file_ids: &[String],
+        delete_from_disk: bool,
+        delete_confirmation: Option<DeleteExecutionConfirmation>,
+        disposal: crate::MediaFileDisposal,
+    ) -> AppResult<DeleteMediaFilesJobAccepted> {
+        let mut excluded = Vec::new();
+        let mut items = Vec::new();
+        let mut typed_confirmation = None;
+        let mut library_ids = std::collections::BTreeSet::new();
+        if delete_from_disk {
+            let confirmation = delete_confirmation.ok_or_else(|| {
+                AppError::validation_refused(crate::error_reasons::catalog::DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK, "delete preview confirmation is required before deleting files on disk")
+            })?;
+            let preview = self.preview_delete_media_files(actor, file_ids).await?;
+            crate::library::user_delete::ensure_aggregate_delete_confirmation(
+                &preview.preview,
+                &confirmation.preview_fingerprint,
+                confirmation.typed_confirmation.as_deref(),
+            )?;
+            typed_confirmation = confirmation.typed_confirmation;
+            for item in preview.items {
+                let accepted = match (item.title_id, item.preview, item.exclusion) {
+                    (_, _, Some(reason)) => Err(reason),
+                    (Some(_), Some(preview), None)
+                        if disposal == crate::MediaFileDisposal::Recycle
+                            && preview.recycle_bin_enabled != Some(true) =>
+                    {
+                        Err(crate::MediaFileDeletionExclusion::RecycleBinDisabled)
+                    }
+                    (Some(title_id), Some(preview), None) => Ok((title_id, preview.fingerprint)),
+                    (_, _, None) => Err(crate::MediaFileDeletionExclusion::PreviewFailed),
+                };
+                match accepted {
+                    Ok((title_id, fingerprint)) => {
+                        library_ids.extend(item.library_id);
+                        items.push(MediaFileBatchItem {
+                            file_id: item.file_id,
+                            title_id,
+                            episode_ids: Vec::new(),
+                            preview: Some(Ok(fingerprint)),
+                        });
+                    }
+                    Err(reason) => excluded.push(crate::ExcludedMediaFile {
+                        file_id: item.file_id,
+                        reason,
+                    }),
+                }
+            }
+        } else {
+            let chosen = self.resolve_chosen_media_files(actor, file_ids).await?;
+            for (file_id, file) in chosen.files {
+                match file {
+                    Ok(file) => {
+                        library_ids.extend(
+                            chosen
+                                .titles
+                                .get(&file.title_id)
+                                .map(|title| title.library_id.clone()),
+                        );
+                        items.push(MediaFileBatchItem {
+                            file_id,
+                            title_id: file.title_id,
+                            episode_ids: Vec::new(),
+                            preview: None,
+                        });
+                    }
+                    Err(reason) => excluded.push(crate::ExcludedMediaFile { file_id, reason }),
+                }
+            }
+        }
+        if items.is_empty() {
+            return Err(crate::MediaFileRequestRefusal::NoFileDeletable.into_error());
+        }
+        let accepted_file_ids = items
+            .iter()
+            .map(|item| item.file_id.clone())
+            .collect::<Vec<_>>();
+        let mut episode_ids = std::collections::HashMap::<String, Vec<String>>::new();
+        for (file_id, episode_id) in self
+            .services
+            .library
+            .media_files
+            .list_media_file_episode_ids(&accepted_file_ids)
+            .await?
+        {
+            episode_ids.entry(file_id).or_default().push(episode_id);
+        }
+        for item in &mut items {
+            item.episode_ids = episode_ids.remove(&item.file_id).unwrap_or_default();
+        }
+
+        // Who may follow the run is decided on the libraries named here.
+        let operation_type = format!(
+            "media_file_deletion_batch:{}:{}",
+            library_ids.into_iter().collect::<Vec<_>>().join(","),
+            items.len()
+        );
+        let job_run = self
+            .start_media_file_batch(
+                actor,
+                operation_type,
+                MediaFileBatch::Chosen {
+                    disposal,
+                    typed_confirmation,
+                    excluded: excluded.clone(),
+                },
+                items,
+                delete_from_disk,
+            )
+            .await?;
+        Ok(DeleteMediaFilesJobAccepted {
+            job_run,
+            accepted_file_ids,
+            excluded,
+        })
+    }
+
+    /// Register and start the run of a batch delete the caller has already
+    /// authorized as a whole.
+    async fn start_media_file_batch(
+        &self,
+        actor: &User,
+        operation_type: String,
+        batch: MediaFileBatch,
+        items: Vec<MediaFileBatchItem>,
+        delete_from_disk: bool,
+    ) -> AppResult<JobRun> {
         // Take every per-file guard before the run is created. A busy file aborts
         // the whole request and the guards taken so far are dropped here, so a
         // rejected batch leaves nothing locked.
-        let mut deletion_guards = Vec::with_capacity(preview.items.len());
-        for item in &preview.items {
+        let mut deletion_guards = Vec::with_capacity(items.len());
+        for item in &items {
             let guard = self
                 .runtime
                 .jobs
@@ -2469,12 +2727,6 @@ impl AppUseCase {
             deletion_guards.push(guard);
         }
 
-        let accepted_file_ids = preview
-            .items
-            .iter()
-            .map(|item| item.file_id.clone())
-            .collect::<Vec<_>>();
-        let total = accepted_file_ids.len();
         let actor_event = DomainEventActor::from(actor);
         // Not cancellable: stopping a delete partway can leave less consistent state than finishing it.
         let handle = self
@@ -2484,15 +2736,15 @@ impl AppUseCase {
                     JobTriggerSource::Manual,
                     actor_event.clone(),
                 )
-                .operation_type(format!("media_file_deletion:{library_id}:episodes:{total}"))
+                .operation_type(operation_type)
                 .owner(Some(actor.id.clone()))
                 .progress_json(
-                    scryer_codec::json::to_string(&EpisodeFileDeletionProgress {
-                        status: JobRunStatus::Running.as_str().to_string(),
-                        phase: "queued".to_string(),
-                        title_id: title_id.to_string(),
+                    scryer_codec::json::to_string(&MediaFileBatchProgress {
+                        status: JobRunStatus::Running,
+                        phase: MediaFileBatchPhase::Queued,
+                        title_id: batch.title_id().map(str::to_string),
                         delete_from_disk,
-                        total,
+                        total: items.len(),
                         processed: 0,
                         deleted: 0,
                         failed: 0,
@@ -2510,57 +2762,103 @@ impl AppUseCase {
 
         let app = self.clone();
         let actor = actor.clone();
-        let title_id = title_id.to_string();
-        let items = preview.items;
         self.restore_coordinator().spawn_task(async move {
-            app.run_delete_episode_files_job(
+            app.run_media_file_batch(
                 run,
                 actor_event,
                 actor,
-                title_id,
+                batch,
                 items,
                 delete_from_disk,
                 deletion_guards,
             )
             .await;
         });
+        Ok(job_run)
+    }
 
-        Ok(DeleteEpisodeFilesJobAccepted {
-            job_run,
-            accepted_file_ids,
-        })
+    /// Delete one file of a batch, as the batch was authorized to.
+    async fn delete_media_file_batch_item(
+        &self,
+        actor: &User,
+        batch: &MediaFileBatch,
+        item: &MediaFileBatchItem,
+        delete_from_disk: bool,
+    ) -> AppResult<()> {
+        match batch {
+            MediaFileBatch::Episodes { .. } => {
+                self.delete_preapproved_media_file(actor, &item.file_id, delete_from_disk)
+                    .await
+            }
+            MediaFileBatch::Chosen {
+                disposal,
+                typed_confirmation,
+                ..
+            } if delete_from_disk => {
+                // Without a confirmation the delete itself refuses.
+                let confirmation = item
+                    .preview
+                    .as_ref()
+                    .and_then(|preview| preview.as_ref().ok())
+                    .map(|fingerprint| DeleteExecutionConfirmation {
+                        preview_fingerprint: fingerprint.clone(),
+                        typed_confirmation: typed_confirmation.clone(),
+                    });
+                self.delete_media_file_disposing(
+                    actor,
+                    &item.file_id,
+                    true,
+                    confirmation,
+                    None,
+                    MediaFileJobDisposal::Disposed(*disposal),
+                )
+                .await
+            }
+            MediaFileBatch::Chosen { .. } => {
+                self.delete_media_file_disposing(
+                    actor,
+                    &item.file_id,
+                    false,
+                    None,
+                    None,
+                    MediaFileJobDisposal::Confirmed,
+                )
+                .await
+            }
+        }
     }
 
     #[allow(clippy::too_many_arguments)] // The spawned job boundary owns its inputs explicitly.
-    async fn run_delete_episode_files_job(
+    async fn run_media_file_batch(
         &self,
         mut run: JobRunRecord,
         actor_event: DomainEventActor,
         actor: User,
-        title_id: String,
-        items: Vec<crate::library::user_delete::DeleteEpisodeFilePreviewResult>,
+        batch: MediaFileBatch,
+        items: Vec<MediaFileBatchItem>,
         delete_from_disk: bool,
         _deletion_guards: Vec<tokio::sync::OwnedMutexGuard<()>>,
     ) {
         let total = items.len();
-        let mut outcome = DeleteEpisodeFilesOutcome::default();
+        let mut outcome = MediaFileBatchOutcome::default();
         // Tracked per episode rather than per file so a multi-file episode is
         // only unmonitored when every one of its requested files is gone.
-        let mut deleted_episode_ids = std::collections::BTreeSet::new();
+        let mut deleted_episode_ids =
+            std::collections::BTreeMap::<String, std::collections::BTreeSet<String>>::new();
         let mut failed_episode_ids = std::collections::BTreeSet::new();
 
         for item in &items {
             let _ = self
-                .update_episode_file_deletion_progress(
+                .update_media_file_batch_progress(
                     &mut run,
-                    EpisodeFileDeletionProgress {
-                        status: JobRunStatus::Running.as_str().to_string(),
+                    MediaFileBatchProgress {
+                        status: JobRunStatus::Running,
                         phase: if delete_from_disk {
-                            "deleting_files".to_string()
+                            MediaFileBatchPhase::DeletingFiles
                         } else {
-                            "cleaning_catalog".to_string()
+                            MediaFileBatchPhase::CleaningCatalog
                         },
-                        title_id: title_id.clone(),
+                        title_id: batch.title_id().map(str::to_string),
                         delete_from_disk,
                         total,
                         processed: outcome.deleted_file_ids.len() + outcome.failed.len(),
@@ -2571,32 +2869,35 @@ impl AppUseCase {
                 )
                 .await;
 
-            if let Some(error) = item.error.as_deref() {
+            if let Some(Err(error)) = item.preview.as_ref() {
                 failed_episode_ids.extend(item.episode_ids.iter().cloned());
-                outcome.failed.push(DeleteEpisodeFileFailure {
+                outcome.failed.push(MediaFileBatchFailure {
                     file_id: item.file_id.clone(),
-                    error: error.to_string(),
+                    error: error.clone(),
                 });
                 continue;
             }
             match self
-                .delete_preapproved_media_file(&actor, &item.file_id, delete_from_disk)
+                .delete_media_file_batch_item(&actor, &batch, item, delete_from_disk)
                 .await
             {
                 Ok(()) => {
-                    deleted_episode_ids.extend(item.episode_ids.iter().cloned());
+                    deleted_episode_ids
+                        .entry(item.title_id.clone())
+                        .or_default()
+                        .extend(item.episode_ids.iter().cloned());
                     outcome.deleted_file_ids.push(item.file_id.clone());
                 }
                 Err(error) => {
                     failed_episode_ids.extend(item.episode_ids.iter().cloned());
                     warn!(
                         error = %error,
-                        title_id = %title_id,
+                        title_id = %item.title_id,
                         file_id = %item.file_id,
                         episode_ids = ?item.episode_ids,
-                        "failed to delete episode media file in batch"
+                        "failed to delete media file in batch"
                     );
-                    outcome.failed.push(DeleteEpisodeFileFailure {
+                    outcome.failed.push(MediaFileBatchFailure {
                         file_id: item.file_id.clone(),
                         error: error.to_string(),
                     });
@@ -2604,29 +2905,47 @@ impl AppUseCase {
             }
         }
 
-        let fully_deleted_episode_ids = deleted_episode_ids
-            .difference(&failed_episode_ids)
-            .cloned()
-            .collect::<std::collections::BTreeSet<_>>();
-        let (unmonitored_episode_ids, unmonitored_collection_ids) = self
-            .unmonitor_deleted_episodes(&actor, &title_id, &fully_deleted_episode_ids)
-            .await;
+        for episode_ids in deleted_episode_ids.values_mut() {
+            episode_ids.retain(|episode_id| !failed_episode_ids.contains(episode_id));
+        }
+        deleted_episode_ids.retain(|_, episode_ids| !episode_ids.is_empty());
+        if matches!(batch, MediaFileBatch::Chosen { .. }) {
+            // The caller named files, not episodes: one that still has another
+            // file was not given up.
+            self.retain_episodes_without_files(&mut deleted_episode_ids)
+                .await;
+        }
+        let mut unmonitored_episode_ids = Vec::new();
+        let mut unmonitored_collection_ids = Vec::new();
+        for (title_id, episode_ids) in &deleted_episode_ids {
+            let (episodes, collections) = self
+                .unmonitor_deleted_episodes(&actor, title_id, episode_ids)
+                .await;
+            unmonitored_episode_ids.extend(episodes);
+            unmonitored_collection_ids.extend(collections);
+        }
 
+        let (title_id, noun, excluded) = match batch {
+            MediaFileBatch::Episodes { title_id } => (Some(title_id), "episode", Vec::new()),
+            MediaFileBatch::Chosen { excluded, .. } => (None, "media", excluded),
+        };
         info!(
-            title_id = %title_id,
+            title_id = title_id.as_deref(),
             deleted = outcome.deleted_file_ids.len(),
             failed = outcome.failed.len(),
+            excluded = excluded.len(),
             unmonitored_episodes = unmonitored_episode_ids.len(),
             unmonitored_seasons = unmonitored_collection_ids.len(),
             delete_from_disk = %delete_from_disk,
-            "episode media files deleted"
+            "batch of media files deleted"
         );
 
-        let summary = EpisodeFileDeletionSummary {
-            title_id: title_id.clone(),
+        let summary = MediaFileBatchSummary {
+            title_id,
             delete_from_disk,
             deleted_file_ids: outcome.deleted_file_ids,
             failed: outcome.failed,
+            excluded,
             unmonitored_episode_ids,
             unmonitored_collection_ids,
         };
@@ -2640,7 +2959,7 @@ impl AppUseCase {
             JobRunStatus::Warning
         };
         let summary_text = format!(
-            "Deleted {} of {total} episode files",
+            "Deleted {} of {total} {noun} files",
             summary.deleted_file_ids.len()
         );
         let error_text = (!summary.failed.is_empty()).then(|| {
@@ -2651,8 +2970,9 @@ impl AppUseCase {
                 .collect::<Vec<_>>()
                 .join("; ")
         });
+        let run_id = run.id.clone();
         if let Err(error) = self
-            .finish_episode_file_deletion_job(
+            .finish_media_file_batch(
                 run,
                 actor_event,
                 status,
@@ -2663,7 +2983,49 @@ impl AppUseCase {
             )
             .await
         {
-            warn!(error = %error, title_id = %title_id, "failed to finish episode file deletion job");
+            warn!(error = %error, run_id = %run_id, "failed to finish media file deletion job");
+        }
+    }
+
+    /// Keep in `episode_ids`, by title, only the episodes no live file is
+    /// linked to any more. When that cannot be read none is kept, so every
+    /// episode stays monitored.
+    async fn retain_episodes_without_files(
+        &self,
+        episode_ids: &mut std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+    ) {
+        if episode_ids.is_empty() {
+            return;
+        }
+        let requests = episode_ids
+            .iter()
+            .map(|(title_id, ids)| (title_id.clone(), ids.iter().cloned().collect::<Vec<_>>()))
+            .collect::<Vec<_>>();
+        match self
+            .services
+            .library
+            .media_files
+            .list_live_media_files_for_titles_episode_ids(&requests)
+            .await
+        {
+            Ok(remaining) => {
+                for (title_id, files) in remaining {
+                    let Some(ids) = episode_ids.get_mut(&title_id) else {
+                        continue;
+                    };
+                    for episode_id in files.iter().flat_map(|file| &file.episode_ids) {
+                        ids.remove(episode_id);
+                    }
+                }
+                episode_ids.retain(|_, ids| !ids.is_empty());
+            }
+            Err(error) => {
+                warn!(
+                    error = %error,
+                    "failed to read the files left for deleted episodes; episodes left monitored"
+                );
+                episode_ids.clear();
+            }
         }
     }
 
@@ -2807,10 +3169,10 @@ impl AppUseCase {
         (unmonitored_episode_ids, unmonitored_collection_ids)
     }
 
-    async fn update_episode_file_deletion_progress(
+    async fn update_media_file_batch_progress(
         &self,
         run: &mut JobRunRecord,
-        progress: EpisodeFileDeletionProgress,
+        progress: MediaFileBatchProgress,
     ) -> AppResult<()> {
         run.progress_json = scryer_codec::json::to_string(&progress).ok();
         run.updated_at = chrono::Utc::now();
@@ -2825,7 +3187,7 @@ impl AppUseCase {
     }
 
     #[allow(clippy::too_many_arguments)] // Completion fields are persisted as one job outcome.
-    async fn finish_episode_file_deletion_job(
+    async fn finish_media_file_batch(
         &self,
         mut run: JobRunRecord,
         actor: DomainEventActor,
@@ -2833,13 +3195,13 @@ impl AppUseCase {
         total: usize,
         summary_text: String,
         error_text: Option<String>,
-        summary: EpisodeFileDeletionSummary,
+        summary: MediaFileBatchSummary,
     ) -> AppResult<()> {
         let completed_at = chrono::Utc::now();
         run.status = status;
-        run.progress_json = scryer_codec::json::to_string(&EpisodeFileDeletionProgress {
-            status: status.as_str().to_string(),
-            phase: "completed".to_string(),
+        run.progress_json = scryer_codec::json::to_string(&MediaFileBatchProgress {
+            status,
+            phase: MediaFileBatchPhase::Completed,
             title_id: summary.title_id.clone(),
             delete_from_disk: summary.delete_from_disk,
             total,

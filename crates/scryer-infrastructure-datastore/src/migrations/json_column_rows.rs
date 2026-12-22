@@ -1,13 +1,13 @@
 //! JSON columns whose contents move to rows of their own.
 //!
-//! - 0406 `title_content_ratings.certifications_json` becomes
+//! - 0408 `title_content_ratings.certifications_json` becomes
 //!   `title_content_certifications`.
-//! - 0407 `discovery_titles.content_ratings_json` becomes
+//! - 0409 `discovery_titles.content_ratings_json` becomes
 //!   `discovery_title_content_ratings` and
 //!   `discovery_title_content_certifications`.
-//! - 0408 `indexer_facet_learning.empty_title_ids` becomes
+//! - 0410 `indexer_facet_learning.empty_title_ids` becomes
 //!   `indexer_facet_learning_titles`.
-//! - 0409 `indexer_api_clients.protocols_json` becomes the bit set in the
+//! - 0411 `indexer_api_clients.protocols_json` becomes the bit set in the
 //!   `protocols` column beside it.
 //!
 //! Source rows are read in key order, a batch at a time, and written with

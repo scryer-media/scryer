@@ -3970,6 +3970,8 @@ const sr: LocaleDictionary = {
     "Интервал провере прибављања мора бити најмање 1 секунда.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Прагови прибављања не могу бити негативни.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Временско ограничење за торенте у застоју мора бити од 1 до 720 сати.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Интервал пролаза прибављања мора бити најмање 1 секунда.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4672,6 +4674,8 @@ const sr: LocaleDictionary = {
     "Путања датотеке је ван свих подешених коренских фасцикли библиотеке. Исправите коренске фасцикле библиотеке или фасциклу наслова и поново прегледајте.",
   "queue.attention.downloadPasswordRetry":
     "Поновни покушај преузимања са лозинком чека усклађивање. Уклоните ово преузимање ако клијент више нема посао.",
+  "queue.attention.importWaitsForOther":
+    "Други увоз истог посла клијента још није завршен. Овај увоз ће потом почети сам.",
   "titleDelete.refusal.recycle":
     "Наслов је обрисан, али неке ставке у корпи за отпатке нису могле да се трајно уклоне.",
   "titleDelete.refusal.retry":
@@ -4748,6 +4752,10 @@ const sr: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox пријављује да ово преузимање није успело.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox више не садржи ово преузимање.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Овај торент је у застоју: преузимање није напредовало током подешеног времена.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Овај торент је престао да се преузима и никада није завршен. Остаје у клијенту за преузимање са делимично преузетим подацима јер његов профил донирања никада не уклања или га клијент пријављује као приватан. Уклоните га тамо сами ако га више не желите.",
   "error.reason.TORBOX_STALLED": "Ово преузимање је у застоју на TorBox-у.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Имена датотека у овом TorBox преузимању не могу да се сачувају на овом систему.",
@@ -5028,6 +5036,7 @@ const sr: LocaleDictionary = {
   "label.createEnabled": "Направи укључено",
   "label.createDisabled": "Направи искључено",
   "unit.seconds": "секунди",
+  "unit.hours": "сати",
   "unit.days": "дана",
   "label.enable": "Укључи",
   "label.disable": "Искључи",
@@ -5995,6 +6004,12 @@ const sr: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Ставки по претрази",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Највећи број тражених ставки које једна претрага библиотеке прегледа. Колико се претрага заиста пошаље, одлучују ограничења индексера.",
+  "settings.stalledTorrentRecovery": "Опоравак торената у застоју",
+  "settings.stalledTorrentRecoveryHelp":
+    "Када торент који је Scryer преузео не преузме ништа током доле наведеног времена, Scryer га означава као неуспео, блокира то издање и тражи друго. Када је подешавање клијента за преузимање „Уклони неуспела“ укључено, торент се уклања заједно са делимично преузетим подацима, осим ако његов профил донирања никада не уклања или клијент пријављује торент као приватан.",
+  "settings.stalledTorrentTimeout": "Означи торент као неуспео после",
+  "settings.stalledTorrentTimeoutHelp":
+    "Време без икаквог напретка преузимања, од 1 до 720 сати.",
   "settings.acquisitionReconvergeDays": "Поново тражи после",
   "settings.acquisitionReconvergeDaysHelp":
     "Када је ставка тражена код свих индексера, нова издања прате RSS фидови. Подесите број дана после којег се ипак поново тражи, за случај да фид нешто пропусти. 0 ово искључује.",
@@ -9782,6 +9797,43 @@ const sr: LocaleDictionary = {
   "status.episodeFilesDeleted": "Обрисане датотеке епизода: {{count}}",
   "status.mediaFileDeleteQueued": "Брисање медијске датотеке је стављено у ред",
   "status.mediaFileDeleted": "Медијска датотека је обрисана",
+  "libraryFiles.manage": "Управљај датотекама",
+  "libraryFiles.openTitle": "Отвори наслов",
+  "libraryFiles.allSeasons": "Све сезоне",
+  "libraryFiles.unassignedOnly": "Само недодељене",
+  "libraryFiles.noMatches": "Ниједна датотека не одговара овим филтерима.",
+  "libraryFiles.clearFilters": "Обриши филтере",
+  "libraryFiles.selectPage": "Изабери све датотеке на овој страници",
+  "libraryFiles.deleteFiles": "Обриши датотеке",
+  "libraryFiles.deleteRecycleHint":
+    "Брисање премешта датотеке у корпу за отпатке, одакле могу да се врате. Њихове .nfo датотеке и датотеке титлова остају на месту.",
+  "libraryFiles.excludedCount": "Не бришу се: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Ова датотека је заједничка са повезаним филмом другог наслова.",
+  "libraryFiles.excluded.preview":
+    "Није било могуће проверити брисање ове датотеке.",
+  "libraryFiles.excluded.folderUnknown": "Фасцикла наслова није позната.",
+  "libraryFiles.excluded.outsideFolder":
+    "Датотека или неки од њених титлова је ван фасцикле наслова.",
+  "libraryFiles.excluded.outsideRoots":
+    "Датотека или фасцикла њеног наслова није унутар коренске фасцикле библиотеке.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Коренска фасцикла библиотеке са овом датотеком није доступна.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Корпа за отпатке је искључена за коренску фасциклу библиотеке ове датотеке.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Изаберите наслов пре избора сезоне.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "У филтеру је изабрано превише вредности.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Изаберите бар једну датотеку.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Изабрано је превише датотека за једно брисање.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Све изабране датотеке морају бити исте врсте медија.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Ниједна од изабраних датотека не може да се обрише.",
+  "status.mediaFilesDeleteQueued": "Брисање датотека стављено у ред: {{count}}",
+  "status.mediaFilesDeleted": "Обрисане датотеке: {{count}}",
   "status.queuedLatest": "Најновије издање за {{name}} је стављено у ред",
   "status.nothingFound": "Нису пронађени резултати.",
   "status.searchingTvdb": "Претрага TVDB метаподатака за „{{query}}“.",
@@ -10381,6 +10433,20 @@ const sr: LocaleDictionary = {
     "Изаберите стил и боје за свој налог. Можете их променити у било ком тренутку у свом профилу.",
   "setup.stepVisibility": "Шта видите",
   "setup.visibilityTitle": "Изаберите шта видите",
+  "setup.visibilityNote":
+    "Све што овде искључите може се касније укључити у Подешавањима.",
+  "setup.visibilitySubtitles":
+    "Проналази и преузима титлове на језицима које изаберете.",
+  "setup.visibilityOverlays":
+    "Додаје значке, попут резолуције и звука, на постере на вашем медијском серверу.",
+  "setup.visibilityTranscoding":
+    "Претвара датотеке у формате и величине које ваши уређаји могу да репродукују.",
+  "setup.visibilityPostProcessing":
+    "Покреће ваше скрипте након што се преузимање увезе.",
+  "setup.visibilityLists":
+    "Прати јавне листе и топ-листе и аутоматски додаје њихове наслове.",
+  "setup.visibilityProxies":
+    "Шаље саобраћај индексера и преузимања кроз проксије које подесите.",
   "setup.stepPrivacy": "Приватност",
   "setup.privacyTitle": "Ваша приватност",
   "setup.privacyDescription":

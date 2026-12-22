@@ -9,7 +9,7 @@ use super::{
 };
 
 /// The last migration before the split.
-const BEFORE_SPLIT: i64 = 399;
+const BEFORE_SPLIT: i64 = 401;
 
 async fn pool_before_split() -> SqlitePool {
     let pool = SqlitePoolOptions::new()
@@ -265,7 +265,7 @@ async fn upgrade_splits_every_part_of_the_bag() {
 async fn labels_step_counts_what_it_cannot_carry() {
     let pool = pool_before_split().await;
     sqlx::raw_sql(include_str!(
-        "../../../scryer/src/db/migrations/0400_title_labels.sql"
+        "../../../scryer/src/db/migrations/0402_title_labels.sql"
     ))
     .execute(&pool)
     .await
@@ -589,34 +589,34 @@ async fn title_bag_split_scale() {
 
     let steps: [(&str, TitleBagPart, Option<&str>); 6] = [
         (
-            include_str!("../../../scryer/src/db/migrations/0400_title_labels.sql"),
+            include_str!("../../../scryer/src/db/migrations/0402_title_labels.sql"),
             TitleBagPart::Labels,
             None,
         ),
         (
-            include_str!("../../../scryer/src/db/migrations/0401_title_acquisition_options.sql"),
+            include_str!("../../../scryer/src/db/migrations/0403_title_acquisition_options.sql"),
             TitleBagPart::Acquisition,
             Some(include_str!(
-                "../../../scryer/src/db/migrations/0401_title_acquisition_options_index.sql"
+                "../../../scryer/src/db/migrations/0403_title_acquisition_options_index.sql"
             )),
         ),
         (
-            include_str!("../../../scryer/src/db/migrations/0402_title_monitoring_options.sql"),
+            include_str!("../../../scryer/src/db/migrations/0404_title_monitoring_options.sql"),
             TitleBagPart::Monitoring,
             None,
         ),
         (
-            include_str!("../../../scryer/src/db/migrations/0403_title_search_overrides.sql"),
+            include_str!("../../../scryer/src/db/migrations/0405_title_search_overrides.sql"),
             TitleBagPart::SearchOverrides,
             None,
         ),
         (
-            include_str!("../../../scryer/src/db/migrations/0404_title_layout_options.sql"),
+            include_str!("../../../scryer/src/db/migrations/0406_title_layout_options.sql"),
             TitleBagPart::Layout,
             None,
         ),
         (
-            include_str!("../../../scryer/src/db/migrations/0405_title_anime_facts.sql"),
+            include_str!("../../../scryer/src/db/migrations/0407_title_anime_facts.sql"),
             TitleBagPart::AnimeFacts,
             None,
         ),

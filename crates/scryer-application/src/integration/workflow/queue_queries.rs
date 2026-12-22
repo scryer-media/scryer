@@ -1244,7 +1244,7 @@ impl AppUseCase {
     }
 }
 fn password_retry_recovery_queue_item(submission: DownloadSubmission) -> DownloadQueueItem {
-    DownloadQueueItem { client_job_protocol: None,
+    DownloadQueueItem { client_job_protocol: None, downloaded_bytes: None,
         supports_pause: true,
         supports_resume: true,
         id: submission.download_id.to_string(),
@@ -2398,7 +2398,7 @@ mod queue_query_unit_tests {
     use crate::{DownloadSubmission, DownloadSubmissionPurpose, SubmissionScope};
 
     fn queue_item() -> DownloadQueueItem {
-        DownloadQueueItem { client_job_protocol: None,
+        DownloadQueueItem { client_job_protocol: None, downloaded_bytes: None,
             supports_pause: true,
             supports_resume: true,
             id: "item-1".to_string(),

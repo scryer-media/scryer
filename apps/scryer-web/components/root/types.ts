@@ -88,6 +88,7 @@ export type IndexerSettingsTab =
 export type TranscodingSection = "settings" | "profiles";
 export type ContentSettingsSection =
   | "overview"
+  | "files"
   | "import"
   | "library"
   | "general"

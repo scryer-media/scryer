@@ -3500,6 +3500,8 @@ const pt_BR: LocaleDictionary = {
     "O intervalo de consulta da aquisição deve ser de pelo menos 1 segundo.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Os limites da aquisição não podem ser negativos.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "O tempo limite para torrents parados deve ser de 1 a 720 horas.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "O intervalo de varredura da aquisição deve ser de pelo menos 1 segundo.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4131,6 +4133,8 @@ const pt_BR: LocaleDictionary = {
     "O caminho do arquivo está fora de todas as raízes de biblioteca configuradas. Corrija as raízes da biblioteca ou a pasta do título e gere outra prévia.",
   "queue.attention.downloadPasswordRetry":
     "Uma nova tentativa de senha do download aguarda reconciliação. Remova este download se o cliente não tiver mais a tarefa.",
+  "queue.attention.importWaitsForOther":
+    "Outra importação da mesma tarefa do cliente ainda não terminou. Esta importação começará sozinha em seguida.",
   "titleDelete.refusal.recycle":
     "O título foi excluído, mas algumas entradas da lixeira não puderam ser removidas.",
   "titleDelete.refusal.retry":
@@ -4207,6 +4211,10 @@ const pt_BR: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "O TorBox informa que este download falhou.",
   "error.reason.TORBOX_ITEM_MISSING": "O TorBox não tem mais este download.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Este torrent está parado: não houve progresso de download durante o tempo configurado.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Este torrent parou de baixar e nunca foi concluído. Ele permanece no cliente de download com seus dados parciais porque o perfil de semeadura nunca remove ou o cliente informa que ele é privado. Remova-o lá manualmente se não o quiser mais.",
   "error.reason.TORBOX_STALLED": "Este download está parado no TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Os nomes de arquivo deste download do TorBox não podem ser salvos neste sistema.",
@@ -4769,6 +4777,7 @@ const pt_BR: LocaleDictionary = {
   "label.createEnabled": "Criar habilitada",
   "label.createDisabled": "Criar desabilitada",
   "unit.seconds": "segundos",
+  "unit.hours": "horas",
   "unit.days": "dias",
   "label.enable": "Habilitar",
   "label.disable": "Desabilitar",
@@ -5818,6 +5827,12 @@ const pt_BR: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Itens verificados por pesquisa",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "O máximo de itens procurados que uma pesquisa na biblioteca examina. Os limites de taxa dos indexadores decidem quantas pesquisas são realmente enviadas.",
+  "settings.stalledTorrentRecovery": "Recuperação de torrents parados",
+  "settings.stalledTorrentRecoveryHelp":
+    "Quando um torrent obtido pelo Scryer não baixa nada durante o tempo abaixo, o Scryer o marca como falho, bloqueia esse lançamento e procura outro. Quando a configuração \"Remover com falha\" do cliente de download está ativada, o torrent e seus dados parciais são removidos, a menos que o perfil de semeadura nunca remova ou o cliente informe que o torrent é privado.",
+  "settings.stalledTorrentTimeout": "Marcar um torrent como falho após",
+  "settings.stalledTorrentTimeoutHelp":
+    "Tempo sem nenhum progresso de download, de 1 a 720 horas.",
   "settings.acquisitionReconvergeDays": "Pesquisar de novo após",
   "settings.acquisitionReconvergeDaysHelp":
     "Depois que um item foi pesquisado em todos os indexadores, os feeds RSS ficam de olho em novos lançamentos. Defina um número de dias para pesquisá-lo de novo mesmo assim, caso um feed deixe algo passar. 0 desativa isso.",
@@ -9810,6 +9825,43 @@ const pt_BR: LocaleDictionary = {
   "status.episodeFilesDeleted": "{{count}} arquivos de episódio excluídos",
   "status.mediaFileDeleteQueued": "Exclusão do arquivo de mídia enfileirada",
   "status.mediaFileDeleted": "Arquivo de mídia excluído",
+  "libraryFiles.manage": "Gerenciar arquivos",
+  "libraryFiles.openTitle": "Abrir título",
+  "libraryFiles.allSeasons": "Todas as temporadas",
+  "libraryFiles.unassignedOnly": "Somente não atribuídos",
+  "libraryFiles.noMatches": "Nenhum arquivo corresponde a estes filtros.",
+  "libraryFiles.clearFilters": "Limpar filtros",
+  "libraryFiles.selectPage": "Selecionar todos os arquivos desta página",
+  "libraryFiles.deleteFiles": "Excluir arquivos",
+  "libraryFiles.deleteRecycleHint":
+    "Excluir move os arquivos para a lixeira, de onde eles podem ser restaurados. Os arquivos .nfo e de legendas deles permanecem no lugar.",
+  "libraryFiles.excludedCount": "Não excluídos: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Este arquivo é compartilhado com um filme vinculado de outro título.",
+  "libraryFiles.excluded.preview":
+    "Não foi possível verificar a exclusão deste arquivo.",
+  "libraryFiles.excluded.folderUnknown": "A pasta do título não é conhecida.",
+  "libraryFiles.excluded.outsideFolder":
+    "O arquivo ou uma de suas legendas está fora da pasta do título.",
+  "libraryFiles.excluded.outsideRoots":
+    "O arquivo ou a pasta do título não está dentro de uma raiz da biblioteca.",
+  "libraryFiles.excluded.rootUnavailable":
+    "A raiz da biblioteca que contém este arquivo está indisponível.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "A lixeira está desativada para a raiz da biblioteca deste arquivo.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Escolha um título antes de escolher uma temporada.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Um filtro tem valores demais selecionados.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Selecione pelo menos um arquivo.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Há arquivos demais selecionados para uma única exclusão.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Todos os arquivos selecionados devem ser do mesmo tipo de mídia.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Nenhum dos arquivos selecionados pode ser excluído.",
+  "status.mediaFilesDeleteQueued": "Exclusão de {{count}} arquivos enfileirada",
+  "status.mediaFilesDeleted": "{{count}} arquivos excluídos",
   "status.queuedLatest": "Último lançamento adicionado à fila para {{name}}",
   "status.nothingFound": "Nenhum resultado encontrado.",
   "status.searchingTvdb": 'Pesquisando metadados TVDB por "{{query}}".',
@@ -10357,6 +10409,20 @@ const pt_BR: LocaleDictionary = {
     "Escolha um estilo e cores para sua conta. Você pode alterá-los a qualquer momento no seu perfil.",
   "setup.stepVisibility": "O que você vê",
   "setup.visibilityTitle": "Escolha o que você vê",
+  "setup.visibilityNote":
+    "Tudo o que você desativar aqui pode ser ativado depois em Configurações.",
+  "setup.visibilitySubtitles":
+    "Encontra e baixa legendas nos idiomas que você escolher.",
+  "setup.visibilityOverlays":
+    "Adiciona selos, como resolução e áudio, aos pôsteres do seu servidor de mídia.",
+  "setup.visibilityTranscoding":
+    "Converte arquivos para formatos e tamanhos que seus dispositivos conseguem reproduzir.",
+  "setup.visibilityPostProcessing":
+    "Executa seus próprios scripts depois que um download é importado.",
+  "setup.visibilityLists":
+    "Segue listas e rankings públicos e adiciona os títulos deles automaticamente.",
+  "setup.visibilityProxies":
+    "Envia o tráfego de indexadores e downloads pelos proxies que você configurar.",
   "setup.stepPrivacy": "Privacidade",
   "setup.privacyTitle": "Sua privacidade",
   "setup.privacyDescription":

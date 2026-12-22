@@ -3909,6 +3909,8 @@ const tr: LocaleDictionary = {
     "Edinim yoklama aralığı en az 1 saniye olmalıdır.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Edinim eşikleri negatif olamaz.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Takılan torrent zaman aşımı 1 ile 720 saat arasında olmalıdır.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Edinim tarama aralığı en az 1 saniye olmalıdır.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4597,6 +4599,8 @@ const tr: LocaleDictionary = {
     "Dosya yolu yapılandırılmış tüm kitaplık köklerinin dışında. Kitaplık köklerini veya yapım klasörünü düzeltip yeniden önizleyin.",
   "queue.attention.downloadPasswordRetry":
     "Bir indirme parolası yeniden denemesi uzlaştırmayı bekliyor. İstemcide iş artık yoksa bu indirmeyi kaldırın.",
+  "queue.attention.importWaitsForOther":
+    "Aynı istemci işinin başka bir içe aktarması henüz bitmedi. Bu içe aktarma ardından kendiliğinden başlar.",
   "titleDelete.refusal.recycle":
     "Yapım silindi, ancak bazı geri dönüşüm girdileri temizlenemedi.",
   "titleDelete.refusal.retry":
@@ -4669,6 +4673,10 @@ const tr: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox bu indirmenin başarısız olduğunu bildiriyor.",
   "error.reason.TORBOX_ITEM_MISSING": "Bu indirme artık TorBox'ta yok.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Bu torrent takıldı: ayarlanan süre boyunca indirme ilerlemedi.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Bu torrentin indirilmesi durdu ve hiç tamamlanmadı. Gönderim profili hiçbir zaman kaldırmadığı veya istemci onu özel olarak bildirdiği için yarım kalan verileriyle indirme istemcisinde kalır. Artık istemiyorsanız oradan kendiniz kaldırın.",
   "error.reason.TORBOX_STALLED": "Bu indirme TorBox'ta takıldı.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Bu TorBox indirmesindeki dosya adları bu sisteme kaydedilemiyor.",
@@ -4948,6 +4956,7 @@ const tr: LocaleDictionary = {
   "label.createEnabled": "Etkin oluştur",
   "label.createDisabled": "Devre dışı oluştur",
   "unit.seconds": "saniye",
+  "unit.hours": "saat",
   "unit.days": "gün",
   "label.enable": "Etkinleştir",
   "label.disable": "Devre dışı bırak",
@@ -5885,6 +5894,12 @@ const tr: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Arama başına öğe",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Bir kitaplık aramasının incelediği en fazla aranan öğe sayısı. Gerçekte kaç arama gönderileceğine indeksleyicilerin hız sınırları karar verir.",
+  "settings.stalledTorrentRecovery": "Takılan torrentleri kurtarma",
+  "settings.stalledTorrentRecoveryHelp":
+    "Scryer'ın aldığı bir torrent aşağıdaki süre boyunca hiçbir şey indirmezse Scryer onu başarısız sayar, o sürümü engellenenler listesine ekler ve başka bir sürüm arar. İndirme istemcisinin \"Başarısız olanları kaldır\" ayarı açıksa torrent, yarım kalan verileriyle birlikte kaldırılır; gönderim profili hiçbir zaman kaldırmıyorsa veya istemci torrenti özel olarak bildiriyorsa kaldırılmaz.",
+  "settings.stalledTorrentTimeout": "Torrenti şu süreden sonra başarısız say",
+  "settings.stalledTorrentTimeoutHelp":
+    "Hiçbir indirme ilerlemesi olmadan geçen süre, 1 ile 720 saat arası.",
   "settings.acquisitionReconvergeDays": "Şu süreden sonra yeniden ara",
   "settings.acquisitionReconvergeDaysHelp":
     "Bir öğe tüm indeksleyicilerde arandıktan sonra yeni sürümleri RSS akışları izler. Bir akışın bir şeyi kaçırma ihtimaline karşı yine de yeniden aramak için gün sayısı belirleyin. 0 bunu kapatır.",
@@ -9629,6 +9644,43 @@ const tr: LocaleDictionary = {
   "status.episodeFilesDeleted": "{{count}} bölüm dosyası silindi",
   "status.mediaFileDeleteQueued": "Medya dosyasının silinmesi kuyruğa alındı",
   "status.mediaFileDeleted": "Medya dosyası silindi",
+  "libraryFiles.manage": "Dosyaları yönet",
+  "libraryFiles.openTitle": "Yapımı aç",
+  "libraryFiles.allSeasons": "Tüm sezonlar",
+  "libraryFiles.unassignedOnly": "Yalnızca atanmamış",
+  "libraryFiles.noMatches": "Bu filtrelerle eşleşen dosya yok.",
+  "libraryFiles.clearFilters": "Filtreleri temizle",
+  "libraryFiles.selectPage": "Bu sayfadaki tüm dosyaları seç",
+  "libraryFiles.deleteFiles": "Dosyaları sil",
+  "libraryFiles.deleteRecycleHint":
+    "Silme, dosyaları geri yüklenebilecekleri geri dönüşüm kutusuna taşır. .nfo ve altyazı dosyaları yerinde kalır.",
+  "libraryFiles.excludedCount": "Silinmeyecek: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Bu dosya başka bir yapımın bağlı filmiyle paylaşılıyor.",
+  "libraryFiles.excluded.preview": "Bu dosyanın silinmesi denetlenemedi.",
+  "libraryFiles.excluded.folderUnknown": "Yapımın klasörü bilinmiyor.",
+  "libraryFiles.excluded.outsideFolder":
+    "Dosya veya altyazılarından biri yapım klasörünün dışında.",
+  "libraryFiles.excluded.outsideRoots":
+    "Dosya veya yapım klasörü bir kitaplık kökünün içinde değil.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Bu dosyayı içeren kitaplık kökü kullanılamıyor.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Bu dosyanın kitaplık kökü için geri dönüşüm kutusu kapalı.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Sezon seçmeden önce bir yapım seçin.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Bir filtrede çok fazla değer seçili.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "En az bir dosya seçin.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Tek bir silme işlemi için çok fazla dosya seçili.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Seçilen dosyaların tümü aynı medya türünde olmalıdır.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Seçilen dosyaların hiçbiri silinemez.",
+  "status.mediaFilesDeleteQueued":
+    "{{count}} dosyanın silinmesi kuyruğa alındı",
+  "status.mediaFilesDeleted": "{{count}} dosya silindi",
   "status.queuedLatest": "En son sürüm kuyruğa alındı: {{name}}",
   "status.nothingFound": "Sonuç bulunamadı.",
   "status.searchingTvdb": "“{{query}}” için TVDB üst verisi aranıyor.",
@@ -10228,6 +10280,20 @@ const tr: LocaleDictionary = {
     "Hesabınız için bir stil ve renkler seçin. Bunları istediğiniz zaman profilinizden değiştirebilirsiniz.",
   "setup.stepVisibility": "Ne görürsünüz",
   "setup.visibilityTitle": "Ne göreceğinizi seçin",
+  "setup.visibilityNote":
+    "Burada kapattığınız her şey daha sonra Ayarlar'dan açılabilir.",
+  "setup.visibilitySubtitles":
+    "Seçtiğiniz dillerde altyazıları bulur ve indirir.",
+  "setup.visibilityOverlays":
+    "Medya sunucunuzdaki posterlere çözünürlük ve ses gibi rozetler ekler.",
+  "setup.visibilityTranscoding":
+    "Dosyaları cihazlarınızın oynatabileceği biçim ve boyutlara dönüştürür.",
+  "setup.visibilityPostProcessing":
+    "Bir indirme içe aktarıldıktan sonra kendi betiklerinizi çalıştırır.",
+  "setup.visibilityLists":
+    "Herkese açık listeleri ve sıralamaları takip eder, başlıklarını otomatik olarak ekler.",
+  "setup.visibilityProxies":
+    "Dizinleyici ve indirme trafiğini kurduğunuz proxy'ler üzerinden gönderir.",
   "setup.stepPrivacy": "Gizlilik",
   "setup.privacyTitle": "Gizliliğiniz",
   "setup.privacyDescription":

@@ -3481,6 +3481,8 @@ const nl: LocaleDictionary = {
     "Het pollinterval voor verwerving moet minstens 1 seconde zijn.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Drempels voor verwerving kunnen niet negatief zijn.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "De time-out voor vastgelopen torrents moet tussen 1 en 720 uur liggen.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Het doorloopinterval voor verwerving moet minstens 1 seconde zijn.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4086,6 +4088,8 @@ const nl: LocaleDictionary = {
     "Het bestandspad ligt buiten alle geconfigureerde bibliotheekhoofdmappen. Corrigeer de bibliotheekhoofdmappen of de titelmap en bekijk een nieuw voorbeeld.",
   "queue.attention.downloadPasswordRetry":
     "Een nieuwe wachtwoordpoging voor de download wacht op afstemming. Verwijder deze download als de client de taak niet meer heeft.",
+  "queue.attention.importWaitsForOther":
+    "Een andere import van dezelfde clienttaak is nog niet klaar. Deze import start daarna vanzelf.",
   "titleDelete.refusal.recycle":
     "De titel is verwijderd, maar sommige prullenbakitems konden niet worden gewist.",
   "titleDelete.refusal.retry":
@@ -4162,6 +4166,10 @@ const nl: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox meldt dat deze download is mislukt.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox heeft deze download niet meer.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Deze torrent is vastgelopen: er was geen downloadvoortgang gedurende de ingestelde tijd.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Deze torrent is gestopt met downloaden en nooit voltooid. Hij blijft met de onvolledige gegevens in de downloadclient staan, omdat het seedingprofiel nooit verwijdert of de client hem als privé meldt. Verwijder hem daar zelf als je hem niet meer wilt.",
   "error.reason.TORBOX_STALLED": "Deze download staat stil bij TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "De bestandsnamen in deze TorBox-download kunnen op dit systeem niet worden opgeslagen.",
@@ -4688,6 +4696,7 @@ const nl: LocaleDictionary = {
   "label.createEnabled": "Ingeschakeld aanmaken",
   "label.createDisabled": "Uitgeschakeld aanmaken",
   "unit.seconds": "seconden",
+  "unit.hours": "uren",
   "unit.days": "dagen",
   "label.enable": "Inschakelen",
   "label.disable": "Uitschakelen",
@@ -5700,6 +5709,12 @@ const nl: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Items per zoekopdracht",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Het maximale aantal gezochte items dat één bibliotheekzoekopdracht bekijkt. De limieten van de indexers bepalen hoeveel zoekopdrachten echt worden verstuurd.",
+  "settings.stalledTorrentRecovery": "Herstel van vastgelopen torrents",
+  "settings.stalledTorrentRecoveryHelp":
+    "Als een torrent die Scryer heeft opgehaald gedurende de onderstaande tijd niets downloadt, markeert Scryer die als mislukt, blokkeert de release en zoekt een andere. Als de instelling ‘Mislukte verwijderen’ van de downloadclient aan staat, worden de torrent en de onvolledige gegevens verwijderd, tenzij het seedingprofiel nooit verwijdert of de client de torrent als privé meldt.",
+  "settings.stalledTorrentTimeout": "Torrent als mislukt markeren na",
+  "settings.stalledTorrentTimeoutHelp":
+    "Tijd zonder enige downloadvoortgang, van 1 tot 720 uur.",
   "settings.acquisitionReconvergeDays": "Opnieuw zoeken na",
   "settings.acquisitionReconvergeDaysHelp":
     "Zodra een item bij elke indexer is gezocht, letten RSS-feeds op nieuwe releases. Stel een aantal dagen in om het toch opnieuw te zoeken, voor het geval een feed iets mist. 0 schakelt dit uit.",
@@ -9727,6 +9742,44 @@ const nl: LocaleDictionary = {
   "status.mediaFileDeleteQueued":
     "Verwijdering van het mediabestand in de wachtrij gezet",
   "status.mediaFileDeleted": "Het mediabestand is verwijderd",
+  "libraryFiles.manage": "Bestanden beheren",
+  "libraryFiles.openTitle": "Titel openen",
+  "libraryFiles.allSeasons": "Alle seizoenen",
+  "libraryFiles.unassignedOnly": "Alleen niet toegewezen",
+  "libraryFiles.noMatches": "Geen bestanden komen overeen met deze filters.",
+  "libraryFiles.clearFilters": "Filters wissen",
+  "libraryFiles.selectPage": "Alle bestanden op deze pagina selecteren",
+  "libraryFiles.deleteFiles": "Bestanden verwijderen",
+  "libraryFiles.deleteRecycleHint":
+    "Verwijderen verplaatst de bestanden naar de prullenbak, waaruit ze kunnen worden hersteld. Hun .nfo- en ondertitelbestanden blijven staan.",
+  "libraryFiles.excludedCount": "Niet verwijderd: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Dit bestand wordt gedeeld met een gekoppelde film van een andere titel.",
+  "libraryFiles.excluded.preview":
+    "De verwijdering van dit bestand kon niet worden gecontroleerd.",
+  "libraryFiles.excluded.folderUnknown": "De map van de titel is niet bekend.",
+  "libraryFiles.excluded.outsideFolder":
+    "Het bestand of een van de ondertitels staat buiten de titelmap.",
+  "libraryFiles.excluded.outsideRoots":
+    "Het bestand of de titelmap ligt niet binnen een bibliotheekhoofdmap.",
+  "libraryFiles.excluded.rootUnavailable":
+    "De bibliotheekhoofdmap met dit bestand is niet beschikbaar.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "De prullenbak is uitgeschakeld voor de bibliotheekhoofdmap van dit bestand.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Kies een titel voordat je een seizoen kiest.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "In een filter zijn te veel waarden geselecteerd.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Selecteer minstens één bestand.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Er zijn te veel bestanden geselecteerd voor één verwijdering.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "De geselecteerde bestanden moeten allemaal van hetzelfde mediatype zijn.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Geen van de geselecteerde bestanden kan worden verwijderd.",
+  "status.mediaFilesDeleteQueued":
+    "Verwijdering van {{count}} bestanden in wachtrij gezet",
+  "status.mediaFilesDeleted": "{{count}} bestanden verwijderd",
   "status.queuedLatest": "Laatste release voor {{name}} in wachtrij gezet",
   "status.nothingFound": "Geen resultaten gevonden.",
   "status.searchingTvdb": 'TVDB-metadata zoeken voor "{{query}}".',
@@ -10309,6 +10362,20 @@ const nl: LocaleDictionary = {
     "Kies een stijl en kleuren voor je account. Je kunt ze altijd wijzigen in je profiel.",
   "setup.stepVisibility": "Wat je ziet",
   "setup.visibilityTitle": "Kies wat je ziet",
+  "setup.visibilityNote":
+    "Alles wat je hier uitschakelt, kun je later inschakelen in Instellingen.",
+  "setup.visibilitySubtitles":
+    "Zoekt en downloadt ondertitels in de talen die je kiest.",
+  "setup.visibilityOverlays":
+    "Voegt badges zoals resolutie en audio toe aan de posters in je mediaserver.",
+  "setup.visibilityTranscoding":
+    "Zet bestanden om naar formaten en groottes die je apparaten kunnen afspelen.",
+  "setup.visibilityPostProcessing":
+    "Voert je eigen scripts uit nadat een download is geïmporteerd.",
+  "setup.visibilityLists":
+    "Volgt openbare lijsten en hitlijsten en voegt hun titels automatisch toe.",
+  "setup.visibilityProxies":
+    "Stuurt indexer- en downloadverkeer via proxy's die je instelt.",
   "setup.stepPrivacy": "Privacy",
   "setup.privacyTitle": "Je privacy",
   "setup.privacyDescription":

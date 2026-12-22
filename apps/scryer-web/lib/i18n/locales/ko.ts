@@ -3447,6 +3447,8 @@ const ko: LocaleDictionary = {
     "획득 폴링 간격은 1초 이상이어야 합니다.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "획득 임곗값은 음수일 수 없습니다.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "멈춘 토렌트 제한 시간은 1~720시간이어야 합니다.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "획득 순회 간격은 1초 이상이어야 합니다.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4058,6 +4060,8 @@ const ko: LocaleDictionary = {
     "파일 경로가 구성된 모든 라이브러리 루트 밖에 있습니다. 라이브러리 루트나 타이틀 폴더를 수정하고 다시 미리보세요.",
   "queue.attention.downloadPasswordRetry":
     "다운로드 비밀번호 재시도가 조정을 기다리고 있습니다. 클라이언트에 작업이 더 이상 없으면 이 다운로드를 제거하세요.",
+  "queue.attention.importWaitsForOther":
+    "같은 클라이언트 작업의 다른 가져오기가 아직 끝나지 않았습니다. 끝나면 이 가져오기가 자동으로 시작됩니다.",
   "titleDelete.refusal.recycle":
     "제목은 삭제되었지만 일부 휴지통 항목을 영구 삭제하지 못했습니다.",
   "titleDelete.refusal.retry":
@@ -4133,6 +4137,10 @@ const ko: LocaleDictionary = {
     "TorBox가 이 다운로드가 실패했다고 보고합니다.",
   "error.reason.TORBOX_ITEM_MISSING":
     "TorBox에 더 이상 이 다운로드가 없습니다.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "이 토렌트가 멈췄습니다. 설정된 시간 동안 다운로드가 진행되지 않았습니다.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "이 토렌트는 다운로드가 멈춰 완료되지 않았습니다. 시딩 프로필이 제거하지 않도록 설정되어 있거나 클라이언트가 비공개로 보고하므로, 일부만 받은 데이터와 함께 다운로드 클라이언트에 남습니다. 더 이상 필요하지 않으면 클라이언트에서 직접 제거하세요.",
   "error.reason.TORBOX_STALLED": "이 다운로드가 TorBox에서 멈춰 있습니다.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "이 TorBox 다운로드의 파일 이름을 이 시스템에 저장할 수 없습니다.",
@@ -4684,6 +4692,7 @@ const ko: LocaleDictionary = {
   "label.createEnabled": "활성화하여 만들기",
   "label.createDisabled": "비활성화하여 만들기",
   "unit.seconds": "초",
+  "unit.hours": "시간",
   "unit.days": "일",
   "label.enable": "활성화",
   "label.disable": "비활성화",
@@ -5690,6 +5699,12 @@ const ko: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "검색당 확인할 항목 수",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "한 번의 라이브러리 검색이 살펴보는 찾는 항목의 최대 수입니다. 실제로 보내는 검색 수는 인덱서의 속도 제한이 정합니다.",
+  "settings.stalledTorrentRecovery": "멈춘 토렌트 복구",
+  "settings.stalledTorrentRecoveryHelp":
+    "Scryer가 가져온 토렌트가 아래 시간 동안 아무것도 다운로드하지 않으면 Scryer가 실패로 처리하고 해당 릴리스를 차단 목록에 추가한 뒤 다른 릴리스를 찾습니다. 다운로드 클라이언트의 \"실패 시 제거\" 설정이 켜져 있으면 토렌트와 일부만 받은 데이터를 제거합니다. 단, 시딩 프로필이 제거하지 않도록 설정되어 있거나 클라이언트가 비공개 토렌트로 보고하면 제거하지 않습니다.",
+  "settings.stalledTorrentTimeout": "토렌트를 실패로 처리할 시간",
+  "settings.stalledTorrentTimeoutHelp":
+    "다운로드가 전혀 진행되지 않은 시간으로, 1~720시간입니다.",
   "settings.acquisitionReconvergeDays": "다시 검색할 때까지",
   "settings.acquisitionReconvergeDaysHelp":
     "항목을 모든 인덱서에서 검색한 뒤에는 RSS 피드가 새 릴리스를 지켜봅니다. 피드가 놓치는 경우에 대비해 그래도 다시 검색할 일수를 정하세요. 0이면 꺼집니다.",
@@ -9494,6 +9509,43 @@ const ko: LocaleDictionary = {
   "status.episodeFilesDeleted": "에피소드 파일 {{count}}개를 삭제했습니다",
   "status.mediaFileDeleteQueued": "미디어 파일 삭제를 대기열에 넣었습니다",
   "status.mediaFileDeleted": "미디어 파일을 삭제했습니다",
+  "libraryFiles.manage": "파일 관리",
+  "libraryFiles.openTitle": "타이틀 열기",
+  "libraryFiles.allSeasons": "모든 시즌",
+  "libraryFiles.unassignedOnly": "할당 안 된 파일만",
+  "libraryFiles.noMatches": "이 필터와 일치하는 파일이 없습니다.",
+  "libraryFiles.clearFilters": "필터 지우기",
+  "libraryFiles.selectPage": "이 페이지의 모든 파일 선택",
+  "libraryFiles.deleteFiles": "파일 삭제",
+  "libraryFiles.deleteRecycleHint":
+    "삭제하면 파일이 휴지통으로 이동하며 휴지통에서 복원할 수 있습니다. 해당 .nfo 및 자막 파일은 그대로 남습니다.",
+  "libraryFiles.excludedCount": "삭제되지 않음: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "이 파일은 다른 타이틀의 연결된 영화와 공유됩니다.",
+  "libraryFiles.excluded.preview": "이 파일의 삭제를 확인할 수 없습니다.",
+  "libraryFiles.excluded.folderUnknown": "타이틀의 폴더를 알 수 없습니다.",
+  "libraryFiles.excluded.outsideFolder":
+    "파일 또는 해당 자막이 타이틀 폴더 밖에 있습니다.",
+  "libraryFiles.excluded.outsideRoots":
+    "파일 또는 해당 타이틀 폴더가 라이브러리 루트 안에 있지 않습니다.",
+  "libraryFiles.excluded.rootUnavailable":
+    "이 파일이 있는 라이브러리 루트에 접근할 수 없습니다.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "이 파일의 라이브러리 루트에서 휴지통이 꺼져 있습니다.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "시즌을 선택하기 전에 타이틀을 선택하세요.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "필터에 선택된 값이 너무 많습니다.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "파일을 하나 이상 선택하세요.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "한 번에 삭제하기에는 선택한 파일이 너무 많습니다.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "선택한 파일은 모두 같은 미디어 유형이어야 합니다.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "선택한 파일 중 삭제할 수 있는 파일이 없습니다.",
+  "status.mediaFilesDeleteQueued":
+    "파일 {{count}}개의 삭제를 대기열에 넣었습니다",
+  "status.mediaFilesDeleted": "파일 {{count}}개를 삭제했습니다",
   "status.queuedLatest": "{{name}}의 최신 릴리스를 대기열에 추가했습니다",
   "status.nothingFound": "결과를 찾을 수 없습니다.",
   "status.searchingTvdb":
@@ -10023,6 +10075,13 @@ const ko: LocaleDictionary = {
     "계정의 스타일과 색상을 선택하세요. 프로필에서 언제든지 변경할 수 있습니다.",
   "setup.stepVisibility": "표시할 항목",
   "setup.visibilityTitle": "표시할 항목 선택",
+  "setup.visibilityNote": "여기에서 끈 항목은 나중에 설정에서 켤 수 있습니다.",
+  "setup.visibilitySubtitles": "선택한 언어의 자막을 찾아 다운로드합니다.",
+  "setup.visibilityOverlays": "미디어 서버의 포스터에 해상도, 오디오 등의 배지를 추가합니다.",
+  "setup.visibilityTranscoding": "기기에서 재생할 수 있는 형식과 크기로 파일을 변환합니다.",
+  "setup.visibilityPostProcessing": "다운로드를 가져온 뒤 직접 만든 스크립트를 실행합니다.",
+  "setup.visibilityLists": "공개 목록과 차트를 팔로우하고 그 타이틀을 자동으로 추가합니다.",
+  "setup.visibilityProxies": "인덱서와 다운로드 트래픽을 설정한 프록시를 통해 보냅니다.",
   "setup.stepPrivacy": "개인정보",
   "setup.privacyTitle": "개인정보 보호",
   "setup.privacyDescription":

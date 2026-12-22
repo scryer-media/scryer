@@ -4030,6 +4030,8 @@ const ro: LocaleDictionary = {
     "Intervalul de interogare pentru obținere trebuie să fie de cel puțin 1 secundă.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Pragurile de obținere nu pot fi negative.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Limita de timp pentru torrentele blocate trebuie să fie între 1 și 720 de ore.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Intervalul de parcurgere pentru obținere trebuie să fie de cel puțin 1 secundă.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4739,6 +4741,8 @@ const ro: LocaleDictionary = {
     "Calea fișierului este în afara tuturor rădăcinilor de bibliotecă configurate. Corectați rădăcinile bibliotecii sau folderul titlului și previzualizați din nou.",
   "queue.attention.downloadPasswordRetry":
     "O reîncercare cu parolă a descărcării așteaptă reconcilierea. Eliminați această descărcare dacă clientul nu mai are sarcina.",
+  "queue.attention.importWaitsForOther":
+    "Un alt import al aceleiași sarcini din client nu s-a încheiat. Acest import va porni apoi de la sine.",
   "titleDelete.refusal.recycle":
     "Titlul a fost șters, dar unele intrări din coșul de reciclare nu au putut fi golite.",
   "titleDelete.refusal.retry":
@@ -4816,6 +4820,10 @@ const ro: LocaleDictionary = {
     "TorBox raportează că această descărcare a eșuat.",
   "error.reason.TORBOX_ITEM_MISSING":
     "TorBox nu mai conține această descărcare.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Acest torrent este blocat: descărcarea nu a avansat pe durata configurată.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Acest torrent s-a oprit din descărcat și nu s-a finalizat niciodată. Rămâne în clientul de descărcare cu datele sale parțiale, deoarece profilul de partajare nu elimină niciodată sau clientul îl raportează ca privat. Eliminați-l de acolo dvs. dacă nu îl mai doriți.",
   "error.reason.TORBOX_STALLED": "Această descărcare este blocată pe TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Numele fișierelor din această descărcare TorBox nu pot fi salvate pe acest sistem.",
@@ -5100,6 +5108,7 @@ const ro: LocaleDictionary = {
   "label.createEnabled": "Creează și activează",
   "label.createDisabled": "Creează fără activare",
   "unit.seconds": "secunde",
+  "unit.hours": "ore",
   "unit.days": "zile",
   "label.enable": "Activează",
   "label.disable": "Dezactivează",
@@ -6088,6 +6097,12 @@ const ro: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Elemente verificate per căutare",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Numărul maxim de elemente căutate pe care le examinează o căutare în bibliotecă. Limitele indexatorilor decid câte căutări sunt trimise efectiv.",
+  "settings.stalledTorrentRecovery": "Recuperarea torrentelor blocate",
+  "settings.stalledTorrentRecoveryHelp":
+    "Când un torrent obținut de Scryer nu descarcă nimic pe durata de mai jos, Scryer îl marchează ca eșuat, blochează lansarea și caută alta. Când setarea „Elimină eșuatele” a clientului de descărcare este activă, torrentul și datele sale parțiale sunt eliminate, cu excepția cazului în care profilul de partajare nu elimină niciodată sau clientul raportează torrentul ca privat.",
+  "settings.stalledTorrentTimeout": "Marchează un torrent ca eșuat după",
+  "settings.stalledTorrentTimeoutHelp":
+    "Timpul fără niciun progres al descărcării, de la 1 la 720 de ore.",
   "settings.acquisitionReconvergeDays": "Caută din nou după",
   "settings.acquisitionReconvergeDaysHelp":
     "După ce un element a fost căutat la fiecare indexator, fluxurile RSS urmăresc noile lansări. Setați un număr de zile pentru a-l căuta din nou oricum, în caz că un flux ratează ceva. 0 dezactivează această opțiune.",
@@ -9980,6 +9995,44 @@ const ro: LocaleDictionary = {
   "status.mediaFileDeleteQueued":
     "Ștergerea fișierului media a fost pusă în coadă",
   "status.mediaFileDeleted": "Fișierul media a fost șters",
+  "libraryFiles.manage": "Gestionează fișierele",
+  "libraryFiles.openTitle": "Deschide titlul",
+  "libraryFiles.allSeasons": "Toate sezoanele",
+  "libraryFiles.unassignedOnly": "Doar neatribuite",
+  "libraryFiles.noMatches": "Niciun fișier nu corespunde acestor filtre.",
+  "libraryFiles.clearFilters": "Șterge filtrele",
+  "libraryFiles.selectPage": "Selectează toate fișierele de pe această pagină",
+  "libraryFiles.deleteFiles": "Șterge fișierele",
+  "libraryFiles.deleteRecycleHint":
+    "Ștergerea mută fișierele în coșul de reciclare, de unde pot fi restaurate. Fișierele lor .nfo și de subtitrare rămân pe loc.",
+  "libraryFiles.excludedCount": "Nu se șterg: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Acest fișier este folosit în comun cu un film asociat al altui titlu.",
+  "libraryFiles.excluded.preview":
+    "Ștergerea acestui fișier nu a putut fi verificată.",
+  "libraryFiles.excluded.folderUnknown": "Folderul titlului nu este cunoscut.",
+  "libraryFiles.excluded.outsideFolder":
+    "Fișierul sau una dintre subtitrările sale se află în afara folderului titlului.",
+  "libraryFiles.excluded.outsideRoots":
+    "Fișierul sau folderul titlului său nu se află în interiorul unei rădăcini de bibliotecă.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Rădăcina bibliotecii care conține acest fișier nu este disponibilă.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Coșul de reciclare este dezactivat pentru rădăcina bibliotecii acestui fișier.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Alegeți un titlu înainte de a alege un sezon.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Un filtru are prea multe valori selectate.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Selectați cel puțin un fișier.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Sunt selectate prea multe fișiere pentru o singură ștergere.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Toate fișierele selectate trebuie să fie de același tip media.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Niciunul dintre fișierele selectate nu poate fi șters.",
+  "status.mediaFilesDeleteQueued":
+    "Ștergere pusă în coadă pentru fișiere: {{count}}",
+  "status.mediaFilesDeleted": "Fișiere șterse: {{count}}",
   "status.queuedLatest":
     "Cea mai recentă lansare pentru {{name}} a fost pusă în coadă",
   "status.nothingFound": "Nu au fost găsite rezultate.",
@@ -10602,6 +10655,20 @@ const ro: LocaleDictionary = {
     "Alegeți un stil și culori pentru contul dvs. Le puteți schimba oricând din profilul dvs.",
   "setup.stepVisibility": "Ce vezi",
   "setup.visibilityTitle": "Alege ce vezi",
+  "setup.visibilityNote":
+    "Tot ce dezactivați aici poate fi activat mai târziu în Setări.",
+  "setup.visibilitySubtitles":
+    "Găsește și descarcă subtitrări în limbile pe care le alegeți.",
+  "setup.visibilityOverlays":
+    "Adaugă insigne, precum rezoluția și sunetul, pe afișele din serverul media.",
+  "setup.visibilityTranscoding":
+    "Convertește fișierele în formate și dimensiuni pe care dispozitivele dvs. le pot reda.",
+  "setup.visibilityPostProcessing":
+    "Rulează propriile scripturi după importarea unei descărcări.",
+  "setup.visibilityLists":
+    "Urmărește liste și clasamente publice și le adaugă automat titlurile.",
+  "setup.visibilityProxies":
+    "Trimite traficul indexerelor și al descărcărilor prin proxy-urile pe care le configurați.",
   "setup.stepPrivacy": "Confidențialitate",
   "setup.privacyTitle": "Confidențialitatea dvs.",
   "setup.privacyDescription":

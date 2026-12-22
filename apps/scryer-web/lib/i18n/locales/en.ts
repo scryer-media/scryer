@@ -3934,6 +3934,8 @@ const en: LocaleDictionary = {
     "Acquisition poll interval must be at least 1 second.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Acquisition thresholds cannot be negative.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "The stalled torrent timeout must be from 1 to 720 hours.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Acquisition walk interval must be at least 1 second.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4632,6 +4634,8 @@ const en: LocaleDictionary = {
     "The file path is outside every configured library root. Fix the library roots or the title folder and preview again.",
   "queue.attention.downloadPasswordRetry":
     "A download password retry is awaiting reconciliation. Remove this download if the client no longer has the job.",
+  "queue.attention.importWaitsForOther":
+    "Another import of the same client job is not finished. This import starts on its own afterwards.",
   "titleDelete.refusal.recycle":
     "The title was deleted, but some recycle entries could not be purged.",
   "titleDelete.refusal.retry":
@@ -4707,6 +4711,10 @@ const en: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox reports that this download failed.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox no longer holds this download.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "This torrent stalled: it made no download progress for the configured time.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "This torrent stopped downloading and never finished. It stays in the download client with its partial data because its seeding profile never removes or the client reports it as private. Remove it there yourself if you no longer want it.",
   "error.reason.TORBOX_STALLED": "This download is stalled on TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "The file names in this TorBox download cannot be saved on this system.",
@@ -4982,6 +4990,7 @@ const en: LocaleDictionary = {
   "label.createEnabled": "Create Enabled",
   "label.createDisabled": "Create Disabled",
   "unit.seconds": "seconds",
+  "unit.hours": "hours",
   "unit.days": "days",
   "label.enable": "Enable",
   "label.disable": "Disable",
@@ -5905,6 +5914,12 @@ const en: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Items checked per search",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "The most wanted items one library search looks at. Indexer rate limits decide how many searches are actually sent.",
+  "settings.stalledTorrentRecovery": "Stalled torrent recovery",
+  "settings.stalledTorrentRecoveryHelp":
+    "When a torrent Scryer grabbed downloads nothing for the time below, Scryer fails it, blocklists that release and looks for another. When the download client's “Remove failed” setting is on, the torrent and its partial data are removed, unless its seeding profile never removes or the client reports the torrent as private.",
+  "settings.stalledTorrentTimeout": "Fail a torrent after",
+  "settings.stalledTorrentTimeoutHelp":
+    "Time without any download progress, from 1 to 720 hours.",
   "settings.acquisitionReconvergeDays": "Search again after",
   "settings.acquisitionReconvergeDaysHelp":
     "Once an item has been searched on every indexer, RSS feeds watch for new releases. Set a number of days to search it again anyway, in case a feed misses something. 0 turns this off.",
@@ -9610,6 +9625,43 @@ const en: LocaleDictionary = {
   "status.episodeFilesDeleted": "Deleted {{count}} episode files",
   "status.mediaFileDeleteQueued": "Queued deletion of the media file",
   "status.mediaFileDeleted": "Deleted the media file",
+  "libraryFiles.manage": "Manage files",
+  "libraryFiles.openTitle": "Open title",
+  "libraryFiles.allSeasons": "All seasons",
+  "libraryFiles.unassignedOnly": "Unassigned only",
+  "libraryFiles.noMatches": "No files match these filters.",
+  "libraryFiles.clearFilters": "Clear filters",
+  "libraryFiles.selectPage": "Select all files on this page",
+  "libraryFiles.deleteFiles": "Delete files",
+  "libraryFiles.deleteRecycleHint":
+    "Delete moves the files to the recycle bin, where they can be restored. Their .nfo and subtitle files stay in place.",
+  "libraryFiles.excludedCount": "Not deleted: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "This file is shared with a linked film of another title.",
+  "libraryFiles.excluded.preview":
+    "The deletion of this file could not be checked.",
+  "libraryFiles.excluded.folderUnknown": "The title has no known folder.",
+  "libraryFiles.excluded.outsideFolder":
+    "The file or one of its subtitles is outside the title folder.",
+  "libraryFiles.excluded.outsideRoots":
+    "The file or its title folder is not inside a library root.",
+  "libraryFiles.excluded.rootUnavailable":
+    "The library root that holds this file is unavailable.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "The recycle bin is turned off for this file's library root.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Choose a title before choosing a season.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "A filter has too many values selected.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Select at least one file.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Too many files are selected for one deletion.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "The selected files must all be of the same media type.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "None of the selected files can be deleted.",
+  "status.mediaFilesDeleteQueued": "Queued deletion of {{count}} files",
+  "status.mediaFilesDeleted": "Deleted {{count}} files",
   "status.queuedLatest": "Queued latest release for {{name}}",
   "status.nothingFound": "No results found.",
   "status.searchingTvdb": 'Searching TVDB metadata for "{{query}}".',
@@ -10202,6 +10254,20 @@ const en: LocaleDictionary = {
     "Pick a style and colors for your account. You can change them any time in your profile.",
   "setup.stepVisibility": "What you see",
   "setup.visibilityTitle": "Choose what you see",
+  "setup.visibilityNote":
+    "Anything you turn off here can be turned on later in Settings.",
+  "setup.visibilitySubtitles":
+    "Finds and downloads subtitles in the languages you choose.",
+  "setup.visibilityOverlays":
+    "Adds badges such as resolution and audio to the posters in your media server.",
+  "setup.visibilityTranscoding":
+    "Converts files to formats and sizes your devices can play.",
+  "setup.visibilityPostProcessing":
+    "Runs your own scripts after a download is imported.",
+  "setup.visibilityLists":
+    "Follows public lists and charts and adds their titles automatically.",
+  "setup.visibilityProxies":
+    "Sends indexer and download traffic through proxies you set up.",
   "setup.stepPrivacy": "Privacy",
   "setup.privacyTitle": "Your privacy",
   "setup.privacyDescription":

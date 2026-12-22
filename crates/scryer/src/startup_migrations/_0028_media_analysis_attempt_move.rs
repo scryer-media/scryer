@@ -18,7 +18,7 @@ use std::ops::ControlFlow;
 use scryer_infrastructure_sql::compressed_blob::{MEDIA_ANALYSIS_MAX_BYTES, compress_text};
 use scryer_infrastructure_sql::runtime::{SqlArg, SqlExec, SqlRuntime, StoreDatastore};
 
-pub(crate) const ID: &str = "0026_media_analysis_attempt_move";
+pub(crate) const ID: &str = "0028_media_analysis_attempt_move";
 pub(crate) const DESCRIPTION: &str =
     "move failed media analysis attempts into their own compressed table";
 

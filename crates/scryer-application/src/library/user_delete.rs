@@ -336,6 +336,42 @@ pub struct DeleteEpisodeFilesPreview {
     pub file_count: i32,
 }
 
+/// The most media files one bulk delete accepts.
+pub const MAX_BULK_DELETE_MEDIA_FILES: usize = 500;
+
+/// One media file chosen for a bulk delete.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeleteMediaFilePreviewResult {
+    pub file_id: String,
+    /// The title that holds the file; `None` when the file was not found.
+    pub title_id: Option<String>,
+    /// The library that title is in, wherever the title is named.
+    pub library_id: Option<String>,
+    /// The file's own preview; `None` when the file is excluded.
+    pub preview: Option<DeletePreview>,
+    /// Why the delete leaves this file alone; `None` when it is part of it.
+    pub exclusion: Option<MediaFileDeletionExclusion>,
+}
+
+/// Combined preview for deleting an explicit choice of media files. Its
+/// counts and paths cover the files that are part of the delete; its
+/// fingerprint covers every chosen file, the excluded ones with their reason.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeleteMediaFilesPreview {
+    pub preview: DeletePreview,
+    pub items: Vec<DeleteMediaFilePreviewResult>,
+}
+
+/// The chosen files of a bulk delete, each its row or why it is excluded, in
+/// file id order, and the titles that hold them.
+pub(crate) struct ChosenMediaFiles {
+    pub(crate) files: Vec<(
+        String,
+        Result<crate::TitleMediaFile, MediaFileDeletionExclusion>,
+    )>,
+    pub(crate) titles: HashMap<String, Title>,
+}
+
 /// One media file resolved from the requested episode ids.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct EpisodeFileDeleteTarget {
@@ -1068,35 +1104,23 @@ impl AppUseCase {
         } else {
             self.load_media_file_delete_title(title_id).await
         };
-        let mut items = Vec::with_capacity(targets.len());
-        for chunk in targets.chunks(BULK_DELETE_PREVIEW_CONCURRENCY) {
-            let mut tasks = Vec::with_capacity(chunk.len());
-            for target in chunk {
-                let app = self.clone();
-                let file_id = target.file_id.clone();
-                let episode_ids = target.episode_ids.clone();
+        let items = self
+            .preview_each(targets, move |app, target| {
                 let shared_title = shared_title.clone();
-                tasks.push(tokio::spawn(async move {
+                async move {
                     let result = app
-                        .build_media_file_delete_preview(&file_id, shared_title.as_deref())
+                        .build_media_file_delete_preview(&target.file_id, shared_title.as_deref())
                         .await;
                     DeleteEpisodeFilePreviewResult {
-                        file_id,
-                        episode_id: episode_ids[0].clone(),
-                        episode_ids,
+                        file_id: target.file_id,
+                        episode_id: target.episode_ids.first().cloned().unwrap_or_default(),
+                        episode_ids: target.episode_ids,
                         preview: result.as_ref().ok().cloned(),
                         error: result.err().map(|error| error.to_string()),
                     }
-                }));
-            }
-
-            for task in tasks {
-                let item = task.await.map_err(|error| {
-                    AppError::Repository(format!("delete preview task failed: {error}"))
-                })?;
-                items.push(item);
-            }
-        }
+                }
+            })
+            .await?;
 
         let file_count = items.len() as i32;
         let preview = aggregate_delete_episode_file_previews(&items);
@@ -1105,6 +1129,278 @@ impl AppUseCase {
             items,
             file_count,
         })
+    }
+
+    /// Build one preview per target, a few at a time, in the order given.
+    async fn preview_each<T, R, Build, Built>(
+        &self,
+        targets: Vec<T>,
+        build: Build,
+    ) -> AppResult<Vec<R>>
+    where
+        R: Send + 'static,
+        Build: Fn(AppUseCase, T) -> Built,
+        Built: std::future::Future<Output = R> + Send + 'static,
+    {
+        let mut previews = Vec::with_capacity(targets.len());
+        let mut targets = targets.into_iter();
+        loop {
+            let tasks = targets
+                .by_ref()
+                .take(BULK_DELETE_PREVIEW_CONCURRENCY)
+                .map(|target| tokio::spawn(build(self.clone(), target)))
+                .collect::<Vec<_>>();
+            if tasks.is_empty() {
+                return Ok(previews);
+            }
+            for task in tasks {
+                previews.push(task.await.map_err(|error| {
+                    AppError::Repository(format!("delete preview task failed: {error}"))
+                })?);
+            }
+        }
+    }
+
+    /// Preview deleting an explicit choice of media files, which may belong to
+    /// several titles of one facet.
+    ///
+    /// Each file is previewed as the single-file delete previews it. A file
+    /// that delete would refuse is excluded and named with the reason; so is
+    /// a film file another title also names, which only the single-file
+    /// delete can ask about. Refused as a whole when the caller may manage
+    /// none of the files.
+    pub async fn preview_delete_media_files(
+        &self,
+        actor: &User,
+        file_ids: &[String],
+    ) -> AppResult<DeleteMediaFilesPreview> {
+        let chosen = self.resolve_chosen_media_files(actor, file_ids).await?;
+        let mut roots = HashMap::<String, Option<Vec<RootFolderEntry>>>::new();
+        let mut shared_titles = HashMap::<String, Arc<MediaFileDeleteTitle>>::new();
+        for (_, file) in &chosen.files {
+            let Ok(file) = file else { continue };
+            let Some(title) = chosen.titles.get(&file.title_id) else {
+                continue;
+            };
+            if shared_titles.contains_key(&title.id) {
+                continue;
+            }
+            if !roots.contains_key(&title.library_id) {
+                let read = self
+                    .root_folders_for_library(&title.library_id, &title.facet)
+                    .await
+                    .ok();
+                roots.insert(title.library_id.clone(), read);
+            }
+            // Roots that could not be read are left to each file's own read,
+            // which reports what goes wrong.
+            if let Some(root_folders) = roots.get(&title.library_id).cloned().flatten() {
+                shared_titles.insert(
+                    title.id.clone(),
+                    Arc::new(MediaFileDeleteTitle {
+                        title: title.clone(),
+                        root_folders,
+                    }),
+                );
+            }
+        }
+        let targets = chosen
+            .files
+            .into_iter()
+            .map(|(file_id, file)| {
+                let shared_title = file
+                    .as_ref()
+                    .ok()
+                    .and_then(|file| shared_titles.get(&file.title_id).cloned());
+                (file_id, file, shared_title)
+            })
+            .collect::<Vec<_>>();
+        let previewed = self
+            .preview_each(targets, |app, (file_id, file, shared_title)| async move {
+                let (title_id, built) = match file {
+                    Err(reason) => (None, Err(reason)),
+                    Ok(file) => (
+                        Some(file.title_id.clone()),
+                        crate::library::media_file_exclusion::or_excluded(
+                            &file_id,
+                            app.build_chosen_media_file_preview(file, shared_title.as_deref())
+                                .await,
+                        ),
+                    ),
+                };
+                (file_id, title_id, built)
+            })
+            .await?;
+
+        // The bin is one setting per library root, read once for each.
+        let mut bins = HashMap::<PathBuf, bool>::new();
+        let mut items = Vec::with_capacity(previewed.len());
+        for (file_id, title_id, built) in previewed {
+            let (preview, exclusion) = match built {
+                Err(reason) => (None, Some(reason)),
+                Ok((mut preview, root)) => {
+                    let enabled = match bins.get(&root) {
+                        Some(enabled) => *enabled,
+                        None => {
+                            let enabled = self
+                                .recycle_bin_config_for_media_root_path(Some(&root))
+                                .await
+                                .enabled;
+                            bins.insert(root, enabled);
+                            enabled
+                        }
+                    };
+                    preview.fingerprint =
+                        fingerprint_with_recycle_bin_state(&preview.fingerprint, enabled);
+                    preview.recycle_bin_enabled = Some(enabled);
+                    (Some(preview), None)
+                }
+            };
+            let library_id = title_id
+                .as_ref()
+                .and_then(|title_id| chosen.titles.get(title_id))
+                .map(|title| title.library_id.clone());
+            items.push(DeleteMediaFilePreviewResult {
+                file_id,
+                title_id,
+                library_id,
+                preview,
+                exclusion,
+            });
+        }
+        Ok(DeleteMediaFilesPreview {
+            preview: aggregate_delete_media_file_previews(&items),
+            items,
+        })
+    }
+
+    /// The rows of the chosen files, each checked for what a bulk delete may
+    /// not take: a file the caller cannot see or manage, and a film file
+    /// another title also names. Permissions, titles and film pairs are read
+    /// once for the whole choice. Nothing on disk is read.
+    pub(crate) async fn resolve_chosen_media_files(
+        &self,
+        actor: &User,
+        file_ids: &[String],
+    ) -> AppResult<ChosenMediaFiles> {
+        let file_ids = file_ids
+            .iter()
+            .map(|file_id| file_id.trim())
+            .filter(|file_id| !file_id.is_empty())
+            .map(str::to_string)
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        if file_ids.is_empty() {
+            return Err(MediaFileRequestRefusal::NoFileChosen.into_error());
+        }
+        if file_ids.len() > MAX_BULK_DELETE_MEDIA_FILES {
+            return Err(MediaFileRequestRefusal::TooManyFilesChosen.into_error());
+        }
+        let mut rows = self
+            .services
+            .library
+            .media_files
+            .list_media_files_by_ids(&file_ids)
+            .await?
+            .into_iter()
+            .map(|file| (file.id.clone(), file))
+            .collect::<HashMap<_, _>>();
+        let title_ids = rows
+            .values()
+            .map(|file| file.title_id.clone())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let titles = if title_ids.is_empty() {
+            HashMap::new()
+        } else {
+            self.services
+                .catalog
+                .titles
+                .get_by_ids(&title_ids)
+                .await?
+                .into_iter()
+                .map(|title| (title.id.clone(), title))
+                .collect::<HashMap<_, _>>()
+        };
+        let permissions = self.library_permission_context(actor, None).await?;
+        let may = |title: &Title, permission| permissions.allows(&title.library_id, permission);
+
+        let mut files = Vec::with_capacity(file_ids.len());
+        let mut unmanaged_library_id = None;
+        let mut facet: Option<MediaFacet> = None;
+        for file_id in file_ids {
+            let visible = rows.remove(&file_id).and_then(|file| {
+                titles
+                    .get(&file.title_id)
+                    .filter(|title| may(title, scryer_domain::LibraryPermission::View))
+                    .map(|title| (file, title))
+            });
+            let Some((file, title)) = visible else {
+                files.push((file_id, Err(MediaFileDeletionExclusion::NotFound)));
+                continue;
+            };
+            if facet.get_or_insert_with(|| title.facet.clone()) != &title.facet {
+                return Err(MediaFileRequestRefusal::FilesSpanFacets.into_error());
+            }
+            if may(title, scryer_domain::LibraryPermission::ManageTitles) {
+                files.push((file_id, Ok(file)));
+            } else {
+                unmanaged_library_id.get_or_insert_with(|| title.library_id.clone());
+                files.push((file_id, Err(MediaFileDeletionExclusion::PermissionDenied)));
+            }
+        }
+        if let Some(library_id) = unmanaged_library_id
+            && files.iter().all(|(_, file)| file.is_err())
+        {
+            self.require_library_permission(
+                actor,
+                &library_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+            .await?;
+        }
+
+        let shared = self
+            .shared_film_file_ids(
+                actor,
+                files.iter().filter_map(|(_, file)| file.as_ref().ok()),
+            )
+            .await?;
+        for (file_id, file) in &mut files {
+            if shared.contains(file_id) {
+                *file = Err(MediaFileDeletionExclusion::SharedWithAnotherTitle);
+            }
+        }
+        Ok(ChosenMediaFiles { files, titles })
+    }
+
+    /// One chosen file's preview, built and checked as the single-file delete
+    /// does, and the library root that holds the file.
+    async fn build_chosen_media_file_preview(
+        &self,
+        file: crate::TitleMediaFile,
+        shared_title: Option<&MediaFileDeleteTitle>,
+    ) -> AppResult<(DeletePreview, PathBuf)> {
+        let context = self
+            .media_file_delete_context(file, MediaFileDeleteOrigin::SingleFile, shared_title)
+            .await?;
+        let context = run_blocking_delete_check(move || {
+            ensure_delete_context_roots_available(&context)?;
+            Ok(context)
+        })
+        .await?;
+        let manifest = self.build_delete_manifest(context.clone()).await?;
+        let UserDeleteContext::MediaFile(context) = context else {
+            return Err(AppError::Repository(
+                "the media file resolver returned another delete".into(),
+            ));
+        };
+        let path = normalize_absolute_path(&stored_path_to_path_buf(&context.file_path))?;
+        let roots = normalize_root_folders(context.root_folders, context.facet)?;
+        let root = crate::fs_safety::containing_root_for_path(&path, &roots)?;
+        Ok((manifest.to_preview(), root))
     }
 
     /// Resolve the media files of `title_id` that are linked to any of
@@ -2531,6 +2827,17 @@ impl AppUseCase {
                     format!("media file {}", file_id),
                 )
             })?;
+        self.media_file_delete_context(media_file, origin, shared_title)
+            .await
+    }
+
+    /// [`Self::resolve_media_file_delete_context`] for a file row just read.
+    async fn media_file_delete_context(
+        &self,
+        media_file: crate::TitleMediaFile,
+        origin: MediaFileDeleteOrigin,
+        shared_title: Option<&MediaFileDeleteTitle>,
+    ) -> AppResult<UserDeleteContext> {
         let shared_title = shared_title.filter(|shared| shared.title.id == media_file.title_id);
         let title = match shared_title {
             Some(shared) => shared.title.clone(),
@@ -2622,7 +2929,7 @@ impl AppUseCase {
             .services
             .workflow
             .subtitle_downloads
-            .list_for_media_file(file_id)
+            .list_for_media_file(&media_file.id)
             .await?;
         // A subtitle in the `Subs` folder beside the file, or in the folder
         // inside it named after the file, goes with the file like one beside
@@ -3499,11 +3806,67 @@ pub(crate) fn aggregate_delete_title_previews(items: &[DeleteTitlePreviewResult]
     }
 }
 
+/// What one file of a batch adds to its aggregate preview.
+#[derive(Clone, Copy)]
+enum AggregatedFile<'a> {
+    Previewed(&'a DeletePreview),
+    /// Its preview failed; the run records the file as failed.
+    Failed,
+    /// The batch leaves the file alone.
+    Excluded(MediaFileDeletionExclusion),
+}
+
 /// Aggregate the per-file previews of a batch episode-file delete into one
-/// preview. The fingerprint parts are sorted by file id so the result depends
-/// only on the set of files, never on the order the episodes were selected in.
+/// preview.
 fn aggregate_delete_episode_file_previews(
     items: &[DeleteEpisodeFilePreviewResult],
+) -> DeletePreview {
+    aggregate_file_previews(
+        "bulk_episode_file_delete",
+        format!("{} selected episode files", items.len()),
+        items.iter().map(|item| {
+            let part = match item.preview.as_ref() {
+                Some(preview) => AggregatedFile::Previewed(preview),
+                None => AggregatedFile::Failed,
+            };
+            (item.file_id.as_str(), part)
+        }),
+    )
+}
+
+/// Aggregate the previews of a bulk delete of chosen files. The recycle bin
+/// counts as on only when it is on for every file that is part of the delete.
+fn aggregate_delete_media_file_previews(items: &[DeleteMediaFilePreviewResult]) -> DeletePreview {
+    let included = items
+        .iter()
+        .filter_map(|item| item.preview.as_ref())
+        .collect::<Vec<_>>();
+    let mut aggregate = aggregate_file_previews(
+        "bulk_media_file_delete",
+        format!("{} selected media files", included.len()),
+        items.iter().map(|item| {
+            let part = match (item.preview.as_ref(), item.exclusion) {
+                (_, Some(reason)) => AggregatedFile::Excluded(reason),
+                (Some(preview), None) => AggregatedFile::Previewed(preview),
+                (None, None) => AggregatedFile::Failed,
+            };
+            (item.file_id.as_str(), part)
+        }),
+    );
+    aggregate.recycle_bin_enabled = (!included.is_empty()).then(|| {
+        included
+            .iter()
+            .all(|preview| preview.recycle_bin_enabled == Some(true))
+    });
+    aggregate
+}
+
+/// The fingerprint parts are sorted by file id so the result depends only on
+/// the set of files, never on the order they were selected in.
+fn aggregate_file_previews<'a>(
+    intent: &str,
+    target_label: String,
+    files: impl Iterator<Item = (&'a str, AggregatedFile<'a>)>,
 ) -> DeletePreview {
     let mut total_file_count = 0i32;
     let mut media_count = 0i32;
@@ -3513,18 +3876,16 @@ fn aggregate_delete_episode_file_previews(
     let mut directory_count = 0i32;
     let mut requires_typed_confirmation = false;
     let mut sample_paths = Vec::new();
-    let mut item_fingerprints = Vec::with_capacity(items.len());
 
-    let mut ordered = items.iter().collect::<Vec<_>>();
-    ordered.sort_by(|left, right| left.file_id.cmp(&right.file_id));
+    let mut ordered = files.collect::<Vec<_>>();
+    ordered.sort_by(|left, right| left.0.cmp(right.0));
+    let mut fingerprint_parts = Vec::with_capacity(ordered.len() + 1);
+    fingerprint_parts.push(format!("intent:{intent}"));
 
-    for item in ordered {
-        match item.preview.as_ref() {
-            Some(preview) => {
-                item_fingerprints.push(format!(
-                    "file:{}\npreview:{}",
-                    item.file_id, preview.fingerprint
-                ));
+    for (file_id, part) in ordered {
+        match part {
+            AggregatedFile::Previewed(preview) => {
+                fingerprint_parts.push(format!("file:{file_id}\npreview:{}", preview.fingerprint));
                 total_file_count += preview.total_file_count;
                 media_count += preview.media_count;
                 subtitle_count += preview.subtitle_count;
@@ -3539,8 +3900,11 @@ fn aggregate_delete_episode_file_previews(
                     sample_paths.push(path.clone());
                 }
             }
-            None => {
-                item_fingerprints.push(format!("file:{}\npreview:failed", item.file_id));
+            AggregatedFile::Failed => {
+                fingerprint_parts.push(format!("file:{file_id}\npreview:failed"));
+            }
+            AggregatedFile::Excluded(reason) => {
+                fingerprint_parts.push(format!("file:{file_id}\nexcluded:{}", reason.as_str()));
             }
         }
     }
@@ -3548,9 +3912,6 @@ fn aggregate_delete_episode_file_previews(
     if media_count as usize > LARGE_DELETE_MEDIA_THRESHOLD {
         requires_typed_confirmation = true;
     }
-
-    let mut fingerprint_parts = vec!["intent:bulk_episode_file_delete".to_string()];
-    fingerprint_parts.extend(item_fingerprints);
 
     DeletePreview {
         fingerprint: crate::helpers::blake3_identity_hex(
@@ -3566,7 +3927,7 @@ fn aggregate_delete_episode_file_previews(
         requires_typed_confirmation,
         typed_confirmation_prompt: requires_typed_confirmation
             .then(|| DELETE_TYPED_CONFIRMATION_PROMPT.to_string()),
-        target_label: format!("{} selected episode files", items.len()),
+        target_label,
         sample_paths,
         linked_film: None,
         recycle_bin_enabled: None,

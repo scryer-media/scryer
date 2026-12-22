@@ -5,7 +5,7 @@ use super::{JsonColumn, JsonColumnCounts, MigrationProgress, convert_json_column
 use crate::migrations::{MigrationStage, RowProgress};
 
 /// The last migration before the first of these.
-const BEFORE: i64 = 405;
+const BEFORE: i64 = 407;
 
 async fn pool_before() -> SqlitePool {
     let pool = SqlitePoolOptions::new()
@@ -142,7 +142,7 @@ async fn the_conversion_counts_what_it_leaves_out_and_reports_every_row() {
     exec(&pool, TITLE_RATING_ROWS).await;
     exec(
         &pool,
-        include_str!("../../../scryer/src/db/migrations/0406_title_content_certifications.sql"),
+        include_str!("../../../scryer/src/db/migrations/0408_title_content_certifications.sql"),
     )
     .await;
 
@@ -482,8 +482,8 @@ fn the_history_column_drop_is_a_named_step_of_its_own() {
             .find(|migration| migration.version == version)
             .map(|migration| migration.description.as_str())
     };
-    assert_eq!(named(410), Some("drop unread json columns"));
-    assert_eq!(named(411), Some("drop unread history event metadata"));
+    assert_eq!(named(412), Some("drop unread json columns"));
+    assert_eq!(named(413), Some("drop unread history event metadata"));
 }
 
 /// Time for the four conversions over 100,000 library and 100,000 discovery
@@ -530,7 +530,7 @@ async fn json_column_rows_scale() {
 
     let started = std::time::Instant::now();
     upgrade(&pool).await;
-    println!("0406-0411 took {:?}", started.elapsed());
+    println!("0408-0413 took {:?}", started.elapsed());
 
     for (table, expected) in [
         ("title_content_certifications", 800_000),

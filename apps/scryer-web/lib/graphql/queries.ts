@@ -1101,7 +1101,7 @@ export const BACKUP_INFO_FIELDS = `
     status
     errorMessage`;
 
-const DELETE_PREVIEW_FIELDS = `
+export const DELETE_PREVIEW_FIELDS = `
     fingerprint
     totalFileCount
     mediaCount
@@ -3801,6 +3801,8 @@ export const acquisitionSettingsQuery = `query AcquisitionSettings {
     walkIntensity
     longTailBackfillMaxScopesPerCycle
     longTailReconvergeDays
+    stalledTorrentRecoveryEnabled
+    stalledTorrentTimeoutHours
   }
 }`;
 

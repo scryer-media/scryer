@@ -1082,6 +1082,7 @@ fn nzbget_queue_from_groups(body: &str) -> AppResult<QueueListing> {
                     import_transfer_started_at: None,
                     import_transfer_updated_at: None,
                     size_bytes: size_to_bytes(size_mb),
+                    downloaded_bytes: None,
                     remaining_seconds,
                     queued_at: lenient_i64(
                         group
@@ -1459,6 +1460,7 @@ fn history_queue_item_from_nzbget_entry(entry: &Entry<'_>) -> Option<DownloadQue
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: size_to_bytes(size_mb),
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: None,
         last_updated_at: history_ts.map(|value| value.to_string()),
@@ -3641,6 +3643,7 @@ mod tests {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,

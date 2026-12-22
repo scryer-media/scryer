@@ -989,6 +989,82 @@ pub struct EpisodePayload {
 }
 
 #[derive(SimpleObject, Clone)]
+/// One media file as the media-file page lists it, with the title and episode
+/// it belongs to. A file covering several episodes is one row.
+pub struct LibraryMediaFileRowPayload {
+    /// Stable media file identifier.
+    pub id: ID,
+    /// Identifier of the title owning this file.
+    pub title_id: ID,
+    /// Name of the title owning this file.
+    pub title_name: String,
+    /// Release year of the title, or null when unknown.
+    pub title_year: Option<i32>,
+    /// Identifier of the library holding the title.
+    pub library_id: ID,
+    /// Media facet of the title.
+    pub facet: MediaFacetValue,
+    /// Lowest-numbered episode this file covers, or null when it covers none.
+    pub episode_id: Option<ID>,
+    /// Season number of that episode, or null when unknown.
+    pub season_number: Option<String>,
+    /// Number of that episode within its season, or null when unknown.
+    pub episode_number: Option<String>,
+    /// Title of that episode, or null when unknown.
+    pub episode_title: Option<String>,
+    /// How many episodes this file covers; 0 for a movie or an unassigned file.
+    pub episode_count: i32,
+    /// File role.
+    pub role: MediaFileRoleValue,
+    /// Absolute path to the media file; the file name alone for a caller without privileged library access.
+    pub file_path: String,
+    /// File size in bytes.
+    pub size_bytes: Long,
+    /// Human-readable quality label, or null before quality is known.
+    pub quality_label: Option<String>,
+    /// Parsed release group, or null when unavailable.
+    pub release_group: Option<String>,
+    /// Language codes reported for audio streams.
+    pub audio_languages: Vec<String>,
+    /// Codec discovered by media analysis, or null until a scan supplies it.
+    pub video_codec: Option<String>,
+    /// Video width in pixels, or null until a scan supplies it.
+    pub video_width: Option<i32>,
+    /// Video height in pixels, or null until a scan supplies it.
+    pub video_height: Option<i32>,
+    /// HDR format reported by the scan, or null when absent or not scanned.
+    pub video_hdr_format: Option<String>,
+    /// Audio codec reported by the scan, or null until known.
+    pub audio_codec: Option<String>,
+    /// Number of audio channels, or null until known.
+    pub audio_channels: Option<i32>,
+    /// Name of the quality profile the file is held under, or null when none resolves.
+    pub quality_profile_name: Option<String>,
+    /// Time when the file record was created, in UTC.
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Offset-paginated media-file connection.
+pub struct LibraryMediaFileConnectionPayload {
+    /// Files in the requested page; empty means no files matched.
+    pub items: Vec<LibraryMediaFileRowPayload>,
+    /// Total matching files before pagination.
+    pub total_count: i32,
+    /// Combined size of every matching file, in bytes.
+    pub total_size_bytes: Long,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Values present among the media files of a scope, for the media-file page's filters.
+pub struct LibraryMediaFileFilterOptionsPayload {
+    /// Distinct quality labels, best first; at most 500.
+    pub quality_labels: Vec<String>,
+    /// Distinct release groups in name order; at most 500. Only of libraries the caller has privileged access to.
+    pub release_groups: Vec<String>,
+}
+
+#[derive(SimpleObject, Clone)]
 #[graphql(complex)]
 /// A title media file with raw scan data and parsed acquisition metadata.
 pub struct TitleMediaFilePayload {

@@ -1,6 +1,7 @@
 import { FILM_LINK_REFUSAL_KEYS } from "../utils/film-link-error-message.ts";
 import { GROUP_REFUSAL_KEYS } from "../utils/group-refusal-keys.ts";
 import { MEDIA_REFUSAL_KEYS } from "../utils/media-error-message.ts";
+import { MEDIA_FILES_REFUSAL_KEYS } from "../utils/media-files-refusal-keys.ts";
 import { OIDC_REFUSAL_KEYS } from "../utils/oidc-refusal-keys.ts";
 import { QUALITY_PROFILE_REFUSAL_KEYS } from "../utils/quality-profile-refusal-keys.ts";
 import { TORBOX_REFUSAL_KEYS } from "../utils/torbox-error-message.ts";
@@ -10,6 +11,7 @@ export const PUBLIC_ERROR_REASON_KEYS: Readonly<Record<string, string>> = {
   ...MEDIA_REFUSAL_KEYS,
   ...TORBOX_REFUSAL_KEYS,
   ...FILM_LINK_REFUSAL_KEYS,
+  ...MEDIA_FILES_REFUSAL_KEYS,
   ...QUALITY_PROFILE_REFUSAL_KEYS,
   ...GROUP_REFUSAL_KEYS,
   ...OIDC_REFUSAL_KEYS,
@@ -3621,6 +3623,8 @@ export const PUBLIC_ERROR_REASON_KEYS: Readonly<Record<string, string>> = {
     "error.reason.SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE",
   SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE:
     "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE",
+  SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE:
+    "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE",
   SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE:
     "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE",
   SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY:

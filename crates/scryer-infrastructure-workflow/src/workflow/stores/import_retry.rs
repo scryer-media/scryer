@@ -142,7 +142,20 @@ impl ImportStore {
                 }
                 // A disc import's mark that the download is kept travels too:
                 // the library holds a file copied from it.
-                if previous_payload.as_ref().is_some_and(payload_keeps_disc_download) {
+                // One made for another import of the client job stays that.
+                let own_disc_held = previous_payload
+                    .as_ref()
+                    .is_some_and(scryer_application::own_disc_download_held);
+                if previous_payload.as_ref().is_some_and(scryer_application::client_job_keeps_disc) {
+                    payload
+                        .as_object_mut()
+                        .ok_or_else(|| AppError::Repository("invalid retry payload".into()))?
+                        .insert(
+                            scryer_application::CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY.into(),
+                            serde_json::Value::Bool(true),
+                        );
+                }
+                if own_disc_held {
                     payload
                         .as_object_mut()
                         .ok_or_else(|| AppError::Repository("invalid retry payload".into()))?
@@ -151,7 +164,7 @@ impl ImportStore {
                             serde_json::Value::Bool(true),
                         );
                 }
-                if previous.as_ref().map(archive_import_has_pending_sources).transpose()?.unwrap_or(false) {
+                if previous.as_ref().map(import_delivery_pending).transpose()?.unwrap_or(false) || own_disc_held {
                     // The reason travels with the hold so the operator is
                     // still told why the sources are kept.
                     // Read from the previous payload decoded once above.

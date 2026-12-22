@@ -1099,6 +1099,52 @@ pub fn from_reassign_episode_file_result(
     }
 }
 
+pub fn from_library_media_file_page(
+    page: scryer_application::LibraryMediaFilePage,
+) -> crate::types::LibraryMediaFileConnectionPayload {
+    crate::types::LibraryMediaFileConnectionPayload {
+        items: page
+            .items
+            .into_iter()
+            .map(from_library_media_file_row)
+            .collect(),
+        total_count: i32::try_from(page.totals.count).unwrap_or(i32::MAX),
+        total_size_bytes: Long::from(page.totals.size_bytes),
+    }
+}
+
+fn from_library_media_file_row(
+    row: scryer_application::LibraryMediaFileRow,
+) -> crate::types::LibraryMediaFileRowPayload {
+    crate::types::LibraryMediaFileRowPayload {
+        id: row.id.into(),
+        title_id: row.title_id.into(),
+        title_name: row.title_name,
+        title_year: row.title_year,
+        library_id: row.library_id.into(),
+        facet: MediaFacetValue::from_domain(row.facet),
+        episode_id: row.episode_id.map(Into::into),
+        season_number: row.season_number,
+        episode_number: row.episode_number,
+        episode_title: row.episode_title,
+        episode_count: row.episode_count,
+        role: MediaFileRoleValue::from_application(row.role),
+        file_path: row.file_path,
+        size_bytes: Long::from(row.size_bytes),
+        quality_label: row.quality_label,
+        release_group: row.release_group,
+        audio_languages: row.audio_languages,
+        video_codec: row.video_codec.map(|codec| codec.to_string()),
+        video_width: row.video_width,
+        video_height: row.video_height,
+        video_hdr_format: row.video_hdr_format,
+        audio_codec: row.audio_codec,
+        audio_channels: row.audio_channels,
+        quality_profile_name: row.quality_profile_name,
+        created_at: parse_required_datetime(&row.created_at, "library media file created_at"),
+    }
+}
+
 pub fn from_title_media_file(file: scryer_application::TitleMediaFile) -> TitleMediaFilePayload {
     TitleMediaFilePayload {
         profile_slot: file.profile_slot,

@@ -287,6 +287,18 @@ pub fn normalize_detected_audio_languages<'a>(
     normalized
 }
 
+/// A file's audio languages as `media_files.audio_languages` holds them: the
+/// normalized codes, comma separated, and empty when the audio names none.
+pub fn stored_audio_languages(languages: &[String]) -> String {
+    normalize_detected_audio_languages(languages.iter().map(String::as_str)).join(",")
+}
+
+/// Reads what [`stored_audio_languages`] wrote. `None`, a file whose
+/// languages were never recorded, reads as none.
+pub fn audio_languages_from_stored(stored: Option<&str>) -> Vec<String> {
+    normalize_detected_audio_languages(stored.unwrap_or_default().split(','))
+}
+
 pub fn normalize_detected_subtitle_language_code(code: &str) -> Option<String> {
     let normalized = code.trim().replace('_', "-");
     if normalized.is_empty() || normalized.eq_ignore_ascii_case("und") {

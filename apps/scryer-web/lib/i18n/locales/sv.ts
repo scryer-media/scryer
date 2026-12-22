@@ -3973,6 +3973,8 @@ const sv: LocaleDictionary = {
     "Anskaffningens avfrågningsintervall måste vara minst 1 sekund.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Anskaffningens tröskelvärden kan inte vara negativa.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Tidsgränsen för torrenter som stannat måste vara 1–720 timmar.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Anskaffningens genomgångsintervall måste vara minst 1 sekund.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4671,6 +4673,8 @@ const sv: LocaleDictionary = {
     "Filsökvägen ligger utanför alla konfigurerade biblioteksrötter. Rätta biblioteksrötterna eller titelmappen och förhandsvisa igen.",
   "queue.attention.downloadPasswordRetry":
     "Ett nytt försök med nedladdningslösenord väntar på avstämning. Ta bort den här nedladdningen om klienten inte längre har jobbet.",
+  "queue.attention.importWaitsForOther":
+    "En annan import av samma klientjobb är inte klar. Den här importen startar av sig själv efteråt.",
   "titleDelete.refusal.recycle":
     "Titeln raderades, men vissa poster i papperskorgen kunde inte rensas.",
   "titleDelete.refusal.retry":
@@ -4747,6 +4751,10 @@ const sv: LocaleDictionary = {
     "TorBox rapporterar att den här nedladdningen misslyckades.",
   "error.reason.TORBOX_ITEM_MISSING":
     "TorBox har inte längre den här nedladdningen.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Den här torrenten har stannat: nedladdningen gjorde inga framsteg under den inställda tiden.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Den här torrenten slutade laddas ned och blev aldrig klar. Den ligger kvar i nedladdningsklienten med sina ofullständiga data eftersom dess distributionsprofil aldrig tar bort eller klienten rapporterar den som privat. Ta bort den där själv om du inte längre vill ha den.",
   "error.reason.TORBOX_STALLED": "Den här nedladdningen har stannat på TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Filnamnen i den här TorBox-nedladdningen kan inte sparas på det här systemet.",
@@ -5031,6 +5039,7 @@ const sv: LocaleDictionary = {
   "label.createEnabled": "Skapa aktiverad",
   "label.createDisabled": "Skapa inaktiverad",
   "unit.seconds": "sekunder",
+  "unit.hours": "timmar",
   "unit.days": "dagar",
   "label.enable": "Aktivera",
   "label.disable": "Inaktivera",
@@ -5978,6 +5987,12 @@ const sv: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Objekt per sökning",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Det högsta antalet efterfrågade objekt som en bibliotekssökning tittar på. Indexerarnas hastighetsgränser avgör hur många sökningar som faktiskt skickas.",
+  "settings.stalledTorrentRecovery": "Återställning av torrenter som stannat",
+  "settings.stalledTorrentRecoveryHelp":
+    "När en torrent som Scryer har hämtat inte laddar ned något under tiden nedan markerar Scryer den som misslyckad, blockerar releasen och letar efter en annan. När nedladdningsklientens inställning ”Ta bort misslyckade” är på tas torrenten och dess ofullständiga data bort, om inte dess distributionsprofil aldrig tar bort eller klienten rapporterar torrenten som privat.",
+  "settings.stalledTorrentTimeout": "Markera en torrent som misslyckad efter",
+  "settings.stalledTorrentTimeoutHelp":
+    "Tid helt utan framsteg i nedladdningen, 1–720 timmar.",
   "settings.acquisitionReconvergeDays": "Sök igen efter",
   "settings.acquisitionReconvergeDaysHelp":
     "När ett objekt har sökts hos varje indexerare håller RSS-flöden utkik efter nya releaser. Ange ett antal dagar för att ändå söka igen, ifall ett flöde missar något. 0 stänger av detta.",
@@ -9804,6 +9819,43 @@ const sv: LocaleDictionary = {
   "status.episodeFilesDeleted.one": "{{count}} avsnittsfil har raderats",
   "status.mediaFileDeleteQueued": "Radering av mediefilen har köats",
   "status.mediaFileDeleted": "Mediefilen har raderats",
+  "libraryFiles.manage": "Hantera filer",
+  "libraryFiles.openTitle": "Öppna titel",
+  "libraryFiles.allSeasons": "Alla säsonger",
+  "libraryFiles.unassignedOnly": "Endast ej tilldelade",
+  "libraryFiles.noMatches": "Inga filer matchar de här filtren.",
+  "libraryFiles.clearFilters": "Rensa filter",
+  "libraryFiles.selectPage": "Markera alla filer på den här sidan",
+  "libraryFiles.deleteFiles": "Radera filer",
+  "libraryFiles.deleteRecycleHint":
+    "Radera flyttar filerna till papperskorgen, där de kan återställas. Deras .nfo- och undertextfiler ligger kvar.",
+  "libraryFiles.excludedCount": "Raderas inte: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Filen delas med en länkad film från en annan titel.",
+  "libraryFiles.excluded.preview":
+    "Det gick inte att kontrollera raderingen av den här filen.",
+  "libraryFiles.excluded.folderUnknown": "Titelns mapp är inte känd.",
+  "libraryFiles.excluded.outsideFolder":
+    "Filen eller en av dess undertexter ligger utanför titelmappen.",
+  "libraryFiles.excluded.outsideRoots":
+    "Filen eller dess titelmapp ligger inte inuti en biblioteksrot.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Biblioteksroten som innehåller filen är inte tillgänglig.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Papperskorgen är avstängd för filens biblioteksrot.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Välj en titel innan du väljer en säsong.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "Ett filter har för många valda värden.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Markera minst en fil.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "För många filer är markerade för en och samma radering.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Alla markerade filer måste vara av samma medietyp.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Ingen av de markerade filerna kan raderas.",
+  "status.mediaFilesDeleteQueued": "Radering av {{count}} filer har köats",
+  "status.mediaFilesDeleted": "{{count}} filer har raderats",
   "status.queuedLatest": "Senaste utgåvan för {{name}} har köats",
   "status.nothingFound": "Inga resultat hittades.",
   "status.searchingTvdb": "Söker TVDB-metadata efter ”{{query}}”.",
@@ -10434,6 +10486,20 @@ const sv: LocaleDictionary = {
     "Välj en stil och färger för ditt konto. Du kan ändra dem när som helst i din profil.",
   "setup.stepVisibility": "Det du ser",
   "setup.visibilityTitle": "Välj vad du ser",
+  "setup.visibilityNote":
+    "Allt du stänger av här kan slås på senare i Inställningar.",
+  "setup.visibilitySubtitles":
+    "Hittar och laddar ner undertexter på de språk du väljer.",
+  "setup.visibilityOverlays":
+    "Lägger till märken som upplösning och ljud på affischerna i din mediaserver.",
+  "setup.visibilityTranscoding":
+    "Konverterar filer till format och storlekar som dina enheter kan spela upp.",
+  "setup.visibilityPostProcessing":
+    "Kör dina egna skript när en nedladdning har importerats.",
+  "setup.visibilityLists":
+    "Följer offentliga listor och topplistor och lägger till deras titlar automatiskt.",
+  "setup.visibilityProxies":
+    "Skickar trafik från indexerare och nedladdningar genom proxyer du ställer in.",
   "setup.stepPrivacy": "Integritet",
   "setup.privacyTitle": "Din integritet",
   "setup.privacyDescription":

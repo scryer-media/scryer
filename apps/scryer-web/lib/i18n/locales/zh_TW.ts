@@ -1135,6 +1135,8 @@ const zh_TW: LocaleDictionary = {
     "檔案路徑不在任何已設定的媒體庫根目錄內。請修正媒體庫根目錄或標題資料夾後重新預覽。",
   "queue.attention.downloadPasswordRetry":
     "下載密碼重試正在等待核對。如果用戶端已不再有該工作，請移除此下載。",
+  "queue.attention.importWaitsForOther":
+    "同一用戶端工作的另一個匯入尚未完成。完成後，此匯入會自動開始。",
   "titleDelete.refusal.recycle": "作品已刪除，但部分資源回收筒項目無法清除。",
   "titleDelete.refusal.retry": "目錄清理失敗。請取得新的預覽後再試一次。",
   "titleDelete.refusal.recycleBinChanged":
@@ -1194,6 +1196,10 @@ const zh_TW: LocaleDictionary = {
   "error.reason.TORBOX_NO_VIDEO_FILE": "此 TorBox 下載中沒有影片檔案。",
   "error.reason.TORBOX_REMOTE_FAILED": "TorBox 回報此下載失敗。",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox 中已不再有此下載。",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "此種子已停滯：在設定的時間內沒有下載進度。",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "此種子已停止下載，且從未完成。由於其做種設定檔設為永不移除，或用戶端回報其為私有種子，它會連同未完成的資料保留在下載用戶端中。如不再需要，請自行在用戶端中移除。",
   "error.reason.TORBOX_STALLED": "此下載在 TorBox 上停滯。",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "此 TorBox 下載中的檔案名稱無法在此系統上儲存。",
@@ -1569,6 +1575,7 @@ const zh_TW: LocaleDictionary = {
   "label.createEnabled": "建立並啟用",
   "label.createDisabled": "建立但停用",
   "unit.seconds": "秒",
+  "unit.hours": "小時",
   "unit.days": "天",
   "label.enable": "啟用",
   "label.disable": "停用",
@@ -2439,6 +2446,12 @@ const zh_TW: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "每次搜尋檢查的項目數",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "一次媒體庫搜尋最多查看的需要項目數。實際送出多少次搜尋由索引器的速率限制決定。",
+  "settings.stalledTorrentRecovery": "停滯種子復原",
+  "settings.stalledTorrentRecoveryHelp":
+    "當 Scryer 抓取的種子在下方設定的時間內沒有下載任何內容時，Scryer 會將其判定為失敗，把該發行加入封鎖清單，並尋找其他發行。下載用戶端的「移除失敗項」設定開啟時，會移除該種子及其未完成的資料；如果其做種設定檔設為永不移除，或用戶端回報該種子為私有種子，則會保留。",
+  "settings.stalledTorrentTimeout": "多久後判定種子失敗",
+  "settings.stalledTorrentTimeoutHelp":
+    "完全沒有下載進度的時間，1 到 720 小時。",
   "settings.acquisitionReconvergeDays": "多久後再次搜尋",
   "settings.acquisitionReconvergeDaysHelp":
     "某個項目在所有索引器上搜尋過之後，由 RSS 訂閱源留意新的發行。設定天數，以便屆時仍然再次搜尋，以防訂閱源漏掉內容。設為 0 即關閉。",
@@ -6124,6 +6137,34 @@ const zh_TW: LocaleDictionary = {
   "status.episodeFilesDeleted": "已刪除 {{count}} 個單集檔案",
   "status.mediaFileDeleteQueued": "已將媒體檔案的刪除加入佇列",
   "status.mediaFileDeleted": "已刪除媒體檔案",
+  "libraryFiles.manage": "管理檔案",
+  "libraryFiles.openTitle": "開啟作品",
+  "libraryFiles.allSeasons": "所有季",
+  "libraryFiles.unassignedOnly": "僅未分配",
+  "libraryFiles.noMatches": "沒有符合這些篩選條件的檔案。",
+  "libraryFiles.clearFilters": "清除篩選",
+  "libraryFiles.selectPage": "選取此頁的所有檔案",
+  "libraryFiles.deleteFiles": "刪除檔案",
+  "libraryFiles.deleteRecycleHint":
+    "刪除會將這些檔案移到資源回收筒，可從中還原。其 .nfo 與字幕檔案保留在原處。",
+  "libraryFiles.excludedCount": "不會刪除：{{count}}",
+  "libraryFiles.excluded.linkedFilm": "此檔案與另一部作品的連結電影共用。",
+  "libraryFiles.excluded.preview": "無法檢查此檔案的刪除。",
+  "libraryFiles.excluded.folderUnknown": "作品資料夾不明。",
+  "libraryFiles.excluded.outsideFolder": "檔案或其字幕位於作品資料夾之外。",
+  "libraryFiles.excluded.outsideRoots":
+    "檔案或其作品資料夾不在媒體庫根目錄內。",
+  "libraryFiles.excluded.rootUnavailable": "此檔案所在的媒體庫根目錄無法使用。",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "此檔案的媒體庫根目錄已關閉資源回收筒。",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE": "請先選擇作品，再選擇季。",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES": "篩選條件中選取的值過多。",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "請至少選取一個檔案。",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN": "一次刪除所選的檔案過多。",
+  "error.reason.MEDIA_FILES_SPAN_FACETS": "所選檔案必須屬於同一媒體類型。",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE": "所選檔案均無法刪除。",
+  "status.mediaFilesDeleteQueued": "已將 {{count}} 個檔案的刪除加入佇列",
+  "status.mediaFilesDeleted": "已刪除 {{count}} 個檔案",
   "status.queuedLatest": "已將 {{name}} 的最新版本加入佇列",
   "status.nothingFound": "未找到結果。",
   "status.searchingTvdb": "正在 TVDB 後設資料中搜索“{{query}}”。",
@@ -6840,6 +6881,13 @@ const zh_TW: LocaleDictionary = {
     "為您的帳號選擇樣式和顏色。您可以隨時在個人資料中變更。",
   "setup.stepVisibility": "顯示內容",
   "setup.visibilityTitle": "選擇要顯示的內容",
+  "setup.visibilityNote": "在這裡關閉的項目，之後都可以在設定中重新開啟。",
+  "setup.visibilitySubtitles": "尋找並下載你所選語言的字幕。",
+  "setup.visibilityOverlays": "為媒體伺服器中的海報加上解析度、音訊等標記。",
+  "setup.visibilityTranscoding": "將檔案轉換為你的裝置可以播放的格式和大小。",
+  "setup.visibilityPostProcessing": "在下載內容匯入後執行你自己的指令碼。",
+  "setup.visibilityLists": "追蹤公開清單與排行榜，並自動新增其中的作品。",
+  "setup.visibilityProxies": "讓索引器和下載流量經由你設定的代理。",
   "setup.stepPrivacy": "隱私",
   "setup.privacyTitle": "您的隱私",
   "setup.privacyDescription":
@@ -12504,6 +12552,8 @@ const zh_TW: LocaleDictionary = {
     "取得輪詢間隔至少必須為 1 秒。",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "取得門檻不能為負數。",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "停滯種子逾時必須介於 1 到 720 小時之間。",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "取得巡查間隔至少必須為 1 秒。",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":

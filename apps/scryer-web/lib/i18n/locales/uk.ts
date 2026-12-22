@@ -3970,6 +3970,8 @@ const uk: LocaleDictionary = {
     "Інтервал опитування для отримання має бути не менше 1 секунди.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Пороги отримання не можуть бути від'ємними.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Тайм-аут для торентів, що застрягли, має бути від 1 до 720 годин.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Інтервал обходу для отримання має бути не менше 1 секунди.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4669,6 +4671,8 @@ const uk: LocaleDictionary = {
     "Шлях до файлу розташований поза всіма налаштованими кореневими папками бібліотек. Виправте кореневі папки бібліотеки або папку тайтлу й перегляньте ще раз.",
   "queue.attention.downloadPasswordRetry":
     "Повторна спроба з паролем для завантаження очікує на узгодження. Вилучіть це завантаження, якщо клієнт більше не має завдання.",
+  "queue.attention.importWaitsForOther":
+    "Інший імпорт того самого завдання клієнта ще не завершено. Після цього цей імпорт почнеться сам.",
   "titleDelete.refusal.recycle":
     "Тайтл видалено, але деякі записи кошика не вдалося очистити.",
   "titleDelete.refusal.retry":
@@ -4746,6 +4750,10 @@ const uk: LocaleDictionary = {
     "TorBox повідомляє, що це завантаження не вдалося.",
   "error.reason.TORBOX_ITEM_MISSING":
     "TorBox більше не містить цього завантаження.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Цей торент застряг: протягом заданого часу завантаження не просунулося.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Цей торент перестав завантажуватися й так і не завершився. Він залишається в клієнті завантаження з частково завантаженими даними, бо його профіль роздачі ніколи не вилучає або клієнт повідомляє, що він приватний. Вилучіть його там вручну, якщо він вам більше не потрібен.",
   "error.reason.TORBOX_STALLED": "Це завантаження застрягло на TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Назви файлів у цьому завантаженні TorBox неможливо зберегти в цій системі.",
@@ -5028,6 +5036,7 @@ const uk: LocaleDictionary = {
   "label.createEnabled": "Створити ввімкненим",
   "label.createDisabled": "Створити вимкненим",
   "unit.seconds": "секунд",
+  "unit.hours": "год.",
   "unit.days": "дн.",
   "label.enable": "Увімкнути",
   "label.disable": "Вимкнути",
@@ -5999,6 +6008,12 @@ const uk: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Елементів за один пошук",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Найбільша кількість розшукуваних елементів, яку переглядає один пошук у бібліотеці. Скільки запитів справді надсилається, вирішують ліміти індексаторів.",
+  "settings.stalledTorrentRecovery": "Відновлення торентів, що застрягли",
+  "settings.stalledTorrentRecoveryHelp":
+    "Якщо торент, отриманий Scryer, нічого не завантажує протягом указаного нижче часу, Scryer позначає його як невдалий, блокує цей реліз і шукає інший. Якщо в клієнті завантаження ввімкнено налаштування «Вилучати невдалі», торент вилучається разом із частково завантаженими даними, крім випадків, коли його профіль роздачі ніколи не вилучає або клієнт повідомляє, що торент приватний.",
+  "settings.stalledTorrentTimeout": "Вважати торент невдалим через",
+  "settings.stalledTorrentTimeoutHelp":
+    "Час без жодного поступу завантаження, від 1 до 720 годин.",
   "settings.acquisitionReconvergeDays": "Шукати знову через",
   "settings.acquisitionReconvergeDaysHelp":
     "Коли елемент шукали в усіх індексаторах, за новими релізами стежать RSS-стрічки. Вкажіть кількість днів, через яку все одно шукати знову, на випадок якщо стрічка щось пропустить. 0 вимикає це.",
@@ -9797,6 +9812,44 @@ const uk: LocaleDictionary = {
   "status.episodeFilesDeleted": "Видалено файлів епізодів: {{count}}",
   "status.mediaFileDeleteQueued": "Видалення медіафайлу поставлено в чергу",
   "status.mediaFileDeleted": "Медіафайл видалено",
+  "libraryFiles.manage": "Керувати файлами",
+  "libraryFiles.openTitle": "Відкрити тайтл",
+  "libraryFiles.allSeasons": "Усі сезони",
+  "libraryFiles.unassignedOnly": "Лише непризначені",
+  "libraryFiles.noMatches": "Немає файлів, що відповідають цим фільтрам.",
+  "libraryFiles.clearFilters": "Очистити фільтри",
+  "libraryFiles.selectPage": "Вибрати всі файли на цій сторінці",
+  "libraryFiles.deleteFiles": "Видалити файли",
+  "libraryFiles.deleteRecycleHint":
+    "Видалення переміщує файли в кошик, звідки їх можна відновити. Їхні файли .nfo і субтитрів залишаються на місці.",
+  "libraryFiles.excludedCount": "Не буде видалено: {{count}}",
+  "libraryFiles.excluded.linkedFilm":
+    "Цей файл спільний із пов'язаним фільмом іншого тайтлу.",
+  "libraryFiles.excluded.preview":
+    "Не вдалося перевірити видалення цього файлу.",
+  "libraryFiles.excluded.folderUnknown": "Папка тайтлу невідома.",
+  "libraryFiles.excluded.outsideFolder":
+    "Файл або його субтитри розташовані поза папкою тайтлу.",
+  "libraryFiles.excluded.outsideRoots":
+    "Файл або папка його тайтлу не розташовані всередині кореневої папки бібліотеки.",
+  "libraryFiles.excluded.rootUnavailable":
+    "Коренева папка бібліотеки з цим файлом недоступна.",
+  "libraryFiles.excluded.recycleBinDisabled":
+    "Кошик вимкнено для кореневої папки бібліотеки цього файлу.",
+  "error.reason.MEDIA_FILES_SEASON_WITHOUT_TITLE":
+    "Перш ніж вибирати сезон, виберіть тайтл.",
+  "error.reason.MEDIA_FILES_TOO_MANY_FILTER_VALUES":
+    "У фільтрі вибрано забагато значень.",
+  "error.reason.MEDIA_FILES_NONE_CHOSEN": "Виберіть принаймні один файл.",
+  "error.reason.MEDIA_FILES_TOO_MANY_CHOSEN":
+    "Для одного видалення вибрано забагато файлів.",
+  "error.reason.MEDIA_FILES_SPAN_FACETS":
+    "Усі вибрані файли мають бути одного типу медіа.",
+  "error.reason.MEDIA_FILES_NONE_DELETABLE":
+    "Жоден із вибраних файлів не можна видалити.",
+  "status.mediaFilesDeleteQueued":
+    "Видалення файлів поставлено в чергу: {{count}}",
+  "status.mediaFilesDeleted": "Видалено файлів: {{count}}",
   "status.queuedLatest": "Найновіший реліз для {{name}} поставлено в чергу",
   "status.nothingFound": "Нічого не знайдено.",
   "status.searchingTvdb": "Пошук метаданих TVDB для «{{query}}».",
@@ -10401,6 +10454,20 @@ const uk: LocaleDictionary = {
     "Виберіть стиль і кольори для свого облікового запису. Їх можна змінити будь-коли в профілі.",
   "setup.stepVisibility": "Що ви бачите",
   "setup.visibilityTitle": "Виберіть, що ви бачите",
+  "setup.visibilityNote":
+    "Усе, що ви вимкнете тут, можна ввімкнути пізніше в Налаштуваннях.",
+  "setup.visibilitySubtitles":
+    "Знаходить і завантажує субтитри вибраними вами мовами.",
+  "setup.visibilityOverlays":
+    "Додає значки, як-от роздільну здатність і звук, на постери у вашому медіасервері.",
+  "setup.visibilityTranscoding":
+    "Перетворює файли у формати й розміри, які відтворюють ваші пристрої.",
+  "setup.visibilityPostProcessing":
+    "Запускає ваші власні скрипти після імпорту завантаження.",
+  "setup.visibilityLists":
+    "Стежить за публічними списками й чартами та автоматично додає їхні тайтли.",
+  "setup.visibilityProxies":
+    "Спрямовує трафік індексаторів і завантажень через налаштовані вами проксі.",
   "setup.stepPrivacy": "Конфіденційність",
   "setup.privacyTitle": "Ваша конфіденційність",
   "setup.privacyDescription":

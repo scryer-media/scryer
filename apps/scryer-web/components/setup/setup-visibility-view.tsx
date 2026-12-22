@@ -20,6 +20,7 @@ import {
 } from "@/lib/subsystems/subsystems";
 import type { GeneralSettings } from "@/lib/types/settings";
 import type { Facet } from "@/lib/types/titles";
+import { cn } from "@/lib/utils";
 import {
   SetupBackButton,
   SetupPanel,
@@ -32,11 +33,20 @@ type VisibilitySettings = Pick<
   "disabledFacets" | "hiddenSubsystems"
 >;
 
-/** The shipped defaults, shown until the saved values load: everything on. */
+/** Stands in until the saved values load; not the shipped defaults. */
 const DEFAULT_VISIBILITY_SETTINGS: VisibilitySettings = {
   disabledFacets: [],
   hiddenSubsystems: [],
 };
+
+const SUBSYSTEM_DESCRIPTION_KEYS = {
+  SUBTITLES: "setup.visibilitySubtitles",
+  POSTER_OVERLAYS: "setup.visibilityOverlays",
+  TRANSCODING: "setup.visibilityTranscoding",
+  POST_PROCESSING: "setup.visibilityPostProcessing",
+  LISTS: "setup.visibilityLists",
+  PROXIES: "setup.visibilityProxies",
+} satisfies Record<Subsystem, string>;
 
 interface SetupVisibilityViewProps {
   t: (
@@ -123,12 +133,16 @@ export function SetupVisibilityView({
   const locked = !loaded || saving;
 
   return (
-    <SetupPanel id="setup-visibility-view" className="flex flex-col gap-6">
-      <SetupStepHeader icon={LayoutGrid} title={t("setup.visibilityTitle")} />
+    <SetupPanel id="setup-visibility-view" className="flex flex-col gap-5">
+      <SetupStepHeader
+        icon={LayoutGrid}
+        title={t("setup.visibilityTitle")}
+        subtitle={t("setup.visibilityNote")}
+      />
 
-      <div className="space-y-3">
+      <div className="space-y-2">
         <Label>{t("settings.disabledFacetsLabel")}</Label>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {FACET_REGISTRY.map((facet) => {
             const enabled = !disabledFacets.includes(facet.id);
             const lastEnabled =
@@ -138,6 +152,7 @@ export function SetupVisibilityView({
               <FeatureToggleCard
                 key={facet.id}
                 id={`setup-visibility-facet-${facet.viewId}`}
+                layout="compact"
                 icon={facet.icon}
                 label={t(facet.navLabelKey)}
                 checked={enabled}
@@ -166,9 +181,18 @@ export function SetupVisibilityView({
         </div>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-2">
         <Label>{t("settings.hiddenSubsystemsLabel")}</Label>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {/* A new install starts with some of these off. Until the saved
+            values load the cards only hold their space, and the key mounts
+            them afresh then, so no switch is seen sliding off. */}
+        <div
+          key={loaded ? "loaded" : "loading"}
+          className={cn(
+            "grid grid-cols-1 gap-3 sm:grid-cols-3",
+            !loaded && "invisible",
+          )}
+        >
           {SUBSYSTEM_REGISTRY.map((subsystem) => {
             // The host's switch wins: while it is set, transcoding shows as
             // off here and cannot be turned on.
@@ -179,8 +203,10 @@ export function SetupVisibilityView({
               <FeatureToggleCard
                 key={subsystem.id}
                 id={`setup-visibility-subsystem-${subsystem.id.toLowerCase()}`}
+                layout="compact"
                 icon={SUBSYSTEM_ICONS[subsystem.id]}
                 label={t(subsystem.labelKey)}
+                description={t(SUBSYSTEM_DESCRIPTION_KEYS[subsystem.id])}
                 checked={!lockedOff && !hiddenSubsystems.includes(subsystem.id)}
                 disabled={locked || lockedOff}
                 lockedReason={

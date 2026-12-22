@@ -956,11 +956,20 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"subtitleCleanupPreview"));
     assert!(query_field_names.contains(&"subtitleOcrGenerators"));
     assert!(query_field_names.contains(&"subtitleGenerationAvailable"));
+    // The media file page, its filter options and the preview of a chosen
+    // files delete: 271->274.
+    for name in [
+        "libraryMediaFilesPage",
+        "libraryMediaFileFilterOptions",
+        "deleteMediaFilesPreview",
+    ] {
+        assert!(query_field_names.contains(&name), "missing query {name}");
+    }
     // One item's rank components are read through
-    // `discoveryItemRankComponents`: 271->272.
+    // `discoveryItemRankComponents`: 274->275.
     assert!(query_field_names.contains(&"discoveryItemRankComponents"));
     assert_eq!(
-        query_field_count, 272,
+        query_field_count, 275,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1251,8 +1260,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(mutation_field_names.contains(&"startSubtitleGeneration"));
     // `applySubtitleCleanup`: 403->404.
     assert!(mutation_field_names.contains(&"applySubtitleCleanup"));
+    // `deleteMediaFiles`: 404->405.
+    assert!(mutation_field_names.contains(&"deleteMediaFiles"));
     assert_eq!(
-        mutation_field_count, 404,
+        mutation_field_count, 405,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2141,13 +2152,31 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // MediaFileDisposalValue: 1390.
     // An interactive search's results per added quality profile add
     // InteractiveReleaseSearchProfileResultsPayload: 1391.
+    // The media file page and the delete of chosen files add seven objects,
+    // two inputs and three enums: 1403.
+    for name in [
+        "LibraryMediaFileConnectionPayload",
+        "LibraryMediaFileRowPayload",
+        "LibraryMediaFileFilterOptionsPayload",
+        "DeleteMediaFilesPreviewPayload",
+        "DeleteMediaFilePreviewResultPayload",
+        "DeleteMediaFilesPayload",
+        "ExcludedMediaFilePayload",
+        "DeleteMediaFilesPreviewInput",
+        "DeleteMediaFilesInput",
+        "MediaFileRoleValue",
+        "LibraryMediaFileSortValue",
+        "MediaFileDeletionExclusionValue",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     // A discovery item's top reason and rank components add
     // DiscoveryRankComponentPayload, DiscoveryRankComponentKindValue,
-    // DiscoveryRankComponentSourceValue and DiscoveryTopReasonValue: 1395.
-    // Typed anime settings add AnimeMediaTypeValue and AnimeStatusValue: 1397.
+    // DiscoveryRankComponentSourceValue and DiscoveryTopReasonValue: 1407.
+    // Typed anime settings add AnimeMediaTypeValue and AnimeStatusValue: 1409.
     assert_eq!(
         public_types.len(),
-        1397,
+        1409,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2316,9 +2345,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"SubtitleOcrGeneratorPayload"));
     // InteractiveReleaseSearchProfileResultsPayload: 728->729.
     assert!(public_type_names.contains(&"InteractiveReleaseSearchProfileResultsPayload"));
-    // DiscoveryRankComponentPayload: 729->730.
+    // The media file page and the chosen files delete: 729->736.
+    // DiscoveryRankComponentPayload: 736->737.
     assert!(public_type_names.contains(&"DiscoveryRankComponentPayload"));
-    assert_eq!(kind_count("OBJECT"), 730);
+    assert_eq!(kind_count("OBJECT"), 737);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2365,7 +2395,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"StartSubtitleGenerationInput"));
     // ApplySubtitleCleanupInput: 326->327.
     assert!(public_type_names.contains(&"ApplySubtitleCleanupInput"));
-    assert_eq!(kind_count("INPUT_OBJECT"), 327);
+    // The chosen files delete and its preview: 327->329.
+    assert_eq!(kind_count("INPUT_OBJECT"), 329);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2452,12 +2483,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // SubsystemValue: 321->322.
     assert!(public_type_names.contains(&"SubsystemValue"));
     // MediaFileDisposalValue: 322->323.
+    // The media file page's role and sort, and why a file is left out of a
+    // delete: 323->326.
     // DiscoveryRankComponentKindValue, DiscoveryRankComponentSourceValue and
-    // DiscoveryTopReasonValue: 323->326.
+    // DiscoveryTopReasonValue: 326->329.
     assert!(public_type_names.contains(&"DiscoveryTopReasonValue"));
-    // AnimeMediaTypeValue and AnimeStatusValue: 326->328.
+    // AnimeMediaTypeValue and AnimeStatusValue: 329->331.
     assert!(public_type_names.contains(&"AnimeStatusValue"));
-    assert_eq!(kind_count("ENUM"), 328);
+    assert_eq!(kind_count("ENUM"), 331);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
