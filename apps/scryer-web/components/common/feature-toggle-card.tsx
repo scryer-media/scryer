@@ -14,10 +14,10 @@ type FeatureToggleCardProps = {
   lockedReason?: string;
   /** Identity colors for the icon tile; the accent when omitted. */
   tone?: { color: string; background: string; border: string };
-  /** One or two sentences on what the part does; shown by `row` only. */
+  /** One or two sentences on what the part does; shown by `compact` only. */
   description?: string;
-  /** `row` is one compact line: icon, name, switch. `tile` when omitted. */
-  layout?: "tile" | "row";
+  /** `compact` is a small card: icon and switch, name, description. `tile` when omitted. */
+  layout?: "tile" | "compact";
   onChange: (checked: boolean) => void;
 };
 
@@ -44,7 +44,7 @@ export function FeatureToggleCard({
   description,
   onChange,
 }: FeatureToggleCardProps) {
-  if (layout === "row") {
+  if (layout === "compact") {
     return (
       <label
         htmlFor={id}
@@ -52,46 +52,48 @@ export function FeatureToggleCard({
         data-state={checked ? "on" : "off"}
         title={lockedReason}
         className={cn(
-          "flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 text-card-foreground transition-colors",
+          "flex flex-col gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground transition-colors",
           disabled ? "cursor-default" : "cursor-pointer hover:border-ring/50",
           !checked && "bg-transparent",
         )}
       >
-        <span
-          aria-hidden
-          className={cn(
-            "flex size-9 shrink-0 items-center justify-center rounded-lg border transition-opacity",
-            !checked && "opacity-50 grayscale",
-          )}
-          style={{
-            color: tone.color,
-            backgroundColor: tone.background,
-            borderColor: tone.border,
-          }}
-        >
-          <Icon className="size-5" strokeWidth={1.75} />
+        <span className="flex items-center justify-between gap-3">
+          <span
+            aria-hidden
+            className={cn(
+              "flex size-10 shrink-0 items-center justify-center rounded-lg border transition-opacity",
+              !checked && "opacity-50 grayscale",
+            )}
+            style={{
+              color: tone.color,
+              backgroundColor: tone.background,
+              borderColor: tone.border,
+            }}
+          >
+            <Icon className="size-5" strokeWidth={1.75} />
+          </span>
+          <Switch
+            id={id}
+            checked={checked}
+            disabled={disabled}
+            onCheckedChange={onChange}
+          />
         </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex flex-col gap-1">
           <span
             className={cn(
-              "text-sm font-medium leading-tight",
+              "text-sm font-semibold leading-tight",
               !checked && "text-muted-foreground",
             )}
           >
             {label}
           </span>
           {description ? (
-            <span className="text-xs leading-snug text-muted-foreground">
+            <span className="text-xs leading-relaxed text-muted-foreground">
               {description}
             </span>
           ) : null}
         </span>
-        <Switch
-          id={id}
-          checked={checked}
-          disabled={disabled}
-          onCheckedChange={onChange}
-        />
       </label>
     );
   }

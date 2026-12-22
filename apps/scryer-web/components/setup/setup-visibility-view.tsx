@@ -147,7 +147,7 @@ export function SetupVisibilityView({
 
       <div className="space-y-2">
         <Label>{t("settings.disabledFacetsLabel")}</Label>
-        <div className="flex flex-col gap-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {FACET_REGISTRY.map((facet) => {
             const enabled = !disabledFacets.includes(facet.id);
             const lastEnabled =
@@ -157,7 +157,7 @@ export function SetupVisibilityView({
               <FeatureToggleCard
                 key={facet.id}
                 id={`setup-visibility-facet-${facet.viewId}`}
-                layout="row"
+                layout="compact"
                 icon={facet.icon}
                 label={t(facet.navLabelKey)}
                 description={t(FACET_DESCRIPTION_KEYS[facet.id])}
@@ -189,7 +189,7 @@ export function SetupVisibilityView({
 
       <div className="space-y-2">
         <Label>{t("settings.hiddenSubsystemsLabel")}</Label>
-        <div className="flex flex-col gap-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {SUBSYSTEM_REGISTRY.map((subsystem) => {
             // The host's switch wins: while it is set, transcoding shows as
             // off here and cannot be turned on.
@@ -200,7 +200,7 @@ export function SetupVisibilityView({
               <FeatureToggleCard
                 key={subsystem.id}
                 id={`setup-visibility-subsystem-${subsystem.id.toLowerCase()}`}
-                layout="row"
+                layout="compact"
                 icon={SUBSYSTEM_ICONS[subsystem.id]}
                 label={t(subsystem.labelKey)}
                 description={t(SUBSYSTEM_DESCRIPTION_KEYS[subsystem.id])}
