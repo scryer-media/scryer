@@ -8,8 +8,8 @@
 use std::collections::BTreeMap;
 
 use bytes::Bytes;
-use scryer_plugin_sdk::PluginResult;
 use scryer_plugin_sdk::host::{PluginHostRequest, PluginHostResponse};
+use scryer_plugin_sdk::{PluginError, PluginResult};
 use serde::{Deserialize, Serialize, Serializer};
 
 /// Position of `Http` in the SDK's request and response enums, which is what
@@ -50,6 +50,30 @@ pub(crate) struct ExtractedFile {
     pub(crate) content: Vec<u8>,
 }
 
+/// The encoded answer to an extraction, written file by file so that no file is
+/// held beside its encoding.
+#[derive(Debug)]
+pub(crate) struct ExtractedReply(Vec<u8>);
+
+impl ExtractedReply {
+    /// Start an answer of exactly `count` files. `expected_bytes` is what their
+    /// paths and contents are expected to take.
+    pub(crate) fn of(count: usize, expected_bytes: usize) -> Result<Self, postcard::Error> {
+        // A length takes at most ten bytes.
+        let envelope = count.saturating_add(1).saturating_mul(20);
+        let buffer = Vec::with_capacity(expected_bytes.saturating_add(envelope));
+        postcard::to_extend(
+            &(ARCHIVE_EXTRACT_ORDINAL, PluginResult::Ok(()), count),
+            buffer,
+        )
+        .map(Self)
+    }
+
+    pub(crate) fn push(self, file: &ExtractedFile) -> Result<Self, postcard::Error> {
+        postcard::to_extend(file, self.0).map(Self)
+    }
+}
+
 /// One decoded host call.
 #[derive(Debug)]
 pub(crate) enum GuestCall {
@@ -63,7 +87,7 @@ pub(crate) enum GuestCall {
 #[derive(Debug)]
 pub(crate) enum HostReply {
     Http(PluginResult<GuestHttpResponse>),
-    ArchiveExtract(PluginResult<Vec<ExtractedFile>>),
+    ArchiveExtract(Result<ExtractedReply, PluginError>),
     Plain(PluginHostResponse),
 }
 
@@ -144,18 +168,23 @@ pub(crate) enum EncodeReplyError {
     Encoding(postcard::Error),
 }
 
-/// Encode a reply once, into a buffer of exactly its size.
-pub(crate) fn encode_reply(reply: &HostReply, limit: usize) -> Result<Vec<u8>, EncodeReplyError> {
+/// Encode a reply once. All but an extraction, which arrives encoded, go into a
+/// buffer of exactly their size.
+pub(crate) fn encode_reply(reply: HostReply, limit: usize) -> Result<Vec<u8>, EncodeReplyError> {
     match reply {
-        HostReply::Http(PluginResult::Ok(response)) => encode_exact(&http_reply(response), limit),
-        HostReply::Http(PluginResult::Err(error)) => encode_exact(
-            &(HTTP_ORDINAL, PluginResult::<()>::Err(error.clone())),
+        HostReply::Http(PluginResult::Ok(response)) => encode_exact(&http_reply(&response), limit),
+        HostReply::Http(PluginResult::Err(error)) => {
+            encode_exact(&(HTTP_ORDINAL, PluginResult::<()>::Err(error)), limit)
+        }
+        HostReply::ArchiveExtract(Ok(ExtractedReply(encoded))) if encoded.len() > limit => {
+            Err(EncodeReplyError::TooLarge)
+        }
+        HostReply::ArchiveExtract(Ok(ExtractedReply(encoded))) => Ok(encoded),
+        HostReply::ArchiveExtract(Err(error)) => encode_exact(
+            &(ARCHIVE_EXTRACT_ORDINAL, PluginResult::<()>::Err(error)),
             limit,
         ),
-        HostReply::ArchiveExtract(result) => {
-            encode_exact(&(ARCHIVE_EXTRACT_ORDINAL, result), limit)
-        }
-        HostReply::Plain(response) => encode_exact(response, limit),
+        HostReply::Plain(response) => encode_exact(&response, limit),
     }
 }
 
@@ -314,7 +343,7 @@ mod tests {
     #[test]
     fn replies_have_the_bytes_the_sdk_types_have() {
         let http = encode_reply(
-            &HostReply::Http(PluginResult::Ok(GuestHttpResponse {
+            HostReply::Http(PluginResult::Ok(GuestHttpResponse {
                 status: 207,
                 headers: headers(),
                 body: payload().into(),
@@ -336,15 +365,18 @@ mod tests {
         assert_eq!(http.capacity(), http.len(), "the reply is sized exactly");
 
         assert_eq!(
-            encode_reply(&HostReply::Http(PluginResult::Err(refusal())), usize::MAX).unwrap(),
+            encode_reply(HostReply::Http(PluginResult::Err(refusal())), usize::MAX).unwrap(),
             postcard::to_allocvec(&PluginHostResponse::Http(PluginResult::Err(refusal()))).unwrap()
         );
         assert_eq!(
             encode_reply(
-                &HostReply::ArchiveExtract(PluginResult::Ok(vec![ExtractedFile {
-                    relative_path: "a/b.srt".into(),
-                    content: payload(),
-                }])),
+                HostReply::ArchiveExtract(Ok(ExtractedReply::of(1, 0)
+                    .unwrap()
+                    .push(&ExtractedFile {
+                        relative_path: "a/b.srt".into(),
+                        content: payload(),
+                    })
+                    .unwrap())),
                 usize::MAX,
             )
             .unwrap(),
@@ -359,11 +391,7 @@ mod tests {
             .unwrap()
         );
         assert_eq!(
-            encode_reply(
-                &HostReply::ArchiveExtract(PluginResult::Err(refusal())),
-                usize::MAX,
-            )
-            .unwrap(),
+            encode_reply(HostReply::ArchiveExtract(Err(refusal())), usize::MAX,).unwrap(),
             postcard::to_allocvec(&PluginHostResponse::ArchiveExtract(PluginResult::Err(
                 refusal()
             )))
@@ -373,16 +401,29 @@ mod tests {
 
     #[test]
     fn a_reply_over_the_limit_is_refused_and_one_at_the_limit_is_not() {
-        let reply = HostReply::Http(PluginResult::Ok(GuestHttpResponse {
-            status: 200,
-            headers: BTreeMap::new(),
-            body: payload().into(),
-        }));
-        let size = encode_reply(&reply, usize::MAX).unwrap().len();
-        assert!(encode_reply(&reply, size).is_ok());
-        assert!(matches!(
-            encode_reply(&reply, size - 1),
-            Err(EncodeReplyError::TooLarge)
-        ));
+        let http = || {
+            HostReply::Http(PluginResult::Ok(GuestHttpResponse {
+                status: 200,
+                headers: BTreeMap::new(),
+                body: payload().into(),
+            }))
+        };
+        let archive = || {
+            HostReply::ArchiveExtract(Ok(ExtractedReply::of(1, 0)
+                .unwrap()
+                .push(&ExtractedFile {
+                    relative_path: "a.srt".into(),
+                    content: payload(),
+                })
+                .unwrap()))
+        };
+        for reply in [&http as &dyn Fn() -> HostReply, &archive] {
+            let size = encode_reply(reply(), usize::MAX).unwrap().len();
+            assert!(encode_reply(reply(), size).is_ok());
+            assert!(matches!(
+                encode_reply(reply(), size - 1),
+                Err(EncodeReplyError::TooLarge)
+            ));
+        }
     }
 }

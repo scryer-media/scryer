@@ -57,6 +57,10 @@ use crate::wasmtime_host::command_host::CommandHost;
 use crate::wasmtime_host::family_component_host::{
     DESCRIBE_TIMEOUT, HostCallError, HostCallFailure, stderr_suffix, tail_of,
 };
+use crate::wasmtime_host::held_payload::HeldPayloads;
+use crate::wasmtime_host::held_payload_host::{
+    self, ArchiveAccess, ExtractsArchives, HeldAccess, HoldsPayloads, PayloadEgress,
+};
 use crate::wasmtime_host::host_call_wire::GuestHttpRequest;
 use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
 use crate::wasmtime_host::{engine, error, family_component_host, module_cache};
@@ -121,6 +125,9 @@ pub(crate) struct SubtitleComponentCtx {
     wasi: WasiCtx,
     limits: HostLimits,
     command_host: CommandHost,
+    /// Content the host keeps for this invocation. Closed unless the plugin
+    /// declares it and the operation has some.
+    payloads: HeldPayloads,
     /// The zero of the monotonic clock this instance reports to the guest.
     ///
     /// The guest only ever sees differences, so the origin can be per-instance;
@@ -137,6 +144,24 @@ impl WasiView for SubtitleComponentCtx {
         WasiCtxView {
             ctx: &mut self.wasi,
             table: &mut self.table,
+        }
+    }
+}
+
+impl HoldsPayloads for SubtitleComponentCtx {
+    fn held_access(&self) -> HeldAccess {
+        HeldAccess {
+            payloads: self.payloads.clone(),
+            egress: PayloadEgress::Command(self.command_host.clone()),
+        }
+    }
+}
+
+impl ExtractsArchives for SubtitleComponentCtx {
+    fn archive_access(&self) -> ArchiveAccess {
+        ArchiveAccess {
+            payloads: self.payloads.clone(),
+            command_host: self.command_host.clone(),
         }
     }
 }
@@ -338,12 +363,14 @@ fn http_transport_error(
         | HostHttpErrorKind::RedirectFailed => TransportError::InvalidRequest,
         HostHttpErrorKind::Timeout => TransportError::Timeout,
         HostHttpErrorKind::ResponseTooLarge => TransportError::ResponseTooLarge,
-        HostHttpErrorKind::QuotaRefused => TransportError::Cancelled,
+        HostHttpErrorKind::Cancelled | HostHttpErrorKind::QuotaRefused => TransportError::Cancelled,
+        HostHttpErrorKind::Capacity => TransportError::Capacity,
         HostHttpErrorKind::Transport => TransportError::Transport,
     }
 }
 
-/// Which revision of the subtitle world an artifact implements.
+/// Which revision of the subtitle world an artifact implements. Revision 1.2
+/// adds an import and keeps the exports of 1.1, so it binds as 1.1.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum SubtitleContractVersion {
     V1_0,
@@ -376,12 +403,15 @@ enum SubtitlePlugin {
 /// this interface is speaking 1.1 whatever its export signatures look like.
 const RUNTIME_HOST_IMPORT: &str = "scryer:runtime/host@1.0.0";
 
-/// Whether `component` imports [`RUNTIME_HOST_IMPORT`].
-fn imports_runtime_host(engine: &Engine, component: &Component) -> bool {
+/// What revision 1.2 adds to the imports.
+const PAYLOAD_IMPORTS: [&str; 2] = ["scryer:payload/held@1.0.0", "scryer:payload/archive@1.0.0"];
+
+/// Whether `component` imports what only 1.1 and later offer.
+fn imports_beyond_v1_0(engine: &Engine, component: &Component) -> bool {
     component
         .component_type()
         .imports(engine)
-        .any(|(name, _)| name == RUNTIME_HOST_IMPORT)
+        .any(|(name, _)| name == RUNTIME_HOST_IMPORT || PAYLOAD_IMPORTS.contains(&name))
 }
 
 /// A compiled subtitle component plus its pre-instantiated world binding.
@@ -432,13 +462,17 @@ impl SubtitleComponentRuntime {
             HasSelf<SubtitleComponentCtx>,
         >(&mut linker, |ctx| ctx)
         .map_err(|error| format!("failed to register subtitle runtime host: {error:#}"))?;
+        held_payload_host::add_to_linker(&mut linker)
+            .map_err(|error| format!("failed to register subtitle payload host: {error:#}"))?;
+        held_payload_host::add_archive_to_linker(&mut linker)
+            .map_err(|error| format!("failed to register subtitle archive host: {error:#}"))?;
         // Which contract an artifact speaks is decided by what it *imports*, not
         // by the shape of its exports. wasmtime's export type-check is lenient
         // in both directions here — a sync-lifted `process` satisfies the 1.1
         // world and an async-lifted one satisfies the 1.0 world — so the export
         // signature cannot tell the two revisions apart. The runtime import
         // can: only a 1.1 guest names `scryer:runtime/host@1.0.0`.
-        let declared = if imports_runtime_host(engine, &component) {
+        let declared = if imports_beyond_v1_0(engine, &component) {
             SubtitleContractVersion::V1_1
         } else {
             SubtitleContractVersion::V1_0
@@ -511,6 +545,7 @@ impl SubtitleComponentRuntime {
         &self,
         wasi: WasiCtx,
         command_host: CommandHost,
+        payloads: HeldPayloads,
         memory_max_bytes: Option<usize>,
         timeout: Duration,
     ) -> Result<(Store<SubtitleComponentCtx>, SubtitlePlugin), wasmtime::Error> {
@@ -522,6 +557,7 @@ impl SubtitleComponentRuntime {
                 wasi,
                 limits: HostLimits::new(memory_max_bytes),
                 command_host,
+                payloads,
                 clock_origin,
                 deadline: clock_origin + timeout,
             },
@@ -574,7 +610,13 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
     // reaches for the host during describe is told `Unsupported` in-band rather
     // than being handed a configured provider.
     let (mut store, plugin) = runtime
-        .instantiate(wasi, CommandHost::disabled(), None, DESCRIBE_TIMEOUT)
+        .instantiate(
+            wasi,
+            CommandHost::disabled(),
+            HeldPayloads::default(),
+            None,
+            DESCRIBE_TIMEOUT,
+        )
         .await
         .map_err(|error| {
             format!("failed to instantiate subtitle component for describe: {error:#}")
@@ -618,10 +660,12 @@ async fn prepare_subtitle_component(
 }
 
 /// Instantiate the subtitle component and run one command request→response
-/// exchange.
+/// exchange. `payloads` is what the guest reaches through
+/// `scryer:payload/held`; the caller takes what the reply names out of it.
 pub(crate) async fn process_subtitle_component(
     spec: &PluginInstanceSpec,
     request: PluginCommandRequest,
+    payloads: HeldPayloads,
     invocation: SubtitleComponentInvocation<'_>,
 ) -> AppResult<PluginCommandResponse> {
     let span = tracing::info_span!(
@@ -634,7 +678,7 @@ pub(crate) async fn process_subtitle_component(
     // across the awaits below: a guard that straddles an await is left behind
     // on whichever worker entered it once tokio moves the task, and that
     // worker then panics on the next span it opens.
-    instrumented_subtitle_component(spec, request, invocation)
+    instrumented_subtitle_component(spec, request, payloads, invocation)
         .instrument(span)
         .await
 }
@@ -642,6 +686,7 @@ pub(crate) async fn process_subtitle_component(
 async fn instrumented_subtitle_component(
     spec: &PluginInstanceSpec,
     request: PluginCommandRequest,
+    payloads: HeldPayloads,
     invocation: SubtitleComponentInvocation<'_>,
 ) -> AppResult<PluginCommandResponse> {
     let started = Instant::now();
@@ -671,12 +716,13 @@ async fn instrumented_subtitle_component(
         stdout: _stdout,
         stderr,
         _scratch,
-    } = sandbox::build_component_sandbox(&spec.preopens)?;
+    } = sandbox::prepare_component_sandbox(&spec.preopens).await?;
 
     let (mut store, plugin) = match runtime
         .instantiate(
             wasi,
             spec.command_host.for_invocation(spec.timeout),
+            payloads,
             spec.memory_max_bytes,
             spec.timeout,
         )
@@ -1628,6 +1674,19 @@ pub(crate) mod tests {
             SubtitleComponentRuntime::new(engine::shared_async_engine(), &fixture_component_v1_1())
                 .expect("the 1.1 fixture must bind");
         assert_eq!(v1_1.contract_version(), SubtitleContractVersion::V1_1);
+
+        // 1.2 adds an import to 1.1 and binds through the same exports.
+        let descriptor = serde_json::from_str(&subtitle_descriptor_json()).expect("a descriptor");
+        let v1_2 = crate::held_guest_tests::guest(
+            crate::held_guest_tests::GuestWorld::Subtitle,
+            &descriptor,
+            &[crate::held_guest_tests::HeldStep::Create],
+            crate::held_guest_tests::GuestReply::whole("{}"),
+            "{}",
+        );
+        let v1_2 = SubtitleComponentRuntime::new(engine::shared_async_engine(), &v1_2)
+            .expect("a guest of the held payloads must bind");
+        assert_eq!(v1_2.contract_version(), SubtitleContractVersion::V1_1);
     }
 
     #[test]
@@ -1646,9 +1705,14 @@ pub(crate) mod tests {
     async fn process_drives_the_async_export_and_the_typed_runtime_imports() {
         let spec = test_spec(fixture_component_v1_1(), configured_command_host());
 
-        let response = process_subtitle_component(&spec, search_command_request(), invocation())
-            .await
-            .expect("the 1.1 fixture component must complete one process exchange");
+        let response = process_subtitle_component(
+            &spec,
+            search_command_request(),
+            HeldPayloads::default(),
+            invocation(),
+        )
+        .await
+        .expect("the 1.1 fixture component must complete one process exchange");
 
         let PluginResult::Ok(search) = search_result(response) else {
             panic!(
@@ -1677,9 +1741,14 @@ pub(crate) mod tests {
         .expect("fixture subtitle 1.1 component WAT must assemble");
         let spec = test_spec(wasm, configured_command_host());
 
-        let response = process_subtitle_component(&spec, search_command_request(), invocation())
-            .await
-            .expect("the 1.1 fixture component must still complete the exchange");
+        let response = process_subtitle_component(
+            &spec,
+            search_command_request(),
+            HeldPayloads::default(),
+            invocation(),
+        )
+        .await
+        .expect("the 1.1 fixture component must still complete the exchange");
 
         let PluginResult::Err(error) = search_result(response) else {
             panic!("a mismatched transport error must not produce a successful search");
@@ -1729,9 +1798,14 @@ pub(crate) mod tests {
     async fn process_round_trips_the_command_envelope_through_the_shared_host_call() {
         let spec = test_spec(fixture_component(), configured_command_host());
 
-        let response = process_subtitle_component(&spec, search_command_request(), invocation())
-            .await
-            .expect("the fixture component must complete one process exchange");
+        let response = process_subtitle_component(
+            &spec,
+            search_command_request(),
+            HeldPayloads::default(),
+            invocation(),
+        )
+        .await
+        .expect("the fixture component must complete one process exchange");
 
         let PluginResult::Ok(search) = search_result(response) else {
             panic!("a plugin error means the shared host-call did not round-trip intact");
@@ -1751,9 +1825,14 @@ pub(crate) mod tests {
     async fn a_mismatched_host_response_drives_the_guest_failure_branch() {
         let spec = test_spec(mismatched_fixture_component(), configured_command_host());
 
-        let response = process_subtitle_component(&spec, search_command_request(), invocation())
-            .await
-            .expect("the fixture component must still complete the exchange");
+        let response = process_subtitle_component(
+            &spec,
+            search_command_request(),
+            HeldPayloads::default(),
+            invocation(),
+        )
+        .await
+        .expect("the fixture component must still complete the exchange");
 
         let PluginResult::Err(error) = search_result(response) else {
             panic!("a mismatched host response must not produce a successful search");
@@ -1773,9 +1852,14 @@ pub(crate) mod tests {
     async fn a_disabled_host_reports_unsupported_in_band() {
         let spec = test_spec(fixture_component(), CommandHost::disabled());
 
-        let response = process_subtitle_component(&spec, search_command_request(), invocation())
-            .await
-            .expect("a disabled host must not fail the invocation itself");
+        let response = process_subtitle_component(
+            &spec,
+            search_command_request(),
+            HeldPayloads::default(),
+            invocation(),
+        )
+        .await
+        .expect("a disabled host must not fail the invocation itself");
 
         assert_matches!(
             search_result(response),
@@ -1798,9 +1882,14 @@ pub(crate) mod tests {
         .expect("fixture subtitle component WAT must assemble");
         let spec = test_spec(wasm, configured_command_host());
 
-        let error = process_subtitle_component(&spec, search_command_request(), invocation())
-            .await
-            .expect_err("a malformed response document must fail the invocation");
+        let error = process_subtitle_component(
+            &spec,
+            search_command_request(),
+            HeldPayloads::default(),
+            invocation(),
+        )
+        .await
+        .expect_err("a malformed response document must fail the invocation");
 
         assert!(
             error.to_string().contains("PluginCommandResponse"),

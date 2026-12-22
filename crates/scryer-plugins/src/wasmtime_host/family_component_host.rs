@@ -28,13 +28,14 @@
 
 use std::time::Duration;
 
-use crate::plugin_http_host::PluginHttpRequest;
-use bytes::Bytes;
 use wasmtime_wasi::p2::pipe::MemoryOutputPipe;
 
-use crate::plugin_http_host::{HostHttpError, HostHttpErrorKind};
+use crate::http_body::HttpBody;
+use crate::plugin_http_host::{HostHttpError, HostHttpErrorKind, PluginHttpRequest};
 use crate::wasmtime_host::command_host::{CommandHost, CommandHostError};
-use crate::wasmtime_host::held_payload::{ComposedHttpError, GuestBodyPart, compose_body};
+use crate::wasmtime_host::held_payload::{
+    ComposedHead, ComposedHttpError, GuestBodyPart, HeldPayloads,
+};
 use crate::wasmtime_host::host_call_wire::{GuestHttpRequest, GuestHttpResponse};
 
 /// Describe runs reuse the 10s describe budget of every other backing.
@@ -102,45 +103,37 @@ pub(crate) async fn dispatch_http_request(
 }
 
 /// Service one typed guest HTTP request whose body the host puts together from
-/// the guest's own bytes and the payload held for this command.
-pub(crate) async fn dispatch_composed_http_request(
+/// the guest's own bytes and the payloads held for this command. `send` runs on
+/// the blocking pool.
+pub(crate) async fn dispatch_composed_http_request<R: Send + 'static>(
     command_host: &CommandHost,
-    payload: Option<&Bytes>,
-    mut request: PluginHttpRequest,
+    payloads: &HeldPayloads,
+    mut head: ComposedHead,
     parts: Vec<GuestBodyPart>,
-) -> Result<GuestHttpResponse, ComposedHttpError> {
-    let head_bytes = request
-        .headers
-        .iter()
-        .map(|(name, value)| name.len().saturating_add(value.len()))
-        .chain([
-            request.url.len(),
-            request.method.as_deref().map_or(0, str::len),
-        ])
-        .fold(0, usize::saturating_add);
-    let body = compose_body(payload, head_bytes, parts).inspect_err(|error| match error {
-        ComposedHttpError::PartsTooLarge { supplied_bytes } => {
+    send: impl FnOnce(&CommandHost, PluginHttpRequest, Option<HttpBody>) -> Result<R, HostHttpError>
+    + Send
+    + 'static,
+) -> Result<R, ComposedHttpError> {
+    let body = head.compose_body(payloads, parts).inspect_err(|error| {
+        if let ComposedHttpError::PartsTooLarge { supplied_bytes } = error {
             command_host.note_request_too_large(*supplied_bytes);
         }
-        ComposedHttpError::NoPayload
-        | ComposedHttpError::RepeatedPayload
-        | ComposedHttpError::Transport(_) => {}
     })?;
-    // The host frames the body from its exact size.
-    request.headers.retain(|name, _| {
-        !name.eq_ignore_ascii_case("content-length")
-            && !name.eq_ignore_ascii_case("transfer-encoding")
-    });
+    let request = PluginHttpRequest {
+        url: head.url,
+        method: Some(head.method),
+        headers: head.headers.into_iter().collect(),
+    };
     let command_host = command_host.clone();
-    run_http(move || command_host.send_http(request, body))
+    run_http(move || send(&command_host, request, body))
         .await
         .map_err(ComposedHttpError::Transport)
 }
 
 /// Run one blocking request off the async worker.
-async fn run_http(
-    send: impl FnOnce() -> Result<GuestHttpResponse, HostHttpError> + Send + 'static,
-) -> Result<GuestHttpResponse, HostHttpErrorKind> {
+async fn run_http<R: Send + 'static>(
+    send: impl FnOnce() -> Result<R, HostHttpError> + Send + 'static,
+) -> Result<R, HostHttpErrorKind> {
     tokio::task::spawn_blocking(send)
         .await
         .map_err(|_| HostHttpErrorKind::Transport)?

@@ -1542,11 +1542,7 @@ impl DownloadClient for WasmDownloadClient {
         &self,
         request: &DownloadClientAddRequest,
     ) -> AppResult<DownloadGrabResult> {
-        let holds_payload = self
-            .descriptor
-            .download_client()
-            .is_some_and(|provider| provider.capabilities.host_held_payload);
-        let placement = if holds_payload {
+        let placement = if self.descriptor.host_held_payload() {
             AddBytesPlacement::Held
         } else {
             AddBytesPlacement::InRequest

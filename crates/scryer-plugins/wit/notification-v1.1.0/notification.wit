@@ -1,0 +1,35 @@
+package scryer:notification@1.1.0;
+
+/// The notification-channel contract, revision 1.1.
+///
+/// `describe`, the JSON of both exports and `scryer:host/services` are those of
+/// 1.0. Two things differ:
+///
+/// - `scryer:payload/held` is imported. A plugin that declares
+///   `host_held_payload` can fetch a picture to the host and send it on as part
+///   of another request's body, without taking it into its own memory.
+/// - `process` is an `async` function, because `held.http` is one and a
+///   function that is not `async` cannot wait for it.
+///
+/// Requests and replies are unchanged. A notification names its pictures by
+/// URL, so nothing in either names a payload, and every payload is dropped when
+/// the operation ends.
+///
+/// Payloads are available in `send`. In `action` the interface answers
+/// `not-available`.
+///
+/// The host reads what an artifact speaks from its imports, and keeps serving
+/// 1.0 artifacts as before.
+world notification {
+  import scryer:host/services@1.0.0;
+  import scryer:payload/held@1.0.0;
+
+  enum invocation-error {
+    failed,
+    cancelled,
+    invalid-response,
+  }
+
+  export describe: func() -> list<u8>;
+  export process: async func(request: list<u8>) -> result<list<u8>, invocation-error>;
+}

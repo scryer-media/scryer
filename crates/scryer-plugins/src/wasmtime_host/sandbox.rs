@@ -209,6 +209,19 @@ pub(crate) struct PreparedComponentSandbox {
     pub(crate) _scratch: ScratchDir,
 }
 
+/// [`build_component_sandbox`] away from the async worker: creating the scratch
+/// folder and opening the preopens are blocking filesystem calls.
+pub(crate) async fn prepare_component_sandbox(
+    preopens: &[PreopenSpec],
+) -> AppResult<PreparedComponentSandbox> {
+    let preopens = preopens.to_vec();
+    tokio::task::spawn_blocking(move || build_component_sandbox(&preopens))
+        .await
+        .map_err(|error| {
+            AppError::Repository(format!("plugin sandbox setup did not finish: {error}"))
+        })?
+}
+
 /// Build the WASI Preview 2 sandbox for one component invocation.
 ///
 /// Directory authority is exactly the spec's preopens (read-only source,

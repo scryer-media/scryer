@@ -27,6 +27,7 @@ use scryer_plugin_sdk::{
 };
 use tracing::{info, warn};
 
+use crate::held_payload_contract::check_held_payload_contract;
 use crate::loader::{
     LoadedPlugin, LoadedPluginRecord, PluginLoadSource, allowed_hosts_for_descriptor,
     insert_loaded_plugin, load_from_bytes, operator_egress_policy_for_descriptor,
@@ -34,6 +35,8 @@ use crate::loader::{
 };
 use crate::runtime_backing::{PluginInstanceSpec, PluginRuntimeBacking};
 use crate::wasmtime_host::command_host::CommandHost;
+use crate::wasmtime_host::held_payload::HeldPayloads;
+use crate::wasmtime_host::held_payload_host::open_payloads;
 use crate::wasmtime_host::{ListComponentInvocation, process_list_component};
 
 const LIST_PLUGIN_TYPE: &str = "list_provider";
@@ -214,18 +217,21 @@ impl WasmListClient {
         command: PluginListCommand,
         operation: &'static str,
     ) -> AppResult<PluginListCommandResult> {
-        self.invoke_with(&self.spec, command, operation).await
+        self.invoke_with(&self.spec, command, &HeldPayloads::default(), operation)
+            .await
     }
 
     async fn invoke_with(
         &self,
         spec: &PluginInstanceSpec,
         command: PluginListCommand,
+        payloads: &HeldPayloads,
         operation: &'static str,
     ) -> AppResult<PluginListCommandResult> {
         let response = process_list_component(
             spec,
             PluginCommandRequest::new(PluginCommand::List(command)),
+            payloads.clone(),
             ListComponentInvocation {
                 plugin_id: &self.descriptor.id,
                 plugin_version: &self.descriptor.version,
@@ -278,8 +284,16 @@ impl ListProviderClient for WasmListClient {
                 fetch_interval(&self.descriptor),
             )
             .await;
+        // The reply is typed items and names no payload: whatever is left in
+        // the store goes with it.
+        let payloads = open_payloads(&self.descriptor, &spec.command_host, 0)?;
         match self
-            .invoke_with(&spec, PluginListCommand::Fetch(request), "list_fetch")
+            .invoke_with(
+                &spec,
+                PluginListCommand::Fetch(request),
+                &payloads,
+                "list_fetch",
+            )
             .await?
         {
             PluginListCommandResult::Fetch(result) => Ok(result),
@@ -365,6 +379,7 @@ impl WasmListPluginProvider {
         ) {
             return Err("list provider descriptor rejected".to_string());
         }
+        check_held_payload_contract(&plugin.descriptor, &plugin.wasm_bytes)?;
         Ok(LoadedPluginRecord::new(
             LoadedPlugin::from_owned(plugin.descriptor, plugin.wasm_bytes)
                 .with_settings(plugin.settings),

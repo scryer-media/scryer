@@ -46,6 +46,7 @@ use scryer_application::{AppError, AppResult};
 use scryer_plugin_sdk::PluginDescriptor;
 use scryer_plugin_sdk::command::{PluginCommandRequest, PluginCommandResponse};
 use tracing::Instrument;
+use wasmtime::component::types::ComponentItem;
 use wasmtime::component::{Component, HasSelf, Linker, ResourceTable};
 use wasmtime::{Engine, Store};
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
@@ -55,6 +56,8 @@ use crate::wasmtime_host::command_host::CommandHost;
 use crate::wasmtime_host::family_component_host::{
     DESCRIBE_TIMEOUT, HostCallError, HostCallFailure, stderr_suffix, tail_of,
 };
+use crate::wasmtime_host::held_payload::HeldPayloads;
+use crate::wasmtime_host::held_payload_host::{self, HeldAccess, HoldsPayloads, PayloadEgress};
 use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
 use crate::wasmtime_host::{engine, error, family_component_host, module_cache};
 
@@ -71,6 +74,15 @@ mod contract_v1_0 {
         // to call it, while the host implementation may await: the service
         // layer reaches HTTP, archive extraction, blocking socket I/O and
         // process execution.
+        imports: { default: async },
+        exports: { default: async },
+    });
+}
+
+mod contract_v1_1 {
+    wasmtime::component::bindgen!({
+        world: "scryer:notification/notification@1.1.0",
+        path: ["wit/host-v1.0.0", "wit/payload-v1.0.0", "wit/notification-v1.1.0"],
         imports: { default: async },
         exports: { default: async },
     });
@@ -98,6 +110,7 @@ pub(crate) struct NotificationComponentCtx {
     wasi: WasiCtx,
     limits: HostLimits,
     command_host: CommandHost,
+    payloads: HeldPayloads,
 }
 
 impl WasiView for NotificationComponentCtx {
@@ -105,6 +118,15 @@ impl WasiView for NotificationComponentCtx {
         WasiCtxView {
             ctx: &mut self.wasi,
             table: &mut self.table,
+        }
+    }
+}
+
+impl HoldsPayloads for NotificationComponentCtx {
+    fn held_access(&self) -> HeldAccess {
+        HeldAccess {
+            payloads: self.payloads.clone(),
+            egress: PayloadEgress::Command(self.command_host.clone()),
         }
     }
 }
@@ -144,10 +166,34 @@ impl ServicesHost for NotificationComponentCtx {
     }
 }
 
+/// The two revisions of the notification world. 1.1 lifts `process` as an
+/// `async func`, so that it can wait for `scryer:payload/held`'s `http`.
+enum NotificationInstancePre {
+    V1_0(contract_v1_0::NotificationPre<NotificationComponentCtx>),
+    V1_1(contract_v1_1::NotificationPre<NotificationComponentCtx>),
+}
+
+enum NotificationPlugin {
+    V1_0(contract_v1_0::Notification),
+    V1_1(contract_v1_1::Notification),
+}
+
+/// Whether `component` exports `process` as an `async func`. The generated
+/// binding does not tell: it accepts either form for both revisions.
+fn exports_async_process(engine: &Engine, component: &Component) -> bool {
+    component
+        .component_type()
+        .exports(engine)
+        .any(|(name, export)| {
+            name == "process"
+                && matches!(export.ty, ComponentItem::ComponentFunc(function) if function.async_())
+        })
+}
+
 /// A compiled notification component plus its pre-instantiated world binding.
 pub(crate) struct NotificationComponentRuntime {
     component: Arc<Component>,
-    instance_pre: contract_v1_0::NotificationPre<NotificationComponentCtx>,
+    instance_pre: NotificationInstancePre,
 }
 
 impl NotificationComponentRuntime {
@@ -182,12 +228,27 @@ impl NotificationComponentRuntime {
             HasSelf<NotificationComponentCtx>,
         >(&mut linker, |ctx| ctx)
         .map_err(|error| format!("failed to register notification component host: {error:#}"))?;
+        held_payload_host::add_to_linker(&mut linker)
+            .map_err(|error| format!("failed to register notification payload host: {error:#}"))?;
         let raw_instance_pre = linker.instantiate_pre(&component).map_err(|error| {
             format!("failed to preinstantiate notification component: {error:#}")
         })?;
-        let instance_pre = contract_v1_0::NotificationPre::new(raw_instance_pre).map_err(|error| {
+        let (version, bound) = if exports_async_process(engine, &component) {
+            (
+                "1.1.0",
+                contract_v1_1::NotificationPre::new(raw_instance_pre)
+                    .map(NotificationInstancePre::V1_1),
+            )
+        } else {
+            (
+                "1.0.0",
+                contract_v1_0::NotificationPre::new(raw_instance_pre)
+                    .map(NotificationInstancePre::V1_0),
+            )
+        };
+        let instance_pre = bound.map_err(|error| {
             format!(
-                "notification component exports do not match scryer:notification/notification@1.0.0: {error:#}"
+                "notification component exports do not match scryer:notification/notification@{version}: {error:#}"
             )
         })?;
         Ok(Self {
@@ -200,10 +261,10 @@ impl NotificationComponentRuntime {
         &self,
         wasi: WasiCtx,
         command_host: CommandHost,
+        payloads: HeldPayloads,
         memory_max_bytes: Option<usize>,
         timeout: Duration,
-    ) -> Result<(Store<NotificationComponentCtx>, contract_v1_0::Notification), wasmtime::Error>
-    {
+    ) -> Result<(Store<NotificationComponentCtx>, NotificationPlugin), wasmtime::Error> {
         let mut store = Store::new(
             self.component.engine(),
             NotificationComponentCtx {
@@ -211,11 +272,21 @@ impl NotificationComponentRuntime {
                 wasi,
                 limits: HostLimits::new(memory_max_bytes),
                 command_host,
+                payloads,
             },
         );
         store.limiter(|ctx: &mut NotificationComponentCtx| &mut ctx.limits);
         store.set_epoch_deadline(engine::deadline_ticks(timeout));
-        let plugin = self.instance_pre.instantiate_async(&mut store).await?;
+        let plugin = match &self.instance_pre {
+            NotificationInstancePre::V1_0(instance_pre) => instance_pre
+                .instantiate_async(&mut store)
+                .await
+                .map(NotificationPlugin::V1_0)?,
+            NotificationInstancePre::V1_1(instance_pre) => instance_pre
+                .instantiate_async(&mut store)
+                .await
+                .map(NotificationPlugin::V1_1)?,
+        };
         Ok((store, plugin))
     }
 }
@@ -253,12 +324,22 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
     // for the host during describe is told `Unsupported` in-band rather than
     // being handed a configured channel's authority.
     let (mut store, plugin) = runtime
-        .instantiate(wasi, CommandHost::disabled(), None, DESCRIBE_TIMEOUT)
+        .instantiate(
+            wasi,
+            CommandHost::disabled(),
+            HeldPayloads::default(),
+            None,
+            DESCRIBE_TIMEOUT,
+        )
         .await
         .map_err(|error| {
             format!("failed to instantiate notification component for describe: {error:#}")
         })?;
-    let descriptor_json = plugin.call_describe(&mut store).await.map_err(|error| {
+    let described = match &plugin {
+        NotificationPlugin::V1_0(plugin) => plugin.call_describe(&mut store).await,
+        NotificationPlugin::V1_1(plugin) => plugin.call_describe(&mut store).await,
+    };
+    let descriptor_json = described.map_err(|error| {
         let denied = store.data().limits.memory_denied;
         let failure = error::classify_error(&error, denied);
         let stderr_tail = tail_of(&stderr);
@@ -297,10 +378,12 @@ async fn prepare_notification_component(
 }
 
 /// Instantiate the notification component and run one command
-/// request→response exchange.
+/// request→response exchange. `payloads` is what the guest reaches through
+/// `scryer:payload/held`.
 pub(crate) async fn process_notification_component(
     spec: &PluginInstanceSpec,
     request: PluginCommandRequest,
+    payloads: HeldPayloads,
     invocation: NotificationComponentInvocation<'_>,
 ) -> AppResult<PluginCommandResponse> {
     let span = tracing::info_span!(
@@ -313,7 +396,7 @@ pub(crate) async fn process_notification_component(
     // across the awaits below: a guard that straddles an await is left behind
     // on whichever worker entered it once tokio moves the task, and that
     // worker then panics on the next span it opens.
-    instrumented_notification_component(spec, request, invocation)
+    instrumented_notification_component(spec, request, payloads, invocation)
         .instrument(span)
         .await
 }
@@ -321,6 +404,7 @@ pub(crate) async fn process_notification_component(
 async fn instrumented_notification_component(
     spec: &PluginInstanceSpec,
     request: PluginCommandRequest,
+    payloads: HeldPayloads,
     invocation: NotificationComponentInvocation<'_>,
 ) -> AppResult<PluginCommandResponse> {
     let started = Instant::now();
@@ -348,12 +432,13 @@ async fn instrumented_notification_component(
         stdout: _stdout,
         stderr,
         _scratch,
-    } = sandbox::build_component_sandbox(&spec.preopens)?;
+    } = sandbox::prepare_component_sandbox(&spec.preopens).await?;
 
     let (mut store, plugin) = match runtime
         .instantiate(
             wasi,
             spec.command_host.for_invocation(spec.timeout),
+            payloads,
             spec.memory_max_bytes,
             spec.timeout,
         )
@@ -373,8 +458,19 @@ async fn instrumented_notification_component(
         }
     };
 
-    let call_result = plugin.call_process(&mut store, &request_bytes).await;
-    drop(request_bytes);
+    let call_result = match plugin {
+        NotificationPlugin::V1_0(plugin) => plugin
+            .call_process(&mut store, &request_bytes)
+            .await
+            .map(|result| result.map_err(invocation_error_label)),
+        NotificationPlugin::V1_1(plugin) => store
+            .run_concurrent(async move |accessor| {
+                plugin.call_process(accessor, request_bytes).await
+            })
+            .await
+            .flatten()
+            .map(|result| result.map_err(invocation_error_label_v1_1)),
+    };
     let denied = store.data().limits.memory_denied;
     let stderr_tail = tail_of(&stderr);
 
@@ -389,11 +485,9 @@ async fn instrumented_notification_component(
 
     let response_bytes = match call_result {
         Ok(Ok(response_bytes)) => response_bytes,
-        Ok(Err(invocation_error)) => {
-            let failure = error::protocol_failure(format!(
-                "notification component reported {}",
-                invocation_error_label(invocation_error)
-            ));
+        Ok(Err(label)) => {
+            let failure =
+                error::protocol_failure(format!("notification component reported {label}"));
             return Err(finish_error(
                 &invocation,
                 spec.timeout,
@@ -485,6 +579,14 @@ const fn invocation_error_label(error: InvocationError) -> &'static str {
         InvocationError::Failed => "failed",
         InvocationError::Cancelled => "cancelled",
         InvocationError::InvalidResponse => "invalid-response",
+    }
+}
+
+const fn invocation_error_label_v1_1(error: contract_v1_1::InvocationError) -> &'static str {
+    match error {
+        contract_v1_1::InvocationError::Failed => "failed",
+        contract_v1_1::InvocationError::Cancelled => "cancelled",
+        contract_v1_1::InvocationError::InvalidResponse => "invalid-response",
     }
 }
 
@@ -1048,9 +1150,14 @@ pub(crate) mod tests {
             command_host_for(&descriptor),
         );
 
-        let response = process_notification_component(&spec, send_request(), invocation())
-            .await
-            .expect("the fixture component must complete one process exchange");
+        let response = process_notification_component(
+            &spec,
+            send_request(),
+            HeldPayloads::default(),
+            invocation(),
+        )
+        .await
+        .expect("the fixture component must complete one process exchange");
         // Dropping the host closes the guest's socket, which releases the listener.
         drop(spec);
         listener.join().ok();
@@ -1080,9 +1187,14 @@ pub(crate) mod tests {
             command_host_for(&ungranted),
         );
 
-        let response = process_notification_component(&spec, send_request(), invocation())
-            .await
-            .expect("a denied socket must not fail the invocation itself");
+        let response = process_notification_component(
+            &spec,
+            send_request(),
+            HeldPayloads::default(),
+            invocation(),
+        )
+        .await
+        .expect("a denied socket must not fail the invocation itself");
         drop(listener);
 
         assert_matches!(
@@ -1112,9 +1224,14 @@ pub(crate) mod tests {
         .expect("fixture notification component WAT must assemble");
         let spec = test_spec(wasm, command_host_for(&descriptor));
 
-        let response = process_notification_component(&spec, send_request(), invocation())
-            .await
-            .expect("the fixture component must still complete the exchange");
+        let response = process_notification_component(
+            &spec,
+            send_request(),
+            HeldPayloads::default(),
+            invocation(),
+        )
+        .await
+        .expect("the fixture component must still complete the exchange");
         drop(listener);
 
         let PluginResult::Err(error) = send_result(response) else {
@@ -1140,9 +1257,14 @@ pub(crate) mod tests {
             CommandHost::disabled(),
         );
 
-        let response = process_notification_component(&spec, send_request(), invocation())
-            .await
-            .expect("a disabled host must not fail the invocation itself");
+        let response = process_notification_component(
+            &spec,
+            send_request(),
+            HeldPayloads::default(),
+            invocation(),
+        )
+        .await
+        .expect("a disabled host must not fail the invocation itself");
         drop(listener);
 
         assert_matches!(
@@ -1171,9 +1293,14 @@ pub(crate) mod tests {
             ),
         );
 
-        let response = process_notification_component(&spec, send_request(), invocation())
-            .await
-            .expect("an absent socket service must not fail the invocation itself");
+        let response = process_notification_component(
+            &spec,
+            send_request(),
+            HeldPayloads::default(),
+            invocation(),
+        )
+        .await
+        .expect("an absent socket service must not fail the invocation itself");
         drop(listener);
 
         assert_matches!(
@@ -1201,9 +1328,14 @@ pub(crate) mod tests {
         .expect("fixture notification component WAT must assemble");
         let spec = test_spec(wasm, command_host_for(&descriptor));
 
-        let error = process_notification_component(&spec, send_request(), invocation())
-            .await
-            .expect_err("a malformed response document must fail the invocation");
+        let error = process_notification_component(
+            &spec,
+            send_request(),
+            HeldPayloads::default(),
+            invocation(),
+        )
+        .await
+        .expect_err("a malformed response document must fail the invocation");
 
         assert!(
             error.to_string().contains("PluginCommandResponse"),

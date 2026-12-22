@@ -92,17 +92,17 @@ pub(crate) struct PluginInstanceSpec {
 /// that is not a component never reaches this enum.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PluginRuntimeBacking {
-    /// `scryer:archive/archive-extractor@1.1.0` (and its 1.0 predecessor).
+    /// `scryer:archive/archive-extractor@1.2.0` (and its 1.0 and 1.1 predecessors).
     Archive,
-    /// `scryer:indexer/indexer-plugin@1.1.0` (and its 1.0 predecessor).
+    /// `scryer:indexer/indexer-plugin@1.2.0` (and its 1.0 and 1.1 predecessors).
     Indexer,
-    /// `scryer:subtitle/subtitle-provider@1.0.0`.
+    /// `scryer:subtitle/subtitle-provider@1.2.0` (and its 1.0 and 1.1 predecessors).
     Subtitle,
     /// `scryer:download-client/download-client@1.1.0` (and its 1.0 predecessor).
     DownloadClient,
-    /// `scryer:notification/notification@1.0.0`.
+    /// `scryer:notification/notification@1.1.0` (and its 1.0 predecessor).
     Notification,
-    /// `scryer:lists/list-provider@1.0.0`.
+    /// `scryer:lists/list-provider@1.1.0` (and its 1.0 predecessor).
     List,
 }
 
