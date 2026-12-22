@@ -482,7 +482,7 @@ impl LinkHandler {
                 ok,
                 reason,
             } => {
-                let reason = if ok { None } else { reason };
+                let reason = if ok { None } else { reason.map(String::from) };
                 if !self.registry.ejected(id, &request, reason) {
                     debug!(worker_id, request = %request, "a transcode worker ejected a disc nothing waits for");
                 }

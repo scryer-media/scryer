@@ -351,14 +351,17 @@ fn a_read_report_names_its_readers_in_scryer_terms() {
         ReaderAttempt {
             reader: ReaderKind::FreeMkv,
             end: PassEnd::PassReaderCannotOpen,
+            cause: None,
         },
         ReaderAttempt {
             reader: ReaderKind::Unknown,
             end: PassEnd::PassReaderFailed,
+            cause: None,
         },
         ReaderAttempt {
             reader: ReaderKind::MakeMkv,
             end: PassEnd::PassDone,
+            cause: None,
         },
     ];
     let read = super::super::optical_read_report(&report, &[]);
