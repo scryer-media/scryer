@@ -480,8 +480,12 @@ impl LinkHandler {
                 ok,
                 reason,
             } => {
-                let reason = if ok { None } else { reason };
-                if !self.registry.ejected(id, &request, reason) {
+                let outcome = if ok {
+                    Ok(())
+                } else {
+                    Err(convert::eject_code(reason.as_deref()))
+                };
+                if !self.registry.ejected(id, &request, outcome) {
                     debug!(worker_id, request = %request, "a transcode worker ejected a disc nothing waits for");
                 }
             }

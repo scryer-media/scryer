@@ -3,9 +3,9 @@
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
     MAX_OPTICAL_IMPORTS_PAGE, MAX_OPTICAL_SELECTION_BYTES, OpticalDiscEject, OpticalDiscType,
-    OpticalImport, OpticalImportListing, OpticalImportState, OpticalReadChange, OpticalReadPhase,
-    OpticalReadQueued, OpticalReadReport, OpticalReadReservation, OpticalReaderKind,
-    OpticalReaderProgress, OpticalSelectionPhase, optical_copy_expires_at,
+    OpticalEjectCode, OpticalImport, OpticalImportListing, OpticalImportState, OpticalReadChange,
+    OpticalReadPhase, OpticalReadQueued, OpticalReadReport, OpticalReadReservation,
+    OpticalReaderKind, OpticalReaderProgress, OpticalSelectionPhase, optical_copy_expires_at,
 };
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
@@ -396,7 +396,7 @@ pub(super) async fn note_disc_eject(
     db: &StoreDatastore,
     id: &str,
     eject: OpticalDiscEject,
-    code: Option<&str>,
+    code: Option<OpticalEjectCode>,
     at: chrono::DateTime<chrono::Utc>,
 ) -> AppResult<bool> {
     let changed = SqlRuntime::execute_write(
@@ -405,7 +405,7 @@ pub(super) async fn note_disc_eject(
         NOTE_DISC_EJECT,
         vec![
             SqlArg::Text(eject.as_str().into()),
-            SqlArg::OptText(code.map(str::to_owned)),
+            SqlArg::OptText(code.map(|code| code.as_str().to_owned())),
             SqlArg::Timestamp(at),
             SqlArg::Text(id.to_owned()),
         ],
@@ -1049,7 +1049,10 @@ fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
             .opt_text("disc_eject")?
             .map(|v| OpticalDiscEject::parse(&v).ok_or_else(|| invalid("disc eject")))
             .transpose()?,
-        disc_eject_code: row.opt_text("disc_eject_code")?,
+        disc_eject_code: row
+            .opt_text("disc_eject_code")?
+            .as_deref()
+            .map(OpticalEjectCode::of_stored),
         unreadable_pending: row.i64("unreadable_pending")? != 0,
         created_at: row.timestamp("created_at")?,
         updated_at: row.timestamp("updated_at")?,
@@ -1620,21 +1623,26 @@ mod tests {
 
             // The disc of a read still running is not noted as ejected.
             let eject = scryer_domain::OpticalDiscEject::Failed;
-            assert!(!store.note_optical_disc_eject("disc", eject, Some("OPTICAL_DRIVE_BUSY"), now).await.unwrap());
+            assert!(!store.note_optical_disc_eject("disc", eject, Some(OpticalEjectCode::DriveBusy), now).await.unwrap());
             sqlx::query("UPDATE optical_imports SET read_phase = 'ready' WHERE id = 'disc'")
                 .execute(&pool).await.unwrap();
             let read = store.optical_import("disc").await.unwrap().unwrap();
             assert_eq!(read.disc_release(), scryer_domain::OpticalDiscRelease::Removable);
-            assert!(store.note_optical_disc_eject("disc", eject, Some("OPTICAL_DRIVE_BUSY"), now).await.unwrap());
+            assert!(store.note_optical_disc_eject("disc", eject, Some(OpticalEjectCode::DriveBusy), now).await.unwrap());
             let read = store.optical_import("disc").await.unwrap().unwrap();
             assert_eq!(
-                (read.disc_release(), read.disc_eject_code.as_deref()),
-                (scryer_domain::OpticalDiscRelease::EjectFailed, Some("OPTICAL_DRIVE_BUSY"))
+                (read.disc_release(), read.disc_eject_code),
+                (scryer_domain::OpticalDiscRelease::EjectFailed, Some(OpticalEjectCode::DriveBusy))
             );
+            // A code this build does not know is an eject that failed.
+            sqlx::query("UPDATE optical_imports SET disc_eject_code = 'OPTICAL_LATER' WHERE id = 'disc'")
+                .execute(&pool).await.unwrap();
+            let read = store.optical_import("disc").await.unwrap().unwrap();
+            assert_eq!(read.disc_eject_code, Some(OpticalEjectCode::Failed));
             // Once ejected, an eject refused later does not take it back.
             let ejected = scryer_domain::OpticalDiscEject::Ejected;
             assert!(store.note_optical_disc_eject("disc", ejected, None, now).await.unwrap());
-            assert!(!store.note_optical_disc_eject("disc", eject, Some("OPTICAL_DRIVE_BUSY"), now).await.unwrap());
+            assert!(!store.note_optical_disc_eject("disc", eject, Some(OpticalEjectCode::DriveBusy), now).await.unwrap());
             let read = store.optical_import("disc").await.unwrap().unwrap();
             assert_eq!(read.disc_release(), scryer_domain::OpticalDiscRelease::Ejected);
             // The next change to the read forgets it.

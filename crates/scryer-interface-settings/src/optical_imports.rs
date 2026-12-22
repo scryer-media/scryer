@@ -10,7 +10,8 @@ use scryer_application::optical::{
 use scryer_application::{RefusalFact, RefusalFactValue};
 use scryer_domain::{
     DiscImportTitle, DiscImportTitleState, MediaFacet, OpticalDiscRelease, OpticalDiscType,
-    OpticalImport, OpticalImportState, OpticalReadPhase, OpticalReaderKind, OpticalSelectionPhase,
+    OpticalEjectCode, OpticalImport, OpticalImportState, OpticalReadPhase, OpticalReaderKind,
+    OpticalSelectionPhase,
 };
 use scryer_interface_media::types::{Long, ManualImportDiscFolderTitlePayload, MediaFacetValue};
 
@@ -76,6 +77,57 @@ impl From<OpticalDiscRelease> for OpticalDiscReleaseValue {
             OpticalDiscRelease::Removable => Self::Removable,
             OpticalDiscRelease::Ejected => Self::Ejected,
             OpticalDiscRelease::EjectFailed => Self::EjectFailed,
+        }
+    }
+}
+
+/// Why the disc of an import was not ejected. Each value is the refusal
+/// reason of the same name.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalEjectCode")]
+pub enum OpticalEjectCodeValue {
+    /// Disc reading is off on the worker.
+    #[graphql(name = "OPTICAL_DISABLED")]
+    Disabled,
+    /// The worker no longer has the drive, or its system gave no reason.
+    #[graphql(name = "OPTICAL_DRIVE_NOT_FOUND")]
+    DriveNotFound,
+    /// Something else holds the drive.
+    #[graphql(name = "OPTICAL_DRIVE_BUSY")]
+    DriveBusy,
+    /// The worker may not open the drive.
+    #[graphql(name = "OPTICAL_DRIVE_PERMISSION_DENIED")]
+    DrivePermissionDenied,
+    /// The drive holds another disc by now.
+    #[graphql(name = "OPTICAL_DISC_CHANGED")]
+    DiscChanged,
+    /// The drive is empty.
+    #[graphql(name = "OPTICAL_DISC_REMOVED")]
+    DiscRemoved,
+    /// The drive is not ready.
+    #[graphql(name = "OPTICAL_DISC_UNREADABLE")]
+    DiscUnreadable,
+    /// The worker disconnected or did not answer in time.
+    #[graphql(name = "OPTICAL_WORKER_DISCONNECTED")]
+    WorkerDisconnected,
+    /// The eject failed for a reason Scryer does not know, or Scryer
+    /// stopped before it was done.
+    #[graphql(name = "OPTICAL_EJECT_FAILED")]
+    Failed,
+}
+
+impl From<OpticalEjectCode> for OpticalEjectCodeValue {
+    fn from(value: OpticalEjectCode) -> Self {
+        match value {
+            OpticalEjectCode::Disabled => Self::Disabled,
+            OpticalEjectCode::DriveNotFound => Self::DriveNotFound,
+            OpticalEjectCode::DriveBusy => Self::DriveBusy,
+            OpticalEjectCode::DrivePermissionDenied => Self::DrivePermissionDenied,
+            OpticalEjectCode::DiscChanged => Self::DiscChanged,
+            OpticalEjectCode::DiscRemoved => Self::DiscRemoved,
+            OpticalEjectCode::DiscUnreadable => Self::DiscUnreadable,
+            OpticalEjectCode::WorkerDisconnected => Self::WorkerDisconnected,
+            OpticalEjectCode::Failed => Self::Failed,
         }
     }
 }
@@ -247,9 +299,9 @@ pub struct OpticalImportPayload {
     hashes_unverified: bool,
     /// Whether the import still needs its disc in the drive.
     disc_release: OpticalDiscReleaseValue,
-    /// Why ejecting the disc after its read failed, as an `OPTICAL_*` code;
-    /// null unless `discRelease` is `EJECT_FAILED`.
-    disc_eject_code: Option<String>,
+    /// Why ejecting the disc after its read failed; null unless
+    /// `discRelease` is `EJECT_FAILED`.
+    disc_eject_code: Option<OpticalEjectCodeValue>,
     /// The disc's size in bytes; 0 while it is unknown.
     total_bytes: Long,
     /// Bytes Scryer has received from the worker so far.
@@ -338,7 +390,7 @@ impl OpticalImportPayload {
             reader_choice: row.reader_choice.map(Into::into),
             hashes_unverified: row.hashes_unverified,
             disc_release,
-            disc_eject_code: row.disc_eject_code,
+            disc_eject_code: row.disc_eject_code.map(Into::into),
             total_bytes: long(row.total_bytes),
             received_bytes: long(row.received_bytes),
             reader_read_bytes: row

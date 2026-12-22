@@ -47,7 +47,8 @@ pub use previews::{
 };
 pub use records::OpticalImportChangeFilter;
 pub use scryer_domain::{
-    OpticalReadReport, OpticalReaderKind, OpticalReaderTried, OpticalUnreadableFile,
+    OpticalEjectCode, OpticalReadReport, OpticalReaderKind, OpticalReaderTried,
+    OpticalUnreadableFile,
 };
 pub use suggestions::{
     OpticalEpisodeSuggestion, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionStatus,

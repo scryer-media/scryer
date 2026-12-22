@@ -9,6 +9,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use chrono::{DateTime, Utc};
+use scryer_application::optical::OpticalEjectCode;
 use scryer_application::transcoding::trials::{TrialStop, TrialUnavailable};
 use scryer_application::transcoding::workers::{LiveTranscodeWorker, WorkerLiveStatus};
 use scryer_transcode_command::{TrialEnd, TrialSpec};
@@ -64,15 +65,15 @@ struct TrialWaiter {
 }
 
 /// An eject pushed down a connection, waiting for the worker's outcome:
-/// `None` when the tray opened, else the worker's code.
+/// `Ok` when the tray opened, else why it did not.
 struct EjectWaiter {
     connection: ConnectionId,
-    answer: oneshot::Sender<Option<String>>,
+    answer: oneshot::Sender<Result<(), OpticalEjectCode>>,
 }
 
 /// An eject the registry pushed, and how to wait for its outcome.
 pub(crate) struct EjectRequest {
-    pub outcome: oneshot::Receiver<Option<String>>,
+    pub outcome: oneshot::Receiver<Result<(), OpticalEjectCode>>,
     /// The connection's control stream: its closing ends the wait.
     pub control: mpsc::Sender<Push>,
 }
@@ -557,29 +558,28 @@ impl Registry {
         drive: &str,
         generation: u64,
         request: &str,
-    ) -> Result<EjectRequest, &'static str> {
-        use scryer_application::optical::refusal as optical;
+    ) -> Result<EjectRequest, OpticalEjectCode> {
         let mut inner = self.lock();
         let (connection, control) = {
             let conn = inner
                 .optical_controls()
                 .filter(|conn| conn.worker.worker_id == worker)
                 .max_by_key(|conn| conn.opened)
-                .ok_or(optical::WORKER_DISCONNECTED)?;
+                .ok_or(OpticalEjectCode::WorkerDisconnected)?;
             let found = conn
                 .worker
                 .optical
                 .as_ref()
                 .filter(|_| !conn.worker.off)
                 .and_then(|optical| optical.drives.iter().find(|known| known.id == drive))
-                .ok_or(optical::DRIVE_NOT_FOUND)?;
+                .ok_or(OpticalEjectCode::DriveNotFound)?;
             if found.generation != generation {
-                return Err(optical::DISC_CHANGED);
+                return Err(OpticalEjectCode::DiscChanged);
             }
             (conn.id, conn.control.clone())
         };
         if inner.ejects.contains_key(request) {
-            return Err(optical::DRIVE_BUSY);
+            return Err(OpticalEjectCode::DriveBusy);
         }
         control
             .try_send(Push::Eject {
@@ -587,7 +587,7 @@ impl Registry {
                 generation,
                 request: request.to_string(),
             })
-            .map_err(|_| optical::WORKER_DISCONNECTED)?;
+            .map_err(|_| OpticalEjectCode::WorkerDisconnected)?;
         let (answer, outcome) = oneshot::channel();
         inner
             .ejects
@@ -597,7 +597,12 @@ impl Registry {
 
     /// An eject's outcome arrived on connection `id`. Returns whether a
     /// waiter took it: one for that request, waiting on that connection.
-    pub fn ejected(&self, id: ConnectionId, request: &str, reason: Option<String>) -> bool {
+    pub fn ejected(
+        &self,
+        id: ConnectionId,
+        request: &str,
+        outcome: Result<(), OpticalEjectCode>,
+    ) -> bool {
         let mut inner = self.lock();
         if inner
             .ejects
@@ -609,7 +614,7 @@ impl Registry {
         inner
             .ejects
             .remove(request)
-            .is_some_and(|waiter| waiter.answer.send(reason).is_ok())
+            .is_some_and(|waiter| waiter.answer.send(outcome).is_ok())
     }
 
     /// Stop waiting for an eject's outcome.

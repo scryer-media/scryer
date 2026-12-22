@@ -58,7 +58,7 @@ struct RecordingLink {
     /// Every eject asked for: the drive and its generation.
     ejects: StdMutex<Vec<(String, u64)>>,
     /// The code the worker refuses an eject with; `None` ejects.
-    eject_refusal: StdMutex<Option<String>>,
+    eject_refusal: StdMutex<Option<scryer_domain::OpticalEjectCode>>,
 }
 
 type TrialAnswer = tokio::sync::oneshot::Receiver<
@@ -112,12 +112,15 @@ impl TranscodeWorkerConnections for RecordingLink {
         drive_id: &str,
         generation: u64,
         _request: &str,
-    ) -> Result<Option<String>, &'static str> {
+    ) -> Result<(), scryer_domain::OpticalEjectCode> {
         self.ejects
             .lock()
             .unwrap()
             .push((drive_id.to_owned(), generation));
-        Ok(self.eject_refusal.lock().unwrap().clone())
+        match *self.eject_refusal.lock().unwrap() {
+            Some(code) => Err(code),
+            None => Ok(()),
+        }
     }
 
     async fn optical_navigation(
@@ -9935,7 +9938,7 @@ async fn a_title_playing_an_unreadable_file_is_held_with_the_file_named_until_it
         .expect_err("no such hold");
     assert_eq!(
         refused.validation_reason(),
-        Some(refusal::READ_NOT_ACCEPTABLE)
+        Some(refusal::ReadReason::NotAcceptable.code())
     );
     // Trying the held title again does not get past its hold.
     imports.disc_titles.lock().await[1].state = scryer_domain::DiscImportTitleState::Pending;
@@ -10264,7 +10267,7 @@ async fn a_read_whose_disc_was_removed_waits_and_starts_again_only_for_its_own_d
         last_read_change(&imports).await,
         (
             OpticalReadPhase::HeldForDisc,
-            Some(refusal::ANOTHER_DISC.into()),
+            Some(refusal::ReadReason::AnotherDisc.code().into()),
             false
         )
     );
@@ -10351,7 +10354,7 @@ async fn a_disc_swapped_during_a_read_places_nothing_and_another_disc_is_never_r
         last_read_change(&imports).await,
         (
             OpticalReadPhase::HeldForDisc,
-            Some(refusal::ANOTHER_DISC.into()),
+            Some(refusal::ReadReason::AnotherDisc.code().into()),
             false
         )
     );
@@ -10497,16 +10500,16 @@ async fn ejecting_a_drive_marks_only_the_import_its_disc_was_read_for() {
 /// import goes on.
 #[tokio::test]
 async fn a_failed_eject_after_a_read_is_kept_with_its_code() {
-    use crate::optical::refusal;
     let (f, imports, _worker) = read_once_for_eject(true).await;
-    *f.link.eject_refusal.lock().unwrap() = Some(refusal::DRIVE_BUSY.into());
+    let busy = scryer_domain::OpticalEjectCode::DriveBusy;
+    *f.link.eject_refusal.lock().unwrap() = Some(busy);
     eject_read_job(&f).await;
     assert_eq!(
         *imports.disc_ejects.lock().await,
         [(
             "optical-1".to_string(),
             scryer_domain::OpticalDiscEject::Failed,
-            Some(refusal::DRIVE_BUSY.to_string())
+            Some(busy)
         )]
     );
 }

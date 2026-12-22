@@ -302,7 +302,7 @@ impl AppUseCase {
                 return Ok(row);
             }
             return Err(AppError::validation_refused(
-                refusal::READ_NOT_ACCEPTABLE,
+                refusal::ReadReason::NotAcceptable.code(),
                 "No chosen title is held for a file the disc's read could not read whole.",
             ));
         }

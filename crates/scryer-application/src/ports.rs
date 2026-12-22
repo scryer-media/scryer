@@ -10848,7 +10848,7 @@ pub trait ImportRepository: Send + Sync {
         &self,
         _id: &str,
         _eject: scryer_domain::OpticalDiscEject,
-        _code: Option<&str>,
+        _code: Option<scryer_domain::OpticalEjectCode>,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
         Err(AppError::Repository(

@@ -395,18 +395,18 @@ pub trait TranscodeWorkerConnections: Send + Sync {
 
     /// Ask the worker to eject the disc of `generation` from its drive
     /// `drive_id`, on its latest connection only, and wait for its outcome:
-    /// `None` when the tray opened, else the worker's code. Refused with an
-    /// optical code when the drive or worker is not there or the disc
-    /// changed. A lost connection ends the wait.
+    /// `Ok` when the tray opened, else why it did not, as the worker said or
+    /// because the drive or worker is not there or the disc changed. A lost
+    /// connection ends the wait.
     async fn eject_optical_disc(
         &self,
         worker_id: &str,
         drive_id: &str,
         generation: u64,
         request: &str,
-    ) -> Result<Option<String>, &'static str> {
+    ) -> Result<(), scryer_domain::OpticalEjectCode> {
         let _ = (worker_id, drive_id, generation, request);
-        Err(crate::optical::refusal::WORKER_DISCONNECTED)
+        Err(scryer_domain::OpticalEjectCode::WorkerDisconnected)
     }
 
     /// Tell the worker, if it is connected, that a parked job was released.

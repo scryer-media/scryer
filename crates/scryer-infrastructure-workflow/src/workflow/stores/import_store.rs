@@ -368,7 +368,7 @@ impl ImportRepository for ImportStore {
         &self,
         id: &str,
         eject: scryer_domain::OpticalDiscEject,
-        code: Option<&str>,
+        code: Option<scryer_domain::OpticalEjectCode>,
         at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
         optical_import::note_disc_eject(&self.datastore, id, eject, code, at).await

@@ -35,6 +35,7 @@ use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use scryer_application::AppUseCase;
+use scryer_application::optical::OpticalEjectCode;
 use scryer_application::transcoding::started_workers::{self, StartedWorker, WorkerStream};
 use scryer_application::transcoding::trials::{TrialStop, TrialUnavailable};
 use scryer_application::transcoding::workers::{
@@ -275,8 +276,7 @@ impl TranscodeWorkerConnections for TranscodeLink {
         drive_id: &str,
         generation: u64,
         request: &str,
-    ) -> Result<Option<String>, &'static str> {
-        use scryer_application::optical::refusal as optical;
+    ) -> Result<(), OpticalEjectCode> {
         let pending = self
             .registry
             .begin_eject(worker_id, drive_id, generation, request)?;
@@ -290,8 +290,10 @@ impl TranscodeWorkerConnections for TranscodeLink {
         }
         let _forget = Forget(&self.registry, request);
         tokio::select! {
-            outcome = pending.outcome => outcome.map_err(|_| optical::WORKER_DISCONNECTED),
-            _ = pending.control.closed() => Err(optical::WORKER_DISCONNECTED),
+            outcome = pending.outcome => {
+                outcome.unwrap_or(Err(OpticalEjectCode::WorkerDisconnected))
+            }
+            _ = pending.control.closed() => Err(OpticalEjectCode::WorkerDisconnected),
         }
     }
 

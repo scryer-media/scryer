@@ -123,11 +123,6 @@ pub const TITLE_UNSUPPORTED: &str = "OPTICAL_TITLE_UNSUPPORTED";
 /// The title, or every title, has not ended without a file: nothing to try
 /// again.
 pub const TITLE_NOT_RETRYABLE: &str = "OPTICAL_TITLE_NOT_RETRYABLE";
-/// No chosen title, or not that one, is held for a file its read could not
-/// read whole: there is no read to accept.
-pub const READ_NOT_ACCEPTABLE: &str = "OPTICAL_READ_NOT_ACCEPTABLE";
-/// A read waits for its disc, and the disc in its drive is another one.
-pub const ANOTHER_DISC: &str = "OPTICAL_ANOTHER_DISC_IN_DRIVE";
 /// The library title was deleted before the disc title was placed.
 pub const TITLE_DELETED: &str = "OPTICAL_TITLE_DELETED";
 /// The optical import was cancelled before the disc title was placed.
@@ -206,8 +201,8 @@ pub const ALL: &[&str] = &[
     TITLE_DUPLICATE,
     TITLE_UNSUPPORTED,
     TITLE_NOT_RETRYABLE,
-    READ_NOT_ACCEPTABLE,
-    ANOTHER_DISC,
+    ReadReason::NotAcceptable.code(),
+    ReadReason::AnotherDisc.code(),
     NO_TRANSCODE_POLICY,
     READER_UNSUITED,
     TITLE_DELETED,
@@ -225,6 +220,35 @@ pub const ALL: &[&str] = &[
     PREVIEW_TICKET_INVALID,
     PREVIEW_TICKET_EXPIRED,
 ];
+
+/// Why a disc's read is not settled as asked, or waits. Its wire form is
+/// the refusal code; [`ReadReason::code`] and [`ReadReason::parse`] are the
+/// one conversion each way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ReadReason {
+    /// No chosen title, or not that one, is held for a file its read could
+    /// not read whole: there is no read to accept.
+    NotAcceptable,
+    /// A read waits for its disc, and the disc in its drive is another one.
+    AnotherDisc,
+}
+
+impl ReadReason {
+    pub const ALL: [Self; 2] = [Self::NotAcceptable, Self::AnotherDisc];
+
+    /// The refusal code.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::NotAcceptable => "OPTICAL_READ_NOT_ACCEPTABLE",
+            Self::AnotherDisc => "OPTICAL_ANOTHER_DISC_IN_DRIVE",
+        }
+    }
+
+    /// The reason a code names; `None` for any other code.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|reason| reason.code() == code)
+    }
+}
 
 /// Why a disc pass, a navigation or a read, ended without what it was
 /// for, as the import acts on it: one variant per refusal a pass end maps
@@ -415,6 +439,10 @@ mod tests {
                 code.bytes()
                     .all(|c| c.is_ascii_uppercase() || c == b'_' || c.is_ascii_digit())
             );
+        }
+        for reason in ReadReason::ALL {
+            assert!(ALL.contains(&reason.code()));
+            assert_eq!(ReadReason::parse(reason.code()), Some(reason));
         }
         assert_eq!(pass_reason(PassEnd::PassDone), None);
         assert_eq!(pass_reason(PassEnd::PassDiscChanged), Some(DISC_CHANGED));

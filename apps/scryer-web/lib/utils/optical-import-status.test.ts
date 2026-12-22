@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import type { OpticalEjectCode } from "../graphql/optical.ts";
 import en from "../i18n/locales/en.ts";
 import {
   type OpticalImportFacts,
@@ -426,7 +427,7 @@ test("an open import says when its disc can leave the drive", () => {
   const release = (
     discRelease: "NEEDED" | "REMOVABLE" | "EJECTED" | "EJECT_FAILED",
     state: "OPEN" | "COMPLETED" = "OPEN",
-    discEjectCode: string | null = null,
+    discEjectCode: OpticalEjectCode | null = null,
   ) => opticalDiscReleaseMessage({ state, discRelease, discEjectCode }, t);
   assert.equal(release("NEEDED"), null);
   assert.equal(release("REMOVABLE"), en["optical.disc.removable"]);

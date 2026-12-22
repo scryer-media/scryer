@@ -6,8 +6,8 @@
 use chrono::{DateTime, Utc};
 use scryer_domain::{
     DEFAULT_OPTICAL_IMPORTS_PAGE, LibraryPermission, MAX_OPTICAL_IMPORTS_PAGE, OpticalDiscEject,
-    OpticalDiscRelease, OpticalImport, OpticalImportListing, OpticalImportState, OpticalReadPhase,
-    OpticalReaderTried,
+    OpticalDiscRelease, OpticalEjectCode, OpticalImport, OpticalImportListing, OpticalImportState,
+    OpticalReadPhase, OpticalReaderTried,
 };
 use scryer_transcode_link::checkin::{Drive, OPTICAL_CONTRACT, Reader};
 use tracing::info;
@@ -602,7 +602,8 @@ impl AppUseCase {
     /// says the tray opened. While an import is open on the drive only its
     /// owner or an administrator may; while it inspects or reads, no one
     /// may (`OPTICAL_DRIVE_BUSY`). A worker that could not eject refuses
-    /// with its code when it is an optical one, else `OPTICAL_EJECT_FAILED`.
+    /// with its reason, or `OPTICAL_EJECT_FAILED` for one Scryer does not
+    /// know.
     pub async fn eject_optical_disc(&self, actor: &User, drive_id: &str) -> AppResult<()> {
         let drives = self.optical_drives(actor).await?;
         let Some(drive) = drives.into_iter().find(|drive| drive.id == drive_id) else {
@@ -636,7 +637,7 @@ impl AppUseCase {
         let ejected = self
             .eject_disc_in(&drive.worker_id, &drive.drive.id, drive.drive.generation)
             .await;
-        let code = match ejected {
+        let code: OpticalEjectCode = match ejected {
             Ok(()) => {
                 if let Some((id, _, OpticalReadPhase::Ready)) = open
                     && self
@@ -651,7 +652,7 @@ impl AppUseCase {
             Err(code) => code,
         };
         Err(AppError::validation_refused_with_facts(
-            code,
+            code.as_str(),
             "The disc was not ejected.",
             vec![RefusalFact::new("driveId", drive_id)],
         ))
@@ -689,15 +690,15 @@ impl AppUseCase {
     }
 
     /// Eject the disc at `generation` in the drive, and wait for the worker
-    /// to say how it went: `Err` with an optical code when it did not.
+    /// to say how it went: `Err` with why when it did not.
     async fn eject_disc_in(
         &self,
         worker_id: &str,
         drive_id: &str,
         generation: u64,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), OpticalEjectCode> {
         let request = scryer_domain::Id::new().0;
-        let outcome = tokio::time::timeout(
+        tokio::time::timeout(
             EJECT_DEADLINE,
             self.services
                 .config
@@ -705,21 +706,17 @@ impl AppUseCase {
                 .eject_optical_disc(worker_id, drive_id, generation, &request),
         )
         .await
-        .unwrap_or(Err(refusal::WORKER_DISCONNECTED));
-        match outcome {
-            Ok(None) => Ok(()),
-            Ok(Some(code)) => Err(refusal::ALL
-                .iter()
-                .copied()
-                .find(|known| *known == code)
-                .unwrap_or(refusal::EJECT_FAILED)),
-            Err(code) => Err(code),
-        }
+        .unwrap_or(Err(OpticalEjectCode::WorkerDisconnected))
     }
 
     /// Keep on the import what became of its disc. A failure to keep it
     /// is logged: the eject itself is done.
-    async fn note_disc_eject(&self, id: &str, eject: OpticalDiscEject, code: Option<&str>) {
+    async fn note_disc_eject(
+        &self,
+        id: &str,
+        eject: OpticalDiscEject,
+        code: Option<OpticalEjectCode>,
+    ) {
         if let Err(error) = self
             .services
             .workflow
@@ -820,7 +817,7 @@ impl AppUseCase {
         }
         let ejected = tokio::select! {
             biased;
-            () = stop.cancelled() => Err(refusal::EJECT_FAILED),
+            () = stop.cancelled() => Err(OpticalEjectCode::Failed),
             ejected = self.eject_disc_in(&read.worker_id, &read.drive_id, generation) => ejected,
         };
         match ejected {
@@ -831,7 +828,7 @@ impl AppUseCase {
             Err(code) => {
                 tracing::warn!(
                     optical_import_id = id,
-                    code,
+                    code = code.as_str(),
                     "the disc was not ejected after its read"
                 );
                 self.note_disc_eject(id, OpticalDiscEject::Failed, Some(code))

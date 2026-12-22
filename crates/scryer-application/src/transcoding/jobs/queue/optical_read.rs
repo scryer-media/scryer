@@ -714,7 +714,7 @@ impl AppUseCase {
     ) {
         let queue = self.transcode_queue();
         queue.note_disc_wait(&read.worker_id);
-        self.note_transcode_waiting(state, job_id, refusal::WAITING_FOR_DISC)
+        self.note_transcode_waiting(state, job_id, refusal::JobReason::WaitingForDisc.code())
             .await;
         let generation = connected
             .then(|| self.optical_drive_now(&read.worker_id, &read.drive_id))

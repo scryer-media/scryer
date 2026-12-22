@@ -101,6 +101,18 @@ export type OpticalReaderKind = "FREE_MKV" | "MAKE_MKV";
 /** The kind of disc an import holds. */
 export type OpticalDiscType = "BLU_RAY" | "UHD" | "DVD";
 
+/** Why the disc of an import was not ejected. */
+export type OpticalEjectCode =
+  | "OPTICAL_DISABLED"
+  | "OPTICAL_DRIVE_NOT_FOUND"
+  | "OPTICAL_DRIVE_BUSY"
+  | "OPTICAL_DRIVE_PERMISSION_DENIED"
+  | "OPTICAL_DISC_CHANGED"
+  | "OPTICAL_DISC_REMOVED"
+  | "OPTICAL_DISC_UNREADABLE"
+  | "OPTICAL_WORKER_DISCONNECTED"
+  | "OPTICAL_EJECT_FAILED";
+
 /** Whether an import still needs its disc in the drive. */
 export type OpticalDiscRelease =
   "NEEDED" | "REMOVABLE" | "EJECTED" | "EJECT_FAILED";
@@ -129,7 +141,7 @@ export type OpticalImport = {
   /** Whether the disc can leave the drive. */
   discRelease: OpticalDiscRelease;
   /** Why ejecting the disc after its read failed; null otherwise. */
-  discEjectCode: string | null;
+  discEjectCode: OpticalEjectCode | null;
   /** Long scalars, as the API sends them. */
   totalBytes: number | string;
   receivedBytes: number | string;

@@ -1693,8 +1693,15 @@ pub(super) struct TrackingImportRepo {
     pub(super) read_reports: Arc<Mutex<Vec<(String, scryer_domain::OpticalReadReport)>>>,
     /// Each disc eject kept: the import, what became of the disc, and why
     /// an eject failed.
-    pub(super) disc_ejects:
-        Arc<Mutex<Vec<(String, scryer_domain::OpticalDiscEject, Option<String>)>>>,
+    pub(super) disc_ejects: Arc<
+        Mutex<
+            Vec<(
+                String,
+                scryer_domain::OpticalDiscEject,
+                Option<scryer_domain::OpticalEjectCode>,
+            )>,
+        >,
+    >,
 }
 
 fn tracking_payload_has_hold(record: &ImportRecord) -> bool {
@@ -2732,13 +2739,13 @@ impl ImportRepository for TrackingImportRepo {
         &self,
         id: &str,
         eject: scryer_domain::OpticalDiscEject,
-        code: Option<&str>,
+        code: Option<scryer_domain::OpticalEjectCode>,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
         self.disc_ejects
             .lock()
             .await
-            .push((id.to_owned(), eject, code.map(str::to_owned)));
+            .push((id.to_owned(), eject, code));
         if let Some(row) = self
             .optical_rows
             .lock()
@@ -2747,7 +2754,7 @@ impl ImportRepository for TrackingImportRepo {
             .find(|row| row.id == id)
         {
             row.disc_eject = Some(eject);
-            row.disc_eject_code = code.map(str::to_owned);
+            row.disc_eject_code = code;
         }
         Ok(true)
     }

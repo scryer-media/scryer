@@ -333,6 +333,44 @@ pub(crate) fn ffmpeg_source(source: checkin::FfmpegSource) -> FfmpegSource {
     }
 }
 
+/// Why a worker did not eject a disc: its wire code, `None` when it gave
+/// none, as Scryer keeps it. A code this build does not know is an eject
+/// that failed for no named reason.
+pub(crate) fn eject_code(reason: Option<&str>) -> scryer_application::optical::OpticalEjectCode {
+    use scryer_application::optical::OpticalEjectCode as Code;
+    use scryer_transcode_link::messages::EjectRefusal;
+    match reason.and_then(EjectRefusal::from_code) {
+        Some(EjectRefusal::Disabled) => Code::Disabled,
+        Some(EjectRefusal::DriveNotFound) => Code::DriveNotFound,
+        Some(EjectRefusal::DriveBusy) => Code::DriveBusy,
+        Some(EjectRefusal::DrivePermissionDenied) => Code::DrivePermissionDenied,
+        Some(EjectRefusal::DiscChanged) => Code::DiscChanged,
+        Some(EjectRefusal::DiscRemoved) => Code::DiscRemoved,
+        Some(EjectRefusal::DiscUnreadable) => Code::DiscUnreadable,
+        None => Code::Failed,
+    }
+}
+
+#[cfg(test)]
+mod eject_tests {
+    use scryer_application::optical::OpticalEjectCode;
+    use scryer_transcode_link::messages::EjectRefusal;
+
+    /// Every refusal the worker sends keeps its wire code; one this build
+    /// does not know, or none, is a plain failure.
+    #[test]
+    fn a_workers_eject_refusal_keeps_its_code() {
+        for refusal in EjectRefusal::ALL {
+            let kept = super::eject_code(Some(refusal.code()));
+            assert_eq!(kept.as_str(), refusal.code());
+            assert_eq!(OpticalEjectCode::parse(kept.as_str()), Some(kept));
+        }
+        for unknown in [None, Some("OPTICAL_LATER")] {
+            assert_eq!(super::eject_code(unknown), OpticalEjectCode::Failed);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use scryer_transcode_link::checkin::{EncoderDepths, ProbeFailure};

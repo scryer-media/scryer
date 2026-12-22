@@ -1,6 +1,9 @@
 import type { Translate } from "@/components/root/types";
 import { formatByteCount } from "./byte-size.ts";
-import { opticalReasonMessage } from "./optical-error-message.ts";
+import {
+  opticalReasonMessage,
+  opticalRefusalMessage,
+} from "./optical-error-message.ts";
 import type {
   OpticalImport,
   OpticalImportState,
@@ -276,9 +279,10 @@ export function opticalDiscReleaseMessage(
       return t("optical.disc.ejected");
     case "EJECT_FAILED":
       return t("optical.disc.ejectFailed", {
-        reason:
-          opticalAttentionMessage(row.discEjectCode, t) ??
-          t("optical.refusal.ejectFailed"),
+        reason: opticalRefusalMessage(
+          row.discEjectCode ?? "OPTICAL_EJECT_FAILED",
+          t,
+        ),
       });
   }
 }
@@ -320,7 +324,10 @@ export function opticalImportFacts(
     readerProgress:
       readerRead === null || readerTotal === null
         ? null
-        : { readBytes: byteCount(readerRead), totalBytes: byteCount(readerTotal) },
+        : {
+            readBytes: byteCount(readerRead),
+            totalBytes: byteCount(readerTotal),
+          },
     readersTried: row.readersTried.map((tried) => tried.reader),
     makemkvReady: false,
     titleStates: [],

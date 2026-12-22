@@ -57,6 +57,26 @@ optical_codes!(OpticalDiscEject {
     Failed => "failed",
 });
 
+optical_codes!(OpticalEjectCode {
+    Disabled => "OPTICAL_DISABLED",
+    DriveNotFound => "OPTICAL_DRIVE_NOT_FOUND",
+    DriveBusy => "OPTICAL_DRIVE_BUSY",
+    DrivePermissionDenied => "OPTICAL_DRIVE_PERMISSION_DENIED",
+    DiscChanged => "OPTICAL_DISC_CHANGED",
+    DiscRemoved => "OPTICAL_DISC_REMOVED",
+    DiscUnreadable => "OPTICAL_DISC_UNREADABLE",
+    WorkerDisconnected => "OPTICAL_WORKER_DISCONNECTED",
+    Failed => "OPTICAL_EJECT_FAILED",
+});
+
+impl OpticalEjectCode {
+    /// The code a stored value names. One this build does not know, kept by
+    /// a later one, reads as an eject that failed for no named reason.
+    pub fn of_stored(value: &str) -> Self {
+        Self::parse(value).unwrap_or(Self::Failed)
+    }
+}
+
 /// Whether an import still needs its disc in the drive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpticalDiscRelease {
@@ -149,8 +169,8 @@ pub struct OpticalImport {
     /// What became of the disc once its read ended, when Scryer ejected it
     /// or tried to; cleared by the next change to the read.
     pub disc_eject: Option<OpticalDiscEject>,
-    /// Why ejecting failed, as an `OPTICAL_*` code.
-    pub disc_eject_code: Option<String>,
+    /// Why ejecting failed; `None` unless it did.
+    pub disc_eject_code: Option<OpticalEjectCode>,
     /// The read left files it could not read whole, and a title that may
     /// play one waits for the operator: to be chosen, or to accept the read
     /// for it. Read with the import; not stored on it.

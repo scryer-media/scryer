@@ -511,7 +511,7 @@ impl DiscHoldCause {
         match self {
             Self::Removed => refusal::DISC_REMOVED,
             Self::Changed => refusal::DISC_CHANGED,
-            Self::OtherDisc => refusal::ANOTHER_DISC,
+            Self::OtherDisc => refusal::ReadReason::AnotherDisc.code(),
             Self::Unchecked => refusal::DISC_UNREADABLE,
         }
     }
