@@ -130,9 +130,9 @@ class MainActivity : ComponentActivity() {
     private fun show(screen: View, focusKey: String) {
         root.removeAllViews()
         root.addView(screen, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        val target = screen.findViewWithTag<View>(focusKey)
-            ?: screen.findViewWithTag(Screens.KEY_SERVER)
-            ?: screen.findViewWithTag(Screens.KEY_BOOT)
+        // The platform returns null for a tag no view carries, whatever its signature says.
+        val target = listOf(focusKey, Screens.KEY_SERVER, Screens.KEY_BOOT)
+            .firstNotNullOfOrNull { screen.findViewWithTag<View?>(it) }
         target?.requestFocus()
     }
 }
