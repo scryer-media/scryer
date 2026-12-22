@@ -156,7 +156,7 @@ test("search languages and aliases stay locked until the title's detail loads", 
 
   assert.match(
     openingTag(html, "title-overview-settings-search-languages"),
-    / disabled=""/,
+    / aria-disabled="true"/,
   );
   assert.match(
     openingTag(html, "title-overview-settings-search-aliases"),
@@ -177,7 +177,7 @@ test("search languages and aliases open with the stored lists", async () => {
   );
   const aliases = openingTag(html, "title-overview-settings-search-aliases");
   assert.notEqual(languages, "");
-  assert.doesNotMatch(languages, / disabled=""/);
+  assert.match(languages, / aria-disabled="false"/);
   assert.match(aliases, /value="First Name; Second Name"/);
   assert.doesNotMatch(aliases, / disabled=""/);
   assert.doesNotMatch(html, /label\.loading/);
