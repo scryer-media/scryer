@@ -351,7 +351,10 @@ async fn seed_release_decisions(ctx: &TestContext, wanted: &[(String, String)]) 
     for index in 0..RELEASE_DECISIONS {
         let (wanted_id, title_id) = &wanted[index % wanted.len()];
         let explanation = index.is_multiple_of(10).then(|| {
-            scryer_codec::json::from_str::<ReleaseDecisionExplanation>(r#"{"auto_decision":{"decided_by":"quality_tier"}}"#).expect("an explanation")
+            scryer_codec::json::from_str::<ReleaseDecisionExplanation>(
+                r#"{"auto_decision":{"decided_by":"quality_tier"}}"#,
+            )
+            .expect("an explanation")
         });
         batch.push(ReleaseDecision {
             id: scryer_domain::Id::new().0,

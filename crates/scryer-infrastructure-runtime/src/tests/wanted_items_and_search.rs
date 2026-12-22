@@ -624,7 +624,12 @@ async fn repeated_identical_release_decisions_update_in_place() {
         "a repeat of the same verdict addresses the row that already holds it"
     );
     let stored = workflow
-        .list_release_decisions_for_acquisition_scope_state(&wanted.id, 50, 0, scryer_application::ExplanationRead::Read)
+        .list_release_decisions_for_acquisition_scope_state(
+            &wanted.id,
+            50,
+            0,
+            scryer_application::ExplanationRead::Read,
+        )
         .await
         .expect("decisions should load");
     assert_eq!(
@@ -789,12 +794,22 @@ async fn release_decision_explanations_are_compressed_and_hydrated_across_read_p
     assert!(encoded.len() < explanation_json.len());
 
     let decisions = workflow
-        .list_release_decisions_for_title(&title.id, 10, 0, scryer_application::ExplanationRead::Read)
+        .list_release_decisions_for_title(
+            &title.id,
+            10,
+            0,
+            scryer_application::ExplanationRead::Read,
+        )
         .await
         .expect("decisions should list");
     assert_eq!(decisions.len(), 1);
     let unexplained = workflow
-        .list_release_decisions_for_title(&title.id, 10, 0, scryer_application::ExplanationRead::Skip)
+        .list_release_decisions_for_title(
+            &title.id,
+            10,
+            0,
+            scryer_application::ExplanationRead::Skip,
+        )
         .await
         .expect("decisions should list without explanations");
     assert_eq!(unexplained.len(), 1);
@@ -875,7 +890,12 @@ async fn release_decision_explanations_are_compressed_and_hydrated_across_read_p
         .await
         .expect("explanation should corrupt for the read-path test");
     let corrupt = workflow
-        .list_release_decisions_for_title(&title.id, 10, 0, scryer_application::ExplanationRead::Read)
+        .list_release_decisions_for_title(
+            &title.id,
+            10,
+            0,
+            scryer_application::ExplanationRead::Read,
+        )
         .await
         .expect("corrupt explanation must not fail the decision list");
     assert_eq!(corrupt.len(), 1);

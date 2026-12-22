@@ -15,9 +15,9 @@ use crate::ports::{
     DiscoveryHomeSectionCandidatesRecord, DiscoveryItemDetailQuery,
     DiscoveryItemLibraryProvenanceRecord, DiscoveryItemRecord, DiscoveryItemTargetRecord,
     DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery,
-    DiscoveryPendingContextChangeRecord, DiscoverySectionItemsRecord,
-    DiscoverySectionRecord, DiscoverySectionResult, DiscoverySourceTagRecord,
-    DiscoverySubmittedSubjectRecord, DiscoverySyncStatus, TitleExternalIdLookup,
+    DiscoveryPendingContextChangeRecord, DiscoverySectionItemsRecord, DiscoverySectionRecord,
+    DiscoverySectionResult, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
+    DiscoverySyncStatus, TitleExternalIdLookup,
 };
 use crate::settings::keys::{
     DISCOVERY_GENRE_RAIL_CORROBORATION_KEY, DISCOVERY_GENRE_RAIL_CREDIBILITY_GATE_KEY,

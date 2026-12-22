@@ -225,13 +225,25 @@ pub struct RuleImportFactDetails {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub severity: Option<RuleImportFactSeverity>,
     /// Where in the pasted document a custom-format diagnostic points.
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub location: Option<Option<String>>,
     /// The custom-format specification a diagnostic is about.
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub specification_index: Option<Option<usize>>,
     /// The Maintainerr rule a diagnostic is about.
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub rule_index: Option<Option<usize>>,
     /// The application whose quality profiles a fact is about.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -246,7 +258,11 @@ pub struct RuleImportFactDetails {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub settings_id: Option<i64>,
     /// The reason code of the failed profile read, when it carried one.
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub source_reason: Option<Option<String>>,
     /// Profile names the source uses that match no Scryer profile.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1335,11 +1351,12 @@ mod tests {
             &[RuleImportItemState::SavedNeedsReview],
         );
         report.items[0].facts.push(
-            RuleImportFact::new(refusal::ITEM_FAILED, "synthetic")
-                .with_details(RuleImportFactDetails {
+            RuleImportFact::new(refusal::ITEM_FAILED, "synthetic").with_details(
+                RuleImportFactDetails {
                     count: Some(1),
                     ..RuleImportFactDetails::default()
-                }),
+                },
+            ),
         );
         report.counts = RuleImportCounts::of(&report.items);
         let value = serde_json::to_value(&report).expect("report json");
@@ -1347,7 +1364,10 @@ mod tests {
         assert_eq!(value["phase"], "FINISHED");
         assert_eq!(value["items"][0]["state"], "SAVED_NEEDS_REVIEW");
         assert_eq!(value["items"][0]["sourceName"], "Synthetic format 0");
-        assert_eq!(value["items"][0]["facts"][0]["details"], serde_json::json!({"count": 1}));
+        assert_eq!(
+            value["items"][0]["facts"][0]["details"],
+            serde_json::json!({"count": 1})
+        );
         assert_eq!(value["counts"]["savedNeedsReview"], 1);
         let back: RuleImportProgress = serde_json::from_value(value).expect("round trip");
         assert_eq!(back, report);
@@ -1377,7 +1397,8 @@ mod tests {
                 document
             );
         }
-        let typed: RuleImportFactDetails = scryer_codec::json::from_str(documents[6]).expect("read");
+        let typed: RuleImportFactDetails =
+            scryer_codec::json::from_str(documents[6]).expect("read");
         assert_eq!(
             typed,
             RuleImportFactDetails {
@@ -1387,7 +1408,8 @@ mod tests {
                 ..RuleImportFactDetails::default()
             }
         );
-        let typed: RuleImportFactDetails = scryer_codec::json::from_str(documents[1]).expect("read");
+        let typed: RuleImportFactDetails =
+            scryer_codec::json::from_str(documents[1]).expect("read");
         assert_eq!(typed.location, Some(None));
         assert_eq!(typed.rule_index, None);
     }

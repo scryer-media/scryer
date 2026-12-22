@@ -231,6 +231,9 @@ pub(crate) use acquisition::acquisition as acquisition_workflow;
 pub(crate) use acquisition::admission;
 pub(crate) use acquisition::anime_numbering;
 pub(crate) use acquisition::coverage as acquisition_coverage;
+pub use acquisition::decision_explanation::{
+    Recorded, RecordedName, ReleaseDecisionExplanation, ReleaseExplanation,
+};
 pub(crate) use acquisition::decision_helpers as acquisition_decision_helpers;
 pub(crate) use acquisition::decision_pipeline;
 pub use acquisition::decision_pipeline::{
@@ -243,9 +246,6 @@ pub use acquisition::match_facts::{
 };
 pub(crate) use acquisition::policy as acquisition_policy;
 pub(crate) use acquisition::release_search as acquisition_release_search;
-pub use acquisition::decision_explanation::{
-    Recorded, RecordedName, ReleaseDecisionExplanation, ReleaseExplanation,
-};
 pub(crate) use acquisition::rss as app_usecase_rss;
 pub(crate) use acquisition::search_queries as acquisition_search_queries;
 pub(crate) use catalog::catalog as catalog_workflow;
@@ -311,19 +311,19 @@ pub use ports::{
     DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery,
     DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord, DiscoveryNumberCondition,
     DiscoveryNumberField, DiscoveryPendingContextChangeRecord, DiscoveryPruneReport,
-    DiscoveryPublicFeedCommit, DiscoveryRepository,
-    DiscoverySectionItemsQuery, DiscoverySectionItemsRecord, DiscoverySectionRecord,
-    DiscoverySectionResult, DiscoverySectionSort, DiscoverySourceTagRecord,
-    DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord, DiscoverySyncStateRecord,
-    DiscoverySyncStatus, DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition,
-    DiscoveryValueField, EpisodeImageUrlUpdate, EpisodeLayoutWrite, EpisodeWrite, FilmFileLink,
-    FilmFileLinkState, LibraryGraphClusterRecord, LibraryGraphEdgeRecord, LibraryGraphNodeRecord,
-    LibraryGraphRunRecord, LibraryGraphSnapshotRecord, MediaRequestQualityProfileReferenceCounts,
-    MediaRequestResolution, MediaRequestResolutionResult, MediaRequestSubmissionResult,
-    MediaRequestUpdateResult, SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch,
-    SubtitleSyncClient, SubtitleSyncJob, TitleArtworkUrlUpdate, TitleDeletePreviewInfo,
-    TitleExternalIdLookup, TitleExternalIdLookupMatch, TitleExternalIdPresence,
-    TitleExternalIdPresenceLookup, UserUiSettingsRepository,
+    DiscoveryPublicFeedCommit, DiscoveryRepository, DiscoverySectionItemsQuery,
+    DiscoverySectionItemsRecord, DiscoverySectionRecord, DiscoverySectionResult,
+    DiscoverySectionSort, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
+    DiscoverySyncRunRecord, DiscoverySyncStateRecord, DiscoverySyncStatus, DiscoveryTextCondition,
+    DiscoveryTextField, DiscoveryValueCondition, DiscoveryValueField, EpisodeImageUrlUpdate,
+    EpisodeLayoutWrite, EpisodeWrite, FilmFileLink, FilmFileLinkState, LibraryGraphClusterRecord,
+    LibraryGraphEdgeRecord, LibraryGraphNodeRecord, LibraryGraphRunRecord,
+    LibraryGraphSnapshotRecord, MediaRequestQualityProfileReferenceCounts, MediaRequestResolution,
+    MediaRequestResolutionResult, MediaRequestSubmissionResult, MediaRequestUpdateResult,
+    SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, SubtitleSyncClient, SubtitleSyncJob,
+    TitleArtworkUrlUpdate, TitleDeletePreviewInfo, TitleExternalIdLookup,
+    TitleExternalIdLookupMatch, TitleExternalIdPresence, TitleExternalIdPresenceLookup,
+    UserUiSettingsRepository,
 };
 pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;
@@ -507,8 +507,8 @@ pub use contracts::{
     DownloadOrigin, DownloadPasswordCandidates, DownloadRecord, DownloadSubmission,
     DownloadSubmissionActorSnapshot, DownloadSubmissionIdentity, DownloadSubmissionPurpose,
     EpisodeFileReassignOutcome, EpisodeFileReassignRequest, EpisodeFileReassignment,
-    EpisodeLinkReplacement, EpisodeUpdate, FileEpisodeLinkRecord, ImageSubtitleGenerator,
-    ImportArtifact, IndexerArtifactLease, IndexerArtifactResolutionRequest,
+    EpisodeLinkReplacement, EpisodeUpdate, ExplanationRead, FileEpisodeLinkRecord,
+    ImageSubtitleGenerator, ImportArtifact, IndexerArtifactLease, IndexerArtifactResolutionRequest,
     IndexerConfigSyncResult, IndexerConfigUpdate, IndexerDownloadClientMappingCatalog,
     IndexerDownloadClientMappingClient, IndexerDownloadClientMappingIndexer,
     IndexerDownloadClientProviderCompatibility, IndexerRoutingEntry, IndexerRoutingPlan,
@@ -520,7 +520,7 @@ pub use contracts::{
     ObservationResolution, ObservedClientJob, PendingReleasePageSort, PendingReleasesPageQuery,
     PendingStagedNzb, PersistedSeedGoals, PreparedIndexerArtifact, ProxyConfigUpdate,
     ProxyTestResult, QueueDownloadOutcome, QueuedDownloadResult, QueuedManualImport,
-    ExplanationRead, QueuedReleaseSelection, ReleaseDecisionsQuery, ResolvedDownloadArtifact, SearchMode,
+    QueuedReleaseSelection, ReleaseDecisionsQuery, ResolvedDownloadArtifact, SearchMode,
     SeedingProfileUpdate, StagedNzbRef, StandbyQueueChoice, StandbyQueueOutcome, StorageRootUsage,
     SubmissionConflictPolicy, SubmissionScope, SubmissionScopeConflict, SubtitleCleanupInput,
     SubtitleCleanupOrigin, SubtitleCleanupOutput, SubtitleGenerationImage, SubtitleGenerationInput,
@@ -1014,10 +1014,10 @@ pub use types::{
     PrimaryCollectionSummary, ReassignEpisodeFileResult, RecycleBinBatchJobAccepted,
     RecycleBinFreeSpaceClearing, RecycleBinFreeSpaceUnit, RecycleBinSettings,
     RecycleRestoreConflictPolicy, RecycleRestorePreview, RecycleRestorePreviewItem, RecycledItem,
-    RecycledItemHistory, ReleaseDecision,
-    ReleaseDownloadAttemptOutcome, ReleaseDownloadFailureRecord, ReleaseDownloadFailureSignature,
-    ResolvePendingImportResult, RuntimePathStyle, SavedFilter, SavedFilterDraft, SavedFilterScope,
-    SavedFilterUpdate, ScopedExternalId, SortDirection, SystemHealth, TITLE_ARTWORK_LIMIT_PER_KIND,
+    RecycledItemHistory, ReleaseDecision, ReleaseDownloadAttemptOutcome,
+    ReleaseDownloadFailureRecord, ReleaseDownloadFailureSignature, ResolvePendingImportResult,
+    RuntimePathStyle, SavedFilter, SavedFilterDraft, SavedFilterScope, SavedFilterUpdate,
+    ScopedExternalId, SortDirection, SystemHealth, TITLE_ARTWORK_LIMIT_PER_KIND,
     TITLE_CATALOG_VALUE_OPTION_LIMIT, TITLE_IMAGE_VARIANTS, TitleAcquisitionDiagnostics,
     TitleArtworkCatalog, TitleArtworkListing, TitleArtworkRecord, TitleArtworkResolution,
     TitleAward, TitleCatalogAggregates, TitleCatalogConditions, TitleCatalogContentStatus,

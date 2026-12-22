@@ -115,9 +115,15 @@ fn a_long_repetitive_list_is_stored_as_zstd_and_reads_back() {
 #[test]
 fn damaged_blobs_are_refused() {
     assert_eq!(decode_rank_blob(&[]), Err(RankBlobError::Empty));
-    assert_eq!(decode_rank_blob(&[9, 0]), Err(RankBlobError::UnknownFormat(9)));
+    assert_eq!(
+        decode_rank_blob(&[9, 0]),
+        Err(RankBlobError::UnknownFormat(9))
+    );
     assert_eq!(decode_rank_blob(&[1]), Err(RankBlobError::Truncated));
-    assert_eq!(decode_rank_blob(&[1, 2, 2, 0, 0, 0, 0, 0]), Err(RankBlobError::Truncated));
+    assert_eq!(
+        decode_rank_blob(&[1, 2, 2, 0, 0, 0, 0, 0]),
+        Err(RankBlobError::Truncated)
+    );
     assert_eq!(
         decode_rank_blob(&[1, 0, 7]),
         Err(RankBlobError::TrailingBytes)
@@ -131,7 +137,10 @@ fn damaged_blobs_are_refused() {
 #[test]
 fn an_unreadable_blob_of_every_kind_reads_as_no_components() {
     let stored = vec![component(Kind::Assertion, Some(Source::Trakt), 0.25)];
-    assert_eq!(components_or_none("item-fixture", Ok(stored.clone())), stored);
+    assert_eq!(
+        components_or_none("item-fixture", Ok(stored.clone())),
+        stored
+    );
     for error in [
         RankBlobError::Empty,
         RankBlobError::TooLarge,
@@ -218,7 +227,11 @@ fn synthetic_item(rng: &mut Lcg) -> Vec<DiscoveryRankComponent> {
         1 => {
             let mut item = vec![
                 component(Kind::BaseRank, Some(Source::Target), rng.next_unit() * 2.0),
-                component(Kind::ChartHeat, Some(Source::Target), rng.next_unit() * 500.0),
+                component(
+                    Kind::ChartHeat,
+                    Some(Source::Target),
+                    rng.next_unit() * 500.0,
+                ),
             ];
             for _ in 0..(rng.below(4) + 1) {
                 let source = sources[rng.below(sources.len())];
@@ -237,14 +250,26 @@ fn synthetic_item(rng: &mut Lcg) -> Vec<DiscoveryRankComponent> {
                 rng.next_unit(),
             ));
             while item.len() < 5 {
-                item.push(component(Kind::Assertion, Some(Source::Tmdb), rng.next_unit()));
+                item.push(component(
+                    Kind::Assertion,
+                    Some(Source::Tmdb),
+                    rng.next_unit(),
+                ));
             }
             item
         }
         _ => vec![
             component(Kind::ChartHeat, None, rng.next_unit() * 900.0),
-            component(Kind::MalStatisticsTotal, None, (rng.below(3_000_000)) as f64),
-            component(Kind::MalStatisticsPlanToWatch, None, (rng.below(400_000)) as f64),
+            component(
+                Kind::MalStatisticsTotal,
+                None,
+                (rng.below(3_000_000)) as f64,
+            ),
+            component(
+                Kind::MalStatisticsPlanToWatch,
+                None,
+                (rng.below(400_000)) as f64,
+            ),
             component(Kind::MalStatisticsDroppedPenalty, None, rng.next_unit()),
             component(Kind::MatchConfidence, None, 0.8 + rng.next_unit() * 0.2),
         ],
@@ -277,7 +302,10 @@ fn rank_blob_sizes() {
         components += item.len();
         raw += 1 + body.len();
         plain_zstd += 1 + compress_blob(&body, ZSTD_LEVEL).expect("compresses").len();
-        dictionary_zstd += 1 + dictionary_compressor.compress(&body).expect("compresses").len();
+        dictionary_zstd += 1 + dictionary_compressor
+            .compress(&body)
+            .expect("compresses")
+            .len();
     }
     let items = held_out.len() as f64;
     println!(

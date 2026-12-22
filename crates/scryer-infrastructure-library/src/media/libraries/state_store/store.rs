@@ -519,7 +519,8 @@ const RELEASE_DECISION_IDENTITY_SELECT_SQL: &str = "SELECT id
       LIMIT 1";
 
 /// The columns of a `release_decisions` read, without the explanation.
-const RELEASE_DECISION_COLUMNS_SQL: &str = "id, wanted_item_id, title_id, release_title, release_url, release_size_bytes,
+const RELEASE_DECISION_COLUMNS_SQL: &str =
+    "id, wanted_item_id, title_id, release_title, release_url, release_size_bytes,
                     decision_code, candidate_score, current_score, score_delta, created_at";
 
 /// The explanation column a `release_decisions` read adds when it reads

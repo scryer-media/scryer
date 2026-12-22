@@ -108,10 +108,7 @@ fn every_group_plans_one_lifecycle_rule_matching_the_translator() {
             .collect();
         assert_eq!(scope_warnings.len(), usize::from(scoped));
         for fact in scope_warnings {
-            assert_eq!(
-                details_json(&fact)["severity"],
-                "WARNING"
-            );
+            assert_eq!(details_json(&fact)["severity"], "WARNING");
         }
         assert_eq!(item.source_name, rule.display_name);
         let display = &item.source_name;
@@ -159,10 +156,7 @@ fn diagnostics_become_facts_with_severity_and_rule_index() {
         .iter()
         .find(|fact| fact.code == codes::FACT_APPROXIMATE)
         .expect("a warning");
-    assert_eq!(
-        details_json(&approximate)["severity"],
-        "WARNING"
-    );
+    assert_eq!(details_json(&approximate)["severity"], "WARNING");
 }
 
 #[test]

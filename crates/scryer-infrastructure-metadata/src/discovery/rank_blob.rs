@@ -116,7 +116,11 @@ pub fn encode_rank_body(components: &[DiscoveryRankComponent]) -> Vec<u8> {
     let mut count: u8 = 0;
     for (component, value) in kept {
         body.push(component.kind.code());
-        body.push(component.source.map_or(0, DiscoveryRankComponentSource::code));
+        body.push(
+            component
+                .source
+                .map_or(0, DiscoveryRankComponentSource::code),
+        );
         body.extend_from_slice(&value.to_le_bytes());
         count = count.saturating_add(1);
     }
@@ -180,8 +184,8 @@ pub fn decode_rank_blob(blob: &[u8]) -> Result<Vec<DiscoveryRankComponent>, Rank
     match format {
         RANK_BLOB_FORMAT_PACKED => decode_rank_body(payload),
         RANK_BLOB_FORMAT_ZSTD => {
-            let body = decompress_blob(payload, MAX_BODY_BYTES)
-                .map_err(|_| RankBlobError::Decompress)?;
+            let body =
+                decompress_blob(payload, MAX_BODY_BYTES).map_err(|_| RankBlobError::Decompress)?;
             decode_rank_body(&body)
         }
         other => Err(RankBlobError::UnknownFormat(other)),

@@ -179,9 +179,8 @@ async fn write_moves(
         match_args.push(SqlArg::Text(document));
         frames.insert(id, compressed);
     }
-    let clear = format!(
-        "UPDATE media_files SET analysis_attempt_json = NULL WHERE {matches} RETURNING id"
-    );
+    let clear =
+        format!("UPDATE media_files SET analysis_attempt_json = NULL WHERE {matches} RETURNING id");
     SqlRuntime::run_in_transaction(datastore, "move_media_analysis_attempts", move |tx| {
         let (clear, match_args, frames) = (clear.clone(), match_args.clone(), frames.clone());
         Box::pin(async move {
@@ -565,20 +564,23 @@ pub(crate) mod tests {
             .after_connect(move |connection, _| {
                 let search_path = search_path.clone();
                 Box::pin(async move {
-                    sqlx::raw_sql(sqlx::AssertSqlSafe(format!("SET search_path TO {search_path}")))
-                        .execute(connection)
-                        .await
-                        .map(drop)
+                    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+                        "SET search_path TO {search_path}"
+                    )))
+                    .execute(connection)
+                    .await
+                    .map(drop)
                 })
             })
             .connect(&database_url)
             .await
             .expect("postgres should connect");
-        let document: String =
-            sqlx::query_scalar("SELECT analysis_attempt_json FROM media_files WHERE id = 'media-0'")
-                .fetch_one(&pool)
-                .await
-                .unwrap();
+        let document: String = sqlx::query_scalar(
+            "SELECT analysis_attempt_json FROM media_files WHERE id = 'media-0'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
 
         let mut publisher = pool.begin().await.unwrap();
         sqlx::query("UPDATE media_files SET analysis_attempt_json = NULL WHERE id = 'media-0'")
