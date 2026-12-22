@@ -1624,6 +1624,8 @@ const fi: LocaleDictionary = {
     "Tämän tuonnin uudelleenyritys on jo käynnissä tai odottaa täsmäytystä.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Uudelleen yritettävää tuontimerkintää ei löytynyt.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Tätä tuontia ei koskaan saatu valmiiksi, eikä Scryer enää seuraa sen latausta.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automaattiset tuonnin uudelleenyritykset lopetettiin: toistuvat yritykset eivät edistyneet. Yritä tuontia uudelleen, kun syy on korjattu.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":

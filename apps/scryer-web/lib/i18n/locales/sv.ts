@@ -1633,6 +1633,8 @@ const sv: LocaleDictionary = {
     "Det här nya importförsöket körs redan eller väntar på avstämning.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Importposten för det nya försöket hittades inte.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Den här importen slutfördes aldrig, och Scryer spårar inte längre dess nedladdning.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatiska nya importförsök har stoppats: upprepade försök gav inga framsteg. Försök importera igen när orsaken är åtgärdad.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":

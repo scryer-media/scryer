@@ -1602,6 +1602,8 @@ const tr: LocaleDictionary = {
     "Bu içe aktarma yeniden denemesi zaten çalışıyor veya uzlaştırma bekliyor.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Yeniden deneme içe aktarma kaydı bulunamadı.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Bu içe aktarma hiç tamamlanmadı ve Scryer artık indirmesini izlemiyor.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Otomatik içe aktarma yeniden denemeleri durdu: tekrarlanan denemeler ilerleme sağlamadı. Neden giderildiğinde içe aktarmayı yeniden deneyin.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":

@@ -1096,6 +1096,8 @@ const ko: LocaleDictionary = {
     "이 가져오기 재시도가 이미 실행 중이거나 조정을 기다리고 있습니다.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "재시도할 가져오기 기록을 찾을 수 없습니다.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "이 가져오기는 완료되지 않았으며, Scryer가 해당 다운로드를 더 이상 추적하지 않습니다.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "반복된 시도에 진척이 없어 자동 가져오기 재시도를 중단했습니다. 원인을 해결한 뒤 가져오기를 다시 시도하세요.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":

@@ -1640,6 +1640,8 @@ const hu: LocaleDictionary = {
     "Ez az importálási újrapróbálás már fut, vagy egyeztetésre vár.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Az újrapróbálandó importálási rekord nem található.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Ez az importálás soha nem fejeződött be, és a Scryer már nem követi a letöltését.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Az automatikus importálási újrapróbálások leálltak: az ismételt kísérletek nem jártak eredménnyel. Az ok elhárítása után próbálja újra az importálást.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":

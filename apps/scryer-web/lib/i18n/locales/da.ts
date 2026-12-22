@@ -1629,6 +1629,8 @@ const da: LocaleDictionary = {
     "Dette nye importforsøg kører allerede eller venter på afstemning.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Importposten til det nye forsøg blev ikke fundet.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Denne import blev aldrig fuldført, og Scryer sporer ikke længere dens download.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatiske nye importforsøg er stoppet: gentagne forsøg kom ikke videre. Prøv importen igen, når årsagen er rettet.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":

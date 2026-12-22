@@ -1653,6 +1653,8 @@ const ro: LocaleDictionary = {
     "Această reîncercare de import rulează deja sau așteaptă reconcilierea.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Înregistrarea importului de reîncercat nu a fost găsită.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Acest import nu a fost finalizat niciodată, iar Scryer nu mai urmărește descărcarea lui.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Reîncercările automate de import s-au oprit: încercările repetate nu au avansat. Reîncercați importul după ce cauza este remediată.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":

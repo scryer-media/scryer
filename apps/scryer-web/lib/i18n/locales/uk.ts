@@ -1632,6 +1632,8 @@ const uk: LocaleDictionary = {
     "Цей повтор імпорту вже виконується або очікує узгодження.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Запис імпорту для повтору не знайдено.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Цей імпорт так і не було завершено, і Scryer більше не відстежує його завантаження.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Автоматичні повтори імпорту зупинено: повторні спроби не дали результату. Повторіть імпорт, коли причину буде усунено.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":

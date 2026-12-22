@@ -1113,6 +1113,8 @@ const ja: LocaleDictionary = {
     "このインポートの再試行はすでに実行中か、照合待ちです。",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "再試行するインポートの記録が見つかりませんでした。",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "このインポートは完了しないまま、Scryer によるダウンロードの追跡が終了しました。",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "繰り返し試行しても進展がなかったため、インポートの自動再試行を停止しました。原因を解決してからインポートを再試行してください。",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":

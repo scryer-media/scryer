@@ -265,6 +265,78 @@ async fn a_title_with_no_signals_is_clear() {
 }
 
 #[tokio::test]
+async fn an_expired_import_frees_its_title_and_a_live_one_still_holds() {
+    let ActivityFixture { app, imports, .. } = activity_app();
+    let abandoned = queued_import(r#"{"title_id":"title-1"}"#);
+    let live = queued_import(r#"{"title_id":"title-2"}"#);
+    // The store cannot see that the running tracker still has this one.
+    let mut tracked = queued_import(r#"{"title_id":"title-3"}"#);
+    tracked.source_client_id = Some("client-1".to_string());
+    tracked.source_ref = "tracked-job".to_string();
+    let mut item = super::downloads::foreign_client_history_item("tracked-job");
+    item.client_id = "client-1".to_string();
+    app.runtime
+        .acquisition
+        .tracked_download_snapshot
+        .write()
+        .await
+        .insert(
+            "tracked".to_string(),
+            crate::tracked_downloads::TrackedDownloadQueueMetadata {
+                client_id: item.client_id.clone(),
+                client_type: item.client_type.clone(),
+                client_item: item,
+                title_id: None,
+                facet: None,
+                source_title: None,
+                state: scryer_domain::TrackedDownloadState::ImportPending,
+                status: scryer_domain::TrackedDownloadStatus::Ok,
+                status_messages: Vec::new(),
+                match_type: scryer_domain::TitleMatchType::Unmatched,
+                import_hold: None,
+                import_retry_at: None,
+            },
+        );
+    imports
+        .untracked
+        .lock()
+        .await
+        .extend([abandoned.id.clone(), tracked.id.clone()]);
+    let abandoned_id = abandoned.id.clone();
+    imports
+        .records
+        .lock()
+        .await
+        .extend([abandoned, live, tracked]);
+
+    assert_eq!(app.expire_untracked_pending_imports(30).await.unwrap(), 1);
+    assert_eq!(app.expire_untracked_pending_imports(30).await.unwrap(), 0);
+
+    for (title, expected) in [
+        ("title-1", LifecycleActivityCheck::Clear),
+        ("title-2", LifecycleActivityCheck::Active),
+        ("title-3", LifecycleActivityCheck::Active),
+    ] {
+        assert_eq!(
+            app.title_has_active_acquisition(title).await.unwrap(),
+            expected,
+            "{title}"
+        );
+    }
+    let expired = imports
+        .get_import_by_id(&abandoned_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let result: scryer_domain::ImportResult =
+        serde_json::from_str(expired.result_json.as_deref().unwrap()).unwrap();
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(crate::ImportExpiryReason::DownloadNoLongerTracked.as_str())
+    );
+}
+
+#[tokio::test]
 async fn a_grabbed_scope_makes_the_title_active() {
     let ActivityFixture { app, scopes, .. } = activity_app();
     scopes

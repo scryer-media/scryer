@@ -1660,6 +1660,8 @@ const el: LocaleDictionary = {
     "Αυτή η επανάληψη εισαγωγής εκτελείται ήδη ή αναμένει συμφωνία.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Δεν βρέθηκε η εγγραφή εισαγωγής για επανάληψη.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Αυτή η εισαγωγή δεν ολοκληρώθηκε ποτέ και το Scryer δεν παρακολουθεί πλέον τη λήψη της.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Οι αυτόματες επαναλήψεις εισαγωγής σταμάτησαν: οι επαναλαμβανόμενες προσπάθειες δεν σημείωσαν πρόοδο. Επαναλάβετε την εισαγωγή μόλις διορθωθεί η αιτία.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":

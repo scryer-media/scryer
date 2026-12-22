@@ -998,6 +998,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.IMPORT_RETRY_ALREADY_RUNNING_AWAITING_RECONCILIATION":
     "此导入重试已在执行中或正在等待核对。",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND": "找不到重试导入纪录。",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "此导入一直未完成，Scryer 已不再跟踪其下载。",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "已停止自动导入重试：多次尝试都没有进展。修正原因后请重试导入。",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":

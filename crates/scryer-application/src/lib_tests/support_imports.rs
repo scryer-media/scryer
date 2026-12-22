@@ -1691,6 +1691,8 @@ pub(super) struct TrackingImportRepo {
     pub(super) held_reads_per_download: Arc<std::sync::atomic::AtomicUsize>,
     /// Refuse to mark a disc download kept, as a store that cannot would.
     pub(super) keep_disc_download_fails: Arc<std::sync::atomic::AtomicBool>,
+    /// The imports whose download the store reports as no longer tracked.
+    pub(super) untracked: Arc<Mutex<HashSet<String>>>,
 }
 
 fn tracking_payload_has_hold(record: &ImportRecord) -> bool {
@@ -1706,6 +1708,44 @@ fn tracking_payload_keeps_disc(record: &ImportRecord) -> bool {
 
 #[async_trait]
 impl ImportRepository for TrackingImportRepo {
+    async fn list_untracked_pending_imports(
+        &self,
+        _cutoffs: &crate::ImportExpiryCutoffs,
+        _after: Option<&crate::PendingImportCursor>,
+        _limit: usize,
+    ) -> AppResult<crate::UntrackedPendingImports> {
+        let untracked = self.untracked.lock().await;
+        Ok(crate::UntrackedPendingImports {
+            imports: self
+                .records
+                .lock()
+                .await
+                .iter()
+                .filter(|record| {
+                    record.status == ImportStatus::Pending && untracked.contains(&record.id)
+                })
+                .cloned()
+                .collect(),
+            next_after: None,
+        })
+    }
+
+    async fn expire_untracked_pending_imports(
+        &self,
+        _cutoffs: &crate::ImportExpiryCutoffs,
+        expired: &[crate::ExpiredImport],
+    ) -> AppResult<u64> {
+        for import in expired {
+            self.update_import_status(
+                &import.import_id,
+                ImportStatus::Failed,
+                Some(import.result_json.clone()),
+            )
+            .await?;
+        }
+        Ok(expired.len() as u64)
+    }
+
     async fn set_archive_processing_pending(
         &self,
         import_id: &str,
