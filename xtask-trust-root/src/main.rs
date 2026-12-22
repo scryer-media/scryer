@@ -55,12 +55,12 @@ struct CertificateAuthority {
 
 #[derive(Debug, Deserialize)]
 struct CertificateChain {
-    certificates: Vec<Certificate>,
+    certificates: Vec<RootCertificate>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Certificate {
+struct RootCertificate {
     raw_bytes: String,
 }
 
