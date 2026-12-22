@@ -159,7 +159,10 @@ pub const NEWZNAB_MAX_PAGE_SIZE: usize = 100;
 /// Prefix of the page cursors a paged search hands the host; the rest is the
 /// provider offset the next page starts at.
 const PAGE_CURSOR_OFFSET_PREFIX: &str = "offset:";
-const DEFAULT_REQUEST_INTERVAL_MS: u64 = 500;
+/// Milliseconds between two request starts to an indexer whose configuration
+/// and provider profile name no interval. The one source of that number: the
+/// configuration field's default and the generic provider profile read it.
+pub const DEFAULT_REQUEST_INTERVAL_MS: u64 = 2_000;
 /// Time an RSS catch-up keeps in hand before the operation deadline. A page is
 /// only started with at least this much left, so the pages already read are
 /// returned instead of being lost to a host timeout.
@@ -7856,10 +7859,10 @@ mod tests {
         assert_eq!(fields[2].key, "api_path");
         assert_eq!(fields[3].key, "additional_params");
         assert_eq!(fields[4].key, "request_interval_ms");
-        assert_eq!(fields[4].default_value.as_deref(), Some("500"));
+        assert_eq!(fields[4].default_value.as_deref(), Some("2000"));
         assert_eq!(
             fields[4].help_text.as_deref(),
-            Some("Minimum delay between upstream request starts; defaults to 500 ms.")
+            Some("Minimum delay between upstream request starts; defaults to 2000 ms.")
         );
 
         // Connecting needs a URL and a key; the rest is tuning and sits behind
@@ -7908,10 +7911,7 @@ mod tests {
     #[test]
     fn http_behavior_defaults_keep_generic_caps() {
         let behavior = NewznabHttpBehavior::default();
-        assert_eq!(
-            behavior.pre_request_delay,
-            Duration::from_millis(DEFAULT_REQUEST_INTERVAL_MS)
-        );
+        assert_eq!(behavior.pre_request_delay, Duration::from_millis(2_000));
         assert_eq!(behavior.retry_max_attempts, 1);
         assert_eq!(behavior.max_search_pages, DEFAULT_MAX_SEARCH_PAGES);
         assert!(behavior.hit_budget.is_none());
@@ -7925,11 +7925,11 @@ mod tests {
         );
         assert_eq!(
             request_interval_from_config(Some("0")),
-            Duration::from_millis(DEFAULT_REQUEST_INTERVAL_MS)
+            Duration::from_millis(2_000)
         );
         assert_eq!(
             request_interval_from_config(Some("invalid")),
-            Duration::from_millis(DEFAULT_REQUEST_INTERVAL_MS)
+            Duration::from_millis(2_000)
         );
     }
 
