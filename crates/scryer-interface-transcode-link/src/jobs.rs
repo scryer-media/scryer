@@ -64,7 +64,7 @@ use scryer_application::{AppResult, AppUseCase};
 use scryer_transcode_command::Fields;
 use scryer_transcode_command::field_scan::{FieldClass, FieldScan};
 use scryer_transcode_link::accept::{
-    JobGrant, Leases, PassLease, Sealed, SourceLease, UploadLease, UploadLimits,
+    Commit, JobGrant, Leases, PassLease, Sealed, SourceLease, UploadLease, UploadLimits,
 };
 use scryer_transcode_link::api::{MAX_OUTPUT_BYTES, Target, UNIT};
 use scryer_transcode_link::mapped as link_mapped;
@@ -339,7 +339,37 @@ impl ServedUnits {
 #[derive(Clone)]
 struct Part {
     path: PathBuf,
-    file: Arc<File>,
+    file: PartFile,
+}
+
+/// The open file of an upload. The last of its holders closes it, which may
+/// wait for the disk: off the runtime, unless it is closed where it may wait.
+#[derive(Clone)]
+struct PartFile(Option<Arc<File>>);
+
+impl PartFile {
+    fn new(file: File) -> Self {
+        Self(Some(Arc::new(file)))
+    }
+
+    fn file(&self) -> io::Result<&File> {
+        self.0
+            .as_deref()
+            .ok_or_else(|| io::Error::from(io::ErrorKind::NotConnected))
+    }
+
+    /// Close it here. Blocking file work.
+    fn close_blocking(mut self) {
+        drop(self.0.take());
+    }
+}
+
+impl Drop for PartFile {
+    fn drop(&mut self) {
+        if let Some(file) = self.0.take().and_then(Arc::into_inner) {
+            off_runtime(move || drop(file));
+        }
+    }
 }
 
 /// The files the leases of one job made. What is noted of them has a lock
@@ -475,9 +505,8 @@ impl Lease {
 
     /// Rename the verified upload file `part` to `piece`. The piece name is
     /// this job's own: a piece an earlier finish left under it is replaced,
-    /// as a rename does. Never waits for other file work, as a lock of the
-    /// link's leases may be held: a name being worked on is busy, and the
-    /// finish is sent again. Blocking file work.
+    /// as a rename does. Never waits for other file work: a name being worked
+    /// on is busy, and the finish is sent again. Blocking file work.
     fn place(&self, part: &Path, piece: &Path) -> Result<(), LinkError> {
         let table = self.files.table();
         self.still()?;
@@ -547,29 +576,46 @@ struct Placing {
     target: Target,
     lease: Arc<Lease>,
     part: PathBuf,
-    placed: bool,
+    end: PlaceEnd,
+}
+
+/// How a rename left an upload.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PlaceEnd {
+    /// The file is still at its upload path.
+    Waits,
+    /// At the piece's path.
+    Placed,
+    /// Its lease ended meanwhile, and the file was taken back.
+    TakenBack,
 }
 
 impl Placing {
-    fn ended(&mut self, placed: bool) {
-        self.placed = placed;
+    fn ended(&mut self, end: PlaceEnd) {
+        self.end = end;
     }
 }
 
 impl Drop for Placing {
     fn drop(&mut self) {
         let mut inner = self.inner.lock().unwrap_or_else(|error| error.into_inner());
-        if let Some(taken) = inner
+        let Some(served) = inner
             .jobs
             .get_mut(&self.job)
             .filter(|served| Arc::ptr_eq(&served.lease, &self.lease))
-            .and_then(|served| served.taken.get_mut(&self.target))
-        {
-            taken.place = if self.placed {
-                Place::Done
-            } else {
-                Place::Waiting(std::mem::take(&mut self.part))
-            };
+        else {
+            return;
+        };
+        let place = match self.end {
+            PlaceEnd::Placed => Place::Done,
+            PlaceEnd::Waits => Place::Waiting(std::mem::take(&mut self.part)),
+            PlaceEnd::TakenBack => {
+                served.taken.remove(&self.target);
+                return;
+            }
+        };
+        if let Some(taken) = served.taken.get_mut(&self.target) {
+            taken.place = place;
         }
     }
 }
@@ -648,9 +694,11 @@ fn verify_upload(
     chunk()?;
     let size = finish.size;
     let expected = finish.crc;
-    check
+    let file = check
         .file
-        .set_len(size)
+        .file()
+        .map_err(|error| io_error("read an upload file back", &error))?;
+    file.set_len(size)
         .map_err(|error| io_error("size an upload file", &error))?;
     let mut digest = listed_index(target).map(|_| blake3::Hasher::new());
     let mut crc = Crc64::default();
@@ -659,8 +707,7 @@ fn verify_upload(
     while at < size {
         chunk()?;
         let len = (size - at).min(CHECK_CHUNK as u64) as usize;
-        match Disk::process().read_exact_at_blocking(&check.path, &check.file, &mut buf[..len], at)
-        {
+        match Disk::process().read_exact_at_blocking(&check.path, file, &mut buf[..len], at) {
             Ok(ReadAt::Filled) => {}
             Ok(ReadAt::Short) => {
                 return Err(io_error(
@@ -691,9 +738,7 @@ fn verify_upload(
         ));
     }
     chunk()?;
-    check
-        .file
-        .sync_all()
+    file.sync_all()
         .map_err(|error| io_error("sync an upload file", &error))
 }
 
@@ -2065,7 +2110,7 @@ impl LinkJobs {
             .blocking(move || {
                 open_lease
                     .open_part(&folder, &open_path, kept)
-                    .map(Arc::new)
+                    .map(PartFile::new)
             })
             .await?;
         let mut inner = self.lock();
@@ -2119,7 +2164,11 @@ impl LinkJobs {
                         "the block does not match its CRC64-NVMe",
                     ));
                 }
-                match Disk::process().write_all_at_blocking(&part.path, &part.file, &data, offset) {
+                let file = part
+                    .file
+                    .file()
+                    .map_err(|error| io_error("write an upload block", &error))?;
+                match Disk::process().write_all_at_blocking(&part.path, file, &data, offset) {
                     Ok(()) => Ok(false),
                     Err(error) => {
                         let error: io::Error = error.into();
@@ -2199,13 +2248,15 @@ impl LinkJobs {
     }
 
     /// Rename a verified upload to its piece's name, committing its target
-    /// first when `sealed`. A failed rename leaves the target committed and
-    /// its file where it is, for the finish the worker sends again.
+    /// with it when `sealed`, once its file is closed. A failed rename leaves
+    /// the target committed and its file where it is, for the finish the
+    /// worker sends again. When the link's lease ended meanwhile the piece is
+    /// no one's: it is deleted again.
     async fn place(
         &self,
         upload: &UploadLease,
         lease: &Arc<Lease>,
-        sealed: Option<Sealed>,
+        sealed: Option<(Sealed, PartFile)>,
         part: PathBuf,
         piece: PathBuf,
     ) -> Result<(), LinkError> {
@@ -2216,15 +2267,30 @@ impl LinkJobs {
             target: upload.target(),
             lease: lease.clone(),
             part,
-            placed: false,
+            end: PlaceEnd::Waits,
         };
+        let scratch = self.scratch.clone();
         self.blocking(move || {
             let place = |placing: &Placing| placing.lease.place(&placing.part, &piece);
             let placed = match sealed {
-                Some(sealed) => leases.commit(sealed, || Ok(place(&placing))).flatten(),
+                Some((sealed, file)) => {
+                    file.close_blocking();
+                    match leases.commit(sealed, || Ok(place(&placing)))? {
+                        Commit::Stands(placed) => placed,
+                        Commit::LeaseEnded(placed) => {
+                            if placed.is_ok() {
+                                placing.lease.delete_piece(scratch.as_deref(), piece);
+                                placing.ended(PlaceEnd::TakenBack);
+                            }
+                            return Err(unknown());
+                        }
+                    }
+                }
                 None => place(&placing),
             };
-            placing.ended(placed.is_ok());
+            if placed.is_ok() {
+                placing.ended(PlaceEnd::Placed);
+            }
             placed
         })
         .await
@@ -2323,9 +2389,9 @@ impl LinkJobs {
             crc: Some(finish.crc),
             blake3: title_digest,
         };
-        // The file is closed before it is renamed. The piece is known before
-        // the lease calls the upload committed, so a finish sent again at any
-        // moment is answered as busy or with the piece, never in between.
+        // The piece is known before the lease calls the upload committed, so a
+        // finish sent again at any moment is answered as busy or with the
+        // piece, never in between.
         let lease = {
             let mut inner = self.lock();
             let served = inner
@@ -2343,9 +2409,14 @@ impl LinkJobs {
             );
             served.lease.clone()
         };
-        drop(part.file);
-        self.place(upload, &lease, Some(sealed), part.path, piece_path)
-            .await?;
+        self.place(
+            upload,
+            &lease,
+            Some((sealed, part.file)),
+            part.path,
+            piece_path,
+        )
+        .await?;
         let keep_from = self.record(sink, worker_id, upload, piece, lease).await?;
         let facts = target_facts(target);
         debug!(

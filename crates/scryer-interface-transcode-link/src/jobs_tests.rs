@@ -515,6 +515,81 @@ async fn an_upload_is_checked_renamed_into_a_piece_and_recorded() {
     assert!(piece_path.exists());
 }
 
+/// A lease that ends while its verified upload is renamed has no piece: the
+/// file is deleted again, its neighbours stay, and the job leased anew takes
+/// the same upload under the same names.
+#[tokio::test]
+async fn an_upload_whose_lease_ends_during_its_rename_leaves_no_piece() {
+    // The link's lease alone, or all of the job's.
+    for whole in [false, true] {
+        let fixture = Fixture::new("rename-ended", 10);
+        fixture.grant();
+        assert!(fixture.jobs.leases().allow_run(WORKER, JOB, 1));
+        let output = pattern(2500);
+        let target = Target::Video { run: 1, index: 0 };
+        let upload = fixture.upload(target, &output, 1000).await;
+        let finish = UploadFinish {
+            blake3: None,
+            size: output.len() as u64,
+            crc: crc64(&output),
+        };
+        let piece = fixture.job_folder().join("r1-v0.mkv");
+        let neighbour = fixture.job_folder().join("r1-v1.mkv");
+        std::fs::write(&neighbour, b"synthetic neighbour").unwrap();
+        let old = fixture.jobs.lock().jobs[JOB].lease.clone();
+
+        // The rename begins, and goes on only once the lease has ended.
+        let (began, begins) = std::sync::mpsc::channel();
+        let (go_on, goes_on) = std::sync::mpsc::channel::<()>();
+        let gate = Mutex::new(Some(goes_on));
+        let renamed = piece.clone();
+        *old.files.on_work.lock().unwrap() = Some(Arc::new(move |name: &Path| {
+            let first = (name == renamed).then(|| gate.lock().unwrap().take());
+            if let Some(goes_on) = first.flatten() {
+                began.send(()).unwrap();
+                let _ = goes_on.recv();
+            }
+        }));
+        let ender = std::thread::spawn({
+            let (jobs, runtime) = (fixture.jobs.clone(), tokio::runtime::Handle::current());
+            move || {
+                let _runtime = runtime.enter();
+                begins.recv_timeout(Duration::from_secs(60)).unwrap();
+                if whole {
+                    jobs.end(WORKER, JOB);
+                } else {
+                    jobs.leases().end(WORKER, JOB);
+                }
+                go_on.send(()).unwrap();
+            }
+        });
+        let refused = fixture
+            .jobs
+            .finish(&fixture.sink, WORKER, &upload, finish)
+            .await
+            .unwrap_err();
+        ender.join().unwrap();
+        assert_eq!(refused.kind(), ErrorKind::LeaseUnknown);
+        assert!(!piece.exists());
+        assert_eq!(std::fs::read(&neighbour).unwrap(), b"synthetic neighbour");
+        assert!(fixture.sink.pieces.lock().unwrap().is_empty());
+
+        fixture.grant();
+        assert!(fixture.jobs.leases().allow_run(WORKER, JOB, 1));
+        let upload = fixture.upload(target, &output, 1000).await;
+        fixture
+            .jobs
+            .finish(&fixture.sink, WORKER, &upload, finish)
+            .await
+            .unwrap();
+        if whole {
+            // The piece of that name is the newer lease's now.
+            old.delete_piece(Some(&fixture.folder.0.join("scratch")), piece.clone());
+        }
+        assert_eq!(std::fs::read(&piece).unwrap(), output);
+    }
+}
+
 #[tokio::test]
 async fn an_empty_side_stream_finishes_as_an_empty_piece() {
     let fixture = Fixture::new("side", 10);
@@ -1817,7 +1892,7 @@ fn a_rename_that_panics_leaves_its_upload_to_be_finished_again() {
         target,
         lease: lease.clone(),
         part: part.clone(),
-        placed: false,
+        end: PlaceEnd::Waits,
     };
     let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let _placing = placing();
@@ -1830,7 +1905,7 @@ fn a_rename_that_panics_leaves_its_upload_to_be_finished_again() {
     };
     assert!(waits(&part));
     let mut placed = placing();
-    placed.ended(true);
+    placed.ended(PlaceEnd::Placed);
     drop(placed);
     assert!(matches!(
         fixture.jobs.lock().jobs[JOB].taken[&target].place,

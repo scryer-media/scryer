@@ -397,7 +397,7 @@ fn disc_digest_checks_every_read_back_chunk_even_when_crc_matches() {
     let data = pattern(CHECK_CHUNK + 17);
     std::fs::write(&path, &data).unwrap();
     let part = Part {
-        file: Arc::new(
+        file: PartFile::new(
             std::fs::OpenOptions::new()
                 .read(true)
                 .write(true)
