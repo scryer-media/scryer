@@ -2,7 +2,7 @@
 //! Frames never become scratch pieces or enter the encoder queue.
 
 use super::*;
-use scryer_application::optical::refusal as optical;
+use scryer_application::optical::refusal::{self as optical, PassReason};
 use scryer_transcode_command::{PassKind, PassSpec};
 use scryer_transcode_link::api::MAX_NAVIGATION_BYTES;
 use scryer_transcode_link::checkin::DriveState;
@@ -10,7 +10,84 @@ use scryer_transcode_link::messages::DriveSource;
 use tokio::sync::oneshot;
 
 const RUN: u32 = 0;
-type Answer = Result<Vec<u8>, &'static str>;
+type Answer = Result<Vec<u8>, NavigationError>;
+
+/// Why a drive's navigation files did not arrive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NavigationError {
+    /// No connected worker offers the drive, or the worker no longer has it.
+    DriveNotFound,
+    /// Another job holds the drive.
+    DriveBusy,
+    /// The worker cannot access the drive's device nodes.
+    DrivePermissionDenied,
+    /// The drive holds another disc than the one asked about.
+    DiscChanged,
+    /// The drive holds no disc.
+    DiscRemoved,
+    /// The drive cannot read its disc.
+    DiscUnreadable,
+    /// The worker's control stream ended before its answer.
+    WorkerDisconnected,
+    /// The pass ended well without its frame, the worker did not take the
+    /// job for a reason of its own, or Scryer could not check the frame.
+    ReadIncomplete,
+    /// The frame does not match its size or its checksum.
+    UploadVerificationFailed,
+    /// The worker's pass did not end well.
+    Pass(PassReason),
+}
+
+impl NavigationError {
+    /// The refusal code.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::DriveNotFound => optical::DRIVE_NOT_FOUND,
+            Self::DriveBusy => optical::DRIVE_BUSY,
+            Self::DrivePermissionDenied => optical::DRIVE_PERMISSION_DENIED,
+            Self::DiscChanged => optical::DISC_CHANGED,
+            Self::DiscRemoved => optical::DISC_REMOVED,
+            Self::DiscUnreadable => optical::DISC_UNREADABLE,
+            Self::WorkerDisconnected => optical::WORKER_DISCONNECTED,
+            Self::ReadIncomplete => optical::READ_INCOMPLETE,
+            Self::UploadVerificationFailed => optical::UPLOAD_VERIFICATION_FAILED,
+            Self::Pass(reason) => reason.code(),
+        }
+    }
+
+    /// Why the worker did not take the navigation.
+    pub(super) fn refused(reason: JobRefusal) -> Self {
+        match reason {
+            JobRefusal::WorkerHoldsAnother => Self::DriveBusy,
+            JobRefusal::ResourceUnavailable => Self::DriveNotFound,
+            JobRefusal::SourceSizeOutOfRange | JobRefusal::Unknown => Self::ReadIncomplete,
+        }
+    }
+
+    /// Why the frame could not be taken: its bytes are wrong, or the check
+    /// itself failed.
+    pub(super) fn frame(kind: ErrorKind) -> Self {
+        if kind == ErrorKind::UploadMismatch {
+            Self::UploadVerificationFailed
+        } else {
+            Self::ReadIncomplete
+        }
+    }
+}
+
+/// Whether a drive in this state can be read now.
+pub(super) fn drive_ready(state: DriveState) -> Result<(), NavigationError> {
+    match state {
+        DriveState::Ready => Ok(()),
+        DriveState::Reading => Err(NavigationError::DriveBusy),
+        DriveState::PermissionDenied => Err(NavigationError::DrivePermissionDenied),
+        DriveState::Empty => Err(NavigationError::DiscRemoved),
+        DriveState::Loading
+        | DriveState::Unavailable
+        | DriveState::Faulted
+        | DriveState::Unknown => Err(NavigationError::DiscUnreadable),
+    }
+}
 
 pub(super) struct Navigation {
     worker: String,
@@ -110,31 +187,25 @@ impl LinkJobs {
                     .optical
                     .as_ref()
                     .filter(|_| !conn.worker.off)
-                    .ok_or(optical::DRIVE_NOT_FOUND)?;
+                    .ok_or(NavigationError::DriveNotFound)?;
                 let drive = inventory
                     .drives
                     .iter()
                     .find(|drive| drive.id == drive_id)
-                    .ok_or(optical::DRIVE_NOT_FOUND)?;
+                    .ok_or(NavigationError::DriveNotFound)?;
                 if drive.generation != generation {
-                    return Err(optical::DISC_CHANGED);
+                    return Err(NavigationError::DiscChanged);
                 }
-                match drive.state {
-                    DriveState::Ready => (),
-                    DriveState::Reading => return Err(optical::DRIVE_BUSY),
-                    DriveState::PermissionDenied => return Err(optical::DRIVE_PERMISSION_DENIED),
-                    DriveState::Empty => return Err(optical::DISC_REMOVED),
-                    _ => return Err(optical::DISC_UNREADABLE),
-                }
+                drive_ready(drive.state)?;
                 let cancel = conn
                     .control
                     .clone()
                     .try_reserve_owned()
-                    .map_err(|_| optical::WORKER_DISCONNECTED)?;
+                    .map_err(|_| NavigationError::WorkerDisconnected)?;
                 let slots = conn
                     .control
                     .try_reserve_many(2)
-                    .map_err(|_| optical::WORKER_DISCONNECTED)?;
+                    .map_err(|_| NavigationError::WorkerDisconnected)?;
                 let mut inner = self.lock();
                 if inner.jobs.contains_key(job)
                     || inner.navigation.contains_key(job)
@@ -143,7 +214,7 @@ impl LinkJobs {
                         .values()
                         .any(|nav| nav.worker == worker && nav.drive == drive_id)
                 {
-                    return Err(optical::DRIVE_BUSY);
+                    return Err(NavigationError::DriveBusy);
                 }
                 self.leases.grant(
                     worker,
@@ -156,7 +227,7 @@ impl LinkJobs {
                 );
                 if !self.leases.allow_navigation(worker, job, RUN, inventory) {
                     self.leases.end(worker, job);
-                    return Err(optical::DRIVE_NOT_FOUND);
+                    return Err(NavigationError::DriveNotFound);
                 }
                 inner.navigation.insert(
                     job.to_owned(),
@@ -187,7 +258,7 @@ impl LinkJobs {
                 }
                 Ok((conn.control.clone(), cancel))
             })
-            .ok_or(optical::WORKER_DISCONNECTED)??;
+            .ok_or(NavigationError::WorkerDisconnected)??;
         let mut request = Request {
             jobs: self,
             worker,
@@ -196,8 +267,8 @@ impl LinkJobs {
         };
         // The caller bounds the whole pass; dropping this future cancels it.
         let answer = tokio::select! {
-            reply = waiting => reply.unwrap_or(Err(optical::WORKER_DISCONNECTED)),
-            _ = control.closed() => Err(optical::WORKER_DISCONNECTED),
+            reply = waiting => reply.unwrap_or(Err(NavigationError::WorkerDisconnected)),
+            _ = control.closed() => Err(NavigationError::WorkerDisconnected),
         };
         if answer.is_ok() {
             request.cancel = None;
@@ -237,12 +308,7 @@ impl LinkJobs {
             if nav.connection == id
                 && let Some(answer) = nav.answer.take()
             {
-                let code = match reason {
-                    JobRefusal::WorkerHoldsAnother => optical::DRIVE_BUSY,
-                    JobRefusal::ResourceUnavailable => optical::DRIVE_NOT_FOUND,
-                    _ => optical::DISC_UNREADABLE,
-                };
-                let _ = answer.send(Err(code));
+                let _ = answer.send(Err(NavigationError::refused(reason)));
             }
             return true;
         }
@@ -296,7 +362,7 @@ impl LinkJobs {
             }),
             Err(error) => {
                 if let Some(answer) = nav.answer.take() {
-                    let _ = answer.send(Err(optical::UPLOAD_VERIFICATION_FAILED));
+                    let _ = answer.send(Err(NavigationError::frame(error.kind())));
                 }
                 Err(error)
             }
@@ -312,9 +378,9 @@ impl LinkJobs {
         if nav.worker == worker
             && let Some(answer) = nav.answer.take()
         {
-            let result = match optical::pass_reason(end) {
-                Some(reason) => Err(reason),
-                None => nav.committed.take().ok_or(optical::READ_INCOMPLETE),
+            let result = match PassReason::of(end) {
+                Some(reason) => Err(NavigationError::Pass(reason)),
+                None => nav.committed.take().ok_or(NavigationError::ReadIncomplete),
             };
             let _ = answer.send(result);
         }

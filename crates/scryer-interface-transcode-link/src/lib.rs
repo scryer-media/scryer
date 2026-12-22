@@ -268,6 +268,7 @@ impl TranscodeWorkerConnections for TranscodeLink {
         self.jobs
             .optical_navigation(worker_id, job_id, drive_id, generation)
             .await
+            .map_err(jobs::NavigationError::code)
     }
 
     async fn eject_optical_disc(

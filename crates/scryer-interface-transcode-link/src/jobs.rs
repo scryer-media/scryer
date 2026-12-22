@@ -92,6 +92,7 @@ const KEEP_FROM: u64 = 0;
 
 #[path = "navigation.rs"]
 mod navigation;
+pub use navigation::NavigationError;
 
 /// What the served jobs ask of the use cases.
 #[async_trait]
