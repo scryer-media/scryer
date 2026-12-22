@@ -1,7 +1,7 @@
 import { resolveDefaultMonitorType } from "../utils/default-monitor-type";
 import { facetById, facetForView } from "./registry";
 import type { Translate } from "@/components/root/types";
-import type { Facet } from "@/lib/types/titles";
+import type { Facet, MonitorType } from "@/lib/types/titles";
 import type { ViewId } from "@/components/root/types";
 import type { MetadataCatalogMonitorType } from "@/lib/hooks/use-global-search";
 
@@ -17,7 +17,7 @@ export function viewFromFacet(facetId: Facet): ViewId {
 
 export function defaultMonitorTypeForFacet(
   facetId: Facet,
-  saved?: string | null,
+  saved?: MonitorType | null,
 ): MetadataCatalogMonitorType {
   return resolveDefaultMonitorType(
     facetId,

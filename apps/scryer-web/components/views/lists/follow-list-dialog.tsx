@@ -545,6 +545,7 @@ function FollowListDialogBody({
                   kind={kind}
                   route={route}
                   libraries={routeOptions.libraries}
+                  seedMonitoringFromLibrary={target.kind === "new"}
                   requestOnly={
                     personal &&
                     !hasLibraryPermission(

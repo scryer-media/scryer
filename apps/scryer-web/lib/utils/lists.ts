@@ -25,8 +25,11 @@ import type {
   MemberListPolicy,
   TitleListMembership,
 } from "../types/lists.ts";
-import type { ExternalId, Facet } from "../types/titles.ts";
-import { defaultMonitorTypesForFacet } from "./default-monitor-type.ts";
+import type { ExternalId, Facet, MonitorType } from "../types/titles.ts";
+import {
+  parseMonitorType,
+  resolveDefaultMonitorType,
+} from "./default-monitor-type.ts";
 import {
   allOf,
   anyOf,
@@ -733,9 +736,30 @@ export type ListRouteLibrary = {
   isDefault: boolean;
   qualityProfileId?: string | null;
   /** The library's saved monitoring for new titles. */
-  defaultMonitorType?: string | null;
+  defaultMonitorType?: MonitorType | null;
   roots: Array<{ id: string; isDefault: boolean }>;
 };
+
+export function listRouteLibraryFields(
+  kind: Facet,
+  library: ListRouteLibrary | undefined,
+  fallbackMonitorType: MonitorType,
+  savedRoute?: Pick<ListRoute, "monitorType">,
+): Pick<ListRoute, "libraryId" | "rootFolderId" | "monitorType"> {
+  const root =
+    library?.roots.find((entry) => entry.isDefault) ?? library?.roots[0];
+  return {
+    libraryId: library?.id ?? "",
+    rootFolderId: root?.id ?? null,
+    monitorType:
+      savedRoute?.monitorType ??
+      resolveDefaultMonitorType(
+        kind,
+        library?.defaultMonitorType,
+        fallbackMonitorType,
+      ),
+  };
+}
 
 /**
  * A new route for a kind, seeded from that kind's default library. The route
@@ -745,21 +769,14 @@ export type ListRouteLibrary = {
 export function defaultListRoute(
   kind: Facet,
   libraries: readonly ListRouteLibrary[],
-  fallbackMonitorType: string,
+  fallbackMonitorType: MonitorType,
 ): ListRoute {
   const candidates = libraries.filter((library) => library.facet === kind);
   const library = candidates.find((entry) => entry.isDefault) ?? candidates[0];
-  const root =
-    library?.roots.find((entry) => entry.isDefault) ?? library?.roots[0];
   return {
     kind,
-    libraryId: library?.id ?? "",
+    ...listRouteLibraryFields(kind, library, fallbackMonitorType),
     qualityProfileId: null,
-    rootFolderId: root?.id ?? null,
-    monitorType:
-      defaultMonitorTypesForFacet(kind).find(
-        (value) => value === library?.defaultMonitorType,
-      ) ?? fallbackMonitorType,
     // Null follows the instance default when the title is added.
     minAvailability: null,
     useSeasonFolders: kind === "MOVIE" ? null : true,
@@ -842,7 +859,7 @@ export function subscriptionToDraft(
     name: subscription.name,
     kinds: [...subscription.kinds],
     mode: subscription.mode,
-    routes: subscription.routes.map(listRouteInput),
+    routes: subscription.routes.map(copyListRoute),
     filters: subscription.filters.map(listFilterInput),
     maxPerSync: subscription.maxPerSync,
     onLeave: subscription.onLeave,
@@ -868,8 +885,26 @@ export function listDraftProblems(draft: ListSubscriptionDraft): string[] {
   return problems;
 }
 
-type ListRouteInput = ListRoute;
+type ListRouteInput = Omit<ListRoute, "monitorType"> & { monitorType: string };
 type ListFilterInput = ListFilter;
+
+export type ListSubscriptionPayload = Omit<ListSubscription, "routes"> & {
+  routes: ListRouteInput[];
+};
+
+export function listSubscriptionFromPayload(
+  subscription: ListSubscriptionPayload,
+): ListSubscription {
+  return {
+    ...subscription,
+    routes: subscription.routes.map((route) => ({
+      ...route,
+      monitorType: parseMonitorType(route.monitorType) ?? {
+        wireValue: route.monitorType,
+      },
+    })),
+  };
+}
 
 /*
  * Query results carry `__typename` and whatever else the selection asked for,
@@ -881,7 +916,7 @@ export function listParamInput(param: ListParam): ListParam {
   return { key: param.key, value: param.value };
 }
 
-export function listRouteInput(route: ListRoute): ListRouteInput {
+function copyListRoute(route: ListRoute): ListRoute {
   return {
     kind: route.kind,
     libraryId: route.libraryId,
@@ -898,6 +933,16 @@ export function listRouteInput(route: ListRoute): ListRouteInput {
     preferredAudioLanguages: route.preferredAudioLanguages?.length
       ? [...route.preferredAudioLanguages]
       : null,
+  };
+}
+
+export function listRouteInput(route: ListRoute): ListRouteInput {
+  return {
+    ...copyListRoute(route),
+    monitorType:
+      typeof route.monitorType === "string"
+        ? route.monitorType
+        : route.monitorType.wireValue,
   };
 }
 

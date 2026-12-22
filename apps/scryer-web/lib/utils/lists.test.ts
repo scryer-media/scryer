@@ -193,7 +193,6 @@ import type {
   ListProviderManifest,
   ListProviderSettingField,
   ListSourceDraft,
-  ListSubscription,
   ListSubscriptionDraft,
   MemberListPolicy,
   TitleListMembership,
@@ -219,6 +218,10 @@ import {
   listIntervalParts,
   listProviderSettingChanges,
   listProviderSettingsMissing,
+  listRouteLibraryFields,
+  listSubscriptionFromPayload,
+  type ListRouteLibrary,
+  type ListSubscriptionPayload,
   rollBackMemberListPolicy,
   titleListProvenance,
   listMembershipStateLabelKey,
@@ -688,7 +691,7 @@ test("required source parameters must be filled", () => {
 });
 
 test("a new route starts on its library's saved monitoring", () => {
-  const libraries = [
+  const libraries: ListRouteLibrary[] = [
     {
       id: "lib-series",
       facet: "SERIES" as const,
@@ -717,6 +720,42 @@ test("a new route starts on its library's saved monitoring", () => {
   assert.equal(
     defaultListRoute("ANIME", libraries, "FUTURE_EPISODES").monitorType,
     "FUTURE_EPISODES",
+  );
+});
+
+test("switching destination seeds new routes and preserves saved monitoring on edits", () => {
+  const library: ListRouteLibrary = {
+    id: "lib-anime",
+    facet: "ANIME" as const,
+    isDefault: false,
+    defaultMonitorType: "ALL_EPISODES",
+    roots: [
+      { id: "root-first", isDefault: false },
+      { id: "root-default", isDefault: true },
+    ],
+  };
+  const savedFields = { libraryId: library.id, rootFolderId: "root-default" };
+
+  assert.deepEqual(
+    listRouteLibraryFields("ANIME", library, "FUTURE_EPISODES"),
+    {
+      ...savedFields,
+      monitorType: "ALL_EPISODES",
+    },
+  );
+  assert.deepEqual(
+    listRouteLibraryFields("ANIME", library, "FUTURE_EPISODES", {
+      monitorType: "NONE",
+    }),
+    { ...savedFields, monitorType: "NONE" },
+  );
+  assert.deepEqual(
+    listRouteLibraryFields(
+      "ANIME",
+      { ...library, defaultMonitorType: null },
+      "FUTURE_EPISODES",
+    ),
+    { ...savedFields, monitorType: "FUTURE_EPISODES" },
   );
 });
 
@@ -1177,9 +1216,10 @@ test("inputs built from query results carry no __typename at any depth", () => {
     counts: { __typename: "ListCountsPayload", total: 0 },
     createdAt: "2026-01-01T00:00:00Z",
     updatedAt: "2026-01-01T00:00:00Z",
-  } as unknown as ListSubscription;
+  } as unknown as ListSubscriptionPayload;
 
-  const draft = subscriptionToDraft(subscription);
+  const decoded = listSubscriptionFromPayload(subscription);
+  const draft = subscriptionToDraft(decoded);
   assert.deepEqual(typenamePaths(draft), []);
 
   const update = draftToUpdateInput(draft);
@@ -1212,6 +1252,15 @@ test("inputs built from query results carry no __typename at any depth", () => {
       preferredAudioLanguages: null,
     },
   ]);
+  for (const wireValue of ["", "all-episodes", "FUTURE_SERVER_VALUE"]) {
+    const saved = listSubscriptionFromPayload({
+      ...subscription,
+      routes: [{ ...subscription.routes[1]!, monitorType: wireValue }],
+    });
+    const edited = subscriptionToDraft(saved);
+    assert.deepEqual(edited.routes[0]?.monitorType, { wireValue });
+    assert.equal(draftToUpdateInput(edited).routes[0]?.monitorType, wireValue);
+  }
   assert.deepEqual(update.filters, [
     {
       kind: "RATING_AT_LEAST",
@@ -1235,7 +1284,7 @@ test("inputs built from query results carry no __typename at any depth", () => {
   } satisfies ListSourceDraft;
   const input = draftToSubscribeInput(source, {
     ...draft,
-    routes: subscription.routes,
+    routes: decoded.routes,
     filters: subscription.filters,
   });
   assert.deepEqual(typenamePaths(input), []);

@@ -25,13 +25,18 @@ import type { ListRoute, ListFilter } from "@/lib/types/lists";
 import { ListFacetFilters } from "./list-facet-filters";
 import { ListEpisodePolicyFields } from "./list-episode-policy-fields";
 import type { Facet, LibraryRecord } from "@/lib/types/titles";
-import { listKindLabelKey } from "@/lib/utils/lists";
+import { listKindLabelKey, listRouteLibraryFields } from "@/lib/utils/lists";
 import {
   catalogAudioLanguageDraftFrom,
   catalogAudioLanguagesForSubmit,
   type CatalogAudioLanguageDraft,
 } from "@/lib/utils/catalog-audio-languages";
+import {
+  defaultMonitorTypesForFacet,
+  MONITOR_TYPE_LABEL_KEYS,
+} from "@/lib/utils/default-monitor-type";
 import { selectorId } from "@/lib/utils/dom-ids";
+import { defaultMonitorTypeForFacet } from "@/lib/facets/helpers";
 import { facetById } from "@/lib/facets/registry";
 import { facetStyle } from "@/lib/facets/style";
 
@@ -153,6 +158,7 @@ type ListRouteCardProps = {
   tagsLoading: boolean;
   disabled?: boolean;
   requestOnly?: boolean;
+  seedMonitoringFromLibrary: boolean;
   idPrefix: string;
   onChange: (route: ListRoute) => void;
 };
@@ -167,6 +173,7 @@ export function ListRouteCard({
   tagsLoading,
   disabled,
   requestOnly = false,
+  seedMonitoringFromLibrary,
   idPrefix,
   onChange,
   filters,
@@ -181,30 +188,10 @@ export function ListRouteCard({
   const update = (patch: Partial<ListRoute>) =>
     onChange({ ...route, ...patch });
 
-  const monitorOptions =
-    kind === "MOVIE"
-      ? [
-          { value: "MONITORED", label: t("search.monitorType.monitored") },
-          { value: "UNMONITORED", label: t("search.monitorType.unmonitored") },
-        ]
-      : [
-          {
-            value: "FUTURE_EPISODES",
-            label: t("search.monitorType.futureEpisodes"),
-          },
-          {
-            value: "MISSING_AND_FUTURE_EPISODES",
-            label: t("search.monitorType.missingAndFutureEpisodes"),
-          },
-          { value: "ALL_EPISODES", label: t("search.monitorType.allEpisodes") },
-          { value: "FIRST_SEASON", label: t("search.monitorType.firstSeason") },
-          { value: "PILOT", label: t("search.monitorType.pilot") },
-          {
-            value: "ALL_SEASON_PILOTS",
-            label: t("search.monitorType.allSeasonPilots"),
-          },
-          { value: "NONE", label: t("search.monitorType.none") },
-        ];
+  const monitorOptions = defaultMonitorTypesForFacet(kind).map((value) => ({
+    value,
+    label: t(MONITOR_TYPE_LABEL_KEYS[value]),
+  }));
 
   return (
     <Collapsible
@@ -259,10 +246,15 @@ export function ListRouteCard({
                 const next = kindLibraries.find(
                   (entry) => entry.id === libraryId,
                 );
-                const root =
-                  next?.roots.find((entry) => entry.isDefault) ??
-                  next?.roots[0];
-                update({ libraryId, rootFolderId: root?.id ?? null });
+                if (!next) return;
+                update(
+                  listRouteLibraryFields(
+                    kind,
+                    next,
+                    defaultMonitorTypeForFacet(kind),
+                    seedMonitoringFromLibrary ? undefined : route,
+                  ),
+                );
               }}
               disabled={disabled || kindLibraries.length === 0}
             />
@@ -324,9 +316,16 @@ export function ListRouteCard({
                   label={t("search.addConfigMonitorType")}
                 />
               }
-              value={route.monitorType}
+              value={
+                typeof route.monitorType === "string" ? route.monitorType : ""
+              }
               options={monitorOptions}
-              onValueChange={(monitorType) => update({ monitorType })}
+              onValueChange={(value) => {
+                const option = monitorOptions.find(
+                  (entry) => entry.value === value,
+                );
+                if (option) update({ monitorType: option.value });
+              }}
               disabled={disabled}
             />
             {!requestOnly &&

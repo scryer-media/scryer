@@ -119,7 +119,7 @@ function buildDefaultDraft(
   facet: Facet,
   defaultLibraryId?: string,
   defaultRootFolderId?: string,
-  savedMonitorType?: string | null,
+  savedMonitorType?: MetadataCatalogMonitorType | null,
 ): MetadataCatalogAddOptions {
   return {
     libraryId: defaultLibraryId,
