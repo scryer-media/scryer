@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { useClient } from "urql";
+import { Button } from "@/components/ui/button";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { OpticalReaderLine } from "@/components/views/optical/optical-drive-row";
 import {
@@ -19,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { opticalErrorMessage } from "@/lib/utils/optical-error-message";
 import {
+  OPTICAL_REGISTRATION_KEYS,
   opticalWorkerRows,
   type OpticalWorkerRow,
 } from "@/lib/utils/optical-workers";
@@ -34,9 +36,12 @@ type WorkersResult = { opticalWorkers?: OpticalWorker[] | null };
 export function OpticalWorkersSection({
   id = "optical-workers",
   canManage,
+  onEnterMakemkvKey,
 }: {
   id?: string;
   canManage: boolean;
+  /** Opens the field for the MakeMKV key kept in Scryer. */
+  onEnterMakemkvKey: () => void;
 }) {
   const t = useTranslate();
   const client = useClient();
@@ -124,7 +129,28 @@ export function OpticalWorkersSection({
                       {t("optical.workers.startedWithout")}
                     </p>
                   ) : (
-                    <OpticalReaderLine readers={row.readers} />
+                    <>
+                      <OpticalReaderLine readers={row.readers} />
+                      {row.registration ? (
+                        <p
+                          id={selectorId(rowId, "registration")}
+                          className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"
+                        >
+                          {t(OPTICAL_REGISTRATION_KEYS[row.registration])}
+                          {row.takesKey && canManage ? (
+                            <Button
+                              id={selectorId(rowId, "enter-key")}
+                              type="button"
+                              variant="link"
+                              className="h-auto p-0 text-xs"
+                              onClick={onEnterMakemkvKey}
+                            >
+                              {t("optical.registration.enter")}
+                            </Button>
+                          ) : null}
+                        </p>
+                      ) : null}
+                    </>
                   )}
                 </div>
                 <div className="flex items-center gap-2">

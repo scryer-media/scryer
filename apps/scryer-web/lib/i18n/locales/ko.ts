@@ -16694,6 +16694,8 @@ const ko: LocaleDictionary = {
     "이 워커에서는 디스크 읽기가 꺼져 있습니다.",
   "optical.refusal.keyFileNameInvalid":
     "키 파일에 일반 파일 이름을 지정하세요.",
+  "optical.refusal.makemkvKeyInvalid":
+    "MakeMKV 등록 키가 아닙니다. 전체가 복사되었는지 확인하세요.",
   "optical.refusal.keyFileEmpty": "키 파일이 비어 있습니다.",
   "optical.refusal.keyFileTooLarge": "키 파일은 최대 256MiB까지 가능합니다.",
   "optical.refusal.keyFileLimit":
@@ -16816,6 +16818,23 @@ const ko: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "{{title}}의 에피소드",
   "optical.mapping.chooseEpisodesPlaceholder": "에피소드 선택",
   "optical.mapping.playClip": "클립 재생",
+  "optical.makemkvKey.title": "MakeMKV 등록 키",
+  "optical.makemkvKey.help":
+    "선택 사항. MakeMKV로 디스크를 읽고 자체 등록이 없는 모든 워커에 전송됩니다. 워커 자체의 등록이 우선합니다.",
+  "optical.makemkvKey.label": "등록 키",
+  "optical.makemkvKey.note":
+    "암호화되어 저장됩니다. Scryer는 다시 표시하지 않습니다.",
+  "optical.makemkvKey.set": "등록 키가 저장되어 있습니다.",
+  "optical.makemkvKey.replace": "교체",
+  "optical.makemkvKey.savedStatus": "MakeMKV 등록 키를 저장했습니다.",
+  "optical.makemkvKey.removedStatus": "MakeMKV 등록 키를 제거했습니다.",
+  "optical.registration.worker": "MakeMKV 등록: 워커 자체 등록",
+  "optical.registration.scryer": "MakeMKV 등록: Scryer의 키",
+  "optical.registration.unregistered": "MakeMKV 등록: 없음",
+  "optical.registration.unsupported":
+    "MakeMKV 등록: 워커에서만 설정 가능하며 Scryer의 키를 받지 않음",
+  "optical.registration.unknown": "MakeMKV 등록: 출처 알 수 없음",
+  "optical.registration.enter": "키 입력",
   "optical.keyFiles.title": "내 키 파일",
   "optical.keyFiles.help":
     "선택 사항. 추가한 키 파일은 디스크를 읽는 모든 워커에 워커가 이미 가진 키와 함께 전송됩니다.",

@@ -17112,6 +17112,8 @@ const sr: LocaleDictionary = {
     "Читање дискова је искључено за овај worker.",
   "optical.refusal.keyFileNameInvalid":
     "Дајте датотеци кључева обичан назив датотеке.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Ово није MakeMKV регистрациони кључ. Проверите да ли је копиран у целини.",
   "optical.refusal.keyFileEmpty": "Датотека кључева је празна.",
   "optical.refusal.keyFileTooLarge":
     "Датотека кључева може имати највише 256 MiB.",
@@ -17231,6 +17233,24 @@ const sr: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "Епизоде за {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Изабери епизоде",
   "optical.mapping.playClip": "Пусти исечак",
+  "optical.makemkvKey.title": "MakeMKV регистрациони кључ",
+  "optical.makemkvKey.help":
+    "Опционо. Шаље се сваком воркеру који чита дискове помоћу MakeMKV-а и нема сопствену регистрацију. Сопствена регистрација воркера има предност.",
+  "optical.makemkvKey.label": "Регистрациони кључ",
+  "optical.makemkvKey.note":
+    "Чува се шифрован. Scryer га више никада не приказује.",
+  "optical.makemkvKey.set": "Регистрациони кључ је сачуван.",
+  "optical.makemkvKey.replace": "Замени",
+  "optical.makemkvKey.savedStatus": "MakeMKV регистрациони кључ је сачуван.",
+  "optical.makemkvKey.removedStatus": "MakeMKV регистрациони кључ је уклоњен.",
+  "optical.registration.worker":
+    "MakeMKV регистрација: сопствена регистрација воркера",
+  "optical.registration.scryer": "MakeMKV регистрација: кључ из Scryer-а",
+  "optical.registration.unregistered": "MakeMKV регистрација: нема",
+  "optical.registration.unsupported":
+    "MakeMKV регистрација: само на самом воркеру, који не прима кључ од Scryer-а",
+  "optical.registration.unknown": "MakeMKV регистрација: непознат извор",
+  "optical.registration.enter": "Унеси кључ",
   "optical.keyFiles.title": "Ваше датотеке кључева",
   "optical.keyFiles.help":
     "Опционо. Додате датотеке кључева шаљу се сваком воркеру који чита дискове, поред оних које воркер већ има.",

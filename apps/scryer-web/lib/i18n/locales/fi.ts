@@ -17066,6 +17066,8 @@ const fi: LocaleDictionary = {
     "Levyjen lukeminen on poistettu käytöstä tältä workerilta.",
   "optical.refusal.keyFileNameInvalid":
     "Anna avaintiedostolle tavallinen tiedostonimi.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Tämä ei ole MakeMKV-rekisteröintiavain. Tarkista, että se on kopioitu kokonaan.",
   "optical.refusal.keyFileEmpty": "Avaintiedosto on tyhjä.",
   "optical.refusal.keyFileTooLarge": "Avaintiedosto saa olla enintään 256 MiB.",
   "optical.refusal.keyFileLimit":
@@ -17189,6 +17191,23 @@ const fi: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "Jaksot nimikkeelle {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Valitse jaksot",
   "optical.mapping.playClip": "Toista leike",
+  "optical.makemkvKey.title": "MakeMKV-rekisteröintiavain",
+  "optical.makemkvKey.help":
+    "Valinnainen. Lähetetään jokaiselle workerille, joka lukee levyjä MakeMKV:llä eikä omista omaa rekisteröintiä. Workerin oma rekisteröinti on etusijalla.",
+  "optical.makemkvKey.label": "Rekisteröintiavain",
+  "optical.makemkvKey.note":
+    "Tallennetaan salattuna. Scryer ei näytä sitä enää koskaan.",
+  "optical.makemkvKey.set": "Rekisteröintiavain on tallennettu.",
+  "optical.makemkvKey.replace": "Korvaa",
+  "optical.makemkvKey.savedStatus": "MakeMKV-rekisteröintiavain tallennettu.",
+  "optical.makemkvKey.removedStatus": "MakeMKV-rekisteröintiavain poistettu.",
+  "optical.registration.worker": "MakeMKV-rekisteröinti: workerin oma",
+  "optical.registration.scryer": "MakeMKV-rekisteröinti: Scryerin avain",
+  "optical.registration.unregistered": "MakeMKV-rekisteröinti: ei ole",
+  "optical.registration.unsupported":
+    "MakeMKV-rekisteröinti: vain workerissa itsessään, sillä se ei ota avainta Scryeriltä",
+  "optical.registration.unknown": "MakeMKV-rekisteröinti: lähde tuntematon",
+  "optical.registration.enter": "Anna avain",
   "optical.keyFiles.title": "Omat avaintiedostot",
   "optical.keyFiles.help":
     "Valinnainen. Lisäämäsi avaintiedostot lähetetään jokaiselle levyjä lukevalle workerille sen omien avainten lisäksi.",

@@ -16839,6 +16839,8 @@ const tr: LocaleDictionary = {
   "optical.refusal.workerDisabled": "Bu worker için disk okuma kapalı.",
   "optical.refusal.keyFileNameInvalid":
     "Anahtar dosyasına düz bir dosya adı verin.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Bu bir MakeMKV kayıt anahtarı değil. Tamamının kopyalandığını kontrol edin.",
   "optical.refusal.keyFileEmpty": "Anahtar dosyası boş.",
   "optical.refusal.keyFileTooLarge":
     "Bir anahtar dosyası en fazla 256 MiB olabilir.",
@@ -16960,6 +16962,23 @@ const tr: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "{{title}} için bölümler",
   "optical.mapping.chooseEpisodesPlaceholder": "Bölümleri seçin",
   "optical.mapping.playClip": "Klibi oynat",
+  "optical.makemkvKey.title": "MakeMKV kayıt anahtarı",
+  "optical.makemkvKey.help":
+    "İsteğe bağlı. Diskleri MakeMKV ile okuyan ve kendi kaydı olmayan her worker'a gönderilir. Worker'ın kendi kaydı önceliklidir.",
+  "optical.makemkvKey.label": "Kayıt anahtarı",
+  "optical.makemkvKey.note":
+    "Şifrelenmiş olarak saklanır. Scryer onu bir daha asla göstermez.",
+  "optical.makemkvKey.set": "Bir kayıt anahtarı kayıtlı.",
+  "optical.makemkvKey.replace": "Değiştir",
+  "optical.makemkvKey.savedStatus": "MakeMKV kayıt anahtarı kaydedildi.",
+  "optical.makemkvKey.removedStatus": "MakeMKV kayıt anahtarı kaldırıldı.",
+  "optical.registration.worker": "MakeMKV kaydı: worker'ın kendi kaydı",
+  "optical.registration.scryer": "MakeMKV kaydı: Scryer'daki anahtar",
+  "optical.registration.unregistered": "MakeMKV kaydı: yok",
+  "optical.registration.unsupported":
+    "MakeMKV kaydı: yalnızca worker'ın kendisinde, Scryer'dan anahtar almaz",
+  "optical.registration.unknown": "MakeMKV kaydı: kaynağı bilinmiyor",
+  "optical.registration.enter": "Anahtar gir",
   "optical.keyFiles.title": "Anahtar dosyalarınız",
   "optical.keyFiles.help":
     "İsteğe bağlı. Eklediğiniz anahtar dosyaları, disk okuyan her worker'a kendi anahtarlarına ek olarak gönderilir.",

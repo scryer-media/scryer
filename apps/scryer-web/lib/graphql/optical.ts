@@ -5,6 +5,11 @@ export type OpticalSettings = {
   ejectAfterRead: boolean;
 };
 
+/** The settings, and whether a MakeMKV key is kept; the key never comes back. */
+export type OpticalSettingsRecord = OpticalSettings & {
+  makemkvKeySet: boolean;
+};
+
 export type OpticalDriveState =
   | "EMPTY"
   | "LOADING"
@@ -34,6 +39,19 @@ const SETTINGS_FIELDS = `
 
 export const opticalSettingsQuery = `query OpticalSettings {
   opticalSettings {${SETTINGS_FIELDS}
+    makemkvKeySet
+  }
+}`;
+
+export const setOpticalMakemkvKeyMutation = `mutation SetOpticalMakemkvKey($registrationKey: String!) {
+  setOpticalMakemkvKey(registrationKey: $registrationKey) {
+    makemkvKeySet
+  }
+}`;
+
+export const removeOpticalMakemkvKeyMutation = `mutation RemoveOpticalMakemkvKey {
+  removeOpticalMakemkvKey {
+    makemkvKeySet
   }
 }`;
 
@@ -273,6 +291,10 @@ export const removeOpticalKeyFileMutation = `mutation RemoveOpticalKeyFile($id: 
 export type OpticalWorkerReading =
   "ON" | "OFF" | "NOT_UNDERSTOOD" | "DISCONNECTED";
 
+/** Where a worker's MakeMKV registration comes from. */
+export type OpticalReaderRegistration =
+  "WORKER" | "SCRYER" | "UNREGISTERED" | "UNSUPPORTED" | "UNKNOWN";
+
 /** One worker's disc reading: Scryer's switch and what the worker reports. */
 export type OpticalWorker = {
   /** Not for display. */
@@ -286,6 +308,8 @@ export type OpticalWorker = {
   readers: {
     kind: OpticalReaderKind;
     missing: "NONE" | "KEYS" | "REGISTRATION" | "EXECUTABLE" | "UNKNOWN";
+    /** Null for a reader that needs no registration. */
+    registration: OpticalReaderRegistration | null;
   }[];
 };
 
@@ -300,6 +324,7 @@ export const opticalWorkersQuery = `query OpticalWorkers {
     readers {
       kind
       missing
+      registration
     }
   }
 }`;

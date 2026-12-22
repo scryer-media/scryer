@@ -17484,6 +17484,8 @@ const el: LocaleDictionary = {
     "Η ανάγνωση δίσκων είναι απενεργοποιημένη για αυτόν τον worker.",
   "optical.refusal.keyFileNameInvalid":
     "Δώστε στο αρχείο κλειδιών ένα απλό όνομα αρχείου.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Αυτό δεν είναι κλειδί καταχώρισης MakeMKV. Ελέγξτε ότι αντιγράφηκε ολόκληρο.",
   "optical.refusal.keyFileEmpty": "Το αρχείο κλειδιών είναι κενό.",
   "optical.refusal.keyFileTooLarge":
     "Ένα αρχείο κλειδιών μπορεί να είναι έως 256 MiB.",
@@ -17616,6 +17618,25 @@ const el: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "Επεισόδια για {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Επιλογή επεισοδίων",
   "optical.mapping.playClip": "Αναπαραγωγή αποσπάσματος",
+  "optical.makemkvKey.title": "Κλειδί καταχώρισης MakeMKV",
+  "optical.makemkvKey.help":
+    "Προαιρετικό. Στέλνεται σε κάθε worker που διαβάζει δίσκους με το MakeMKV και δεν έχει δική του καταχώριση. Η καταχώριση του ίδιου του worker προηγείται.",
+  "optical.makemkvKey.label": "Κλειδί καταχώρισης",
+  "optical.makemkvKey.note":
+    "Αποθηκεύεται κρυπτογραφημένο. Το Scryer δεν το εμφανίζει ποτέ ξανά.",
+  "optical.makemkvKey.set": "Υπάρχει αποθηκευμένο κλειδί καταχώρισης.",
+  "optical.makemkvKey.replace": "Αντικατάσταση",
+  "optical.makemkvKey.savedStatus":
+    "Το κλειδί καταχώρισης MakeMKV αποθηκεύτηκε.",
+  "optical.makemkvKey.removedStatus":
+    "Το κλειδί καταχώρισης MakeMKV αφαιρέθηκε.",
+  "optical.registration.worker": "Καταχώριση MakeMKV: του ίδιου του worker",
+  "optical.registration.scryer": "Καταχώριση MakeMKV: το κλειδί από το Scryer",
+  "optical.registration.unregistered": "Καταχώριση MakeMKV: καμία",
+  "optical.registration.unsupported":
+    "Καταχώριση MakeMKV: μόνο στον ίδιο τον worker, που δεν δέχεται κλειδί από το Scryer",
+  "optical.registration.unknown": "Καταχώριση MakeMKV: άγνωστη προέλευση",
+  "optical.registration.enter": "Εισαγωγή κλειδιού",
   "optical.keyFiles.title": "Τα αρχεία κλειδιών σας",
   "optical.keyFiles.help":
     "Προαιρετικό. Τα αρχεία κλειδιών που προσθέτετε στέλνονται σε κάθε worker που διαβάζει δίσκους, επιπλέον όσων έχει ήδη.",

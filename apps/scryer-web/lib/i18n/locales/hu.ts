@@ -17135,6 +17135,8 @@ const hu: LocaleDictionary = {
     "A lemezolvasás ki van kapcsolva ennél a workernél.",
   "optical.refusal.keyFileNameInvalid":
     "Adjon a kulcsfájlnak egyszerű fájlnevet.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Ez nem MakeMKV regisztrációs kulcs. Ellenőrizze, hogy teljes egészében ki lett-e másolva.",
   "optical.refusal.keyFileEmpty": "A kulcsfájl üres.",
   "optical.refusal.keyFileTooLarge": "Egy kulcsfájl legfeljebb 256 MiB lehet.",
   "optical.refusal.keyFileLimit":
@@ -17258,6 +17260,25 @@ const hu: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "Epizódok ehhez: {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Epizódok kiválasztása",
   "optical.mapping.playClip": "Klip lejátszása",
+  "optical.makemkvKey.title": "MakeMKV regisztrációs kulcs",
+  "optical.makemkvKey.help":
+    "Nem kötelező. Minden olyan worker megkapja, amely MakeMKV-vel olvas lemezt, és nincs saját regisztrációja. A worker saját regisztrációja elsőbbséget élvez.",
+  "optical.makemkvKey.label": "Regisztrációs kulcs",
+  "optical.makemkvKey.note":
+    "Titkosítva tárolódik. A Scryer soha többé nem jeleníti meg.",
+  "optical.makemkvKey.set": "Van mentett regisztrációs kulcs.",
+  "optical.makemkvKey.replace": "Csere",
+  "optical.makemkvKey.savedStatus": "A MakeMKV regisztrációs kulcs elmentve.",
+  "optical.makemkvKey.removedStatus":
+    "A MakeMKV regisztrációs kulcs eltávolítva.",
+  "optical.registration.worker": "MakeMKV-regisztráció: a worker sajátja",
+  "optical.registration.scryer":
+    "MakeMKV-regisztráció: a Scryertől kapott kulcs",
+  "optical.registration.unregistered": "MakeMKV-regisztráció: nincs",
+  "optical.registration.unsupported":
+    "MakeMKV-regisztráció: csak magán a workeren, amely nem fogad kulcsot a Scryertől",
+  "optical.registration.unknown": "MakeMKV-regisztráció: ismeretlen forrás",
+  "optical.registration.enter": "Kulcs megadása",
   "optical.keyFiles.title": "Saját kulcsfájlok",
   "optical.keyFiles.help":
     "Nem kötelező. A hozzáadott kulcsfájlokat minden lemezt olvasó worker megkapja a már meglévő kulcsai mellé.",

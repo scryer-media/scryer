@@ -17334,6 +17334,8 @@ const it: LocaleDictionary = {
     "La lettura dei dischi è disattivata per questo worker.",
   "optical.refusal.keyFileNameInvalid":
     "Dai al file delle chiavi un semplice nome di file.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Questa non è una chiave di registrazione MakeMKV. Controlla che sia stata copiata per intero.",
   "optical.refusal.keyFileEmpty": "Il file delle chiavi è vuoto.",
   "optical.refusal.keyFileTooLarge":
     "Un file delle chiavi può essere al massimo di 256 MiB.",
@@ -17461,6 +17463,24 @@ const it: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "Episodi per {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Scegli gli episodi",
   "optical.mapping.playClip": "Riproduci clip",
+  "optical.makemkvKey.title": "Chiave di registrazione MakeMKV",
+  "optical.makemkvKey.help":
+    "Facoltativa. Viene inviata a ogni worker che legge dischi con MakeMKV e non ha una registrazione propria. La registrazione propria del worker ha la precedenza.",
+  "optical.makemkvKey.label": "Chiave di registrazione",
+  "optical.makemkvKey.note":
+    "Salvata in forma cifrata. Scryer non la mostra mai più.",
+  "optical.makemkvKey.set": "Una chiave di registrazione è salvata.",
+  "optical.makemkvKey.replace": "Sostituisci",
+  "optical.makemkvKey.savedStatus": "Chiave di registrazione MakeMKV salvata.",
+  "optical.makemkvKey.removedStatus":
+    "Chiave di registrazione MakeMKV rimossa.",
+  "optical.registration.worker": "Registrazione MakeMKV: quella del worker",
+  "optical.registration.scryer": "Registrazione MakeMKV: la chiave di Scryer",
+  "optical.registration.unregistered": "Registrazione MakeMKV: nessuna",
+  "optical.registration.unsupported":
+    "Registrazione MakeMKV: solo sul worker stesso, che non accetta chiavi da Scryer",
+  "optical.registration.unknown": "Registrazione MakeMKV: origine sconosciuta",
+  "optical.registration.enter": "Inserisci una chiave",
   "optical.keyFiles.title": "I tuoi file di chiavi",
   "optical.keyFiles.help":
     "Facoltativo. I file di chiavi aggiunti vengono inviati a ogni worker che legge dischi, oltre a quelli che il worker ha già.",

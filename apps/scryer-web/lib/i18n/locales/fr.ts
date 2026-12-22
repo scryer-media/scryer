@@ -17468,6 +17468,8 @@ const fr: LocaleDictionary = {
     "La lecture des disques est désactivée pour ce worker.",
   "optical.refusal.keyFileNameInvalid":
     "Donnez au fichier de clés un simple nom de fichier.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Ce n'est pas une clé d'enregistrement MakeMKV. Vérifiez qu'elle a été copiée en entier.",
   "optical.refusal.keyFileEmpty": "Le fichier de clés est vide.",
   "optical.refusal.keyFileTooLarge":
     "Un fichier de clés peut faire au plus 256 Mio.",
@@ -17595,6 +17597,23 @@ const fr: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "Épisodes pour {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Choisir les épisodes",
   "optical.mapping.playClip": "Lire l'extrait",
+  "optical.makemkvKey.title": "Clé d'enregistrement MakeMKV",
+  "optical.makemkvKey.help":
+    "Facultatif. Envoyée à chaque worker qui lit des disques avec MakeMKV et n'a pas son propre enregistrement. L'enregistrement propre au worker est prioritaire.",
+  "optical.makemkvKey.label": "Clé d'enregistrement",
+  "optical.makemkvKey.note":
+    "Stockée chiffrée. Scryer ne l'affiche plus jamais.",
+  "optical.makemkvKey.set": "Une clé d'enregistrement est enregistrée.",
+  "optical.makemkvKey.replace": "Remplacer",
+  "optical.makemkvKey.savedStatus": "Clé d'enregistrement MakeMKV enregistrée.",
+  "optical.makemkvKey.removedStatus": "Clé d'enregistrement MakeMKV retirée.",
+  "optical.registration.worker": "Enregistrement MakeMKV : celui du worker",
+  "optical.registration.scryer": "Enregistrement MakeMKV : la clé de Scryer",
+  "optical.registration.unregistered": "Enregistrement MakeMKV : aucun",
+  "optical.registration.unsupported":
+    "Enregistrement MakeMKV : uniquement sur le worker lui-même, qui n'accepte pas de clé de Scryer",
+  "optical.registration.unknown": "Enregistrement MakeMKV : origine inconnue",
+  "optical.registration.enter": "Saisir une clé",
   "optical.keyFiles.title": "Vos fichiers de clés",
   "optical.keyFiles.help":
     "Facultatif. Les fichiers de clés ajoutés sont envoyés à chaque worker qui lit des disques, en plus de ceux que le worker possède déjà.",

@@ -17134,6 +17134,8 @@ const uk: LocaleDictionary = {
     "Читання дисків для цього воркера вимкнено.",
   "optical.refusal.keyFileNameInvalid":
     "Назвіть файл ключів простою назвою файлу.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Це не реєстраційний ключ MakeMKV. Перевірте, чи його скопійовано повністю.",
   "optical.refusal.keyFileEmpty": "Файл ключів порожній.",
   "optical.refusal.keyFileTooLarge":
     "Файл ключів може мати щонайбільше 256 МіБ.",
@@ -17258,6 +17260,24 @@ const uk: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "Епізоди для {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Вибрати епізоди",
   "optical.mapping.playClip": "Відтворити фрагмент",
+  "optical.makemkvKey.title": "Реєстраційний ключ MakeMKV",
+  "optical.makemkvKey.help":
+    "Необов’язково. Надсилається кожному воркеру, що читає диски через MakeMKV і не має власної реєстрації. Власна реєстрація воркера має пріоритет.",
+  "optical.makemkvKey.label": "Реєстраційний ключ",
+  "optical.makemkvKey.note":
+    "Зберігається зашифрованим. Scryer більше ніколи його не покаже.",
+  "optical.makemkvKey.set": "Реєстраційний ключ збережено.",
+  "optical.makemkvKey.replace": "Замінити",
+  "optical.makemkvKey.savedStatus": "Реєстраційний ключ MakeMKV збережено.",
+  "optical.makemkvKey.removedStatus": "Реєстраційний ключ MakeMKV вилучено.",
+  "optical.registration.worker":
+    "Реєстрація MakeMKV: власна реєстрація воркера",
+  "optical.registration.scryer": "Реєстрація MakeMKV: ключ зі Scryer",
+  "optical.registration.unregistered": "Реєстрація MakeMKV: немає",
+  "optical.registration.unsupported":
+    "Реєстрація MakeMKV: лише на самому воркері, він не приймає ключ від Scryer",
+  "optical.registration.unknown": "Реєстрація MakeMKV: джерело невідоме",
+  "optical.registration.enter": "Ввести ключ",
   "optical.keyFiles.title": "Ваші файли ключів",
   "optical.keyFiles.help":
     "Необов’язково. Додані файли ключів надсилаються кожному воркеру, що читає диски, на додачу до наявних у нього.",

@@ -17394,6 +17394,8 @@ const es: LocaleDictionary = {
     "La lectura de discos está desactivada para este worker.",
   "optical.refusal.keyFileNameInvalid":
     "Pon al archivo de claves un nombre de archivo simple.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Eso no es una clave de registro de MakeMKV. Comprueba que se haya copiado completa.",
   "optical.refusal.keyFileEmpty": "El archivo de claves está vacío.",
   "optical.refusal.keyFileTooLarge":
     "Un archivo de claves puede ocupar como máximo 256 MiB.",
@@ -17520,6 +17522,23 @@ const es: LocaleDictionary = {
   "optical.mapping.chooseEpisodes": "Episodios de {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Elegir episodios",
   "optical.mapping.playClip": "Reproducir clip",
+  "optical.makemkvKey.title": "Clave de registro de MakeMKV",
+  "optical.makemkvKey.help":
+    "Opcional. Se envía a cada worker que lee discos con MakeMKV y no tiene registro propio. El registro propio del worker tiene prioridad.",
+  "optical.makemkvKey.label": "Clave de registro",
+  "optical.makemkvKey.note":
+    "Se guarda cifrada. Scryer nunca vuelve a mostrarla.",
+  "optical.makemkvKey.set": "Hay una clave de registro guardada.",
+  "optical.makemkvKey.replace": "Reemplazar",
+  "optical.makemkvKey.savedStatus": "Clave de registro de MakeMKV guardada.",
+  "optical.makemkvKey.removedStatus": "Clave de registro de MakeMKV eliminada.",
+  "optical.registration.worker": "Registro de MakeMKV: el propio del worker",
+  "optical.registration.scryer": "Registro de MakeMKV: la clave de Scryer",
+  "optical.registration.unregistered": "Registro de MakeMKV: ninguno",
+  "optical.registration.unsupported":
+    "Registro de MakeMKV: solo en el propio worker, que no acepta una clave de Scryer",
+  "optical.registration.unknown": "Registro de MakeMKV: origen desconocido",
+  "optical.registration.enter": "Introducir una clave",
   "optical.keyFiles.title": "Tus archivos de claves",
   "optical.keyFiles.help":
     "Opcional. Los archivos de claves que añadas se envían a cada worker que lee discos, además de los que el worker ya tenga.",
