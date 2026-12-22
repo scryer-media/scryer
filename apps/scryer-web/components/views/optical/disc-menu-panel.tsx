@@ -204,7 +204,7 @@ export function MenuButtonThumbnail({
       id={id}
       role="img"
       aria-label={label}
-      className="relative max-w-full overflow-hidden rounded-sm bg-black/80"
+      className="relative max-w-full overflow-hidden rounded-[2px] bg-black/80"
       style={{
         aspectRatio: `${button.rect.width} / ${button.rect.height}`,
         width: `${(2 * button.rect.width) / button.rect.height}rem`,
