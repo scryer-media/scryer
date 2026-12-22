@@ -583,11 +583,11 @@ pub(super) async fn expire(
     .await
 }
 
-/// An import whose read is queued or reading with no read job open.
+/// An import whose read is queued, reading or waiting for its disc with no
+/// read job open.
 macro_rules! read_without_job {
     () => {
-        "state = 'open' AND read_phase IN ('navigating', 'queued', 'reading')
-      AND read_phase <> 'navigating'
+        "state = 'open' AND read_phase IN ('queued', 'reading', 'held_for_disc')
       AND (read_job_id IS NULL OR NOT EXISTS (
         SELECT 1 FROM transcode_jobs j
         WHERE j.id = optical_imports.read_job_id
@@ -598,7 +598,7 @@ macro_rules! read_without_job {
 const READS_WITHOUT_JOB: &str = concat!(
     "SELECT id FROM optical_imports WHERE ",
     read_without_job!(),
-    " ORDER BY id LIMIT 500"
+    " ORDER BY created_at, id LIMIT 500"
 );
 
 pub(super) async fn reads_without_job(db: &StoreDatastore) -> AppResult<Vec<String>> {
@@ -1327,6 +1327,8 @@ mod tests {
                 ("queued-ended", "queued", Some("failed")),
                 ("reading-lost", "reading", None),
                 ("queued-no-row", "queued", Some("")),
+                ("held-open", "held_for_disc", Some("queued")),
+                ("held-ended", "held_for_disc", Some("failed")),
                 ("ready", "ready", None),
             ] {
                 let row = OpticalImport::navigating(
@@ -1343,7 +1345,17 @@ mod tests {
             }
             let mut orphaned = store.optical_reads_without_job().await.unwrap();
             orphaned.sort();
-            assert_eq!(orphaned, ["queued-ended", "queued-no-row", "reading-lost"]);
+            let plan = SqlRuntime::fetch_optional(
+                store.datastore.read_exec(),
+                &format!("EXPLAIN QUERY PLAN {READS_WITHOUT_JOB}"),
+                &[],
+            )
+            .await.unwrap().unwrap().text("detail").unwrap();
+            assert!(plan.contains("INDEX idx_optical_imports_open_"), "{plan}");
+            assert_eq!(
+                orphaned,
+                ["held-ended", "queued-ended", "queued-no-row", "reading-lost"]
+            );
             let code = scryer_application::optical::refusal::READ_INCOMPLETE;
             // An id that has its job again by now is left.
             let mut asked = orphaned.clone();
