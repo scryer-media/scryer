@@ -115,6 +115,10 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_DISABLED_BY_ENVIRONMENT:
     "transcoding.refusal.disabledByEnvironment",
   // Jobs (`transcoding/jobs/refusal.rs`).
+  TRANSCODE_JOB_SOURCE_UNREADABLE: "transcoding.job.reason.sourceUnreadable",
+  TRANSCODE_JOB_SOURCE_NOT_ANALYZED: "transcoding.job.reason.sourceNotAnalyzed",
+  TRANSCODE_JOB_SOURCE_ANALYSIS_FAILED:
+    "transcoding.job.reason.sourceAnalysisFailed",
   TRANSCODE_JOB_SUBTITLE_UNSUPPORTED: "transcoding.refusal.subtitleUnsupported",
   // Storage mappings (`transcoding/storage_mappings/refusal.rs`).
   TRANSCODE_STORAGE_MAPPING_TOO_MANY: "transcoding.refusal.mappingTooMany",
@@ -730,6 +734,20 @@ export function transcodePlanNoticeMessage(
   });
 }
 
+/**
+ * What kept a source file from being read, by the `sourceCause` fact
+ * (`crates/scryer-application/src/media/unreadable.rs`).
+ */
+const SOURCE_CAUSE_KEYS: Readonly<Record<string, string>> = {
+  DISK_PATH_MISSING: "transcoding.job.sourceCause.missing",
+  DISK_PATH_UNREACHABLE: "transcoding.job.sourceCause.unreachable",
+  DISK_TIMED_OUT: "transcoding.job.sourceCause.timedOut",
+  DISK_PERMISSION_DENIED: "transcoding.job.sourceCause.permissionDenied",
+  MEDIA_PROBE_IO_FAILED: "transcoding.job.sourceCause.io",
+  MEDIA_SOURCE_CHANGED_DURING_INSPECTION:
+    "error.reason.MEDIA_SOURCE_CHANGED_DURING_INSPECTION",
+};
+
 /** A transcode job's reason fact, as `TranscodeJob.reasonFacts` carries it. */
 export type TranscodeJobReasonFact = TranscodePlanNoticeFact;
 
@@ -1010,6 +1028,43 @@ export function transcodeJobReasonMessage(
               : null;
       const parts = [text];
       if (causeKey) parts.push(t(causeKey));
+      if (retryAt !== "") {
+        parts.push(
+          t("transcoding.job.reason.placementRetryAt", {
+            time: formatTime(retryAt),
+          }),
+        );
+      }
+      if (attempts > 0) {
+        parts.push(
+          t("transcoding.job.reason.placementAttempts", {
+            attempts: attempts.toLocaleString(),
+          }),
+        );
+      }
+      return parts.join(" ");
+    }
+    case "TRANSCODE_JOB_SOURCE_UNREADABLE": {
+      const cause = fact("sourceCause");
+      return Object.hasOwn(SOURCE_CAUSE_KEYS, cause)
+        ? `${t("transcoding.job.reason.sourceUnreadable")} ${t(SOURCE_CAUSE_KEYS[cause])}`
+        : null;
+    }
+    case "TRANSCODE_JOB_WAITING_FOR_SOURCE":
+    case "TRANSCODE_JOB_WAITING_TO_PLAN": {
+      const cause = fact("sourceCause");
+      const retryAt = fact("retryAt");
+      const attempts = counts("sourceAttempts");
+      const parts = [
+        t(
+          code === "TRANSCODE_JOB_WAITING_FOR_SOURCE"
+            ? "transcoding.job.reason.waitingForSource"
+            : "transcoding.job.reason.waitingToPlan",
+        ),
+      ];
+      if (Object.hasOwn(SOURCE_CAUSE_KEYS, cause)) {
+        parts.push(t(SOURCE_CAUSE_KEYS[cause]));
+      }
       if (retryAt !== "") {
         parts.push(
           t("transcoding.job.reason.placementRetryAt", {

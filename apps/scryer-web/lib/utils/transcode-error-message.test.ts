@@ -488,6 +488,37 @@ test("a held or waiting transcode job is said from its code and facts", () => {
     `${en["transcoding.job.reason.placementWaiting"]} Scryer tries again by <2026-12-15T20:00:00Z>. Attempts so far: 1.`,
   );
   assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_WAITING_FOR_SOURCE",
+      [
+        { key: "sourceCause", value: "DISK_PATH_MISSING" },
+        { key: "retryAt", value: "2026-12-15T20:00:00Z" },
+        { key: "sourceAttempts", value: "2" },
+      ],
+      t,
+      at,
+    ),
+    "Waiting to read the source file. Nothing is wrong with the job; it starts once the file can be read. The file is not at its path. Its share may not be mounted. Scryer tries again by <2026-12-15T20:00:00Z>. Attempts so far: 2.",
+  );
+  // The jobs behind the one that found the share away carry no facts.
+  assert.equal(
+    transcodeJobReasonMessage("TRANSCODE_JOB_WAITING_FOR_SOURCE", [], t, at),
+    en["transcoding.job.reason.waitingForSource"],
+  );
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_SOURCE_UNREADABLE",
+      [{ key: "sourceCause", value: "DISK_TIMED_OUT" }],
+      t,
+      at,
+    ),
+    "The source file could not be read. Reading the file took too long.",
+  );
+  assert.equal(
+    transcodeJobReasonMessage("TRANSCODE_JOB_SOURCE_UNREADABLE", [], t, at),
+    null,
+  );
+  assert.equal(
     transcodeJobReasonMessage("TRANSCODE_JOB_SOMETHING_NEW", [], t, at),
     null,
   );

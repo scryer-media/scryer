@@ -15,9 +15,17 @@ pub const PROFILE_NOT_FOUND: &str = "TRANSCODE_JOB_PROFILE_NOT_FOUND";
 pub const ALREADY_QUEUED: &str = "TRANSCODE_JOB_ALREADY_QUEUED";
 /// The queue holds as many jobs that have not ended as it takes.
 pub const QUEUE_FULL: &str = "TRANSCODE_JOB_QUEUE_FULL";
-/// The media file has not been analyzed, or its analysis is from an older
-/// revision and it could not be analyzed again, so its streams are not known.
+/// The media file has not been analyzed, so its streams are not known.
 pub const SOURCE_NOT_ANALYZED: &str = "TRANSCODE_JOB_SOURCE_NOT_ANALYZED";
+/// The media file's analysis was from an older revision, and analyzing it
+/// again gave no complete analysis: it is damaged, ends early or has no
+/// video.
+pub const SOURCE_ANALYSIS_FAILED: &str = "TRANSCODE_JOB_SOURCE_ANALYSIS_FAILED";
+/// The queued job's source could not be read when its plan was to be made;
+/// `sourceCause` says why, and it is tried again by `retryAt`.
+pub const WAITING_FOR_SOURCE: &str = "TRANSCODE_JOB_WAITING_FOR_SOURCE";
+/// Scryer failed to make the queued job's plan; it tries again by `retryAt`.
+pub const WAITING_TO_PLAN: &str = "TRANSCODE_JOB_WAITING_TO_PLAN";
 /// The media file's container is not one a transcode reads.
 pub const SOURCE_FORMAT_UNSUPPORTED: &str = "TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED";
 /// The profile is a Remux profile, which applies to Blu-ray discs only, so
@@ -47,7 +55,8 @@ pub const PASS_REFUSED: &str = "TRANSCODE_JOB_PASS_REFUSED";
 pub const WORKER_REFUSED: &str = "TRANSCODE_JOB_WORKER_REFUSED";
 /// The source is larger or smaller than a worker takes.
 pub const SOURCE_SIZE_OUT_OF_RANGE: &str = "TRANSCODE_JOB_SOURCE_SIZE_OUT_OF_RANGE";
-/// The source file could not be read.
+/// The source file could not be read; `sourceCause` says why when it is
+/// known.
 pub const SOURCE_UNREADABLE: &str = "TRANSCODE_JOB_SOURCE_UNREADABLE";
 /// Every piece is in, but this build cannot join them into one file yet.
 pub const ASSEMBLY_UNAVAILABLE: &str = "TRANSCODE_JOB_ASSEMBLY_UNAVAILABLE";
@@ -293,6 +302,9 @@ pub const ALL: &[&str] = &[
     ALREADY_QUEUED,
     QUEUE_FULL,
     SOURCE_NOT_ANALYZED,
+    SOURCE_ANALYSIS_FAILED,
+    WAITING_FOR_SOURCE,
+    WAITING_TO_PLAN,
     SOURCE_FORMAT_UNSUPPORTED,
     NOTHING_TO_CHANGE,
     ATTACHMENTS_WITHOUT_SIDE_TRACK,
@@ -435,6 +447,10 @@ pub const PLACEMENT_CAUSE_FACT: &str = "placementCause";
 pub const RETRY_AT_FACT: &str = "retryAt";
 /// How many times a waiting placement has been tried.
 pub const PLACEMENT_ATTEMPTS_FACT: &str = "placementAttempts";
+/// The code of what kept a source from being read.
+pub const SOURCE_CAUSE_FACT: &str = "sourceCause";
+/// How many times a queued job's plan could not be made.
+pub const SOURCE_ATTEMPTS_FACT: &str = "sourceAttempts";
 
 /// The import check's code for a rejected output.
 /// With [`DESTINATION_TAKEN`]: the library path another file holds.
@@ -532,6 +548,8 @@ pub const ALL_FACTS: &[&str] = &[
     PLACEMENT_CAUSE_FACT,
     RETRY_AT_FACT,
     PLACEMENT_ATTEMPTS_FACT,
+    SOURCE_CAUSE_FACT,
+    SOURCE_ATTEMPTS_FACT,
     IMPORT_REASON_FACT,
     DESTINATION_FACT,
     PLACED_MEDIA_FILE_FACT,

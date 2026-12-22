@@ -7787,6 +7787,22 @@ const nl: LocaleDictionary = {
     "De transcodeerwachtrij is vol: er passen hoogstens {{max}} onvoltooide taken in.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Het bestand is nog niet geanalyseerd, dus de sporen zijn onbekend. Analyseer het eerst.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "De analyse van dit bestand komt uit een oudere versie en opnieuw analyseren is mislukt: het bestand is beschadigd, eindigt te vroeg of bevat geen video.",
+  "transcoding.job.reason.waitingForSource":
+    "Wacht op het lezen van het bronbestand. Er is niets mis met de taak; die start zodra het bestand kan worden gelezen.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer kon deze taak niet voorbereiden. De taak blijft in de wachtrij.",
+  "transcoding.job.sourceCause.missing":
+    "Het bestand staat niet op zijn pad. De share is mogelijk niet aangekoppeld.",
+  "transcoding.job.sourceCause.unreachable":
+    "De schijf of share reageert niet.",
+  "transcoding.job.sourceCause.timedOut":
+    "Het lezen van het bestand duurde te lang.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer heeft geen toestemming om het bestand te lezen.",
+  "transcoding.job.sourceCause.io":
+    "De schijf of share viel uit tijdens het lezen van het bestand.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Een transcode kan de container van dit bestand niet lezen.",
   "transcoding.job.reason.nothingToChange":

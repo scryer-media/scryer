@@ -1300,6 +1300,7 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
             "disc companion files require review with their referenced media",
         );
     }
+    use crate::media::unreadable::{CatalogProbeError, ProbeFault};
     let probe = match crate::media::analyzer::probe_native_catalog(
         path.to_path_buf(),
         disc_selection.cloned().unwrap_or_default(),
@@ -1308,15 +1309,16 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
     .await
     {
         Ok(probe) => probe,
-        Err(error)
-            if error.validation_reason() == Some(reasons::SOURCE_CHANGED_DURING_INSPECTION) =>
+        Err(CatalogProbeError::Unreadable(unreadable))
+            if unreadable.cause == crate::MediaSourceUnreadableCause::Changed =>
         {
             return ImportedFileGateDecision::Rejected(import_source_changed_rejection(
-                path, error,
+                path,
+                unreadable.into_error(),
             ));
         }
-        // Another coded refusal is held under its own reason.
-        Err(error) if let Some(reason) = error.validation_reason() => {
+        // A coded refusal is held under its own reason.
+        Err(CatalogProbeError::Worker(error)) if let Some(reason) = error.validation_reason() => {
             return ImportedFileGateDecision::Rejected(ImportedFileRejection {
                 message: error.to_string(),
                 recycle_reason: MEDIA_ANALYSIS_REVIEW_REQUIRED_CODE,
@@ -1329,7 +1331,11 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
         // worker that died) is an I/O failure of the probe, handled below.
         Err(error) => Err(mediaprobe::ProbeError::Io {
             kind: std::io::ErrorKind::Other,
-            message: error.to_string(),
+            message: match error {
+                CatalogProbeError::Unreadable(unreadable) => unreadable.into_error(),
+                CatalogProbeError::Worker(error) => error,
+            }
+            .to_string(),
         }),
     };
     let mut details = match probe {
@@ -1347,13 +1353,10 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
                 return media_review_hold(reasons::REFERENCES_REQUIRE_REVIEW, error.to_string());
             }
             if runtime_sample_validation.mode == RuntimeSampleValidationMode::EnforceAutomatic {
-                let code = match &error {
-                    mediaprobe::ProbeError::Io { .. } | mediaprobe::ProbeError::SourceChanged => {
-                        reasons::PROBE_IO_FAILED
-                    }
-                    mediaprobe::ProbeError::Malformed(_) => reasons::PROBE_MALFORMED,
-                    // Unsupported, and any kind this version does not know.
-                    _ => MEDIA_ANALYSIS_REVIEW_REQUIRED_CODE,
+                let code = match ProbeFault::of(&error) {
+                    ProbeFault::Unreadable(_) | ProbeFault::EndsEarly => reasons::PROBE_IO_FAILED,
+                    ProbeFault::Malformed => reasons::PROBE_MALFORMED,
+                    ProbeFault::Unsupported => MEDIA_ANALYSIS_REVIEW_REQUIRED_CODE,
                 };
                 return media_review_hold(code, error.to_string());
             }

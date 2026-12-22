@@ -4682,6 +4682,21 @@ const cs: LocaleDictionary = {
     "Fronta překódování je plná: pojme nejvýše {{max}} neukončených úloh.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Soubor zatím nebyl analyzován, takže jeho stopy nejsou známé. Nejprve ho analyzujte.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Analýza tohoto souboru pochází ze starší verze a nová analýza selhala: soubor je poškozený, končí předčasně nebo neobsahuje video.",
+  "transcoding.job.reason.waitingForSource":
+    "Čeká se na přečtení zdrojového souboru. S úlohou není nic v nepořádku; spustí se, jakmile půjde soubor přečíst.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer nedokázal tuto úlohu připravit. Zůstává ve frontě.",
+  "transcoding.job.sourceCause.missing":
+    "Soubor není na své cestě. Jeho sdílená složka možná není připojená.",
+  "transcoding.job.sourceCause.unreachable":
+    "Disk nebo sdílená složka neodpovídá.",
+  "transcoding.job.sourceCause.timedOut": "Čtení souboru trvalo příliš dlouho.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer nemá oprávnění soubor číst.",
+  "transcoding.job.sourceCause.io":
+    "Disk nebo sdílená složka při čtení souboru selhala.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Překódování nedokáže číst kontejner tohoto souboru.",
   "transcoding.job.reason.nothingToChange":

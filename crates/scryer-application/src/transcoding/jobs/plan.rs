@@ -1417,15 +1417,49 @@ fn is_disc(file: &crate::TitleMediaFile) -> bool {
 
 /// Whether a stored file's analysis is from an older revision, so facts a
 /// plan rests on (object audio, Dolby Vision, the picture scan) may be
-/// missing from it.
-fn analysis_outdated(file: &crate::TitleMediaFile) -> bool {
+/// missing from it. Such a file is analysed again before it is planned.
+pub(crate) fn analysis_outdated(file: &crate::TitleMediaFile) -> bool {
     file.analysis_details.revision < scryer_media_types::ANALYSIS_REVISION && !is_disc(file)
 }
 
-/// Whether a stored file is analysed again before anything is planned from
-/// it: its analysis is outdated, or found no streams.
-pub fn needs_analysis(file: &crate::TitleMediaFile) -> bool {
-    analysis_outdated(file) || (file.analysis_details.streams.is_empty() && !is_disc(file))
+/// Refuses what no read of `file` can change, from what is stored alone: a
+/// stream pointer, which holds an address and no media, settings of
+/// `profile` a transcode does not carry out, and an outdated analysis that a
+/// recent read could not renew.
+pub(crate) fn refuse_whatever_is_read(
+    profile: &TranscodeProfile,
+    file: &crate::TitleMediaFile,
+) -> AppResult<()> {
+    if scryer_domain::canonical_video_extension(std::path::Path::new(&file.file_path))
+        == Some("strm")
+    {
+        return Err(AppError::validation_refused(
+            refusal::SOURCE_FORMAT_UNSUPPORTED,
+            "The media file is a stream pointer, which holds no media to transcode.",
+        ));
+    }
+    if super::expert::profile_arguments(profile)?.is_none() {
+        let in_video = profile
+            .video
+            .as_ref()
+            .and_then(|video| not_carried_out::in_video(video).next());
+        let in_audio = profile
+            .audio
+            .as_ref()
+            .and_then(|audio| not_carried_out::in_audio(audio).next());
+        if let Some(field) = in_video.or(in_audio) {
+            return Err(unsupported(field));
+        }
+    }
+    if analysis_outdated(file)
+        && crate::media::refresh::recently_failed_analysis(file, chrono::Utc::now())
+    {
+        return Err(AppError::validation_refused(
+            refusal::SOURCE_ANALYSIS_FAILED,
+            "The media file was analyzed again and gave no complete analysis.",
+        ));
+    }
+    Ok(())
 }
 
 /// The analysis of the file a stored file was made from, as its source
@@ -1497,12 +1531,14 @@ pub fn compose_expert(
 /// progressive ([`refusal::SOURCE_SCAN_UNKNOWN`]) is planned as the rest,
 /// and the plan's [`TranscodePlan::scan_pending`] names it. What an outdated
 /// analysis refuses is not held against the file: the job is queued with a
-/// plan that writes nothing yet ([`TranscodePlan::is_unread`]).
+/// plan that writes nothing yet ([`TranscodePlan::is_unread`]). Only what no
+/// read can change is refused here ([`refuse_whatever_is_read`]).
 pub fn compose_scan_later(
     profile: &TranscodeProfile,
     file: &crate::TitleMediaFile,
     keep_languages: &[String],
 ) -> AppResult<TranscodePlan> {
+    refuse_whatever_is_read(profile, file)?;
     let source = stored_source(file);
     match compose_scanned(
         profile,

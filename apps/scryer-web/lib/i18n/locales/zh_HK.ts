@@ -4392,6 +4392,19 @@ const zh_HK: LocaleDictionary = {
     "轉碼佇列已滿：最多容納 {{max}} 個未完結的工作。",
   "transcoding.job.reason.sourceNotAnalyzed":
     "該檔案尚未分析，因此其串流資料未知。請先分析。",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "該檔案的分析來自舊版本，重新分析失敗：檔案已損壞、提早結束或沒有影片。",
+  "transcoding.job.reason.waitingForSource":
+    "正在等待讀取來源檔案。任務本身沒有問題，檔案可讀取後便會開始。",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer 無法準備此任務。任務仍在隊列中。",
+  "transcoding.job.sourceCause.missing":
+    "檔案不在其路徑上，其共用資料夾可能未掛載。",
+  "transcoding.job.sourceCause.unreachable": "磁碟或共用資料夾沒有回應。",
+  "transcoding.job.sourceCause.timedOut": "讀取檔案需時過長。",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer 沒有讀取該檔案的權限。",
+  "transcoding.job.sourceCause.io": "讀取檔案時磁碟或共用資料夾發生故障。",
   "transcoding.job.reason.sourceFormatUnsupported":
     "轉碼無法讀取此檔案的容器。",
   "transcoding.job.reason.nothingToChange":

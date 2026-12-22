@@ -7921,6 +7921,22 @@ const pt_BR: LocaleDictionary = {
     "A fila de transcodificação está cheia: ela comporta no máximo {{max}} trabalhos não terminados.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "O arquivo ainda não foi analisado, então suas faixas não são conhecidas. Analise-o primeiro.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "A análise deste arquivo é de uma versão anterior e a nova análise falhou: o arquivo está danificado, termina antes do fim ou não tem vídeo.",
+  "transcoding.job.reason.waitingForSource":
+    "Aguardando a leitura do arquivo de origem. Não há nada de errado com a tarefa; ela começa assim que o arquivo puder ser lido.",
+  "transcoding.job.reason.waitingToPlan":
+    "O Scryer não conseguiu preparar esta tarefa. Ela continua na fila.",
+  "transcoding.job.sourceCause.missing":
+    "O arquivo não está em seu caminho. O compartilhamento pode não estar montado.",
+  "transcoding.job.sourceCause.unreachable":
+    "O disco ou o compartilhamento não responde.",
+  "transcoding.job.sourceCause.timedOut":
+    "A leitura do arquivo demorou demais.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "O Scryer não tem permissão para ler o arquivo.",
+  "transcoding.job.sourceCause.io":
+    "O disco ou o compartilhamento falhou durante a leitura do arquivo.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "A transcodificação não consegue ler o contêiner deste arquivo.",
   "transcoding.job.reason.nothingToChange":

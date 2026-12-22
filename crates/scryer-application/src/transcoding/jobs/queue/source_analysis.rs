@@ -4,178 +4,413 @@
 //! is analysed again first and the whole plan composed from what that reads.
 //!
 //! A job queued with others ([`plan::compose_scan_later`]) has its source
-//! read when it is about to start, one job at a time, so a rule's batch
-//! never reads the library in one pass.
+//! read when it is about to start, a few jobs at a time, so a rule's batch
+//! never reads the library in one pass ([`super::source_reads`]).
+//!
+//! What the read says decides what happens. A file that gives no analysis is
+//! refused, and the attempt kept with it, so it is not read again for the
+//! same answer. A file that could not be read just now says nothing: its job
+//! waits and is tried again ([`super::placement_wait`]).
+//!
+//! The new plan uses the profile as it was when the job was queued, which
+//! the job keeps, and the title's languages to keep as they are when the
+//! source is read: a language added to the title meanwhile is kept.
+
+use std::time::Duration as StdDuration;
 
 use tracing::{info, warn};
 
 use super::super::{TranscodeJob, TranscodeJobState, TranscodeSubject, plan, refusal};
-use crate::{AppError, AppResult, AppUseCase, MediaAnalysisOutcome, TitleMediaFile};
+use crate::media::refresh::{AnalysisRefreshFailure, recently_failed_analysis};
+use crate::transcode_profiles::TranscodeProfile;
+use crate::{
+    AppError, AppResult, AppUseCase, MediaAnalysisOutcome, MediaSourceUnreadable,
+    MediaSourceUnreadableCause, TitleMediaFile,
+};
+
+/// The longest a queued job's source may take to analyze: a hung share
+/// makes the job wait, not the queue.
+pub(super) const QUEUED_ANALYSIS_LIMIT: StdDuration = StdDuration::from_secs(10 * 60);
+/// The longest a source may take to analyze while someone waits for the
+/// answer.
+const REQUESTED_ANALYSIS_LIMIT: StdDuration = StdDuration::from_secs(2 * 60);
 
 /// Whether a job's plan must be composed again before the job starts: it
-/// waits on the picture scan, or the job never ran and its plan is from an
-/// analysis of an older revision. A job that ran keeps the plan its pieces
-/// were made with.
+/// waits on the picture scan, or the job holds no pieces and its plan is
+/// from an analysis of an older revision. A job with pieces keeps the plan
+/// they were made with.
 pub(super) fn plan_is_provisional(job: &TranscodeJob) -> bool {
     matches!(job.subject, TranscodeSubject::MediaFile { .. })
         && (job.plan.scan_pending.is_some()
-            || (job.started_at.is_none()
+            || (job.ledger.pieces.is_empty()
                 && job.plan.analysis_revision < scryer_media_types::ANALYSIS_REVISION))
 }
 
+/// Why a source that was read gives no analysis to plan from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SourceNotPlannable {
+    NoVideo,
+    Invalid,
+    Inconclusive,
+    /// A disc, whose analysis the library refresh owns.
+    Disc,
+}
+
+impl SourceNotPlannable {
+    fn refused(self) -> AppError {
+        match self {
+            Self::NoVideo | Self::Invalid | Self::Inconclusive => analysis_failed(),
+            Self::Disc => AppError::validation_refused(
+                refusal::SOURCE_FORMAT_UNSUPPORTED,
+                "The media file is a disc, which is not transcoded as a file.",
+            ),
+        }
+    }
+}
+
+fn analysis_failed() -> AppError {
+    AppError::validation_refused(
+        refusal::SOURCE_ANALYSIS_FAILED,
+        "The media file was analyzed again and gave no complete analysis.",
+    )
+}
+
+/// What analyzing a source again gave.
+enum SourceReanalysis {
+    /// The file as it now stands, with a current analysis.
+    Renewed(Box<TitleMediaFile>),
+    CannotPlan(SourceNotPlannable),
+    /// The source could not be read just now.
+    UnreadableNow(MediaSourceUnreadable),
+    /// The analyzer itself failed, whatever the file.
+    Failed(AppError),
+}
+
+/// What planning from a current analysis gave, when nothing refused it.
+enum CurrentPlan {
+    Planned(Box<TitleMediaFile>, Box<plan::TranscodePlan>),
+    UnreadableNow(MediaSourceUnreadable),
+    Failed(AppError),
+}
+
+/// What became of a queued job whose source was read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SettledPlan {
+    /// The job has a current plan and can start.
+    Renewed,
+    /// The job was refused, waits, or needed nothing: its worker can take
+    /// the next job.
+    NotToStart,
+}
+
+/// Why a queued job's plan is not made yet.
+enum PlanDelay {
+    Source(MediaSourceUnreadable),
+    Failed(AppError),
+}
+
 impl AppUseCase {
-    /// The plan `compose` makes for `file`, from a current analysis. A file
-    /// whose analysis is outdated, has no streams or lacks the picture scan
-    /// the plan needs is analysed again, once, and planned from the file as
-    /// it then stands, which comes back with the plan. When that read gives
-    /// nothing, the file is refused as its stored analysis was, and with
-    /// [`refusal::SOURCE_NOT_ANALYZED`] when that one did plan. Any other
-    /// file is not read.
+    /// [`MediaAnalyzer::analyze_file`](crate::MediaAnalyzer::analyze_file)
+    /// for a transcode's file, for at most `limit`.
+    pub(super) async fn analyze_transcode_file(
+        &self,
+        path: std::path::PathBuf,
+        limit: StdDuration,
+    ) -> AppResult<MediaAnalysisOutcome> {
+        let read = self.services.library.media_analyzer.analyze_file(path);
+        match tokio::time::timeout(limit, read).await {
+            Ok(outcome) => outcome,
+            Err(_) => Ok(MediaAnalysisOutcome::Unreadable(MediaSourceUnreadable {
+                cause: MediaSourceUnreadableCause::TimedOut,
+                message: format!("the analysis did not end within {} s", limit.as_secs()),
+            })),
+        }
+    }
+
+    /// The plan `compose` makes for `file` with `profile`, for someone who
+    /// waits for it: [`Self::plan_from_source`], with a source that cannot
+    /// be read just now refused as such ([`refusal::SOURCE_UNREADABLE`]).
     pub(in crate::transcoding) async fn plan_from_current_analysis(
         &self,
         file: TitleMediaFile,
+        profile: &TranscodeProfile,
         compose: impl Fn(&TitleMediaFile) -> AppResult<plan::TranscodePlan> + Send + Sync,
     ) -> AppResult<(TitleMediaFile, plan::TranscodePlan)> {
-        let needs_analysis = plan::needs_analysis(&file);
-        let refused = match compose(&file) {
-            Ok(plan) if !needs_analysis => return Ok((file, plan)),
-            Ok(_) => AppError::validation_refused(
-                refusal::SOURCE_NOT_ANALYZED,
-                "The media file's analysis is from an older version, and the file could not be analyzed again.",
-            ),
-            Err(error)
-                if needs_analysis
-                    || error.validation_reason() == Some(refusal::SOURCE_SCAN_UNKNOWN) =>
-            {
-                error
+        match self
+            .plan_from_source(file, profile, REQUESTED_ANALYSIS_LIMIT, compose)
+            .await?
+        {
+            CurrentPlan::Planned(file, plan) => Ok((*file, *plan)),
+            CurrentPlan::UnreadableNow(unreadable) => {
+                warn!(cause = unreadable.cause.code(), error = %unreadable.message, "a transcode's source could not be read");
+                Err(AppError::validation_refused_with_facts(
+                    refusal::SOURCE_UNREADABLE,
+                    "The media file could not be read just now.",
+                    vec![unreadable.fact()],
+                ))
             }
-            Err(error) => return Err(error),
-        };
-        let Some(file) = self.analyze_transcode_source_again(&file).await? else {
-            return Err(refused);
-        };
-        let plan = compose(&file)?;
-        Ok((file, plan))
+            CurrentPlan::Failed(error) => Err(error),
+        }
     }
 
-    /// Analyzes `file` again, once, and stores the result through the
-    /// analysis path the library refresh uses. The file as it now stands
-    /// comes back, or `None` when the read gives no valid analysis, the file
-    /// changed meanwhile, or it is a disc, whose analysis the refresh owns.
+    /// The plan `compose` makes for `file`, from a current analysis. A file
+    /// whose analysis is outdated or lacks the picture scan the plan needs
+    /// is analysed again, once, and planned from the file as it then stands,
+    /// which comes back with the plan. Any other file is not read, and
+    /// neither is one no read can change the answer for.
+    async fn plan_from_source(
+        &self,
+        file: TitleMediaFile,
+        profile: &TranscodeProfile,
+        limit: StdDuration,
+        compose: impl Fn(&TitleMediaFile) -> AppResult<plan::TranscodePlan> + Send + Sync,
+    ) -> AppResult<CurrentPlan> {
+        plan::refuse_whatever_is_read(profile, &file)?;
+        if !plan::analysis_outdated(&file) {
+            match compose(&file) {
+                Ok(plan) => return Ok(CurrentPlan::Planned(Box::new(file), Box::new(plan))),
+                Err(error) if error.validation_reason() == Some(refusal::SOURCE_SCAN_UNKNOWN) => {
+                    // A read that gave no analysis since then gives no
+                    // picture scan either.
+                    if recently_failed_analysis(&file, chrono::Utc::now()) {
+                        return Err(error);
+                    }
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        match self.analyze_transcode_source_again(&file, limit).await? {
+            SourceReanalysis::Renewed(file) => {
+                let plan = compose(&file)?;
+                Ok(CurrentPlan::Planned(file, Box::new(plan)))
+            }
+            SourceReanalysis::CannotPlan(why) => Err(why.refused()),
+            SourceReanalysis::UnreadableNow(unreadable) => {
+                Ok(CurrentPlan::UnreadableNow(unreadable))
+            }
+            SourceReanalysis::Failed(error) => Ok(CurrentPlan::Failed(error)),
+        }
+    }
+
+    /// Analyzes `file` again, once, for at most `limit`, and stores the
+    /// result through the analysis path the library refresh uses: the
+    /// analysis, or the attempt that gave none. A read that could not be
+    /// made stores nothing.
     async fn analyze_transcode_source_again(
         &self,
         file: &TitleMediaFile,
-    ) -> AppResult<Option<TitleMediaFile>> {
-        let library = &self.services.library;
+        limit: StdDuration,
+    ) -> AppResult<SourceReanalysis> {
+        let files = &self.services.library.media_files;
         let path = crate::stored_paths::stored_path_to_path_buf(&file.file_path);
-        let analysis = match library.media_analyzer.analyze_file(path).await {
+        let analysis = match self.analyze_transcode_file(path, limit).await {
             Ok(MediaAnalysisOutcome::Valid(analysis)) => analysis,
-            Ok(_) => return Ok(None),
-            Err(error) => {
-                warn!(media_file_id = %file.id, error = %error, "could not analyze a transcode's source again");
-                return Ok(None);
+            Ok(MediaAnalysisOutcome::Inconclusive(analysis)) => {
+                info!(media_file_id = %file.id, "a transcode's source gave an incomplete analysis");
+                files.record_media_analysis_attempt(file, &analysis).await?;
+                return Ok(SourceReanalysis::CannotPlan(
+                    SourceNotPlannable::Inconclusive,
+                ));
             }
+            Ok(MediaAnalysisOutcome::NoVideo) => {
+                self.record_failed_analysis_refresh(
+                    file,
+                    AnalysisRefreshFailure::Rejected,
+                    MediaAnalysisOutcome::NO_VIDEO_MESSAGE.to_string(),
+                )
+                .await?;
+                return Ok(SourceReanalysis::CannotPlan(SourceNotPlannable::NoVideo));
+            }
+            Ok(MediaAnalysisOutcome::Invalid(message)) => {
+                info!(media_file_id = %file.id, error = %message, "a transcode's source cannot be analyzed");
+                self.record_failed_analysis_refresh(
+                    file,
+                    AnalysisRefreshFailure::Rejected,
+                    message,
+                )
+                .await?;
+                return Ok(SourceReanalysis::CannotPlan(SourceNotPlannable::Invalid));
+            }
+            Ok(MediaAnalysisOutcome::Unreadable(unreadable)) => {
+                return Ok(SourceReanalysis::UnreadableNow(unreadable));
+            }
+            Err(error) => return Ok(SourceReanalysis::Failed(error)),
         };
         if analysis.details.disc.is_some() {
-            return Ok(None);
+            return Ok(SourceReanalysis::CannotPlan(SourceNotPlannable::Disc));
         }
-        let stored = library
-            .media_files
+        let stored = files
             .update_media_file_analysis_if_unchanged(file, *analysis)
             .await?;
-        let read = library.media_files.get_media_file_by_id(&file.id).await?;
+        let Some(read) = files.get_media_file_by_id(&file.id).await? else {
+            return Err(media_file_gone());
+        };
         // The library refresh may have renewed the analysis meanwhile, which
         // serves as well.
-        Ok(read.filter(|read| stored || !plan::needs_analysis(read)))
+        if stored || !plan::analysis_outdated(&read) {
+            Ok(SourceReanalysis::Renewed(Box::new(read)))
+        } else {
+            Ok(SourceReanalysis::UnreadableNow(
+                MediaSourceUnreadable::changed(),
+            ))
+        }
     }
 
     /// Composes the provisional plan of queued job `job_id` again from a
     /// current analysis, with the queue unlocked while its source is read.
-    /// The job then keeps the new plan or is refused with the reason that
-    /// plan or read gives, so it goes to review rather than start from
-    /// outdated facts, and no job is read twice.
-    pub(super) async fn settle_transcode_plan(&self, job_id: &str) -> AppResult<()> {
+    /// The job then keeps the new plan, is refused with the reason that plan
+    /// or read gives, or waits to be tried again when the source could not
+    /// be read or Scryer failed. Whatever happens to this job, the others go
+    /// on. The caller rings the dispatcher.
+    pub(super) async fn settle_transcode_plan(&self, job_id: &str) -> SettledPlan {
         let queue = self.transcode_queue();
         let provisional = {
             let state = queue.state.lock().await;
             state.jobs.get(job_id).cloned()
         };
-        let Some(job) = provisional
-            .filter(|job| job.state == TranscodeJobState::Queued && plan_is_provisional(job))
-        else {
-            return Ok(());
+        let Some(job) = provisional.filter(|job| {
+            job.state == TranscodeJobState::Queued
+                && plan_is_provisional(job)
+                && queue.source_holds().reason_for(job).is_none()
+        }) else {
+            return SettledPlan::NotToStart;
         };
+        let (planned, root) = match self.renewed_transcode_plan(&job).await {
+            Ok(CurrentPlan::Planned(_, plan)) => (Ok(plan), None),
+            Ok(CurrentPlan::UnreadableNow(unreadable)) => {
+                let root = self.unavailable_source_root(&job, unreadable.cause).await;
+                (Err(PlanDelay::Source(unreadable)), root)
+            }
+            Ok(CurrentPlan::Failed(error)) => (Err(PlanDelay::Failed(error)), None),
+            Err(error) => match error.validation_reason() {
+                Some(reason) => {
+                    self.refuse_unplanned_job(&job, reason, error).await;
+                    return SettledPlan::NotToStart;
+                }
+                None => (Err(PlanDelay::Failed(error)), None),
+            },
+        };
+        let mut state = queue.state.lock().await;
+        let Some(mut current) = unchanged_since(&state, &job) else {
+            return SettledPlan::NotToStart;
+        };
+        let delay = match planned {
+            Ok(plan) => {
+                queue.end_source_wait(&current);
+                current.plan = *plan;
+                if super::placement_wait::is_source_wait(current.reason.as_deref()) {
+                    current.reason = None;
+                    current.reason_facts.clear();
+                    current.detail = None;
+                }
+                match self.store_transcode_job(&mut state, current.clone()).await {
+                    Ok(()) => return SettledPlan::Renewed,
+                    Err(error) => PlanDelay::Failed(error),
+                }
+            }
+            Err(delay) => delay,
+        };
+        match delay {
+            PlanDelay::Source(unreadable) => {
+                self.wait_for_source(&mut state, current, &unreadable, root)
+                    .await;
+            }
+            PlanDelay::Failed(error) => {
+                self.wait_to_plan(&mut state, current, &error).await;
+            }
+        }
+        SettledPlan::NotToStart
+    }
+
+    /// The plan of `job` from a current analysis of its source.
+    async fn renewed_transcode_plan(&self, job: &TranscodeJob) -> AppResult<CurrentPlan> {
         let TranscodeSubject::MediaFile { media_file_id } = &job.subject else {
-            return Ok(());
+            return Err(media_file_gone());
         };
-        let file = self
+        let Some(file) = self
             .services
             .library
             .media_files
             .get_media_file_by_id(media_file_id)
+            .await?
+        else {
+            return Err(media_file_gone());
+        };
+        let profile = job.plan.profile.profile(job.queued_at);
+        let keep_languages = if super::keeps_user_languages(&profile) {
+            match self
+                .services
+                .catalog
+                .titles
+                .get_by_id(&job.title_id)
+                .await?
+            {
+                Some(title) => self.transcode_keep_languages(&title).await?,
+                None => Vec::new(),
+            }
+        } else {
+            Vec::new()
+        };
+        let planned = self
+            .plan_from_source(file, &profile, QUEUED_ANALYSIS_LIMIT, |file| {
+                plan::compose_file(&profile, file, &keep_languages)
+            })
             .await?;
-        let settled = match file {
-            Some(file) => {
-                let profile = job.plan.profile.profile(job.queued_at);
-                let keep_languages = if super::keeps_user_languages(&profile) {
-                    match self
-                        .services
-                        .catalog
-                        .titles
-                        .get_by_id(&job.title_id)
-                        .await?
-                    {
-                        Some(title) => self.transcode_keep_languages(&title).await?,
-                        None => Vec::new(),
-                    }
-                } else {
-                    Vec::new()
-                };
-                self.plan_from_current_analysis(file, |file| {
-                    plan::compose_file(&profile, file, &keep_languages)
-                })
-                .await
-                .map(|(_, plan)| plan::TranscodePlan {
+        Ok(match planned {
+            CurrentPlan::Planned(file, plan) => CurrentPlan::Planned(
+                file,
+                Box::new(plan::TranscodePlan {
                     content: job.plan.content.clone(),
                     // Settled whatever wrote the analysis: a disc's is taken
                     // as it is.
                     analysis_revision: scryer_media_types::ANALYSIS_REVISION,
-                    ..plan
-                })
-            }
-            None => Err(AppError::validation_refused(
-                refusal::MEDIA_FILE_NOT_FOUND,
-                "The media file no longer exists.",
-            )),
-        };
+                    ..*plan
+                }),
+            ),
+            other => other,
+        })
+    }
+
+    /// Refuse a job no plan can be made for. When the end cannot be stored
+    /// the job waits and is tried again.
+    async fn refuse_unplanned_job(&self, job: &TranscodeJob, reason: &'static str, why: AppError) {
+        let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
-        // The job may have been cancelled or changed while the source was read.
-        let Some(mut current) = state.jobs.get(job_id).cloned().filter(|current| {
-            current.state == TranscodeJobState::Queued && current.plan == job.plan
-        }) else {
-            return Ok(());
+        let Some(current) = unchanged_since(&state, job) else {
+            return;
         };
-        match settled {
-            Ok(plan) => {
-                current.plan = plan;
-                self.store_transcode_job(&mut state, current).await
-            }
-            Err(error) => {
-                let Some(reason) = error.validation_reason() else {
-                    return Err(error);
-                };
-                info!(job_id = %job_id, reason, "a queued transcode job cannot be planned from a current analysis of its source; it is held for review");
-                self.end_transcode_job(
-                    &mut state,
-                    job_id,
-                    TranscodeJobState::Refused,
-                    Some(reason),
-                    error.refusal_facts().to_vec(),
-                    None,
-                    "the transcode cannot be planned from a current analysis of its source",
-                )
-                .await
-            }
+        info!(job_id = %job.id, reason, "a queued transcode job cannot be planned from a current analysis of its source; it is held for review");
+        queue.end_source_wait(&current);
+        let ended = self
+            .end_transcode_job_quietly(
+                &mut state,
+                &job.id,
+                TranscodeJobState::Refused,
+                Some(reason),
+                why.refusal_facts().to_vec(),
+                None,
+                "the transcode cannot be planned from a current analysis of its source",
+            )
+            .await;
+        if let Err(error) = ended {
+            self.wait_to_plan(&mut state, current, &error).await;
         }
     }
+}
+
+/// The queued job as it stands, unless it was cancelled or changed since
+/// `job` was read.
+fn unchanged_since(state: &super::QueueState, job: &TranscodeJob) -> Option<TranscodeJob> {
+    state
+        .jobs
+        .get(&job.id)
+        .filter(|current| current.state == TranscodeJobState::Queued && current.plan == job.plan)
+        .cloned()
+}
+
+fn media_file_gone() -> AppError {
+    AppError::validation_refused(
+        refusal::MEDIA_FILE_NOT_FOUND,
+        "The media file no longer exists.",
+    )
 }

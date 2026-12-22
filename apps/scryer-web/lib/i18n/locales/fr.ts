@@ -7971,6 +7971,22 @@ const fr: LocaleDictionary = {
     "La file de transcodage est pleine : elle contient au plus {{max}} tâches non terminées.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Le fichier n'a pas encore été analysé, ses pistes ne sont donc pas connues. Analysez-le d'abord.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "L'analyse de ce fichier date d'une version antérieure, et la nouvelle analyse a échoué : le fichier est endommagé, se termine trop tôt ou ne contient pas de vidéo.",
+  "transcoding.job.reason.waitingForSource":
+    "En attente de lecture du fichier source. La tâche n'a aucun problème ; elle démarre dès que le fichier peut être lu.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer n'a pas pu préparer cette tâche. Elle reste en file d'attente.",
+  "transcoding.job.sourceCause.missing":
+    "Le fichier n'est pas à son emplacement. Son partage n'est peut-être pas monté.",
+  "transcoding.job.sourceCause.unreachable":
+    "Le disque ou le partage ne répond pas.",
+  "transcoding.job.sourceCause.timedOut":
+    "La lecture du fichier a pris trop de temps.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer n'a pas l'autorisation de lire le fichier.",
+  "transcoding.job.sourceCause.io":
+    "Le disque ou le partage a eu une défaillance pendant la lecture du fichier.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Un transcodage ne peut pas lire le conteneur de ce fichier.",
   "transcoding.job.reason.nothingToChange":

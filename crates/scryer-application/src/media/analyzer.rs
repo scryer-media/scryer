@@ -158,7 +158,10 @@ pub(crate) async fn probe_native_catalog(
     path: PathBuf,
     selection: scryer_media_types::DiscSelection,
     operation: crate::media::metrics::ProbeOperation,
-) -> AppResult<Result<scryer_media_types::AnalysisDetails, mediaprobe::ProbeError>> {
+) -> Result<
+    Result<scryer_media_types::AnalysisDetails, mediaprobe::ProbeError>,
+    super::unreadable::CatalogProbeError,
+> {
     let source_path = path.clone();
     // A metadata read that fails is an I/O failure for this file, not
     // evidence about the file's identity. Folding it into `None` and
@@ -205,13 +208,13 @@ pub(crate) async fn probe_native_catalog(
             Ok(result)
         },
     );
-    let outcome = flight.outcome().await?;
+    let outcome = flight
+        .outcome()
+        .await
+        .map_err(super::unreadable::CatalogProbeError::Worker)?;
     let source_after = super::discs::MediaSourceVersion::read(&source_path).await?;
     if key.source.as_ref() != Some(&source_after) {
-        return Err(AppError::validation_refused(
-            crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION,
-            "media source changed during inspection",
-        ));
+        return Err(super::unreadable::MediaSourceUnreadable::changed().into());
     }
     Ok(outcome)
 }
@@ -293,12 +296,19 @@ impl MediaAnalyzer for NativeMediaAnalyzer {
             )));
         }
         #[cfg(feature = "runtime-media-analysis")]
-        let result = probe_native_catalog(
+        let result = match probe_native_catalog(
             path,
             selection,
             crate::media::metrics::ProbeOperation::Catalog,
         )
-        .await?;
+        .await
+        {
+            Ok(result) => result,
+            Err(super::unreadable::CatalogProbeError::Unreadable(unreadable)) => {
+                return Ok(MediaAnalysisOutcome::Unreadable(unreadable));
+            }
+            Err(super::unreadable::CatalogProbeError::Worker(error)) => return Err(error),
+        };
         #[cfg(feature = "runtime-media-analysis")]
         match result {
             Ok(details)
@@ -325,7 +335,16 @@ impl MediaAnalyzer for NativeMediaAnalyzer {
                 )))
             }
             Ok(_) => Ok(MediaAnalysisOutcome::NoVideo),
-            Err(error) => Ok(MediaAnalysisOutcome::Invalid(error.to_string())),
+            Err(error) => Ok(match super::unreadable::ProbeFault::of(&error) {
+                super::unreadable::ProbeFault::Unreadable(unreadable) => {
+                    MediaAnalysisOutcome::Unreadable(unreadable)
+                }
+                super::unreadable::ProbeFault::EndsEarly
+                | super::unreadable::ProbeFault::Malformed
+                | super::unreadable::ProbeFault::Unsupported => {
+                    MediaAnalysisOutcome::Invalid(error.to_string())
+                }
+            }),
         }
         #[cfg(not(feature = "runtime-media-analysis"))]
         Ok(MediaAnalysisOutcome::Invalid(
@@ -521,6 +540,9 @@ mod tests {
             }
             MediaAnalysisOutcome::Inconclusive(_) => panic!("unexpected incomplete stream pointer"),
             MediaAnalysisOutcome::NoVideo => panic!("expected valid strm analysis, got no video"),
+            MediaAnalysisOutcome::Unreadable(unreadable) => {
+                panic!("expected valid strm analysis, got: {unreadable:?}")
+            }
         }
     }
 

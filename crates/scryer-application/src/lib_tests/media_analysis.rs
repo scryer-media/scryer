@@ -163,7 +163,15 @@ async fn deferred_analysis_failures_preserve_successful_metadata_and_reject_stal
                     attempt.details.report.status,
                     scryer_media_types::ProbeStatus::Incomplete
                 );
-                assert_eq!(attempt.details.report.warnings[0].code, "refresh_failed");
+                // A file that was read and refused, and a read that failed.
+                assert_eq!(
+                    attempt.details.report.warnings[0].code,
+                    if invalid {
+                        "refresh_failed"
+                    } else {
+                        "refresh_not_read"
+                    }
+                );
             }
         }
     }

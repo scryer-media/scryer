@@ -7642,6 +7642,20 @@ const pl: LocaleDictionary = {
     "Kolejka transkodowania jest pełna: mieści najwyżej {{max}} niezakończonych zadań.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Plik nie został jeszcze przeanalizowany, więc jego ścieżki nie są znane. Najpierw go przeanalizuj.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Analiza tego pliku pochodzi ze starszego wydania, a ponowna analiza się nie powiodła: plik jest uszkodzony, kończy się przedwcześnie lub nie ma wideo.",
+  "transcoding.job.reason.waitingForSource":
+    "Oczekiwanie na odczyt pliku źródłowego. Z zadaniem wszystko jest w porządku; rozpocznie się, gdy plik będzie można odczytać.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer nie mógł przygotować tego zadania. Pozostaje ono w kolejce.",
+  "transcoding.job.sourceCause.missing":
+    "Pliku nie ma pod jego ścieżką. Jego udział może nie być zamontowany.",
+  "transcoding.job.sourceCause.unreachable": "Dysk lub udział nie odpowiada.",
+  "transcoding.job.sourceCause.timedOut": "Odczyt pliku trwał zbyt długo.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer nie ma uprawnień do odczytu pliku.",
+  "transcoding.job.sourceCause.io":
+    "Dysk lub udział zawiódł podczas odczytu pliku.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Transkodowanie nie potrafi odczytać kontenera tego pliku.",
   "transcoding.job.reason.nothingToChange":

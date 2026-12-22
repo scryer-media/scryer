@@ -7696,6 +7696,22 @@ const ko: LocaleDictionary = {
     "트랜스코딩 대기열이 가득 찼습니다: 끝나지 않은 작업은 최대 {{max}}개까지입니다.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "파일이 아직 분석되지 않아 스트림을 알 수 없습니다. 먼저 분석하세요.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "이 파일의 분석 결과는 이전 릴리스의 것이며 다시 분석하지 못했습니다. 파일이 손상되었거나 중간에 끝나거나 비디오가 없습니다.",
+  "transcoding.job.reason.waitingForSource":
+    "원본 파일을 읽을 수 있을 때까지 기다리는 중입니다. 작업에는 문제가 없으며 파일을 읽을 수 있게 되면 시작합니다.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer가 이 작업을 준비하지 못했습니다. 작업은 대기열에 남아 있습니다.",
+  "transcoding.job.sourceCause.missing":
+    "파일이 해당 경로에 없습니다. 공유가 마운트되지 않았을 수 있습니다.",
+  "transcoding.job.sourceCause.unreachable":
+    "디스크 또는 공유가 응답하지 않습니다.",
+  "transcoding.job.sourceCause.timedOut":
+    "파일을 읽는 데 시간이 너무 오래 걸렸습니다.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer에 파일을 읽을 권한이 없습니다.",
+  "transcoding.job.sourceCause.io":
+    "파일을 읽는 동안 디스크 또는 공유에 오류가 발생했습니다.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "트랜스코딩으로 이 파일의 컨테이너를 읽을 수 없습니다.",
   "transcoding.job.reason.nothingToChange":

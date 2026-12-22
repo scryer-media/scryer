@@ -28,6 +28,9 @@ pub use path::{AbsolutePath, PathProblem, PathStyle};
 pub const MAX_MAPPINGS_PER_EXECUTOR: usize = 64;
 /// The longest a mapping's path may be, in characters.
 pub const MAX_PATH_CHARS: usize = 4096;
+/// The longest a proof of a mapped source, which reads 2 MiB of it, is
+/// waited for.
+const PROOF_LIMIT: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// One mapping, as stored: both prefixes written in their own style, with no
 /// trailing separator except on a bare root.
@@ -278,6 +281,19 @@ pub async fn mapped_source(
         sample_bytes: proof.sample_bytes,
         sample_blake3: digest_bytes(&proof.sample_blake3)?,
     })
+}
+
+/// The outcome of [`mapped_source`], waited for at most [`PROOF_LIMIT`]. Past
+/// it the source is read over the link, so a share that hangs holds neither
+/// the dispatcher nor a comparison.
+pub(crate) async fn within_proof_limit(
+    proof: impl Future<Output = Result<MappedSource, MappedSourceUnavailable>>,
+) -> Result<MappedSource, MappedSourceUnavailable> {
+    tokio::time::timeout(PROOF_LIMIT, proof)
+        .await
+        .unwrap_or(Err(MappedSourceUnavailable::SourceUnreadable(
+            std::io::ErrorKind::TimedOut,
+        )))
 }
 
 impl AppUseCase {

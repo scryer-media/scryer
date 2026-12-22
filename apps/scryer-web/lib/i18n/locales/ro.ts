@@ -7714,6 +7714,22 @@ const ro: LocaleDictionary = {
     "Coada de transcodare este plină: încap cel mult {{max}} lucrări neterminate.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Fișierul nu a fost încă analizat, așa că pistele lui nu sunt cunoscute. Analizați-l mai întâi.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Analiza acestui fișier provine dintr-o versiune mai veche, iar reanalizarea a eșuat: fișierul este deteriorat, se termină prea devreme sau nu are video.",
+  "transcoding.job.reason.waitingForSource":
+    "Se așteaptă citirea fișierului sursă. Sarcina nu are nicio problemă; pornește imediat ce fișierul poate fi citit.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer nu a putut pregăti această sarcină. Ea rămâne în coadă.",
+  "transcoding.job.sourceCause.missing":
+    "Fișierul nu se află la calea lui. Este posibil ca partajarea să nu fie montată.",
+  "transcoding.job.sourceCause.unreachable":
+    "Discul sau partajarea nu răspunde.",
+  "transcoding.job.sourceCause.timedOut":
+    "Citirea fișierului a durat prea mult.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer nu are permisiunea de a citi fișierul.",
+  "transcoding.job.sourceCause.io":
+    "Discul sau partajarea a cedat în timpul citirii fișierului.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Transcodarea nu poate citi containerul acestui fișier.",
   "transcoding.job.reason.nothingToChange":

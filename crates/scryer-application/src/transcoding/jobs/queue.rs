@@ -40,6 +40,7 @@ mod resume;
 mod retry;
 mod run_losses;
 mod source_analysis;
+mod source_reads;
 #[cfg(test)]
 pub(crate) use run_losses::{LOST_RUN_LIMIT, SCRYER_DEATHS_ALLOWED};
 mod scratch_start;
@@ -218,6 +219,8 @@ pub struct TranscodeQueue {
     /// The removals from scratch that changes under the lock queued, run
     /// with it released.
     tidy: scratch_tidy::ScratchTidy,
+    /// The reads of the sources whose jobs' plans must be renewed.
+    source_reads: std::sync::Mutex<source_reads::SourceReads>,
     /// Running jobs whose workers are away, and the waits after lost runs.
     losses: run_losses::RunLosses,
     /// What each queued job no run shows waits for, by job id, as the last
@@ -329,6 +332,11 @@ struct ScratchWaits {
     starts: std::collections::BTreeSet<String>,
     /// Placements that wait to be tried again, by job.
     placements: HashMap<String, placement_wait::PlacementWait>,
+    /// Queued jobs whose sources wait to be read again, by job.
+    sources: HashMap<String, placement_wait::SourceWait>,
+    /// The library roots found unavailable when a source was read, until one
+    /// under them is read again: at most one entry a root.
+    source_roots: HashMap<PathBuf, placement_wait::RootWait>,
     #[cfg(test)]
     waiters_started: u64,
     #[cfg(test)]
@@ -371,9 +379,6 @@ struct ProofWanted {
     job_id: String,
     worker_id: String,
     source_path: String,
-    /// The job's plan waits on a current analysis of its source: that, not a
-    /// proof, is taken.
-    analysis: bool,
 }
 
 impl TranscodeQueue {
@@ -694,6 +699,28 @@ impl TranscodeQueue {
 /// How many passes in a row a worker may fail, across more than one job,
 /// before it is given no more jobs until it checks in again.
 pub const WORKER_FAILED_PASS_LIMIT: u32 = 5;
+
+/// Refuses one more job when the queue is full.
+fn ensure_room_for_job(state: &QueueState) -> AppResult<()> {
+    if state.jobs.len() < MAX_OPEN_JOBS {
+        return Ok(());
+    }
+    Err(AppError::validation_refused_with_facts(
+        refusal::QUEUE_FULL,
+        format!("At most {MAX_OPEN_JOBS} transcode jobs can wait or run at once."),
+        vec![RefusalFact::new(
+            refusal::MAX_OPEN_JOBS_FACT,
+            MAX_OPEN_JOBS.to_string(),
+        )],
+    ))
+}
+
+fn already_queued() -> AppError {
+    AppError::validation_refused(
+        refusal::ALREADY_QUEUED,
+        "The media file already has a transcode that has not ended.",
+    )
+}
 
 /// A worker's failed passes since its last good one.
 #[derive(Default)]
@@ -1820,8 +1847,23 @@ impl AppUseCase {
                 "A Remux profile copies Blu-ray discs only; it leaves a media file as it is.",
             ));
         }
+        // Before the source is read, as that can take a while: these need no
+        // file. Both are decided again under the lock below.
+        {
+            let queue = self.transcode_queue();
+            let mut state = queue.state.lock().await;
+            self.load_transcode_queue(&mut state).await?;
+            ensure_room_for_job(&state)?;
+            if state
+                .jobs
+                .values()
+                .any(|job| job.subject.media_file_id() == Some(file.id.as_str()))
+            {
+                return Err(already_queued());
+            }
+        }
         let (file, mut plan) = self
-            .plan_from_current_analysis(file, |file| {
+            .plan_from_current_analysis(file, &profile, |file| {
                 plan::compose_file(&profile, file, &keep_languages)
             })
             .await?;
@@ -1842,16 +1884,7 @@ impl AppUseCase {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
-        if state.jobs.len() >= MAX_OPEN_JOBS {
-            return Err(AppError::validation_refused_with_facts(
-                refusal::QUEUE_FULL,
-                format!("At most {MAX_OPEN_JOBS} transcode jobs can wait or run at once."),
-                vec![RefusalFact::new(
-                    refusal::MAX_OPEN_JOBS_FACT,
-                    MAX_OPEN_JOBS.to_string(),
-                )],
-            ));
-        }
+        ensure_room_for_job(&state)?;
         if !self
             .services
             .config
@@ -1859,10 +1892,7 @@ impl AppUseCase {
             .insert_if_none_open(&job)
             .await?
         {
-            return Err(AppError::validation_refused(
-                refusal::ALREADY_QUEUED,
-                "The media file already has a transcode that has not ended.",
-            ));
+            return Err(already_queued());
         }
         // No run shows the job until it starts.
         info!(job_id = %job.id, subject = ?job.subject, "queued a transcode job");
@@ -1973,16 +2003,7 @@ impl AppUseCase {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
-        if state.jobs.len() >= MAX_OPEN_JOBS {
-            return Err(AppError::validation_refused_with_facts(
-                refusal::QUEUE_FULL,
-                format!("At most {MAX_OPEN_JOBS} transcode jobs can wait or run at once."),
-                vec![RefusalFact::new(
-                    refusal::MAX_OPEN_JOBS_FACT,
-                    MAX_OPEN_JOBS.to_string(),
-                )],
-            ));
-        }
+        ensure_room_for_job(&state)?;
         if !self
             .services
             .config
@@ -3056,6 +3077,25 @@ impl AppUseCase {
         detail: Option<String>,
         message: &str,
     ) -> AppResult<()> {
+        self.end_transcode_job_quietly(state, job_id, end, reason, facts, detail, message)
+            .await?;
+        self.transcode_queue().ring();
+        Ok(())
+    }
+
+    /// [`Self::end_transcode_job`] for a caller that rings the dispatcher
+    /// itself, once, after the jobs it ends.
+    #[allow(clippy::too_many_arguments)]
+    async fn end_transcode_job_quietly(
+        &self,
+        state: &mut QueueState,
+        job_id: &str,
+        end: TranscodeJobState,
+        reason: Option<&'static str>,
+        facts: Vec<RefusalFact>,
+        detail: Option<String>,
+        message: &str,
+    ) -> AppResult<()> {
         let Some(job) = state.jobs.get(job_id).cloned() else {
             return Ok(());
         };
@@ -3066,7 +3106,6 @@ impl AppUseCase {
             .await;
         self.store_transcode_job(state, ending.job.clone()).await?;
         self.finish_transcode_job_end(state, ending, message).await;
-        self.transcode_queue().ring();
         Ok(())
     }
 
@@ -3242,7 +3281,24 @@ impl AppUseCase {
         } = ending;
         let job_id = job.id.as_str();
         Self::transcode_worker_freed(state, worker.as_deref());
-        if let Some(mut run) = state.runs.remove(job_id) {
+        // A job refused before its first run has none that shows it: one is
+        // made, as it ends, so Activity says why.
+        let run = match state.runs.remove(job_id) {
+            None if end == TranscodeJobState::Refused => {
+                match self
+                    .register_job_run(self.transcode_run_registration(&job))
+                    .await
+                {
+                    Ok(run) => Some(run),
+                    Err(error) => {
+                        warn!(job_id, error = %error, "could not show why a transcode job was refused");
+                        None
+                    }
+                }
+            }
+            run => run,
+        };
+        if let Some(mut run) = run {
             run.update_activity(|activity| {
                 activity.queue = None;
                 activity.outcome_reason = outcome_reason.clone();
@@ -3407,6 +3463,8 @@ impl AppUseCase {
         }
         job.state = TranscodeJobState::Queued;
         job.reason = None;
+        // Resumed by hand: its source is tried now, whatever wait it had.
+        self.transcode_queue().end_source_wait(&job);
         self.store_transcode_job(state, job).await?;
         Ok(true)
     }
@@ -3451,6 +3509,7 @@ impl AppUseCase {
         }
         self.run_transcode_dispatch_loop(stop).await;
         watch.abort();
+        self.transcode_queue().stop_source_reads().await;
         self.stop_started_workers().await;
     }
 
@@ -3504,11 +3563,7 @@ impl AppUseCase {
             }
             // Each pair is read once, so the rounds end.
             for wanted in wanted {
-                if wanted.analysis {
-                    self.settle_transcode_plan(&wanted.job_id).await?;
-                } else {
-                    self.prepare_transcode_proof(wanted).await;
-                }
+                self.prepare_transcode_proof(wanted).await;
             }
             // Each job's destination is checked once before its first start.
             self.check_destinations_for_first_start(destinations).await;
@@ -3734,6 +3789,12 @@ impl AppUseCase {
             .collect();
         let no_depths = plan::EncoderDepths::default();
         let mut capable_by_key: HashMap<plan::CapabilityKey, Capable> = HashMap::new();
+        // The provisional plans to renew: the sources are read beside the
+        // dispatcher, once the round is over.
+        let holds = queue.source_holds();
+        let being_read = queue.sources_being_read();
+        let worker_idle = eligible.iter().any(|view| !busy.contains(&view.worker.id));
+        let mut reads = source_reads::WantedReads::default();
         let mut waiting_before = false;
         let mut index = 0;
         while index < state.order.len() {
@@ -3764,6 +3825,15 @@ impl AppUseCase {
                 self.note_transcode_waiting(&mut state, &job_id, refusal::WAITING_AFTER_LOST_RUN)
                     .await;
                 self.recheck_dispatch_later(&job_id);
+                continue;
+            }
+            // A job whose source could not be read, or whose library root is
+            // away, waits its time; the jobs behind it go on.
+            let provisional = source_analysis::plan_is_provisional(job);
+            if provisional && let Some(waiting_for) = holds.reason_for(job) {
+                waits_for_time = true;
+                self.note_transcode_waiting(&mut state, &job_id, waiting_for)
+                    .await;
                 continue;
             }
             let capable = capable_by_key
@@ -3874,7 +3944,39 @@ impl AppUseCase {
                 &state.idle_since,
             )
             .or_else(|| choose_worker(free(), &state.idle_since));
-            if let Some((worker_id, encoder)) = chosen {
+            if provisional {
+                // Its worker is chosen by what an outdated analysis says, so
+                // the plan is renewed first. A free worker is kept for each
+                // of the few jobs read at once.
+                waits_for_time = true;
+                let reading = being_read.contains(&job_id);
+                if let Some((worker_id, _)) = chosen
+                    && (reading || reads.kept_workers < source_reads::MAX_SOURCE_READS)
+                {
+                    busy.insert(worker_id.to_string());
+                    reads.kept_workers += 1;
+                    if !reading {
+                        reads.first.push(job_id.clone());
+                    }
+                    waiting_before = true;
+                    continue;
+                }
+                if reading {
+                    // Decided once its source is read.
+                } else if !capable.workers.is_empty() {
+                    if reads.next.len() < source_reads::MAX_NAMED_READS {
+                        reads.next.push(job_id.clone());
+                    }
+                } else if worker_idle && reads.unplaceable.is_none() {
+                    // No worker meets the outdated plan's needs; the renewed
+                    // one may have others.
+                    if queue.may_read_unplaceable() {
+                        reads.unplaceable = Some(job_id.clone());
+                    } else {
+                        self.recheck_dispatch_later(&job_id);
+                    }
+                }
+            } else if let Some((worker_id, encoder)) = chosen {
                 let worker_id = worker_id.to_string();
                 let view = views_by_id[worker_id.as_str()];
                 let job = job.clone();
@@ -3882,13 +3984,11 @@ impl AppUseCase {
                 // and taken together with the lock released, so a start does
                 // not wait one pass per read.
                 let mut pending = false;
-                let analysis = source_analysis::plan_is_provisional(&job);
-                if analysis || needs_proof(&queue, &job, &worker_id) {
+                if needs_proof(&queue, &job, &worker_id) {
                     wanted.push(ProofWanted {
                         job_id: job.id.clone(),
                         worker_id: worker_id.clone(),
                         source_path: job.source_path.clone(),
-                        analysis,
                     });
                     pending = true;
                 }
@@ -3972,6 +4072,7 @@ impl AppUseCase {
             self.note_transcode_waiting(&mut state, &job_id, waiting_for)
                 .await;
         }
+        self.read_transcode_sources(reads);
         inputs.version = state.version;
         // A round that left a start for its proof, the space read, its
         // destination check or what its resume holds decides again once they
@@ -4058,13 +4159,6 @@ impl AppUseCase {
             .unwrap_or_else(|poison| poison.into_inner())
             .clone();
         cell.get_or_init(|| async {
-            #[cfg(test)]
-            if let Some(gate) = gate {
-                gate.entered.add_permits(1);
-                if let Ok(permit) = gate.release.acquire().await {
-                    permit.forget();
-                }
-            }
             let ProofWanted {
                 job_id,
                 worker_id,
@@ -4082,10 +4176,18 @@ impl AppUseCase {
                 }
             };
             let source_path = crate::stored_paths::stored_path_to_path_buf(&source_path);
-            let outcome =
-                storage_mappings::mapped_source(&mappings, &source_path.to_string_lossy(), None)
-                    .await;
-            match outcome {
+            let source = source_path.to_string_lossy();
+            let proof = async {
+                #[cfg(test)]
+                if let Some(gate) = gate {
+                    gate.entered.add_permits(1);
+                    if let Ok(permit) = gate.release.acquire().await {
+                        permit.forget();
+                    }
+                }
+                storage_mappings::mapped_source(&mappings, &source, None).await
+            };
+            match storage_mappings::within_proof_limit(proof).await {
                 Ok(mapped) => TranscodeMappedChoice {
                     worker_id,
                     source: Some(KeptMappedSource::from_mapped(&mapped)),
@@ -4464,7 +4566,6 @@ impl AppUseCase {
                     job_id: job.id.clone(),
                     worker_id: worker_id.to_string(),
                     source_path: job.source_path.clone(),
-                    analysis: false,
                 })
             })
         };
@@ -5142,7 +5243,8 @@ impl AppUseCase {
     /// check their space one at a time, and each that finds room holds it
     /// until its join ends, so the same free bytes let one join through, not
     /// several. A join or start still short waits again and writes nothing.
-    /// Ends when a recheck finds no join, start or placement waiting.
+    /// Ends when a recheck finds no join, start, placement or source
+    /// waiting.
     async fn recheck_transcode_scratch_waits(&self) {
         let queue = self.transcode_queue();
         loop {
@@ -5158,8 +5260,10 @@ impl AppUseCase {
                     waits.rounds += 1;
                 }
                 let due = std::mem::take(&mut waits.jobs);
-                let starts = !std::mem::take(&mut waits.starts).is_empty();
+                let sources = waits.end_due_sources(tokio::time::Instant::now());
+                let starts = !std::mem::take(&mut waits.starts).is_empty() || sources;
                 let done = due.is_empty()
+                    && !waits.sources_wait()
                     && !starts
                     && placements.is_empty()
                     && waits.placements.is_empty();
@@ -5911,14 +6015,20 @@ impl AppUseCase {
                 )
             })?;
         let analysis = match self
-            .services
-            .library
-            .media_analyzer
-            .analyze_file(title_file)
+            .analyze_transcode_file(title_file, source_analysis::QUEUED_ANALYSIS_LIMIT)
             .await?
         {
             crate::MediaAnalysisOutcome::Valid(analysis) => analysis,
-            _ => {
+            crate::MediaAnalysisOutcome::Unreadable(unreadable) => {
+                return Err(AppError::validation_refused_with_facts(
+                    refusal::SOURCE_UNREADABLE,
+                    "The disc's copied title could not be read.",
+                    vec![unreadable.fact()],
+                ));
+            }
+            crate::MediaAnalysisOutcome::NoVideo
+            | crate::MediaAnalysisOutcome::Invalid(_)
+            | crate::MediaAnalysisOutcome::Inconclusive(_) => {
                 return Err(AppError::validation_refused(
                     refusal::SOURCE_NOT_ANALYZED,
                     "The disc's copied title could not be read.",
@@ -6006,10 +6116,7 @@ impl AppUseCase {
                 crate::MediaAnalysisOutcome::Valid(analysis)
                 | crate::MediaAnalysisOutcome::Inconclusive(analysis),
             ) = self
-                .services
-                .library
-                .media_analyzer
-                .analyze_file(output.clone())
+                .analyze_transcode_file(output.clone(), source_analysis::QUEUED_ANALYSIS_LIMIT)
                 .await
             {
                 super::place::dolby_vision_kept(Some(expected), analysis.dovi_profile)?;

@@ -7858,6 +7858,22 @@ const ja: LocaleDictionary = {
     "トランスコードキューがいっぱいです: 終わっていないジョブは最大 {{max}} 件までです。",
   "transcoding.job.reason.sourceNotAnalyzed":
     "ファイルがまだ解析されていないため、ストリームがわかりません。先に解析してください。",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "このファイルの解析結果は古いリリースのもので、再解析に失敗しました。ファイルが破損しているか、途中で終わっているか、映像がありません。",
+  "transcoding.job.reason.waitingForSource":
+    "ソースファイルの読み取りを待っています。ジョブに問題はなく、ファイルを読み取れるようになると開始します。",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer はこのジョブを準備できませんでした。ジョブはキューに残ります。",
+  "transcoding.job.sourceCause.missing":
+    "ファイルがパスにありません。共有がマウントされていない可能性があります。",
+  "transcoding.job.sourceCause.unreachable":
+    "ディスクまたは共有が応答しません。",
+  "transcoding.job.sourceCause.timedOut":
+    "ファイルの読み取りに時間がかかりすぎました。",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer にファイルを読み取る権限がありません。",
+  "transcoding.job.sourceCause.io":
+    "ファイルの読み取り中にディスクまたは共有で障害が発生しました。",
   "transcoding.job.reason.sourceFormatUnsupported":
     "トランスコードはこのファイルのコンテナーを読み取れません。",
   "transcoding.job.reason.nothingToChange":

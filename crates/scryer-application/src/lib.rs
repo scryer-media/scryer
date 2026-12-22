@@ -754,6 +754,7 @@ pub use library_scan_progress::{
 };
 pub use location::model::VerificationDepth;
 pub use media::analyzer::NativeMediaAnalyzer;
+pub use media::unreadable::{MediaSourceUnreadable, MediaSourceUnreadableCause};
 pub use notifications::dispatcher::start_notification_dispatcher;
 pub use null_repositories::NullIndexerErrorRepository;
 pub use null_repositories::{

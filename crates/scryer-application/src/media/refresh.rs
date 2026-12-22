@@ -1,6 +1,54 @@
 use super::discs::MediaSourceVersion;
 use crate::{AppResult, AppUseCase, MediaAnalysisOutcome, MediaFileAnalysis};
 
+/// Why an attempt to renew a file's analysis failed, stored as the code of
+/// the attempt's warning.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AnalysisRefreshFailure {
+    /// The file was read and gives no analysis.
+    Rejected,
+    /// The file was not read to an answer, which says nothing about it.
+    NotRead,
+}
+
+impl AnalysisRefreshFailure {
+    fn code(self) -> &'static str {
+        match self {
+            Self::Rejected => "refresh_failed",
+            Self::NotRead => "refresh_not_read",
+        }
+    }
+
+    fn from_code(code: &str) -> Option<Self> {
+        [Self::Rejected, Self::NotRead]
+            .into_iter()
+            .find(|failure| failure.code() == code)
+    }
+}
+
+/// How long a failed attempt stands before the file is read again for the
+/// same revision.
+const FAILED_ATTEMPT_STANDS: chrono::Duration = chrono::Duration::hours(24);
+
+/// Whether a recent attempt read `file` for the current revision and got no
+/// analysis from it, so that another read now would end the same. An
+/// attempt that could not read the file does not count.
+pub(crate) fn recently_failed_analysis(
+    file: &crate::TitleMediaFile,
+    now: chrono::DateTime<chrono::Utc>,
+) -> bool {
+    file.analysis_attempt.as_ref().is_some_and(|attempt| {
+        !attempt.succeeded
+            && attempt.revision == scryer_media_types::ANALYSIS_REVISION
+            && chrono::DateTime::parse_from_rfc3339(&attempt.attempted_at)
+                .is_ok_and(|at| now.signed_duration_since(at) < FAILED_ATTEMPT_STANDS)
+            && !attempt.report.warnings.iter().any(|warning| {
+                AnalysisRefreshFailure::from_code(&warning.code)
+                    == Some(AnalysisRefreshFailure::NotRead)
+            })
+    })
+}
+
 impl AppUseCase {
     /// Drain a small revision queue independently of directory timestamp
     /// shortcuts. Returns how many files had a result stored.
@@ -32,7 +80,7 @@ impl AppUseCase {
             .list_media_files_needing_analysis(
                 library_id,
                 scryer_media_types::ANALYSIS_REVISION,
-                chrono::Utc::now() - chrono::Duration::hours(24),
+                chrono::Utc::now() - FAILED_ATTEMPT_STANDS,
                 20,
             )
             .await?;
@@ -161,6 +209,7 @@ impl AppUseCase {
                             progress.failed += u32::from(
                                 self.record_failed_analysis_refresh(
                                     expected,
+                                    AnalysisRefreshFailure::Rejected,
                                     MediaAnalysisOutcome::NO_VIDEO_MESSAGE.to_string(),
                                 )
                                 .await?,
@@ -168,8 +217,22 @@ impl AppUseCase {
                         }
                         MediaAnalysisOutcome::Invalid(message) => {
                             progress.failed += u32::from(
-                                self.record_failed_analysis_refresh(expected, message)
-                                    .await?,
+                                self.record_failed_analysis_refresh(
+                                    expected,
+                                    AnalysisRefreshFailure::Rejected,
+                                    message,
+                                )
+                                .await?,
+                            );
+                        }
+                        MediaAnalysisOutcome::Unreadable(unreadable) => {
+                            progress.failed += u32::from(
+                                self.record_failed_analysis_refresh(
+                                    expected,
+                                    AnalysisRefreshFailure::NotRead,
+                                    unreadable.message,
+                                )
+                                .await?,
                             );
                         }
                     }
@@ -177,8 +240,12 @@ impl AppUseCase {
                 Err(error) => {
                     if MediaSourceVersion::read(&path).await.ok() == source_before {
                         progress.failed += u32::from(
-                            self.record_failed_analysis_refresh(&current, error.to_string())
-                                .await?,
+                            self.record_failed_analysis_refresh(
+                                &current,
+                                AnalysisRefreshFailure::NotRead,
+                                error.to_string(),
+                            )
+                            .await?,
                         );
                     }
                 }
@@ -198,6 +265,7 @@ impl AppUseCase {
     pub(crate) async fn record_failed_analysis_refresh(
         &self,
         expected: &crate::TitleMediaFile,
+        failure: AnalysisRefreshFailure,
         message: String,
     ) -> AppResult<bool> {
         let mut analysis = MediaFileAnalysis::default();
@@ -208,7 +276,7 @@ impl AppUseCase {
             .report
             .warnings
             .push(scryer_media_types::ProbeWarning {
-                code: "refresh_failed".into(),
+                code: failure.code().into(),
                 message,
                 ..Default::default()
             });
