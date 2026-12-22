@@ -20,10 +20,9 @@
 
 use std::io::{BufRead, ErrorKind};
 
-use scryer_application::transcoding::availability;
-use scryer_application::transcoding::local_ffmpeg::refusal as local_ffmpeg;
-pub(crate) use scryer_application::transcoding::local_worker::LocalWorkerActivity;
-use scryer_application::transcoding::local_worker::LocalWorkerRestartRefusal;
+pub(crate) use scryer_application::transcoding::local_worker::{
+    LocalWorkerActivity, LocalWorkerRestartRefusal as RestartRefusal,
+};
 
 /// The variable that names the inherited handle the server writes its replies
 /// to, on Windows. The server removes it as it starts, so no process it
@@ -52,51 +51,6 @@ impl TrayCommand {
             Self::LocalWorkerActivity => "local-worker-activity",
             Self::RestartLocalWorker => "restart-local-worker",
         }
-    }
-}
-
-/// Why the server did not restart its own transcode worker.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum RestartRefusal {
-    /// The host turned transcoding off for the whole instance.
-    TranscodingDisabled,
-    /// No managed worker is installed.
-    WorkerNotInstalled,
-    /// No managed ffmpeg is installed.
-    FfmpegNotInstalled,
-    /// Scryer has no transcode scratch folder.
-    NoScratch,
-    /// Transcoding on this machine is switched off.
-    SwitchedOff,
-    /// The restart failed for a reason that is in the server's log.
-    Failed,
-}
-
-impl RestartRefusal {
-    pub(crate) const ALL: [Self; 6] = [
-        Self::TranscodingDisabled,
-        Self::WorkerNotInstalled,
-        Self::FfmpegNotInstalled,
-        Self::NoScratch,
-        Self::SwitchedOff,
-        Self::Failed,
-    ];
-
-    /// The code the restart action refuses with, which is also the word on
-    /// the wire.
-    pub(crate) const fn code(self) -> &'static str {
-        match self {
-            Self::TranscodingDisabled => availability::refusal::DISABLED_BY_ENVIRONMENT,
-            Self::WorkerNotInstalled => local_ffmpeg::worker::NOT_INSTALLED,
-            Self::FfmpegNotInstalled => local_ffmpeg::NOT_INSTALLED,
-            Self::NoScratch => LocalWorkerRestartRefusal::NoScratch.code(),
-            Self::SwitchedOff => LocalWorkerRestartRefusal::SwitchedOff.code(),
-            Self::Failed => "TRANSCODE_LOCAL_WORKER_RESTART_FAILED",
-        }
-    }
-
-    pub(crate) fn from_code(code: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|refusal| refusal.code() == code)
     }
 }
 
@@ -271,9 +225,6 @@ mod tests {
         for refusal in RestartRefusal::ALL {
             assert_eq!(RestartRefusal::from_code(refusal.code()), Some(refusal));
             assert!(TrayReply::ALL.contains(&TrayReply::Refused(refusal)));
-        }
-        for refusal in LocalWorkerRestartRefusal::ALL {
-            assert!(RestartRefusal::from_code(refusal.code()).is_some());
         }
         assert_eq!(RestartRefusal::from_code("SOMETHING_ELSE"), None);
     }

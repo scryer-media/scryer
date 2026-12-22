@@ -302,44 +302,81 @@ impl StartedWorkerExit for LocalWorkerExit {
     }
 }
 
-/// Why the local worker cannot be started again on request, beyond the
-/// codes of a missing install and of transcoding turned off by the host.
+/// Why the local worker was not started again on request.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LocalWorkerRestartRefusal {
-    /// Transcoding on this machine is switched off, so it does not run.
-    SwitchedOff,
+    /// The host turned transcoding off for the whole instance.
+    TranscodingDisabled,
+    /// No managed worker is installed.
+    WorkerNotInstalled,
+    /// No managed ffmpeg is installed.
+    FfmpegNotInstalled,
     /// Scryer has no transcode scratch folder to give it.
     NoScratch,
+    /// Transcoding on this machine is switched off, so it does not run.
+    SwitchedOff,
+    /// The request failed for a cause that is none of the others and is in
+    /// Scryer's log. The desktop app is told this; the API answers with the
+    /// error itself.
+    Failed,
 }
 
 impl LocalWorkerRestartRefusal {
-    pub const ALL: &'static [Self] = &[Self::SwitchedOff, Self::NoScratch];
+    pub const ALL: [Self; 6] = [
+        Self::TranscodingDisabled,
+        Self::WorkerNotInstalled,
+        Self::FfmpegNotInstalled,
+        Self::NoScratch,
+        Self::SwitchedOff,
+        Self::Failed,
+    ];
 
-    /// Every code, for the registry of reasons.
-    pub const CODES: &'static [&'static str] = &[Self::SwitchedOff.code(), Self::NoScratch.code()];
+    /// The codes this area owns, for the registry of reasons. The others are
+    /// the codes of a missing install and of transcoding turned off.
+    pub const CODES: &'static [&'static str] = &[
+        Self::NoScratch.code(),
+        Self::SwitchedOff.code(),
+        Self::Failed.code(),
+    ];
 
     pub const fn code(self) -> &'static str {
+        use crate::transcoding::{availability, local_ffmpeg::refusal};
         match self {
-            Self::SwitchedOff => "TRANSCODE_LOCAL_WORKER_SWITCHED_OFF",
+            Self::TranscodingDisabled => availability::refusal::DISABLED_BY_ENVIRONMENT,
+            Self::WorkerNotInstalled => refusal::worker::NOT_INSTALLED,
+            Self::FfmpegNotInstalled => refusal::NOT_INSTALLED,
             Self::NoScratch => "TRANSCODE_LOCAL_WORKER_NO_SCRATCH",
+            Self::SwitchedOff => "TRANSCODE_LOCAL_WORKER_SWITCHED_OFF",
+            Self::Failed => "TRANSCODE_LOCAL_WORKER_RESTART_FAILED",
         }
     }
 
     pub fn from_code(code: &str) -> Option<Self> {
-        Self::ALL
-            .iter()
-            .copied()
-            .find(|refusal| refusal.code() == code)
+        Self::ALL.into_iter().find(|refusal| refusal.code() == code)
+    }
+
+    /// What `error`, which a restart answered, says of it.
+    pub fn of(error: &crate::AppError) -> Self {
+        error
+            .validation_reason()
+            .and_then(Self::from_code)
+            .unwrap_or(Self::Failed)
     }
 
     fn error(self) -> crate::AppError {
         let message = match self {
-            Self::SwitchedOff => {
-                "Transcoding on this machine is switched off, so there is no worker to restart."
+            Self::TranscodingDisabled => {
+                return crate::transcoding::availability::transcoding_disabled_refusal();
             }
+            Self::WorkerNotInstalled => "No managed transcode worker is installed.",
+            Self::FfmpegNotInstalled => "No managed ffmpeg is installed.",
             Self::NoScratch => {
                 "Scryer has no transcode scratch folder, so its own worker cannot run."
             }
+            Self::SwitchedOff => {
+                "Transcoding on this machine is switched off, so there is no worker to restart."
+            }
+            Self::Failed => "Scryer's own transcode worker could not be restarted.",
         };
         crate::AppError::validation_refused(self.code(), message)
     }
@@ -621,7 +658,7 @@ impl AppUseCase {
         self.require_transcode_worker_admin(actor).await?;
         self.ensure_transcoding_allowed()?;
         let Some(wanted) = self.local_worker_wanted().await? else {
-            return Err(self.local_worker_not_wanted_refusal());
+            return Err(self.local_worker_not_wanted_refusal().error());
         };
         let _ = self.replace_local_worker(Some(wanted), true);
         self.transcode_local_worker(actor).await
@@ -644,22 +681,15 @@ impl AppUseCase {
     }
 
     /// Why [`Self::local_worker_wanted`] found none.
-    fn local_worker_not_wanted_refusal(&self) -> crate::AppError {
-        use crate::transcoding::local_ffmpeg::refusal;
+    fn local_worker_not_wanted_refusal(&self) -> LocalWorkerRestartRefusal {
         if self.managed_worker().is_none() {
-            crate::AppError::validation_refused(
-                refusal::worker::NOT_INSTALLED,
-                "No managed transcode worker is installed.",
-            )
+            LocalWorkerRestartRefusal::WorkerNotInstalled
         } else if self.managed_ffmpeg().is_none() {
-            crate::AppError::validation_refused(
-                refusal::NOT_INSTALLED,
-                "No managed ffmpeg is installed.",
-            )
+            LocalWorkerRestartRefusal::FfmpegNotInstalled
         } else if self.transcode_scratch().is_none() {
-            LocalWorkerRestartRefusal::NoScratch.error()
+            LocalWorkerRestartRefusal::NoScratch
         } else {
-            LocalWorkerRestartRefusal::SwitchedOff.error()
+            LocalWorkerRestartRefusal::SwitchedOff
         }
     }
 
@@ -1106,12 +1136,22 @@ mod tests {
         for refusal in LocalWorkerRestartRefusal::ALL {
             assert_eq!(
                 LocalWorkerRestartRefusal::from_code(refusal.code()),
-                Some(*refusal)
+                Some(refusal)
+            );
+            assert_eq!(
+                LocalWorkerRestartRefusal::of(&refusal.error()),
+                refusal,
+                "read back from the error that carries it"
             );
         }
         assert_eq!(
             LocalWorkerRestartRefusal::from_code("SOMETHING_NEWER"),
             None
+        );
+        assert_eq!(
+            LocalWorkerRestartRefusal::of(&crate::AppError::Repository("synthetic".into())),
+            LocalWorkerRestartRefusal::Failed,
+            "any other error"
         );
     }
 

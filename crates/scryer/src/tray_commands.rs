@@ -182,10 +182,7 @@ impl TrayActions for AppUseCase {
             Ok(_) => Ok(()),
             Err(error) => {
                 tracing::warn!(%error, "the tray's restart of the local transcode worker was refused");
-                Err(error
-                    .validation_reason()
-                    .and_then(RestartRefusal::from_code)
-                    .unwrap_or(RestartRefusal::Failed))
+                Err(RestartRefusal::of(&error))
             }
         }
     }
