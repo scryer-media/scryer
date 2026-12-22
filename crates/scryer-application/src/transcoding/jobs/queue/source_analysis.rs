@@ -309,7 +309,7 @@ impl AppUseCase {
         let Some(job) = provisional.filter(|job| {
             job.state == TranscodeJobState::Queued
                 && plan_is_provisional(job)
-                && queue.source_holds().reason_for(job).is_none()
+                && queue.source_hold_of(job).is_none()
         }) else {
             return SettledPlan::NotToStart;
         };

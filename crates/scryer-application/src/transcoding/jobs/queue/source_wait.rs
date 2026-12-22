@@ -50,7 +50,9 @@ pub(super) struct RootWait {
     attempts: u32,
 }
 
-/// The queued jobs a pass leaves alone for now.
+/// The queued jobs a pass leaves alone for now, for a pass over many jobs;
+/// [`TranscodeQueue::source_hold_of`](super::TranscodeQueue::source_hold_of)
+/// answers for one.
 pub(super) struct SourceHolds {
     jobs: HashMap<String, PlanWait>,
     roots: Vec<PathBuf>,
@@ -60,12 +62,19 @@ impl SourceHolds {
     /// What `job` waits for before its source is read again, if it does.
     pub(super) fn reason_for(&self, job: &TranscodeJob) -> Option<PlanWait> {
         self.jobs.get(&job.id).copied().or_else(|| {
-            (!self.roots.is_empty() && job.subject.media_file_id().is_some())
-                .then(|| stored_path_to_path_buf(&job.source_path))
+            (!self.roots.is_empty())
+                .then(|| library_source(job))
+                .flatten()
                 .filter(|source| self.roots.iter().any(|root| source.starts_with(root)))
                 .map(|_| PlanWait::ForSource)
         })
     }
+}
+
+/// The library file `job` reads: a disc job reads none.
+fn library_source(job: &TranscodeJob) -> Option<PathBuf> {
+    job.subject.media_file_id()?;
+    Some(stored_path_to_path_buf(&job.source_path))
 }
 
 /// Where the library root of a source that could not be read stands.
@@ -463,7 +472,11 @@ impl super::TranscodeQueue {
     /// The jobs and library roots that wait before a source is read again:
     /// the roots found away, and those a read under them hangs in.
     pub(super) fn source_holds(&self) -> SourceHolds {
-        let hung = self.source_reads().hung_in();
+        let hung: Vec<PathBuf> = self
+            .source_reads()
+            .hung_in()
+            .map(Path::to_path_buf)
+            .collect();
         let waits = self.scratch_waits();
         SourceHolds {
             jobs: waits
@@ -473,6 +486,29 @@ impl super::TranscodeQueue {
                 .collect(),
             roots: waits.source_roots.keys().cloned().chain(hung).collect(),
         }
+    }
+
+    /// What [`SourceHolds::reason_for`] says of `job`, for one job: nothing
+    /// is copied, and only the held folders are gone through.
+    pub(super) fn source_hold_of(&self, job: &TranscodeJob) -> Option<PlanWait> {
+        let source = {
+            let waits = self.scratch_waits();
+            if let Some(wait) = waits.sources.get(&job.id) {
+                return Some(wait.waiting_for);
+            }
+            let source = library_source(job)?;
+            if waits
+                .source_roots
+                .keys()
+                .any(|root| source.starts_with(root))
+            {
+                return Some(PlanWait::ForSource);
+            }
+            source
+        };
+        self.source_reads()
+            .hangs_over(&source)
+            .then_some(PlanWait::ForSource)
     }
 
     /// End the wait of the library root `root`, which lists its entries, and
@@ -553,6 +589,32 @@ impl super::TranscodeQueue {
                 attempts: 1,
             },
         );
+    }
+
+    /// Hold `job` alone, waiting for `waiting_for`.
+    #[cfg(test)]
+    pub(crate) fn note_job_waits(&self, job: &TranscodeJob, waiting_for: PlanWait) {
+        self.scratch_waits().sources.insert(
+            job.id.clone(),
+            SourceWait {
+                due: Instant::now() + std::time::Duration::from_secs(3_600),
+                waiting_for,
+                source: stored_path_to_path_buf(&job.source_path),
+            },
+        );
+    }
+
+    /// What `job` waits for: as asked for it alone, and as a pass over all
+    /// jobs is told.
+    #[cfg(test)]
+    pub(crate) fn source_hold_alone_and_in_a_pass(
+        &self,
+        job: &TranscodeJob,
+    ) -> (Option<PlanWait>, Option<PlanWait>) {
+        (
+            self.source_hold_of(job),
+            self.source_holds().reason_for(job),
+        )
     }
 
     /// How often each library root was found away in a row.

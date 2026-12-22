@@ -100,14 +100,17 @@ impl NotReadNow {
 
 impl SourceReads {
     /// The folders reads nobody waits for any more hang in.
-    pub(super) fn hung_in(&self) -> Vec<PathBuf> {
-        self.under_way
-            .values()
-            .filter_map(|awaited| match awaited {
-                Awaited::No { hangs_in } => hangs_in.clone(),
-                Awaited::Yes => None,
-            })
-            .collect()
+    pub(super) fn hung_in(&self) -> impl Iterator<Item = &Path> {
+        self.under_way.values().filter_map(|awaited| match awaited {
+            Awaited::No { hangs_in } => hangs_in.as_deref(),
+            Awaited::Yes => None,
+        })
+    }
+
+    /// Whether a read nobody waits for any more hangs in a folder `path` is
+    /// under.
+    pub(super) fn hangs_over(&self, path: &Path) -> bool {
+        self.hung_in().any(|folder| path.starts_with(folder))
     }
 
     /// The readers not taken by a read nobody waits for any more.
@@ -122,7 +125,7 @@ impl SourceReads {
 
     /// Whether `path` may be read now, once a permit is had.
     fn may_read(&self, path: &Path) -> Result<(), NotReadNow> {
-        if self.hung_in().iter().any(|folder| path.starts_with(folder)) {
+        if self.hangs_over(path) {
             Err(NotReadNow::FolderHangs)
         } else if self.free_readers() == 0 {
             Err(NotReadNow::NoReader)
@@ -257,6 +260,20 @@ impl TranscodeQueue {
         tasks.shutdown().await;
         let mut analyses = std::mem::take(&mut self.source_reads().analyses);
         analyses.shutdown().await;
+    }
+
+    /// Note a read given up on that hangs in `folder`.
+    #[cfg(test)]
+    pub(crate) fn note_read_hangs_in(&self, folder: &Path) {
+        let mut reads = self.source_reads();
+        reads.last_read += 1;
+        let id = reads.last_read;
+        reads.under_way.insert(
+            id,
+            Awaited::No {
+                hangs_in: Some(folder.to_path_buf()),
+            },
+        );
     }
 
     /// Wait for the analyses under way to end, given up or not.

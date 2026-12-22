@@ -6462,6 +6462,57 @@ async fn thousands_of_waiting_jobs_cost_a_pass_no_read_and_no_write() {
     assert!(f.jobs.writes() <= writes + 1);
 }
 
+/// Asked for one job, the queue says what a pass over all jobs is told: the
+/// job's own wait first, then a folder that is away or a read hangs in.
+#[tokio::test]
+async fn a_job_asked_for_alone_waits_for_what_a_pass_is_told() {
+    let f = fixture();
+    let (away, hung) = ("/synthetic-away", "/synthetic-hung");
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let mut jobs = HashMap::new();
+    for (id, folder) in [
+        ("waits-itself", "/synthetic-library"),
+        ("waits-to-plan-under-away", away),
+        ("under-away", away),
+        ("under-hung", hung),
+        ("under-neither", "/synthetic-library"),
+        ("beside-away", "/synthetic-away-not"),
+        ("disc-under-away", away),
+    ] {
+        f.media_file(id).await;
+        move_stored_file(&f, id, &format!("{folder}/{id}.mkv")).await;
+        jobs.insert(id, f.queue(id, &profile).await);
+    }
+    let disc = jobs.get_mut("disc-under-away").unwrap();
+    disc.subject = crate::transcoding::jobs::TranscodeSubject::DiscImport {
+        import_id: "synthetic-import".into(),
+    };
+    let queue = f.app.transcode_queue();
+    for job in jobs.values() {
+        assert_eq!(queue.source_hold_alone_and_in_a_pass(job), (None, None));
+    }
+
+    queue.note_job_waits(&jobs["waits-itself"], PlanWait::ForSource);
+    queue.note_job_waits(&jobs["waits-to-plan-under-away"], PlanWait::ToPlan);
+    queue.note_root_away(std::path::Path::new(away));
+    queue.note_read_hangs_in(std::path::Path::new(hung));
+    for (id, waits_for) in [
+        ("waits-itself", Some(PlanWait::ForSource)),
+        ("waits-to-plan-under-away", Some(PlanWait::ToPlan)),
+        ("under-away", Some(PlanWait::ForSource)),
+        ("under-hung", Some(PlanWait::ForSource)),
+        ("under-neither", None),
+        ("beside-away", None),
+        ("disc-under-away", None),
+    ] {
+        assert_eq!(
+            queue.source_hold_alone_and_in_a_pass(&jobs[id]),
+            (waits_for, waits_for),
+            "{id}"
+        );
+    }
+}
+
 /// Two readers that find the same folder away in one outage count it once.
 #[tokio::test]
 async fn one_outage_two_readers_find_lengthens_the_wait_once() {
