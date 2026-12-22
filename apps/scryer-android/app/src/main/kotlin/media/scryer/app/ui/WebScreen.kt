@@ -1,0 +1,106 @@
+package media.scryer.app.ui
+
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import media.scryer.app.BuildConfig
+import media.scryer.app.R
+import media.scryer.app.core.LinkTarget
+import media.scryer.app.core.Origins
+
+/**
+ * Scryer's own interface, served by the server on this device. The page
+ * stays on that server; any other address goes to the app that opens it,
+ * which is how a link into a media player's app leaves Scryer.
+ */
+class WebScreen(
+    context: Context,
+    private val origin: String,
+    isTv: Boolean,
+    /** The page could not be shown: its process ended, or the server stopped answering. */
+    private val onLost: () -> Unit,
+) {
+    val view: WebView = WebView(context)
+    private var lost = false
+
+    init {
+        view.setBackgroundColor(Kit.GROUND)
+        configure(isTv)
+        view.webViewClient = Client()
+        view.loadUrl(origin)
+    }
+
+    // The page is Scryer's own interface and cannot work without scripts.
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun configure(isTv: Boolean) {
+        view.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+            setSupportMultipleWindows(false)
+            userAgentString = "$userAgentString ScryerAndroid/${BuildConfig.VERSION_NAME}" + if (isTv) " TV" else ""
+        }
+        view.isFocusable = true
+        view.isFocusableInTouchMode = true
+    }
+
+    /** Goes one page back. False when there is none, and the screen should close. */
+    fun back(): Boolean {
+        if (!view.canGoBack()) return false
+        view.goBack()
+        return true
+    }
+
+    fun destroy() {
+        lost = true
+        view.stopLoading()
+        view.destroy()
+    }
+
+    private fun lose() {
+        if (lost) return
+        lost = true
+        onLost()
+    }
+
+    private inner class Client : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            val target = request.url
+            return when (Origins.classify(origin, target.toString())) {
+                LinkTarget.SERVER -> false
+                LinkTarget.OTHER_APP -> {
+                    open(view.context, target)
+                    true
+                }
+                LinkTarget.REFUSED -> true
+            }
+        }
+
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            if (request.isForMainFrame) lose()
+        }
+
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            lose()
+            return true
+        }
+    }
+
+    private fun open(context: Context, target: Uri) {
+        val intent = Intent(Intent.ACTION_VIEW, target).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, R.string.link_no_app, Toast.LENGTH_LONG).show()
+        }
+    }
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="window_background">#070D1C</color>
+    <color name="notification_accent">#5B64FF</color>
+</resources>
