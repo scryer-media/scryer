@@ -49,9 +49,14 @@ pub async fn retry_failed_import(
         ImportProvenanceRequest {
             identity_policy: CompletedImportIdentityPolicy::RequireSubmission,
             queue_item: None,
+            canonical_download_id: Some(&download_id),
             requested_target_title_id: None,
             release_evidence_override: None,
-            persisted: persisted.as_ref(),
+            // The record's own payload, checked against this download above.
+            persisted: persisted.as_ref().map(|payload| PersistedImportAttempt {
+                payload,
+                attributed: true,
+            }),
             tolerate_lookup_failure: false,
         },
     )

@@ -1653,6 +1653,21 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
             .cloned())
     }
 
+    async fn list_by_client_item_id(
+        &self,
+        identity: &ClientJobLocator,
+    ) -> AppResult<Vec<DownloadSubmission>> {
+        Ok(self
+            .store
+            .lock()
+            .await
+            .iter()
+            .rev()
+            .filter(|entry| ClientJobLocator::from_submission(entry) == *identity)
+            .cloned()
+            .collect())
+    }
+
     async fn find_by_client_item_id_for_download(
         &self,
         _canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,

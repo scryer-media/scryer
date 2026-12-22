@@ -133,13 +133,7 @@ async fn import_completed_download_with_identity_policy_for_download(
     let source = completed_download_identity(completed);
     let canonical = match canonical_download_id {
         Some(id) => Some(*id),
-        None => app
-            .services
-            .workflow
-            .download_registry
-            .find_active_binding_by_locator(&source)
-            .await?
-            .map(|binding| binding.download_id),
+        None => active_canonical_download_id(app, &source).await?,
     };
     if let Some(id) = canonical
         && app
@@ -330,13 +324,70 @@ struct ImportProvenanceRequest<'a> {
     /// The live queue item when the caller has one (tracked auto-import); it
     /// sharpens the submission lookup by download id.
     queue_item: Option<&'a DownloadQueueItem>,
+    /// The download being imported, when it is known. Its own grab decides
+    /// the title before anything the client reports does.
+    canonical_download_id: Option<&'a scryer_domain::download_identity::DownloadId>,
     requested_target_title_id: Option<&'a str>,
     release_evidence_override: Option<&'a ReleaseEvidence>,
     /// What an earlier attempt persisted for this identity, if any.
-    persisted: Option<&'a CompletedImportRequestPayload>,
+    persisted: Option<PersistedImportAttempt<'a>>,
     /// Retry: a transient live-lookup failure falls back to the persisted
     /// evidence instead of failing the attempt.
     tolerate_lookup_failure: bool,
+}
+
+/// An earlier attempt's request, offered for replay.
+#[derive(Clone, Copy)]
+struct PersistedImportAttempt<'a> {
+    payload: &'a CompletedImportRequestPayload,
+    /// Whether the attempt is recorded under the download being imported. One
+    /// that is not may belong to another grab of the same client job, so it is
+    /// not replayed while the job's grabs name several titles.
+    attributed: bool,
+}
+
+/// An import record that may belong to the download at hand.
+struct DownloadImportRecord {
+    record: ImportRecord,
+    /// The record carries the download's own id. Records written before
+    /// imports carried one do not.
+    attributed: bool,
+}
+
+/// Drops the records that belong to another download. A client that names its
+/// jobs by torrent hash runs a second grab of one torrent under the same job,
+/// so imports found by the job can be another title's. Records without a
+/// download id are kept, and all are when the download at hand has none.
+async fn import_records_of_download(
+    app: &AppUseCase,
+    records: Vec<ImportRecord>,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
+) -> AppResult<Vec<DownloadImportRecord>> {
+    let canonical_ids = if canonical_download_id.is_none() || records.is_empty() {
+        std::collections::HashMap::new()
+    } else {
+        let ids = records
+            .iter()
+            .map(|record| record.id.clone())
+            .collect::<Vec<_>>();
+        app.services
+            .workflow
+            .imports
+            .canonical_download_ids_for_imports(&ids)
+            .await?
+    };
+    Ok(records
+        .into_iter()
+        .filter_map(|record| {
+            let recorded = canonical_ids.get(&record.id);
+            (recorded.is_none() || recorded == canonical_download_id).then(|| {
+                DownloadImportRecord {
+                    attributed: recorded.is_some(),
+                    record,
+                }
+            })
+        })
+        .collect())
 }
 
 struct ImportProvenance {
@@ -358,18 +409,30 @@ struct ImportProvenance {
 async fn resolve_import_provenance(
     app: &AppUseCase,
     mut completed: CompletedDownload,
-    request: ImportProvenanceRequest<'_>,
+    mut request: ImportProvenanceRequest<'_>,
 ) -> AppResult<ImportProvenance> {
     let submission_resolution = match resolve_completed_download_submission(
         app,
         &completed,
         request.queue_item,
+        request.canonical_download_id,
     )
     .await
     {
-        Ok(resolution) => Some(downgrade_unresolved_submission_identity(
-            &completed, resolution,
-        )),
+        Ok(resolution) => {
+            // Several titles were grabbed for this job and nothing says which
+            // grab this is: an earlier attempt not known to be this
+            // download's must not decide it.
+            if matches!(
+                resolution,
+                CompletedDownloadSubmissionResolution::AmbiguousDownloadId { .. }
+            ) {
+                request.persisted = request.persisted.filter(|attempt| attempt.attributed);
+            }
+            Some(downgrade_unresolved_submission_identity(
+                &completed, resolution,
+            ))
+        }
         Err(error) => {
             if !request.tolerate_lookup_failure || request.persisted.is_none() {
                 return Err(error);
@@ -392,10 +455,12 @@ async fn resolve_import_provenance(
         identity_policy: request.identity_policy,
         fresh_resolution: submission_resolution.as_ref(),
         release_evidence_override: request.release_evidence_override,
-        persisted_release_evidence: request.persisted.map(|payload| &payload.release_evidence),
+        persisted_release_evidence: request
+            .persisted
+            .map(|attempt| &attempt.payload.release_evidence),
         persisted_target_title_id: request
             .persisted
-            .and_then(|payload| payload.target_title_id.as_deref()),
+            .and_then(|attempt| attempt.payload.target_title_id.as_deref()),
         requested_target_title_id: request.requested_target_title_id,
         completed: &completed,
     });
@@ -408,7 +473,7 @@ async fn resolve_import_provenance(
         && submission_has_scryer_origin(&matched.submission)
     {
         completed = stamp_scryer_submission_origin(&completed, &matched.submission);
-    } else if let Some(payload) = request.persisted
+    } else if let Some(PersistedImportAttempt { payload, .. }) = request.persisted
         && evidence_source == CompletedImportEvidenceSource::Persisted
         && matches!(release_evidence, ReleaseEvidence::ScryerSubmission { .. })
     {
@@ -475,18 +540,22 @@ async fn prepare_completed_import_request(
     remap_completed_download_for_client(app, &mut completed).await;
     let started_at = Utc::now();
     let source_identity = completed_download_identity(&completed);
-    let persisted_request = app
+    let earlier_records = app
         .services
         .workflow
         .imports
         .list_imports_for_identities(std::slice::from_ref(&source_identity))
+        .await?;
+    let persisted_request = import_records_of_download(app, earlier_records, canonical_download_id)
         .await?
         .into_iter()
-        .find_map(|record| {
+        .find_map(|DownloadImportRecord { record, attributed }| {
             serde_json::from_str::<StoredCompletedImportRequestPayload>(&record.payload_json)
                 .ok()
                 .and_then(|payload| match payload {
-                    StoredCompletedImportRequestPayload::Current(payload) => Some(payload),
+                    StoredCompletedImportRequestPayload::Current(payload) => {
+                        Some((payload, attributed))
+                    }
                     // A 0.18.12 payload carries no evidence to replay.
                     StoredCompletedImportRequestPayload::Legacy(_) => None,
                 })
@@ -502,9 +571,15 @@ async fn prepare_completed_import_request(
         ImportProvenanceRequest {
             identity_policy,
             queue_item: None,
+            canonical_download_id,
             requested_target_title_id: target_title_id,
             release_evidence_override,
-            persisted: persisted_request.as_ref(),
+            persisted: persisted_request
+                .as_ref()
+                .map(|(payload, attributed)| PersistedImportAttempt {
+                    payload,
+                    attributed: *attributed,
+                }),
             tolerate_lookup_failure: false,
         },
     )

@@ -102,6 +102,9 @@ impl DownloadSubmissionStore {
     }
 }
 
+/// The most grabs read back for one client job.
+const SUBMISSIONS_PER_CLIENT_JOB: i64 = 200;
+
 /// The item id is sought in `idx_download_client_bindings_active_native_item`,
 /// whose predicate is the first two terms; the client columns are compared
 /// after normalisation on the rows found.
@@ -1505,6 +1508,7 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
              WHERE download_client_type = {}
                AND download_client_item_id = {}
                AND download_client_id = {}
+             ORDER BY submitted_at DESC, id DESC
              LIMIT 1",
             &[
                 SqlArg::Text(identity.client_type.clone()),
@@ -1524,7 +1528,7 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
     ) -> AppResult<Option<DownloadSubmission>> {
         let sql = download_submission_select_sql(
             &self.datastore,
-            "WHERE download_client_type = {} AND download_client_item_id = {} AND download_client_id = {} LIMIT 1",
+            "WHERE download_client_type = {} AND download_client_item_id = {} AND download_client_id = {} ORDER BY submitted_at DESC, id DESC LIMIT 1",
         );
         let row = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
@@ -1538,6 +1542,27 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
         .await?;
         row.map(|row| download_submission_from_row(&row))
             .transpose()
+    }
+
+    async fn list_by_client_item_id(
+        &self,
+        identity: &ClientJobLocator,
+    ) -> AppResult<Vec<DownloadSubmission>> {
+        let sql = download_submission_select_sql(
+            &self.datastore,
+            "WHERE download_client_type = {} AND download_client_item_id = {} AND download_client_id = {} ORDER BY submitted_at DESC, id DESC LIMIT {}",
+        );
+        fetch_download_submissions(
+            self.datastore.read_exec(),
+            &sql,
+            &[
+                SqlArg::Text(identity.client_type.clone()),
+                SqlArg::Text(identity.item_id.clone()),
+                SqlArg::Text(normalize_download_client_id(identity.client_id.as_deref())),
+                SqlArg::I64(SUBMISSIONS_PER_CLIENT_JOB),
+            ],
+        )
+        .await
     }
 
     async fn find_by_client_item_id_for_download(
@@ -1613,6 +1638,7 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
              WHERE download_client_type = {}
                AND download_client_item_id = {}
                AND download_client_id = {}
+             ORDER BY submitted_at DESC, id DESC
              LIMIT 1",
             &[
                 SqlArg::Text(identity.client_type.clone()),
@@ -5642,6 +5668,73 @@ mod seed_goal_tests {
         assert_eq!(resolved.len(), 1);
         assert_eq!(resolved[0].download_id, canonical_download_id);
         assert_eq!(resolved[0].title_id, "title-canonical");
+    }
+
+    /// A torrent grabbed for two titles has the same client job id twice. The
+    /// newest grab answers a read of one, in whatever order the rows were
+    /// written, and grabs of the same instant are ordered by id.
+    #[tokio::test]
+    async fn a_client_job_grabbed_twice_reads_newest_grab_first() {
+        const FIRST: &str = "00000000-0000-4000-8000-0000000000a1";
+        const SECOND: &str = "00000000-0000-4000-8000-0000000000a2";
+        const THIRD: &str = "00000000-0000-4000-8000-0000000000a3";
+        const HASH: &str = "0123456789abcdef0123456789abcdef01234567";
+        let rows = [
+            (FIRST, "title-first", "2026-01-02T03:04:05Z"),
+            (SECOND, "title-second", "2026-01-03T03:04:05Z"),
+            (THIRD, "title-third", "2026-01-03T03:04:05Z"),
+        ];
+        let locator = ClientJobLocator::new(Some("primary"), "qbittorrent", HASH);
+        for order in [[0, 1, 2], [2, 1, 0]] {
+            let store = store().await;
+            for (id, title_id, submitted_at) in order.map(|index| rows[index]) {
+                SqlRuntime::execute(
+                    store.datastore.read_exec(),
+                    "INSERT INTO download_submissions (
+                        id, title_id, facet, download_client_id, download_client_type,
+                        download_client_item_id, download_id, submitted_at
+                     ) VALUES ({}, {}, {}, {}, {}, {}, {}, {})",
+                    &[
+                        SqlArg::Text(id.to_string()),
+                        SqlArg::Text(title_id.to_string()),
+                        SqlArg::Text("movie".to_string()),
+                        SqlArg::Text("primary".to_string()),
+                        SqlArg::Text("qbittorrent".to_string()),
+                        SqlArg::Text(HASH.to_string()),
+                        SqlArg::Text(HASH.to_string()),
+                        SqlArg::Text(submitted_at.to_string()),
+                    ],
+                )
+                .await
+                .expect("grab fixture should insert");
+            }
+
+            let listed = store
+                .list_by_client_item_id(&locator)
+                .await
+                .expect("grabs should list");
+            assert_eq!(
+                listed
+                    .iter()
+                    .map(|submission| submission.title_id.as_str())
+                    .collect::<Vec<_>>(),
+                ["title-third", "title-second", "title-first"]
+            );
+            let newest = store
+                .find_by_client_item_id(&locator)
+                .await
+                .expect("grab should load")
+                .expect("grab should exist");
+            assert_eq!(newest.title_id, "title-third");
+        }
+        let store = store().await;
+        assert!(
+            store
+                .list_by_client_item_id(&locator)
+                .await
+                .expect("an unknown job lists")
+                .is_empty()
+        );
     }
 
     /// The import-rejection blocklist writer resolves the grab-time infohash

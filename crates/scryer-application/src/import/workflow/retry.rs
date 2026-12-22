@@ -329,6 +329,7 @@ pub(crate) async fn recover_import_retry(
                 ImportProvenanceRequest {
                     identity_policy: CompletedImportIdentityPolicy::RequireSubmission,
                     queue_item: None,
+                    canonical_download_id: Some(&claim.download_id),
                     requested_target_title_id: None,
                     release_evidence_override: None,
                     persisted: None,

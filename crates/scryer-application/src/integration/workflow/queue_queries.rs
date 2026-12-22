@@ -2197,6 +2197,23 @@ impl AppUseCase {
         Ok(())
     }
 }
+/// The grab recorded for the download that owns a client job, or the job's
+/// newest recorded grab when no grab is recorded under that download.
+async fn submission_owning_client_job(
+    app: &AppUseCase,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
+    locator: &ClientJobLocator,
+) -> AppResult<Option<DownloadSubmission>> {
+    let submissions = &app.services.workflow.download_submissions;
+    match submissions
+        .find_by_client_item_id_for_download(canonical_download_id, locator)
+        .await?
+    {
+        Some(submission) => Ok(Some(submission)),
+        None => submissions.find_by_client_item_id(locator).await,
+    }
+}
+
 impl AppUseCase {
     pub async fn find_download_queue_scope(
         &self,
@@ -2207,16 +2224,12 @@ impl AppUseCase {
     ) -> AppResult<Option<SubmissionScope>> {
         self.require_privileged_queue_library_ids(actor).await?;
 
-        let submission = self
-            .services
-            .workflow
-            .download_submissions
-            .find_by_client_item_id(&ClientJobLocator::new(
-                client_id,
-                client_type,
-                download_client_item_id,
-            ))
-            .await?;
+        let submission = submission_owning_client_job(
+            self,
+            None,
+            &ClientJobLocator::new(client_id, client_type, download_client_item_id),
+        )
+        .await?;
         if let Some(submission) = submission.as_ref() {
             if matches!(submission.scope, SubmissionScope::Orphan) {
                 return Ok(Some(SubmissionScope::Orphan));

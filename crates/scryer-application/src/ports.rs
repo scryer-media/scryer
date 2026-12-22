@@ -8983,6 +8983,21 @@ pub trait DownloadSubmissionRepository: Send + Sync {
         identity: &ClientJobLocator,
     ) -> AppResult<Option<DownloadSubmission>>;
 
+    /// Every grab recorded for one client job, newest first. A client that
+    /// names its jobs by torrent hash gives a second grab of the same torrent
+    /// the job id of the first, so a job can carry grabs of several titles.
+    /// Bounded: a job with more grabs than the store's limit keeps the newest.
+    async fn list_by_client_item_id(
+        &self,
+        identity: &ClientJobLocator,
+    ) -> AppResult<Vec<DownloadSubmission>> {
+        Ok(self
+            .find_by_client_item_id(identity)
+            .await?
+            .into_iter()
+            .collect())
+    }
+
     /// Prefer the canonical submission row when its download id is already
     /// known, then retain the legacy source-identity lookup as a fallback.
     async fn find_by_client_item_id_for_download(
@@ -10630,6 +10645,21 @@ pub trait ImportRepository: Send + Sync {
     /// one was available while it was queued.
     async fn canonical_download_id_for_import(&self, _id: &str) -> AppResult<Option<DownloadId>> {
         Ok(None)
+    }
+
+    /// The canonical ids attached to `ids`, keyed by import. An import that
+    /// carries none, or does not exist, is absent from the map.
+    async fn canonical_download_ids_for_imports(
+        &self,
+        ids: &[String],
+    ) -> AppResult<HashMap<String, DownloadId>> {
+        let mut found = HashMap::new();
+        for id in ids {
+            if let Some(download_id) = self.canonical_download_id_for_import(id).await? {
+                found.insert(id.clone(), download_id);
+            }
+        }
+        Ok(found)
     }
 
     /// Every import attached to `canonical_download_id`, whatever client
