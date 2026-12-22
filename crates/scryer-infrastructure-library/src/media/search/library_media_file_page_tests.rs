@@ -14,8 +14,17 @@ const MAIN: &str = "series_default_library";
 const SECOND: &str = "series-second-library";
 const MOVIES: &str = "movie_default_library";
 
+type TitleRow = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    Option<i32>,
+);
+
 /// `(id, library, facet, name, sort key, year)`.
-const TITLES: &[(&str, &str, &str, &str, &str, Option<i32>)] = &[
+const TITLES: &[TitleRow] = &[
     (
         "t-ember",
         MAIN,
@@ -654,11 +663,19 @@ async fn check_filter_options_are_distinct_ordered_scoped_and_capped(store: &Med
     assert_eq!(title.release_groups, ["gamma"]);
 }
 
+type FileRow<'a> = (
+    String,
+    Option<i32>,
+    Option<i32>,
+    Option<&'a str>,
+    Option<&'a str>,
+);
+
 /// One movie with `files`, each `(id, width, height, quality label, resolution)`.
 async fn seed_quality_files(
     datastore: &StoreDatastore,
     title: &str,
-    files: &[(String, Option<i32>, Option<i32>, Option<&str>, Option<&str>)],
+    files: &[FileRow<'_>],
 ) -> LibraryMediaFilePageRequest {
     let root = scryer_domain::root_folder_id_for_path(&format!("/data/{MOVIES}"));
     execute(
