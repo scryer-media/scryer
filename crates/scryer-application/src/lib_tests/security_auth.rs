@@ -2602,11 +2602,11 @@ async fn token_permission_claims_do_not_override_database_authorization() {
     assert_eq!(authenticated.id, user.id);
 }
 
-/// Records every event's fields; enough of a subscriber to assert on what a
+/// Records every event's fields and its level; enough of a subscriber to assert on what a
 /// login failure writes to the log without pulling in tracing-subscriber.
 #[derive(Clone, Default)]
-pub(super) struct CapturedEvents(
-    pub(super) Arc<std::sync::Mutex<Vec<std::collections::BTreeMap<String, String>>>>,
+pub(crate) struct CapturedEvents(
+    pub(crate) Arc<std::sync::Mutex<Vec<std::collections::BTreeMap<String, String>>>>,
 );
 
 struct CapturedEventFields<'a>(&'a mut std::collections::BTreeMap<String, String>);
@@ -2636,7 +2636,10 @@ impl tracing::Subscriber for CapturedEvents {
     fn record_follows_from(&self, _span: &tracing::span::Id, _follows: &tracing::span::Id) {}
 
     fn event(&self, event: &tracing::Event<'_>) {
-        let mut fields = std::collections::BTreeMap::new();
+        let mut fields = std::collections::BTreeMap::from([(
+            "level".to_string(),
+            event.metadata().level().to_string(),
+        )]);
         event.record(&mut CapturedEventFields(&mut fields));
         self.0.lock().unwrap().push(fields);
     }
