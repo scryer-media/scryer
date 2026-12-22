@@ -9741,6 +9741,9 @@ const sv: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Bevaka utfyllnadsfilmer",
   "settings.monitorFillerMoviesDescription":
     "Ta med filmer som klassats som utfyllnad i nedladdningskön",
+  "settings.afterFileDelete": "Efter att en fil raderats",
+  "settings.afterFileDeleteStopMonitoring": "Sluta bevaka",
+  "settings.afterFileDeleteKeepMonitoring": "Fortsätt bevaka",
   "settings.importModeLabel": "Importläge",
   "settings.importModeDescription":
     "Välj om Scryer ska behålla filen på nedladdningssidan eller ta bort den efter en verifierad import till biblioteket.",

@@ -9740,6 +9740,9 @@ const nb: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Overvåk filler-filmer",
   "settings.monitorFillerMoviesDescription":
     "Ta med filmer som er klassifisert som filler, i nedlastingskøen",
+  "settings.afterFileDelete": "Etter sletting av en fil",
+  "settings.afterFileDeleteStopMonitoring": "Slutt å overvåke",
+  "settings.afterFileDeleteKeepMonitoring": "Fortsett å overvåke",
   "settings.importModeLabel": "Importmodus",
   "settings.importModeDescription":
     "Velg om Scryer skal beholde filen på nedlastingssiden eller fjerne den etter en verifisert import til biblioteket.",

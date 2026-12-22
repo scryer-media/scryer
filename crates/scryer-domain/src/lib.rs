@@ -4499,6 +4499,36 @@ impl ImportMode {
     }
 }
 
+/// What deleting a library file does to the monitoring of what it belonged to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AfterFileDelete {
+    /// Stop monitoring an episode or film once its files are gone.
+    #[default]
+    StopMonitoring,
+    /// Leave monitoring as it is.
+    KeepMonitoring,
+}
+
+impl AfterFileDelete {
+    /// The value stored for the setting.
+    pub fn as_stored(self) -> &'static str {
+        match self {
+            Self::StopMonitoring => "stop_monitoring",
+            Self::KeepMonitoring => "keep_monitoring",
+        }
+    }
+
+    /// The choice a stored value names; `None` for one this version does not
+    /// know.
+    pub fn from_stored(value: &str) -> Option<Self> {
+        match value {
+            "stop_monitoring" => Some(Self::StopMonitoring),
+            "keep_monitoring" => Some(Self::KeepMonitoring),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ImportStrategy {

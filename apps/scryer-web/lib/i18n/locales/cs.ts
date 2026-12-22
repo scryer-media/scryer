@@ -1099,6 +1099,10 @@ const cs: LocaleDictionary = {
   "pendingImports.conflict.leftoverFiles": "Zbývající soubory",
   "pendingImports.conflict.renamedFiles": "Přejmenováno: {{count}}",
   "pendingImports.conflict.filesBytes": "Soubory: {{count}} · {{bytes}}",
+  "pendingImports.conflict.filesBytes.one": "{{count}} soubor · {{bytes}}",
+  "pendingImports.conflict.filesBytes.few": "{{count}} soubory · {{bytes}}",
+  "pendingImports.conflict.filesBytes.many": "{{count}} souboru · {{bytes}}",
+  "pendingImports.conflict.filesBytes.other": "{{count}} souborů · {{bytes}}",
   "pendingImports.conflict.apply": "Použít řešení",
   "pendingImports.conflict.permanentTitle": "Trvale smazat soubory?",
   "pendingImports.conflict.permanentDescription":
@@ -6529,6 +6533,9 @@ const cs: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Sledovat filler filmy",
   "settings.monitorFillerMoviesDescription":
     "Zahrnout do fronty stahování filmy klasifikované jako filler",
+  "settings.afterFileDelete": "Po smazání souboru",
+  "settings.afterFileDeleteStopMonitoring": "Přestat sledovat",
+  "settings.afterFileDeleteKeepMonitoring": "Dál sledovat",
   "settings.importModeLabel": "Režim importu",
   "settings.importModeDescription":
     "Zvolte, zda Scryer po ověřeném importu do knihovny zachová soubor na straně stahování, nebo ho odstraní.",

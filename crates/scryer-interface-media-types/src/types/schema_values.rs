@@ -1844,6 +1844,56 @@ impl From<ImportModeValue> for ImportMode {
     }
 }
 
+/// What deleting a library file does to the monitoring of what it belonged to.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum AfterFileDeleteValue {
+    /// Stop monitoring an episode or film once its files are gone.
+    StopMonitoring,
+    /// Leave monitoring as it is.
+    KeepMonitoring,
+}
+
+impl From<scryer_domain::AfterFileDelete> for AfterFileDeleteValue {
+    fn from(value: scryer_domain::AfterFileDelete) -> Self {
+        match value {
+            scryer_domain::AfterFileDelete::StopMonitoring => Self::StopMonitoring,
+            scryer_domain::AfterFileDelete::KeepMonitoring => Self::KeepMonitoring,
+        }
+    }
+}
+
+impl From<AfterFileDeleteValue> for scryer_domain::AfterFileDelete {
+    fn from(value: AfterFileDeleteValue) -> Self {
+        match value {
+            AfterFileDeleteValue::StopMonitoring => Self::StopMonitoring,
+            AfterFileDeleteValue::KeepMonitoring => Self::KeepMonitoring,
+        }
+    }
+}
+
+/// What a file delete does to monitoring when the request does not say.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum StopMonitoringDefaultValue {
+    /// Every file is in a library that stops monitoring.
+    Stop,
+    /// Every file is in a library that keeps monitoring.
+    Keep,
+    /// The files are in libraries with different settings; each follows its own.
+    Mixed,
+}
+
+impl From<scryer_application::StopMonitoringDefault> for StopMonitoringDefaultValue {
+    fn from(value: scryer_application::StopMonitoringDefault) -> Self {
+        match value {
+            scryer_application::StopMonitoringDefault::Stop => Self::Stop,
+            scryer_application::StopMonitoringDefault::Keep => Self::Keep,
+            scryer_application::StopMonitoringDefault::Mixed => Self::Mixed,
+        }
+    }
+}
+
 /// Action when a rename destination already exists.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]

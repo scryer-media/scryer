@@ -2,10 +2,10 @@ use std::path::{Path, PathBuf};
 
 use axum::{Router, body::Body, body::to_bytes, http::Request, http::StatusCode};
 use scryer_application::{
-    FilmFileLink, FilmFileLinkState, InsertMediaFileInput, MediaFileRepository, MediaFileRole,
-    ShowRepository, UpdateRecycleBinSettings,
+    FilmFileLink, FilmFileLinkState, InsertMediaFileInput, LibrarySettingsOverrideDraft,
+    MediaFileRepository, MediaFileRole, ShowRepository, TitleRepository, UpdateRecycleBinSettings,
 };
-use scryer_domain::{Library, MediaFacet, Title, User};
+use scryer_domain::{AfterFileDelete, Library, MediaFacet, Title, User};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -281,6 +281,82 @@ async fn arr_compat_episode_file_delete_alias_with_the_bin_off_removes_only_the_
     })
     .await
     .expect("bounded bin-off delete");
+}
+
+#[tokio::test]
+async fn arr_compat_file_delete_follows_the_librarys_after_file_delete_setting() {
+    tokio::time::timeout(BOUND, async {
+        let (context, admin, key) = context().await;
+        let router = test_router(&context);
+        for (name, choice, monitored) in [
+            ("Quiet Harbour", AfterFileDelete::StopMonitoring, false),
+            ("Paper Lantern", AfterFileDelete::KeepMonitoring, true),
+        ] {
+            for (facet, flavor, resource) in [
+                (MediaFacet::Movie, "radarr", "moviefile"),
+                (MediaFacet::Series, "sonarr", "episodefile"),
+            ] {
+                let case = format!("{flavor} {choice:?}");
+                let shelf = Shelf::new(&context, &admin, facet, name).await;
+                context
+                    .app
+                    .update_library_settings(
+                        &admin,
+                        &shelf.library.id,
+                        LibrarySettingsOverrideDraft {
+                            after_file_delete: Some(choice),
+                            ..Default::default()
+                        },
+                    )
+                    .await
+                    .unwrap();
+                let (file_id, path, _) = shelf.place(&context, name).await;
+                let pilot = if flavor == "sonarr" {
+                    let pilot = episode(&context, &admin, &shelf.title, "1", "1").await;
+                    context
+                        .link_primary_file_to_episode(&shelf.title.id, &file_id, &pilot)
+                        .await
+                        .unwrap();
+                    Some(pilot)
+                } else {
+                    None
+                };
+                let arr_id = arr_file_id(&router, &key, flavor, name, &path).await;
+                let (status, body) = delete(
+                    &router,
+                    &key,
+                    &format!("/compat/{flavor}/api/v3/{resource}/{arr_id}"),
+                    None,
+                )
+                .await;
+                assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+                assert!(!row_exists(&context, &file_id).await, "{case}");
+                let after = match pilot {
+                    Some(pilot) => {
+                        context
+                            .shows
+                            .get_episode_by_id(&pilot)
+                            .await
+                            .unwrap()
+                            .unwrap()
+                            .monitored
+                    }
+                    None => {
+                        context
+                            .titles
+                            .get_by_id(&shelf.title.id)
+                            .await
+                            .unwrap()
+                            .unwrap()
+                            .monitored
+                    }
+                };
+                assert_eq!(after, monitored, "{case}");
+            }
+        }
+    })
+    .await
+    .expect("bounded deletes under both choices");
 }
 
 /// Runs `call` with `target` unreadable, then makes it readable again.

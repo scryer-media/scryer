@@ -9937,6 +9937,9 @@ const el: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Παρακολούθηση ταινιών filler",
   "settings.monitorFillerMoviesDescription":
     "Συμπερίληψη ταινιών που χαρακτηρίζονται filler στην ουρά λήψεων",
+  "settings.afterFileDelete": "Μετά τη διαγραφή αρχείου",
+  "settings.afterFileDeleteStopMonitoring": "Διακοπή παρακολούθησης",
+  "settings.afterFileDeleteKeepMonitoring": "Συνέχιση παρακολούθησης",
   "settings.importModeLabel": "Λειτουργία εισαγωγής",
   "settings.importModeDescription":
     "Επιλέξτε αν το Scryer διατηρεί το αρχείο στην πλευρά της λήψης ή το αφαιρεί μετά από επαληθευμένη εισαγωγή στη βιβλιοθήκη.",

@@ -9825,6 +9825,9 @@ const pl: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Monitoruj filmy wypełniające",
   "settings.monitorFillerMoviesDescription":
     "Uwzględniaj filmy sklasyfikowane jako wypełniacze w kolejce pobierania",
+  "settings.afterFileDelete": "Po usunięciu pliku",
+  "settings.afterFileDeleteStopMonitoring": "Przestań monitorować",
+  "settings.afterFileDeleteKeepMonitoring": "Monitoruj dalej",
   "settings.importModeLabel": "Tryb importu",
   "settings.importModeDescription":
     "Wybierz, czy Scryer zachowuje plik po stronie pobierania, czy usuwa go po zweryfikowanym imporcie do biblioteki.",

@@ -3605,6 +3605,7 @@ const pt_BR: LocaleDictionary = {
   "pendingImports.conflict.leftoverFiles": "Arquivos restantes",
   "pendingImports.conflict.renamedFiles": "{{count}} renomeados",
   "pendingImports.conflict.filesBytes": "{{count}} arquivos · {{bytes}}",
+  "pendingImports.conflict.filesBytes.one": "{{count}} arquivo · {{bytes}}",
   "pendingImports.conflict.apply": "Aplicar resolução",
   "pendingImports.conflict.permanentTitle": "Excluir arquivos permanentemente?",
   "pendingImports.conflict.permanentDescription":
@@ -9750,6 +9751,9 @@ const pt_BR: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Monitorar filmes de preenchimento",
   "settings.monitorFillerMoviesDescription":
     "Incluir filmes classificados como filler na fila de download",
+  "settings.afterFileDelete": "Após excluir um arquivo",
+  "settings.afterFileDeleteStopMonitoring": "Parar de monitorar",
+  "settings.afterFileDeleteKeepMonitoring": "Continuar monitorando",
   "settings.importModeLabel": "Modo de importação",
   "settings.importModeDescription":
     "Escolha se o Scryer preserva o arquivo do lado do download ou o remove após uma importação verificada para a biblioteca.",

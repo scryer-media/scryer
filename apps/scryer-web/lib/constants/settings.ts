@@ -41,6 +41,7 @@ export const PLEXMATCH_WRITE_ON_IMPORT_SERIES_KEY =
 export const PLEXMATCH_WRITE_ON_IMPORT_ANIME_KEY =
   "plexmatch.write_on_import.anime";
 export const IMPORT_MODE_KEY = "import.mode";
+export const AFTER_FILE_DELETE_KEY = "media.after_file_delete";
 export const SET_PERMISSIONS_LINUX_KEY = "permissions.set_linux";
 export const FILE_CHMOD_KEY = "permissions.file_chmod";
 export const FOLDER_CHMOD_KEY = "permissions.folder_chmod";

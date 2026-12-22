@@ -9706,6 +9706,9 @@ const fi: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Valvo täyte-elokuvia",
   "settings.monitorFillerMoviesDescription":
     "Ota täytteeksi luokitellut elokuvat mukaan latausjonoon",
+  "settings.afterFileDelete": "Tiedoston poistamisen jälkeen",
+  "settings.afterFileDeleteStopMonitoring": "Lopeta valvonta",
+  "settings.afterFileDeleteKeepMonitoring": "Jatka valvontaa",
   "settings.importModeLabel": "Tuontitapa",
   "settings.importModeDescription":
     "Valitse, säilyttääkö Scryer lataussijainnin tiedoston vai poistaako se tiedoston varmennetun kirjastotuonnin jälkeen.",

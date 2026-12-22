@@ -9733,6 +9733,9 @@ const da: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Overvåg fyldfilm",
   "settings.monitorFillerMoviesDescription":
     "Medtag film, der er klassificeret som fyld, i downloadkøen",
+  "settings.afterFileDelete": "Efter sletning af en fil",
+  "settings.afterFileDeleteStopMonitoring": "Stop overvågning",
+  "settings.afterFileDeleteKeepMonitoring": "Fortsæt overvågning",
   "settings.importModeLabel": "Importtilstand",
   "settings.importModeDescription":
     "Vælg, om Scryer bevarer filen på downloadsiden eller fjerner den efter en verificeret import til biblioteket.",

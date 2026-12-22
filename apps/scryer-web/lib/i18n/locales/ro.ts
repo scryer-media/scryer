@@ -9916,6 +9916,9 @@ const ro: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Monitorizează filmele filler",
   "settings.monitorFillerMoviesDescription":
     "Include în coada de descărcare filmele clasificate ca filler",
+  "settings.afterFileDelete": "După ștergerea unui fișier",
+  "settings.afterFileDeleteStopMonitoring": "Oprește monitorizarea",
+  "settings.afterFileDeleteKeepMonitoring": "Continuă monitorizarea",
   "settings.importModeLabel": "Mod de import",
   "settings.importModeDescription":
     "Alegeți dacă Scryer păstrează fișierul din partea de descărcare sau îl elimină după un import verificat în bibliotecă.",

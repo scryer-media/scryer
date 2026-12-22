@@ -15,6 +15,7 @@ pub fn from_delete_preview(preview: DeletePreview) -> DeletePreviewPayload {
         sample_paths: preview.sample_paths,
         linked_film: preview.linked_film.map(from_linked_film_preview),
         recycle_bin_enabled: preview.recycle_bin_enabled,
+        stop_monitoring_default: None,
     }
 }
 
@@ -114,6 +115,7 @@ pub fn from_delete_titles_preview(
 
 pub fn from_delete_episode_files_preview(
     preview: scryer_application::DeleteEpisodeFilesPreview,
+    stop_monitoring_default: scryer_application::StopMonitoringDefault,
 ) -> DeleteEpisodeFilesPreviewPayload {
     let failed_count = preview
         .items
@@ -135,11 +137,13 @@ pub fn from_delete_episode_files_preview(
             .collect(),
         file_count: preview.file_count,
         failed_count,
+        stop_monitoring_default: stop_monitoring_default.into(),
     }
 }
 
 pub fn from_delete_media_files_preview(
     preview: scryer_application::DeleteMediaFilesPreview,
+    stop_monitoring_default: scryer_application::StopMonitoringDefault,
 ) -> DeleteMediaFilesPreviewPayload {
     let count = |count: usize| i32::try_from(count).unwrap_or(i32::MAX);
     DeleteMediaFilesPreviewPayload {
@@ -152,6 +156,7 @@ pub fn from_delete_media_files_preview(
                 .filter(|item| item.exclusion.is_some())
                 .count(),
         ),
+        stop_monitoring_default: stop_monitoring_default.into(),
         items: preview
             .items
             .into_iter()

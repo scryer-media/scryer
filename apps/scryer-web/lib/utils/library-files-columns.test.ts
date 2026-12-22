@@ -10,8 +10,16 @@ import {
   shownLibraryFileColumns,
 } from "./library-files-columns.ts";
 
-const SERIES = { hasEpisodes: true, selectable: true };
-const MOVIES = { hasEpisodes: false, selectable: true };
+const SERIES = {
+  hasEpisodes: true,
+  selectable: true,
+  showReleaseGroup: true,
+};
+const MOVIES = {
+  hasEpisodes: false,
+  selectable: true,
+  showReleaseGroup: true,
+};
 
 function totalWidth(columns: { width: number }[]): number {
   return columns.reduce((sum, { width }) => sum + width, 0);
@@ -63,6 +71,24 @@ test("columns that cannot fit keep their width, so the table scrolls", () => {
   const widths = libraryFileColumnWidths(columns, 860);
   assert.equal(totalWidth(widths), 1030);
   assert.equal(widths.find(({ column }) => column === "title")?.width, 100);
+});
+
+test("Size and the row menu come last, whatever else shows", () => {
+  for (const hidden of [new Set<never>(), new Set(["added"] as const)]) {
+    for (const context of [SERIES, MOVIES]) {
+      assert.deepEqual(shownLibraryFileColumns(context, hidden).slice(-2), [
+        "size",
+        "menu",
+      ]);
+    }
+  }
+});
+
+test("a viewer who may not see release groups has no column for them", () => {
+  const viewer = { ...SERIES, selectable: false, showReleaseGroup: false };
+  const columns = shownLibraryFileColumns(viewer, new Set());
+  assert.equal(columns.includes("releaseGroup"), false);
+  assert.equal(totalWidth(libraryFileColumnWidths(columns, 1200)), 1200);
 });
 
 test("stored column choices keep only what is one", () => {

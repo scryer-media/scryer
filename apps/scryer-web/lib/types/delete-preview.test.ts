@@ -7,6 +7,8 @@ import {
   linkedFilmDeleteInput,
   mediaFileDisposalChoices,
   linkedFilmOthersInput,
+  stopMonitoringCheckedState,
+  stopMonitoringInput,
   type LinkedFilmPreview,
 } from "./delete-preview.ts";
 
@@ -145,4 +147,23 @@ test("a bulk both-names delete names each other film file, even two of one title
       { id: "title-series", previewFingerprint: "fp-title" },
     ],
   );
+});
+
+test("the stop-monitoring box starts from the libraries' settings", () => {
+  assert.equal(stopMonitoringCheckedState("STOP", null), true);
+  assert.equal(stopMonitoringCheckedState("KEEP", null), false);
+  assert.equal(stopMonitoringCheckedState("MIXED", null), "indeterminate");
+});
+
+test("the user's choice replaces the default, even when both agree", () => {
+  for (const settingsDefault of ["STOP", "KEEP", "MIXED"] as const) {
+    for (const choice of [true, false]) {
+      assert.equal(stopMonitoringCheckedState(settingsDefault, choice), choice);
+      assert.deepEqual(stopMonitoringInput(choice), { stopMonitoring: choice });
+    }
+  }
+});
+
+test("an untouched stop-monitoring box leaves the field out of the request", () => {
+  assert.deepEqual(stopMonitoringInput(null), {});
 });

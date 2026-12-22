@@ -3608,6 +3608,7 @@ const ja: LocaleDictionary = {
   "pendingImports.conflict.leftoverFiles": "残りのファイル",
   "pendingImports.conflict.renamedFiles": "{{count}} 件の名前を変更",
   "pendingImports.conflict.filesBytes": "{{count}} ファイル · {{bytes}}",
+  "pendingImports.conflict.filesBytes.one": "{{count}} ファイル · {{bytes}}",
   "pendingImports.conflict.apply": "解決を適用",
   "pendingImports.conflict.permanentTitle": "ファイルを完全に削除しますか？",
   "pendingImports.conflict.permanentDescription":
@@ -9662,6 +9663,9 @@ const ja: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "モニターフィラームービー",
   "settings.monitorFillerMoviesDescription":
     "フィラーとして分類された映画をダウンロード キューに含める",
+  "settings.afterFileDelete": "ファイル削除後",
+  "settings.afterFileDeleteStopMonitoring": "モニタリングを停止",
+  "settings.afterFileDeleteKeepMonitoring": "モニタリングを継続",
   "settings.importModeLabel": "インポートモード",
   "settings.importModeDescription":
     "検証済みのライブラリへのインポート後に、ダウンロード側のファイルを残すか削除するかを選択します。",

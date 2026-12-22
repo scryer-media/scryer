@@ -3571,6 +3571,7 @@ const nl: LocaleDictionary = {
   "pendingImports.conflict.leftoverFiles": "Resterende bestanden",
   "pendingImports.conflict.renamedFiles": "{{count}} hernoemd",
   "pendingImports.conflict.filesBytes": "{{count}} bestanden · {{bytes}}",
+  "pendingImports.conflict.filesBytes.one": "{{count}} bestand · {{bytes}}",
   "pendingImports.conflict.apply": "Oplossing toepassen",
   "pendingImports.conflict.permanentTitle": "Bestanden definitief verwijderen?",
   "pendingImports.conflict.permanentDescription":
@@ -9665,6 +9666,9 @@ const nl: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Fillerfilms monitoren",
   "settings.monitorFillerMoviesDescription":
     "Neem films die als filler zijn geclassificeerd op in de downloadwachtrij",
+  "settings.afterFileDelete": "Na het verwijderen van een bestand",
+  "settings.afterFileDeleteStopMonitoring": "Stoppen met monitoren",
+  "settings.afterFileDeleteKeepMonitoring": "Blijven monitoren",
   "settings.importModeLabel": "Importmodus",
   "settings.importModeDescription":
     "Kies of Scryer het bestand aan de downloadzijde behoudt of verwijdert na een geverifieerde bibliotheekimport.",

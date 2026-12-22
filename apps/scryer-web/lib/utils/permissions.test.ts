@@ -8,6 +8,7 @@ import {
   canManageLibrarySettingsPage,
   canManageLibrarySubtitles,
   canReportMediaIssue,
+  canViewQualityProfiles,
   hasAnyLibraryPermission,
   hasAnyPrivilegedLibraryAccess,
   hasAppPermission,
@@ -568,6 +569,44 @@ test("privileged library access mirrors the server predicate", () => {
     assert.equal(hasAnyPrivilegedLibraryAccess(user), true);
   }
   assert.equal(hasPrivilegedLibraryAccess(null, "library-movies"), false);
+});
+
+test("quality profiles are read by those who manage or request, not by viewers", () => {
+  const library = (permission: string) =>
+    normalizeJwtPermissionClaims(
+      [],
+      [{ libraryId: "library-movies", permissions: ["view", permission] }],
+    );
+  for (const permission of [
+    "manageTitles",
+    "manageLibrary",
+    "request",
+    "autoApproveRequests",
+  ]) {
+    assert.equal(canViewQualityProfiles(library(permission)), true, permission);
+  }
+  for (const permission of ["view", "resolveImports", "manageSubtitles"]) {
+    assert.equal(
+      canViewQualityProfiles(library(permission)),
+      false,
+      permission,
+    );
+  }
+  for (const permission of ["manageCatalogSettings", "manageLists"]) {
+    assert.equal(
+      canViewQualityProfiles(normalizeJwtPermissionClaims([permission], [])),
+      true,
+      permission,
+    );
+  }
+  for (const permission of ["manageSystemSettings", "manageUsers"]) {
+    assert.equal(
+      canViewQualityProfiles(normalizeJwtPermissionClaims([permission], [])),
+      false,
+      permission,
+    );
+  }
+  assert.equal(canViewQualityProfiles(null), false);
 });
 
 test("a facet's settings pages follow Manage Catalog Settings, not System Settings", () => {

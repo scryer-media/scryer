@@ -36,7 +36,10 @@ import {
   writeLibraryFilesUrl,
   type LibraryFilesUrlState,
 } from "@/lib/utils/library-files-url";
-import { hasPrivilegedLibraryAccess } from "@/lib/utils/permissions";
+import {
+  hasPrivilegedLibraryAccess,
+  hasPrivilegedTitleAccess,
+} from "@/lib/utils/permissions";
 
 type LibraryFilesContainerProps = {
   view: ViewId;
@@ -229,6 +232,20 @@ function LibraryFiles({
     [shownTitle],
   );
 
+  // The server tells who released a file only to those with privileged access
+  // to its library, so the column and filter show where one such library does.
+  const shownLibraryIds =
+    state.titleId !== null
+      ? [shownTitle?.libraryId]
+      : state.libraryIds.length > 0
+        ? state.libraryIds
+        : libraries.length > 0
+          ? libraries.map((library) => library.id)
+          : [undefined];
+  const canViewReleaseGroup = shownLibraryIds.some((libraryId) =>
+    hasPrivilegedTitleAccess(user, libraryId),
+  );
+
   // A selection belongs to the page it was made on: any change of filter,
   // sort or page leaves it behind, so a delete never reaches unseen rows.
   const [selection, setSelection] = React.useState({
@@ -293,6 +310,7 @@ function LibraryFiles({
           !fileDeletion.deletingFileIds.has(file.id)
         }
         canViewPath={(file) => hasPrivilegedLibraryAccess(user, file.libraryId)}
+        canViewReleaseGroup={canViewReleaseGroup}
         selectedIds={selection.ids}
         onSelectedIdsChange={setSelectedIds}
         onDeleteFile={fileDeletion.requestDelete}

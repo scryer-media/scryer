@@ -2151,6 +2151,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // InteractiveReleaseSearchProfileResultsPayload: 1391.
     // The media file page and the delete of chosen files add seven objects,
     // two inputs and three enums: 1403.
+    // What a file delete does to monitoring adds two enums: 1405.
     for name in [
         "LibraryMediaFileConnectionPayload",
         "LibraryMediaFileRowPayload",
@@ -2164,12 +2165,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "MediaFileRoleValue",
         "LibraryMediaFileSortValue",
         "MediaFileDeletionExclusionValue",
+        "AfterFileDeleteValue",
+        "StopMonitoringDefaultValue",
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
     assert_eq!(
         public_types.len(),
-        1403,
+        1405,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2476,7 +2479,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // MediaFileDisposalValue: 322->323.
     // The media file page's role and sort, and why a file is left out of a
     // delete: 323->326.
-    assert_eq!(kind_count("ENUM"), 326);
+    // What a file delete does to monitoring: 326->328.
+    assert_eq!(kind_count("ENUM"), 328);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
@@ -5250,7 +5254,8 @@ async fn graphql_introspection_media_file_delete_uses_payload_result() {
             "typedConfirmation",
             "linkedFilmChoice",
             "linkedFilmOthers",
-            "disposal"
+            "disposal",
+            "stopMonitoring"
         ]
     );
 

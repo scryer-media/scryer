@@ -2093,6 +2093,7 @@ impl SettingsMutations {
                 nfo_write_on_import: input.nfo_write_on_import,
                 plexmatch_write_on_import: input.plexmatch_write_on_import,
                 import_mode,
+                after_file_delete: input.after_file_delete.map(Into::into),
                 set_permissions_linux: input.set_permissions_linux,
                 file_chmod: input.file_chmod,
                 folder_chmod: input.folder_chmod,

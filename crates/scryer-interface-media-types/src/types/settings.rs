@@ -1,8 +1,8 @@
 use super::{
-    ContentScopeValue, DelayProfilePreferredProtocolValue, FillerPolicyValue, ImportModeValue,
-    Long, MediaFacetValue, QualityDecisionGateValue, RecapPolicyValue, RenameCollisionPolicyValue,
-    RenameMissingMetadataPolicyValue, RootFolderPayload, ScoringPersonaValue, SortDirectionValue,
-    SubsystemValue, VerificationDepthValue,
+    AfterFileDeleteValue, ContentScopeValue, DelayProfilePreferredProtocolValue, FillerPolicyValue,
+    ImportModeValue, Long, MediaFacetValue, QualityDecisionGateValue, RecapPolicyValue,
+    RenameCollisionPolicyValue, RenameMissingMetadataPolicyValue, RootFolderPayload,
+    ScoringPersonaValue, SortDirectionValue, SubsystemValue, VerificationDepthValue,
 };
 use async_graphql::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
@@ -1481,6 +1481,8 @@ pub struct MediaSettingsPayload {
     pub plexmatch_write_on_import: Option<bool>,
     /// Import mode applied to this scope.
     pub import_mode: ImportModeValue,
+    /// What deleting a library file does to monitoring in this scope.
+    pub after_file_delete: AfterFileDeleteValue,
     /// Whether Linux permissions are updated after import.
     pub set_permissions_linux: bool,
     /// File chmod mode, or null when unset.
@@ -2028,6 +2030,8 @@ pub struct UpdateMediaSettingsInput {
     pub plexmatch_write_on_import: Option<bool>,
     /// Import mode used for files in this scope.
     pub import_mode: Option<ImportModeValue>,
+    /// What deleting a library file does to monitoring in this scope.
+    pub after_file_delete: Option<AfterFileDeleteValue>,
     /// Whether Linux ownership and mode changes are applied.
     pub set_permissions_linux: Option<bool>,
     /// File chmod mode in numeric or accepted symbolic notation.

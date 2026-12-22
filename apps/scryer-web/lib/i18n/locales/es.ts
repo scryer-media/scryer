@@ -3609,6 +3609,7 @@ const es: LocaleDictionary = {
   "pendingImports.conflict.leftoverFiles": "Archivos restantes",
   "pendingImports.conflict.renamedFiles": "{{count}} renombrados",
   "pendingImports.conflict.filesBytes": "{{count}} archivos · {{bytes}}",
+  "pendingImports.conflict.filesBytes.one": "{{count}} archivo · {{bytes}}",
   "pendingImports.conflict.apply": "Aplicar resolución",
   "pendingImports.conflict.permanentTitle":
     "¿Eliminar los archivos de forma permanente?",
@@ -9791,6 +9792,9 @@ const es: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Monitorear películas de relleno",
   "settings.monitorFillerMoviesDescription":
     "Incluir películas clasificadas como de relleno en la cola de descargas",
+  "settings.afterFileDelete": "Después de eliminar un archivo",
+  "settings.afterFileDeleteStopMonitoring": "Dejar de monitorizar",
+  "settings.afterFileDeleteKeepMonitoring": "Seguir monitorizando",
   "settings.importModeLabel": "Modo de importación",
   "settings.importModeDescription":
     "Elige si Scryer conserva el archivo del lado de la descarga o lo quita tras una importación verificada a la biblioteca.",

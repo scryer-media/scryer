@@ -721,6 +721,20 @@ type AddTitleResult {
 }
 
 """
+What deleting a library file does to the monitoring of what it belonged to.
+"""
+enum AfterFileDeleteValue {
+	"""
+	Stop monitoring an episode or film once its files are gone.
+	"""
+	STOP_MONITORING
+	"""
+	Leave monitoring as it is.
+	"""
+	KEEP_MONITORING
+}
+
+"""
 How much of its owner's access an API key carries.
 """
 enum ApiKeyAccessKindValue {
@@ -4006,6 +4020,12 @@ input DeleteEpisodeFilesInput {
 	Required typed confirmation for large destructive deletions.
 	"""
 	typedConfirmation: String
+	"""
+	Whether to stop monitoring what the files belonged to: true stops, false
+	keeps, omitted or null follows each library's `afterFileDelete` setting.
+	Applies to files removed from disk.
+	"""
+	stopMonitoring: Boolean
 }
 
 """
@@ -4057,6 +4077,11 @@ type DeleteEpisodeFilesPreviewPayload {
 	Number of media files that failed preview generation.
 	"""
 	failedCount: Int!
+	"""
+	What the delete does to monitoring when `stopMonitoring` is omitted, from
+	the `afterFileDelete` setting of the libraries that hold the files.
+	"""
+	stopMonitoringDefault: StopMonitoringDefaultValue!
 }
 
 """
@@ -4168,6 +4193,12 @@ input DeleteMediaFileInput {
 	What a delete from disk does with the file. Omitted means `PERMANENT`.
 	"""
 	disposal: MediaFileDisposalValue
+	"""
+	Whether to stop monitoring what the file belonged to: true stops, false
+	keeps, omitted or null follows each library's `afterFileDelete` setting.
+	Applies to files removed from disk.
+	"""
+	stopMonitoring: Boolean
 }
 
 """
@@ -4230,6 +4261,12 @@ input DeleteMediaFilesInput {
 	What a delete from disk does with the files. Omitted means `PERMANENT`.
 	"""
 	disposal: MediaFileDisposalValue
+	"""
+	Whether to stop monitoring what the files belonged to: true stops, false
+	keeps, omitted or null follows each library's `afterFileDelete` setting.
+	Applies to files removed from disk.
+	"""
+	stopMonitoring: Boolean
 }
 
 """
@@ -4284,6 +4321,11 @@ type DeleteMediaFilesPreviewPayload {
 	Number of chosen media files the delete leaves alone.
 	"""
 	failedCount: Int!
+	"""
+	What the delete does to monitoring when `stopMonitoring` is omitted, from
+	the `afterFileDelete` setting of the libraries that hold the files.
+	"""
+	stopMonitoringDefault: StopMonitoringDefaultValue!
 }
 
 """
@@ -4423,6 +4465,12 @@ type DeletePreviewPayload {
 	`deleteMediaFilesPreview`; null for every other preview.
 	"""
 	recycleBinEnabled: Boolean
+	"""
+	What the delete does to monitoring when `stopMonitoring` is omitted, from
+	the `afterFileDelete` setting of the file's library. Set only by
+	`deleteMediaFilePreview`; null for every other preview.
+	"""
+	stopMonitoringDefault: StopMonitoringDefaultValue
 }
 
 """
@@ -13340,6 +13388,10 @@ input LibrarySettingsInput {
 	"""
 	importMode: ImportModeValue
 	"""
+	What deleting a library file does to monitoring; null means inherit.
+	"""
+	afterFileDelete: AfterFileDeleteValue
+	"""
 	Whether Linux ownership and mode changes are applied.
 	"""
 	setPermissionsLinux: Boolean
@@ -13544,6 +13596,14 @@ type LibrarySettingsPayload {
 	Effective import mode.
 	"""
 	importMode: ImportModeValue!
+	"""
+	Library override for what deleting a file does to monitoring; null means inherit.
+	"""
+	afterFileDeleteOverride: AfterFileDeleteValue
+	"""
+	Effective choice of what deleting a file does to monitoring.
+	"""
+	afterFileDelete: AfterFileDeleteValue!
 	"""
 	Library override for Linux permission updates; null means inherit.
 	"""
@@ -21879,6 +21939,10 @@ type MediaSettingsPayload {
 	Import mode applied to this scope.
 	"""
 	importMode: ImportModeValue!
+	"""
+	What deleting a library file does to monitoring in this scope.
+	"""
+	afterFileDelete: AfterFileDeleteValue!
 	"""
 	Whether Linux permissions are updated after import.
 	"""
@@ -39026,6 +39090,24 @@ enum StereoSamplingValue {
 }
 
 """
+What a file delete does to monitoring when the request does not say.
+"""
+enum StopMonitoringDefaultValue {
+	"""
+	Every file is in a library that stops monitoring.
+	"""
+	STOP
+	"""
+	Every file is in a library that keeps monitoring.
+	"""
+	KEEP
+	"""
+	The files are in libraries with different settings; each follows its own.
+	"""
+	MIXED
+}
+
+"""
 A known reason a root folder's usage figures are those of another disk.
 """
 enum StorageCapacityCaveatValue {
@@ -47906,6 +47988,10 @@ input UpdateMediaSettingsInput {
 	Import mode used for files in this scope.
 	"""
 	importMode: ImportModeValue
+	"""
+	What deleting a library file does to monitoring in this scope.
+	"""
+	afterFileDelete: AfterFileDeleteValue
 	"""
 	Whether Linux ownership and mode changes are applied.
 	"""

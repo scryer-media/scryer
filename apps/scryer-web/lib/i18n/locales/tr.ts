@@ -78,6 +78,7 @@ const tr: LocaleDictionary = {
   "pendingImports.conflict.leftoverFiles": "Kalan dosyalar",
   "pendingImports.conflict.renamedFiles": "{{count}} yeniden adlandırıldı",
   "pendingImports.conflict.filesBytes": "{{count}} dosya · {{bytes}}",
+  "pendingImports.conflict.filesBytes.one": "{{count}} dosya · {{bytes}}",
   "pendingImports.conflict.apply": "Çözümü uygula",
   "pendingImports.conflict.permanentTitle":
     "Dosyalar kalıcı olarak silinsin mi?",
@@ -9567,6 +9568,9 @@ const tr: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Dolgu filmleri takip et",
   "settings.monitorFillerMoviesDescription":
     "Dolgu olarak sınıflandırılan filmleri indirme kuyruğuna dahil et",
+  "settings.afterFileDelete": "Dosya silindikten sonra",
+  "settings.afterFileDeleteStopMonitoring": "Takibi bırak",
+  "settings.afterFileDeleteKeepMonitoring": "Takibi sürdür",
   "settings.importModeLabel": "İçe aktarma modu",
   "settings.importModeDescription":
     "Scryer'ın doğrulanmış bir kitaplık içe aktarmasından sonra indirme tarafındaki dosyayı koruyup korumayacağını veya kaldırıp kaldırmayacağını seçin.",

@@ -733,6 +733,7 @@ const zh_TW: LocaleDictionary = {
   "pendingImports.conflict.leftoverFiles": "剩餘檔案",
   "pendingImports.conflict.renamedFiles": "已重新命名 {{count}} 個",
   "pendingImports.conflict.filesBytes": "{{count}} 個檔案 · {{bytes}}",
+  "pendingImports.conflict.filesBytes.one": "{{count}} 個檔案 · {{bytes}}",
   "pendingImports.conflict.apply": "套用解決方式",
   "pendingImports.conflict.permanentTitle": "要永久刪除檔案嗎？",
   "pendingImports.conflict.permanentDescription":
@@ -6065,6 +6066,9 @@ const zh_TW: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "監控填充電影",
   "settings.monitorFillerMoviesDescription":
     "將分類為填充內容的電影包含在下載佇列中",
+  "settings.afterFileDelete": "刪除檔案後",
+  "settings.afterFileDeleteStopMonitoring": "停止監控",
+  "settings.afterFileDeleteKeepMonitoring": "繼續監控",
   "settings.importModeLabel": "匯入模式",
   "settings.importModeDescription":
     "選擇 Scryer 在完成驗證的媒體庫匯入後，是保留下載端的檔案還是將其移除。",

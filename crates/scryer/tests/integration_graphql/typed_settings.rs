@@ -309,6 +309,7 @@ async fn graphql_typed_media_settings_round_trip() {
             monitorFillerMovies
             nfoWriteOnImport
             plexmatchWriteOnImport
+            afterFileDelete
           }
         }
         "#,
@@ -329,7 +330,8 @@ async fn graphql_typed_media_settings_round_trip() {
             "interSeasonMovies": false,
             "monitorFillerMovies": true,
             "nfoWriteOnImport": true,
-            "plexmatchWriteOnImport": true
+            "plexmatchWriteOnImport": true,
+            "afterFileDelete": "KEEP_MONITORING"
           }
         }),
     )
@@ -366,6 +368,7 @@ async fn graphql_typed_media_settings_round_trip() {
     assert_eq!(updated["monitorFillerMovies"], true);
     assert_eq!(updated["nfoWriteOnImport"], true);
     assert_eq!(updated["plexmatchWriteOnImport"], true);
+    assert_eq!(updated["afterFileDelete"], "KEEP_MONITORING");
 
     let read = gql(
         &ctx,
@@ -390,6 +393,7 @@ async fn graphql_typed_media_settings_round_trip() {
             monitorFillerMovies
             nfoWriteOnImport
             plexmatchWriteOnImport
+            afterFileDelete
           }
         }
         "#,
