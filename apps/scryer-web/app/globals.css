@@ -906,7 +906,10 @@ body {
 :is(.rounded, [class*="rounded-"]):not(
     [class*="overflow-auto"],
     [class*="overflow-x-auto"],
-    [class*="overflow-scroll"]
+    [class*="overflow-y-auto"],
+    [class*="overflow-scroll"],
+    [class*="overflow-x-scroll"],
+    [class*="overflow-y-scroll"]
   ):has(> [data-slot="table-wrapper"], > * > [data-slot="table-wrapper"]) {
   overflow: clip;
 }
