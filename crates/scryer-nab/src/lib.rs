@@ -9352,6 +9352,33 @@ mod tests {
             }
 
             #[test]
+            fn every_spelling_of_an_error_document_keeps_its_classification() {
+                for (code, description, expected) in [
+                    ("100", "Incorrect user credentials", Code::InvalidApiKey),
+                    ("101", "Account suspended", Code::AccountDisabled),
+                    ("300", "No such item", Code::ItemNotFound),
+                    ("500", "Request limit reached", Code::QuotaExceeded),
+                    ("unknown", "Account banned", Code::AccountBanned),
+                ] {
+                    for name in ["error", "Error", "newznab:error", "newznab:Error"] {
+                        for mark in ["", "\u{feff}"] {
+                            let body = format!(
+                                r#"{mark}<{name} code="{code}" description="{description}"/>"#
+                            );
+                            let (outcome, requests) = episode_search_answered(&body);
+                            assert_eq!(requests, [by_id()], "{body}");
+                            let error = outcome.expect_err("a provider error");
+                            assert_eq!(
+                                error.as_plugin_error().map(|error| error.code.clone()),
+                                Some(PluginErrorCode::from(expected)),
+                                "{body}"
+                            );
+                        }
+                    }
+                }
+            }
+
+            #[test]
             fn an_ampersand_is_sent_spelled_out() {
                 install_script();
                 one_short_page("search");

@@ -85,6 +85,25 @@ fn without_byte_order_mark(body: &str) -> &str {
     body.trim_start().strip_prefix('\u{feff}').unwrap_or(body)
 }
 
+/// Whether an element name says `error`, whatever its case or namespace
+/// prefix.
+fn is_error_name(qualified_name: &str) -> bool {
+    let local = qualified_name
+        .rsplit_once(':')
+        .map_or(qualified_name, |(_, local)| local);
+    local.eq_ignore_ascii_case("error")
+}
+
+/// Whether `document` opens with an `error` element, in any spelling
+/// [`is_error_name`] accepts.
+fn opens_with_error(document: &str) -> bool {
+    document.strip_prefix('<').is_some_and(|rest| {
+        rest.split(|c: char| c.is_whitespace() || matches!(c, '/' | '>'))
+            .next()
+            .is_some_and(is_error_name)
+    })
+}
+
 /// The wire format a body is read as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FeedFormat {
@@ -100,6 +119,7 @@ impl FeedFormat {
         if trimmed.starts_with("<?xml")
             || trimmed.starts_with("<rss")
             || trimmed.starts_with("<error")
+            || opens_with_error(trimmed)
         {
             Self::Xml
         } else {
@@ -585,16 +605,24 @@ impl ItemText {
 }
 
 /// The provider error an `<error>` or `<account>` element carries, if any.
-fn xml_provider_error(element: &quick_xml::events::BytesStart<'_>) -> Option<ProviderError> {
+///
+/// An `error` element is known in any case and under any namespace prefix,
+/// its attributes in any case; inside an item, where a feed may use the name
+/// for something else, only the plain spelling counts.
+fn xml_provider_error(
+    element: &quick_xml::events::BytesStart<'_>,
+    in_item: bool,
+) -> Option<ProviderError> {
     match element.name().as_ref() {
-        "error" => {
+        name if name == "error" || (!in_item && is_error_name(name)) => {
             let mut code = None;
             let mut description = None;
             for attr in element.attributes().flatten() {
-                match attr.key.as_ref() {
-                    "code" => code = Some(unescaped_attr_value(&attr)),
-                    "description" => description = Some(unescaped_attr_value(&attr)),
-                    _ => {}
+                let key = attr.key.as_ref();
+                if key.eq_ignore_ascii_case("code") {
+                    code = Some(unescaped_attr_value(&attr));
+                } else if key.eq_ignore_ascii_case("description") {
+                    description = Some(unescaped_attr_value(&attr));
                 }
             }
             (code.is_some() || description.is_some())
@@ -657,7 +685,7 @@ fn read_xml<P: ReadProbe>(
         };
         if let Event::Start(element) | Event::Empty(element) = &event {
             if provider_error.is_none() {
-                provider_error = xml_provider_error(element);
+                provider_error = xml_provider_error(element, in_item);
             }
         }
         if failure.is_some() {

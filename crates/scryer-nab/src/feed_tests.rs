@@ -159,6 +159,44 @@ fn a_provider_error_document_is_found_and_is_not_a_feed() {
 }
 
 #[test]
+fn an_error_document_is_read_in_any_spelling() {
+    for body in [
+        r#"<error code="100" description="Incorrect user credentials"/>"#,
+        r#"<Error code="100" description="Incorrect user credentials"/>"#,
+        r#"<ERROR Code="100" Description="Incorrect user credentials"></ERROR>"#,
+        r#"<newznab:error code="100" description="Incorrect user credentials"/>"#,
+        r#"<nz:Error xmlns:nz="http://www.newznab.com/DTD/2010/feeds/attributes/" code="100" description="Incorrect user credentials"/>"#,
+        "<Error\n code='100' description='Incorrect user credentials' />",
+        r#"<?xml version="1.0"?><Error code="100" description="Incorrect user credentials"/>"#,
+        r#"<rss><Error code="100" description="Incorrect user credentials"/></rss>"#,
+    ] {
+        for body in [body.to_string(), format!("\u{feff}{body}")] {
+            assert_eq!(FeedFormat::detect(&body), FeedFormat::Xml, "{body}");
+            assert_eq!(
+                read(&body).provider_error,
+                Some(ProviderError {
+                    code: "100".into(),
+                    description: "Incorrect user credentials".into(),
+                }),
+                "{body}"
+            );
+        }
+    }
+    // Other names stay what they were.
+    for body in [
+        r#"<errata code="100" description="x"/>"#,
+        r#"<my-error code="100" description="x"/>"#,
+        r#"<error:note code="100" description="x"/>"#,
+    ] {
+        assert_eq!(read(body).provider_error, None, "{body}");
+    }
+    let in_item = r#"<rss><channel><item><title>Example.One</title><x:Error code="1" description="x"/></item></channel></rss>"#;
+    let parsed = read(in_item);
+    assert_eq!(parsed.provider_error, None);
+    assert_eq!(parsed.page.expect("a complete feed").results.len(), 1);
+}
+
+#[test]
 fn an_error_after_the_items_is_still_found() {
     let body = r#"<rss><channel>
   <item><title>Example.One</title></item>
