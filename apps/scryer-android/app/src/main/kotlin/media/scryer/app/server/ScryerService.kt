@@ -127,6 +127,7 @@ class ScryerService : Service() {
         env["HOME"] = filesDir.path
         env["TMPDIR"] = cacheDir.path
         env["SCRYER_OPEN_BROWSER"] = "false"
+        env[ALLOCATOR_ENVIRONMENT] = ALLOCATOR_SETTINGS
         env["SSL_CERT_FILE"] = TrustStore.snapshot(filesDir).toString()
         StorageRoots.encode(Storage.roots(this)).takeIf { it.isNotEmpty() }?.let { env[StorageRoots.ENVIRONMENT] = it }
         return builder.start()
@@ -301,6 +302,15 @@ class ScryerService : Service() {
     private class MissingBinaryException : IOException("missing binary")
 
     companion object {
+        /**
+         * The server's allocator reads this at start. Without its purge
+         * thread it keeps every page it has ever used, and it opens four
+         * pools per core where a TV box's few cores need one each: measured
+         * on a 4-core device, about 320 MB resident fell to about 200 MB.
+         */
+        const val ALLOCATOR_ENVIRONMENT = "_RJEM_MALLOC_CONF"
+        const val ALLOCATOR_SETTINGS = "background_thread:true,narenas:4"
+
         const val HOST = "127.0.0.1"
         const val PORT = 8080
         private const val BINARY = "libscryer.so"
