@@ -28,7 +28,10 @@ import {
   hasMenuButtonThumbnail,
   MenuButtonThumbnail,
 } from "@/components/views/optical/disc-menu-panel";
-import { OpticalTitlePreviews } from "@/components/views/optical/optical-title-previews";
+import {
+  OpticalPreviewsUnavailable,
+  OpticalTitlePreviews,
+} from "@/components/views/optical/optical-title-previews";
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
 import { formatDiscDuration } from "@/lib/utils/disc-review";
@@ -60,6 +63,7 @@ import {
   openSuggestions,
   undoSuggestions,
 } from "@/lib/utils/optical-episode-suggestions";
+import type { PreviewsUnavailable } from "@/lib/utils/optical-previews";
 import {
   type OpticalEpisodeAssignments,
   type OpticalMappingRefusal,
@@ -115,6 +119,7 @@ export function OpticalMappingTable({
   season = null,
   highlighted,
   previews,
+  previewsUnavailable,
   buttons = null,
   locked = false,
   refusal = null,
@@ -131,8 +136,9 @@ export function OpticalMappingTable({
   season?: string | null;
   /** Titles the chosen menu button leads to. */
   highlighted: ReadonlySet<string>;
-  /** Null until the disc's read is ready. */
-  previews: OpticalPreviews | null;
+  previews: OpticalPreviews;
+  /** Why no preview can be asked for; null when they can. */
+  previewsUnavailable: PreviewsUnavailable | null;
   /** The menu button that leads to each title, when the menu is read. */
   buttons?: ReadonlyMap<string, MenuButtonPlace> | null;
   /** A confirmed mapping is shown, not edited. */
@@ -152,6 +158,7 @@ export function OpticalMappingTable({
 }) {
   const t = useTranslate();
   const [playing, setPlaying] = useState<string | null>(null);
+  const unavailableId = selectorId(id, "previews-unavailable");
   // Each title the disc reader made of a playlist's items is listed under
   // that playlist, in item order.
   const rows = useMemo(() => opticalTitlesGrouped(titles), [titles]);
@@ -216,7 +223,7 @@ export function OpticalMappingTable({
       : base;
   };
 
-  return (
+  const table = (
     <Table id={id} className="min-w-[32rem]">
       <TableHeader>
         <TableRow>
@@ -236,7 +243,7 @@ export function OpticalMappingTable({
           const ownSeason = opticalTitleSeason(chosen, seasonOf);
           const offered = offeredFor(ownSeason, chosen);
           const refused = refusal?.titleIds.has(title.id) ?? false;
-          const isPlaying = playing === title.id && previews !== null;
+          const isPlaying = playing === title.id;
           const button = buttons?.get(title.id);
           const thumbnail =
             button && hasMenuButtonThumbnail(button) ? button : undefined;
@@ -405,8 +412,10 @@ export function OpticalMappingTable({
                     type="button"
                     variant="outline"
                     size="sm"
-                    disabled={previews === null}
                     aria-expanded={isPlaying}
+                    aria-describedby={
+                      previewsUnavailable ? unavailableId : undefined
+                    }
                     title={
                       isPlaying
                         ? t("optical.preview.hide")
@@ -452,17 +461,26 @@ export function OpticalMappingTable({
                   </TableCell>
                 </TableRow>
               ) : null}
-              {isPlaying && previews ? (
+              {isPlaying ? (
                 <TableRow id={selectorId(rowId, "previews")}>
                   {/* The frames scroll inside the cell; they never widen
                       the table past its column. */}
                   <TableCell colSpan={4} className="max-w-0">
-                    <OpticalTitlePreviews
-                      id={selectorId(rowId, "preview")}
-                      titleId={title.id}
-                      durationSeconds={title.durationSeconds}
-                      previews={previews}
-                    />
+                    {/* Without previews the row still opens and says why,
+                        as the line over a long table may be out of view. */}
+                    {previewsUnavailable ? (
+                      <OpticalPreviewsUnavailable
+                        id={selectorId(rowId, "preview", "unavailable")}
+                        reason={previewsUnavailable}
+                      />
+                    ) : (
+                      <OpticalTitlePreviews
+                        id={selectorId(rowId, "preview")}
+                        titleId={title.id}
+                        durationSeconds={title.durationSeconds}
+                        previews={previews}
+                      />
+                    )}
                   </TableCell>
                 </TableRow>
               ) : null}
@@ -471,6 +489,17 @@ export function OpticalMappingTable({
         })}
       </TableBody>
     </Table>
+  );
+  return (
+    <div className="space-y-3">
+      {previewsUnavailable ? (
+        <OpticalPreviewsUnavailable
+          id={unavailableId}
+          reason={previewsUnavailable}
+        />
+      ) : null}
+      <div className="overflow-x-auto">{table}</div>
+    </div>
   );
 }
 
@@ -503,6 +532,7 @@ export function OpticalSeriesMapping({
   menuDrawing = false,
   menuStopped = null,
   previews,
+  previewsUnavailable,
   titles,
   episodes,
   assignments,
@@ -523,8 +553,9 @@ export function OpticalSeriesMapping({
   menuDrawing?: boolean;
   /** The menu's last read was refused. */
   menuStopped?: DiscMenuStop | null;
-  /** Null until the disc's read is ready. */
-  previews: OpticalPreviews | null;
+  previews: OpticalPreviews;
+  /** Why no preview can be asked for; null when they can. */
+  previewsUnavailable: PreviewsUnavailable | null;
   titles: readonly OpticalMappingTitle[];
   episodes: readonly OpticalMappingEpisode[];
   assignments: OpticalEpisodeAssignments;
@@ -991,9 +1022,9 @@ export function OpticalSeriesMapping({
             stopped={menuStopped}
             titles={titles}
             selected={selected}
-            backgroundPath={(page) => previews?.backgroundPath(page) ?? null}
-            onPageShown={previews?.requestBackground}
-            onBackgroundGone={previews?.backgroundGone}
+            backgroundPath={(page) => previews.backgroundPath(page)}
+            onPageShown={previews.requestBackground}
+            onBackgroundGone={previews.backgroundGone}
             idPrefix={selectorId(id, "menu")}
             reachesUnlisted={onTitleWanted !== undefined}
             tags={tags}
@@ -1172,24 +1203,23 @@ export function OpticalSeriesMapping({
             </div>
           </div>
         ) : null}
-        <div className="overflow-x-auto">
-          <OpticalMappingTable
-            id={selectorId(id, "titles")}
-            titles={titles}
-            episodes={episodes}
-            assignments={assignments}
-            season={season}
-            highlighted={selected}
-            previews={previews}
-            buttons={buttons}
-            locked={locked}
-            refusal={refusal}
-            suggested={open}
-            followed={suggestions?.byTitle}
-            onAcceptSuggestion={acceptSuggestion}
-            onAssignmentsChange={onAssignmentsChange}
-          />
-        </div>
+        <OpticalMappingTable
+          id={selectorId(id, "titles")}
+          titles={titles}
+          episodes={episodes}
+          assignments={assignments}
+          season={season}
+          highlighted={selected}
+          previews={previews}
+          previewsUnavailable={previewsUnavailable}
+          buttons={buttons}
+          locked={locked}
+          refusal={refusal}
+          suggested={open}
+          followed={suggestions?.byTitle}
+          onAcceptSuggestion={acceptSuggestion}
+          onAssignmentsChange={onAssignmentsChange}
+        />
       </div>
     </div>
   );

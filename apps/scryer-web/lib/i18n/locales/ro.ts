@@ -17586,6 +17586,12 @@ const ro: LocaleDictionary = {
   "optical.preview.showFrames": "Afișează cadrele capitolelor",
   "optical.preview.show": "Previzualizare",
   "optical.preview.hide": "Ascunde previzualizarea",
+  "optical.preview.notReadYet":
+    "Previzualizările sunt disponibile după ce discul a fost citit.",
+  "optical.preview.readFailed":
+    "Discul nu a putut fi citit, așa că nu există o copie din care să se facă previzualizări.",
+  "optical.preview.selectedTitlesOnly":
+    "Previzualizările au nevoie de o copie a întregului disc. Acest import copiază doar titlurile pe care le alegeți.",
   "optical.preview.waiting": "Se așteaptă un worker care face previzualizări…",
   "optical.preview.running": "Se face previzualizarea…",
   "optical.preview.failed": "Previzualizarea nu a putut fi făcută.",

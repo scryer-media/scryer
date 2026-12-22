@@ -17038,6 +17038,11 @@ const cs: LocaleDictionary = {
   "optical.preview.showFrames": "Zobrazit snímky kapitol",
   "optical.preview.show": "Náhled",
   "optical.preview.hide": "Skrýt náhled",
+  "optical.preview.notReadYet": "Náhledy budou k dispozici po načtení disku.",
+  "optical.preview.readFailed":
+    "Disk se nepodařilo načíst, takže není kopie, ze které by se daly náhledy vytvořit.",
+  "optical.preview.selectedTitlesOnly":
+    "Náhledy vyžadují kopii celého disku. Tento import kopíruje jen tituly, které vyberete.",
   "optical.preview.waiting": "Čeká se na worker, který vytváří náhledy…",
   "optical.preview.running": "Vytváří se náhled…",
   "optical.preview.failed": "Náhled se nepodařilo vytvořit.",

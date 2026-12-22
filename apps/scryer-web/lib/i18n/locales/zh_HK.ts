@@ -15540,6 +15540,10 @@ const zh_HK: LocaleDictionary = {
   "optical.preview.showFrames": "顯示章節畫面",
   "optical.preview.show": "預覽",
   "optical.preview.hide": "隱藏預覽",
+  "optical.preview.notReadYet": "光碟讀取完成後即可使用預覽。",
+  "optical.preview.readFailed": "無法讀取光碟，因此沒有可用來製作預覽的副本。",
+  "optical.preview.selectedTitlesOnly":
+    "預覽需要整張光碟的副本。此次匯入僅複製您選擇的標題。",
   "optical.preview.waiting": "正在等候可製作預覽的工作節點…",
   "optical.preview.running": "正在製作預覽…",
   "optical.preview.failed": "無法製作預覽。",

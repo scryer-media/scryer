@@ -17283,6 +17283,12 @@ const hu: LocaleDictionary = {
   "optical.preview.showFrames": "Fejezetképek megjelenítése",
   "optical.preview.show": "Előnézet",
   "optical.preview.hide": "Előnézet elrejtése",
+  "optical.preview.notReadYet":
+    "Az előnézetek a lemez beolvasása után érhetők el.",
+  "optical.preview.readFailed":
+    "A lemezt nem sikerült beolvasni, ezért nincs másolat, amelyből előnézet készülhetne.",
+  "optical.preview.selectedTitlesOnly":
+    "Az előnézetekhez a teljes lemez másolata kell. Ez az importálás csak a kiválasztott címeket másolja.",
   "optical.preview.waiting": "Várakozás egy előnézeteket készítő workerre…",
   "optical.preview.running": "Az előnézet készül…",
   "optical.preview.failed": "Az előnézetet nem sikerült elkészíteni.",

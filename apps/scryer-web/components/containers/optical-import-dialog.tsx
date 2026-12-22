@@ -32,7 +32,10 @@ import {
   type OpticalSuggestionsView,
 } from "@/components/views/optical/optical-series-mapping";
 import { OpticalTitlePicker } from "@/components/views/optical/optical-title-picker";
-import { OpticalTitlePreviews } from "@/components/views/optical/optical-title-previews";
+import {
+  OpticalPreviewsUnavailable,
+  OpticalTitlePreviews,
+} from "@/components/views/optical/optical-title-previews";
 import type { TitleRecord } from "@/lib/types";
 import {
   OpticalFilmTitleList,
@@ -120,6 +123,7 @@ import {
   opticalDiscReleaseMessage,
   opticalReadProgress,
 } from "@/lib/utils/optical-import-status";
+import { previewsUnavailable } from "@/lib/utils/optical-previews";
 
 type ImportResult = { opticalImport?: OpticalImport | null };
 type TitlesResult = {
@@ -614,7 +618,9 @@ export function OpticalImportDialog({
   const titlesImportId = titlesKnown ? row.id : null;
   const titlesFromRead = row?.readPhase === "READY";
   // Stills, clips and the menu come from a copy of the whole disc.
-  const wholeDiscRead = titlesFromRead && !titlesMode;
+  const noPreviews = row
+    ? previewsUnavailable(row.readPhase, titlesMode)
+    : "NOT_READ_YET";
   const titleId = row?.titleId ?? null;
   // The library title the import is for: its own once linked, else the one
   // the dialog was opened for, or the operator asked to read the disc for or
@@ -1000,7 +1006,7 @@ export function OpticalImportDialog({
     drawing: menuDrawing,
     stopped: menuStopped,
   } = useOpticalDiscMenu(titlesMode ? null : titlesImportId, titlesFromRead);
-  const previews = useOpticalPreviews(row?.id ?? null, wholeDiscRead);
+  const previews = useOpticalPreviews(row?.id ?? null, noPreviews === null);
   const menuTitles = useMemo(
     () =>
       folder
@@ -1476,7 +1482,8 @@ export function OpticalImportDialog({
                   menu={menu}
                   menuDrawing={menuDrawing}
                   menuStopped={menuStopped}
-                  previews={wholeDiscRead ? previews : null}
+                  previews={previews}
+                  previewsUnavailable={noPreviews}
                   titles={mappingTitles}
                   episodes={episodes}
                   assignments={mapped}
@@ -1543,12 +1550,21 @@ export function OpticalImportDialog({
                   ) : null}
                 </>
               ) : null}
-              {!mapsEpisodes && selectedTitle && wholeDiscRead ? (
+              {!mapsEpisodes && selectedTitle && noPreviews === null ? (
                 <OpticalTitlePreviews
                   id="optical-import-title-previews"
                   titleId={selectedTitle.id}
                   durationSeconds={selectedTitle.durationSeconds}
                   previews={previews}
+                />
+              ) : null}
+              {!mapsEpisodes &&
+              selectedTitle &&
+              noPreviews !== null &&
+              row.state === "OPEN" ? (
+                <OpticalPreviewsUnavailable
+                  id="optical-import-previews-unavailable"
+                  reason={noPreviews}
                 />
               ) : null}
             </div>

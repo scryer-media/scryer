@@ -17268,6 +17268,12 @@ const nb: LocaleDictionary = {
   "optical.preview.showFrames": "Vis kapittelbilder",
   "optical.preview.show": "Forhåndsvisning",
   "optical.preview.hide": "Skjul forhåndsvisning",
+  "optical.preview.notReadYet":
+    "Forhåndsvisninger er tilgjengelige når platen er lest.",
+  "optical.preview.readFailed":
+    "Platen kunne ikke leses, så det finnes ingen kopi å lage forhåndsvisninger av.",
+  "optical.preview.selectedTitlesOnly":
+    "Forhåndsvisninger krever en kopi av hele platen. Denne importen kopierer bare titlene du velger.",
   "optical.preview.waiting": "Venter på en worker som lager forhåndsvisninger…",
   "optical.preview.running": "Lager forhåndsvisningen…",
   "optical.preview.failed": "Forhåndsvisningen kunne ikke lages.",

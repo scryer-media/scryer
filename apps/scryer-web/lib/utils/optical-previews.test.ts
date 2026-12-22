@@ -8,11 +8,13 @@ import {
   OpticalFileError,
   fetchOpticalFile,
   opticalFileGone,
+  PREVIEWS_UNAVAILABLE_KEYS,
   previewCanRemake,
   previewRequestsBlocked,
   opticalFilePath,
   opticalTicketUrl,
   previewsPending,
+  previewsUnavailable,
   ticketLapsed,
   titlePreview,
 } from "./optical-previews.ts";
@@ -186,4 +188,36 @@ test("a ticket has lapsed from its expiry on, and when its expiry is unreadable"
   assert.equal(ticketLapsed(expiresAt, expiresAt - 1), false);
   assert.equal(ticketLapsed(expiresAt, expiresAt), true);
   assert.equal(ticketLapsed(Number.NaN, 0), true);
+});
+
+test("previews say why they cannot be asked for", () => {
+  for (const phase of [
+    "NONE",
+    "NAVIGATING",
+    "QUEUED",
+    "READING",
+    "HELD_FOR_DISC",
+    "WAITING_FOR_WORKER",
+  ] as const) {
+    assert.equal(previewsUnavailable(phase, false), "NOT_READ_YET", phase);
+  }
+  for (const phase of ["NAVIGATION_FAILED", "FAILED"] as const) {
+    assert.equal(previewsUnavailable(phase, false), "READ_FAILED", phase);
+  }
+  assert.equal(previewsUnavailable("READY", false), null);
+});
+
+test("an import of chosen titles has no previews, read or not", () => {
+  for (const phase of ["NONE", "READING", "READY", "FAILED"] as const) {
+    assert.equal(
+      previewsUnavailable(phase, true),
+      "SELECTED_TITLES_ONLY",
+      phase,
+    );
+  }
+});
+
+test("each reason for having no previews has its own sentence", () => {
+  const keys = Object.values(PREVIEWS_UNAVAILABLE_KEYS);
+  assert.equal(new Set(keys).size, keys.length);
 });

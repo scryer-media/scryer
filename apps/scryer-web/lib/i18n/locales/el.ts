@@ -17638,6 +17638,12 @@ const el: LocaleDictionary = {
   "optical.preview.showFrames": "Εμφάνιση καρέ κεφαλαίων",
   "optical.preview.show": "Προεπισκόπηση",
   "optical.preview.hide": "Απόκρυψη προεπισκόπησης",
+  "optical.preview.notReadYet":
+    "Οι προεπισκοπήσεις είναι διαθέσιμες μόλις διαβαστεί ο δίσκος.",
+  "optical.preview.readFailed":
+    "Δεν ήταν δυνατή η ανάγνωση του δίσκου, οπότε δεν υπάρχει αντίγραφο για τη δημιουργία προεπισκοπήσεων.",
+  "optical.preview.selectedTitlesOnly":
+    "Οι προεπισκοπήσεις χρειάζονται αντίγραφο ολόκληρου του δίσκου. Αυτή η εισαγωγή αντιγράφει μόνο τους τίτλους που επιλέγετε.",
   "optical.preview.waiting":
     "Αναμονή για worker που δημιουργεί προεπισκοπήσεις…",
   "optical.preview.running": "Δημιουργία προεπισκόπησης…",

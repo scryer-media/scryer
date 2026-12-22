@@ -17417,6 +17417,12 @@ const ru: LocaleDictionary = {
   "optical.preview.showFrames": "Показать кадры глав",
   "optical.preview.show": "Предпросмотр",
   "optical.preview.hide": "Скрыть предпросмотр",
+  "optical.preview.notReadYet":
+    "Предпросмотр станет доступен после чтения диска.",
+  "optical.preview.readFailed":
+    "Не удалось прочитать диск, поэтому нет копии, из которой можно создать предпросмотр.",
+  "optical.preview.selectedTitlesOnly":
+    "Для предпросмотра нужна копия всего диска. Этот импорт копирует только выбранные заголовки.",
   "optical.preview.waiting": "Ожидание воркера, который делает предпросмотры…",
   "optical.preview.running": "Предпросмотр создаётся…",
   "optical.preview.failed": "Не удалось создать предпросмотр.",

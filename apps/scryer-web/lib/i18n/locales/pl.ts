@@ -17388,6 +17388,11 @@ const pl: LocaleDictionary = {
   "optical.preview.showFrames": "Pokaż klatki rozdziałów",
   "optical.preview.show": "Podgląd",
   "optical.preview.hide": "Ukryj podgląd",
+  "optical.preview.notReadYet": "Podglądy będą dostępne po odczytaniu płyty.",
+  "optical.preview.readFailed":
+    "Nie udało się odczytać płyty, więc nie ma kopii, z której można utworzyć podglądy.",
+  "optical.preview.selectedTitlesOnly":
+    "Podglądy wymagają kopii całej płyty. Ten import kopiuje tylko wybrane tytuły.",
   "optical.preview.waiting": "Oczekiwanie na workera, który tworzy podglądy…",
   "optical.preview.running": "Tworzenie podglądu…",
   "optical.preview.failed": "Nie udało się utworzyć podglądu.",

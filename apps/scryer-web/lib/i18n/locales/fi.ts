@@ -17214,6 +17214,12 @@ const fi: LocaleDictionary = {
   "optical.preview.showFrames": "Näytä lukujen kuvat",
   "optical.preview.show": "Esikatselu",
   "optical.preview.hide": "Piilota esikatselu",
+  "optical.preview.notReadYet":
+    "Esikatselut ovat käytettävissä, kun levy on luettu.",
+  "optical.preview.readFailed":
+    "Levyä ei voitu lukea, joten esikatselujen tekemiseen ei ole kopiota.",
+  "optical.preview.selectedTitlesOnly":
+    "Esikatselut vaativat kopion koko levystä. Tämä tuonti kopioi vain valitsemasi nimikkeet.",
   "optical.preview.waiting": "Odotetaan workeria, joka tekee esikatseluja…",
   "optical.preview.running": "Esikatselua tehdään…",
   "optical.preview.failed": "Esikatselua ei voitu tehdä.",
