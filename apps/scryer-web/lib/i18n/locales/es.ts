@@ -17495,6 +17495,7 @@ const es: LocaleDictionary = {
   "optical.status.expired": "Caducado",
   "optical.status.failed": "Fallido",
   "optical.status.attentionUnknown": "Esta importación requiere atención.",
+  "optical.progress.starting": "Iniciando la lectura del disco en el worker",
   "optical.progress.workerReadOf":
     "Leyendo el disco en el worker: {{read}} de {{total}}",
   "optical.progress.copyOf": "Copiando a Scryer: {{received}} de {{total}}",

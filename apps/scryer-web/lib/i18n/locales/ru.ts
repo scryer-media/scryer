@@ -17368,6 +17368,7 @@ const ru: LocaleDictionary = {
   "optical.status.expired": "Истекло",
   "optical.status.failed": "Ошибка",
   "optical.status.attentionUnknown": "Этот импорт требует внимания.",
+  "optical.progress.starting": "Запускается чтение диска на воркере",
   "optical.progress.workerReadOf":
     "Чтение диска на воркере: {{read}} из {{total}}",
   "optical.progress.copyOf": "Копирование в Scryer: {{received}} из {{total}}",

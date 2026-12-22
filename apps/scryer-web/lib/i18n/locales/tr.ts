@@ -16934,6 +16934,7 @@ const tr: LocaleDictionary = {
   "optical.status.expired": "Süresi doldu",
   "optical.status.failed": "Başarısız",
   "optical.status.attentionUnknown": "Bu içe aktarma ilgi bekliyor.",
+  "optical.progress.starting": "Diskin worker üzerinde okunması başlatılıyor",
   "optical.progress.workerReadOf":
     "Disk worker üzerinde okunuyor: {{read}} / {{total}}",
   "optical.progress.copyOf": "Scryer'a kopyalanıyor: {{received}} / {{total}}",

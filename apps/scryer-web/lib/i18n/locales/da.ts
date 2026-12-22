@@ -17192,6 +17192,7 @@ const da: LocaleDictionary = {
   "optical.status.expired": "Udløbet",
   "optical.status.failed": "Mislykkedes",
   "optical.status.attentionUnknown": "Denne import kræver opmærksomhed.",
+  "optical.progress.starting": "Starter læsning af disken på arbejderen",
   "optical.progress.workerReadOf":
     "Læser disken på arbejderen: {{read}} af {{total}}",
   "optical.progress.copyOf": "Kopierer til Scryer: {{received}} af {{total}}",

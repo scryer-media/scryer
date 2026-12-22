@@ -248,7 +248,7 @@ test("a read going on with an earlier one says so until its reader reports", () 
   // Nothing held: a read that begins from nothing.
   assert.equal(
     opticalReadProgress({ ...reading, receivedBytes: 0 })?.stage,
-    "COPY_TO_SCRYER",
+    "STARTING",
   );
   assert.equal(
     opticalReadProgress({
@@ -257,6 +257,45 @@ test("a read going on with an earlier one says so until its reader reports", () 
     })?.stage,
     "WORKER_READ",
   );
+});
+
+test("a read is starting until its reader reports, with no bytes to show", () => {
+  const starting = opticalReadProgress(
+    facts({
+      readPhase: "READING",
+      totalBytes: 40_000_000_000,
+      receivedBytes: 0,
+      readerProgress: null,
+    }),
+  );
+  assert.equal(starting?.stage, "STARTING");
+  assert.equal(starting?.fraction, null);
+  assert.equal(
+    opticalReadProgressLabel(starting!, t),
+    en["optical.progress.starting"],
+  );
+});
+
+test("the copy shows its own progress once the reader's bar is full", () => {
+  const at = (readBytes: number) =>
+    opticalReadProgress(
+      facts({
+        readPhase: "READING",
+        totalBytes: 50_000_000_000,
+        receivedBytes: 15_000_000_000,
+        readerProgress: { readBytes, totalBytes: 50_000_000_000 },
+      }),
+    );
+  // The reader ended a little short of the size it announced.
+  const copying = at(49_975_000_000);
+  assert.equal(copying?.stage, "COPY_TO_SCRYER");
+  assert.equal(copying?.doneBytes, 15_000_000_000);
+  assert.equal(copying?.totalBytes, 50_000_000_000);
+  assert.equal(copying?.fraction, 0.3);
+  // A bar that is not full yet still reads the disc.
+  const reading = at(49_500_000_000);
+  assert.equal(reading?.stage, "WORKER_READ");
+  assert.equal(reading?.doneBytes, 49_500_000_000);
 });
 
 test("titles without an episode and episodes held twice are flagged", () => {

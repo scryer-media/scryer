@@ -17240,6 +17240,7 @@ const sv: LocaleDictionary = {
   "optical.status.expired": "Utgången",
   "optical.status.failed": "Misslyckades",
   "optical.status.attentionUnknown": "Den här importen behöver uppmärksamhet.",
+  "optical.progress.starting": "Startar läsning av skivan på arbetaren",
   "optical.progress.workerReadOf":
     "Läser skivan på arbetaren: {{read}} av {{total}}",
   "optical.progress.copyOf": "Kopierar till Scryer: {{received}} av {{total}}",

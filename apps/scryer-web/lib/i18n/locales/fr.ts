@@ -17570,6 +17570,7 @@ const fr: LocaleDictionary = {
   "optical.status.failed": "Échec",
   "optical.status.attentionUnknown":
     "Cette importation demande votre attention.",
+  "optical.progress.starting": "Démarrage de la lecture du disque sur le worker",
   "optical.progress.workerReadOf":
     "Lecture du disque sur le worker : {{read}} sur {{total}}",
   "optical.progress.copyOf": "Copie vers Scryer : {{received}} sur {{total}}",

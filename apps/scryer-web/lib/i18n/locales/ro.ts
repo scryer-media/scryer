@@ -17537,6 +17537,7 @@ const ro: LocaleDictionary = {
   "optical.status.expired": "Expirat",
   "optical.status.failed": "Eșuat",
   "optical.status.attentionUnknown": "Acest import necesită atenție.",
+  "optical.progress.starting": "Se pornește citirea discului pe worker",
   "optical.progress.workerReadOf":
     "Se citește discul pe worker: {{read}} din {{total}}",
   "optical.progress.copyOf": "Se copiază în Scryer: {{received}} din {{total}}",

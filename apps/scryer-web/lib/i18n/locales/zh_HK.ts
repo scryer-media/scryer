@@ -15492,6 +15492,7 @@ const zh_HK: LocaleDictionary = {
   "optical.status.expired": "已過期",
   "optical.status.failed": "失敗",
   "optical.status.attentionUnknown": "此匯入需要處理。",
+  "optical.progress.starting": "正在工作節點上開始讀取光碟",
   "optical.progress.workerReadOf": "正在工作節點上讀取光碟：{{read}} / {{total}}",
   "optical.progress.copyOf": "正在複製到 Scryer：{{received}} / {{total}}",
   "optical.progress.copySoFar": "正在複製到 Scryer：已複製 {{received}}",

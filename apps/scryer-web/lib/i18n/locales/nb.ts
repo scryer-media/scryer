@@ -17219,6 +17219,7 @@ const nb: LocaleDictionary = {
   "optical.status.expired": "Utløpt",
   "optical.status.failed": "Mislyktes",
   "optical.status.attentionUnknown": "Denne importen trenger oppmerksomhet.",
+  "optical.progress.starting": "Starter lesing av disken på arbeideren",
   "optical.progress.workerReadOf":
     "Leser disken på arbeideren: {{read}} av {{total}}",
   "optical.progress.copyOf": "Kopierer til Scryer: {{received}} av {{total}}",

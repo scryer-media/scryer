@@ -17207,6 +17207,7 @@ const ja: LocaleDictionary = {
   "optical.status.expired": "期限切れ",
   "optical.status.failed": "失敗",
   "optical.status.attentionUnknown": "このインポートには対応が必要です。",
+  "optical.progress.starting": "ワーカーでディスクの読み取りを開始しています",
   "optical.progress.workerReadOf": "ワーカーでディスクを読み取り中: {{total}} 中 {{read}}",
   "optical.progress.copyOf": "Scryer へコピー中: {{total}} 中 {{received}}",
   "optical.progress.copySoFar": "Scryer へコピー中: これまでに {{received}}",
