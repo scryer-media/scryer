@@ -27694,6 +27694,20 @@ type OpticalDiscMenu {
 	first. Null when the disc names none.
 	"""
 	language: String
+	"""
+	What the menu was drawn from. Null before it is drawn, and for one
+	drawn before Scryer kept this.
+	"""
+	origin: OpticalMenuOrigin
+	"""
+	Whether the menu is being fetched from the disc ahead of its read
+	now.
+	"""
+	fetchingAhead: Boolean!
+	"""
+	How the last fetch ahead of the read ended. Null when none ended.
+	"""
+	aheadFetch: OpticalMenuFetch
 }
 
 """
@@ -28391,6 +28405,100 @@ enum OpticalMenuButtonState {
 }
 
 """
+How fetching a disc's menu ahead of its read ended. After every end but
+`FETCHED` the menu comes with the read.
+"""
+enum OpticalMenuFetch {
+	"""
+	The menu was fetched.
+	"""
+	FETCHED
+	"""
+	The worker's MakeMKV has no registration.
+	"""
+	NO_REGISTRATION
+	"""
+	The disc is no Blu-ray.
+	"""
+	NOT_BLU_RAY
+	"""
+	The worker does not fetch menus.
+	"""
+	NOT_SUPPORTED
+	"""
+	MakeMKV's library is not installed on the worker.
+	"""
+	LIBRARY_MISSING
+	"""
+	MakeMKV did not open the disc.
+	"""
+	OPEN_FAILED
+	"""
+	It took too long.
+	"""
+	TIMED_OUT
+	"""
+	A clip the menu plays was not found on the disc.
+	"""
+	CLIP_NOT_FOUND
+	"""
+	MakeMKV did not decrypt a clip.
+	"""
+	DECRYPT_FAILED
+	"""
+	The disc could not be read.
+	"""
+	DISC_UNREADABLE
+	"""
+	The menu's clips are larger than Scryer takes.
+	"""
+	TOO_LARGE
+	"""
+	No clip of the disc carries a menu.
+	"""
+	NO_MENU
+	"""
+	Another job had the drive.
+	"""
+	DRIVE_BUSY
+	"""
+	The worker's fetch ended without an answer.
+	"""
+	HELPER_FAILED
+	"""
+	It was stopped, because the drive was needed for something else.
+	"""
+	DRIVE_NEEDED
+	"""
+	The clips came, but no menu could be drawn from them.
+	"""
+	UNDRAWABLE
+	"""
+	It failed for no named reason.
+	"""
+	FAILED
+}
+
+"""
+What the menu shown was drawn from.
+"""
+enum OpticalMenuOrigin {
+	"""
+	The menu's own clips, fetched from the disc ahead of its read. The
+	read's files replace it once they arrive.
+	"""
+	LIBRARY_FETCH
+	"""
+	Files of a read still under way.
+	"""
+	PARTIAL_READ
+	"""
+	The whole read.
+	"""
+	FULL_READ
+}
+
+"""
 One page of a disc menu.
 """
 type OpticalMenuPage {
@@ -28441,7 +28549,8 @@ type OpticalMenuPicture {
 	rect: OpticalMenuRect!
 	"""
 	Where it is served, from the server's root: a same-origin route that
-	needs the caller's session in the `Authorization` header.
+	needs the caller's session in the `Authorization` header. It changes
+	when the menu is drawn again from other clips.
 	"""
 	url: String!
 }
@@ -34940,7 +35049,9 @@ type QueryRoot {
 	in the menu language `language` names; a call made while it is
 	drawn, or after the metadata language changed, waits for the
 	drawing. During a read of the whole disc it is drawn as soon as
-	every file it shows has arrived. Before that, a Java menu or none is
+	every file it shows has arrived, and on a worker that can, it is
+	fetched from an inspected Blu-ray ahead of its read; `origin` tells
+	which one is shown. Before that, a Java menu or none is
 	known from the navigation files and anything else is `NOT_READY`.
 	Visible to whoever may see the import.
 	"""

@@ -16848,7 +16848,13 @@ const ko: LocaleDictionary = {
     "이 디스크를 가져올 라이브러리 타이틀을 선택하세요.",
   "optical.discImport.titlePlaceholder": "라이브러리 검색",
   "optical.discImport.readDisc": "디스크 읽기",
-  "optical.menu.pending": "디스크를 읽고 나면 디스크 메뉴가 표시됩니다.",
+  "optical.menu.pending":
+    "메뉴 파일이 디스크에서 복사되는 대로 디스크 메뉴가 표시됩니다.",
+  "optical.menu.fetchingAhead": "디스크에서 메뉴를 가져오는 중…",
+  "optical.menu.aheadNoRegistration":
+    "메뉴는 복사 중에 표시됩니다. 워커의 MakeMKV가 등록되어 있으면 복사 전에 표시될 수 있습니다.",
+  "optical.menu.aheadLibraryMissing":
+    "메뉴는 복사 중에 표시됩니다. 워커에 MakeMKV 라이브러리가 설치되어 있지 않습니다.",
   "optical.menu.drawing": "디스크 메뉴를 그리는 중…",
   "optical.menu.restNotDrawn":
     "메뉴의 나머지 부분은 제시간에 그리지 못했습니다.",

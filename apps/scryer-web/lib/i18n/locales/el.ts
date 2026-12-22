@@ -17645,7 +17645,12 @@ const el: LocaleDictionary = {
   "optical.discImport.titlePlaceholder": "Αναζήτηση στη βιβλιοθήκη σας",
   "optical.discImport.readDisc": "Ανάγνωση δίσκου",
   "optical.menu.pending":
-    "Το μενού του δίσκου εμφανίζεται μόλις διαβαστεί ο δίσκος.",
+    "Το μενού του δίσκου εμφανίζεται μόλις αντιγραφούν τα αρχεία του από τον δίσκο.",
+  "optical.menu.fetchingAhead": "Λήψη του μενού από τον δίσκο…",
+  "optical.menu.aheadNoRegistration":
+    "Το μενού εμφανίζεται κατά την αντιγραφή. Μπορεί να έρθει πριν από αυτήν όταν το MakeMKV του worker είναι εγγεγραμμένο.",
+  "optical.menu.aheadLibraryMissing":
+    "Το μενού εμφανίζεται κατά την αντιγραφή: η βιβλιοθήκη του MakeMKV δεν είναι εγκατεστημένη στον worker.",
   "optical.menu.drawing": "Σχεδιάζεται το μενού του δίσκου…",
   "optical.menu.restNotDrawn":
     "Το υπόλοιπο μενού δεν ήταν δυνατό να σχεδιαστεί εγκαίρως.",

@@ -3,6 +3,7 @@
 mod access;
 mod avif;
 pub mod chosen_titles;
+pub mod early_menu;
 #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
 mod episode_names;
 #[cfg(feature = "runtime-media-analysis")]
@@ -15,6 +16,8 @@ pub mod inventory;
 mod keys;
 pub mod makemkv_key;
 pub mod menu;
+#[cfg(all(test, feature = "runtime-media-analysis"))]
+mod menu_fixture;
 #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
 mod menu_match;
 pub mod menu_targets;
@@ -48,9 +51,9 @@ pub use chosen_titles::{OpticalCopyChoices, unmapped_reason};
 pub use keys::{OpticalKeyFileView, UnrecordedKeyFile, valid_key_file_name};
 pub use menu::{
     OpticalDiscMenu, OpticalMenuBackground, OpticalMenuButton, OpticalMenuButtonRef,
-    OpticalMenuButtonState, OpticalMenuPage, OpticalMenuPicture, OpticalMenuRect,
-    OpticalMenuStatus, OpticalMenuTarget, OpticalMenuTargetKind, OpticalMenuTextRead,
-    OpticalMenuTitleButtons,
+    OpticalMenuButtonState, OpticalMenuOrigin, OpticalMenuPage, OpticalMenuPicture,
+    OpticalMenuRect, OpticalMenuStatus, OpticalMenuTarget, OpticalMenuTargetKind,
+    OpticalMenuTextRead, OpticalMenuTitleButtons,
 };
 pub use menu_targets::ResolvedMenuTarget;
 pub use menu_text::OpticalMenuTextStatus;
@@ -66,9 +69,10 @@ pub use read::OpticalReadChoice;
 pub use read_cause::read_cause;
 pub use records::OpticalImportChangeFilter;
 pub use scryer_domain::{
-    OpticalCopyMode, OpticalEjectCode, OpticalReadCause, OpticalReadCauseKind, OpticalReadReport,
-    OpticalReaderKind, OpticalReaderPhase, OpticalReaderProgress, OpticalReaderTried,
-    OpticalTitleRead, OpticalTitleReason, OpticalTitleScan, OpticalUnreadableFile,
+    OpticalCopyMode, OpticalEjectCode, OpticalMenuFetch, OpticalReadCause, OpticalReadCauseKind,
+    OpticalReadReport, OpticalReaderKind, OpticalReaderPhase, OpticalReaderProgress,
+    OpticalReaderTried, OpticalTitleRead, OpticalTitleReason, OpticalTitleScan,
+    OpticalUnreadableFile,
 };
 pub use suggestions::{
     OpticalEpisodeSuggestion, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionSource,

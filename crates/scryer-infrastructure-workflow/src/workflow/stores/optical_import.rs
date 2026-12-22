@@ -4,10 +4,10 @@ use scryer_application::{AppError, AppResult};
 use scryer_domain::{
     EndedOpticalNavigation, MAX_OPTICAL_IMPORTS_PAGE, MAX_OPTICAL_SELECTION_BYTES, OpticalCopyMode,
     OpticalDiscEject, OpticalDiscType, OpticalEjectCode, OpticalImport, OpticalImportListing,
-    OpticalImportState, OpticalReadChange, OpticalReadPhase, OpticalReadQueued, OpticalReadReport,
-    OpticalReadReservation, OpticalReaderKind, OpticalReaderPhase, OpticalReaderProgress,
-    OpticalSelectionPhase, OpticalTitleReason, OpticalTitleScan, OpticalTitleScanStart,
-    optical_copy_expires_at,
+    OpticalImportState, OpticalMenuFetch, OpticalReadChange, OpticalReadPhase, OpticalReadQueued,
+    OpticalReadReport, OpticalReadReservation, OpticalReaderKind, OpticalReaderPhase,
+    OpticalReaderProgress, OpticalSelectionPhase, OpticalTitleReason, OpticalTitleScan,
+    OpticalTitleScanStart, optical_copy_expires_at,
 };
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
@@ -37,7 +37,7 @@ const COLUMNS: &str = "id, import_id, created_by, worker_id, drive_id,
     selection_phase, attention_code, reader_kind, reader_choice, readers_tried_json, hashes_unverified, total_bytes,
     reserved_bytes, received_bytes, reader_read_bytes, reader_total_bytes, reader_phase, expires_at, title_id, library_id, quality_profile_id,
     attention_facts_json, disc_eject, disc_eject_code, read_detail,
-    read_cause_json, copy_mode, earlier_read_kept, title_scan, title_scan_code, created_at,
+    read_cause_json, copy_mode, earlier_read_kept, title_scan, title_scan_code, menu_fetch, created_at,
     updated_at";
 
 /// [`unreadable_waits`] as the column the row is read with.
@@ -680,6 +680,31 @@ pub(super) async fn note_disc_eject(
         vec![
             SqlArg::Text(eject.as_str().into()),
             SqlArg::OptText(code.map(|code| code.as_str().to_owned())),
+            SqlArg::Timestamp(at),
+            SqlArg::Text(id.to_owned()),
+        ],
+    )
+    .await?;
+    Ok(changed == 1)
+}
+
+/// How fetching the menu ahead of the read ended, while the import is open.
+const NOTE_MENU_FETCH: &str = "UPDATE optical_imports
+    SET menu_fetch = {}, updated_at = {}
+    WHERE id = {} AND state = 'open'";
+
+pub(super) async fn note_menu_fetch(
+    db: &StoreDatastore,
+    id: &str,
+    outcome: OpticalMenuFetch,
+    at: chrono::DateTime<chrono::Utc>,
+) -> AppResult<bool> {
+    let changed = SqlRuntime::execute_write(
+        db,
+        "note_optical_menu_fetch",
+        NOTE_MENU_FETCH,
+        vec![
+            SqlArg::Text(outcome.as_str().into()),
             SqlArg::Timestamp(at),
             SqlArg::Text(id.to_owned()),
         ],
@@ -1421,6 +1446,10 @@ fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
         title_scan: OpticalTitleScan::parse(&row.text("title_scan")?)
             .ok_or_else(|| invalid("title scan"))?,
         title_scan_code: row.opt_text("title_scan_code")?,
+        menu_fetch: row
+            .opt_text("menu_fetch")?
+            .as_deref()
+            .map(OpticalMenuFetch::of_stored),
         disc_eject: row
             .opt_text("disc_eject")?
             .map(|v| OpticalDiscEject::parse(&v).ok_or_else(|| invalid("disc eject")))
@@ -1461,6 +1490,10 @@ mod tests {
 
     const SQLITE_EARLIER_READ: &str =
         include_str!("../../../../scryer/src/db/migrations/0414_optical_earlier_read.sql");
+    const SQLITE_MENU_FETCH: &str =
+        include_str!("../../../../scryer/src/db/migrations/0417_optical_menu_fetch.sql");
+    const POSTGRES_MENU_FETCH: &str =
+        include_str!("../../../../scryer/src/db/postgres/migrations/0417_optical_menu_fetch.sql");
 
     /// The tables the optical import store reads, on a new database that has
     /// its `imports`.
@@ -1480,6 +1513,7 @@ mod tests {
             SQLITE_COPY_MODE,
             SQLITE_EARLIER_READ,
             SQLITE_READER_PHASE,
+            SQLITE_MENU_FETCH,
         ] {
             sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
                 .execute(pool)
@@ -1563,6 +1597,10 @@ mod tests {
         assert_eq!(
             POSTGRES_COPY_MODE.replace(" text", " TEXT"),
             SQLITE_COPY_MODE
+        );
+        assert_eq!(
+            POSTGRES_MENU_FETCH.replace(" text", " TEXT"),
+            SQLITE_MENU_FETCH
         );
         assert_eq!(POSTGRES_DISC_EJECT, SQLITE_DISC_EJECT);
         assert_eq!(
@@ -2328,6 +2366,19 @@ mod tests {
                 (read.disc_release(), read.disc_eject_code),
                 (scryer_domain::OpticalDiscRelease::EjectFailed, Some(OpticalEjectCode::DriveBusy))
             );
+            // How fetching the menu ahead ended is kept beside the read.
+            use scryer_domain::OpticalMenuFetch;
+            assert_eq!(read.menu_fetch, None);
+            let missing = OpticalMenuFetch::LibraryMissing;
+            assert!(store.note_optical_menu_fetch("disc", missing, now).await.unwrap());
+            assert!(!store.note_optical_menu_fetch("other", missing, now).await.unwrap());
+            let read = store.optical_import("disc").await.unwrap().unwrap();
+            assert_eq!(read.menu_fetch, Some(missing));
+            // An outcome this build does not know is a fetch that failed.
+            sqlx::query("UPDATE optical_imports SET menu_fetch = 'LATER' WHERE id = 'disc'")
+                .execute(&pool).await.unwrap();
+            let read = store.optical_import("disc").await.unwrap().unwrap();
+            assert_eq!(read.menu_fetch, Some(OpticalMenuFetch::Failed));
             // A code this build does not know is an eject that failed.
             sqlx::query("UPDATE optical_imports SET disc_eject_code = 'OPTICAL_LATER' WHERE id = 'disc'")
                 .execute(&pool).await.unwrap();

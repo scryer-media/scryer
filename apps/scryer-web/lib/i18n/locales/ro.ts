@@ -17594,7 +17594,13 @@ const ro: LocaleDictionary = {
     "Alegeți titlul din bibliotecă în care se importă acest disc.",
   "optical.discImport.titlePlaceholder": "Căutați în bibliotecă",
   "optical.discImport.readDisc": "Citește discul",
-  "optical.menu.pending": "Meniul discului apare după ce discul a fost citit.",
+  "optical.menu.pending":
+    "Meniul discului apare imediat ce fișierele lui au fost copiate de pe disc.",
+  "optical.menu.fetchingAhead": "Se preia meniul de pe disc…",
+  "optical.menu.aheadNoRegistration":
+    "Meniul apare în timpul copierii. Poate veni înainte de copiere când MakeMKV de pe worker este înregistrat.",
+  "optical.menu.aheadLibraryMissing":
+    "Meniul apare în timpul copierii: biblioteca MakeMKV nu este instalată pe worker.",
   "optical.menu.drawing": "Se desenează meniul discului…",
   "optical.menu.restNotDrawn": "Restul meniului nu a putut fi desenat la timp.",
   "optical.menu.language": "Limba meniului: {{language}}",

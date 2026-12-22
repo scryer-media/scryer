@@ -403,6 +403,13 @@ impl AppUseCase {
         // Noted before the drive's state is read: a report that comes after
         // has the queue decide again.
         self.transcode_queue().note_disc_wait(&read.worker_id);
+        // A menu fetched ahead of the read gives way to it; its worker then
+        // reports the drive once it let go of it.
+        self.runtime
+            .imports
+            .optical_menu_fetches
+            .stop_on(&read.worker_id, &read.drive_id)
+            .await;
         let drive = view.and(self.optical_drive_now(&read.worker_id, &read.drive_id));
         let (Some(view), Some((generation, drive))) = (view, drive) else {
             self.transcode_queue().drive_not_occupied(job_id);
@@ -1167,6 +1174,11 @@ impl AppUseCase {
     ) {
         let queue = self.transcode_queue();
         queue.note_disc_wait(&read.worker_id);
+        self.runtime
+            .imports
+            .optical_menu_fetches
+            .stop_on(&read.worker_id, &read.drive_id)
+            .await;
         self.note_transcode_waiting(state, job_id, refusal::JobReason::WaitingForDisc.code())
             .await;
         let generation = connected

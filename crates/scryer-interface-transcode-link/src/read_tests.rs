@@ -19,6 +19,7 @@ const BLOCK: usize = 1000;
 
 pub(super) fn optical_inventory() -> Optical {
     Optical {
+        menu_clips: false,
         resume_reads: false,
         contract: OPTICAL_CONTRACT,
         readers: vec![],

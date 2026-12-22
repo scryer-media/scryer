@@ -17266,7 +17266,12 @@ const ja: LocaleDictionary = {
   "optical.discImport.titlePlaceholder": "ライブラリを検索",
   "optical.discImport.readDisc": "ディスクを読み取る",
   "optical.menu.pending":
-    "ディスクの読み取りが終わるとメニューが表示されます。",
+    "メニューのファイルがディスクからコピーされるとすぐにメニューが表示されます。",
+  "optical.menu.fetchingAhead": "ディスクからメニューを取得しています…",
+  "optical.menu.aheadNoRegistration":
+    "メニューはコピー中に表示されます。ワーカーの MakeMKV が登録済みであれば、コピーの前に表示できます。",
+  "optical.menu.aheadLibraryMissing":
+    "メニューはコピー中に表示されます。ワーカーに MakeMKV のライブラリがインストールされていません。",
   "optical.menu.drawing": "ディスクメニューを描画しています…",
   "optical.menu.restNotDrawn": "メニューの残りは時間内に描画できませんでした。",
   "optical.menu.language": "メニューの言語: {{language}}",

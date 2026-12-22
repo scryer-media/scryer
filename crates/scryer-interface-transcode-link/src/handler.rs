@@ -240,7 +240,10 @@ impl Handler for LinkHandler {
                             let job = match &authorized {
                                 Authorized::UploadBlock { upload, .. }
                                 | Authorized::UploadFinish { upload }
-                                    if matches!(upload.target(), Target::Navigation { .. }) =>
+                                    if matches!(
+                                        upload.target(),
+                                        Target::Navigation { .. } | Target::MenuClips { .. }
+                                    ) =>
                                 {
                                     Some(upload.job())
                                 }

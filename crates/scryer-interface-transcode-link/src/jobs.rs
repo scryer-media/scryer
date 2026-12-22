@@ -677,6 +677,7 @@ fn listed_index(target: Target) -> Option<u32> {
         | Target::CompareSource { .. }
         | Target::CompareEncode { .. }
         | Target::Navigation { .. }
+        | Target::MenuClips { .. }
         | Target::Still { .. }
         | Target::Clip { .. } => None,
     }
@@ -2151,10 +2152,13 @@ impl LinkJobs {
             }
             Err(error) => return Err(error.into()),
         };
-        if matches!(upload.target(), Target::Navigation { .. }) {
-            let bytes = self.navigation_bytes(worker_id, upload.job())?;
+        if matches!(
+            upload.target(),
+            Target::Navigation { .. } | Target::MenuClips { .. }
+        ) {
+            let (bytes, limit) = self.navigation_bytes(worker_id, upload.job())?;
             self.blocking(move || {
-                navigation::write_block(&bytes, offset, data, crc)?;
+                navigation::write_block(&bytes, limit, offset, data, crc)?;
                 block.written();
                 Ok(())
             })
@@ -2348,7 +2352,7 @@ impl LinkJobs {
         finish: UploadFinish,
     ) -> Result<u64, LinkError> {
         let target = upload.target();
-        if matches!(target, Target::Navigation { .. }) {
+        if matches!(target, Target::Navigation { .. } | Target::MenuClips { .. }) {
             return self.finish_navigation(worker_id, upload, finish).await;
         }
         let sealed = match self.take_unchecked(worker_id, upload, &finish) {

@@ -16992,7 +16992,13 @@ const tr: LocaleDictionary = {
     "Bu diskin içe aktarılacağı kütüphane başlığını seçin.",
   "optical.discImport.titlePlaceholder": "Kütüphanenizde arayın",
   "optical.discImport.readDisc": "Diski oku",
-  "optical.menu.pending": "Diskin menüsü disk okunduktan sonra gösterilir.",
+  "optical.menu.pending":
+    "Diskin menüsü, dosyaları diskten kopyalanır kopyalanmaz gösterilir.",
+  "optical.menu.fetchingAhead": "Menü diskten alınıyor…",
+  "optical.menu.aheadNoRegistration":
+    "Menü kopyalama sırasında gösterilir. Worker'daki MakeMKV kayıtlıysa kopyalamadan önce gelebilir.",
+  "optical.menu.aheadLibraryMissing":
+    "Menü kopyalama sırasında gösterilir: MakeMKV kitaplığı worker'da kurulu değil.",
   "optical.menu.drawing": "Disk menüsü çiziliyor…",
   "optical.menu.restNotDrawn": "Menünün geri kalanı zamanında çizilemedi.",
   "optical.menu.language": "Menü dili: {{language}}",

@@ -7,7 +7,10 @@
 //! The menu is drawn on a task of its own as the read ends, and again when
 //! the metadata language changes; a request that finds it not drawn waits
 //! for that task, never drawing on its own. While the disc arrives it is
-//! drawn as soon as every file it shows is here. Before that, whether
+//! drawn as soon as every file it shows is here, or before its read from
+//! clips a worker fetched ahead of it. The kept menu says which it was; one
+//! not drawn from the whole read is read again as the read ends, and drawn
+//! again only when it differs. Before any of these, whether
 //! the disc runs a Java menu or has none is answered from the stored
 //! navigation files alone, read once.
 
@@ -48,6 +51,18 @@ pub enum OpticalMenuStatus {
     Unreadable,
     /// The disc's files have not all arrived yet.
     NotReady,
+}
+
+/// What a kept menu was drawn from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OpticalMenuOrigin {
+    /// The menu's clips, fetched ahead of the disc's read.
+    LibraryFetch,
+    /// The read's own files, before it ended.
+    PartialRead,
+    /// The whole read.
+    FullRead,
 }
 
 /// A button's state, as its pictures are drawn.
@@ -219,6 +234,13 @@ pub struct OpticalDiscMenu {
     /// How reading its buttons' text ended; `None` while it has not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<OpticalMenuTextRead>,
+    /// What it was drawn from; `None` when nothing was drawn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<OpticalMenuOrigin>,
+    /// The BLAKE3 of the menu as the disc reader read it, in hex: a menu read
+    /// again is drawn again only when it differs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_hash: Option<String>,
 }
 
 impl OpticalDiscMenu {
@@ -230,7 +252,15 @@ impl OpticalDiscMenu {
             titles: Vec::new(),
             language: None,
             text: None,
+            origin: None,
+            read_hash: None,
         }
+    }
+
+    /// Whether nothing is left to draw once the read ended: it was drawn in
+    /// `language` from the whole read.
+    fn is_final(&self, language: Option<&str>) -> bool {
+        self.language.as_deref() == language && self.origin == Some(OpticalMenuOrigin::FullRead)
     }
 
     /// Every picture's file name in `previews/menu/`.
@@ -366,7 +396,7 @@ pub fn menu_picture_blocking(
 
 /// Whether the tree's menu is kept, or what the navigation files alone say.
 #[cfg(feature = "runtime-media-analysis")]
-mod reading {
+pub(super) mod reading {
     use super::*;
     use scryer_disk::{Access, Disk, Replace};
     use scryer_media_types::{
@@ -376,7 +406,6 @@ mod reading {
     use std::collections::BTreeMap;
 
     use super::super::menu_targets::{MenuDisc, resolve_button_targets};
-    use super::super::preview_availability::ArrivedFiles;
     use super::super::titles;
 
     fn state_of(state: ButtonState) -> OpticalMenuButtonState {
@@ -543,16 +572,16 @@ mod reading {
         Ok(menu)
     }
 
-    /// The menu in `language` from the files of the import that `arrived`
-    /// so far, as [`read_tree_menu_until_blocking`] reads the whole disc's.
-    pub(super) fn read_arriving_menu_blocking(
+    /// The menu in `language` from the stream files of the import that are
+    /// here so far, as [`read_tree_menu_until_blocking`] reads the whole disc's.
+    pub(crate) fn read_arriving_menu_blocking(
         scratch: &Path,
         id: &str,
-        arrived: &ArrivedFiles,
+        streams: titles::StreamsHere<'_>,
         language: Option<&str>,
         deadline: std::time::Instant,
     ) -> Result<titles::ArrivingRead<DiscMenu>, &'static str> {
-        titles::with_arriving_disc_blocking(scratch, id, arrived, deadline, |disc| match language {
+        titles::with_arriving_disc_blocking(scratch, id, streams, deadline, |disc| match language {
             Some(language) => mediaprobe::read_disc_menu_in(disc, language),
             None => mediaprobe::read_disc_menu(disc),
         })
@@ -582,12 +611,20 @@ mod reading {
         disc: &DiscMetadata,
         language: Option<&str>,
     ) -> Result<Arc<OpticalDiscMenu>, &'static str> {
-        cache_menu_until_blocking(previews, scratch, id, menu, disc, language, None)
+        let origin = OpticalMenuOrigin::FullRead;
+        cache_menu_until_blocking(previews, scratch, id, menu, disc, language, origin, None)
+            .map(|cached| cached.menu)
     }
 
     /// [`cache_menu_blocking`], stopping with `OPTICAL_MENU_TIMED_OUT` at
     /// the first page that starts past `deadline`. The menu kept before
-    /// stays as it was then.
+    /// stays as it was then. When that one was read the same, in the same
+    /// language, only `origin` is noted and nothing is drawn. When it
+    /// differs, the page backgrounds made for it go with it.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one caller path; each names a distinct input of the draw"
+    )]
     pub(crate) fn cache_menu_until_blocking(
         previews: &OpticalPreviews,
         scratch: &Path,
@@ -595,28 +632,44 @@ mod reading {
         menu: &DiscMenu,
         disc: &DiscMetadata,
         language: Option<&str>,
+        origin: OpticalMenuOrigin,
         deadline: Option<std::time::Instant>,
-    ) -> Result<Arc<OpticalDiscMenu>, &'static str> {
+    ) -> Result<CachedMenu, &'static str> {
         let folder = folder::import_folder(scratch, id).ok_or(refusal::IMPORT_NOT_FOUND)?;
         let menus = menu_folder(scratch, id).ok_or(refusal::IMPORT_NOT_FOUND)?;
         let disk = Disk::process();
         ensure_folder_blocking(&folder.join(PREVIEWS_FOLDER))?;
         ensure_folder_blocking(&menus)?;
-        let mut stale: Vec<String> = cached_menu_blocking(previews, scratch, id)
-            .ok()
-            .flatten()
+        let before = cached_menu_blocking(previews, scratch, id).ok().flatten();
+        let read_hash = read_hash(menu).ok_or(refusal::READ_INCOMPLETE)?;
+        let same = before
+            .as_ref()
+            .filter(|before| {
+                before.language.as_deref() == language
+                    && before.read_hash.as_deref() == Some(read_hash.as_str())
+            })
+            .map(|before| OpticalDiscMenu::clone(before));
+        let drawn = same.is_none();
+        let mut stale: Vec<String> = before
+            .as_ref()
+            .filter(|_| drawn)
             .map(|before| before.picture_names())
             .unwrap_or_default();
-        let mut kept = match menu.status {
-            DiscMenuStatus::Available => {
-                draw_pages(&menus, &menu.pages, disc, &mut stale, deadline)?
-                    .unwrap_or_else(|| OpticalDiscMenu::of(OpticalMenuStatus::Unreadable))
-            }
-            DiscMenuStatus::Java => OpticalDiscMenu::of(OpticalMenuStatus::Java),
-            DiscMenuStatus::None => OpticalDiscMenu::of(OpticalMenuStatus::None),
-            _ => OpticalDiscMenu::of(OpticalMenuStatus::Unreadable),
+        let mut kept = match same {
+            Some(same) => same,
+            None => match menu.status {
+                DiscMenuStatus::Available => {
+                    draw_pages(&menus, &menu.pages, disc, &mut stale, deadline)?
+                        .unwrap_or_else(|| OpticalDiscMenu::of(OpticalMenuStatus::Unreadable))
+                }
+                DiscMenuStatus::Java => OpticalDiscMenu::of(OpticalMenuStatus::Java),
+                DiscMenuStatus::None => OpticalDiscMenu::of(OpticalMenuStatus::None),
+                _ => OpticalDiscMenu::of(OpticalMenuStatus::Unreadable),
+            },
         };
         kept.language = language.map(str::to_owned);
+        kept.origin = Some(origin);
+        kept.read_hash = Some(read_hash);
         let kept = write_index_blocking(previews, scratch, id, kept)?;
         let listed: std::collections::HashSet<String> = kept.picture_names().into_iter().collect();
         stale.sort_unstable();
@@ -630,7 +683,23 @@ mod reading {
                 }
             }
         }
-        Ok(kept)
+        let replaced = drawn && before.is_some();
+        if replaced {
+            super::super::previews::drop_backgrounds_blocking(previews, scratch, id);
+        }
+        Ok(CachedMenu {
+            menu: kept,
+            drawn,
+            replaced,
+        })
+    }
+
+    /// The BLAKE3 of a menu as it was read, hashed as it is encoded.
+    fn read_hash(menu: &DiscMenu) -> Option<String> {
+        let mut hasher = std::io::BufWriter::new(blake3::Hasher::new());
+        serde_json::to_writer(&mut hasher, menu).ok()?;
+        let hasher = hasher.into_inner().ok()?;
+        Some(hasher.finalize().to_hex().to_string())
     }
 
     /// Each page drawn and written, one page held at a time, adding each
@@ -805,6 +874,8 @@ mod reading {
                 .collect(),
             language: None,
             text: None,
+            origin: None,
+            read_hash: None,
         }))
     }
 }
@@ -860,7 +931,7 @@ impl AppUseCase {
         .await
         .map_err(failed)?
         .map_err(menu_refusal)?;
-        if let Some(kept) = kept.filter(|kept| kept.language.as_deref() == language) {
+        if let Some(kept) = kept.filter(|kept| kept.is_final(language)) {
             return Ok(OpticalDiscMenu::clone(&kept));
         }
         // On a task of its own, so a caller that goes away does not end a
@@ -875,7 +946,7 @@ impl AppUseCase {
 
     /// The menu language, a two-letter code: a DVD's menu is shown in the
     /// instance's metadata language.
-    async fn optical_menu_language(&self) -> Option<&'static str> {
+    pub(super) async fn optical_menu_language(&self) -> Option<&'static str> {
         crate::media::language::two_letter_language_code(&self.metadata_language().await)
     }
 
@@ -930,15 +1001,19 @@ impl AppUseCase {
         let drawing = previews.drawing.clone().lock_owned().await;
         let deadline = std::time::Instant::now() + MENU_DRAW_DEADLINE;
         let held = previews.clone();
-        let id = id.to_owned();
-        tokio::task::spawn_blocking(move || {
-            let drawn = draw_menu_blocking(&held, &scratch, &id, language, deadline);
+        let import = id.to_owned();
+        let drawn = tokio::task::spawn_blocking(move || {
+            let drawn = draw_menu_blocking(&held, &scratch, &import, language, deadline);
             drop(drawing);
             drop(folder_lock);
             drawn
         })
         .await
-        .unwrap_or(Err(refusal::READ_INCOMPLETE))
+        .unwrap_or(Err(refusal::READ_INCOMPLETE))?;
+        if drawn.replaced {
+            self.end_open_menu_backgrounds(id).await;
+        }
+        Ok(drawn.menu)
     }
 
     /// The PNG of one picture of the import's menu, for a caller who may
@@ -1022,41 +1097,79 @@ fn menu_before_read_blocking(
     }
 }
 
-/// The menu of import `id` drawn in `language`: the kept one when it was,
-/// else read from `tree/` and drawn now. With the tree gone, as it goes
-/// with a placed import, the kept one in any language, or not ready.
+/// A menu as it is kept now.
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+#[derive(Debug)]
+pub(crate) struct CachedMenu {
+    pub(crate) menu: Arc<OpticalDiscMenu>,
+    /// Whether it was drawn now, not found the same as the one before.
+    pub(crate) drawn: bool,
+    /// Whether it took the place of another.
+    pub(crate) replaced: bool,
+}
+
+impl CachedMenu {
+    fn kept(menu: Arc<OpticalDiscMenu>) -> Self {
+        Self {
+            menu,
+            drawn: false,
+            replaced: false,
+        }
+    }
+}
+
+/// The menu of import `id` drawn in `language` from the whole read: the
+/// kept one when it was, else read from `tree/` and drawn now. With the
+/// tree gone, as it goes with a placed import, the kept one in any
+/// language, or not ready. What was fetched ahead of the read is not
+/// needed from then on.
 fn draw_menu_blocking(
     previews: &OpticalPreviews,
     scratch: &Path,
     id: &str,
     language: Option<&'static str>,
     deadline: std::time::Instant,
-) -> Result<Arc<OpticalDiscMenu>, &'static str> {
+) -> Result<CachedMenu, &'static str> {
     let kept = cached_menu_blocking(previews, scratch, id)?;
     if let Some(kept) = &kept
-        && kept.language.as_deref() == language
+        && kept.is_final(language)
     {
-        return Ok(kept.clone());
+        return Ok(CachedMenu::kept(kept.clone()));
     }
     #[cfg(feature = "runtime-media-analysis")]
     {
         if !super::folder::tree_holds_streams_blocking(scratch, id).unwrap_or(false) {
-            return Ok(
-                kept.unwrap_or_else(|| Arc::new(OpticalDiscMenu::of(OpticalMenuStatus::NotReady)))
-            );
+            return Ok(CachedMenu::kept(kept.unwrap_or_else(|| {
+                Arc::new(OpticalDiscMenu::of(OpticalMenuStatus::NotReady))
+            })));
         }
-        let menu = reading::read_tree_menu_until_blocking(scratch, id, language, Some(deadline))?;
+        let read = reading::read_tree_menu_until_blocking(scratch, id, language, Some(deadline));
+        let menu = match (read, kept) {
+            (Ok(menu), _) => menu,
+            // One drawn whole before stays when the tree cannot be read.
+            (Err(_), Some(kept)) if kept.language.as_deref() == language => {
+                return Ok(CachedMenu::kept(kept));
+            }
+            (Err(reason), _) => return Err(reason),
+        };
         let disc = reading::navigation_disc_blocking(scratch, id);
-        previews.note_menu_drawn();
-        reading::cache_menu_until_blocking(
+        let cached = reading::cache_menu_until_blocking(
             previews,
             scratch,
             id,
             &menu,
             &disc,
             language,
+            OpticalMenuOrigin::FullRead,
             Some(deadline),
-        )
+        )?;
+        if cached.drawn {
+            previews.note_menu_drawn();
+        }
+        if !previews.makes_background(id) {
+            super::early_menu::remove_clips_blocking(scratch, id);
+        }
+        Ok(cached)
     }
     #[cfg(not(feature = "runtime-media-analysis"))]
     {
@@ -1102,7 +1215,7 @@ impl AppUseCase {
 
     /// Read the menu of the import `id` from what arrived, and again while
     /// the file it needed came meanwhile.
-    async fn draw_arriving_optical_menu(&self, id: &str) {
+    pub(super) async fn draw_arriving_optical_menu(&self, id: &str) {
         let previews = self.runtime.imports.optical_previews.clone();
         loop {
             let wait = self
@@ -1147,34 +1260,47 @@ impl AppUseCase {
         let import = id.to_owned();
         let read = tokio::task::spawn_blocking(move || {
             let read = (|| {
-                if cached_menu_blocking(&previews, &scratch, &import)?.is_some() {
-                    return Ok(None);
+                // One drawn from the read's own files stays until its end.
+                if cached_menu_blocking(&previews, &scratch, &import)?
+                    .is_some_and(|kept| kept.origin != Some(OpticalMenuOrigin::LibraryFetch))
+                {
+                    return Ok((None, false));
                 }
                 let menu = match reading::read_arriving_menu_blocking(
-                    &scratch, &import, &arrived, language, deadline,
+                    &scratch,
+                    &import,
+                    super::titles::StreamsHere::Read(&arrived),
+                    language,
+                    deadline,
                 )? {
                     super::titles::ArrivingRead::Needs(path) => {
-                        return Ok(Some(MenuWait::File(path)));
+                        return Ok((Some(MenuWait::File(path)), false));
                     }
                     super::titles::ArrivingRead::Lapsed => return Err(refusal::MENU_TIMED_OUT),
                     super::titles::ArrivingRead::Whole(menu) => menu,
                 };
                 // What is no menu now is told apart from the whole disc.
                 if menu.status != scryer_media_types::DiscMenuStatus::Available {
-                    return Ok(None);
+                    return Ok((None, false));
                 }
                 let disc = reading::navigation_disc_blocking(&scratch, &import);
-                previews.note_menu_drawn();
-                reading::cache_menu_until_blocking(
+                let cached = reading::cache_menu_until_blocking(
                     &previews,
                     &scratch,
                     &import,
                     &menu,
                     &disc,
                     language,
+                    OpticalMenuOrigin::PartialRead,
                     Some(deadline),
                 )?;
-                Ok::<_, &'static str>(Some(MenuWait::ReadEnd))
+                if cached.drawn {
+                    previews.note_menu_drawn();
+                }
+                if !previews.makes_background(&import) {
+                    super::early_menu::remove_clips_blocking(&scratch, &import);
+                }
+                Ok::<_, &'static str>((Some(MenuWait::ReadEnd), cached.replaced))
             })();
             drop(drawing);
             drop(folder_lock);
@@ -1182,7 +1308,10 @@ impl AppUseCase {
         })
         .await
         .unwrap_or(Err(refusal::READ_INCOMPLETE));
-        match read {
+        if matches!(read, Ok((_, true))) {
+            self.end_open_menu_backgrounds(id).await;
+        }
+        match read.map(|(wait, _)| wait) {
             Ok(Some(MenuWait::ReadEnd)) => {
                 self.announce_optical_import(id).await;
                 Some(MenuWait::ReadEnd)

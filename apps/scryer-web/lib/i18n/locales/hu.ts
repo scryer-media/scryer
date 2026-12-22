@@ -17290,7 +17290,13 @@ const hu: LocaleDictionary = {
     "Válassza ki a könyvtár címét, amelybe ez a lemez kerül.",
   "optical.discImport.titlePlaceholder": "Keresés a könyvtárban",
   "optical.discImport.readDisc": "Lemez beolvasása",
-  "optical.menu.pending": "A lemez menüje a lemez beolvasása után jelenik meg.",
+  "optical.menu.pending":
+    "A lemez menüje megjelenik, amint a fájljai átmásolódtak a lemezről.",
+  "optical.menu.fetchingAhead": "A menü lekérése a lemezről…",
+  "optical.menu.aheadNoRegistration":
+    "A menü másolás közben jelenik meg. A másolás előtt is megérkezhet, ha a worker MakeMKV programja regisztrálva van.",
+  "optical.menu.aheadLibraryMissing":
+    "A menü másolás közben jelenik meg: a MakeMKV könyvtára nincs telepítve a workeren.",
   "optical.menu.drawing": "A lemezmenü rajzolása…",
   "optical.menu.restNotDrawn":
     "A menü többi részét nem sikerült időben megrajzolni.",

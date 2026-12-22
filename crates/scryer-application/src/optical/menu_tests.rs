@@ -757,6 +757,7 @@ mod drawn {
             &synthetic_menu(),
             &DiscMetadata::default(),
             None,
+            OpticalMenuOrigin::FullRead,
             Some(lapsed),
         )
         .unwrap_err();
@@ -775,9 +776,11 @@ mod drawn {
             &synthetic_menu(),
             &DiscMetadata::default(),
             None,
+            OpticalMenuOrigin::FullRead,
             Some(later),
         )
-        .unwrap();
+        .unwrap()
+        .menu;
         assert_eq!(kept.status, OpticalMenuStatus::Available);
     }
 

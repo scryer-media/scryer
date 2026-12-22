@@ -105,6 +105,7 @@ import {
   type OpticalEpisodeAssignments,
   type OpticalMappingRefusal,
 } from "@/lib/utils/optical-mapping";
+import { menuDrawing } from "@/lib/utils/optical-menu";
 import type { TitleListing } from "@/lib/utils/optical-menu-assign";
 import {
   type OpticalEpisodeSuggestion,
@@ -1069,14 +1070,19 @@ export function OpticalImportDialog({
 
   const {
     menu,
-    drawing: menuDrawing,
+    drawing: menuBeingDrawn,
     stopped: menuStopped,
   } = useOpticalDiscMenu(
     titlesMode ? null : titlesImportId,
     titlesFromRead,
-    arrivals,
+    // Before a read it may be fetched ahead of it.
+    row?.readPhase === "NONE" ? importChanges : arrivals,
   );
-  const previews = useOpticalPreviews(row?.id ?? null, noPreviews === null);
+  const previews = useOpticalPreviews(
+    row?.id ?? null,
+    noPreviews === null || menu?.status === "AVAILABLE",
+    menuDrawing(menu),
+  );
   const menuTitles = useMemo(
     () =>
       folder
@@ -1586,7 +1592,7 @@ export function OpticalImportDialog({
                   id="optical-import-mapping"
                   showMenu={!titlesMode}
                   menu={menu}
-                  menuDrawing={menuDrawing}
+                  menuDrawing={menuBeingDrawn}
                   menuStopped={menuStopped}
                   previews={previews}
                   previewsUnavailable={noPreviews}
@@ -1642,7 +1648,7 @@ export function OpticalImportDialog({
                       <DiscMenuPanel
                         idPrefix="optical-import-menu-panel"
                         menu={menu}
-                        drawing={menuDrawing}
+                        drawing={menuBeingDrawn}
                         stopped={menuStopped}
                         titles={menuTitles}
                         selected={selectedTitles}

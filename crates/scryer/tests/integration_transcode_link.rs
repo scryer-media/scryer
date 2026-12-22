@@ -1192,6 +1192,7 @@ fn report_from(end: PassEnd, source: Option<SourceUse>) -> Vec<u8> {
 /// A pass report that also says how many attachments the side piece holds.
 fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>) -> Vec<u8> {
     PassReport {
+        menu_clips: None,
         reader: None,
         tried: Vec::new(),
         unreadable: Vec::new(),

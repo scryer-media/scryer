@@ -287,6 +287,7 @@ impl Fixture {
 
 fn report(end: PassEnd) -> PassReport {
     PassReport {
+        menu_clips: None,
         reader: None,
         tried: Vec::new(),
         unreadable: Vec::new(),
