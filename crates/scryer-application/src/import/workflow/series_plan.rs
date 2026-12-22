@@ -2018,6 +2018,57 @@ mod series_plan_tests {
     }
 
     #[test]
+    fn pack_members_may_write_the_ampersand_of_the_title_as_a_word() {
+        for (name, language, members) in [
+            (
+                "Lantern's Copper & Slate",
+                None,
+                vec![
+                    "Lanterns.Copper.and.Slate.S01E03.1080p.WEB-DL-GRP.mkv",
+                    "Lantern's.Copper.and.Slate.S01E03.1080p.WEB-DL-GRP.mkv",
+                    "Lanterns Copper and Slate/Season 01/S01E03.mkv",
+                ],
+            ),
+            (
+                "Copper & Slate",
+                Some("de"),
+                vec![
+                    "Copper.und.Slate.S01E03.1080p.WEB-DL-GRP.mkv",
+                    "Copper.and.Slate.S01E03.1080p.WEB-DL-GRP.mkv",
+                ],
+            ),
+        ] {
+            let mut title = scene_pack_title();
+            title.name = name.into();
+            title.metadata_language = language.map(str::to_string);
+            for member in members {
+                let draft = member_draft(&title, member);
+                assert_eq!(
+                    resolved_ids(&draft),
+                    Some(vec!["ep-3".to_string()]),
+                    "{name}: {member}: {draft:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn an_ampersand_is_only_the_conjunction_of_the_names_own_language() {
+        let mut title = scene_pack_title();
+        title.name = "Copper & Slate".into();
+        for member in [
+            // German `und` is not a spelling of an untagged name's `&`.
+            "Copper.und.Slate.S01E03.1080p.WEB-DL-GRP.mkv",
+            "Copper.and.Slate.Harbor.S01E03.1080p.WEB-DL-GRP.mkv",
+            "Other.Copper.and.Slate.S01E03.1080p.WEB-DL-GRP.mkv",
+            "Copper.or.Slate.S01E03.1080p.WEB-DL-GRP.mkv",
+        ] {
+            let draft = member_draft(&title, member);
+            assert!(is_title_mismatch(&draft), "{member}: {draft:?}");
+        }
+    }
+
+    #[test]
     fn issue_624_only_the_whole_name_without_its_apostrophe_matches() {
         let mut title = scene_pack_title();
         title.name = "Lantern's Keeper".into();

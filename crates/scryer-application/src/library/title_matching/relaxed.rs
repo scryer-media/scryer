@@ -8,9 +8,10 @@ use scryer_domain::{
         release_romanization_keys, release_romanization_scripts, romanization_key,
     },
     title_spelling::{
-        SpellingEquivalence, TitleScript,
-        compare_title_spelling_for_resolution as compare_title_spelling, title_lookup_form,
-        title_script, title_spelling_key, title_spelling_profiles, title_spelling_text,
+        SpellingEquivalence, TitleScript, ampersand_lookup_words,
+        compare_title_spelling_for_resolution as compare_title_spelling, is_ampersand_word,
+        title_lookup_form, title_script, title_spelling_key, title_spelling_profiles,
+        title_spelling_text,
     },
 };
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -131,13 +132,29 @@ struct SpellingBucket {
     compact: HashMap<String, Vec<usize>>,
 }
 
-/// A name with every space and every word `and` removed (catalog keys drop
-/// `&`, names write `and`).
-fn spaceless_key(value: &str) -> String {
+/// A name with every space removed, and every word its language writes for
+/// `&` (catalog keys drop `&`, names write the word).
+fn spaceless_key(value: &str, language: Option<&str>) -> String {
     value
         .split_whitespace()
-        .filter(|word| *word != "and")
+        .filter(|word| !is_ampersand_word(word, language))
         .collect()
+}
+
+/// The spaceless keys an observed name could meet a catalog name under. The
+/// observed name carries no language, so it is keyed once as an untagged name
+/// and once for each language whose own `&` word it contains.
+fn observed_spaceless_keys(observed: &str) -> Vec<String> {
+    let mut keys = vec![spaceless_key(observed, None)];
+    for (language, word) in ampersand_lookup_words() {
+        if observed.split_whitespace().any(|part| part == word) {
+            let key = spaceless_key(observed, Some(language));
+            if !keys.contains(&key) {
+                keys.push(key);
+            }
+        }
+    }
+    keys
 }
 
 fn trigrams(value: &str) -> HashMap<[char; 3], usize> {
@@ -159,7 +176,10 @@ impl SpellingBucket {
             .push(index);
         self.by_length.entry(length).or_default().push(index);
         self.compact
-            .entry(spaceless_key(&entry.name.text))
+            .entry(spaceless_key(
+                &entry.name.text,
+                entry.name.language.as_deref(),
+            ))
             .or_default()
             .push(index);
         if let Some(key) = romanization_key(&entry.name.text, entry.name.language.as_deref()) {
@@ -202,8 +222,10 @@ impl SpellingBucket {
             .flatten()
             .copied()
             .collect::<HashSet<_>>();
-        if let Some(indexes) = self.compact.get(&spaceless_key(observed)) {
-            possible.extend(indexes);
+        for key in observed_spaceless_keys(observed) {
+            if let Some(indexes) = self.compact.get(&key) {
+                possible.extend(indexes);
+            }
         }
         // Only catalog names tagged with a romanized language are keyed here,
         // so folding the observed spelling under every registered rule set
@@ -865,12 +887,18 @@ fn spelling_distance(
             Some(SpellingEquivalence::Different) | None => {}
         }
     }
-    // Equal once a joining `and` is dropped. Joining or splitting words is
-    // a romanization rule, licensed only by the name's tag above.
-    fn words(value: &str) -> impl Iterator<Item = &str> {
-        value.split_whitespace().filter(|word| *word != "and")
-    }
-    if words(observed).eq(words(&name.text)) {
+    // Equal once the word the name's language joins with is dropped. Joining
+    // or splitting words is a romanization rule, licensed only by the name's
+    // tag above.
+    let language = name.language.as_deref();
+    let words = |value: &'_ str| {
+        value
+            .split_whitespace()
+            .filter(|word| !is_ampersand_word(word, language))
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    if words(observed) == words(&name.text) {
         return Some((0, Some("compact")));
     }
     let cjk = title_script(observed) == TitleScript::Cjk;
@@ -1430,6 +1458,38 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn a_joining_word_is_dropped_only_in_the_names_own_language() {
+        let mut bucket = SpellingBucket::default();
+        bucket.insert(entry("Copper & Slate", "deu"));
+        bucket.insert(entry("Reed & Fen", "eng"));
+        for (raw, index, expected) in [
+            ("Copper und Slate", 0, true),
+            ("Copper and Slate", 0, true),
+            ("Copper et Slate", 0, false),
+            ("Reed and Fen", 1, true),
+            // An English name's `&` is not German `und`.
+            ("Reed und Fen", 1, false),
+        ] {
+            let observed = canonical_lookup_key(raw);
+            let name = &bucket.names[index].name;
+            // The candidate filter may over-select; the comparison decides.
+            if expected {
+                assert!(
+                    bucket
+                        .possible_matches(&observed, None, Some(0))
+                        .contains(&index),
+                    "{raw}"
+                );
+            }
+            assert_eq!(
+                spelling_distance(&observed, raw, None, name, Some(0)),
+                expected.then_some((0, Some("compact"))),
+                "{raw}"
+            );
+        }
     }
 
     #[test]
