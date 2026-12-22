@@ -17559,6 +17559,8 @@ const ja: LocaleDictionary = {
   "optical.upload.workerFailed": "ワーカーで内部エラーが発生しました。",
   "optical.fact.file": "ファイル: {{file}}",
   "optical.fact.affected": "該当: {{total}} 件中 {{count}} 件",
+  "optical.fact.files": "該当ファイル数: {{count}}",
+  "optical.fact.read": "ディスクから読み取り済み: {{total}} 中 {{read}}",
   "optical.fact.expected": "想定: {{size}}",
   "optical.fact.found": "実際: {{size}}",
   "optical.fact.needed": "必要: {{size}}",

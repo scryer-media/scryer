@@ -17639,6 +17639,8 @@ const nl: LocaleDictionary = {
   "optical.upload.workerFailed": "De worker had een interne fout.",
   "optical.fact.file": "Bestand: {{file}}",
   "optical.fact.affected": "Betreft: {{count}} van {{total}}",
+  "optical.fact.files": "Betrokken bestanden: {{count}}",
+  "optical.fact.read": "Van de schijf gelezen: {{read}} van {{total}}",
   "optical.fact.expected": "Verwacht: {{size}}",
   "optical.fact.found": "Gevonden: {{size}}",
   "optical.fact.needed": "Nodig: {{size}}",

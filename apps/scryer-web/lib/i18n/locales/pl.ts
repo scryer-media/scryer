@@ -17690,6 +17690,8 @@ const pl: LocaleDictionary = {
     "W procesie roboczym wystąpił błąd wewnętrzny.",
   "optical.fact.file": "Plik: {{file}}",
   "optical.fact.affected": "Dotyczy: {{count}} z {{total}}",
+  "optical.fact.files": "Pliki, których to dotyczy: {{count}}",
+  "optical.fact.read": "Odczytano z płyty: {{read}} z {{total}}",
   "optical.fact.expected": "Oczekiwano: {{size}}",
   "optical.fact.found": "Znaleziono: {{size}}",
   "optical.fact.needed": "Potrzeba: {{size}}",

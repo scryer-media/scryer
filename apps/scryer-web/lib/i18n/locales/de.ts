@@ -17804,6 +17804,8 @@ const de: LocaleDictionary = {
     "Beim Worker ist ein interner Fehler aufgetreten.",
   "optical.fact.file": "Datei: {{file}}",
   "optical.fact.affected": "Betroffen: {{count}} von {{total}}",
+  "optical.fact.files": "Betroffene Dateien: {{count}}",
+  "optical.fact.read": "Von der Disc gelesen: {{read}} von {{total}}",
   "optical.fact.expected": "Erwartet: {{size}}",
   "optical.fact.found": "Gefunden: {{size}}",
   "optical.fact.needed": "Benötigt: {{size}}",

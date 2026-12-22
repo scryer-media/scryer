@@ -17508,6 +17508,8 @@ const fi: LocaleDictionary = {
   "optical.upload.workerFailed": "Työntekijässä tapahtui sisäinen virhe.",
   "optical.fact.file": "Tiedosto: {{file}}",
   "optical.fact.affected": "Koskee: {{count}} / {{total}}",
+  "optical.fact.files": "Tiedostoja, joita tämä koskee: {{count}}",
+  "optical.fact.read": "Luettu levyltä: {{read}} / {{total}}",
   "optical.fact.expected": "Odotettu: {{size}}",
   "optical.fact.found": "Löytyi: {{size}}",
   "optical.fact.needed": "Tarvitaan: {{size}}",

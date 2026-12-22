@@ -199,3 +199,17 @@ export function opticalErrorMessage(
   const known = reason === null ? null : opticalReasonMessage(reason, t);
   return known ?? userFacingGraphQlErrorMessage(error, fallback, t);
 }
+
+/**
+ * What to show in place of an import that could not be loaded, and whether
+ * trying again may help: one that does not exist stays gone.
+ */
+export function opticalImportLoadFailure(
+  error: unknown,
+  t: Translate,
+): { message: string; canRetry: boolean } {
+  return {
+    message: opticalErrorMessage(error, t, t("status.failedToLoad")),
+    canRetry: opticalRefusalReason(error) !== "OPTICAL_IMPORT_NOT_FOUND",
+  };
+}

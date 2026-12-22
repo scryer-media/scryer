@@ -1380,13 +1380,19 @@ export function readEnableFormLoginIntent(state: unknown): boolean {
 
 /// The query parameter that names one item a list page opens on arrival: the
 /// Quality Profiles page opens that profile's editor, the lifecycle rules
-/// list that rule's editor. An id the page does not hold leaves the list as
-/// it is.
+/// list that rule's editor, the Optical discs page that import. An id a
+/// settings page does not hold leaves the list as it is; the Optical discs
+/// page says the import does not exist.
 export const OPEN_ITEM_PARAM = "open";
 
 /// Address of the Quality Profiles page with one profile's editor open.
 export function qualityProfilePath(id: string): string {
   return `${buildViewPath("settings", "qualityProfiles")}?${OPEN_ITEM_PARAM}=${encodeURIComponent(id)}`;
+}
+
+/// Address of Activity's Optical discs page with one disc import open.
+export function opticalImportPath(id: string): string {
+  return `/activity/${ACTIVITY_SECTION_PATH.optical}?${OPEN_ITEM_PARAM}=${encodeURIComponent(id)}`;
 }
 
 /// Address of the lifecycle rules list with one rule's editor open.

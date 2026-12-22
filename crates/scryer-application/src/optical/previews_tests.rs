@@ -656,6 +656,77 @@ mod made {
         }
     }
 
+    /// A preview whose pass failed keeps the end's code and says it in one
+    /// warning, without the worker's own words.
+    #[tokio::test]
+    async fn a_failed_preview_keeps_and_logs_how_its_pass_ended() {
+        use crate::lib_tests::security_auth::CapturedEvents;
+        for (outcome, code, reason) in [
+            (
+                TranscodePassOutcome::Failed,
+                "PASS_FFMPEG_FAILED",
+                "PASS_FFMPEG_FAILED",
+            ),
+            // The stored reason stands for several ends; the log names the one.
+            (
+                TranscodePassOutcome::Cancelled,
+                "PASS_CANCELLED",
+                refusal::WORKER_DISCONNECTED,
+            ),
+        ] {
+            let harness = Harness::new(OpticalReadPhase::Ready);
+            harness.link.workers.lock().unwrap().push(WORKER.into());
+            store_listing(&harness);
+            keep_menu(&harness, 1);
+            harness
+                .app
+                .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+                .await
+                .unwrap();
+            let job = harness.link.started.lock().unwrap()[0].1.job_id.clone();
+            let mut end = pass_end(outcome);
+            end.code = code.into();
+            end.detail = "synthetic worker words".into();
+
+            // The test runtime is single-threaded, so the thread-local
+            // default subscriber sees every event the end emits.
+            let captured = CapturedEvents::default();
+            let guard = tracing::subscriber::set_default(captured.clone());
+            harness
+                .app
+                .optical_preview_pass_ended(WORKER, &job, &end)
+                .await;
+            drop(guard);
+
+            let previews = harness
+                .app
+                .optical_previews(&harness.admin, IMPORT_ID)
+                .await
+                .unwrap();
+            assert_eq!(previews[0].state, OpticalPreviewState::Failed);
+            assert_eq!(previews[0].reason.as_deref(), Some(reason));
+
+            let events = captured.0.lock().unwrap().clone();
+            let failures = events
+                .iter()
+                .filter(|fields| {
+                    fields.get("message").map(String::as_str) == Some("an optical preview failed")
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(failures.len(), 1, "one line: {events:?}");
+            let field = |name: &str| failures[0].get(name).map(String::as_str);
+            assert_eq!(field("level"), Some("WARN"));
+            assert_eq!(field("end"), Some(code));
+            assert_eq!(field("reason"), Some(reason));
+            assert_eq!(field("job_id"), Some(job.as_str()));
+            assert!(
+                !failures[0]
+                    .values()
+                    .any(|value| value.contains("synthetic worker words"))
+            );
+        }
+    }
+
     #[tokio::test]
     async fn waiting_previews_fail_when_no_worker_makes_previews_any_more() {
         let harness = Harness::new(OpticalReadPhase::Ready);

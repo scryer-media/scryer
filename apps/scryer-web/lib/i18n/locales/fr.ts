@@ -17926,6 +17926,8 @@ const fr: LocaleDictionary = {
   "optical.upload.workerFailed": "Le worker a rencontré une erreur interne.",
   "optical.fact.file": "Fichier : {{file}}",
   "optical.fact.affected": "Concernés : {{count}} sur {{total}}",
+  "optical.fact.files": "Fichiers concernés : {{count}}",
+  "optical.fact.read": "Lu sur le disque : {{read}} sur {{total}}",
   "optical.fact.expected": "Attendu : {{size}}",
   "optical.fact.found": "Trouvé : {{size}}",
   "optical.fact.needed": "Nécessaire : {{size}}",

@@ -831,12 +831,13 @@ export function jobRunOutcomeKey(reason: string | null): string | null {
 
 /**
  * The worker's own words on a disc read that failed, kept with the run's
- * reason: shown as they are, below the translated reason. Null when it said
- * nothing.
+ * reason: shown as they are, and only when this client cannot name the
+ * reason. Null otherwise, and when it said nothing.
  */
 export function jobRunWorkerSaid(
-  run: Pick<ActivityJobRun, "outcomeFacts">,
+  run: Pick<ActivityJobRun, "outcomeReason" | "outcomeFacts">,
 ): string | null {
+  if (jobRunOutcomeKey(run.outcomeReason) !== null) return null;
   const said = run.outcomeFacts.find((fact) => fact.key === "workerSaid");
   return said?.values?.[0] || null;
 }

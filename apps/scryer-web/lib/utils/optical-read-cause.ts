@@ -115,6 +115,14 @@ export function opticalReadCauseText(
       }),
     );
   }
+  // A damaged read counts its files without how many it looked at.
+  if (
+    cause.kind === "READ_DAMAGED" &&
+    cause.of === null &&
+    Number(cause.count) > 0
+  ) {
+    facts.push(t("optical.fact.files", { count: String(cause.count) }));
+  }
   const room = cause.kind === "READ_SCRATCH_ROOM";
   const wanted = size(cause.expectedBytes);
   const found = size(cause.actualBytes);

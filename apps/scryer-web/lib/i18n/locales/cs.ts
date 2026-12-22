@@ -17330,6 +17330,8 @@ const cs: LocaleDictionary = {
   "optical.upload.workerFailed": "Worker narazil na vnitřní chybu.",
   "optical.fact.file": "Soubor: {{file}}",
   "optical.fact.affected": "Dotčeno: {{count}} z {{total}}",
+  "optical.fact.files": "Dotčené soubory: {{count}}",
+  "optical.fact.read": "Přečteno z disku: {{read}} z {{total}}",
   "optical.fact.expected": "Očekáváno: {{size}}",
   "optical.fact.found": "Zjištěno: {{size}}",
   "optical.fact.needed": "Potřeba: {{size}}",

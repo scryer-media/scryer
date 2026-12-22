@@ -15,6 +15,10 @@ import {
   opticalReadStoppedAt,
 } from "@/lib/utils/optical-import-status";
 import { opticalReadCauseText } from "@/lib/utils/optical-read-cause";
+import {
+  type OpticalReadOutcome,
+  opticalReadOutcome,
+} from "@/lib/utils/optical-read-outcome";
 import { opticalReaderOptions } from "@/lib/utils/optical-read-failure";
 
 const READER_NAME_KEYS: Record<OpticalReaderKind, string> = {
@@ -52,6 +56,8 @@ export function OpticalReadFailure({
     | "attentionCode"
     | "readDetail"
     | "readCause"
+    | "readerReadBytes"
+    | "readerTotalBytes"
     | "receivedBytes"
     | "totalBytes"
     | "earlierReadKept"
@@ -84,13 +90,6 @@ export function OpticalReadFailure({
         <p id={selectorId(id, "what")} className="text-[var(--scry-ink2)]">
           {what}
         </p>
-        <OpticalReadCauseLine
-          id={selectorId(id, "cause")}
-          cause={
-            row.readCause ??
-            (row.readersTried.length === 1 ? row.readersTried[0].cause : null)
-          }
-        />
         {gotAsFar ? (
           <p id={selectorId(id, "got-as-far")} className="text-xs">
             {gotAsFar}
@@ -102,44 +101,7 @@ export function OpticalReadFailure({
             : t("optical.read.nothingLost")}
         </p>
       </div>
-      {/* One reader's outcome is the text above; the list shows what each
-          of several readers ended with. */}
-      {row.readersTried.length > 1 ? (
-        <div className="space-y-1">
-          <h4 className="text-xs font-medium text-muted-foreground">
-            {t("optical.read.triedHeading")}
-          </h4>
-          <ul id={selectorId(id, "tried")} className="space-y-0.5 text-xs">
-            {row.readersTried.map((tried, index) => (
-              <li
-                key={`${tried.reader}-${index}`}
-                className="flex flex-wrap gap-x-2"
-              >
-                <span className="font-medium text-[var(--scry-ink2)]">
-                  {t(READER_NAME_KEYS[tried.reader])}
-                </span>
-                <span className="text-muted-foreground">
-                  {tried.endCode === null
-                    ? t("optical.read.triedFinished")
-                    : tried.endCode === row.attentionCode
-                      ? t("optical.read.triedSame")
-                      : (opticalReasonMessage(tried.endCode, t) ??
-                        t("optical.status.attentionUnknown"))}
-                </span>
-                <OpticalReadCauseLine
-                  id={selectorId(id, "tried", String(index), "cause")}
-                  cause={tried.cause}
-                />
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      {row.readDetail ? (
-        <OpticalWorkerSaid id={selectorId(id, "worker-said")}>
-          {row.readDetail}
-        </OpticalWorkerSaid>
-      ) : null}
+      <OpticalReadOutcomeDetails id={id} outcome={opticalReadOutcome(row, t)} />
       <OpticalReadAgain
         id={id}
         row={row}
@@ -151,6 +113,63 @@ export function OpticalReadFailure({
         onChooseReader={onChooseReader}
       />
     </section>
+  );
+}
+
+/**
+ * How a read ended, below its reason: the cause and its facts, how much of
+ * the disc was read, and each of several readers tried. The worker's own
+ * words stand in only where this client cannot name an end.
+ */
+export function OpticalReadOutcomeDetails({
+  id,
+  outcome,
+}: {
+  id: string;
+  outcome: OpticalReadOutcome;
+}) {
+  const t = useTranslate();
+  return (
+    <>
+      <OpticalReadCauseLine
+        id={selectorId(id, "cause")}
+        cause={outcome.cause}
+      />
+      {outcome.read ? (
+        <p id={selectorId(id, "read")} className="text-xs">
+          {outcome.read}
+        </p>
+      ) : null}
+      {outcome.readers.length > 0 ? (
+        <div className="space-y-1">
+          <h4 className="text-xs font-medium text-muted-foreground">
+            {t("optical.read.triedHeading")}
+          </h4>
+          <ul id={selectorId(id, "tried")} className="space-y-0.5 text-xs">
+            {outcome.readers.map((tried, index) => (
+              <li
+                key={`${tried.reader}-${index}`}
+                className="flex flex-wrap gap-x-2"
+              >
+                <span className="font-medium text-[var(--scry-ink2)]">
+                  {t(READER_NAME_KEYS[tried.reader])}
+                </span>
+                <span className="text-muted-foreground">{tried.text}</span>
+                <OpticalReadCauseLine
+                  id={selectorId(id, "tried", String(index), "cause")}
+                  cause={tried.cause}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {outcome.said ? (
+        <OpticalWorkerSaid id={selectorId(id, "worker-said")}>
+          {outcome.said}
+        </OpticalWorkerSaid>
+      ) : null}
+    </>
   );
 }
 

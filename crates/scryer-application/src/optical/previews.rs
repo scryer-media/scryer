@@ -1808,7 +1808,10 @@ impl AppUseCase {
             };
             match reason {
                 None => self.keep_optical_preview(worker_id, preview).await,
-                Some(reason) => self.end_finished_optical_preview(job_id, &reason).await,
+                Some(reason) => {
+                    self.end_finished_optical_preview(job_id, &reason, Some(&end.code))
+                        .await;
+                }
             }
         }
         // The worker holds the preview until it is told to drop it, and
@@ -1837,7 +1840,7 @@ impl AppUseCase {
         };
         state.held_elsewhere().insert(worker_id.to_owned(), held);
         if refused > MOST_PREVIEW_REFUSALS {
-            self.end_finished_optical_preview(job_id, refusal::ReadReason::WorkerBusy.code())
+            self.end_finished_optical_preview(job_id, refusal::ReadReason::WorkerBusy.code(), None)
                 .await;
             return;
         }
@@ -1890,7 +1893,8 @@ impl AppUseCase {
             .running(worker_id, job_id)
             .is_some()
         {
-            self.end_finished_optical_preview(job_id, reason).await;
+            self.end_finished_optical_preview(job_id, reason, None)
+                .await;
             // It may hold the preview still, as when its source changed.
             self.services
                 .config
@@ -1908,13 +1912,15 @@ impl AppUseCase {
 
     /// Fail a preview whose pass ended on its worker without its files, as
     /// an end does, without stopping a job the worker already dropped.
-    async fn end_finished_optical_preview(&self, job_id: &str, reason: &str) {
+    /// `end` is the code its pass ended with, when one did: the preview keeps
+    /// `reason`, which may stand for several ends.
+    async fn end_finished_optical_preview(&self, job_id: &str, reason: &str, end: Option<&str>) {
         let Some(was) = self.optical_previews_state().fail(job_id, reason) else {
             return;
         };
         self.record_optical_preview_changes(&[OpticalPreviewChange::failed(job_id, reason)])
             .await;
-        info!(optical_import_id = %was.import_id, job_id, reason, "an optical preview failed");
+        warn!(optical_import_id = %was.import_id, job_id, end, reason, "an optical preview failed");
         self.tidy_optical_preview_job(&was, false).await;
     }
 
@@ -1926,7 +1932,7 @@ impl AppUseCase {
     async fn keep_optical_preview(&self, worker_id: &str, preview: OpenPreview) {
         let state = self.optical_previews_state();
         let Some(scratch) = self.transcode_scratch().map(Path::to_path_buf) else {
-            self.end_finished_optical_preview(&preview.job_id, refusal::READ_INCOMPLETE)
+            self.end_finished_optical_preview(&preview.job_id, refusal::READ_INCOMPLETE, None)
                 .await;
             return;
         };
@@ -1966,7 +1972,7 @@ impl AppUseCase {
                     code,
                 )])
                 .await;
-                info!(optical_import_id = %preview.import_id, job_id = %preview.job_id, reason = code, "an optical preview failed");
+                warn!(optical_import_id = %preview.import_id, job_id = %preview.job_id, reason = code, "an optical preview failed");
                 let mut failed = preview.clone();
                 failed.stage = Stage::Failed {
                     reason: code.to_owned(),

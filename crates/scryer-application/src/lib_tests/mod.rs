@@ -102,7 +102,7 @@ mod russian_release_matching;
 mod score_evaluation;
 mod script_interpreter_settings;
 mod search_cutoff;
-mod security_auth;
+pub(crate) mod security_auth;
 mod seeding_gate;
 mod seeding_profiles;
 mod series_metadata;

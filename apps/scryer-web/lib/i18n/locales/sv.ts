@@ -17584,6 +17584,8 @@ const sv: LocaleDictionary = {
   "optical.upload.workerFailed": "Arbetaren fick ett internt fel.",
   "optical.fact.file": "Fil: {{file}}",
   "optical.fact.affected": "Berörda: {{count}} av {{total}}",
+  "optical.fact.files": "Berörda filer: {{count}}",
+  "optical.fact.read": "Läst från skivan: {{read}} av {{total}}",
   "optical.fact.expected": "Förväntat: {{size}}",
   "optical.fact.found": "Hittat: {{size}}",
   "optical.fact.needed": "Behövs: {{size}}",

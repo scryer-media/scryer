@@ -17272,6 +17272,8 @@ const tr: LocaleDictionary = {
   "optical.upload.workerFailed": "Çalışanda dahili bir hata oluştu.",
   "optical.fact.file": "Dosya: {{file}}",
   "optical.fact.affected": "Etkilenen: {{count}}/{{total}}",
+  "optical.fact.files": "Etkilenen dosyalar: {{count}}",
+  "optical.fact.read": "Diskten okunan: {{read}}/{{total}}",
   "optical.fact.expected": "Beklenen: {{size}}",
   "optical.fact.found": "Bulunan: {{size}}",
   "optical.fact.needed": "Gereken: {{size}}",

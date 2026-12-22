@@ -17550,6 +17550,8 @@ const sr: LocaleDictionary = {
   "optical.upload.workerFailed": "Радник је имао унутрашњу грешку.",
   "optical.fact.file": "Датотека: {{file}}",
   "optical.fact.affected": "Захваћено: {{count}} од {{total}}",
+  "optical.fact.files": "Захваћене датотеке: {{count}}",
+  "optical.fact.read": "Прочитано са диска: {{read}} од {{total}}",
   "optical.fact.expected": "Очекивано: {{size}}",
   "optical.fact.found": "Нађено: {{size}}",
   "optical.fact.needed": "Потребно: {{size}}",
