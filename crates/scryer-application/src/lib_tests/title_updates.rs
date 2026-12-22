@@ -3312,6 +3312,79 @@ async fn the_tag_patch_enforces_the_per_title_ceiling() {
     );
 }
 
+/// A title that already carries more labels than the ceiling can still be
+/// saved with as many or fewer, whole list or patch, and with no more.
+#[tokio::test]
+async fn a_title_over_the_label_ceiling_can_be_saved_without_growing() {
+    let (app, user) = bootstrap();
+    let title = create_tagged_movie(&app, &user, "Over Ceiling").await;
+    let labels = (0..61)
+        .map(|index| format!("tag {index:02}"))
+        .collect::<Vec<_>>();
+    for label in &labels {
+        app.create_title_tag_definition(&user, label, None)
+            .await
+            .expect("tag should be defined");
+    }
+    let names = labels.iter().map(String::as_str).collect::<Vec<_>>();
+    // Stored through the repository, as an import or an older release left it.
+    app.services
+        .catalog
+        .titles
+        .update_metadata(
+            &title.id,
+            None,
+            None,
+            Some(labels_settings(&names[..60])),
+            None,
+        )
+        .await
+        .expect("sixty labels are stored");
+
+    let refused = app
+        .update_title_metadata(&user, &title.id, None, None, Some(labels_settings(&names)))
+        .await
+        .expect_err("sixty-one labels are refused");
+    assert_eq!(
+        refused.validation_reason(),
+        Some("CATALOG_TITLE_CARRY_MOST_TAGS")
+    );
+    let refused = app
+        .update_title_tags(&user, std::slice::from_ref(&title.id), &labels[60..], &[])
+        .await
+        .expect_err("a patch that adds one is refused");
+    assert_eq!(
+        refused.validation_reason(),
+        Some("CATALOG_TITLE_CARRY_MOST_TAGS")
+    );
+    assert_eq!(stored_title_tags(&app, &title.id).await.len(), 60);
+
+    let same = app
+        .update_title_metadata(
+            &user,
+            &title.id,
+            Some("Renamed Over Ceiling".into()),
+            None,
+            Some(labels_settings(&names[..60])),
+        )
+        .await
+        .expect("the same sixty labels are accepted");
+    assert_eq!(same.name, "Renamed Over Ceiling");
+    assert_eq!(same.tags, labels[..60]);
+
+    let fewer = app
+        .update_title_metadata(
+            &user,
+            &title.id,
+            None,
+            None,
+            Some(labels_settings(&names[..59])),
+        )
+        .await
+        .expect("fifty-nine labels are accepted");
+    assert_eq!(fewer.tags, labels[..59]);
+}
+
 #[tokio::test]
 async fn a_tag_patch_naming_a_label_on_both_sides_is_refused_before_any_write() {
     let (app, user) = bootstrap();

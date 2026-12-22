@@ -911,6 +911,7 @@ impl AppUseCase {
             }
             if let Some(labels) = settings.labels.as_mut() {
                 *labels = crate::helpers::normalize_tags(labels);
+                crate::require_title_tag_count(labels.len(), title.tags.len())?;
                 // A label the registry does not define is refused by name.
                 self.require_registered_title_tags(labels).await?;
             }

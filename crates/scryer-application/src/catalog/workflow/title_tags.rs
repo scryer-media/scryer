@@ -888,12 +888,5 @@ fn preflight_user_tag_patch(tags: &[String], add: &[String], remove: &[String]) 
             remaining.push(label.clone());
         }
     }
-    let count = remaining.len();
-    if count > crate::MAX_USER_TAGS_PER_TITLE {
-        return Err(AppError::validation_refused(crate::error_reasons::catalog::TITLE_CARRY_MOST_TAGS, format!(
-            "a title can carry at most {} tags; this change would leave it with {count}",
-            crate::MAX_USER_TAGS_PER_TITLE,
-        )));
-    }
-    Ok(())
+    crate::require_title_tag_count(remaining.len(), tags.len())
 }

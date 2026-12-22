@@ -693,7 +693,8 @@ pub use helpers::{
     blake3_identity_bytes, blake3_identity_hex, blake3_identity_hex_of_bytes,
     http_capabilities_for_client, indexer_listing_page_fingerprint, is_password_protection_marker,
     is_reserved_title_tag, nice_thread, normalize_release_name, normalize_release_password,
-    normalize_user_title_tag, normalize_user_title_tags,
+    normalize_user_title_tag, normalize_user_title_tags, require_title_tag_count,
+    title_tag_count_allowed,
 };
 pub(crate) use helpers::{
     INHERIT_QUALITY_PROFILE_VALUE, NATIVE_DOWNLOAD_CLIENT_TYPES, await_cancellable,

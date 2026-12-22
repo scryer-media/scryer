@@ -597,8 +597,31 @@ pub use scryer_domain::title_options::RESERVED_TITLE_TAG_PREFIX;
 /// that a chip renders and a Rego comparison stays readable.
 pub const MAX_USER_TITLE_TAG_LEN: usize = 64;
 
-/// Ceiling on labels carried by one title or series movie.
+/// Ceiling on labels carried by one title or series movie. It limits growth
+/// only; see [`title_tag_count_allowed`].
 pub const MAX_USER_TAGS_PER_TITLE: usize = 50;
+
+/// Whether a save may leave `next` labels on an owner that holds `stored`.
+/// One that already carries more than [`MAX_USER_TAGS_PER_TITLE`] can be saved
+/// with as many or fewer, never with more.
+#[must_use]
+pub const fn title_tag_count_allowed(next: usize, stored: usize) -> bool {
+    next <= MAX_USER_TAGS_PER_TITLE || next <= stored
+}
+
+/// Refuse, with `CATALOG_TITLE_CARRY_MOST_TAGS`, a save that
+/// [`title_tag_count_allowed`] does not allow.
+pub fn require_title_tag_count(next: usize, stored: usize) -> AppResult<()> {
+    if title_tag_count_allowed(next, stored) {
+        return Ok(());
+    }
+    Err(AppError::validation_refused(
+        crate::error_reasons::catalog::TITLE_CARRY_MOST_TAGS,
+        format!(
+            "a title can carry at most {MAX_USER_TAGS_PER_TITLE} tags; this change would leave it with {next}"
+        ),
+    ))
+}
 
 /// Canonical form of a user-supplied tag label.
 ///

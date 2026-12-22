@@ -20,6 +20,7 @@ use scryer_application::{
         TitleFolderOccupant, plan_title_folder_writes, title_folder_key,
         title_folder_key_ancestors, title_folder_key_descendant_bounds,
     },
+    title_tag_count_allowed,
 };
 use scryer_domain::{
     ExternalId, MediaFacet, MonitorSelection, Title, TitleTagDefinition,
@@ -5633,6 +5634,7 @@ pub(crate) fn apply_user_tag_patch(
     add: &[String],
     remove: &[String],
 ) -> AppResult<()> {
+    let stored = tags.len();
     tags.retain(|tag| !remove.iter().any(|removed| removed == tag));
     for label in add {
         if !tags.iter().any(|tag| tag == label) {
@@ -5641,7 +5643,7 @@ pub(crate) fn apply_user_tag_patch(
     }
 
     let user_tag_count = tags.len();
-    if user_tag_count > MAX_USER_TAGS_PER_TITLE {
+    if !title_tag_count_allowed(user_tag_count, stored) {
         return Err(AppError::validation_refused(
             crate::error_reasons::MEDIA_TITLE_TAG_LIMIT_EXCEEDED,
             format!(
@@ -11840,6 +11842,29 @@ mod tests {
                 .to_string()
                 .contains(&MAX_USER_TAGS_PER_TITLE.to_string()),
             "{error}"
+        );
+    }
+
+    #[test]
+    fn user_tag_patch_lets_a_title_over_the_ceiling_keep_or_shrink_only() {
+        let sixty = Vec::from_fn(60, |index| format!("tag {index}"));
+
+        let mut swapped = sixty.clone();
+        apply_user_tag_patch(&mut swapped, &["new".to_string()], &["tag 0".to_string()])
+            .expect("as many labels as before are accepted");
+        assert_eq!(swapped.len(), 60);
+
+        let mut fewer = sixty.clone();
+        apply_user_tag_patch(&mut fewer, &[], &["tag 0".to_string()])
+            .expect("fewer labels are accepted");
+        assert_eq!(fewer.len(), 59);
+
+        let mut more = sixty;
+        let error = apply_user_tag_patch(&mut more, &["new".to_string()], &[])
+            .expect_err("one more label is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some("MEDIA_TITLE_TAG_LIMIT_EXCEEDED")
         );
     }
 

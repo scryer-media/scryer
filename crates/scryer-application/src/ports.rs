@@ -2301,7 +2301,7 @@ pub trait TitleRepository: Send + Sync {
     /// `add` and `remove` carry already-normalized, already-registry-validated
     /// labels; `remove` is applied first so a label in both lists ends up
     /// present. Reserved `scryer:` entries are preserved exactly as stored, and
-    /// the result is refused if it would exceed [`crate::MAX_USER_TAGS_PER_TITLE`].
+    /// the result is refused unless [`crate::title_tag_count_allowed`] allows it.
     async fn update_user_tags(
         &self,
         title_id: &str,
@@ -5165,7 +5165,7 @@ pub trait ShowRepository: Send + Sync {
     /// labels; removals are applied first so a label named in both lists ends
     /// up present. Reserved `scryer:` entries are preserved exactly as stored —
     /// nothing writes one to a link today, but a bag is a bag — and the result
-    /// is refused if it would exceed [`crate::MAX_USER_TAGS_PER_TITLE`].
+    /// is refused unless [`crate::title_tag_count_allowed`] allows it.
     ///
     /// Defaulted rather than required so the null repository and the non-SQL
     /// test doubles need no boilerplate.

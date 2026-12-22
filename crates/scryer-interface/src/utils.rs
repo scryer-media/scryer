@@ -59,8 +59,7 @@ impl ResolvedTitleOptionsInput {
 /// Refused with `INTERFACE_RESERVED_TAG`: search languages and aliases (set
 /// through the title options, which bound them) and the layout mark the server
 /// records. Any other `scryer:` entry no setting reads is accepted and left
-/// out: it is not stored and `tags` does not report it back. More labels than
-/// `updateTitleTags` lets a title carry are refused with its reason.
+/// out: it is not stored and `tags` does not report it back.
 pub(crate) fn parse_submitted_title_tags(
     tags: &[String],
 ) -> GqlResult<scryer_domain::TitleSettings> {
@@ -93,18 +92,6 @@ pub(crate) fn parse_submitted_title_tags(
     }
     let parsed =
         scryer_domain::parse_title_tag_bag(tags, scryer_domain::TitleTagBagSource::Submitted);
-    let label_count = parsed.labels.len();
-    if label_count > scryer_application::MAX_USER_TAGS_PER_TITLE {
-        return Err(to_gql_error(
-            scryer_application::AppError::validation_refused(
-                scryer_application::error_reasons::catalog::TITLE_CARRY_MOST_TAGS,
-                format!(
-                    "a title can carry at most {} tags; this change would leave it with {label_count}",
-                    scryer_application::MAX_USER_TAGS_PER_TITLE
-                ),
-            ),
-        ));
-    }
     let mut options = parsed.options;
     options.library_layout_applied = false;
     options.community_layout_available = false;
@@ -147,6 +134,7 @@ pub(crate) fn map_add_input(
 
     let parsed_facet = facet.into_domain();
     let settings = parse_submitted_title_tags(&tags)?;
+    scryer_application::require_title_tag_count(settings.labels.len(), 0).map_err(to_gql_error)?;
     let tags = settings.labels;
     let mut options = settings.options;
     let root_folder_id = resolved_options
@@ -442,6 +430,17 @@ mod tests {
                 .cloned(),
             Some(async_graphql::Value::from("CATALOG_TITLE_CARRY_MOST_TAGS"))
         );
+    }
+
+    /// Whether an existing title may keep this many labels depends on what it
+    /// holds, so reading the bag does not decide it.
+    #[test]
+    fn a_submitted_bag_of_sixty_labels_is_read_whole() {
+        let bag = (0..60)
+            .map(|index| format!("label-{index}"))
+            .collect::<Vec<_>>();
+        let settings = parse_submitted_title_tags(&bag).expect("sixty labels should be read");
+        assert_eq!(settings.labels, bag);
     }
 
     #[test]
