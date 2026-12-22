@@ -9801,7 +9801,6 @@ const pt_BR: LocaleDictionary = {
   "status.mediaFileDeleted": "Arquivo de mídia excluído",
   "libraryFiles.manage": "Gerenciar arquivos",
   "libraryFiles.openTitle": "Abrir título",
-  "libraryFiles.columnEpisode": "Temporada/Episódio",
   "libraryFiles.allSeasons": "Todas as temporadas",
   "libraryFiles.unassignedOnly": "Somente não atribuídos",
   "libraryFiles.noMatches": "Nenhum arquivo corresponde a estes filtros.",

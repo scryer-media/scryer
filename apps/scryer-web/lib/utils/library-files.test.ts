@@ -8,7 +8,6 @@ import {
   deleteExclusionReasonKey,
   excludedReasonKeys,
   fileEpisodeCode,
-  parseHiddenLibraryFileColumns,
   splitDeletePreview,
   toggleEveryFile,
   totalFileSize,
@@ -92,12 +91,4 @@ test("an episode code is padded and copes with missing numbers", () => {
   assert.equal(code("1", "3", 2), "S01E03 +1");
   assert.equal(code("2", null), "S02");
   assert.equal(code(null, "4"), null);
-});
-
-test("stored hidden columns keep only the ones that may be hidden", () => {
-  assert.deepEqual(parseHiddenLibraryFileColumns('["title","added","x"]'), [
-    "added",
-  ]);
-  assert.deepEqual(parseHiddenLibraryFileColumns("{"), []);
-  assert.deepEqual(parseHiddenLibraryFileColumns(null), []);
 });

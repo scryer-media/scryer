@@ -9815,7 +9815,6 @@ const hu: LocaleDictionary = {
   "status.mediaFileDeleted": "A médiafájl törölve",
   "libraryFiles.manage": "Fájlok kezelése",
   "libraryFiles.openTitle": "Cím megnyitása",
-  "libraryFiles.columnEpisode": "Évad/epizód",
   "libraryFiles.allSeasons": "Minden évad",
   "libraryFiles.unassignedOnly": "Csak a hozzárendeletlenek",
   "libraryFiles.noMatches": "Egyetlen fájl sem felel meg ezeknek a szűrőknek.",

@@ -9620,7 +9620,6 @@ const tr: LocaleDictionary = {
   "status.mediaFileDeleted": "Medya dosyası silindi",
   "libraryFiles.manage": "Dosyaları yönet",
   "libraryFiles.openTitle": "Yapımı aç",
-  "libraryFiles.columnEpisode": "Sezon/Bölüm",
   "libraryFiles.allSeasons": "Tüm sezonlar",
   "libraryFiles.unassignedOnly": "Yalnızca atanmamış",
   "libraryFiles.noMatches": "Bu filtrelerle eşleşen dosya yok.",

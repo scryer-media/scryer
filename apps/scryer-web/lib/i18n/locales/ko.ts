@@ -9485,7 +9485,6 @@ const ko: LocaleDictionary = {
   "status.mediaFileDeleted": "미디어 파일을 삭제했습니다",
   "libraryFiles.manage": "파일 관리",
   "libraryFiles.openTitle": "타이틀 열기",
-  "libraryFiles.columnEpisode": "시즌/에피소드",
   "libraryFiles.allSeasons": "모든 시즌",
   "libraryFiles.unassignedOnly": "할당 안 된 파일만",
   "libraryFiles.noMatches": "이 필터와 일치하는 파일이 없습니다.",

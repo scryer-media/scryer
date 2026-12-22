@@ -48,13 +48,24 @@ import type {
 import { cn } from "@/lib/utils";
 import { formatUiDate } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
-import type { OptionalLibraryFileColumn } from "@/lib/utils/library-files";
+import {
+  libraryFileColumnWidths,
+  shownLibraryFileColumns,
+  type OptionalLibraryFileColumn,
+} from "@/lib/utils/library-files-columns";
 import { formatMediaFileSize } from "@/lib/utils/media-info-format";
 
 /** Marks a file's row or card, for the list's menu gesture. */
 export const LIBRARY_FILE_ROW_SELECTOR = "[data-library-file-id]";
 
 const SKELETON_ROWS = 10;
+
+/** Tighter than the shared cells, so the columns fit a narrow window. */
+const HEAD_CLASS = cn(
+  TITLE_TABLE_HEADER_CELL_CLASS,
+  "overflow-hidden break-words px-2 text-xs leading-4",
+);
+const CELL_CLASS = "overflow-hidden px-2";
 
 /** What the table and the phone's cards both need to show and act on files. */
 export type LibraryFileListProps = {
@@ -102,15 +113,15 @@ function SortableHead({
     <TableHead
       scope="col"
       aria-sort={active ? (ascending ? "ascending" : "descending") : undefined}
-      className={cn(TITLE_TABLE_HEADER_CELL_CLASS, "text-xs", className)}
+      className={cn(HEAD_CLASS, className)}
     >
       <button
         id={selectorId("library-files-sort", column)}
         type="button"
         onClick={() => onSort(column)}
-        className="inline-flex min-h-8 items-center gap-1 whitespace-nowrap text-xs font-bold uppercase tracking-[0.05em] transition-colors hover:text-[var(--scry-muted2)]"
+        className="inline-flex min-h-8 max-w-full items-center gap-1 text-left text-xs leading-4 font-bold uppercase tracking-[0.05em] transition-colors hover:text-[var(--scry-muted2)]"
       >
-        {label}
+        <span className="min-w-0 break-words">{label}</span>
         <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
       </button>
     </TableHead>
@@ -132,11 +143,14 @@ export function LibraryFilesTable({
   menuContents,
   menuGesture,
   hiddenColumns,
+  width,
   sort,
   direction,
   onSort,
 }: LibraryFileListProps & {
   hiddenColumns: ReadonlySet<OptionalLibraryFileColumn>;
+  /** The width the table has, in pixels. */
+  width: number;
   sort: LibraryFileSort;
   direction: LibraryFileSortDirection;
   onSort: (column: LibraryFileSort) => void;
@@ -146,24 +160,28 @@ export function LibraryFilesTable({
   const showVideo = !hiddenColumns.has("video");
   const showAudio = !hiddenColumns.has("audio");
   const showAdded = !hiddenColumns.has("added");
-  const plainHead = cn(
-    TITLE_TABLE_HEADER_CELL_CLASS,
-    "whitespace-nowrap text-xs",
-  );
   const sortHead = { sort, direction, onSort };
-  // Title, version, quality, group, languages, size and the menu always show.
-  const columnCount =
-    7 +
-    [selectable, hasEpisodes, showVideo, showAudio, showAdded].filter(Boolean)
-      .length;
+  const columns = libraryFileColumnWidths(
+    shownLibraryFileColumns({ hasEpisodes, selectable }, hiddenColumns),
+    width,
+  );
 
   return (
     <Table
       id="library-files-table"
       density="dense"
+      layout="fixed"
+      style={{
+        minWidth: columns.reduce((sum, column) => sum + column.width, 0),
+      }}
       aria-label={t("title.files")}
       aria-busy={loading}
     >
+      <colgroup>
+        {columns.map((column) => (
+          <col key={column.column} style={{ width: column.width }} />
+        ))}
+      </colgroup>
       <TableHeader>
         <TableRow className={TITLE_TABLE_HEADER_ROW_CLASS}>
           {selectable ? (
@@ -184,11 +202,11 @@ export function LibraryFilesTable({
           ) : null}
           <SortableHead label={t("label.title")} column="TITLE" {...sortHead} />
           {hasEpisodes ? (
-            <TableHead scope="col" className={plainHead}>
-              {t("libraryFiles.columnEpisode")}
+            <TableHead scope="col" className={HEAD_CLASS}>
+              {t("episode.numberLabel")}
             </TableHead>
           ) : null}
-          <TableHead scope="col" className={plainHead}>
+          <TableHead scope="col" className={HEAD_CLASS}>
             {t("label.version")}
           </TableHead>
           <SortableHead
@@ -202,16 +220,16 @@ export function LibraryFilesTable({
             {...sortHead}
           />
           {showVideo ? (
-            <TableHead scope="col" className={plainHead}>
+            <TableHead scope="col" className={HEAD_CLASS}>
               {t("transcoding.profile.video")}
             </TableHead>
           ) : null}
           {showAudio ? (
-            <TableHead scope="col" className={plainHead}>
+            <TableHead scope="col" className={HEAD_CLASS}>
               {t("transcoding.profile.audio")}
             </TableHead>
           ) : null}
-          <TableHead scope="col" className={plainHead}>
+          <TableHead scope="col" className={HEAD_CLASS}>
             {t("transcoding.field.languages")}
           </TableHead>
           <SortableHead
@@ -227,7 +245,7 @@ export function LibraryFilesTable({
               {...sortHead}
             />
           ) : null}
-          <TableActionsHead scope="col" className="w-14">
+          <TableActionsHead scope="col" className="w-auto px-1">
             <span className="sr-only">{t("label.actions")}</span>
           </TableActionsHead>
         </TableRow>
@@ -236,9 +254,12 @@ export function LibraryFilesTable({
         {loading
           ? Array.from({ length: SKELETON_ROWS }, (_, row) => (
               <TableRow key={row} className={TITLE_TABLE_ROW_CLASS}>
-                {Array.from({ length: columnCount }, (_, column) => (
-                  <TableCell key={column} className="h-[53px]">
-                    <Skeleton className="h-4 w-full min-w-5" />
+                {columns.map(({ column }) => (
+                  <TableCell
+                    key={column}
+                    className={cn(CELL_CLASS, "h-[53px]")}
+                  >
+                    <Skeleton className="h-4 w-full" />
                   </TableCell>
                 ))}
               </TableRow>
@@ -270,45 +291,52 @@ export function LibraryFilesTable({
                       />
                     </TableCheckboxCell>
                   ) : null}
-                  <TableCell className="min-w-[220px] max-w-[420px]">
+                  <TableCell className={CELL_CLASS}>
                     <FileTitle file={file} showPath={canViewPath(file)} />
                   </TableCell>
                   {hasEpisodes ? (
-                    <TableCell className="max-w-[220px]">
+                    <TableCell className={CELL_CLASS}>
                       <FileEpisode file={file} />
                     </TableCell>
                   ) : null}
-                  <TableCell>
+                  <TableCell className={CELL_CLASS}>
                     <RolePill role={file.role} />
                   </TableCell>
-                  <TableCell>
+                  <TableCell className={CELL_CLASS}>
                     <QualityPill label={file.qualityLabel} />
                   </TableCell>
-                  <TableCell>{file.releaseGroup ?? EMPTY_VALUE}</TableCell>
+                  <TableCell className={cn(CELL_CLASS, "break-words")}>
+                    {file.releaseGroup ?? EMPTY_VALUE}
+                  </TableCell>
                   {showVideo ? (
-                    <TableCell className="whitespace-nowrap">
+                    <TableCell className={CELL_CLASS}>
                       {fileVideoLabel(file)}
                     </TableCell>
                   ) : null}
                   {showAudio ? (
-                    <TableCell className="whitespace-nowrap">
+                    <TableCell className={CELL_CLASS}>
                       {fileAudioLabel(file)}
                     </TableCell>
                   ) : null}
-                  <TableCell className="max-w-[180px]">
+                  <TableCell className={cn(CELL_CLASS, "break-words")}>
                     {fileLanguagesLabel(file)}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-right tabular-nums">
+                  <TableCell
+                    className={cn(
+                      CELL_CLASS,
+                      "whitespace-nowrap text-right tabular-nums",
+                    )}
+                  >
                     {formatMediaFileSize(file.sizeBytes)}
                   </TableCell>
                   {showAdded ? (
-                    <TableCell className="whitespace-nowrap">
+                    <TableCell className={cn(CELL_CLASS, "whitespace-nowrap")}>
                       {formatUiDate(file.createdAt, dateTimeFormat, {
                         fallback: EMPTY_VALUE,
                       })}
                     </TableCell>
                   ) : null}
-                  <TableActionsCell className="w-14 px-2">
+                  <TableActionsCell className="w-auto px-1">
                     <ItemMenuButton
                       id={libraryFileMenuButtonId(file.id)}
                       menu={itemMenu}

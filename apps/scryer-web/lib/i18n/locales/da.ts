@@ -9787,7 +9787,6 @@ const da: LocaleDictionary = {
   "status.mediaFileDeleted": "Mediefilen er slettet",
   "libraryFiles.manage": "Administrer filer",
   "libraryFiles.openTitle": "Åbn titel",
-  "libraryFiles.columnEpisode": "Sæson/afsnit",
   "libraryFiles.allSeasons": "Alle sæsoner",
   "libraryFiles.unassignedOnly": "Kun ikke tildelte",
   "libraryFiles.noMatches": "Ingen filer matcher disse filtre.",

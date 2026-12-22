@@ -9788,7 +9788,6 @@ const uk: LocaleDictionary = {
   "status.mediaFileDeleted": "Медіафайл видалено",
   "libraryFiles.manage": "Керувати файлами",
   "libraryFiles.openTitle": "Відкрити тайтл",
-  "libraryFiles.columnEpisode": "Сезон/епізод",
   "libraryFiles.allSeasons": "Усі сезони",
   "libraryFiles.unassignedOnly": "Лише непризначені",
   "libraryFiles.noMatches": "Немає файлів, що відповідають цим фільтрам.",

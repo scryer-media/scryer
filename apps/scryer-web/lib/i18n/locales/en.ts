@@ -9601,7 +9601,6 @@ const en: LocaleDictionary = {
   "status.mediaFileDeleted": "Deleted the media file",
   "libraryFiles.manage": "Manage files",
   "libraryFiles.openTitle": "Open title",
-  "libraryFiles.columnEpisode": "Season/Episode",
   "libraryFiles.allSeasons": "All seasons",
   "libraryFiles.unassignedOnly": "Unassigned only",
   "libraryFiles.noMatches": "No files match these filters.",

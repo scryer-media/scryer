@@ -3,33 +3,6 @@ import type {
   DeleteMediaFilePreviewItem,
 } from "@/lib/types/library-files";
 
-/** The columns a viewer may hide; the rest always show. */
-export const OPTIONAL_LIBRARY_FILE_COLUMNS = [
-  "video",
-  "audio",
-  "added",
-] as const;
-
-export type OptionalLibraryFileColumn =
-  (typeof OPTIONAL_LIBRARY_FILE_COLUMNS)[number];
-
-/** Read a stored list of hidden columns, dropping anything not hideable. */
-export function parseHiddenLibraryFileColumns(
-  stored: string | null,
-): OptionalLibraryFileColumn[] {
-  if (stored === null) return [];
-  try {
-    const parsed: unknown = JSON.parse(stored);
-    return Array.isArray(parsed)
-      ? OPTIONAL_LIBRARY_FILE_COLUMNS.filter((column) =>
-          parsed.includes(column),
-        )
-      : [];
-  } catch {
-    return [];
-  }
-}
-
 export function totalFileSize(files: readonly { sizeBytes: number }[]): number {
   return files.reduce((total, file) => total + file.sizeBytes, 0);
 }

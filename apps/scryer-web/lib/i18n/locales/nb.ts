@@ -9794,7 +9794,6 @@ const nb: LocaleDictionary = {
   "status.mediaFileDeleted": "Mediefilen er slettet",
   "libraryFiles.manage": "Administrer filer",
   "libraryFiles.openTitle": "Åpne tittel",
-  "libraryFiles.columnEpisode": "Sesong/episode",
   "libraryFiles.allSeasons": "Alle sesonger",
   "libraryFiles.unassignedOnly": "Bare ikke tildelte",
   "libraryFiles.noMatches": "Ingen filer samsvarer med disse filtrene.",

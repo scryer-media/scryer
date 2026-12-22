@@ -9717,7 +9717,6 @@ const ja: LocaleDictionary = {
   "status.mediaFileDeleted": "メディアファイルを削除しました",
   "libraryFiles.manage": "ファイルを管理",
   "libraryFiles.openTitle": "タイトルを開く",
-  "libraryFiles.columnEpisode": "シーズン/エピソード",
   "libraryFiles.allSeasons": "すべてのシーズン",
   "libraryFiles.unassignedOnly": "割り当てなしのみ",
   "libraryFiles.noMatches":

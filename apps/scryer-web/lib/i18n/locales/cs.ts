@@ -6582,7 +6582,6 @@ const cs: LocaleDictionary = {
   "status.mediaFileDeleted": "Mediální soubor smazán",
   "libraryFiles.manage": "Spravovat soubory",
   "libraryFiles.openTitle": "Otevřít titul",
-  "libraryFiles.columnEpisode": "Řada/epizoda",
   "libraryFiles.allSeasons": "Všechny řady",
   "libraryFiles.unassignedOnly": "Pouze nepřiřazené",
   "libraryFiles.noMatches": "Těmto filtrům neodpovídají žádné soubory.",

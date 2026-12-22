@@ -9971,7 +9971,6 @@ const ro: LocaleDictionary = {
   "status.mediaFileDeleted": "Fișierul media a fost șters",
   "libraryFiles.manage": "Gestionează fișierele",
   "libraryFiles.openTitle": "Deschide titlul",
-  "libraryFiles.columnEpisode": "Sezon/Episod",
   "libraryFiles.allSeasons": "Toate sezoanele",
   "libraryFiles.unassignedOnly": "Doar neatribuite",
   "libraryFiles.noMatches": "Niciun fișier nu corespunde acestor filtre.",

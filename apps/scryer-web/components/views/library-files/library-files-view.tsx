@@ -26,6 +26,7 @@ import { RuleTablePager } from "@/components/views/settings/rule-table-pager";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { FacetDefinition } from "@/lib/facets/registry";
 import { useLibraryFileColumns } from "@/lib/hooks/use-library-file-columns";
+import { useMeasuredElementWidth } from "@/lib/hooks/use-measured-element-width";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
 import type { LibraryRecord } from "@/lib/types";
 import type {
@@ -35,6 +36,10 @@ import type {
 } from "@/lib/types/library-files";
 import { cn } from "@/lib/utils";
 import { toggleEveryFile, totalFileSize } from "@/lib/utils/library-files";
+import {
+  defaultHiddenLibraryFileColumns,
+  hiddenLibraryFileColumns,
+} from "@/lib/utils/library-files-columns";
 import {
   changeLibraryFilesState,
   clearLibraryFilesFilters,
@@ -68,6 +73,9 @@ type LibraryFilesViewProps = {
   canViewPath: (file: LibraryMediaFile) => boolean;
   selectedIds: ReadonlySet<string>;
   onSelectedIdsChange: (ids: ReadonlySet<string>) => void;
+  /** Deletes one file, from its own menu. */
+  onDeleteFile: (file: LibraryMediaFile) => void;
+  /** Deletes the selected files. */
   onDeleteFiles: (files: readonly LibraryMediaFile[]) => void;
   onOpenTitle: (file: LibraryMediaFile) => void;
 };
@@ -90,13 +98,26 @@ export function LibraryFilesView({
   canViewPath,
   selectedIds,
   onSelectedIdsChange,
+  onDeleteFile,
   onDeleteFiles,
   onOpenTitle,
 }: LibraryFilesViewProps) {
   const t = useTranslate();
   const isMobile = useIsMobile();
-  const { hiddenColumns, setColumnVisible } = useLibraryFileColumns(
+  const { columnChoices, setColumnVisible } = useLibraryFileColumns(
     facet.viewId,
+  );
+  // Measured on the page's width, which the filters share with the table, so
+  // the column picker is right before there is a table to measure.
+  const [widthRef, measuredWidth] = useMeasuredElementWidth<HTMLDivElement>();
+  // Less the borders of the table's frame, and the pixel rounding may add.
+  const tableWidth = Math.max(0, (measuredWidth ?? 0) - 3);
+  const hiddenColumns = hiddenLibraryFileColumns(
+    columnChoices,
+    defaultHiddenLibraryFileColumns(tableWidth, {
+      hasEpisodes: facet.hasEpisodes,
+      selectable: canDeleteFiles,
+    }),
   );
   const itemMenu = useItemMenu();
   const files = page?.items ?? NO_FILES;
@@ -133,7 +154,7 @@ export function LibraryFilesView({
           label: t("label.delete"),
           icon: Trash2,
           tone: "danger",
-          onSelect: () => onDeleteFiles([file]),
+          onSelect: () => onDeleteFile(file),
         },
       );
     }
@@ -208,7 +229,10 @@ export function LibraryFilesView({
               )
             }
           />
-          <div className="flex flex-col gap-3 rounded-[14px] border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3">
+          <div
+            ref={widthRef}
+            className="flex flex-col gap-3 rounded-[14px] border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3"
+          >
             <div className="flex items-center justify-between gap-2">
               <LibraryFilesSearch
                 search={state.search}
@@ -321,6 +345,7 @@ export function LibraryFilesView({
                 <LibraryFilesTable
                   {...list}
                   hiddenColumns={hiddenColumns}
+                  width={tableWidth}
                   sort={state.sort}
                   direction={state.direction}
                   onSort={(column) =>

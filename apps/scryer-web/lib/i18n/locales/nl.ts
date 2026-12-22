@@ -9718,7 +9718,6 @@ const nl: LocaleDictionary = {
   "status.mediaFileDeleted": "Het mediabestand is verwijderd",
   "libraryFiles.manage": "Bestanden beheren",
   "libraryFiles.openTitle": "Titel openen",
-  "libraryFiles.columnEpisode": "Seizoen/Aflevering",
   "libraryFiles.allSeasons": "Alle seizoenen",
   "libraryFiles.unassignedOnly": "Alleen niet toegewezen",
   "libraryFiles.noMatches": "Geen bestanden komen overeen met deze filters.",

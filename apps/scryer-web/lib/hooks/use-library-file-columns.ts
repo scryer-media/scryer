@@ -3,25 +3,26 @@ import * as React from "react";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
 import { catalogDeviceClass } from "@/lib/utils/catalog-view-preferences";
 import {
-  parseHiddenLibraryFileColumns,
+  parseLibraryFileColumnChoices,
+  type LibraryFileColumnChoices,
   type OptionalLibraryFileColumn,
-} from "@/lib/utils/library-files";
+} from "@/lib/utils/library-files-columns";
 
 const STORAGE_KEY = "scryer:library-file-columns";
 
-function readHidden(storageKey: string): OptionalLibraryFileColumn[] {
+function readChoices(storageKey: string): LibraryFileColumnChoices {
   try {
-    return parseHiddenLibraryFileColumns(
+    return parseLibraryFileColumnChoices(
       window.localStorage.getItem(storageKey),
     );
   } catch {
-    return [];
+    return {};
   }
 }
 
-/** The columns hidden on a catalog's Files page, held per device class. */
+/** The columns turned on or off on a catalog's Files page, per device class. */
 export function useLibraryFileColumns(viewId: string): {
-  hiddenColumns: ReadonlySet<OptionalLibraryFileColumn>;
+  columnChoices: LibraryFileColumnChoices;
   setColumnVisible: (
     column: OptionalLibraryFileColumn,
     visible: boolean,
@@ -31,30 +32,24 @@ export function useLibraryFileColumns(viewId: string): {
   const storageKey = `${STORAGE_KEY}:${deviceClass}:${viewId}`;
   const [held, setHeld] = React.useState(() => ({
     storageKey,
-    hidden: readHidden(storageKey),
+    choices: readChoices(storageKey),
   }));
   if (held.storageKey !== storageKey) {
-    setHeld({ storageKey, hidden: readHidden(storageKey) });
+    setHeld({ storageKey, choices: readChoices(storageKey) });
   }
 
-  const hiddenColumns = React.useMemo(
-    () => new Set(held.hidden),
-    [held.hidden],
-  );
   const setColumnVisible = React.useCallback(
     (column: OptionalLibraryFileColumn, visible: boolean) => {
-      const hidden = visible
-        ? held.hidden.filter((other) => other !== column)
-        : [...new Set([...held.hidden, column])];
-      setHeld({ storageKey, hidden });
+      const choices = { ...held.choices, [column]: visible };
+      setHeld({ storageKey, choices });
       try {
-        window.localStorage.setItem(storageKey, JSON.stringify(hidden));
+        window.localStorage.setItem(storageKey, JSON.stringify(choices));
       } catch {
         // The choice still holds for this visit.
       }
     },
-    [held.hidden, storageKey],
+    [held.choices, storageKey],
   );
 
-  return { hiddenColumns, setColumnVisible };
+  return { columnChoices: held.choices, setColumnVisible };
 }

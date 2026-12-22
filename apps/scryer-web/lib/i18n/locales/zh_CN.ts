@@ -8655,7 +8655,6 @@ const zh_CN: LocaleDictionary = {
   "status.mediaFileDeleted": "已删除媒体文件",
   "libraryFiles.manage": "管理文件",
   "libraryFiles.openTitle": "打开作品",
-  "libraryFiles.columnEpisode": "季/集",
   "libraryFiles.allSeasons": "所有季",
   "libraryFiles.unassignedOnly": "仅未分配",
   "libraryFiles.noMatches": "没有符合这些筛选条件的文件。",

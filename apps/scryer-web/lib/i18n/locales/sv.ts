@@ -9795,7 +9795,6 @@ const sv: LocaleDictionary = {
   "status.mediaFileDeleted": "Mediefilen har raderats",
   "libraryFiles.manage": "Hantera filer",
   "libraryFiles.openTitle": "Öppna titel",
-  "libraryFiles.columnEpisode": "Säsong/avsnitt",
   "libraryFiles.allSeasons": "Alla säsonger",
   "libraryFiles.unassignedOnly": "Endast ej tilldelade",
   "libraryFiles.noMatches": "Inga filer matchar de här filtren.",

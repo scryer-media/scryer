@@ -12940,7 +12940,6 @@ const ru: LocaleDictionary = {
   "status.mediaFileDeleted": "Медиафайл удалён",
   "libraryFiles.manage": "Управление файлами",
   "libraryFiles.openTitle": "Открыть тайтл",
-  "libraryFiles.columnEpisode": "Сезон/эпизод",
   "libraryFiles.allSeasons": "Все сезоны",
   "libraryFiles.unassignedOnly": "Только неназначенные",
   "libraryFiles.noMatches": "Нет файлов, соответствующих этим фильтрам.",

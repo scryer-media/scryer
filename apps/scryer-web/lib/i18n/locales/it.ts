@@ -9810,7 +9810,6 @@ const it: LocaleDictionary = {
   "status.mediaFileDeleted": "File multimediale eliminato",
   "libraryFiles.manage": "Gestisci file",
   "libraryFiles.openTitle": "Apri titolo",
-  "libraryFiles.columnEpisode": "Stagione/Episodio",
   "libraryFiles.allSeasons": "Tutte le stagioni",
   "libraryFiles.unassignedOnly": "Solo non assegnati",
   "libraryFiles.noMatches": "Nessun file corrisponde a questi filtri.",

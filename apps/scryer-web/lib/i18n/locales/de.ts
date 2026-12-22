@@ -9797,7 +9797,6 @@ const de: LocaleDictionary = {
   "status.mediaFileDeleted": "Mediendatei gelöscht",
   "libraryFiles.manage": "Dateien verwalten",
   "libraryFiles.openTitle": "Titel öffnen",
-  "libraryFiles.columnEpisode": "Staffel/Folge",
   "libraryFiles.allSeasons": "Alle Staffeln",
   "libraryFiles.unassignedOnly": "Nur nicht zugeordnete",
   "libraryFiles.noMatches": "Keine Dateien entsprechen diesen Filtern.",

@@ -9992,7 +9992,6 @@ const el: LocaleDictionary = {
   "status.mediaFileDeleted": "Το αρχείο πολυμέσων διαγράφηκε",
   "libraryFiles.manage": "Διαχείριση αρχείων",
   "libraryFiles.openTitle": "Άνοιγμα τίτλου",
-  "libraryFiles.columnEpisode": "Σεζόν/Επεισόδιο",
   "libraryFiles.allSeasons": "Όλες οι σεζόν",
   "libraryFiles.unassignedOnly": "Μόνο χωρίς ανάθεση",
   "libraryFiles.noMatches": "Κανένα αρχείο δεν ταιριάζει με αυτά τα φίλτρα.",

@@ -30,7 +30,7 @@ const ROLE_TONE_CLASS = {
 } satisfies Record<MediaFileRole, string>;
 
 const PILL_CLASS =
-  "inline-block whitespace-nowrap rounded-[6px] px-2 py-0.5 text-xs font-medium";
+  "inline-block max-w-full truncate rounded-[6px] px-2 py-0.5 align-middle text-xs font-medium";
 
 export function mediaFileRoleLabelKey(role: MediaFileRole): string {
   return ROLE_LABEL_KEY[role];
@@ -74,7 +74,10 @@ export function FileTitle({
 }) {
   return (
     <div className="min-w-0">
-      <p className="truncate font-medium text-[var(--scry-ink2)]">
+      <p
+        className="truncate font-medium text-[var(--scry-ink2)]"
+        title={file.titleName}
+      >
         {file.titleName}
         {file.titleYear === null ? null : (
           <span className="font-normal text-[var(--scry-muted)]">

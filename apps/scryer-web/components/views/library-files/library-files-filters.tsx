@@ -30,7 +30,7 @@ import {
 import {
   OPTIONAL_LIBRARY_FILE_COLUMNS,
   type OptionalLibraryFileColumn,
-} from "@/lib/utils/library-files";
+} from "@/lib/utils/library-files-columns";
 
 const TRIGGER_CLASS =
   "h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none max-md:h-11 sm:w-[180px]";

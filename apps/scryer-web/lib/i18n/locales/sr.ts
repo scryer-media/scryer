@@ -9773,7 +9773,6 @@ const sr: LocaleDictionary = {
   "status.mediaFileDeleted": "Медијска датотека је обрисана",
   "libraryFiles.manage": "Управљај датотекама",
   "libraryFiles.openTitle": "Отвори наслов",
-  "libraryFiles.columnEpisode": "Сезона/епизода",
   "libraryFiles.allSeasons": "Све сезоне",
   "libraryFiles.unassignedOnly": "Само недодељене",
   "libraryFiles.noMatches": "Ниједна датотека не одговара овим филтерима.",

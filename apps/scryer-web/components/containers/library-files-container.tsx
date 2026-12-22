@@ -2,7 +2,10 @@ import * as React from "react";
 import { useSearchParams } from "react-router";
 import { useClient } from "urql";
 
-import { useMediaFilesDeletion } from "@/components/common/media-file-deletion";
+import {
+  useMediaFileDeletion,
+  useMediaFilesDeletion,
+} from "@/components/common/media-file-deletion";
 import type { OverviewTitleTarget, ViewId } from "@/components/root/types";
 import { LibraryFilesView } from "@/components/views/library-files/library-files-view";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
@@ -242,14 +245,22 @@ function LibraryFiles({
   React.useEffect(() => {
     loadFilesRef.current = loadFiles;
   });
-  const { deletingFileIds, requestDelete, dialog } =
-    useMediaFilesDeletion<LibraryMediaFile>({
-      onQueued: () => setSelectedIds(NO_SELECTION),
-      onFinished: async () => {
-        setDeletions((count) => count + 1);
-        await loadFilesRef.current();
-      },
-    });
+  const refreshAfterDelete = async () => {
+    setDeletions((count) => count + 1);
+    await loadFilesRef.current();
+  };
+  const selectionDeletion = useMediaFilesDeletion<LibraryMediaFile>({
+    onQueued: () => setSelectedIds(NO_SELECTION),
+    onFinished: refreshAfterDelete,
+  });
+  const fileDeletion = useMediaFileDeletion<LibraryMediaFile, null>({
+    captureContext: () => null,
+    onQueued: (file) =>
+      setSelectedIds(
+        new Set([...selection.ids].filter((id) => id !== file.id)),
+      ),
+    onFinished: refreshAfterDelete,
+  });
 
   return (
     <>
@@ -278,17 +289,20 @@ function LibraryFiles({
         )}
         canDeleteFile={(file) =>
           canManageTitlesInLibrary(file.libraryId) &&
-          !deletingFileIds.has(file.id)
+          !selectionDeletion.deletingFileIds.has(file.id) &&
+          !fileDeletion.deletingFileIds.has(file.id)
         }
         canViewPath={(file) => hasPrivilegedLibraryAccess(user, file.libraryId)}
         selectedIds={selection.ids}
         onSelectedIdsChange={setSelectedIds}
-        onDeleteFiles={requestDelete}
+        onDeleteFile={fileDeletion.requestDelete}
+        onDeleteFiles={selectionDeletion.requestDelete}
         onOpenTitle={(file) =>
           onOpenOverview(view, { id: file.titleId, libraryId: file.libraryId })
         }
       />
-      {dialog}
+      {selectionDeletion.dialog}
+      {fileDeletion.dialog}
     </>
   );
 }

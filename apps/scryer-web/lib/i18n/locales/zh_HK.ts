@@ -6111,7 +6111,6 @@ const zh_HK: LocaleDictionary = {
   "status.mediaFileDeleted": "已刪除媒體檔案",
   "libraryFiles.manage": "管理檔案",
   "libraryFiles.openTitle": "開啟作品",
-  "libraryFiles.columnEpisode": "季/集",
   "libraryFiles.allSeasons": "所有季",
   "libraryFiles.unassignedOnly": "僅未分配",
   "libraryFiles.noMatches": "沒有符合這些篩選條件的檔案。",

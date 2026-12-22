@@ -9757,7 +9757,6 @@ const fi: LocaleDictionary = {
   "status.mediaFileDeleted": "Mediatiedosto poistettu",
   "libraryFiles.manage": "Hallitse tiedostoja",
   "libraryFiles.openTitle": "Avaa nimike",
-  "libraryFiles.columnEpisode": "Kausi/jakso",
   "libraryFiles.allSeasons": "Kaikki kaudet",
   "libraryFiles.unassignedOnly": "Vain kohdistamattomat",
   "libraryFiles.noMatches": "Mikään tiedosto ei vastaa näitä suodattimia.",
