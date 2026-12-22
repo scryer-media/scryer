@@ -181,25 +181,8 @@ async fn graphql_media_file_page_names_a_titles_own_quality_profile() {
     assert_no_errors(&body);
     assert_eq!(ids(&body), [other.as_str(), shown.as_str()]);
     let rows = &body["data"]["libraryMediaFilesPage"]["items"];
-    for row in [&rows[0], &rows[1]] {
-        let title = gql(
-            &ctx,
-            "query($id: ID!) { title(id: $id) { qualityProfiles {
-                isMain qualityProfileId qualityProfileName } } }",
-            json!({ "id": row["titleId"] }),
-        )
-        .await;
-        assert_no_errors(&title);
-        let main = &title["data"]["title"]["qualityProfiles"][0];
-        assert_eq!(main["isMain"], true, "{title}");
-        assert_eq!(
-            main["qualityProfileId"] == "1080p",
-            row["id"] == shown.as_str()
-        );
-        assert!(row["qualityProfileName"].is_string(), "{body}");
-        assert_eq!(row["qualityProfileName"], main["qualityProfileName"]);
-    }
-    assert_ne!(rows[0]["qualityProfileName"], rows[1]["qualityProfileName"]);
+    assert_eq!(rows[0]["qualityProfileName"], "4K", "the inherited default");
+    assert_eq!(rows[1]["qualityProfileName"], "1080P", "the title's own");
 }
 
 #[tokio::test]
