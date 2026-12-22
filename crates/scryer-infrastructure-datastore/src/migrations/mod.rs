@@ -66,6 +66,8 @@ mod poster_overlay_push_facts_upgrade_tests;
 mod quality_profile_slots_upgrade_tests;
 #[cfg(test)]
 mod query_audit_indexes_upgrade_tests;
+#[cfg(test)]
+mod release_schema_upgrade_tests;
 pub mod release_url_scrub;
 #[cfg(test)]
 mod remove_user_maintenance_rules_upgrade_tests;
