@@ -19,6 +19,11 @@ pub enum OpticalReadCauseKindValue {
     /// The worker's scratch folder is short of room: `expectedBytes` needed, `actualBytes` free.
     #[graphql(name = "READ_SCRATCH_ROOM")]
     ScratchRoom,
+    /// The worker's scratch folder is short of room to read the disc again
+    /// beside what is kept of an earlier attempt: `expectedBytes` needed,
+    /// `actualBytes` free.
+    #[graphql(name = "READ_REREAD_ROOM")]
+    RereadRoom,
     /// The reader's scratch folder could not be cleared or made.
     #[graphql(name = "READ_SCRATCH_FOLDER")]
     ScratchFolder,
@@ -98,6 +103,9 @@ pub enum OpticalReadCauseKindValue {
     /// Everything was sent, `count` files with damage.
     #[graphql(name = "READ_DAMAGED")]
     Damaged,
+    /// Two reads of `count` of `of` files got different bytes from the disc.
+    #[graphql(name = "READ_READS_DISAGREE")]
+    ReadsDisagree,
     /// The drive's disc is no longer the one being read.
     #[graphql(name = "READ_DISC_NOT_HELD")]
     DiscNotHeld,
@@ -130,6 +138,7 @@ impl From<OpticalReadCauseKind> for OpticalReadCauseKindValue {
             OpticalReadCauseKind::DriveCheckFailed => Self::DriveCheckFailed,
             OpticalReadCauseKind::NavigationFailed => Self::NavigationFailed,
             OpticalReadCauseKind::ScratchRoom => Self::ScratchRoom,
+            OpticalReadCauseKind::RereadRoom => Self::RereadRoom,
             OpticalReadCauseKind::ScratchFolder => Self::ScratchFolder,
             OpticalReadCauseKind::ReaderNotStarted => Self::ReaderNotStarted,
             OpticalReadCauseKind::ReaderOutputOverlong => Self::ReaderOutputOverlong,
@@ -156,6 +165,7 @@ impl From<OpticalReadCauseKind> for OpticalReadCauseKindValue {
             OpticalReadCauseKind::FileKept => Self::FileKept,
             OpticalReadCauseKind::KeptInUse => Self::KeptInUse,
             OpticalReadCauseKind::Damaged => Self::Damaged,
+            OpticalReadCauseKind::ReadsDisagree => Self::ReadsDisagree,
             OpticalReadCauseKind::DiscNotHeld => Self::DiscNotHeld,
             OpticalReadCauseKind::TitleNotSent => Self::TitleNotSent,
             OpticalReadCauseKind::TitleNotMapped => Self::TitleNotMapped,

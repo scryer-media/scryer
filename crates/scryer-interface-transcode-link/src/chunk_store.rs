@@ -48,6 +48,7 @@ use scryer_application::disk::{
     Access, Disk, DiskError, IfPresent, Open, Parents, PathReading, ReadAt, Remove,
 };
 use scryer_application::optical::folder::{READS_FOLDER, import_folder, optical_root};
+use scryer_application::transcoding::jobs::OpticalReadHeld;
 use scryer_transcode_link::accept::{ChunkWrite, HeldFile};
 use scryer_transcode_link::chunks::{ChunkMap, Hash, ReadId, chunk_hash, chunk_span};
 use scryer_transcode_link::{ErrorKind, LinkError};
@@ -821,17 +822,21 @@ impl ChunkStore {
     }
 }
 
-/// Bytes held of a read's files, by the lengths they may have in order. Reads
-/// each file's map and opens its data file once, without waiting for writers:
-/// chunks not yet in a map are not counted.
-pub fn held_bytes_blocking(held: &HeldRead, lengths: &[FileLength]) -> Result<u64, LinkError> {
-    let mut bytes = 0;
+/// What is held of a read's files, by the lengths they may have in order.
+/// Reads each file's map and opens its data file once, without waiting for
+/// writers: chunks not yet in a map are not counted.
+pub fn held_blocking(
+    held: &HeldRead,
+    lengths: &[FileLength],
+) -> Result<OpticalReadHeld, LinkError> {
+    let mut sum = OpticalReadHeld::default();
     for (index, &length) in (0u32..).zip(lengths) {
         if let Some(state) = held.state(index, length)? {
-            bytes += bytes_held(&state.map);
+            sum.bytes += bytes_held(&state.map);
+            sum.files += u32::from(state.done);
         }
     }
-    Ok(bytes)
+    Ok(sum)
 }
 
 /// The reads the import's folder names.

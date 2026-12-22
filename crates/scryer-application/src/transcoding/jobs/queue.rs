@@ -4211,7 +4211,7 @@ impl AppUseCase {
             .values()
             .chain(&instance)
             .any(|allowance| allowance.allowed);
-        let changes_at = allowances
+        let mut changes_at = allowances
             .values()
             .chain(&instance)
             .filter_map(|allowance| allowance.changes_at)
@@ -4391,7 +4391,16 @@ impl AppUseCase {
             }
             // A disc read runs only on its drive's worker, outside the
             // transcode schedule.
-            if job.optical.is_some() {
+            if let Some(read) = &job.optical {
+                // After a failed attempt the next one waits its time.
+                if let Some(at) = read.retry_at.filter(|at| *at > queue.now()) {
+                    waits_for_time = true;
+                    changes_at = Some(changes_at.map_or(at, |next| next.min(at)));
+                    let waiting_for = refusal::JobReason::WaitingToReadAgain.code();
+                    self.note_transcode_waiting(&mut state, &job_id, waiting_for)
+                        .await;
+                    continue;
+                }
                 self.dispatch_optical_read(&mut state, &job_id, &views_by_id, &mut busy)
                     .await?;
                 continue;
@@ -5251,6 +5260,7 @@ impl AppUseCase {
         let piece = job.ledger.pieces.remove(at);
         if let Some(read) = job.optical.as_mut() {
             read.held_bytes = read.held_bytes.saturating_sub(piece.size);
+            read.held_files = read.held_files.saturating_sub(1);
         }
         self.store_transcode_pieces(&mut state, job, piece.size)
             .await?;

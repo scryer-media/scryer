@@ -33,6 +33,7 @@ export const OPTICAL_REFUSAL_KEYS = {
   OPTICAL_READER_FAILED: "optical.refusal.readerFailed",
   OPTICAL_DRIVE_READ_ERROR: "optical.refusal.driveReadError",
   OPTICAL_READ_HASH_MISMATCH: "optical.refusal.readHashMismatch",
+  OPTICAL_READS_DISAGREE: "optical.refusal.readsDisagree",
   OPTICAL_READER_AUTH_REFUSED: "optical.refusal.readerAuthRefused",
   OPTICAL_READER_DRIVE_UNRESOLVED: "optical.refusal.readerDriveUnresolved",
   OPTICAL_TITLE_NOT_MAPPED: "optical.refusal.titleNotMapped",

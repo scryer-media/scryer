@@ -56,6 +56,7 @@ mod with_the_reader {
     use crate::optical::menu::{OpticalDiscMenu, OpticalMenuOrigin, OpticalMenuStatus};
     use crate::optical::menu_fixture::{EPISODE_CLIP, MENU_CLIP, java_files, menu_clip, menu_disc};
     use crate::optical::test_harness::{Harness, IMPORT_ID, piece, read_job, stranger};
+    use crate::transcoding::jobs::{TranscodeJob, TranscodePiece};
     use crate::transcoding::workers::TranscodeWorkerConnections;
     use scryer_domain::{OpticalDiscType, OpticalImportState, OpticalReadPhase};
     use scryer_transcode_link::checkin::{Drive, DriveState, OPTICAL_CONTRACT, Optical};
@@ -246,17 +247,32 @@ mod with_the_reader {
         /// The read of the disc under way, with the menu's clip as
         /// `menu_clip(x)` arrived.
         async fn clip_arrives(&self, x: u16) {
+            let job = self.with_clip(x, 1);
+            self.harness.set_phase(OpticalReadPhase::Reading);
+            self.harness.start_read(&job).await;
+            self.look(&job).await;
+        }
+
+        /// Run `run` of the read with the menu's clip as `menu_clip(x)` here.
+        fn with_clip(&self, x: u16, run: u32) -> TranscodeJob {
             let clip = menu_clip(x);
             let accepted = self.harness.scratch().join("accepted");
             std::fs::write(&accepted, &clip).unwrap();
             let length = clip.len() as u64;
             let mut job = read_job(&[(EPISODE_CLIP, 4 * 6144), (MENU_CLIP, length)]);
-            job.ledger.pieces.push(piece(1, &accepted, length));
-            self.harness.set_phase(OpticalReadPhase::Reading);
-            self.harness.start_read(&job).await;
+            job.run = run;
+            job.ledger.pieces.push(TranscodePiece {
+                run,
+                ..piece(1, &accepted, length)
+            });
+            job
+        }
+
+        /// A file of `job` arrived; until the menu was looked at for it.
+        async fn look(&self, job: &TranscodeJob) {
             self.harness
                 .app
-                .draw_optical_menu_as_it_arrives(&job, IMPORT_ID);
+                .draw_optical_menu_as_it_arrives(job, IMPORT_ID);
             self.ended().await;
         }
 
@@ -353,6 +369,68 @@ mod with_the_reader {
         assert_eq!(button_x(&whole), 16);
         assert_ne!(whole.read_hash, partial.read_hash);
         assert_eq!(f.drawn(), 3);
+    }
+
+    /// The menu drawn from a file that a failed attempt sent early stays,
+    /// pictures included, while the read waits, is paused and goes on.
+    #[tokio::test]
+    async fn an_early_menu_stays_over_the_attempts_of_its_read() {
+        let disc = menu_disc(8, 4);
+        let f = fixture(&disc, false, Ok(vec![]));
+        f.clip_arrives(8).await;
+        let early = f.menu().await;
+        assert_eq!(early.origin, Some(OpticalMenuOrigin::PartialRead));
+        let stays = async |at: &str| {
+            assert_eq!(f.menu().await, early, "{at}");
+            let picture = f
+                .harness
+                .app
+                .optical_menu_picture(
+                    &f.harness.admin,
+                    IMPORT_ID,
+                    0,
+                    Some(0),
+                    crate::optical::menu::OpticalMenuButtonState::Normal,
+                )
+                .await;
+            assert!(picture.unwrap().starts_with(b"\x89PNG"), "{at}");
+            assert_eq!(f.drawn(), 1, "{at}");
+        };
+        for phase in [
+            OpticalReadPhase::Queued,
+            OpticalReadPhase::HeldForDisc,
+            OpticalReadPhase::Paused,
+            OpticalReadPhase::Failed,
+        ] {
+            f.harness.set_phase(phase);
+            stays(&format!("{phase:?}")).await;
+        }
+        let next = f.with_clip(8, 2);
+        f.harness.set_phase(OpticalReadPhase::Reading);
+        f.harness.store_read(&next).await;
+        f.look(&next).await;
+        stays("the next attempt").await;
+        f.read_ends(&disc);
+        let whole = f.menu().await;
+        assert_eq!(whole.origin, Some(OpticalMenuOrigin::FullRead));
+        assert_eq!(whole.pages, early.pages);
+    }
+
+    /// An attempt that fails before its menu was looked at leaves it to the
+    /// next one, which has the file from the start.
+    #[tokio::test]
+    async fn a_menu_missed_as_its_attempt_failed_is_drawn_in_the_next() {
+        let f = fixture(&menu_disc(8, 4), false, Ok(vec![]));
+        let first = f.with_clip(8, 1);
+        f.harness.start_read(&first).await;
+        f.harness.set_phase(OpticalReadPhase::Queued);
+        f.look(&first).await;
+        assert_eq!(f.menu().await.status, OpticalMenuStatus::NotReady);
+        let next = f.with_clip(8, 2);
+        f.harness.store_read(&next).await;
+        f.harness.set_phase(OpticalReadPhase::Reading);
+        f.look(&next).await;
+        assert_eq!(f.menu().await.origin, Some(OpticalMenuOrigin::PartialRead));
     }
 
     #[tokio::test]

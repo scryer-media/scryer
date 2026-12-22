@@ -1078,14 +1078,23 @@ fn optical_read_report(
     }
 }
 
-/// Whether a reader reported damage in a file listed as unreadable, or only
-/// cannot vouch for it. Only MakeMKV ends a file so without a word of
-/// damage; anything less certain is reported damage.
+/// Whether a reader reported damage in a file listed as unreadable, two
+/// attempts got different bytes of it, or its reader only cannot vouch for
+/// it. Only MakeMKV ends a file so without a word of damage; anything less
+/// certain is reported damage.
 fn doubt_of(
     report: &PassReport,
     file: &scryer_transcode_link::messages::Unreadable,
 ) -> OpticalFileDoubt {
     use scryer_transcode_command::ReaderKind;
+    let differs = file.bytes.is_none()
+        && report
+            .accepted
+            .iter()
+            .any(|said| said.index == file.index && said.reads_disagree);
+    if differs {
+        return OpticalFileDoubt::ReadsDisagree;
+    }
     let unvouched = file.bytes.is_none()
         && report
             .accepted

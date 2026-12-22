@@ -4,6 +4,8 @@
 //! nothing races a background dispatcher.
 
 #[cfg(feature = "runtime-media-analysis")]
+mod read_attempts;
+#[cfg(feature = "runtime-media-analysis")]
 mod resumed_reads;
 mod worker_schedules;
 
@@ -64,6 +66,8 @@ struct RecordingLink {
     ejects: StdMutex<Vec<(String, u64)>>,
     /// Bytes of a disc read its import holds, as the link counts them.
     optical_held: std::sync::atomic::AtomicU64,
+    /// Files of it that are whole.
+    optical_held_files: std::sync::atomic::AtomicU32,
     /// Every import whose reads were let go of, and whether its folder was
     /// there then.
     optical_released: StdMutex<Vec<(String, bool)>>,
@@ -118,8 +122,15 @@ impl TranscodeWorkerConnections for RecordingLink {
         true
     }
 
-    async fn held_optical_bytes(&self, _start: &crate::transcoding::jobs::OpticalReadStart) -> u64 {
-        self.optical_held.load(std::sync::atomic::Ordering::SeqCst)
+    async fn held_optical_read(
+        &self,
+        _start: &crate::transcoding::jobs::OpticalReadStart,
+    ) -> crate::transcoding::jobs::OpticalReadHeld {
+        use std::sync::atomic::Ordering;
+        crate::transcoding::jobs::OpticalReadHeld {
+            bytes: self.optical_held.load(Ordering::SeqCst),
+            files: self.optical_held_files.load(Ordering::SeqCst),
+        }
     }
 
     async fn release_optical_reads(&self, optical_import_id: &str) {
@@ -8567,9 +8578,8 @@ async fn a_lost_disc_read_starts_again_at_most_twice() {
 }
 
 /// A reader that fails once Scryer accepted a file of its run is followed
-/// by one new run that starts at the next reader. The next reader's own
-/// failure, a read error, a run with no file accepted and an unregistered
-/// MakeMKV each end the read instead.
+/// by one new run that starts at the next reader. A run with no file
+/// accepted and an unregistered MakeMKV each end the read instead.
 #[tokio::test]
 async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
     use crate::optical::refusal;
@@ -8686,16 +8696,17 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
         &f,
         worker.clone(),
         2,
-        "PASS_READER_FAILED",
-        refusal::PassReason::ReaderFailed,
+        "PASS_READER_CANNOT_OPEN",
+        refusal::PassReason::ReaderCannotOpen,
         MakeMkv,
     )
     .await;
     let ended = f.job("read-job").await;
     assert_eq!(
         (ended.state, ended.reason.as_deref()),
-        (TranscodeJobState::Failed, Some(refusal::READER_FAILED))
+        (TranscodeJobState::Failed, Some(refusal::READER_CANNOT_OPEN))
     );
+    assert_eq!(ended.optical.expect("a read").failed_attempts, 0);
     f.pass().await;
     assert_eq!(started_readers(&f).len(), 2, "no third run");
 
@@ -8789,7 +8800,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
     );
 
     // No fallback: nothing accepted yet (the worker would have moved on by
-    // itself), a drive read error, or MakeMKV without its registration.
+    // itself), or MakeMKV without its registration.
     for (accepted, code, reason, reports) in [
         (
             false,
@@ -8799,14 +8810,8 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
         ),
         (
             true,
-            "PASS_READER_READ_ERROR",
-            refusal::PassReason::DriveReadError,
-            vec![],
-        ),
-        (
-            true,
-            "PASS_READER_FAILED",
-            refusal::PassReason::ReaderFailed,
+            "PASS_READER_CANNOT_OPEN",
+            refusal::PassReason::ReaderCannotOpen,
             unregistered.clone(),
         ),
     ] {
@@ -8953,11 +8958,20 @@ async fn an_imports_copy_jobs_are_cancelled_in_one_write() {
     assert_eq!(d.f.job(&other.id).await.state, TranscodeJobState::Queued);
 }
 
-/// A drive read error and a hash mismatch end the read at once with their
-/// own reason, as the import's attention, and Scryer starts no new run of
-/// its own: the operator may start the read again.
+/// Every attempt of `read-job` but the running one failed.
+async fn at_the_last_attempt(f: &mut Fixture) {
+    let mut job = f.job("read-job").await;
+    job.optical.as_mut().expect("a read").failed_attempts =
+        scryer_domain::MOST_OPTICAL_READ_ATTEMPTS - 1;
+    f.jobs.update(&job, None).await.expect("stored");
+    f.app = restarted(f);
+}
+
+/// The last attempt's drive read error or hash mismatch ends the read with
+/// its own reason, as the import's attention, and Scryer starts no new run
+/// of its own: the operator may start the read again.
 #[tokio::test]
-async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_retry() {
+async fn a_last_drive_read_error_or_hash_mismatch_leaves_the_read_to_the_operator() {
     use crate::optical::refusal;
     for (code, reason) in [
         (
@@ -8977,6 +8991,7 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
         let worker = queue_disc_read(&f).await;
         f.pass().await;
         assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+        at_the_last_attempt(&mut f).await;
         // The worker's words are longer than Scryer keeps: their end is kept.
         let said = format!("{}\nMakeMKV ended {code}", "x".repeat(8192));
         let mut end = pass_end(TranscodePassOutcome::Failed, code);
@@ -9056,11 +9071,11 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
             (
                 "optical-1",
                 scryer_domain::OpticalImportState::Open,
-                scryer_domain::OpticalReadPhase::Failed,
+                scryer_domain::OpticalReadPhase::Paused,
                 Some(reason.code()),
                 true
             ),
-            "{code}: a failed read the operator may start again"
+            "{code}: a paused read the operator may start again"
         );
     }
 }
@@ -11164,14 +11179,15 @@ async fn a_read_again_that_fails_leaves_the_earlier_read_acceptable() {
 }
 
 /// A disc that could not be read before every file arrived, as when the
-/// drive faults, fails its read as unreadable: nothing is placed, and the
-/// import does not say files are merely missing.
+/// drive faults, ends its last attempt as unreadable: nothing is placed, and
+/// the import does not say files are merely missing.
 #[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
 async fn an_unreadable_disc_that_delivered_no_file_fails_its_read_as_unreadable() {
     use crate::optical::refusal::{self, PassReason};
     use scryer_domain::{OpticalReadPhase, OpticalReadReport, OpticalReaderKind};
-    let read = running_read(OpticalReaderKind::FreeMkv).await;
+    let mut read = running_read(OpticalReaderKind::FreeMkv).await;
+    at_the_last_attempt(&mut read.f).await;
     read.end(
         TranscodePassOutcome::Failed,
         "PASS_DISC_UNREADABLE",
@@ -11182,7 +11198,7 @@ async fn an_unreadable_disc_that_delivered_no_file_fails_its_read_as_unreadable(
     assert_eq!(
         last_read_change(&read.imports).await,
         (
-            OpticalReadPhase::Failed,
+            OpticalReadPhase::Paused,
             Some(refusal::DISC_UNREADABLE.into()),
             true
         )
@@ -12519,7 +12535,8 @@ async fn a_read_of_chosen_titles_keeps_each_that_arrived_and_says_why_another_di
 async fn a_read_of_chosen_titles_that_delivered_none_fails() {
     use crate::optical::refusal::{self, PassReason};
     use scryer_domain::{OpticalReadPhase, OpticalTitleReason};
-    let read = running_titles_read().await;
+    let mut read = running_titles_read().await;
+    at_the_last_attempt(&mut read.f).await;
     read.accept_title(0).await;
     let report = read.titles_report(&[("00002", Some(OpticalTitleReason::Failed))]);
     read.end(
@@ -12532,7 +12549,7 @@ async fn a_read_of_chosen_titles_that_delivered_none_fails() {
     assert_eq!(
         last_read_change(&read.imports).await,
         (
-            OpticalReadPhase::Failed,
+            OpticalReadPhase::Paused,
             Some(refusal::DISC_UNREADABLE.into()),
             true
         )

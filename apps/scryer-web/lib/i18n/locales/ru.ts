@@ -2350,6 +2350,8 @@ const ru: LocaleDictionary = {
     "Ожидает повторного подключения своего обработчика.",
   "transcoding.job.reason.waitingForDisc":
     "Ожидает, пока диск снова вставят в привод.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Ожидает повторного чтения диска после неудачной попытки.",
   "transcoding.job.reason.notWorthEncoding":
     "Перекодированный файл не меньше оригинала, поэтому он не добавлен в библиотеку.",
   "transcoding.job.reason.outputRejected":
@@ -17480,6 +17482,7 @@ const ru: LocaleDictionary = {
   "optical.status.heldForDisc": "Ожидание диска",
   "optical.status.waitingForWorker": "Ожидание воркера",
   "optical.status.readFailed": "Чтение не удалось",
+  "optical.status.readPaused": "Приостановлено",
   "optical.status.awaitingSelection": "Выберите названия",
   "optical.status.importing": "Импорт",
   "optical.status.titleFailed": "Одно название не удалось",
@@ -17638,6 +17641,8 @@ const ru: LocaleDictionary = {
   "optical.import.retryAll": "Повторить все",
   "optical.import.unreadableHeld":
     "Часть этого тайтла, возможно, не была прочитана: {{files}}. Используйте это чтение как есть или очистите диск и прочитайте его снова.",
+  "optical.import.readsDisagreeHeld":
+    "Два чтения диска дали разные данные для: {{files}}. Используйте первую копию как есть или очистите диск и прочитайте его снова.",
   "optical.import.acceptRead": "Использовать это чтение",
   "optical.import.acceptReadAll": "Использовать чтение для всех",
   "optical.import.unlistedTitle":
@@ -17646,6 +17651,8 @@ const ru: LocaleDictionary = {
     "Часть диска не удалось прочитать. Причиной может быть диск (царапина, пятно или пыль) или сам привод. Аккуратно протрите диск от центра к краю и прочитайте его снова. Если чтение опять остановится, попробуйте другой привод.",
   "optical.refusal.readHashMismatch":
     "Часть прочитанного не совпала с контрольными суммами диска. Повторное чтение обычно это исправляет.",
+  "optical.refusal.readsDisagree":
+    "Два чтения диска дали разные данные для одного и того же файла.",
   "optical.refusal.readerAuthRefused":
     "Привод не позволил считывателю разблокировать этот диск. Прочитайте его ещё раз или выберите ниже другой считыватель.",
   "optical.refusal.readerDriveUnresolved":
@@ -17697,6 +17704,8 @@ const ru: LocaleDictionary = {
   "optical.cause.navigation": "Не удалось прочитать навигационные файлы диска.",
   "optical.cause.scratchRoom":
     "Обработчику не хватило свободного места, чтобы скопировать диск.",
+  "optical.cause.rereadRoom":
+    "Обработчику не хватило свободного места, чтобы снова скопировать диск рядом с сохранёнными файлами.",
   "optical.cause.scratchFolder":
     "Обработчик не смог подготовить свою рабочую папку.",
   "optical.cause.notStarted":
@@ -17735,6 +17744,8 @@ const ru: LocaleDictionary = {
     "Обработчик всё ещё использовал файлы, сохранённые от предыдущей попытки этого чтения.",
   "optical.cause.damaged":
     "В некоторых файлах есть участки, которые программа чтения не смогла прочитать.",
+  "optical.cause.readsDisagree":
+    "Два чтения диска дали разные данные для некоторых файлов.",
   "optical.cause.notHeld": "Читаемого диска больше не было в приводе.",
   "optical.cause.titleNotSent":
     "Некоторые из выбранных заголовков не скопированы.",
@@ -17777,6 +17788,13 @@ const ru: LocaleDictionary = {
   "optical.read.readerAlone":
     "Используется только этот считыватель, без переключения.",
   "optical.read.again": "Прочитать ещё раз",
+  "optical.attempt.of": "Попытка {{attempt}} из {{most}}",
+  "optical.attempt.filesKept":
+    "Готовые и сохранённые файлы: {{finished}} из {{total}}",
+  "optical.attempt.nextAt": "Следующая попытка: {{time}}",
+  "optical.attempt.paused":
+    "Все попытки завершились неудачей. Готовые файлы сохранены: повторите, чтобы продолжить с них, или отмените импорт.",
+  "optical.attempt.lastFailure": "Последняя ошибка: {{reason}}",
   "optical.read.hashesUnverified":
     "Контрольные суммы диска не удалось проверить при этом чтении, поэтому его файлы прочитаны без этой проверки.",
   "optical.disc.removable":

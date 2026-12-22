@@ -157,7 +157,8 @@ impl AppUseCase {
     /// stored before the read is queued: once the read ends, the titles are
     /// copied with nothing more asked. Refuses, starting nothing, with the
     /// refusals of a selection; `OPTICAL_EXISTING_FILES_UNANSWERED` for a
-    /// chosen episode or film with a file and no answer for it;
+    /// chosen episode or film with a file and no answer for it, given now or
+    /// with an earlier start;
     /// `OPTICAL_DOLBY_VISION_LOST` and `OPTICAL_PROFILE_NOT_ENCODABLE` for a
     /// profile that does not fit; what no reader of the read has; and too
     /// little scratch space. A read of chosen titles also refuses as
@@ -278,14 +279,18 @@ impl AppUseCase {
             }
         };
         let answers = choice.answers.map(|answers| answers.given_by(actor));
-        if let Some(titles) = &planned.selection {
+        let titles = match &planned.selection {
+            Some(titles) => titles.clone(),
+            None => self.optical_titles_to_read(&row).await?,
+        };
+        if !titles.is_empty() {
             let existing_files = match &answers {
                 Some(given) => given.existing_files,
                 None => row.answers.existing_files,
             };
-            self.ensure_existing_files_answered(&title, titles, existing_files)
+            self.ensure_existing_files_answered(&title, &titles, existing_files)
                 .await?;
-            self.ensure_dolby_vision_kept(&row, &transcode_profile, titles)
+            self.ensure_dolby_vision_kept(&row, &transcode_profile, &titles)
                 .await?;
         }
         self.ensure_optical_profile_encodable(&transcode_profile)
@@ -299,13 +304,14 @@ impl AppUseCase {
             .start("", &row.id, 1, 0, Utc::now())
             .filter(|start| start.keep.is_some())
         {
-            read.held_bytes = self
+            let held = self
                 .services
                 .config
                 .transcode_worker_connections
-                .held_optical_bytes(&start)
-                .await
-                .min(total);
+                .held_optical_read(&start)
+                .await;
+            read.held_bytes = held.bytes.min(total);
+            read.held_files = held.files;
         }
         if read.held_bytes < total {
             self.ensure_worker_scratch(&row.worker_id, total).await?;
@@ -552,6 +558,24 @@ impl AppUseCase {
         }
     }
 
+    /// The titles chosen already that a read of the disc is for: those a
+    /// start that names none goes on with.
+    pub(super) async fn optical_titles_to_read(
+        &self,
+        row: &OpticalImport,
+    ) -> AppResult<Vec<OpticalSelectedTitle>> {
+        Ok(self
+            .chosen_optical_titles(row)
+            .await?
+            .into_iter()
+            .filter(needs_the_disc)
+            .map(|title| OpticalSelectedTitle {
+                disc_title_id: title.disc_title_id,
+                episode_ids: title.episode_ids,
+            })
+            .collect())
+    }
+
     /// The read of every stream file of the disc, for the titles `named`,
     /// or for those the import has chosen already when none is named.
     async fn plan_whole_disc_read(
@@ -643,10 +667,9 @@ impl AppUseCase {
     ) -> AppResult<PlannedRead> {
         let (ids, selection): (Vec<String>, _) = if named.is_empty() {
             let ids = self
-                .chosen_optical_titles(row)
+                .optical_titles_to_read(row)
                 .await?
                 .into_iter()
-                .filter(needs_the_disc)
                 .map(|title| title.disc_title_id)
                 .collect();
             (ids, None)
@@ -834,11 +857,16 @@ impl AppUseCase {
 /// store refuses the last while a title is being copied.
 fn may_read(row: &OpticalImport, title_id: &str) -> bool {
     match row.read_phase {
-        OpticalReadPhase::None | OpticalReadPhase::Failed => true,
+        OpticalReadPhase::None | OpticalReadPhase::Failed | OpticalReadPhase::Paused => true,
         OpticalReadPhase::Ready => {
             row.unreadable_pending && row.title_id.as_deref() == Some(title_id)
         }
-        _ => false,
+        OpticalReadPhase::Navigating
+        | OpticalReadPhase::NavigationFailed
+        | OpticalReadPhase::Queued
+        | OpticalReadPhase::Reading
+        | OpticalReadPhase::HeldForDisc
+        | OpticalReadPhase::WaitingForWorker => false,
     }
 }
 
@@ -848,9 +876,7 @@ fn needs_the_disc(title: &DiscImportTitle) -> bool {
     match title.state {
         DiscImportTitleState::Pending => true,
         DiscImportTitleState::Held => title.reason_code.as_deref().is_some_and(|code| {
-            code == refusal::DISC_UNREADABLE
-                || refusal::ReadReason::parse(code) == Some(refusal::ReadReason::Unvouched)
-                || OpticalTitleReason::parse(code).is_some()
+            refusal::FILE_HOLD_CODES.contains(&code) || OpticalTitleReason::parse(code).is_some()
         }),
         DiscImportTitleState::Running
         | DiscImportTitleState::Placed
@@ -862,9 +888,14 @@ fn needs_the_disc(title: &DiscImportTitle) -> bool {
 /// Whether the reader of the next read of `row` may be named.
 fn may_choose_reader(row: &OpticalImport) -> bool {
     match row.read_phase {
-        OpticalReadPhase::None | OpticalReadPhase::Failed => true,
+        OpticalReadPhase::None | OpticalReadPhase::Failed | OpticalReadPhase::Paused => true,
         OpticalReadPhase::Ready => row.unreadable_pending,
-        _ => false,
+        OpticalReadPhase::Navigating
+        | OpticalReadPhase::NavigationFailed
+        | OpticalReadPhase::Queued
+        | OpticalReadPhase::Reading
+        | OpticalReadPhase::HeldForDisc
+        | OpticalReadPhase::WaitingForWorker => false,
     }
 }
 
@@ -949,6 +980,7 @@ mod tests {
             (OpticalReadPhase::Reading, false, false),
             (OpticalReadPhase::HeldForDisc, false, false),
             (OpticalReadPhase::Failed, false, true),
+            (OpticalReadPhase::Paused, false, true),
             (OpticalReadPhase::Ready, false, false),
             (OpticalReadPhase::Ready, true, true),
         ] {

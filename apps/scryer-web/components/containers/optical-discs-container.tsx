@@ -30,12 +30,14 @@ import {
 } from "@/components/views/settings/transcoding/transcode-section-card";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import {
   cancelOpticalImportMutation,
   ejectOpticalDiscMutation,
   opticalDrivesQuery,
   opticalImportChangedSubscription,
   opticalImportsQuery,
+  startOpticalImportMutation,
   type OpticalDrive,
   type OpticalImport,
 } from "@/lib/graphql/optical";
@@ -44,6 +46,7 @@ import { useOpenItemParam } from "@/lib/hooks/use-open-item-param";
 import { useRefreshOnChange } from "@/lib/hooks/use-refresh-on-change";
 import { OpticalCancelConfirm } from "@/components/views/optical/optical-cancel-confirm";
 import { cn } from "@/lib/utils";
+import { formatUiTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
   groupOpticalDrivesByWorker,
@@ -51,12 +54,14 @@ import {
   opticalOpenImportsByDrive,
 } from "@/lib/utils/optical-drives";
 import { opticalErrorMessage } from "@/lib/utils/optical-error-message";
+import { opticalReadAttemptLines } from "@/lib/utils/optical-read-attempts";
 import {
   opticalReadEndedBadly,
   opticalReadOutcome,
 } from "@/lib/utils/optical-read-outcome";
 import {
   opticalDiscReleaseMessage,
+  opticalImportCanCancel,
   opticalImportFacts,
   opticalImportPresentation,
   opticalReadProgress,
@@ -76,7 +81,7 @@ type ImportsResult = {
 const IMPORTS_PAGE = 50;
 
 /** The drive and import action running, so one runs at a time. */
-type Busy = { key: string; kind: "eject" | "cancel" } | null;
+type Busy = { key: string; kind: "eject" | "cancel" | "retry" } | null;
 
 /**
  * Activity → Optical discs: the drives on connected workers, grouped by
@@ -86,6 +91,7 @@ export function OpticalDiscsContainer() {
   const t = useTranslate();
   const client = useClient();
   const setGlobalStatus = useGlobalStatus();
+  const dateTimeFormat = useUiDateTimeFormat();
   const [drives, setDrives] = useState<OpticalDrive[] | null>(null);
   const [imports, setImports] = useState<OpticalImport[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -232,6 +238,22 @@ export function OpticalDiscsContainer() {
       return t("optical.ejected");
     });
 
+  // A paused read of the whole disc starts a new set of attempts as it was.
+  const readAgain = (row: OpticalImport) =>
+    run({ key: row.id, kind: "retry" }, async () => {
+      const { error } = await client
+        .mutation(startOpticalImportMutation, {
+          importId: row.id,
+          titleId: row.titleId,
+          copyMode: row.copyMode,
+          titles: null,
+        })
+        .toPromise();
+      if (error) throw error;
+      await loadImports();
+      return null;
+    });
+
   // Cancelling cannot be undone, so it is asked first.
   const [cancelAsked, setCancelAsked] = useState<string | null>(null);
   const cancel = (id: string) =>
@@ -335,11 +357,16 @@ export function OpticalDiscsContainer() {
               const presentation = opticalImportPresentation(facts);
               // A failed read is read again from the import, where its
               // reader is chosen; a failed inspection is not retried here.
+              const paused = presentation.status === "readPaused";
+              // Chosen titles are named again, which the import does.
+              const retryHere =
+                paused && row.titleId !== null && row.copyMode === "WHOLE_DISC";
               const served =
+                retryHere ||
                 presentation.action === "VIEW" ||
                 presentation.action === "REVIEW"
                   ? presentation
-                  : presentation.status === "readFailed"
+                  : presentation.status === "readFailed" || paused
                     ? { ...presentation, action: "REVIEW" as const }
                     : { ...presentation, action: null };
               return (
@@ -358,8 +385,22 @@ export function OpticalDiscsContainer() {
                       ? opticalReadOutcome(row, t)
                       : null
                   }
+                  attempts={opticalReadAttemptLines(row, t, (at) =>
+                    formatUiTime(at, dateTimeFormat),
+                  )}
                   expiresAt={row.expiresAt}
-                  onAction={() => setViewing(row.id)}
+                  busy={busy !== null}
+                  onAction={(action) =>
+                    action === "RETRY"
+                      ? void readAgain(row)
+                      : setViewing(row.id)
+                  }
+                  onView={retryHere ? () => setViewing(row.id) : undefined}
+                  onCancel={
+                    paused && opticalImportCanCancel(row)
+                      ? () => setCancelAsked(row.id)
+                      : undefined
+                  }
                 />
               );
             })}

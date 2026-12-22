@@ -485,6 +485,17 @@ pub struct OpticalRead {
     /// them ran, so they are not among the [`Self::MOST_AUTOMATIC_RUNS`].
     #[serde(default, skip_serializing_if = "is_zero")]
     pub refused_runs: u32,
+    /// Attempts at the read that ended with a reader's own failure, at most
+    /// [`scryer_domain::MOST_OPTICAL_READ_ATTEMPTS`]. The runs that followed
+    /// them are not among the [`Self::MOST_AUTOMATIC_RUNS`].
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub failed_attempts: u32,
+    /// How the last of them failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_failure: Option<scryer_domain::OpticalReadFailure>,
+    /// When the next attempt may start; `None` unless one waits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retry_at: Option<DateTime<Utc>>,
     /// The drive's disc generation the last run started at: the disc the
     /// read's files came from. Only that disc is ejected after the read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -493,6 +504,9 @@ pub struct OpticalRead {
     /// counted: the next run goes on from them.
     #[serde(default, skip_serializing_if = "is_no_bytes")]
     pub held_bytes: u64,
+    /// The files of those held whole.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub held_files: u32,
     /// Set once every file was delivered, or for chosen titles what will be
     /// was, and they go into the import's folder: a start that finds it
     /// finishes that instead of reading again.
@@ -606,6 +620,15 @@ pub struct OpticalReadKept {
     pub chunks_held: u64,
 }
 
+/// What an import holds of its read's files.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct OpticalReadHeld {
+    /// Bytes, those of unfinished files included.
+    pub bytes: u64,
+    /// Files held whole.
+    pub files: u32,
+}
+
 impl OpticalReadStart {
     /// The most bytes the run uploads: every stream file once, or every
     /// title at its largest.
@@ -673,12 +696,56 @@ impl OpticalRead {
 
     /// Whether the job's run `run` may start: the first, one started
     /// because the read's disc came back, one in place of a run the worker
-    /// refused, or one of the automatic ones.
+    /// refused, the next attempt after a failed one, or one of the automatic
+    /// ones.
     pub fn may_start(&self, run: u32) -> bool {
         u64::from(run)
             <= 1 + u64::from(self.disc_returns)
                 + u64::from(self.refused_runs)
+                + u64::from(self.failed_attempts)
                 + u64::from(Self::MOST_AUTOMATIC_RUNS)
+    }
+
+    /// Count an attempt that ended with `failure` at `now`. Returns whether
+    /// another may follow, which then waits a short while: a drive that
+    /// failed is left to settle, longer the second time.
+    pub fn attempt_failed(
+        &mut self,
+        failure: scryer_domain::OpticalReadFailure,
+        now: DateTime<Utc>,
+    ) -> bool {
+        self.failed_attempts = self.failed_attempts.saturating_add(1);
+        self.last_failure = Some(failure);
+        let again = !self.out_of_attempts();
+        self.retry_at = again.then(|| {
+            now + if self.failed_attempts == 1 {
+                chrono::Duration::seconds(30)
+            } else {
+                chrono::Duration::minutes(2)
+            }
+        });
+        again
+    }
+
+    /// Whether every attempt of the read failed: only the operator starts
+    /// another.
+    pub fn out_of_attempts(&self) -> bool {
+        self.failed_attempts >= scryer_domain::MOST_OPTICAL_READ_ATTEMPTS
+    }
+
+    /// Where the read stands over its attempts, with `finished` of its files
+    /// here.
+    pub fn attempts(&self, finished: u32) -> scryer_domain::OpticalReadAttempts {
+        scryer_domain::OpticalReadAttempts {
+            attempt: self
+                .failed_attempts
+                .saturating_add(1)
+                .min(scryer_domain::MOST_OPTICAL_READ_ATTEMPTS),
+            finished_files: finished,
+            total_files: u32::try_from(self.files.len()).unwrap_or(u32::MAX),
+            last_failure: self.last_failure,
+            retry_at: self.retry_at,
+        }
     }
 
     pub fn new(
@@ -699,8 +766,12 @@ impl OpticalRead {
             disc_hold: None,
             disc_returns: 0,
             refused_runs: 0,
+            failed_attempts: 0,
+            last_failure: None,
+            retry_at: None,
             read_generation: None,
             held_bytes: 0,
+            held_files: 0,
             placement: None,
             title_ends: Vec::new(),
             resource,

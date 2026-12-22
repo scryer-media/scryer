@@ -1,3 +1,4 @@
+import type { Translate } from "@/components/root/types";
 import type {
   OpticalImport,
   OpticalImportTitle,
@@ -62,14 +63,23 @@ export function opticalTitleRetryable(state: OpticalImportTitleState): boolean {
 }
 
 /** Why a held title's read can still be accepted. */
-export type OpticalReadDoubt = "DAMAGED" | "UNVOUCHED";
+export type OpticalReadDoubt = "DAMAGED" | "DISAGREEING" | "UNVOUCHED";
+
+/** What to say of a title held for files of its read, which it names. */
+export const OPTICAL_READ_DOUBT_KEYS: Record<OpticalReadDoubt, string> = {
+  DAMAGED: "optical.import.unreadableHeld",
+  DISAGREEING: "optical.import.readsDisagreeHeld",
+  UNVOUCHED: "optical.import.unvouchedHeld",
+};
 
 /**
  * The reasons a title is held with for files of its read: damage the reader
- * reported, or files it reported nothing wrong with and cannot vouch for.
+ * reported, files two attempts got different bytes of, or files it reported
+ * nothing wrong with and cannot vouch for.
  */
 const READ_DOUBTS: Partial<Record<OpticalRefusalReason, OpticalReadDoubt>> = {
   OPTICAL_DISC_UNREADABLE: "DAMAGED",
+  OPTICAL_READS_DISAGREE: "DISAGREEING",
   OPTICAL_READ_UNVOUCHED: "UNVOUCHED",
 };
 
@@ -102,6 +112,31 @@ export function opticalTitleUnreadableFiles(
     (file): file is string => typeof file === "string",
   );
   return named.length > 0 ? named : null;
+}
+
+/** The order the counts of an import's titles are told in. */
+const COUNTED_STATES: readonly OpticalImportTitleState[] = [
+  "PENDING",
+  "RUNNING",
+  "PLACED",
+  "HELD",
+  "FAILED",
+  "CANCELLED",
+];
+
+/**
+ * How many of an import's titles are in each state, on one line; null while
+ * no title is chosen.
+ */
+export function opticalTitleCountsLine(
+  counts: OpticalImport["titleCounts"],
+  t: Translate,
+): string | null {
+  const told = COUNTED_STATES.flatMap((state) => {
+    const count = counts.find((each) => each.state === state)?.count ?? 0;
+    return count > 0 ? [`${t(OPTICAL_TITLE_STATE_KEYS[state])}: ${count}`] : [];
+  });
+  return told.length > 0 ? told.join(" · ") : null;
 }
 
 /** How many chosen titles are in the library, and of how many. */

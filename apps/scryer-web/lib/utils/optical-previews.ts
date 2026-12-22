@@ -40,6 +40,7 @@ export function previewsUnavailable(
       return "NOT_READ_YET";
     case "NAVIGATION_FAILED":
     case "FAILED":
+    case "PAUSED":
       return "READ_FAILED";
     case "READING":
     case "READY":

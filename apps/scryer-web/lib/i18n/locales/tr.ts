@@ -7570,6 +7570,8 @@ const tr: LocaleDictionary = {
     "Çalışanının yeniden bağlanması bekleniyor.",
   "transcoding.job.reason.waitingForDisc":
     "Diskinin sürücüye geri takılmasını bekliyor.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Başarısız bir denemeden sonra diskini yeniden okumayı bekliyor.",
   "transcoding.job.reason.notWorthEncoding":
     "Dönüştürülen dosya özgün dosyadan küçük değil, bu yüzden kitaplığa eklenmedi.",
   "transcoding.job.reason.outputRejected":
@@ -17048,6 +17050,7 @@ const tr: LocaleDictionary = {
   "optical.status.heldForDisc": "Disk bekleniyor",
   "optical.status.waitingForWorker": "Worker bekleniyor",
   "optical.status.readFailed": "Okuma başarısız",
+  "optical.status.readPaused": "Duraklatıldı",
   "optical.status.awaitingSelection": "Başlıkları seçin",
   "optical.status.importing": "İçe aktarılıyor",
   "optical.status.titleFailed": "Bir başlık başarısız oldu",
@@ -17206,6 +17209,8 @@ const tr: LocaleDictionary = {
   "optical.import.retryAll": "Tümünü yeniden dene",
   "optical.import.unreadableHeld":
     "Bu başlığın bir kısmı okunmamış olabilir: {{files}}. Bu okumayı olduğu gibi kullanın ya da diski temizleyip yeniden okuyun.",
+  "optical.import.readsDisagreeHeld":
+    "Diskin iki okuması şunlar için farklı veri verdi: {{files}}. İlk kopyayı olduğu gibi kullanın ya da diski temizleyip yeniden okuyun.",
   "optical.import.acceptRead": "Bu okumayı kullan",
   "optical.import.acceptReadAll": "Okumayı tümü için kullan",
   "optical.import.unlistedTitle": "Diskin artık listelemediği bir başlık",
@@ -17213,6 +17218,8 @@ const tr: LocaleDictionary = {
     "Diskin bir kısmı okunamadı. Neden disk (bir çizik, leke veya toz) ya da sürücünün kendisi olabilir. Diski ortadan dışa doğru nazikçe temizleyip yeniden okuyun. Yine durursa başka bir sürücü deneyin.",
   "optical.refusal.readHashMismatch":
     "Okunanların bir kısmı diskin sağlama toplamlarıyla eşleşmedi. Diski yeniden okumak genellikle bunu düzeltir.",
+  "optical.refusal.readsDisagree":
+    "Diskin iki okuması aynı dosya için farklı veri verdi.",
   "optical.refusal.readerAuthRefused":
     "Sürücü, okuyucunun bu diskin kilidini açmasına izin vermedi. Yeniden okuyun veya aşağıdan başka bir okuyucu seçin.",
   "optical.refusal.readerDriveUnresolved":
@@ -17263,6 +17270,8 @@ const tr: LocaleDictionary = {
   "optical.cause.navigation": "Diskin gezinme dosyaları okunamadı.",
   "optical.cause.scratchRoom":
     "Çalışanda diski kopyalamak için yeterli boş alan yoktu.",
+  "optical.cause.rereadRoom":
+    "Çalışanda, saklanan dosyaların yanında diski yeniden kopyalamak için yeterli boş alan yoktu.",
   "optical.cause.scratchFolder": "Çalışan, çalışma klasörünü hazırlayamadı.",
   "optical.cause.notStarted":
     "Bu okuyucu bu disk için kullanılamıyor, bu yüzden başlatılmadı.",
@@ -17295,6 +17304,8 @@ const tr: LocaleDictionary = {
     "Çalışan, bu okumanın önceki bir denemesinden sakladığı dosyaları hâlâ kullanıyordu.",
   "optical.cause.damaged":
     "Bazı dosyalarda okuyucunun okuyamadığı bölümler var.",
+  "optical.cause.readsDisagree":
+    "Diskin iki okuması bazı dosyalar için farklı veri verdi.",
   "optical.cause.notHeld": "Okunan disk artık sürücüde değildi.",
   "optical.cause.titleNotSent": "Seçilen başlıklardan bazıları kopyalanmadı.",
   "optical.cause.titleNotMapped":
@@ -17332,6 +17343,13 @@ const tr: LocaleDictionary = {
     "Önce FreeMKV, otomatik geçiş açıksa Blu-ray için ardından MakeMKV.",
   "optical.read.readerAlone": "Yalnızca bu okuyucu kullanılır, geçiş yapılmaz.",
   "optical.read.again": "Yeniden oku",
+  "optical.attempt.of": "Deneme {{attempt}} / {{most}}",
+  "optical.attempt.filesKept":
+    "Tamamlanan ve saklanan dosyalar: {{finished}} / {{total}}",
+  "optical.attempt.nextAt": "Sonraki deneme: {{time}}",
+  "optical.attempt.paused":
+    "Tüm denemeler başarısız oldu. Tamamlanan dosyalar saklanıyor: onlardan devam etmek için yeniden deneyin ya da içe aktarmayı iptal edin.",
+  "optical.attempt.lastFailure": "Son hata: {{reason}}",
   "optical.read.hashesUnverified":
     "Bu okumada diskin sağlama toplamları denetlenemedi, bu yüzden dosyaları bu denetim olmadan okundu.",
   "optical.disc.removable":

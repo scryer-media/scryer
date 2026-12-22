@@ -227,7 +227,30 @@ export type OpticalReadPhase =
   | "HELD_FOR_DISC"
   | "WAITING_FOR_WORKER"
   | "READY"
-  | "FAILED";
+  | "FAILED"
+  | "PAUSED";
+
+/** How an attempt at reading a disc failed, where another may do better. */
+export type OpticalReadFailureCode =
+  | "OPTICAL_DISC_UNREADABLE"
+  | "OPTICAL_DRIVE_READ_ERROR"
+  | "OPTICAL_READ_HASH_MISMATCH"
+  | "OPTICAL_READER_STALLED"
+  | "OPTICAL_READER_FAILED";
+
+/** How far a read has come over its attempts. */
+export type OpticalReadAttempts = {
+  /** The attempt under way, waiting or last ended, counted from 1. */
+  attempt: number;
+  mostAttempts: number;
+  /** Files, or chosen titles, Scryer holds whole; kept between attempts. */
+  finishedFiles: number;
+  /** 0 while unknown. */
+  totalFiles: number;
+  lastFailure: OpticalReadFailureCode | null;
+  /** When the next attempt starts at the earliest; null unless waiting. */
+  retryAt: string | null;
+};
 
 export type OpticalSelectionPhase = "AWAITING" | "CONFIRMED";
 
@@ -256,6 +279,7 @@ export type OpticalReadCauseKind =
   | "READ_DRIVE_CHECK_FAILED"
   | "READ_NAVIGATION_FAILED"
   | "READ_SCRATCH_ROOM"
+  | "READ_REREAD_ROOM"
   | "READ_SCRATCH_FOLDER"
   | "READ_READER_NOT_STARTED"
   | "READ_READER_OUTPUT_OVERLONG"
@@ -282,6 +306,7 @@ export type OpticalReadCauseKind =
   | "READ_FILE_KEPT"
   | "READ_KEPT_IN_USE"
   | "READ_DAMAGED"
+  | "READ_READS_DISAGREE"
   | "READ_DISC_NOT_HELD"
   | "READ_TITLE_NOT_SENT"
   | "READ_TITLE_NOT_MAPPED"
@@ -361,6 +386,8 @@ export type OpticalImport = {
    * null when it said nothing. For showing only.
    */
   readDetail: string | null;
+  /** How far the read came over its attempts; null before one started. */
+  readAttempts: OpticalReadAttempts | null;
   /** What ended the last read before any reader took part. */
   readCause: OpticalReadCause | null;
   /** The reader named for the next read; null reads in the default order. */
@@ -419,6 +446,7 @@ const IMPORT_FIELDS = `
     readPhase
     selectionPhase
     attentionCode
+    readAttempts { attempt mostAttempts finishedFiles totalFiles lastFailure retryAt }
     readersTried { reader endCode cause { ${CAUSE_FIELDS} } readBytes totalBytes }
     readDetail
     readCause { ${CAUSE_FIELDS} }

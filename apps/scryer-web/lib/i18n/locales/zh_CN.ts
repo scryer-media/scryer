@@ -7467,6 +7467,8 @@ const zh_CN: LocaleDictionary = {
     "正在等待其工作节点重新连接。",
   "transcoding.job.reason.waitingForDisc":
     "正在等待将其光盘放回驱动器。",
+  "transcoding.job.reason.waitingToReadAgain":
+    "尝试失败后，正在等待重新读取其光盘。",
   "transcoding.job.reason.notWorthEncoding":
     "转码结果不小于原文件，因此未加入媒体库。",
   "transcoding.job.reason.outputRejected":
@@ -15578,6 +15580,7 @@ const zh_CN: LocaleDictionary = {
   "optical.status.heldForDisc": "等待光盘",
   "optical.status.waitingForWorker": "等待工作节点",
   "optical.status.readFailed": "读取失败",
+  "optical.status.readPaused": "已暂停",
   "optical.status.awaitingSelection": "选择标题",
   "optical.status.importing": "正在导入",
   "optical.status.titleFailed": "有一个标题失败",
@@ -15727,6 +15730,8 @@ const zh_CN: LocaleDictionary = {
   "optical.import.retryAll": "全部重试",
   "optical.import.unreadableHeld":
     "此标题的部分内容可能未被读取：{{files}}。按原样使用此次读取，或清洁光盘后重新读取。",
+  "optical.import.readsDisagreeHeld":
+    "两次读取光盘时，以下文件的数据不同：{{files}}。按原样使用第一份副本，或清洁光盘后重新读取。",
   "optical.import.acceptRead": "使用此次读取",
   "optical.import.acceptReadAll": "全部使用此次读取",
   "optical.import.unlistedTitle": "光盘已不再列出的标题",
@@ -15734,6 +15739,7 @@ const zh_CN: LocaleDictionary = {
     "光盘的一部分无法读取。原因可能是光盘本身（划痕、污迹或灰尘），也可能是光驱。请从中心向外轻轻擦拭光盘，然后重新读取。如果再次停止，请换一台光驱试试。",
   "optical.refusal.readHashMismatch":
     "读取的部分内容与光盘自身的校验和不符。再读取一次通常即可解决。",
+  "optical.refusal.readsDisagree": "两次读取光盘时，同一文件的数据不同。",
   "optical.refusal.readerAuthRefused":
     "光驱不允许读取器解锁此光盘。请再读取一次，或在下方选择其他读取器。",
   "optical.refusal.readerDriveUnresolved":
@@ -15780,6 +15786,8 @@ const zh_CN: LocaleDictionary = {
   "optical.cause.driveCheck": "开始读取前无法检查光驱。",
   "optical.cause.navigation": "无法读取光盘的导航文件。",
   "optical.cause.scratchRoom": "工作节点没有足够的可用空间来复制光盘。",
+  "optical.cause.rereadRoom":
+    "工作节点没有足够的可用空间在保留的文件之外再次复制光盘。",
   "optical.cause.scratchFolder": "工作节点无法准备其工作文件夹。",
   "optical.cause.notStarted": "此读取程序不能用于这张光盘，因此没有启动。",
   "optical.cause.output": "工作节点无法理解读取程序的报告。",
@@ -15802,6 +15810,7 @@ const zh_CN: LocaleDictionary = {
   "optical.cause.fileKept": "工作节点无法删除其已发送文件的副本。",
   "optical.cause.keptInUse": "工作节点仍在使用此次读取先前尝试所保留的文件。",
   "optical.cause.damaged": "部分文件包含读取程序无法读取的内容。",
+  "optical.cause.readsDisagree": "两次读取光盘时，部分文件的数据不同。",
   "optical.cause.notHeld": "正在读取的光盘已不在光驱中。",
   "optical.cause.titleNotSent": "部分所选标题未复制。",
   "optical.cause.titleNotMapped": "MakeMKV 没有提供与此标题匹配的单个标题。",
@@ -15837,6 +15846,12 @@ const zh_CN: LocaleDictionary = {
     "先用 FreeMKV，开启自动回退时 Blu-ray 再用 MakeMKV。",
   "optical.read.readerAlone": "只使用此读取器，不回退。",
   "optical.read.again": "重新读取",
+  "optical.attempt.of": "第 {{attempt}} 次尝试，共 {{most}} 次",
+  "optical.attempt.filesKept": "已完成并保留的文件：{{finished}} / {{total}}",
+  "optical.attempt.nextAt": "下次尝试：{{time}}",
+  "optical.attempt.paused":
+    "所有尝试均失败。已完成的文件会保留：重试可从这些文件继续，或取消导入。",
+  "optical.attempt.lastFailure": "上次失败：{{reason}}",
   "optical.read.hashesUnverified":
     "本次读取无法校验光盘的校验和，因此其文件在未校验的情况下读取。",
   "optical.disc.removable":

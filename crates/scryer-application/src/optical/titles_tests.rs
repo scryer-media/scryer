@@ -457,6 +457,7 @@ fn a_title_is_named_with_the_unreadable_files_it_plays_and_no_others() {
         unreadable.played_by(&disc, "00800", false),
         TitleDoubts {
             reported: damaged(&["BDMV/STREAM/00002.M2TS"]),
+            differing: Vec::new(),
             unvouched: Vec::new(),
         }
     );
@@ -469,6 +470,7 @@ fn a_title_is_named_with_the_unreadable_files_it_plays_and_no_others() {
         unreadable.played_by(&disc, "00800", true),
         TitleDoubts {
             reported: damaged(&["BDMV/STREAM/00002.M2TS"]),
+            differing: Vec::new(),
             unvouched: damaged(&["BDMV/STREAM/00001.M2TS"]),
         }
     );
@@ -476,18 +478,50 @@ fn a_title_is_named_with_the_unreadable_files_it_plays_and_no_others() {
         UnreadableFiles::new(Vec::new(), listed()).played_by(&disc, "00801", true),
         TitleDoubts {
             reported: Vec::new(),
+            differing: Vec::new(),
             unvouched: damaged(&["BDMV/STREAM/00003.m2ts"]),
         }
     );
+    // One reason is given for all a title's files: damage before two
+    // readings that differ, naming both, and those before an unvouched file,
+    // which alone may be accepted ahead.
+    let clip = |name: &str, doubt| file(&format!("BDMV/STREAM/{name}.M2TS"), doubt);
+    let hold = |files, every, ahead| {
+        UnreadableFiles::new(files, listed())
+            .played_by(&disc, "00800", every)
+            .hold(ahead)
+    };
+    let differs = || clip("00001", OpticalFileDoubt::ReadsDisagree);
+    let first = "BDMV/STREAM/00001.M2TS".to_string();
+    let second = "BDMV/STREAM/00002.M2TS".to_string();
+    for ahead in [false, true] {
+        let damaged = clip("00002", OpticalFileDoubt::Reported);
+        assert_eq!(
+            hold(vec![differs(), damaged], false, ahead),
+            Some((
+                refusal::DISC_UNREADABLE,
+                vec![second.clone(), first.clone()]
+            ))
+        );
+        assert_eq!(
+            hold(vec![differs()], true, ahead),
+            Some(("OPTICAL_READS_DISAGREE", vec![first.clone()]))
+        );
+    }
+    assert_eq!(
+        hold(Vec::new(), true, false).map(|(code, _)| code),
+        Some("OPTICAL_READ_UNVOUCHED")
+    );
+    assert_eq!(hold(Vec::new(), true, true), None);
     // A read of chosen titles names a title by its id.
-    for (doubt, reported) in [
-        (OpticalFileDoubt::Reported, true),
-        (OpticalFileDoubt::Unvouched, false),
+    for (doubt, held) in [
+        (OpticalFileDoubt::Reported, refusal::DISC_UNREADABLE),
+        (OpticalFileDoubt::ReadsDisagree, "OPTICAL_READS_DISAGREE"),
+        (OpticalFileDoubt::Unvouched, "OPTICAL_READ_UNVOUCHED"),
     ] {
         let doubts = UnreadableFiles::new(vec![file("00801", doubt)], listed())
             .played_by(&disc, "00801", true);
-        assert_eq!(!doubts.reported.is_empty(), reported);
-        assert_eq!(doubts.unvouched.is_empty(), reported);
+        assert_eq!(doubts.hold(false).map(|(code, _)| code), Some(held));
     }
 }
 

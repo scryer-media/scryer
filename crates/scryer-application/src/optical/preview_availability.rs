@@ -134,9 +134,9 @@ pub(crate) fn availability_of(
     }
     match row.read_phase {
         OpticalReadPhase::Ready => OpticalPreviewAvailability::Available,
-        OpticalReadPhase::NavigationFailed | OpticalReadPhase::Failed => {
-            OpticalPreviewAvailability::ReadFailed
-        }
+        OpticalReadPhase::NavigationFailed
+        | OpticalReadPhase::Failed
+        | OpticalReadPhase::Paused => OpticalPreviewAvailability::ReadFailed,
         OpticalReadPhase::None
         | OpticalReadPhase::Navigating
         | OpticalReadPhase::Queued

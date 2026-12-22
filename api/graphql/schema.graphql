@@ -28086,6 +28086,10 @@ type OpticalImport {
 	"""
 	attempt: Int!
 	"""
+	How far the read came over its attempts; null before one is started.
+	"""
+	readAttempts: OpticalReadAttempts
+	"""
 	Why the import needs attention, as an `OPTICAL_*` code; null when it
 	needs none.
 	"""
@@ -28237,7 +28241,8 @@ What the operator answered ahead for an import.
 type OpticalImportAnswers {
 	"""
 	Files a reader reports nothing wrong with and cannot vouch for are
-	used. Never covers damage a reader reports.
+	used. Never covers damage a reader reports, or a file two attempts
+	got different bytes of.
 	"""
 	acceptUnvouched: Boolean!
 	"""
@@ -28348,8 +28353,9 @@ type OpticalImportTitle {
 	The facts beside `reasonCode`, as an object of fact name to a
 	string or a list of strings; null when there are none. With
 	`OPTICAL_DISC_UNREADABLE`, `files` names the disc's stream files the
-	title plays that its read reported damage in, and with
-	`OPTICAL_READ_UNVOUCHED` those its reader cannot vouch for. With
+	title plays that its read reported damage in, and those two attempts
+	got different bytes of; with `OPTICAL_READS_DISAGREE`, only such; and
+	with `OPTICAL_READ_UNVOUCHED`, those its reader cannot vouch for. With
 	`IMPORT_DISC_NAVIGATION_INCOMPLETE`, it names the file or folder
 	missing from what was read, where one is known.
 	"""
@@ -29066,6 +29072,38 @@ type OpticalPreviewTicket {
 }
 
 """
+How far a read has come over its attempts. A failed attempt leaves the
+files it finished to the next one, which sends only the others.
+"""
+type OpticalReadAttempts {
+	"""
+	The attempt under way, waiting or last ended, counted from 1.
+	"""
+	attempt: Int!
+	"""
+	The most attempts a read gets before it pauses.
+	"""
+	mostAttempts: Int!
+	"""
+	Files, or chosen titles, Scryer holds whole of the read.
+	"""
+	finishedFiles: Int!
+	"""
+	Of how many the read is for; 0 while that is unknown.
+	"""
+	totalFiles: Int!
+	"""
+	How the last attempt that failed ended; null when none did.
+	"""
+	lastFailure: OpticalReadFailure
+	"""
+	When the next attempt starts at the earliest; null unless the read
+	waits to be tried again.
+	"""
+	retryAt: DateTime
+}
+
+"""
 What ended a disc read, or one of its readers, and its facts. A fact is
 null when it does not apply or is not known.
 """
@@ -29145,6 +29183,12 @@ enum OpticalReadCauseKind {
 	The worker's scratch folder is short of room: `expectedBytes` needed, `actualBytes` free.
 	"""
 	READ_SCRATCH_ROOM
+	"""
+	The worker's scratch folder is short of room to read the disc again
+	beside what is kept of an earlier attempt: `expectedBytes` needed,
+	`actualBytes` free.
+	"""
+	READ_REREAD_ROOM
 	"""
 	The reader's scratch folder could not be cleared or made.
 	"""
@@ -29251,6 +29295,10 @@ enum OpticalReadCauseKind {
 	"""
 	READ_DAMAGED
 	"""
+	Two reads of `count` of `of` files got different bytes from the disc.
+	"""
+	READ_READS_DISAGREE
+	"""
 	The drive's disc is no longer the one being read.
 	"""
 	READ_DISC_NOT_HELD
@@ -29282,6 +29330,32 @@ enum OpticalReadCauseKind {
 	A cause this version does not know; the worker's own words say it.
 	"""
 	UNKNOWN
+}
+
+"""
+How an attempt at reading a disc failed, where another may do better.
+"""
+enum OpticalReadFailure {
+	"""
+	Files of the disc could not be read whole.
+	"""
+	OPTICAL_DISC_UNREADABLE
+	"""
+	The drive reported an error reading the disc.
+	"""
+	OPTICAL_DRIVE_READ_ERROR
+	"""
+	What was read does not match the disc's own hashes.
+	"""
+	OPTICAL_READ_HASH_MISMATCH
+	"""
+	The reader stopped making progress.
+	"""
+	OPTICAL_READER_STALLED
+	"""
+	The reader failed or crashed.
+	"""
+	OPTICAL_READER_FAILED
 }
 
 """
@@ -29324,6 +29398,12 @@ enum OpticalReadPhase {
 	The read failed.
 	"""
 	FAILED
+	"""
+	Every attempt of the read failed on its reader, and the read waits
+	for someone: `startOpticalImport` gives it a new set of attempts and
+	`cancelOpticalImport` ends it. The files it finished are kept.
+	"""
+	PAUSED
 }
 
 """

@@ -50,7 +50,49 @@ optical_codes!(OpticalReadPhase {
     WaitingForWorker => "waiting_for_worker",
     Ready => "ready",
     Failed => "failed",
+    Paused => "paused",
 });
+
+optical_codes!(OpticalReadFailure {
+    DiscUnreadable => "OPTICAL_DISC_UNREADABLE",
+    ReadError => "OPTICAL_DRIVE_READ_ERROR",
+    HashMismatch => "OPTICAL_READ_HASH_MISMATCH",
+    Stalled => "OPTICAL_READER_STALLED",
+    ReaderFailed => "OPTICAL_READER_FAILED",
+});
+
+impl OpticalReadFailure {
+    /// Every failure of a reader that reading the disc again may mend.
+    pub const ALL: [Self; 5] = [
+        Self::DiscUnreadable,
+        Self::ReadError,
+        Self::HashMismatch,
+        Self::Stalled,
+        Self::ReaderFailed,
+    ];
+}
+
+/// The most attempts one read of a disc gets before it waits for the
+/// operator.
+pub const MOST_OPTICAL_READ_ATTEMPTS: u32 = 3;
+
+/// How far a read has come over its attempts. Only a reader's own failure
+/// ends an attempt: a run the worker lost goes on with the same one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct OpticalReadAttempts {
+    /// The attempt under way, waiting or last ended, counted from 1; 0 for
+    /// an import no read was started for.
+    pub attempt: u32,
+    /// Files, or chosen titles, Scryer holds whole of the read. An attempt
+    /// starts with those of the one before.
+    pub finished_files: u32,
+    /// Of how many the read is for.
+    pub total_files: u32,
+    /// What ended the last attempt that failed.
+    pub last_failure: Option<OpticalReadFailure>,
+    /// When the next attempt may start, while it waits to.
+    pub retry_at: Option<DateTime<Utc>>,
+}
 
 optical_codes!(OpticalReaderPhase {
     Reading => "reading",
@@ -175,10 +217,12 @@ optical_codes!(OpticalReaderKind {
 });
 
 // Why a file a read delivered is not taken as whole: its reader reported
-// damage in it, or reported nothing and cannot vouch for it.
+// damage in it, reported nothing and cannot vouch for it, or got different
+// bytes at two attempts, of which the first are kept.
 optical_codes!(OpticalFileDoubt {
     Reported => "reported",
     Unvouched => "unvouched",
+    ReadsDisagree => "reads_disagree",
 });
 
 // What becomes of a chosen episode or film that already has a file: the
@@ -194,8 +238,8 @@ optical_codes!(OpticalExistingFiles {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OpticalAnswers {
     /// Who accepted, before the read ended, files its reader reports nothing
-    /// wrong with but cannot vouch for, and when. Damage a reader reports is
-    /// never covered by it.
+    /// wrong with but cannot vouch for, and when. Damage a reader reports, and
+    /// a file two attempts differ on, are never covered by it.
     pub unvouched_accepted: Option<OpticalAnswerGiven>,
     /// Whether the last answer was not to accept them. With nobody having
     /// accepted either, it was not answered.
@@ -260,6 +304,8 @@ pub struct OpticalImport {
     /// reader that copies the disc on the worker before sending it, as
     /// MakeMKV, reads it all before Scryer receives a byte.
     pub reader_progress: Option<OpticalReaderProgress>,
+    /// How far the last read came over its attempts.
+    pub attempts: OpticalReadAttempts,
     pub expires_at: DateTime<Utc>,
     pub selection_json: Option<String>,
     /// The library title the read was started for; `None` until started.
@@ -373,7 +419,8 @@ impl OpticalImport {
             | OpticalReadPhase::Reading
             | OpticalReadPhase::HeldForDisc
             | OpticalReadPhase::WaitingForWorker
-            | OpticalReadPhase::Failed => OpticalDiscRelease::Needed,
+            | OpticalReadPhase::Failed
+            | OpticalReadPhase::Paused => OpticalDiscRelease::Needed,
         }
     }
 
@@ -409,6 +456,7 @@ impl OpticalImport {
             reserved_bytes: 0,
             received_bytes: 0,
             reader_progress: None,
+            attempts: OpticalReadAttempts::default(),
             expires_at: now + chrono::Duration::days(7),
             selection_json: None,
             title_id: None,
@@ -614,7 +662,8 @@ impl OpticalReadReport {
 }
 
 /// A stream file a disc read delivered full length that is not known whole:
-/// its reader could not read some of its bytes, or cannot vouch for it.
+/// its reader could not read some of its bytes, cannot vouch for it, or got
+/// different bytes of it at another attempt.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpticalUnreadableFile {
     /// The file's path in the navigation listing.
@@ -672,6 +721,7 @@ pub struct OpticalReadChange {
     pub received_bytes: u64,
     /// How far the worker's reader has read; `None` clears it.
     pub reader_progress: Option<OpticalReaderProgress>,
+    pub attempts: OpticalReadAttempts,
     /// Whether the read's space reservation ends.
     pub release_reservation: bool,
     pub at: DateTime<Utc>,

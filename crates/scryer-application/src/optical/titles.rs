@@ -415,8 +415,32 @@ impl DiscFolder for ArrivingDisc<'_> {
 pub struct TitleDoubts {
     /// Files with damage the reader reported.
     pub reported: Vec<String>,
+    /// Files two attempts at the read got different bytes of.
+    pub differing: Vec<String>,
     /// Files the reader reported nothing wrong with and cannot vouch for.
     pub unvouched: Vec<String>,
+}
+
+impl TitleDoubts {
+    /// Why the title is held for its files, and which; `None` when nothing
+    /// keeps it. A title has one reason at a time, the gravest: reported
+    /// damage is known loss, two readings that differ prove one of them
+    /// wrong, and nothing is said against an unvouched file. Accepting the
+    /// read accepts all of the title's files, so a hold for damage also names
+    /// those two attempts differ on. Only unvouched files can have been
+    /// `accepted_ahead`.
+    pub fn hold(self, accepted_ahead: bool) -> Option<(&'static str, Vec<String>)> {
+        if !self.reported.is_empty() {
+            let files = self.reported.into_iter().chain(self.differing).collect();
+            Some((refusal::DISC_UNREADABLE, files))
+        } else if !self.differing.is_empty() {
+            Some((refusal::ReadReason::ReadsDisagree.code(), self.differing))
+        } else if !self.unvouched.is_empty() && !accepted_ahead {
+            Some((refusal::ReadReason::Unvouched.code(), self.unvouched))
+        } else {
+            None
+        }
+    }
 }
 
 /// The stream files a read delivered that are not known whole, by their path
@@ -456,6 +480,7 @@ impl UnreadableFiles {
     /// chosen titles names a title by its own id: damage reported for it is
     /// in every file it plays. None when the disc has no such title.
     pub fn played_by(&self, disc: &DiscMetadata, disc_title_id: &str, every: bool) -> TitleDoubts {
+        use OpticalFileDoubt::{ReadsDisagree, Reported, Unvouched};
         let mut doubts = TitleDoubts::default();
         let Some(title) = disc.titles.iter().find(|title| title.id == disc_title_id) else {
             return doubts;
@@ -468,15 +493,13 @@ impl UnreadableFiles {
         for segment in &title.segments {
             let upper = segment.path.to_ascii_uppercase();
             let own = self.by_upper.get(&upper);
-            let doubt =
-                match (whole, own.map(|file| file.doubt)) {
-                    (Some(OpticalFileDoubt::Reported), _)
-                    | (_, Some(OpticalFileDoubt::Reported)) => OpticalFileDoubt::Reported,
-                    (Some(OpticalFileDoubt::Unvouched), _)
-                    | (_, Some(OpticalFileDoubt::Unvouched)) => OpticalFileDoubt::Unvouched,
-                    (None, None) if every => OpticalFileDoubt::Unvouched,
-                    (None, None) => continue,
-                };
+            let doubt = match (whole, own.map(|file| file.doubt)) {
+                (Some(Reported), _) | (_, Some(Reported)) => Reported,
+                (Some(ReadsDisagree), _) | (_, Some(ReadsDisagree)) => ReadsDisagree,
+                (Some(Unvouched), _) | (_, Some(Unvouched)) => Unvouched,
+                (None, None) if every => Unvouched,
+                (None, None) => continue,
+            };
             let path = own
                 .map(|file| file.path.clone())
                 .or_else(|| self.listed.get(&upper).cloned())
@@ -485,8 +508,9 @@ impl UnreadableFiles {
                 continue;
             }
             match doubt {
-                OpticalFileDoubt::Reported => doubts.reported.push(path),
-                OpticalFileDoubt::Unvouched => doubts.unvouched.push(path),
+                Reported => doubts.reported.push(path),
+                ReadsDisagree => doubts.differing.push(path),
+                Unvouched => doubts.unvouched.push(path),
             }
         }
         doubts

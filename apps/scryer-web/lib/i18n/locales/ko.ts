@@ -7830,6 +7830,8 @@ const ko: LocaleDictionary = {
     "담당 워커가 다시 연결되기를 기다리는 중입니다.",
   "transcoding.job.reason.waitingForDisc":
     "디스크가 드라이브에 다시 넣어지기를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "시도가 실패한 뒤 디스크를 다시 읽기를 기다리는 중입니다.",
   "transcoding.job.reason.notWorthEncoding":
     "트랜스코딩 결과가 원본보다 작지 않아 라이브러리에 추가하지 않았습니다.",
   "transcoding.job.reason.outputRejected":
@@ -16904,6 +16906,7 @@ const ko: LocaleDictionary = {
   "optical.status.heldForDisc": "디스크 대기 중",
   "optical.status.waitingForWorker": "워커 대기 중",
   "optical.status.readFailed": "읽기 실패",
+  "optical.status.readPaused": "일시 중지됨",
   "optical.status.awaitingSelection": "타이틀 선택",
   "optical.status.importing": "가져오는 중",
   "optical.status.titleFailed": "타이틀 하나가 실패함",
@@ -17060,6 +17063,8 @@ const ko: LocaleDictionary = {
   "optical.import.retryAll": "모두 다시 시도",
   "optical.import.unreadableHeld":
     "이 타이틀의 일부를 읽지 못했을 수 있습니다: {{files}}. 이 읽기를 그대로 사용하거나 디스크를 닦은 뒤 다시 읽으세요.",
+  "optical.import.readsDisagreeHeld":
+    "디스크를 두 번 읽은 결과 데이터가 서로 달랐습니다: {{files}}. 첫 번째 사본을 그대로 사용하거나 디스크를 닦은 뒤 다시 읽으세요.",
   "optical.import.acceptRead": "이 읽기 사용",
   "optical.import.acceptReadAll": "모두에 이 읽기 사용",
   "optical.import.unlistedTitle": "디스크에 더 이상 없는 타이틀",
@@ -17067,6 +17072,8 @@ const ko: LocaleDictionary = {
     "디스크의 일부를 읽지 못했습니다. 원인은 디스크(긁힘, 얼룩 또는 먼지)일 수도 있고 드라이브 자체일 수도 있습니다. 디스크를 중심에서 바깥쪽으로 부드럽게 닦은 뒤 다시 읽어 보세요. 또 멈추면 다른 드라이브를 사용해 보세요.",
   "optical.refusal.readHashMismatch":
     "읽은 내용의 일부가 디스크의 체크섬과 일치하지 않았습니다. 디스크를 다시 읽으면 대개 해결됩니다.",
+  "optical.refusal.readsDisagree":
+    "디스크를 두 번 읽은 결과 같은 파일의 데이터가 서로 달랐습니다.",
   "optical.refusal.readerAuthRefused":
     "드라이브가 리더의 디스크 잠금 해제를 허용하지 않았습니다. 다시 읽거나 아래에서 다른 리더를 선택하세요.",
   "optical.refusal.readerDriveUnresolved":
@@ -17118,6 +17125,8 @@ const ko: LocaleDictionary = {
   "optical.cause.navigation": "디스크의 탐색 파일을 읽지 못했습니다.",
   "optical.cause.scratchRoom":
     "워커에 디스크를 복사할 여유 공간이 부족했습니다.",
+  "optical.cause.rereadRoom":
+    "워커에 보관 중인 파일과 함께 디스크를 다시 복사할 여유 공간이 부족했습니다.",
   "optical.cause.scratchFolder": "워커가 작업 폴더를 준비하지 못했습니다.",
   "optical.cause.notStarted":
     "이 리더는 이 디스크에 사용할 수 없어 시작되지 않았습니다.",
@@ -17148,6 +17157,8 @@ const ko: LocaleDictionary = {
   "optical.cause.keptInUse":
     "워커가 이 읽기의 이전 시도에서 보관한 파일을 아직 사용하고 있었습니다.",
   "optical.cause.damaged": "일부 파일에 리더가 읽지 못한 부분이 있습니다.",
+  "optical.cause.readsDisagree":
+    "디스크를 두 번 읽은 결과 일부 파일의 데이터가 서로 달랐습니다.",
   "optical.cause.notHeld": "읽고 있던 디스크가 더 이상 드라이브에 없었습니다.",
   "optical.cause.titleNotSent": "선택한 타이틀 중 일부가 복사되지 않았습니다.",
   "optical.cause.titleNotMapped":
@@ -17187,6 +17198,13 @@ const ko: LocaleDictionary = {
     "먼저 FreeMKV, 자동 전환이 켜져 있으면 Blu-ray는 다음으로 MakeMKV.",
   "optical.read.readerAlone": "이 리더만 사용하며 전환하지 않습니다.",
   "optical.read.again": "다시 읽기",
+  "optical.attempt.of": "시도 {{attempt}}/{{most}}",
+  "optical.attempt.filesKept":
+    "완료되어 보관 중인 파일: {{finished}}/{{total}}",
+  "optical.attempt.nextAt": "다음 시도: {{time}}",
+  "optical.attempt.paused":
+    "모든 시도가 실패했습니다. 완료된 파일은 보관됩니다. 다시 시도하여 이어서 진행하거나 가져오기를 취소하세요.",
+  "optical.attempt.lastFailure": "마지막 실패: {{reason}}",
   "optical.read.hashesUnverified":
     "이번 읽기에서는 디스크의 체크섬을 확인할 수 없어 파일을 확인 없이 읽었습니다.",
   "optical.disc.removable":

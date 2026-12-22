@@ -2572,25 +2572,24 @@ impl ImportRepository for TrackingImportRepo {
         };
         let unreadable = self.optical_unreadable_files(id).await?;
         let titles = self.disc_titles.lock().await;
-        row.unreadable_pending = row.state == OpticalImportState::Open
-            && row.read_phase == OpticalReadPhase::Ready
-            && (row.reader_kind == Some(scryer_domain::OpticalReaderKind::MakeMkv)
-                || !unreadable.is_empty())
-            && (row.selection_phase != scryer_domain::OpticalSelectionPhase::Confirmed
-                || titles.iter().any(|title| {
-                    Some(&title.import_id) == row.import_id.as_ref()
-                        && match title.state {
-                            DiscImportTitleState::Pending => {
-                                !title.unreadable_accepted
+        row.unreadable_pending =
+            row.state == OpticalImportState::Open
+                && row.read_phase == OpticalReadPhase::Ready
+                && (row.reader_kind == Some(scryer_domain::OpticalReaderKind::MakeMkv)
+                    || !unreadable.is_empty())
+                && (row.selection_phase != scryer_domain::OpticalSelectionPhase::Confirmed
+                    || titles.iter().any(|title| {
+                        Some(&title.import_id) == row.import_id.as_ref()
+                            && match title.state {
+                                DiscImportTitleState::Pending => !title.unreadable_accepted
                                     && (row.answers.unvouched_accepted.is_none()
                                         || unreadable.iter().any(|file| {
-                                            file.doubt == scryer_domain::OpticalFileDoubt::Reported
-                                        }))
+                                            file.doubt != scryer_domain::OpticalFileDoubt::Unvouched
+                                        })),
+                                DiscImportTitleState::Held => held_for_its_read(title),
+                                _ => false,
                             }
-                            DiscImportTitleState::Held => held_for_its_read(title),
-                            _ => false,
-                        }
-                }));
+                    }));
         Ok(Some(row))
     }
 
@@ -2736,7 +2735,10 @@ impl ImportRepository for TrackingImportRepo {
                 && row.state == OpticalImportState::Open
                 && matches!(
                     row.read_phase,
-                    OpticalReadPhase::None | OpticalReadPhase::Failed | OpticalReadPhase::Ready
+                    OpticalReadPhase::None
+                        | OpticalReadPhase::Failed
+                        | OpticalReadPhase::Paused
+                        | OpticalReadPhase::Ready
                 )
         }) else {
             return Ok(false);
@@ -2778,7 +2780,11 @@ impl ImportRepository for TrackingImportRepo {
         let Some(row) = rows.iter_mut().find(|row| {
             row.id == id
                 && row.state == scryer_domain::OpticalImportState::Open
-                && row.read_phase == scryer_domain::OpticalReadPhase::Failed
+                && matches!(
+                    row.read_phase,
+                    scryer_domain::OpticalReadPhase::Failed
+                        | scryer_domain::OpticalReadPhase::Paused
+                )
                 && row.read_job_id.as_deref() == Some(job_id)
                 && row.received_bytes < held_bytes
         }) else {
@@ -2804,10 +2810,13 @@ impl ImportRepository for TrackingImportRepo {
             row.attempt = change.attempt;
             row.received_bytes = change.received_bytes;
             row.reader_progress = change.reader_progress;
+            row.attempts = change.attempts;
             row.earlier_read_kept = false;
             if matches!(
                 change.read_phase,
-                scryer_domain::OpticalReadPhase::Failed | scryer_domain::OpticalReadPhase::None
+                scryer_domain::OpticalReadPhase::Failed
+                    | scryer_domain::OpticalReadPhase::Paused
+                    | scryer_domain::OpticalReadPhase::None
             ) && let Some((job, mode)) = self.earlier_reads.lock().await.remove(&row.id)
             {
                 row.read_phase = scryer_domain::OpticalReadPhase::Ready;
@@ -2962,11 +2971,11 @@ impl ImportRepository for TrackingImportRepo {
 /// Whether a held title waits for its read to be accepted, by the store's
 /// rule.
 fn held_for_its_read(title: &scryer_domain::DiscImportTitle) -> bool {
-    match title.reason_code.as_deref() {
-        Some(code) if code == crate::optical::ReadReason::Unvouched.code() => true,
-        Some(crate::optical::refusal::DISC_UNREADABLE) => title.reason_facts_json.is_some(),
-        _ => false,
-    }
+    title.reason_facts_json.is_some()
+        && title
+            .reason_code
+            .as_deref()
+            .is_some_and(|code| crate::optical::refusal::FILE_HOLD_CODES.contains(&code))
 }
 
 #[async_trait]

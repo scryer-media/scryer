@@ -170,11 +170,12 @@ fn chunks_in_any_order_are_held_after_a_restart_and_accepted_whole() {
     }
     assert_eq!(lab.reopened(), [0, 2]);
     assert_eq!(
-        held_bytes_blocking(
+        held_blocking(
             &lab.held,
             &[FileLength::Exactly(SIZE), FileLength::Exactly(9)]
         )
-        .unwrap(),
+        .unwrap()
+        .bytes,
         CHUNK + 5
     );
     assert_eq!(lab.store(&store, 0, 0).unwrap(), Stored::Held);
@@ -613,7 +614,7 @@ fn a_title_is_held_by_the_length_it_came_with() {
     );
     assert_eq!(accepted(SIZE + 1).sizes, [(0, SIZE)].into());
     assert!(accepted(SIZE - 1).roots.is_empty(), "longer than asked for");
-    let held = |length| held_bytes_blocking(&lab.held, &[length]).unwrap();
+    let held = |length| held_blocking(&lab.held, &[length]).unwrap().bytes;
     assert_eq!(held(FileLength::AtMost(SIZE)), SIZE);
     assert_eq!(held(FileLength::AtMost(SIZE - 1)), 0);
     // An empty title is none.

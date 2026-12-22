@@ -96,7 +96,11 @@ impl AppUseCase {
     ) -> AppResult<OpticalStartCheck> {
         self.require_library_of(actor, title_id).await?;
         let row = self.optical_import(actor, id).await?;
-        let titles = choice.titles.clone();
+        let titles = if choice.titles.is_empty() {
+            self.optical_titles_to_read(&row).await?
+        } else {
+            choice.titles.clone()
+        };
         let refusal = match self
             .prepare_optical_start(actor, id, title_id, quality_profile_id, choice)
             .await

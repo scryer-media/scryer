@@ -7677,6 +7677,8 @@ const fi: LocaleDictionary = {
     "Odotetaan työntekijän yhdistämistä uudelleen.",
   "transcoding.job.reason.waitingForDisc":
     "Odottaa, että sen levy asetetaan takaisin asemaan.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Odottaa levynsä lukemista uudelleen epäonnistuneen yrityksen jälkeen.",
   "transcoding.job.reason.notWorthEncoding":
     "Transkoodattu tiedosto ei ole alkuperäistä pienempi, joten sitä ei lisätty kirjastoon.",
   "transcoding.job.reason.outputRejected":
@@ -17278,6 +17280,7 @@ const fi: LocaleDictionary = {
   "optical.status.heldForDisc": "Odottaa levyä",
   "optical.status.waitingForWorker": "Odottaa workeria",
   "optical.status.readFailed": "Lukeminen epäonnistui",
+  "optical.status.readPaused": "Keskeytetty",
   "optical.status.awaitingSelection": "Valitse nimikkeet",
   "optical.status.importing": "Tuodaan",
   "optical.status.titleFailed": "Nimike epäonnistui",
@@ -17435,6 +17438,8 @@ const fi: LocaleDictionary = {
   "optical.import.retryAll": "Yritä kaikkia uudelleen",
   "optical.import.unreadableHeld":
     "Osa tästä nimikkeestä on ehkä jäänyt lukematta: {{files}}. Käytä tätä lukua sellaisenaan tai puhdista levy ja lue se uudelleen.",
+  "optical.import.readsDisagreeHeld":
+    "Kaksi levyn lukua antoi eri tiedot tiedostoista: {{files}}. Käytä ensimmäistä kopiota sellaisenaan tai puhdista levy ja lue se uudelleen.",
   "optical.import.acceptRead": "Käytä tätä lukua",
   "optical.import.acceptReadAll": "Käytä lukua kaikille",
   "optical.import.unlistedTitle": "Nimike, jota levy ei enää luettele",
@@ -17442,6 +17447,8 @@ const fi: LocaleDictionary = {
     "Osaa levystä ei voitu lukea. Syy voi olla levyssä (naarmu, tahra tai pöly) tai itse asemassa. Puhdista levy varovasti keskeltä reunoja kohti ja lue se uudelleen. Jos luku pysähtyy taas, kokeile toista asemaa.",
   "optical.refusal.readHashMismatch":
     "Osa luetusta ei vastannut levyn omia tarkistussummia. Levyn lukeminen uudelleen korjaa tämän yleensä.",
+  "optical.refusal.readsDisagree":
+    "Kaksi levyn lukua antoi samasta tiedostosta eri tiedot.",
   "optical.refusal.readerAuthRefused":
     "Asema ei antanut lukijan avata tätä levyä. Lue se uudelleen tai valitse alta toinen lukija.",
   "optical.refusal.readerDriveUnresolved":
@@ -17492,6 +17499,8 @@ const fi: LocaleDictionary = {
   "optical.cause.navigation": "Levyn navigointitiedostoja ei voitu lukea.",
   "optical.cause.scratchRoom":
     "Työntekijällä ei ollut tarpeeksi vapaata tilaa levyn kopiointiin.",
+  "optical.cause.rereadRoom":
+    "Työntekijällä ei ollut tarpeeksi vapaata tilaa kopioida levyä uudelleen säilytettyjen tiedostojen rinnalle.",
   "optical.cause.scratchFolder":
     "Työntekijä ei voinut valmistella työkansiotaan.",
   "optical.cause.notStarted":
@@ -17527,6 +17536,8 @@ const fi: LocaleDictionary = {
     "Työntekijä käytti yhä tiedostoja, jotka se oli säilyttänyt tämän luvun aiemmasta yrityksestä.",
   "optical.cause.damaged":
     "Joissakin tiedostoissa on osia, joita lukija ei voinut lukea.",
+  "optical.cause.readsDisagree":
+    "Kaksi levyn lukua antoi joistakin tiedostoista eri tiedot.",
   "optical.cause.notHeld": "Luettava levy ei ollut enää asemassa.",
   "optical.cause.titleNotSent": "Joitakin valituista nimikkeistä ei kopioitu.",
   "optical.cause.titleNotMapped":
@@ -17568,6 +17579,13 @@ const fi: LocaleDictionary = {
     "Ensin FreeMKV, sitten MakeMKV Blu-ray-levylle, kun automaattinen vaihto on päällä.",
   "optical.read.readerAlone": "Vain tätä lukijaa käytetään, ilman vaihtoa.",
   "optical.read.again": "Lue uudelleen",
+  "optical.attempt.of": "Yritys {{attempt}}/{{most}}",
+  "optical.attempt.filesKept":
+    "Valmiit ja säilytetyt tiedostot: {{finished}}/{{total}}",
+  "optical.attempt.nextAt": "Seuraava yritys: {{time}}",
+  "optical.attempt.paused":
+    "Kaikki yritykset epäonnistuivat. Valmiit tiedostot säilytetään: yritä uudelleen jatkaaksesi niistä tai peruuta tuonti.",
+  "optical.attempt.lastFailure": "Viimeisin virhe: {{reason}}",
   "optical.read.hashesUnverified":
     "Levyn tarkistussummia ei voitu tarkistaa tällä luvulla, joten sen tiedostot luettiin ilman tätä tarkistusta.",
   "optical.disc.removable":

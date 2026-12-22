@@ -56,6 +56,7 @@ import {
 } from "@/components/views/optical/optical-film-import";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import {
   acceptOpticalReadMutation,
   answerOpticalImportMutation,
@@ -91,6 +92,7 @@ import {
   discFolderTitleLabel,
   discFolderTitleName,
 } from "@/lib/utils/disc-review";
+import { formatUiTime } from "@/lib/utils/date-format";
 import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 import {
   type EpisodeTargetEpisode,
@@ -103,11 +105,13 @@ import {
   opticalErrorMessage,
   opticalImportLoadFailure,
   opticalRefusalFacts,
+  opticalRefusalReason,
 } from "@/lib/utils/optical-error-message";
 import { opticalTitlesOffered } from "@/lib/utils/optical-copy-mode";
 import {
   OPTICAL_TITLE_PROGRESS_DELAY_MS,
   opticalCanConfirm,
+  opticalTitleCountsLine,
   opticalTitlePercents,
   opticalTitlesCopying,
 } from "@/lib/utils/optical-import-titles";
@@ -129,6 +133,7 @@ import {
   suggestionOrigins,
   suggestedEpisodes,
 } from "@/lib/utils/optical-episode-suggestions";
+import { opticalReadAttemptLines } from "@/lib/utils/optical-read-attempts";
 import {
   opticalCanReadAgain,
   opticalReadFailed,
@@ -379,6 +384,7 @@ export function OpticalImportDialog({
   const t = useTranslate();
   const client = useClient();
   const setGlobalStatus = useGlobalStatus();
+  const dateTimeFormat = useUiDateTimeFormat();
   const [row, setRow] = useState<OpticalImport | null>(null);
   const [folder, setFolder] = useState<ManualDiscFolder | null>(null);
   const [target, setTarget] = useState<TargetResult["title"]>(null);
@@ -1378,6 +1384,17 @@ export function OpticalImportDialog({
   const readFailed = row !== null && opticalReadFailed(row, importTitles);
   const canReadAgain = row !== null && opticalCanReadAgain(row, importTitles);
   const discRelease = row ? opticalDiscReleaseMessage(row, t) : null;
+  // Which attempt the read is on, or that it is paused, beside how many
+  // titles are copied, in the library, held or failed.
+  const titleCounts = row ? opticalTitleCountsLine(row.titleCounts, t) : null;
+  const standing = row
+    ? [
+        ...opticalReadAttemptLines(row, t, (at) =>
+          formatUiTime(at, dateTimeFormat),
+        ),
+        ...(titleCounts ? [titleCounts] : []),
+      ]
+    : [];
   // An import opened without a library title asks for one here.
   const choosesTitle =
     row !== null &&
@@ -1390,7 +1407,20 @@ export function OpticalImportDialog({
     if (!row?.titleId) return;
     setReadingAgain(true);
     try {
-      await startRead(row.id, row.titleId, { copyMode: row.copyMode });
+      await startRead(
+        row.id,
+        row.titleId,
+        { copyMode: row.copyMode },
+        (error) => {
+          // A file came to a chosen episode since: ask what to do with it.
+          if (
+            opticalRefusalReason(error) === "OPTICAL_EXISTING_FILES_UNANSWERED"
+          ) {
+            setChangingAnswers(true);
+          }
+          return false;
+        },
+      );
       // The titles held for the read before wait for the new one.
       await readImportTitles();
     } finally {
@@ -1634,6 +1664,16 @@ export function OpticalImportDialog({
                   onReadAgain={() => void readAgain()}
                   onChooseReader={(reader) => void chooseReader(reader)}
                 />
+              ) : null}
+              {standing.length > 0 ? (
+                <div
+                  id="optical-import-standing"
+                  className="text-xs text-muted-foreground"
+                >
+                  {standing.map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
+                </div>
               ) : null}
               {discRelease ? (
                 <p

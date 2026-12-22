@@ -7701,6 +7701,8 @@ const sv: LocaleDictionary = {
     "Väntar på att dess arbetare ska ansluta igen.",
   "transcoding.job.reason.waitingForDisc":
     "Väntar på att dess skiva sätts tillbaka i enheten.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Väntar på att läsa sin skiva igen efter ett misslyckat försök.",
   "transcoding.job.reason.notWorthEncoding":
     "Omkodningen är inte mindre än originalet, så den lades inte till i biblioteket.",
   "transcoding.job.reason.outputRejected":
@@ -17353,6 +17355,7 @@ const sv: LocaleDictionary = {
   "optical.status.heldForDisc": "Väntar på skivan",
   "optical.status.waitingForWorker": "Väntar på workern",
   "optical.status.readFailed": "Läsningen misslyckades",
+  "optical.status.readPaused": "Pausad",
   "optical.status.awaitingSelection": "Välj titlar",
   "optical.status.importing": "Importeras",
   "optical.status.titleFailed": "En titel misslyckades",
@@ -17510,6 +17513,8 @@ const sv: LocaleDictionary = {
   "optical.import.retryAll": "Försök alla igen",
   "optical.import.unreadableHeld":
     "En del av den här titeln kanske inte lästes: {{files}}. Använd den här läsningen som den är, eller rengör skivan och läs den igen.",
+  "optical.import.readsDisagreeHeld":
+    "Två läsningar av skivan gav olika data för: {{files}}. Använd den första kopian som den är, eller rengör skivan och läs den igen.",
   "optical.import.acceptRead": "Använd den här läsningen",
   "optical.import.acceptReadAll": "Använd läsningen för alla",
   "optical.import.unlistedTitle": "En titel som skivan inte längre listar",
@@ -17517,6 +17522,8 @@ const sv: LocaleDictionary = {
     "En del av skivan kunde inte läsas. Orsaken kan vara skivan (en repa, en fläck eller damm) eller själva enheten. Rengör skivan försiktigt från mitten och utåt och läs den igen. Stannar den igen, prova en annan enhet.",
   "optical.refusal.readHashMismatch":
     "En del av det som lästes stämde inte med skivans egna kontrollsummor. Att läsa skivan igen brukar lösa det.",
+  "optical.refusal.readsDisagree":
+    "Två läsningar av skivan gav olika data för samma fil.",
   "optical.refusal.readerAuthRefused":
     "Enheten lät inte läsaren låsa upp skivan. Läs den igen, eller välj en annan läsare nedan.",
   "optical.refusal.readerDriveUnresolved":
@@ -17568,6 +17575,8 @@ const sv: LocaleDictionary = {
   "optical.cause.navigation": "Skivans navigeringsfiler kunde inte läsas.",
   "optical.cause.scratchRoom":
     "Arbetaren hade inte tillräckligt med ledigt utrymme för att kopiera skivan.",
+  "optical.cause.rereadRoom":
+    "Arbetaren hade inte tillräckligt med ledigt utrymme för att kopiera skivan igen bredvid filerna den behöll.",
   "optical.cause.scratchFolder":
     "Arbetaren kunde inte förbereda sin arbetsmapp.",
   "optical.cause.notStarted":
@@ -17603,6 +17612,8 @@ const sv: LocaleDictionary = {
     "Arbetaren använde fortfarande filerna den hade behållit från ett tidigare försök till denna läsning.",
   "optical.cause.damaged":
     "Vissa filer innehåller delar som läsaren inte kunde läsa.",
+  "optical.cause.readsDisagree":
+    "Två läsningar av skivan gav olika data för vissa filer.",
   "optical.cause.notHeld": "Skivan som lästes fanns inte längre i enheten.",
   "optical.cause.titleNotSent": "Några av de valda titlarna kopierades inte.",
   "optical.cause.titleNotMapped":
@@ -17644,6 +17655,13 @@ const sv: LocaleDictionary = {
     "FreeMKV först, sedan MakeMKV för en Blu-ray när automatisk reserv är på.",
   "optical.read.readerAlone": "Bara den här läsaren används, utan reserv.",
   "optical.read.again": "Läs igen",
+  "optical.attempt.of": "Försök {{attempt}} av {{most}}",
+  "optical.attempt.filesKept":
+    "Klara filer som behållits: {{finished}} av {{total}}",
+  "optical.attempt.nextAt": "Nästa försök: {{time}}",
+  "optical.attempt.paused":
+    "Alla försök misslyckades. De klara filerna behålls: försök igen för att fortsätta från dem, eller avbryt importen.",
+  "optical.attempt.lastFailure": "Senaste fel: {{reason}}",
   "optical.read.hashesUnverified":
     "Skivans kontrollsummor kunde inte kontrolleras vid den här läsningen, så filerna lästes utan den kontrollen.",
   "optical.disc.removable":

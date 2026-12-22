@@ -369,8 +369,9 @@ pub(super) async fn reset(
 
 /// Return the titles of a disc import held because they play a file the
 /// read could not read whole to pending, marked accepted: `disc_title_id`'s
-/// alone, or every one. Such a hold is `OPTICAL_READ_UNVOUCHED`, or
-/// `OPTICAL_DISC_UNREADABLE` with its `files` fact; the same code without facts is a disc whose navigation
+/// alone, or every one. Such a hold has one of the
+/// [`FILE_HOLD_CODES`](scryer_application::optical::refusal::FILE_HOLD_CODES)
+/// with its `files` fact; `OPTICAL_DISC_UNREADABLE` without facts is a disc whose navigation
 /// could not be read, which acceptance does not cure. Keeps the accepting
 /// user and the time. Returns how many.
 pub(super) async fn accept_unreadable(
@@ -386,12 +387,6 @@ pub(super) async fn accept_unreadable(
         SqlArg::Timestamp(at),
         SqlArg::Timestamp(at),
         SqlArg::Text(import_id.to_owned()),
-        SqlArg::Text(
-            scryer_application::optical::ReadReason::Unvouched
-                .code()
-                .to_owned(),
-        ),
-        SqlArg::Text(scryer_application::optical::refusal::DISC_UNREADABLE.to_owned()),
     ];
     let one = match disc_title_id {
         Some(id) => {
@@ -408,9 +403,9 @@ pub(super) async fn accept_unreadable(
              SET state = 'pending', reason_code = NULL, reason_facts_json = NULL,
                  unreadable_accepted = {{}}, unreadable_accepted_by = {{}},
                  unreadable_accepted_at = {{}}, updated_at = {{}}
-             WHERE import_id = {{}} AND state = 'held'
-               AND (reason_code = {{}}
-                 OR (reason_code = {{}} AND reason_facts_json IS NOT NULL)) {one}"
+             WHERE import_id = {{}} AND state = 'held' AND reason_code IN ({})
+               AND reason_facts_json IS NOT NULL {one}",
+            super::optical_import::file_hold_codes()
         ),
         args,
     )
@@ -662,18 +657,23 @@ mod tests {
     async fn an_accepted_read_keeps_who_accepted_it_and_when() {
         tokio::time::timeout(std::time::Duration::from_secs(60), async {
             let (store, pool) = seeded().await;
-            for (title, facts) in [("00810", Some("{}")), ("00811", None)] {
+            for (title, code, facts) in [
+                ("00810", "OPTICAL_DISC_UNREADABLE", Some("{}")),
+                ("00811", "OPTICAL_DISC_UNREADABLE", None),
+                ("00812", "OPTICAL_READS_DISAGREE", Some("{}")),
+                ("00813", "OPTICAL_READER_FAILED", Some("{}")),
+            ] {
                 sqlx::query(
                     "INSERT INTO disc_import_titles
                      (import_id, disc_title_id, episode_ids_json, state, reason_code, reason_facts_json, created_at, updated_at)
-                     VALUES ('import-ended', ?, '[]', 'held', 'OPTICAL_DISC_UNREADABLE', ?, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+                     VALUES ('import-ended', ?, '[]', 'held', ?, ?, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
                 )
-                .bind(title).bind(facts).execute(&pool).await.unwrap();
+                .bind(title).bind(code).bind(facts).execute(&pool).await.unwrap();
             }
             let at = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
             assert_eq!(
                 store.accept_unreadable_disc_import_titles("import-ended", None, "operator", at).await.unwrap(),
-                1
+                2
             );
             let kept: Vec<(String, i64, Option<String>, Option<String>)> = sqlx::query_as(
                 "SELECT disc_title_id, unreadable_accepted, unreadable_accepted_by, unreadable_accepted_at
@@ -713,6 +713,7 @@ mod tests {
                 ("00800", ReadReason::Unvouched.code()),
                 ("00801", ImportReason::ExistingFileKept.code()),
                 ("00802", scryer_application::optical::refusal::DISC_UNREADABLE),
+                ("00803", ReadReason::ReadsDisagree.code()),
             ];
             for (title, code) in titles {
                 sqlx::query(
@@ -729,12 +730,12 @@ mod tests {
             };
             use DiscImportTitleState::*;
             for (given, released, counts) in [
-                (answers(false, Some(OpticalExistingFiles::Keep)), 0, vec![(Held, 3)]),
-                (answers(true, None), 1, vec![(Held, 2), (Pending, 1)]),
+                (answers(false, Some(OpticalExistingFiles::Keep)), 0, vec![(Held, 4)]),
+                (answers(true, None), 1, vec![(Held, 3), (Pending, 1)]),
                 (
                     answers(true, Some(OpticalExistingFiles::Replace)),
                     1,
-                    vec![(Held, 1), (Pending, 2)],
+                    vec![(Held, 2), (Pending, 2)],
                 ),
             ] {
                 assert_eq!(
@@ -758,9 +759,10 @@ mod tests {
                         .collect::<Vec<_>>()
                 );
             }
-            // Reported damage is left for the operator to look at.
+            // Reported damage and differing reads are left for the operator.
             let left = store.disc_import_titles(&import).await.unwrap();
             assert_eq!((left[2].disc_title_id.as_str(), left[2].state), ("00802", Held));
+            assert_eq!((left[3].disc_title_id.as_str(), left[3].state), ("00803", Held));
             assert_eq!(
                 store
                     .answer_optical_import("missing", &answers(true, None), at)

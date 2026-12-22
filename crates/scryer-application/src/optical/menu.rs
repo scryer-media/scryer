@@ -1186,6 +1186,8 @@ pub(crate) enum MenuWait {
     Reading,
     /// This stream file, by its disc path.
     File(String),
+    /// Any file: its read was between two attempts when it was looked at.
+    NextFile,
     /// Nothing before the read's end: it is drawn, or cannot be earlier.
     ReadEnd,
 }
@@ -1201,7 +1203,7 @@ impl AppUseCase {
         match waits.get(id) {
             Some(MenuWait::Reading | MenuWait::ReadEnd) => return,
             Some(MenuWait::File(path)) if !has_arrived(job, &path) => return,
-            Some(MenuWait::File(_)) | None => {}
+            Some(MenuWait::File(_) | MenuWait::NextFile) | None => {}
         }
         if job.optical.as_ref().is_none_or(OpticalRead::reads_titles) {
             return;
@@ -1253,7 +1255,9 @@ impl AppUseCase {
         }
         let arrived = self.optical_files_arrived(&row, &scratch).await.ok()?;
         if arrived.is_empty() {
-            return None;
+            // Its attempt failed meanwhile: what the next one brings, or
+            // finds held, asks for the menu again.
+            return Some(MenuWait::NextFile);
         }
         let drawing = previews.drawing.clone().lock_owned().await;
         let deadline = std::time::Instant::now() + MENU_DRAW_DEADLINE;

@@ -7866,6 +7866,8 @@ const el: LocaleDictionary = {
     "Αναμονή για επανασύνδεση του εργάτη της.",
   "transcoding.job.reason.waitingForDisc":
     "Περιμένει να επανατοποθετηθεί ο δίσκος του στη μονάδα.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Περιμένει να διαβάσει ξανά τον δίσκο του μετά από αποτυχημένη προσπάθεια.",
   "transcoding.job.reason.notWorthEncoding":
     "Η διακωδικοποίηση δεν είναι μικρότερη από το πρωτότυπο, οπότε δεν προστέθηκε στη βιβλιοθήκη.",
   "transcoding.job.reason.outputRejected":
@@ -17703,6 +17705,7 @@ const el: LocaleDictionary = {
   "optical.status.heldForDisc": "Αναμονή για τον δίσκο",
   "optical.status.waitingForWorker": "Αναμονή για τον worker",
   "optical.status.readFailed": "Η ανάγνωση απέτυχε",
+  "optical.status.readPaused": "Σε παύση",
   "optical.status.awaitingSelection": "Επιλογή τίτλων",
   "optical.status.importing": "Εισαγωγή",
   "optical.status.titleFailed": "Ένας τίτλος απέτυχε",
@@ -17864,6 +17867,8 @@ const el: LocaleDictionary = {
   "optical.import.retryAll": "Δοκιμή όλων ξανά",
   "optical.import.unreadableHeld":
     "Μέρος αυτού του τίτλου ίσως δεν διαβάστηκε: {{files}}. Χρησιμοποιήστε αυτή την ανάγνωση ως έχει ή καθαρίστε τον δίσκο και διαβάστε τον ξανά.",
+  "optical.import.readsDisagreeHeld":
+    "Δύο αναγνώσεις του δίσκου έδωσαν διαφορετικά δεδομένα για: {{files}}. Χρησιμοποιήστε το πρώτο αντίγραφο ως έχει ή καθαρίστε τον δίσκο και διαβάστε τον ξανά.",
   "optical.import.acceptRead": "Χρήση αυτής της ανάγνωσης",
   "optical.import.acceptReadAll": "Χρήση της ανάγνωσης για όλους",
   "optical.import.unlistedTitle": "Τίτλος που ο δίσκος δεν αναφέρει πλέον",
@@ -17871,6 +17876,8 @@ const el: LocaleDictionary = {
     "Ένα μέρος του δίσκου δεν μπόρεσε να διαβαστεί. Η αιτία μπορεί να είναι ο δίσκος (μια γρατζουνιά, μια κηλίδα ή σκόνη) ή η ίδια η μονάδα. Καθαρίστε απαλά τον δίσκο από το κέντρο προς τα έξω και διαβάστε τον ξανά. Αν σταματήσει ξανά, δοκιμάστε άλλη μονάδα.",
   "optical.refusal.readHashMismatch":
     "Μέρος όσων διαβάστηκαν δεν ταίριαξε με τα αθροίσματα ελέγχου του δίσκου. Μια νέα ανάγνωση συνήθως το διορθώνει.",
+  "optical.refusal.readsDisagree":
+    "Δύο αναγνώσεις του δίσκου έδωσαν διαφορετικά δεδομένα για το ίδιο αρχείο.",
   "optical.refusal.readerAuthRefused":
     "Η μονάδα δεν επέτρεψε στον αναγνώστη να ξεκλειδώσει αυτόν τον δίσκο. Διαβάστε τον ξανά ή επιλέξτε άλλον αναγνώστη παρακάτω.",
   "optical.refusal.readerDriveUnresolved":
@@ -17923,6 +17930,8 @@ const el: LocaleDictionary = {
     "Δεν ήταν δυνατή η ανάγνωση των αρχείων πλοήγησης του δίσκου.",
   "optical.cause.scratchRoom":
     "Ο εργάτης δεν είχε αρκετό ελεύθερο χώρο για να αντιγράψει τον δίσκο.",
+  "optical.cause.rereadRoom":
+    "Ο εργάτης δεν είχε αρκετό ελεύθερο χώρο για να αντιγράψει ξανά τον δίσκο δίπλα στα αρχεία που κράτησε.",
   "optical.cause.scratchFolder":
     "Ο εργάτης δεν μπόρεσε να προετοιμάσει τον φάκελο εργασίας του.",
   "optical.cause.notStarted":
@@ -17964,6 +17973,8 @@ const el: LocaleDictionary = {
     "Ο εργάτης χρησιμοποιούσε ακόμη τα αρχεία που είχε κρατήσει από προηγούμενη προσπάθεια αυτής της ανάγνωσης.",
   "optical.cause.damaged":
     "Ορισμένα αρχεία περιέχουν τμήματα που το πρόγραμμα ανάγνωσης δεν μπόρεσε να διαβάσει.",
+  "optical.cause.readsDisagree":
+    "Δύο αναγνώσεις του δίσκου έδωσαν διαφορετικά δεδομένα για ορισμένα αρχεία.",
   "optical.cause.notHeld": "Ο δίσκος που διαβαζόταν δεν ήταν πια στη μονάδα.",
   "optical.cause.titleNotSent":
     "Ορισμένοι από τους επιλεγμένους τίτλους δεν αντιγράφηκαν.",
@@ -18009,6 +18020,13 @@ const el: LocaleDictionary = {
   "optical.read.readerAlone":
     "Χρησιμοποιείται μόνο αυτός ο αναγνώστης, χωρίς εναλλαγή.",
   "optical.read.again": "Ανάγνωση ξανά",
+  "optical.attempt.of": "Προσπάθεια {{attempt}} από {{most}}",
+  "optical.attempt.filesKept":
+    "Ολοκληρωμένα αρχεία που διατηρούνται: {{finished}} από {{total}}",
+  "optical.attempt.nextAt": "Επόμενη προσπάθεια: {{time}}",
+  "optical.attempt.paused":
+    "Όλες οι προσπάθειες απέτυχαν. Τα ολοκληρωμένα αρχεία διατηρούνται: δοκιμάστε ξανά για να συνεχίσετε από αυτά ή ακυρώστε την εισαγωγή.",
+  "optical.attempt.lastFailure": "Τελευταία αποτυχία: {{reason}}",
   "optical.read.hashesUnverified":
     "Τα αθροίσματα ελέγχου του δίσκου δεν ελέγχθηκαν σε αυτή την ανάγνωση, οπότε τα αρχεία του διαβάστηκαν χωρίς αυτόν τον έλεγχο.",
   "optical.disc.removable":

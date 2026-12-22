@@ -180,7 +180,8 @@ keeps it as it is.
    something goes wrong:
    - `acceptUnvouched`: some readers (MakeMKV always) cannot confirm that
      every file was read whole. `true` uses such files when the reader
-     reported nothing wrong. It never covers damage a reader reported.
+     reported nothing wrong. It never covers damage a reader reported, or a
+     file two attempts at the read got different bytes of.
      `answers.acceptUnvouchedDefault` in `OpticalImport.graphql` is what to
      propose: `true` when the drive's worker has MakeMKV with a registration,
      null once it was answered, and then leave the saved answer. Nothing is
@@ -234,7 +235,28 @@ keeps it as it is.
    `FAILED` keeps them as they were when it stopped. What reached Scryer of
    a whole-disc read is kept with the import: reading the same disc again
    (`StartOpticalImport.graphql` with the same import) goes on from there,
-   so `receivedBytes` can start above 0. `readersTried` lists each reader's
+   so `receivedBytes` can start above 0.
+
+   When the reader fails (`lastFailure` is `OPTICAL_DRIVE_READ_ERROR`,
+   `OPTICAL_READ_HASH_MISMATCH`, `OPTICAL_READER_STALLED`,
+   `OPTICAL_READER_FAILED` or `OPTICAL_DISC_UNREADABLE`), Scryer reads the
+   disc again by itself, three attempts in all. `readAttempts` tells where
+   that stands: `attempt` of `mostAttempts`, `finishedFiles` of
+   `totalFiles` kept so far, and `retryAt`, when the next attempt starts,
+   while `readPhase` is `QUEUED`. Leave the disc in the drive and start
+   nothing yourself meanwhile. After the third failure `readPhase` is
+   `PAUSED`, with the reason in `attentionCode`: the operator can clean the
+   disc and start the read again (`StartOpticalImport.graphql` with the same
+   import and library title, three new attempts that go on from the kept
+   files) or cancel the import (step 10). Ask which. The titles, the
+   `answers` and the quality profile stay as they were given, through every
+   attempt and the pause: send only what the operator wants changed. A start
+   after a pause is checked like the first, so run `OpticalStartCheck.graphql`
+   again; it can be refused, for example with
+   `OPTICAL_EXISTING_FILES_UNANSWERED` when an episode got a file meanwhile
+   and nobody answered for it (`AnswerOpticalImport.graphql`, then start).
+
+   `readersTried` lists each reader's
    `endCode` and how far it got, `readBytes` of `totalBytes` (both null when
    it did not start to read or that is not known). `readDetail` holds the worker's own words on a read that did
    not end well, untranslated: quote it to the operator beside the reason,
@@ -306,10 +328,14 @@ keeps it as it is.
    be tried again with `RetryOpticalTitles.graphql` (`discTitleId: null`
    for all of them). A title held with a `files` fact in `reasonFacts` plays
    files its read did not surely read whole: `OPTICAL_DISC_UNREADABLE` when
-   the reader reported damage, `OPTICAL_READ_UNVOUCHED` when it reported
-   nothing wrong but cannot confirm them (every title of a MakeMKV read,
-   unless `acceptUnvouched` was answered). Only the titles that play such a
-   file wait; the others go on. Show the files and ask: the operator can clean
+   the reader reported damage, `OPTICAL_READS_DISAGREE` when two attempts at
+   the read got different bytes of them, so neither copy is known to be
+   right (`acceptUnvouched` never covers this), or `OPTICAL_READ_UNVOUCHED`
+   when the reader reported nothing wrong but cannot confirm them (every
+   title of a MakeMKV read, unless `acceptUnvouched` was answered). Only the
+   titles that play such a file wait; the others go on. A title whose
+   existing file is kept shows `OPTICAL_EXISTING_FILE_KEPT` instead,
+   whatever its read was like. Show the files and ask: the operator can clean
    the disc and read it again (`StartOpticalImport.graphql` with the same
    import and library title, once no title is `RUNNING`; the choices are
    kept, and `SelectOpticalReader.graphql` may name another reader first),
@@ -360,7 +386,8 @@ keeps it as it is.
 - Reading: `OPTICAL_DRIVE_READ_ERROR` (scratch, dirt or drive fault; clean
   the disc and start again), `OPTICAL_READ_HASH_MISMATCH` (start again),
   `OPTICAL_READER_STALLED` (the reader stopped making progress; clean the
-  disc and start again), `OPTICAL_READ_UPLOAD_FAILED` (a file did not reach
+  disc and start again), `OPTICAL_READS_DISAGREE` (two attempts read a file
+  differently; read again or accept the read), `OPTICAL_READ_UPLOAD_FAILED` (a file did not reach
   Scryer from the worker; start again), `OPTICAL_READ_INCOMPLETE`,
   `OPTICAL_UPLOAD_VERIFICATION_FAILED`, `OPTICAL_WORKER_FAILED` (a fault of
   the worker's own; start again), `OPTICAL_WORKER_REFUSED` (the worker

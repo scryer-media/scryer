@@ -314,15 +314,19 @@ pub enum JobReason {
     /// Waiting: a disc read's disc left its drive, or another took its
     /// place, and the read waits for its own disc to be put back.
     WaitingForDisc,
+    /// Waiting: a disc read's last attempt failed, and the next one starts
+    /// after a short wait.
+    WaitingToReadAgain,
 }
 
 impl JobReason {
-    pub const EACH: [Self; 1] = [Self::WaitingForDisc];
+    pub const EACH: [Self; 2] = [Self::WaitingForDisc, Self::WaitingToReadAgain];
 
     /// The reason's stored and wire form.
     pub const fn code(self) -> &'static str {
         match self {
             Self::WaitingForDisc => "TRANSCODE_JOB_WAITING_FOR_DISC",
+            Self::WaitingToReadAgain => "TRANSCODE_JOB_WAITING_TO_READ_AGAIN",
         }
     }
 
@@ -374,6 +378,7 @@ pub const ALL: &[&str] = &[
     WAITING_IN_QUEUE,
     WAITING_FOR_WORKER_RETURN,
     JobReason::WaitingForDisc.code(),
+    JobReason::WaitingToReadAgain.code(),
     WAITING_AFTER_LOST_RUN,
     RUNS_KEPT_BEING_LOST,
     WORKER_AWAY_TOO_LONG,

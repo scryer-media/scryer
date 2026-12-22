@@ -156,8 +156,8 @@ fn stored_facts(json: Option<&str>) -> Vec<RefusalFact> {
 }
 
 /// The facts beside a chosen title's reason code, as stored with it: the
-/// files a title held with `OPTICAL_DISC_UNREADABLE` plays that its read
-/// could not read whole.
+/// files a title held with one of [`refusal::FILE_HOLD_CODES`] plays that
+/// its read could not read whole or that two attempts differ on.
 pub fn disc_title_reason_facts(title: &scryer_domain::DiscImportTitle) -> Vec<RefusalFact> {
     if title.reason_code.is_none() {
         return Vec::new();

@@ -2257,10 +2257,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // menu came from adds OpticalMenuOrigin and OpticalMenuFetch: 1467. Answers given
     // before a disc is read, the check of its start and the counts of its
     // titles add four objects, one input and two enums (listed with the
-    // counts below): 1474.
+    // counts below): 1474. A disc read tried again adds OpticalReadAttempts
+    // and OpticalReadFailure: 1476.
     assert_eq!(
         public_types.len(),
-        1474,
+        1476,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2460,7 +2461,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"TranscodeWorkerSchedule"));
     // OpticalImportAnswers, OpticalImportTitleCount, OpticalStartWarning and
     // OpticalStartCheck: 761->765.
-    assert_eq!(kind_count("OBJECT"), 765);
+    // OpticalReadAttempts: 765->766.
+    assert!(public_type_names.contains(&"OpticalReadAttempts"));
+    assert_eq!(kind_count("OBJECT"), 766);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2622,7 +2625,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"MediaDvdNavigationWarningValue"));
     assert!(public_type_names.contains(&"TranscodeWorkerScheduleModeValue"));
     // OpticalExistingFiles and OpticalStartWarningKind: 360->362.
-    assert_eq!(kind_count("ENUM"), 362);
+    // OpticalReadFailure: 362->363.
+    assert!(public_type_names.contains(&"OpticalReadFailure"));
+    assert_eq!(kind_count("ENUM"), 363);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

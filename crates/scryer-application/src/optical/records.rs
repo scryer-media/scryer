@@ -271,6 +271,7 @@ impl AppUseCase {
                 attempt: 0,
                 received_bytes: 0,
                 reader_progress: None,
+                attempts: scryer_domain::OpticalReadAttempts::default(),
                 release_reservation: true,
                 at: Utc::now(),
             };

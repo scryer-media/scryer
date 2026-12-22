@@ -58,6 +58,7 @@ export type OpticalImportStatus =
   | "heldForDisc"
   | "waitingForWorker"
   | "readFailed"
+  | "readPaused"
   | "awaitingSelection"
   | "importing"
   | "titleFailed"
@@ -90,6 +91,7 @@ const STATUS_TONE: Record<OpticalImportStatus, OpticalStatusTone> = {
   heldForDisc: "warning",
   waitingForWorker: "warning",
   readFailed: "danger",
+  readPaused: "warning",
   awaitingSelection: "accent",
   importing: "info",
   titleFailed: "danger",
@@ -178,6 +180,8 @@ export function opticalImportPresentation(
         facts,
       );
     }
+    case "PAUSED":
+      return present("readPaused", "RETRY", facts);
     case "READY":
       return afterRead(facts);
   }
@@ -340,7 +344,8 @@ export function opticalReadStoppedAt(
 ): string | null {
   const received = byteCount(row.receivedBytes);
   const total = byteCount(row.totalBytes);
-  if (row.readPhase !== "FAILED" || received === 0 || total === 0) return null;
+  const stopped = row.readPhase === "FAILED" || row.readPhase === "PAUSED";
+  if (!stopped || received === 0 || total === 0) return null;
   return t("optical.read.gotAsFar", {
     received: formatByteCount(received),
     total: formatByteCount(total),

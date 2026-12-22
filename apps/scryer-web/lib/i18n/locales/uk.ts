@@ -7711,6 +7711,8 @@ const uk: LocaleDictionary = {
     "Очікування повторного підключення свого обробника.",
   "transcoding.job.reason.waitingForDisc":
     "Очікує, поки диск знову вставлять у привід.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Очікує повторного читання диска після невдалої спроби.",
   "transcoding.job.reason.notWorthEncoding":
     "Транскодований файл не менший за оригінал, тож його не додано до бібліотеки.",
   "transcoding.job.reason.outputRejected":
@@ -17345,6 +17347,7 @@ const uk: LocaleDictionary = {
   "optical.status.heldForDisc": "Очікування диска",
   "optical.status.waitingForWorker": "Очікування воркера",
   "optical.status.readFailed": "Читання не вдалося",
+  "optical.status.readPaused": "Призупинено",
   "optical.status.awaitingSelection": "Виберіть назви",
   "optical.status.importing": "Імпорт",
   "optical.status.titleFailed": "Одна назва не вдалася",
@@ -17503,6 +17506,8 @@ const uk: LocaleDictionary = {
   "optical.import.retryAll": "Повторити всі",
   "optical.import.unreadableHeld":
     "Частину цього тайтла, можливо, не прочитано: {{files}}. Використайте це читання як є або очистьте диск і прочитайте його знову.",
+  "optical.import.readsDisagreeHeld":
+    "Два читання диска дали різні дані для: {{files}}. Використайте першу копію як є або очистьте диск і прочитайте його знову.",
   "optical.import.acceptRead": "Використати це читання",
   "optical.import.acceptReadAll": "Використати читання для всіх",
   "optical.import.unlistedTitle":
@@ -17511,6 +17516,8 @@ const uk: LocaleDictionary = {
     "Частину диска не вдалося прочитати. Причиною може бути диск (подряпина, пляма чи пил) або сам привід. Обережно протріть диск від центру до краю й прочитайте його знову. Якщо читання знову зупиниться, спробуйте інший привід.",
   "optical.refusal.readHashMismatch":
     "Частина прочитаного не збіглася з контрольними сумами диска. Повторне читання зазвичай це виправляє.",
+  "optical.refusal.readsDisagree":
+    "Два читання диска дали різні дані для того самого файлу.",
   "optical.refusal.readerAuthRefused":
     "Привід не дозволив зчитувачу розблокувати цей диск. Прочитайте його ще раз або виберіть нижче інший зчитувач.",
   "optical.refusal.readerDriveUnresolved":
@@ -17562,6 +17569,8 @@ const uk: LocaleDictionary = {
   "optical.cause.navigation": "Не вдалося прочитати навігаційні файли диска.",
   "optical.cause.scratchRoom":
     "Обробнику не вистачило вільного місця, щоб скопіювати диск.",
+  "optical.cause.rereadRoom":
+    "Обробнику не вистачило вільного місця, щоб знову скопіювати диск поруч зі збереженими файлами.",
   "optical.cause.scratchFolder":
     "Обробник не зміг підготувати свою робочу папку.",
   "optical.cause.notStarted":
@@ -17599,6 +17608,8 @@ const uk: LocaleDictionary = {
     "Обробник усе ще використовував файли, збережені від попередньої спроби цього читання.",
   "optical.cause.damaged":
     "У деяких файлах є ділянки, які програма читання не змогла прочитати.",
+  "optical.cause.readsDisagree":
+    "Два читання диска дали різні дані для деяких файлів.",
   "optical.cause.notHeld": "Диска, що читався, більше не було в приводі.",
   "optical.cause.titleNotSent": "Деякі з вибраних заголовків не скопійовано.",
   "optical.cause.titleNotMapped":
@@ -17641,6 +17652,13 @@ const uk: LocaleDictionary = {
   "optical.read.readerAlone":
     "Використовується лише цей зчитувач, без перемикання.",
   "optical.read.again": "Прочитати ще раз",
+  "optical.attempt.of": "Спроба {{attempt}} з {{most}}",
+  "optical.attempt.filesKept":
+    "Готові та збережені файли: {{finished}} з {{total}}",
+  "optical.attempt.nextAt": "Наступна спроба: {{time}}",
+  "optical.attempt.paused":
+    "Усі спроби були невдалими. Готові файли збережено: повторіть, щоб продовжити з них, або скасуйте імпорт.",
+  "optical.attempt.lastFailure": "Остання помилка: {{reason}}",
   "optical.read.hashesUnverified":
     "Контрольні суми диска не вдалося перевірити під час цього читання, тому його файли прочитано без цієї перевірки.",
   "optical.disc.removable":

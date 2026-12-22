@@ -7921,6 +7921,8 @@ const nl: LocaleDictionary = {
     "Wacht tot de eigen worker opnieuw verbinding maakt.",
   "transcoding.job.reason.waitingForDisc":
     "Wacht tot de schijf weer in het station wordt geplaatst.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Wacht om de schijf opnieuw te lezen na een mislukte poging.",
   "transcoding.job.reason.notWorthEncoding":
     "De transcode is niet kleiner dan het origineel en is daarom niet aan de bibliotheek toegevoegd.",
   "transcoding.job.reason.outputRejected":
@@ -17400,6 +17402,7 @@ const nl: LocaleDictionary = {
   "optical.status.heldForDisc": "Wacht op de schijf",
   "optical.status.waitingForWorker": "Wacht op de worker",
   "optical.status.readFailed": "Lezen mislukt",
+  "optical.status.readPaused": "Gepauzeerd",
   "optical.status.awaitingSelection": "Titels kiezen",
   "optical.status.importing": "Wordt geïmporteerd",
   "optical.status.titleFailed": "Een titel is mislukt",
@@ -17558,6 +17561,8 @@ const nl: LocaleDictionary = {
   "optical.import.retryAll": "Alles opnieuw proberen",
   "optical.import.unreadableHeld":
     "Een deel van deze titel is mogelijk niet gelezen: {{files}}. Gebruik deze leesbeurt zoals hij is, of maak de schijf schoon en lees hem opnieuw.",
+  "optical.import.readsDisagreeHeld":
+    "Twee leesbeurten van de schijf gaven verschillende gegevens voor: {{files}}. Gebruik de eerste kopie zoals die is, of maak de schijf schoon en lees hem opnieuw.",
   "optical.import.acceptRead": "Deze leesbeurt gebruiken",
   "optical.import.acceptReadAll": "Leesbeurt voor alle gebruiken",
   "optical.import.unlistedTitle": "Een titel die de schijf niet meer vermeldt",
@@ -17565,6 +17570,8 @@ const nl: LocaleDictionary = {
     "Een deel van de schijf kon niet worden gelezen. De oorzaak kan de schijf zijn (een kras, een vlek of stof) of het station zelf. Maak de schijf voorzichtig schoon van het midden naar buiten en lees haar opnieuw. Stopt het weer, probeer dan een ander station.",
   "optical.refusal.readHashMismatch":
     "Een deel van wat gelezen is, klopte niet met de controlesommen van de schijf. Opnieuw lezen lost dit meestal op.",
+  "optical.refusal.readsDisagree":
+    "Twee leesbeurten van de schijf gaven verschillende gegevens voor hetzelfde bestand.",
   "optical.refusal.readerAuthRefused":
     "De drive liet de lezer deze schijf niet ontgrendelen. Lees hem opnieuw of kies hieronder een andere lezer.",
   "optical.refusal.readerDriveUnresolved":
@@ -17617,6 +17624,8 @@ const nl: LocaleDictionary = {
     "De navigatiebestanden van de schijf konden niet worden gelezen.",
   "optical.cause.scratchRoom":
     "De worker had niet genoeg vrije ruimte om de schijf te kopiëren.",
+  "optical.cause.rereadRoom":
+    "De worker had niet genoeg vrije ruimte om de schijf opnieuw te kopiëren naast de bewaarde bestanden.",
   "optical.cause.scratchFolder":
     "De worker kon zijn werkmap niet voorbereiden.",
   "optical.cause.notStarted":
@@ -17655,6 +17664,8 @@ const nl: LocaleDictionary = {
     "De worker gebruikte nog de bestanden die hij van een eerdere poging van deze leesbeurt had bewaard.",
   "optical.cause.damaged":
     "Sommige bestanden bevatten delen die de lezer niet kon lezen.",
+  "optical.cause.readsDisagree":
+    "Twee leesbeurten van de schijf gaven verschillende gegevens voor sommige bestanden.",
   "optical.cause.notHeld":
     "De schijf die werd gelezen, zat niet meer in het station.",
   "optical.cause.titleNotSent": "Sommige gekozen titels zijn niet gekopieerd.",
@@ -17698,6 +17709,13 @@ const nl: LocaleDictionary = {
   "optical.read.readerAlone":
     "Alleen deze lezer wordt gebruikt, zonder terugvallen.",
   "optical.read.again": "Opnieuw lezen",
+  "optical.attempt.of": "Poging {{attempt}} van {{most}}",
+  "optical.attempt.filesKept":
+    "Voltooide en bewaarde bestanden: {{finished}} van {{total}}",
+  "optical.attempt.nextAt": "Volgende poging: {{time}}",
+  "optical.attempt.paused":
+    "Alle pogingen zijn mislukt. De voltooide bestanden blijven bewaard: probeer het opnieuw om daarmee verder te gaan, of annuleer de import.",
+  "optical.attempt.lastFailure": "Laatste fout: {{reason}}",
   "optical.read.hashesUnverified":
     "De controlesommen van de schijf konden bij deze keer lezen niet worden gecontroleerd, dus de bestanden zijn zonder die controle gelezen.",
   "optical.disc.removable":

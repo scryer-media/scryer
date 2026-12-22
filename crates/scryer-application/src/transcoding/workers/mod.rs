@@ -484,11 +484,14 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         false
     }
 
-    /// Bytes of the read already held in its import's scratch folder, which
+    /// What of the read is already held in its import's scratch folder, which
     /// its next run does not send again.
-    async fn held_optical_bytes(&self, start: &crate::transcoding::jobs::OpticalReadStart) -> u64 {
+    async fn held_optical_read(
+        &self,
+        start: &crate::transcoding::jobs::OpticalReadStart,
+    ) -> crate::transcoding::jobs::OpticalReadHeld {
         let _ = start;
-        0
+        crate::transcoding::jobs::OpticalReadHeld::default()
     }
 
     /// How run `start` of a read ends without its worker, when every file of

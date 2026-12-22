@@ -5,11 +5,11 @@ use scryer_domain::{
     EndedOpticalNavigation, MAX_OPTICAL_IMPORTS_PAGE, MAX_OPTICAL_SELECTION_BYTES,
     OpticalAnswerGiven, OpticalAnswers, OpticalAnswersGiven, OpticalCopyMode, OpticalDiscEject,
     OpticalDiscType, OpticalEjectCode, OpticalExistingFiles, OpticalFileDoubt, OpticalImport,
-    OpticalImportListing, OpticalImportState, OpticalMenuFetch, OpticalReadChange,
-    OpticalReadPhase, OpticalReadQueued, OpticalReadReport, OpticalReadReservation,
-    OpticalReaderKind, OpticalReaderPhase, OpticalReaderProgress, OpticalSelectionPhase,
-    OpticalTitleReason, OpticalTitleScan, OpticalTitleScanStart, OpticalUnreadableFile,
-    optical_copy_expires_at,
+    OpticalImportListing, OpticalImportState, OpticalMenuFetch, OpticalReadAttempts,
+    OpticalReadChange, OpticalReadFailure, OpticalReadPhase, OpticalReadQueued, OpticalReadReport,
+    OpticalReadReservation, OpticalReaderKind, OpticalReaderPhase, OpticalReaderProgress,
+    OpticalSelectionPhase, OpticalTitleReason, OpticalTitleScan, OpticalTitleScanStart,
+    OpticalUnreadableFile, optical_copy_expires_at,
 };
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
@@ -41,7 +41,45 @@ const COLUMNS: &str = "id, import_id, created_by, worker_id, drive_id,
     attention_facts_json, disc_eject, disc_eject_code, read_detail,
     read_cause_json, copy_mode, earlier_read_kept, title_scan, title_scan_code, menu_fetch,
     unvouched_accepted_by, unvouched_accepted_at, unvouched_declined, existing_files, created_at,
-    updated_at";
+    updated_at, read_paused, read_attempt, read_finished_files, read_total_files, read_failure,
+    read_retry_at";
+
+/// `phase` as the `read_phase` and `read_paused` columns keep it: a paused
+/// read is a failed one that waits for the operator.
+fn stored_phase(phase: OpticalReadPhase) -> (&'static str, bool) {
+    if phase == OpticalReadPhase::Paused {
+        (OpticalReadPhase::Failed.as_str(), true)
+    } else {
+        (phase.as_str(), false)
+    }
+}
+
+/// The phase [`stored_phase`] kept in `row`.
+fn read_phase(row: &SqlRow) -> AppResult<OpticalReadPhase> {
+    let phase =
+        OpticalReadPhase::parse(&row.text("read_phase")?).ok_or_else(|| invalid("read phase"))?;
+    Ok(
+        if phase == OpticalReadPhase::Failed && row.bool("read_paused")? {
+            OpticalReadPhase::Paused
+        } else {
+            phase
+        },
+    )
+}
+
+fn read_attempts(row: &SqlRow) -> AppResult<OpticalReadAttempts> {
+    let count = |name| u32::try_from(row.i64(name)?).map_err(|_| invalid(name));
+    Ok(OpticalReadAttempts {
+        attempt: count("read_attempt")?,
+        finished_files: count("read_finished_files")?,
+        total_files: count("read_total_files")?,
+        last_failure: row
+            .opt_text("read_failure")?
+            .map(|v| OpticalReadFailure::parse(&v).ok_or_else(|| invalid("read failure")))
+            .transpose()?,
+        retry_at: row.opt_timestamp("read_retry_at")?,
+    })
+}
 
 /// [`unreadable_waits`] as the column the row is read with.
 fn unreadable_pending() -> String {
@@ -72,7 +110,8 @@ fn may_be_read() -> String {
 /// may, and after that one held for such files, one held because a read of
 /// chosen titles did not deliver it, or one not yet checked. One not yet
 /// checked does not wait when the operator accepted unvouched files ahead
-/// and the reader reported no damage. The reads are by primary key, and only
+/// and none is worse: reported damage, or two attempts that differ. The reads
+/// are by primary key, and only
 /// for a ready import.
 fn unreadable_waits() -> String {
     format!(
@@ -84,18 +123,24 @@ fn unreadable_waits() -> String {
                   AND ((d.state = 'pending' AND NOT d.unreadable_accepted
                         AND (o.unvouched_accepted_at IS NULL OR EXISTS (
                             SELECT 1 FROM optical_unreadable_files r
-                            WHERE r.optical_import_id = o.id AND r.doubt = '{reported}')))
+                            WHERE r.optical_import_id = o.id AND r.doubt <> '{unvouched}')))
                     OR (d.state = 'held' AND (
-                        (d.reason_code = '{unreadable}' AND d.reason_facts_json IS NOT NULL)
-                        OR d.reason_code = '{unvouched}'
+                        (d.reason_code IN ({unreadable}) AND d.reason_facts_json IS NOT NULL)
                         OR d.reason_code IN ({not_read})))))))",
         make_mkv = OpticalReaderKind::MakeMkv.as_str(),
         confirmed = OpticalSelectionPhase::Confirmed.as_str(),
-        unreadable = scryer_application::optical::refusal::DISC_UNREADABLE,
-        unvouched = scryer_application::optical::ReadReason::Unvouched.code(),
-        reported = OpticalFileDoubt::Reported.as_str(),
+        unreadable = file_hold_codes(),
+        unvouched = OpticalFileDoubt::Unvouched.as_str(),
         not_read = not_read_codes(),
     )
+}
+
+/// The reasons a title is held with for the files it plays, as SQL text
+/// literals: a closed list, never input.
+pub(super) fn file_hold_codes() -> String {
+    scryer_application::optical::refusal::FILE_HOLD_CODES
+        .map(|code| format!("'{code}'"))
+        .join(", ")
 }
 
 /// The reasons a title is held with because its own read did not deliver
@@ -141,7 +186,7 @@ fn read_sql(selection: bool) -> String {
 const ENDED_STATES: &str = "o.state IN ('completed', 'cancelled', 'expired', 'failed')";
 
 /// The newest open import on a drive.
-const OPEN_ON_DRIVE: &str = "SELECT id, created_by, read_phase FROM optical_imports
+const OPEN_ON_DRIVE: &str = "SELECT id, created_by, read_phase, read_paused FROM optical_imports
     WHERE state = 'open' AND worker_id = {} AND drive_id = {}
     ORDER BY created_at DESC, id DESC LIMIT 1";
 
@@ -252,9 +297,9 @@ fn release_unreadable_held() -> String {
             SET state = 'pending', job_id = NULL, reason_code = NULL, reason_facts_json = NULL,
                 updated_at = {{}}
             WHERE import_id = {{}} AND state = 'held'
-              AND ((reason_code = {{}} AND reason_facts_json IS NOT NULL)
-                OR reason_code = '{}' OR reason_code IN ({}))",
-        scryer_application::optical::ReadReason::Unvouched.code(),
+              AND ((reason_code IN ({}) AND reason_facts_json IS NOT NULL)
+                OR reason_code IN ({}))",
+        file_hold_codes(),
         not_read_codes()
     )
 }
@@ -269,7 +314,8 @@ const BUSY_OTHER: &str = "SELECT id FROM optical_imports
 /// read has not started, or failed.
 const START_TITLE_SCAN: &str = "UPDATE optical_imports
     SET read_phase = 'navigating', title_scan = 'scanning', title_scan_code = NULL,
-        attention_code = NULL, attention_facts_json = NULL, expires_at = {}, updated_at = {}
+        attention_code = NULL, attention_facts_json = NULL, read_paused = {},
+        expires_at = {}, updated_at = {}
     WHERE id = {} AND state = 'open' AND read_phase IN ('none', 'failed')";
 
 const TITLE_SCAN_TARGET: &str = "SELECT worker_id, drive_id FROM optical_imports
@@ -316,6 +362,7 @@ pub(super) async fn start_title_scan(
                 SqlExec::Tx(tx),
                 START_TITLE_SCAN,
                 &[
+                    SqlArg::Bool(false),
                     SqlArg::Timestamp(optical_copy_expires_at(at)),
                     SqlArg::Timestamp(at),
                     id,
@@ -380,6 +427,8 @@ const QUEUE: &str = "UPDATE optical_imports
         reader_read_bytes = NULL, reader_total_bytes = NULL, reader_phase = NULL, read_detail = NULL,
         read_cause_json = NULL,
         attention_code = NULL, attention_facts_json = NULL, attempt = 0,
+        read_paused = {}, read_attempt = 1, read_finished_files = 0, read_total_files = 0,
+        read_failure = NULL, read_retry_at = NULL,
         title_id = {}, library_id = {}, quality_profile_id = {}, copy_mode = {},
         expires_at = {}, updated_at = {}
     WHERE id = {} AND state = 'open' AND read_phase IN ('none', 'failed', 'ready')";
@@ -391,6 +440,8 @@ const CHANGE: &str = "UPDATE optical_imports
         disc_eject = NULL, disc_eject_code = NULL, earlier_read_kept = {},
         earlier_copy_mode = CASE WHEN {} THEN NULL ELSE earlier_copy_mode END,
         reserved_bytes = CASE WHEN {} THEN 0 ELSE reserved_bytes END,
+        read_paused = {}, read_attempt = {}, read_finished_files = {}, read_total_files = {},
+        read_failure = {}, read_retry_at = {},
         expires_at = {}, updated_at = {}
     WHERE id = {} AND read_job_id = {} AND state = 'open'";
 
@@ -407,6 +458,8 @@ fn restore_earlier(read: &str) -> String {
              earlier_received_bytes = NULL, earlier_read_kept = {{}},
              attention_code = {{}}, attention_facts_json = NULL,
              disc_eject = NULL, disc_eject_code = NULL, reserved_bytes = 0,
+             read_paused = {{}}, read_failure = COALESCE({{}}, read_failure),
+             read_retry_at = NULL,
              expires_at = {{}}, updated_at = {{}}
          WHERE {read} AND state = 'open' AND earlier_copy_mode IS NOT NULL"
     )
@@ -414,10 +467,16 @@ fn restore_earlier(read: &str) -> String {
 
 /// The values of [`restore_earlier`] before those of its condition. A read
 /// that failed with `code` is told of beside the one kept.
-fn restore_args(code: Option<String>, at: chrono::DateTime<chrono::Utc>) -> Vec<SqlArg> {
+fn restore_args(
+    code: Option<String>,
+    failure: Option<OpticalReadFailure>,
+    at: chrono::DateTime<chrono::Utc>,
+) -> Vec<SqlArg> {
     vec![
         SqlArg::Bool(code.is_some()),
         SqlArg::OptText(code),
+        SqlArg::Bool(false),
+        SqlArg::OptText(failure.map(|failure| failure.as_str().to_owned())),
         SqlArg::Timestamp(optical_copy_expires_at(at)),
         SqlArg::Timestamp(at),
     ]
@@ -428,6 +487,7 @@ const THIS_READ: &str = "id = {} AND read_job_id = {}";
 
 const UNQUEUE: &str = "UPDATE optical_imports
     SET read_phase = 'none', read_job_id = NULL, reserved_bytes = 0, received_bytes = 0,
+        read_attempt = 0, read_finished_files = 0, read_total_files = 0,
         expires_at = {}, updated_at = {}
     WHERE id = {} AND read_job_id = {} AND state = 'open'";
 
@@ -442,7 +502,7 @@ pub(super) async fn unqueue_read(
     SqlRuntime::run_in_transaction(db, "unqueue_optical_read", move |tx| {
         let read = read.clone();
         Box::pin(async move {
-            let mut args = restore_args(None, at);
+            let mut args = restore_args(None, None, at);
             args.extend(read.clone());
             let restore = restore_earlier(THIS_READ);
             if SqlRuntime::execute(SqlExec::Tx(tx), &restore, &args).await? == 1 {
@@ -556,6 +616,7 @@ pub(super) async fn queue_read(
                     SqlArg::Text(reservation.job_id.clone()),
                     required,
                     received,
+                    SqlArg::Bool(false),
                     SqlArg::Text(reservation.title_id.clone()),
                     SqlArg::Text(reservation.library_id.clone()),
                     SqlArg::Text(reservation.quality_profile_id.clone()),
@@ -576,13 +637,7 @@ pub(super) async fn queue_read(
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     &release_unreadable_held(),
-                    &[
-                        SqlArg::Timestamp(reservation.at),
-                        SqlArg::Text(import_id),
-                        SqlArg::Text(
-                            scryer_application::optical::refusal::DISC_UNREADABLE.to_owned(),
-                        ),
-                    ],
+                    &[SqlArg::Timestamp(reservation.at), SqlArg::Text(import_id)],
                 )
                 .await?;
             }
@@ -633,10 +688,14 @@ pub(super) async fn change_read(
     if change.state == OpticalImportState::Open
         && matches!(
             change.read_phase,
-            OpticalReadPhase::Failed | OpticalReadPhase::None
+            OpticalReadPhase::Failed | OpticalReadPhase::Paused | OpticalReadPhase::None
         )
     {
-        let mut args = restore_args(change.attention_code.clone(), change.at);
+        let mut args = restore_args(
+            change.attention_code.clone(),
+            change.attempts.last_failure,
+            change.at,
+        );
         args.push(SqlArg::Text(change.id.clone()));
         args.push(SqlArg::Text(change.job_id.clone()));
         let restored = SqlRuntime::execute_write(
@@ -650,13 +709,15 @@ pub(super) async fn change_read(
             return Ok(true);
         }
     }
+    let (phase, paused) = stored_phase(change.read_phase);
+    let attempts = change.attempts;
     let changed = SqlRuntime::execute_write(
         db,
         "change_optical_read",
         CHANGE,
         vec![
             SqlArg::Text(change.state.as_str().into()),
-            SqlArg::Text(change.read_phase.as_str().into()),
+            SqlArg::Text(phase.into()),
             SqlArg::OptText(change.attention_code.clone()),
             SqlArg::I64(i64::from(change.attempt)),
             byte_arg(change.received_bytes)?,
@@ -671,6 +732,16 @@ pub(super) async fn change_read(
             // A read that is ready stands in no other's place.
             SqlArg::Bool(change.read_phase == OpticalReadPhase::Ready),
             SqlArg::Bool(change.release_reservation),
+            SqlArg::Bool(paused),
+            SqlArg::I64(i64::from(attempts.attempt)),
+            SqlArg::I64(i64::from(attempts.finished_files)),
+            SqlArg::I64(i64::from(attempts.total_files)),
+            SqlArg::OptText(
+                attempts
+                    .last_failure
+                    .map(|failure| failure.as_str().to_owned()),
+            ),
+            SqlArg::OptTimestamp(attempts.retry_at),
             SqlArg::Timestamp(optical_copy_expires_at(change.at)),
             SqlArg::Timestamp(change.at),
             SqlArg::Text(change.id.clone()),
@@ -1062,7 +1133,8 @@ pub(super) async fn fail_reads_without_job(
         "UPDATE optical_imports
          SET read_phase = 'failed', attention_code = {{}}, attention_facts_json = NULL,
              reserved_bytes = 0, received_bytes = 0, reader_read_bytes = NULL,
-             reader_total_bytes = NULL, reader_phase = NULL, updated_at = {{}}
+             reader_total_bytes = NULL, reader_phase = NULL, read_paused = {{}},
+             read_retry_at = NULL, updated_at = {{}}
          WHERE id IN ({marks}) AND {}
          RETURNING id",
         read_without_job!()
@@ -1072,9 +1144,13 @@ pub(super) async fn fail_reads_without_job(
         restore_earlier(&format!("id IN ({marks}) AND {}", read_without_job!()))
     );
     let named = || ids.iter().cloned().map(SqlArg::Text);
-    let mut args = vec![SqlArg::Text(code.to_owned()), SqlArg::Timestamp(at)];
+    let mut args = vec![
+        SqlArg::Text(code.to_owned()),
+        SqlArg::Bool(false),
+        SqlArg::Timestamp(at),
+    ];
     args.extend(named());
-    let mut kept = restore_args(Some(code.to_owned()), at);
+    let mut kept = restore_args(Some(code.to_owned()), None, at);
     kept.extend(named());
     let mut failed =
         SqlRuntime::run_in_transaction(db, "fail_optical_reads_without_job", move |tx| {
@@ -1392,14 +1468,7 @@ pub(super) async fn open_on_drive(
         &[SqlArg::Text(worker.into()), SqlArg::Text(drive.into())],
     )
     .await?
-    .map(|row| {
-        Ok((
-            row.text("id")?,
-            row.text("created_by")?,
-            OpticalReadPhase::parse(&row.text("read_phase")?)
-                .ok_or_else(|| invalid("read phase"))?,
-        ))
-    })
+    .map(|row| Ok((row.text("id")?, row.text("created_by")?, read_phase(&row)?)))
     .transpose()
 }
 
@@ -1461,8 +1530,8 @@ fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
             .map(|v| OpticalDiscType::parse(&v).ok_or_else(|| invalid("disc type")))
             .transpose()?,
         state: OpticalImportState::parse(&row.text("state")?).ok_or_else(|| invalid("state"))?,
-        read_phase: OpticalReadPhase::parse(&row.text("read_phase")?)
-            .ok_or_else(|| invalid("read phase"))?,
+        read_phase: read_phase(&row)?,
+        attempts: read_attempts(&row)?,
         attempt: u32::try_from(row.i64("attempt")?).map_err(|_| invalid("attempt"))?,
         read_job_id: row.opt_text("read_job_id")?,
         selection_phase: OpticalSelectionPhase::parse(&row.text("selection_phase")?)
@@ -1572,6 +1641,12 @@ mod tests {
     const POSTGRES_DISC_TITLES: &str =
         include_str!("../../../../scryer/src/db/postgres/migrations/0402_disc_import_titles.sql");
 
+    const SQLITE_READ_ATTEMPTS: &str =
+        include_str!("../../../../scryer/src/db/migrations/0419_optical_read_attempts.sql");
+    const POSTGRES_READ_ATTEMPTS: &str = include_str!(
+        "../../../../scryer/src/db/postgres/migrations/0419_optical_read_attempts.sql"
+    );
+
     const SQLITE_EARLIER_READ: &str =
         include_str!("../../../../scryer/src/db/migrations/0414_optical_earlier_read.sql");
     const SQLITE_MENU_FETCH: &str =
@@ -1600,6 +1675,7 @@ mod tests {
             SQLITE_MENU_FETCH,
             SQLITE_ANSWERS,
             "CREATE TABLE users (id TEXT PRIMARY KEY NOT NULL, username TEXT NOT NULL)",
+            SQLITE_READ_ATTEMPTS,
         ] {
             sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
                 .execute(pool)
@@ -1712,6 +1788,17 @@ mod tests {
         assert_eq!(
             POSTGRES_READER_PHASE.replace(" text", " TEXT"),
             SQLITE_READER_PHASE
+        );
+        assert_eq!(
+            POSTGRES_READ_ATTEMPTS
+                .replace(
+                    "boolean NOT NULL DEFAULT false",
+                    "INTEGER NOT NULL DEFAULT 0"
+                )
+                .replace("bigint", "INTEGER")
+                .replace("timestamp with time zone", "TEXT")
+                .replace("failure text", "failure TEXT"),
+            SQLITE_READ_ATTEMPTS
         );
         assert_eq!(
             POSTGRES_ANSWERS
@@ -2105,6 +2192,7 @@ mod tests {
             };
             for (doubt, waits) in [
                 (OpticalFileDoubt::Unvouched, false),
+                (OpticalFileDoubt::ReadsDisagree, true),
                 (OpticalFileDoubt::Reported, true),
             ] {
                 assert!(store.note_optical_read_report("job-1", &doubted(doubt), true, now).await.unwrap());
@@ -2304,6 +2392,7 @@ mod tests {
                 attempt: 1,
                 received_bytes: 5,
                 reader_progress: None,
+                attempts: OpticalReadAttempts::default(),
                 release_reservation: true,
                 at: now,
             };
@@ -2378,9 +2467,24 @@ mod tests {
                 (read.reader_kind, read.hashes_unverified, read.readers_tried_json),
                 (before.reader_kind, before.hashes_unverified, before.readers_tried_json)
             );
-            assert!(store.change_optical_read(&change("job-5", OpticalReadPhase::Failed, failed)).await.unwrap());
+            // Its attempts are kept with it, waiting for the next as well as
+            // out of them.
+            let waiting = OpticalReadAttempts {
+                attempt: 1,
+                finished_files: 4,
+                total_files: 9,
+                last_failure: Some(OpticalReadFailure::Stalled),
+                retry_at: Some(now),
+            };
+            let spent = OpticalReadAttempts { attempt: 3, retry_at: None, ..waiting };
+            for (phase, attempts) in [(OpticalReadPhase::Queued, waiting), (OpticalReadPhase::Paused, spent)] {
+                let next = OpticalReadChange { attempts, ..change("job-5", phase, failed) };
+                assert!(store.change_optical_read(&next).await.unwrap());
+                let read = store.optical_import("disc").await.unwrap().unwrap();
+                assert_eq!((read.read_phase, read.attempts), (phase, attempts));
+            }
+            assert!(!store.optical_drive_busy("worker", "drive").await.unwrap());
             let read = store.optical_import("disc").await.unwrap().unwrap();
-            assert_eq!(read.read_phase, OpticalReadPhase::Failed);
             assert_eq!(read.read_job_id.as_deref(), Some("job-5"));
             assert_eq!(read.reader_kind, Some(OpticalReaderKind::MakeMkv));
             assert!(!read.earlier_read_kept);
@@ -2607,6 +2711,7 @@ mod tests {
                 attempt: 1,
                 received_bytes: 0,
                 reader_progress: None,
+                attempts: OpticalReadAttempts::default(),
                 release_reservation: true,
                 at: now,
             };
@@ -2721,6 +2826,7 @@ mod tests {
                 attempt: 1,
                 received_bytes: received,
                 reader_progress: None,
+                attempts: OpticalReadAttempts::default(),
                 release_reservation: release,
                 at: now,
             };

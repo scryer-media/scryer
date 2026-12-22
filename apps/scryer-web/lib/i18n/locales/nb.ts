@@ -7703,6 +7703,8 @@ const nb: LocaleDictionary = {
     "Venter på at arbeideren skal koble til igjen.",
   "transcoding.job.reason.waitingForDisc":
     "Venter på at platen settes tilbake i stasjonen.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Venter på å lese platen på nytt etter et mislykket forsøk.",
   "transcoding.job.reason.notWorthEncoding":
     "Omkodingen er ikke mindre enn originalen, så den ble ikke lagt til i biblioteket.",
   "transcoding.job.reason.outputRejected":
@@ -17332,6 +17334,7 @@ const nb: LocaleDictionary = {
   "optical.status.heldForDisc": "Venter på platen",
   "optical.status.waitingForWorker": "Venter på workeren",
   "optical.status.readFailed": "Lesingen mislyktes",
+  "optical.status.readPaused": "Satt på pause",
   "optical.status.awaitingSelection": "Velg titler",
   "optical.status.importing": "Importeres",
   "optical.status.titleFailed": "En tittel mislyktes",
@@ -17489,6 +17492,8 @@ const nb: LocaleDictionary = {
   "optical.import.retryAll": "Prøv alle igjen",
   "optical.import.unreadableHeld":
     "En del av denne tittelen er kanskje ikke lest: {{files}}. Bruk denne lesingen som den er, eller rengjør platen og les den på nytt.",
+  "optical.import.readsDisagreeHeld":
+    "To lesinger av platen ga forskjellige data for: {{files}}. Bruk den første kopien som den er, eller rengjør platen og les den på nytt.",
   "optical.import.acceptRead": "Bruk denne lesingen",
   "optical.import.acceptReadAll": "Bruk lesingen for alle",
   "optical.import.unlistedTitle": "En tittel platen ikke lenger viser",
@@ -17496,6 +17501,8 @@ const nb: LocaleDictionary = {
     "En del av platen kunne ikke leses. Årsaken kan være platen (en ripe, en flekk eller støv) eller selve stasjonen. Rengjør platen forsiktig fra midten og utover, og les den på nytt. Stopper den igjen, prøv en annen stasjon.",
   "optical.refusal.readHashMismatch":
     "En del av det som ble lest, stemte ikke med platens egne kontrollsummer. Det hjelper som regel å lese platen på nytt.",
+  "optical.refusal.readsDisagree":
+    "To lesinger av platen ga forskjellige data for samme fil.",
   "optical.refusal.readerAuthRefused":
     "Stasjonen lot ikke leseren låse opp denne platen. Les den på nytt, eller velg en annen leser nedenfor.",
   "optical.refusal.readerDriveUnresolved":
@@ -17547,6 +17554,8 @@ const nb: LocaleDictionary = {
   "optical.cause.navigation": "Platens navigasjonsfiler kunne ikke leses.",
   "optical.cause.scratchRoom":
     "Arbeideren hadde ikke nok ledig plass til å kopiere platen.",
+  "optical.cause.rereadRoom":
+    "Arbeideren hadde ikke nok ledig plass til å kopiere platen på nytt ved siden av filene den beholdt.",
   "optical.cause.scratchFolder":
     "Arbeideren kunne ikke klargjøre arbeidsmappen sin.",
   "optical.cause.notStarted":
@@ -17580,6 +17589,8 @@ const nb: LocaleDictionary = {
     "Arbeideren brukte fortsatt filene den hadde beholdt fra et tidligere forsøk på denne lesingen.",
   "optical.cause.damaged":
     "Noen filer inneholder deler leseren ikke kunne lese.",
+  "optical.cause.readsDisagree":
+    "To lesinger av platen ga forskjellige data for noen filer.",
   "optical.cause.notHeld": "Platen som ble lest, var ikke lenger i stasjonen.",
   "optical.cause.titleNotSent": "Noen av de valgte titlene ble ikke kopiert.",
   "optical.cause.titleNotMapped":
@@ -17621,6 +17632,13 @@ const nb: LocaleDictionary = {
     "FreeMKV først, deretter MakeMKV for en Blu-ray når automatisk reserve er på.",
   "optical.read.readerAlone": "Bare denne leseren brukes, uten reserve.",
   "optical.read.again": "Les på nytt",
+  "optical.attempt.of": "Forsøk {{attempt}} av {{most}}",
+  "optical.attempt.filesKept":
+    "Ferdige filer som er beholdt: {{finished}} av {{total}}",
+  "optical.attempt.nextAt": "Neste forsøk: {{time}}",
+  "optical.attempt.paused":
+    "Alle forsøk mislyktes. De ferdige filene beholdes: prøv på nytt for å fortsette fra dem, eller avbryt importen.",
+  "optical.attempt.lastFailure": "Siste feil: {{reason}}",
   "optical.read.hashesUnverified":
     "Platens kontrollsummer kunne ikke kontrolleres ved denne lesingen, så filene ble lest uten den kontrollen.",
   "optical.disc.removable":

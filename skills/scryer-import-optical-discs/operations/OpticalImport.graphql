@@ -34,6 +34,14 @@ query OpticalImport($id: ID!) {
         uploadRefusal
       }
     }
+    readAttempts {
+      attempt
+      mostAttempts
+      finishedFiles
+      totalFiles
+      lastFailure
+      retryAt
+    }
     readDetail
     readCause {
       kind

@@ -697,6 +697,8 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_WAITING_FOR_WORKER_RETURN:
     "transcoding.job.reason.waitingForWorkerReturn",
   TRANSCODE_JOB_WAITING_FOR_DISC: "transcoding.job.reason.waitingForDisc",
+  TRANSCODE_JOB_WAITING_TO_READ_AGAIN:
+    "transcoding.job.reason.waitingToReadAgain",
   TRANSCODE_JOB_NOT_WORTH_ENCODING: "transcoding.job.reason.notWorthEncoding",
   TRANSCODE_JOB_OUTPUT_REJECTED: "transcoding.job.reason.outputRejected",
   TRANSCODE_JOB_OUTPUT_TRACK_MISMATCH:
