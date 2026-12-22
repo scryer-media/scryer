@@ -38,6 +38,7 @@ import {
   opticalDriveChoices,
 } from "@/lib/utils/optical-drives";
 import { opticalErrorMessage } from "@/lib/utils/optical-error-message";
+import { nextOpticalPage } from "@/lib/utils/optical-pages";
 import {
   hasLibraryPermission,
   LIBRARY_PERMISSIONS,
@@ -56,13 +57,16 @@ type OpenImportsResult = {
   } | null;
 };
 
-/** Every open import the viewer may see, read a page at a time. */
+/**
+ * The open imports the viewer may see, newest first, read a page at a time up
+ * to a bound.
+ */
 async function readOpenImports(
   client: ReturnType<typeof useClient>,
 ): Promise<OpenImport[]> {
   const imports: OpenImport[] = [];
   let after: string | null = null;
-  for (;;) {
+  for (let read = 1; ; read += 1) {
     const { data, error } = await client
       .query<OpenImportsResult>(
         opticalOpenImportsQuery,
@@ -74,8 +78,8 @@ async function readOpenImports(
     const page: OpenImportsResult["opticalImports"] = data?.opticalImports;
     if (!page) return imports;
     imports.push(...page.items);
-    if (!page.hasNextPage || page.items.length === 0) return imports;
-    after = page.endCursor;
+    after = nextOpticalPage(page, after, read);
+    if (after === null) return imports;
   }
 }
 
