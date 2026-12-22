@@ -12,12 +12,12 @@ use scryer_transcode_link::checkin::{
 use scryer_transcode_link::messages::validate_push;
 use std::time::Duration;
 
-const DRIVE: &str = "drive";
-const GENERATION: u64 = 5;
-const FINGERPRINT: [u8; 32] = [7; 32];
+pub(super) const DRIVE: &str = "drive";
+pub(super) const GENERATION: u64 = 5;
+pub(super) const FINGERPRINT: [u8; 32] = [7; 32];
 const BLOCK: usize = 1000;
 
-fn optical_inventory() -> Optical {
+pub(super) fn optical_inventory() -> Optical {
     Optical {
         contract: OPTICAL_CONTRACT,
         readers: vec![],
@@ -32,12 +32,12 @@ fn optical_inventory() -> Optical {
     }
 }
 
-fn worker(index: usize) -> String {
+pub(super) fn worker(index: usize) -> String {
     format!("drive-worker-{index}")
 }
 
 /// Distinct synthetic stream files, one per length.
-fn stream_files(seed: u8, lengths: &[usize]) -> Vec<Vec<u8>> {
+pub(super) fn stream_files(seed: u8, lengths: &[usize]) -> Vec<Vec<u8>> {
     lengths
         .iter()
         .enumerate()
@@ -50,7 +50,7 @@ fn stream_files(seed: u8, lengths: &[usize]) -> Vec<Vec<u8>> {
         .collect()
 }
 
-fn read_start(job: &str, run: u32, files: &[Vec<u8>]) -> OpticalReadStart {
+pub(super) fn read_start(job: &str, run: u32, files: &[Vec<u8>]) -> OpticalReadStart {
     OpticalReadStart {
         job_id: job.to_string(),
         run,
@@ -70,7 +70,7 @@ fn read_start(job: &str, run: u32, files: &[Vec<u8>]) -> OpticalReadStart {
     }
 }
 
-async fn bounded<T>(work: impl Future<Output = T>) -> T {
+pub(super) async fn bounded<T>(work: impl Future<Output = T>) -> T {
     tokio::time::timeout(Duration::from_secs(60), work)
         .await
         .expect("a disc read stalled")
@@ -80,7 +80,7 @@ async fn bounded<T>(work: impl Future<Output = T>) -> T {
 struct Drives {
     folder: Folder,
     registry: Arc<Registry>,
-    jobs: LinkJobs,
+    jobs: Arc<LinkJobs>,
     pushes: Vec<mpsc::Receiver<Push>>,
     sink: Sink,
 }
@@ -101,7 +101,10 @@ impl Drives {
             );
             pushes.push(Self::connect(&registry, index + 1, &fingerprint));
         }
-        let jobs = LinkJobs::new(registry.clone(), Some(folder.0.join("scratch")));
+        let jobs = Arc::new(LinkJobs::new(
+            registry.clone(),
+            Some(folder.0.join("scratch")),
+        ));
         Self {
             folder,
             registry,
@@ -278,7 +281,7 @@ impl Drives {
     }
 }
 
-fn digest(bytes: &[u8]) -> [u8; 32] {
+pub(super) fn digest(bytes: &[u8]) -> [u8; 32] {
     *blake3::hash(bytes).as_bytes()
 }
 

@@ -11,7 +11,9 @@ use scryer_application::AppUseCase;
 use scryer_application::transcoding::worker_logs::WorkerLogSource;
 use scryer_application::transcoding::workers::WorkerProtocolRange;
 use scryer_application::transcoding::workers::metrics::set_connected_workers;
-use scryer_transcode_link::accept::{Authorized, BoxFuture, Closer, Handler, take_worker_report};
+use scryer_transcode_link::accept::{
+    Authorized, BoxFuture, Closer, Handler, UploadLease, take_worker_report,
+};
 use scryer_transcode_link::api::{
     CRC_HEADER, KEEP_FROM_HEADER, MAX_JSON_BODY, MAX_UPLOAD_BLOCK, REASON_HEADER, RECEIVED_HEADER,
     Route, Target, crc_header_value, parse_crc_header,
@@ -20,6 +22,7 @@ use scryer_transcode_link::body::{read_body, send_all};
 use scryer_transcode_link::checkin::{
     CheckIn, Heartbeat, JobState, MAX_CHECKIN, MAX_HEARTBEAT, Status,
 };
+use scryer_transcode_link::chunks::{CHUNK_HASH_HEADER, Hash, parse_hash_header};
 use scryer_transcode_link::handshake::Accepted;
 use scryer_transcode_link::log::{LogIntake, MAX_BATCH_BYTES};
 use scryer_transcode_link::messages::{
@@ -117,6 +120,23 @@ async fn with_body(respond: &mut SendResponse<Bytes>, crc: u64, body: Bytes) {
     }
 }
 
+/// The checksums a request's headers give its body: the CRC64-NVMe of a
+/// block, the BLAKE3 of a chunk.
+struct Sent {
+    crc: Option<u64>,
+    chunk_hash: Option<Hash>,
+}
+
+impl Sent {
+    fn of(headers: &http::HeaderMap) -> Self {
+        let value = |name: &str| headers.get(name).map(http::HeaderValue::as_bytes);
+        Self {
+            crc: value(CRC_HEADER).and_then(parse_crc_header),
+            chunk_hash: value(CHUNK_HASH_HEADER).and_then(parse_hash_header),
+        }
+    }
+}
+
 /// The upload a request asks about, kept for its refusal's log line: a
 /// refused request has no lease to name it by.
 struct UploadAsked {
@@ -195,10 +215,7 @@ impl Handler for LinkHandler {
             let Some(worker) = self.registry.worker(id) else {
                 return refuse(&mut respond, &ended());
             };
-            let crc = request
-                .headers()
-                .get(CRC_HEADER)
-                .and_then(|value| parse_crc_header(value.as_bytes()));
+            let sent = Sent::of(request.headers());
             let mut body = request.into_body();
             let result = match route {
                 Route::CheckIn => self.check_in(id, &who, &worker, &mut body).await,
@@ -238,7 +255,7 @@ impl Handler for LinkHandler {
                                 return refuse(&mut respond, &error);
                             }
                             return self
-                                .job_route(&worker, authorized, crc, body, respond)
+                                .job_route(&worker, authorized, sent, body, respond)
                                 .await;
                         }
                         Err(error) => {
@@ -330,6 +347,7 @@ impl LinkHandler {
             .transcode_optical_drives_reported(&worker.worker_id);
         self.registry.note_previews(id, &check_in);
         self.offer_key_files(id).await;
+        self.jobs.offer_released(id).await;
         // The key files the worker already holds, so a reconnect knows them
         // before its next notice.
         if let Some(ids) = check_in.key_files_held.clone() {
@@ -565,12 +583,18 @@ impl LinkHandler {
         }
     }
 
+    fn chunk_refused(&self, worker_id: &str, upload: &UploadLease, error: &LinkError) {
+        self.jobs
+            .refused_blocks()
+            .refused(worker_id, upload.job(), upload.target(), error);
+    }
+
     /// A request on a job the worker holds a lease on.
     async fn job_route(
         &self,
         worker: &Known,
         authorized: Authorized,
-        crc: Option<u64>,
+        sent: Sent,
         mut body: h2::RecvStream,
         mut respond: SendResponse<Bytes>,
     ) {
@@ -632,7 +656,7 @@ impl LinkHandler {
                 };
                 match self
                     .jobs
-                    .upload_block(&self.app, worker_id, &upload, offset, data, crc)
+                    .upload_block(&self.app, worker_id, &upload, offset, data, sent.crc)
                     .await
                 {
                     Ok(()) => Ok(()),
@@ -712,8 +736,67 @@ impl LinkHandler {
                     Err(error) => Err(error),
                 }
             }
+            Authorized::HeldChunks { file, from, count } => {
+                match self.jobs.held_chunks(worker_id, &file, from, count).await {
+                    Ok(window) => {
+                        let crc = scryer_transcode_link::crc64(&window);
+                        return with_body(&mut respond, crc, window).await;
+                    }
+                    Err(error) => {
+                        self.chunk_refused(worker_id, file.upload(), &error);
+                        Err(error)
+                    }
+                }
+            }
+            Authorized::UploadChunk { file, index } => {
+                let stored = match read_body(&mut body, MAX_UPLOAD_BLOCK).await {
+                    Ok(data) => match sent.chunk_hash {
+                        Some(hash) => {
+                            self.jobs
+                                .upload_chunk(worker_id, &file, index, hash, data)
+                                .await
+                        }
+                        None => Err(LinkError::new(
+                            ErrorKind::Protocol,
+                            "a chunk without its hash",
+                        )),
+                    },
+                    Err(error) => Err(error),
+                };
+                if let Err(error) = &stored {
+                    self.chunk_refused(worker_id, file.upload(), error);
+                }
+                stored
+            }
+            Authorized::FinishChunks { upload } => {
+                let mut size = None;
+                let finished = match read_body(&mut body, MAX_UPLOAD_FINISH)
+                    .await
+                    .and_then(|bytes| UploadFinish::decode(&bytes))
+                {
+                    Ok(finish) => {
+                        size = Some(finish.size);
+                        self.jobs
+                            .finish_chunks(&self.app, worker_id, &upload, finish)
+                            .await
+                    }
+                    Err(error) => Err(error),
+                };
+                self.jobs
+                    .refused_blocks()
+                    .finished(worker_id, upload.job(), upload.target());
+                if let Err(error) = &finished {
+                    finish_refused(worker_id, upload.job(), upload.target(), size, error);
+                }
+                finished
+            }
             // Only job routes are sent here.
-            _ => Err(LinkError::new(ErrorKind::Protocol, "not a job route")),
+            Authorized::CheckIn
+            | Authorized::Heartbeat
+            | Authorized::Log
+            | Authorized::Control
+            | Authorized::Park { .. }
+            | Authorized::Metrics => Err(LinkError::new(ErrorKind::Protocol, "not a job route")),
         };
         match result {
             Ok(()) => answer(&mut respond, 204, None),
@@ -849,6 +932,7 @@ impl LinkHandler {
             }
         };
         self.offer_key_files(id).await;
+        self.jobs.offer_released(id).await;
         // A navigation this worker's earlier connection ran and no task
         // still waits on no longer holds its drive.
         {

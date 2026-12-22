@@ -52,6 +52,8 @@ struct Sink {
     /// Disc read ends: job, run and the import's reason.
     reads: Mutex<Vec<(String, u32, Option<&'static str>)>>,
     read_reports: Mutex<Vec<scryer_application::optical::OpticalReadReport>>,
+    /// What ended disc reads sent of files kept from an earlier run.
+    kept: Mutex<Vec<OpticalReadKept>>,
 }
 
 struct RoomGate {
@@ -115,8 +117,10 @@ impl JobSink for Sink {
         _end: TranscodePassEnd,
         reason: Option<scryer_application::optical::refusal::PassReason>,
         report: scryer_application::optical::OpticalReadReport,
+        kept: Option<OpticalReadKept>,
     ) -> AppResult<TranscodeRunAnswer> {
         self.read_reports.lock().unwrap().push(report);
+        self.kept.lock().unwrap().extend(kept);
         self.reads.lock().unwrap().push((
             job_id.to_string(),
             run,
@@ -143,7 +147,7 @@ struct Fixture {
     folder: Folder,
     source: PathBuf,
     data: Vec<u8>,
-    jobs: LinkJobs,
+    jobs: Arc<LinkJobs>,
     pushes: mpsc::Receiver<Push>,
     sink: Sink,
 }
@@ -167,7 +171,7 @@ impl Fixture {
             .unwrap();
         let (sender, pushes) = mpsc::channel(CONTROL_QUEUE);
         registry.set_control(1, sender);
-        let jobs = LinkJobs::new(registry, Some(folder.0.join("scratch")));
+        let jobs = Arc::new(LinkJobs::new(registry, Some(folder.0.join("scratch"))));
         Self {
             folder,
             source,
@@ -296,6 +300,9 @@ mod navigation_tests;
 
 #[path = "read_tests.rs"]
 mod read_tests;
+
+#[path = "resume_tests.rs"]
+mod resume_tests;
 
 fn copy_pass() -> TranscodePass {
     TranscodePass {

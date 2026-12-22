@@ -66,6 +66,10 @@ fn words(error: &LinkError) -> Option<&str> {
             | ErrorKind::UploadMismatch
             | ErrorKind::UploadOffset
             | ErrorKind::UploadQuota
+            | ErrorKind::ChunkMismatch
+            | ErrorKind::UploadIncomplete
+            | ErrorKind::StoreFull
+            | ErrorKind::StoreFailed
     )
     .then(|| error.detail())
 }

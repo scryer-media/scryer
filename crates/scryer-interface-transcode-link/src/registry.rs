@@ -13,6 +13,7 @@ use scryer_application::transcoding::trials::{TrialStop, TrialUnavailable};
 use scryer_application::transcoding::workers::{LiveTranscodeWorker, WorkerLiveStatus};
 use scryer_transcode_command::{TrialEnd, TrialSpec};
 use scryer_transcode_link::accept::Closer;
+use scryer_transcode_link::chunks::ReadId;
 use scryer_transcode_link::messages::{Push, TRIAL_CANCELLED};
 use tokio::sync::{mpsc, oneshot};
 
@@ -52,6 +53,21 @@ struct Connection {
     /// Its last check-in, kept only when that check-in says it makes
     /// previews: preview passes are allowed from it.
     preview_check_in: Option<Arc<scryer_transcode_link::checkin::CheckIn>>,
+    /// Whether it was told which disc reads were released while its worker
+    /// was away.
+    released_offered: bool,
+}
+
+impl Connection {
+    /// Its control stream, when its worker keeps disc reads to resume them.
+    fn resumes_reads(&self) -> Option<&mpsc::Sender<Push>> {
+        self.optical
+            .as_ref()?
+            .optical
+            .as_ref()
+            .filter(|optical| optical.resume_reads)?;
+        self.control.as_ref().filter(|control| !control.is_closed())
+    }
 }
 
 /// A trial pushed down a connection, waiting for its end.
@@ -186,6 +202,7 @@ impl Registry {
                 key_files: None,
                 held_keys: Vec::new(),
                 preview_check_in: None,
+                released_offered: false,
             },
         );
         Some(known)
@@ -320,6 +337,47 @@ impl Registry {
             }
         }
         taken
+    }
+
+    /// Queue the release of these disc reads on every open control stream
+    /// whose worker keeps reads. One that cannot take it is offered all
+    /// released reads again at its next check-in.
+    pub fn release_reads(&self, reads: Vec<ReadId>) {
+        let push = Push::ReleaseReads { reads };
+        let mut inner = self.lock();
+        let Inner {
+            connections, ended, ..
+        } = &mut *inner;
+        for connection in connections.values_mut() {
+            if ended.contains(&connection.worker_id) {
+                continue;
+            }
+            if let Some(control) = connection.resumes_reads()
+                && control.try_send(push.clone()).is_err()
+            {
+                connection.released_offered = false;
+            }
+        }
+    }
+
+    /// Whether connection `id` keeps disc reads and was not yet told which
+    /// were released while its worker was away.
+    pub fn wants_released(&self, id: ConnectionId) -> bool {
+        self.lock().connections.get(&id).is_some_and(|connection| {
+            !connection.released_offered && connection.resumes_reads().is_some()
+        })
+    }
+
+    /// Tell connection `id`, unless it was told, which disc reads were
+    /// released while its worker was away; none is told by saying nothing.
+    pub fn offer_released(&self, id: ConnectionId, reads: Vec<ReadId>) {
+        if let Some(connection) = self.lock().connections.get_mut(&id)
+            && !connection.released_offered
+            && let Some(control) = connection.resumes_reads()
+        {
+            connection.released_offered =
+                reads.is_empty() || control.try_send(Push::ReleaseReads { reads }).is_ok();
+        }
     }
 
     /// Keep connection `id`'s check-in when it says the worker makes

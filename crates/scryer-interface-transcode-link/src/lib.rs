@@ -20,6 +20,7 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 mod assemble;
+mod chunk_store;
 mod config;
 mod convert;
 mod crc;
@@ -29,6 +30,7 @@ mod jobs;
 mod policy;
 mod refusals;
 mod registry;
+mod released;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -193,6 +195,7 @@ impl TranscodeLink {
             .transcode_link_identity_seed()
             .await
             .map_err(|error| format!("could not load the link identity: {error}"))?;
+        self.jobs.set_sink(Arc::new(app.clone()));
         let serving = self.serving.get_or_init(|| Serving {
             identity: Arc::new(Identity::from_seed(seed)),
             handler: Arc::new(LinkHandler::new(
@@ -323,6 +326,17 @@ impl TranscodeWorkerConnections for TranscodeLink {
         start: &scryer_application::transcoding::jobs::OpticalReadStart,
     ) -> bool {
         self.jobs.start_optical_read(worker_id, start)
+    }
+
+    async fn held_optical_bytes(
+        &self,
+        start: &scryer_application::transcoding::jobs::OpticalReadStart,
+    ) -> u64 {
+        self.jobs.held_bytes(start).await
+    }
+
+    async fn release_optical_reads(&self, import_id: &str) {
+        self.jobs.release_import(import_id).await;
     }
 
     fn stop_transcode_job(&self, worker_id: &str, job_id: &str) {

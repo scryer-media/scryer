@@ -15,7 +15,9 @@
 //! recorded on the job. The upload files are the only files this module
 //! deletes, each by the exact path it created, when the job's lease ends;
 //! a piece renamed into place belongs to the job from then on, and so does
-//! a side stream's upload, which the job's next run goes on from.
+//! a side stream's upload, which the job's next run goes on from. The files
+//! of a disc read that is kept across runs are the import's, in its folder,
+//! and go with it ([`held_reads`]).
 //!
 //! A run that goes on from held pieces still reads its source from the
 //! start when one of its tracks starts over, so the worker is asked to keep
@@ -35,7 +37,7 @@ use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
@@ -50,8 +52,8 @@ use scryer_application::transcoding::compare::{COMPARE_RUN, CompareHalf, Compare
 use scryer_application::transcoding::jobs::plan::{FieldTreatment, FoundFields};
 use scryer_application::transcoding::jobs::served_taps::ServedTaps;
 use scryer_application::transcoding::jobs::{
-    OpticalReadStart, TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer,
-    TranscodeSource, TranscodeSourceMode, TranscodeSourceUse, TranscodeStart,
+    OpticalReadKept, OpticalReadStart, TranscodePassEnd, TranscodePassOutcome, TranscodePiece,
+    TranscodeRunAnswer, TranscodeSource, TranscodeSourceMode, TranscodeSourceUse, TranscodeStart,
     TranscodeWorkerRefusal, decode_link_json, encode_link_json, inside_transcode_scratch, refusal,
 };
 use scryer_application::transcoding::record::{FieldsOutcome, ReportedFfmpeg, ReportedRun};
@@ -71,12 +73,15 @@ use scryer_transcode_link::messages::{
 };
 use scryer_transcode_link::{ErrorKind, LinkError, crc64};
 use tokio::sync::{Semaphore, mpsc};
+use tokio::task::JoinSet;
 use tracing::{debug, warn};
 
+use crate::chunk_store::ChunkStore;
 use crate::convert;
 use crate::crc::Crc64;
 use crate::refusals::{RefusedBlocks, target_facts};
 use crate::registry::{CONTROL_QUEUE, ConnectionId, Registry};
+use crate::released::ReleasedReads;
 
 /// Most file reads and writes the link runs at once.
 pub const IO_PERMITS: usize = 8;
@@ -93,6 +98,9 @@ const KEEP_FROM: u64 = 0;
 #[path = "navigation.rs"]
 mod navigation;
 pub use navigation::NavigationError;
+#[path = "held_reads.rs"]
+mod held_reads;
+use held_reads::ReadForm;
 
 /// What the served jobs ask of the use cases.
 #[async_trait]
@@ -116,8 +124,10 @@ pub trait JobSink: Send + Sync {
     /// Whether Scryer's scratch has room for a new upload of the job.
     async fn scratch_room(&self, job_id: &str) -> bool;
     /// A disc read's pass ended; `reason` is the import's code for how,
-    /// `None` when it ended well, and `report` what the worker said of its
-    /// readers.
+    /// `None` when it ended well, `report` what the worker said of its
+    /// readers, and `kept` what it sent of files it had kept from an earlier
+    /// run.
+    #[allow(clippy::too_many_arguments)]
     async fn optical_read_ended(
         &self,
         worker_id: &str,
@@ -126,8 +136,9 @@ pub trait JobSink: Send + Sync {
         end: TranscodePassEnd,
         reason: Option<scryer_application::optical::refusal::PassReason>,
         report: OpticalReadReport,
+        kept: Option<OpticalReadKept>,
     ) -> AppResult<TranscodeRunAnswer> {
-        let _ = (reason, report);
+        let _ = (reason, report, kept);
         self.pass_ended(worker_id, job_id, run, end).await
     }
     /// A half of a comparison arrived at `path`. Returns false when the
@@ -200,7 +211,20 @@ impl JobSink for AppUseCase {
         end: TranscodePassEnd,
         reason: Option<scryer_application::optical::refusal::PassReason>,
         report: OpticalReadReport,
+        kept: Option<OpticalReadKept>,
     ) -> AppResult<TranscodeRunAnswer> {
+        if let Some(kept) = kept {
+            debug!(
+                worker_id,
+                job_id,
+                run,
+                files_kept = kept.files,
+                files_damaged = kept.damaged,
+                chunks_sent = kept.chunks_sent,
+                chunks_held = kept.chunks_held,
+                "a disc read went on from what its worker kept"
+            );
+        }
         self.optical_read_pass_ended(worker_id, job_id, run, end, reason, &report)
             .await
     }
@@ -456,6 +480,10 @@ struct Served {
     source: Option<TranscodeSource>,
     /// The run of a disc read the lease is for.
     drive: Option<OpticalReadStart>,
+    /// How a disc read's files are received, once its run was allowed.
+    form: Option<ReadForm>,
+    /// A task is giving the run to the worker.
+    starting: bool,
     /// The source's files, each opened once and its length checked.
     files: HashMap<PathBuf, Arc<File>>,
     units: ServedUnits,
@@ -505,8 +533,16 @@ pub struct LinkJobs {
     scratch: Option<PathBuf>,
     io: Arc<Semaphore>,
     checks: Arc<Semaphore>,
-    inner: Mutex<Inner>,
+    inner: Arc<Mutex<Inner>>,
     refused_blocks: RefusedBlocks,
+    /// The files of disc reads kept across runs.
+    store: Arc<ChunkStore>,
+    /// The kept reads whose import is over; `None` without a scratch folder.
+    released: Option<Arc<ReleasedReads>>,
+    /// Set once the use cases exist.
+    sink: OnceLock<Arc<dyn JobSink>>,
+    /// The tasks giving runs of kept reads.
+    giving: Mutex<JoinSet<()>>,
     /// Called before each chunk a check reads; its error ends the check.
     #[cfg(test)]
     on_check: Mutex<Option<Arc<OnCheck>>>,
@@ -880,11 +916,17 @@ impl LinkJobs {
         Self {
             leases: Leases::new(UploadLimits::default()),
             registry,
+            released: scratch
+                .as_deref()
+                .map(|scratch| Arc::new(ReleasedReads::new(scratch))),
             scratch,
             io: Arc::new(Semaphore::new(IO_PERMITS)),
             checks: Arc::new(Semaphore::new(CHECK_PERMITS)),
-            inner: Mutex::new(Inner::default()),
+            inner: Arc::default(),
             refused_blocks: RefusedBlocks::default(),
+            store: Arc::default(),
+            sink: OnceLock::new(),
+            giving: Mutex::new(JoinSet::new()),
             #[cfg(test)]
             on_check: Mutex::new(None),
         }
@@ -1010,6 +1052,8 @@ impl LinkJobs {
                         handle: handle.clone(),
                         source: Some(source.clone()),
                         drive: None,
+                        form: None,
+                        starting: false,
                         files: HashMap::new(),
                         units: ServedUnits::default(),
                         parts: HashMap::new(),
@@ -1162,8 +1206,19 @@ impl LinkJobs {
         self.lock().watching_holds.remove(worker_id)
     }
 
+    /// The runs the worker's status settles. One a task is giving waits: no
+    /// status can show it yet.
     pub fn take_settle(&self, worker_id: &str) -> Option<HashMap<String, u32>> {
-        self.lock().settle.remove(worker_id)
+        let mut inner = self.lock();
+        let mut runs = inner.settle.remove(worker_id)?;
+        let starting: HashMap<String, u32> = runs
+            .extract_if(|job, _| inner.jobs.get(job).is_some_and(|served| served.starting))
+            .collect();
+        if starting.is_empty() {
+            return Some(runs);
+        }
+        inner.settle.insert(worker_id.to_owned(), starting);
+        (!runs.is_empty()).then_some(runs)
     }
 
     /// Give a worker the job the queue chose for it: the job and its pass.
@@ -1291,7 +1346,11 @@ impl LinkJobs {
             .jobs
             .get(job_id)
             .filter(|served| {
-                served.worker != worker_id || served.drive.as_ref().is_none_or(|held| held != start)
+                served.worker != worker_id
+                    || served
+                        .drive
+                        .as_ref()
+                        .is_none_or(|held| !held_reads::same_run(held, start))
             })
             .map(|served| served.worker.clone());
         if let Some(earlier) = earlier {
@@ -1319,6 +1378,8 @@ impl LinkJobs {
                     handle: String::new(),
                     source: None,
                     drive: Some(start.clone()),
+                    form: None,
+                    starting: false,
                     files: HashMap::new(),
                     units: ServedUnits::default(),
                     parts: HashMap::new(),
@@ -1343,39 +1404,25 @@ impl LinkJobs {
         }
     }
 
-    /// Allow the disc read's run on its lease, from the optical section of
-    /// the worker's control connection's last check-in.
-    fn allow_drive_read(&self, worker_id: &str, start: &OpticalReadStart) -> bool {
-        let Some(optical) = self
-            .registry
-            .with_optical_control(worker_id, |conn| {
-                conn.worker.optical.clone().filter(|_| !conn.worker.off)
-            })
-            .flatten()
-        else {
-            return false;
-        };
-        self.leases.allow_disc_read(
-            worker_id,
-            &start.job_id,
-            start.run,
-            &convert::disc_read_spec(start),
-            &optical,
-        )
-    }
-
     /// Give the drive's worker a run of a disc read: the job, then its
     /// pass. Returns whether its control stream took them; the lease stands
     /// either way, and the run is given again when the worker next connects.
-    pub fn start_optical_read(&self, worker_id: &str, start: &OpticalReadStart) -> bool {
+    ///
+    /// A read kept across runs is given by a task, once what is held of it
+    /// is known; a run that task cannot give is settled as one whose push
+    /// failed.
+    pub fn start_optical_read(self: &Arc<Self>, worker_id: &str, start: &OpticalReadStart) -> bool {
         if self.scratch.is_none() {
             return false;
         }
         let job = self.grant_drive(worker_id, start);
-        if !self.allow_drive_read(worker_id, start) {
+        let Some(form) = self.allow_drive_read(worker_id, start) else {
             debug!(job_id = %start.job_id, worker_id, "the drive's worker cannot take this disc read");
             self.end(worker_id, &start.job_id);
             return false;
+        };
+        if let ReadForm::Chunks(held) = form {
+            return self.give_resumed(worker_id, start, held, job);
         }
         let pass = Push::Pass {
             job: start.job_id.clone(),
@@ -1400,7 +1447,7 @@ impl LinkJobs {
     }
 
     /// Do what the queue answered for the worker's job.
-    pub fn act(&self, worker_id: &str, answer: TranscodeRunAnswer) {
+    pub fn act(self: &Arc<Self>, worker_id: &str, answer: TranscodeRunAnswer) {
         match answer {
             TranscodeRunAnswer::Nothing => {}
             TranscodeRunAnswer::Continue { job_id, run } => {
@@ -2061,7 +2108,7 @@ impl LinkJobs {
 
     /// `POST /v1/report`: the end of a pass.
     pub async fn report(
-        &self,
+        self: &Arc<Self>,
         sink: &dyn JobSink,
         worker_id: &str,
         pass: &PassLease,
@@ -2082,8 +2129,18 @@ impl LinkJobs {
         let answer = if let Some(files) = drive_files {
             let reason = scryer_application::optical::refusal::PassReason::of(report.end);
             let read = optical_read_report(&report, &files);
-            sink.optical_read_ended(worker_id, pass.job(), pass.run(), pass_end(report), reason, read)
-                .await
+            let kept = report.kept.map(held_reads::kept_use);
+            held_reads::log_read_causes(worker_id, pass.job(), pass.run(), &report);
+            sink.optical_read_ended(
+                worker_id,
+                pass.job(),
+                pass.run(),
+                pass_end(report),
+                reason,
+                read,
+                kept,
+            )
+            .await
         } else {
             sink.pass_ended(worker_id, pass.job(), pass.run(), pass_end(report))
                 .await
