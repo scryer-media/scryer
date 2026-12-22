@@ -340,6 +340,18 @@ pub struct SetupStatusPayload {
     pub has_indexers: bool,
 }
 
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// What kind of storage a folder browser starting point is.
+pub enum StorageLocationKindValue {
+    /// A folder the device keeps for Scryer alone, which needs no permission.
+    OwnFolder,
+    /// The device's built-in shared storage.
+    Internal,
+    /// A volume attached to the device, such as a USB drive or a mounted share.
+    Attached,
+}
+
 #[derive(SimpleObject, Clone)]
 /// Directory entry returned while browsing a configured path.
 pub struct DirectoryEntryPayload {
@@ -349,4 +361,29 @@ pub struct DirectoryEntryPayload {
     pub path: String,
     /// Whether the entry is a directory rather than a file.
     pub is_directory: bool,
+    /// What kind of storage this entry is, when it is one of the places the
+    /// folder browser starts from on a device that names them; null for every
+    /// other entry.
+    pub storage_kind: Option<StorageLocationKindValue>,
+    /// Bytes available on the entry's volume. Read only for an entry that has
+    /// a storageKind; null for every other entry and when the volume cannot
+    /// be inspected.
+    pub available_bytes: Option<i64>,
+    /// Total bytes on the entry's volume, null in the same cases as
+    /// availableBytes.
+    pub total_bytes: Option<i64>,
+}
+
+impl DirectoryEntryPayload {
+    /// An ordinary entry: not a starting point, and no figures.
+    pub fn entry(name: String, path: String, is_directory: bool) -> Self {
+        Self {
+            name,
+            path,
+            is_directory,
+            storage_kind: None,
+            available_bytes: None,
+            total_bytes: None,
+        }
+    }
 }

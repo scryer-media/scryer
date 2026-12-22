@@ -121,6 +121,7 @@ fn from_metadata_search_item(
 fn browse_path_entries(
     path: &str,
     include_files: bool,
+    #[cfg_attr(not(target_os = "android"), allow(unused_variables))] with_space: bool,
 ) -> Result<Vec<DirectoryEntryPayload>, AppError> {
     use scryer_application::disk::{Disk, EntryKind};
     if !Path::new(path).is_absolute() {
@@ -149,11 +150,19 @@ fn browse_path_entries(
         return Ok(android_storage::starting_points(roots, mounted)
             .into_iter()
             .map(|root| {
+                // One capacity call per volume, and only when the figures
+                // were asked for; a device mounts a handful of volumes.
+                let space = with_space
+                    .then(|| scryer_application::folder_space_blocking(&root))
+                    .flatten();
                 let shown = root.to_string_lossy().into_owned();
                 DirectoryEntryPayload {
                     name: shown.clone(),
                     path: shown,
                     is_directory: true,
+                    storage_kind: Some(storage_kind_value(android_storage::kind_of(&root))),
+                    available_bytes: space.map(|(available, _)| available),
+                    total_bytes: space.map(|(_, total)| total),
                 }
             })
             .collect());
@@ -175,14 +184,23 @@ fn browse_path_entries(
         if name.starts_with('.') {
             continue;
         }
-        entries.push(DirectoryEntryPayload {
+        entries.push(DirectoryEntryPayload::entry(
             name,
-            path: entry.path.to_string_lossy().into_owned(),
+            entry.path.to_string_lossy().into_owned(),
             is_directory,
-        });
+        ));
     }
     entries.sort_by_key(|a| a.name.to_lowercase());
     Ok(entries)
+}
+
+#[cfg(target_os = "android")]
+fn storage_kind_value(kind: android_storage::Kind) -> StorageLocationKindValue {
+    match kind {
+        android_storage::Kind::OwnFolder => StorageLocationKindValue::OwnFolder,
+        android_storage::Kind::Internal => StorageLocationKindValue::Internal,
+        android_storage::Kind::Attached => StorageLocationKindValue::Attached,
+    }
 }
 
 /// Where the folder browser starts on Android. An app there can list neither
@@ -207,6 +225,34 @@ mod android_storage {
 
     /// Mount-folder entries that are the system's own, not volumes.
     const NOT_VOLUMES: [&str; 2] = ["emulated", "self"];
+
+    /// What a starting point is, which decides how a screen describes it.
+    #[cfg_attr(test, allow(dead_code))]
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub(super) enum Kind {
+        /// A folder inside the built-in storage that the system keeps for one app.
+        OwnFolder,
+        /// The built-in shared storage of one user of the device.
+        Internal,
+        /// Any other volume: a drive, a card or a mounted share.
+        Attached,
+    }
+
+    /// The folder the built-in storage of every user is under.
+    const BUILT_IN: &str = "/storage/emulated";
+
+    /// A starting point's kind, read from where it lies: the built-in storage
+    /// is `/storage/emulated/<user>`, and an app's own folder is inside it.
+    #[cfg_attr(test, allow(dead_code))]
+    pub(super) fn kind_of(root: &Path) -> Kind {
+        match root.strip_prefix(BUILT_IN) {
+            Ok(inside) => match inside.components().count() {
+                0 | 1 => Kind::Internal,
+                _ => Kind::OwnFolder,
+            },
+            Err(_) => Kind::Attached,
+        }
+    }
 
     pub(super) fn roots_from(value: &OsStr) -> Vec<PathBuf> {
         value
@@ -263,6 +309,22 @@ mod android_storage {
                 ])
             );
             assert!(roots_from(OsStr::new("")).is_empty());
+        }
+
+        #[test]
+        fn a_starting_point_is_typed_by_where_it_lies() {
+            for (root, kind) in [
+                ("/storage/emulated/0", Kind::Internal),
+                ("/storage/emulated/10", Kind::Internal),
+                ("/storage/emulated/0/Android/media/app", Kind::OwnFolder),
+                ("/storage/1A2B-3C4D", Kind::Attached),
+                ("/storage/NAS/Media", Kind::Attached),
+                ("/mnt/media_rw/1A2B-3C4D", Kind::Attached),
+                // A name that only starts like the built-in folder is another volume.
+                ("/storage/emulated-card", Kind::Attached),
+            ] {
+                assert_eq!(kind_of(Path::new(root)), kind, "{root}");
+            }
         }
 
         #[test]
@@ -343,7 +405,7 @@ mod browse_path_tests {
 
         let directories = {
             let path = path.clone();
-            tokio::task::spawn_blocking(move || browse_path_entries(&path, false))
+            tokio::task::spawn_blocking(move || browse_path_entries(&path, false, false))
                 .await
                 .expect("join")
                 .expect("list directories")
@@ -355,14 +417,14 @@ mod browse_path_tests {
         assert_eq!(names, ["ashgrove", "Cinderwake", "Emberfall"]);
         assert!(directories.iter().all(|entry| entry.is_directory));
 
-        let with_files = browse_path_entries(&path, true).expect("list with files");
+        let with_files = browse_path_entries(&path, true, false).expect("list with files");
         let names: Vec<_> = with_files.iter().map(|entry| entry.name.as_str()).collect();
         assert_eq!(names, ["ashgrove", "Cinderwake", "Emberfall", "Notes.txt"]);
         assert!(!with_files[3].is_directory);
 
         let file_path = root.join("Notes.txt").to_string_lossy().into_owned();
-        assert!(browse_path_entries(&file_path, false).is_err());
-        assert!(browse_path_entries("relative/path", false).is_err());
+        assert!(browse_path_entries(&file_path, false, false).is_err());
+        assert!(browse_path_entries("relative/path", false, false).is_err());
 
         let _ = std::fs::remove_dir_all(root);
     }
@@ -6315,7 +6377,16 @@ impl UtilityQueries {
         require_library_settings_permission(ctx).await?;
         let include_files = include_files.unwrap_or(false);
         // Directory reads block, so they run off the async runtime.
-        match tokio::task::spawn_blocking(move || browse_path_entries(&path, include_files)).await {
+        // The figures cost a capacity call per volume, so they are read only
+        // when the request selects them.
+        let look_ahead = ctx.look_ahead();
+        let with_space =
+            look_ahead.field("availableBytes").exists() || look_ahead.field("totalBytes").exists();
+        match tokio::task::spawn_blocking(move || {
+            browse_path_entries(&path, include_files, with_space)
+        })
+        .await
+        {
             Ok(entries) => entries.map_err(to_gql_error),
             Err(error) => std::panic::resume_unwind(error.into_panic()),
         }

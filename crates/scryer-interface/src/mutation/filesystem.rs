@@ -25,12 +25,12 @@ impl FilesystemMutations {
             .create_folder(&actor, &parent_path, &name)
             .await
             .map_err(to_gql_error)?;
-        Ok(DirectoryEntryPayload {
-            name: created
+        Ok(DirectoryEntryPayload::entry(
+            created
                 .file_name()
                 .map_or_default(|name| name.to_string_lossy().into_owned()),
-            path: created.to_string_lossy().into_owned(),
-            is_directory: true,
-        })
+            created.to_string_lossy().into_owned(),
+            true,
+        ))
     }
 }

@@ -510,6 +510,7 @@ pub enum DevicePairingStateValue {
 /// The pairing code on the screen of the app that runs this instance.
 #[derive(SimpleObject)]
 pub struct DevicePairingPayload {
+    /// Whether a code is on offer or pairing is paused.
     pub state: DevicePairingStateValue,
     /// The code another device enters; null while pairing is paused.
     pub code: Option<String>,
@@ -529,10 +530,15 @@ pub struct DevicePairingPayload {
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum PairedBrowserValue {
+    /// Google Chrome.
     Chrome,
+    /// Microsoft Edge.
     Edge,
+    /// Mozilla Firefox.
     Firefox,
+    /// Apple Safari.
     Safari,
+    /// A browser that is none of the others.
     Other,
 }
 
@@ -555,12 +561,19 @@ impl PairedBrowserValue {
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum PairedPlatformValue {
+    /// An Android phone, tablet or TV.
     Android,
+    /// A Chromebook.
     ChromeOs,
+    /// An iPhone or iPad.
     Ios,
+    /// A Linux computer.
     Linux,
+    /// A Mac.
     MacOs,
+    /// A Windows computer.
     Windows,
+    /// A system that is none of the others.
     Other,
 }
 
@@ -584,8 +597,11 @@ impl PairedPlatformValue {
 /// A device paired with this instance.
 #[derive(SimpleObject)]
 pub struct PairedDevicePayload {
+    /// Identifier of the paired device, used to remove it.
     pub id: ID,
+    /// The browser the device paired with.
     pub browser: PairedBrowserValue,
+    /// The system the device paired from.
     pub platform: PairedPlatformValue,
     /// When the device was paired.
     pub created_at: DateTime<Utc>,
@@ -614,6 +630,7 @@ pub struct PairDeviceInput {
 /// Result of removing a paired device.
 #[derive(SimpleObject)]
 pub struct RemovePairedDevicePayload {
+    /// Identifier of the device the removal named.
     pub id: ID,
     /// False when no such device was paired.
     pub removed: bool,

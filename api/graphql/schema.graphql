@@ -4699,6 +4699,9 @@ type DeleteUserPayload {
 The pairing code on the screen of the app that runs this instance.
 """
 type DevicePairingPayload {
+	"""
+	Whether a code is on offer or pairing is paused.
+	"""
 	state: DevicePairingStateValue!
 	"""
 	The code another device enters; null while pairing is paused.
@@ -4754,6 +4757,23 @@ type DirectoryEntryPayload {
 	Whether the entry is a directory rather than a file.
 	"""
 	isDirectory: Boolean!
+	"""
+	What kind of storage this entry is, when it is one of the places the
+	folder browser starts from on a device that names them; null for every
+	other entry.
+	"""
+	storageKind: StorageLocationKindValue
+	"""
+	Bytes available on the entry's volume. Read only for an entry that has
+	a storageKind; null for every other entry and when the volume cannot
+	be inspected.
+	"""
+	availableBytes: Int
+	"""
+	Total bytes on the entry's volume, null in the same cases as
+	availableBytes.
+	"""
+	totalBytes: Int
 }
 
 """
@@ -28158,10 +28178,25 @@ input PairDeviceInput {
 The browser a device paired with.
 """
 enum PairedBrowserValue {
+	"""
+	Google Chrome.
+	"""
 	CHROME
+	"""
+	Microsoft Edge.
+	"""
 	EDGE
+	"""
+	Mozilla Firefox.
+	"""
 	FIREFOX
+	"""
+	Apple Safari.
+	"""
 	SAFARI
+	"""
+	A browser that is none of the others.
+	"""
 	OTHER
 }
 
@@ -28169,8 +28204,17 @@ enum PairedBrowserValue {
 A device paired with this instance.
 """
 type PairedDevicePayload {
+	"""
+	Identifier of the paired device, used to remove it.
+	"""
 	id: ID!
+	"""
+	The browser the device paired with.
+	"""
 	browser: PairedBrowserValue!
+	"""
+	The system the device paired from.
+	"""
 	platform: PairedPlatformValue!
 	"""
 	When the device was paired.
@@ -28182,12 +28226,33 @@ type PairedDevicePayload {
 The system a device paired from.
 """
 enum PairedPlatformValue {
+	"""
+	An Android phone, tablet or TV.
+	"""
 	ANDROID
+	"""
+	A Chromebook.
+	"""
 	CHROME_OS
+	"""
+	An iPhone or iPad.
+	"""
 	IOS
+	"""
+	A Linux computer.
+	"""
 	LINUX
+	"""
+	A Mac.
+	"""
 	MAC_OS
+	"""
+	A Windows computer.
+	"""
 	WINDOWS
+	"""
+	A system that is none of the others.
+	"""
 	OTHER
 }
 
@@ -35010,6 +35075,9 @@ input ReleaseTitleClaimInput {
 Result of removing a paired device.
 """
 type RemovePairedDevicePayload {
+	"""
+	Identifier of the device the removal named.
+	"""
 	id: ID!
 	"""
 	False when no such device was paired.
@@ -39236,6 +39304,24 @@ enum StorageCapacityCaveatValue {
 	disk the folder is on.
 	"""
 	DOCKER_DESKTOP_FILE_SHARE
+}
+
+"""
+What kind of storage a folder browser starting point is.
+"""
+enum StorageLocationKindValue {
+	"""
+	A folder the device keeps for Scryer alone, which needs no permission.
+	"""
+	OWN_FOLDER
+	"""
+	The device's built-in shared storage.
+	"""
+	INTERNAL
+	"""
+	A volume attached to the device, such as a USB drive or a mounted share.
+	"""
+	ATTACHED
 }
 
 """
