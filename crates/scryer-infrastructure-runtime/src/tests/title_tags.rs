@@ -119,7 +119,7 @@ async fn assert_title_tag_registry_behaviour(
     );
 
     let mut first = make_test_title("tagstore-one", None);
-    first.assign_from_tag_bag(&vec!["scryer:monitor-type:all".to_string()]);
+    first.assign_from_tag_bag(&["scryer:monitor-type:all".to_string()]);
     TitleRepository::create(catalog, first.clone()).await?;
     let second = make_test_title("tagstore-two", None);
     TitleRepository::create(catalog, second.clone()).await?;

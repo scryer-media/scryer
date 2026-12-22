@@ -1222,21 +1222,21 @@ fn use_season_folders_true_when_tag_absent() {
 #[test]
 fn use_season_folders_true_when_tag_enabled() {
     let mut title = test_title(MediaFacet::Series);
-    title.assign_from_tag_bag(&vec!["scryer:season-folder:enabled".to_string()]);
+    title.assign_from_tag_bag(&["scryer:season-folder:enabled".to_string()]);
     assert!(use_season_folders(&title));
 }
 
 #[test]
 fn use_season_folders_false_when_tag_disabled() {
     let mut title = test_title(MediaFacet::Series);
-    title.assign_from_tag_bag(&vec!["scryer:season-folder:disabled".to_string()]);
+    title.assign_from_tag_bag(&["scryer:season-folder:disabled".to_string()]);
     assert!(!use_season_folders(&title));
 }
 
 #[test]
 fn use_season_folders_false_case_insensitive() {
     let mut title = test_title(MediaFacet::Series);
-    title.assign_from_tag_bag(&vec!["scryer:season-folder:DISABLED".to_string()]);
+    title.assign_from_tag_bag(&["scryer:season-folder:DISABLED".to_string()]);
     assert!(!use_season_folders(&title));
 }
 
@@ -1739,7 +1739,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         std::path::PathBuf::from("/library/Test Show/Extras/Test.Show.S03E07.mkv")
     );
 
-    title.assign_from_tag_bag(&vec!["scryer:season-folder:disabled".to_string()]);
+    title.assign_from_tag_bag(&["scryer:season-folder:disabled".to_string()]);
     let flat = episode_import_dest_path(
         &title,
         false,

@@ -53,7 +53,14 @@ fn broken_json_still_fails_a_lenient_read() {
 #[test]
 fn integer_rules() {
     let read = |text: &str, rule: IntegerRule| scalar(text).integer(rule);
-    let cases: &[(&str, Option<i64>, Option<i64>, Option<i64>, Option<i64>)] = &[
+    type Case = (
+        &'static str,
+        Option<i64>,
+        Option<i64>,
+        Option<i64>,
+        Option<i64>,
+    );
+    let cases: &[Case] = &[
         // text, NUMBER, NUMBER_OR_TEXT, TRUNCATED_NUMBER_OR_TEXT, TRUNCATED
         ("7", Some(7), Some(7), Some(7), Some(7)),
         ("-7", Some(-7), Some(-7), Some(-7), Some(-7)),
@@ -166,7 +173,8 @@ fn float_rules() {
 #[test]
 fn flag_rules() {
     let read = |text: &str, rule: FlagRule| scalar(text).flag(rule);
-    let cases: &[(&str, Option<bool>, Option<bool>, Option<bool>)] = &[
+    type Case = (&'static str, Option<bool>, Option<bool>, Option<bool>);
+    let cases: &[Case] = &[
         // text, Bool, BoolOrWord, BoolIntOrWord
         ("true", Some(true), Some(true), Some(true)),
         ("false", Some(false), Some(false), Some(false)),

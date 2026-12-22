@@ -135,6 +135,7 @@ pub async fn sync_subtitle_with_policy_and_plugin_sync(
 }
 
 /// Without media analysis there is no sync engine to ask.
+#[allow(clippy::too_many_arguments)]
 pub async fn preview_subtitle_sync(
     _video_path: &Path,
     _subtitle_path: &Path,

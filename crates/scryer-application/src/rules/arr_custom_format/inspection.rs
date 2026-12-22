@@ -106,9 +106,7 @@ fn normalize_fields(value: Option<&FieldsDocument<'_>>) -> Option<Vec<(String, V
         FieldsDocument::List(entries) => {
             let mut fields: Vec<(String, Value)> = Vec::new();
             for entry in entries {
-                let Some(entry) = entry.0.as_ref() else {
-                    return None;
-                };
+                let entry = entry.0.as_ref()?;
                 let name = string_value(&entry.name).or_else(|| string_value(&entry.key));
                 let (Some(name), Some(value)) = (name, entry.value.as_ref()) else {
                     return None;

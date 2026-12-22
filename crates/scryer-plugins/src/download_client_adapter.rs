@@ -2685,7 +2685,7 @@ mod tests {
     #[test]
     fn build_plugin_add_request_sends_only_user_title_tags() {
         let mut request = sample_request();
-        request.title.assign_from_tag_bag(&vec![
+        request.title.assign_from_tag_bag(&[
             "scryer:quality-profile:4k".to_string(),
             "favorites".to_string(),
             "scryer:monitor-type:all".to_string(),

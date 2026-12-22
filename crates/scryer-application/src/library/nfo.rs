@@ -2989,7 +2989,7 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
     #[test]
     fn reserved_scryer_tags_never_reach_the_sidecar() {
         let mut title = populated_movie_title();
-        title.assign_from_tag_bag(&vec![
+        title.assign_from_tag_bag(&[
             "scryer:filler-policy:skip".into(),
             "weeknight".into(),
             "  ".into(),

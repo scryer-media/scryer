@@ -296,7 +296,7 @@ impl<'de: 'a, 'a> Deserialize<'de> for ScoreTable<'a> {
 /// reads as one format that is not an object).
 pub(super) enum PastedDocument<'a> {
     List(Vec<OptionalObject<FormatDocument<'a>>>),
-    One(OptionalObject<FormatDocument<'a>>),
+    One(Box<OptionalObject<FormatDocument<'a>>>),
 }
 
 impl<'de: 'a, 'a> Deserialize<'de> for PastedDocument<'a> {
@@ -320,31 +320,31 @@ impl<'de: 'a, 'a> Deserialize<'de> for PastedDocument<'a> {
 
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
                 FormatDocument::deserialize(de::value::MapAccessDeserializer::new(map))
-                    .map(|format| PastedDocument::One(OptionalObject(Some(format))))
+                    .map(|format| PastedDocument::One(Box::new(OptionalObject(Some(format)))))
             }
 
             fn visit_bool<E: de::Error>(self, _: bool) -> Result<Self::Value, E> {
-                Ok(PastedDocument::One(OptionalObject(None)))
+                Ok(PastedDocument::One(Box::new(OptionalObject(None))))
             }
 
             fn visit_i64<E: de::Error>(self, _: i64) -> Result<Self::Value, E> {
-                Ok(PastedDocument::One(OptionalObject(None)))
+                Ok(PastedDocument::One(Box::new(OptionalObject(None))))
             }
 
             fn visit_u64<E: de::Error>(self, _: u64) -> Result<Self::Value, E> {
-                Ok(PastedDocument::One(OptionalObject(None)))
+                Ok(PastedDocument::One(Box::new(OptionalObject(None))))
             }
 
             fn visit_f64<E: de::Error>(self, _: f64) -> Result<Self::Value, E> {
-                Ok(PastedDocument::One(OptionalObject(None)))
+                Ok(PastedDocument::One(Box::new(OptionalObject(None))))
             }
 
             fn visit_str<E: de::Error>(self, _: &str) -> Result<Self::Value, E> {
-                Ok(PastedDocument::One(OptionalObject(None)))
+                Ok(PastedDocument::One(Box::new(OptionalObject(None))))
             }
 
             fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
-                Ok(PastedDocument::One(OptionalObject(None)))
+                Ok(PastedDocument::One(Box::new(OptionalObject(None))))
             }
         }
 

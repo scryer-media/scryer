@@ -4569,7 +4569,7 @@ async fn series_monitor_specials_resolve_from_the_facet_then_the_library() {
     assert!(!app.resolve_title_monitor_specials(&title).await);
 
     // The title's own choice wins over both settings.
-    title.assign_from_tag_bag(&vec!["scryer:monitor-specials:true".to_string()]);
+    title.assign_from_tag_bag(&["scryer:monitor-specials:true".to_string()]);
     assert!(app.resolve_title_monitor_specials(&title).await);
 
     // The anime setting stays separate from the series one.

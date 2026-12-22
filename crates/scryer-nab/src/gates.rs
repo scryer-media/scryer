@@ -219,8 +219,8 @@ mod tests {
             std::future::ready(Err(TransportError::Transport))
         }
 
-        fn sleep(&self, duration_ms: u64) -> impl Future<Output = ()> {
-            async move { self.now_ms.set(self.now_ms.get() + duration_ms) }
+        async fn sleep(&self, duration_ms: u64) {
+            self.now_ms.set(self.now_ms.get() + duration_ms);
         }
 
         fn monotonic_now_ms(&self) -> u64 {

@@ -491,7 +491,8 @@ mod tests {
     fn callback_refusals() {
         let state = Secret::new("st");
         let iss = ("iss", "https://idp.example.com");
-        let cases: Vec<(Vec<(&str, &str)>, bool, OAuthError)> = vec![
+        type Case<'a> = (Vec<(&'a str, &'a str)>, bool, OAuthError);
+        let cases: Vec<Case<'_>> = vec![
             (vec![("code", "c")], false, OAuthError::CallbackMalformed),
             (
                 vec![("code", "c"), ("state", "st"), ("state", "st")],

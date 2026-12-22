@@ -140,6 +140,7 @@ struct DecodedSubtitleText {
     nul_byte_count: usize,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn resolve_external_subtitle(
     media_file_id: &str,
     subtitle_path: &Path,

@@ -1079,7 +1079,7 @@ fn episode_rename_parent_uses_configured_season_folder_template() {
     );
     assert_eq!(specials, PathBuf::from("/library/series/Test Show/Extras"));
 
-    title.assign_from_tag_bag(&vec!["scryer:season-folder:disabled".to_string()]);
+    title.assign_from_tag_bag(&["scryer:season-folder:disabled".to_string()]);
     let flat = episode_parent_path_for_renamed_file(
         &title,
         false,

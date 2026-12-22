@@ -3465,7 +3465,7 @@ pub(crate) mod tests {
     #[test]
     fn structured_settings_entries_never_appear_in_the_tags_fact() {
         let mut subject = title(Some("user-1"));
-        subject.assign_from_tag_bag(&vec![
+        subject.assign_from_tag_bag(&[
             "scryer:quality-profile:profile-one".to_string(),
             "keep".to_string(),
             "scryer:monitor-type:all".to_string(),
@@ -3489,7 +3489,7 @@ pub(crate) mod tests {
     #[test]
     fn an_inherited_quality_profile_is_not_reported_as_a_profile_id() {
         let mut subject = title(Some("user-1"));
-        subject.assign_from_tag_bag(&vec!["scryer:quality-profile:__inherit__".to_string()]);
+        subject.assign_from_tag_bag(&["scryer:quality-profile:__inherit__".to_string()]);
         let doc = document(&subject, None, &usernames(&[]));
         assert_ne!(doc["facts"]["quality_profile_id"], "__inherit__");
         assert!(title_quality_profile_id(&subject).is_none());
@@ -3506,7 +3506,7 @@ pub(crate) mod tests {
     #[test]
     fn a_title_with_only_structured_entries_reports_an_empty_tags_fact() {
         let mut subject = title(Some("user-1"));
-        subject.assign_from_tag_bag(&vec!["scryer:monitor-specials:false".to_string()]);
+        subject.assign_from_tag_bag(&["scryer:monitor-specials:false".to_string()]);
 
         let doc = document(&subject, None, &usernames(&[]));
 

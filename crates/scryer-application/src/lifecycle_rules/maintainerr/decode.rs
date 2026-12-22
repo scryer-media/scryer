@@ -542,7 +542,7 @@ impl<'a> RuleEntry<'a> {
 /// object, or any other value (the entry is then read as the DTO).
 enum RuleJson<'a> {
     Text(Cow<'a, str>),
-    Object(RuleDto<'a>),
+    Object(Box<RuleDto<'a>>),
     Other,
 }
 
@@ -571,7 +571,7 @@ impl<'de: 'a, 'a> Deserialize<'de> for RuleJson<'a> {
 
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
                 RuleDto::deserialize(de::value::MapAccessDeserializer::new(map))
-                    .map(RuleJson::Object)
+                    .map(|dto| RuleJson::Object(Box::new(dto)))
             }
 
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
@@ -772,7 +772,7 @@ fn decode_rule(entry: Option<RuleEntry<'_>>) -> Result<DecodedRule, String> {
                 .ok_or_else(|| "the rule's ruleJson is not an object".to_string())?;
             decode_dto(dto, entry.section)
         }
-        Some(RuleJson::Object(dto)) => decode_dto(dto, entry.section),
+        Some(RuleJson::Object(dto)) => decode_dto(*dto, entry.section),
         // The entry is the DTO, so its section is the DTO's.
         Some(RuleJson::Other) | None => decode_dto(entry.into_dto(), None),
     }

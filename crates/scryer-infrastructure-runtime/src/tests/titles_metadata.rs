@@ -248,7 +248,7 @@ async fn hydrated_title_metadata_with_extra_external_ids_completes_on_single_con
     // Hydration replaces a stale anime fact with its successor.
     // `season 1: opener` is the counter-case: an ordinary user label that
     // happens to contain a colon and must survive hydration untouched.
-    title.assign_from_tag_bag(&vec![
+    title.assign_from_tag_bag(&[
         "scryer:mal-score:7.5".to_string(),
         "season 1: opener".to_string(),
         "keep".to_string(),
@@ -3706,7 +3706,7 @@ async fn leaving_community_numbering_clears_the_layout_in_the_same_save() {
     let mut title = make_test_title("title-layout-clear", None);
     title.facet = MediaFacet::Anime;
     title.library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Anime);
-    title.assign_from_tag_bag(&vec!["scryer:library-numbering:community".to_string()]);
+    title.assign_from_tag_bag(&["scryer:library-numbering:community".to_string()]);
     TitleRepository::create(&catalog, title.clone())
         .await
         .expect("title should insert");

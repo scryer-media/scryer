@@ -153,7 +153,7 @@ fn empty() -> AppError {
 fn open_read(path: &Path) -> AppResult<std::fs::File> {
     Disk::process()
         .open_blocking(path, Open::read())
-        .map_err(|error| unreadable(error))
+        .map_err(unreadable)
 }
 
 /// A new file in the scratch directory, written through a hasher.
@@ -307,7 +307,7 @@ fn stage_sup(dir: ScratchDir, path: &Path) -> AppResult<StagedImageInput> {
             .take(MAX_STAGED_IMAGE_BYTES - first.len() as u64 + 1),
         &mut writer,
     )
-    .map_err(|error| unreadable(error))?;
+    .map_err(unreadable)?;
     if copied + first.len() as u64 > MAX_STAGED_IMAGE_BYTES {
         return Err(too_large());
     }

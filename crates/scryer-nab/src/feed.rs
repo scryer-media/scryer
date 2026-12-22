@@ -527,10 +527,10 @@ impl XmlItem {
         let title = self.title.take().filter(|title| !title.is_empty())?;
         let mut size_bytes = self.size_bytes;
         // An enclosure without a usable length falls back to the `size` attr.
-        if size_bytes.is_none() || size_bytes == Some(0) {
-            if let Some((_, value)) = self.pairs.iter().find(|(name, _)| name == "size") {
-                size_bytes = value.replace(',', "").parse::<i64>().ok();
-            }
+        if (size_bytes.is_none() || size_bytes == Some(0))
+            && let Some((_, value)) = self.pairs.iter().find(|(name, _)| name == "size")
+        {
+            size_bytes = value.replace(',', "").parse::<i64>().ok();
         }
         let fields = ItemFields {
             title,
@@ -651,10 +651,10 @@ fn read_xml(
                 break;
             }
         };
-        if let Event::Start(element) | Event::Empty(element) = &event {
-            if provider_error.is_none() {
-                provider_error = xml_provider_error(element, in_item);
-            }
+        if let Event::Start(element) | Event::Empty(element) = &event
+            && provider_error.is_none()
+        {
+            provider_error = xml_provider_error(element, in_item);
         }
         if failure.is_some() {
             continue;
@@ -1220,13 +1220,13 @@ impl ItemSink<'_, '_> {
         // The limit counts items, titled or not, the way a JSON page is cut.
         self.page.item_count += 1;
         let within_limit = self.page.item_count <= self.options.limit;
-        if within_limit || self.options.keep_overflow {
-            if let Some(result) = json_result(item, self.pairs, self.options) {
-                if within_limit {
-                    self.page.results.push(result);
-                } else {
-                    self.page.overflow.push(result);
-                }
+        if (within_limit || self.options.keep_overflow)
+            && let Some(result) = json_result(item, self.pairs, self.options)
+        {
+            if within_limit {
+                self.page.results.push(result);
+            } else {
+                self.page.overflow.push(result);
             }
         }
         if let Err(stop) = check_after_item(self.stop, self.page.item_count) {

@@ -1203,10 +1203,8 @@ async fn search_with_paging<C: NabContext>(
                 ));
             }
             Err(PageFault::Status(status)) => {
-                if !completed_page {
-                    if let Some(error) = first_page_status_error(status) {
-                        return Err(error);
-                    }
+                if !completed_page && let Some(error) = first_page_status_error(status) {
+                    return Err(error);
                 }
                 let reason = if status == 429 {
                     IndexerSearchIncompleteReason::RateLimited
@@ -1427,10 +1425,8 @@ async fn raw_search_with_paging<C: NabContext>(
                 ));
             }
             Err(PageFault::Status(status)) => {
-                if !completed_page {
-                    if let Some(error) = first_page_status_error(status) {
-                        return Err(error);
-                    }
+                if !completed_page && let Some(error) = first_page_status_error(status) {
+                    return Err(error);
                 }
                 let reason = if status == 429 {
                     IndexerSearchIncompleteReason::RateLimited
@@ -1703,10 +1699,8 @@ async fn execute_rss_search<C: NabContext>(
                     return Err(classify_and_format_error(&error.code, &error.description));
                 }
                 Err(PageFault::Status(status)) => {
-                    if !completed_page {
-                        if let Some(error) = first_page_status_error(status) {
-                            return Err(error);
-                        }
+                    if !completed_page && let Some(error) = first_page_status_error(status) {
+                        return Err(error);
                     }
                     let reason = if status == 429 {
                         IndexerSearchIncompleteReason::RateLimited
@@ -2718,12 +2712,12 @@ async fn execute_exact_anime_search<C: NabContext>(
     }
 
     let mut text_plan = plan_nab_search(caps, "tvsearch", NabSearchIds::default(), season, episode);
-    if text_plan.query_suffix.is_some() {
-        if let Some(absolute) = absolute_episode {
-            // Anime text searches carry the absolute number, the way Sonarr
-            // queries `Title 02` when the mode rejects `ep`.
-            text_plan.query_suffix = Some(format!("{absolute:02}"));
-        }
+    if text_plan.query_suffix.is_some()
+        && let Some(absolute) = absolute_episode
+    {
+        // Anime text searches carry the absolute number, the way Sonarr
+        // queries `Title 02` when the mode rejects `ep`.
+        text_plan.query_suffix = Some(format!("{absolute:02}"));
     }
 
     let mut last_response = (200, ParsedFeed::empty());
@@ -3183,30 +3177,29 @@ async fn polite_http_get_redacting<C: NabContext>(
                 .or_else(|| (status == 429).then_some(behavior.retry_default_delay))
                 .map(|delay| clamp_duration(delay, behavior.retry_max_delay));
 
-            if let Some(delay) = delay {
-                if !delay.is_zero()
-                    && attempt < behavior.retry_max_attempts.max(1)
-                    && total_wait + delay <= behavior.retry_total_budget
-                {
-                    log!(
-                        ctx,
-                        LogLevel::Warn,
-                        "http_trace_backoff plugin={} method=GET attempt={} status={} wait_seconds={} url={}",
-                        behavior.plugin_id,
-                        attempt,
-                        status,
-                        delay.as_secs(),
-                        logged_url
-                    );
-                    let delay_ms = delay.as_millis().try_into().unwrap_or(u64::MAX);
-                    cooldown.defer_for(ctx, delay_ms);
-                    sleep_until_deadline(ctx, delay_ms)
-                        .await
-                        .map_err(deadline_deferred_error)?;
-                    total_wait += delay;
-                    attempt += 1;
-                    continue;
-                }
+            if let Some(delay) = delay
+                && !delay.is_zero()
+                && attempt < behavior.retry_max_attempts.max(1)
+                && total_wait + delay <= behavior.retry_total_budget
+            {
+                log!(
+                    ctx,
+                    LogLevel::Warn,
+                    "http_trace_backoff plugin={} method=GET attempt={} status={} wait_seconds={} url={}",
+                    behavior.plugin_id,
+                    attempt,
+                    status,
+                    delay.as_secs(),
+                    logged_url
+                );
+                let delay_ms = delay.as_millis().try_into().unwrap_or(u64::MAX);
+                cooldown.defer_for(ctx, delay_ms);
+                sleep_until_deadline(ctx, delay_ms)
+                    .await
+                    .map_err(deadline_deferred_error)?;
+                total_wait += delay;
+                attempt += 1;
+                continue;
             }
         }
 
@@ -5057,16 +5050,14 @@ struct InertContext;
 
 #[cfg(test)]
 impl NabContext for InertContext {
-    fn http(
+    async fn http(
         &self,
         _request: PluginHttpRequest,
-    ) -> impl std::future::Future<Output = Result<PluginHttpResponse, TransportError>> {
-        async { Err(TransportError::Transport) }
+    ) -> Result<PluginHttpResponse, TransportError> {
+        Err(TransportError::Transport)
     }
 
-    fn sleep(&self, _duration_ms: u64) -> impl std::future::Future<Output = ()> {
-        async {}
-    }
+    async fn sleep(&self, _duration_ms: u64) {}
 
     fn monotonic_now_ms(&self) -> u64 {
         0
@@ -8528,52 +8519,47 @@ mod tests {
         }
 
         impl NabContext for ScriptedHost {
-            fn http(
+            async fn http(
                 &self,
                 request: PluginHttpRequest,
-            ) -> impl Future<Output = Result<PluginHttpResponse, TransportError>> {
-                async move {
-                    if !active() {
-                        return Err(TransportError::Transport);
-                    }
-                    let url =
-                        Url::parse(&request.url).map_err(|_| TransportError::InvalidRequest)?;
-                    SCRIPT.with(|script| script.borrow_mut().urls.push(request.url.clone()));
-                    let param = |name: &str| {
-                        url.query_pairs()
-                            .find(|(key, _)| key == name)
-                            .map(|(_, value)| value.into_owned())
-                    };
-                    let search_type = param("t").unwrap_or_default();
-                    if search_type == "caps" {
-                        return Ok(PluginHttpResponse {
-                            status: 404,
-                            headers: BTreeMap::new(),
-                            body: Vec::new(),
-                        });
-                    }
-                    let offset = param("offset").map(|value| value.parse::<usize>().unwrap());
-                    let (status, body) = SCRIPT.with(|script| {
-                        let mut script = script.borrow_mut();
-                        script.requests.push((search_type.clone(), offset));
-                        let key = (search_type, offset.unwrap_or(0));
-                        if script.failing.contains(&key) {
-                            return (500, String::new());
-                        }
-                        let body = script.pages.get(&key).cloned().unwrap_or_else(|| feed(&[]));
-                        (200, body)
-                    });
-                    Ok(PluginHttpResponse {
-                        status,
-                        headers: BTreeMap::new(),
-                        body: body.into_bytes(),
-                    })
+            ) -> Result<PluginHttpResponse, TransportError> {
+                if !active() {
+                    return Err(TransportError::Transport);
                 }
+                let url = Url::parse(&request.url).map_err(|_| TransportError::InvalidRequest)?;
+                SCRIPT.with(|script| script.borrow_mut().urls.push(request.url.clone()));
+                let param = |name: &str| {
+                    url.query_pairs()
+                        .find(|(key, _)| key == name)
+                        .map(|(_, value)| value.into_owned())
+                };
+                let search_type = param("t").unwrap_or_default();
+                if search_type == "caps" {
+                    return Ok(PluginHttpResponse {
+                        status: 404,
+                        headers: BTreeMap::new(),
+                        body: Vec::new(),
+                    });
+                }
+                let offset = param("offset").map(|value| value.parse::<usize>().unwrap());
+                let (status, body) = SCRIPT.with(|script| {
+                    let mut script = script.borrow_mut();
+                    script.requests.push((search_type.clone(), offset));
+                    let key = (search_type, offset.unwrap_or(0));
+                    if script.failing.contains(&key) {
+                        return (500, String::new());
+                    }
+                    let body = script.pages.get(&key).cloned().unwrap_or_else(|| feed(&[]));
+                    (200, body)
+                });
+                Ok(PluginHttpResponse {
+                    status,
+                    headers: BTreeMap::new(),
+                    body: body.into_bytes(),
+                })
             }
 
-            fn sleep(&self, _duration_ms: u64) -> impl Future<Output = ()> {
-                async {}
-            }
+            async fn sleep(&self, _duration_ms: u64) {}
 
             fn monotonic_now_ms(&self) -> u64 {
                 SCRIPT.with(|script| {

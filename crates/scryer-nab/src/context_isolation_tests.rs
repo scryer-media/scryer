@@ -72,25 +72,20 @@ const FEED: &str = r#"<rss xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/
 </channel></rss>"#;
 
 impl NabContext for IsolatedIndexer {
-    fn http(
-        &self,
-        request: PluginHttpRequest,
-    ) -> impl Future<Output = Result<PluginHttpResponse, TransportError>> {
-        async move {
-            YieldOnce(false).await;
-            self.yields.set(self.yields.get() + 1);
-            let caps = request.url.contains("t=caps");
-            self.urls.borrow_mut().push(request.url);
-            Ok(PluginHttpResponse {
-                status: if caps { 404 } else { 200 },
-                headers: BTreeMap::new(),
-                body: if caps {
-                    Vec::new()
-                } else {
-                    FEED.as_bytes().to_vec()
-                },
-            })
-        }
+    async fn http(&self, request: PluginHttpRequest) -> Result<PluginHttpResponse, TransportError> {
+        YieldOnce(false).await;
+        self.yields.set(self.yields.get() + 1);
+        let caps = request.url.contains("t=caps");
+        self.urls.borrow_mut().push(request.url);
+        Ok(PluginHttpResponse {
+            status: if caps { 404 } else { 200 },
+            headers: BTreeMap::new(),
+            body: if caps {
+                Vec::new()
+            } else {
+                FEED.as_bytes().to_vec()
+            },
+        })
     }
 
     fn sleep(&self, _duration_ms: u64) -> impl Future<Output = ()> {
