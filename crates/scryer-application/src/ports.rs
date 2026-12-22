@@ -18191,6 +18191,13 @@ pub struct ProviderItemRecheck {
     pub parent_item_ids: Vec<String>,
 }
 
+/// One title a user played, with the latest play of it or of its episodes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecentlyPlayedTitle {
+    pub title_id: String,
+    pub last_played_at: DateTime<Utc>,
+}
+
 /// Durable storage for normalized media-server watch signals.
 #[async_trait]
 pub trait MediaServerSignalRepository: Send + Sync {
@@ -18255,6 +18262,16 @@ pub trait MediaServerSignalRepository: Send + Sync {
         &self,
         title_ids: &[String],
     ) -> AppResult<HashMap<String, Vec<scryer_domain::UserMediaSignal>>>;
+
+    /// The titles this user played at or after `since`, latest play first and
+    /// at most `limit` of them. An episode counts as a play of its series.
+    /// Only the given user's own signals are read.
+    async fn recently_played_titles(
+        &self,
+        scryer_user_id: &str,
+        since: DateTime<Utc>,
+        limit: usize,
+    ) -> AppResult<Vec<RecentlyPlayedTitle>>;
 
     /// Every favourite row (`is_favorite`, any kind: movie, series, season or
     /// episode) grouped by the owning title id. A title nobody favourited is

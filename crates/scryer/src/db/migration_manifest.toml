@@ -5070,3 +5070,20 @@ kind = "sql"
 file = "postgres/migrations/0401_media_file_page_covering.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 402
+description = "recently played titles index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0402_recently_played_titles_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0402_recently_played_titles_index.sql"
+engine = "postgres"
+scope = "all"

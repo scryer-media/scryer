@@ -37,7 +37,7 @@ use async_trait::async_trait;
 use scryer_application::{
     AppError, AppResult, AudienceFavorite, AudienceFavoriteAccount, AudienceFavoriteAccountRead,
     AudienceFavoriteRead, AudiencePlay, AudienceRead, MediaServerSignalRepository,
-    SignalRosterEntry, SignalRosterLink,
+    RecentlyPlayedTitle, SignalRosterEntry, SignalRosterLink,
 };
 use scryer_domain::{
     MediaServerProvider, MediaServerSignalKind, MediaServerSignalSyncState, NewUserMediaSignal,
@@ -47,6 +47,28 @@ use std::collections::{HashMap, HashSet};
 
 use crate::media::id_list_statements::{id_list_statements, max_binds};
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
+
+/// How many of a user's newest plays the recently played titles are drawn from.
+/// A series fills a row per episode, so this is well past the titles asked for,
+/// while a long history still costs one bounded index walk.
+const RECENT_PLAY_ROWS: i64 = 1000;
+
+/// One user's recently played titles. The inner read walks
+/// `idx_media_server_signals_recent_plays` from the newest play backwards and
+/// never touches the table; only its bounded rows are grouped.
+const RECENTLY_PLAYED_TITLES_SQL: &str =
+    "SELECT scryer_title_id, MAX(last_played_at) AS last_played_at
+       FROM (SELECT scryer_title_id, last_played_at
+               FROM media_server_user_media_signals
+              WHERE scryer_user_id = {}
+                AND played = {}
+                AND last_played_at >= {}
+                AND scryer_title_id IS NOT NULL
+              ORDER BY last_played_at DESC
+              LIMIT {}) AS recent
+      GROUP BY scryer_title_id
+      ORDER BY MAX(last_played_at) DESC, scryer_title_id
+      LIMIT {}";
 
 #[derive(Clone)]
 pub struct MediaServerSignalStore {
@@ -340,6 +362,40 @@ impl MediaServerSignalRepository for MediaServerSignalStore {
     ) -> AppResult<HashMap<String, Vec<UserMediaSignal>>> {
         self.signals_by_title(title_ids, MediaServerSignalKind::Episode)
             .await
+    }
+
+    async fn recently_played_titles(
+        &self,
+        scryer_user_id: &str,
+        since: chrono::DateTime<chrono::Utc>,
+        limit: usize,
+    ) -> AppResult<Vec<RecentlyPlayedTitle>> {
+        if limit == 0 {
+            return Ok(Vec::new());
+        }
+        let limit = i64::try_from(limit)
+            .unwrap_or(RECENT_PLAY_ROWS)
+            .min(RECENT_PLAY_ROWS);
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            RECENTLY_PLAYED_TITLES_SQL,
+            &[
+                SqlArg::Text(scryer_user_id.to_string()),
+                SqlArg::Bool(true),
+                SqlArg::Timestamp(since),
+                SqlArg::I64(RECENT_PLAY_ROWS),
+                SqlArg::I64(limit),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(RecentlyPlayedTitle {
+                title_id: row.text("scryer_title_id")?,
+                last_played_at: row.timestamp("last_played_at")?,
+            })
+        })
+        .collect()
     }
 
     async fn favorite_signals_for_titles(
@@ -1143,3 +1199,6 @@ fn row_to_sync_state(row: &SqlRow) -> AppResult<MediaServerSignalSyncState> {
         updated_at: row.timestamp("updated_at")?,
     })
 }
+
+#[cfg(test)]
+mod recently_played_tests;

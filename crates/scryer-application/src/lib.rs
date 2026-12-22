@@ -888,8 +888,8 @@ pub use ports::{
     AudienceFavorite, AudienceFavoriteAccount, AudienceFavoriteAccountRead, AudienceFavoriteRead,
     AudiencePlay, AudienceRead, MediaServerSignalReader, MediaServerSignalRepository,
     MediaServerSignalSource, ProviderAccountFavorites, ProviderAudiencePlay, ProviderItemPlay,
-    ProviderItemRecheck, ProviderPlayedItem, SignalReadFailure, SignalRosterEntry,
-    SignalRosterLink,
+    ProviderItemRecheck, ProviderPlayedItem, RecentlyPlayedTitle, SignalReadFailure,
+    SignalRosterEntry, SignalRosterLink,
 };
 pub use ports::{
     ConnectionPlaybackActivity, MediaServerPlaybackProbe, PlaybackActivitySnapshot,

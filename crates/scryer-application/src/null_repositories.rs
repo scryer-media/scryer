@@ -5080,6 +5080,15 @@ impl crate::ports::MediaServerSignalRepository for NullMediaServerSignalReposito
         Ok(std::collections::HashMap::new())
     }
 
+    async fn recently_played_titles(
+        &self,
+        _: &str,
+        _: chrono::DateTime<chrono::Utc>,
+        _: usize,
+    ) -> AppResult<Vec<crate::ports::RecentlyPlayedTitle>> {
+        Ok(Vec::new())
+    }
+
     async fn signal_sync_states(
         &self,
     ) -> AppResult<Vec<scryer_domain::MediaServerSignalSyncState>> {
