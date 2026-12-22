@@ -16871,6 +16871,14 @@ const cs: LocaleDictionary = {
     "Worker to odmítl, protože zpracovával jinou úlohu. Zkuste to znovu.",
   "optical.refusal.readIncomplete":
     "Čtení skončilo dříve, než byl přečten celý disk.",
+  "optical.refusal.uploadFailed":
+    "Kopírování z workeru do Scryeru selhalo. Zkuste to znovu.",
+  "optical.refusal.readerStalled":
+    "Čtečka disku přestala postupovat. V případě potřeby disk očistěte a zkuste to znovu.",
+  "optical.refusal.workerFailed":
+    "Worker této mechaniky narazil na vnitřní chybu. Zkuste to znovu.",
+  "optical.refusal.workerRefused":
+    "Worker této mechaniky to odmítl kvůli vlastnímu problému. Zkontrolujte worker a zkuste to znovu.",
   "optical.refusal.uploadVerificationFailed":
     "Kopie přijatá od workeru neprošla ověřením.",
   "optical.refusal.selectionStale":

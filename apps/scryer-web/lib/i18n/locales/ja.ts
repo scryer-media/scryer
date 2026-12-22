@@ -17079,6 +17079,14 @@ const ja: LocaleDictionary = {
     "ワーカーが別のジョブを処理中のため、拒否されました。もう一度お試しください。",
   "optical.refusal.readIncomplete":
     "ディスク全体を読み取る前に読み取りが終了しました。",
+  "optical.refusal.uploadFailed":
+    "ワーカーから Scryer へのコピーに失敗しました。もう一度お試しください。",
+  "optical.refusal.readerStalled":
+    "ディスクの読み取りが進まなくなりました。必要に応じてディスクを拭いてから、もう一度お試しください。",
+  "optical.refusal.workerFailed":
+    "ドライブのワーカーで内部エラーが発生しました。もう一度お試しください。",
+  "optical.refusal.workerRefused":
+    "ドライブのワーカーが自身の問題のため拒否しました。ワーカーを確認してから、もう一度お試しください。",
   "optical.refusal.uploadVerificationFailed":
     "ワーカーから受け取ったコピーが検証に失敗しました。",
   "optical.refusal.selectionStale":

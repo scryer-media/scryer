@@ -15388,6 +15388,12 @@ const zh_HK: LocaleDictionary = {
   "optical.refusal.workerBusy":
     "工作節點正忙於其他工作，拒絕了此操作。請重試。",
   "optical.refusal.readIncomplete": "讀取在整張光碟讀完前已結束。",
+  "optical.refusal.uploadFailed": "從工作節點複製到 Scryer 失敗。請重試。",
+  "optical.refusal.readerStalled":
+    "光碟讀取程式不再有進展。如有需要請清潔光碟，然後重試。",
+  "optical.refusal.workerFailed": "光碟機所在的工作節點發生內部錯誤。請重試。",
+  "optical.refusal.workerRefused":
+    "光碟機所在的工作節點因自身問題拒絕了操作。請檢查工作節點後重試。",
   "optical.refusal.uploadVerificationFailed":
     "從工作節點收到的副本未能通過驗證。",
   "optical.refusal.selectionStale": "光碟的標題已改變。請重新檢查所選內容。",

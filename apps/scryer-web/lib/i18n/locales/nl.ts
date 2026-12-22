@@ -17163,6 +17163,14 @@ const nl: LocaleDictionary = {
     "De worker weigerde dit omdat hij bezig was met een andere taak. Probeer het opnieuw.",
   "optical.refusal.readIncomplete":
     "Het lezen stopte voordat de hele schijf was gelezen.",
+  "optical.refusal.uploadFailed":
+    "Het kopiëren van de worker naar Scryer is mislukt. Probeer het opnieuw.",
+  "optical.refusal.readerStalled":
+    "De schijflezer kwam niet meer vooruit. Maak de schijf zo nodig schoon en probeer het opnieuw.",
+  "optical.refusal.workerFailed":
+    "De worker van het station had een interne fout. Probeer het opnieuw.",
+  "optical.refusal.workerRefused":
+    "De worker van het station weigerde vanwege een eigen probleem. Controleer de worker en probeer het opnieuw.",
   "optical.refusal.uploadVerificationFailed":
     "De kopie die van de worker is ontvangen, is niet door de controle gekomen.",
   "optical.refusal.selectionStale":

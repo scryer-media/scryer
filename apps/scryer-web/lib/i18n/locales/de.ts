@@ -17317,6 +17317,14 @@ const de: LocaleDictionary = {
     "Der Worker hat dies abgelehnt, weil er mit einem anderen Auftrag beschäftigt war. Versuchen Sie es erneut.",
   "optical.refusal.readIncomplete":
     "Das Lesen endete, bevor die ganze Disc gelesen war.",
+  "optical.refusal.uploadFailed":
+    "Die Übertragung vom Worker zu Scryer ist fehlgeschlagen. Versuchen Sie es erneut.",
+  "optical.refusal.readerStalled":
+    "Das Disc-Leseprogramm kam nicht mehr voran. Reinigen Sie die Disc bei Bedarf und versuchen Sie es erneut.",
+  "optical.refusal.workerFailed":
+    "Beim Worker des Laufwerks ist ein interner Fehler aufgetreten. Versuchen Sie es erneut.",
+  "optical.refusal.workerRefused":
+    "Der Worker des Laufwerks hat wegen eines eigenen Problems abgelehnt. Prüfen Sie den Worker und versuchen Sie es erneut.",
   "optical.refusal.uploadVerificationFailed":
     "Die vom Worker empfangene Kopie hat die Prüfung nicht bestanden.",
   "optical.refusal.selectionStale":

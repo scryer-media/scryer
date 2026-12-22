@@ -17110,6 +17110,14 @@ const hu: LocaleDictionary = {
     "A feldolgozó ezt elutasította, mert egy másik feladaton dolgozott. Próbálja újra.",
   "optical.refusal.readIncomplete":
     "Az olvasás véget ért, mielőtt a teljes lemezt beolvasta volna.",
+  "optical.refusal.uploadFailed":
+    "A másolás a feldolgozóról a Scryerbe nem sikerült. Próbálja újra.",
+  "optical.refusal.readerStalled":
+    "A lemezolvasó nem haladt tovább. Szükség esetén tisztítsa meg a lemezt, majd próbálja újra.",
+  "optical.refusal.workerFailed":
+    "A meghajtó feldolgozójában belső hiba történt. Próbálja újra.",
+  "optical.refusal.workerRefused":
+    "A meghajtó feldolgozója saját hibája miatt elutasította. Ellenőrizze a feldolgozót, majd próbálja újra.",
   "optical.refusal.uploadVerificationFailed":
     "A feldolgozótól kapott másolat nem ment át az ellenőrzésen.",
   "optical.refusal.selectionStale":

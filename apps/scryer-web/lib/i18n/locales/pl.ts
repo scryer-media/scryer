@@ -17215,6 +17215,14 @@ const pl: LocaleDictionary = {
     "Proces roboczy to odrzucił, ponieważ był zajęty innym zadaniem. Spróbuj ponownie.",
   "optical.refusal.readIncomplete":
     "Odczyt zakończył się, zanim odczytano całą płytę.",
+  "optical.refusal.uploadFailed":
+    "Kopiowanie z procesu roboczego do Scryer nie powiodło się. Spróbuj ponownie.",
+  "optical.refusal.readerStalled":
+    "Program odczytujący płytę przestał robić postępy. W razie potrzeby wyczyść płytę i spróbuj ponownie.",
+  "optical.refusal.workerFailed":
+    "W procesie roboczym napędu wystąpił błąd wewnętrzny. Spróbuj ponownie.",
+  "optical.refusal.workerRefused":
+    "Proces roboczy napędu odmówił z powodu własnego problemu. Sprawdź proces roboczy i spróbuj ponownie.",
   "optical.refusal.uploadVerificationFailed":
     "Kopia otrzymana od procesu roboczego nie przeszła weryfikacji.",
   "optical.refusal.selectionStale":

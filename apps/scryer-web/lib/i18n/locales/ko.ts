@@ -16668,6 +16668,14 @@ const ko: LocaleDictionary = {
     "워커가 다른 작업을 처리하느라 거부했습니다. 다시 시도하세요.",
   "optical.refusal.readIncomplete":
     "디스크 전체를 읽기 전에 읽기가 끝났습니다.",
+  "optical.refusal.uploadFailed":
+    "워커에서 Scryer로 복사하지 못했습니다. 다시 시도하세요.",
+  "optical.refusal.readerStalled":
+    "디스크 리더가 더 이상 진행하지 못했습니다. 필요하면 디스크를 닦은 뒤 다시 시도하세요.",
+  "optical.refusal.workerFailed":
+    "드라이브의 워커에서 내부 오류가 발생했습니다. 다시 시도하세요.",
+  "optical.refusal.workerRefused":
+    "드라이브의 워커가 자체 문제로 거부했습니다. 워커를 확인한 뒤 다시 시도하세요.",
   "optical.refusal.uploadVerificationFailed":
     "워커에서 받은 사본이 검증에 실패했습니다.",
   "optical.refusal.selectionStale":

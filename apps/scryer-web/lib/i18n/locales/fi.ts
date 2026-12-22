@@ -17041,6 +17041,14 @@ const fi: LocaleDictionary = {
     "Työntekijä torjui tämän, koska se oli varattu toiselle työlle. Yritä uudelleen.",
   "optical.refusal.readIncomplete":
     "Lukeminen päättyi ennen kuin koko levy oli luettu.",
+  "optical.refusal.uploadFailed":
+    "Kopiointi työntekijältä Scryeriin epäonnistui. Yritä uudelleen.",
+  "optical.refusal.readerStalled":
+    "Levynlukija ei enää edennyt. Puhdista levy tarvittaessa ja yritä uudelleen.",
+  "optical.refusal.workerFailed":
+    "Aseman työntekijässä tapahtui sisäinen virhe. Yritä uudelleen.",
+  "optical.refusal.workerRefused":
+    "Aseman työntekijä kieltäytyi oman ongelmansa vuoksi. Tarkista työntekijä ja yritä uudelleen.",
   "optical.refusal.uploadVerificationFailed":
     "Työntekijältä vastaanotettu kopio ei läpäissyt tarkistusta.",
   "optical.refusal.selectionStale":

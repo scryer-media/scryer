@@ -15368,6 +15368,12 @@ const zh_CN: LocaleDictionary = {
   "optical.refusal.workerBusy":
     "工作节点正忙于其他任务，拒绝了此操作。请重试。",
   "optical.refusal.readIncomplete": "读取在整张光盘读完前就结束了。",
+  "optical.refusal.uploadFailed": "从工作节点复制到 Scryer 失败。请重试。",
+  "optical.refusal.readerStalled":
+    "光盘读取程序不再有进展。如有需要请清洁光盘，然后重试。",
+  "optical.refusal.workerFailed": "光驱所在的工作节点发生内部错误。请重试。",
+  "optical.refusal.workerRefused":
+    "光驱所在的工作节点因自身问题拒绝了操作。请检查工作节点后重试。",
   "optical.refusal.uploadVerificationFailed":
     "从工作节点收到的副本未通过校验。",
   "optical.refusal.selectionStale": "光盘的标题已变化。请重新检查所选内容。",

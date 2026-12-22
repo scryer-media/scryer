@@ -16815,6 +16815,14 @@ const tr: LocaleDictionary = {
   "optical.refusal.workerBusy":
     "Çalışan başka bir işle meşgul olduğu için bunu reddetti. Yeniden deneyin.",
   "optical.refusal.readIncomplete": "Okuma, diskin tamamı okunmadan sona erdi.",
+  "optical.refusal.uploadFailed":
+    "Çalışandan Scryer'a kopyalama başarısız oldu. Yeniden deneyin.",
+  "optical.refusal.readerStalled":
+    "Disk okuyucu ilerlemeyi durdurdu. Gerekirse diski temizleyip yeniden deneyin.",
+  "optical.refusal.workerFailed":
+    "Sürücünün çalışanında dahili bir hata oluştu. Yeniden deneyin.",
+  "optical.refusal.workerRefused":
+    "Sürücünün çalışanı kendi sorunu nedeniyle reddetti. Çalışanı kontrol edip yeniden deneyin.",
   "optical.refusal.uploadVerificationFailed":
     "Çalışandan alınan kopya doğrulamayı geçemedi.",
   "optical.refusal.selectionStale":

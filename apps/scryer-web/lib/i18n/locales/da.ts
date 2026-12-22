@@ -17070,6 +17070,14 @@ const da: LocaleDictionary = {
     "Workeren afviste dette, fordi den var optaget af et andet job. Prøv igen.",
   "optical.refusal.readIncomplete":
     "Læsningen stoppede, før hele disken var læst.",
+  "optical.refusal.uploadFailed":
+    "Kopieringen fra workeren til Scryer mislykkedes. Prøv igen.",
+  "optical.refusal.readerStalled":
+    "Disklæseren kom ikke længere videre. Rengør disken om nødvendigt, og prøv igen.",
+  "optical.refusal.workerFailed":
+    "Drevets worker fik en intern fejl. Prøv igen.",
+  "optical.refusal.workerRefused":
+    "Drevets worker afviste på grund af et problem hos sig selv. Tjek workeren, og prøv igen.",
   "optical.refusal.uploadVerificationFailed":
     "Kopien modtaget fra workeren bestod ikke kontrollen.",
   "optical.refusal.selectionStale":

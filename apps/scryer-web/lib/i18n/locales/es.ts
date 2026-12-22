@@ -17369,6 +17369,14 @@ const es: LocaleDictionary = {
     "El worker lo rechazó porque estaba ocupado con otra tarea. Inténtelo de nuevo.",
   "optical.refusal.readIncomplete":
     "La lectura terminó antes de leer todo el disco.",
+  "optical.refusal.uploadFailed":
+    "La copia del worker a Scryer falló. Inténtelo de nuevo.",
+  "optical.refusal.readerStalled":
+    "El lector del disco dejó de avanzar. Limpie el disco si hace falta e inténtelo de nuevo.",
+  "optical.refusal.workerFailed":
+    "El worker de la unidad tuvo un error interno. Inténtelo de nuevo.",
+  "optical.refusal.workerRefused":
+    "El worker de la unidad lo rechazó por un problema propio. Revise el worker e inténtelo de nuevo.",
   "optical.refusal.uploadVerificationFailed":
     "La copia recibida del worker no superó la verificación.",
   "optical.refusal.selectionStale":

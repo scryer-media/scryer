@@ -17307,6 +17307,14 @@ const it: LocaleDictionary = {
     "Il worker ha rifiutato perché era occupato con un'altra attività. Riprova.",
   "optical.refusal.readIncomplete":
     "La lettura si è interrotta prima della fine del disco.",
+  "optical.refusal.uploadFailed":
+    "La copia dal worker a Scryer non è riuscita. Riprova.",
+  "optical.refusal.readerStalled":
+    "Il lettore del disco non avanzava più. Pulisci il disco se necessario, poi riprova.",
+  "optical.refusal.workerFailed":
+    "Il worker dell'unità ha avuto un errore interno. Riprova.",
+  "optical.refusal.workerRefused":
+    "Il worker dell'unità ha rifiutato per un proprio problema. Controlla il worker, poi riprova.",
   "optical.refusal.uploadVerificationFailed":
     "La copia ricevuta dal worker non ha superato la verifica.",
   "optical.refusal.selectionStale":

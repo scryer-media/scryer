@@ -17087,6 +17087,14 @@ const sr: LocaleDictionary = {
     "Радник је ово одбио јер је био заузет другим послом. Покушајте поново.",
   "optical.refusal.readIncomplete":
     "Читање се завршило пре него што је цео диск прочитан.",
+  "optical.refusal.uploadFailed":
+    "Копирање са радника у Scryer није успело. Покушајте поново.",
+  "optical.refusal.readerStalled":
+    "Читач диска је престао да напредује. По потреби очистите диск, па покушајте поново.",
+  "optical.refusal.workerFailed":
+    "Радник уређаја је имао унутрашњу грешку. Покушајте поново.",
+  "optical.refusal.workerRefused":
+    "Радник уређаја је одбио због сопственог проблема. Проверите радника, па покушајте поново.",
   "optical.refusal.uploadVerificationFailed":
     "Копија примљена од радника није прошла проверу.",
   "optical.refusal.selectionStale":

@@ -214,7 +214,12 @@ turns on the fallback to it, or asks about it.
   which drive holds the disc; start again or name another reader).
 - Reading: `OPTICAL_DRIVE_READ_ERROR` (scratch, dirt or drive fault; clean
   the disc and start again), `OPTICAL_READ_HASH_MISMATCH` (start again),
-  `OPTICAL_READ_INCOMPLETE`, `OPTICAL_UPLOAD_VERIFICATION_FAILED`,
+  `OPTICAL_READER_STALLED` (the reader stopped making progress; clean the
+  disc and start again), `OPTICAL_READ_UPLOAD_FAILED` (a file did not reach
+  Scryer from the worker; start again), `OPTICAL_READ_INCOMPLETE`,
+  `OPTICAL_UPLOAD_VERIFICATION_FAILED`, `OPTICAL_WORKER_FAILED` (a fault of
+  the worker's own; start again), `OPTICAL_WORKER_REFUSED` (the worker
+  refused the read for a problem of its own; check the worker),
   `OPTICAL_WORKER_DISCONNECTED`, `OPTICAL_WORKER_BUSY` (the worker held
   another job; start again), `OPTICAL_WORKER_SCRATCH_INSUFFICIENT` and
   `OPTICAL_SCRATCH_INSUFFICIENT` (not enough space on the worker or on

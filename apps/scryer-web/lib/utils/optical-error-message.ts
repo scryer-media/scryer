@@ -38,6 +38,10 @@ export const OPTICAL_REFUSAL_KEYS = {
   OPTICAL_WORKER_BUSY: "optical.refusal.workerBusy",
   OPTICAL_NAVIGATION_TIMED_OUT: "optical.refusal.navigationTimedOut",
   OPTICAL_READ_INCOMPLETE: "optical.refusal.readIncomplete",
+  OPTICAL_READ_UPLOAD_FAILED: "optical.refusal.uploadFailed",
+  OPTICAL_READER_STALLED: "optical.refusal.readerStalled",
+  OPTICAL_WORKER_FAILED: "optical.refusal.workerFailed",
+  OPTICAL_WORKER_REFUSED: "optical.refusal.workerRefused",
   OPTICAL_UPLOAD_VERIFICATION_FAILED:
     "optical.refusal.uploadVerificationFailed",
   OPTICAL_SELECTION_STALE: "optical.refusal.selectionStale",

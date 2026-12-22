@@ -17109,6 +17109,14 @@ const uk: LocaleDictionary = {
     "Обробник відмовив, бо був зайнятий іншим завданням. Спробуйте ще раз.",
   "optical.refusal.readIncomplete":
     "Читання завершилося до того, як було прочитано весь диск.",
+  "optical.refusal.uploadFailed":
+    "Не вдалося скопіювати дані з обробника до Scryer. Спробуйте ще раз.",
+  "optical.refusal.readerStalled":
+    "Програма читання диска перестала просуватися. За потреби протріть диск і спробуйте ще раз.",
+  "optical.refusal.workerFailed":
+    "В обробнику приводу сталася внутрішня помилка. Спробуйте ще раз.",
+  "optical.refusal.workerRefused":
+    "Обробник приводу відмовив через власну проблему. Перевірте обробник і спробуйте ще раз.",
   "optical.refusal.uploadVerificationFailed":
     "Копія, отримана від обробника, не пройшла перевірку.",
   "optical.refusal.selectionStale":

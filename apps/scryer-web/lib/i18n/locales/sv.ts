@@ -17121,6 +17121,14 @@ const sv: LocaleDictionary = {
     "Arbetaren avvisade detta eftersom den var upptagen med ett annat jobb. Försök igen.",
   "optical.refusal.readIncomplete":
     "Läsningen slutade innan hela skivan hade lästs.",
+  "optical.refusal.uploadFailed":
+    "Kopieringen från arbetaren till Scryer misslyckades. Försök igen.",
+  "optical.refusal.readerStalled":
+    "Skivläsaren slutade göra framsteg. Rengör skivan vid behov och försök igen.",
+  "optical.refusal.workerFailed":
+    "Enhetens arbetare fick ett internt fel. Försök igen.",
+  "optical.refusal.workerRefused":
+    "Enhetens arbetare avvisade på grund av ett eget problem. Kontrollera arbetaren och försök igen.",
   "optical.refusal.uploadVerificationFailed":
     "Kopian som togs emot från arbetaren klarade inte kontrollen.",
   "optical.refusal.selectionStale":

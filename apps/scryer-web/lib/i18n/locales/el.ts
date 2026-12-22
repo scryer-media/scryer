@@ -17459,6 +17459,14 @@ const el: LocaleDictionary = {
     "Ο εργάτης το απέρριψε, επειδή ήταν απασχολημένος με άλλη εργασία. Δοκιμάστε ξανά.",
   "optical.refusal.readIncomplete":
     "Η ανάγνωση τελείωσε πριν διαβαστεί ολόκληρος ο δίσκος.",
+  "optical.refusal.uploadFailed":
+    "Η αντιγραφή από τον εργάτη στο Scryer απέτυχε. Δοκιμάστε ξανά.",
+  "optical.refusal.readerStalled":
+    "Το πρόγραμμα ανάγνωσης σταμάτησε να προχωρά. Καθαρίστε τον δίσκο αν χρειάζεται και δοκιμάστε ξανά.",
+  "optical.refusal.workerFailed":
+    "Ο εργάτης της μονάδας παρουσίασε εσωτερικό σφάλμα. Δοκιμάστε ξανά.",
+  "optical.refusal.workerRefused":
+    "Ο εργάτης της μονάδας αρνήθηκε λόγω δικού του προβλήματος. Ελέγξτε τον εργάτη και δοκιμάστε ξανά.",
   "optical.refusal.uploadVerificationFailed":
     "Το αντίγραφο που ελήφθη από τον εργάτη απέτυχε στον έλεγχο.",
   "optical.refusal.selectionStale":

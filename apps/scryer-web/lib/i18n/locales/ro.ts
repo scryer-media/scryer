@@ -17413,6 +17413,14 @@ const ro: LocaleDictionary = {
     "Lucrătorul a refuzat, deoarece era ocupat cu altă sarcină. Încercați din nou.",
   "optical.refusal.readIncomplete":
     "Citirea s-a încheiat înainte ca discul să fie citit complet.",
+  "optical.refusal.uploadFailed":
+    "Copierea de la lucrător la Scryer a eșuat. Încercați din nou.",
+  "optical.refusal.readerStalled":
+    "Cititorul de disc nu a mai avansat. Curățați discul dacă este nevoie, apoi încercați din nou.",
+  "optical.refusal.workerFailed":
+    "Lucrătorul unității a avut o eroare internă. Încercați din nou.",
+  "optical.refusal.workerRefused":
+    "Lucrătorul unității a refuzat din cauza unei probleme proprii. Verificați lucrătorul, apoi încercați din nou.",
   "optical.refusal.uploadVerificationFailed":
     "Copia primită de la lucrător nu a trecut verificarea.",
   "optical.refusal.selectionStale":

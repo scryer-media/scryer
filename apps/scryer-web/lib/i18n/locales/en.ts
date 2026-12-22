@@ -16761,6 +16761,14 @@ const en: LocaleDictionary = {
     "The worker turned this down because it was busy with another job. Try again.",
   "optical.refusal.readIncomplete":
     "The read ended before the whole disc was read.",
+  "optical.refusal.uploadFailed":
+    "The copy from the worker to Scryer failed. Try again.",
+  "optical.refusal.readerStalled":
+    "The disc reader stopped making progress. Clean the disc if needed, then try again.",
+  "optical.refusal.workerFailed":
+    "The drive's worker had an internal error. Try again.",
+  "optical.refusal.workerRefused":
+    "The drive's worker refused because of a problem of its own. Check the worker, then try again.",
   "optical.refusal.uploadVerificationFailed":
     "The copy received from the worker failed verification.",
   "optical.refusal.selectionStale":

@@ -17100,6 +17100,14 @@ const nb: LocaleDictionary = {
     "Arbeideren avviste dette fordi den var opptatt med en annen jobb. Prøv igjen.",
   "optical.refusal.readIncomplete":
     "Lesingen stoppet før hele platen var lest.",
+  "optical.refusal.uploadFailed":
+    "Kopieringen fra arbeideren til Scryer mislyktes. Prøv igjen.",
+  "optical.refusal.readerStalled":
+    "Plateleseren kom ikke lenger videre. Rengjør platen om nødvendig, og prøv igjen.",
+  "optical.refusal.workerFailed":
+    "Stasjonens arbeider fikk en intern feil. Prøv igjen.",
+  "optical.refusal.workerRefused":
+    "Stasjonens arbeider avviste på grunn av et problem hos seg selv. Sjekk arbeideren, og prøv igjen.",
   "optical.refusal.uploadVerificationFailed":
     "Kopien som ble mottatt fra arbeideren, besto ikke kontrollen.",
   "optical.refusal.selectionStale":

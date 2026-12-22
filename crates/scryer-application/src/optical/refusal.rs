@@ -207,6 +207,10 @@ pub const ALL: &[&str] = &[
     ReadReason::NotAcceptable.code(),
     ReadReason::AnotherDisc.code(),
     ReadReason::WorkerBusy.code(),
+    PassReason::UploadFailed.code(),
+    PassReason::ReaderStalled.code(),
+    PassReason::WorkerFailed.code(),
+    PassReason::WorkerRefused.code(),
     NO_TRANSCODE_POLICY,
     READER_UNSUITED,
     TITLE_DELETED,
@@ -304,14 +308,23 @@ pub enum PassReason {
     WorkerBusy,
     /// The worker's scratch fell short: `OPTICAL_WORKER_SCRATCH_INSUFFICIENT`.
     WorkerScratchInsufficient,
-    /// The pass ended for a reason that is not the disc's or a reader's
-    /// (a worker fault, a stall, an upload that failed, an end this build
-    /// does not know): `OPTICAL_READ_INCOMPLETE`.
+    /// A file of the read did not reach Scryer: `OPTICAL_READ_UPLOAD_FAILED`.
+    UploadFailed,
+    /// The pass stopped making progress: `OPTICAL_READER_STALLED`.
+    ReaderStalled,
+    /// The worker had a fault of its own: `OPTICAL_WORKER_FAILED`.
+    WorkerFailed,
+    /// The worker refused the pass for a reason of its own:
+    /// `OPTICAL_WORKER_REFUSED`.
+    WorkerRefused,
+    /// The pass ended before it was done with nothing more to say of it: it
+    /// was cancelled, ended as only a transcode does, or ended in a way this
+    /// build does not know. `OPTICAL_READ_INCOMPLETE`.
     ReadIncomplete,
 }
 
 impl PassReason {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 23] = [
         Self::DiscRemoved,
         Self::DiscChanged,
         Self::DiscUnreadable,
@@ -330,11 +343,15 @@ impl PassReason {
         Self::WorkerDisconnected,
         Self::WorkerBusy,
         Self::WorkerScratchInsufficient,
+        Self::UploadFailed,
+        Self::ReaderStalled,
+        Self::WorkerFailed,
+        Self::WorkerRefused,
         Self::ReadIncomplete,
     ];
 
     /// The refusal code.
-    pub fn code(self) -> &'static str {
+    pub const fn code(self) -> &'static str {
         match self {
             Self::DiscRemoved => DISC_REMOVED,
             Self::DiscChanged => DISC_CHANGED,
@@ -354,6 +371,10 @@ impl PassReason {
             Self::WorkerDisconnected => WORKER_DISCONNECTED,
             Self::WorkerBusy => ReadReason::WorkerBusy.code(),
             Self::WorkerScratchInsufficient => WORKER_SCRATCH_INSUFFICIENT,
+            Self::UploadFailed => "OPTICAL_READ_UPLOAD_FAILED",
+            Self::ReaderStalled => "OPTICAL_READER_STALLED",
+            Self::WorkerFailed => "OPTICAL_WORKER_FAILED",
+            Self::WorkerRefused => "OPTICAL_WORKER_REFUSED",
             Self::ReadIncomplete => READ_INCOMPLETE,
         }
     }
@@ -388,16 +409,16 @@ impl PassReason {
             PassEnd::PassTitleTooLarge => Self::TitleTooLarge,
             PassEnd::PassNotHeld => Self::WorkerBusy,
             PassEnd::PassScratchLow => Self::WorkerScratchInsufficient,
-            // Ends of the pass machinery, not of the disc or a reader.
-            PassEnd::PassRefused
-            | PassEnd::PassFfmpegFailed
-            | PassEnd::PassStalled
-            | PassEnd::PassUploadFailed
-            | PassEnd::PassWorkerError
-            | PassEnd::PassSourceFailed
-            | PassEnd::PassCancelled
+            PassEnd::PassUploadFailed => Self::UploadFailed,
+            PassEnd::PassStalled => Self::ReaderStalled,
+            PassEnd::PassWorkerError
             | PassEnd::PassWorkerPanicked
-            | PassEnd::PassStopTimedOut
+            | PassEnd::PassStopTimedOut => Self::WorkerFailed,
+            PassEnd::PassRefused => Self::WorkerRefused,
+            // A pass stopped on request, and ends only a transcode has.
+            PassEnd::PassCancelled
+            | PassEnd::PassFfmpegFailed
+            | PassEnd::PassSourceFailed
             | PassEnd::PassFieldScanTimedOut
             | PassEnd::Unknown => Self::ReadIncomplete,
         })
@@ -429,6 +450,10 @@ impl PassReason {
             | Self::WorkerDisconnected
             | Self::WorkerBusy
             | Self::WorkerScratchInsufficient
+            | Self::UploadFailed
+            | Self::ReaderStalled
+            | Self::WorkerFailed
+            | Self::WorkerRefused
             | Self::ReadIncomplete => false,
         }
     }
@@ -482,11 +507,11 @@ mod tests {
         use PassReason as R;
         let expected = [
             (PassEnd::PassDone, None, false),
-            (PassEnd::PassRefused, Some(R::ReadIncomplete), false),
+            (PassEnd::PassRefused, Some(R::WorkerRefused), false),
             (PassEnd::PassFfmpegFailed, Some(R::ReadIncomplete), false),
-            (PassEnd::PassStalled, Some(R::ReadIncomplete), false),
-            (PassEnd::PassUploadFailed, Some(R::ReadIncomplete), false),
-            (PassEnd::PassWorkerError, Some(R::ReadIncomplete), false),
+            (PassEnd::PassStalled, Some(R::ReaderStalled), false),
+            (PassEnd::PassUploadFailed, Some(R::UploadFailed), false),
+            (PassEnd::PassWorkerError, Some(R::WorkerFailed), false),
             (PassEnd::PassSourceFailed, Some(R::ReadIncomplete), false),
             (
                 PassEnd::PassScratchLow,
@@ -494,9 +519,9 @@ mod tests {
                 false,
             ),
             (PassEnd::PassCancelled, Some(R::ReadIncomplete), false),
-            (PassEnd::PassWorkerPanicked, Some(R::ReadIncomplete), false),
+            (PassEnd::PassWorkerPanicked, Some(R::WorkerFailed), false),
             (PassEnd::PassNotHeld, Some(R::WorkerBusy), false),
-            (PassEnd::PassStopTimedOut, Some(R::ReadIncomplete), false),
+            (PassEnd::PassStopTimedOut, Some(R::WorkerFailed), false),
             (PassEnd::PassDiscChanged, Some(R::DiscChanged), false),
             (PassEnd::PassDiscRemoved, Some(R::DiscRemoved), false),
             (PassEnd::PassDiscUnreadable, Some(R::DiscUnreadable), false),
