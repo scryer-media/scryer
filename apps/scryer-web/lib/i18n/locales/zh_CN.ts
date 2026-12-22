@@ -15592,6 +15592,8 @@ const zh_CN: LocaleDictionary = {
   "optical.read.triedFinished": "已完成",
   "optical.read.triedSame": "因上述原因停止",
   "optical.read.workerSaid": "工作节点的说明",
+  "optical.read.gotAsFar":
+    "读取停止时，{{total}} 中已有 {{received}} 到达 Scryer。",
   "optical.read.readerLabel": "下次读取使用的读取器",
   "optical.read.readerAutomatic": "自动",
   "optical.read.readerAutomaticHelp":

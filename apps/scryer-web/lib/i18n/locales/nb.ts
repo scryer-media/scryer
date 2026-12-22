@@ -17347,6 +17347,8 @@ const nb: LocaleDictionary = {
   "optical.read.triedFinished": "Ferdig",
   "optical.read.triedSame": "Stoppet av grunnen ovenfor",
   "optical.read.workerSaid": "Dette sa arbeideren",
+  "optical.read.gotAsFar":
+    "{{received}} av {{total}} hadde kommet fram til Scryer da lesingen stoppet.",
   "optical.read.readerLabel": "Leser for neste lesing",
   "optical.read.readerAutomatic": "Automatisk",
   "optical.read.readerAutomaticHelp":

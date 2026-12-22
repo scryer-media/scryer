@@ -17361,6 +17361,8 @@ const uk: LocaleDictionary = {
   "optical.read.triedFinished": "Готово",
   "optical.read.triedSame": "Зупинено з причини, зазначеної вище",
   "optical.read.workerSaid": "Що повідомив обробник",
+  "optical.read.gotAsFar":
+    "Коли читання зупинилося, до Scryer надійшло {{received}} з {{total}}.",
   "optical.read.readerLabel": "Зчитувач для наступного читання",
   "optical.read.readerAutomatic": "Автоматично",
   "optical.read.readerAutomaticHelp":

@@ -17063,6 +17063,8 @@ const tr: LocaleDictionary = {
   "optical.read.triedFinished": "Tamamlandı",
   "optical.read.triedSame": "Yukarıdaki nedenle durdu",
   "optical.read.workerSaid": "Çalışanın bildirdiği",
+  "optical.read.gotAsFar":
+    "Okuma durduğunda {{total}} içinden {{received}} Scryer'a ulaşmıştı.",
   "optical.read.readerLabel": "Sonraki okuma için okuyucu",
   "optical.read.readerAutomatic": "Otomatik",
   "optical.read.readerAutomaticHelp":

@@ -10895,6 +10895,32 @@ async fn an_unreadable_disc_that_delivered_no_file_fails_its_read_as_unreadable(
     assert_eq!(read.ejected(), 0);
 }
 
+/// A read that fails keeps on its import how much of it had arrived, with
+/// the reason of its own that a failed upload has.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_read_whose_upload_failed_keeps_how_far_it_got() {
+    use crate::optical::refusal::PassReason;
+    use scryer_domain::{OpticalReadPhase, OpticalReadReport, OpticalReaderKind};
+    let read = running_read(OpticalReaderKind::FreeMkv).await;
+    read.accept_file().await;
+    read.end(
+        TranscodePassOutcome::Failed,
+        "PASS_UPLOAD_FAILED",
+        Some(PassReason::UploadFailed),
+        OpticalReadReport::default(),
+    )
+    .await;
+    let changes = read.imports.optical_reads.lock().await;
+    let last = changes.last().expect("a change");
+    assert_eq!(
+        (last.read_phase, last.attention_code.as_deref()),
+        (OpticalReadPhase::Failed, Some("OPTICAL_READ_UPLOAD_FAILED"))
+    );
+    assert_eq!(last.received_bytes, read.clip.len() as u64);
+    assert!(last.release_reservation);
+}
+
 /// An unreadable disc whose report names no file, or whose reader it does
 /// not name, leaves open which files are damaged: every title that plays a
 /// file of the read is held, none is placed.

@@ -294,6 +294,23 @@ function byteCount(value: number | string): number {
 }
 
 /**
+ * How much of a failed read had reached Scryer when it stopped; null when
+ * nothing had, or the disc's size is unknown.
+ */
+export function opticalReadStoppedAt(
+  row: Pick<OpticalImport, "readPhase" | "receivedBytes" | "totalBytes">,
+  t: Translate,
+): string | null {
+  const received = byteCount(row.receivedBytes);
+  const total = byteCount(row.totalBytes);
+  if (row.readPhase !== "FAILED" || received === 0 || total === 0) return null;
+  return t("optical.read.gotAsFar", {
+    received: formatByteCount(received),
+    total: formatByteCount(total),
+  });
+}
+
+/**
  * The facts of an import as the API serves it. Title states and whether the
  * worker has MakeMKV ready are not served for an import yet, so they read as
  * none.

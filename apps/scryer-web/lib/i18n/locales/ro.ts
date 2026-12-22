@@ -17664,6 +17664,8 @@ const ro: LocaleDictionary = {
   "optical.read.triedFinished": "Terminat",
   "optical.read.triedSame": "Oprit din motivul de mai sus",
   "optical.read.workerSaid": "Ce a raportat lucrătorul",
+  "optical.read.gotAsFar":
+    "{{received}} din {{total}} ajunseseră la Scryer când citirea s-a oprit.",
   "optical.read.readerLabel": "Cititorul pentru următoarea citire",
   "optical.read.readerAutomatic": "Automat",
   "optical.read.readerAutomaticHelp":

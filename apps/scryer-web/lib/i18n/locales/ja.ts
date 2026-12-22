@@ -17333,6 +17333,8 @@ const ja: LocaleDictionary = {
   "optical.read.triedFinished": "完了",
   "optical.read.triedSame": "上記の理由で停止しました",
   "optical.read.workerSaid": "ワーカーからのメッセージ",
+  "optical.read.gotAsFar":
+    "読み取りが止まった時点で、{{total}} 中 {{received}} が Scryer に届いていました。",
   "optical.read.readerLabel": "次の読み取りに使うリーダー",
   "optical.read.readerAutomatic": "自動",
   "optical.read.readerAutomaticHelp":

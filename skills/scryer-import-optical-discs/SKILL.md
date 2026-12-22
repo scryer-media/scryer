@@ -130,7 +130,8 @@ turns on the fallback to it, or asks about it.
    `readerReadBytes` is below `readerTotalBytes`, the worker's reader is
    still reading the disc (MakeMKV reads it all on the worker before
    Scryer receives a byte); then follow `receivedBytes` of `totalBytes`,
-   the copy to Scryer. Both are written about once a minute. `readersTried` lists each reader's
+   the copy to Scryer. Both are written about once a minute, and a read that
+   `FAILED` keeps them as they were when it stopped. `readersTried` lists each reader's
    `endCode`. `readDetail` holds the worker's own words on a read that did
    not end well, untranslated: quote it to the operator beside the reason,
    and decide nothing from it. `hashesUnverified: true` means the disc's checksums could not

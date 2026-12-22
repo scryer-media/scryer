@@ -6,7 +6,10 @@ import { useTranslate } from "@/lib/context/translate-context";
 import type { OpticalImport, OpticalReaderKind } from "@/lib/graphql/optical";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { opticalReasonMessage } from "@/lib/utils/optical-error-message";
-import { opticalAttentionMessage } from "@/lib/utils/optical-import-status";
+import {
+  opticalAttentionMessage,
+  opticalReadStoppedAt,
+} from "@/lib/utils/optical-import-status";
 import { opticalReaderOptions } from "@/lib/utils/optical-read-failure";
 
 const READER_NAME_KEYS: Record<OpticalReaderKind, string> = {
@@ -42,6 +45,8 @@ export function OpticalReadFailure({
     | "readerChoice"
     | "attentionCode"
     | "readDetail"
+    | "receivedBytes"
+    | "totalBytes"
   >;
   canReadAgain: boolean;
   canChooseReader: boolean;
@@ -56,6 +61,7 @@ export function OpticalReadFailure({
   const what =
     opticalAttentionMessage(row.attentionCode, t) ??
     t("optical.read.stoppedUnknown");
+  const gotAsFar = opticalReadStoppedAt(row, t);
   return (
     <section
       id={id}
@@ -69,6 +75,11 @@ export function OpticalReadFailure({
         <p id={selectorId(id, "what")} className="text-[var(--scry-ink2)]">
           {what}
         </p>
+        {gotAsFar ? (
+          <p id={selectorId(id, "got-as-far")} className="text-xs">
+            {gotAsFar}
+          </p>
+        ) : null}
         <p className="text-xs text-muted-foreground">
           {t("optical.read.nothingLost")}
         </p>

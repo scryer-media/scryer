@@ -17718,6 +17718,8 @@ const el: LocaleDictionary = {
   "optical.read.triedFinished": "Ολοκληρώθηκε",
   "optical.read.triedSame": "Σταμάτησε για τον παραπάνω λόγο",
   "optical.read.workerSaid": "Τι ανέφερε ο εργάτης",
+  "optical.read.gotAsFar":
+    "{{received}} από {{total}} είχαν φτάσει στο Scryer όταν σταμάτησε η ανάγνωση.",
   "optical.read.readerLabel": "Αναγνώστης για την επόμενη ανάγνωση",
   "optical.read.readerAutomatic": "Αυτόματα",
   "optical.read.readerAutomaticHelp":

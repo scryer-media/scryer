@@ -17368,6 +17368,8 @@ const sv: LocaleDictionary = {
   "optical.read.triedFinished": "Klar",
   "optical.read.triedSame": "Stannade av skälet ovan",
   "optical.read.workerSaid": "Det här sade arbetaren",
+  "optical.read.gotAsFar":
+    "{{received}} av {{total}} hade nått Scryer när läsningen stannade.",
   "optical.read.readerLabel": "Läsare för nästa läsning",
   "optical.read.readerAutomatic": "Automatiskt",
   "optical.read.readerAutomaticHelp":

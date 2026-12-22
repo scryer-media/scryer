@@ -115,6 +115,8 @@ struct TranscodeJobEnd {
     outcome_reason: Option<String>,
     end: TranscodeJobState,
     reason: Option<&'static str>,
+    /// For a disc read, the bytes its last run had received.
+    received: u64,
 }
 
 fn new_transcode_job(
@@ -3505,6 +3507,11 @@ impl AppUseCase {
         if let Some(worker) = &worker {
             self.stop_transcode_job_on(worker, &job.id);
         }
+        let received = if job.optical.is_some() {
+            optical_read::run_received(&job)
+        } else {
+            0
+        };
         self.discard_pieces(&mut job, None);
         let job_id = job.id.clone();
         let id = || job_id.clone();
@@ -3541,6 +3548,7 @@ impl AppUseCase {
             outcome_reason,
             end,
             reason,
+            received,
         }
     }
 
@@ -3558,6 +3566,7 @@ impl AppUseCase {
             outcome_reason,
             end,
             reason,
+            received,
         } = ending;
         let job_id = job.id.as_str();
         Self::transcode_worker_freed(state, worker.as_deref());
@@ -3594,8 +3603,11 @@ impl AppUseCase {
             "a transcode job ended"
         );
         if job.optical.is_some() {
-            state.optical_noted.remove(job_id);
-            self.optical_read_job_ended(&job).await;
+            let reader = state
+                .optical_noted
+                .remove(job_id)
+                .and_then(|noted| noted.reader);
+            self.optical_read_job_ended(&job, received, reader).await;
         }
     }
 

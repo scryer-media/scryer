@@ -17497,6 +17497,8 @@ const ru: LocaleDictionary = {
   "optical.read.triedFinished": "Готово",
   "optical.read.triedSame": "Остановлено по причине, указанной выше",
   "optical.read.workerSaid": "Что сообщил обработчик",
+  "optical.read.gotAsFar":
+    "Когда чтение остановилось, в Scryer поступило {{received}} из {{total}}.",
   "optical.read.readerLabel": "Считыватель для следующего чтения",
   "optical.read.readerAutomatic": "Автоматически",
   "optical.read.readerAutomaticHelp":

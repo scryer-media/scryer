@@ -92,7 +92,7 @@ pub(super) struct OpticalReadNoted {
     /// When the read's bytes were last written; `None` before the first.
     written: Option<Instant>,
     /// The furthest the worker's reader said it has read.
-    reader: Option<OpticalReaderProgress>,
+    pub(super) reader: Option<OpticalReaderProgress>,
     /// Whether the import was written since the reader had read all.
     reader_done_written: bool,
 }
@@ -129,7 +129,7 @@ impl OpticalReadNoted {
 }
 
 /// Bytes the read's current run has received: its accepted pieces.
-fn run_received(job: &TranscodeJob) -> u64 {
+pub(super) fn run_received(job: &TranscodeJob) -> u64 {
     job.ledger
         .pieces
         .iter()
@@ -641,6 +641,7 @@ impl AppUseCase {
             // One that delivered less, as when the drive lost its disc
             // before the first file, could not read the disc.
             (_, Some(PassReason::DiscUnreadable)) if !every_file_accepted(&job) => {
+                warn_read_failed(&job, worker_id, end, PassReason::DiscUnreadable, &detail);
                 self.finish_optical_read(
                     state,
                     &job_id,
@@ -680,6 +681,7 @@ impl AppUseCase {
             }
             (_, reason) => {
                 let reason = reason.unwrap_or(PassReason::ReadIncomplete);
+                warn_read_failed(&job, worker_id, end, reason, &detail);
                 self.finish_optical_read(
                     state,
                     &job_id,
@@ -1076,15 +1078,24 @@ impl AppUseCase {
     /// placed leaves the disc ready, a cancel leaves it waiting for a new
     /// start, and any other end leaves it failed with the job's reason. Its
     /// space reservation ends either way.
-    pub(super) async fn optical_read_job_ended(&self, job: &TranscodeJob) {
+    ///
+    /// A failed read keeps how far its last run got: the bytes it had
+    /// `received` and what its `reader` had read.
+    pub(super) async fn optical_read_job_ended(
+        &self,
+        job: &TranscodeJob,
+        received: u64,
+        reader: Option<OpticalReaderProgress>,
+    ) {
         self.transcode_queue().forget_disc_check(&job.id);
-        let (phase, received) = match job.state {
+        let (phase, received, reader) = match job.state {
             TranscodeJobState::Placed => (
                 OpticalReadPhase::Ready,
                 job.optical.as_ref().map_or(0, OpticalRead::total_bytes),
+                None,
             ),
-            TranscodeJobState::Cancelled => (OpticalReadPhase::None, 0),
-            _ => (OpticalReadPhase::Failed, 0),
+            TranscodeJobState::Cancelled => (OpticalReadPhase::None, 0, None),
+            _ => (OpticalReadPhase::Failed, received, reader),
         };
         let reason = (phase == OpticalReadPhase::Failed).then(|| {
             job.reason
@@ -1097,7 +1108,7 @@ impl AppUseCase {
             phase,
             reason,
             received,
-            None,
+            reader,
             true,
         )
         .await;
@@ -1202,6 +1213,27 @@ impl AppUseCase {
             }
         }
     }
+}
+
+/// One line for a read that failed: how its pass ended and what the worker
+/// said of it.
+fn warn_read_failed(
+    job: &TranscodeJob,
+    worker_id: &str,
+    end: &TranscodePassEnd,
+    reason: PassReason,
+    detail: &Option<String>,
+) {
+    warn!(
+        job_id = %job.id,
+        worker_id,
+        run = job.run,
+        end = %end.code,
+        reason = reason.code(),
+        received_bytes = run_received(job),
+        detail = detail.as_deref().map(tracing::field::debug),
+        "an optical read failed"
+    );
 }
 
 /// How a disc read's pass ended, as its worker said it.

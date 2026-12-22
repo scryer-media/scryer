@@ -17291,6 +17291,8 @@ const fi: LocaleDictionary = {
   "optical.read.triedFinished": "Valmis",
   "optical.read.triedSame": "Pysähtyi yllä mainitusta syystä",
   "optical.read.workerSaid": "Mitä työntekijä ilmoitti",
+  "optical.read.gotAsFar":
+    "{{received}} / {{total}} oli ehtinyt Scryeriin, kun luku pysähtyi.",
   "optical.read.readerLabel": "Lukija seuraavaan lukuun",
   "optical.read.readerAutomatic": "Automaattinen",
   "optical.read.readerAutomaticHelp":

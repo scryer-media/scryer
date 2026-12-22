@@ -17574,6 +17574,8 @@ const de: LocaleDictionary = {
   "optical.read.triedFinished": "Fertig",
   "optical.read.triedSame": "Aus dem oben genannten Grund angehalten",
   "optical.read.workerSaid": "Meldung des Workers",
+  "optical.read.gotAsFar":
+    "{{received}} von {{total}} waren bei Scryer angekommen, als das Lesen stoppte.",
   "optical.read.readerLabel": "Reader für das nächste Lesen",
   "optical.read.readerAutomatic": "Automatisch",
   "optical.read.readerAutomaticHelp":

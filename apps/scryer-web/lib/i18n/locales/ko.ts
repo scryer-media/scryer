@@ -16919,6 +16919,8 @@ const ko: LocaleDictionary = {
   "optical.read.triedFinished": "완료",
   "optical.read.triedSame": "위의 이유로 멈췄습니다",
   "optical.read.workerSaid": "워커가 보낸 메시지",
+  "optical.read.gotAsFar":
+    "읽기가 멈췄을 때 {{total}} 중 {{received}}이(가) Scryer에 도착했습니다.",
   "optical.read.readerLabel": "다음 읽기에 사용할 리더",
   "optical.read.readerAutomatic": "자동",
   "optical.read.readerAutomaticHelp":

@@ -17116,6 +17116,8 @@ const cs: LocaleDictionary = {
   "optical.read.triedFinished": "Dokončeno",
   "optical.read.triedSame": "Zastaveno z výše uvedeného důvodu",
   "optical.read.workerSaid": "Co ohlásil worker",
+  "optical.read.gotAsFar":
+    "Když se čtení zastavilo, do Scryeru dorazilo {{received}} z {{total}}.",
   "optical.read.readerLabel": "Čtečka pro další čtení",
   "optical.read.readerAutomatic": "Automaticky",
   "optical.read.readerAutomaticHelp":

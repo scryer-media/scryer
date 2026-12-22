@@ -17361,6 +17361,8 @@ const hu: LocaleDictionary = {
   "optical.read.triedFinished": "Kész",
   "optical.read.triedSame": "A fenti okból állt le",
   "optical.read.workerSaid": "Amit a feldolgozó jelentett",
+  "optical.read.gotAsFar":
+    "Az olvasás leállásakor {{received}} érkezett meg a Scryerbe a(z) {{total}} méretből.",
   "optical.read.readerLabel": "Olvasó a következő olvasáshoz",
   "optical.read.readerAutomatic": "Automatikus",
   "optical.read.readerAutomaticHelp":

@@ -17320,6 +17320,8 @@ const da: LocaleDictionary = {
   "optical.read.triedFinished": "Færdig",
   "optical.read.triedSame": "Stoppede af grunden ovenfor",
   "optical.read.workerSaid": "Det sagde workeren",
+  "optical.read.gotAsFar":
+    "{{received}} af {{total}} var nået frem til Scryer, da læsningen stoppede.",
   "optical.read.readerLabel": "Læser til næste læsning",
   "optical.read.readerAutomatic": "Automatisk",
   "optical.read.readerAutomaticHelp":
