@@ -1451,6 +1451,23 @@ fn grown_body_capacity(declared: Option<u64>, needed: usize) -> Option<usize> {
     Some(capacity)
 }
 
+/// Appends the next piece of a response body, growing the buffer the way
+/// [`read_body_bounded`] documents. `declared` is the length the server stated.
+pub fn append_body_piece(body: &mut Vec<u8>, piece: &[u8], declared: Option<u64>) {
+    let needed = body.len().saturating_add(piece.len());
+    if needed > body.capacity() {
+        let capacity = if body.capacity() == 0 {
+            Some(first_body_reservation(declared).max(needed))
+        } else {
+            grown_body_capacity(declared, needed)
+        };
+        if let Some(capacity) = capacity {
+            body.reserve_exact(capacity - body.len());
+        }
+    }
+    body.extend_from_slice(piece);
+}
+
 /// Reads a response body whole, refusing it as soon as it passes `limit`
 /// bytes.
 ///
@@ -1476,13 +1493,7 @@ pub async fn read_body_bounded(
         if body.len().saturating_add(chunk.len()) > limit {
             return Err(BoundedBodyError::TooLarge { limit });
         }
-        let needed = body.len() + chunk.len();
-        if needed > body.capacity()
-            && let Some(capacity) = grown_body_capacity(declared, needed)
-        {
-            body.reserve_exact(capacity - body.len());
-        }
-        body.extend_from_slice(&chunk);
+        append_body_piece(&mut body, &chunk, declared);
     }
     Ok(body)
 }
@@ -3179,63 +3190,158 @@ fn send_blocking_reqwest_request_with_cooldown_policy_inner(
 ) -> Result<reqwest::blocking::Response, BlockingOutboundHttpError> {
     let (request_client, request) = request.build_split();
     let mut request = request?;
-    let has_destination_override = destination_cooldown_override.is_some();
-    let destination =
-        destination_cooldown_override.or_else(|| destination_key_from_url(request.url()));
-    let host = host_key_from_url(request.url());
-
-    if let Some(destination) = destination.as_ref() {
-        if let Some(remaining) = registry.active_destination_cooldown(destination) {
-            // No budget still means a bounded wait: this thread is blocked for
-            // every second of it, and a recorded cooldown can run for hours.
-            let max_wait = max_cooldown_wait.unwrap_or_else(default_max_inline_cooldown_wait);
-            if remaining > max_wait {
-                return Err(BlockingOutboundHttpError::CooldownBudgetExceeded {
-                    destination: destination.clone(),
-                    remaining,
-                    budget: max_wait,
-                });
-            }
-            if deadline.is_some_and(|deadline| {
-                remaining >= deadline.saturating_duration_since(std::time::Instant::now())
-            }) {
-                return Err(BlockingOutboundHttpError::DeadlineExceeded);
-            }
-        }
-        let _ = registry.wait_for_destination_if_needed_blocking(destination);
-    }
-    if let Some(host) = host.as_ref() {
-        match deadline {
-            Some(deadline) => registry
-                .acquire_host_rps_blocking_until(host, deadline)
-                .map_err(|()| BlockingOutboundHttpError::DeadlineExceeded)?,
-            None => registry.acquire_host_rps_blocking(host),
-        };
-    }
-    if let Some(deadline) = deadline {
-        let remaining = deadline.saturating_duration_since(std::time::Instant::now());
-        if remaining.is_zero() {
-            return Err(BlockingOutboundHttpError::DeadlineExceeded);
-        }
+    let admission = BlockingAdmission::wait(
+        registry,
+        request.url(),
+        max_cooldown_wait,
+        destination_cooldown_override,
+        deadline,
+    )?;
+    if let Some(remaining) = admission.remaining {
         *request.timeout_mut() = Some(remaining);
     }
 
     observe_dispatch()?;
     let response = request_client.execute(request)?;
-    let response_destination = if has_destination_override {
-        destination
-    } else {
-        destination_key_from_url(response.url()).or(destination)
-    };
-    if let Some(destination) = response_destination {
-        if response.status() == StatusCode::TOO_MANY_REQUESTS {
-            let (delay, source) = retry_after_delay(response.headers(), Duration::from_secs(1));
+    admission.record(
+        registry,
+        response.url(),
+        response.status(),
+        response.headers(),
+    );
+    Ok(response)
+}
+
+/// Sends an async client's request from a thread that may block, under the
+/// gates, the accounting and the errors of
+/// [`send_blocking_reqwest_request_with_cooldown_policy_until_and_dispatch_observer`].
+///
+/// It exists for request bodies written in pieces. The blocking client reports
+/// such a body as failed when the server answers before it has read all of it,
+/// and loses the answer; the async client returns the answer. `runtime` drives
+/// the request and must outlive the response. The caller must not be inside an
+/// async runtime.
+pub fn send_reqwest_request_on_runtime_with_cooldown_policy_and_dispatch_observer<F>(
+    runtime: &tokio::runtime::Runtime,
+    registry: &RateLimitRegistry,
+    request: RequestBuilder,
+    max_cooldown_wait: Option<Duration>,
+    destination_cooldown_override: Option<DestinationKey>,
+    deadline: Option<std::time::Instant>,
+    observe_dispatch: F,
+) -> Result<Response, BlockingOutboundHttpError>
+where
+    F: FnOnce() -> Result<(), BlockingOutboundHttpError>,
+{
+    let (request_client, request) = request.build_split();
+    let mut request = request?;
+    let admission = BlockingAdmission::wait(
+        registry,
+        request.url(),
+        max_cooldown_wait,
+        destination_cooldown_override,
+        deadline,
+    )?;
+    if let Some(remaining) = admission.remaining {
+        *request.timeout_mut() = Some(remaining);
+    }
+
+    observe_dispatch()?;
+    // `execute` arms the request's timer when it is called, so the call itself has
+    // to happen inside the runtime.
+    let response = runtime.block_on(async { request_client.execute(request).await })?;
+    admission.record(
+        registry,
+        response.url(),
+        response.status(),
+        response.headers(),
+    );
+    Ok(response)
+}
+
+/// The local gates one request from a blocking thread has passed.
+struct BlockingAdmission {
+    destination: Option<DestinationKey>,
+    has_destination_override: bool,
+    /// What the deadline leaves for the request itself.
+    remaining: Option<Duration>,
+}
+
+impl BlockingAdmission {
+    fn wait(
+        registry: &RateLimitRegistry,
+        url: &reqwest::Url,
+        max_cooldown_wait: Option<Duration>,
+        destination_cooldown_override: Option<DestinationKey>,
+        deadline: Option<std::time::Instant>,
+    ) -> Result<Self, BlockingOutboundHttpError> {
+        let has_destination_override = destination_cooldown_override.is_some();
+        let destination = destination_cooldown_override.or_else(|| destination_key_from_url(url));
+        let host = host_key_from_url(url);
+
+        if let Some(destination) = destination.as_ref() {
+            if let Some(remaining) = registry.active_destination_cooldown(destination) {
+                // No budget still means a bounded wait: this thread is blocked for
+                // every second of it, and a recorded cooldown can run for hours.
+                let max_wait = max_cooldown_wait.unwrap_or_else(default_max_inline_cooldown_wait);
+                if remaining > max_wait {
+                    return Err(BlockingOutboundHttpError::CooldownBudgetExceeded {
+                        destination: destination.clone(),
+                        remaining,
+                        budget: max_wait,
+                    });
+                }
+                if deadline.is_some_and(|deadline| {
+                    remaining >= deadline.saturating_duration_since(std::time::Instant::now())
+                }) {
+                    return Err(BlockingOutboundHttpError::DeadlineExceeded);
+                }
+            }
+            let _ = registry.wait_for_destination_if_needed_blocking(destination);
+        }
+        if let Some(host) = host.as_ref() {
+            match deadline {
+                Some(deadline) => registry
+                    .acquire_host_rps_blocking_until(host, deadline)
+                    .map_err(|()| BlockingOutboundHttpError::DeadlineExceeded)?,
+                None => registry.acquire_host_rps_blocking(host),
+            };
+        }
+        let remaining =
+            deadline.map(|deadline| deadline.saturating_duration_since(std::time::Instant::now()));
+        if remaining.is_some_and(|remaining| remaining.is_zero()) {
+            return Err(BlockingOutboundHttpError::DeadlineExceeded);
+        }
+        Ok(Self {
+            destination,
+            has_destination_override,
+            remaining,
+        })
+    }
+
+    /// Records what the answer says about the destination.
+    fn record(
+        self,
+        registry: &RateLimitRegistry,
+        response_url: &reqwest::Url,
+        status: StatusCode,
+        headers: &HeaderMap,
+    ) {
+        let destination = if self.has_destination_override {
+            self.destination
+        } else {
+            destination_key_from_url(response_url).or(self.destination)
+        };
+        let Some(destination) = destination else {
+            return;
+        };
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            let (delay, source) = retry_after_delay(headers, Duration::from_secs(1));
             let _ = registry.record_destination_cooldown_blocking(&destination, delay, source);
         } else {
             registry.note_destination_success(&destination);
         }
     }
-    Ok(response)
 }
 
 #[derive(Debug, Error)]

@@ -5,15 +5,19 @@
 //! go out, raw or in base64, without a joined copy of it. Cloning either form
 //! shares the buffers, so a redirect sends the same body again from the start.
 
-use std::io::Read;
+use std::convert::Infallible;
 use std::sync::Arc;
 
 use bytes::Bytes;
+use futures_util::stream;
 use scryer_codec::base64::STANDARD as BASE64;
 
 /// Raw bytes encoded in one step. A multiple of three, so only the last step
 /// of a piece can write padding.
 const BASE64_STEP_BYTES: usize = 24 * 1024;
+
+/// Raw bytes handed to the connection in one step, as a view of the piece.
+const RAW_STEP_BYTES: usize = 64 * 1024;
 
 #[derive(Clone, Debug)]
 pub(crate) enum HttpBody {
@@ -68,18 +72,6 @@ impl HttpBody {
     pub(crate) fn client_can_resend(&self) -> bool {
         matches!(self, Self::Whole(_))
     }
-
-    /// The body as the client takes it. The client writes `content-length`
-    /// from the exact size either form carries.
-    pub(crate) fn into_client_body(self) -> reqwest::blocking::Body {
-        match self {
-            Self::Whole(bytes) => bytes.into(),
-            Self::Pieces(body) => {
-                let length = body.length;
-                reqwest::blocking::Body::sized(body.reader(), length)
-            }
-        }
-    }
 }
 
 impl From<Bytes> for HttpBody {
@@ -89,64 +81,57 @@ impl From<Bytes> for HttpBody {
 }
 
 impl PiecedBody {
-    fn reader(self) -> PiecedBodyReader {
-        PiecedBodyReader {
+    /// The exact size of the body on the wire.
+    pub(crate) fn length(&self) -> u64 {
+        self.length
+    }
+
+    /// The body as a client writes it. A stream carries no length, so the
+    /// request states [`Self::length`] in its `content-length` header.
+    pub(crate) fn into_client_body(self) -> reqwest::Body {
+        reqwest::Body::wrap_stream(stream::iter(self.steps().map(Ok::<_, Infallible>)))
+    }
+
+    fn steps(self) -> PiecedBodySteps {
+        PiecedBodySteps {
             pieces: self.pieces,
             index: 0,
             taken: 0,
-            encoded: String::new(),
-            encoded_taken: 0,
         }
     }
 }
 
-/// Reads the pieces in order. It holds at most one encoded step.
-struct PiecedBodyReader {
+/// The pieces in order, one step at a time. A raw step is a view of its piece;
+/// a base64 step is encoded when it is asked for.
+struct PiecedBodySteps {
     pieces: Arc<[BodyPiece]>,
     index: usize,
-    /// Bytes of the current piece already read or encoded.
+    /// Bytes of the current piece already handed out.
     taken: usize,
-    encoded: String,
-    encoded_taken: usize,
 }
 
-impl Read for PiecedBodyReader {
-    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+impl Iterator for PiecedBodySteps {
+    type Item = Bytes;
+
+    fn next(&mut self) -> Option<Bytes> {
         loop {
-            let mut encoded = self
-                .encoded
-                .as_bytes()
-                .get(self.encoded_taken..)
-                .unwrap_or_default();
-            if !encoded.is_empty() {
-                let read = encoded.read(out)?;
-                self.encoded_taken += read;
-                return Ok(read);
-            }
-            let Some(piece) = self.pieces.get(self.index) else {
-                return Ok(0);
+            let piece = self.pieces.get(self.index)?;
+            let (bytes, step) = match piece {
+                BodyPiece::Raw(bytes) => (bytes, RAW_STEP_BYTES),
+                BodyPiece::Base64(bytes) => (bytes, BASE64_STEP_BYTES),
             };
-            let (BodyPiece::Raw(bytes) | BodyPiece::Base64(bytes)) = piece;
-            let mut rest = bytes.get(self.taken..).unwrap_or_default();
-            if rest.is_empty() {
+            if self.taken >= bytes.len() {
                 self.index += 1;
                 self.taken = 0;
                 continue;
             }
-            match piece {
-                BodyPiece::Raw(_) => {
-                    let read = rest.read(out)?;
-                    self.taken += read;
-                    return Ok(read);
-                }
-                BodyPiece::Base64(_) => {
-                    let step = rest.get(..BASE64_STEP_BYTES).unwrap_or(rest);
-                    self.taken += step.len();
-                    self.encoded.clear();
-                    self.encoded_taken = 0;
-                    BASE64.encode_onto(step, &mut self.encoded);
-                }
-            }
+            let end = self.taken.saturating_add(step).min(bytes.len());
+            let taken = bytes.slice(self.taken..end);
+            self.taken = end;
+            return Some(match piece {
+                BodyPiece::Raw(_) => taken,
+                BodyPiece::Base64(_) => BASE64.encode(&taken).into(),
+            });
         }
     }
 }
@@ -161,15 +146,9 @@ mod tests {
         };
         let length = body.length;
         let mut bytes = Vec::new();
-        // A small, odd buffer crosses every piece boundary.
-        let mut reader = body.reader();
-        let mut buffer = [0u8; 7];
-        loop {
-            let read = reader.read(&mut buffer).expect("in-memory pieces read");
-            if read == 0 {
-                break;
-            }
-            bytes.extend_from_slice(&buffer[..read]);
+        for step in body.steps() {
+            assert!(!step.is_empty() && step.len() <= RAW_STEP_BYTES);
+            bytes.extend_from_slice(&step);
         }
         (length, bytes)
     }
@@ -208,6 +187,21 @@ mod tests {
                 "{raw}"
             );
         }
+    }
+
+    #[test]
+    fn a_raw_piece_goes_out_in_views_of_itself() {
+        let payload = Bytes::from(vec![7u8; 2 * RAW_STEP_BYTES + 1]);
+        let Some(HttpBody::Pieces(body)) = HttpBody::from_pieces(vec![
+            BodyPiece::Raw(Bytes::from_static(b"head")),
+            BodyPiece::Raw(payload.clone()),
+        ]) else {
+            panic!("a pieced body");
+        };
+        let steps: Vec<Bytes> = body.steps().collect();
+        let sizes: Vec<usize> = steps.iter().map(Bytes::len).collect();
+        assert_eq!(sizes, [4, RAW_STEP_BYTES, RAW_STEP_BYTES, 1]);
+        assert_eq!(steps[1].as_ptr(), payload.as_ptr());
     }
 
     #[test]
