@@ -34,8 +34,6 @@ pub enum ShareUnsupported {
     FollowingLinks,
     #[error("links are not made on a share")]
     MakingLinks,
-    #[error("nothing on a share is removed")]
-    Removal,
     #[error("a file on a share is written whole, never in place")]
     WritingInPlace,
     #[error("a file on a share cannot be read while it is written")]

@@ -12,9 +12,7 @@ use std::time::{Duration, Instant};
 use smb_share::{DialRefused, MemoryShare, NamePolicy, Share, ShareError, SharePath};
 
 use super::*;
-use crate::share::{
-    Connect, Link as ShareLink, ShareBackend, ShareFailure, ShareTimings, ShareUnsupported,
-};
+use crate::share::{Connect, Link as ShareLink, ShareBackend, ShareFailure, ShareTimings};
 
 /// Connections to one in-memory share, counted, and refused on request.
 struct Memory {
@@ -279,30 +277,218 @@ fn a_hard_link_is_made_on_the_share_or_refused_by_it() {
     assert_eq!(fixture.stored("other.mkv"), None);
 }
 
-#[test]
-fn nothing_on_a_share_is_removed() {
-    let fixture = fixture();
+/// A library folder with a title's folder in it, and a neighbour of every
+/// kind that a removal must leave alone.
+fn library(fixture: &Fixture) -> PathBuf {
     let disk = &fixture.disk;
-    let folder = fixture.root.join("Synthetic Title (2001)");
-    let file = folder.join("synthetic.mkv");
-    disk.create_dir_blocking(&folder, Parents::Create)
-        .expect("folder");
-    disk.write_blocking(&file, b"synthetic", Replace::Never, Access::Default)
-        .expect("fixture");
-
-    for (path, what) in [(&file, Remove::File), (&folder, Remove::Tree)] {
-        let refused = disk.remove_blocking(path, what).expect_err("refused");
-        assert_eq!(
-            failure(refused),
-            ShareFailure::Unsupported(ShareUnsupported::Removal)
-        );
+    let title = fixture.root.join("Synthetic Title (2001)");
+    for folder in [
+        title.join("Season 01/Subs"),
+        title.join("Season 02"),
+        fixture.root.join("Neighbour Title (2002)"),
+    ] {
+        disk.create_dir_blocking(&folder, Parents::Create)
+            .expect("folder");
     }
+    for file in [
+        title.join("synthetic.nfo"),
+        title.join("Season 01/synthetic s01e01.mkv"),
+        title.join("Season 01/Subs/synthetic s01e01.srt"),
+        fixture.root.join("Neighbour Title (2002)/neighbour.mkv"),
+        fixture.root.join("neighbour.txt"),
+    ] {
+        disk.write_blocking(&file, b"synthetic", Replace::Never, Access::Default)
+            .expect("file");
+    }
+    title
+}
+
+fn neighbours_survive(fixture: &Fixture) {
     assert_eq!(
         fixture
-            .stored("Synthetic Title (2001)/synthetic.mkv")
+            .stored("Neighbour Title (2002)/neighbour.mkv")
             .as_deref(),
         Some(&b"synthetic"[..])
     );
+    assert_eq!(
+        fixture.stored("neighbour.txt").as_deref(),
+        Some(&b"synthetic"[..])
+    );
+}
+
+#[test]
+fn a_file_is_removed_and_nothing_beside_it() {
+    let fixture = fixture();
+    let title = library(&fixture);
+    let file = title.join("Season 01/synthetic s01e01.mkv");
+
+    fixture
+        .disk
+        .remove_blocking(&file, Remove::File)
+        .expect("remove");
+    assert_eq!(fixture.names("Synthetic Title (2001)/Season 01"), ["Subs"]);
+    assert_eq!(
+        fixture
+            .stored("Synthetic Title (2001)/Season 01/Subs/synthetic s01e01.srt")
+            .as_deref(),
+        Some(&b"synthetic"[..])
+    );
+    neighbours_survive(&fixture);
+
+    // A folder is never taken as a file, and a file gone reads as gone.
+    assert!(fixture.disk.remove_blocking(&title, Remove::File).is_err());
+    assert!(matches!(
+        fixture.disk.remove_blocking(&file, Remove::File),
+        Ok(Removal::AlreadyAbsent)
+    ));
+    assert_eq!(fixture.names("Synthetic Title (2001)").len(), 3);
+}
+
+#[test]
+fn only_an_empty_folder_is_removed_as_one() {
+    let fixture = fixture();
+    let title = library(&fixture);
+
+    let full = fixture
+        .disk
+        .remove_blocking(&title.join("Season 01"), Remove::EmptyDir)
+        .expect_err("it holds files");
+    assert_eq!(
+        failure(full),
+        ShareFailure::Share(ShareError::DirectoryNotEmpty)
+    );
+    assert_eq!(fixture.names("Synthetic Title (2001)/Season 01").len(), 2);
+    assert!(
+        fixture
+            .disk
+            .remove_blocking(&title.join("synthetic.nfo"), Remove::EmptyDir)
+            .is_err()
+    );
+
+    fixture
+        .disk
+        .remove_blocking(&title.join("Season 02"), Remove::EmptyDir)
+        .expect("remove");
+    assert_eq!(
+        fixture.names("Synthetic Title (2001)"),
+        ["Season 01", "synthetic.nfo"]
+    );
+    neighbours_survive(&fixture);
+}
+
+#[test]
+fn a_tree_is_removed_whole_and_its_neighbours_are_not() {
+    let fixture = fixture();
+    let title = library(&fixture);
+
+    fixture
+        .disk
+        .remove_blocking(&title, Remove::Tree)
+        .expect("remove");
+    assert_eq!(
+        fixture.names(""),
+        ["Neighbour Title (2002)", "neighbour.txt"]
+    );
+    neighbours_survive(&fixture);
+
+    // A file is not a tree.
+    assert!(
+        fixture
+            .disk
+            .remove_blocking(&fixture.root.join("neighbour.txt"), Remove::Tree)
+            .is_err()
+    );
+    neighbours_survive(&fixture);
+}
+
+#[test]
+fn a_tree_with_more_names_than_are_held_at_once_is_removed_whole() {
+    let fixture = fixture();
+    let folder = fixture.root.join("Synthetic Title (2001)");
+    fixture
+        .disk
+        .create_dir_blocking(&folder.join("Extras"), Parents::Create)
+        .expect("folder");
+    for number in 0..2_500 {
+        fixture
+            .disk
+            .write_blocking(
+                &folder.join(format!("synthetic {number:04}.jpg")),
+                b"s",
+                Replace::Never,
+                Access::Default,
+            )
+            .expect("file");
+    }
+    fixture
+        .disk
+        .remove_blocking(&folder, Remove::Tree)
+        .expect("remove");
+    assert!(fixture.names("").is_empty());
+}
+
+#[test]
+fn the_read_only_attribute_refuses_a_removal_unless_it_was_asked_to_be_cleared() {
+    let fixture = fixture();
+    let title = library(&fixture);
+    let file = title.join("Season 01/synthetic s01e01.mkv");
+    let on_share = on_share("Synthetic Title (2001)/Season 01/synthetic s01e01.mkv");
+    fixture.memory.share.set_read_only(&on_share);
+
+    let refused = fixture
+        .disk
+        .remove_blocking(&file, Remove::File)
+        .expect_err("read-only");
+    assert_eq!(failure(refused), ShareFailure::Share(ShareError::ReadOnly));
+    // A tree stops at it and leaves it where it is.
+    assert!(fixture.disk.remove_blocking(&title, Remove::Tree).is_err());
+    assert_eq!(
+        fixture.memory.share.file_bytes(&on_share).as_deref(),
+        Some(&b"synthetic"[..])
+    );
+
+    fixture
+        .disk
+        .remove_blocking(&title, Remove::TreeEvenReadOnly)
+        .expect("remove");
+    assert_eq!(
+        fixture.names(""),
+        ["Neighbour Title (2002)", "neighbour.txt"]
+    );
+    neighbours_survive(&fixture);
+}
+
+#[test]
+fn a_removal_that_loses_its_connection_removes_nothing_more() {
+    let fixture = fixture();
+    let title = library(&fixture);
+    *fixture.memory.refusal.lock().expect("refusal") =
+        Some(ShareError::Dial(DialRefused::Unreachable));
+    fixture.memory.share.drop_after(0, 0);
+    assert!(
+        fixture
+            .disk
+            .write_blocking(
+                &fixture.root.join("other.mkv"),
+                b"other",
+                Replace::Never,
+                Access::Default
+            )
+            .is_err()
+    );
+
+    let lost = fixture
+        .disk
+        .remove_blocking(&title, Remove::Tree)
+        .expect_err("unreachable");
+    assert_ne!(io::Error::from(lost).kind(), io::ErrorKind::NotFound);
+    assert_eq!(
+        fixture
+            .stored("Synthetic Title (2001)/Season 01/synthetic s01e01.mkv")
+            .as_deref(),
+        Some(&b"synthetic"[..])
+    );
+    neighbours_survive(&fixture);
 }
 
 #[test]

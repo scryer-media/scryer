@@ -15,7 +15,10 @@
 //!   own and takes its name when it is synced, or when its handle is
 //!   dropped. A name is therefore claimed when the file is complete, never
 //!   before; a name taken in between fails the write and keeps what took it.
-//! - **Removal.** Refused: nothing on a share is deleted through here.
+//! - **Removal.** A file, an empty folder or a whole tree, as on a local
+//!   disk. A link is removed itself and never entered. The read-only
+//!   attribute refuses a removal unless the caller asked for it to be
+//!   cleared, and then it is cleared only after the refusal.
 //! - **Listings** carry kind, size and time, so nothing is asked per entry.
 
 mod driver;
@@ -126,7 +129,10 @@ impl ShareBackend {
     }
 
     fn entries(&self, path: &Path) -> io::Result<Entries> {
-        let at = self.share_path(path)?;
+        self.entries_at(self.share_path(path)?)
+    }
+
+    fn entries_at(&self, at: SharePath) -> io::Result<Entries> {
         let listing = self.link.read(move |share| {
             let at = at.clone();
             async move { share.list(&at).await }
@@ -255,8 +261,113 @@ impl HeldFolder for Held {
             .entry(&self.folder.join(name))
             .map(|stat| stat.kind)
     }
-    fn remove_file(&self, _name: &std::ffi::OsStr) -> io::Result<()> {
-        Err(unsupported(ShareUnsupported::Removal))
+    fn remove_file(&self, name: &std::ffi::OsStr) -> io::Result<()> {
+        let at = self.backend.share_path(&self.folder.join(name))?;
+        self.backend.remove(at, Removed::File, ReadOnly::Refuses)
+    }
+}
+
+/// The most names of one folder held while a tree is removed.
+const TREE_BATCH: usize = 1024;
+
+/// What a removal takes away.
+#[derive(Clone, Copy)]
+enum Removed {
+    /// A file, or a link itself. A folder is refused.
+    File,
+    /// A folder with nothing in it.
+    EmptyFolder,
+}
+
+/// What the read-only attribute does to a removal.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ReadOnly {
+    Refuses,
+    /// Cleared once the share has refused the removal for it, for one more
+    /// try.
+    Cleared,
+}
+
+impl ShareBackend {
+    fn remove_once(&self, at: SharePath, what: Removed) -> io::Result<()> {
+        self.link.change(move |share| async move {
+            match what {
+                Removed::File => share.remove_file(&at).await,
+                Removed::EmptyFolder => share.remove_empty_dir(&at).await,
+            }
+        })
+    }
+
+    fn remove(&self, at: SharePath, what: Removed, read_only: ReadOnly) -> io::Result<()> {
+        let refused = match self.remove_once(at.clone(), what) {
+            Err(error)
+                if read_only == ReadOnly::Cleared
+                    && matches!(
+                        ShareFailure::of(&error),
+                        Some(ShareFailure::Share(ShareError::ReadOnly))
+                    ) =>
+            {
+                error
+            }
+            other => return other,
+        };
+        let cleared = self.link.change({
+            let at = at.clone();
+            move |share| async move { share.clear_read_only(&at).await }
+        });
+        match cleared {
+            Ok(()) => self.remove_once(at, what),
+            // Gone since the refusal: the caller reads that as already absent.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Err(error),
+            Err(_) => Err(refused),
+        }
+    }
+
+    /// Removes the folder at `path` and everything in it. What is at `path`
+    /// and each entry under it is read as itself: a link is removed, never
+    /// listed, so nothing it points at is touched.
+    ///
+    /// One server reply of names is held at a time, and one folder per
+    /// level of depth; nothing is sized by the tree.
+    fn remove_all(&self, path: &Path, read_only: ReadOnly) -> io::Result<()> {
+        let top = self.share_path(path)?;
+        match self.entry(path)?.kind {
+            EntryKind::Directory => {}
+            EntryKind::Symlink => return self.remove(top, Removed::File, read_only),
+            EntryKind::File | EntryKind::Other => return Err(io::ErrorKind::NotADirectory.into()),
+        }
+        let mut open = vec![top];
+        while let Some(folder) = open.last().cloned() {
+            // The names are taken first and the listing let go, so nothing
+            // is removed from under a listing still being read.
+            let listed: Vec<_> = self
+                .entries_at(folder.clone())?
+                .take(TREE_BATCH)
+                .collect::<io::Result<_>>()?;
+            let mut below = None;
+            for entry in &listed {
+                let child = folder.join(&entry.name);
+                match entry.kind {
+                    smb_share::EntryKind::Dir => {
+                        below.get_or_insert(child);
+                    }
+                    smb_share::EntryKind::File | smb_share::EntryKind::Link => {
+                        self.remove(child, Removed::File, read_only)?;
+                    }
+                }
+            }
+            match below {
+                // Emptied and removed before this folder is listed again.
+                Some(child) => open.push(child),
+                None if listed.is_empty() => {
+                    self.remove(folder, Removed::EmptyFolder, read_only)?;
+                    open.pop();
+                }
+                // More may follow the names just removed.
+                None => {}
+            }
+        }
+        Ok(())
     }
 }
 
@@ -331,16 +442,36 @@ impl DiskBackend for ShareBackend {
         Err(unsupported(ShareUnsupported::FollowingLinks))
     }
 
-    fn remove_file(&self, _path: &Path) -> io::Result<()> {
-        Err(unsupported(ShareUnsupported::Removal))
+    fn remove_file(&self, path: &Path) -> io::Result<()> {
+        self.remove(self.share_path(path)?, Removed::File, ReadOnly::Refuses)
     }
 
-    fn remove_dir(&self, _path: &Path) -> io::Result<()> {
-        Err(unsupported(ShareUnsupported::Removal))
+    fn remove_file_clearing_readonly(&self, path: &Path) -> io::Result<()> {
+        self.remove(self.share_path(path)?, Removed::File, ReadOnly::Cleared)
     }
 
-    fn remove_tree(&self, _path: &Path) -> io::Result<()> {
-        Err(unsupported(ShareUnsupported::Removal))
+    fn remove_dir(&self, path: &Path) -> io::Result<()> {
+        self.remove(
+            self.share_path(path)?,
+            Removed::EmptyFolder,
+            ReadOnly::Refuses,
+        )
+    }
+
+    fn remove_dir_clearing_readonly(&self, path: &Path) -> io::Result<()> {
+        self.remove(
+            self.share_path(path)?,
+            Removed::EmptyFolder,
+            ReadOnly::Cleared,
+        )
+    }
+
+    fn remove_tree(&self, path: &Path) -> io::Result<()> {
+        self.remove_all(path, ReadOnly::Refuses)
+    }
+
+    fn remove_tree_clearing_readonly(&self, path: &Path) -> io::Result<()> {
+        self.remove_all(path, ReadOnly::Cleared)
     }
 
     /// A file replaces a file in one step on the server. A folder has no
