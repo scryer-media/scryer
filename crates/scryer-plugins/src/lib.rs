@@ -6,6 +6,9 @@ pub mod builtins;
 mod download_client_adapter;
 mod embedded_descriptor;
 mod guest_path;
+#[cfg(test)]
+mod held_guest_tests;
+mod held_payload_contract;
 mod http_body;
 mod indexer_actions;
 mod indexer_adapter;
