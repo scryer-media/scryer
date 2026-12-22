@@ -17256,6 +17256,12 @@ const ja: LocaleDictionary = {
   "optical.preview.showFrames": "チャプターのフレームを表示",
   "optical.preview.show": "プレビュー",
   "optical.preview.hide": "プレビューを隠す",
+  "optical.preview.notReadYet":
+    "プレビューは、ディスクの読み取りが終わると利用できます。",
+  "optical.preview.readFailed":
+    "ディスクを読み取れなかったため、プレビューの作成に使うコピーがありません。",
+  "optical.preview.selectedTitlesOnly":
+    "プレビューにはディスク全体のコピーが必要です。このインポートでは、選択したタイトルだけがコピーされます。",
   "optical.preview.waiting": "プレビューを作成するワーカーを待っています…",
   "optical.preview.running": "プレビューを作成しています…",
   "optical.preview.failed": "プレビューを作成できませんでした。",

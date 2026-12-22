@@ -17,6 +17,8 @@ import {
   previewCanRemake,
   ticketLapsed,
   titlePreview,
+  PREVIEWS_UNAVAILABLE_KEYS,
+  type PreviewsUnavailable,
 } from "@/lib/utils/optical-previews";
 
 /**
@@ -228,6 +230,22 @@ function ClipPlayer({
         }
       }}
     />
+  );
+}
+
+/** Why the import has no previews to ask for, in a line of its own. */
+export function OpticalPreviewsUnavailable({
+  id,
+  reason,
+}: {
+  id: string;
+  reason: PreviewsUnavailable;
+}) {
+  const t = useTranslate();
+  return (
+    <p id={id} className="text-xs text-muted-foreground">
+      {t(PREVIEWS_UNAVAILABLE_KEYS[reason])}
+    </p>
   );
 }
 

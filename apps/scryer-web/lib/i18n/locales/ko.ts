@@ -16841,6 +16841,12 @@ const ko: LocaleDictionary = {
   "optical.preview.showFrames": "챕터 프레임 보기",
   "optical.preview.show": "미리 보기",
   "optical.preview.hide": "미리 보기 숨기기",
+  "optical.preview.notReadYet":
+    "디스크를 읽고 나면 미리 보기를 사용할 수 있습니다.",
+  "optical.preview.readFailed":
+    "디스크를 읽지 못해 미리 보기를 만들 사본이 없습니다.",
+  "optical.preview.selectedTitlesOnly":
+    "미리 보기에는 디스크 전체의 사본이 필요합니다. 이 가져오기는 선택한 타이틀만 복사합니다.",
   "optical.preview.waiting": "미리 보기를 만드는 워커를 기다리는 중…",
   "optical.preview.running": "미리 보기를 만드는 중…",
   "optical.preview.failed": "미리 보기를 만들 수 없습니다.",

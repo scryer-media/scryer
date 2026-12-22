@@ -17484,6 +17484,12 @@ const it: LocaleDictionary = {
   "optical.preview.showFrames": "Mostra fotogrammi dei capitoli",
   "optical.preview.show": "Anteprima",
   "optical.preview.hide": "Nascondi anteprima",
+  "optical.preview.notReadYet":
+    "Le anteprime sono disponibili dopo la lettura del disco.",
+  "optical.preview.readFailed":
+    "Impossibile leggere il disco, quindi non c’è una copia da cui creare le anteprime.",
+  "optical.preview.selectedTitlesOnly":
+    "Le anteprime richiedono una copia dell’intero disco. Questa importazione copia solo i titoli che scegli.",
   "optical.preview.waiting": "In attesa di un worker che crei anteprime…",
   "optical.preview.running": "Creazione dell’anteprima…",
   "optical.preview.failed": "Impossibile creare l’anteprima.",

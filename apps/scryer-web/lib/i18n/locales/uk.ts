@@ -17281,6 +17281,12 @@ const uk: LocaleDictionary = {
   "optical.preview.showFrames": "Показати кадри розділів",
   "optical.preview.show": "Попередній перегляд",
   "optical.preview.hide": "Сховати попередній перегляд",
+  "optical.preview.notReadYet":
+    "Попередній перегляд стане доступним після читання диска.",
+  "optical.preview.readFailed":
+    "Не вдалося прочитати диск, тому немає копії, з якої можна створити попередній перегляд.",
+  "optical.preview.selectedTitlesOnly":
+    "Для попереднього перегляду потрібна копія всього диска. Цей імпорт копіює лише вибрані заголовки.",
   "optical.preview.waiting":
     "Очікування воркера, який робить попередні перегляди…",
   "optical.preview.running": "Попередній перегляд створюється…",

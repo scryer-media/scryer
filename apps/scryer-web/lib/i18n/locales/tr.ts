@@ -16984,6 +16984,12 @@ const tr: LocaleDictionary = {
   "optical.preview.showFrames": "Bölüm karelerini göster",
   "optical.preview.show": "Önizleme",
   "optical.preview.hide": "Önizlemeyi gizle",
+  "optical.preview.notReadYet":
+    "Önizlemeler disk okunduktan sonra kullanılabilir.",
+  "optical.preview.readFailed":
+    "Disk okunamadı, bu yüzden önizleme yapılacak bir kopya yok.",
+  "optical.preview.selectedTitlesOnly":
+    "Önizlemeler diskin tamamının kopyasını gerektirir. Bu içe aktarma yalnızca seçtiğiniz başlıkları kopyalar.",
   "optical.preview.waiting": "Önizleme yapan bir worker bekleniyor…",
   "optical.preview.running": "Önizleme yapılıyor…",
   "optical.preview.failed": "Önizleme yapılamadı.",

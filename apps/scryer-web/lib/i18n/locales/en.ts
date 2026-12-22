@@ -16930,6 +16930,12 @@ const en: LocaleDictionary = {
   "optical.preview.showFrames": "Show chapter frames",
   "optical.preview.show": "Preview",
   "optical.preview.hide": "Hide preview",
+  "optical.preview.notReadYet":
+    "Previews are available once the disc has been read.",
+  "optical.preview.readFailed":
+    "The disc could not be read, so there is no copy to make previews from.",
+  "optical.preview.selectedTitlesOnly":
+    "Previews need a copy of the whole disc. This import copies only the titles you choose.",
   "optical.preview.waiting": "Waiting for a worker that makes previews…",
   "optical.preview.running": "Making the preview…",
   "optical.preview.failed": "The preview could not be made.",

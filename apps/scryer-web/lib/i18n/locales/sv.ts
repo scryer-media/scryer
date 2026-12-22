@@ -17289,6 +17289,12 @@ const sv: LocaleDictionary = {
   "optical.preview.showFrames": "Visa kapitelbilder",
   "optical.preview.show": "Förhandsvisning",
   "optical.preview.hide": "Dölj förhandsvisning",
+  "optical.preview.notReadYet":
+    "Förhandsvisningar är tillgängliga när skivan har lästs.",
+  "optical.preview.readFailed":
+    "Skivan kunde inte läsas, så det finns ingen kopia att göra förhandsvisningar av.",
+  "optical.preview.selectedTitlesOnly":
+    "Förhandsvisningar kräver en kopia av hela skivan. Den här importen kopierar bara titlarna du väljer.",
   "optical.preview.waiting": "Väntar på en worker som gör förhandsvisningar…",
   "optical.preview.running": "Förhandsvisningen görs…",
   "optical.preview.failed": "Förhandsvisningen kunde inte göras.",

@@ -17439,6 +17439,12 @@ const pt_BR: LocaleDictionary = {
   "optical.preview.showFrames": "Mostrar quadros dos capítulos",
   "optical.preview.show": "Prévia",
   "optical.preview.hide": "Ocultar prévia",
+  "optical.preview.notReadYet":
+    "As prévias ficam disponíveis depois que o disco é lido.",
+  "optical.preview.readFailed":
+    "Não foi possível ler o disco, então não há uma cópia para gerar prévias.",
+  "optical.preview.selectedTitlesOnly":
+    "As prévias precisam de uma cópia do disco inteiro. Esta importação copia somente os títulos que você escolhe.",
   "optical.preview.waiting": "Aguardando um worker que gere prévias…",
   "optical.preview.running": "Gerando a prévia…",
   "optical.preview.failed": "Não foi possível gerar a prévia.",

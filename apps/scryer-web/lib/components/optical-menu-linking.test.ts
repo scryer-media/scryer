@@ -128,11 +128,22 @@ const renderPanel = (over: object = {}) =>
     onChooseTitle: () => {},
     ...over,
   });
+/** Previews can be asked for, and none was. */
+const noneAsked = {
+  previews: [],
+  refusal: null,
+  request: () => {},
+  backgroundPath: () => null,
+  requestBackground: () => {},
+  backgroundGone: () => {},
+  ticket: async () => ({ reason: null }),
+};
 const renderMapping = (assignments: [string, string[]][], over: object = {}) =>
   render("mapping", "OpticalSeriesMapping", {
     id: "map",
     menu,
-    previews: null,
+    previews: noneAsked,
+    previewsUnavailable: null,
     titles,
     episodes,
     assignments: new Map(assignments),
@@ -230,4 +241,26 @@ test("a button's tag stays inside its own button and takes no clicks", () => {
   }
   // No tag is drawn outside a button.
   assert.ok(!html.replace(/<button.*?<\/button>/gs, "").includes("badge"));
+});
+
+test("a preview button without previews works and is tied to the reason", () => {
+  const sentences = new Set<string>();
+  for (const reason of [
+    "NOT_READ_YET",
+    "READ_FAILED",
+    "SELECTED_TITLES_ONLY",
+  ]) {
+    const html = renderMapping([], { previewsUnavailable: reason });
+    const line = element(html, "map-titles-previews-unavailable", "p");
+    sentences.add(line);
+    const button = element(html, "map-titles-title-0-clip", "button");
+    assert.ok(
+      button.includes('aria-describedby="map-titles-previews-unavailable"'),
+    );
+    assert.ok(!/\sdisabled(=|>|\s)/.test(button));
+  }
+  assert.equal(sentences.size, 3);
+
+  const ready = renderMapping([]);
+  assert.ok(!ready.includes("previews-unavailable"));
 });

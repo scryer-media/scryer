@@ -15520,6 +15520,10 @@ const zh_CN: LocaleDictionary = {
   "optical.preview.showFrames": "显示章节画面",
   "optical.preview.show": "预览",
   "optical.preview.hide": "隐藏预览",
+  "optical.preview.notReadYet": "光盘读取完成后即可使用预览。",
+  "optical.preview.readFailed": "无法读取光盘，因此没有可用于生成预览的副本。",
+  "optical.preview.selectedTitlesOnly":
+    "预览需要整张光盘的副本。此次导入仅复制您选择的标题。",
   "optical.preview.waiting": "正在等待可生成预览的工作节点…",
   "optical.preview.running": "正在生成预览…",
   "optical.preview.failed": "无法生成预览。",

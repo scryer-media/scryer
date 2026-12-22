@@ -17544,6 +17544,12 @@ const es: LocaleDictionary = {
   "optical.preview.showFrames": "Mostrar fotogramas de capítulos",
   "optical.preview.show": "Vista previa",
   "optical.preview.hide": "Ocultar vista previa",
+  "optical.preview.notReadYet":
+    "Las vistas previas están disponibles cuando el disco se ha leído.",
+  "optical.preview.readFailed":
+    "No se pudo leer el disco, así que no hay ninguna copia de la que generar vistas previas.",
+  "optical.preview.selectedTitlesOnly":
+    "Las vistas previas necesitan una copia del disco completo. Esta importación copia solo los títulos que eliges.",
   "optical.preview.waiting": "Esperando a un worker que genere vistas previas…",
   "optical.preview.running": "Generando la vista previa…",
   "optical.preview.failed": "No se pudo generar la vista previa.",

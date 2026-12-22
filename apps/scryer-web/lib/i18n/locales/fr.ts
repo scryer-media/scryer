@@ -17618,6 +17618,12 @@ const fr: LocaleDictionary = {
   "optical.preview.showFrames": "Afficher les images des chapitres",
   "optical.preview.show": "Aperçu",
   "optical.preview.hide": "Masquer l’aperçu",
+  "optical.preview.notReadYet":
+    "Les aperçus sont disponibles une fois le disque lu.",
+  "optical.preview.readFailed":
+    "Le disque n’a pas pu être lu : il n’y a donc aucune copie à partir de laquelle créer des aperçus.",
+  "optical.preview.selectedTitlesOnly":
+    "Les aperçus nécessitent une copie du disque entier. Cette importation ne copie que les titres que vous choisissez.",
   "optical.preview.waiting": "En attente d’un worker qui crée des aperçus…",
   "optical.preview.running": "Création de l’aperçu…",
   "optical.preview.failed": "L’aperçu n’a pas pu être créé.",

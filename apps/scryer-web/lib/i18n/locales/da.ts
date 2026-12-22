@@ -17240,6 +17240,12 @@ const da: LocaleDictionary = {
   "optical.preview.showFrames": "Vis kapitelbilleder",
   "optical.preview.show": "Forhåndsvisning",
   "optical.preview.hide": "Skjul forhåndsvisning",
+  "optical.preview.notReadYet":
+    "Forhåndsvisninger er tilgængelige, når disken er læst.",
+  "optical.preview.readFailed":
+    "Disken kunne ikke læses, så der er ingen kopi at lave forhåndsvisninger af.",
+  "optical.preview.selectedTitlesOnly":
+    "Forhåndsvisninger kræver en kopi af hele disken. Denne import kopierer kun de titler, du vælger.",
   "optical.preview.waiting":
     "Venter på en worker, der laver forhåndsvisninger…",
   "optical.preview.running": "Laver forhåndsvisningen…",

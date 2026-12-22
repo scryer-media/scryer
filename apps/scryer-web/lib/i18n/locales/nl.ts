@@ -17338,6 +17338,12 @@ const nl: LocaleDictionary = {
   "optical.preview.showFrames": "Hoofdstukbeelden tonen",
   "optical.preview.show": "Voorbeeld",
   "optical.preview.hide": "Voorbeeld verbergen",
+  "optical.preview.notReadYet":
+    "Voorbeelden zijn beschikbaar zodra de schijf is gelezen.",
+  "optical.preview.readFailed":
+    "De schijf kon niet worden gelezen, dus er is geen kopie om voorbeelden van te maken.",
+  "optical.preview.selectedTitlesOnly":
+    "Voorbeelden hebben een kopie van de hele schijf nodig. Deze import kopieert alleen de titels die je kiest.",
   "optical.preview.waiting": "Wachten op een worker die voorbeelden maakt…",
   "optical.preview.running": "Het voorbeeld wordt gemaakt…",
   "optical.preview.failed": "Het voorbeeld kon niet worden gemaakt.",

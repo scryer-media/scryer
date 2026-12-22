@@ -17255,6 +17255,11 @@ const sr: LocaleDictionary = {
   "optical.preview.showFrames": "Прикажи кадрове поглавља",
   "optical.preview.show": "Преглед",
   "optical.preview.hide": "Сакриј преглед",
+  "optical.preview.notReadYet": "Прегледи су доступни када се диск прочита.",
+  "optical.preview.readFailed":
+    "Диск није могао да се прочита, па нема копије од које би се направили прегледи.",
+  "optical.preview.selectedTitlesOnly":
+    "Прегледи захтевају копију целог диска. Овај увоз копира само наслове које изаберете.",
   "optical.preview.waiting": "Чека се worker који прави прегледе…",
   "optical.preview.running": "Преглед се прави…",
   "optical.preview.failed": "Преглед није могао да се направи.",

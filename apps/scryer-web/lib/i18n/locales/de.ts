@@ -17495,6 +17495,12 @@ const de: LocaleDictionary = {
   "optical.preview.showFrames": "Kapitelbilder anzeigen",
   "optical.preview.show": "Vorschau",
   "optical.preview.hide": "Vorschau ausblenden",
+  "optical.preview.notReadYet":
+    "Vorschauen sind verfügbar, sobald die Disc gelesen wurde.",
+  "optical.preview.readFailed":
+    "Die Disc konnte nicht gelesen werden, daher gibt es keine Kopie, aus der Vorschauen erstellt werden können.",
+  "optical.preview.selectedTitlesOnly":
+    "Vorschauen erfordern eine Kopie der ganzen Disc. Dieser Import kopiert nur die Titel, die Sie wählen.",
   "optical.preview.waiting": "Warte auf einen Worker, der Vorschauen erstellt…",
   "optical.preview.running": "Vorschau wird erstellt…",
   "optical.preview.failed": "Die Vorschau konnte nicht erstellt werden.",

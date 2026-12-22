@@ -6,6 +6,48 @@
  * never in the URL.
  */
 
+import type { OpticalReadPhase } from "@/lib/graphql/optical";
+
+/** Why an import has no previews to ask for. */
+export type PreviewsUnavailable =
+  | "NOT_READ_YET"
+  | "READ_FAILED"
+  /** Only chosen titles are copied; previews come from the whole disc. */
+  | "SELECTED_TITLES_ONLY";
+
+/**
+ * Why no preview can be asked for, or null when they can: previews are made
+ * from a finished copy of the whole disc.
+ */
+export function previewsUnavailable(
+  readPhase: OpticalReadPhase,
+  selectedTitlesOnly: boolean,
+): PreviewsUnavailable | null {
+  // First, as waiting for the read or reading again would not help.
+  if (selectedTitlesOnly) return "SELECTED_TITLES_ONLY";
+  switch (readPhase) {
+    case "NONE":
+    case "NAVIGATING":
+    case "QUEUED":
+    case "READING":
+    case "HELD_FOR_DISC":
+    case "WAITING_FOR_WORKER":
+      return "NOT_READ_YET";
+    case "NAVIGATION_FAILED":
+    case "FAILED":
+      return "READ_FAILED";
+    case "READY":
+      return null;
+  }
+}
+
+/** The sentence shown for each reason. */
+export const PREVIEWS_UNAVAILABLE_KEYS: Record<PreviewsUnavailable, string> = {
+  NOT_READ_YET: "optical.preview.notReadYet",
+  READ_FAILED: "optical.preview.readFailed",
+  SELECTED_TITLES_ONLY: "optical.preview.selectedTitlesOnly",
+};
+
 export type OpticalPreviewView = {
   kind: "BACKGROUND" | "CHAPTER_FRAMES" | "SCRUB_STRIP" | "CLIP";
   page: number | null;
