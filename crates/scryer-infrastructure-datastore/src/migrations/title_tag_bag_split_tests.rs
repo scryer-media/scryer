@@ -1,10 +1,11 @@
+use scryer_domain::{TitleTagBagSource, parse_title_tag_bag};
 use sqlx::SqlitePool;
 use sqlx::sqlite::SqlitePoolOptions;
 
 use super::super::title_tag_definitions::title_tag_definition_id_for_label;
 use super::{
-    AffectedOwners, LabelOwner, MigrationProgress, TitleBagPart, TitleBagSplitCounts,
-    convert_title_bag_part_sqlite,
+    AffectedOwners, LabelOwner, MigrationProgress, SplitTx, TitleBagPart, TitleBagSplitCounts,
+    convert_title_bag_part_sqlite, decode_bag,
 };
 
 /// The last migration before the split.
@@ -408,6 +409,85 @@ async fn list_views_are_read_by_owner_id_and_never_scanned() {
     }
 }
 
+#[test]
+fn a_part_skips_only_bags_that_cannot_hold_its_entries() {
+    let parts = [
+        TitleBagPart::Labels,
+        TitleBagPart::Acquisition,
+        TitleBagPart::Monitoring,
+        TitleBagPart::SearchOverrides,
+        TitleBagPart::Layout,
+        TitleBagPart::AnimeFacts,
+    ];
+    let reading = |raw: &str| {
+        parts
+            .into_iter()
+            .filter(|part| part.may_read(raw))
+            .collect::<Vec<_>>()
+    };
+
+    for (entry, part) in [
+        ("scryer:quality-profile:p", TitleBagPart::Acquisition),
+        ("scryer:release-numbering:dvd", TitleBagPart::Acquisition),
+        ("scryer:monitor-type:pilot", TitleBagPart::Monitoring),
+        ("scryer:monitor-specials:true", TitleBagPart::Monitoring),
+        ("scryer:inter-season-movies:true", TitleBagPart::Monitoring),
+        ("scryer:filler-policy:skip_filler", TitleBagPart::Monitoring),
+        ("scryer:recap-policy:skip_recap", TitleBagPart::Monitoring),
+        ("scryer:search-languages:", TitleBagPart::SearchOverrides),
+        (
+            "scryer:search-aliases:Ashgrove",
+            TitleBagPart::SearchOverrides,
+        ),
+        ("scryer:season-folder:enabled", TitleBagPart::Layout),
+        ("scryer:library-numbering:community", TitleBagPart::Layout),
+        ("scryer:library-layout:applied", TitleBagPart::Layout),
+        ("scryer:community-layout:available", TitleBagPart::Layout),
+        ("scryer:mal-score:8.25", TitleBagPart::AnimeFacts),
+        ("scryer:anime-media-type:tv", TitleBagPart::AnimeFacts),
+        ("scryer:anime-status:finished", TitleBagPart::AnimeFacts),
+    ] {
+        assert_eq!(
+            reading(&format!(r#"["ember","{entry}"]"#)),
+            vec![TitleBagPart::Labels, part],
+            "{entry}"
+        );
+    }
+    assert_eq!(reading(r#"["ember"]"#), vec![TitleBagPart::Labels]);
+    // The same entry with its colons escaped.
+    assert_eq!(
+        reading(r#"["scryer\u003aquality-profile\u003ap"]"#),
+        parts.to_vec()
+    );
+}
+
+#[tokio::test]
+async fn an_escaped_entry_is_converted_like_a_plain_one() {
+    let pool = pool_before_split().await;
+    insert_title(
+        &pool,
+        "title-escaped",
+        r#"["scryer\u003aquality-profile\u003aprofile-harbor","scryer\u003amal-score:7.5"]"#,
+    )
+    .await;
+
+    super::super::run_migrations(&pool, crate::MigrationMode::Apply)
+        .await
+        .expect("split migrations should apply");
+
+    let converted: (Option<String>, Option<f64>, Option<String>) = sqlx::query_as(
+        "SELECT quality_profile_id, anime_mal_score, monitor_type
+           FROM titles WHERE id = 'title-escaped'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        converted,
+        (Some("profile-harbor".to_string()), Some(7.5), None)
+    );
+}
+
 /// Seeds a full-size catalog and times each step of the split, which is how
 /// long each migration holds the write lock. Run on demand:
 /// `cargo nextest run -p scryer-infrastructure-datastore --run-ignored only title_bag_split_scale`.
@@ -477,6 +557,34 @@ async fn title_bag_split_scale() {
         "seeded {TITLES} titles and {FILES} files in {:?}",
         seed_started.elapsed()
     );
+
+    // What one pass over every bag costs before anything is written.
+    for decode in [false, true] {
+        let started = std::time::Instant::now();
+        let mut tx = pool.begin().await.unwrap();
+        let mut split = SplitTx::Sqlite(&mut tx);
+        let mut after = String::new();
+        let mut entries = 0;
+        loop {
+            let batch = split.bag_batch("titles", &after).await.unwrap();
+            let Some((last_id, _)) = batch.last() else {
+                break;
+            };
+            after = last_id.clone();
+            if decode {
+                for (_, raw) in &batch {
+                    let bag = decode_bag(raw).unwrap_or_default();
+                    entries += parse_title_tag_bag(&bag, TitleTagBagSource::Stored)
+                        .labels
+                        .len();
+                }
+            }
+        }
+        eprintln!(
+            "one read pass, decode {decode}: {:?} ({entries} labels)",
+            started.elapsed()
+        );
+    }
 
     let steps: [(&str, TitleBagPart, Option<&str>); 6] = [
         (

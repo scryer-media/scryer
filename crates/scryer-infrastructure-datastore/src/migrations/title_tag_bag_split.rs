@@ -45,7 +45,17 @@
 use std::collections::{HashMap, HashSet};
 
 use scryer_application::{AppError, AppResult, normalize_user_title_tag};
-use scryer_domain::{Id, ParsedTitleTagBag, TitleTagBagSource, parse_title_tag_bag};
+use scryer_domain::{
+    COMMUNITY_LAYOUT_TAG_PREFIX, Id, LIBRARY_LAYOUT_APPLIED_TAG, LIBRARY_NUMBERING_TAG_PREFIX,
+    ParsedTitleTagBag, RELEASE_NUMBERING_TAG_PREFIX, SEARCH_ALIASES_TAG_PREFIX,
+    SEARCH_LANGUAGES_TAG_PREFIX, TitleTagBagSource, parse_title_tag_bag,
+    title_options::{
+        ANIME_MEDIA_TYPE_TAG_PREFIX, ANIME_STATUS_TAG_PREFIX, FILLER_POLICY_TAG_PREFIX,
+        INTER_SEASON_MOVIES_TAG_PREFIX, MAL_SCORE_TAG_PREFIX, MONITOR_SPECIALS_TAG_PREFIX,
+        MONITOR_TYPE_TAG_PREFIX, QUALITY_PROFILE_TAG_PREFIX, RECAP_POLICY_TAG_PREFIX,
+        SEASON_FOLDER_TAG_PREFIX,
+    },
+};
 use sqlx::Row;
 
 use super::MigrationProgress;
@@ -94,6 +104,47 @@ impl TitleBagPart {
             Self::Layout => "layout",
             Self::AnimeFacts => "anime facts",
         }
+    }
+
+    /// What the entries this part reads start with. Empty for the labels,
+    /// which are every entry without a reserved prefix.
+    fn entry_prefixes(self) -> &'static [&'static str] {
+        match self {
+            Self::Labels => &[],
+            Self::Acquisition => &[QUALITY_PROFILE_TAG_PREFIX, RELEASE_NUMBERING_TAG_PREFIX],
+            Self::Monitoring => &[
+                MONITOR_TYPE_TAG_PREFIX,
+                MONITOR_SPECIALS_TAG_PREFIX,
+                INTER_SEASON_MOVIES_TAG_PREFIX,
+                FILLER_POLICY_TAG_PREFIX,
+                RECAP_POLICY_TAG_PREFIX,
+            ],
+            Self::SearchOverrides => &[SEARCH_LANGUAGES_TAG_PREFIX, SEARCH_ALIASES_TAG_PREFIX],
+            Self::Layout => &[
+                SEASON_FOLDER_TAG_PREFIX,
+                LIBRARY_NUMBERING_TAG_PREFIX,
+                LIBRARY_LAYOUT_APPLIED_TAG,
+                COMMUNITY_LAYOUT_TAG_PREFIX,
+            ],
+            Self::AnimeFacts => &[
+                MAL_SCORE_TAG_PREFIX,
+                ANIME_MEDIA_TYPE_TAG_PREFIX,
+                ANIME_STATUS_TAG_PREFIX,
+            ],
+        }
+    }
+
+    /// Whether the stored text can hold anything this part reads. A bag that
+    /// cannot is not decoded: most titles have nothing for most parts. JSON
+    /// may spell any character as an escape, so text with one is always
+    /// decoded.
+    fn may_read(self, raw: &str) -> bool {
+        self == Self::Labels
+            || raw.contains('\\')
+            || self
+                .entry_prefixes()
+                .iter()
+                .any(|prefix| raw.contains(prefix))
     }
 
     /// The typed columns this part fills on `titles`, in write order.
@@ -573,6 +624,7 @@ async fn convert_title_bag_part(
         let batch_len = batch.len();
         let parsed = batch
             .into_iter()
+            .filter(|(_, raw)| part.may_read(raw))
             .map(|(id, raw)| {
                 let bag = if part == TitleBagPart::Labels {
                     counts.read_labels_bag(&id, &raw, LabelOwner::Title)
