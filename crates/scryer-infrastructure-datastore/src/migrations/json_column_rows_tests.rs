@@ -469,6 +469,22 @@ async fn the_unread_json_columns_go_and_their_rows_stay() {
     );
 }
 
+/// The upgrade screen shows a step under its catalog description, so the slow
+/// column drop has to be a step of its own with a name that says what it is.
+#[test]
+fn the_history_column_drop_is_a_named_step_of_its_own() {
+    let catalog = super::super::embedded_catalog().expect("the catalog should decode");
+    let named = |version: i64| {
+        catalog
+            .migrations
+            .iter()
+            .find(|migration| migration.version == version)
+            .map(|migration| migration.description.as_str())
+    };
+    assert_eq!(named(409), Some("drop unread json columns"));
+    assert_eq!(named(410), Some("drop unread history event metadata"));
+}
+
 /// Time for the four conversions over 100,000 library and 100,000 discovery
 /// titles, each rated in eight countries. Run with
 /// `cargo nextest run -p scryer-infrastructure-datastore --run-ignored only json_column_rows_scale`.
