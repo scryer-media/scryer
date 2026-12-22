@@ -1,6 +1,7 @@
 //! An optical import's own folder in Scryer's transcode scratch:
 //! `optical/<optical import id>/`, holding `nav/` (the navigation files and
-//! their listing) and `tree/` (the disc folder a read fills).
+//! their listing), `tree/` (the disc folder a read fills) and `reads/` (what
+//! a read kept across its runs sent so far).
 //!
 //! Every name in it is one Scryer builds: the id, the fixed folder names,
 //! and the disc paths of a listing the link decoder already validated. The
@@ -21,6 +22,9 @@ pub const OPTICAL_FOLDER: &str = "optical";
 pub const NAV_FOLDER: &str = "nav";
 /// The disc folder a read fills, in an import's folder.
 pub const TREE_FOLDER: &str = "tree";
+/// The accepted files of a read kept across its runs, in an import's
+/// folder: `reads/<read>/`. They go with the import's folder alone.
+pub const READS_FOLDER: &str = "reads";
 /// The navigation listing, in `nav/`. No disc path can take this name:
 /// every one starts with `BDMV/` or `VIDEO_TS/`.
 pub const LISTING_FILE: &str = "listing.json";
@@ -83,6 +87,21 @@ pub fn import_folder(scratch: &Path, id: &str) -> Option<PathBuf> {
     let id = Uuid::try_parse(id).ok()?.to_string();
     let folder = optical_root(scratch).join(id);
     crate::transcoding::jobs::inside_transcode_scratch(scratch, &folder).then_some(folder)
+}
+
+/// Whether `path` is in an import's `reads/`, by its names alone: a file
+/// kept for the import, which no job's end or next run removes.
+pub fn is_kept_read(scratch: &Path, path: &Path) -> bool {
+    let Ok(rest) = path.strip_prefix(optical_root(scratch)) else {
+        return false;
+    };
+    let mut names = rest.components().map(|name| name.as_os_str());
+    names
+        .next()
+        .and_then(|id| id.to_str())
+        .is_some_and(|id| Uuid::try_parse(id).is_ok())
+        && names.next().is_some_and(|name| name == READS_FOLDER)
+        && names.next().is_some()
 }
 
 /// Make a fresh import folder with its `nav/` and `tree/`. The shared

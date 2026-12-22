@@ -1591,8 +1591,13 @@ struct Capable {
 
 /// Delete one file a job recorded, when it lies inside the scratch folder.
 /// A path outside it, or any path while no scratch folder is set, is left
-/// alone and logged.
+/// alone and logged. A file kept for a disc's import is left alone: it is
+/// the import's, not the job's.
 async fn remove_scratch_file(scratch: Option<&Path>, job_id: &str, path: &str) {
+    if scratch.is_some_and(|root| crate::optical::folder::is_kept_read(root, Path::new(path))) {
+        debug!(job_id, "kept a file of a disc read that its import keeps");
+        return;
+    }
     if !scratch.is_some_and(|root| inside_transcode_scratch(root, Path::new(path))) {
         warn!(
             job_id,
