@@ -96,6 +96,9 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.windowWithoutDays",
   TRANSCODE_SCHEDULE_WINDOW_TIME_INVALID:
     "transcoding.refusal.windowTimeInvalid",
+  TRANSCODE_WORKER_SCHEDULE_NO_WINDOWS: "transcoding.workerSchedule.noWindows",
+  TRANSCODE_WORKER_SCHEDULE_WINDOWS_NOT_TAKEN:
+    "transcoding.refusal.workerScheduleWindowsNotTaken",
   TRANSCODE_WORKER_NAME_REQUIRED: "transcoding.refusal.nameRequired",
   TRANSCODE_WORKER_NAME_TOO_LONG: "transcoding.refusal.nameTooLong",
   TRANSCODE_WORKER_NAME_TAKEN: "transcoding.refusal.workerNameTaken",

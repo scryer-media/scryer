@@ -26051,6 +26051,23 @@ type MutationRoot {
 		id: ID!
 	): TranscodeWorker!
 	"""
+	Set when a transcode worker may run jobs: on the instance's schedule,
+	in its own weekly windows, or at any time. A pass running when its
+	worker's window ends is paused, and the job goes on when a worker that
+	can run it is allowed to. Disc reads keep to no schedule. Takes the
+	permission that changing the worker takes.
+	"""
+	setTranscodeWorkerSchedule(
+		"""
+		The worker, by the `workerId` of its schedule.
+		"""
+		workerId: ID!,
+		"""
+		The schedule to give it.
+		"""
+		schedule: TranscodeWorkerScheduleInput!
+	): TranscodeWorkerSchedule!
+	"""
 	Release a job a transcode worker parked: it no longer counts against
 	the worker, and the worker may take it again. A connected worker is
 	told now, one that is not when it next connects.
@@ -46324,6 +46341,11 @@ type TranscodeLocalWorker {
 	When it is started again, while it waits after ending.
 	"""
 	restartingAt: DateTime
+	"""
+	When it may run jobs, and whether it may now. It is there before the
+	worker first starts.
+	"""
+	schedule: TranscodeWorkerSchedule!
 }
 
 """
@@ -47341,6 +47363,11 @@ type TranscodeSshHost {
 	"""
 	cpuThreads: TranscodeExecutorThreads!
 	"""
+	When the host's worker may run jobs, and whether it may now. It is the
+	host's own, there before the worker first starts.
+	"""
+	schedule: TranscodeWorkerSchedule!
+	"""
 	The worker Scryer starts on the host, once it has started there:
 	whether it is connected, its status and its check-in. Read only when
 	asked for; the host list reads every host's in one go.
@@ -47761,6 +47788,10 @@ type TranscodeWorker {
 	The CPU threads the worker gives a pass's software work.
 	"""
 	cpuThreads: TranscodeExecutorThreads!
+	"""
+	When it may run jobs, and whether it may now.
+	"""
+	schedule: TranscodeWorkerSchedule!
 	"""
 	What its ffmpeg and hardware can do, as it reported at its last
 	check-in: codecs, formats, filters, the ffmpeg build, GPUs and every
@@ -48464,6 +48495,71 @@ enum TranscodeWorkerRuntimeValue {
 	Not reported.
 	"""
 	UNKNOWN
+}
+
+"""
+When a transcode worker may run jobs, and whether it may at the moment
+this was read. The pause switch holds every worker, whatever its schedule.
+"""
+type TranscodeWorkerSchedule {
+	"""
+	Identifies the worker to `setTranscodeWorkerSchedule`; not for
+	display.
+	"""
+	workerId: ID!
+	"""
+	Which schedule it keeps to.
+	"""
+	mode: TranscodeWorkerScheduleModeValue!
+	"""
+	Its own weekly windows, with `OWN_WINDOWS`; empty otherwise.
+	"""
+	windows: [TranscodeWindow!]!
+	"""
+	Whether it may run jobs at the moment this was read.
+	"""
+	allowedNow: Boolean!
+	"""
+	Null while allowed.
+	"""
+	blockedBy: TranscodeBlockValue
+	"""
+	When the answer next changes on its own; null when it never does.
+	"""
+	changesAt: DateTime
+}
+
+"""
+The schedule to give a transcode worker.
+"""
+input TranscodeWorkerScheduleInput {
+	"""
+	Which schedule it keeps to.
+	"""
+	mode: TranscodeWorkerScheduleModeValue!
+	"""
+	With `OWN_WINDOWS`, 1 to 28 windows in the instance's local time;
+	omitted or empty otherwise.
+	"""
+	windows: [TranscodeWindowInput!]
+}
+
+"""
+Which schedule a transcode worker keeps to.
+"""
+enum TranscodeWorkerScheduleModeValue {
+	"""
+	The instance's transcoding schedule.
+	"""
+	FOLLOW_INSTANCE
+	"""
+	The worker's own weekly windows.
+	"""
+	OWN_WINDOWS
+	"""
+	Allowed at any time.
+	"""
+	ALWAYS
 }
 
 """

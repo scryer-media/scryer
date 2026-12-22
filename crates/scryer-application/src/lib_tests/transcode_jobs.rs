@@ -5,6 +5,7 @@
 
 #[cfg(feature = "runtime-media-analysis")]
 mod resumed_reads;
+mod worker_schedules;
 
 use std::sync::Mutex as StdMutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering as AtomicOrdering};

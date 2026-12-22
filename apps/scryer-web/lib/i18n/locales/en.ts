@@ -15609,7 +15609,7 @@ const en: LocaleDictionary = {
   "transcoding.settings.saved": "Transcoding settings saved.",
   "transcoding.settings.schedule": "Schedule",
   "transcoding.settings.scheduleHelp":
-    "Transcoding runs only inside these windows, in this instance's local time.",
+    "Transcoding runs only inside these windows, in this instance's local time. A worker can be given a schedule of its own.",
   "transcoding.settings.windowEnd": "End",
   "transcoding.settings.windowHelp":
     "A window whose end is not after its start runs past midnight; the same start and end runs a full 24 hours from the start.",
@@ -16055,6 +16055,8 @@ const en: LocaleDictionary = {
     "Window {{window}} has a start or end time that is not valid.",
   "transcoding.refusal.windowWithoutDays":
     "Window {{window}} has no days selected.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Only a worker's own windows can be set here.",
   "transcoding.refusal.workerAlreadyRevoked": "This worker is already revoked.",
   "transcoding.refusal.workerLimitReached":
     "You can register at most {{max}} workers.",
@@ -16374,6 +16376,16 @@ const en: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Path in Scryer",
   "transcoding.mappings.hostPath": "Path on this machine",
   "transcoding.mappings.path": "Path",
+  "transcoding.workerSchedule.title": "Schedule for {{name}}",
+  "transcoding.workerSchedule.help":
+    "When this worker may run encodes. Pausing transcoding still stops every worker, and disc reads run at any time.",
+  "transcoding.workerSchedule.followInstance": "Follow the instance schedule",
+  "transcoding.workerSchedule.ownWindows": "Its own windows",
+  "transcoding.workerSchedule.always": "Always allowed",
+  "transcoding.workerSchedule.noWindows": "No windows yet: add at least one.",
+  "transcoding.workerSchedule.outside": "Outside its schedule now",
+  "transcoding.workerSchedule.outsideUntil":
+    "Outside its schedule until {{time}}",
   "transcoding.threads.open": "CPU threads",
   "transcoding.threads.openCount": "CPU threads: {{count}}",
   "transcoding.threads.title": "CPU threads for {{name}}",

@@ -1319,8 +1319,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `removeOpticalMakemkvKey`: 423->425. No query returns it.
     assert!(mutation_field_names.contains(&"setOpticalMakemkvKey"));
     assert!(mutation_field_names.contains(&"removeOpticalMakemkvKey"));
+    // A transcode worker's own schedule adds `setTranscodeWorkerSchedule`:
+    // 425->426.
+    assert!(mutation_field_names.contains(&"setTranscodeWorkerSchedule"));
     assert_eq!(
-        mutation_field_count, 425,
+        mutation_field_count, 426,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2241,10 +2244,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // disc's reader still reads it adds OpticalReaderPhase: 1457. Whether a
     // disc title can be previewed yet adds OpticalPreviewAvailability and
     // OpticalTitlePreviewAvailability: 1459. What a DVD's navigation warns
-    // of adds MediaDvdNavigationWarningValue: 1460.
+    // of adds MediaDvdNavigationWarningValue: 1460. A transcode worker's
+    // schedule adds TranscodeWorkerSchedule, TranscodeWorkerScheduleInput and
+    // TranscodeWorkerScheduleModeValue: 1463.
     assert_eq!(
         public_types.len(),
-        1460,
+        1463,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2440,7 +2445,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // 756->759.
     assert!(public_type_names.contains(&"OpticalReadCause"));
     // OpticalTitlePreviewAvailability: 759->760.
-    assert_eq!(kind_count("OBJECT"), 760);
+    // TranscodeWorkerSchedule: 760->761.
+    assert!(public_type_names.contains(&"TranscodeWorkerSchedule"));
+    assert_eq!(kind_count("OBJECT"), 761);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2491,7 +2498,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalPreviewRequestInput, OpticalBackgroundPreviewInput,
     // OpticalTitlePreviewInput and OpticalClipPreviewInput: 328->332.
     // OpticalSelectedTitleInput: 332->333.
-    assert_eq!(kind_count("INPUT_OBJECT"), 333);
+    // TranscodeWorkerScheduleInput: 333->334.
+    assert!(public_type_names.contains(&"TranscodeWorkerScheduleInput"));
+    assert_eq!(kind_count("INPUT_OBJECT"), 334);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2592,7 +2601,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalReaderRegistration: 351->352. OpticalReaderPhase: 352->353.
     // OpticalPreviewAvailability: 353->354.
     // MediaDvdNavigationWarningValue: 354->355.
-    assert_eq!(kind_count("ENUM"), 355);
+    // TranscodeWorkerScheduleModeValue: 355->356.
+    assert!(public_type_names.contains(&"MediaDvdNavigationWarningValue"));
+    assert!(public_type_names.contains(&"TranscodeWorkerScheduleModeValue"));
+    assert_eq!(kind_count("ENUM"), 356);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

@@ -14341,7 +14341,7 @@ const zh_HK: LocaleDictionary = {
   "transcoding.settings.saved": "轉碼設定已儲存。",
   "transcoding.settings.schedule": "時間表",
   "transcoding.settings.scheduleHelp":
-    "轉碼只在這些時段內執行，按此實例的本地時間計算。",
+    "轉碼只在這些時段內執行，按此實例的本地時間計算。可以為工作節點另設時間表。",
   "transcoding.settings.windowEnd": "結束",
   "transcoding.settings.windowHelp":
     "結束時間不晚於開始時間的時段會跨過午夜；開始和結束相同表示由開始起計足足 24 小時。",
@@ -14748,6 +14748,8 @@ const zh_HK: LocaleDictionary = {
   "transcoding.refusal.windowTimeInvalid":
     "時段 {{window}} 的開始或結束時間無效。",
   "transcoding.refusal.windowWithoutDays": "時段 {{window}} 未選擇任何日子。",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "這裏只能設定工作節點自己的時段。",
   "transcoding.refusal.workerAlreadyRevoked": "此工作節點已被撤銷。",
   "transcoding.refusal.workerLimitReached": "最多可登記 {{max}} 個工作節點。",
   "transcoding.refusal.workerNameReserved":
@@ -15046,6 +15048,15 @@ const zh_HK: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Scryer 中的路徑",
   "transcoding.mappings.hostPath": "這部機器上的路徑",
   "transcoding.mappings.path": "路徑",
+  "transcoding.workerSchedule.title": "{{name}} 的時間表",
+  "transcoding.workerSchedule.help":
+    "此工作節點何時可以執行編碼。暫停轉碼仍會停止所有工作節點，光碟讀取則隨時執行。",
+  "transcoding.workerSchedule.followInstance": "跟隨實例的時間表",
+  "transcoding.workerSchedule.ownWindows": "自訂時段",
+  "transcoding.workerSchedule.always": "一律允許",
+  "transcoding.workerSchedule.noWindows": "尚未有時段：請至少新增一個。",
+  "transcoding.workerSchedule.outside": "現在不在其時間表內",
+  "transcoding.workerSchedule.outsideUntil": "在 {{time}} 之前不在其時間表內",
   "transcoding.threads.open": "CPU 線程",
   "transcoding.threads.openCount": "CPU 線程：{{count}}",
   "transcoding.threads.title": "{{name}} 的 CPU 線程",

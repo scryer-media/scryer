@@ -12,6 +12,7 @@ use scryer_application::transcoding::threads::{ExecutorThreads, ExecutorThreadsI
 use scryer_application::transcoding::workers::TranscodeWorkerView;
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 
+use crate::transcode_worker_schedules::TranscodeWorkerSchedulePayload;
 use crate::transcode_workers::TranscodeWorkerPayload;
 
 /// Which kind of transcode executor.
@@ -154,6 +155,13 @@ pub struct TranscodeSshHostPayload {
 
 #[ComplexObject]
 impl TranscodeSshHostPayload {
+    /// When the host's worker may run jobs, and whether it may now. It is the
+    /// host's own, there before the worker first starts.
+    async fn schedule(&self, ctx: &Context<'_>) -> GqlResult<TranscodeWorkerSchedulePayload> {
+        let worker_id = scryer_application::transcoding::ssh_workers::executor_id(self.id.as_str());
+        TranscodeWorkerSchedulePayload::load(ctx, worker_id).await
+    }
+
     /// The worker Scryer starts on the host, once it has started there:
     /// whether it is connected, its status and its check-in. Read only when
     /// asked for; the host list reads every host's in one go.
@@ -468,7 +476,7 @@ impl From<ManagedInstallStatus> for TranscodeManagedWorkerPayload {
 /// machine is on and the managed ffmpeg and worker are installed. Its encoders, hardware
 /// and problems come from its check-in, as any worker's do.
 #[derive(SimpleObject)]
-#[graphql(name = "TranscodeLocalWorker")]
+#[graphql(name = "TranscodeLocalWorker", complex)]
 pub struct TranscodeLocalWorkerPayload {
     /// Its worker record; null before it first started.
     worker: Option<crate::transcode_workers::TranscodeWorkerPayload>,
@@ -478,6 +486,16 @@ pub struct TranscodeLocalWorkerPayload {
     last_exit_reason: Option<String>,
     /// When it is started again, while it waits after ending.
     restarting_at: Option<DateTime<Utc>>,
+}
+
+#[ComplexObject]
+impl TranscodeLocalWorkerPayload {
+    /// When it may run jobs, and whether it may now. It is there before the
+    /// worker first starts.
+    async fn schedule(&self, ctx: &Context<'_>) -> GqlResult<TranscodeWorkerSchedulePayload> {
+        let worker_id = scryer_application::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID;
+        TranscodeWorkerSchedulePayload::load(ctx, worker_id.to_string()).await
+    }
 }
 
 impl From<scryer_application::transcoding::workers::LocalWorkerStatus>

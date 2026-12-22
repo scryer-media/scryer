@@ -15933,7 +15933,7 @@ const hu: LocaleDictionary = {
   "transcoding.settings.saved": "Átkódolási beállítások mentve.",
   "transcoding.settings.schedule": "Ütemezés",
   "transcoding.settings.scheduleHelp":
-    "Az átkódolás csak ezekben az időablakokban fut, a példány helyi idejében.",
+    "Az átkódolás csak ezekben az időablakokban fut, a példány helyi idejében. Egy feldolgozó saját ütemezést is kaphat.",
   "transcoding.settings.windowEnd": "Vége",
   "transcoding.settings.windowHelp":
     "Az az időablak, amelynek vége nem a kezdete után van, átnyúlik éjfélen; az azonos kezdet és vég a kezdettől számított teljes 24 órát jelenti.",
@@ -16390,6 +16390,8 @@ const hu: LocaleDictionary = {
     "A(z) {{window}}. időablak kezdési vagy befejezési ideje érvénytelen.",
   "transcoding.refusal.windowWithoutDays":
     "A(z) {{window}}. időablakhoz nincs nap kiválasztva.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Itt csak a feldolgozó saját időablakai adhatók meg.",
   "transcoding.refusal.workerAlreadyRevoked":
     "Ez a feldolgozó már vissza van vonva.",
   "transcoding.refusal.workerLimitReached":
@@ -16716,6 +16718,18 @@ const hu: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Útvonal a Scryerben",
   "transcoding.mappings.hostPath": "Útvonal ezen a gépen",
   "transcoding.mappings.path": "Útvonal",
+  "transcoding.workerSchedule.title": "Ütemezés ehhez: {{name}}",
+  "transcoding.workerSchedule.help":
+    "Mikor futtathat kódolást ez a feldolgozó. Az átkódolás szüneteltetése továbbra is minden feldolgozót leállít, a lemezolvasás pedig bármikor futhat.",
+  "transcoding.workerSchedule.followInstance":
+    "A példány ütemezésének követése",
+  "transcoding.workerSchedule.ownWindows": "Saját időablakok",
+  "transcoding.workerSchedule.always": "Mindig engedélyezett",
+  "transcoding.workerSchedule.noWindows":
+    "Még nincsenek időablakok: adjon hozzá legalább egyet.",
+  "transcoding.workerSchedule.outside": "Most az ütemezésén kívül",
+  "transcoding.workerSchedule.outsideUntil":
+    "Az ütemezésén kívül eddig: {{time}}",
   "transcoding.threads.open": "CPU-szálak",
   "transcoding.threads.openCount": "CPU-szálak: {{count}}",
   "transcoding.threads.title": "CPU-szálak ehhez: {{name}}",
