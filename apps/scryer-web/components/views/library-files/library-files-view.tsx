@@ -238,12 +238,9 @@ export function LibraryFilesView({
               aria-label={t("pendingImports.conflict.selected", {
                 count: selected.length,
               })}
-              className={cn(
-                "z-20 flex items-center gap-2 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-soft)] px-3 py-2",
-                isMobile
-                  ? "sticky bottom-2 order-last shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
-                  : "min-[1024px]:sticky min-[1024px]:top-0",
-              )}
+              // Below the list at every width: appearing above it would move
+              // the rows under the pointer between two ticks.
+              className="sticky bottom-2 z-20 order-last flex items-center gap-2 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-soft)] px-3 py-2 shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
             >
               <p
                 aria-live="polite"
