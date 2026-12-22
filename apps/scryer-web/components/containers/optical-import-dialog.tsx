@@ -1243,7 +1243,9 @@ export function OpticalImportDialog({
           // The header and footer stay in view; only the body scrolls.
           "flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-3xl",
           // A series maps titles beside the disc menu, which needs the room.
-          mapsEpisodes && "lg:max-w-6xl",
+          // It grows and shrinks at its foot, so the menu stays where the
+          // operator is clicking.
+          mapsEpisodes && "top-4 translate-y-0 lg:max-w-6xl",
         )}
         aria-describedby={undefined}
       >
@@ -1254,7 +1256,7 @@ export function OpticalImportDialog({
         </DialogHeader>
         <div
           id="optical-import-body"
-          className="-mx-6 min-h-0 flex-1 overflow-y-auto px-6 py-1"
+          className="-mx-6 min-h-0 flex-1 overflow-y-auto px-6 py-1 [scrollbar-gutter:stable]"
         >
           {row === null || presentation === null ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">

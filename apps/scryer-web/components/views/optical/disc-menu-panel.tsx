@@ -1,5 +1,5 @@
 import { ArrowLeft, Disc3 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -450,6 +450,7 @@ export function DiscMenuPanel({
   tags,
   suggestedTags,
   hint,
+  status,
   onChoosePlayAll,
   onChooseTitle,
 }: {
@@ -488,6 +489,11 @@ export function DiscMenuPanel({
   suggestedTags?: ReadonlyMap<string, string>;
   /** The line under the page, in place of the general hint. */
   hint?: string;
+  /**
+   * What the last click did. Under the page, like every line that comes and
+   * goes, so the page's buttons stay where the operator is clicking.
+   */
+  status?: ReactNode;
   /**
    * With this, a play-all button can be chosen, so the form can say why it
    * takes nothing; without it, the button is inert.
@@ -592,19 +598,9 @@ export function DiscMenuPanel({
 
   return (
     <div id={idPrefix} className="space-y-2 text-sm">
-      {stopped ? (
-        <p
-          id={selectorId(idPrefix, "stopped")}
-          role="status"
-          className="text-xs text-[var(--scry-warning-text)]"
-        >
-          {stopped.reason === MENU_TIMED_OUT
-            ? t("optical.menu.restNotDrawn")
-            : stopped.message}
-        </p>
-      ) : null}
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-muted-foreground">
+      {/* As tall with Back as without it. */}
+      <div className="flex h-6 items-center justify-between gap-2">
+        <span className="min-w-0 truncate text-xs text-muted-foreground">
           {t("optical.menu.page", {
             number: pageIndex + 1,
             count: pages.length,
@@ -665,6 +661,18 @@ export function DiscMenuPanel({
         badge={tags || suggestedTags ? badgesOf : undefined}
         onChoose={choose}
       />
+      {status}
+      {stopped ? (
+        <p
+          id={selectorId(idPrefix, "stopped")}
+          role="status"
+          className="text-xs text-[var(--scry-warning-text)]"
+        >
+          {stopped.reason === MENU_TIMED_OUT
+            ? t("optical.menu.restNotDrawn")
+            : stopped.message}
+        </p>
+      ) : null}
       <p className="text-xs text-muted-foreground">
         {hint ?? t("optical.menu.hint")}
       </p>

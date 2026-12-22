@@ -118,6 +118,7 @@ export function OpticalMappingTable({
   locked = false,
   refusal = null,
   suggested = null,
+  followed = null,
   onAcceptSuggestion,
   onAssignmentsChange,
 }: {
@@ -139,6 +140,11 @@ export function OpticalMappingTable({
   refusal?: OpticalMappingRefusal | null;
   /** The episode suggested for each title not holding it yet, by title id. */
   suggested?: ReadonlyMap<string, string> | null;
+  /**
+   * Every suggestion made, by title id: a title that followed its own keeps
+   * the line's room, so linking never shortens the page under the menu.
+   */
+  followed?: ReadonlyMap<string, string> | null;
   /** Link a title's suggested episode, as the operator accepted it. */
   onAcceptSuggestion?: (titleId: string, episodeId: string) => void;
   onAssignmentsChange: (next: OpticalEpisodeAssignments) => void;
@@ -231,7 +237,9 @@ export function OpticalMappingTable({
           const refused = refusal?.titleIds.has(title.id) ?? false;
           const isPlaying = playing === title.id && previews !== null;
           const button = buttons?.get(title.id);
-          const suggestion = locked ? undefined : suggested?.get(title.id);
+          const open = locked ? undefined : suggested?.get(title.id);
+          const suggestion =
+            open ?? (locked ? undefined : followed?.get(title.id));
           return (
             <Fragment key={title.id}>
               <TableRow
@@ -339,7 +347,10 @@ export function OpticalMappingTable({
                   {suggestion !== undefined ? (
                     <div
                       id={selectorId(rowId, "suggestion")}
-                      className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"
+                      className={cn(
+                        "mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground",
+                        open === undefined && "invisible",
+                      )}
                     >
                       <span className="flex min-w-0 items-center gap-1">
                         <Sparkles
@@ -883,8 +894,8 @@ export function OpticalSeriesMapping({
       {showMenu ? (
         <div className="min-w-0 space-y-2">
           {assigning ? (
-            <div id={selectorId(id, "linking")} className="space-y-2">
-              <div className="flex flex-wrap items-end gap-2">
+            <div id={selectorId(id, "linking")}>
+              <div className="flex items-end gap-2">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <label
                     htmlFor={selectorId(id, "linking", "episode")}
@@ -940,52 +951,18 @@ export function OpticalSeriesMapping({
                     </SelectContent>
                   </Select>
                 </div>
-                {linkingTitle !== null ? (
-                  <Button
-                    id={selectorId(id, "linking", "unlink")}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={unlink}
-                  >
-                    <Unlink aria-hidden="true" />
-                    {t("optical.assign.unlink")}
-                  </Button>
-                ) : null}
-              </div>
-              <div
-                id={selectorId(id, "linking", "status")}
-                role="status"
-                aria-live="polite"
-                className="flex min-h-5 flex-wrap items-center gap-x-2 text-xs"
-              >
-                {notice ? (
-                  <>
-                    <span
-                      className={
-                        warns
-                          ? "text-[var(--scry-warning-text)]"
-                          : "text-muted-foreground"
-                      }
-                    >
-                      {noticeText(notice)}
-                    </span>
-                    {undoable ? (
-                      <Button
-                        id={selectorId(id, "linking", "undo")}
-                        type="button"
-                        variant="ghost"
-                        size="xs"
-                        onClick={() =>
-                          undo(undoable.episodeId, undoable.outcome)
-                        }
-                      >
-                        <Undo2 aria-hidden="true" />
-                        {t("optical.assign.undo")}
-                      </Button>
-                    ) : null}
-                  </>
-                ) : null}
+                {/* Always there, so the menu below never moves. */}
+                <Button
+                  id={selectorId(id, "linking", "unlink")}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={linkingTitle === null}
+                  onClick={unlink}
+                >
+                  <Unlink aria-hidden="true" />
+                  {t("optical.assign.unlink")}
+                </Button>
               </div>
             </div>
           ) : null}
@@ -1003,6 +980,46 @@ export function OpticalSeriesMapping({
             tags={tags}
             suggestedTags={suggestedTags.size > 0 ? suggestedTags : undefined}
             hint={assigning ? t("optical.assign.instructions") : undefined}
+            status={
+              assigning ? (
+                <div
+                  id={selectorId(id, "linking", "status")}
+                  role="status"
+                  aria-live="polite"
+                  // One height whatever it says, so nothing under it moves.
+                  className="flex h-20 items-start gap-2 overflow-y-auto text-xs sm:h-14"
+                >
+                  {notice ? (
+                    <>
+                      <span
+                        className={cn(
+                          "min-w-0 flex-1",
+                          warns
+                            ? "text-[var(--scry-warning-text)]"
+                            : "text-muted-foreground",
+                        )}
+                      >
+                        {noticeText(notice)}
+                      </span>
+                      {undoable ? (
+                        <Button
+                          id={selectorId(id, "linking", "undo")}
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          onClick={() =>
+                            undo(undoable.episodeId, undoable.outcome)
+                          }
+                        >
+                          <Undo2 aria-hidden="true" />
+                          {t("optical.assign.undo")}
+                        </Button>
+                      ) : null}
+                    </>
+                  ) : null}
+                </div>
+              ) : null
+            }
             onChoosePlayAll={
               assigning
                 ? () => {
@@ -1149,6 +1166,7 @@ export function OpticalSeriesMapping({
             locked={locked}
             refusal={refusal}
             suggested={open}
+            followed={suggestions?.byTitle}
             onAcceptSuggestion={acceptSuggestion}
             onAssignmentsChange={onAssignmentsChange}
           />
