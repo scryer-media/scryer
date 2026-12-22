@@ -11280,3 +11280,86 @@ async fn a_read_refused_as_busy_starts_again_without_using_a_run() {
         Some(crate::optical::refusal::ReadReason::WorkerBusy.code())
     );
 }
+
+/// Accepting a title held for an unreadable file has it copied: a job of
+/// its own copies the title, and the one not accepted stays held.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn an_accepted_title_is_copied_and_the_other_stays_held() {
+    use scryer_domain::DiscImportTitleState::{Held, Running};
+    const ID: &str = "6c1e3a49-8d5f-4bac-83e7-2a9f4d1b5c83";
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    f.app.services.config.transcode_scratch_floor = 0;
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    f.app
+        .services
+        .catalog
+        .titles
+        .create(catalog_title(
+            "title-synthetic",
+            scryer_domain::MediaFacet::Movie,
+            &[],
+        ))
+        .await
+        .expect("title stored");
+    let profile = f
+        .app
+        .create_transcode_profile(
+            &f.admin,
+            crate::transcode_profiles::tests::remux_draft("Remux"),
+        )
+        .await
+        .expect("profile created");
+    f.app
+        .services
+        .config
+        .transcode_profiles
+        .set_quality_profile_transcoding(crate::transcode_profiles::QualityProfileTranscoding {
+            quality_profile_id: "profile".into(),
+            transcode_profile_id: profile.id,
+            original: crate::transcode_profiles::TranscodeOriginal::Keep,
+        })
+        .await
+        .expect("stored");
+    seed_read_disc(
+        &f,
+        &imports,
+        scratch.path(),
+        ID,
+        scryer_domain::OpticalReaderKind::MakeMkv,
+        &["00001", "00002"],
+    )
+    .await;
+    let import = format!("import-{ID}");
+    f.app.queue_optical_titles_if_ready(ID).await;
+    let states = async || {
+        disc_title_holds(&imports, &import)
+            .await
+            .into_iter()
+            .map(|(_, state, reason, _, _)| (state, reason))
+            .collect::<Vec<_>>()
+    };
+    let unreadable = Some(crate::optical::refusal::DISC_UNREADABLE.to_string());
+    assert_eq!(
+        states().await,
+        [(Held, unreadable.clone()), (Held, unreadable.clone())]
+    );
+
+    f.app
+        .accept_optical_read(&f.admin, ID, Some("00001"))
+        .await
+        .expect("accepted");
+    assert_eq!(states().await, [(Running, None), (Held, unreadable)]);
+    let copy = f
+        .app
+        .open_disc_import_title_job(&import, "00001")
+        .await
+        .expect("read")
+        .expect("the title's copy is queued");
+    assert_eq!(f.job(&copy).await.state, TranscodeJobState::Queued);
+}
