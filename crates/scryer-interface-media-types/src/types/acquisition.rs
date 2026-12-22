@@ -2133,11 +2133,15 @@ pub struct InteractiveReleaseSearchIndexerPayload {
     /// `MONTHLY_LIMIT`. `INDEXER_QUERY_BUDGET_NOT_SEARCHED` marks an indexer
     /// skipped for its query budget, and `INDEXER_QUERY_BUDGET_PARTLY_SEARCHED`
     /// a completed indexer that sent some of its requests before its budget
-    /// stopped the rest; its results are kept. Null for other failures and
-    /// when the indexer did not fail.
+    /// stopped the rest; its results are kept. `INDEXER_SEARCH_ALL_FAILED`
+    /// marks a search in which no request to the indexer worked, and
+    /// `INDEXER_SEARCH_DEFERRED` one the indexer asked to have repeated later.
+    /// Any other failure that has a stable code carries it here. Null when the
+    /// failure has no code and when the indexer did not fail.
     pub failure_reason_code: Option<String>,
-    /// Seconds until the indexer can be asked again, when its query budget or
-    /// a rate limit stopped the search and the delay is known.
+    /// Seconds until the indexer can be asked again, when its query budget, a
+    /// rate limit or a pause its provider asked for stopped the search and the
+    /// delay is known.
     pub retry_after_seconds: Option<i32>,
     /// How the capabilities used for this indexer were obtained, or null
     /// before they were resolved.
