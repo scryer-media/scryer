@@ -159,6 +159,8 @@ windows-sys = { version = "0.61.2", features = [
   # but this crate must not compile only by that accident of feature
   # unification.
   "Win32_Security",
+  # `GetFileType`, to tell the tray's pipes from a console or a file.
+  "Win32_Storage_FileSystem",
   # `WM_MOUSELEAVE`, which the tray flyout tracks the pointer with. The message
   # is defined beside the common controls that first raised it, not beside the
   # `TrackMouseEvent` that asks for it.

@@ -1009,6 +1009,38 @@ fn local_worker_fixture() -> (Fixture, tempfile::TempDir) {
     (f, scratch)
 }
 
+#[tokio::test]
+async fn the_local_worker_s_activity_says_whether_scryer_keeps_one() {
+    use crate::transcoding::local_worker::{LocalWorkerActivity, LocalWorkerWanted};
+    let (f, _scratch) = local_worker_fixture();
+    let activity = || f.app.transcode_local_worker_activity(&f.admin);
+    assert_eq!(activity().await.expect("read"), LocalWorkerActivity::Absent);
+
+    let _ = f.app.sync_local_worker(Some(LocalWorkerWanted {
+        executable: "worker".into(),
+        ffmpeg: "ffmpeg".into(),
+        scratch: f.app.transcode_scratch().expect("scratch").to_path_buf(),
+        optical: false,
+    }));
+    assert_eq!(activity().await.expect("read"), LocalWorkerActivity::Idle);
+    f.app.stop_local_worker().await;
+    assert_eq!(activity().await.expect("read"), LocalWorkerActivity::Absent);
+
+    // Scryer itself may ask, and a user without the permission may not.
+    f.app
+        .transcode_local_worker_activity(&crate::identity::scryer_caller())
+        .await
+        .expect("Scryer's own caller");
+    let mut stranger = f.admin.clone();
+    stranger.authorization.app = scryer_domain::AppPermissionMask::NONE;
+    assert!(
+        f.app
+            .transcode_local_worker_activity(&stranger)
+            .await
+            .is_err()
+    );
+}
+
 /// Wait until the local worker's state answers `when`.
 async fn local_worker_state(
     f: &Fixture,

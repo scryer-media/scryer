@@ -91,6 +91,10 @@ mod splash;
 mod startup_auth;
 mod startup_migrations;
 mod transcode_comparison_routes;
+mod tray_commands;
+/// The messages the desktop wrapper and the server it started exchange. Both
+/// binaries compile this file so they cannot drift apart.
+mod tray_control;
 /// The window class and messages `scryer-tray.exe` listens on. Both binaries
 /// compile this file so they cannot drift apart.
 #[cfg(windows)]
@@ -752,6 +756,9 @@ fn main() -> std::process::ExitCode {
     unsafe {
         windows_sys::Win32::System::Console::SetConsoleCtrlHandler(None, 0)
     };
+    // Before any other thread runs, and before the environment is read for a
+    // later restart.
+    let tray = tray_commands::TrayChannel::inherited();
     if let Err(error) = load_startup_environment() {
         eprintln!("{error}");
         std::process::exit(1);
@@ -760,12 +767,12 @@ fn main() -> std::process::ExitCode {
     fd_limit::raise_at_startup();
     #[cfg(all(feature = "jemalloc-prof", not(target_os = "windows")))]
     jemalloc_prof::spawn_dump_thread();
-    run_application();
+    run_application(tray);
     std::process::ExitCode::SUCCESS
 }
 
 #[tokio::main]
-async fn run_application() {
+async fn run_application(tray: tray_commands::TrayChannel) {
     // Phase 1: Extract startup path flags before subcommand dispatch.
     let mut args: Vec<String> = std::env::args().collect();
     let data_dir_override = match extract_data_dir(&mut args) {
@@ -1121,6 +1128,7 @@ async fn run_application() {
     let bootstrap_indexer_accounting_shutdown = indexer_accounting_shutdown.clone();
     let script_shutdown = ScriptShutdown::default();
     let bootstrap_script_shutdown = script_shutdown.clone();
+    let (tray_input, tray_commands) = tray.split();
     let bootstrap_bind = bind_state;
     let bootstrap_development_mode = development_mode;
     let runtime_handle = tokio::runtime::Handle::current();
@@ -1230,6 +1238,7 @@ async fn run_application() {
                     bootstrap_shutdown,
                     bootstrap_indexer_accounting_shutdown,
                     bootstrap_script_shutdown,
+                    tray_commands,
                     log_ring_buffer,
                     metrics_handle,
                     data_dir,
@@ -1270,7 +1279,7 @@ async fn run_application() {
             let shutdown_handle = handle.clone();
             let shutdown_token_tls = shutdown_token.clone();
             tokio::spawn(async move {
-                shutdown_signal(shutdown_token_tls, shutdown_restore).await;
+                shutdown_signal(shutdown_token_tls, shutdown_restore, tray_input).await;
                 shutdown_handle.graceful_shutdown(Some(std::time::Duration::from_secs(5)));
             });
             tracing::info!("scryer service listening on {addr} with TLS");
@@ -1307,7 +1316,11 @@ async fn run_application() {
                 listener,
                 splash_app.into_make_service_with_connect_info::<SocketAddr>(),
             )
-            .with_graceful_shutdown(shutdown_signal(shutdown_token.clone(), shutdown_restore))
+            .with_graceful_shutdown(shutdown_signal(
+                shutdown_token.clone(),
+                shutdown_restore,
+                tray_input,
+            ))
             .await
             {
                 tracing::error!(error = %error, "server failed");
@@ -1409,6 +1422,7 @@ async fn bootstrap_application(
     shutdown_token: CancellationToken,
     indexer_accounting_shutdown: IndexerAccountingShutdown,
     script_shutdown: ScriptShutdown,
+    tray_commands: tray_commands::TrayCommandRunner,
     log_ring_buffer: log_buffer::LogRingBuffer,
     metrics_handle: Option<metrics_exporter_prometheus::PrometheusHandle>,
     data_dir: PathBuf,
@@ -2374,6 +2388,10 @@ async fn bootstrap_application(
                 .run_transcode_dispatcher(dispatch_shutdown)
                 .await;
         });
+        restore_workers.spawn_worker(tray_commands.run(
+            app_use_case.clone(),
+            restore_workers.shutdown_workers.child_token(),
+        ));
     }
 
     if let Err(e) = app_use_case.reconcile_default_library_roots().await {
@@ -3388,27 +3406,9 @@ where
 async fn shutdown_signal(
     token: CancellationToken,
     restore: Arc<scryer_application::RestoreCoordinator>,
+    tray_input: tray_commands::TrayInput,
 ) {
-    #[cfg(windows)]
-    if std::env::var("SCRYER_TRAY_SUPERVISED").as_deref() == Ok("1") {
-        let tray_token = token.clone();
-        // A dedicated thread keeps a blocking pipe read off Tokio workers and
-        // does not prevent runtime shutdown when another signal wins.
-        if let Err(error) = std::thread::Builder::new()
-            .name("tray-shutdown".into())
-            .spawn(
-                move || match wait_for_tray_shutdown(std::io::stdin().lock()) {
-                    Ok(()) => {
-                        tracing::info!("tray closed its control pipe, shutting down");
-                        tray_token.cancel();
-                    }
-                    Err(error) => tracing::warn!(%error, "tray control pipe failed"),
-                },
-            )
-        {
-            tracing::warn!(%error, "could not start tray shutdown listener");
-        }
-    }
+    tray_input.listen(token.clone());
     let ctrl_c = tokio::signal::ctrl_c();
 
     #[cfg(unix)]
@@ -3443,19 +3443,6 @@ async fn shutdown_signal(
         tracing::warn!("graceful shutdown timed out, forcing exit");
         std::process::exit(0);
     });
-}
-
-#[cfg(any(windows, test))]
-fn wait_for_tray_shutdown(mut input: impl std::io::Read) -> std::io::Result<()> {
-    let mut byte = [0];
-    loop {
-        match input.read(&mut byte) {
-            Ok(0) => return Ok(()),
-            Ok(_) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
-            Err(error) => return Err(error),
-        }
-    }
 }
 
 /// Extract `--data-dir <path>` or `--data-dir=<path>` from the arg list,
@@ -4649,32 +4636,6 @@ async fn seed_builtin_plugin_installations(
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn tray_control_pipe_waits_for_eof_and_propagates_errors() {
-        struct InterruptedOnce(bool);
-        impl std::io::Read for InterruptedOnce {
-            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
-                if std::mem::replace(&mut self.0, false) {
-                    Err(std::io::ErrorKind::Interrupted.into())
-                } else {
-                    Ok(0)
-                }
-            }
-        }
-        struct Failed;
-        impl std::io::Read for Failed {
-            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
-                Err(std::io::ErrorKind::BrokenPipe.into())
-            }
-        }
-        super::wait_for_tray_shutdown(std::io::Cursor::new(b"ignored input")).unwrap();
-        super::wait_for_tray_shutdown(InterruptedOnce(true)).unwrap();
-        assert_eq!(
-            super::wait_for_tray_shutdown(Failed).unwrap_err().kind(),
-            std::io::ErrorKind::BrokenPipe
-        );
-    }
-
     #[test]
     fn disable_transcoding_reads_false_values_as_on_and_anything_else_as_off() {
         use super::{TranscodingSwitch, resolve_transcoding_disabled};

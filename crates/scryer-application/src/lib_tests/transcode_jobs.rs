@@ -860,6 +860,8 @@ async fn each_worker_runs_one_job_and_the_rest_wait_in_order() {
     let b = f.job(&jobs[1].id).await;
     assert_eq!(a.state, TranscodeJobState::Running);
     assert_eq!(b.state, TranscodeJobState::Running);
+    assert!(f.app.transcode_job_runs_on(&first_worker).await);
+    assert!(!f.app.transcode_job_runs_on("no-such-worker").await);
     assert_ne!(a.worker_id, b.worker_id, "one job per worker");
     let given: HashSet<String> = [a.worker_id.clone().unwrap(), b.worker_id.clone().unwrap()]
         .into_iter()
