@@ -83,4 +83,43 @@ class WeaverLinkTest {
         assertEquals(WeaverLink.Answer.NOT_STARTED, WeaverLink.Answer.of(2))
         assertEquals(WeaverLink.Answer.BACKED_OUT, WeaverLink.Answer.of(7))
     }
+
+    @Test
+    fun thePageAskingWhereWeaverRunsIsRecognisedByItsPath() {
+        assertTrue(WeaverLink.isAddressRequest("http://127.0.0.1:8080/device/weaver-address"))
+        assertFalse(WeaverLink.isAddressRequest("http://127.0.0.1:8080/device/weaver-address/more"))
+        assertFalse(WeaverLink.isAddressRequest("http://127.0.0.1:8080/setup"))
+    }
+
+    @Test
+    fun theAnswerCarriesWeaversOriginOrTheReason() {
+        val origin = "http://127.0.0.1:8080"
+        assertEquals(
+            "http://127.0.0.1:8080/setup?tv=downloader&weaver_origin=http%3A%2F%2F127.87.86.1%3A9090",
+            WeaverLink.addressAnswer(origin, "http://127.87.86.1:9090", null),
+        )
+        assertEquals(
+            "http://127.0.0.1:8080/setup?tv=downloader&weaver_problem=NOT_INSTALLED",
+            WeaverLink.addressAnswer(origin, null, WeaverLink.AddressProblem.NOT_INSTALLED),
+        )
+        // A reason wins over an address, and an address that is no plain origin is no answer.
+        for (bad in listOf("javascript:alert(1)", "http://user@host:1", "http://host/path", "http://host?x=1", "nonsense")) {
+            assertEquals(
+                "http://127.0.0.1:8080/setup?tv=downloader&weaver_problem=NO_ADDRESS",
+                WeaverLink.addressAnswer(origin, bad, null),
+            )
+        }
+        assertEquals(
+            "http://127.0.0.1:8080/setup?tv=downloader&weaver_problem=NOT_STARTED",
+            WeaverLink.addressAnswer(origin, "http://127.87.86.1:9090", WeaverLink.AddressProblem.NOT_STARTED),
+        )
+    }
+
+    @Test
+    fun anAnswerThatIsNotYesHasAReason() {
+        assertEquals(null, WeaverLink.addressProblem(WeaverLink.Answer.OK))
+        assertEquals(WeaverLink.AddressProblem.NOT_STARTED, WeaverLink.addressProblem(WeaverLink.Answer.NOT_STARTED))
+        assertEquals(WeaverLink.AddressProblem.NOT_RECOGNISED, WeaverLink.addressProblem(WeaverLink.Answer.NOT_RECOGNISED))
+        assertEquals(WeaverLink.AddressProblem.NO_ADDRESS, WeaverLink.addressProblem(WeaverLink.Answer.BACKED_OUT))
+    }
 }

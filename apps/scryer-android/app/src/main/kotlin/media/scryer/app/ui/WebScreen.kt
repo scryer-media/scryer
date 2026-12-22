@@ -35,6 +35,10 @@ class WebScreen(
     private val onLost: () -> Unit,
     /** The page asked to link with Weaver: the address it was going to, and the request in it. */
     private val onWeaverLink: (target: String, query: String) -> Unit,
+    /** The page asked where the Weaver app on this device runs. */
+    private val onWeaverAddress: () -> Unit,
+    /** The page of this server to open at, when the screen comes back after the server restarted. */
+    startAt: String? = null,
 ) {
     val view: WebView = WebView(context)
     private var lost = false
@@ -48,8 +52,11 @@ class WebScreen(
             cookies.setAcceptThirdPartyCookies(view, false)
             cookies.setCookie(origin, DeviceSecret.cookie(deviceSecret))
         }
-        view.loadUrl(origin)
+        view.loadUrl(startAt?.takeIf { Origins.classify(origin, it) == LinkTarget.SERVER } ?: origin)
     }
+
+    /** The page being shown, when it is one of this server's. */
+    fun address(): String? = view.url?.takeIf { Origins.classify(origin, it) == LinkTarget.SERVER }
 
     // The page is Scryer's own interface and cannot work without scripts.
     @SuppressLint("SetJavaScriptEnabled")
@@ -89,7 +96,11 @@ class WebScreen(
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val target = request.url
             return when (Origins.classify(origin, target.toString())) {
-                LinkTarget.SERVER -> false
+                LinkTarget.SERVER -> {
+                    val asksForWeaver = WeaverLink.isAddressRequest(target.toString())
+                    if (asksForWeaver) onWeaverAddress()
+                    asksForWeaver
+                }
                 LinkTarget.OTHER_APP -> {
                     val query = WeaverLink.authorizeQuery(origin, target.toString())
                     if (query != null) onWeaverLink(target.toString(), query) else open(view.context, target)

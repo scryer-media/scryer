@@ -36,6 +36,9 @@ class MainActivity : ComponentActivity() {
     private var openedOnce = false
     private var reopenWhenReady = false
 
+    /** The page that was open when the server went away, so that a restart returns to it. */
+    private var reopenAt: String? = null
+
     /** The storage screen, opened again from the status screen. */
     private var storageOpen = false
 
@@ -46,6 +49,10 @@ class MainActivity : ComponentActivity() {
     private var weaverLink: PendingWeaverLink? = null
     private val weaverOrigin = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         weaverSaidWhereItRuns(WeaverLink.Answer.of(result.resultCode), result.data?.getStringExtra(WeaverLink.EXTRA_ORIGIN))
+    }
+    private val weaverAddress = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val answer = WeaverLink.Answer.of(result.resultCode)
+        tellPageWhereWeaverRuns(result.data?.getStringExtra(WeaverLink.EXTRA_ORIGIN), WeaverLink.addressProblem(answer))
     }
     private val weaverConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         weaverAnswered(WeaverLink.Answer.of(result.resultCode), result.data?.getStringExtra(WeaverLink.EXTRA_REDIRECT_URL))
@@ -128,6 +135,7 @@ class MainActivity : ComponentActivity() {
             if (state.ready) return
             // The server went away under the page; show the page again when it is back.
             reopenWhenReady = true
+            reopenAt = web?.address()
             closeWeb()
             return
         }
@@ -191,12 +199,27 @@ class MainActivity : ComponentActivity() {
         if (!state.ready) return
         openedOnce = true
         reopenWhenReady = false
-        val screen = WebScreen(this, origin, app.model.deviceSecret, app.isTv, onLost = ::closeWeb, onWeaverLink = ::linkWeaver)
+        val screen = WebScreen(this, origin, app.model.deviceSecret, app.isTv, onLost = ::closeWeb, onWeaverLink = ::linkWeaver, onWeaverAddress = ::askWeaverWhereItRuns, startAt = reopenAt)
+        reopenAt = null
         web = screen
         leaveWeb.isEnabled = true
         root.removeAllViews()
         root.addView(screen.view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         screen.view.requestFocus()
+    }
+
+    /** The page wants Weaver's address, so that nobody has to type it. */
+    private fun askWeaverWhereItRuns() {
+        try {
+            weaverAddress.launch(Intent(WeaverLink.ACTION).setPackage(WeaverLink.PACKAGE))
+        } catch (_: ActivityNotFoundException) {
+            tellPageWhereWeaverRuns(null, WeaverLink.AddressProblem.NOT_INSTALLED)
+        }
+    }
+
+    private fun tellPageWhereWeaverRuns(weaverOrigin: String?, problem: WeaverLink.AddressProblem?) {
+        val origin = app.model.state.origin ?: return
+        web?.show(WeaverLink.addressAnswer(origin, weaverOrigin, problem))
     }
 
     /**
