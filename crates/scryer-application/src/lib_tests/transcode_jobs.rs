@@ -10245,9 +10245,9 @@ async fn only_a_caller_resolving_imports_in_the_titles_library_may_accept_a_read
 /// A navigation frame of a synthetic disc whose index file holds `marker`,
 /// and its fingerprint in hex.
 fn synthetic_disc_frame(marker: u8) -> (Vec<u8>, String) {
-    let frame = crate::optical::titles::tests::frame(&[
-        ("BDMV/STREAM/00800.m2ts", vec![0; 6144]),
-        ("BDMV/index.bdmv", vec![marker; 16]),
+    let frame = crate::optical::folder::tests::frame(&[
+        ("BDMV/STREAM/00800.m2ts", &[0; 6144][..]),
+        ("BDMV/index.bdmv", &[marker; 16][..]),
     ]);
     let fingerprint = scryer_transcode_link::navigation::decode(&frame)
         .expect("frame")
