@@ -79,6 +79,7 @@ mod metadata_search;
 mod multi_profile_acquisition;
 mod multilingual_title_matching;
 mod optical_key_files;
+mod optical_makemkv_key;
 mod overlay_episode_switch;
 mod overlay_settings_store;
 mod plex_collection_order;

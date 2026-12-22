@@ -1302,8 +1302,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Accepting a disc read a title waits on because it plays files the read
     // could not read whole adds `acceptOpticalRead`: 420->421.
     assert!(mutation_field_names.contains(&"acceptOpticalRead"));
+    // The MakeMKV registration key adds `setOpticalMakemkvKey` and
+    // `removeOpticalMakemkvKey`: 421->423. No query returns it.
+    assert!(mutation_field_names.contains(&"setOpticalMakemkvKey"));
+    assert!(mutation_field_names.contains(&"removeOpticalMakemkvKey"));
     assert_eq!(
-        mutation_field_count, 421,
+        mutation_field_count, 423,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2213,10 +2217,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalEpisodeSuggestionConnection and OpticalEpisodeSuggestionStatus:
     // 1440. A transcode record names what its field samples found with
     // TranscodeRecordFields: 1441. The managed transcode worker adds
-    // TranscodeManagedWorker: 1442.
+    // TranscodeManagedWorker: 1442. Whether an import still needs its disc
+    // adds OpticalDiscRelease: 1443. Where a MakeMKV registration comes from
+    // adds OpticalReaderRegistration: 1444.
     assert_eq!(
         public_types.len(),
-        1442,
+        1444,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2553,8 +2559,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalMenuResolvedKind, OpticalPreviewKind and OpticalPreviewState:
     // 332->338. OpticalImportTitleState: 338->339.
     // OpticalEpisodeSuggestionStatus: 339->340. TranscodeRecordFields:
-    // 340->341.
-    assert_eq!(kind_count("ENUM"), 341);
+    // 340->341. OpticalDiscRelease: 341->342. OpticalReaderRegistration:
+    // 342->343.
+    assert_eq!(kind_count("ENUM"), 343);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

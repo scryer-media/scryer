@@ -375,6 +375,10 @@ pub trait TranscodeWorkerConnections: Send + Sync {
     ) {
     }
 
+    /// Hand every connected worker that takes one the MakeMKV registration
+    /// key `offer` says it is to hold, and withdraw it from the others.
+    fn announce_makemkv_key(&self, _offer: &crate::optical::makemkv_key::MakeMkvKeyOffer) {}
+
     /// The key file ids each connected worker last said it holds.
     fn optical_key_files_held(&self) -> Vec<(String, Vec<String>)> {
         Vec::new()

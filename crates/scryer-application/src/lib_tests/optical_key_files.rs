@@ -163,6 +163,9 @@ async fn key_file_pieces_read_the_optical_settings_once_until_they_change() {
             .count()
     };
 
+    // Turning disc import on tells the workers, which reads the settings;
+    // start as after a restart, with none read.
+    *app.runtime.imports.optical_key_access.lock().await = None;
     settings.reset_read_log();
     let piece = |offset: u64| {
         let app = app.clone();

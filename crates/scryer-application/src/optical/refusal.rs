@@ -214,6 +214,31 @@ pub const ALL: &[&str] = &[
     PREVIEW_TICKET_EXPIRED,
 ];
 
+/// Why Scryer refused something of the optical settings. Its wire form is
+/// the refusal code; [`Refusal::code`] and [`Refusal::parse`] are the one
+/// conversion each way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Refusal {
+    /// What was entered cannot be a MakeMKV registration key:
+    /// `OPTICAL_MAKEMKV_KEY_INVALID`.
+    MakemkvKeyInvalid,
+}
+
+impl Refusal {
+    pub const ALL: [Self; 1] = [Self::MakemkvKeyInvalid];
+
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::MakemkvKeyInvalid => "OPTICAL_MAKEMKV_KEY_INVALID",
+        }
+    }
+
+    /// The refusal a code names, or `None` for any other code.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|refusal| refusal.code() == code)
+    }
+}
+
 /// Why a disc pass, a navigation or a read, ended without what it was
 /// for, as the import acts on it: one variant per refusal a pass end maps
 /// to. Its wire form is the refusal code; [`PassReason::code`] and
@@ -384,13 +409,18 @@ mod tests {
     #[test]
     fn distinct_stable_optical_reasons() {
         let mut seen = std::collections::HashSet::new();
-        for code in ALL {
+        let refusals = Refusal::ALL.map(Refusal::code);
+        for code in ALL.iter().chain(&refusals) {
             assert!(code.starts_with("OPTICAL_") && seen.insert(*code));
             assert!(
                 code.bytes()
                     .all(|c| c.is_ascii_uppercase() || c == b'_' || c.is_ascii_digit())
             );
         }
+        for refusal in Refusal::ALL {
+            assert_eq!(Refusal::parse(refusal.code()), Some(refusal));
+        }
+        assert_eq!(Refusal::parse(DISABLED), None);
         assert_eq!(pass_reason(PassEnd::PassDone), None);
         assert_eq!(pass_reason(PassEnd::PassDiscChanged), Some(DISC_CHANGED));
         assert_eq!(pass_reason(PassEnd::PassDiscRemoved), Some(DISC_REMOVED));

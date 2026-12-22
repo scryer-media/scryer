@@ -26261,6 +26261,25 @@ type MutationRoot {
 		id: ID!
 	): Boolean!
 	"""
+	Keep a MakeMKV registration key, replacing the one kept, and hand it
+	to every connected worker that reads discs with MakeMKV and has no
+	key of its own. It is never returned. Needs the system settings
+	permission. Refused with `OPTICAL_MAKEMKV_KEY_INVALID` for what
+	cannot be a key.
+	"""
+	setOpticalMakemkvKey(
+		"""
+		The registration key.
+		"""
+		registrationKey: String!
+	): OpticalSettings!
+	"""
+	Stop keeping the MakeMKV registration key; every worker it was
+	handed to is told to drop it. Needs the system settings permission.
+	Changes nothing when none is kept.
+	"""
+	removeOpticalMakemkvKey: OpticalSettings!
+	"""
 	Start inspecting the disc in a drive: its navigation files are read
 	and the disc recorded, without reading its streams. Returns the
 	optical import's id at once; `opticalImportChanged` names it when
@@ -28457,6 +28476,32 @@ enum OpticalReaderMissing {
 }
 
 """
+Where a worker's MakeMKV registration comes from.
+"""
+enum OpticalReaderRegistration {
+	"""
+	A key of the worker's own, which wins over the one Scryer keeps.
+	"""
+	WORKER
+	"""
+	The key kept in Scryer, handed to the worker.
+	"""
+	SCRYER
+	"""
+	It has none, and takes one from Scryer.
+	"""
+	UNREGISTERED
+	"""
+	The worker takes no key from Scryer; it needs one of its own.
+	"""
+	UNSUPPORTED
+	"""
+	Something this build does not name.
+	"""
+	UNKNOWN
+}
+
+"""
 One reader a read tried, and how it ended.
 """
 type OpticalReaderTried {
@@ -28519,6 +28564,11 @@ type OpticalSettings {
 	Whether the tray opens once a read ends well.
 	"""
 	ejectAfterRead: Boolean!
+	"""
+	Whether a MakeMKV registration key is kept. The key itself is never
+	returned.
+	"""
+	makemkvKeySet: Boolean!
 }
 
 """
@@ -28582,6 +28632,10 @@ type OpticalWorkerReader {
 	What it misses before it can, `NONE` when ready.
 	"""
 	missing: OpticalReaderMissing!
+	"""
+	Where its registration comes from; null for a reader that needs none.
+	"""
+	registration: OpticalReaderRegistration
 }
 
 """

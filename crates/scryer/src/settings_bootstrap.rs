@@ -1672,6 +1672,15 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "[]",
             is_sensitive: false,
         },
+        // Null: no MakeMKV registration key is kept.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::makemkv_key::SETTING,
+            data_type: "string",
+            default_value_json: "null",
+            is_sensitive: true,
+        },
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_MEDIA,
             scope: SETTINGS_SCOPE_SYSTEM,
@@ -3114,6 +3123,19 @@ mod tests {
                 "{key}"
             );
         }
+    }
+
+    /// The MakeMKV registration key has a definition that seals it, and none
+    /// is kept until the operator enters one.
+    #[test]
+    fn the_makemkv_key_definition_is_sensitive_and_empty() {
+        let seed = service_setting_seeds()
+            .iter()
+            .find(|seed| seed.key_name == scryer_application::optical::makemkv_key::SETTING)
+            .expect("the key has a definition");
+        assert!(seed.is_sensitive);
+        assert_eq!(seed.scope, SETTINGS_SCOPE_SYSTEM);
+        assert_eq!(seed.default_value_json, "null");
     }
 
     /// `updateVerificationSettings` writes `media.verification.depth` through the

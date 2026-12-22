@@ -236,6 +236,7 @@ impl AppUseCase {
         self.ring_transcode_queue();
         self.reconcile_ssh_workers_after_change().await;
         self.announce_optical_key_files().await;
+        self.announce_optical_makemkv_key().await;
         self.emit_configuration_changed_event(
             actor,
             "optical_settings",

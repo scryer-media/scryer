@@ -253,6 +253,13 @@ impl TranscodeWorkerConnections for TranscodeLink {
             .announce_key_files(self.jobs.leases(), files, disabled, None);
     }
 
+    fn announce_makemkv_key(
+        &self,
+        offer: &scryer_application::optical::makemkv_key::MakeMkvKeyOffer,
+    ) {
+        self.registry.announce_makemkv_key(offer, None);
+    }
+
     fn optical_key_files_held(&self) -> Vec<(String, Vec<String>)> {
         self.registry.held_key_files()
     }
