@@ -11619,6 +11619,94 @@ impl RunningRead {
     }
 }
 
+/// Chosen titles are read alone only from a Blu-ray in the drive of a
+/// connected worker whose registered MakeMKV reads titles; anything else says
+/// why, and leaves the whole disc.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn chosen_titles_are_offered_only_where_makemkv_reads_them() {
+    use crate::optical::refusal::{self, ReadReason};
+    use scryer_domain::{OpticalCopyMode, OpticalDiscType};
+    use scryer_transcode_link::checkin::{Reader, ReaderKind, ReaderMissing, Registration};
+    let read = running_titles_read().await;
+    let app = &read.f.app;
+    let makemkv = |title_read, missing, registration| Reader {
+        kind: ReaderKind::MakeMkv,
+        version: None,
+        ready: missing == ReaderMissing::None,
+        missing,
+        registration,
+        title_read,
+    };
+    let mut row = read.imports.optical_rows.lock().await[0].clone();
+    row.worker_id = read.worker.clone();
+    row.disc_type = Some(OpticalDiscType::BluRay);
+    read.imports.optical_rows.lock().await[0] = row.clone();
+    let said = |readers: Vec<Reader>, disc| {
+        for worker in read.f.link.optical.lock().unwrap().iter_mut() {
+            worker.optical.as_mut().expect("optical").readers = readers.clone();
+        }
+        let mut row = row.clone();
+        row.disc_type = Some(disc);
+        app.optical_titles_mode(&row)
+            .err()
+            .and_then(|error| error.reason())
+    };
+    let (none, missing) = (ReaderMissing::None, ReaderMissing::Registration);
+    let blu_ray = OpticalDiscType::BluRay;
+    let unavailable = ReadReason::TitlesModeUnavailable.code();
+    for (readers, disc, reason) in [
+        (vec![], blu_ray, Some(unavailable)),
+        (vec![makemkv(false, none, None)], blu_ray, Some(unavailable)),
+        (
+            vec![makemkv(true, missing, None)],
+            blu_ray,
+            Some(refusal::READER_REGISTRATION_REQUIRED),
+        ),
+        (
+            vec![makemkv(true, none, Some(Registration::None))],
+            blu_ray,
+            Some(refusal::READER_REGISTRATION_REQUIRED),
+        ),
+        (
+            vec![makemkv(true, none, Some(Registration::Worker))],
+            OpticalDiscType::Dvd,
+            Some(refusal::READER_UNSUITED),
+        ),
+        (
+            vec![makemkv(true, none, Some(Registration::Worker))],
+            OpticalDiscType::Uhd,
+            None,
+        ),
+        (vec![makemkv(true, none, None)], blu_ray, None),
+    ] {
+        assert_eq!(said(readers.clone(), disc), reason, "{readers:?} {disc:?}");
+    }
+
+    let id = row.id.as_str();
+    let choices = app.optical_copy_choices(&read.f.admin, id).await.unwrap();
+    assert!(choices.titles);
+    assert_eq!(choices.default, OpticalCopyMode::WholeDisc);
+    // Denied: a caller who may resolve no imports. Wrong object: one who
+    // may, for an import another user started.
+    let mut member = test_user_with_app_permissions("member", AppPermissionMask::NONE);
+    let denied = app.optical_copy_choices(&member, id).await;
+    assert!(
+        matches!(denied, Err(AppError::UnauthorizedReason { .. })),
+        "{denied:?}"
+    );
+    member.authorization.default_library =
+        scryer_domain::LibraryPermissionMask::RESOLVE_IMPORTS.normalized_for_storage();
+    let wrong = app.optical_copy_choices(&member, id).await;
+    assert_eq!(
+        wrong.expect_err("refused").reason(),
+        Some(refusal::IMPORT_NOT_FOUND)
+    );
+    read.f.link.optical.lock().unwrap().clear();
+    let choices = app.optical_copy_choices(&read.f.admin, id).await.unwrap();
+    assert!(!choices.titles);
+}
+
 /// Each title of a read of chosen titles stands alone: the one that
 /// arrived is kept in the import's folder and waits for the operator, as
 /// after any MakeMKV read, and the other is held with why it did not.
