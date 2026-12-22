@@ -1,6 +1,6 @@
 [package]
 name = "scryer-oauth"
-version = "0.23.3"
+version = "0.24.1"
 edition.workspace = true
 
 [dependencies]
