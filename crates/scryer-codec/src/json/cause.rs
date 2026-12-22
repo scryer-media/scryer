@@ -245,7 +245,8 @@ impl FoundValue {
             | Unexpected::NewtypeVariant
             | Unexpected::TupleVariant
             | Unexpected::StructVariant => Self::Object,
-            Unexpected::NewtypeStruct | Unexpected::Other(_) => return None,
+            // An enum may be written as a string or an object.
+            Unexpected::Enum | Unexpected::NewtypeStruct | Unexpected::Other(_) => return None,
         })
     }
 
