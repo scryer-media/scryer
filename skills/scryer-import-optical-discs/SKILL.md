@@ -330,7 +330,10 @@ keeps it as it is.
   `OPTICAL_TITLE_DELETED` (the library title was deleted first).
 - Previews and menus: `OPTICAL_PREVIEW_UNAVAILABLE` (no connected worker
   makes previews), `OPTICAL_PREVIEW_LIMIT`, `OPTICAL_PREVIEW_NOT_FOUND`,
-  `OPTICAL_PREVIEW_TIMED_OUT` (ask again), `OPTICAL_MENU_TIMED_OUT`,
+  `OPTICAL_PREVIEW_TIMED_OUT` (ask again),
+  `OPTICAL_PREVIEW_CANNOT_BE_REMADE` (browsers cannot draw the kept
+  preview, and the disc's copy it is made from is gone; a new import of
+  the disc makes its own), `OPTICAL_MENU_TIMED_OUT`,
   `OPTICAL_MENU_PICTURE_NOT_FOUND`, `OPTICAL_PREVIEW_TICKET_INVALID` and
   `OPTICAL_PREVIEW_TICKET_EXPIRED` (the web player's short-lived access to
   a clip; reopening the clip asks for a new one). A failed preview's

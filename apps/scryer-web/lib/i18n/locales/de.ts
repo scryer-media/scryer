@@ -17460,6 +17460,8 @@ const de: LocaleDictionary = {
     "Gerade wird eine andere Schlüsseldatei hochgeladen. Versuchen Sie es erneut, sobald sie fertig ist.",
   "optical.refusal.menuPictureNotFound": "Das Disc-Menü hat kein solches Bild.",
   "optical.refusal.previewNotFound": "Der Import hat keine solche Vorschau.",
+  "optical.refusal.previewCannotBeRemade":
+    "Diese Vorschau kann nicht erneut erstellt werden: Die Kopie der Disc ist nicht mehr vorhanden.",
   "optical.refusal.previewTimedOut":
     "Die Vorschau wurde nicht rechtzeitig erstellt.",
   "optical.refusal.previewTicketInvalid":

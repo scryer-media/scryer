@@ -17511,6 +17511,8 @@ const es: LocaleDictionary = {
     "El menú del disco no tiene esa imagen.",
   "optical.refusal.previewNotFound":
     "La importación no tiene esa vista previa.",
+  "optical.refusal.previewCannotBeRemade":
+    "Esta vista previa no se puede volver a generar: la copia del disco ya no se conserva.",
   "optical.refusal.previewTimedOut": "La vista previa no se generó a tiempo.",
   "optical.refusal.previewTicketInvalid":
     "Este clip ya no se puede abrir. Vuelva a abrirlo.",

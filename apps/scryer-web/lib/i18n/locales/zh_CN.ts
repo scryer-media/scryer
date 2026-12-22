@@ -15496,6 +15496,8 @@ const zh_CN: LocaleDictionary = {
     "正在上传另一个密钥文件。请在其完成后重试。",
   "optical.refusal.menuPictureNotFound": "光盘菜单没有这张图片。",
   "optical.refusal.previewNotFound": "此导入没有这个预览。",
+  "optical.refusal.previewCannotBeRemade":
+    "无法重新生成此预览：光盘的副本已不再保留。",
   "optical.refusal.previewTimedOut": "预览未能及时生成。",
   "optical.refusal.previewTicketInvalid": "此片段已无法打开。请重新打开。",
   "optical.refusal.previewTicketExpired": "此片段的访问已过期。请重新打开。",

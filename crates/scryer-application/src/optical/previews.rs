@@ -14,6 +14,12 @@
 //! the transcode dispatcher's pass, which wakes for the earliest deadline,
 //! and in the daily expiry of optical imports. Finished previews are listed
 //! in `previews/previews.json`; both go with the import's folder.
+//!
+//! A still is kept only if a browser can draw it. One kept before that was
+//! checked is looked at once, when it is first reported or served, and what
+//! was found is recorded in the index. One no browser can draw loses its
+//! files and is made again by the request that made it, while the disc's
+//! copy is here.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -28,7 +34,7 @@ use tracing::{debug, info, warn};
 
 use super::indexes::ImportIndexes;
 use super::menu::PREVIEWS_FOLDER;
-use super::{folder, refusal};
+use super::{avif, folder, refusal};
 use crate::transcoding::jobs::{
     TranscodePassEnd, TranscodePassOutcome, TranscodeRunAnswer, TranscodeSource,
     inside_transcode_scratch,
@@ -225,12 +231,68 @@ struct KeptPreview {
     number: u32,
     request: OpticalPreviewRequest,
     files: Vec<u64>,
+    /// Absent from an index written before stills were checked.
+    #[serde(default)]
+    pictures: KeptPictures,
+}
+
+/// Whether browsers can draw a kept preview's files. Stored as its code.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "String", into = "&'static str")]
+enum KeptPictures {
+    /// Not looked at yet.
+    #[default]
+    Unchecked,
+    Drawable,
+    /// A browser cannot draw one of them: its files are removed, and it is
+    /// to be made again.
+    Undrawable,
+}
+
+impl KeptPictures {
+    const ALL: [Self; 3] = [Self::Unchecked, Self::Drawable, Self::Undrawable];
+
+    const fn code(self) -> &'static str {
+        match self {
+            Self::Unchecked => "unchecked",
+            Self::Drawable => "drawable",
+            Self::Undrawable => "undrawable",
+        }
+    }
+}
+
+impl From<KeptPictures> for &'static str {
+    fn from(pictures: KeptPictures) -> Self {
+        pictures.code()
+    }
+}
+
+impl From<String> for KeptPictures {
+    /// A code this version does not know is looked at again.
+    fn from(code: String) -> Self {
+        Self::ALL
+            .into_iter()
+            .find(|pictures| pictures.code() == code)
+            .unwrap_or_default()
+    }
+}
+
+impl KeptPreview {
+    /// Whether its files are still to be looked at. A clip's never are.
+    fn is_unchecked(&self) -> bool {
+        !self.request.is_clip() && self.pictures == KeptPictures::Unchecked
+    }
+
+    fn is_undrawable(&self) -> bool {
+        self.pictures == KeptPictures::Undrawable
+    }
 }
 
 impl KeptPreviews {
     fn bytes(&self) -> u64 {
         self.ready
             .iter()
+            .filter(|kept| !kept.is_undrawable())
             .flat_map(|kept| &kept.files)
             .fold(0, |sum, size| sum.saturating_add(*size))
     }
@@ -520,6 +582,98 @@ fn read_kept_blocking(
     Ok(kept.unwrap_or_default())
 }
 
+/// The import's kept previews, once those of them `asked` picks have been
+/// looked at. Each is looked at once: what was found is written to the index
+/// before the files of one no browser can draw are removed, by the names
+/// Scryer built for them. One whose files could not be read is looked at
+/// again next time. Called under the import's folder lock.
+fn check_kept_blocking(
+    state: &OpticalPreviews,
+    scratch: &Path,
+    id: &str,
+    asked: impl Fn(&KeptPreview) -> bool,
+) -> Result<std::sync::Arc<KeptPreviews>, &'static str> {
+    let held = read_kept_blocking(state, scratch, id)?;
+    let Some(previews) = previews_folder(scratch, id) else {
+        return Ok(held);
+    };
+    let mut kept = KeptPreviews::clone(&held);
+    let mut undrawable = Vec::new();
+    let mut changed = false;
+    for preview in &mut kept.ready {
+        if !preview.is_unchecked() || !asked(preview) {
+            continue;
+        }
+        let Some(pictures) = look_at_kept_blocking(&previews, id, preview) else {
+            continue;
+        };
+        preview.pictures = pictures;
+        changed = true;
+        if preview.is_undrawable() {
+            undrawable.push(preview.clone());
+        }
+    }
+    if !changed {
+        return Ok(held);
+    }
+    if let Err(reason) = write_kept_blocking(state, scratch, id, kept.clone()) {
+        // Answered as found; the files stay until it can be recorded.
+        warn!(
+            optical_import_id = id,
+            reason, "could not record which previews can be drawn"
+        );
+        return Ok(std::sync::Arc::new(kept));
+    }
+    for preview in &undrawable {
+        remove_kept_files_blocking(scratch, id, preview);
+    }
+    Ok(std::sync::Arc::new(kept))
+}
+
+/// Whether browsers can draw every file of a kept still in `previews`;
+/// `None` when a file could not be read. A file that is gone cannot be
+/// drawn.
+fn look_at_kept_blocking(previews: &Path, id: &str, preview: &KeptPreview) -> Option<KeptPictures> {
+    for (index, size) in (0_u32..).zip(&preview.files) {
+        let name = preview_file_name(preview.number, index, false);
+        match look_at_still_blocking(&previews.join(&name), *size) {
+            Ok(Ok(())) => {}
+            Ok(Err(fault)) => {
+                info!(optical_import_id = id, file = %name, ?fault, "a kept preview cannot be drawn by a browser");
+                return Some(KeptPictures::Undrawable);
+            }
+            Err(error) if error.reason() == scryer_disk::reason::DISK_PATH_MISSING => {
+                info!(optical_import_id = id, file = %name, "a kept preview's file is gone");
+                return Some(KeptPictures::Undrawable);
+            }
+            Err(error) => {
+                warn!(optical_import_id = id, file = %name, reason = error.reason(), "could not check a kept preview");
+                return None;
+            }
+        }
+    }
+    Some(KeptPictures::Drawable)
+}
+
+/// Whether a browser can draw the still at `path`, of `size` bytes.
+fn look_at_still_blocking(
+    path: &Path,
+    size: u64,
+) -> Result<Result<(), avif::AvifFault>, scryer_disk::DiskError> {
+    let disk = Disk::process();
+    let file = disk.open_blocking(path, scryer_disk::Open::read())?;
+    avif::check(size, |at, buffer| {
+        disk.read_exact_at_blocking(path, &file, buffer, at)
+            .map(|read| read == scryer_disk::ReadAt::Filled)
+    })
+}
+
+/// Whether the import's disc copy is still whole here, so its previews can
+/// be made again.
+fn copy_is_kept_blocking(scratch: &Path, id: &str) -> bool {
+    folder::tree_holds_streams_blocking(scratch, id).unwrap_or(false)
+}
+
 /// Remove files of preview `number` from the import's `previews/` by the
 /// names Scryer builds for them; one already gone is skipped.
 fn remove_preview_files_blocking(
@@ -667,6 +821,7 @@ pub(crate) fn keep_finished_for_tests(
             number,
             request,
             files,
+            pictures: KeptPictures::Unchecked,
         },
     )
     .unwrap();
@@ -772,14 +927,26 @@ fn remove_job_files_blocking(scratch: &Path, job_id: &str, expected: u32, clip: 
     let _ = disk.remove_blocking(&folder, Remove::EmptyDir);
 }
 
-/// Whether `head`, a file's first bytes, starts as the preview's files do:
-/// an MP4's `ftyp` box, or an AVIF's, whose major brand is `avif`.
-fn looks_like(head: &[u8], clip: bool) -> bool {
-    if clip {
-        head.get(4..8) == Some(b"ftyp")
-    } else {
-        head.get(4..12) == Some(b"ftypavif")
+/// Whether the file at `path`, of `size` bytes, is one a preview's pass
+/// writes: a clip opens with an MP4's `ftyp` box, and a still is an AVIF a
+/// browser can draw.
+fn is_preview_file_blocking(path: &Path, size: u64, clip: bool) -> bool {
+    if !clip {
+        return match look_at_still_blocking(path, size) {
+            Ok(Ok(())) => true,
+            Ok(Err(fault)) => {
+                warn!(?fault, "a worker's preview cannot be drawn by a browser");
+                false
+            }
+            Err(_) => false,
+        };
     }
+    let disk = Disk::process();
+    let mut head = [0_u8; 8];
+    disk.open_blocking(path, scryer_disk::Open::read())
+        .and_then(|file| disk.read_exact_at_blocking(path, &file, &mut head, 0))
+        .is_ok_and(|read| read == scryer_disk::ReadAt::Filled)
+        && head.get(4..) == Some(&b"ftyp"[..])
 }
 
 /// The frames of a scrub strip of a title `duration_us` long: one every 2
@@ -1067,6 +1234,14 @@ mod prepare {
     }
 }
 
+/// Whether the caller of a preview request has just found the disc's copy
+/// whole.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CopyKept {
+    Known,
+    Unknown,
+}
+
 fn preview_refusal(code: &'static str) -> AppError {
     match code {
         refusal::PREVIEW_NOT_FOUND => AppError::not_found_reason(
@@ -1088,7 +1263,13 @@ fn preview_refusal(code: &'static str) -> AppError {
         refusal::DISABLED => {
             AppError::validation_refused(refusal::DISABLED, "Optical imports are disabled.")
         }
-        code => AppError::validation_refused(code, "The preview could not be made."),
+        code => match refusal::PreviewReason::parse(code) {
+            Some(refusal::PreviewReason::CannotBeRemade) => AppError::validation_refused(
+                code,
+                "The preview cannot be shown, and the disc's copy it is made from is gone.",
+            ),
+            None => AppError::validation_refused(code, "The preview could not be made."),
+        },
     }
 }
 
@@ -1128,20 +1309,29 @@ impl AppUseCase {
 
     /// The import's previews, for a caller who may see the import: those
     /// kept, in the order they finished, then those waiting, running or
-    /// failed, in request order.
+    /// failed, in request order. A kept still no browser can draw is asked
+    /// for again here; until its new preview is open it is reported in its
+    /// place, waiting for room or failed with why it is not made again:
+    /// `OPTICAL_PREVIEW_CANNOT_BE_REMADE` once the disc's copy is gone.
     pub async fn optical_previews(
         &self,
         actor: &User,
         import_id: &str,
     ) -> AppResult<Vec<OpticalPreview>> {
         let row = self.optical_import(actor, import_id).await?;
-        let scratch = self.optical_preview_scratch()?;
-        let (id, state) = (row.id.clone(), self.optical_previews_state());
-        let kept = tokio::task::spawn_blocking(move || read_kept_blocking(&state, &scratch, &id))
-            .await
-            .map_err(|_| preview_refusal(refusal::READ_INCOMPLETE))?
-            .map_err(preview_refusal)?;
-        let mut previews: Vec<OpticalPreview> = kept.ready.iter().map(KeptPreviews::view).collect();
+        let kept = self.checked_optical_previews(&row.id, |_| true).await?;
+        let stalled = self.remake_undrawable_previews(&row, &kept).await;
+        let mut previews: Vec<OpticalPreview> = kept
+            .ready
+            .iter()
+            .filter_map(|kept| {
+                if kept.is_undrawable() {
+                    stalled.get(&kept.number).cloned()
+                } else {
+                    Some(KeptPreviews::view(kept))
+                }
+            })
+            .collect();
         previews.extend(
             self.optical_previews_state()
                 .lock()
@@ -1150,6 +1340,139 @@ impl AppUseCase {
                 .map(OpenPreview::view),
         );
         Ok(previews)
+    }
+
+    /// The kept previews of the import `id`, those `asked` picks looked at.
+    /// The folder's lock is taken only when one of them was not yet.
+    async fn checked_optical_previews(
+        &self,
+        id: &str,
+        asked: impl Fn(&KeptPreview) -> bool + Clone + Send + 'static,
+    ) -> AppResult<std::sync::Arc<KeptPreviews>> {
+        let failed = |_| preview_refusal(refusal::READ_INCOMPLETE);
+        let scratch = self.optical_preview_scratch()?;
+        let state = self.optical_previews_state();
+        let (blocking_state, blocking_scratch, blocking_id) =
+            (state.clone(), scratch.clone(), id.to_owned());
+        let kept = tokio::task::spawn_blocking(move || {
+            read_kept_blocking(&blocking_state, &blocking_scratch, &blocking_id)
+        })
+        .await
+        .map_err(failed)?
+        .map_err(preview_refusal)?;
+        if !kept
+            .ready
+            .iter()
+            .any(|kept| kept.is_unchecked() && asked(kept))
+        {
+            return Ok(kept);
+        }
+        let folder_lock = state.folders.lock(id).await;
+        let blocking_id = id.to_owned();
+        tokio::task::spawn_blocking(move || {
+            let kept = check_kept_blocking(&state, &scratch, &blocking_id, asked);
+            drop(folder_lock);
+            kept
+        })
+        .await
+        .map_err(failed)?
+        .map_err(preview_refusal)
+    }
+
+    /// Ask again for each kept preview of the import no browser can draw,
+    /// unless its request already has one open or failed. Returns, by the
+    /// number each had, those with none open now, as they are reported.
+    async fn remake_undrawable_previews(
+        &self,
+        row: &scryer_domain::OpticalImport,
+        kept: &KeptPreviews,
+    ) -> BTreeMap<u32, OpticalPreview> {
+        let undrawable: Vec<&KeptPreview> = {
+            let state = self.optical_previews_state();
+            let open = state.lock();
+            kept.ready
+                .iter()
+                .filter(|kept| {
+                    kept.is_undrawable()
+                        && !open
+                            .iter()
+                            .any(|open| open.import_id == row.id && open.request == kept.request)
+                })
+                .collect()
+        };
+        let mut stalled = BTreeMap::new();
+        if undrawable.is_empty() {
+            return stalled;
+        }
+        // Why none of the rest can be asked for now.
+        let mut stopped = (!self.optical_copy_is_kept(row).await)
+            .then(|| refusal::PreviewReason::CannotBeRemade.code().to_owned());
+        for kept in undrawable {
+            let reason = match &stopped {
+                Some(reason) => reason.clone(),
+                None => {
+                    let asked = self
+                        .ask_for_optical_preview(&row.id, kept.request.clone(), CopyKept::Known)
+                        .await;
+                    let error = match asked {
+                        Err(error) => error,
+                        Ok(made) => {
+                            // Made since this read began: reported as it is.
+                            if made.state == OpticalPreviewState::Ready {
+                                stalled.insert(kept.number, made);
+                            }
+                            continue;
+                        }
+                    };
+                    let reason = match error.reason() {
+                        Some(reason) => reason.to_owned(),
+                        None => {
+                            warn!(optical_import_id = %row.id, error = %error, "could not ask for a preview again");
+                            refusal::READ_INCOMPLETE.to_owned()
+                        }
+                    };
+                    // Only a page or title the disc does not have is this
+                    // preview's own.
+                    if reason != refusal::PREVIEW_NOT_FOUND {
+                        stopped = Some(reason.clone());
+                    }
+                    reason
+                }
+            };
+            // Past the bounds it waits for the open ones to end.
+            let (state, reason) = if reason == refusal::PREVIEW_LIMIT {
+                (OpticalPreviewState::Waiting, None)
+            } else {
+                (OpticalPreviewState::Failed, Some(reason))
+            };
+            stalled.insert(
+                kept.number,
+                OpticalPreview {
+                    number: kept.number,
+                    request: kept.request.clone(),
+                    state,
+                    reason,
+                    files: Vec::new(),
+                },
+            );
+        }
+        stalled
+    }
+
+    /// Whether the import is open and still has its disc's copy. Lists the
+    /// copy's stream folders, so it is asked only for a preview to make
+    /// again.
+    async fn optical_copy_is_kept(&self, row: &scryer_domain::OpticalImport) -> bool {
+        if super::menu::is_ended(row.state) {
+            return false;
+        }
+        let Some(scratch) = self.transcode_scratch().map(Path::to_path_buf) else {
+            return false;
+        };
+        let id = row.id.clone();
+        tokio::task::spawn_blocking(move || copy_is_kept_blocking(&scratch, &id))
+            .await
+            .unwrap_or(false)
     }
 
     /// The import's preview of `request`, when it has one.
@@ -1169,7 +1492,9 @@ impl AppUseCase {
 
     /// Ask for a preview of the import, for a caller who may see it. A
     /// preview kept or open for the same request is answered as it is;
-    /// one that failed is asked for again. Refused with
+    /// one that failed, or that no browser can draw, is asked for again.
+    /// Refused with `OPTICAL_PREVIEW_CANNOT_BE_REMADE` when one no browser
+    /// can draw lost the disc's copy it was made from, with
     /// `TRANSCODE_DISABLED_BY_ENVIRONMENT` while the host turned transcoding
     /// off, `OPTICAL_PREVIEW_UNAVAILABLE` when no connected worker makes
     /// previews, `OPTICAL_PREVIEW_LIMIT` past the bounds,
@@ -1183,7 +1508,19 @@ impl AppUseCase {
         import_id: &str,
         request: OpticalPreviewRequest,
     ) -> AppResult<OpticalPreview> {
-        let first = self.optical_import(actor, import_id).await?;
+        let row = self.optical_import(actor, import_id).await?;
+        self.ask_for_optical_preview(&row.id, request, CopyKept::Unknown)
+            .await
+    }
+
+    /// Ask for a preview of the import `import_id`, with no check of who
+    /// asks.
+    async fn ask_for_optical_preview(
+        &self,
+        import_id: &str,
+        request: OpticalPreviewRequest,
+        copy: CopyKept,
+    ) -> AppResult<OpticalPreview> {
         self.ensure_transcoding_allowed()?;
         let scratch = self.optical_preview_scratch()?;
         let connections = self.services.config.transcode_worker_connections.clone();
@@ -1193,21 +1530,42 @@ impl AppUseCase {
         if !state.restored.load(Ordering::Acquire) || connections.preview_workers().is_empty() {
             return Err(preview_refusal(refusal::PREVIEW_UNAVAILABLE));
         }
-        let folder_lock = state.folders.lock(&first.id).await;
-        let row = self.optical_import_under_lock(&first.id).await?;
+        let folder_lock = state.folders.lock(import_id).await;
+        let row = self.optical_import_under_lock(import_id).await?;
         ensure_import_open(&row)?;
-        let (blocking_state, blocking_scratch, id) =
-            (state.clone(), scratch.clone(), row.id.clone());
+        let (blocking_state, blocking_scratch, id, asked) = (
+            state.clone(),
+            scratch.clone(),
+            row.id.clone(),
+            request.clone(),
+        );
         let (kept, folder_lock) = tokio::task::spawn_blocking(move || {
-            (
-                read_kept_blocking(&blocking_state, &blocking_scratch, &id),
-                folder_lock,
-            )
+            let kept = check_kept_blocking(&blocking_state, &blocking_scratch, &id, |kept| {
+                kept.request == asked
+            })
+            .and_then(|kept| {
+                let undrawable = kept
+                    .ready
+                    .iter()
+                    .any(|kept| kept.request == asked && kept.is_undrawable());
+                if undrawable
+                    && copy == CopyKept::Unknown
+                    && !copy_is_kept_blocking(&blocking_scratch, &id)
+                {
+                    return Err(refusal::PreviewReason::CannotBeRemade.code());
+                }
+                Ok(kept)
+            });
+            (kept, folder_lock)
         })
         .await
         .map_err(|_| preview_refusal(refusal::READ_INCOMPLETE))?;
         let kept = kept.map_err(preview_refusal)?;
-        if let Some(ready) = kept.ready.iter().find(|kept| kept.request == request) {
+        if let Some(ready) = kept
+            .ready
+            .iter()
+            .find(|kept| kept.request == request && !kept.is_undrawable())
+        {
             return Ok(KeptPreviews::view(ready));
         }
         // The budgets of the import's open previews, with this one's; kept
@@ -1717,16 +2075,7 @@ impl AppUseCase {
         let joined = tokio::task::spawn_blocking(move || {
             let moved = (|| {
                 let disk = Disk::process();
-                let mut head = [0_u8; 12];
-                let file = disk
-                    .open_blocking(&from, scryer_disk::Open::read())
-                    .map_err(|_| refusal::UPLOAD_VERIFICATION_FAILED)?;
-                let read = disk
-                    .read_exact_at_blocking(&from, &file, &mut head, 0)
-                    .map(|_| head.len())
-                    .unwrap_or(0);
-                drop(file);
-                if !looks_like(&head[..read], clip) {
+                if !is_preview_file_blocking(&from, size, clip) {
                     return Err(refusal::UPLOAD_VERIFICATION_FAILED);
                 }
                 let previews = ensure_previews_folder_blocking(&blocking_scratch, &id)?;
@@ -1945,6 +2294,8 @@ impl AppUseCase {
             number: preview.number,
             request: preview.request.clone(),
             files: preview.arrived.values().copied().collect(),
+            // Each file was looked at as it arrived.
+            pictures: KeptPictures::Drawable,
         };
         let kept = tokio::task::spawn_blocking(move || {
             let kept = keep_finished_blocking(&blocking_state, &scratch, &id, finished);
@@ -2036,7 +2387,8 @@ impl AppUseCase {
     }
 
     /// File `index` of the kept preview `number` of the import `id`, with
-    /// no check of who asks.
+    /// no check of who asks. A still no browser can draw is not served:
+    /// `OPTICAL_PREVIEW_NOT_FOUND`.
     pub(crate) async fn kept_optical_preview_file(
         &self,
         id: String,
@@ -2044,30 +2396,24 @@ impl AppUseCase {
         index: u32,
     ) -> AppResult<OpticalPreviewFile> {
         let scratch = self.optical_preview_scratch()?;
-        let state = self.optical_previews_state();
-        tokio::task::spawn_blocking(move || {
-            let kept = read_kept_blocking(&state, &scratch, &id)?;
-            let preview = kept
-                .ready
-                .iter()
-                .find(|kept| kept.number == number)
-                .ok_or(refusal::PREVIEW_NOT_FOUND)?;
-            let size = *preview
-                .files
-                .get(index as usize)
-                .ok_or(refusal::PREVIEW_NOT_FOUND)?;
-            let clip = preview.request.is_clip();
-            Ok(OpticalPreviewFile {
-                path: previews_folder(&scratch, &id)
-                    .ok_or(refusal::IMPORT_NOT_FOUND)?
-                    .join(preview_file_name(number, index, clip)),
-                size,
-                media_type: preview.request.media_type(),
-            })
+        let kept = self
+            .checked_optical_previews(&id, move |kept| kept.number == number)
+            .await?;
+        let not_found = || preview_refusal(refusal::PREVIEW_NOT_FOUND);
+        let preview = kept
+            .ready
+            .iter()
+            .find(|kept| kept.number == number && !kept.is_undrawable())
+            .ok_or_else(not_found)?;
+        let size = *preview.files.get(index as usize).ok_or_else(not_found)?;
+        let clip = preview.request.is_clip();
+        Ok(OpticalPreviewFile {
+            path: previews_folder(&scratch, &id)
+                .ok_or_else(|| preview_refusal(refusal::IMPORT_NOT_FOUND))?
+                .join(preview_file_name(number, index, clip)),
+            size,
+            media_type: preview.request.media_type(),
         })
-        .await
-        .map_err(|_| preview_refusal(refusal::PREVIEW_NOT_FOUND))?
-        .map_err(preview_refusal)
     }
 }
 

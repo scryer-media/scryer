@@ -232,7 +232,34 @@ pub const ALL: &[&str] = &[
     MENU_TIMED_OUT,
     PREVIEW_TICKET_INVALID,
     PREVIEW_TICKET_EXPIRED,
+    PreviewReason::CannotBeRemade.code(),
 ];
+
+/// Why a kept preview that browsers cannot draw is not made again. Its wire
+/// form is the refusal code; [`PreviewReason::code`] and
+/// [`PreviewReason::parse`] are the one conversion each way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PreviewReason {
+    /// Scryer no longer keeps the disc's copy the preview is made from:
+    /// `OPTICAL_PREVIEW_CANNOT_BE_REMADE`.
+    CannotBeRemade,
+}
+
+impl PreviewReason {
+    pub const ALL: [Self; 1] = [Self::CannotBeRemade];
+
+    /// The refusal code.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::CannotBeRemade => "OPTICAL_PREVIEW_CANNOT_BE_REMADE",
+        }
+    }
+
+    /// The reason a code names; `None` for any other code.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|reason| reason.code() == code)
+    }
+}
 
 /// Why a disc's read is not settled as asked, or waits. Its wire form is
 /// the refusal code; [`ReadReason::code`] and [`ReadReason::parse`] are the
@@ -638,6 +665,11 @@ mod tests {
             assert_eq!(Refusal::parse(refusal.code()), Some(refusal));
         }
         assert_eq!(Refusal::parse(DISABLED), None);
+        for reason in PreviewReason::ALL {
+            assert!(ALL.contains(&reason.code()));
+            assert_eq!(PreviewReason::parse(reason.code()), Some(reason));
+        }
+        assert_eq!(PreviewReason::parse(PREVIEW_NOT_FOUND), None);
         assert_eq!(pass_reason(PassEnd::PassDone), None);
         assert_eq!(pass_reason(PassEnd::PassDiscChanged), Some(DISC_CHANGED));
         assert_eq!(pass_reason(PassEnd::PassDiscRemoved), Some(DISC_REMOVED));

@@ -16809,6 +16809,8 @@ const ko: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound":
     "디스크 메뉴에 해당 이미지가 없습니다.",
   "optical.refusal.previewNotFound": "가져오기에 해당 미리 보기가 없습니다.",
+  "optical.refusal.previewCannotBeRemade":
+    "이 미리 보기는 다시 만들 수 없습니다. 디스크의 사본이 더 이상 보관되어 있지 않습니다.",
   "optical.refusal.previewTimedOut":
     "미리 보기가 제시간에 만들어지지 않았습니다.",
   "optical.refusal.previewTicketInvalid":

@@ -717,8 +717,11 @@ impl OpticalQueries {
     }
 
     /// An import's previews: those kept, in the order they finished, then
-    /// those waiting, running or failed, in request order. Visible to
-    /// whoever may see the import.
+    /// those waiting, running or failed, in request order. A kept still
+    /// browsers cannot draw is made again when this is read, and is
+    /// reported until then as waiting or as failed, with
+    /// `OPTICAL_PREVIEW_CANNOT_BE_REMADE` once the disc's copy is gone.
+    /// Visible to whoever may see the import.
     async fn optical_previews(
         &self,
         ctx: &Context<'_>,
@@ -1055,9 +1058,11 @@ impl OpticalMutations {
 
     /// Ask for a preview of a ready import, made on a connected worker that
     /// makes previews. A preview kept or open for the same request is
-    /// returned as it is; one that failed is asked for again. The oldest
-    /// kept previews of the import are dropped to make room for a new one,
-    /// so a file of a preview listed earlier may since be gone. Refused with
+    /// returned as it is; one that failed, or that browsers cannot draw, is
+    /// asked for again. The oldest kept previews of the import are dropped
+    /// to make room for a new one, so a file of a preview listed earlier may
+    /// since be gone. Refused with `OPTICAL_PREVIEW_CANNOT_BE_REMADE` when
+    /// one browsers cannot draw lost the disc's copy it was made from,
     /// `OPTICAL_PREVIEW_UNAVAILABLE` when no such worker is connected,
     /// `OPTICAL_PREVIEW_LIMIT` when the open previews alone leave no room,
     /// `OPTICAL_PREVIEW_NOT_FOUND` for a page or title the disc does not

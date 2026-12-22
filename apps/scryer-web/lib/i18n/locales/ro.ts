@@ -17554,6 +17554,8 @@ const ro: LocaleDictionary = {
     "Meniul discului nu are o astfel de imagine.",
   "optical.refusal.previewNotFound":
     "Importul nu are o astfel de previzualizare.",
+  "optical.refusal.previewCannotBeRemade":
+    "Această previzualizare nu poate fi creată din nou: copia discului nu mai este păstrată.",
   "optical.refusal.previewTimedOut":
     "Previzualizarea nu a fost făcută la timp.",
   "optical.refusal.previewTicketInvalid":

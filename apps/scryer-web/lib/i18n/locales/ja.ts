@@ -17223,6 +17223,8 @@ const ja: LocaleDictionary = {
     "ディスクメニューにその画像はありません。",
   "optical.refusal.previewNotFound":
     "このインポートにそのプレビューはありません。",
+  "optical.refusal.previewCannotBeRemade":
+    "このプレビューは作り直せません。ディスクのコピーがすでに保存されていません。",
   "optical.refusal.previewTimedOut":
     "プレビューが時間内に作成されませんでした。",
   "optical.refusal.previewTicketInvalid":

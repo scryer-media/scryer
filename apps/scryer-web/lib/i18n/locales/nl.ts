@@ -17305,6 +17305,8 @@ const nl: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound":
     "Het schijfmenu heeft zo’n afbeelding niet.",
   "optical.refusal.previewNotFound": "De import heeft zo’n voorbeeld niet.",
+  "optical.refusal.previewCannotBeRemade":
+    "Dit voorbeeld kan niet opnieuw worden gemaakt: de kopie van de schijf wordt niet meer bewaard.",
   "optical.refusal.previewTimedOut": "Het voorbeeld is niet op tijd gemaakt.",
   "optical.refusal.previewTicketInvalid":
     "Deze clip kan niet meer worden geopend. Open hem opnieuw.",

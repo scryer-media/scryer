@@ -17008,6 +17008,8 @@ const cs: LocaleDictionary = {
     "Právě se nahrává jiný soubor s klíči. Zkuste to znovu, až nahrávání skončí.",
   "optical.refusal.menuPictureNotFound": "Nabídka disku takový obrázek nemá.",
   "optical.refusal.previewNotFound": "Import takový náhled nemá.",
+  "optical.refusal.previewCannotBeRemade":
+    "Tento náhled nelze vytvořit znovu: kopie disku už není uložená.",
   "optical.refusal.previewTimedOut": "Náhled nebyl vytvořen včas.",
   "optical.refusal.previewTicketInvalid":
     "Tento klip už nelze otevřít. Otevřete jej znovu.",

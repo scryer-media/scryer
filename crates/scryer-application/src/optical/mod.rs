@@ -1,6 +1,7 @@
 //! Optical import policy and navigation inspection.
 
 mod access;
+mod avif;
 pub mod chosen_titles;
 #[cfg(feature = "runtime-media-analysis")]
 mod episodes;

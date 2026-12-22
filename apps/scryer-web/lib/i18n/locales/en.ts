@@ -16899,6 +16899,8 @@ const en: LocaleDictionary = {
     "Another key file is being uploaded. Try again once it has finished.",
   "optical.refusal.menuPictureNotFound": "The disc menu has no such picture.",
   "optical.refusal.previewNotFound": "The import has no such preview.",
+  "optical.refusal.previewCannotBeRemade":
+    "This preview cannot be made again: the disc’s copy is no longer kept.",
   "optical.refusal.previewTimedOut": "The preview was not made in time.",
   "optical.refusal.previewTicketInvalid":
     "This clip can no longer be opened. Open it again.",

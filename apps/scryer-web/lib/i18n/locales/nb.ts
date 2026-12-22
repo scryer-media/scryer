@@ -17237,6 +17237,8 @@ const nb: LocaleDictionary = {
     "En annen nøkkelfil lastes opp. Prøv igjen når den er ferdig.",
   "optical.refusal.menuPictureNotFound": "Diskmenyen har ikke det bildet.",
   "optical.refusal.previewNotFound": "Importen har ikke den forhåndsvisningen.",
+  "optical.refusal.previewCannotBeRemade":
+    "Denne forhåndsvisningen kan ikke lages på nytt: kopien av platen er ikke lenger lagret.",
   "optical.refusal.previewTimedOut": "Forhåndsvisningen ble ikke laget i tide.",
   "optical.refusal.previewTicketInvalid":
     "Dette klippet kan ikke lenger åpnes. Åpne det på nytt.",

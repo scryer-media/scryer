@@ -15539,6 +15539,8 @@ const zh_TW: LocaleDictionary = {
     "正在上傳另一個金鑰檔案。請在其完成後再試一次。",
   "optical.refusal.menuPictureNotFound": "光碟選單沒有這張圖片。",
   "optical.refusal.previewNotFound": "此匯入沒有這個預覽。",
+  "optical.refusal.previewCannotBeRemade":
+    "無法重新產生此預覽：光碟的副本已不再保留。",
   "optical.refusal.previewTimedOut": "預覽未能及時產生。",
   "optical.refusal.previewTicketInvalid": "此片段已無法開啟。請重新開啟。",
   "optical.refusal.previewTicketExpired": "此片段的存取權已過期。請重新開啟。",
