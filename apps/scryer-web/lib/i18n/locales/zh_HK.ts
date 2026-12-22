@@ -15800,6 +15800,8 @@ const zh_HK: LocaleDictionary = {
   "optical.upload.workerFailed": "工作節點發生內部錯誤。",
   "optical.fact.file": "檔案：{{file}}",
   "optical.fact.affected": "受影響：{{count}}/{{total}}",
+  "optical.fact.files": "受影響的檔案：{{count}}",
+  "optical.fact.read": "已從光碟讀取：{{read}}/{{total}}",
   "optical.fact.expected": "預期：{{size}}",
   "optical.fact.found": "實際：{{size}}",
   "optical.fact.needed": "需要：{{size}}",

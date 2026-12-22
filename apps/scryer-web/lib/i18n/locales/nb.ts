@@ -17561,6 +17561,8 @@ const nb: LocaleDictionary = {
   "optical.upload.workerFailed": "Arbeideren fikk en intern feil.",
   "optical.fact.file": "Fil: {{file}}",
   "optical.fact.affected": "Berørt: {{count}} av {{total}}",
+  "optical.fact.files": "Berørte filer: {{count}}",
+  "optical.fact.read": "Lest fra platen: {{read}} av {{total}}",
   "optical.fact.expected": "Forventet: {{size}}",
   "optical.fact.found": "Funnet: {{size}}",
   "optical.fact.needed": "Nødvendig: {{size}}",

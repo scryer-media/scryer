@@ -17128,6 +17128,8 @@ const ko: LocaleDictionary = {
   "optical.upload.workerFailed": "워커에서 내부 오류가 발생했습니다.",
   "optical.fact.file": "파일: {{file}}",
   "optical.fact.affected": "해당: {{total}}개 중 {{count}}개",
+  "optical.fact.files": "해당 파일 수: {{count}}",
+  "optical.fact.read": "디스크에서 읽음: {{total}} 중 {{read}}",
   "optical.fact.expected": "예상: {{size}}",
   "optical.fact.found": "실제: {{size}}",
   "optical.fact.needed": "필요: {{size}}",

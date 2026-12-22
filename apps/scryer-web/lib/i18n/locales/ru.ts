@@ -17717,6 +17717,8 @@ const ru: LocaleDictionary = {
   "optical.upload.workerFailed": "В обработчике произошла внутренняя ошибка.",
   "optical.fact.file": "Файл: {{file}}",
   "optical.fact.affected": "Затронуто: {{count}} из {{total}}",
+  "optical.fact.files": "Затронуто файлов: {{count}}",
+  "optical.fact.read": "Прочитано с диска: {{read}} из {{total}}",
   "optical.fact.expected": "Ожидалось: {{size}}",
   "optical.fact.found": "Обнаружено: {{size}}",
   "optical.fact.needed": "Требуется: {{size}}",

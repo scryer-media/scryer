@@ -17581,6 +17581,8 @@ const uk: LocaleDictionary = {
   "optical.upload.workerFailed": "В обробнику сталася внутрішня помилка.",
   "optical.fact.file": "Файл: {{file}}",
   "optical.fact.affected": "Стосується: {{count}} з {{total}}",
+  "optical.fact.files": "Стосується файлів: {{count}}",
+  "optical.fact.read": "Прочитано з диска: {{read}} з {{total}}",
   "optical.fact.expected": "Очікувалося: {{size}}",
   "optical.fact.found": "Виявлено: {{size}}",
   "optical.fact.needed": "Потрібно: {{size}}",

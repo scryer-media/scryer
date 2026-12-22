@@ -38,6 +38,10 @@ import {
 } from "@/lib/utils/optical-drives";
 import { opticalErrorMessage } from "@/lib/utils/optical-error-message";
 import {
+  opticalReadEndedBadly,
+  opticalReadOutcome,
+} from "@/lib/utils/optical-read-outcome";
+import {
   opticalDiscReleaseMessage,
   opticalImportFacts,
   opticalImportPresentation,
@@ -305,7 +309,11 @@ export function OpticalDiscsContainer() {
                     presentation={served}
                     progress={opticalReadProgress(facts)}
                     discRelease={opticalDiscReleaseMessage(row, t)}
-                    readDetail={row.readDetail}
+                    outcome={
+                      opticalReadEndedBadly(row)
+                        ? opticalReadOutcome(row, t)
+                        : null
+                    }
                     expiresAt={row.expiresAt}
                     onAction={() => setViewing(row.id)}
                   />

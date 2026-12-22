@@ -15782,6 +15782,8 @@ const zh_CN: LocaleDictionary = {
   "optical.upload.workerFailed": "工作节点发生内部错误。",
   "optical.fact.file": "文件：{{file}}",
   "optical.fact.affected": "受影响：{{count}}/{{total}}",
+  "optical.fact.files": "受影响的文件：{{count}}",
+  "optical.fact.read": "已从光盘读取：{{read}}/{{total}}",
   "optical.fact.expected": "预期：{{size}}",
   "optical.fact.found": "实际：{{size}}",
   "optical.fact.needed": "需要：{{size}}",

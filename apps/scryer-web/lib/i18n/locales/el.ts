@@ -17948,6 +17948,8 @@ const el: LocaleDictionary = {
   "optical.upload.workerFailed": "Ο εργάτης παρουσίασε εσωτερικό σφάλμα.",
   "optical.fact.file": "Αρχείο: {{file}}",
   "optical.fact.affected": "Επηρεάζονται: {{count}} από {{total}}",
+  "optical.fact.files": "Επηρεαζόμενα αρχεία: {{count}}",
+  "optical.fact.read": "Ανάγνωση από τον δίσκο: {{read}} από {{total}}",
   "optical.fact.expected": "Αναμενόμενο: {{size}}",
   "optical.fact.found": "Βρέθηκε: {{size}}",
   "optical.fact.needed": "Απαιτούμενο: {{size}}",

@@ -17581,6 +17581,8 @@ const hu: LocaleDictionary = {
   "optical.upload.workerFailed": "A feldolgozóban belső hiba történt.",
   "optical.fact.file": "Fájl: {{file}}",
   "optical.fact.affected": "Érintett: {{count}} / {{total}}",
+  "optical.fact.files": "Érintett fájlok: {{count}}",
+  "optical.fact.read": "A lemezről beolvasva: {{read}} / {{total}}",
   "optical.fact.expected": "Várt: {{size}}",
   "optical.fact.found": "Talált: {{size}}",
   "optical.fact.needed": "Szükséges: {{size}}",

@@ -17532,6 +17532,8 @@ const da: LocaleDictionary = {
   "optical.upload.workerFailed": "Workeren fik en intern fejl.",
   "optical.fact.file": "Fil: {{file}}",
   "optical.fact.affected": "Berørt: {{count}} af {{total}}",
+  "optical.fact.files": "Berørte filer: {{count}}",
+  "optical.fact.read": "Læst fra disken: {{read}} af {{total}}",
   "optical.fact.expected": "Forventet: {{size}}",
   "optical.fact.found": "Fundet: {{size}}",
   "optical.fact.needed": "Nødvendigt: {{size}}",

@@ -253,7 +253,7 @@ test("outcome reasons translate and unknown ones are left to the caller", () => 
   assert.equal(jobRunOutcomeKey(null), null);
 });
 
-test("a failed disc read says why, with the worker's own words apart", () => {
+test("a failed disc read says why; the worker's own words only for an unknown reason", () => {
   const run = {
     outcomeReason: "OPTICAL_READER_FAILED",
     outcomeFacts: [{ key: "workerSaid", values: ["synthetic reader words"] }],
@@ -262,8 +262,10 @@ test("a failed disc read says why, with the worker's own words apart", () => {
     jobRunOutcomeText(run, (key) => key),
     "optical.refusal.readerFailed",
   );
-  assert.equal(jobRunWorkerSaid(run), "synthetic reader words");
-  assert.equal(jobRunWorkerSaid({ outcomeFacts: [] }), null);
+  assert.equal(jobRunWorkerSaid(run), null);
+  const unknown = { ...run, outcomeReason: "OPTICAL_SOMETHING_NEW" };
+  assert.equal(jobRunWorkerSaid(unknown), "synthetic reader words");
+  assert.equal(jobRunWorkerSaid({ ...unknown, outcomeFacts: [] }), null);
 });
 
 test("a transcode that kept failing says how its last pass ended", () => {

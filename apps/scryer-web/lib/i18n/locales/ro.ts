@@ -17888,6 +17888,8 @@ const ro: LocaleDictionary = {
   "optical.upload.workerFailed": "Lucrătorul a avut o eroare internă.",
   "optical.fact.file": "Fișier: {{file}}",
   "optical.fact.affected": "Afectate: {{count}} din {{total}}",
+  "optical.fact.files": "Fișiere afectate: {{count}}",
+  "optical.fact.read": "Citit de pe disc: {{read}} din {{total}}",
   "optical.fact.expected": "Așteptat: {{size}}",
   "optical.fact.found": "Găsit: {{size}}",
   "optical.fact.needed": "Necesar: {{size}}",
