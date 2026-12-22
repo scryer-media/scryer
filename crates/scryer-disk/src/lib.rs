@@ -66,6 +66,8 @@ mod mark;
 mod place;
 mod reading;
 mod sample;
+#[cfg(feature = "smb")]
+mod share;
 pub mod stored_paths;
 mod stored_version;
 mod volume;
@@ -114,6 +116,13 @@ pub use place::{
 pub use reading::{DiskError, EntryKind, FileIdentity, PathReading, reason};
 pub(crate) use reading::{DiskVerb, is_cross_device_error};
 pub use sample::{CONTENT_SAMPLE_BYTES, ContentSample, SampleStep, sample_reader};
+#[cfg(feature = "smb")]
+pub use share::{
+    Connect as ShareConnect, ShareFailure, ShareTimings, ShareUnsupported, UnusablePath,
+};
+/// The share crate, for the caller that opens the connections.
+#[cfg(feature = "smb")]
+pub use smb_share as smb;
 pub use stored_version::{Since, StoredVersion, restore_target_state};
 pub use volume::VolumeClass;
 #[doc(hidden)]
@@ -838,8 +847,7 @@ impl Disk {
 
     /// Serve every path under `root` from `backend` instead of the operating
     /// system's filesystem. A root mounted again takes the new backend.
-    // The share backend is the first caller outside tests.
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg_attr(not(any(test, feature = "smb")), allow(dead_code))]
     pub(crate) fn mount(&self, root: PathBuf, backend: Arc<dyn DiskBackend>) {
         let mut mounts = write(&self.inner.mounts);
         mounts.retain(|mount| mount.root != root);
@@ -849,6 +857,20 @@ impl Disk {
         });
         drop(mounts);
         self.inner.cache.evict_subtree(&key_of(&root));
+    }
+
+    /// Serve every path under `root` from an SMB share, reached through
+    /// connections `connect` opens. Nothing is dialled until the first call
+    /// on a path under the root.
+    #[cfg(feature = "smb")]
+    pub fn mount_share(
+        &self,
+        root: PathBuf,
+        connect: Arc<dyn ShareConnect>,
+        timings: ShareTimings,
+    ) {
+        let backend = share::ShareBackend::new(root.clone(), connect, timings);
+        self.mount(root, Arc::new(backend));
     }
 
     /// The backend that serves `path`: the mount with the longest root that

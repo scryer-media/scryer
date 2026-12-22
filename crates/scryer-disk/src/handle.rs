@@ -73,8 +73,7 @@ impl From<std::fs::File> for DiskFile {
 }
 
 impl DiskFile {
-    // The share backend is the first caller outside tests.
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg_attr(not(any(test, feature = "smb")), allow(dead_code))]
     pub(crate) fn of_backend(file: Box<dyn BackendFile>) -> Self {
         Self {
             repr: Repr::Backend(file),

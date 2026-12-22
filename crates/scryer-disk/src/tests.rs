@@ -531,6 +531,8 @@ mod links;
 mod mark;
 mod mounts;
 mod place;
+#[cfg(feature = "smb")]
+mod share;
 mod stored_version;
 
 #[test]
