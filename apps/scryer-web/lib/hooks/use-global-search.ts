@@ -48,6 +48,10 @@ import {
   qualityProfileSettingsToCategoryOverrides,
 } from "@/lib/utils/quality-profiles";
 import { FACET_REGISTRY, facetById } from "@/lib/facets/registry";
+import {
+  libraryMonitorTypeFromPayload,
+  type LibraryMonitorTypePayload,
+} from "@/lib/utils/default-monitor-type";
 import { useSettingsSubscription } from "@/lib/hooks/use-settings-subscription";
 import { dispatchCatalogTitlesRefresh } from "@/lib/events/catalog-titles";
 import { dispatchNavigationBadgesRefresh } from "@/lib/events/navigation-badges";
@@ -67,22 +71,13 @@ export type CatalogQualityProfileOption = {
   name: string;
 };
 
-export type MetadataCatalogMonitorType =
-  | "MONITORED"
-  | "UNMONITORED"
-  | "FUTURE_EPISODES"
-  | "MISSING_AND_FUTURE_EPISODES"
-  | "ALL_EPISODES"
-  | "FIRST_SEASON"
-  | "PILOT"
-  | "ALL_SEASON_PILOTS"
-  | "NONE"
-  | "ADVANCED";
+export type MetadataCatalogMonitorType = MonitorType;
 
 export type { RootFolderOption } from "@/lib/types/titles";
 import type {
   LibraryRecord,
   MonitorSelectionDraft,
+  MonitorType,
   RootFolderOption,
 } from "@/lib/types/titles";
 import { animeAddTitleOptions } from "@/lib/utils/anime-add-options";
@@ -501,11 +496,11 @@ function mediaRequestExternalRatingInput(
 }
 
 function librariesByFacetFromList(
-  libraries: LibraryRecord[],
+  libraries: LibraryMonitorTypePayload[],
 ): Record<Facet, LibraryRecord[]> {
   return libraries.reduce(
-    (acc: Record<Facet, LibraryRecord[]>, library: LibraryRecord) => {
-      acc[library.facet]?.push(library);
+    (acc: Record<Facet, LibraryRecord[]>, library) => {
+      acc[library.facet]?.push(libraryMonitorTypeFromPayload(library));
       return acc;
     },
     { MOVIE: [], SERIES: [], ANIME: [] },

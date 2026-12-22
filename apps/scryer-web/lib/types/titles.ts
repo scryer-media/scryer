@@ -11,6 +11,18 @@ export type { CanonicalMediaTag };
 
 export type Facet = "MOVIE" | "SERIES" | "ANIME";
 
+export type MonitorType =
+  | "MONITORED"
+  | "UNMONITORED"
+  | "FUTURE_EPISODES"
+  | "MISSING_AND_FUTURE_EPISODES"
+  | "ALL_EPISODES"
+  | "FIRST_SEASON"
+  | "PILOT"
+  | "ALL_SEASON_PILOTS"
+  | "NONE"
+  | "ADVANCED";
+
 export type ExternalId = {
   source: string;
   /** Entity kind the id names at its source (`series`, `movie`, `title`), when stored. */
@@ -391,7 +403,7 @@ export type LibraryRecord = {
   isDefault: boolean;
   isBootstrapDefaultRootSet?: boolean;
   roots: LibraryRootRecord[];
-  defaultMonitorType?: string | null;
+  defaultMonitorType?: MonitorType | null;
   /** Titles the last `updateLibrary` took out of the catalog with a dropped root. */
   removedTitleCount?: number;
   qualityProfileId?: string | null;
