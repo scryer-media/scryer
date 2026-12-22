@@ -186,7 +186,22 @@ keeps it as it is.
    `FAILED` keeps them as they were when it stopped. What reached Scryer of
    a whole-disc read is kept with the import: reading the same disc again
    (`StartOpticalImport.graphql` with the same import) goes on from there,
-   so `receivedBytes` can start above 0. `readersTried` lists each reader's
+   so `receivedBytes` can start above 0.
+
+   When the reader fails (`lastFailure` is `OPTICAL_DRIVE_READ_ERROR`,
+   `OPTICAL_READ_HASH_MISMATCH`, `OPTICAL_READER_STALLED`,
+   `OPTICAL_READER_FAILED` or `OPTICAL_DISC_UNREADABLE`), Scryer reads the
+   disc again by itself, three attempts in all. `readAttempts` tells where
+   that stands: `attempt` of `mostAttempts`, `finishedFiles` of
+   `totalFiles` kept so far, and `retryAt`, when the next attempt starts,
+   while `readPhase` is `QUEUED`. Leave the disc in the drive and start
+   nothing yourself meanwhile. After the third failure `readPhase` is
+   `PAUSED`, with the reason in `attentionCode`: the operator can clean the
+   disc and start the read again (`StartOpticalImport.graphql` with the same
+   import and library title, three new attempts that go on from the kept
+   files) or cancel the import (step 10). Ask which.
+
+   `readersTried` lists each reader's
    `endCode` and how far it got, `readBytes` of `totalBytes` (both null when
    it did not start to read or that is not known). `readDetail` holds the worker's own words on a read that did
    not end well, untranslated: quote it to the operator beside the reason,
@@ -243,7 +258,9 @@ keeps it as it is.
    gives progress of titles copying now. An import that ended has `state`
    `COMPLETED`, `CANCELLED`, `EXPIRED` or `FAILED`. A held, failed or cancelled title can
    be tried again with `RetryOpticalTitles.graphql` (`discTitleId: null`
-   for all of them). A title held with `OPTICAL_DISC_UNREADABLE` and a
+   for all of them). A title held with `OPTICAL_READS_DISAGREE` plays
+   `files` that two attempts at the read got different bytes of, so neither
+   copy is known to be right; it is handled as the next code. A title held with `OPTICAL_DISC_UNREADABLE` and a
    `files` fact in `reasonFacts` plays files the read could not read whole
    (after a MakeMKV read, every title is held so, since MakeMKV cannot tell
    which bytes it missed). Show the files and ask: the operator can clean
@@ -296,7 +313,8 @@ keeps it as it is.
 - Reading: `OPTICAL_DRIVE_READ_ERROR` (scratch, dirt or drive fault; clean
   the disc and start again), `OPTICAL_READ_HASH_MISMATCH` (start again),
   `OPTICAL_READER_STALLED` (the reader stopped making progress; clean the
-  disc and start again), `OPTICAL_READ_UPLOAD_FAILED` (a file did not reach
+  disc and start again), `OPTICAL_READS_DISAGREE` (two attempts read a file
+  differently; read again or accept the read), `OPTICAL_READ_UPLOAD_FAILED` (a file did not reach
   Scryer from the worker; start again), `OPTICAL_READ_INCOMPLETE`,
   `OPTICAL_UPLOAD_VERIFICATION_FAILED`, `OPTICAL_WORKER_FAILED` (a fault of
   the worker's own; start again), `OPTICAL_WORKER_REFUSED` (the worker
