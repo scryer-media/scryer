@@ -14,7 +14,7 @@ use scryer_application::transcoding::workers::metrics::set_connected_workers;
 use scryer_transcode_link::accept::{Authorized, BoxFuture, Closer, Handler, take_worker_report};
 use scryer_transcode_link::api::{
     CRC_HEADER, KEEP_FROM_HEADER, MAX_JSON_BODY, MAX_UPLOAD_BLOCK, REASON_HEADER, RECEIVED_HEADER,
-    Route, crc_header_value, parse_crc_header,
+    Route, Target, crc_header_value, parse_crc_header,
 };
 use scryer_transcode_link::body::{read_body, send_all};
 use scryer_transcode_link::checkin::{
@@ -33,6 +33,7 @@ use tracing::{debug, info, warn};
 
 use crate::convert;
 use crate::jobs::{LinkJobs, worker_refusal};
+use crate::refusals::{RefusedBlocks, finish_refused};
 use crate::registry::{ConnectionId, Known, Registry};
 
 pub struct LinkHandler {
@@ -40,6 +41,7 @@ pub struct LinkHandler {
     registry: Arc<Registry>,
     logs: Arc<LogIntake>,
     jobs: Arc<LinkJobs>,
+    refused_blocks: RefusedBlocks,
 }
 
 impl LinkHandler {
@@ -54,6 +56,7 @@ impl LinkHandler {
             registry,
             logs,
             jobs,
+            refused_blocks: RefusedBlocks::default(),
         }
     }
 }
@@ -76,7 +79,11 @@ fn answer(respond: &mut SendResponse<Bytes>, status: u16, reason: Option<&str>) 
 /// A refusal carrying the error's code. A 4xx tells the worker not to send
 /// the same request again; a store that could not answer is a 503.
 fn refuse(respond: &mut SendResponse<Bytes>, error: &LinkError) {
-    let status = match error.kind() {
+    answer(respond, refusal_status(error.kind()), Some(error.code()));
+}
+
+fn refusal_status(kind: ErrorKind) -> u16 {
+    match kind {
         ErrorKind::LeaseUnknown => 404,
         ErrorKind::WorkerRevoked => 403,
         ErrorKind::BodyTooLarge | ErrorKind::UploadQuota | ErrorKind::LogQuota => 413,
@@ -85,8 +92,7 @@ fn refuse(respond: &mut SendResponse<Bytes>, error: &LinkError) {
         // A file Scryer could not read or write: the worker sends it again.
         ErrorKind::Busy | ErrorKind::Io => 503,
         _ => 400,
-    };
-    answer(respond, status, Some(error.code()));
+    }
 }
 
 /// A 200 carrying `body` and its CRC64-NVMe.
@@ -103,6 +109,29 @@ async fn with_body(respond: &mut SendResponse<Bytes>, crc: u64, body: Bytes) {
     };
     if !body.is_empty() {
         let _ = send_all(&mut stream, body, true).await;
+    }
+}
+
+/// The upload a request asks about, kept for its refusal's log line: a
+/// refused request has no lease to name it by.
+struct UploadAsked {
+    job: String,
+    target: Target,
+    finish: bool,
+}
+
+impl UploadAsked {
+    fn of(route: &Route) -> Option<Self> {
+        let (job, target, finish) = match route {
+            Route::UploadBlock { job, target, .. } => (job, *target, false),
+            Route::UploadFinish { job, target } => (job, *target, true),
+            _ => return None,
+        };
+        Some(Self {
+            job: job.clone(),
+            target,
+            finish,
+        })
     }
 }
 
@@ -180,15 +209,13 @@ impl Handler for LinkHandler {
                 | Route::Crcs { .. }
                 | Route::Report { .. }
                 | Route::KeyFile { .. } => {
+                    let asked = UploadAsked::of(&route);
                     match self.jobs.leases().authorize(&worker.worker_id, route) {
                         Ok(authorized) => {
                             let job = match &authorized {
                                 Authorized::UploadBlock { upload, .. }
                                 | Authorized::UploadFinish { upload }
-                                    if matches!(
-                                        upload.target(),
-                                        scryer_transcode_link::api::Target::Navigation { .. }
-                                    ) =>
+                                    if matches!(upload.target(), Target::Navigation { .. }) =>
                                 {
                                     Some(upload.job())
                                 }
@@ -197,13 +224,18 @@ impl Handler for LinkHandler {
                             };
                             if job.is_some_and(|job| self.jobs.wrong_navigation_connection(id, job))
                             {
-                                return refuse(&mut respond, &ended());
+                                let error = ended();
+                                self.log_refused(&worker.worker_id, asked.as_ref(), &error);
+                                return refuse(&mut respond, &error);
                             }
                             return self
                                 .job_route(&worker, authorized, crc, body, respond)
                                 .await;
                         }
-                        Err(error) => Err(error),
+                        Err(error) => {
+                            self.log_refused(&worker.worker_id, asked.as_ref(), &error);
+                            Err(error)
+                        }
                     }
                 }
             };
@@ -259,6 +291,20 @@ async fn write_seen(app: &AppUseCase, registry: &Registry, worker_id: &str, at: 
 }
 
 impl LinkHandler {
+    /// Log an upload request refused before it reached a lease.
+    fn log_refused(&self, worker_id: &str, asked: Option<&UploadAsked>, error: &LinkError) {
+        match asked {
+            Some(asked) if asked.finish => {
+                finish_refused(worker_id, &asked.job, asked.target, None, error);
+            }
+            Some(asked) => {
+                self.refused_blocks
+                    .refused(worker_id, &asked.job, asked.target, error);
+            }
+            None => {}
+        }
+    }
+
     async fn check_in(
         &self,
         id: ConnectionId,
@@ -564,7 +610,15 @@ impl LinkHandler {
             Authorized::UploadBlock { upload, offset } => {
                 let data = match read_body(&mut body, MAX_UPLOAD_BLOCK).await {
                     Ok(data) => data,
-                    Err(error) => return refuse(&mut respond, &error),
+                    Err(error) => {
+                        self.refused_blocks.refused(
+                            worker_id,
+                            upload.job(),
+                            upload.target(),
+                            &error,
+                        );
+                        return refuse(&mut respond, &error);
+                    }
                 };
                 match self
                     .jobs
@@ -573,6 +627,12 @@ impl LinkHandler {
                 {
                     Ok(()) => Ok(()),
                     Err(refusal) => {
+                        self.refused_blocks.refused(
+                            worker_id,
+                            upload.job(),
+                            upload.target(),
+                            &refusal.error,
+                        );
                         // The bytes held in order go back beside the refusal,
                         // so a worker resending after a lost answer goes on
                         // from there.
@@ -597,13 +657,19 @@ impl LinkHandler {
                     .and_then(|bytes| UploadFinish::decode(&bytes))
                 {
                     Ok(finish) => finish,
-                    Err(error) => return refuse(&mut respond, &error),
+                    Err(error) => {
+                        finish_refused(worker_id, upload.job(), upload.target(), None, &error);
+                        return refuse(&mut respond, &error);
+                    }
                 };
-                match self
+                let size = finish.size;
+                let finished = self
                     .jobs
                     .finish(&self.app, worker_id, &upload, finish)
-                    .await
-                {
+                    .await;
+                self.refused_blocks
+                    .finished(worker_id, upload.job(), upload.target());
+                match finished {
                     Ok(keep_from) => {
                         let response = http::Response::builder()
                             .status(204)
@@ -614,7 +680,16 @@ impl LinkHandler {
                         }
                         return;
                     }
-                    Err(error) => Err(error),
+                    Err(error) => {
+                        finish_refused(
+                            worker_id,
+                            upload.job(),
+                            upload.target(),
+                            Some(size),
+                            &error,
+                        );
+                        Err(error)
+                    }
                 }
             }
             Authorized::Report { pass } => {
@@ -879,5 +954,20 @@ async fn send_push(stream: &mut h2::SendStream<Bytes>, push: &Push) -> bool {
     match encode_push(push, &[]) {
         Ok(frame) => send_all(stream, frame, false).await.is_ok(),
         Err(_) => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_busy_upload_is_sent_again_and_a_mismatch_is_not() {
+        assert_eq!(refusal_status(ErrorKind::Busy), 503);
+        assert_eq!(ErrorKind::Busy.code(), "LINK_BUSY");
+        assert_eq!(refusal_status(ErrorKind::Io), 503);
+        assert_eq!(refusal_status(ErrorKind::UploadMismatch), 409);
+        assert_eq!(refusal_status(ErrorKind::UploadCommitted), 409);
+        assert_eq!(refusal_status(ErrorKind::LeaseUnknown), 404);
     }
 }

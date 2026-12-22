@@ -30,6 +30,7 @@ use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Instant;
 
 use async_trait::async_trait;
 use bytes::Bytes;
@@ -68,6 +69,7 @@ use tracing::{debug, warn};
 
 use crate::convert;
 use crate::crc::Crc64;
+use crate::refusals::target_facts;
 use crate::registry::{CONTROL_QUEUE, ConnectionId, Registry};
 
 /// Most file reads and writes the link runs at once.
@@ -386,8 +388,14 @@ fn out_of_space(error: &io::Error) -> bool {
     )
 }
 
+/// A file that could not be read or written: what was tried and the
+/// system's kind and number, which name no path.
 fn io_error(what: &str, error: &io::Error) -> LinkError {
-    LinkError::new(ErrorKind::Io, format!("{what}: {error}"))
+    let detail = match error.raw_os_error() {
+        Some(code) => format!("{what}: {} (os error {code})", error.kind()),
+        None => format!("{what}: {}", error.kind()),
+    };
+    LinkError::new(ErrorKind::Io, detail)
 }
 
 fn busy() -> LinkError {
@@ -1577,7 +1585,12 @@ impl LinkJobs {
         let size = finish.size;
         let expected = finish.crc;
         let check = part.clone();
-        self.blocking(move || verify_upload(&check, target, &finish))
+        let verified_in = self
+            .blocking(move || {
+                let started = Instant::now();
+                verify_upload(&check, target, &finish)?;
+                Ok(started.elapsed())
+            })
             .await?;
         let half = CompareHalf::of_target(target);
         let piece_path = part.path.with_extension(match (half, target) {
@@ -1637,7 +1650,19 @@ impl LinkJobs {
                 served.committed.insert(target, piece.clone());
             }
         }
-        self.record(sink, worker_id, upload, piece).await
+        let keep_from = self.record(sink, worker_id, upload, piece).await?;
+        let facts = target_facts(target);
+        debug!(
+            worker_id,
+            job_id = %upload.job(),
+            target_kind = facts.kind,
+            run = facts.run,
+            target_index = facts.index,
+            size,
+            verify_ms = u64::try_from(verified_in.as_millis()).unwrap_or(u64::MAX),
+            "a transcode worker's upload was verified and taken"
+        );
+        Ok(keep_from)
     }
 
     /// Record a piece on the job. A piece the job no longer wants is deleted
