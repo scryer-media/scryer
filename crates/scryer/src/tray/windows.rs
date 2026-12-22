@@ -62,20 +62,22 @@ use windows_sys::Win32::UI::Shell::{
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CREATESTRUCTW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
     DestroyWindow, DispatchMessageW, FindWindowW, GWLP_USERDATA, GetClientRect, GetCursorPos,
-    GetMessageW, GetSystemMetrics, GetWindowLongPtrW, HMENU, HWND_TOPMOST, IDC_ARROW,
-    IsWindowVisible, KillTimer, LoadCursorW, LoadIconW, MB_ICONERROR, MB_OK, MF_CHECKED,
-    MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG, MessageBoxW, NONCLIENTMETRICSW, PostMessageW,
-    PostQuitMessage, RegisterClassW, SM_CXSCREEN, SM_CYSCREEN, SPI_GETNONCLIENTMETRICS, SW_HIDE,
-    SW_SHOW, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SetForegroundWindow,
-    SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow, TPM_RETURNCMD, TPM_RIGHTBUTTON,
-    TrackPopupMenu, TranslateMessage, WM_CLOSE, WM_CONTEXTMENU, WM_CREATE, WM_DESTROY,
-    WM_DPICHANGED, WM_ENDSESSION, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_PAINT,
+    GetMessageW, GetSystemMetrics, GetWindowLongPtrW, HMENU, HWND_TOPMOST, IDC_ARROW, IDOK,
+    IsWindowVisible, KillTimer, LoadCursorW, LoadIconW, MB_DEFBUTTON2, MB_ICONERROR,
+    MB_ICONWARNING, MB_OK, MB_OKCANCEL, MB_SETFOREGROUND, MF_CHECKED, MF_SEPARATOR, MF_STRING,
+    MF_UNCHECKED, MSG, MessageBoxW, NONCLIENTMETRICSW, PostMessageW, PostQuitMessage,
+    RegisterClassW, SM_CXSCREEN, SM_CYSCREEN, SPI_GETNONCLIENTMETRICS, SW_HIDE, SW_SHOW,
+    SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SetForegroundWindow, SetTimer,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu,
+    TranslateMessage, WM_CLOSE, WM_CONTEXTMENU, WM_CREATE, WM_DESTROY, WM_DPICHANGED,
+    WM_ENDSESSION, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_PAINT,
     WM_QUERYENDSESSION, WM_RBUTTONUP, WM_SIZE, WM_TIMER, WNDCLASSW, WS_EX_NOACTIVATE,
     WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP,
 };
 
 // The window class and message ids are shared with scryer.exe, which posts
 // the restart message to this window.
+use super::tray_control::LocalWorkerActivity;
 use super::tray_ipc::{
     CLASS_NAME, OPEN_WINDOW_MESSAGE, RESTART_MESSAGE, SHUTDOWN_MESSAGE, TRAY_CALLBACK_MESSAGE,
     WEBVIEW_FAILED_MESSAGE,
@@ -207,6 +209,7 @@ const MENU_OPEN_LOGS: u32 = 5;
 const MENU_TOGGLE_STARTUP: u32 = 6;
 const MENU_EXIT: u32 = 7;
 const MENU_OPEN_BROWSER: u32 = 8;
+const MENU_RESTART_WORKER: u32 = 9;
 
 enum LaunchMode {
     Interactive,
@@ -1109,6 +1112,14 @@ impl TrayState {
             append_menu(menu, MENU_START, "Start Scryer", MF_STRING)?;
             append_menu(menu, MENU_STOP, "Stop Scryer", MF_STRING)?;
             append_menu(menu, MENU_RESTART, "Restart Scryer", MF_STRING)?;
+            if self.supervisor.local_worker_activity() != LocalWorkerActivity::Absent {
+                append_menu(
+                    menu,
+                    MENU_RESTART_WORKER,
+                    shared::RESTART_WORKER_LABEL,
+                    MF_STRING,
+                )?;
+            }
             // SAFETY: A separator does not use its string argument.
             unsafe { AppendMenuW(menu, MF_SEPARATOR, 0, ptr::null()) };
             append_menu(menu, MENU_OPEN_LOGS, "Open Logs", MF_STRING)?;
@@ -1160,6 +1171,7 @@ impl TrayState {
             MENU_START => self.supervisor.start(),
             MENU_STOP => self.supervisor.stop(),
             MENU_RESTART => self.supervisor.restart(),
+            MENU_RESTART_WORKER => self.restart_local_worker(),
             MENU_OPEN_LOGS => open_target(&self.supervisor.logs_dir().to_string_lossy()),
             MENU_TOGGLE_STARTUP => {
                 if startup_enabled()? {
@@ -1176,6 +1188,23 @@ impl TrayState {
             }
             _ => Ok(()),
         }
+    }
+
+    /// Restart the server's own transcode worker, asking first when that sends
+    /// a running transcode back to the queue.
+    fn restart_local_worker(&mut self) -> Result<(), String> {
+        // Asked again: a job may have started since the menu opened.
+        if self.supervisor.local_worker_activity() == LocalWorkerActivity::Busy
+            && !confirm(
+                shared::RESTART_WORKER_QUESTION,
+                shared::RESTART_WORKER_WARNING,
+            )
+        {
+            return Ok(());
+        }
+        self.supervisor
+            .restart_local_worker()
+            .map_err(|error| error.sentence().to_string())
     }
 
     fn enable_startup(&self) -> Result<(), String> {
@@ -2776,6 +2805,22 @@ pub(super) fn show_error(title: &str, message: &str) {
     }
 }
 
+/// Ask the user to go ahead. Cancel is what a stray Enter picks.
+fn confirm(title: &str, message: &str) -> bool {
+    let title = wide(title);
+    let message = wide(message);
+    // SAFETY: The message buffers are nul-terminated and remain live through the dialog call.
+    let answer = unsafe {
+        MessageBoxW(
+            ptr::null_mut(),
+            message.as_ptr(),
+            title.as_ptr(),
+            MB_ICONWARNING | MB_OKCANCEL | MB_DEFBUTTON2 | MB_SETFOREGROUND,
+        )
+    };
+    answer == IDOK
+}
+
 fn wide(value: &str) -> Vec<u16> {
     std::ffi::OsStr::new(value)
         .encode_wide()
@@ -2798,8 +2843,8 @@ mod tests {
     use super::{
         APP_WINDOW_CLASS, FLYOUT_CLOSE_TIMER, FLYOUT_POLL_TIMER, FLYOUT_WINDOW_CLASS,
         HIDE_WINDOW_VIRTUAL_KEY, MENU_EXIT, MENU_OPEN, MENU_OPEN_BROWSER, MENU_OPEN_LOGS,
-        MENU_RESTART, MENU_START, MENU_STOP, MENU_TOGGLE_STARTUP, NIN_KEYSELECT, POINT,
-        callback_anchor, tray_mutex_name_for_user,
+        MENU_RESTART, MENU_RESTART_WORKER, MENU_START, MENU_STOP, MENU_TOGGLE_STARTUP,
+        NIN_KEYSELECT, POINT, callback_anchor, tray_mutex_name_for_user,
     };
 
     #[test]
@@ -2818,6 +2863,7 @@ mod tests {
             MENU_START,
             MENU_STOP,
             MENU_RESTART,
+            MENU_RESTART_WORKER,
             MENU_OPEN_LOGS,
             MENU_TOGGLE_STARTUP,
             MENU_EXIT,
