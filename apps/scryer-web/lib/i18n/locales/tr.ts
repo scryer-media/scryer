@@ -17380,9 +17380,9 @@ const tr: LocaleDictionary = {
   "optical.start.paused":
     "Dönüştürme duraklatıldı. Disk okunabilir, ancak başlıkları dönüştürme sürdürülene kadar bekler.",
   "optical.start.scheduleOpens":
-    "Dönüştürme zamanlaması {{time}} tarihinde açılıyor. Disk şimdi okunabilir; başlıkları o andan itibaren kodlanır.",
+    "Bu çalışanın dönüştürme zamanlaması {{time}} tarihinde açılıyor. Disk şimdi okunabilir; başlıkları o andan itibaren kodlanır.",
   "optical.start.scheduleNever":
-    "Dönüştürme zamanlaması kodlamaya hiçbir zaman izin vermiyor. Disk okunabilir, ancak başlıkları zamanlama değiştirilene kadar bekler.",
+    "Bu çalışanın dönüştürme zamanlaması kodlamaya hiçbir zaman izin vermiyor. Disk okunabilir, ancak başlıkları zamanlama değiştirilene kadar bekler.",
   "optical.answers.heading": "Bu içe aktarma için sorular",
   "optical.answers.profileOfTitle": "Başlığın kendi profili",
   "optical.answers.dolbyVision":

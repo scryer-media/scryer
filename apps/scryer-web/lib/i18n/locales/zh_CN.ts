@@ -15882,9 +15882,9 @@ const zh_CN: LocaleDictionary = {
     "转码配置文件“{{profile}}”编码为 {{format}}，但没有已连接的工作节点能做到。请连接能够编码的工作节点，或选择其他质量配置文件。",
   "optical.start.paused": "转码已暂停。光盘可以读取，但其标题会等到转码恢复。",
   "optical.start.scheduleOpens":
-    "转码计划将于 {{time}} 开放。光盘现在可以读取；其标题从那时起编码。",
+    "此工作节点的转码计划将于 {{time}} 开放。光盘现在可以读取；其标题从那时起编码。",
   "optical.start.scheduleNever":
-    "转码计划从不允许编码。光盘可以读取，但其标题会等到计划更改。",
+    "此工作节点的转码计划从不允许编码。光盘可以读取，但其标题会等到计划更改。",
   "optical.answers.heading": "此次导入的问题",
   "optical.answers.profileOfTitle": "作品自己的配置文件",
   "optical.answers.dolbyVision":

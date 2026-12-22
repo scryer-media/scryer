@@ -17896,9 +17896,9 @@ const it: LocaleDictionary = {
   "optical.start.paused":
     "La transcodifica è in pausa. Il disco può essere letto, ma i suoi titoli attendono la ripresa della transcodifica.",
   "optical.start.scheduleOpens":
-    "La pianificazione della transcodifica si apre {{time}}. Il disco può essere letto ora; i suoi titoli vengono codificati da quel momento.",
+    "La pianificazione della transcodifica di questo worker si apre {{time}}. Il disco può essere letto ora; i suoi titoli vengono codificati da quel momento.",
   "optical.start.scheduleNever":
-    "La pianificazione della transcodifica non consente mai la codifica. Il disco può essere letto, ma i suoi titoli attendono che la pianificazione venga modificata.",
+    "La pianificazione della transcodifica di questo worker non consente mai la codifica. Il disco può essere letto, ma i suoi titoli attendono che la pianificazione venga modificata.",
   "optical.answers.heading": "Domande per questa importazione",
   "optical.answers.profileOfTitle": "Il profilo proprio del titolo",
   "optical.answers.dolbyVision":

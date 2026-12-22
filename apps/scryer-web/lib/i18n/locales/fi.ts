@@ -17615,9 +17615,9 @@ const fi: LocaleDictionary = {
   "optical.start.paused":
     "Transkoodaus on keskeytetty. Levyn voi lukea, mutta sen nimikkeet odottavat, kunnes transkoodausta jatketaan.",
   "optical.start.scheduleOpens":
-    "Transkoodausaikataulu avautuu {{time}}. Levyn voi lukea nyt; sen nimikkeet koodataan siitä alkaen.",
+    "Tämän työntekijän transkoodausaikataulu avautuu {{time}}. Levyn voi lukea nyt; sen nimikkeet koodataan siitä alkaen.",
   "optical.start.scheduleNever":
-    "Transkoodausaikataulu ei salli koodausta koskaan. Levyn voi lukea, mutta sen nimikkeet odottavat, kunnes aikataulua muutetaan.",
+    "Tämän työntekijän transkoodausaikataulu ei salli koodausta koskaan. Levyn voi lukea, mutta sen nimikkeet odottavat, kunnes aikataulua muutetaan.",
   "optical.answers.heading": "Tätä tuontia koskevat kysymykset",
   "optical.answers.profileOfTitle": "Nimikkeen oma profiili",
   "optical.answers.dolbyVision":

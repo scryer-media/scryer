@@ -15900,9 +15900,9 @@ const zh_HK: LocaleDictionary = {
     "轉碼設定檔「{{profile}}」編碼為 {{format}}，但沒有已連接的工作節點能做到。請連接能夠編碼的工作節點，或選擇其他質素設定檔。",
   "optical.start.paused": "轉碼已暫停。光碟可以讀取，但其標題會等到轉碼恢復。",
   "optical.start.scheduleOpens":
-    "轉碼時間表將於 {{time}} 開放。光碟現在可以讀取；其標題由那時起編碼。",
+    "此工作節點的轉碼時間表將於 {{time}} 開放。光碟現在可以讀取；其標題由那時起編碼。",
   "optical.start.scheduleNever":
-    "轉碼時間表從不容許編碼。光碟可以讀取，但其標題會等到時間表更改。",
+    "此工作節點的轉碼時間表從不容許編碼。光碟可以讀取，但其標題會等到時間表更改。",
   "optical.answers.heading": "今次匯入的問題",
   "optical.answers.profileOfTitle": "作品本身的設定檔",
   "optical.answers.dolbyVision":

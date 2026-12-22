@@ -17326,9 +17326,9 @@ const en: LocaleDictionary = {
   "optical.start.paused":
     "Transcoding is paused. The disc can be read, but its titles wait until transcoding is resumed.",
   "optical.start.scheduleOpens":
-    "The transcode schedule opens {{time}}. The disc can be read now; its titles are encoded from then on.",
+    "This worker's transcode schedule opens {{time}}. The disc can be read now; its titles are encoded from then on.",
   "optical.start.scheduleNever":
-    "The transcode schedule never allows encoding. The disc can be read, but its titles wait until the schedule is changed.",
+    "This worker's transcode schedule never allows encoding. The disc can be read, but its titles wait until the schedule is changed.",
   "optical.answers.heading": "Questions for this import",
   "optical.answers.profileOfTitle": "The title's own profile",
   "optical.answers.dolbyVision":

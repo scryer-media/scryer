@@ -17639,9 +17639,9 @@ const da: LocaleDictionary = {
   "optical.start.paused":
     "Transkodning er sat på pause. Disken kan læses, men titlerne venter, indtil transkodningen genoptages.",
   "optical.start.scheduleOpens":
-    "Transkodningsplanen åbner {{time}}. Disken kan læses nu; titlerne kodes fra det tidspunkt.",
+    "Denne workers transkodningsplan åbner {{time}}. Disken kan læses nu; titlerne kodes fra det tidspunkt.",
   "optical.start.scheduleNever":
-    "Transkodningsplanen tillader aldrig kodning. Disken kan læses, men titlerne venter, indtil planen ændres.",
+    "Denne workers transkodningsplan tillader aldrig kodning. Disken kan læses, men titlerne venter, indtil planen ændres.",
   "optical.answers.heading": "Spørgsmål til denne import",
   "optical.answers.profileOfTitle": "Titlens egen profil",
   "optical.answers.dolbyVision":

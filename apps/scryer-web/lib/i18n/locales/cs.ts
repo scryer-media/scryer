@@ -17437,9 +17437,9 @@ const cs: LocaleDictionary = {
   "optical.start.paused":
     "Překódování je pozastaveno. Disk lze přečíst, ale jeho tituly počkají, dokud překódování neobnovíte.",
   "optical.start.scheduleOpens":
-    "Plán překódování se otevře {{time}}. Disk lze přečíst hned; jeho tituly se budou kódovat až od té doby.",
+    "Plán překódování tohoto workera se otevře {{time}}. Disk lze přečíst hned; jeho tituly se budou kódovat až od té doby.",
   "optical.start.scheduleNever":
-    "Plán překódování kódování nikdy nepovoluje. Disk lze přečíst, ale jeho tituly počkají, dokud plán nezměníte.",
+    "Plán překódování tohoto workera kódování nikdy nepovoluje. Disk lze přečíst, ale jeho tituly počkají, dokud plán nezměníte.",
   "optical.answers.heading": "Otázky k tomuto importu",
   "optical.answers.profileOfTitle": "Vlastní profil titulu",
   "optical.answers.dolbyVision":

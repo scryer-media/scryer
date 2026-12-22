@@ -17691,9 +17691,9 @@ const hu: LocaleDictionary = {
   "optical.start.paused":
     "Az átkódolás szünetel. A lemez beolvasható, de a címei az átkódolás folytatásáig várnak.",
   "optical.start.scheduleOpens":
-    "Az átkódolási ütemezés ekkor nyílik meg: {{time}}. A lemez most is beolvasható; a címei onnantól kódolódnak.",
+    "A feldolgozó átkódolási ütemezése ekkor nyílik meg: {{time}}. A lemez most is beolvasható; a címei onnantól kódolódnak.",
   "optical.start.scheduleNever":
-    "Az átkódolási ütemezés soha nem engedélyez kódolást. A lemez beolvasható, de a címei az ütemezés módosításáig várnak.",
+    "A feldolgozó átkódolási ütemezése soha nem engedélyez kódolást. A lemez beolvasható, de a címei az ütemezés módosításáig várnak.",
   "optical.answers.heading": "Kérdések ehhez az importáláshoz",
   "optical.answers.profileOfTitle": "A cím saját profilja",
   "optical.answers.dolbyVision":

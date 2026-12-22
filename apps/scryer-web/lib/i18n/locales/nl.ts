@@ -17747,9 +17747,9 @@ const nl: LocaleDictionary = {
   "optical.start.paused":
     "Transcoderen is gepauzeerd. De schijf kan worden gelezen, maar de titels wachten tot het transcoderen wordt hervat.",
   "optical.start.scheduleOpens":
-    "Het transcodeerschema gaat {{time}} open. De schijf kan nu worden gelezen; de titels worden vanaf dan gecodeerd.",
+    "Het transcodeerschema van deze worker gaat {{time}} open. De schijf kan nu worden gelezen; de titels worden vanaf dan gecodeerd.",
   "optical.start.scheduleNever":
-    "Het transcodeerschema staat nooit coderen toe. De schijf kan worden gelezen, maar de titels wachten tot het schema wordt gewijzigd.",
+    "Het transcodeerschema van deze worker staat nooit coderen toe. De schijf kan worden gelezen, maar de titels wachten tot het schema wordt gewijzigd.",
   "optical.answers.heading": "Vragen voor deze import",
   "optical.answers.profileOfTitle": "Het eigen profiel van de titel",
   "optical.answers.dolbyVision":

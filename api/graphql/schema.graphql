@@ -29536,7 +29536,7 @@ type OpticalStartWarning {
 	"""
 	kind: OpticalStartWarningKind!
 	"""
-	When the transcode schedule next allows encodes; null when it never
+	When that worker's schedule next allows encodes; null when it never
 	does, and for another kind.
 	"""
 	opensAt: DateTime
@@ -29551,7 +29551,8 @@ enum OpticalStartWarningKind {
 	"""
 	TRANSCODING_PAUSED
 	"""
-	The transcode schedule allows nothing now.
+	The schedule of the worker that has the disc, its own or the
+	instance's, allows nothing now.
 	"""
 	OUTSIDE_SCHEDULE
 }

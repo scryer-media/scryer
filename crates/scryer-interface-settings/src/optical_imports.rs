@@ -518,7 +518,8 @@ pub struct OpticalImportTitleCountPayload {
 pub enum OpticalStartWarningKindValue {
     /// Transcoding is paused.
     TranscodingPaused,
-    /// The transcode schedule allows nothing now.
+    /// The schedule of the worker that has the disc, its own or the
+    /// instance's, allows nothing now.
     OutsideSchedule,
 }
 
@@ -528,7 +529,7 @@ pub enum OpticalStartWarningKindValue {
 pub struct OpticalStartWarningPayload {
     /// What it is.
     kind: OpticalStartWarningKindValue,
-    /// When the transcode schedule next allows encodes; null when it never
+    /// When that worker's schedule next allows encodes; null when it never
     /// does, and for another kind.
     opens_at: Option<DateTime<Utc>>,
 }

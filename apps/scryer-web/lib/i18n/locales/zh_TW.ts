@@ -15925,9 +15925,9 @@ const zh_TW: LocaleDictionary = {
     "轉碼設定檔「{{profile}}」編碼為 {{format}}，但沒有已連線的工作節點能做到。請連接能夠編碼的工作節點，或選擇其他品質設定檔。",
   "optical.start.paused": "轉碼已暫停。光碟可以讀取，但其標題會等到轉碼恢復。",
   "optical.start.scheduleOpens":
-    "轉碼排程將於 {{time}} 開放。光碟現在可以讀取；其標題從那時起編碼。",
+    "此工作節點的轉碼排程將於 {{time}} 開放。光碟現在可以讀取；其標題從那時起編碼。",
   "optical.start.scheduleNever":
-    "轉碼排程從不允許編碼。光碟可以讀取，但其標題會等到排程變更。",
+    "此工作節點的轉碼排程從不允許編碼。光碟可以讀取，但其標題會等到排程變更。",
   "optical.answers.heading": "這次匯入的問題",
   "optical.answers.profileOfTitle": "作品自己的設定檔",
   "optical.answers.dolbyVision":

@@ -199,9 +199,9 @@ keeps it as it is.
    are titles whose Dolby Vision the profile would lose: agree on a profile
    that copies the video unchanged, or leave them out. `warnings` stop
    nothing: `TRANSCODING_PAUSED`, or `OUTSIDE_SCHEDULE` with `opensAt` (null
-   when the schedule never opens), mean the disc is read and its titles
-   wait. Show it all, then start with the same variables and tell the
-   operator the import can be left alone.
+   when it never opens) for the schedule of the worker that has the disc,
+   mean the disc is read and its titles wait. Show it all, then start with
+   the same variables and tell the operator the import can be left alone.
 
    `OpticalCopyChoices.graphql` says what this disc's
    read can copy (`available`) and what it copies unless told (`default`).

@@ -5,7 +5,7 @@
 
 use std::collections::HashSet;
 
-use chrono::{DateTime, Local, Utc};
+use chrono::{DateTime, Utc};
 use scryer_domain::{
     MediaFacet, OpticalDiscType, OpticalExistingFiles, OpticalImport, OpticalReaderKind,
     OpticalReaderRegistration, OpticalSelectedTitle, Title, User,
@@ -16,7 +16,7 @@ use super::makemkv_key::reader_registration;
 use super::read::{OpticalReadChoice, PreparedStart};
 use super::refusal::{self, ImportReason};
 use crate::transcode_profiles::TranscodeProfile;
-use crate::transcoding::schedule::{TranscodeAllowance, TranscodeBlock, transcode_allowance};
+use crate::transcoding::schedule::{TranscodeAllowance, TranscodeBlock};
 use crate::{AppError, AppResult, AppUseCase, RefusalFact};
 
 /// The transcode profile no worker can run, by its name.
@@ -36,8 +36,9 @@ pub struct OpticalStartRefusal {
 pub enum OpticalStartWarning {
     /// Transcoding is paused: nothing is encoded until it is turned on.
     TranscodingPaused,
-    /// The transcode schedule allows nothing now. `opens_at` is when it
-    /// next does, `None` when it never does.
+    /// The schedule of the worker that reads the disc, its own or the
+    /// instance's, allows nothing now. `opens_at` is when it next does,
+    /// `None` when it never does.
     OutsideSchedule { opens_at: Option<DateTime<Utc>> },
 }
 
@@ -54,7 +55,7 @@ pub struct OpticalStartCheck {
     pub titles_losing_dolby_vision: Vec<String>,
 }
 
-/// What the transcode schedule and its pause switch give reason to say.
+/// What a worker's schedule and the pause switch give reason to say.
 fn schedule_warning(allowance: &TranscodeAllowance) -> Option<OpticalStartWarning> {
     Some(match allowance.blocked_by? {
         TranscodeBlock::Paused => OpticalStartWarning::TranscodingPaused,
@@ -115,7 +116,7 @@ impl AppUseCase {
             .transpose()?;
         let mut check = OpticalStartCheck {
             refusal,
-            warnings: self.optical_start_warnings().await?,
+            warnings: self.optical_start_warnings(&row.worker_id).await?,
             ..OpticalStartCheck::default()
         };
         if titles.is_empty() {
@@ -141,12 +142,11 @@ impl AppUseCase {
         Ok(check)
     }
 
-    /// The one read of the transcode schedule a start makes.
-    async fn optical_start_warnings(&self) -> AppResult<Vec<OpticalStartWarning>> {
-        let settings = self.load_transcode_settings().await?;
-        let allowance =
-            transcode_allowance(settings.paused, &settings.schedule, Utc::now(), &Local);
-        Ok(schedule_warning(&allowance).into_iter().collect())
+    /// What holds back the encodes of the worker `worker_id`, whose drive has
+    /// the disc.
+    async fn optical_start_warnings(&self, worker_id: &str) -> AppResult<Vec<OpticalStartWarning>> {
+        let schedule = self.transcode_worker_schedules().await?.of(worker_id);
+        Ok(schedule_warning(&schedule.allowance).into_iter().collect())
     }
 
     /// The transcode profile the quality profile of
@@ -379,7 +379,7 @@ impl AppUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::transcoding::schedule::{TranscodeSchedule, TranscodeWindow};
+    use crate::transcoding::schedule::{TranscodeSchedule, TranscodeWindow, transcode_allowance};
 
     /// Only a MakeMKV that runs with a registration, the worker's own or the
     /// one Scryer hands it, counts.

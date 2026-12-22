@@ -1222,6 +1222,96 @@ async fn a_pause_is_said_before_the_start_and_does_not_refuse_it() {
     import.wire.stop().await;
 }
 
+/// The schedule the check reads is that of the worker that has the disc:
+/// its own when it has one, else the instance's.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_schedule_said_before_the_start_is_the_reading_workers() {
+    use scryer_application::transcoding::schedule::{TranscodeSchedule, TranscodeWindow};
+    use scryer_application::transcoding::worker_schedule::{
+        WorkerScheduleInput, WorkerScheduleMode,
+    };
+    use scryer_domain::ScheduleWeekday;
+
+    let import = Import::inspected().await;
+    // One hour of the day three days from now: shut whenever this runs.
+    let week = [
+        ScheduleWeekday::Monday,
+        ScheduleWeekday::Tuesday,
+        ScheduleWeekday::Wednesday,
+        ScheduleWeekday::Thursday,
+        ScheduleWeekday::Friday,
+        ScheduleWeekday::Saturday,
+        ScheduleWeekday::Sunday,
+    ];
+    let today = chrono::Datelike::weekday(&chrono::Local::now()).num_days_from_monday() as usize;
+    let shut = TranscodeSchedule {
+        windows: vec![TranscodeWindow {
+            days: vec![week[(today + 3) % 7]],
+            start_local: "12:00".into(),
+            end_local: "13:00".into(),
+        }],
+    };
+    let instance = async |schedule: TranscodeSchedule| {
+        import
+            .ctx
+            .app
+            .update_transcode_settings(
+                &import.admin,
+                scryer_application::transcoding::TranscodeSettings {
+                    paused: false,
+                    schedule,
+                },
+            )
+            .await
+            .expect("the instance schedule is saved");
+    };
+    let own = async |mode: WorkerScheduleMode, schedule: TranscodeSchedule| {
+        let worker = import.row().await.worker_id;
+        import
+            .ctx
+            .app
+            .set_transcode_worker_schedule(
+                &import.admin,
+                &worker,
+                WorkerScheduleInput { mode, schedule },
+            )
+            .await
+            .expect("the worker's schedule is saved");
+    };
+    let warnings = async || {
+        import
+            .ctx
+            .app
+            .optical_start_check(
+                &import.admin,
+                IMPORT,
+                &import.title,
+                Some(&import.quality_profile),
+                mapped("00001", true, None),
+            )
+            .await
+            .expect("checked")
+            .warnings
+    };
+    let outside = |warnings: &[OpticalStartWarning]| {
+        matches!(
+            warnings,
+            [OpticalStartWarning::OutsideSchedule { opens_at: Some(at) }]
+                if *at > chrono::Utc::now()
+        )
+    };
+
+    assert_eq!(warnings().await, [], "nothing is scheduled");
+    instance(shut.clone()).await;
+    assert!(outside(&warnings().await), "it follows the instance");
+    own(WorkerScheduleMode::Always, TranscodeSchedule::default()).await;
+    assert_eq!(warnings().await, [], "it may always encode");
+    instance(TranscodeSchedule::default()).await;
+    own(WorkerScheduleMode::OwnWindows, shut).await;
+    assert!(outside(&warnings().await), "its own windows are shut");
+    import.wire.stop().await;
+}
+
 /// A read started again with nothing more said keeps the profile, the
 /// mapping and the answers the import was started with.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

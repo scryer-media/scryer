@@ -17913,9 +17913,9 @@ const de: LocaleDictionary = {
   "optical.start.paused":
     "Das Transcoding ist pausiert. Die Disc kann gelesen werden, aber ihre Titel warten, bis das Transcoding fortgesetzt wird.",
   "optical.start.scheduleOpens":
-    "Der Transcoding-Zeitplan öffnet {{time}}. Die Disc kann jetzt gelesen werden; ihre Titel werden ab dann kodiert.",
+    "Der Transcoding-Zeitplan dieses Workers öffnet {{time}}. Die Disc kann jetzt gelesen werden; ihre Titel werden ab dann kodiert.",
   "optical.start.scheduleNever":
-    "Der Transcoding-Zeitplan erlaubt nie eine Kodierung. Die Disc kann gelesen werden, aber ihre Titel warten, bis der Zeitplan geändert wird.",
+    "Der Transcoding-Zeitplan dieses Workers erlaubt nie eine Kodierung. Die Disc kann gelesen werden, aber ihre Titel warten, bis der Zeitplan geändert wird.",
   "optical.answers.heading": "Fragen zu diesem Import",
   "optical.answers.profileOfTitle": "Das eigene Profil des Titels",
   "optical.answers.dolbyVision":

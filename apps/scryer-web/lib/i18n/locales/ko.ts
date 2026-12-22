@@ -17235,9 +17235,9 @@ const ko: LocaleDictionary = {
   "optical.start.paused":
     "트랜스코딩이 일시 중지되었습니다. 디스크는 읽을 수 있지만 타이틀은 트랜스코딩이 재개될 때까지 기다립니다.",
   "optical.start.scheduleOpens":
-    "트랜스코딩 일정은 {{time}}에 열립니다. 디스크는 지금 읽을 수 있으며 타이틀은 그때부터 인코딩됩니다.",
+    "이 워커의 트랜스코딩 일정은 {{time}}에 열립니다. 디스크는 지금 읽을 수 있으며 타이틀은 그때부터 인코딩됩니다.",
   "optical.start.scheduleNever":
-    "트랜스코딩 일정에 인코딩이 허용되는 시간이 없습니다. 디스크는 읽을 수 있지만 타이틀은 일정이 바뀔 때까지 기다립니다.",
+    "이 워커의 트랜스코딩 일정에 인코딩이 허용되는 시간이 없습니다. 디스크는 읽을 수 있지만 타이틀은 일정이 바뀔 때까지 기다립니다.",
   "optical.answers.heading": "이 가져오기에 대한 질문",
   "optical.answers.profileOfTitle": "타이틀 자체 프로필",
   "optical.answers.dolbyVision":

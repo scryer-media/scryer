@@ -17800,9 +17800,9 @@ const pl: LocaleDictionary = {
   "optical.start.paused":
     "Transkodowanie jest wstrzymane. Płytę można odczytać, ale jej tytuły poczekają na wznowienie transkodowania.",
   "optical.start.scheduleOpens":
-    "Harmonogram transkodowania otwiera się {{time}}. Płytę można odczytać teraz; jej tytuły będą kodowane od tego czasu.",
+    "Harmonogram transkodowania tego procesu roboczego otwiera się {{time}}. Płytę można odczytać teraz; jej tytuły będą kodowane od tego czasu.",
   "optical.start.scheduleNever":
-    "Harmonogram transkodowania nigdy nie zezwala na kodowanie. Płytę można odczytać, ale jej tytuły poczekają na zmianę harmonogramu.",
+    "Harmonogram transkodowania tego procesu roboczego nigdy nie zezwala na kodowanie. Płytę można odczytać, ale jej tytuły poczekają na zmianę harmonogramu.",
   "optical.answers.heading": "Pytania dotyczące tego importu",
   "optical.answers.profileOfTitle": "Własny profil tytułu",
   "optical.answers.dolbyVision":

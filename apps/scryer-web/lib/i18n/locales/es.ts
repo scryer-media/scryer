@@ -17952,9 +17952,9 @@ const es: LocaleDictionary = {
   "optical.start.paused":
     "La transcodificación está en pausa. El disco se puede leer, pero sus títulos esperan hasta que se reanude.",
   "optical.start.scheduleOpens":
-    "El horario de transcodificación se abre {{time}}. El disco se puede leer ahora; sus títulos se codifican a partir de entonces.",
+    "El horario de transcodificación de este worker se abre {{time}}. El disco se puede leer ahora; sus títulos se codifican a partir de entonces.",
   "optical.start.scheduleNever":
-    "El horario de transcodificación nunca permite codificar. El disco se puede leer, pero sus títulos esperan hasta que se cambie el horario.",
+    "El horario de transcodificación de este worker nunca permite codificar. El disco se puede leer, pero sus títulos esperan hasta que se cambie el horario.",
   "optical.answers.heading": "Preguntas para esta importación",
   "optical.answers.profileOfTitle": "El perfil propio del título",
   "optical.answers.dolbyVision":

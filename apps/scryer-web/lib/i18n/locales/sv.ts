@@ -17693,9 +17693,9 @@ const sv: LocaleDictionary = {
   "optical.start.paused":
     "Transkodningen är pausad. Skivan kan läsas, men titlarna väntar tills transkodningen återupptas.",
   "optical.start.scheduleOpens":
-    "Transkodningsschemat öppnar {{time}}. Skivan kan läsas nu; titlarna kodas från och med då.",
+    "Den här arbetarens transkodningsschema öppnar {{time}}. Skivan kan läsas nu; titlarna kodas från och med då.",
   "optical.start.scheduleNever":
-    "Transkodningsschemat tillåter aldrig kodning. Skivan kan läsas, men titlarna väntar tills schemat ändras.",
+    "Den här arbetarens transkodningsschema tillåter aldrig kodning. Skivan kan läsas, men titlarna väntar tills schemat ändras.",
   "optical.answers.heading": "Frågor om den här importen",
   "optical.answers.profileOfTitle": "Titelns egen profil",
   "optical.answers.dolbyVision":

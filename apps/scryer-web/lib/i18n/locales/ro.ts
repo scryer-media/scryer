@@ -17997,9 +17997,9 @@ const ro: LocaleDictionary = {
   "optical.start.paused":
     "Transcodarea este în pauză. Discul poate fi citit, dar titlurile lui așteaptă până la reluarea transcodării.",
   "optical.start.scheduleOpens":
-    "Programul de transcodare se deschide {{time}}. Discul poate fi citit acum; titlurile lui sunt codificate de atunci încolo.",
+    "Programul de transcodare al acestui lucrător se deschide {{time}}. Discul poate fi citit acum; titlurile lui sunt codificate de atunci încolo.",
   "optical.start.scheduleNever":
-    "Programul de transcodare nu permite niciodată codificarea. Discul poate fi citit, dar titlurile lui așteaptă până la modificarea programului.",
+    "Programul de transcodare al acestui lucrător nu permite niciodată codificarea. Discul poate fi citit, dar titlurile lui așteaptă până la modificarea programului.",
   "optical.answers.heading": "Întrebări pentru acest import",
   "optical.answers.profileOfTitle": "Profilul propriu al titlului",
   "optical.answers.dolbyVision":

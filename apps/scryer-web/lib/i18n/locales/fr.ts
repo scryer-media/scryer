@@ -18039,9 +18039,9 @@ const fr: LocaleDictionary = {
   "optical.start.paused":
     "Le transcodage est en pause. Le disque peut être lu, mais ses titres attendent la reprise du transcodage.",
   "optical.start.scheduleOpens":
-    "La plage de transcodage s'ouvre {{time}}. Le disque peut être lu maintenant ; ses titres sont encodés à partir de ce moment.",
+    "La plage de transcodage de ce worker s'ouvre {{time}}. Le disque peut être lu maintenant ; ses titres sont encodés à partir de ce moment.",
   "optical.start.scheduleNever":
-    "La planification du transcodage n'autorise jamais l'encodage. Le disque peut être lu, mais ses titres attendent que la planification soit modifiée.",
+    "La planification du transcodage de ce worker n'autorise jamais l'encodage. Le disque peut être lu, mais ses titres attendent que la planification soit modifiée.",
   "optical.answers.heading": "Questions pour cette importation",
   "optical.answers.profileOfTitle": "Le profil propre au titre",
   "optical.answers.dolbyVision":
