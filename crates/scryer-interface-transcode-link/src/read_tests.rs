@@ -671,6 +671,51 @@ impl HeldChecks {
 }
 
 #[tokio::test]
+async fn a_finish_sent_again_is_busy_while_checked_and_then_answered_as_taken() {
+    let drives = Drives::new("disc-finish-again", 1);
+    let worker = worker(0);
+    let files = stream_files(3, &[2 * BLOCK + 9]);
+    let start = read_start("read-again", 1, &files);
+    assert!(drives.jobs.start_optical_read(&worker, &start));
+    let bytes = &files[0];
+    let upload = drives
+        .send(&worker, &start, 0, bytes, 0, bytes.len())
+        .await
+        .map_err(|refusal| refusal.error)
+        .unwrap();
+    let held = HeldChecks::install(&drives.jobs, 1);
+    let finish = || drives.finish(&worker, &upload, bytes, digest(bytes));
+
+    let (first, ()) = tokio::join!(bounded(finish()), async {
+        held.holds(1).await;
+        let again = bounded(finish()).await.unwrap_err();
+        assert_eq!(again.kind(), ErrorKind::Busy);
+        assert!(drives.sink.pieces.lock().unwrap().is_empty());
+        held.open();
+    });
+    let first = first.unwrap();
+    let chunks = held.chunks();
+    assert_eq!(bounded(finish()).await.unwrap(), first);
+    // The answer is the piece already taken: nothing is read back again.
+    assert_eq!(held.chunks(), chunks);
+
+    let piece = drives.piece("read-again", 1, 0);
+    assert_eq!(std::fs::read(&piece).unwrap(), *bytes);
+    let left: Vec<PathBuf> = std::fs::read_dir(piece.parent().unwrap())
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    assert_eq!(left, [piece.clone()]);
+    let pieces = drives.sink.pieces.lock().unwrap();
+    assert_eq!(pieces.len(), 2);
+    assert!(
+        pieces
+            .iter()
+            .all(|taken| Path::new(&taken.path) == piece && taken.size == bytes.len() as u64)
+    );
+}
+
+#[tokio::test]
 async fn a_check_stops_at_its_next_chunk_when_its_lease_ends_but_not_when_its_worker_disconnects() {
     #[derive(Clone, Copy, Debug, PartialEq)]
     enum Meanwhile {

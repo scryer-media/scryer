@@ -1687,31 +1687,6 @@ impl LinkJobs {
             (None, Target::Still { .. }) => "avif",
             (None, _) => "mkv",
         });
-        // The file is closed before it is renamed.
-        {
-            let mut inner = self.lock();
-            if let Some(served) = inner
-                .jobs
-                .get_mut(upload.job())
-                .filter(|served| served.worker == worker_id)
-            {
-                served.parts.remove(&target);
-            }
-        }
-        drop(part.file);
-        let leases = self.leases.clone();
-        let (from, to) = (part.path.clone(), piece_path.clone());
-        self.blocking(move || {
-            leases.commit(sealed, || {
-                // The piece name is this job's own: a piece an earlier finish
-                // left under it is replaced, as a rename does.
-                Disk::process()
-                    .move_replacing_blocking(&from, &to)
-                    .map(|_| ())
-                    .map_err(|error| io_error("rename an upload", &error.into()))
-            })
-        })
-        .await?;
         let piece = TranscodePiece {
             run: target.run(),
             // A disc file's piece is named by its place in the read's list.
@@ -1727,6 +1702,9 @@ impl LinkJobs {
             size,
             crc: Some(expected),
         };
+        // The file is closed before it is renamed. The piece is known before
+        // the lease calls the upload committed, so a finish sent again at any
+        // moment is answered as busy or with the piece, never in between.
         {
             let mut inner = self.lock();
             if let Some(served) = inner
@@ -1734,10 +1712,43 @@ impl LinkJobs {
                 .get_mut(upload.job())
                 .filter(|served| served.worker == worker_id)
             {
-                served.created.remove(&part.path);
+                served.parts.remove(&target);
                 served.committed.insert(target, piece.clone());
             }
         }
+        drop(part.file);
+        let leases = self.leases.clone();
+        let (from, to) = (part.path.clone(), piece_path.clone());
+        let committed = self
+            .blocking(move || {
+                leases.commit(sealed, || {
+                    // The piece name is this job's own: a piece an earlier finish
+                    // left under it is replaced, as a rename does.
+                    Disk::process()
+                        .move_replacing_blocking(&from, &to)
+                        .map(|_| ())
+                        .map_err(|error| io_error("rename an upload", &error.into()))
+                })
+            })
+            .await;
+        {
+            let mut inner = self.lock();
+            if let Some(served) = inner
+                .jobs
+                .get_mut(upload.job())
+                .filter(|served| served.worker == worker_id)
+            {
+                match &committed {
+                    Ok(()) => {
+                        served.created.remove(&part.path);
+                    }
+                    Err(_) => {
+                        served.committed.remove(&target);
+                    }
+                }
+            }
+        }
+        committed?;
         let keep_from = self.record(sink, worker_id, upload, piece).await?;
         let facts = target_facts(target);
         debug!(
