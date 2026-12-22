@@ -1733,6 +1733,7 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
         let entries = self.store.lock().await;
         Ok(entries
             .iter()
+            .rev()
             .filter(|entry| {
                 keys.iter()
                     .any(|key| *key == download_submission_key(entry))

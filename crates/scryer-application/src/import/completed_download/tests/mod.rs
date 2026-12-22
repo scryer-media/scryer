@@ -1090,6 +1090,7 @@ impl DownloadSubmissionRepository for TestDownloadSubmissionRepo {
             .lock()
             .await
             .iter()
+            .rev()
             .filter(|(submission, identity)| {
                 submission.download_client_id.as_deref().unwrap_or("") == client_id.unwrap_or("")
                     && submission
