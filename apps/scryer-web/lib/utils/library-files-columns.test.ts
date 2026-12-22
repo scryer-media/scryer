@@ -5,6 +5,7 @@ import {
   defaultHiddenLibraryFileColumns,
   hiddenLibraryFileColumns,
   libraryFileColumnWidths,
+  libraryFilesTableFits,
   parseLibraryFileColumnChoices,
   shownLibraryFileColumns,
 } from "./library-files-columns.ts";
@@ -33,16 +34,16 @@ test("the default table fits from 860px up, and keeps Video there", () => {
 
 test("Audio and Added show by default only where they leave the title room", () => {
   const withoutBoth = ["audio", "added"];
-  assert.deepEqual(defaultHiddenLibraryFileColumns(1167, SERIES), withoutBoth);
-  assert.deepEqual(defaultHiddenLibraryFileColumns(1168, SERIES), []);
-  assert.deepEqual(defaultHiddenLibraryFileColumns(1075, MOVIES), withoutBoth);
-  assert.deepEqual(defaultHiddenLibraryFileColumns(1076, MOVIES), []);
+  assert.deepEqual(defaultHiddenLibraryFileColumns(1149, SERIES), withoutBoth);
+  assert.deepEqual(defaultHiddenLibraryFileColumns(1150, SERIES), []);
+  assert.deepEqual(defaultHiddenLibraryFileColumns(1061, MOVIES), withoutBoth);
+  assert.deepEqual(defaultHiddenLibraryFileColumns(1062, MOVIES), []);
 });
 
 test("a narrower table hides Video by default too", () => {
   const all = ["video", "audio", "added"];
-  assert.deepEqual(defaultHiddenLibraryFileColumns(859, SERIES), all);
-  assert.deepEqual(defaultHiddenLibraryFileColumns(767, MOVIES), all);
+  assert.deepEqual(defaultHiddenLibraryFileColumns(837, SERIES), all);
+  assert.deepEqual(defaultHiddenLibraryFileColumns(749, MOVIES), all);
 });
 
 test("a column the viewer chose wins over the width's default", () => {
@@ -60,8 +61,8 @@ test("a column the viewer chose wins over the width's default", () => {
 test("columns that cannot fit keep their width, so the table scrolls", () => {
   const columns = shownLibraryFileColumns(SERIES, new Set());
   const widths = libraryFileColumnWidths(columns, 860);
-  assert.equal(totalWidth(widths), 1052);
-  assert.equal(widths.find(({ column }) => column === "title")?.width, 104);
+  assert.equal(totalWidth(widths), 1030);
+  assert.equal(widths.find(({ column }) => column === "title")?.width, 100);
 });
 
 test("stored column choices keep only what is one", () => {
@@ -73,4 +74,11 @@ test("stored column choices keep only what is one", () => {
   assert.deepEqual(parseLibraryFileColumnChoices("null"), {});
   assert.deepEqual(parseLibraryFileColumnChoices("{"), {});
   assert.deepEqual(parseLibraryFileColumnChoices(null), {});
+});
+
+test("the table fits where its fixed columns do", () => {
+  assert.equal(libraryFilesTableFits(734, SERIES), true);
+  assert.equal(libraryFilesTableFits(733, SERIES), false);
+  assert.equal(libraryFilesTableFits(646, MOVIES), true);
+  assert.equal(libraryFilesTableFits(645, MOVIES), false);
 });
