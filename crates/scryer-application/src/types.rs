@@ -5649,6 +5649,8 @@ pub struct HousekeepingReport {
     pub stale_indexer_errors: u32,
     pub stale_history_events: u32,
     pub stale_history_records: u32,
+    /// Automatic imports marked failed because their download is no longer tracked.
+    pub expired_pending_imports: u32,
     pub staged_nzb_artifacts_pruned: u32,
     pub recycled_purged: u32,
     /// Stale pending recycle entries committed so they become visible and expirable.
@@ -5668,6 +5670,7 @@ impl HousekeepingReport {
             stale_indexer_errors,
             stale_history_events,
             stale_history_records,
+            expired_pending_imports,
             staged_nzb_artifacts_pruned,
             recycled_purged,
             recycled_pending_reconciled,
@@ -5682,6 +5685,7 @@ impl HousekeepingReport {
             stale_indexer_errors,
             stale_history_events,
             stale_history_records,
+            expired_pending_imports,
             staged_nzb_artifacts_pruned,
             recycled_purged,
             recycled_pending_reconciled,

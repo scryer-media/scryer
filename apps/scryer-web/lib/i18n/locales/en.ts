@@ -1612,6 +1612,8 @@ const en: LocaleDictionary = {
     "This import retry is already running or awaiting reconciliation.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Retry import record was not found.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "This import was never finished, and Scryer no longer tracks its download.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatic import retries stopped: repeated attempts made no progress. Retry the import once the cause is fixed.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":

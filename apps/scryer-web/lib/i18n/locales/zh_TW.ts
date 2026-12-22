@@ -10876,6 +10876,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.IMPORT_RETRY_ALREADY_RUNNING_AWAITING_RECONCILIATION":
     "此匯入重試已在執行中或正在等待核對。",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND": "找不到重試匯入紀錄。",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "此匯入一直未完成，Scryer 已不再追蹤其下載。",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "已停止自動匯入重試：多次嘗試都沒有進展。修正原因後請重試匯入。",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":

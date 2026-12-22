@@ -1649,6 +1649,8 @@ const pl: LocaleDictionary = {
     "To ponowienie importu już trwa lub czeka na uzgodnienie.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Nie znaleziono rekordu ponowienia importu.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Ten import nigdy nie został ukończony, a Scryer nie śledzi już jego pobierania.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatyczne ponawianie importu zatrzymano: kolejne próby nie przyniosły postępu. Ponów import po usunięciu przyczyny.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":

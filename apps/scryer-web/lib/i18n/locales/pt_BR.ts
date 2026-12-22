@@ -1113,6 +1113,8 @@ const pt_BR: LocaleDictionary = {
     "Esta nova tentativa de importação já está em andamento ou aguardando reconciliação.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "O registro de importação a repetir não foi encontrado.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Esta importação nunca foi concluída, e o Scryer não acompanha mais o download dela.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "As novas tentativas automáticas de importação pararam: as tentativas repetidas não avançaram. Tente a importação novamente depois de corrigir a causa.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":

@@ -10488,6 +10488,22 @@ pub struct ImportStatusUpdate {
     pub keep_completed: bool,
 }
 
+/// One page of [`ImportRepository::list_untracked_pending_imports`].
+#[derive(Clone, Debug, Default)]
+pub struct UntrackedPendingImports {
+    pub imports: Vec<ImportRecord>,
+    /// Where the next page starts; `None` once the last page was read.
+    pub next_after: Option<PendingImportCursor>,
+}
+
+/// The last import a page read: least recently changed first, then by id.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PendingImportCursor {
+    /// Exactly as [`ImportRecord::updated_at`] gave it.
+    pub updated_at: String,
+    pub import_id: String,
+}
+
 #[async_trait]
 pub trait ImportRepository: Send + Sync {
     async fn set_archive_processing_pending(
@@ -10772,6 +10788,30 @@ pub trait ImportRepository: Send + Sync {
         &self,
         import_type: ImportType,
     ) -> AppResult<Vec<ImportRecord>>;
+
+    /// One page, oldest first, of the pending automatic imports whose download is
+    /// proven to be no longer tracked, judged against `cutoffs`. An import is
+    /// left out while its download has a retry or a cleanup in progress, or
+    /// while any import of that download still holds its sources.
+    async fn list_untracked_pending_imports(
+        &self,
+        _cutoffs: &crate::ImportExpiryCutoffs,
+        _after: Option<&PendingImportCursor>,
+        _limit: usize,
+    ) -> AppResult<UntrackedPendingImports> {
+        Ok(UntrackedPendingImports::default())
+    }
+
+    /// Mark `expired` failed in one transaction. Each row is judged again as
+    /// it is written; one that changed since it was listed is kept. Returns
+    /// the rows changed.
+    async fn expire_untracked_pending_imports(
+        &self,
+        _cutoffs: &crate::ImportExpiryCutoffs,
+        _expired: &[crate::ExpiredImport],
+    ) -> AppResult<u64> {
+        Ok(0)
+    }
 
     async fn list_imports_for_identities(
         &self,

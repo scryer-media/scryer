@@ -1109,6 +1109,8 @@ const it: LocaleDictionary = {
     "Questo nuovo tentativo di importazione è già in corso o in attesa di riconciliazione.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Record di importazione da riprovare non trovato.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Questa importazione non è mai stata completata e Scryer non tiene più traccia del suo download.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "I nuovi tentativi automatici di importazione si sono fermati: i tentativi ripetuti non hanno fatto progressi. Riprova l'importazione dopo aver risolto la causa.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":

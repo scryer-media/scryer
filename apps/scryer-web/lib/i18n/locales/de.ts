@@ -1109,6 +1109,8 @@ const de: LocaleDictionary = {
     "Diese Importwiederholung läuft bereits oder wartet auf den Abgleich.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Der Importeintrag für die Wiederholung wurde nicht gefunden.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Dieser Import wurde nie abgeschlossen, und Scryer verfolgt den zugehörigen Download nicht mehr.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatische Importwiederholungen wurden eingestellt: Wiederholte Versuche brachten keinen Fortschritt. Wiederhole den Import, sobald die Ursache behoben ist.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":

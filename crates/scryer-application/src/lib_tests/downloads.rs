@@ -25863,7 +25863,7 @@ async fn an_existing_sidecar_survives_the_import_that_lands_beside_it() {
 
 /// A synthetic client row standing in for one of the many history entries a
 /// download client keeps reporting tick after tick.
-fn foreign_client_history_item(item_id: &str) -> DownloadQueueItem {
+pub(super) fn foreign_client_history_item(item_id: &str) -> DownloadQueueItem {
     DownloadQueueItem {
         supports_pause: true,
         supports_resume: true,

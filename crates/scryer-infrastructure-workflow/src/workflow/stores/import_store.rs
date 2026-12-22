@@ -912,6 +912,25 @@ impl ImportRepository for ImportStore {
         .await
     }
 
+    async fn list_untracked_pending_imports(
+        &self,
+        cutoffs: &scryer_application::ImportExpiryCutoffs,
+        after: Option<&scryer_application::PendingImportCursor>,
+        limit: usize,
+    ) -> AppResult<scryer_application::UntrackedPendingImports> {
+        super::import_expiry::list_untracked_pending_imports(&self.datastore, cutoffs, after, limit)
+            .await
+    }
+
+    async fn expire_untracked_pending_imports(
+        &self,
+        cutoffs: &scryer_application::ImportExpiryCutoffs,
+        expired: &[scryer_application::ExpiredImport],
+    ) -> AppResult<u64> {
+        super::import_expiry::expire_untracked_pending_imports(&self.datastore, cutoffs, expired)
+            .await
+    }
+
     async fn list_imports_for_identities(
         &self,
         identities: &[ClientJobLocator],

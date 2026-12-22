@@ -1111,6 +1111,8 @@ const fr: LocaleDictionary = {
     "Cette nouvelle tentative d'importation est déjà en cours ou attend un rapprochement.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "L'enregistrement d'importation à réessayer est introuvable.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Cette importation n'a jamais été terminée et Scryer ne suit plus son téléchargement.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Les nouvelles tentatives automatiques d'importation se sont arrêtées : les tentatives répétées n'ont pas progressé. Relancez l'importation une fois la cause corrigée.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":

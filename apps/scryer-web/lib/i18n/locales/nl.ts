@@ -1103,6 +1103,8 @@ const nl: LocaleDictionary = {
     "Deze nieuwe importpoging loopt al of wacht op afstemming.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Het importrecord voor de nieuwe poging is niet gevonden.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Deze import is nooit voltooid en Scryer volgt de bijbehorende download niet meer.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatische nieuwe importpogingen zijn gestopt: herhaalde pogingen boekten geen vooruitgang. Probeer de import opnieuw zodra de oorzaak is verholpen.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":

@@ -1716,6 +1716,7 @@ pub(crate) mod lib_tests;
 #[cfg(test)]
 pub(crate) mod test_wait;
 
+pub use import::expiry::{ExpiredImport, ImportExpiryCutoffs, ImportExpiryReason};
 pub use library::profile_slots::{
     BulkQualityProfileSwitchOutcome, BulkQualityProfileSwitchSkip, LibraryProfileSlotInput,
     LibraryProfileSlotView, MAX_BULK_QUALITY_PROFILE_SWITCH_TITLES, TitleProfileSlotOverrideInput,
@@ -1725,6 +1726,7 @@ pub use ports::TitleCounts;
 pub use ports::TitleEpisodeShape;
 pub use ports::TitleRecyclePurge;
 pub use ports::{LIBRARY_FILE_UNSETTLED_PAYLOAD_KEY, UnsettledLibraryFile};
+pub use ports::{PendingImportCursor, UntrackedPendingImports};
 pub use ports::{
     ProfileSlotRetireScope, ProfileSlotRetirement, QualityProfileSlotCounts,
     QualityProfileSlotReference, QualityProfileSlotRepository, TitleProfileSlotRows,
