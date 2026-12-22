@@ -443,6 +443,13 @@ pub struct OpticalReaderTriedPayload {
     end_code: Option<String>,
     /// What made it end so and the facts of it, when the worker told.
     cause: Option<OpticalReadCausePayload>,
+    /// Bytes it said it had read, never more than `totalBytes`; null when
+    /// it did not start to read or that is not known.
+    read_bytes: Option<Long>,
+    /// Bytes there were for it to read, null with `readBytes`. Of a read of
+    /// chosen titles the most they may take, so a reader that ends well can
+    /// stay below it.
+    total_bytes: Option<Long>,
 }
 
 /// An optical import: a disc inspected in a drive, its read, and where it
@@ -585,6 +592,8 @@ impl OpticalImportPayload {
                 reader: tried.reader.into(),
                 end_code: tried.end,
                 cause: tried.cause.map(Into::into),
+                read_bytes: tried.read_bytes.map(long),
+                total_bytes: tried.total_bytes.map(long),
             })
             .collect();
         Self {

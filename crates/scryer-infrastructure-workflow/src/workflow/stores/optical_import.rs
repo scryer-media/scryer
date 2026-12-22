@@ -1915,8 +1915,7 @@ mod tests {
                 tried: vec![scryer_domain::OpticalReaderTried {
                     reader: OpticalReaderKind::MakeMkv,
                     end: None,
-                    cause: None,
-                }],
+                    cause: None, read_bytes: None, total_bytes: None }],
                 unreadable: vec![damaged("BDMV/STREAM/00001.m2ts")],
                 hashes_unverified: true,
                 detail: Some("the upload stopped".into()),
@@ -2204,9 +2203,8 @@ mod tests {
                             ..scryer_domain::OpticalReadCause::new(
                                 scryer_domain::OpticalReadCauseKind::ReaderError,
                             )
-                        }),
-                    },
-                    scryer_domain::OpticalReaderTried { reader: OpticalReaderKind::MakeMkv, end: None, cause: None },
+                        }), read_bytes: Some(1024), total_bytes: Some(4096) },
+                    scryer_domain::OpticalReaderTried { reader: OpticalReaderKind::MakeMkv, end: None, cause: None, read_bytes: None, total_bytes: None },
                 ],
                 unreadable: vec![
                     scryer_domain::OpticalUnreadableFile {

@@ -187,7 +187,8 @@ keeps it as it is.
    a whole-disc read is kept with the import: reading the same disc again
    (`StartOpticalImport.graphql` with the same import) goes on from there,
    so `receivedBytes` can start above 0. `readersTried` lists each reader's
-   `endCode`. `readDetail` holds the worker's own words on a read that did
+   `endCode` and how far it got, `readBytes` of `totalBytes` (both null when
+   it did not start to read or that is not known). `readDetail` holds the worker's own words on a read that did
    not end well, untranslated: quote it to the operator beside the reason,
    and decide nothing from it. Each reader's `cause`, or `readCause` when no
    reader took part, gives the same as data: a `kind` and its facts, such as

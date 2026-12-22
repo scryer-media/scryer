@@ -1030,11 +1030,15 @@ fn optical_read_report(
             .tried
             .iter()
             .filter_map(|attempt| {
+                // A count means nothing without the other.
+                let bytes = attempt.read_bytes.zip(attempt.total_bytes);
                 Some(OpticalReaderTried {
                     reader: kind(attempt.reader)?,
                     end: scryer_application::optical::refusal::PassReason::of(attempt.end)
                         .map(|reason| reason.code().to_owned()),
                     cause: cause(&attempt.cause),
+                    read_bytes: bytes.map(|(read, total)| read.min(total)),
+                    total_bytes: bytes.map(|(_, total)| total),
                 })
             })
             .collect(),

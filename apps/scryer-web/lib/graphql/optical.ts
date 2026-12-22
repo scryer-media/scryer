@@ -286,6 +286,12 @@ export type OpticalImport = {
     endCode: string | null;
     /** What made it end so; null when the worker told nothing. */
     cause: OpticalReadCause | null;
+    /**
+     * Bytes it said it had read of those there were for it, as Long scalars;
+     * both null when it did not start to read or that is not known.
+     */
+    readBytes: number | string | null;
+    totalBytes: number | string | null;
   }[];
   /**
    * The worker's own words on a read that did not end well, untranslated;
@@ -346,7 +352,7 @@ const IMPORT_FIELDS = `
     readPhase
     selectionPhase
     attentionCode
-    readersTried { reader endCode cause { ${CAUSE_FIELDS} } }
+    readersTried { reader endCode cause { ${CAUSE_FIELDS} } readBytes totalBytes }
     readDetail
     readCause { ${CAUSE_FIELDS} }
     readerChoice

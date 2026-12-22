@@ -16,6 +16,8 @@ mutation RetryOpticalTitles($importId: ID!, $discTitleId: ID) {
     readersTried {
       reader
       endCode
+      readBytes
+      totalBytes
       cause {
         kind
         file

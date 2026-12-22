@@ -235,6 +235,15 @@ pub struct OpticalReaderTried {
     /// What made it end so, when the worker knows more than the end says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cause: Option<crate::OpticalReadCause>,
+    /// How far it said it had read, of [`Self::total_bytes`] and never more.
+    /// `None` when it did not start to read, or the worker did not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_bytes: Option<u64>,
+    /// What there was for it to read, set with [`Self::read_bytes`]: of a
+    /// read of chosen titles the most they may take, which a reader that
+    /// ends well does not reach.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total_bytes: Option<u64>,
 }
 
 impl OpticalReaderTried {
