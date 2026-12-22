@@ -10406,6 +10406,25 @@ const es: LocaleDictionary = {
     "Elige un estilo y unos colores para tu cuenta. Puedes cambiarlos cuando quieras en tu perfil.",
   "setup.stepVisibility": "Lo que ves",
   "setup.visibilityTitle": "Elige lo que ves",
+  "setup.visibilityNote":
+    "Todo lo que desactives aquí se puede activar más tarde en Ajustes.",
+  "setup.visibilityMovies":
+    "Largometrajes, cada uno seguido como un solo título.",
+  "setup.visibilitySeries": "Series de TV, seguidas por temporada y episodio.",
+  "setup.visibilityAnime":
+    "Series y películas de anime, con su propia numeración y grupos de lanzamiento.",
+  "setup.visibilitySubtitles":
+    "Busca y descarga subtítulos en los idiomas que elijas.",
+  "setup.visibilityOverlays":
+    "Añade distintivos, como resolución y audio, a los pósteres de tu servidor multimedia.",
+  "setup.visibilityTranscoding":
+    "Convierte archivos a formatos y tamaños que tus dispositivos pueden reproducir.",
+  "setup.visibilityPostProcessing":
+    "Ejecuta tus propios scripts después de importar una descarga.",
+  "setup.visibilityLists":
+    "Sigue listas y clasificaciones públicas y añade sus títulos automáticamente.",
+  "setup.visibilityProxies":
+    "Envía el tráfico de indexadores y descargas a través de los proxies que configures.",
   "setup.stepPrivacy": "Privacidad",
   "setup.privacyTitle": "Tu privacidad",
   "setup.privacyDescription":

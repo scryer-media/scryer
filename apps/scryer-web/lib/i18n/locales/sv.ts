@@ -10423,6 +10423,24 @@ const sv: LocaleDictionary = {
     "Välj en stil och färger för ditt konto. Du kan ändra dem när som helst i din profil.",
   "setup.stepVisibility": "Det du ser",
   "setup.visibilityTitle": "Välj vad du ser",
+  "setup.visibilityNote":
+    "Allt du stänger av här kan slås på senare i Inställningar.",
+  "setup.visibilityMovies": "Långfilmer, var och en bevakad som en titel.",
+  "setup.visibilitySeries": "Tv-serier, bevakade per säsong och avsnitt.",
+  "setup.visibilityAnime":
+    "Animeserier och -filmer, med egen numrering och egna releasegrupper.",
+  "setup.visibilitySubtitles":
+    "Hittar och laddar ner undertexter på de språk du väljer.",
+  "setup.visibilityOverlays":
+    "Lägger till märken som upplösning och ljud på affischerna i din mediaserver.",
+  "setup.visibilityTranscoding":
+    "Konverterar filer till format och storlekar som dina enheter kan spela upp.",
+  "setup.visibilityPostProcessing":
+    "Kör dina egna skript när en nedladdning har importerats.",
+  "setup.visibilityLists":
+    "Följer offentliga listor och topplistor och lägger till deras titlar automatiskt.",
+  "setup.visibilityProxies":
+    "Skickar trafik från indexerare och nedladdningar genom proxyer du ställer in.",
   "setup.stepPrivacy": "Integritet",
   "setup.privacyTitle": "Din integritet",
   "setup.privacyDescription":

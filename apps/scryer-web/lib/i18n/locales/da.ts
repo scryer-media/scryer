@@ -10407,6 +10407,24 @@ const da: LocaleDictionary = {
     "Vælg en stil og farver til din konto. Du kan altid ændre dem i din profil.",
   "setup.stepVisibility": "Det du ser",
   "setup.visibilityTitle": "Vælg, hvad du ser",
+  "setup.visibilityNote":
+    "Alt, du slår fra her, kan slås til senere i Indstillinger.",
+  "setup.visibilityMovies": "Spillefilm, hver fulgt som én titel.",
+  "setup.visibilitySeries": "Tv-serier, fulgt efter sæson og afsnit.",
+  "setup.visibilityAnime":
+    "Animeserier og -film med egen nummerering og egne release-grupper.",
+  "setup.visibilitySubtitles":
+    "Finder og henter undertekster på de sprog, du vælger.",
+  "setup.visibilityOverlays":
+    "Tilføjer mærker som opløsning og lyd til plakaterne i din medieserver.",
+  "setup.visibilityTranscoding":
+    "Konverterer filer til formater og størrelser, dine enheder kan afspille.",
+  "setup.visibilityPostProcessing":
+    "Kører dine egne scripts, når en download er importeret.",
+  "setup.visibilityLists":
+    "Følger offentlige lister og hitlister og tilføjer deres titler automatisk.",
+  "setup.visibilityProxies":
+    "Sender indexer- og downloadtrafik gennem proxyer, du sætter op.",
   "setup.stepPrivacy": "Privatliv",
   "setup.privacyTitle": "Dit privatliv",
   "setup.privacyDescription":

@@ -38,6 +38,21 @@ const DEFAULT_VISIBILITY_SETTINGS: VisibilitySettings = {
   hiddenSubsystems: [],
 };
 
+const FACET_DESCRIPTION_KEYS = {
+  MOVIE: "setup.visibilityMovies",
+  SERIES: "setup.visibilitySeries",
+  ANIME: "setup.visibilityAnime",
+} satisfies Record<Facet, string>;
+
+const SUBSYSTEM_DESCRIPTION_KEYS = {
+  SUBTITLES: "setup.visibilitySubtitles",
+  POSTER_OVERLAYS: "setup.visibilityOverlays",
+  TRANSCODING: "setup.visibilityTranscoding",
+  POST_PROCESSING: "setup.visibilityPostProcessing",
+  LISTS: "setup.visibilityLists",
+  PROXIES: "setup.visibilityProxies",
+} satisfies Record<Subsystem, string>;
+
 interface SetupVisibilityViewProps {
   t: (
     key: string,
@@ -124,11 +139,15 @@ export function SetupVisibilityView({
 
   return (
     <SetupPanel id="setup-visibility-view" className="flex flex-col gap-5">
-      <SetupStepHeader icon={LayoutGrid} title={t("setup.visibilityTitle")} />
+      <SetupStepHeader
+        icon={LayoutGrid}
+        title={t("setup.visibilityTitle")}
+        subtitle={t("setup.visibilityNote")}
+      />
 
       <div className="space-y-2">
         <Label>{t("settings.disabledFacetsLabel")}</Label>
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        <div className="flex flex-col gap-2">
           {FACET_REGISTRY.map((facet) => {
             const enabled = !disabledFacets.includes(facet.id);
             const lastEnabled =
@@ -141,6 +160,7 @@ export function SetupVisibilityView({
                 layout="row"
                 icon={facet.icon}
                 label={t(facet.navLabelKey)}
+                description={t(FACET_DESCRIPTION_KEYS[facet.id])}
                 checked={enabled}
                 disabled={locked || lastEnabled}
                 lockedReason={
@@ -169,7 +189,7 @@ export function SetupVisibilityView({
 
       <div className="space-y-2">
         <Label>{t("settings.hiddenSubsystemsLabel")}</Label>
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        <div className="flex flex-col gap-2">
           {SUBSYSTEM_REGISTRY.map((subsystem) => {
             // The host's switch wins: while it is set, transcoding shows as
             // off here and cannot be turned on.
@@ -183,6 +203,7 @@ export function SetupVisibilityView({
                 layout="row"
                 icon={SUBSYSTEM_ICONS[subsystem.id]}
                 label={t(subsystem.labelKey)}
+                description={t(SUBSYSTEM_DESCRIPTION_KEYS[subsystem.id])}
                 checked={!lockedOff && !hiddenSubsystems.includes(subsystem.id)}
                 disabled={locked || lockedOff}
                 lockedReason={

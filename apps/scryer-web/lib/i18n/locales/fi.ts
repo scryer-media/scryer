@@ -10356,6 +10356,25 @@ const fi: LocaleDictionary = {
     "Valitse tilillesi tyyli ja värit. Voit vaihtaa ne milloin tahansa profiilissasi.",
   "setup.stepVisibility": "Mitä näet",
   "setup.visibilityTitle": "Valitse, mitä näet",
+  "setup.visibilityNote":
+    "Kaiken, minkä poistat käytöstä tässä, voi ottaa myöhemmin käyttöön Asetuksissa.",
+  "setup.visibilityMovies":
+    "Pitkät elokuvat, kukin seurattuna yhtenä nimikkeenä.",
+  "setup.visibilitySeries": "TV-sarjat, seurattuna kausittain ja jaksoittain.",
+  "setup.visibilityAnime":
+    "Animesarjat ja -elokuvat, joilla on oma numerointi ja omat julkaisuryhmät.",
+  "setup.visibilitySubtitles":
+    "Etsii ja lataa tekstitykset valitsemillasi kielillä.",
+  "setup.visibilityOverlays":
+    "Lisää mediapalvelimesi julisteisiin merkkejä, kuten tarkkuuden ja äänen.",
+  "setup.visibilityTranscoding":
+    "Muuntaa tiedostot muotoihin ja kokoihin, joita laitteesi voivat toistaa.",
+  "setup.visibilityPostProcessing":
+    "Suorittaa omat skriptisi, kun lataus on tuotu.",
+  "setup.visibilityLists":
+    "Seuraa julkisia listoja ja ranking-listoja ja lisää niiden nimikkeet automaattisesti.",
+  "setup.visibilityProxies":
+    "Ohjaa indeksoijien ja latausten liikenteen määrittämiesi välityspalvelimien kautta.",
   "setup.stepPrivacy": "Yksityisyys",
   "setup.privacyTitle": "Yksityisyytesi",
   "setup.privacyDescription":

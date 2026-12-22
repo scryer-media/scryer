@@ -10415,6 +10415,25 @@ const hu: LocaleDictionary = {
     "Válasszon stílust és színeket a fiókjához. Bármikor módosíthatja őket a profiljában.",
   "setup.stepVisibility": "Amit látsz",
   "setup.visibilityTitle": "Válaszd ki, mit látsz",
+  "setup.visibilityNote":
+    "Amit itt kikapcsol, később bekapcsolhatja a Beállításokban.",
+  "setup.visibilityMovies":
+    "Nagyjátékfilmek, mindegyik egyetlen címként követve.",
+  "setup.visibilitySeries": "Tévésorozatok, évad és epizód szerint követve.",
+  "setup.visibilityAnime":
+    "Animesorozatok és -filmek, saját számozással és kiadói csoportokkal.",
+  "setup.visibilitySubtitles":
+    "Megkeresi és letölti a feliratokat a kiválasztott nyelveken.",
+  "setup.visibilityOverlays":
+    "Jelvényeket, például felbontást és hangot ad a médiaszerver posztereihez.",
+  "setup.visibilityTranscoding":
+    "A fájlokat olyan formátumra és méretre alakítja, amelyet az eszközei le tudnak játszani.",
+  "setup.visibilityPostProcessing":
+    "Saját szkriptjeit futtatja, miután egy letöltés importálása megtörtént.",
+  "setup.visibilityLists":
+    "Nyilvános listákat és toplistákat követ, és címeiket automatikusan hozzáadja.",
+  "setup.visibilityProxies":
+    "Az indexelők és letöltések forgalmát a beállított proxykon keresztül küldi.",
   "setup.stepPrivacy": "Adatvédelem",
   "setup.privacyTitle": "Az Ön adatainak védelme",
   "setup.privacyDescription":

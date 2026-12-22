@@ -10591,6 +10591,25 @@ const ro: LocaleDictionary = {
     "Alegeți un stil și culori pentru contul dvs. Le puteți schimba oricând din profilul dvs.",
   "setup.stepVisibility": "Ce vezi",
   "setup.visibilityTitle": "Alege ce vezi",
+  "setup.visibilityNote":
+    "Tot ce dezactivați aici poate fi activat mai târziu în Setări.",
+  "setup.visibilityMovies":
+    "Filme de lungmetraj, fiecare urmărit ca un singur titlu.",
+  "setup.visibilitySeries": "Seriale TV, urmărite pe sezoane și episoade.",
+  "setup.visibilityAnime":
+    "Seriale și filme anime, cu numerotare și grupuri de lansare proprii.",
+  "setup.visibilitySubtitles":
+    "Găsește și descarcă subtitrări în limbile pe care le alegeți.",
+  "setup.visibilityOverlays":
+    "Adaugă insigne, precum rezoluția și sunetul, pe afișele din serverul media.",
+  "setup.visibilityTranscoding":
+    "Convertește fișierele în formate și dimensiuni pe care dispozitivele dvs. le pot reda.",
+  "setup.visibilityPostProcessing":
+    "Rulează propriile scripturi după importarea unei descărcări.",
+  "setup.visibilityLists":
+    "Urmărește liste și clasamente publice și le adaugă automat titlurile.",
+  "setup.visibilityProxies":
+    "Trimite traficul indexerelor și al descărcărilor prin proxy-urile pe care le configurați.",
   "setup.stepPrivacy": "Confidențialitate",
   "setup.privacyTitle": "Confidențialitatea dvs.",
   "setup.privacyDescription":

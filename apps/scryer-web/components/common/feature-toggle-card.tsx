@@ -14,6 +14,8 @@ type FeatureToggleCardProps = {
   lockedReason?: string;
   /** Identity colors for the icon tile; the accent when omitted. */
   tone?: { color: string; background: string; border: string };
+  /** One or two sentences on what the part does; shown by `row` only. */
+  description?: string;
   /** `row` is one compact line: icon, name, switch. `tile` when omitted. */
   layout?: "tile" | "row";
   onChange: (checked: boolean) => void;
@@ -39,6 +41,7 @@ export function FeatureToggleCard({
   lockedReason,
   tone = ACCENT_TONE,
   layout = "tile",
+  description,
   onChange,
 }: FeatureToggleCardProps) {
   if (layout === "row") {
@@ -68,13 +71,20 @@ export function FeatureToggleCard({
         >
           <Icon className="size-5" strokeWidth={1.75} />
         </span>
-        <span
-          className={cn(
-            "min-w-0 flex-1 text-sm font-medium leading-tight",
-            !checked && "text-muted-foreground",
-          )}
-        >
-          {label}
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span
+            className={cn(
+              "text-sm font-medium leading-tight",
+              !checked && "text-muted-foreground",
+            )}
+          >
+            {label}
+          </span>
+          {description ? (
+            <span className="text-xs leading-snug text-muted-foreground">
+              {description}
+            </span>
+          ) : null}
         </span>
         <Switch
           id={id}
