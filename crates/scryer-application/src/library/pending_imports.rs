@@ -13,6 +13,7 @@ use crate::library::library::{
     PlannedTitleScanFile, PlannedTitleScanRecord, ScannedEpisodeCompletions,
     file_source_snapshot_from_path, finalize_title_scan_file,
 };
+use crate::library_scan_metadata::metadata_search_type;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 
 const MAX_PENDING_IMPORTS_PAGE_SIZE: i64 = 200;
@@ -1258,9 +1259,12 @@ impl AppUseCase {
         let search_limit = limit.saturating_mul(3).clamp(limit, 100);
         let gateway = &self.services.library.metadata_gateway;
         // The title surface finds every title, including a series SMG knows
-        // only from TMDB, which has no TVDB id.
+        // only from TMDB, which has no TVDB id. The search type is the one the
+        // library scan uses, so a folder can be matched by hand to anything the
+        // scan could have matched it to.
+        let search_type = metadata_search_type(&item.facet);
         let results = gateway
-            .search_titles(query, item.facet.as_str(), search_limit, language, year)
+            .search_titles(query, search_type, search_limit, language, year)
             .await?;
 
         // Candidates the library already owns are annotated, not dropped: when
