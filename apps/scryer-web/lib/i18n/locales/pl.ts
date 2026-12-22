@@ -17412,6 +17412,9 @@ const pl: LocaleDictionary = {
     "Nie dodano plików kluczy. Workery używają kluczy, które już mają.",
   "optical.keyFiles.added": "Dodano {{date}}",
   "optical.keyFiles.heldBy": "Ma go workerów: {{count}}",
+  "optical.keyFiles.unrecorded": "Plik kluczy bez wpisu",
+  "optical.keyFiles.unrecordedHelp":
+    "Znajduje się w folderze kluczy Scryera, ale nie w jego bazie danych, na przykład po przywróceniu starszej kopii zapasowej. Nie jest wysyłany do workerów. Scryer zachowa go, dopóki go nie usuniesz.",
   "optical.keyFiles.addedStatus": "Dodano plik kluczy.",
   "optical.keyFiles.removedStatus": "Usunięto plik kluczy.",
   "optical.keyFiles.uploading": "Przesyłanie pliku kluczy… {{percent}}%",

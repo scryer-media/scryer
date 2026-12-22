@@ -17366,6 +17366,9 @@ const nl: LocaleDictionary = {
     "Geen sleutelbestanden toegevoegd. Workers gebruiken de sleutels die ze al hebben.",
   "optical.keyFiles.added": "Toegevoegd op {{date}}",
   "optical.keyFiles.heldBy": "In bezit van workers: {{count}}",
+  "optical.keyFiles.unrecorded": "Sleutelbestand zonder registratie",
+  "optical.keyFiles.unrecordedHelp":
+    "Het staat in de sleutelmap van Scryer maar niet in de database, bijvoorbeeld na het terugzetten van een oudere back-up. Het wordt niet naar workers gestuurd. Scryer bewaart het totdat u het verwijdert.",
   "optical.keyFiles.addedStatus": "Sleutelbestand toegevoegd.",
   "optical.keyFiles.removedStatus": "Sleutelbestand verwijderd.",
   "optical.keyFiles.uploading": "Sleutelbestand uploaden… {{percent}}%",

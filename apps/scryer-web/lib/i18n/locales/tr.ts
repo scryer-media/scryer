@@ -17010,6 +17010,9 @@ const tr: LocaleDictionary = {
     "Anahtar dosyası eklenmedi. Worker'lar zaten sahip oldukları anahtarları kullanır.",
   "optical.keyFiles.added": "Eklenme: {{date}}",
   "optical.keyFiles.heldBy": "Sahip olan worker'lar: {{count}}",
+  "optical.keyFiles.unrecorded": "Kaydı olmayan anahtar dosyası",
+  "optical.keyFiles.unrecordedHelp":
+    "Scryer'ın anahtar klasöründe var ama veritabanında yok; örneğin eski bir yedek geri yüklendikten sonra böyle olabilir. Worker'lara gönderilmez. Siz kaldırana kadar Scryer onu saklar.",
   "optical.keyFiles.addedStatus": "Anahtar dosyası eklendi.",
   "optical.keyFiles.removedStatus": "Anahtar dosyası kaldırıldı.",
   "optical.keyFiles.uploading": "Anahtar dosyası yükleniyor… %{{percent}}",

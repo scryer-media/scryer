@@ -101,30 +101,56 @@ impl From<UpdateOpticalSettingsInput> for OpticalSettings {
     }
 }
 
+/// Whether Scryer has a record of a key file.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalKeyFileState", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum OpticalKeyFileStateValue {
+    /// The operator added it, and workers that read discs are sent it.
+    Recorded,
+    /// It is in Scryer's key folder and not in its database, for example
+    /// after an older backup was restored. No worker is sent it, and it stays
+    /// until it is removed with `removeOpticalKeyFile`.
+    Unrecorded,
+}
+
 /// One of the operator's own disc key files: never its bytes.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalKeyFile")]
 pub struct OpticalKeyFilePayload {
     /// The key file, for removing it.
     id: ID,
-    /// What the operator named the file.
-    name: String,
-    /// Its size in bytes.
-    size_bytes: Long,
-    /// When it was added.
-    created_at: DateTime<Utc>,
+    /// Whether Scryer has a record of it.
+    state: OpticalKeyFileStateValue,
+    /// What the operator named the file; null without a record.
+    name: Option<String>,
+    /// Its size in bytes; null when it could not be read.
+    size_bytes: Option<Long>,
+    /// When it was added; null without a record.
+    created_at: Option<DateTime<Utc>>,
     /// Connected workers that hold the file and use it.
     held_by: i32,
 }
 
 impl From<OpticalKeyFileView> for OpticalKeyFilePayload {
     fn from(value: OpticalKeyFileView) -> Self {
-        Self {
-            id: ID(value.file.id),
-            name: value.file.name,
-            size_bytes: Long(i64::try_from(value.file.size_bytes).unwrap_or(i64::MAX)),
-            created_at: value.file.created_at,
-            held_by: i32::try_from(value.held_by).unwrap_or(i32::MAX),
+        let long = |bytes: u64| Long(i64::try_from(bytes).unwrap_or(i64::MAX));
+        match value {
+            OpticalKeyFileView::Recorded { file, held_by } => Self {
+                id: ID(file.id),
+                state: OpticalKeyFileStateValue::Recorded,
+                name: Some(file.name),
+                size_bytes: Some(long(file.size_bytes)),
+                created_at: Some(file.created_at),
+                held_by: i32::try_from(held_by).unwrap_or(i32::MAX),
+            },
+            OpticalKeyFileView::Unrecorded(file) => Self {
+                id: ID(file.id),
+                state: OpticalKeyFileStateValue::Unrecorded,
+                name: None,
+                size_bytes: file.size_bytes.map(long),
+                created_at: None,
+                held_by: 0,
+            },
         }
     }
 }
@@ -381,7 +407,8 @@ impl OpticalQueries {
     }
 
     /// The operator's own key files, oldest first, each with how many
-    /// connected workers hold it. Needs the system settings permission.
+    /// connected workers hold it, then up to 64 files of Scryer's key folder
+    /// without a record. Needs the system settings permission.
     async fn optical_key_files(&self, ctx: &Context<'_>) -> GqlResult<Vec<OpticalKeyFilePayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -700,8 +727,9 @@ impl OpticalMutations {
             .map_err(to_gql_error)
     }
 
-    /// Stop keeping a key file; every worker is told to drop it. Needs the
-    /// system settings permission. Refused with `OPTICAL_KEY_FILE_NOT_FOUND`.
+    /// Stop keeping a key file; every worker is told to drop it. One without
+    /// a record is removed from Scryer's key folder. Needs the system settings
+    /// permission. Refused with `OPTICAL_KEY_FILE_NOT_FOUND`.
     async fn remove_optical_key_file(
         &self,
         ctx: &Context<'_>,

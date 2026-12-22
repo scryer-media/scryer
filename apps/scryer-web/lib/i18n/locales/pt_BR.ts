@@ -17467,6 +17467,9 @@ const pt_BR: LocaleDictionary = {
     "Nenhum arquivo de chaves adicionado. Os workers usam as chaves que já têm.",
   "optical.keyFiles.added": "Adicionado em {{date}}",
   "optical.keyFiles.heldBy": "Com os workers: {{count}}",
+  "optical.keyFiles.unrecorded": "Arquivo de chaves sem registro",
+  "optical.keyFiles.unrecordedHelp":
+    "Está na pasta de chaves do Scryer, mas não no banco de dados, por exemplo após a restauração de um backup mais antigo. Não é enviado aos workers. O Scryer o mantém até você removê-lo.",
   "optical.keyFiles.addedStatus": "Arquivo de chaves adicionado.",
   "optical.keyFiles.removedStatus": "Arquivo de chaves removido.",
   "optical.keyFiles.uploading": "Enviando arquivo de chaves… {{percent}}%",

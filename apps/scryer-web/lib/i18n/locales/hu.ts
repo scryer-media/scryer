@@ -17308,6 +17308,9 @@ const hu: LocaleDictionary = {
     "Nincs hozzáadott kulcsfájl. A workerek a meglévő kulcsaikat használják.",
   "optical.keyFiles.added": "Hozzáadva: {{date}}",
   "optical.keyFiles.heldBy": "Workereknél: {{count}}",
+  "optical.keyFiles.unrecorded": "Kulcsfájl bejegyzés nélkül",
+  "optical.keyFiles.unrecordedHelp":
+    "A Scryer kulcsmappájában van, de az adatbázisában nincs, például egy régebbi biztonsági mentés visszaállítása után. A workerek nem kapják meg. A Scryer megtartja, amíg el nem távolítja.",
   "optical.keyFiles.addedStatus": "Kulcsfájl hozzáadva.",
   "optical.keyFiles.removedStatus": "Kulcsfájl eltávolítva.",
   "optical.keyFiles.uploading": "Kulcsfájl feltöltése… {{percent}}%",

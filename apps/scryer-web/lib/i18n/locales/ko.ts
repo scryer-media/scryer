@@ -16866,6 +16866,9 @@ const ko: LocaleDictionary = {
     "추가된 키 파일이 없습니다. 워커는 이미 가진 키를 사용합니다.",
   "optical.keyFiles.added": "{{date}}에 추가됨",
   "optical.keyFiles.heldBy": "보유한 워커: {{count}}",
+  "optical.keyFiles.unrecorded": "기록이 없는 키 파일",
+  "optical.keyFiles.unrecordedHelp":
+    "Scryer의 키 폴더에는 있지만 데이터베이스에는 없습니다. 예를 들어 이전 백업을 복원한 뒤에 생길 수 있습니다. 워커로 전송되지 않으며, 제거할 때까지 Scryer가 보관합니다.",
   "optical.keyFiles.addedStatus": "키 파일을 추가했습니다.",
   "optical.keyFiles.removedStatus": "키 파일을 제거했습니다.",
   "optical.keyFiles.uploading": "키 파일 업로드 중… {{percent}}%",

@@ -83,7 +83,11 @@ keeps it as it is.
    operator added and `heldBy`, how many workers hold each. The operator
    adds a file in the web UI: **Settings → Transcoding → Optical discs →
    Your key files → Add key file**. You do not upload, open or read key
-   files. Removing one is `RemoveOpticalKeyFile.graphql`.
+   files. Removing one is `RemoveOpticalKeyFile.graphql`. A file whose
+   `state` is `UNRECORDED` is in Scryer's key folder but not in its
+   database, for example after an older backup was restored: workers are not
+   sent it, it has no `name` or `createdAt`, and it may be the only copy.
+   Scryer keeps it; remove it only when the operator says so.
 
 3. **Pick the drive.** `OpticalDrives.graphql`. A drive is usable when
    `state` is `READY`. Show worker name, label and formats.

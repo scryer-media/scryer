@@ -17571,6 +17571,9 @@ const es: LocaleDictionary = {
     "No se han añadido archivos de claves. Los workers usan las claves que ya tienen.",
   "optical.keyFiles.added": "Añadido el {{date}}",
   "optical.keyFiles.heldBy": "La tienen workers: {{count}}",
+  "optical.keyFiles.unrecorded": "Archivo de claves sin registro",
+  "optical.keyFiles.unrecordedHelp":
+    "Está en la carpeta de claves de Scryer, pero no en su base de datos, por ejemplo tras restaurar una copia de seguridad anterior. No se envía a los workers. Scryer lo conserva hasta que lo quites.",
   "optical.keyFiles.addedStatus": "Archivo de claves añadido.",
   "optical.keyFiles.removedStatus": "Archivo de claves quitado.",
   "optical.keyFiles.uploading": "Subiendo archivo de claves… {{percent}} %",

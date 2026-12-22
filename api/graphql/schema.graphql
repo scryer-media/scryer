@@ -26259,8 +26259,9 @@ type MutationRoot {
 		enabled: Boolean!
 	): Boolean!
 	"""
-	Stop keeping a key file; every worker is told to drop it. Needs the
-	system settings permission. Refused with `OPTICAL_KEY_FILE_NOT_FOUND`.
+	Stop keeping a key file; every worker is told to drop it. One without
+	a record is removed from Scryer's key folder. Needs the system settings
+	permission. Refused with `OPTICAL_KEY_FILE_NOT_FOUND`.
 	"""
 	removeOpticalKeyFile(
 		"""
@@ -28144,21 +28145,41 @@ type OpticalKeyFile {
 	"""
 	id: ID!
 	"""
-	What the operator named the file.
+	Whether Scryer has a record of it.
 	"""
-	name: String!
+	state: OpticalKeyFileState!
 	"""
-	Its size in bytes.
+	What the operator named the file; null without a record.
 	"""
-	sizeBytes: Long!
+	name: String
 	"""
-	When it was added.
+	Its size in bytes; null when it could not be read.
 	"""
-	createdAt: DateTime!
+	sizeBytes: Long
+	"""
+	When it was added; null without a record.
+	"""
+	createdAt: DateTime
 	"""
 	Connected workers that hold the file and use it.
 	"""
 	heldBy: Int!
+}
+
+"""
+Whether Scryer has a record of a key file.
+"""
+enum OpticalKeyFileState {
+	"""
+	The operator added it, and workers that read discs are sent it.
+	"""
+	RECORDED
+	"""
+	It is in Scryer's key folder and not in its database, for example
+	after an older backup was restored. No worker is sent it, and it stays
+	until it is removed with `removeOpticalKeyFile`.
+	"""
+	UNRECORDED
 }
 
 """
@@ -34456,7 +34477,8 @@ type QueryRoot {
 	opticalSettings: OpticalSettings!
 	"""
 	The operator's own key files, oldest first, each with how many
-	connected workers hold it. Needs the system settings permission.
+	connected workers hold it, then up to 64 files of Scryer's key folder
+	without a record. Needs the system settings permission.
 	"""
 	opticalKeyFiles: [OpticalKeyFile!]!
 	"""

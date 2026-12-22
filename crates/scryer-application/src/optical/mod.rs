@@ -36,7 +36,7 @@ pub use access::{
     optical_readers_tried,
 };
 pub use chosen_titles::{OpticalCopyChoices, unmapped_reason};
-pub use keys::{OpticalKeyFileView, valid_key_file_name};
+pub use keys::{OpticalKeyFileView, UnrecordedKeyFile, valid_key_file_name};
 pub use menu::{
     OpticalDiscMenu, OpticalMenuBackground, OpticalMenuButton, OpticalMenuButtonRef,
     OpticalMenuButtonState, OpticalMenuPage, OpticalMenuPicture, OpticalMenuRect,

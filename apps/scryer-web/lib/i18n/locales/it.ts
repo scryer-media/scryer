@@ -17511,6 +17511,9 @@ const it: LocaleDictionary = {
     "Nessun file di chiavi aggiunto. I worker usano le chiavi che hanno già.",
   "optical.keyFiles.added": "Aggiunto il {{date}}",
   "optical.keyFiles.heldBy": "Presente sui worker: {{count}}",
+  "optical.keyFiles.unrecorded": "File di chiavi senza registrazione",
+  "optical.keyFiles.unrecordedHelp":
+    "Si trova nella cartella delle chiavi di Scryer ma non nel database, ad esempio dopo il ripristino di un backup precedente. Non viene inviato ai worker. Scryer lo conserva finché non lo rimuovi.",
   "optical.keyFiles.addedStatus": "File delle chiavi aggiunto.",
   "optical.keyFiles.removedStatus": "File delle chiavi rimosso.",
   "optical.keyFiles.uploading":

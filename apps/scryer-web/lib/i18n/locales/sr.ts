@@ -17281,6 +17281,9 @@ const sr: LocaleDictionary = {
     "Нема додатих датотека кључева. Воркери користе кључеве које већ имају.",
   "optical.keyFiles.added": "Додато {{date}}",
   "optical.keyFiles.heldBy": "Имају га workerи: {{count}}",
+  "optical.keyFiles.unrecorded": "Датотека кључева без записа",
+  "optical.keyFiles.unrecordedHelp":
+    "Налази се у фасцикли кључева Scryer-а, али не и у бази података, на пример после враћања старије резервне копије. Не шаље се workerима. Scryer је чува док је не уклоните.",
   "optical.keyFiles.addedStatus": "Датотека кључева је додата.",
   "optical.keyFiles.removedStatus": "Датотека кључева је уклоњена.",
   "optical.keyFiles.uploading": "Отпремање датотеке кључева… {{percent}}%",

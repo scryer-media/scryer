@@ -2225,10 +2225,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalUploadFaultKind, OpticalDiscRelease and OpticalEjectCode: 1448.
     // Reading chosen titles adds OpticalCopyChoices, OpticalTitleNotOffered,
     // OpticalCopyMode, OpticalTitleScan and OpticalTitleReason: 1453. Why
-    // Scryer did not take a file adds OpticalUploadRefusal: 1454.
+    // Scryer did not take a file adds OpticalUploadRefusal: 1454. A key file
+    // without a record adds OpticalKeyFileState: 1455.
     assert_eq!(
         public_types.len(),
-        1454,
+        1455,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2571,8 +2572,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // 340->341. OpticalDiscRelease, OpticalEjectCode, OpticalReadCauseKind,
     // OpticalUploadStage and OpticalUploadFaultKind: 341->346.
     // OpticalCopyMode, OpticalTitleScan and OpticalTitleReason: 346->349.
-    // OpticalUploadRefusal: 349->350.
-    assert_eq!(kind_count("ENUM"), 350);
+    // OpticalUploadRefusal and OpticalKeyFileState: 349->351.
+    assert_eq!(kind_count("ENUM"), 351);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

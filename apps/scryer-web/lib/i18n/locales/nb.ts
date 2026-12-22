@@ -17295,6 +17295,9 @@ const nb: LocaleDictionary = {
     "Ingen nøkkelfiler lagt til. Workerne bruker nøklene de allerede har.",
   "optical.keyFiles.added": "Lagt til {{date}}",
   "optical.keyFiles.heldBy": "Holdes av workere: {{count}}",
+  "optical.keyFiles.unrecorded": "Nøkkelfil uten oppføring",
+  "optical.keyFiles.unrecordedHelp":
+    "Den ligger i nøkkelmappen til Scryer, men ikke i databasen, for eksempel etter at en eldre sikkerhetskopi ble gjenopprettet. Den sendes ikke til workere. Scryer beholder den til du fjerner den.",
   "optical.keyFiles.addedStatus": "Nøkkelfilen er lagt til.",
   "optical.keyFiles.removedStatus": "Nøkkelfilen er fjernet.",
   "optical.keyFiles.uploading": "Laster opp nøkkelfil … {{percent}} %",

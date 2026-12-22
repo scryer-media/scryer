@@ -17064,6 +17064,9 @@ const cs: LocaleDictionary = {
     "Nejsou přidány žádné soubory s klíči. Workery používají klíče, které už mají.",
   "optical.keyFiles.added": "Přidáno {{date}}",
   "optical.keyFiles.heldBy": "Drží workery: {{count}}",
+  "optical.keyFiles.unrecorded": "Soubor s klíči bez záznamu",
+  "optical.keyFiles.unrecordedHelp":
+    "Je ve složce klíčů Scryeru, ale ne v jeho databázi, například po obnovení starší zálohy. Workerům se neposílá. Scryer ho ponechá, dokud ho neodeberete.",
   "optical.keyFiles.addedStatus": "Soubor s klíči byl přidán.",
   "optical.keyFiles.removedStatus": "Soubor s klíči byl odebrán.",
   "optical.keyFiles.uploading": "Nahrávání souboru s klíči… {{percent}} %",

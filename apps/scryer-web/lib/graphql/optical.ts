@@ -425,18 +425,27 @@ export const opticalImportChangedSubscription = `subscription OpticalImportChang
   opticalImportChanged
 }`;
 
+/**
+ * RECORDED: the operator added it and Scryer keeps its record. UNRECORDED: it
+ * is in the key folder without a record, and is sent to no worker.
+ */
+export type OpticalKeyFileState = "RECORDED" | "UNRECORDED";
+
 /** One of the operator's own disc key files. Its id is not for display. */
 export type OpticalKeyFileRecord = {
   id: string;
-  name: string;
-  sizeBytes: number;
-  createdAt: string;
+  state: OpticalKeyFileState;
+  /** Null, like `createdAt`, for a file without a record. */
+  name: string | null;
+  sizeBytes: number | null;
+  createdAt: string | null;
   /** Connected workers that hold the file and use it. */
   heldBy: number;
 };
 
 const KEY_FILE_FIELDS = `
     id
+    state
     name
     sizeBytes
     createdAt

@@ -17309,6 +17309,9 @@ const uk: LocaleDictionary = {
     "Файли ключів не додано. Воркери використовують наявні ключі.",
   "optical.keyFiles.added": "Додано {{date}}",
   "optical.keyFiles.heldBy": "Є у воркерів: {{count}}",
+  "optical.keyFiles.unrecorded": "Файл ключів без запису",
+  "optical.keyFiles.unrecordedHelp":
+    "Він є в папці ключів Scryer, але не в базі даних, наприклад після відновлення старішої резервної копії. Воркерам він не надсилається. Scryer зберігає його, доки ви його не вилучите.",
   "optical.keyFiles.addedStatus": "Файл ключів додано.",
   "optical.keyFiles.removedStatus": "Файл ключів видалено.",
   "optical.keyFiles.uploading": "Вивантаження файлу ключів… {{percent}}%",

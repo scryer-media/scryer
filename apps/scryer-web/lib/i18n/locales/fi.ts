@@ -17239,6 +17239,9 @@ const fi: LocaleDictionary = {
     "Avaintiedostoja ei ole lisätty. Workerit käyttävät jo olemassa olevia avaimiaan.",
   "optical.keyFiles.added": "Lisätty {{date}}",
   "optical.keyFiles.heldBy": "Workereilla: {{count}}",
+  "optical.keyFiles.unrecorded": "Avaintiedosto ilman tietuetta",
+  "optical.keyFiles.unrecordedHelp":
+    "Se on Scryerin avainkansiossa mutta ei tietokannassa, esimerkiksi vanhemman varmuuskopion palauttamisen jälkeen. Sitä ei lähetetä workereille. Scryer säilyttää sen, kunnes poistat sen.",
   "optical.keyFiles.addedStatus": "Avaintiedosto lisätty.",
   "optical.keyFiles.removedStatus": "Avaintiedosto poistettu.",
   "optical.keyFiles.uploading": "Ladataan avaintiedostoa… {{percent}} %",

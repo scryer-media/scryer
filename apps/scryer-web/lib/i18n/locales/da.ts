@@ -17268,6 +17268,9 @@ const da: LocaleDictionary = {
     "Ingen nøglefiler tilføjet. Workerne bruger de nøgler, de allerede har.",
   "optical.keyFiles.added": "Tilføjet {{date}}",
   "optical.keyFiles.heldBy": "Holdes af workers: {{count}}",
+  "optical.keyFiles.unrecorded": "Nøglefil uden registrering",
+  "optical.keyFiles.unrecordedHelp":
+    "Den ligger i Scryers nøglemappe, men ikke i databasen, for eksempel efter gendannelse af en ældre sikkerhedskopi. Den sendes ikke til workers. Scryer beholder den, indtil du fjerner den.",
   "optical.keyFiles.addedStatus": "Nøglefilen er tilføjet.",
   "optical.keyFiles.removedStatus": "Nøglefilen er fjernet.",
   "optical.keyFiles.uploading": "Uploader nøglefil… {{percent}} %",

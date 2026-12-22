@@ -17522,6 +17522,9 @@ const de: LocaleDictionary = {
     "Keine Schlüsseldateien hinzugefügt. Die Worker nutzen die Schlüssel, die sie bereits haben.",
   "optical.keyFiles.added": "Hinzugefügt am {{date}}",
   "optical.keyFiles.heldBy": "Von Workern gehalten: {{count}}",
+  "optical.keyFiles.unrecorded": "Schlüsseldatei ohne Eintrag",
+  "optical.keyFiles.unrecordedHelp":
+    "Sie liegt im Schlüsselordner von Scryer, aber nicht in der Datenbank, zum Beispiel nach dem Wiederherstellen einer älteren Sicherung. Sie wird nicht an Worker gesendet. Scryer behält sie, bis Sie sie entfernen.",
   "optical.keyFiles.addedStatus": "Schlüsseldatei hinzugefügt.",
   "optical.keyFiles.removedStatus": "Schlüsseldatei entfernt.",
   "optical.keyFiles.uploading":

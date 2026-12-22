@@ -22,7 +22,7 @@ import { selectorId } from "@/lib/utils/dom-ids";
 /** A key file the operator added for every worker that reads discs. */
 export type OpticalKeyFile = Pick<
   OpticalKeyFileRecord,
-  "id" | "name" | "sizeBytes" | "createdAt" | "heldBy"
+  "id" | "state" | "name" | "sizeBytes" | "createdAt" | "heldBy"
 >;
 
 /**
@@ -52,7 +52,9 @@ export function OpticalKeyFilesSection({
   const input = useRef<HTMLInputElement>(null);
   // A file the server would refuse is never sent; why stays shown here.
   const [refused, setRefused] = useState<string | null>(null);
-  const full = files.length >= OPTICAL_KEY_FILE_MAX_COUNT;
+  // The limit counts the files workers are sent, not those without a record.
+  const recorded = files.filter((file) => file.state === "RECORDED").length;
+  const full = recorded >= OPTICAL_KEY_FILE_MAX_COUNT;
   const notice =
     refused ??
     (canManage && full
@@ -75,7 +77,7 @@ export function OpticalKeyFilesSection({
                 const file = event.target.files?.[0];
                 event.target.value = "";
                 if (!file) return;
-                const reason = opticalKeyFileRefusal(file, files.length);
+                const reason = opticalKeyFileRefusal(file, recorded);
                 setRefused(reason && opticalReasonMessage(reason, t));
                 if (!reason) onAdd(file);
               }}
@@ -145,25 +147,36 @@ export function OpticalKeyFilesSection({
                   />
                   <div className="min-w-0 space-y-0.5">
                     <div className="truncate font-medium text-[var(--scry-ink2)]">
-                      {file.name}
+                      {file.name ?? t("optical.keyFiles.unrecorded")}
                     </div>
                     <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-                      <span>{formatByteCount(file.sizeBytes)}</span>
-                      <span>
-                        {t("optical.keyFiles.added", {
-                          date: formatUiDate(file.createdAt, dateTimeFormat),
-                        })}
-                      </span>
-                      <span
-                        className={
-                          held ? STATUS_TONE_CLASS.ok : STATUS_TONE_CLASS.warn
-                        }
-                      >
-                        {t("optical.keyFiles.heldBy", {
-                          count: file.heldBy,
-                        })}
-                      </span>
+                      {file.sizeBytes !== null ? (
+                        <span>{formatByteCount(file.sizeBytes)}</span>
+                      ) : null}
+                      {file.createdAt ? (
+                        <span>
+                          {t("optical.keyFiles.added", {
+                            date: formatUiDate(file.createdAt, dateTimeFormat),
+                          })}
+                        </span>
+                      ) : null}
+                      {file.state === "RECORDED" ? (
+                        <span
+                          className={
+                            held ? STATUS_TONE_CLASS.ok : STATUS_TONE_CLASS.warn
+                          }
+                        >
+                          {t("optical.keyFiles.heldBy", {
+                            count: file.heldBy,
+                          })}
+                        </span>
+                      ) : null}
                     </div>
+                    {file.state === "UNRECORDED" ? (
+                      <p className="text-xs text-muted-foreground">
+                        {t("optical.keyFiles.unrecordedHelp")}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
                 {canManage ? (

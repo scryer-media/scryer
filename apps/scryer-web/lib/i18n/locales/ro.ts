@@ -17612,6 +17612,9 @@ const ro: LocaleDictionary = {
     "Niciun fișier de chei adăugat. Workerii folosesc cheile pe care le au deja.",
   "optical.keyFiles.added": "Adăugat pe {{date}}",
   "optical.keyFiles.heldBy": "Deținut de workeri: {{count}}",
+  "optical.keyFiles.unrecorded": "Fișier de chei fără înregistrare",
+  "optical.keyFiles.unrecordedHelp":
+    "Se află în folderul de chei al Scryer, dar nu și în baza de date, de exemplu după restaurarea unei copii de rezervă mai vechi. Nu este trimis workerilor. Scryer îl păstrează până îl eliminați.",
   "optical.keyFiles.addedStatus": "Fișierul de chei a fost adăugat.",
   "optical.keyFiles.removedStatus": "Fișierul de chei a fost eliminat.",
   "optical.keyFiles.uploading": "Se încarcă fișierul de chei… {{percent}}%",

@@ -1,8 +1,10 @@
-# The key files the operator added, and how many workers hold each.
+# The key files the operator added, and how many workers hold each. A file
+# whose state is UNRECORDED is in the key folder without a record.
 # Variables: none.
 query OpticalKeyFiles {
   opticalKeyFiles {
     id
+    state
     name
     sizeBytes
     createdAt

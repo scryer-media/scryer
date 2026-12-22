@@ -17668,6 +17668,9 @@ const el: LocaleDictionary = {
     "Δεν έχουν προστεθεί αρχεία κλειδιών. Οι workers χρησιμοποιούν τα κλειδιά που έχουν ήδη.",
   "optical.keyFiles.added": "Προστέθηκε {{date}}",
   "optical.keyFiles.heldBy": "Τη διαθέτουν workers: {{count}}",
+  "optical.keyFiles.unrecorded": "Αρχείο κλειδιών χωρίς καταχώριση",
+  "optical.keyFiles.unrecordedHelp":
+    "Βρίσκεται στον φάκελο κλειδιών του Scryer αλλά όχι στη βάση δεδομένων του, για παράδειγμα μετά την επαναφορά παλαιότερου αντιγράφου ασφαλείας. Δεν αποστέλλεται σε workers. Το Scryer το διατηρεί μέχρι να το αφαιρέσετε.",
   "optical.keyFiles.addedStatus": "Το αρχείο κλειδιών προστέθηκε.",
   "optical.keyFiles.removedStatus": "Το αρχείο κλειδιών αφαιρέθηκε.",
   "optical.keyFiles.uploading": "Μεταφόρτωση αρχείου κλειδιών… {{percent}}%",

@@ -17281,6 +17281,9 @@ const ja: LocaleDictionary = {
     "キーファイルは追加されていません。ワーカーは既に持っているキーを使います。",
   "optical.keyFiles.added": "追加日: {{date}}",
   "optical.keyFiles.heldBy": "保持しているワーカー: {{count}}",
+  "optical.keyFiles.unrecorded": "記録のないキーファイル",
+  "optical.keyFiles.unrecordedHelp":
+    "Scryer のキーフォルダーにはありますが、データベースにはありません。古いバックアップを復元した後などに起こります。ワーカーには送られません。削除するまで Scryer が保持します。",
   "optical.keyFiles.addedStatus": "キーファイルを追加しました。",
   "optical.keyFiles.removedStatus": "キーファイルを削除しました。",
   "optical.keyFiles.uploading": "キーファイルをアップロード中… {{percent}}%",

@@ -17445,6 +17445,9 @@ const ru: LocaleDictionary = {
     "Файлы ключей не добавлены. Воркеры используют уже имеющиеся ключи.",
   "optical.keyFiles.added": "Добавлен {{date}}",
   "optical.keyFiles.heldBy": "Есть у воркеров: {{count}}",
+  "optical.keyFiles.unrecorded": "Файл ключей без записи",
+  "optical.keyFiles.unrecordedHelp":
+    "Он есть в папке ключей Scryer, но не в базе данных, например после восстановления более старой резервной копии. Воркерам он не отправляется. Scryer хранит его, пока вы его не удалите.",
   "optical.keyFiles.addedStatus": "Файл ключей добавлен.",
   "optical.keyFiles.removedStatus": "Файл ключей удалён.",
   "optical.keyFiles.uploading": "Загрузка файла ключей… {{percent}}%",

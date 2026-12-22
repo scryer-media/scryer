@@ -16956,6 +16956,9 @@ const en: LocaleDictionary = {
     "No key files added. Workers use the keys they already have.",
   "optical.keyFiles.added": "Added {{date}}",
   "optical.keyFiles.heldBy": "Held by workers: {{count}}",
+  "optical.keyFiles.unrecorded": "Key file without a record",
+  "optical.keyFiles.unrecordedHelp":
+    "It is in Scryer's key folder but not in its database, for example after an older backup was restored. Workers are not sent it. Scryer keeps it until you remove it.",
   "optical.keyFiles.addedStatus": "Key file added.",
   "optical.keyFiles.removedStatus": "Key file removed.",
   "optical.keyFiles.uploading": "Uploading key file… {{percent}}%",

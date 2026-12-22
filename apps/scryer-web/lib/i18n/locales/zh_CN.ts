@@ -15542,6 +15542,9 @@ const zh_CN: LocaleDictionary = {
   "optical.keyFiles.empty": "尚未添加密钥文件。工作节点使用其已有的密钥。",
   "optical.keyFiles.added": "添加于 {{date}}",
   "optical.keyFiles.heldBy": "持有的工作节点：{{count}}",
+  "optical.keyFiles.unrecorded": "没有记录的密钥文件",
+  "optical.keyFiles.unrecordedHelp":
+    "它位于 Scryer 的密钥文件夹中，但不在数据库中，例如在恢复较旧的备份之后。它不会发送给工作节点。在您移除之前，Scryer 会一直保留它。",
   "optical.keyFiles.addedStatus": "已添加密钥文件。",
   "optical.keyFiles.removedStatus": "已移除密钥文件。",
   "optical.keyFiles.uploading": "正在上传密钥文件… {{percent}}%",

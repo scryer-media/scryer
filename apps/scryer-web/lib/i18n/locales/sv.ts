@@ -17316,6 +17316,9 @@ const sv: LocaleDictionary = {
     "Inga nyckelfiler tillagda. Workrarna använder de nycklar de redan har.",
   "optical.keyFiles.added": "Tillagd {{date}}",
   "optical.keyFiles.heldBy": "Finns hos workers: {{count}}",
+  "optical.keyFiles.unrecorded": "Nyckelfil utan post",
+  "optical.keyFiles.unrecordedHelp":
+    "Den finns i Scryers nyckelmapp men inte i databasen, till exempel efter att en äldre säkerhetskopia har återställts. Den skickas inte till workers. Scryer behåller den tills du tar bort den.",
   "optical.keyFiles.addedStatus": "Nyckelfilen har lagts till.",
   "optical.keyFiles.removedStatus": "Nyckelfilen har tagits bort.",
   "optical.keyFiles.uploading": "Laddar upp nyckelfil … {{percent}} %",
