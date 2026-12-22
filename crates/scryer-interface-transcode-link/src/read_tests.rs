@@ -66,6 +66,7 @@ fn read_start(job: &str, run: u32, files: &[Vec<u8>]) -> OpticalReadStart {
                 length: bytes.len() as u64,
             })
             .collect(),
+        keep: None,
     }
 }
 

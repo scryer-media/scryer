@@ -539,6 +539,29 @@ pub struct OpticalReadStart {
     pub fingerprint: [u8; 32],
     pub readers: Vec<scryer_domain::OpticalReaderKind>,
     pub files: Vec<OpticalReadFile>,
+    /// The import whose scratch folder keeps what the read sends across its
+    /// runs; `None` keeps nothing past the run.
+    pub keep: Option<OpticalReadKeep>,
+}
+
+/// Whose and until when what a disc read sent is kept.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpticalReadKeep {
+    pub import_id: String,
+    /// When the import expires, and what is kept for it with it.
+    pub expires_at: chrono::DateTime<chrono::Utc>,
+}
+
+/// What a disc read's worker sent of what it kept from an earlier run.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct OpticalReadKept {
+    /// Files sent whole from the worker's copy.
+    pub files: u32,
+    /// Files whose copy no longer matched and were read from the disc again.
+    pub damaged: u32,
+    pub chunks_sent: u64,
+    /// Chunks Scryer already held.
+    pub chunks_held: u64,
 }
 
 impl OpticalReadStart {
@@ -571,6 +594,7 @@ impl OpticalRead {
             fingerprint,
             readers: self.readers.clone(),
             files: self.files.clone(),
+            keep: None,
         })
     }
 
