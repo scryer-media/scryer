@@ -66,7 +66,8 @@ class WindowsCiTests(unittest.TestCase):
         self.assertIn("--all-features", command)
         excluded = {command[index + 1] for index, value in enumerate(command) if value == "--exclude"}
         self.assertEqual(excluded, {
-            "xtask", "xtask-release", "xtask-migrations", "xtask-support", "scryer-launcher",
+            "xtask", "xtask-release", "xtask-migrations", "xtask-support",
+            "xtask-trust-root", "scryer-launcher",
         })
         self.assertTrue(run.call_args.kwargs["check"])
 

@@ -4,6 +4,7 @@ members = [
     "xtask-release",
     "xtask-migrations",
     "xtask-support",
+    "xtask-trust-root",
     "crates/scryer-domain",
     "crates/scryer-disk",
     "crates/scryer-application",

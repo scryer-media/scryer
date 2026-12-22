@@ -26,7 +26,7 @@ use toml::Value as TomlValue;
 use toml_edit::{DocumentMut, value};
 use xtask_support::{
     BOLD, GREEN, RESET, TaskContext, YELLOW, command_available, ok, prefixed_ok, prefixed_step,
-    require_command, run_capture, run_checked, run_streaming, step, warn,
+    require_command, run_capture, run_checked, run_streaming, step, trust_root, warn,
 };
 
 const PLUGIN_SDK_PACKAGE: &str = "scryer-plugin-sdk";
@@ -318,6 +318,8 @@ struct ReleaseDryRunCache {
     release_notes_path: Option<String>,
     #[serde(default)]
     release_notes_sha256: Option<String>,
+    #[serde(default)]
+    trust_root_sha256: Option<String>,
     failure_message: Option<String>,
 }
 
@@ -331,6 +333,7 @@ struct ReleaseDryRunExpectations<'a> {
     tag_name: &'a str,
     release_notes_path: &'a str,
     release_notes_sha256: &'a str,
+    trust_root_sha256: Option<&'a str>,
 }
 
 fn main() -> Result<()> {
@@ -1698,6 +1701,11 @@ fn release_dry_run_cache_rejection_reason(
     if cache.release_notes_sha256.as_deref() != Some(expected.release_notes_sha256) {
         return Some("release notes changed since dry run".to_string());
     }
+    if expected.trust_root_sha256.is_none()
+        || cache.trust_root_sha256.as_deref() != expected.trust_root_sha256
+    {
+        return Some("Sigstore trust root is missing or changed since dry run".to_string());
+    }
     let validated_steps = cache
         .validated_steps
         .iter()
@@ -1799,7 +1807,12 @@ fn scryer_release_member_tomls(ctx: &TaskContext) -> Result<Vec<PathBuf>> {
 fn is_scryer_app_release_package(name: &str) -> bool {
     !matches!(
         name,
-        PLUGIN_SDK_PACKAGE | "xtask" | "xtask-release" | "xtask-migrations" | "xtask-support"
+        PLUGIN_SDK_PACKAGE
+            | "xtask"
+            | "xtask-release"
+            | "xtask-migrations"
+            | "xtask-support"
+            | "xtask-trust-root"
     )
 }
 
@@ -2283,6 +2296,7 @@ fn run_release(ctx: &TaskContext, args: ReleaseArgs) -> Result<()> {
                 validated_steps: Vec::new(),
                 release_notes_path: None,
                 release_notes_sha256: None,
+                trust_root_sha256: None,
                 failure_message: Some("dry run did not complete".to_string()),
             },
         )?;
@@ -2296,6 +2310,8 @@ fn run_release(ctx: &TaskContext, args: ReleaseArgs) -> Result<()> {
                 let next_version_text = next_version.to_string();
                 let expected_release_notes_sha256 =
                     expected_release_notes_sha256.as_deref().unwrap_or_default();
+                let trust_root_sha256 =
+                    trust_root::verified_digest(&ctx.path(trust_root::DIRECTORY)).ok();
                 let tooling_only_changes = cache.git_commit != git_commit
                     && release_dry_run_product_inputs_match(ctx, &cache.git_commit, &git_commit)?;
                 let expected = ReleaseDryRunExpectations {
@@ -2311,6 +2327,7 @@ fn run_release(ctx: &TaskContext, args: ReleaseArgs) -> Result<()> {
                     tag_name: &tag_name,
                     release_notes_path: &expected_release_notes_path,
                     release_notes_sha256: expected_release_notes_sha256,
+                    trust_root_sha256: trust_root_sha256.as_deref(),
                 };
                 if let Some(reason) = release_dry_run_cache_rejection_reason(&cache, &expected) {
                     println!("   {YELLOW}Skipping dry-run cache reuse: {reason}{RESET}");
@@ -2349,6 +2366,7 @@ fn run_release(ctx: &TaskContext, args: ReleaseArgs) -> Result<()> {
     }
 
     if !reused_dry_run_cache {
+        let trust_root_sha256 = trust_root::materialize(ctx)?;
         let validation_result = match validation_scope {
             ReleaseValidationScope::Full => {
                 run_scryer_validation(
@@ -2454,6 +2472,7 @@ fn run_release(ctx: &TaskContext, args: ReleaseArgs) -> Result<()> {
                     validated_steps,
                     release_notes_path: Some(release_notes_path_relative),
                     release_notes_sha256: Some(release_notes_sha256),
+                    trust_root_sha256: Some(trust_root_sha256),
                     failure_message: None,
                 },
             )?;
@@ -3221,6 +3240,7 @@ const RELEASE_TEST_EXCLUDED_PACKAGES: &[&str] = &[
     "xtask-migrations",
     "xtask-release",
     "xtask-support",
+    "xtask-trust-root",
 ];
 
 /// Matches CI's nextest coverage: every workspace test target with all features enabled.
@@ -3990,6 +4010,7 @@ merge :2
                 .collect(),
             release_notes_path: Some("release-notes/scryer-v0.13.2.md".to_string()),
             release_notes_sha256: Some("sha256:release-notes".to_string()),
+            trust_root_sha256: Some("trust-root".to_string()),
             failure_message: None,
         }
     }
@@ -4004,6 +4025,7 @@ merge :2
             tag_name: "scryer-v0.13.2",
             release_notes_path: "release-notes/scryer-v0.13.2.md",
             release_notes_sha256: "sha256:release-notes",
+            trust_root_sha256: Some("trust-root"),
         }
     }
 
@@ -4275,6 +4297,7 @@ merge :2
         assert!(!is_scryer_app_release_package("xtask-release"));
         assert!(!is_scryer_app_release_package("xtask-migrations"));
         assert!(!is_scryer_app_release_package("xtask-support"));
+        assert!(!is_scryer_app_release_package("xtask-trust-root"));
         assert!(is_scryer_app_release_package("scryer"));
     }
 
@@ -4712,6 +4735,21 @@ merge :2
         let version = Version::parse("0.16.4").unwrap();
 
         assert!(!allow_missing_previous_graphql_schema(&version));
+    }
+
+    #[test]
+    fn release_dry_run_cache_requires_the_validated_trust_root() {
+        let cache = sample_release_dry_run_cache();
+        for trust_root_sha256 in [None, Some("another-root")] {
+            let expected = ReleaseDryRunExpectations {
+                trust_root_sha256,
+                ..sample_release_dry_run_expectations()
+            };
+            assert_eq!(
+                release_dry_run_cache_rejection_reason(&cache, &expected).as_deref(),
+                Some("Sigstore trust root is missing or changed since dry run")
+            );
+        }
     }
 
     #[test]

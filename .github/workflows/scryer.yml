@@ -161,6 +161,44 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  trust-root-provenance:
+    name: trust-root-provenance
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    needs: [changes, release-trust]
+    if: ${{ always() && needs.changes.outputs.full == 'true' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install Cosign
+        id: cosign-first
+        continue-on-error: true
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        with:
+          cosign-release: v2.6.5
+
+      - name: Retry Cosign installation
+        if: steps.cosign-first.outcome == 'failure'
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        with:
+          cosign-release: v2.6.5
+
+      - name: Materialize the verified Sigstore trust root
+        shell: bash
+        run: python3 scripts/materialize-trust-root.py --repo-root "$GITHUB_WORKSPACE"
+
+      - name: Upload the verified trust root
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: scryer-trust-root-${{ github.run_id }}
+          path: crates/scryer-plugins/builtins
+          if-no-files-found: error
+          retention-days: 14
+
   winget-xtask-build:
     environment:
       name: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') && needs.release-trust.result == 'success' && 'release-build' || 'ci' }}
@@ -168,7 +206,7 @@ jobs:
     name: winget-xtask-build
     runs-on: ubuntu-26.04
     timeout-minutes: 50
-    needs: [changes, release-trust]
+    needs: [changes, release-trust, trust-root-provenance]
     permissions:
       contents: read
     if: always()
@@ -184,7 +222,7 @@ jobs:
         env:
           CLASSIFICATION: ${{ needs.changes.result }}
           REQUIRED: ${{ github.ref_type == 'tag' && startsWith(github.ref_name, 'scryer-v') }}
-          READY: ${{ github.ref_type == 'tag' && startsWith(github.ref_name, 'scryer-v') && needs.release-trust.result == 'success' }}
+          READY: ${{ github.ref_type == 'tag' && startsWith(github.ref_name, 'scryer-v') && needs.release-trust.result == 'success' && needs.trust-root-provenance.result == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -200,6 +238,11 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
+
+      - uses: ./.github/actions/download-trust-root
+        if: steps.scope.outputs.run == 'true'
+        with:
+          run-id: ${{ github.run_id }}
 
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         if: steps.scope.outputs.run == 'true'
@@ -266,7 +309,7 @@ jobs:
     name: rust-clippy
     runs-on: ubuntu-26.04
     timeout-minutes: 50
-    needs: [changes, web, release-trust]
+    needs: [changes, web, trust-root-provenance, release-trust]
     if: always()
     env:
       CARGO_HOME: /home/runner/.cargo
@@ -286,7 +329,7 @@ jobs:
         env:
           CLASSIFICATION: ${{ needs.changes.result }}
           REQUIRED: ${{ needs.changes.outputs.full }}
-          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
+          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.trust-root-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -304,6 +347,11 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         with:
           submodules: true
+
+      - uses: ./.github/actions/download-trust-root
+        if: steps.scope.outputs.run == 'true'
+        with:
+          run-id: ${{ github.run_id }}
 
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         if: steps.scope.outputs.run == 'true'
@@ -407,6 +455,7 @@ jobs:
             --exclude xtask-migrations \
             --exclude xtask-release \
             --exclude xtask-support \
+            --exclude xtask-trust-root \
             --all-targets \
             --all-features \
             --keep-going \
@@ -443,7 +492,7 @@ jobs:
     name: windows-${{ matrix.mode }}
     runs-on: windows-2025
     timeout-minutes: 60
-    needs: [changes, web, release-trust]
+    needs: [changes, web, trust-root-provenance, release-trust]
     if: always()
     strategy:
       fail-fast: false
@@ -471,7 +520,7 @@ jobs:
         env:
           CLASSIFICATION: ${{ needs.changes.result }}
           REQUIRED: ${{ needs.changes.outputs.full }}
-          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
+          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.trust-root-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -489,6 +538,10 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         with:
           submodules: true
+      - uses: ./.github/actions/download-trust-root
+        if: steps.scope.outputs.run == 'true'
+        with:
+          run-id: ${{ github.run_id }}
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         if: steps.scope.outputs.run == 'true'
         with:
@@ -584,8 +637,8 @@ jobs:
     name: nextest (${{ matrix.id }})
     runs-on: ubuntu-26.04
     timeout-minutes: 50
-    needs: [changes, nextest-matrix, web, release-trust]
-    if: ${{ always() && needs.changes.outputs.full == 'true' && needs.nextest-matrix.result == 'success' && needs.web.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
+    needs: [changes, nextest-matrix, web, trust-root-provenance, release-trust]
+    if: ${{ always() && needs.changes.outputs.full == 'true' && needs.nextest-matrix.result == 'success' && needs.web.result == 'success' && needs.trust-root-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
     strategy:
       fail-fast: false
       max-parallel: 15
@@ -607,6 +660,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: true
+
+      - uses: ./.github/actions/download-trust-root
+        with:
+          run-id: ${{ github.run_id }}
 
       # Compiled plugin components, shared by every test process. Scoped to the
       # pull request: this workflow has no branch pushes, so there is no
@@ -1012,7 +1069,7 @@ jobs:
     name: linux-${{ matrix.arch }}-${{ matrix.variant }}
     runs-on: ${{ github.event_name == 'pull_request' && matrix.runner || matrix.release_runner }}
     timeout-minutes: 90
-    needs: [changes, web, release-trust]
+    needs: [changes, web, trust-root-provenance, release-trust]
     if: always()
     strategy:
       fail-fast: false
@@ -1067,7 +1124,7 @@ jobs:
         env:
           CLASSIFICATION: ${{ needs.changes.result }}
           REQUIRED: ${{ needs.changes.outputs.full }}
-          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
+          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.trust-root-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -1085,6 +1142,11 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         with:
           submodules: true
+
+      - uses: ./.github/actions/download-trust-root
+        if: steps.scope.outputs.run == 'true'
+        with:
+          run-id: ${{ github.run_id }}
 
       - name: Configure build target
         if: steps.scope.outputs.run == 'true'
@@ -1340,7 +1402,7 @@ jobs:
     name: macos-${{ matrix.arch }}-${{ matrix.variant }}
     runs-on: ${{ github.event_name == 'pull_request' && matrix.runner || matrix.release_runner }}
     timeout-minutes: ${{ matrix.timeout_minutes }}
-    needs: [changes, web, release-trust]
+    needs: [changes, web, trust-root-provenance, release-trust]
     if: always()
     strategy:
       fail-fast: false
@@ -1393,7 +1455,7 @@ jobs:
         env:
           CLASSIFICATION: ${{ needs.changes.result }}
           REQUIRED: ${{ needs.changes.outputs.full }}
-          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
+          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.trust-root-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -1411,6 +1473,11 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         with:
           submodules: true
+
+      - uses: ./.github/actions/download-trust-root
+        if: steps.scope.outputs.run == 'true'
+        with:
+          run-id: ${{ github.run_id }}
 
       - name: Configure build target
         if: steps.scope.outputs.run == 'true'
@@ -1765,7 +1832,7 @@ jobs:
     name: windows-${{ matrix.arch }}
     runs-on: ${{ github.event_name == 'pull_request' && matrix.runner || matrix.release_runner }}
     timeout-minutes: 120
-    needs: [changes, web, release-trust]
+    needs: [changes, web, trust-root-provenance, release-trust]
     if: always()
     strategy:
       fail-fast: false
@@ -1824,7 +1891,7 @@ jobs:
         env:
           CLASSIFICATION: ${{ needs.changes.result }}
           REQUIRED: ${{ needs.changes.outputs.full }}
-          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
+          READY: ${{ needs.changes.outputs.full == 'true' && needs.web.result == 'success' && needs.trust-root-provenance.result == 'success' && (github.event_name == 'pull_request' || needs.release-trust.result == 'success') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -1842,6 +1909,11 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         with:
           submodules: true
+
+      - uses: ./.github/actions/download-trust-root
+        if: steps.scope.outputs.run == 'true'
+        with:
+          run-id: ${{ github.run_id }}
 
       - name: Configure build target
         if: steps.scope.outputs.run == 'true'

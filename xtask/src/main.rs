@@ -17,7 +17,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use xtask_support::{TaskContext, ok, run_status, step, warn};
+use xtask_support::{TaskContext, ok, run_status, step, trust_root, warn};
 
 mod oauth_dev_flow;
 mod profile;
@@ -83,6 +83,8 @@ struct Cli {
 enum Commands {
     Release(ReleaseArgs),
     Migrations(MigrationsArgs),
+    /// Fetch and verify the Sigstore trust root the build embeds
+    TrustRoot,
     BuildTestPluginFixture,
     #[command(name = "oauth")]
     OAuth(OAuthArgs),
@@ -260,6 +262,7 @@ fn main() -> Result<()> {
     match cli.command {
         Commands::Release(args) => delegate_release(&ctx, &args),
         Commands::Migrations(args) => delegate_migrations(&ctx, &args),
+        Commands::TrustRoot => trust_root::materialize(&ctx).map(drop),
         Commands::BuildTestPluginFixture => build_test_plugin_fixture(&ctx),
         Commands::OAuth(args) => match args.command {
             OAuthCommand::DevFlow(args) => oauth_dev_flow::run(&ctx, args),
@@ -511,6 +514,7 @@ fn delegate_migrations(ctx: &TaskContext, args: &MigrationsArgs) -> Result<()> {
 }
 
 fn delegate_to_package(ctx: &TaskContext, package: &str, forwarded: &[String]) -> Result<()> {
+    trust_root::ensure(ctx)?;
     let mut command = ctx.command_in("cargo", &ctx.repo_root);
     command
         .arg("run")
@@ -1110,6 +1114,7 @@ fn serve_local_scryer(ctx: &TaskContext, args: ServeArgs, mode: ServeMode) -> Re
     serve_context.repo_root = serve_checkout_root(&std::env::current_dir()?)?;
     let ctx = &serve_context;
     println!("    Serving checkout: {}", ctx.repo_root.display());
+    trust_root::ensure(ctx)?;
     require_command("npm")?;
 
     let env_file = ctx.path(".env");

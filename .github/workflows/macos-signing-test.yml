@@ -18,8 +18,33 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  trust-root:
     if: >-
+      inputs.mode == 'full' &&
+      github.repository == 'scryer-media/scryer' &&
+      github.ref == 'refs/heads/release-0.24.1' &&
+      vars.RELEASE_OWNER_ID != '' && github.actor_id == vars.RELEASE_OWNER_ID &&
+      github.triggering_actor == github.actor
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6
+        with:
+          cosign-release: v2.6.5
+      - run: python3 scripts/materialize-trust-root.py --repo-root "$GITHUB_WORKSPACE"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: scryer-trust-root-${{ github.run_id }}
+          path: crates/scryer-plugins/builtins
+          if-no-files-found: error
+          retention-days: 1
+
+  test:
+    needs: trust-root
+    if: >-
+      always() && !cancelled() && (inputs.mode != 'full' || needs.trust-root.result == 'success') &&
       github.repository == 'scryer-media/scryer' &&
       github.ref == 'refs/heads/release-0.24.1' &&
       vars.RELEASE_OWNER_ID != '' && github.actor_id == vars.RELEASE_OWNER_ID &&
@@ -41,6 +66,10 @@ jobs:
         with:
           persist-credentials: false
           submodules: ${{ env.MODE == 'full' }}
+      - uses: ./.github/actions/download-trust-root
+        if: env.MODE == 'full'
+        with:
+          run-id: ${{ github.run_id }}
       - name: Check signing policy
         run: python3 -B packaging/macos/test_sign_macos.py
       - name: Build tiny native fixture

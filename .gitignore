@@ -21,6 +21,11 @@ tmp
 *.db-*
 dev-seed.json
 
+# The Sigstore trust root and its receipt, fetched and verified by
+# `cargo xtask trust-root` or the CI provenance job. Verified build inputs,
+# never source-controlled artifacts.
+crates/scryer-plugins/builtins/
+
 # Local agent skills
 .agents
 skills-lock.json

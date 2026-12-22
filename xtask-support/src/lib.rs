@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use std::process::{ChildStderr, ChildStdout, Command, ExitStatus, Stdio};
 use std::thread;
 
+pub mod trust_root;
+
 pub const BLUE: &str = "\x1b[0;34m";
 pub const GREEN: &str = "\x1b[0;32m";
 pub const YELLOW: &str = "\x1b[1;33m";

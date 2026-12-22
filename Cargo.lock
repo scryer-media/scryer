@@ -9673,6 +9673,30 @@ name = "xtask-support"
 version = "0.15.9"
 dependencies = [
  "anyhow",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+]
+
+[[package]]
+name = "xtask-trust-root"
+version = "0.15.9"
+dependencies = [
+ "anyhow",
+ "artifact-trust",
+ "base64 0.23.1",
+ "chrono",
+ "rustls",
+ "rustls-pki-types",
+ "rustls-webpki",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "toml",
+ "x509-cert",
+ "xtask-support",
 ]
 
 [[package]]
