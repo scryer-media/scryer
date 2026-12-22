@@ -2592,8 +2592,13 @@ impl ImportRepository for TrackingImportRepo {
             } else if earlier.contains_key(&row.id) {
                 return Ok(true);
             }
-            row.reader_kind = report.reader;
-            row.hashes_unverified = report.hashes_unverified;
+            if !report.read_the_disc() && !delivered {
+                return Ok(true);
+            }
+            if report.read_the_disc() {
+                row.reader_kind = report.reader;
+                row.hashes_unverified = report.hashes_unverified;
+            }
             for title in self.disc_titles.lock().await.iter_mut().filter(|title| {
                 Some(&title.import_id) == row.import_id.as_ref()
                     && title.state != scryer_domain::DiscImportTitleState::Placed

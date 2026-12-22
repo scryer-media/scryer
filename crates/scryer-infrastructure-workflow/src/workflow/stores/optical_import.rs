@@ -647,8 +647,6 @@ pub(super) async fn note_disc_eject(
     Ok(changed == 1)
 }
 
-/// Keep what the worker said of the read job's pass on the open import it
-/// reads.
 /// What the pass tells of the files an import has: the current read's, once
 /// no earlier read's stand in their place.
 const NOTE_REPORT: &str = "UPDATE optical_imports SET reader_kind = {},
@@ -664,6 +662,18 @@ const NOTE_PASS_OVER_EARLIER: &str = "UPDATE optical_imports SET
     readers_tried_json = {}, read_detail = {}, read_cause_json = {}, updated_at = {}
     WHERE read_job_id = {} AND state = 'open' AND earlier_copy_mode IS NOT NULL";
 
+/// What a pass that did not read the disc tells: how it ended. What was said
+/// of the disc's files stands, as the files it delivered are ones an earlier
+/// pass read.
+const NOTE_PASS_WITHOUT_READER: &str = "UPDATE optical_imports SET
+    read_detail = {}, read_cause_json = {},
+    earlier_read_job_id = CASE WHEN {} THEN NULL ELSE earlier_read_job_id END,
+    earlier_copy_mode = CASE WHEN {} THEN NULL ELSE earlier_copy_mode END,
+    earlier_received_bytes = CASE WHEN {} THEN NULL ELSE earlier_received_bytes END,
+    updated_at = {}
+    WHERE read_job_id = {} AND state = 'open'
+    RETURNING id, import_id";
+
 /// Take back what the operator accepted of an earlier read, for the titles
 /// that are not in the library yet: this read's files may be damaged where
 /// those were not.
@@ -672,6 +682,8 @@ const CLEAR_ACCEPTED: &str = "UPDATE disc_import_titles
         unreadable_accepted_at = NULL, updated_at = {}
     WHERE import_id = {} AND state <> 'placed' AND unreadable_accepted";
 
+/// Keep what the worker said of the read job's pass on the open import it
+/// reads.
 pub(super) async fn note_read_report(
     db: &StoreDatastore,
     job_id: &str,
@@ -694,6 +706,16 @@ pub(super) async fn note_read_report(
         SqlArg::Timestamp(at),
         SqlArg::Text(job_id.into()),
     ];
+    let read_the_disc = report.read_the_disc();
+    let without_reader = vec![
+        SqlArg::OptText(report.detail.clone()),
+        SqlArg::OptText(cause.clone()),
+        SqlArg::Bool(delivered),
+        SqlArg::Bool(delivered),
+        SqlArg::Bool(delivered),
+        SqlArg::Timestamp(at),
+        SqlArg::Text(job_id.into()),
+    ];
     let args = vec![
         SqlArg::OptText(report.reader.map(|reader| reader.as_str().to_owned())),
         SqlArg::Text(tried),
@@ -705,31 +727,43 @@ pub(super) async fn note_read_report(
     ];
     // The files the read could not read whole replace the import's earlier
     // set in the same unit of work, so the titles are held on this read's
-    // files alone. The set is at most one row per stream file of the disc.
+    // files alone. The set is at most one row per stream file of the disc. A
+    // pass that did not read the disc only adds to it.
     let unreadable = std::sync::Arc::new(report.unreadable.clone());
     SqlRuntime::run_in_transaction(db, "note_optical_read_report", move |tx| {
         let args = args.clone();
         let over_earlier = over_earlier.clone();
+        let without_reader = without_reader.clone();
         let unreadable = unreadable.clone();
         Box::pin(async move {
             if !delivered
+                && read_the_disc
                 && SqlRuntime::execute(SqlExec::Tx(tx), NOTE_PASS_OVER_EARLIER, &over_earlier)
                     .await?
                     == 1
             {
                 return Ok(true);
             }
-            let Some(row) = SqlRuntime::fetch_optional(SqlExec::Tx(tx), NOTE_REPORT, &args).await?
-            else {
+            let (note, args) = if read_the_disc {
+                (NOTE_REPORT, &args)
+            } else {
+                (NOTE_PASS_WITHOUT_READER, &without_reader)
+            };
+            let Some(row) = SqlRuntime::fetch_optional(SqlExec::Tx(tx), note, args).await? else {
                 return Ok(false);
             };
+            if !read_the_disc && !delivered {
+                return Ok(true);
+            }
             let import = row.text("id")?;
-            SqlRuntime::execute(
-                SqlExec::Tx(tx),
-                CLEAR_UNREADABLE,
-                std::slice::from_ref(&SqlArg::Text(import.clone())),
-            )
-            .await?;
+            if read_the_disc {
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    CLEAR_UNREADABLE,
+                    std::slice::from_ref(&SqlArg::Text(import.clone())),
+                )
+                .await?;
+            }
             if let Some(import_id) = row.opt_text("import_id")? {
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
@@ -1794,6 +1828,72 @@ mod tests {
         .expect("bounded");
     }
 
+    /// A run that finds every file held already delivers what an earlier pass
+    /// read: what that pass said of the disc and of its damaged files stands,
+    /// and the read takes an earlier ready one's place.
+    #[tokio::test]
+    async fn a_pass_that_did_not_read_the_disc_leaves_what_was_said_of_its_files() {
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+            sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)").execute(&pool).await.unwrap();
+            create_sqlite(&pool).await;
+            let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
+            let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
+            let row = OpticalImport::navigating(
+                "disc".into(), "operator".into(), "worker".into(), "drive".into(), now,
+            );
+            assert!(store.create_optical_import(&row).await.unwrap());
+            sqlx::query(
+                "UPDATE optical_imports SET read_phase = 'reading', read_job_id = 'job-1' WHERE id = 'disc'",
+            )
+            .execute(&pool).await.unwrap();
+            let damaged = |path: &str| scryer_domain::OpticalUnreadableFile {
+                path: path.into(),
+                bytes: Some(2048),
+            };
+            let read = OpticalReadReport {
+                reader: Some(OpticalReaderKind::MakeMkv),
+                tried: vec![scryer_domain::OpticalReaderTried {
+                    reader: OpticalReaderKind::MakeMkv,
+                    end: None,
+                    cause: None,
+                }],
+                unreadable: vec![damaged("BDMV/STREAM/00001.m2ts")],
+                hashes_unverified: true,
+                detail: Some("the upload stopped".into()),
+                ..Default::default()
+            };
+            assert!(store.note_optical_read_report("job-1", &read, false, now).await.unwrap());
+            sqlx::query(
+                "UPDATE optical_imports SET earlier_copy_mode = 'whole_disc', earlier_read_job_id = 'job-0' WHERE id = 'disc'",
+            )
+            .execute(&pool).await.unwrap();
+
+            let held = OpticalReadReport {
+                unreadable: vec![damaged("BDMV/STREAM/00001.m2ts"), damaged("BDMV/STREAM/00002.m2ts")],
+                ..Default::default()
+            };
+            assert!(store.note_optical_read_report("job-1", &held, true, now).await.unwrap());
+            let row = store.optical_import("disc").await.unwrap().unwrap();
+            assert_eq!(row.reader_kind, Some(OpticalReaderKind::MakeMkv));
+            assert!(row.hashes_unverified);
+            let tried: Vec<scryer_domain::OpticalReaderTried> =
+                serde_json::from_str(&row.readers_tried_json).unwrap();
+            assert_eq!(tried, read.tried);
+            assert_eq!(row.read_detail, None, "how the run before ended is past");
+            assert_eq!(
+                store.optical_unreadable_files("disc").await.unwrap(),
+                ["BDMV/STREAM/00001.m2ts", "BDMV/STREAM/00002.m2ts"]
+            );
+            let earlier: Option<String> =
+                sqlx::query_scalar("SELECT earlier_copy_mode FROM optical_imports WHERE id = 'disc'")
+                    .fetch_one(&pool).await.unwrap();
+            assert_eq!(earlier, None);
+        })
+        .await
+        .expect("bounded");
+    }
+
     /// An import whose earlier read left a file it could not read whole is
     /// read again. Until the new read delivers its files, everything of the
     /// earlier one stands: a read that fails, is cancelled, was never queued
@@ -1921,6 +2021,16 @@ mod tests {
             assert!(store.note_optical_read_report("job-5", &report, true, now).await.unwrap());
             assert_eq!(accepted().await, 0);
             assert!(store.optical_unreadable_files("disc").await.unwrap().is_empty());
+            // One that never got to read the disc tells only how it ended.
+            let before = store.optical_import("disc").await.unwrap().unwrap();
+            let unread = OpticalReadReport { detail: Some("no reader ran".into()), ..Default::default() };
+            assert!(store.note_optical_read_report("job-5", &unread, false, now).await.unwrap());
+            let read = store.optical_import("disc").await.unwrap().unwrap();
+            assert_eq!(read.read_detail.as_deref(), Some("no reader ran"));
+            assert_eq!(
+                (read.reader_kind, read.hashes_unverified, read.readers_tried_json),
+                (before.reader_kind, before.hashes_unverified, before.readers_tried_json)
+            );
             assert!(store.change_optical_read(&change("job-5", OpticalReadPhase::Failed, failed)).await.unwrap());
             let read = store.optical_import("disc").await.unwrap().unwrap();
             assert_eq!(read.read_phase, OpticalReadPhase::Failed);

@@ -10727,7 +10727,10 @@ pub trait ImportRepository: Send + Sync {
     /// pass `delivered` its files they replace an earlier read's, and what
     /// was kept of that one ends here, before any file moves; until then a
     /// pass started over an earlier read changes only what tells of the
-    /// pass itself.
+    /// pass itself. A pass that did not read the disc
+    /// ([`scryer_domain::OpticalReadReport::read_the_disc`]) leaves the
+    /// reader, the readers tried, the unverified hashes and the unreadable
+    /// files as an earlier pass told them.
     async fn note_optical_read_report(
         &self,
         _job_id: &str,

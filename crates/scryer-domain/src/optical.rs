@@ -493,6 +493,15 @@ pub struct OpticalReadReport {
     pub titles: Vec<OpticalTitleRead>,
 }
 
+impl OpticalReadReport {
+    /// Whether the pass had a reader read the disc. One that found every
+    /// file held already, or ended before its first reader, tells nothing of
+    /// the disc.
+    pub fn read_the_disc(&self) -> bool {
+        self.reader.is_some() || !self.tried.is_empty() || !self.titles.is_empty()
+    }
+}
+
 /// A stream file a disc read delivered full length with bytes its reader
 /// could not read.
 #[derive(Debug, Clone, PartialEq, Eq)]
