@@ -101,17 +101,20 @@ pub(super) struct OpticalReadNoted {
     written: Option<Instant>,
     /// The furthest the worker's reader said it has read.
     pub(super) reader: Option<OpticalReaderProgress>,
-    /// Whether the import was written since the reader had read all.
-    reader_done_written: bool,
+    /// Whether the import was last written with a reader that had finished.
+    reader_finished_written: bool,
 }
 
 impl OpticalReadNoted {
     /// Take what the reader said last. A notice that arrives late, or one of
-    /// a reader that counts a file again, never takes the progress back.
+    /// a reader that counts a file again, never takes the progress back; the
+    /// next reader of the read, after one that finished, starts it again.
     /// Returns whether it is news.
     fn note_reader(&mut self, said: OpticalReaderProgress) -> bool {
         let further = self.reader.is_none_or(|before| {
-            said.total_bytes != before.total_bytes || said.read_bytes > before.read_bytes
+            said.phase != before.phase
+                || said.total_bytes != before.total_bytes
+                || said.read_bytes > before.read_bytes
         });
         if further {
             self.reader = Some(said);
@@ -120,17 +123,17 @@ impl OpticalReadNoted {
     }
 
     /// Whether the import is to be written now: at most once every
-    /// [`RECEIVED_EVERY`], and at once when the reader has read all, as the
-    /// stage the import shows changes then.
+    /// [`RECEIVED_EVERY`], and at once when the reader has finished or the
+    /// next one reads, as the stage the import shows changes then.
     fn due(&mut self, now: Instant) -> bool {
-        let read_all = self.reader.is_some_and(|reader| reader.done());
-        let due = (read_all && !self.reader_done_written)
+        let finished = self.reader.is_some_and(|reader| reader.finished());
+        let due = finished != self.reader_finished_written
             || self
                 .written
                 .is_none_or(|written| now.duration_since(written) >= RECEIVED_EVERY);
         if due {
             self.written = Some(now);
-            self.reader_done_written = read_all;
+            self.reader_finished_written = finished;
         }
         due
     }
@@ -165,7 +168,7 @@ fn found_all_held(job: &TranscodeJob, scratch: Option<&Path>, said: &OpticalPass
         })
 }
 
-/// The run's progress: the reader's on the worker until it has read all,
+/// The run's progress: the reader's on the worker until it has finished,
 /// then the bytes Scryer received. One stage at a time, never their sum.
 fn run_progress(
     reader: Option<OpticalReaderProgress>,
@@ -173,7 +176,7 @@ fn run_progress(
     total: u64,
 ) -> JobRunProgress {
     match reader {
-        Some(reader) if !reader.done() => read_progress(reader.read_bytes, reader.total_bytes),
+        Some(reader) if !reader.finished() => read_progress(reader.read_bytes, reader.total_bytes),
         Some(_) | None => read_progress(received, total),
     }
 }
@@ -784,20 +787,15 @@ impl AppUseCase {
     }
 
     /// The worker's reader said how far it has read the disc of a running
-    /// read: kept in memory, shown on its run, and written to the import
+    /// read, or that it finished: kept in memory, shown on its run, and written to the import
     /// at the same bounded rate as its bytes received.
     pub async fn optical_reader_progress(
         &self,
         worker_id: &str,
         job_id: &str,
         run: u32,
-        read_bytes: u64,
-        total_bytes: u64,
+        progress: OpticalReaderProgress,
     ) {
-        let progress = OpticalReaderProgress {
-            read_bytes,
-            total_bytes,
-        };
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         let Some(job) = state.jobs.get(job_id) else {
@@ -1947,12 +1945,14 @@ mod placement_tests;
 #[cfg(test)]
 mod progress_tests {
     use super::*;
+    use scryer_domain::OpticalReaderPhase;
 
     fn reader(read_bytes: u64, total_bytes: u64) -> Option<OpticalReaderProgress> {
-        Some(OpticalReaderProgress {
-            read_bytes,
-            total_bytes,
-        })
+        Some(OpticalReaderProgress::new(read_bytes, total_bytes, None))
+    }
+
+    fn said(read_bytes: u64, phase: OpticalReaderPhase) -> OpticalReaderProgress {
+        OpticalReaderProgress::new(read_bytes, 100, Some(phase))
     }
 
     /// The import is written the moment the reader has read all, however
@@ -1970,6 +1970,30 @@ mod progress_tests {
         assert!(noted.due(start), "the stage shown changes now");
         assert!(!noted.due(start));
         assert!(noted.due(start + RECEIVED_EVERY));
+    }
+
+    /// A reader that ends short of its total has finished: the import is
+    /// written at once and shows what Scryer receives. The reader that goes
+    /// on after it is reading again, from nothing.
+    #[test]
+    fn a_reader_that_ends_short_has_finished_until_the_next_one_reads() {
+        use OpticalReaderPhase::{Finished, Reading};
+        let mut noted = OpticalReadNoted::default();
+        let start = Instant::now();
+        assert!(noted.note_reader(said(97, Reading)));
+        assert!(noted.due(start));
+        assert!(noted.note_reader(said(97, Finished)));
+        assert!(noted.due(start));
+        assert_eq!(run_progress(noted.reader, 20, 90), read_progress(20, 90));
+        assert!(!noted.note_reader(said(97, Finished)), "told again");
+        assert!(noted.note_reader(said(0, Reading)));
+        assert!(noted.due(start));
+        assert_eq!(run_progress(noted.reader, 20, 90), read_progress(0, 100));
+        assert!(noted.note_reader(said(4, Reading)));
+        assert!(!noted.due(start));
+        // Every byte read, and the reader not yet ended.
+        assert!(noted.note_reader(said(100, Reading)));
+        assert!(!noted.due(start));
     }
 
     #[test]

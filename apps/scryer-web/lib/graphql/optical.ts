@@ -168,6 +168,9 @@ export type OpticalReadPhase =
 
 export type OpticalSelectionPhase = "AWAITING" | "CONFIRMED";
 
+/** Whether the worker's reader still reads the disc of a running read. */
+export type OpticalReaderPhase = "READING" | "FINISHED";
+
 export type OpticalReaderKind = "FREE_MKV" | "MAKE_MKV";
 
 /** The kind of disc an import holds. */
@@ -311,6 +314,8 @@ export type OpticalImport = {
   /** Bytes the worker's reader has read and will read; null when unknown. */
   readerReadBytes: number | string | null;
   readerTotalBytes: number | string | null;
+  /** Whether that reader still reads the disc; null when unknown. */
+  readerPhase: OpticalReaderPhase | null;
   /** What the last read copied, or the next one would. */
   copyMode: OpticalCopyMode;
   titleScan: OpticalTitleScan;
@@ -353,6 +358,7 @@ const IMPORT_FIELDS = `
     receivedBytes
     readerReadBytes
     readerTotalBytes
+    readerPhase
     copyMode
     titleScan
     titleScanCode

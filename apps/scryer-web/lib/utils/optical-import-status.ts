@@ -8,6 +8,7 @@ import type {
   OpticalImport,
   OpticalImportState,
   OpticalReaderKind,
+  OpticalReaderPhase,
   OpticalReadPhase,
   OpticalSelectionPhase,
 } from "../graphql/optical.ts";
@@ -32,7 +33,11 @@ export type OpticalImportFacts = {
   totalBytes: number;
   receivedBytes: number;
   /** How far the worker's reader has read the disc; null when unknown. */
-  readerProgress: { readBytes: number; totalBytes: number } | null;
+  readerProgress: {
+    readBytes: number;
+    totalBytes: number;
+    phase: OpticalReaderPhase;
+  } | null;
   /** The readers already tried on this disc. */
   readersTried: readonly OpticalReaderKind[];
   /** Whether the drive's worker has MakeMKV ready to read with. */
@@ -197,11 +202,9 @@ export type OpticalReadProgress = {
 /**
  * How far the read has come, while it runs. Null when no read is running.
  * Until the worker's reader says how far it is, what an earlier read left,
- * or that the read is starting; then the reader's stage while it has more to
- * read; then the copy to Scryer: one stage at a time, never their sum.
- *
- * A reader can end a little short of the size it announced, and says
- * nothing more once it has ended, so it counts as done when its bar is full.
+ * or that the read is starting; then the reader's stage until it has
+ * finished, however far it read; then the copy to Scryer: one stage at a
+ * time, never their sum.
  */
 export function opticalReadProgress(
   facts: Pick<
@@ -211,17 +214,14 @@ export function opticalReadProgress(
 ): OpticalReadProgress | null {
   if (facts.state !== "OPEN" || facts.readPhase !== "READING") return null;
   const reader = facts.readerProgress;
-  if (reader && reader.totalBytes > 0) {
+  if (reader && reader.phase === "READING" && reader.totalBytes > 0) {
     const read = Math.max(reader.readBytes, 0);
-    const fraction = Math.min(read / reader.totalBytes, 1);
-    if (opticalProgressPercent(fraction) < 100) {
-      return {
-        stage: "WORKER_READ",
-        fraction,
-        doneBytes: read,
-        totalBytes: reader.totalBytes,
-      };
-    }
+    return {
+      stage: "WORKER_READ",
+      fraction: Math.min(read / reader.totalBytes, 1),
+      doneBytes: read,
+      totalBytes: reader.totalBytes,
+    };
   }
   const received = Math.max(facts.receivedBytes, 0);
   // Every reader reports before its first byte is sent.
@@ -357,11 +357,13 @@ export function opticalImportFacts(
     | "receivedBytes"
     | "readerReadBytes"
     | "readerTotalBytes"
+    | "readerPhase"
     | "readersTried"
   >,
 ): OpticalImportFacts {
   const readerRead = row.readerReadBytes;
   const readerTotal = row.readerTotalBytes;
+  const readerPhase = row.readerPhase;
   return {
     state: row.state,
     readPhase: row.readPhase,
@@ -370,11 +372,12 @@ export function opticalImportFacts(
     totalBytes: byteCount(row.totalBytes),
     receivedBytes: byteCount(row.receivedBytes),
     readerProgress:
-      readerRead === null || readerTotal === null
+      readerRead === null || readerTotal === null || readerPhase === null
         ? null
         : {
             readBytes: byteCount(readerRead),
             totalBytes: byteCount(readerTotal),
+            phase: readerPhase,
           },
     readersTried: row.readersTried.map((tried) => tried.reader),
     makemkvReady: false,

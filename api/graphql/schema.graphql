@@ -28067,6 +28067,11 @@ type OpticalImport {
 	"""
 	readerTotalBytes: Long
 	"""
+	Whether that reader still reads the disc; null when unknown. It can
+	finish with `readerReadBytes` short of `readerTotalBytes`.
+	"""
+	readerPhase: OpticalReaderPhase
+	"""
 	The library title the read was started for; null until it starts.
 	"""
 	titleId: ID
@@ -29019,6 +29024,21 @@ enum OpticalReaderMissing {
 	Something this build does not name.
 	"""
 	UNKNOWN
+}
+
+"""
+Whether the worker's reader still reads the disc of a running read.
+"""
+enum OpticalReaderPhase {
+	"""
+	The reader is reading the disc.
+	"""
+	READING
+	"""
+	The reader has ended, however far it read; what it read may still be
+	on its way to Scryer.
+	"""
+	FINISHED
 }
 
 """

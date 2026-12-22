@@ -94,6 +94,43 @@ async fn an_optical_import_says_whether_its_viewer_may_cancel_it() {
     );
 }
 
+/// `readerPhase` is what the worker said of its reader, not a comparison of
+/// its bytes; null while no reader said anything.
+#[tokio::test]
+async fn an_optical_import_says_when_its_reader_has_finished() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    seed_import(&ctx, &admin).await;
+    let query = format!(
+        r#"{{ opticalImport(id: "{IMPORT_ID}") {{ readerReadBytes readerTotalBytes readerPhase }} }}"#
+    );
+    for (read, phase, expected) in [
+        (None, None, json!(null)),
+        (Some(97), Some("reading"), json!("READING")),
+        (Some(97), Some("finished"), json!("FINISHED")),
+        // Rows without a phase go by their bytes.
+        (Some(97), None, json!("READING")),
+        (Some(100), None, json!("FINISHED")),
+    ] {
+        sqlx::query(
+            "UPDATE optical_imports SET reader_read_bytes = ?, reader_total_bytes = ?, reader_phase = ? WHERE id = ?",
+        )
+        .bind(read)
+        .bind(read.map(|_: i64| 100))
+        .bind(phase)
+        .bind(IMPORT_ID)
+        .execute(ctx.db.pool())
+        .await
+        .expect("set the reader's progress");
+        let body = schema_exec(&ctx, &query, Some(admin.clone())).await;
+        assert_no_errors(&body);
+        assert_eq!(
+            body["data"]["opticalImport"]["readerPhase"], expected,
+            "{read:?} {phase:?}"
+        );
+    }
+}
+
 /// Collects every log line written on the test's thread.
 #[derive(Clone, Default)]
 struct LogLines(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);

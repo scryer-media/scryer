@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { OpticalEjectCode } from "../graphql/optical.ts";
+import type {
+  OpticalEjectCode,
+  OpticalReaderPhase,
+} from "../graphql/optical.ts";
 import en from "../i18n/locales/en.ts";
 import {
   type OpticalImportFacts,
@@ -180,7 +183,11 @@ test("progress is bytes read of the disc's size, while the read runs", () => {
     readPhase: "READING",
     totalBytes: 40_000_000_000,
     receivedBytes: 10_000_000_000,
-    readerProgress: { readBytes: 40_000_000_000, totalBytes: 40_000_000_000 },
+    readerProgress: {
+      readBytes: 40_000_000_000,
+      totalBytes: 40_000_000_000,
+      phase: "FINISHED",
+    },
   });
   const progress = opticalReadProgress(reading);
   assert.equal(progress?.fraction, 0.25);
@@ -206,7 +213,11 @@ test("a reader reading on the worker shows its stage, then the copy", () => {
     readPhase: "READING",
     totalBytes: 40_000_000_000,
     receivedBytes: 0,
-    readerProgress: { readBytes: 10_000_000_000, totalBytes: 50_000_000_000 },
+    readerProgress: {
+      readBytes: 10_000_000_000,
+      totalBytes: 50_000_000_000,
+      phase: "READING",
+    },
   });
   const worker = opticalReadProgress(reading);
   assert.equal(worker?.stage, "WORKER_READ");
@@ -225,7 +236,11 @@ test("a reader reading on the worker shows its stage, then the copy", () => {
   const copy = opticalReadProgress({
     ...reading,
     receivedBytes: 20_000_000_000,
-    readerProgress: { readBytes: 50_000_000_000, totalBytes: 50_000_000_000 },
+    readerProgress: {
+      readBytes: 50_000_000_000,
+      totalBytes: 50_000_000_000,
+      phase: "FINISHED",
+    },
   });
   assert.equal(copy?.stage, "COPY_TO_SCRYER");
   assert.equal(copy?.fraction, 0.5);
@@ -253,7 +268,7 @@ test("a read going on with an earlier one says so until its reader reports", () 
   assert.equal(
     opticalReadProgress({
       ...reading,
-      readerProgress: { readBytes: 1, totalBytes: 2 },
+      readerProgress: { readBytes: 1, totalBytes: 2, phase: "READING" },
     })?.stage,
     "WORKER_READ",
   );
@@ -276,26 +291,28 @@ test("a read is starting until its reader reports, with no bytes to show", () =>
   );
 });
 
-test("the copy shows its own progress once the reader's bar is full", () => {
-  const at = (readBytes: number) =>
+test("the copy shows its own progress once the reader has finished", () => {
+  const at = (readBytes: number, phase: OpticalReaderPhase) =>
     opticalReadProgress(
       facts({
         readPhase: "READING",
         totalBytes: 50_000_000_000,
         receivedBytes: 15_000_000_000,
-        readerProgress: { readBytes, totalBytes: 50_000_000_000 },
+        readerProgress: { readBytes, totalBytes: 50_000_000_000, phase },
       }),
     );
-  // The reader ended a little short of the size it announced.
-  const copying = at(49_975_000_000);
+  // The reader ended short of the size it announced.
+  const copying = at(48_000_000_000, "FINISHED");
   assert.equal(copying?.stage, "COPY_TO_SCRYER");
   assert.equal(copying?.doneBytes, 15_000_000_000);
   assert.equal(copying?.totalBytes, 50_000_000_000);
   assert.equal(copying?.fraction, 0.3);
-  // A bar that is not full yet still reads the disc.
-  const reading = at(49_500_000_000);
-  assert.equal(reading?.stage, "WORKER_READ");
-  assert.equal(reading?.doneBytes, 49_500_000_000);
+  // A reader whose bar is full still reads the disc until it has finished.
+  for (const readBytes of [49_975_000_000, 50_000_000_000]) {
+    const reading = at(readBytes, "READING");
+    assert.equal(reading?.stage, "WORKER_READ");
+    assert.equal(reading?.doneBytes, readBytes);
+  }
 });
 
 test("titles without an episode and episodes held twice are flagged", () => {
@@ -320,7 +337,7 @@ test("an episode repeated within one title is not an overlap", () => {
 });
 
 test("an import as the API serves it reads as its facts", () => {
-  const read = opticalImportFacts({
+  const row: Parameters<typeof opticalImportFacts>[0] = {
     state: "OPEN",
     readPhase: "READING",
     selectionPhase: "AWAITING",
@@ -329,13 +346,26 @@ test("an import as the API serves it reads as its facts", () => {
     receivedBytes: 12_500_000_000,
     readerReadBytes: null,
     readerTotalBytes: null,
+    readerPhase: null,
     readersTried: [{ reader: "FREE_MKV", endCode: null, cause: null }],
-  });
+  };
+  const read = opticalImportFacts(row);
   assert.equal(read.totalBytes, 50_000_000_000);
   assert.equal(read.receivedBytes, 12_500_000_000);
   assert.deepEqual(read.readersTried, ["FREE_MKV"]);
   assert.equal(opticalReadProgress(read)?.fraction, 0.25);
   assert.equal(opticalImportPresentation(read).status, "reading");
+  const finished = opticalImportFacts({
+    ...row,
+    readerReadBytes: "48000000000",
+    readerTotalBytes: 50_000_000_000,
+    readerPhase: "FINISHED",
+  });
+  assert.deepEqual(finished.readerProgress, {
+    readBytes: 48_000_000_000,
+    totalBytes: 50_000_000_000,
+    phase: "FINISHED",
+  });
 });
 
 test("only an open import the viewer may cancel can be cancelled", () => {
