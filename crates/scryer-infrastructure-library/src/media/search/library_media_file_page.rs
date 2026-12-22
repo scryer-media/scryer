@@ -22,7 +22,7 @@ use super::media_file_store::{live_media_file_predicate_for, parse_stored_video_
 use crate::media::shows::store::calendar_number;
 use crate::media::titles::store::catalog_conditions::{file_name_expression, text_like_test};
 use crate::media::titles::store::title_catalog_dialect_for_datastore;
-use crate::queries::sql_runtime::{SqlArg, SqlRow, SqlRuntime, StoreDatastore};
+use crate::queries::sql_runtime::{SqlArg, SqlRow, SqlRuntime, StoreDatastore, repo_err};
 
 /// Sorts a file with no season or episode number after every numbered one.
 const UNNUMBERED: &str = "2147483647";
