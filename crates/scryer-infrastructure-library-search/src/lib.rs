@@ -2602,8 +2602,11 @@ fn projection_source_from_row(
         aliases: aliases_with_search_aliases(
             decode_stored_json(&aliases_json)?,
             decode_stored_json(
-                &row.try_get::<String, _>("search_aliases")
-                    .unwrap_or_else(|_| "[]".into()),
+                // SQLite reads NULL as "" unless the read allows for it.
+                row.try_get::<Option<String>, _>("search_aliases")
+                    .map_err(|err| AppError::Repository(err.to_string()))?
+                    .as_deref()
+                    .unwrap_or("[]"),
             )?,
         ),
         tagged_aliases: decode_stored_json(&tagged_aliases_json)?,
