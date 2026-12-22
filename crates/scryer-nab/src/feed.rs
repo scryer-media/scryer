@@ -38,43 +38,23 @@ pub(crate) struct FeedOptions<'a> {
     pub(crate) keep_overflow: bool,
 }
 
-/// Items read between two checks of a [`ReadProbe`].
-const PROBE_EVERY_ITEMS: usize = 256;
+/// Items read between two calls of a [`StopCheck`].
+const CHECK_EVERY_ITEMS: usize = 256;
 
-/// What a long read asks, every [`PROBE_EVERY_ITEMS`] items, to learn
-/// whether to stop.
-pub(crate) trait ReadProbe {
-    /// What a stopped read returns.
-    type Stop;
-    fn check(&self) -> Result<(), Self::Stop>;
-}
+/// What a long read asks, every [`CHECK_EVERY_ITEMS`] items, to learn whether
+/// to stop. Nothing a stopped read held is kept.
+///
+/// A trait object, not a type parameter: every caller shares one compiled
+/// copy of the readers, which a plugin component would otherwise carry twice.
+pub(crate) type StopCheck<'a> = &'a dyn Fn() -> Option<ReadStop>;
 
-/// A read nothing stops.
-pub(crate) struct Unstoppable;
+/// The check of a read nothing stops.
+pub(crate) const READ_TO_END: StopCheck<'static> = &|| None;
 
-impl ReadProbe for Unstoppable {
-    type Stop = std::convert::Infallible;
-
-    fn check(&self) -> Result<(), Self::Stop> {
-        Ok(())
-    }
-}
-
-/// A read that stops once `0` names a reason to. Nothing it read is kept.
-pub(crate) struct StopWhen<'a>(pub(crate) &'a dyn Fn() -> Option<ReadStop>);
-
-impl ReadProbe for StopWhen<'_> {
-    type Stop = ReadStop;
-
-    fn check(&self) -> Result<(), Self::Stop> {
-        (self.0)().map_or(Ok(()), Err)
-    }
-}
-
-/// Ask `probe` after every [`PROBE_EVERY_ITEMS`]th item.
-fn probe_after_item<P: ReadProbe>(probe: &P, items_read: usize) -> Result<(), P::Stop> {
-    if items_read.is_multiple_of(PROBE_EVERY_ITEMS) {
-        probe.check()
+/// Ask `stop` after every [`CHECK_EVERY_ITEMS`]th item.
+fn check_after_item(stop: StopCheck<'_>, items_read: usize) -> Result<(), ReadStop> {
+    if items_read.is_multiple_of(CHECK_EVERY_ITEMS) {
+        stop().map_or(Ok(()), Err)
     } else {
         Ok(())
     }
@@ -304,19 +284,14 @@ impl ParsedFeed {
     }
 }
 
-/// Read `body` once, in the format it starts like.
-pub(crate) fn parse_feed(body: &str, options: FeedOptions<'_>) -> ParsedFeed {
-    parse_feed_as(body, FeedFormat::detect(body), options)
-}
-
-/// Read `body` once, in the format it starts like, stopping when `probe`
+/// Read `body` once, in the format it starts like, ending early when `stop`
 /// says to.
-pub(crate) fn parse_feed_probed<P: ReadProbe>(
+pub(crate) fn parse_feed(
     body: &str,
     options: FeedOptions<'_>,
-    probe: &P,
-) -> Result<ParsedFeed, P::Stop> {
-    parse_feed_as_probed(body, FeedFormat::detect(body), options, probe)
+    stop: StopCheck<'_>,
+) -> Result<ParsedFeed, ReadStop> {
+    parse_feed_as(body, FeedFormat::detect(body), options, stop)
 }
 
 /// The provider error a body carries, read as `format`, without building
@@ -328,25 +303,18 @@ pub(crate) fn provider_error_of(body: &str, format: FeedFormat) -> Option<Provid
         profile: None,
         keep_overflow: false,
     };
-    parse_feed_as(body, format, options).provider_error
+    parse_feed_as(body, format, options, READ_TO_END)
+        .ok()
+        .and_then(|parsed| parsed.provider_error)
 }
 
 /// Read `body` once as `format`.
-pub(crate) fn parse_feed_as(
+fn parse_feed_as(
     body: &str,
     format: FeedFormat,
     options: FeedOptions<'_>,
-) -> ParsedFeed {
-    let Ok(parsed) = parse_feed_as_probed(body, format, options, &Unstoppable);
-    parsed
-}
-
-fn parse_feed_as_probed<P: ReadProbe>(
-    body: &str,
-    format: FeedFormat,
-    options: FeedOptions<'_>,
-    probe: &P,
-) -> Result<ParsedFeed, P::Stop> {
+    stop: StopCheck<'_>,
+) -> Result<ParsedFeed, ReadStop> {
     let body = without_byte_order_mark(body);
     let trimmed = body.trim_start();
     let incompatible = trimmed.starts_with("<!DOCTYPE html")
@@ -371,8 +339,8 @@ fn parse_feed_as_probed<P: ReadProbe>(
         });
     }
     let (provider_error, page) = match format {
-        FeedFormat::Xml => read_xml(body, options, probe)?,
-        FeedFormat::Json => read_json(body, options, probe)?,
+        FeedFormat::Xml => read_xml(body, options, stop)?,
+        FeedFormat::Json => read_json(body, options, stop)?,
     };
     let looks_empty = if trimmed.starts_with('{') {
         match &page {
@@ -641,11 +609,11 @@ fn xml_provider_error(
 type FeedRead = (Option<ProviderError>, Result<FeedPage, FeedFailureDetail>);
 
 /// Read an XML body: the provider error and the page.
-fn read_xml<P: ReadProbe>(
+fn read_xml(
     body: &str,
     options: FeedOptions<'_>,
-    probe: &P,
-) -> Result<FeedRead, P::Stop> {
+    stop: StopCheck<'_>,
+) -> Result<FeedRead, ReadStop> {
     // Text is not trimmed per event: an element's content arrives as several
     // events split at every entity, so the whitespace around `&amp;` belongs
     // to the value. It is trimmed once, when the element closes.
@@ -785,7 +753,7 @@ fn read_xml<P: ReadProbe>(
                     in_item = false;
                     skip_item = false;
                     page.item_count += 1;
-                    probe_after_item(probe, page.item_count)?;
+                    check_after_item(stop, page.item_count)?;
                     if page.results.len() < options.limit {
                         if let Some(result) = item.finish(options) {
                             page.results.push(result);
@@ -1227,23 +1195,23 @@ struct JsonErrorAttrs<'a> {
 
 /// Where decoded items go: straight into the page, one at a time, so items
 /// past the limit are validated and counted but never built or held.
-struct ItemSink<'p, 'o, P: ReadProbe> {
+struct ItemSink<'p, 'o> {
     page: &'p mut FeedPage,
     pairs: &'p mut Vec<(String, String)>,
     options: FeedOptions<'o>,
-    probe: &'o P,
-    /// Set when the probe stopped the read; the decoder is then failed to
+    stop: StopCheck<'o>,
+    /// Set when the check stopped the read; the decoder is then failed to
     /// unwind it, and this, not the decoder's error, is the outcome.
-    stopped: &'p mut Option<P::Stop>,
+    stopped: &'p mut Option<ReadStop>,
 }
 
-impl<P: ReadProbe> ItemSink<'_, '_, P> {
-    fn reborrow(&mut self) -> ItemSink<'_, '_, P> {
+impl ItemSink<'_, '_> {
+    fn reborrow(&mut self) -> ItemSink<'_, '_> {
         ItemSink {
             page: self.page,
             pairs: self.pairs,
             options: self.options,
-            probe: self.probe,
+            stop: self.stop,
             stopped: self.stopped,
         }
     }
@@ -1261,7 +1229,7 @@ impl<P: ReadProbe> ItemSink<'_, '_, P> {
                 }
             }
         }
-        if let Err(stop) = probe_after_item(self.probe, self.page.item_count) {
+        if let Err(stop) = check_after_item(self.stop, self.page.item_count) {
             *self.stopped = Some(stop);
             return Err(E::custom("the feed read was stopped"));
         }
@@ -1300,9 +1268,9 @@ fn first_time<E: de::Error>(seen: &mut bool, field: &'static str) -> Result<(), 
 }
 
 /// The document: `channel`, `error` and `limits` (or `apilimits`).
-struct EnvelopeSeed<'p, 'o, P: ReadProbe>(ItemSink<'p, 'o, P>);
+struct EnvelopeSeed<'p, 'o>(ItemSink<'p, 'o>);
 
-impl<'de, P: ReadProbe> de::DeserializeSeed<'de> for EnvelopeSeed<'_, '_, P> {
+impl<'de> de::DeserializeSeed<'de> for EnvelopeSeed<'_, '_> {
     type Value = JsonEnvelopeParts<'de>;
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
@@ -1310,7 +1278,7 @@ impl<'de, P: ReadProbe> de::DeserializeSeed<'de> for EnvelopeSeed<'_, '_, P> {
     }
 }
 
-impl<'de, P: ReadProbe> Visitor<'de> for EnvelopeSeed<'_, '_, P> {
+impl<'de> Visitor<'de> for EnvelopeSeed<'_, '_> {
     type Value = JsonEnvelopeParts<'de>;
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -1347,9 +1315,9 @@ impl<'de, P: ReadProbe> Visitor<'de> for EnvelopeSeed<'_, '_, P> {
 /// The `channel` value: an object with `item` and `account`. Null and every
 /// other form are told apart rather than refused, so the document is read to
 /// its end.
-struct ChannelSeed<'p, 'o, P: ReadProbe>(ItemSink<'p, 'o, P>);
+struct ChannelSeed<'p, 'o>(ItemSink<'p, 'o>);
 
-impl<'de, P: ReadProbe> de::DeserializeSeed<'de> for ChannelSeed<'_, '_, P> {
+impl<'de> de::DeserializeSeed<'de> for ChannelSeed<'_, '_> {
     type Value = JsonChannel<'de>;
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
@@ -1357,7 +1325,7 @@ impl<'de, P: ReadProbe> de::DeserializeSeed<'de> for ChannelSeed<'_, '_, P> {
     }
 }
 
-impl<'de, P: ReadProbe> Visitor<'de> for ChannelSeed<'_, '_, P> {
+impl<'de> Visitor<'de> for ChannelSeed<'_, '_> {
     type Value = JsonChannel<'de>;
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -1418,9 +1386,9 @@ impl<'de, P: ReadProbe> Visitor<'de> for ChannelSeed<'_, '_, P> {
 
 /// The `item` value: null, one item, or an array of them, each handed to the
 /// sink as soon as it is decoded.
-struct ItemsSeed<'p, 'o, P: ReadProbe>(ItemSink<'p, 'o, P>);
+struct ItemsSeed<'p, 'o>(ItemSink<'p, 'o>);
 
-impl<'de, P: ReadProbe> de::DeserializeSeed<'de> for ItemsSeed<'_, '_, P> {
+impl<'de> de::DeserializeSeed<'de> for ItemsSeed<'_, '_> {
     type Value = ();
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
@@ -1428,7 +1396,7 @@ impl<'de, P: ReadProbe> de::DeserializeSeed<'de> for ItemsSeed<'_, '_, P> {
     }
 }
 
-impl<'de, P: ReadProbe> Visitor<'de> for ItemsSeed<'_, '_, P> {
+impl<'de> Visitor<'de> for ItemsSeed<'_, '_> {
     type Value = ();
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -1463,11 +1431,11 @@ impl<'de, P: ReadProbe> Visitor<'de> for ItemsSeed<'_, '_, P> {
     }
 }
 
-fn read_json<P: ReadProbe>(
+fn read_json(
     body: &str,
     options: FeedOptions<'_>,
-    probe: &P,
-) -> Result<FeedRead, P::Stop> {
+    stop: StopCheck<'_>,
+) -> Result<FeedRead, ReadStop> {
     let mut page = FeedPage::default();
     let mut pairs = Vec::new();
     let mut stopped = None;
@@ -1475,7 +1443,7 @@ fn read_json<P: ReadProbe>(
         page: &mut page,
         pairs: &mut pairs,
         options,
-        probe,
+        stop,
         stopped: &mut stopped,
     };
     let decoded = crate::codec::decode_json_str_seed(body, EnvelopeSeed(sink));
@@ -1608,6 +1576,12 @@ fn test_options(limit: usize, extract: MetadataExtractor) -> FeedOptions<'static
     }
 }
 
+/// Read a whole body in the format it starts like.
+#[cfg(test)]
+pub(crate) fn parse_whole_feed(body: &str, options: FeedOptions<'_>) -> ParsedFeed {
+    parse_feed(body, options, READ_TO_END).expect("nothing stops this read")
+}
+
 /// The page of a body read as XML, before any content-type judgement.
 #[cfg(test)]
 pub(crate) fn parse_newznab_xml(
@@ -1615,7 +1589,8 @@ pub(crate) fn parse_newznab_xml(
     limit: usize,
     extract: MetadataExtractor,
 ) -> Result<ParsedPage, FeedFailure> {
-    let Ok((_, page)) = read_xml(body, test_options(limit, extract), &Unstoppable);
+    let (_, page) =
+        read_xml(body, test_options(limit, extract), READ_TO_END).expect("nothing stops this read");
     test_page(body, FeedFormat::Xml, page)
 }
 
@@ -1626,7 +1601,8 @@ pub(crate) fn parse_newznab_json(
     limit: usize,
     extract: MetadataExtractor,
 ) -> Result<ParsedPage, FeedFailure> {
-    let Ok((_, page)) = read_json(body, test_options(limit, extract), &Unstoppable);
+    let (_, page) = read_json(body, test_options(limit, extract), READ_TO_END)
+        .expect("nothing stops this read");
     test_page(body, FeedFormat::Json, page)
 }
 
@@ -1656,7 +1632,8 @@ pub(crate) fn parse_newznab_feed(
     } else {
         FeedFormat::Json
     };
-    parse_feed_as(body, format, test_options(limit, extract))
+    parse_feed_as(body, format, test_options(limit, extract), READ_TO_END)
+        .expect("nothing stops this read")
         .page
         .map(|page| (page.results, page.limits, page.item_count))
 }

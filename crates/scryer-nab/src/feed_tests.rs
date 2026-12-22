@@ -14,7 +14,7 @@ fn options(limit: usize) -> FeedOptions<'static> {
 }
 
 fn read(body: &str) -> ParsedFeed {
-    parse_feed(body, options(100))
+    parse_whole_feed(body, options(100))
 }
 
 fn page(body: &str) -> FeedPage {
@@ -269,7 +269,7 @@ fn items_past_the_limit_are_counted_and_still_validated() {
   <item><title>Example.Two</title></item>
   <item><title>Example.Three</title></item>
 </channel></rss>"#;
-    let parsed = parse_feed(complete, options(1))
+    let parsed = parse_whole_feed(complete, options(1))
         .page
         .expect("complete feed");
     assert_eq!(parsed.item_count, 3);
@@ -280,7 +280,7 @@ fn items_past_the_limit_are_counted_and_still_validated() {
   <item><title>Example.One</title></item>
   <item><title>Example.Two</guid></item>
 </channel></rss>"#;
-    let failure = parse_feed(broken_late, options(1))
+    let failure = parse_whole_feed(broken_late, options(1))
         .page
         .expect_err("a malformed item past the limit fails the page");
     assert_eq!(
@@ -296,7 +296,7 @@ fn kept_overflow_holds_the_releases_past_the_limit() {
   <item><title></title></item>
   <item><title>Example.Three</title></item>
 </channel></rss>"#;
-    let mut parsed = parse_feed(
+    let mut parsed = parse_whole_feed(
         body,
         FeedOptions {
             keep_overflow: true,
@@ -355,7 +355,9 @@ fn json_single_item_and_arrays_read_alike() {
 #[test]
 fn json_limit_counts_items_titled_or_not() {
     let body = r#"{"channel":{"item":[{"guid":"untitled"},{"title":"Example.Two"}]}}"#;
-    let page = parse_feed(body, options(1)).page.expect("complete feed");
+    let page = parse_whole_feed(body, options(1))
+        .page
+        .expect("complete feed");
     assert_eq!(page.item_count, 2);
     assert!(page.results.is_empty());
 }
@@ -475,7 +477,7 @@ fn the_provider_profile_reaches_the_extractor() {
         (Vec::new(), None, extra)
     }
     let body = "<rss><channel><item><title>Example</title></item></channel></rss>";
-    let page = parse_feed(
+    let page = parse_whole_feed(
         body,
         FeedOptions {
             extract: profile_marker,
@@ -544,7 +546,7 @@ fn json_strings_borrow_from_the_body_unless_escaped() {
 #[test]
 fn json_items_past_the_limit_are_counted_and_validated_but_not_built() {
     let body = r#"{"channel":{"item":[{"title":"One"},{"title":"Two"},{"title":"Three"}]}}"#;
-    let parsed = parse_feed(body, options(1));
+    let parsed = parse_whole_feed(body, options(1));
     let page = parsed.page.expect("a page");
     assert_eq!(page.item_count, 3);
     assert_eq!(page.results.len(), 1);
@@ -553,7 +555,7 @@ fn json_items_past_the_limit_are_counted_and_validated_but_not_built() {
 
     // A malformed item past the limit still fails the whole page.
     let body = r#"{"channel":{"item":[{"title":"One"},{"title":["not","text"]}]}}"#;
-    let failure = parse_feed(body, options(1))
+    let failure = parse_whole_feed(body, options(1))
         .page
         .expect_err("a malformed page");
     assert_eq!(
@@ -761,7 +763,7 @@ fn xml_items_past_the_limit_are_counted_without_decoding_their_fields() {
     let large = wide_xml_page(10_000);
     let measure = |body: &str, options: FeedOptions<'_>| {
         let before = crate::test_alloc::allocations();
-        let parsed = parse_feed(body, options);
+        let parsed = parse_whole_feed(body, options);
         (crate::test_alloc::allocations() - before, parsed)
     };
 
@@ -786,7 +788,7 @@ fn xml_items_past_the_limit_are_counted_without_decoding_their_fields() {
     );
 
     // A read that keeps the overflow still builds every release.
-    let overflow = parse_feed(
+    let overflow = parse_whole_feed(
         &large,
         FeedOptions {
             keep_overflow: true,
@@ -809,7 +811,7 @@ fn xml_items_past_the_limit_are_counted_without_decoding_their_fields() {
         broken.len() - "</channel></rss>".len(),
         "<item><title>Cut</item>",
     );
-    assert!(parse_feed(&broken, options(100)).page.is_err());
+    assert!(parse_whole_feed(&broken, options(100)).page.is_err());
 }
 
 fn wide_json_page(items: usize) -> String {
@@ -820,68 +822,49 @@ fn wide_json_page(items: usize) -> String {
     format!(r#"{{"channel":{{"item":[{items}]}}}}"#)
 }
 
-/// Says stop at its `stop_at`th check, and counts the checks it was asked.
-struct StopAtCheck {
+/// Read `body`, told to stop at the `stop_at`th check: the outcome, and how
+/// many checks were made.
+fn read_stopped_at(
+    body: &str,
+    limit: usize,
     stop_at: usize,
-    checks: std::cell::Cell<usize>,
-}
-
-impl StopAtCheck {
-    fn new(stop_at: usize) -> Self {
-        Self {
-            stop_at,
-            checks: std::cell::Cell::new(0),
-        }
-    }
-}
-
-impl ReadProbe for StopAtCheck {
-    type Stop = usize;
-
-    fn check(&self) -> Result<(), usize> {
-        let checks = self.checks.get() + 1;
-        self.checks.set(checks);
-        if checks >= self.stop_at {
-            Err(checks)
-        } else {
-            Ok(())
-        }
-    }
+) -> (Result<ParsedFeed, ReadStop>, usize) {
+    let checks = std::cell::Cell::new(0);
+    let stop = || {
+        checks.set(checks.get() + 1);
+        (checks.get() >= stop_at).then_some(ReadStop::Cancelled)
+    };
+    let outcome = parse_feed(body, options(limit), &stop);
+    (outcome, checks.get())
 }
 
 #[test]
 fn a_read_is_asked_every_256_items_and_stops_when_told() {
     for body in [wide_xml_page(1_000), wide_json_page(1_000)] {
         // Asked after items 256, 512 and 768; never told to stop.
-        let probe = StopAtCheck::new(usize::MAX);
-        let parsed = parse_feed_probed(&body, options(100), &probe).expect("not stopped");
-        assert_eq!(probe.checks.get(), 3);
-        let page = parsed.page.expect("complete feed");
+        let (parsed, checks) = read_stopped_at(&body, 100, usize::MAX);
+        assert_eq!(checks, 3);
+        let page = parsed.expect("not stopped").page.expect("complete feed");
         assert_eq!(page.item_count, 1_000);
         assert_eq!(page.results.len(), 100);
 
         // Told to stop at the second check: the read ends there, past the
         // limit, with nothing kept.
-        let probe = StopAtCheck::new(2);
-        assert_eq!(
-            parse_feed_probed(&body, options(100), &probe).map(|_| ()),
-            Err(2)
-        );
-        assert_eq!(probe.checks.get(), 2);
+        let (parsed, checks) = read_stopped_at(&body, 100, 2);
+        assert_eq!(parsed.map(|_| ()), Err(ReadStop::Cancelled));
+        assert_eq!(checks, 2);
 
         // Told before the limit is reached.
-        let probe = StopAtCheck::new(1);
-        assert_eq!(
-            parse_feed_probed(&body, options(1_000), &probe).map(|_| ()),
-            Err(1)
-        );
+        let (parsed, checks) = read_stopped_at(&body, 1_000, 1);
+        assert_eq!(parsed.map(|_| ()), Err(ReadStop::Cancelled));
+        assert_eq!(checks, 1);
     }
 
     // A page shorter than one interval is never asked.
-    let probe = StopAtCheck::new(1);
-    let parsed = parse_feed_probed(&wide_xml_page(255), options(100), &probe).expect("not asked");
-    assert_eq!(parsed.page.expect("complete feed").item_count, 255);
-    assert_eq!(probe.checks.get(), 0);
+    let (parsed, checks) = read_stopped_at(&wide_xml_page(255), 100, 1);
+    let page = parsed.expect("not asked").page.expect("complete feed");
+    assert_eq!(page.item_count, 255);
+    assert_eq!(checks, 0);
 }
 
 #[test]
@@ -890,7 +873,7 @@ fn a_stop_closure_ends_the_read_with_its_reason() {
         let told = std::cell::Cell::new(false);
         let stop = || told.replace(true).then_some(reason);
         assert_eq!(
-            parse_feed_probed(&wide_json_page(600), options(100), &StopWhen(&stop)).map(|_| ()),
+            parse_feed(&wide_json_page(600), options(100), &stop).map(|_| ()),
             Err(reason)
         );
     }

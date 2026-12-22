@@ -59,8 +59,8 @@ pub use gates::{
 use error::plugin_error;
 use error::{NabError as Error, NabErrorCode as Code};
 use feed::{
-    ApiLimits, FeedFailure, FeedFormat, FeedOptions, FeedPage, ParsedFeed, ProviderError, StopWhen,
-    parse_feed, parse_feed_probed, provider_error_of,
+    ApiLimits, FeedFailure, FeedFormat, FeedOptions, FeedPage, ParsedFeed, ProviderError,
+    READ_TO_END, parse_feed, provider_error_of,
 };
 
 /// Emit one diagnostic through the operation's context.
@@ -780,7 +780,7 @@ async fn read_feed<C: NabContext>(
             profile: profile.filter(|_| with_profile),
             keep_overflow,
         };
-        parse_feed_probed(body, options, &StopWhen(stop))
+        parse_feed(body, options, stop)
     })
     .await
     .map_err(Error::from)?
@@ -4534,7 +4534,8 @@ fn validate_newznab_connection_feed(
             profile: None,
             keep_overflow: false,
         },
-    );
+        READ_TO_END,
+    )?;
     if let Some(error) = parsed.provider_error {
         return Err(classify_and_format_error(&error.code, &error.description));
     }
@@ -5022,7 +5023,7 @@ use feed::{
 /// Whether a body offers no releases, as the search tiers judge it.
 #[cfg(test)]
 fn is_empty_response(body: &str) -> bool {
-    parse_feed(
+    feed::parse_whole_feed(
         body,
         FeedOptions {
             limit: 0,
@@ -5037,7 +5038,7 @@ fn is_empty_response(body: &str) -> bool {
 /// Read a body the way a search tier does, with the base extractor.
 #[cfg(test)]
 fn read_page(body: &str, limit: usize, keep_overflow: bool) -> ParsedFeed {
-    parse_feed(
+    feed::parse_whole_feed(
         body,
         FeedOptions {
             limit,
