@@ -251,7 +251,6 @@ async fn a_plain_update_cannot_change_the_numbering_of_a_title_with_files() {
     let (ctx, media_root) = renaming_context().await;
     let chain = seed_chain_title(&ctx, media_root.path()).await;
     let actor = default_actor(&ctx).await;
-    let title = stored_title(&ctx, &chain.title_id).await;
 
     let error = ctx
         .app
@@ -1136,7 +1135,6 @@ async fn a_switch_whose_rename_fails_part_way_keeps_the_setting_and_leaves_the_m
 /// with the layout written directly, so the ordinary rename path plans the
 /// chain with every occupant still on disk.
 async fn lay_out_chain_directly(ctx: &TestContext, chain: &ChainTitle) {
-    let title = stored_title(ctx, &chain.title_id).await;
     ctx.titles
         .update_metadata_for_numbering_switch(
             &chain.title_id,

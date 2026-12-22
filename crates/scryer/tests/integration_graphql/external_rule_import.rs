@@ -107,7 +107,7 @@ async fn rule_import_fetches_purges_the_connection_and_reports_source_facts() {
             .iter()
             .find(|fact| fact.code == refusal::PROFILES_UNAVAILABLE)
             .expect("the failed profile read is reported");
-        assert_eq!(details_json(&profiles)["settingsId"], 2);
+        assert_eq!(details_json(profiles)["settingsId"], 2);
 
         let (stored, _) = ctx
             .app
@@ -967,7 +967,7 @@ async fn maintainerr_rule_import_saves_disabled_lifecycle_rules_and_skips_them_o
             .iter()
             .find(|fact| fact.code == "maintainerr.group.rules_empty")
             .expect("the untranslated group says why");
-        assert_eq!(details_json(&empty)["severity"], "ERROR");
+        assert_eq!(details_json(empty)["severity"], "ERROR");
         let (stored, _) = ctx
             .app
             .rule_import_status(&actor, &run.id)

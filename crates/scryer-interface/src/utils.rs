@@ -385,7 +385,7 @@ mod tests {
         ] {
             let mut input = add_input(MediaFacetValue::Series, Vec::new());
             input.tags = vec![tag.to_string()];
-            let error = map_add_input(input, None).err().expect(tag);
+            let error = map_add_input(input, None).expect_err(tag);
             let code = error
                 .extensions
                 .as_ref()
@@ -419,9 +419,7 @@ mod tests {
 
         let mut input = add_input(MediaFacetValue::Series, Vec::new());
         input.tags = bag(51);
-        let error = map_add_input(input, None)
-            .err()
-            .expect("fifty-one labels should be refused");
+        let error = map_add_input(input, None).expect_err("fifty-one labels should be refused");
         assert_eq!(
             error
                 .extensions

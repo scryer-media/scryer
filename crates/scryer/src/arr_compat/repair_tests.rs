@@ -1177,7 +1177,7 @@ async fn arr_compat_movie_files_read_several_movies_in_one_request() {
         )
         .await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(rows(&files), [lantern_row.clone()]);
+        assert_eq!(rows(&files), std::slice::from_ref(&lantern_row));
         let viewer = context
             .app
             .create_user(
