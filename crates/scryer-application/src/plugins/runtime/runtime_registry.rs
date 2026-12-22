@@ -287,7 +287,7 @@ impl AppUseCase {
                     .unwrap_or_default();
                 let update_available =
                     inst.zip(selected).is_some_and(|(installation, resolved)| {
-                        catalog_plugin_update_available(installation, resolved)
+                        self.catalog_plugin_update_offered(installation, resolved)
                     });
 
                 result.push(RegistryPlugin {
@@ -356,7 +356,7 @@ impl AppUseCase {
                     ))
                 });
             let update_available = inst.is_some_and(|installation| {
-                catalog_plugin_update_available(installation, &resolved)
+                self.catalog_plugin_update_offered(installation, &resolved)
             });
 
             result.push(RegistryPlugin {

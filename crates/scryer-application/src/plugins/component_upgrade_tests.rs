@@ -525,3 +525,75 @@ async fn a_blocked_download_client_stops_reporting_stale_healthy() {
     );
     assert!(configs[1].last_error.is_none());
 }
+
+/// The catalog's SIMD fixture for `alpha`, published at `version`.
+fn alpha_simd_catalog_json(version: &str) -> String {
+    alpha_baseline_and_simd_catalog_json().replace("\"1.0.0\"", &format!("\"{version}\""))
+}
+
+async fn harness_with_builtin_alpha_and_catalog(version: &str) -> TestHarness {
+    let (provider, _) = provider_with_builtin_alpha();
+    let h = bootstrap_plugins_inner(
+        Some(provider),
+        &["simd128"],
+        Some(MockSettingsStore::with_plugin_auto_update(true)),
+    );
+    h.plugin_repo
+        .store_raw_catalog_source(
+            CENTRAL_CATALOG_SOURCE_KEY,
+            "central",
+            Some(alpha_simd_catalog_json(version)),
+        )
+        .await;
+    h
+}
+
+async fn alpha_update_offered(h: &TestHarness) -> bool {
+    let listed = h.app.list_available_plugins(&admin()).await.unwrap();
+    assert_eq!(
+        listed
+            .iter()
+            .map(|plugin| plugin.id.as_str())
+            .collect::<Vec<_>>(),
+        ["alpha"]
+    );
+    listed[0].update_available
+}
+
+#[tokio::test]
+async fn a_native_builtin_is_never_offered_or_given_a_catalog_build() {
+    // The host's own `alpha` is 0.1.0: once a newer patch release, and once the
+    // same version as an artifact this host prefers.
+    for catalog_version in ["0.1.1", "0.1.0"] {
+        let h = harness_with_builtin_alpha_and_catalog(catalog_version).await;
+        let bundled = make_installation("alpha", "0.1.0", true, true);
+        h.plugin_repo
+            .installations
+            .lock()
+            .await
+            .push(bundled.clone());
+
+        assert!(!alpha_update_offered(&h).await, "catalog {catalog_version}");
+        assert_eq!(h.app.plugin_update_count(&admin()).await.unwrap(), 0);
+        assert!(auto_update_candidate_ids(&h).await.is_empty());
+
+        let report = h.app.run_scheduled_plugin_auto_update().await;
+        assert!(report.updated.is_empty());
+        assert!(report.failed.is_empty());
+        assert_eq!(report.error, None);
+        assert_eq!(
+            serde_json::to_value(stored_installation(&h, "alpha").await).unwrap(),
+            serde_json::to_value(bundled).unwrap()
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_operator_override_of_a_native_builtin_is_updated_like_any_download() {
+    let h = harness_with_builtin_alpha_and_catalog("0.1.1").await;
+    seed_auto_update_installation(&h, official_catalog_installation("alpha", "0.1.0")).await;
+
+    assert!(alpha_update_offered(&h).await);
+    assert_eq!(h.app.plugin_update_count(&admin()).await.unwrap(), 1);
+    assert_eq!(auto_update_candidate_ids(&h).await, ["alpha"]);
+}

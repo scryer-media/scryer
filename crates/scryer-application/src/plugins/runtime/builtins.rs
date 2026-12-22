@@ -344,6 +344,12 @@ impl AppUseCase {
         }
     }
 
+    /// Whether this installation is the host's own built-in rather than a
+    /// stored artifact.
+    fn runs_on_host_builtin(&self, installation: &PluginInstallation) -> bool {
+        self.bundled_plugin_descriptor(installation).is_some()
+    }
+
     fn bundled_plugin_descriptor(
         &self,
         installation: &PluginInstallation,
