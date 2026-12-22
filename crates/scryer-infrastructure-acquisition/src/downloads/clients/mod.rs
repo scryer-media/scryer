@@ -813,6 +813,18 @@ pub async fn resolve_staged_nzb_for_request(
     Ok(staged)
 }
 
+/// An integer field of a download-client reply: a JSON integer, or a
+/// trimmed string holding one.
+fn lenient_i64(value: Option<&scryer_codec::json::lenient::Scalar<'_>>) -> Option<i64> {
+    value?.integer(scryer_codec::json::lenient::IntegerRule::NUMBER_OR_TEXT)
+}
+
+/// A numeric field of a download-client reply: any JSON number, or a
+/// trimmed string holding one.
+fn lenient_f64(value: Option<&scryer_codec::json::lenient::Scalar<'_>>) -> Option<f64> {
+    value?.float(scryer_codec::json::lenient::FloatRule::NUMBER_OR_TEXT)
+}
+
 #[cfg(test)]
 mod tests {
     use scryer_application::StagedNzbStore;
@@ -1260,16 +1272,4 @@ mod tests {
         )
         .await;
     }
-}
-
-/// An integer field of a download-client reply: a JSON integer, or a
-/// trimmed string holding one.
-fn lenient_i64(value: Option<&scryer_codec::json::lenient::Scalar<'_>>) -> Option<i64> {
-    value?.integer(scryer_codec::json::lenient::IntegerRule::NUMBER_OR_TEXT)
-}
-
-/// A numeric field of a download-client reply: any JSON number, or a
-/// trimmed string holding one.
-fn lenient_f64(value: Option<&scryer_codec::json::lenient::Scalar<'_>>) -> Option<f64> {
-    value?.float(scryer_codec::json::lenient::FloatRule::NUMBER_OR_TEXT)
 }

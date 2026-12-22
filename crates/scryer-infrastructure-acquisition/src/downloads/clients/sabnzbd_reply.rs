@@ -379,6 +379,7 @@ impl SabSlot {
 /// One element of a slot array. A non-object element is kept so identity
 /// checks see it, and skipped by every mapper.
 #[derive(Clone, Debug, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub(super) enum SabSlotElement {
     Object(SabSlot),
     Other,

@@ -11,6 +11,7 @@
 //! The sources are only read. `<out-dir>` must exist; it receives
 //! `track.stream` and, for VobSub, `track.idx`. One JSON line describing the
 //! staged input goes to standard output.
+#![allow(clippy::disallowed_methods)]
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;

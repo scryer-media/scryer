@@ -1986,7 +1986,6 @@ impl MetadataGatewayClient {
             let client = client.clone();
             let auth = auth.clone();
             let endpoint_url = endpoint_url.clone();
-            let body_bytes: &[u8] = &body_bytes;
             let endpoint = self.endpoint.clone();
             async move {
                 let mut req = client

@@ -239,7 +239,8 @@ async fn discovery_content_ratings_move_to_rows() {
 
     upgrade(&pool).await;
 
-    let ratings: Vec<(String, i64, String, Option<i64>, Option<String>)> = sqlx::query_as(
+    type RatingRow = (String, i64, String, Option<i64>, Option<String>);
+    let ratings: Vec<RatingRow> = sqlx::query_as(
         "SELECT discovery_title_id, sort_index, country, age_rating, age_rating_source
            FROM discovery_title_content_ratings ORDER BY discovery_title_id, sort_index",
     )

@@ -607,6 +607,7 @@ fn sdk_image_codec(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_subtitle_spec(
     wasm_bytes: &[u8],
     descriptor: &PluginDescriptor,
@@ -1228,7 +1229,7 @@ mod tests {
             size_bytes: 0,
             checksum: String::new(),
             languages: vec!["eng".to_string()],
-            image: staged.then(|| scryer_application::SubtitleGenerationImage {
+            image: staged.then_some(scryer_application::SubtitleGenerationImage {
                 codec: scryer_application::subtitles::image_input::ImageSubtitleCodec::Pgs,
                 header_path: None,
                 header_size_bytes: None,

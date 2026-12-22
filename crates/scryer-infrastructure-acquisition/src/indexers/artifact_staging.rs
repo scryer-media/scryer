@@ -985,9 +985,7 @@ mod tests {
     #[test]
     fn a_malformed_staged_nzb_names_the_byte_it_stopped_at() {
         let reader = quick_xml::Reader::from_reader(&b"<nzb><file></nzb>"[..]);
-        let error = super::validate_nzb_reader(reader)
-            .err()
-            .expect("mismatched tag");
+        let error = super::validate_nzb_reader(reader).expect_err("mismatched tag");
         assert!(
             error
                 .to_string()

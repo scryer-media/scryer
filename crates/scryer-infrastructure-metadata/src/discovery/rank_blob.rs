@@ -138,17 +138,15 @@ pub fn decode_rank_body(body: &[u8]) -> Result<Vec<DiscoveryRankComponent>, Rank
     if rest.len() > needed {
         return Err(RankBlobError::TrailingBytes);
     }
-    rest.chunks_exact(COMPONENT_BYTES)
-        .map(|chunk| {
-            let [kind, source, a, b, c, d] =
-                <[u8; COMPONENT_BYTES]>::try_from(chunk).map_err(|_| RankBlobError::Truncated)?;
-            Ok(DiscoveryRankComponent {
-                kind: DiscoveryRankComponentKind::from_code(kind),
-                source: DiscoveryRankComponentSource::from_code(source),
-                value: f64::from(f32::from_le_bytes([a, b, c, d])),
-            })
+    let (chunks, _) = rest.as_chunks::<COMPONENT_BYTES>();
+    Ok(chunks
+        .iter()
+        .map(|&[kind, source, a, b, c, d]| DiscoveryRankComponent {
+            kind: DiscoveryRankComponentKind::from_code(kind),
+            source: DiscoveryRankComponentSource::from_code(source),
+            value: f64::from(f32::from_le_bytes([a, b, c, d])),
         })
-        .collect()
+        .collect())
 }
 
 /// The stored blob for an item's components, or `None` when there is

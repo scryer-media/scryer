@@ -141,7 +141,7 @@ impl PayloadRole {
     fn read<'de, A: MapAccess<'de>>(self, map: &mut A) -> Result<FramePayload, A::Error> {
         match self {
             Self::Data => Ok(match map.next_value::<DataPayload>()?.0 {
-                Some(data) => FramePayload::Data(data),
+                Some(data) => FramePayload::Data(Box::new(data)),
                 None => FramePayload::Absent,
             }),
             Self::Logged => map.next_value::<Value>().map(FramePayload::Logged),
@@ -167,7 +167,7 @@ pub(super) enum FramePayload {
     #[default]
     Absent,
     /// A `next` frame's data for a subscription this client opened.
-    Data(FrameData),
+    Data(Box<FrameData>),
     /// An `error` frame's payload, such as its list of GraphQL errors.
     Logged(Value),
 }
@@ -175,7 +175,7 @@ pub(super) enum FramePayload {
 impl FramePayload {
     pub(super) fn into_data(self) -> Option<FrameData> {
         match self {
-            Self::Data(data) => Some(data),
+            Self::Data(data) => Some(*data),
             Self::Absent | Self::Logged(_) => None,
         }
     }

@@ -379,6 +379,7 @@ impl ItemFields {
 /// One item as read from an answer: the item, or why it could not be read
 /// and the id it named, if any.
 #[derive(Debug)]
+#[allow(clippy::large_enum_variant)]
 pub(super) enum ItemEntry {
     Item(TorboxItem),
     Unreadable { id: Option<i64>, fault: Fault },
@@ -460,7 +461,7 @@ pub(super) enum ItemsData {
     #[default]
     Null,
     List(Vec<ItemEntry>),
-    One(ItemEntry),
+    One(Box<ItemEntry>),
     /// A string, number or boolean.
     Other,
 }
@@ -510,7 +511,7 @@ impl<'de> Deserialize<'de> for ItemsData {
                 let fields = visit_fields(map, ItemFields::default(), |fields, key, map| {
                     fields.assign(key, map)
                 })?;
-                Ok(ItemsData::One(ItemEntry::from_fields(fields)))
+                Ok(ItemsData::One(Box::new(ItemEntry::from_fields(fields))))
             }
         }
 
@@ -828,9 +829,10 @@ mod tests {
                 "progress":null,"private":"yes","cached":"0","seeds":[1],"eta":{"a":1},
                 "hash":12,"files":null,"unknown":{"deep":[1,2]}}}"#,
         );
-        let ItemsData::One(ItemEntry::Item(item)) = envelope.data else {
+        let ItemsData::One(entry) = envelope.data else {
             panic!("one item");
         };
+        let item = entry.into_result().expect("a readable item");
         assert_eq!(item.id, 3);
         assert_eq!(item.name.as_deref(), Some("Second"));
         assert_eq!(item.ratio, Some(1.5));

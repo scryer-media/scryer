@@ -14588,14 +14588,14 @@ mod tests {
     ) -> Vec<(String, Option<String>, MediaFileRole)> {
         files
             .iter()
-            .map(|file| (file.id.clone(), file.episode_id.clone(), file.role.clone()))
+            .map(|file| (file.id.clone(), file.episode_id.clone(), file.role))
             .collect()
     }
 
     fn full_rows(files: &[TitleMediaFile]) -> Vec<(String, Option<String>, MediaFileRole)> {
         files
             .iter()
-            .map(|file| (file.id.clone(), file.episode_id.clone(), file.role.clone()))
+            .map(|file| (file.id.clone(), file.episode_id.clone(), file.role))
             .collect()
     }
 
@@ -14698,7 +14698,7 @@ mod tests {
                 .iter()
                 .map(|file| (
                     file.media_file.id.clone(),
-                    file.media_file.role.clone(),
+                    file.media_file.role,
                     file.episode_ids.clone(),
                     file.primary_episode_ids.clone()
                 ))
@@ -14720,7 +14720,7 @@ mod tests {
         assert_eq!(
             scoped
                 .iter()
-                .map(|file| (file.media_file.id.clone(), file.media_file.role.clone()))
+                .map(|file| (file.media_file.id.clone(), file.media_file.role))
                 .collect::<Vec<_>>(),
             vec![
                 (newest.clone(), MediaFileRole::Primary),

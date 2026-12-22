@@ -150,13 +150,14 @@ async fn upgrade_splits_every_part_of_the_bag() {
             Some("dvd".to_string())
         )
     );
-    let monitoring: (
+    type MonitoringRow = (
         Option<String>,
         Option<bool>,
         Option<bool>,
         Option<String>,
         Option<String>,
-    ) = sqlx::query_as(
+    );
+    let monitoring: MonitoringRow = sqlx::query_as(
         "SELECT monitor_type, monitor_specials, inter_season_movies, filler_policy, recap_policy
            FROM titles WHERE id = 'title-full'",
     )
@@ -668,9 +669,9 @@ async fn title_bag_split_scale() {
 /// anime titles carry MyAnimeList facts.
 fn synthetic_bag(i: usize) -> String {
     let mut entries = Vec::new();
-    if i % 4 != 0 {
+    if !i.is_multiple_of(4) {
         entries.push(format!("scryer:quality-profile:profile-{}", i % 5));
-    } else if i % 8 == 0 {
+    } else if i.is_multiple_of(8) {
         entries.push("scryer:quality-profile:__inherit__".to_string());
     }
     entries.push(
@@ -684,24 +685,24 @@ fn synthetic_bag(i: usize) -> String {
         }
         .to_string(),
     );
-    if i % 3 == 0 {
+    if i.is_multiple_of(3) {
         entries.push("scryer:season-folder:enabled".to_string());
         entries.push("scryer:monitor-specials:false".to_string());
     }
     for label in 0..(i % 4) {
         entries.push(format!("label-{}", (i + label * 7) % 40));
     }
-    if i % 25 == 0 {
+    if i.is_multiple_of(25) {
         entries.push("scryer:search-languages:eng".to_string());
         entries.push(format!("scryer:search-aliases:Ashgrove Saga {i}"));
     }
-    if i % 10 == 0 {
+    if i.is_multiple_of(10) {
         entries.push(format!("scryer:mal-score:{}.{}", 6 + i % 4, i % 100));
         entries.push("scryer:anime-media-type:tv".to_string());
         entries.push("scryer:anime-status:finished_airing".to_string());
         entries.push("scryer:filler-policy:skip_filler".to_string());
     }
-    if i % 50 == 0 {
+    if i.is_multiple_of(50) {
         entries.push("scryer:library-layout:applied".to_string());
         entries.push("scryer:library-numbering:community".to_string());
     }

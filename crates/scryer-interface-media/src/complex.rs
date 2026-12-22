@@ -508,7 +508,7 @@ impl UserGroupMembershipPayload {
                     .await?
             }
             None => app_from_ctx(ctx)?
-                .permission_groups_by_ids(std::slice::from_ref(&self.group_id.to_string()))
+                .permission_groups_by_ids(&[self.group_id.to_string()])
                 .await
                 .map_err(to_gql_error)?
                 .pop(),

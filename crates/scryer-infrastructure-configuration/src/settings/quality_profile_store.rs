@@ -1432,7 +1432,7 @@ mod tests {
 
     /// Stands in for a stored config whose empty document decodes to
     /// something other than its `Default`, so the two fallbacks differ.
-    #[derive(Debug, PartialEq, serde::Deserialize)]
+    #[derive(Debug, Default, PartialEq, serde::Deserialize)]
     struct SyntheticStoredConfig {
         #[serde(default = "synthetic_empty_document_count")]
         count: u32,
@@ -1440,12 +1440,6 @@ mod tests {
 
     fn synthetic_empty_document_count() -> u32 {
         7
-    }
-
-    impl Default for SyntheticStoredConfig {
-        fn default() -> Self {
-            Self { count: 0 }
-        }
     }
 
     #[tokio::test]
