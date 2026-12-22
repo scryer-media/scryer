@@ -821,6 +821,9 @@ struct QueueState {
     /// the point of no return: a cancel or pause does not end such a job,
     /// which ends placed or failed.
     placing: HashSet<String>,
+    /// The tasks that place the files of disc reads, by job id. Each takes
+    /// its entry out when it ends; its jobs are in `placing` until then.
+    optical_placements: HashMap<String, tokio::task::JoinHandle<AppResult<()>>>,
     /// Jobs Scryer died under while it placed them, until the check of
     /// whether that placement landed ends them placed or failed. A clean
     /// shutdown does not mark them, so a later start never places them in
@@ -945,6 +948,16 @@ fn encoded_progress(encoded_us: u64, duration_us: Option<u64>) -> EncodedProgres
 }
 
 impl QueueState {
+    /// Whether the files a disc read's run delivered are being placed:
+    /// nothing else takes, stops or ends that job until they are.
+    fn places_read(&self, job_id: &str) -> bool {
+        self.placing.contains(job_id)
+            && self
+                .jobs
+                .get(job_id)
+                .is_some_and(|job| job.optical.is_some())
+    }
+
     /// Keep the end of a disc copy for its import, replacing an older one.
     fn note_ended_disc_copy(&mut self, import_id: &str, end: scryer_domain::DiscCopyEnd) {
         self.ended_disc_copies.retain(|(id, _)| id != import_id);
@@ -3722,6 +3735,9 @@ impl AppUseCase {
         let Some(job) = state.jobs.get(job_id).cloned() else {
             return Err(not_found(job_id));
         };
+        if state.places_read(job_id) {
+            return Err(state_conflict(&job));
+        }
         match job.state {
             TranscodeJobState::Paused => {
                 if held_by_allowance(job.reason.as_deref()) {
@@ -4075,6 +4091,8 @@ impl AppUseCase {
                 continue;
             };
             match job.state {
+                // Its worker is done with it: its files are being placed.
+                TranscodeJobState::Running if state.places_read(&job.id) => {}
                 TranscodeJobState::Running => {
                     let worker = job.worker_id.as_deref().and_then(|id| views_by_id.get(id));
                     // A worker Scryer stopped or started again is not in
@@ -4478,6 +4496,23 @@ impl AppUseCase {
         let gate = self
             .transcode_queue()
             .control_gate
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .clone();
+        if let Some(gate) = gate {
+            gate.entered.add_permits(1);
+            if let Ok(permit) = gate.release.acquire().await {
+                permit.forget();
+            }
+        }
+    }
+
+    /// Wait at the gate a test holds placements with, if there is one.
+    #[cfg(test)]
+    async fn pass_placement_gate(&self) {
+        let gate = self
+            .transcode_queue()
+            .placement_gate
             .lock()
             .unwrap_or_else(|poison| poison.into_inner())
             .clone();
@@ -5030,6 +5065,7 @@ impl AppUseCase {
         if job.state != TranscodeJobState::Running
             || job.worker_id.as_deref() != Some(worker_id)
             || pieces.iter().any(|piece| piece.run != job.run)
+            || state.places_read(job_id)
         {
             return Ok(false);
         }
@@ -5090,6 +5126,7 @@ impl AppUseCase {
         if job.state != TranscodeJobState::Running
             || job.worker_id.as_deref() != Some(worker_id)
             || job.run != run
+            || state.places_read(job_id)
         {
             return Ok(());
         }
@@ -5291,9 +5328,19 @@ impl AppUseCase {
             return Ok(TranscodeRunAnswer::Nothing);
         }
         if job.optical.is_some() {
-            return self
+            let answer = self
                 .optical_read_ended(&mut state, worker_id, job, &end, optical)
-                .await;
+                .await?;
+            // The files it delivered are placed by a task that needs the
+            // queue's lock; the worker is answered once the job has ended.
+            let placement = state.optical_placements.remove(job_id);
+            drop(state);
+            if let Some(placement) = placement {
+                placement.await.map_err(|error| {
+                    AppError::Repository(format!("placing an optical read's files: {error}"))
+                })??;
+            }
+            return Ok(answer);
         }
         debug!(job_id, worker_id, run, end = %end.code, "a transcode pass ended");
         if let Some(ran) = end.ran.clone() {
@@ -6924,19 +6971,7 @@ impl AppUseCase {
             job
         };
         #[cfg(test)]
-        {
-            let gate = queue
-                .placement_gate
-                .lock()
-                .unwrap_or_else(|poison| poison.into_inner())
-                .clone();
-            if let Some(gate) = gate {
-                gate.entered.add_permits(1);
-                if let Ok(permit) = gate.release.acquire().await {
-                    permit.forget();
-                }
-            }
-        }
+        self.pass_placement_gate().await;
         let request = super::place::PlacementRequest::of(&job);
         let result = match (mode, job.subject.import_id()) {
             (_, Some(import_id)) => self.place_disc_title(&job, import_id, mode).await,

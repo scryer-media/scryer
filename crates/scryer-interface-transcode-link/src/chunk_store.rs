@@ -136,6 +136,25 @@ pub enum Stored {
     Held,
 }
 
+/// How long a file of a read may be.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileLength {
+    /// A disc's file, whose length its listing gives.
+    Exactly(u64),
+    /// A chosen title, whose length is known only once it was read: at least
+    /// one byte and at most this.
+    AtMost(u64),
+}
+
+impl FileLength {
+    fn fits(self, size: u64) -> bool {
+        match self {
+            Self::Exactly(length) => size == length,
+            Self::AtMost(most) => (1..=most).contains(&size),
+        }
+    }
+}
+
 /// What the disk holds of a file.
 #[derive(Debug)]
 struct FileState {
@@ -168,9 +187,16 @@ impl Noted {
     }
 }
 
-/// A read's accepted files, by the BLAKE3 each was accepted by, and the
-/// trouble with those that could not be looked at.
-pub type Accepted = (BTreeMap<u32, Hash>, Vec<(u32, LinkError)>);
+/// What a read has of accepted files.
+#[derive(Debug, Default)]
+pub struct Accepted {
+    /// The BLAKE3 each was accepted by.
+    pub roots: BTreeMap<u32, Hash>,
+    /// How long each is.
+    pub sizes: BTreeMap<u32, u64>,
+    /// The trouble with those that could not be looked at.
+    pub unread: Vec<(u32, LinkError)>,
+}
 
 /// Where a store stopped, for a test that makes it fail there.
 #[cfg(test)]
@@ -330,22 +356,22 @@ impl HeldRead {
             .map_err(|error| failed("read the length of a read's file", &error))
     }
 
-    /// What is held of file `index` of `size` bytes, `None` for nothing.
-    /// Holds only while the file's lock is held.
-    fn state(&self, index: u32, size: u64) -> Result<Option<FileState>, LinkError> {
+    /// What is held of file `index` when it is as long as `length` lets it
+    /// be, `None` for nothing. Holds only while the file's lock is held.
+    fn state(&self, index: u32, length: FileLength) -> Result<Option<FileState>, LinkError> {
         let data = match self.data_length(index, FileKind::Done)? {
             Some(length) => Some((length, true)),
             None => self
                 .data_length(index, FileKind::Part)?
                 .map(|length| (length, false)),
         };
-        let Some((length, done)) = data else {
+        let Some((on_disk, done)) = data else {
             return Ok(None);
         };
-        if size == 0 {
+        if length == FileLength::Exactly(0) {
             // An empty file has no chunk that would have made it a map.
             return Ok(ChunkMap::new(0)
-                .filter(|_| done && length == 0)
+                .filter(|_| done && on_disk == 0)
                 .map(|map| FileState { map, done }));
         }
         let map = Disk::process()
@@ -354,7 +380,7 @@ impl HeldRead {
             .map_err(disk_failed("read a read's chunk map"))?;
         Ok(map
             .and_then(|bytes| ChunkMap::decode(&bytes))
-            .filter(|map| map.size() == size && length_named(map) <= length)
+            .filter(|map| length.fits(map.size()) && length_named(map) <= on_disk)
             .map(|map| FileState { map, done }))
     }
 
@@ -371,18 +397,21 @@ impl HeldRead {
 
     /// Start file `index` anew, of which nothing usable is held: its map
     /// goes, and is gone for good before its bytes are written over. The
-    /// bytes themselves stay, cut to `size` when there are more.
-    fn start_anew(&self, index: u32, size: u64) -> Result<(), LinkError> {
+    /// bytes themselves stay, cut to `size` when there are more. Sets
+    /// `reopened` when the file had been accepted.
+    fn start_anew(&self, index: u32, size: u64, reopened: &mut bool) -> Result<(), LinkError> {
         let disk = Disk::process();
         disk.remove_blocking(&self.file(index, FileKind::Map), Remove::File)
             .map_err(disk_failed("remove a read's stale chunk map"))?;
         sync_names(&self.folder())?;
-        disk.move_replacing_blocking(
-            &self.file(index, FileKind::Done),
-            &self.file(index, FileKind::Part),
-        )
-        .if_present()
-        .map_err(disk_failed("rename a read's file"))?;
+        *reopened |= disk
+            .move_replacing_blocking(
+                &self.file(index, FileKind::Done),
+                &self.file(index, FileKind::Part),
+            )
+            .if_present()
+            .map_err(disk_failed("rename a read's file"))?
+            .is_some();
         let part = disk
             .open_blocking(
                 &self.file(index, FileKind::Part),
@@ -471,7 +500,7 @@ impl Locked {
     pub fn chunks(&self) -> Result<Option<ChunkMap>, LinkError> {
         Ok(self
             .held
-            .state(self.index, self.size)?
+            .state(self.index, FileLength::Exactly(self.size))?
             .map(|state| state.map))
     }
 
@@ -479,12 +508,13 @@ impl Locked {
     pub fn accepted(&self) -> Result<Option<Hash>, LinkError> {
         Ok(self
             .held
-            .state(self.index, self.size)?
+            .state(self.index, FileLength::Exactly(self.size))?
             .filter(|state| state.done)
             .and_then(|state| state.map.root()))
     }
 
-    /// Whether [`Self::store`] put the accepted file back in progress.
+    /// Whether [`Self::store`] put an accepted file back in progress, also
+    /// when it then failed.
     pub fn reopened(&self) -> bool {
         self.reopened
     }
@@ -518,13 +548,13 @@ impl Locked {
         {
             return Ok(());
         }
-        let (map, done) = match self.held.state(index, size)? {
+        let (map, done) = match self.held.state(index, FileLength::Exactly(size))? {
             Some(state) => (state.map, state.done),
             None => {
                 let map = ChunkMap::new(size).ok_or_else(|| {
                     LinkError::new(ErrorKind::Protocol, "a file too large for chunks")
                 })?;
-                self.held.start_anew(index, size)?;
+                self.held.start_anew(index, size, &mut self.reopened)?;
                 (map, false)
             }
         };
@@ -756,29 +786,33 @@ impl ChunkStore {
         }
     }
 
-    /// The files of the read that are accepted, by the BLAKE3 each was
-    /// accepted by, and the trouble with those that could not be read. Reads
-    /// each file's map and opens its data file once. `still` is asked before
-    /// each file, and its error ends this.
+    /// The files of the read that are accepted, by the lengths they may have
+    /// in order. Reads each file's map and opens its data file once. `still`
+    /// is asked before each file, and its error ends this.
     pub fn accepted_blocking(
         &self,
         held: &HeldRead,
-        sizes: &[u64],
+        lengths: &[FileLength],
         still: impl Fn() -> Result<(), LinkError>,
     ) -> Result<Accepted, LinkError> {
-        let mut accepted = BTreeMap::new();
-        let mut unread = Vec::new();
-        for (index, &size) in (0u32..).zip(sizes) {
+        let mut accepted = Accepted::default();
+        for (index, &length) in (0u32..).zip(lengths) {
             still()?;
-            match self.lock_blocking(held, index, size).accepted() {
-                Ok(Some(root)) => {
-                    accepted.insert(index, root);
+            let _turn = self.lock_of(held, Part::File(index)).blocking_lock_owned();
+            match held.state(index, length) {
+                Ok(state) => {
+                    let whole = state.filter(|state| state.done);
+                    if let Some((size, root)) =
+                        whole.and_then(|state| Some((state.map.size(), state.map.root()?)))
+                    {
+                        accepted.roots.insert(index, root);
+                        accepted.sizes.insert(index, size);
+                    }
                 }
-                Ok(None) => {}
-                Err(error) => unread.push((index, error)),
+                Err(error) => accepted.unread.push((index, error)),
             }
         }
-        Ok((accepted, unread))
+        Ok(accepted)
     }
 
     #[cfg(test)]
@@ -787,13 +821,13 @@ impl ChunkStore {
     }
 }
 
-/// Bytes held of a read's files, by their sizes in order. Reads each file's
-/// map and opens its data file once, without waiting for writers: chunks not
-/// yet in a map are not counted.
-pub fn held_bytes_blocking(held: &HeldRead, sizes: &[u64]) -> Result<u64, LinkError> {
+/// Bytes held of a read's files, by the lengths they may have in order. Reads
+/// each file's map and opens its data file once, without waiting for writers:
+/// chunks not yet in a map are not counted.
+pub fn held_bytes_blocking(held: &HeldRead, lengths: &[FileLength]) -> Result<u64, LinkError> {
     let mut bytes = 0;
-    for (index, &size) in (0u32..).zip(sizes) {
-        if let Some(state) = held.state(index, size)? {
+    for (index, &length) in (0u32..).zip(lengths) {
+        if let Some(state) = held.state(index, length)? {
             bytes += bytes_held(&state.map);
         }
     }

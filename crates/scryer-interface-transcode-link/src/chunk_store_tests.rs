@@ -169,7 +169,11 @@ fn chunks_in_any_order_are_held_after_a_restart_and_accepted_whole() {
     }
     assert_eq!(lab.reopened(), [0, 2]);
     assert_eq!(
-        held_bytes_blocking(&lab.held, &[SIZE, 9]).unwrap(),
+        held_bytes_blocking(
+            &lab.held,
+            &[FileLength::Exactly(SIZE), FileLength::Exactly(9)]
+        )
+        .unwrap(),
         CHUNK + 5
     );
     assert_eq!(lab.store(&store, 0, 0).unwrap(), Stored::Held);
@@ -579,4 +583,40 @@ fn measure_storing_chunks() {
             whole.as_secs_f64(),
         );
     }
+}
+
+/// How long a title is, only its map says: from one byte to its most.
+#[test]
+fn a_title_is_held_by_the_length_it_came_with() {
+    let lab = Lab::new();
+    let store = ChunkStore::default();
+    for index in 0..3 {
+        lab.store(&store, index, 0).unwrap();
+    }
+    let accepted = |most| {
+        store
+            .accepted_blocking(&lab.held, &[FileLength::AtMost(most)], || Ok(()))
+            .unwrap()
+    };
+    assert!(accepted(SIZE).roots.is_empty(), "still in progress");
+    lab.accept(&store);
+    let whole = accepted(SIZE);
+    assert_eq!(whole.sizes, [(0, SIZE)].into());
+    assert_eq!(
+        whole.roots.get(&0),
+        store
+            .lock_blocking(&lab.held, 0, SIZE)
+            .accepted()
+            .unwrap()
+            .as_ref()
+    );
+    assert_eq!(accepted(SIZE + 1).sizes, [(0, SIZE)].into());
+    assert!(accepted(SIZE - 1).roots.is_empty(), "longer than asked for");
+    let held = |length| held_bytes_blocking(&lab.held, &[length]).unwrap();
+    assert_eq!(held(FileLength::AtMost(SIZE)), SIZE);
+    assert_eq!(held(FileLength::AtMost(SIZE - 1)), 0);
+    // An empty title is none.
+    std::fs::remove_file(lab.file(FileKind::Map)).unwrap();
+    std::fs::write(lab.file(FileKind::Done), b"").unwrap();
+    assert!(accepted(SIZE).roots.is_empty());
 }
