@@ -17242,6 +17242,8 @@ const da: LocaleDictionary = {
   "optical.preview.hide": "Skjul forhåndsvisning",
   "optical.preview.notReadYet":
     "Forhåndsvisninger er tilgængelige, når disken er læst.",
+  "optical.preview.titleNotCopiedYet":
+    "Forhåndsvisning er tilgængelig, når denne titel er kopieret fra disken.",
   "optical.preview.readFailed":
     "Disken kunne ikke læses, så der er ingen kopi at lave forhåndsvisninger af.",
   "optical.preview.selectedTitlesOnly":

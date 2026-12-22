@@ -17285,6 +17285,8 @@ const hu: LocaleDictionary = {
   "optical.preview.hide": "Előnézet elrejtése",
   "optical.preview.notReadYet":
     "Az előnézetek a lemez beolvasása után érhetők el.",
+  "optical.preview.titleNotCopiedYet":
+    "Az előnézet akkor érhető el, ha ez a cím át lett másolva a lemezről.",
   "optical.preview.readFailed":
     "A lemezt nem sikerült beolvasni, ezért nincs másolat, amelyből előnézet készülhetne.",
   "optical.preview.selectedTitlesOnly":

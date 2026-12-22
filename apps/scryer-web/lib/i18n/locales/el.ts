@@ -17640,6 +17640,8 @@ const el: LocaleDictionary = {
   "optical.preview.hide": "Απόκρυψη προεπισκόπησης",
   "optical.preview.notReadYet":
     "Οι προεπισκοπήσεις είναι διαθέσιμες μόλις διαβαστεί ο δίσκος.",
+  "optical.preview.titleNotCopiedYet":
+    "Η προεπισκόπηση είναι διαθέσιμη μόλις αντιγραφεί αυτός ο τίτλος από τον δίσκο.",
   "optical.preview.readFailed":
     "Δεν ήταν δυνατή η ανάγνωση του δίσκου, οπότε δεν υπάρχει αντίγραφο για τη δημιουργία προεπισκοπήσεων.",
   "optical.preview.selectedTitlesOnly":

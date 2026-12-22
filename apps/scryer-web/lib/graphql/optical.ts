@@ -571,6 +571,26 @@ export type OpticalPreview = {
 
 const opticalPreviewFields = `number kind page titleId startMs state reasonCode files { index url }`;
 
+/** Whether a title of an import's disc can be previewed, and why not. */
+export type OpticalPreviewAvailability =
+  | "AVAILABLE"
+  | "NOT_COPIED_YET"
+  | "READ_FAILED"
+  | "SELECTED_TITLES_ONLY"
+  | "IMPORT_ENDED";
+
+export type OpticalTitlePreviewAvailability = {
+  titleId: string;
+  availability: OpticalPreviewAvailability;
+};
+
+/** The most titles one `opticalPreviewAvailability` query takes. */
+export const PREVIEW_AVAILABILITY_TITLES = 200;
+
+export const opticalPreviewAvailabilityQuery = `query OpticalPreviewAvailability($importId: ID!, $ids: [String!]!) {
+  opticalPreviewAvailability(importId: $importId, ids: $ids) { titleId availability }
+}`;
+
 export const opticalPreviewsQuery = `query OpticalPreviews($importId: ID!) {
   opticalPreviews(importId: $importId) { ${opticalPreviewFields} }
 }`;

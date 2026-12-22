@@ -17291,6 +17291,8 @@ const sv: LocaleDictionary = {
   "optical.preview.hide": "Dölj förhandsvisning",
   "optical.preview.notReadYet":
     "Förhandsvisningar är tillgängliga när skivan har lästs.",
+  "optical.preview.titleNotCopiedYet":
+    "Förhandsvisning är tillgänglig när den här titeln har kopierats från skivan.",
   "optical.preview.readFailed":
     "Skivan kunde inte läsas, så det finns ingen kopia att göra förhandsvisningar av.",
   "optical.preview.selectedTitlesOnly":

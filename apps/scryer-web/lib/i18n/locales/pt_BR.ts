@@ -17441,6 +17441,8 @@ const pt_BR: LocaleDictionary = {
   "optical.preview.hide": "Ocultar prévia",
   "optical.preview.notReadYet":
     "As prévias ficam disponíveis depois que o disco é lido.",
+  "optical.preview.titleNotCopiedYet":
+    "Prévia disponível depois que este título for copiado do disco.",
   "optical.preview.readFailed":
     "Não foi possível ler o disco, então não há uma cópia para gerar prévias.",
   "optical.preview.selectedTitlesOnly":

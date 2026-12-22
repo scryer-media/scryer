@@ -16986,6 +16986,8 @@ const tr: LocaleDictionary = {
   "optical.preview.hide": "Önizlemeyi gizle",
   "optical.preview.notReadYet":
     "Önizlemeler disk okunduktan sonra kullanılabilir.",
+  "optical.preview.titleNotCopiedYet":
+    "Önizleme, bu başlık diskten kopyalandıktan sonra kullanılabilir.",
   "optical.preview.readFailed":
     "Disk okunamadı, bu yüzden önizleme yapılacak bir kopya yok.",
   "optical.preview.selectedTitlesOnly":

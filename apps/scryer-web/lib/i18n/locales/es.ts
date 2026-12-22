@@ -17546,6 +17546,8 @@ const es: LocaleDictionary = {
   "optical.preview.hide": "Ocultar vista previa",
   "optical.preview.notReadYet":
     "Las vistas previas están disponibles cuando el disco se ha leído.",
+  "optical.preview.titleNotCopiedYet":
+    "Vista previa disponible cuando este título se haya copiado del disco.",
   "optical.preview.readFailed":
     "No se pudo leer el disco, así que no hay ninguna copia de la que generar vistas previas.",
   "optical.preview.selectedTitlesOnly":

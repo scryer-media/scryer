@@ -3,9 +3,13 @@ import { useClient } from "urql";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   type OpticalPreview,
+  type OpticalPreviewAvailability,
   type OpticalPreviewRequestInput,
   type OpticalPreviewTicket,
+  type OpticalTitlePreviewAvailability,
+  PREVIEW_AVAILABILITY_TITLES,
   opticalDiscMenuQuery,
+  opticalPreviewAvailabilityQuery,
   opticalPreviewsQuery,
   requestOpticalPreviewMutation,
   requestOpticalPreviewTicketMutation,
@@ -24,6 +28,7 @@ import {
   backgroundPreview,
   previewRequestsBlocked,
   previewsPending,
+  titlesToAskAbout,
 } from "@/lib/utils/optical-previews";
 
 /** Waits between reads of previews still being made; the last repeats. */
@@ -46,11 +51,14 @@ export type OpticalDiscMenuState = {
 
 /**
  * An import's disc menu, read when the disc's titles are known and again
- * once its read is ready, when the menu is drawn.
+ * once its read is ready, when the menu is drawn. While the disc is copied
+ * the menu is drawn as soon as its files are here, so it is read again on
+ * each change of `arrivals` until it is there.
  */
 export function useOpticalDiscMenu(
   importId: string | null,
   readReady: boolean,
+  arrivals = 0,
 ): OpticalDiscMenuState {
   const client = useClient();
   const t = useTranslate();
@@ -58,13 +66,18 @@ export function useOpticalDiscMenu(
   const [drawing, setDrawing] = useState(false);
   const [stopped, setStopped] = useState<DiscMenuStop | null>(null);
 
+  // The import whose menu is known before its read ends.
+  const known = useRef<string | null>(null);
+
   useEffect(() => {
+    known.current = null;
     setMenu(null);
     setStopped(null);
   }, [importId]);
 
   useEffect(() => {
     if (!importId) return;
+    if (!readReady && known.current === importId) return;
     let current = true;
     setDrawing(readReady);
     void client
@@ -86,14 +99,80 @@ export function useOpticalDiscMenu(
           return;
         }
         setStopped(null);
-        setMenu(data?.opticalDiscMenu ?? null);
+        const next = data?.opticalDiscMenu ?? null;
+        if (next && next.status !== "NOT_READY") known.current = importId;
+        setMenu(next);
       });
     return () => {
       current = false;
     };
-  }, [client, importId, readReady, t]);
+  }, [client, importId, readReady, arrivals, t]);
 
   return useMemo(() => ({ menu, drawing, stopped }), [menu, drawing, stopped]);
+}
+
+/**
+ * Which of an import's titles can be previewed while its disc is copied, by
+ * title id; null without an import to ask about. Read again on each change
+ * of `arrivals`, and only for titles not here yet.
+ */
+export function useOpticalPreviewAvailability(
+  importId: string | null,
+  titleIds: readonly string[],
+  arrivals: number,
+): ReadonlyMap<string, OpticalPreviewAvailability> | null {
+  const client = useClient();
+  const [availability, setAvailability] = useState<
+    ReadonlyMap<string, OpticalPreviewAvailability>
+  >(() => new Map());
+  const latest = useRef(availability);
+  const keep = useCallback(
+    (next: ReadonlyMap<string, OpticalPreviewAvailability>) => {
+      latest.current = next;
+      setAvailability(next);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    keep(new Map());
+  }, [importId, keep]);
+
+  useEffect(() => {
+    if (!importId) return;
+    let current = true;
+    const ids = titlesToAskAbout(titleIds, latest.current);
+    const chunks: string[][] = [];
+    for (let at = 0; at < ids.length; at += PREVIEW_AVAILABILITY_TITLES) {
+      chunks.push(ids.slice(at, at + PREVIEW_AVAILABILITY_TITLES));
+    }
+    for (const chunk of chunks) {
+      void client
+        .query<{
+          opticalPreviewAvailability?: OpticalTitlePreviewAvailability[] | null;
+        }>(
+          opticalPreviewAvailabilityQuery,
+          { importId, ids: chunk },
+          { requestPolicy: "network-only" },
+        )
+        .toPromise()
+        .then(({ data, error }) => {
+          // A refused read leaves the titles as they were; the next arrival
+          // asks again.
+          if (!current || error) return;
+          const next = new Map(latest.current);
+          for (const title of data?.opticalPreviewAvailability ?? []) {
+            next.set(title.titleId, title.availability);
+          }
+          keep(next);
+        });
+    }
+    return () => {
+      current = false;
+    };
+  }, [client, importId, titleIds, arrivals, keep]);
+
+  return importId ? availability : null;
 }
 
 /** A refused request for a title's preview, said beside that title. */
@@ -145,17 +224,18 @@ export type OpticalPreviews = {
 
 /**
  * An import's previews, read again while any is waiting or being made, and
- * how to ask for more. Nothing is read until the import's read is ready.
+ * how to ask for more. Nothing is read until titles can be previewed, which
+ * they can one by one while the disc is copied.
  */
 export function useOpticalPreviews(
   importId: string | null,
-  readReady: boolean,
+  enabled: boolean,
 ): OpticalPreviews {
   const client = useClient();
   const t = useTranslate();
   const [previews, setPreviews] = useState<readonly OpticalPreview[]>([]);
   const [refusal, setRefusal] = useState<OpticalPreviewRefusal | null>(null);
-  const target = readReady ? importId : null;
+  const target = enabled ? importId : null;
 
   const read = useCallback(async (): Promise<boolean> => {
     if (!target) return false;

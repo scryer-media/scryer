@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   useOpticalDiscMenu,
+  useOpticalPreviewAvailability,
   useOpticalPreviews,
 } from "@/components/containers/optical-disc-menu";
 import { useOpticalCopyChoice } from "@/components/containers/optical-copy-choice";
@@ -123,7 +124,10 @@ import {
   opticalDiscReleaseMessage,
   opticalReadProgress,
 } from "@/lib/utils/optical-import-status";
-import { previewsUnavailable } from "@/lib/utils/optical-previews";
+import {
+  previewsUnavailable,
+  titlePreviewsUnavailable,
+} from "@/lib/utils/optical-previews";
 
 type ImportResult = { opticalImport?: OpticalImport | null };
 type TitlesResult = {
@@ -603,8 +607,12 @@ export function OpticalImportDialog({
     }
     void readImportTitles();
   }, [titlesTarget, readImportTitles, progressPoller]);
+  // Counts the import's changes: while its disc is copied each may be a file
+  // that arrived.
+  const [importChanges, setImportChanges] = useState(0);
   const refreshImport = useCallback(async () => {
     if (!importId) return;
+    setImportChanges((count) => count + 1);
     await load(importId);
     await readImportTitles();
   }, [importId, load, readImportTitles]);
@@ -617,6 +625,10 @@ export function OpticalImportDialog({
     row.readPhase !== "NAVIGATION_FAILED";
   const titlesImportId = titlesKnown ? row.id : null;
   const titlesFromRead = row?.readPhase === "READY";
+  // While the disc is copied, titles and the menu can be looked at one by
+  // one, as their files arrive.
+  const copying = row?.readPhase === "READING" && !titlesMode;
+  const arrivals = copying ? importChanges : 0;
   // Stills, clips and the menu come from a copy of the whole disc.
   const noPreviews = row
     ? previewsUnavailable(row.readPhase, titlesMode)
@@ -1005,7 +1017,11 @@ export function OpticalImportDialog({
     menu,
     drawing: menuDrawing,
     stopped: menuStopped,
-  } = useOpticalDiscMenu(titlesMode ? null : titlesImportId, titlesFromRead);
+  } = useOpticalDiscMenu(
+    titlesMode ? null : titlesImportId,
+    titlesFromRead,
+    arrivals,
+  );
   const previews = useOpticalPreviews(row?.id ?? null, noPreviews === null);
   const menuTitles = useMemo(
     () =>
@@ -1050,6 +1066,25 @@ export function OpticalImportDialog({
   const mappingChangeable =
     row !== null && !titlesMode && opticalCanConfirm(row, 1, importTitles);
   const mappingLocked = mappingConfirmed && !changingMapping;
+  // Previews help to choose: a confirmed choice offers none until it is
+  // opened again, with Change for a series or another title for a film.
+  const choosing = mapsEpisodes
+    ? !mappingLocked
+    : confirmedTitleId === null || confirmedTitleId !== chosenTitleId;
+  const listedTitleIds = useMemo(
+    () => folder?.titles.map((title) => title.id) ?? [],
+    [folder],
+  );
+  const previewAvailability = useOpticalPreviewAvailability(
+    copying && choosing ? row.id : null,
+    listedTitleIds,
+    arrivals,
+  );
+  const filmPreviewsUnavailable = titlePreviewsUnavailable(
+    noPreviews,
+    previewAvailability,
+    chosenTitleId ?? "",
+  );
   const mappingWhole = opticalMappingConfirmable(
     discTitleIds,
     mapped,
@@ -1484,6 +1519,7 @@ export function OpticalImportDialog({
                   menuStopped={menuStopped}
                   previews={previews}
                   previewsUnavailable={noPreviews}
+                  previewAvailability={previewAvailability}
                   titles={mappingTitles}
                   episodes={episodes}
                   assignments={mapped}
@@ -1540,8 +1576,12 @@ export function OpticalImportDialog({
                         titles={menuTitles}
                         selected={selectedTitles}
                         backgroundPath={previews.backgroundPath}
-                        onPageShown={previews.requestBackground}
-                        onBackgroundGone={previews.backgroundGone}
+                        onPageShown={
+                          choosing ? previews.requestBackground : undefined
+                        }
+                        onBackgroundGone={
+                          choosing ? previews.backgroundGone : undefined
+                        }
                         onChooseTitle={(titleId) =>
                           setSelection({ titleId, episodeMappings: [] })
                         }
@@ -1550,7 +1590,11 @@ export function OpticalImportDialog({
                   ) : null}
                 </>
               ) : null}
-              {!mapsEpisodes && selectedTitle && noPreviews === null ? (
+              {!mapsEpisodes &&
+              selectedTitle &&
+              choosing &&
+              row.state === "OPEN" &&
+              filmPreviewsUnavailable === null ? (
                 <OpticalTitlePreviews
                   id="optical-import-title-previews"
                   titleId={selectedTitle.id}
@@ -1560,11 +1604,12 @@ export function OpticalImportDialog({
               ) : null}
               {!mapsEpisodes &&
               selectedTitle &&
-              noPreviews !== null &&
+              choosing &&
+              filmPreviewsUnavailable !== null &&
               row.state === "OPEN" ? (
                 <OpticalPreviewsUnavailable
                   id="optical-import-previews-unavailable"
-                  reason={noPreviews}
+                  reason={filmPreviewsUnavailable}
                 />
               ) : null}
             </div>

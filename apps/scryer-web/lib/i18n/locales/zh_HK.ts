@@ -15541,6 +15541,7 @@ const zh_HK: LocaleDictionary = {
   "optical.preview.show": "預覽",
   "optical.preview.hide": "隱藏預覽",
   "optical.preview.notReadYet": "光碟讀取完成後即可使用預覽。",
+  "optical.preview.titleNotCopiedYet": "此標題從光碟複製完成後即可預覽。",
   "optical.preview.readFailed": "無法讀取光碟，因此沒有可用來製作預覽的副本。",
   "optical.preview.selectedTitlesOnly":
     "預覽需要整張光碟的副本。此次匯入僅複製您選擇的標題。",

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { OpticalPreviewAvailability } from "@/lib/graphql/optical";
 import test from "node:test";
 
 import {
@@ -15,6 +16,8 @@ import {
   opticalTicketUrl,
   previewsPending,
   previewsUnavailable,
+  titlePreviewsUnavailable,
+  titlesToAskAbout,
   ticketLapsed,
   titlePreview,
 } from "./optical-previews.ts";
@@ -195,7 +198,6 @@ test("previews say why they cannot be asked for", () => {
     "NONE",
     "NAVIGATING",
     "QUEUED",
-    "READING",
     "HELD_FOR_DISC",
     "WAITING_FOR_WORKER",
   ] as const) {
@@ -204,7 +206,41 @@ test("previews say why they cannot be asked for", () => {
   for (const phase of ["NAVIGATION_FAILED", "FAILED"] as const) {
     assert.equal(previewsUnavailable(phase, false), "READ_FAILED", phase);
   }
+  // While the disc is copied each title answers for itself.
+  assert.equal(previewsUnavailable("READING", false), null);
   assert.equal(previewsUnavailable("READY", false), null);
+});
+
+test("while the disc is copied a title waits for its own files", () => {
+  const availability = new Map<string, OpticalPreviewAvailability>([
+    ["here", "AVAILABLE"],
+    ["later", "NOT_COPIED_YET"],
+    ["failed", "READ_FAILED"],
+    ["chosen", "SELECTED_TITLES_ONLY"],
+    ["ended", "IMPORT_ENDED"],
+  ]);
+  for (const [id, expected] of [
+    ["here", null],
+    ["later", "TITLE_NOT_COPIED_YET"],
+    ["failed", "READ_FAILED"],
+    ["chosen", "SELECTED_TITLES_ONLY"],
+    ["ended", null],
+    // Not answered for yet.
+    ["unknown", "TITLE_NOT_COPIED_YET"],
+  ] as const) {
+    assert.equal(titlePreviewsUnavailable(null, availability, id), expected);
+    // What holds for every title is said for each of them.
+    assert.equal(
+      titlePreviewsUnavailable("READ_FAILED", availability, id),
+      "READ_FAILED",
+    );
+    // The whole disc is here.
+    assert.equal(titlePreviewsUnavailable(null, null, id), null);
+  }
+  assert.deepEqual(
+    titlesToAskAbout(["here", "later", "unknown"], availability),
+    ["later", "unknown"],
+  );
 });
 
 test("an import of chosen titles has no previews, read or not", () => {

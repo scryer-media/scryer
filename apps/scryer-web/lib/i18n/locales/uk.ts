@@ -17283,6 +17283,8 @@ const uk: LocaleDictionary = {
   "optical.preview.hide": "Сховати попередній перегляд",
   "optical.preview.notReadYet":
     "Попередній перегляд стане доступним після читання диска.",
+  "optical.preview.titleNotCopiedYet":
+    "Попередній перегляд стане доступним після копіювання цього заголовка з диска.",
   "optical.preview.readFailed":
     "Не вдалося прочитати диск, тому немає копії, з якої можна створити попередній перегляд.",
   "optical.preview.selectedTitlesOnly":

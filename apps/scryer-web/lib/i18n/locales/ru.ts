@@ -17419,6 +17419,8 @@ const ru: LocaleDictionary = {
   "optical.preview.hide": "Скрыть предпросмотр",
   "optical.preview.notReadYet":
     "Предпросмотр станет доступен после чтения диска.",
+  "optical.preview.titleNotCopiedYet":
+    "Предпросмотр станет доступен после копирования этого заголовка с диска.",
   "optical.preview.readFailed":
     "Не удалось прочитать диск, поэтому нет копии, из которой можно создать предпросмотр.",
   "optical.preview.selectedTitlesOnly":
