@@ -1908,7 +1908,7 @@ mod series_plan_tests {
                 "{filename}"
             );
             let mut without_alias = title.clone();
-            without_alias.tags.clear();
+            without_alias.options.search_aliases.clear();
             assert_matches!(
                 plan(&without_alias),
                 PlannedMemberDraft::Hold {
