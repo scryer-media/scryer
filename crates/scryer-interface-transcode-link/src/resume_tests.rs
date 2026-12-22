@@ -352,6 +352,8 @@ fn take_resumed(pushes: &mut mpsc::Receiver<Push>, start: &OpticalReadStart) {
         panic!("not a pass that keeps its files: {pass:?}");
     };
     assert_eq!(run, start.run);
+    // The menu's files are asked for ahead of the others.
+    assert!(resume.menu_first);
     // The import has three days left, less what the test took.
     let days = 3 * 24 * 60 * 60;
     assert!(resume.keep_secs <= days && resume.keep_secs > days - 3600);

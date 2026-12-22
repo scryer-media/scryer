@@ -11009,6 +11009,19 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
+    /// Record how fetching the menu of the open import `id` ahead of its read
+    /// ended. Returns whether the import was still open.
+    async fn note_optical_menu_fetch(
+        &self,
+        _id: &str,
+        _outcome: scryer_domain::OpticalMenuFetch,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
     /// The paths of the stream files the last read of the optical import
     /// `optical_id` delivered with bytes it could not read, in path order.
     async fn optical_unreadable_files(&self, _optical_id: &str) -> AppResult<Vec<String>> {

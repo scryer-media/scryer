@@ -212,8 +212,15 @@ keeps it as it is.
    can be previewed once every file it plays has arrived in Scryer's copy,
    which may be before the read is `READY`:
    `OpticalPreviewAvailability.graphql` answers `AVAILABLE` or
-   `NOT_COPIED_YET` for each title. The menu follows the same rule: it is
-   `NOT_READY` until its files are here.
+   `NOT_COPIED_YET` for each title. The menu's files are sent ahead of the
+   rest of the disc, so the menu is usually `AVAILABLE` early in the read;
+   it is `NOT_READY` until then. Where the worker has a registered MakeMKV
+   and its library, a Blu-ray's menu is fetched right after the inspection,
+   before any read: `fetchingAhead` is true while that runs and `aheadFetch`
+   says how it ended (`NO_REGISTRATION`, `LIBRARY_MISSING` and so on). It
+   never delays or fails the read. `origin` says what the menu was drawn
+   from: `LIBRARY_FETCH`, `PARTIAL_READ` or `FULL_READ`. Ask again after the
+   read: buttons can change if the whole disc differs from the early files.
    `RequestOpticalPreview.graphql` asks a worker for `chapterFrames` or
    `scrubStrip` of a title, a `clip` from `startMs`, or a menu page's
    `background`. `OpticalPreviews.graphql` shows when each is `READY`.

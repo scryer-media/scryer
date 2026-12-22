@@ -26,10 +26,20 @@ impl AppUseCase {
     /// on [`Self::subscribe_optical_import_changes`].
     pub async fn inspect_optical_disc(&self, actor: &User, drive_id: &str) -> AppResult<String> {
         // The inventory checks ResolveImports before disclosing drive facts.
-        let drives = self.optical_drives(actor).await?;
-        let Some(drive) = drives.into_iter().find(|d| d.id == drive_id) else {
+        let listed = |drives: Vec<OpticalDrive>| drives.into_iter().find(|d| d.id == drive_id);
+        let Some(mut drive) = listed(self.optical_drives(actor).await?) else {
             return Err(self.unlisted_drive_refusal(drive_id).await?);
         };
+        // A menu fetched ahead of a read gives way to a new inspection.
+        if self
+            .take_drive_from_menu_fetch(&drive.worker_id, &drive.drive.id, drive.drive.generation)
+            .await
+        {
+            drive = match listed(self.optical_drives(actor).await?) {
+                Some(drive) => drive,
+                None => return Err(self.unlisted_drive_refusal(drive_id).await?),
+            };
+        }
         drive.ensure_ready()?;
         let id = Uuid::new_v4().to_string();
         let mut row = OpticalImport::navigating(
@@ -65,14 +75,27 @@ impl AppUseCase {
         let app = self.clone();
         let task_id = id.clone();
         tokio::spawn(async move {
-            app.inspect_drive(row, drive).await;
+            let generation = drive.drive.generation;
+            let inspected = app.inspect_drive(row, drive).await;
             lock(&running).remove(&task_id);
+            if let Some(row) = inspected {
+                app.fetch_optical_menu_ahead(row, generation);
+            }
             app.announce_optical_import(&task_id).await;
         });
         Ok(id)
     }
 
-    async fn inspect_drive(&self, mut row: OpticalImport, drive: OpticalDrive) {
+    /// Inspect the drive's disc and record the outcome; the row once the
+    /// disc is known and recorded.
+    async fn inspect_drive(
+        &self,
+        mut row: OpticalImport,
+        drive: OpticalDrive,
+    ) -> Option<OpticalImport> {
+        // One that began before this inspection's row was there.
+        self.take_drive_from_menu_fetch(&drive.worker_id, &drive.drive.id, drive.drive.generation)
+            .await;
         let result = match tokio::time::timeout(
             NAVIGATION_DEADLINE,
             self.inspect_navigation(&row.id, &drive),
@@ -96,7 +119,7 @@ impl AppUseCase {
             .finish_optical_navigation(&row)
             .await
         {
-            Ok(true) => (),
+            Ok(true) => return (!failed).then_some(row),
             // A reconciliation ended it first; its folder went with it.
             Ok(false) => {
                 if !failed {
@@ -107,6 +130,7 @@ impl AppUseCase {
                 warn!(optical_import_id = %row.id, error = %error, "could not record an optical inspection's outcome");
             }
         }
+        None
     }
 
     fn optical_worker_connected(&self, worker_id: &str) -> bool {
@@ -252,6 +276,7 @@ mod tests {
                     off: false,
                     optical: Some(Optical {
                         resume_reads: false,
+                        menu_clips: false,
                         contract: OPTICAL_CONTRACT,
                         readers: vec![],
                         drives: vec![Drive {

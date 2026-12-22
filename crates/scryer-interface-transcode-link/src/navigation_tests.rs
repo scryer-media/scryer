@@ -12,6 +12,7 @@ fn ready(jobs: &LinkJobs, id: ConnectionId, generation: u64) {
         id,
         false,
         Some(Optical {
+            menu_clips: false,
             resume_reads: false,
             contract: OPTICAL_CONTRACT,
             readers: vec![],
@@ -203,6 +204,7 @@ async fn a_title_scan_answers_with_the_reports_list_for_the_disc_it_names() {
             1,
             false,
             Some(Optical {
+                menu_clips: false,
                 resume_reads: false,
                 contract: OPTICAL_CONTRACT,
                 readers: vec![Reader {
@@ -247,6 +249,105 @@ async fn a_title_scan_answers_with_the_reports_list_for_the_disc_it_names() {
             .unwrap();
         assert_eq!(bounded(reply).await, wanted);
     }
+}
+
+/// A worker whose readers fetch a menu's clips is asked for the ones of the
+/// disc it names, and answers with one verified frame or its fault; a worker
+/// that does not say it can is never asked.
+#[tokio::test]
+async fn menu_clips_answer_with_a_verified_frame_or_the_workers_fault() {
+    use scryer_application::optical::OpticalMenuFetch;
+    use scryer_transcode_link::menu_clips::{MenuClipsFault, MenuClipsReason};
+    const DISC: [u8; 32] = [9; 32];
+    let mut f = Fixture::new("menu-clips", 16);
+    ready(&f.jobs, 1, 5);
+    assert_eq!(
+        bounded(f.jobs.optical_menu_clips(WORKER, JOB, "drive", 5, DISC)).await,
+        Err(OpticalMenuFetch::NotSupported)
+    );
+    assert!(f.pushes.try_recv().is_err());
+    assert!(f.jobs.leased_jobs(WORKER).is_empty());
+
+    let frame = b"synthetic clips";
+    let fault = |reason| Some((PassEnd::PassReaderFailed, reason));
+    for (end, wanted) in [
+        (None, Ok(frame.to_vec())),
+        (
+            fault(MenuClipsReason::Known(MenuClipsFault::LibraryMissing)),
+            Err(OpticalMenuFetch::LibraryMissing),
+        ),
+        (
+            fault(MenuClipsReason::Unknown("LATER".into())),
+            Err(OpticalMenuFetch::Failed),
+        ),
+    ] {
+        f.jobs.registry.note_held_jobs(1, &Default::default());
+        f.jobs.registry.note_optical(
+            1,
+            false,
+            Some(Optical {
+                menu_clips: true,
+                resume_reads: false,
+                contract: OPTICAL_CONTRACT,
+                readers: vec![],
+                drives: vec![Drive {
+                    id: "drive".into(),
+                    generation: 5,
+                    label: None,
+                    formats: vec![],
+                    state: DriveState::Ready,
+                }],
+            }),
+        );
+        while f.pushes.try_recv().is_ok() {}
+        let mut reply = Box::pin(f.jobs.optical_menu_clips(WORKER, JOB, "drive", 5, DISC));
+        assert!(
+            reply
+                .as_mut()
+                .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+                .is_pending()
+        );
+        assert!(matches!(
+            f.pushes.try_recv(),
+            Ok(Push::Job { drive: Some(d), .. })
+                if d.generation == 5 && d.fingerprint == Some(DISC)
+        ));
+        assert!(matches!(
+            f.pushes.try_recv(),
+            Ok(Push::Pass { spec, .. })
+                if spec.kind == PassKind::DiscMenuClips && spec.validate().is_ok()
+        ));
+        let told = match end {
+            None => {
+                let target = Target::MenuClips { run: 0 };
+                let upload = bounded(f.upload(target, frame, 4)).await;
+                bounded(f.jobs.finish(
+                    &f.sink,
+                    WORKER,
+                    &upload,
+                    UploadFinish {
+                        size: frame.len() as u64,
+                        crc: crc64(frame),
+                        blake3: None,
+                    },
+                ))
+                .await
+                .unwrap();
+                report(PassEnd::PassDone)
+            }
+            Some((end, reason)) => {
+                let mut told = report(end);
+                told.menu_clips = Some(reason);
+                told
+            }
+        };
+        bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), told))
+            .await
+            .unwrap();
+        assert_eq!(bounded(reply).await, wanted);
+    }
+    // Nothing of a menu's clips is a piece of a read.
+    assert!(f.sink.pieces.lock().unwrap().is_empty());
 }
 
 #[tokio::test]

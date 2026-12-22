@@ -2693,6 +2693,8 @@ pub struct AppRuntimeImportState {
     /// Ends the scan of an import's disc for MakeMKV's titles, by import.
     pub(crate) optical_title_scans:
         Arc<std::sync::Mutex<HashMap<String, tokio_util::sync::CancellationToken>>>,
+    /// The menu fetches this process runs, by import.
+    pub(crate) optical_menu_fetches: Arc<crate::optical::early_menu::MenuFetches>,
     /// Held while a read's scratch space is checked and reserved.
     pub(crate) optical_reservations: Arc<tokio::sync::Mutex<()>>,
     /// Each optical import's lock over its titles.
@@ -3183,6 +3185,7 @@ impl AppRuntimeState {
                 archive_workspace_upkeep: Default::default(),
                 optical_inspections: Default::default(),
                 optical_title_scans: Default::default(),
+                optical_menu_fetches: Arc::default(),
                 optical_reservations: Default::default(),
                 optical_import_locks: Default::default(),
                 optical_key_files: Default::default(),

@@ -89,6 +89,31 @@ impl crate::ImportRepository for OneImport {
     async fn optical_import_summary(&self, id: &str) -> AppResult<Option<OpticalImport>> {
         Ok(self.row.lock().unwrap().clone().filter(|row| row.id == id))
     }
+    async fn optical_drive_busy(&self, _: &str, _: &str) -> AppResult<bool> {
+        let row = self.row.lock().unwrap();
+        Ok(row.as_ref().is_some_and(|row| {
+            !matches!(
+                row.read_phase,
+                OpticalReadPhase::None | OpticalReadPhase::Ready
+            )
+        }))
+    }
+    async fn note_optical_menu_fetch(
+        &self,
+        id: &str,
+        outcome: scryer_domain::OpticalMenuFetch,
+        _: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        let mut row = self.row.lock().unwrap();
+        let open = row
+            .as_mut()
+            .filter(|row| row.id == id && row.state == scryer_domain::OpticalImportState::Open);
+        let Some(row) = open else {
+            return Ok(false);
+        };
+        row.menu_fetch = Some(outcome);
+        Ok(true)
+    }
     async fn insert_optical_preview(&self, preview: &OpticalPreviewRecord) -> AppResult<()> {
         self.previews.lock().unwrap().push(preview.clone());
         Ok(())

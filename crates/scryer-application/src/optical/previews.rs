@@ -405,6 +405,16 @@ pub struct OpticalPreviews {
 }
 
 impl OpticalPreviews {
+    /// Whether a background of a menu page of the import is waiting or
+    /// being made, which may read the clips fetched ahead of the read.
+    pub(crate) fn makes_background(&self, id: &str) -> bool {
+        self.lock().iter().any(|open| {
+            open.import_id == id
+                && open.is_open()
+                && matches!(open.request, OpticalPreviewRequest::Background { .. })
+        })
+    }
+
     #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
     pub(crate) fn note_menu_drawn(&self) {
         self.menus_drawn.fetch_add(1, Ordering::Relaxed);
@@ -763,6 +773,36 @@ fn keep_finished_blocking(
         remove_kept_files_blocking(scratch, id, preview);
     }
     Ok(())
+}
+
+/// Drop the kept page backgrounds of the import, whose menu was replaced by
+/// another, and their files by name. A failure leaves them all.
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+pub(crate) fn drop_backgrounds_blocking(state: &OpticalPreviews, scratch: &Path, id: &str) {
+    let dropped = read_kept_blocking(state, scratch, id).and_then(|held| {
+        let mut kept = KeptPreviews::clone(&held);
+        let (backgrounds, others): (Vec<_>, Vec<_>) = std::mem::take(&mut kept.ready)
+            .into_iter()
+            .partition(|kept| matches!(kept.request, OpticalPreviewRequest::Background { .. }));
+        kept.ready = others;
+        if !backgrounds.is_empty() {
+            write_kept_blocking(state, scratch, id, kept)?;
+        }
+        Ok(backgrounds)
+    });
+    match dropped {
+        Ok(backgrounds) => {
+            for preview in &backgrounds {
+                remove_kept_files_blocking(scratch, id, preview);
+            }
+        }
+        Err(reason) => {
+            warn!(
+                optical_import_id = id,
+                reason, "could not drop the backgrounds of a menu that was replaced"
+            );
+        }
+    }
 }
 
 /// Make room for `needed` more bytes of previews in the import: drop the
@@ -1251,7 +1291,8 @@ impl AppUseCase {
             None
         } else {
             let arrived = self.optical_files_arrived(&row, &scratch).await?;
-            if arrived.is_empty() {
+            // A menu fetched ahead of the read brought its own clips.
+            if arrived.is_empty() && !matches!(request, OpticalPreviewRequest::Background { .. }) {
                 return Err(not_ready());
             }
             Some(arrived)
@@ -1316,18 +1357,38 @@ impl AppUseCase {
         );
         // Room is made only for a preview that can be made.
         let (prepared, folder_lock) = tokio::task::spawn_blocking(move || {
+            // With no file of the read here, only a menu fetched ahead of it
+            // can have a background.
+            let nothing_here = arrived.as_ref().is_some_and(|arrived| arrived.is_empty());
             let prepared =
                 prepare::prepare_blocking(&blocking_state, &blocking_scratch, &id, &asked, tonemap)
+                    .map_err(|reason| {
+                        if nothing_here {
+                            refusal::IMPORT_NOT_READY
+                        } else {
+                            reason
+                        }
+                    })
                     .and_then(|(source, spec, expected)| {
                         let (source, once_read) = match &arrived {
                             None => (source, None),
                             Some(arrived) => {
                                 let tree = folder::tree_folder(&blocking_scratch, &id)
                                     .ok_or(refusal::IMPORT_NOT_FOUND)?;
-                                let here = arrived
-                                    .source(&source, &tree)
-                                    .ok_or(refusal::IMPORT_NOT_READY)?;
-                                (here, Some(source))
+                                match arrived.source(&source, &tree) {
+                                    Some(here) => (here, Some(source)),
+                                    None => (
+                                        super::early_menu::background_source_blocking(
+                                            &blocking_scratch,
+                                            &id,
+                                            &asked,
+                                            &source,
+                                            &tree,
+                                        )
+                                        .ok_or(refusal::IMPORT_NOT_READY)?,
+                                        None,
+                                    ),
+                                }
                             }
                         };
                         make_room_blocking(&blocking_state, &blocking_scratch, &id, needed)?;
@@ -2068,6 +2129,26 @@ impl AppUseCase {
                 self.end_open_optical_preview(&job_id, refusal::IMPORT_NOT_READY)
                     .await;
             }
+        }
+    }
+
+    /// The menu of the import `id` was replaced by another: the page
+    /// backgrounds being made for the one before end.
+    pub(crate) async fn end_open_menu_backgrounds(&self, id: &str) {
+        let open: Vec<String> = self
+            .optical_previews_state()
+            .lock()
+            .iter()
+            .filter(|open| {
+                open.import_id == id
+                    && open.is_open()
+                    && matches!(open.request, OpticalPreviewRequest::Background { .. })
+            })
+            .map(|open| open.job_id.clone())
+            .collect();
+        for job_id in open {
+            self.end_open_optical_preview(&job_id, refusal::IMPORT_NOT_READY)
+                .await;
         }
     }
 

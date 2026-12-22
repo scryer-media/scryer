@@ -347,6 +347,10 @@ mod scan {
             let refused = |reason: &'static str| {
                 AppError::validation_refused(reason, "The drive cannot scan its disc now.")
             };
+            if let Some((generation, _)) = self.optical_drive_now(&row.worker_id, &row.drive_id) {
+                self.take_drive_from_menu_fetch(&row.worker_id, &row.drive_id, generation)
+                    .await;
+            }
             let generation = match self.optical_drive_now(&row.worker_id, &row.drive_id) {
                 Some((generation, DriveState::Ready)) => generation,
                 Some((_, DriveState::Reading | DriveState::Loading)) => {
@@ -395,6 +399,9 @@ mod scan {
             running: &Running,
             stop: &CancellationToken,
         ) {
+            // One that began before the row said the scan runs.
+            self.take_drive_from_menu_fetch(&row.worker_id, &row.drive_id, generation)
+                .await;
             let job = super::super::navigation_job_id();
             // Leaving the wait has the worker stop the scan and free the
             // drive.

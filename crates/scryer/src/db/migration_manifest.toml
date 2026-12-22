@@ -5291,3 +5291,20 @@ kind = "sql"
 file = "postgres/migrations/0414_optical_earlier_read.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 415
+description = "optical menu fetch"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0415_optical_menu_fetch.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0415_optical_menu_fetch.sql"
+engine = "postgres"
+scope = "all"

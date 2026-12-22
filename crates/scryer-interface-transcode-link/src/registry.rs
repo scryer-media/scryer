@@ -1174,6 +1174,7 @@ mod tests {
             1,
             false,
             Some(scryer_transcode_link::checkin::Optical {
+                menu_clips: false,
                 resume_reads: false,
                 contract: 1,
                 readers: vec![],
@@ -1510,6 +1511,7 @@ mod tests {
             let (sender, pushes) = mpsc::channel(8);
             registry.set_control(id, sender);
             let optical = drives.then(|| scryer_transcode_link::checkin::Optical {
+                menu_clips: false,
                 resume_reads: false,
                 contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
                 readers: vec![],
@@ -1594,6 +1596,7 @@ mod tests {
             let (sender, pushes) = mpsc::channel(8);
             registry.set_control(id, sender);
             let optical = drives.then(|| scryer_transcode_link::checkin::Optical {
+                menu_clips: false,
                 resume_reads: false,
                 contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
                 readers: vec![],
@@ -1659,6 +1662,7 @@ mod tests {
             id,
             false,
             Some(Optical {
+                menu_clips: false,
                 contract: OPTICAL_CONTRACT,
                 readers: vec![Reader {
                     kind: ReaderKind::MakeMkv,

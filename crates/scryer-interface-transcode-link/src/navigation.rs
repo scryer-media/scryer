@@ -1,12 +1,16 @@
-//! Direct requests of a drive, a disc's navigation data and the list of
-//! titles MakeMKV finds on it, live only for the owning control stream.
+//! Direct requests of a drive, a disc's navigation data, the list of
+//! titles MakeMKV finds on it and its menu's clips, live only for the owning
+//! control stream.
 //! Frames never become scratch pieces or enter the encoder queue.
 
 use super::*;
+use scryer_application::optical::OpticalMenuFetch;
+use scryer_application::optical::early_menu;
 use scryer_application::optical::refusal::{DriveRequestError, PassReason};
 use scryer_transcode_command::{PassKind, PassSpec};
 use scryer_transcode_link::api::MAX_NAVIGATION_BYTES;
 use scryer_transcode_link::checkin::DriveState;
+use scryer_transcode_link::menu_clips::MAX_MENU_CLIPS_BYTES;
 use scryer_transcode_link::messages::{DriveSource, PassReport};
 use scryer_transcode_link::titles::TitleScan;
 use tokio::sync::oneshot;
@@ -22,6 +26,9 @@ enum Wanted {
     /// The titles MakeMKV finds on the disc of this fingerprint, which the
     /// pass's report carries.
     Titles([u8; 32]),
+    /// The menu's clips of the disc of this fingerprint, uploaded as one
+    /// frame.
+    MenuClips([u8; 32]),
 }
 
 impl Wanted {
@@ -29,6 +36,7 @@ impl Wanted {
         match self {
             Self::Frame => PassKind::DiscNavigation,
             Self::Titles(_) => PassKind::DiscTitleScan,
+            Self::MenuClips(_) => PassKind::DiscMenuClips,
         }
     }
 
@@ -37,6 +45,7 @@ impl Wanted {
         match self {
             Self::Frame => MAX_NAVIGATION_BYTES,
             Self::Titles(_) => 0,
+            Self::MenuClips(_) => MAX_MENU_CLIPS_BYTES,
         }
     }
 
@@ -45,7 +54,7 @@ impl Wanted {
     fn fingerprint(self) -> Option<[u8; 32]> {
         match self {
             Self::Frame => None,
-            Self::Titles(fingerprint) => Some(fingerprint),
+            Self::Titles(fingerprint) | Self::MenuClips(fingerprint) => Some(fingerprint),
         }
     }
 }
@@ -87,6 +96,8 @@ pub(super) fn drive_ready(state: DriveState) -> Result<(), DriveRequestError> {
 enum Reply {
     Frame(Vec<u8>),
     Titles(TitleScan),
+    /// The clips' frame, or why the worker brought none.
+    MenuClips(Result<Vec<u8>, OpticalMenuFetch>),
 }
 
 pub(super) struct Navigation {
@@ -131,13 +142,14 @@ impl Drop for Request<'_> {
 
 pub(super) fn write_block(
     bytes: &Mutex<Vec<u8>>,
+    limit: u64,
     offset: u64,
     data: Bytes,
     crc: Option<u64>,
 ) -> Result<(), LinkError> {
     let end = offset
         .checked_add(data.len() as u64)
-        .filter(|end| *end <= MAX_NAVIGATION_BYTES)
+        .filter(|end| *end <= limit)
         .ok_or_else(|| LinkError::new(ErrorKind::UploadQuota, "navigation frame too large"))?
         as usize;
     if crc != Some(crc64(&data)) {
@@ -186,7 +198,7 @@ impl LinkJobs {
             .await?
         {
             Reply::Frame(frame) => Ok(frame),
-            Reply::Titles(_) => Err(PassReason::ReadIncomplete.into()),
+            Reply::Titles(_) | Reply::MenuClips(_) => Err(PassReason::ReadIncomplete.into()),
         }
     }
 
@@ -211,7 +223,28 @@ impl LinkJobs {
             .await?
         {
             Reply::Titles(scan) => Ok(scan),
-            Reply::Frame(_) => Err(PassReason::ReadIncomplete.into()),
+            Reply::Frame(_) | Reply::MenuClips(_) => Err(PassReason::ReadIncomplete.into()),
+        }
+    }
+
+    /// The frame of the menu's clips of the disc in a drive, or why there is
+    /// none. Dropping the future has the worker stop and free the drive.
+    pub async fn optical_menu_clips(
+        &self,
+        worker: &str,
+        job: &str,
+        drive_id: &str,
+        generation: u64,
+        fingerprint: [u8; 32],
+    ) -> Result<Vec<u8>, OpticalMenuFetch> {
+        let wanted = Wanted::MenuClips(fingerprint);
+        match self
+            .ask_drive(worker, job, drive_id, generation, wanted)
+            .await
+        {
+            Ok(Reply::MenuClips(clips)) => clips,
+            Ok(Reply::Frame(_) | Reply::Titles(_)) => Err(OpticalMenuFetch::Failed),
+            Err(error) => Err(early_menu::refused_fetch(error)),
         }
     }
 
@@ -281,6 +314,10 @@ impl LinkJobs {
                         .leases
                         .allow_title_pass(worker, job, RUN, &spec, inventory))
                     .then_some(DriveRequestError::TitlesModeUnavailable),
+                    Wanted::MenuClips(_) => (!self
+                        .leases
+                        .allow_menu_clips(worker, job, RUN, &spec, inventory))
+                    .then_some(PassReason::ReaderUnavailable.into()),
                 };
                 if let Some(refused) = refused {
                     self.leases.end(worker, job);
@@ -386,12 +423,12 @@ impl LinkJobs {
         &self,
         worker: &str,
         job: &str,
-    ) -> Result<Arc<Mutex<Vec<u8>>>, LinkError> {
+    ) -> Result<(Arc<Mutex<Vec<u8>>>, u64), LinkError> {
         self.lock()
             .navigation
             .get(job)
             .filter(|nav| nav.worker == worker && nav.answer.is_some())
-            .map(|nav| nav.bytes.clone())
+            .map(|nav| (nav.bytes.clone(), nav.wanted.budget()))
             .ok_or_else(unknown)
     }
 
@@ -401,7 +438,7 @@ impl LinkJobs {
         upload: &UploadLease,
         finish: UploadFinish,
     ) -> Result<u64, LinkError> {
-        let bytes = self.navigation_bytes(worker, upload.job())?;
+        let (bytes, _) = self.navigation_bytes(worker, upload.job())?;
         let sealed = match self.leases.seal(upload, &finish) {
             Ok(sealed) => sealed,
             Err(error) if error.kind() == ErrorKind::UploadCommitted => return Ok(KEEP_FROM),
@@ -462,7 +499,12 @@ impl LinkJobs {
             && let Some(answer) = nav.answer.take()
         {
             let result = match PassReason::of(report.end) {
-                Some(reason) => Err(reason.into()),
+                Some(reason) => match (&nav.wanted, &report.menu_clips) {
+                    (Wanted::MenuClips(_), Some(fault)) => {
+                        Ok(Reply::MenuClips(Err(early_menu::faulted_fetch(fault))))
+                    }
+                    _ => Err(reason.into()),
+                },
                 None => match nav.wanted {
                     Wanted::Frame => nav.committed.take().map(Reply::Frame),
                     Wanted::Titles(_) => report
@@ -470,6 +512,7 @@ impl LinkJobs {
                         .clone()
                         .filter(|scan| scan.validate().is_ok())
                         .map(Reply::Titles),
+                    Wanted::MenuClips(_) => nav.committed.take().map(Ok).map(Reply::MenuClips),
                 }
                 .ok_or(PassReason::ReadIncomplete.into()),
             };

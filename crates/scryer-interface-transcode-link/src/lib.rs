@@ -298,6 +298,19 @@ impl TranscodeWorkerConnections for TranscodeLink {
             .await
     }
 
+    async fn optical_menu_clips(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        drive_id: &str,
+        generation: u64,
+        fingerprint: [u8; 32],
+    ) -> Result<Vec<u8>, scryer_application::optical::OpticalMenuFetch> {
+        self.jobs
+            .optical_menu_clips(worker_id, job_id, drive_id, generation, fingerprint)
+            .await
+    }
+
     async fn eject_optical_disc(
         &self,
         worker_id: &str,

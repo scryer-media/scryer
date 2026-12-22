@@ -455,21 +455,27 @@ fn an_arriving_disc_is_read_from_the_files_that_are_here() {
     let later = || Instant::now() + Duration::from_secs(3600);
     let read = |job: &crate::transcoding::jobs::TranscodeJob, deadline| {
         let arrived = ArrivedFiles::of(job, IMPORT_ID, scratch.path());
-        with_arriving_disc_blocking(scratch.path(), ID, &arrived, deadline, |disc| {
-            let mut index = [0_u8; 4];
-            let index = disc
-                .read_at("BDMV/index.bdmv", 0, &mut index)
-                .map(|_| index);
-            let mut bytes = [0_u8; 192];
-            let read = disc.read_at(STREAM, 192, &mut bytes).map(|_| bytes);
-            // Nothing is read past the first file that is not here.
-            (
-                index.is_ok(),
-                read.is_ok(),
-                disc.list("BDMV").is_ok(),
-                bytes,
-            )
-        })
+        with_arriving_disc_blocking(
+            scratch.path(),
+            ID,
+            StreamsHere::Read(&arrived),
+            deadline,
+            |disc| {
+                let mut index = [0_u8; 4];
+                let index = disc
+                    .read_at("BDMV/index.bdmv", 0, &mut index)
+                    .map(|_| index);
+                let mut bytes = [0_u8; 192];
+                let read = disc.read_at(STREAM, 192, &mut bytes).map(|_| bytes);
+                // Nothing is read past the first file that is not here.
+                (
+                    index.is_ok(),
+                    read.is_ok(),
+                    disc.list("BDMV").is_ok(),
+                    bytes,
+                )
+            },
+        )
         .unwrap()
     };
     match read(&job, later()) {

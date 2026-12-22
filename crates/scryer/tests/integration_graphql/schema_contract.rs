@@ -2240,9 +2240,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // registration comes from adds OpticalReaderRegistration: 1456. Whether
     // a disc title can be previewed yet adds OpticalPreviewAvailability and
     // OpticalTitlePreviewAvailability: 1458.
+    // OpticalMenuOrigin and OpticalMenuFetch: 1460.
     assert_eq!(
         public_types.len(),
-        1458,
+        1460,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2589,7 +2590,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalUploadRefusal and OpticalKeyFileState: 349->351.
     // OpticalReaderRegistration: 351->352.
     // OpticalPreviewAvailability: 352->353.
-    assert_eq!(kind_count("ENUM"), 353);
+    // OpticalMenuOrigin and OpticalMenuFetch: 353->355.
+    assert_eq!(kind_count("ENUM"), 355);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

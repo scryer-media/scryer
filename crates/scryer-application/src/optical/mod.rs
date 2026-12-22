@@ -2,6 +2,7 @@
 
 mod access;
 pub mod chosen_titles;
+pub mod early_menu;
 #[cfg(feature = "runtime-media-analysis")]
 mod episodes;
 pub mod folder;
@@ -12,6 +13,8 @@ pub mod inventory;
 mod keys;
 pub mod makemkv_key;
 pub mod menu;
+#[cfg(all(test, feature = "runtime-media-analysis"))]
+mod menu_fixture;
 pub mod menu_targets;
 #[cfg(feature = "runtime-media-analysis")]
 mod navigation;
@@ -41,8 +44,9 @@ pub use chosen_titles::{OpticalCopyChoices, unmapped_reason};
 pub use keys::{OpticalKeyFileView, UnrecordedKeyFile, valid_key_file_name};
 pub use menu::{
     OpticalDiscMenu, OpticalMenuBackground, OpticalMenuButton, OpticalMenuButtonRef,
-    OpticalMenuButtonState, OpticalMenuPage, OpticalMenuPicture, OpticalMenuRect,
-    OpticalMenuStatus, OpticalMenuTarget, OpticalMenuTargetKind, OpticalMenuTitleButtons,
+    OpticalMenuButtonState, OpticalMenuOrigin, OpticalMenuPage, OpticalMenuPicture,
+    OpticalMenuRect, OpticalMenuStatus, OpticalMenuTarget, OpticalMenuTargetKind,
+    OpticalMenuTitleButtons,
 };
 pub use menu_targets::ResolvedMenuTarget;
 pub use preview_availability::{
@@ -57,9 +61,9 @@ pub use read::OpticalReadChoice;
 pub use read_cause::read_cause;
 pub use records::OpticalImportChangeFilter;
 pub use scryer_domain::{
-    OpticalCopyMode, OpticalEjectCode, OpticalReadCause, OpticalReadCauseKind, OpticalReadReport,
-    OpticalReaderKind, OpticalReaderTried, OpticalTitleRead, OpticalTitleReason, OpticalTitleScan,
-    OpticalUnreadableFile,
+    OpticalCopyMode, OpticalEjectCode, OpticalMenuFetch, OpticalReadCause, OpticalReadCauseKind,
+    OpticalReadReport, OpticalReaderKind, OpticalReaderTried, OpticalTitleRead, OpticalTitleReason,
+    OpticalTitleScan, OpticalUnreadableFile,
 };
 pub use suggestions::{
     OpticalEpisodeSuggestion, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionStatus,
