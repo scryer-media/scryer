@@ -21,8 +21,10 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
+use tokio::sync::OnceCell;
 use tokio::time::Instant;
 use tracing::{info, warn};
 
@@ -114,6 +116,42 @@ impl SourceRoot {
     }
 }
 
+/// What the failed reads of one round, the jobs a pass names for reading,
+/// share of the library folders: the roots are read once, and a root found
+/// there is looked at once. Readers that ask at the same time wait for one
+/// answer. Neither a failure nor a root found away is kept: the next to ask
+/// asks anew. It goes with the round.
+#[derive(Default)]
+pub(super) struct RoundRoots {
+    roots: OnceCell<Vec<PathBuf>>,
+    there: std::sync::Mutex<HashMap<PathBuf, Arc<OnceCell<()>>>>,
+}
+
+impl RoundRoots {
+    /// The library root holding the file at `source`, if one does.
+    async fn holding(&self, app: &AppUseCase, source: &Path) -> crate::AppResult<Option<PathBuf>> {
+        let roots = self.roots.get_or_try_init(|| app.library_roots()).await?;
+        Ok(crate::fs_safety::most_specific_containing_root(
+            source, roots,
+        ))
+    }
+
+    /// Whether `root` is there, by `look` unless it was found there before.
+    async fn is_there(&self, root: &Path, look: impl Future<Output = bool>) -> bool {
+        let known = self
+            .there
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .entry(root.to_path_buf())
+            .or_default()
+            .clone();
+        known
+            .get_or_try_init(|| async { if look.await { Ok(()) } else { Err(()) } })
+            .await
+            .is_ok()
+    }
+}
+
 /// Whether `reason` says a queued job's plan waits to be made.
 pub(super) fn is_source_wait(reason: Option<&str>) -> bool {
     reason.and_then(PlanWait::from_code).is_some()
@@ -194,26 +232,48 @@ fn with_next_try(
 }
 
 impl AppUseCase {
-    /// The library root holding the file at `source`, if one does.
-    pub(super) async fn library_root_of(&self, source: &Path) -> crate::AppResult<Option<PathBuf>> {
-        let roots: Vec<PathBuf> = self
+    async fn library_roots(&self) -> crate::AppResult<Vec<PathBuf>> {
+        Ok(self
             .all_library_root_folders()
             .await?
             .iter()
             .map(|root| stored_path_to_path_buf(&root.path))
-            .collect();
-        Ok(crate::fs_safety::most_specific_containing_root(
-            source, &roots,
-        ))
+            .collect())
+    }
+
+    /// The library root holding the file at `source`, if one does.
+    pub(super) async fn library_root_of(&self, source: &Path) -> crate::AppResult<Option<PathBuf>> {
+        RoundRoots::default().holding(self, source).await
+    }
+
+    /// Whether `root`, the library root of a source that could not be read,
+    /// is there: one look a round, and a new one while the root is held as
+    /// away, whose wait the answer decides.
+    async fn source_root_is_there(&self, root: &Path, round: &RoundRoots) -> bool {
+        let queue = self.transcode_queue();
+        let look = async {
+            #[cfg(test)]
+            {
+                queue.scratch_waits().root_looks += 1;
+            }
+            root_lists(root).await
+        };
+        let held = queue.scratch_waits().source_roots.contains_key(root);
+        if held {
+            look.await
+        } else {
+            round.is_there(root, look).await
+        }
     }
 
     /// Where the library root of the file at `source` stands after a read
     /// that failed with `cause`: one bounded look at the root, taken only
-    /// after such a read.
+    /// after such a read and shared by the reads of `round`.
     pub(super) async fn source_root(
         &self,
         source: &str,
         cause: MediaSourceUnreadableCause,
+        round: &RoundRoots,
     ) -> SourceRoot {
         match cause {
             MediaSourceUnreadableCause::Changed => return SourceRoot::NotAsked,
@@ -224,8 +284,11 @@ impl AppUseCase {
             | MediaSourceUnreadableCause::PermissionDenied
             | MediaSourceUnreadableCause::Io => {}
         }
-        match self.library_root_of(&stored_path_to_path_buf(source)).await {
-            Ok(Some(root)) if root_lists(&root).await => SourceRoot::Present(root),
+        let source = stored_path_to_path_buf(source);
+        match round.holding(self, &source).await {
+            Ok(Some(root)) if self.source_root_is_there(&root, round).await => {
+                SourceRoot::Present(root)
+            }
             Ok(Some(root)) => SourceRoot::Away(root),
             Ok(None) => SourceRoot::NotAsked,
             Err(error) => {
@@ -656,6 +719,12 @@ impl super::TranscodeQueue {
         )
     }
 
+    /// How many looks failed reads took at their library roots.
+    #[cfg(test)]
+    pub(crate) fn root_looks(&self) -> u64 {
+        self.scratch_waits().root_looks
+    }
+
     /// How often each library root was found away in a row.
     #[cfg(test)]
     pub(crate) fn roots_away(&self) -> Vec<(PathBuf, u32)> {
@@ -720,6 +789,29 @@ mod tests {
             give_up_at(&second, 1, PLACEMENT_RETRY_FIRST, later)
                 > later + chrono::Duration::hours(17)
         );
+    }
+
+    /// A root found there is looked at once a round; one found away, or whose
+    /// look failed, is looked at again by the next to ask.
+    #[tokio::test]
+    async fn a_round_keeps_only_that_a_root_is_there() {
+        let round = RoundRoots::default();
+        let looks = std::cell::Cell::new(0);
+        let look = |found: bool| {
+            let looks = &looks;
+            async move {
+                looks.set(looks.get() + 1);
+                found
+            }
+        };
+        let (one, other) = (Path::new("/synthetic-one"), Path::new("/synthetic-other"));
+        assert!(!round.is_there(one, look(false)).await);
+        assert!(round.is_there(one, look(true)).await);
+        assert_eq!(looks.get(), 2);
+        assert!(round.is_there(one, look(false)).await);
+        assert_eq!(looks.get(), 2, "shared");
+        assert!(!round.is_there(other, look(false)).await);
+        assert_eq!(looks.get(), 3, "each root for itself");
     }
 
     /// Both the day and the tries are asked for.

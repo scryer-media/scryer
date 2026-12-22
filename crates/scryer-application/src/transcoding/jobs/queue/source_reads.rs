@@ -25,6 +25,7 @@ use tracing::warn;
 
 use super::super::TranscodeJobState;
 use super::source_analysis::SettledPlan;
+use super::source_wait::RoundRoots;
 use super::{TranscodeQueue, panic_text};
 use crate::{
     AnalysisStart, AppError, AppResult, AppUseCase, MediaAnalysisOutcome, MediaSourceUnreadable,
@@ -45,6 +46,8 @@ pub(super) struct SourceReads {
     reading: HashSet<String>,
     /// The jobs to read next, as the last pass named them.
     named: VecDeque<String>,
+    /// What the reads of those jobs share of the library folders.
+    round: Arc<RoundRoots>,
     /// When a job no worker can run may next be read while other jobs want
     /// the readers: one a recheck.
     unplaceable_after: Option<Instant>,
@@ -205,12 +208,16 @@ impl Drop for Reader {
     }
 }
 
-/// A job whose source is being read.
-struct Reading(Arc<TranscodeQueue>, String);
+/// A job whose source is being read, in the round of the pass that named it.
+struct Reading {
+    queue: Arc<TranscodeQueue>,
+    job_id: String,
+    round: Arc<RoundRoots>,
+}
 
 impl Drop for Reading {
     fn drop(&mut self) {
-        self.0.source_reads().reading.remove(&self.1);
+        self.queue.source_reads().reading.remove(&self.job_id);
     }
 }
 
@@ -247,7 +254,11 @@ impl TranscodeQueue {
         let mut reads = self.source_reads();
         let job_id = reads.named.pop_front()?;
         reads.reading.insert(job_id.clone());
-        Some(Reading(self.clone(), job_id))
+        Some(Reading {
+            queue: self.clone(),
+            job_id,
+            round: reads.round.clone(),
+        })
     }
 
     /// Stop the reads under way and wait until they have.
@@ -404,6 +415,7 @@ impl AppUseCase {
             .saturating_sub(reads.readers)
             .min(named.len());
         reads.named = named;
+        reads.round = Arc::default();
         for _ in 0..start {
             reads.readers += 1;
             let app = self.clone();
@@ -419,8 +431,9 @@ impl AppUseCase {
     async fn read_named_transcode_sources(&self) {
         let queue = self.transcode_queue();
         while let Some(reading) = queue.next_source_read() {
-            let job_id = reading.1.as_str();
-            let settling = std::panic::AssertUnwindSafe(self.settle_transcode_plan(job_id));
+            let job_id = reading.job_id.as_str();
+            let settling =
+                std::panic::AssertUnwindSafe(self.settle_transcode_plan(job_id, &reading.round));
             match settling.catch_unwind().await {
                 Ok(SettledPlan::Renewed) => return,
                 Ok(SettledPlan::NotToStart) => {}

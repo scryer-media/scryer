@@ -6151,7 +6151,7 @@ impl Fixture {
     }
 
     /// One library at each of `roots`.
-    fn libraries_at(&mut self, roots: &[&str]) {
+    fn libraries_at(&mut self, roots: &[&str]) -> Arc<MockLibraryRepo> {
         let libraries = roots
             .iter()
             .enumerate()
@@ -6162,20 +6162,23 @@ impl Fixture {
                 library
             })
             .collect();
-        self.app.services.catalog.libraries = Arc::new(MockLibraryRepo::with_libraries(libraries));
+        let libraries = Arc::new(MockLibraryRepo::with_libraries(libraries));
+        self.app.services.catalog.libraries = libraries.clone();
+        libraries
     }
 
     /// Files of an outdated analysis in a library at `root`, a folder of the
     /// test's own: empty, as a share that is not mounted leaves it, until
     /// [`mount`].
-    async fn files_in(&mut self, root: &Scratch, ids: &[&str]) {
-        self.libraries_at(&[root.0.to_str().unwrap()]);
+    async fn files_in(&mut self, root: &Scratch, ids: &[&str]) -> Arc<MockLibraryRepo> {
+        let libraries = self.libraries_at(&[root.0.to_str().unwrap()]);
         for id in ids {
             self.media_file(id).await;
             let path = root.0.join(format!("{id}.mkv"));
             move_stored_file(self, id, path.to_str().unwrap()).await;
             self.set_analysis(id, outdated_source_with_atmos()).await;
         }
+        libraries
     }
 
     /// The queue as a restart leaves it, with `change` made to the stored
@@ -6651,6 +6654,76 @@ async fn a_source_gone_from_a_folder_that_is_there_ends_its_job_after_a_day() {
         assert_eq!(fact(&job, refusal::SOURCE_CAUSE_FACT), Some(code));
         assert_eq!(fact(&job, refusal::SOURCE_FOLDER_FACT), Some("PRESENT"));
     }
+}
+
+/// The files that cannot be read under one folder that is there cost a round
+/// one read of the library folders and one look at the folder, whichever
+/// reader asks; the next round asks anew.
+#[tokio::test]
+async fn unreadable_files_under_one_folder_share_one_look_a_round() {
+    let mut f = fixture();
+    let root = Scratch::new("shared-look");
+    mount(&root);
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    analyzer.answers(MISSING);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let ids: Vec<String> = (0..10).map(|index| format!("gone-{index}")).collect();
+    let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+    let libraries = f.files_in(&root, &ids).await;
+    let jobs = f.queue_all_for_rule(&profile).await;
+    f.worker("One", software_worker()).await;
+    f.worker("Two", software_worker()).await;
+
+    for round in 1..=2 {
+        let before = libraries.list_reads.load(AtomicOrdering::SeqCst);
+        f.pass().await;
+        assert_eq!(analyzer.calls(), 10 * round, "each file is tried");
+        assert_eq!(
+            libraries.list_reads.load(AtomicOrdering::SeqCst) - before,
+            1
+        );
+        assert_eq!(f.app.transcode_queue().root_looks(), round as u64);
+        for job in &jobs {
+            let job = f.job(&job.id).await;
+            assert_eq!(fact(&job, refusal::SOURCE_FOLDER_FACT), Some("PRESENT"));
+        }
+        f.app.end_source_waits_now().await;
+    }
+}
+
+/// Library folders that could not be read are read again for the next file
+/// of the round, and that answer serves the rest.
+#[tokio::test]
+async fn a_failed_read_of_the_library_folders_is_not_shared() {
+    let mut f = fixture();
+    let root = Scratch::new("failed-look");
+    mount(&root);
+    let analyzer = AtmosAnalyzer::install(&mut f);
+    analyzer.answers(MISSING);
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let libraries = f.files_in(&root, &["gone-a", "gone-b", "gone-c"]).await;
+    let jobs = f.queue_all_for_rule(&profile).await;
+    f.worker("Only", software_worker()).await;
+
+    let before = libraries.list_reads.load(AtomicOrdering::SeqCst);
+    libraries.list_failures.store(1, AtomicOrdering::SeqCst);
+    f.pass().await;
+    assert_eq!(analyzer.calls(), 3);
+    assert_eq!(
+        libraries.list_reads.load(AtomicOrdering::SeqCst) - before,
+        2
+    );
+    assert_eq!(f.app.transcode_queue().root_looks(), 1);
+    let mut folders = Vec::new();
+    for job in &jobs {
+        let job = f.job(&job.id).await;
+        folders.push(fact(&job, refusal::SOURCE_FOLDER_FACT).map(str::to_string));
+    }
+    folders.sort();
+    assert_eq!(
+        folders,
+        [None, Some("PRESENT".into()), Some("PRESENT".into())]
+    );
 }
 
 /// Scryer was stopped for more than a day after one failed try: the next

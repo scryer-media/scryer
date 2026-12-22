@@ -339,6 +339,8 @@ struct ScratchWaits {
     /// their entries again: at most one entry a root.
     source_roots: HashMap<PathBuf, source_wait::RootWait>,
     #[cfg(test)]
+    root_looks: u64,
+    #[cfg(test)]
     waiters_started: u64,
     #[cfg(test)]
     rounds: u64,

@@ -22,7 +22,7 @@ use tracing::{info, warn};
 
 use super::super::refusal::{self, SourceRefusal};
 use super::super::{TranscodeJob, TranscodeJobState, TranscodeSubject, plan};
-use super::source_wait::SourceRoot;
+use super::source_wait::{RoundRoots, SourceRoot};
 use crate::media::refresh::{AnalysisRefreshFailure, recently_failed_analysis};
 use crate::transcode_profiles::TranscodeProfile;
 use crate::{
@@ -158,7 +158,9 @@ impl AppUseCase {
             CurrentPlan::Planned { file, plan, .. } => Ok((*file, *plan)),
             CurrentPlan::RefusedOnceRead(error) => Err(error),
             CurrentPlan::UnreadableNow(unreadable) => {
-                let root = self.source_root(&source, unreadable.cause).await;
+                let root = self
+                    .source_root(&source, unreadable.cause, &RoundRoots::default())
+                    .await;
                 warn!(cause = unreadable.cause.code(), error = %unreadable.message, "a transcode's source could not be read");
                 Err(AppError::validation_refused_with_facts(
                     SourceRefusal::Unreadable.code(),
@@ -299,8 +301,13 @@ impl AppUseCase {
     /// The job then keeps the new plan, is refused with the reason that plan
     /// or read gives, or waits to be tried again when the source could not
     /// be read or Scryer failed. Whatever happens to this job, the others go
-    /// on. The caller rings the dispatcher.
-    pub(super) async fn settle_transcode_plan(&self, job_id: &str) -> SettledPlan {
+    /// on. The caller rings the dispatcher. The jobs of one `round` share
+    /// what they find of their library folders.
+    pub(super) async fn settle_transcode_plan(
+        &self,
+        job_id: &str,
+        round: &RoundRoots,
+    ) -> SettledPlan {
         let queue = self.transcode_queue();
         let provisional = {
             let state = queue.state.lock().await;
@@ -326,7 +333,9 @@ impl AppUseCase {
                 Err(error)
             }
             Ok(CurrentPlan::UnreadableNow(unreadable)) => {
-                let root = self.source_root(&job.source_path, unreadable.cause).await;
+                let root = self
+                    .source_root(&job.source_path, unreadable.cause, round)
+                    .await;
                 Ok(Err(PlanDelay::Source(unreadable, root)))
             }
             Ok(CurrentPlan::Failed(error)) => Ok(Err(PlanDelay::Failed(error))),

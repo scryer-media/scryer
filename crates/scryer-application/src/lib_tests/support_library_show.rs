@@ -2,6 +2,10 @@ use super::*;
 
 pub(super) struct MockLibraryRepo {
     pub(super) libraries: Arc<Mutex<Vec<Library>>>,
+    /// How many `list` reads reached the store.
+    pub(super) list_reads: AtomicUsize,
+    /// How many of the next `list` reads fail as an unreadable store would.
+    pub(super) list_failures: AtomicUsize,
     /// How many `get_by_id` reads reached the store.
     pub(super) get_by_id_reads: AtomicUsize,
     /// While set, `get_by_id` fails as an unreadable store would.
@@ -12,6 +16,8 @@ impl MockLibraryRepo {
     pub(super) fn with_libraries(libraries: Vec<Library>) -> Self {
         Self {
             libraries: Arc::new(Mutex::new(libraries)),
+            list_reads: AtomicUsize::new(0),
+            list_failures: AtomicUsize::new(0),
             get_by_id_reads: AtomicUsize::new(0),
             get_by_id_fails: std::sync::atomic::AtomicBool::new(false),
         }
@@ -82,6 +88,16 @@ pub(super) fn mock_library_roots(
 #[async_trait]
 impl LibraryRepository for MockLibraryRepo {
     async fn list(&self, facet: Option<MediaFacet>) -> AppResult<Vec<Library>> {
+        self.list_reads.fetch_add(1, Ordering::SeqCst);
+        if self
+            .list_failures
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                left.checked_sub(1)
+            })
+            .is_ok()
+        {
+            return Err(AppError::Repository("library store unavailable".into()));
+        }
         Ok(self
             .libraries
             .lock()
