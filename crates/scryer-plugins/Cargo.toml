@@ -25,7 +25,6 @@ quick-xml = { workspace = true }
 base64 = { workspace = true }
 glob = "0.3"
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "logging", "std", "tls12"] }
-rustls-native-certs = "0.8"
 url = "2"
 uuid = { workspace = true }
 zstd = { version = "0.14", default-features = false }
@@ -34,6 +33,9 @@ blake3 = "1"
 wasmparser = "0.263"
 wasmtime = { workspace = true }
 wasmtime-wasi = { workspace = true }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+rustls-native-certs = "0.8"
 
 [build-dependencies]
 # Compile the capability probes on the build host. Only the resulting

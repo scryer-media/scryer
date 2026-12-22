@@ -1,6 +1,14 @@
 #[cfg(any(target_os = "android", test))]
 mod android_roots;
 
+/// The root certificates Android trusts, for a TLS client that is not built
+/// here: the file the app names in `SSL_CERT_FILE`, the user's own roots
+/// included, or the system's certificate folders when it names none.
+#[cfg(target_os = "android")]
+pub fn android_system_roots() -> Result<Vec<rustls::pki_types::CertificateDer<'static>>, String> {
+    android_roots::system_roots()
+}
+
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::convert::Infallible;

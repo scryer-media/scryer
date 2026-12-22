@@ -549,10 +549,22 @@ fn upgrade_tls(
     Ok(tls_stream)
 }
 
+/// The platform's trusted roots; none when they cannot be read.
+#[cfg(not(target_os = "android"))]
+fn platform_roots() -> Vec<rustls::pki_types::CertificateDer<'static>> {
+    rustls_native_certs::load_native_certs().certs
+}
+
+/// Android has no store the native loader knows; the roots are the ones the
+/// rest of the server verifies against.
+#[cfg(target_os = "android")]
+fn platform_roots() -> Vec<rustls::pki_types::CertificateDer<'static>> {
+    scryer_outbound_http::android_system_roots().unwrap_or_default()
+}
+
 fn tls_config() -> Result<Arc<ClientConfig>, SocketError> {
-    let native = rustls_native_certs::load_native_certs();
     let mut roots = RootCertStore::empty();
-    let (added, _) = roots.add_parsable_certificates(native.certs);
+    let (added, _) = roots.add_parsable_certificates(platform_roots());
     if added == 0 || roots.is_empty() {
         return Err(socket_error(
             SocketErrorCode::TlsVerificationFailed,
