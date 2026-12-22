@@ -59,6 +59,10 @@ const ROLE_TOKEN = {
 const FLAG_ON = "1";
 
 export const MEDIA_FILE_ROLES = Object.keys(ROLE_TOKEN) as MediaFileRole[];
+export const LIBRARY_FILE_SORTS = Object.keys(SORT_TOKEN) as LibraryFileSort[];
+export const LIBRARY_FILE_SORT_DIRECTIONS = Object.keys(
+  DIRECTION_TOKEN,
+) as LibraryFileSortDirection[];
 
 /** The direction a column sorts in when it is first picked. */
 const FIRST_DIRECTION: Record<LibraryFileSort, LibraryFileSortDirection> = {
@@ -217,6 +221,18 @@ export function hasLibraryFilesFilters(state: LibraryFilesUrlState): boolean {
   );
 }
 
+/**
+ * Whether an address says what to show: a filter, a sort or a title. A page
+ * number alone does not.
+ */
+export function libraryFilesAddressNamesList(params: URLSearchParams): boolean {
+  return (
+    hasLibraryFilesFilters(parseLibraryFilesUrl(params)) ||
+    fromToken(SORT_TOKEN, params.get(PARAM.sort)) !== null ||
+    fromToken(DIRECTION_TOKEN, params.get(PARAM.direction)) !== null
+  );
+}
+
 const orNull = <T>(list: T[]): T[] | null => (list.length > 0 ? list : null);
 
 export function libraryFilesVariables(
@@ -237,6 +253,24 @@ export function libraryFilesVariables(
     direction: state.direction,
     limit: LIBRARY_FILES_PAGE_SIZE,
     offset: state.page * LIBRARY_FILES_PAGE_SIZE,
+  };
+}
+
+/**
+ * The request for the totals of `state`'s filters. Order and page do not
+ * change a total, so they are fixed here and two states that differ only in
+ * them ask the same thing.
+ */
+export function libraryFilesTotalsVariables(
+  facet: Facet,
+  state: LibraryFilesUrlState,
+): LibraryMediaFilesVariables {
+  return {
+    ...libraryFilesVariables(facet, state),
+    sort: "TITLE",
+    direction: "ASC",
+    limit: 1,
+    offset: 0,
   };
 }
 

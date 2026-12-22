@@ -721,6 +721,20 @@ type AddTitleResult {
 }
 
 """
+What deleting a library file does to the monitoring of what it belonged to.
+"""
+enum AfterFileDeleteValue {
+	"""
+	Stop monitoring an episode or film once its files are gone.
+	"""
+	STOP_MONITORING
+	"""
+	Leave monitoring as it is.
+	"""
+	KEEP_MONITORING
+}
+
+"""
 The kind of anime MyAnimeList lists a title as.
 """
 enum AnimeMediaTypeValue {
@@ -786,20 +800,6 @@ enum AnimeStatusValue {
 	Metadata named a status this version does not know.
 	"""
 	UNKNOWN
-}
-
-"""
-What deleting a library file does to the monitoring of what it belonged to.
-"""
-enum AfterFileDeleteValue {
-	"""
-	Stop monitoring an episode or film once its files are gone.
-	"""
-	STOP_MONITORING
-	"""
-	Leave monitoring as it is.
-	"""
-	KEEP_MONITORING
 }
 
 """
@@ -37392,7 +37392,7 @@ type SavedFilterPayload {
 }
 
 """
-A page that filters titles. Saved filters apply on all of them.
+A page whose filters can be saved. Saved filters apply on all of them.
 """
 enum SavedFilterScopeValue {
 	"""
@@ -37423,6 +37423,10 @@ enum SavedFilterScopeValue {
 	The History page.
 	"""
 	HISTORY
+	"""
+	The Files page of every catalog.
+	"""
+	FILES
 }
 
 """

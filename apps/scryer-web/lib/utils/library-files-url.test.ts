@@ -5,6 +5,7 @@ import {
   changeLibraryFilesState,
   clearLibraryFilesFilters,
   hasLibraryFilesFilters,
+  libraryFilesTotalsVariables,
   libraryFilesVariables,
   parseLibraryFilesUrl,
   seasonNumberOfCollection,
@@ -136,4 +137,15 @@ test("only a whole collection index is a season number", () => {
   assert.equal(seasonNumberOfCollection("12"), 12);
   assert.equal(seasonNumberOfCollection("1.5"), null);
   assert.equal(seasonNumberOfCollection("movies"), null);
+});
+
+test("order and page do not change the totals request, filters do", () => {
+  const totals = (query: string) =>
+    JSON.stringify(libraryFilesTotalsVariables("SERIES", parse(query)));
+  assert.equal(totals("group=G&page=3&sort=SIZE&dir=DESC"), totals("group=G"));
+  assert.notEqual(totals("group=G"), totals("group=H"));
+  assert.notEqual(totals("group=G"), totals("group=G&q=ember"));
+  const request = libraryFilesTotalsVariables("SERIES", parse("group=G"));
+  assert.deepEqual(request.releaseGroups, ["G"]);
+  assert.equal(request.offset, 0);
 });

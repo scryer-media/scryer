@@ -21,7 +21,7 @@ async fn store() -> IndexerClientStore {
     .await
     .unwrap();
     sqlx::raw_sql(include_str!(
-        "../../../scryer/src/db/migrations/0412_indexer_client_protocol_bits.sql"
+        "../../../scryer/src/db/migrations/0413_indexer_client_protocol_bits.sql"
     ))
     .execute(&pool)
     .await

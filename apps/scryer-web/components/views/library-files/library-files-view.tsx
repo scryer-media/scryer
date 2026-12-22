@@ -22,6 +22,10 @@ import {
   libraryFileMenuButtonId,
   LibraryFilesTable,
 } from "@/components/views/library-files/library-files-table";
+import {
+  CatalogSavedFiltersBar,
+  type CatalogSavedFiltersBinding,
+} from "@/components/views/media-content/catalog-saved-filters-bar";
 import { RuleTablePager } from "@/components/views/settings/rule-table-pager";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { FacetDefinition } from "@/lib/facets/registry";
@@ -43,13 +47,12 @@ import {
 } from "@/lib/utils/library-files-columns";
 import {
   changeLibraryFilesState,
-  clearLibraryFilesFilters,
   hasLibraryFilesFilters,
   LIBRARY_FILES_PAGE_SIZE,
   sortLibraryFilesBy,
   type LibraryFilesUrlState,
 } from "@/lib/utils/library-files-url";
-import { formatMediaFileSize } from "@/lib/utils/media-info-format";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 type LibraryFilesViewProps = {
@@ -60,6 +63,8 @@ type LibraryFilesViewProps = {
     state: LibraryFilesUrlState,
     options?: { replace?: boolean },
   ) => void;
+  onClearFilters: () => void;
+  savedFilters: CatalogSavedFiltersBinding;
   /** Null until this page of files is loaded. */
   page: LibraryMediaFilesPage | null;
   error: string | null;
@@ -89,6 +94,8 @@ export function LibraryFilesView({
   facet,
   state,
   onStateChange,
+  onClearFilters,
+  savedFilters,
   page,
   error,
   onRetry,
@@ -236,7 +243,9 @@ export function LibraryFilesView({
                     ? t("settings.recycleBinFileCountOther", { count: 0 })
                     : t("pendingImports.conflict.filesBytes", {
                         count: page.totalCount,
-                        bytes: formatMediaFileSize(page.totalSizeBytes),
+                        bytes: formatByteCount(page.totalSizeBytes, {
+                          fractionDigits: 2,
+                        }),
                       })}
                 </span>
               ) : (
@@ -248,6 +257,7 @@ export function LibraryFilesView({
             ref={widthRef}
             className="flex flex-col gap-3 rounded-[14px] border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3"
           >
+            <CatalogSavedFiltersBar binding={savedFilters} className="mb-0" />
             <div className="flex items-center justify-between gap-2">
               <LibraryFilesSearch
                 search={state.search}
@@ -290,7 +300,9 @@ export function LibraryFilesView({
                   count: selected.length,
                 })}
                 {" · "}
-                {formatMediaFileSize(totalFileSize(selected))}
+                {formatByteCount(totalFileSize(selected), {
+                  fractionDigits: 2,
+                })}
               </p>
               <Button
                 id="library-files-delete-selected"
@@ -347,7 +359,7 @@ export function LibraryFilesView({
                   type="button"
                   variant="secondary"
                   className="max-md:h-11"
-                  onClick={() => onStateChange(clearLibraryFilesFilters(state))}
+                  onClick={onClearFilters}
                 >
                   {t("libraryFiles.clearFilters")}
                 </Button>

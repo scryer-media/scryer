@@ -1027,7 +1027,7 @@ pub struct SetMyDashboardLayoutInput {
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
-/// A page that filters titles. Saved filters apply on all of them.
+/// A page whose filters can be saved. Saved filters apply on all of them.
 pub enum SavedFilterScopeValue {
     /// The movies catalog.
     Movies,
@@ -1043,6 +1043,8 @@ pub enum SavedFilterScopeValue {
     Calendar,
     /// The History page.
     History,
+    /// The Files page of every catalog.
+    Files,
 }
 
 #[derive(SimpleObject, Clone)]

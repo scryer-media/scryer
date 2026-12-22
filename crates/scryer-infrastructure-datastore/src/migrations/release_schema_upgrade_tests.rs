@@ -5,10 +5,10 @@ use sqlx::sqlite::SqlitePoolOptions;
 
 /// The last migration of 0.24.0.
 const RELEASE_0_24_0: i64 = 385;
-/// The migration that added the facets a rule pack's rule is limited to.
-const RULE_FACET_SCOPE: i64 = 400;
+/// The migration that made the Files page's indexes covering.
+const FILES_PAGE_COVERING: i64 = 401;
 /// The last migration before titles' tags leave their JSON column.
-const BEFORE_TITLE_ROWS: i64 = 402;
+const BEFORE_TITLE_ROWS: i64 = 403;
 
 async fn pool_at(through: Option<i64>) -> SqlitePool {
     let pool = SqlitePoolOptions::new()
@@ -108,8 +108,8 @@ async fn an_upgrade_from_0_24_0_ends_at_a_new_installs_schema() {
 }
 
 #[tokio::test]
-async fn an_upgrade_from_rule_facet_scope_ends_at_a_new_installs_schema() {
-    assert_upgraded(RULE_FACET_SCOPE).await;
+async fn an_upgrade_from_files_page_covering_ends_at_a_new_installs_schema() {
+    assert_upgraded(FILES_PAGE_COVERING).await;
 }
 
 #[tokio::test]

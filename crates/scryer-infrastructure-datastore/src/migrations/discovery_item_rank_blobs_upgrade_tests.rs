@@ -1,10 +1,10 @@
 use sqlx::sqlite::SqlitePoolOptions;
 
 /// The migration that adds the top reason column and the rank blob table.
-const MIGRATION_VERSION: i64 = 402;
+const MIGRATION_VERSION: i64 = 403;
 
 const POSTGRES: &str =
-    include_str!("../../../scryer/src/db/postgres/migrations/0402_discovery_item_rank_blobs.sql");
+    include_str!("../../../scryer/src/db/postgres/migrations/0403_discovery_item_rank_blobs.sql");
 
 #[tokio::test]
 async fn rank_blob_upgrade_keeps_items_and_cascades_blobs_with_their_item() {

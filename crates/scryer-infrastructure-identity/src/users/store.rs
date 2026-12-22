@@ -3542,6 +3542,71 @@ mod tests {
         assert_eq!(discover[0].default_for, [SavedFilterScope::Discover]);
         UserUiSettingsRepository::create_saved_filter(
             &store,
+            &user_a.id,
+            SavedFilterDraft {
+                view: Some(serde_json::json!({ "sort": { "key": "SIZE" } })),
+                ..saved_filter_draft(SavedFilterScope::Files, "Zulu picks", true)
+            },
+        )
+        .await
+        .expect("same name on Files");
+        let files_taken = UserUiSettingsRepository::create_saved_filter(
+            &store,
+            &user_a.id,
+            saved_filter_draft(SavedFilterScope::Files, " zulu PICKS", false),
+        )
+        .await
+        .expect_err("duplicate name on Files");
+        assert_eq!(
+            files_taken.validation_reason(),
+            Some(scryer_application::error_reasons::settings::SAVED_FILTER_NAME_TAKEN)
+        );
+        let files_second = UserUiSettingsRepository::create_saved_filter(
+            &store,
+            &user_a.id,
+            saved_filter_draft(SavedFilterScope::Files, "Yankee picks", true),
+        )
+        .await
+        .expect("second filter on Files");
+        let files = UserUiSettingsRepository::list_saved_filters(
+            &store,
+            &user_a.id,
+            Some(SavedFilterScope::Files),
+        )
+        .await
+        .expect("list files");
+        let summary: Vec<_> = files
+            .iter()
+            .map(|filter| {
+                (
+                    filter.name.as_str(),
+                    filter.scope,
+                    filter.default_for.clone(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                (
+                    "Yankee picks",
+                    SavedFilterScope::Files,
+                    vec![SavedFilterScope::Files]
+                ),
+                ("Zulu picks", SavedFilterScope::Files, Vec::new()),
+            ]
+        );
+        assert_eq!(
+            files[1].view,
+            Some(serde_json::json!({ "sort": { "key": "SIZE" } }))
+        );
+        assert!(
+            UserUiSettingsRepository::delete_saved_filter(&store, &user_a.id, &files_second.id)
+                .await
+                .expect("delete on Files")
+        );
+        UserUiSettingsRepository::create_saved_filter(
+            &store,
             &user_b.id,
             saved_filter_draft(movies, "Zulu picks", false),
         )
@@ -3629,7 +3694,7 @@ mod tests {
         let everything = UserUiSettingsRepository::list_saved_filters(&store, &user_a.id, None)
             .await
             .expect("list every page");
-        assert_eq!(everything.len(), 4);
+        assert_eq!(everything.len(), 5);
         assert_eq!(
             everything
                 .iter()
@@ -3727,10 +3792,10 @@ mod tests {
             2,
             "the series and Discover defaults remain"
         );
-        // The renamed movies filter, the series one and the Discover one remain.
+        // The renamed movies filter and the series, Discover and Files ones remain.
         assert_eq!(
             count_user_rows(&store, "user_saved_filters", &user_a.id).await,
-            3
+            4
         );
 
         UserRepository::delete(&store, &user_a.id)
