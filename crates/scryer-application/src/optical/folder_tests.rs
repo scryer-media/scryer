@@ -34,6 +34,37 @@ fn disc() -> Vec<u8> {
     ])
 }
 
+/// Two paths that differ only in how their characters are composed name one
+/// file on APFS and HFS+, so such a listing is refused as one that differs
+/// only in case is, and nothing is written.
+#[test]
+fn a_listing_whose_paths_are_one_file_on_some_disks_is_refused() {
+    let composed = "BDMV/META/caf\u{e9}.dat";
+    for (first, second) in [
+        (composed, "BDMV/META/cafe\u{301}.dat"),
+        (composed, "BDMV/META/CAFE\u{301}.dat"),
+        ("BDMV/META/a.dat", "BDMV/META/A.dat"),
+    ] {
+        let scratch = tempfile::tempdir().unwrap();
+        let id = Uuid::new_v4().to_string();
+        let both = frame(&[
+            (second, b"two"),
+            (first, b"one"),
+            ("BDMV/index.bdmv", b"index"),
+        ]);
+        assert_eq!(
+            store_navigation_blocking(scratch.path(), &id, &both),
+            Err(refusal::DISC_UNREADABLE),
+            "{second}"
+        );
+        assert!(!scratch.path().join(OPTICAL_FOLDER).exists());
+    }
+    let scratch = tempfile::tempdir().unwrap();
+    let id = Uuid::new_v4().to_string();
+    let one = frame(&[(composed, b"one"), ("BDMV/index.bdmv", b"index")]);
+    assert!(store_navigation_blocking(scratch.path(), &id, &one).is_ok());
+}
+
 #[test]
 fn navigation_files_and_their_listing_land_in_nav() {
     let scratch = tempfile::tempdir().unwrap();

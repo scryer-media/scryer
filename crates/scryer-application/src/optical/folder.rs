@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 use scryer_disk::{Access, Disk, EntryKind, Parents, PathReading, Removal, Remove, Replace};
 use serde::{Deserialize, Serialize};
+use unicode_normalization::UnicodeNormalization;
 use uuid::Uuid;
 
 use super::refusal;
@@ -68,13 +69,23 @@ fn is_stream(file: &ListedFile) -> bool {
 
 /// Whether a disc path from the worker may name a file in Scryer's folder:
 /// relative, under `BDMV/` or `VIDEO_TS/`, no empty, `.` or `..` segment, at
-/// most 255 bytes. Uniqueness ignoring case is the listing's to check.
+/// most 255 bytes. Uniqueness is the listing's to check.
 pub fn valid_disc_path(path: &str) -> bool {
     scryer_transcode_link::navigation::valid_path(path)
         && !path.starts_with('/')
         && path.split_once('/').is_some_and(|(top, _)| {
             matches!(top.to_ascii_uppercase().as_str(), "BDMV" | "VIDEO_TS")
         })
+}
+
+/// Whether `paths` name as many files on every filesystem: none is another's
+/// when case and the composition of its characters are ignored, as APFS and
+/// HFS+ ignore them.
+fn distinct_on_disk<'a>(paths: impl Iterator<Item = &'a str>) -> bool {
+    let mut names = std::collections::HashSet::new();
+    paths
+        .map(|path| path.nfc().flat_map(char::to_lowercase).nfc())
+        .all(|name| names.insert(name.collect::<String>()))
 }
 
 /// `<scratch>/optical`.
@@ -174,6 +185,9 @@ pub fn store_navigation_blocking(
         .iter()
         .any(|entry| !valid_disc_path(&entry.path))
     {
+        return Err(refusal::DISC_UNREADABLE);
+    }
+    if !distinct_on_disk(navigation.entries.iter().map(|entry| entry.path.as_str())) {
         return Err(refusal::DISC_UNREADABLE);
     }
     let folder = create_import_folder_blocking(scratch, id)?;
