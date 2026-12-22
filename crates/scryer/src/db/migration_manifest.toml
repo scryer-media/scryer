@@ -5053,3 +5053,20 @@ kind = "sql"
 file = "postgres/migrations/0400_rule_set_facet_scope.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 401
+description = "network shares"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0401_network_shares.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0401_network_shares.sql"
+engine = "postgres"
+scope = "all"

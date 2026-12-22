@@ -8,6 +8,7 @@
 
 pub(crate) mod capacity;
 mod hash_store;
+pub mod network_shares;
 pub mod placement;
 
 #[cfg(test)]

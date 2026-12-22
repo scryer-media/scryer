@@ -1546,6 +1546,23 @@ impl DatastoreAssembly {
         )
     }
 
+    /// The network shares the operator added. Built on demand; the account
+    /// is encrypted with the datastore key like every other at-rest secret.
+    pub fn network_shares(
+        &self,
+    ) -> Arc<dyn scryer_application::disk::network_shares::NetworkShareRepository> {
+        let encryption_key = match &self.stores {
+            DatastoreStores::Sqlite { db, .. } => db.encryption_key_state(),
+            DatastoreStores::Postgres { db, .. } => db.encryption_key_state(),
+        };
+        Arc::new(
+            scryer_infrastructure_configuration::settings::network_share_store::NetworkShareStore::new(
+                self.datastore(),
+                encryption_key,
+            ),
+        )
+    }
+
     pub fn transcode_executors(
         &self,
     ) -> Arc<dyn scryer_application::transcoding::executors::TranscodeExecutorRepository> {
@@ -1861,6 +1878,7 @@ impl DatastoreAssembly {
                 .with_transcode_jobs(self.transcode_jobs())
                 .with_transcode_scratch(Some(self.transcode_scratch_dir()))
                 .with_transcode_executors(self.transcode_executors())
+                .with_network_shares(self.network_shares())
                 .with_external_identity_verifier(Arc::new(HttpExternalIdentityVerifier::new()))
                 .with_media_server_connection_store(media_server_connection_store.clone())
                 // Lifecycle safety: live playback observation.
@@ -2010,6 +2028,7 @@ impl DatastoreAssembly {
                 .with_transcode_jobs(self.transcode_jobs())
                 .with_transcode_scratch(Some(self.transcode_scratch_dir()))
                 .with_transcode_executors(self.transcode_executors())
+                .with_network_shares(self.network_shares())
                 .with_external_identity_verifier(Arc::new(HttpExternalIdentityVerifier::new()))
                 .with_media_server_connection_store(media_server_connection_store.clone())
                 // Lifecycle safety: live playback observation.

@@ -226,6 +226,11 @@ impl AppServicesBuilder {
         Arc<dyn LibraryRepository>
     );
     app_services_builder_setter!(
+        with_network_shares,
+        catalog.network_shares,
+        Arc<dyn crate::disk::network_shares::NetworkShareRepository>
+    );
+    app_services_builder_setter!(
         with_media_requests,
         catalog.media_requests,
         Arc<dyn MediaRequestRepository>

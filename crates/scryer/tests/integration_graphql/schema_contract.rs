@@ -965,8 +965,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(query_field_names.contains(&name), "missing query {name}");
     }
+    // The stored network shares: 274->275.
+    assert!(query_field_names.contains(&"networkShares"));
     assert_eq!(
-        query_field_count, 274,
+        query_field_count, 275,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1259,8 +1261,24 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(mutation_field_names.contains(&"applySubtitleCleanup"));
     // `deleteMediaFiles`: 404->405.
     assert!(mutation_field_names.contains(&"deleteMediaFiles"));
+    // Network shares add `checkNetworkShare`, `checkStoredNetworkShare`,
+    // `listNetworkServerShares`, `addNetworkShare`,
+    // `updateNetworkShareAccount` and `removeNetworkShare`: 405->411.
+    for name in [
+        "checkNetworkShare",
+        "checkStoredNetworkShare",
+        "listNetworkServerShares",
+        "addNetworkShare",
+        "updateNetworkShareAccount",
+        "removeNetworkShare",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
     assert_eq!(
-        mutation_field_count, 405,
+        mutation_field_count, 411,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2170,9 +2188,21 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // Network shares add `NetworkShare`, `NetworkShareCheck`,
+    // `NetworkShareInput`, `NetworkShareAccountInput` and
+    // `RemoveNetworkSharePayload`: 1406->1411.
+    for name in [
+        "NetworkShare",
+        "NetworkShareCheck",
+        "NetworkShareInput",
+        "NetworkShareAccountInput",
+        "RemoveNetworkSharePayload",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     assert_eq!(
         public_types.len(),
-        1405,
+        1411,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2342,7 +2372,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // InteractiveReleaseSearchProfileResultsPayload: 728->729.
     assert!(public_type_names.contains(&"InteractiveReleaseSearchProfileResultsPayload"));
     // The media file page and the chosen files delete: 729->736.
-    assert_eq!(kind_count("OBJECT"), 736);
+    // Network shares add three: 736->739.
+    assert_eq!(kind_count("OBJECT"), 739);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2390,7 +2421,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // ApplySubtitleCleanupInput: 326->327.
     assert!(public_type_names.contains(&"ApplySubtitleCleanupInput"));
     // The chosen files delete and its preview: 327->329.
-    assert_eq!(kind_count("INPUT_OBJECT"), 329);
+    // One input arrived without a census update (+1), and network shares
+    // add NetworkShareInput and NetworkShareAccountInput: 329->332.
+    assert_eq!(kind_count("INPUT_OBJECT"), 332);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
