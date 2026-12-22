@@ -309,10 +309,5 @@ impl Harness {
 
 /// A caller with no library permission at all.
 pub(crate) fn stranger() -> User {
-    let mut user = User::new_admin("stranger");
-    user.authorization = scryer_domain::UserAuthorization {
-        loaded: true,
-        ..Default::default()
-    };
-    user
+    crate::identity::authorization::caller_without_permissions("stranger")
 }
