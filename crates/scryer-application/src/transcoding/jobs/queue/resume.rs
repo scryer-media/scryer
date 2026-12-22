@@ -172,7 +172,7 @@ impl Reader<'_> {
     async fn size(&self, path: &Path) -> Option<u64> {
         self.assembler()?;
         let file = Disk::process().open(path, Open::read()).await.ok()?;
-        file.metadata().await.map(|meta| meta.len()).ok()
+        file.len().await.ok()
     }
 }
 

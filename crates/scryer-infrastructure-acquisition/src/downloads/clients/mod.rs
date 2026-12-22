@@ -16,7 +16,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use quick_xml::Reader;
 use quick_xml::events::Event;
-use scryer_application::disk::{Disk, Open, Remove};
+use scryer_application::disk::{Disk, DiskFile, Open, Remove};
 use scryer_application::{
     AppError, AppResult, DownloadClientAddRequest, ResolvedDownloadArtifact, StagedNzbRef,
     StagedNzbStore, enforce_nzb_category_gate,
@@ -473,7 +473,7 @@ impl Read for MpscChunkReader {
 
 struct TeeZstdReader<R: Read> {
     inner: R,
-    encoder: zstd::stream::Encoder<'static, std::io::BufWriter<std::fs::File>>,
+    encoder: zstd::stream::Encoder<'static, std::io::BufWriter<DiskFile>>,
 }
 
 impl<R: Read> TeeZstdReader<R> {

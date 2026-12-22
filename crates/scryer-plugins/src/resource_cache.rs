@@ -239,7 +239,7 @@ impl ResourceCache {
                 }
                 Err(error) => return Err(error.to_string()),
             };
-            let length = file.metadata().map_err(|error| error.to_string())?.len();
+            let length = file.len().map_err(|error| error.to_string())?;
             if length != size {
                 return Ok(Some(false));
             }

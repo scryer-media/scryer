@@ -299,7 +299,8 @@ fn open_regular(path: &Path) -> io::Result<File> {
     regular(path)?;
     Disk::process()
         .open_blocking(path, Open::read().without_following_links())
-        .map_err(|error| refused(error, || unrecoverable("not a regular log file")))
+        .map_err(|error| refused(error, || unrecoverable("not a regular log file")))?
+        .into_local()
 }
 
 // Creates the active log with `access`, set before any contents are visible.
@@ -314,7 +315,8 @@ fn open_active(path: &Path, access: Access) -> io::Result<File> {
         path,
         Open::append().with_access(access).without_following_links(),
     )
-    .map_err(|error| refused(error, || io::Error::other("not a regular active log")))
+    .map_err(|error| refused(error, || io::Error::other("not a regular active log")))?
+    .into_local()
 }
 
 fn prefix(path: &Path, marker: &str) -> std::ffi::OsString {

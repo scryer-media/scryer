@@ -6,13 +6,12 @@
 //! when it fails, the queue discards the output by the exact path it
 //! recorded before the join started.
 
-use std::fs::File;
 use std::io::{self, BufReader, BufWriter, Read, Seek, Write};
 use std::ops::Range;
 use std::path::PathBuf;
 
 use async_trait::async_trait;
-use scryer_application::disk::{Disk, Open};
+use scryer_application::disk::{Disk, DiskFile, Open};
 use scryer_application::transcoding::jobs::disc::{DiscRemux, DiscTrackKind};
 use scryer_application::transcoding::jobs::output_check::{
     CHECK_CONTENT, EdgeFormat, OutputTrackTiming, SourceEdges, TrackMismatch, Verdict,
@@ -353,11 +352,45 @@ fn check_piece_tracks(
     Ok(())
 }
 
+/// A file of the disk service, as the join's appender writes one.
+struct JoinFile(DiskFile);
+
+impl Read for JoinFile {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.0.read(buf)
+    }
+}
+
+impl Write for JoinFile {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0.write(bytes)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.0.flush()
+    }
+}
+
+impl Seek for JoinFile {
+    fn seek(&mut self, to: io::SeekFrom) -> io::Result<u64> {
+        self.0.seek(to)
+    }
+}
+
+impl scryer_matroska_join::WorkingFile for JoinFile {
+    fn set_len(&mut self, len: u64) -> io::Result<()> {
+        self.0.set_len(len)
+    }
+    fn sync(&mut self) -> io::Result<()> {
+        self.0.sync_all()
+    }
+}
+
 /// Open a working file of the title for reading and writing, creating it
 /// when it is missing and keeping what it holds.
-fn working_file(path: &std::path::Path, what: &str) -> Result<File, DiscAppendFailure> {
+fn working_file(path: &std::path::Path, what: &str) -> Result<JoinFile, DiscAppendFailure> {
     Disk::process()
         .open_blocking(path, Open::create_or_keep())
+        .map(JoinFile)
         .map_err(|error| {
             append_failure(
                 TRANSCODE_JOIN_OUTPUT_UNWRITABLE,
@@ -444,7 +477,7 @@ fn mark(boundary: Boundary) -> TrackMark {
     }
 }
 
-fn open_piece(path: &std::path::Path) -> Result<File, PieceReadFailure> {
+fn open_piece(path: &std::path::Path) -> Result<DiskFile, PieceReadFailure> {
     Disk::process()
         .open_blocking(path, Open::read())
         .map_err(|error| {
@@ -872,7 +905,7 @@ struct DiskRange<'a> {
 impl<'a> DiskRange<'a> {
     fn new(path: &'a std::path::Path) -> Option<Self> {
         let file = Disk::process().open_blocking(path, Open::read()).ok()?;
-        let length = file.metadata().ok()?.len();
+        let length = file.len().ok()?;
         Some(Self { path, length })
     }
 }
@@ -909,7 +942,7 @@ impl<R: Read> Read for Hashing<R> {
 /// and checks nothing; the digest still covers it all.
 #[allow(clippy::type_complexity)]
 fn digest_reading_tracks(
-    file: File,
+    file: DiskFile,
     copies: Option<&CopyCheck>,
 ) -> io::Result<(
     AssembledFile,
@@ -964,7 +997,7 @@ fn digest_reading_tracks(
     ))
 }
 
-fn digest(file: File) -> io::Result<AssembledFile> {
+fn digest(file: DiskFile) -> io::Result<AssembledFile> {
     let mut reader = BufReader::with_capacity(1 << 20, file);
     let mut hasher = blake3::Hasher::new();
     let mut size = 0u64;

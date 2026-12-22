@@ -451,6 +451,15 @@ impl Mark {
         }
     }
 
+    /// The mark of what an open handle said about its own file. No probe of
+    /// a name, so it never proves a link.
+    pub(crate) fn of_handle(stat: &RawStat) -> Self {
+        Self {
+            fresh: false,
+            ..Self::of_stat(stat)
+        }
+    }
+
     /// The mark of metadata a caller already holds from an open handle. No
     /// probe. The disk service did not read it, so it never proves a link.
     pub fn of(metadata: &std::fs::Metadata) -> Self {
