@@ -363,8 +363,9 @@ fn released(pushes: &mut mpsc::Receiver<Push>) -> Vec<ReadId> {
     all
 }
 
-/// Take the job and pass of a run that keeps its files.
-fn take_resumed(pushes: &mut mpsc::Receiver<Push>, start: &OpticalReadStart) {
+/// Take the job and pass of a run that keeps its files. Returns whether the
+/// menu's files are asked for ahead of the others.
+fn take_resumed(pushes: &mut mpsc::Receiver<Push>, start: &OpticalReadStart) -> bool {
     let job = pushes.try_recv().expect("the drive job");
     assert!(validate_push(&job, &[]).is_ok());
     assert!(
@@ -391,6 +392,7 @@ fn take_resumed(pushes: &mut mpsc::Receiver<Push>, start: &OpticalReadStart) {
     let days = 3 * 24 * 60 * 60;
     assert!(resume.keep_secs <= days && resume.keep_secs > days - 3600);
     assert!(resume.keep_secs <= MAX_KEEP_SECS);
+    resume.menu_first
 }
 
 #[tokio::test]
@@ -1046,6 +1048,80 @@ async fn a_failed_runs_word_on_its_files_is_the_last_only_when_final_for_all() {
     }
 }
 
+/// The menu's file goes up ahead of a read that then fails. The next attempt
+/// has it, is menu-first too and is not sent it again, but the read is not
+/// done by it before a reader had its last word on it; what that word is
+/// reaches the import.
+#[tokio::test]
+async fn a_menu_file_of_a_failed_attempt_is_held_and_not_yet_vouched_for() {
+    let files = stream_files(36, &[40, 50]);
+    let menu = good(0, &files[0]);
+    let differs = AcceptedFile {
+        unreadable: Some(FileDamage { bytes: None }),
+        reads_disagree: true,
+        ..menu
+    };
+    for (name, last_word, reason) in [
+        ("resume-menu-same", menu, None),
+        (
+            "resume-menu-differs",
+            differs,
+            Some(PassReason::DiscUnreadable.code()),
+        ),
+    ] {
+        let mut core = Keeping::new(name);
+        let (_, mut pushes) = core.connect(0, true);
+        let first = kept_by(IMPORT, read_start("read-am", 1, &files));
+        core.start(&worker(0), &first).await;
+        assert!(take_resumed(&mut pushes, &first), "{name}");
+        bounded(core.deliver(&worker(0), &first, &files[..1])).await;
+        let open = AcceptedFile {
+            provisional: true,
+            ..menu
+        };
+        let failed = PassReport {
+            end: PassEnd::PassReaderReadError,
+            ..cut_short(&[open])
+        };
+        bounded(core.end_pass(&worker(0), &first, failed)).await;
+        assert_eq!(core.ended().1, Some(PassReason::DriveReadError.code()));
+        core.end(&worker(0), &first).await;
+
+        core.restart();
+        let (_, mut pushes) = core.connect(0, true);
+        let second = next_run(&first);
+        core.start(&worker(0), &second).await;
+        assert!(take_resumed(&mut pushes, &second), "{name}");
+        let sent = bounded(core.deliver(&worker(0), &second, &files)).await;
+        assert_eq!(sent, [(1, 0)], "{name}");
+        // Every file is here now, and one has no last word.
+        let silent = PassReport {
+            accepted: vec![good(1, &files[1])],
+            ..report(PassEnd::PassDone)
+        };
+        bounded(core.end_pass(&worker(0), &second, silent)).await;
+        assert_eq!(core.ended().1, Some(PassReason::UploadFailed.code()));
+        core.end(&worker(0), &second).await;
+
+        let third = next_run(&second);
+        assert!(core.jobs.settled_read(&third).await.is_none(), "{name}");
+        core.start(&worker(0), &third).await;
+        assert!(take_resumed(&mut pushes, &third), "{name}");
+        let last = PassReport {
+            accepted: vec![last_word],
+            ..report(PassEnd::PassDone)
+        };
+        bounded(core.end_pass(&worker(0), &third, last)).await;
+        let (unreadable, ended) = core.ended();
+        assert_eq!(ended, reason, "{name}");
+        let doubted: Vec<_> = unreadable.iter().map(|file| file.reads_disagree).collect();
+        assert_eq!(doubted, vec![true; usize::from(reason.is_some())], "{name}");
+        core.end(&worker(0), &third).await;
+        let settled = core.jobs.settled_read(&next_run(&third)).await;
+        assert_eq!(settled.expect("all is said").report.unreadable, unreadable);
+    }
+}
+
 #[tokio::test]
 async fn a_file_two_reads_disagree_on_stays_so_after_a_restart() {
     let files = stream_files(35, &[40, 50]);
@@ -1597,7 +1673,7 @@ async fn a_read_of_chosen_titles_goes_on_from_what_arrived() {
     let titles = stream_files(21, &[MIB4 + 5, 2 * MIB4 + 1]);
     let first = titles_start("read-titles", 1, 2);
     core.start(&worker(0), &first).await;
-    take_resumed(&mut pushes, &first);
+    assert!(!take_resumed(&mut pushes, &first), "no menu's files");
     assert_eq!(
         bounded(core.deliver(&worker(0), &first, &titles[..1])).await,
         [(0, 0), (0, 1)]
@@ -1620,7 +1696,7 @@ async fn a_read_of_chosen_titles_goes_on_from_what_arrived() {
     );
     assert!(core.jobs.settled_read(&second).await.is_none());
     core.start(&worker(0), &second).await;
-    take_resumed(&mut pushes, &second);
+    assert!(!take_resumed(&mut pushes, &second), "nor when it goes on");
     let held = core.recorded();
     assert_eq!(held.len(), 1);
     assert_eq!(
