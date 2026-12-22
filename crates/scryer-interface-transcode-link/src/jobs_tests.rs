@@ -311,6 +311,7 @@ fn report(end: PassEnd) -> PassReport {
         titles: Vec::new(),
         read_cause: None,
         kept: None,
+        accepted: Vec::new(),
     }
 }
 

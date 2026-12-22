@@ -4,9 +4,11 @@
 //! A run may find files held that an earlier one sent, or all of them, and
 //! then has nothing of its own to say of them. What was said is kept beside
 //! the files, by the BLAKE3 each was accepted by, so every run's report
-//! names the damage of every file the import has. A file accepted without a
-//! word of it, as when its run ended early, has no record: it is not taken
-//! for a good one, and the worker is asked.
+//! names the damage of every file the import has. What a later report says
+//! of the same bytes is joined to it by the link's own rule
+//! ([`AcceptedFile::after`]). A file accepted without a word of it, or whose
+//! reader had not had its last word, is not taken for a good one, and the
+//! worker is asked.
 //!
 //! The record is text: a header, a line for each file, and the BLAKE3 of
 //! all that. Anything else is no record.
@@ -14,57 +16,21 @@
 use std::collections::BTreeMap;
 
 use scryer_transcode_command::ReaderKind;
-use scryer_transcode_link::chunks::{Hash, hash_header_value, parse_hash_header};
+use scryer_transcode_link::chunks::{
+    AcceptedFile, FileDamage, Hash, hash_header_value, parse_hash_header,
+};
 use scryer_transcode_link::messages::{CacheFacts, PassEnd, PassReport, ReaderAttempt, Unreadable};
 
 const HEADER: &str = "scryer disc read reports 1";
 /// A field with nothing in it.
 const NONE: &str = "-";
 
-/// How well a file was read.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Damage {
-    Whole,
-    /// Its reader could not read these bytes, or cannot say how many.
-    Unreadable(Option<u64>),
-}
-
-impl Damage {
-    /// Both were said of the same bytes: damage once seen stays.
-    fn and(self, other: Self) -> Self {
-        match (self, other) {
-            (Self::Whole, other) => other,
-            (own, Self::Whole) => own,
-            (Self::Unreadable(own), Self::Unreadable(other)) => Self::Unreadable(own.max(other)),
-        }
-    }
-
-    fn encode(self) -> String {
-        match self {
-            Self::Whole => "whole".to_owned(),
-            Self::Unreadable(None) => "unreadable".to_owned(),
-            Self::Unreadable(Some(bytes)) => bytes.to_string(),
-        }
-    }
-
-    fn decode(text: &str) -> Option<Self> {
-        Some(match text {
-            "whole" => Self::Whole,
-            "unreadable" => Self::Unreadable(None),
-            bytes => Self::Unreadable(Some(bytes.parse().ok()?)),
-        })
-    }
-}
-
-/// What the run that delivered a file said of it.
+/// What was said of a file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct FileReport {
-    /// The BLAKE3 the file was accepted by: this is said of no other bytes.
-    root: Hash,
-    reader: Option<ReaderKind>,
-    damage: Damage,
-    hashes_unverified: bool,
-    /// The readers the run tried and how each ended, each pair once.
+    /// Of the bytes with this BLAKE3 and no others.
+    said: AcceptedFile,
+    /// The readers its run tried and how each ended, each pair once.
     tried: Vec<(ReaderKind, PassEnd)>,
 }
 
@@ -103,6 +69,25 @@ pub fn complete(end: PassEnd) -> bool {
     matches!(end, PassEnd::PassDone | PassEnd::PassDiscUnreadable)
 }
 
+fn encode_damage(unreadable: Option<FileDamage>) -> String {
+    match unreadable {
+        None => "whole".to_owned(),
+        Some(FileDamage { bytes: None }) => "unreadable".to_owned(),
+        Some(FileDamage { bytes: Some(bytes) }) => bytes.to_string(),
+    }
+}
+
+/// `None` when `text` says nothing of damage.
+fn decode_damage(text: &str) -> Option<Option<FileDamage>> {
+    Some(match text {
+        "whole" => None,
+        "unreadable" => Some(FileDamage { bytes: None }),
+        bytes => Some(FileDamage {
+            bytes: Some(bytes.parse().ok()?),
+        }),
+    })
+}
+
 fn distinct(tried: impl IntoIterator<Item = (ReaderKind, PassEnd)>) -> Vec<(ReaderKind, PassEnd)> {
     let mut all = Vec::new();
     for attempt in tried {
@@ -114,21 +99,28 @@ fn distinct(tried: impl IntoIterator<Item = (ReaderKind, PassEnd)>) -> Vec<(Read
 }
 
 impl FileReport {
-    fn encode(&self, index: u32) -> String {
+    fn encode(&self) -> String {
+        let said = &self.said;
         let tried: Vec<String> = self
             .tried
             .iter()
             .map(|(reader, end)| format!("{}:{}", reader_code(*reader), end.code()))
             .collect();
         format!(
-            "{index} {} {} {} {} {}\n",
-            hash_header_value(&self.root),
-            self.reader.map_or(NONE, reader_code),
-            self.damage.encode(),
-            if self.hashes_unverified {
+            "{} {} {} {} {} {} {}\n",
+            said.index,
+            hash_header_value(&said.blake3),
+            reader_code(said.reader),
+            encode_damage(said.unreadable),
+            if said.hashes_unverified {
                 "unverified"
             } else {
                 "verified"
+            },
+            if said.provisional {
+                "provisional"
+            } else {
+                "final"
             },
             if tried.is_empty() {
                 NONE.to_owned()
@@ -141,14 +133,21 @@ impl FileReport {
     fn decode(line: &str) -> Option<(u32, Self)> {
         let mut fields = line.split(' ');
         let mut field = || fields.next();
-        let index = field()?.parse().ok()?;
-        let root = parse_hash_header(field()?.as_bytes())?;
-        let reader = Some(field()?).filter(|code| *code != NONE).map(reader_of);
-        let damage = Damage::decode(field()?)?;
-        let hashes_unverified = match field()? {
-            "unverified" => true,
-            "verified" => false,
-            _ => return None,
+        let said = AcceptedFile {
+            index: field()?.parse().ok()?,
+            blake3: parse_hash_header(field()?.as_bytes())?,
+            reader: reader_of(field()?),
+            unreadable: decode_damage(field()?)?,
+            hashes_unverified: match field()? {
+                "unverified" => true,
+                "verified" => false,
+                _ => return None,
+            },
+            provisional: match field()? {
+                "provisional" => true,
+                "final" => false,
+                _ => return None,
+            },
         };
         let tried = match field()? {
             NONE => Vec::new(),
@@ -160,24 +159,17 @@ impl FileReport {
                 })
                 .collect::<Option<_>>()?,
         };
-        field().is_none().then_some((
-            index,
-            Self {
-                root,
-                reader,
-                damage,
-                hashes_unverified,
-                tried,
-            },
-        ))
+        field()
+            .is_none()
+            .then_some((said.index, Self { said, tried }))
     }
 }
 
 impl ReadRecord {
     pub fn encode(&self) -> Vec<u8> {
         let mut text = format!("{HEADER}\n");
-        for (index, file) in &self.files {
-            text.push_str(&file.encode(*index));
+        for file in self.files.values() {
+            text.push_str(&file.encode());
         }
         let seal = blake3::hash(text.as_bytes()).to_hex();
         text.push_str(&seal);
@@ -201,15 +193,17 @@ impl ReadRecord {
     }
 
     fn of(&self, index: u32, root: &Hash) -> Option<&FileReport> {
-        self.files.get(&index).filter(|file| file.root == *root)
+        self.files
+            .get(&index)
+            .filter(|file| file.said.blake3 == *root)
     }
 
     /// The report of a run that found all `accepted` files held and reached
-    /// no worker; `None` when something was never said of one of them.
+    /// no worker; `None` when no reader had its last word on one of them.
     pub fn report(&self, accepted: &BTreeMap<u32, Hash>) -> Option<PassReport> {
         let files = accepted
             .iter()
-            .map(|(index, root)| self.of(*index, root))
+            .map(|(index, root)| self.of(*index, root).filter(|file| !file.said.provisional))
             .collect::<Option<Vec<_>>>()?;
         let tried = distinct(files.iter().flat_map(|file| file.tried.iter().copied()));
         let mut report = PassReport {
@@ -240,6 +234,7 @@ impl ReadRecord {
             title_scan: None,
             titles: Vec::new(),
             kept: None,
+            accepted: Vec::new(),
         };
         self.clone().settle(&mut report, accepted, &[]);
         Some(report)
@@ -247,8 +242,13 @@ impl ReadRecord {
 
     /// Note what `report` says of the `accepted` files, and add to it what
     /// was said of them before. `unread` are files whose state could not be
-    /// read: what is known of them stays. Returns whether the record
-    /// changed.
+    /// read: what is said of them stands for the bytes it names. A run that
+    /// says it is done while a file has no last word is incomplete. Returns
+    /// whether the record changed.
+    ///
+    /// A worker that names the files Scryer accepted vouches for those only.
+    /// An older one names none: its run vouches for every file when it ended
+    /// complete, and otherwise for those it lists as unreadable.
     pub fn settle(
         &mut self,
         report: &mut PassReport,
@@ -256,11 +256,16 @@ impl ReadRecord {
         unread: &[u32],
     ) -> bool {
         let every = complete(report.end);
-        let mut said: BTreeMap<u32, Damage> = BTreeMap::new();
+        let names = !report.accepted.is_empty();
+        let named: BTreeMap<u32, AcceptedFile> = report
+            .accepted
+            .iter()
+            .map(|file| (file.index, *file))
+            .collect();
+        let mut unreadable: BTreeMap<u32, Option<u64>> = BTreeMap::new();
         for file in &report.unreadable {
-            let damage = Damage::Unreadable(file.bytes);
-            let known = said.entry(file.index).or_insert(Damage::Whole);
-            *known = known.and(damage);
+            let known = unreadable.entry(file.index).or_default();
+            *known = file.bytes.max(*known);
         }
         let tried = distinct(
             report
@@ -268,49 +273,71 @@ impl ReadRecord {
                 .iter()
                 .map(|attempt| (attempt.reader, attempt.end)),
         );
+        let joined = |new: Option<AcceptedFile>, before: Option<&FileReport>| {
+            let said = match (new, before) {
+                (Some(new), Some(before)) => new.after(&before.said),
+                (Some(new), None) => new,
+                (None, Some(before)) => before.said,
+                (None, None) => return None,
+            };
+            // Those of the run that had the last word on these bytes.
+            let known = before.filter(|before| {
+                before.said.blake3 == said.blake3
+                    && (tried.is_empty() || before.said.provisional == said.provisional)
+            });
+            let tried = known.map_or_else(|| tried.clone(), |before| before.tried.clone());
+            Some((said.index, FileReport { said, tried }))
+        };
         let mut files: BTreeMap<u32, FileReport> = unread
             .iter()
-            .filter_map(|index| Some((*index, self.files.get(index)?.clone())))
+            .filter_map(|index| joined(named.get(index).copied(), self.files.get(index)))
             .collect();
         for (&index, root) in accepted {
-            let damage = said
-                .get(&index)
-                .copied()
-                .or_else(|| every.then_some(Damage::Whole));
-            let file = match (self.of(index, root), damage) {
-                (None, None) => continue,
-                (Some(before), damage) => FileReport {
-                    damage: before.damage.and(damage.unwrap_or(Damage::Whole)),
-                    ..before.clone()
-                },
-                (None, Some(damage)) => FileReport {
-                    root: *root,
-                    reader: report.reader,
-                    damage,
+            let before = self.of(index, root);
+            let listed = unreadable.get(&index).map(|&bytes| FileDamage { bytes });
+            let new = match named.get(&index).filter(|own| own.blake3 == *root) {
+                Some(own) => Some(
+                    AcceptedFile {
+                        unreadable: listed,
+                        ..*own
+                    }
+                    .after(own),
+                ),
+                None => (listed.is_some() || (every && !names)).then(|| AcceptedFile {
+                    index,
+                    blake3: *root,
+                    reader: report
+                        .reader
+                        .or(before.map(|before| before.said.reader))
+                        .unwrap_or(ReaderKind::Unknown),
+                    unreadable: listed,
                     hashes_unverified: report.hashes_unverified,
-                    tried: tried.clone(),
-                },
+                    provisional: names || (!every && before.is_some_and(|b| b.said.provisional)),
+                }),
             };
-            files.insert(index, file);
+            files.extend(joined(new, before));
         }
         for (&index, file) in &files {
-            if file.damage != Damage::Whole {
-                let known = said.entry(index).or_insert(Damage::Whole);
-                *known = known.and(file.damage);
+            if let Some(damage) = file.said.unreadable {
+                let known = unreadable.entry(index).or_default();
+                *known = damage.bytes.max(*known);
             }
         }
-        report.unreadable = said
+        report.unreadable = unreadable
             .into_iter()
-            .filter_map(|(index, damage)| match damage {
-                Damage::Whole => None,
-                Damage::Unreadable(bytes) => Some(Unreadable { index, bytes }),
-            })
+            .map(|(index, bytes)| Unreadable { index, bytes })
             .collect();
-        report.hashes_unverified |= files.values().any(|file| file.hashes_unverified);
-        report.reader = report
-            .reader
-            .or_else(|| files.values().find_map(|file| file.reader));
-        if report.end == PassEnd::PassDone && !report.unreadable.is_empty() {
+        report.hashes_unverified |= files.values().any(|file| file.said.hashes_unverified);
+        report.reader = report.reader.or_else(|| {
+            files
+                .values()
+                .map(|file| file.said.reader)
+                .find(|reader| *reader != ReaderKind::Unknown)
+        });
+        let settled = |index| files.get(index).is_some_and(|file| !file.said.provisional);
+        if every && !accepted.keys().all(settled) {
+            report.end = PassEnd::PassUploadFailed;
+        } else if report.end == PassEnd::PassDone && !report.unreadable.is_empty() {
             report.end = PassEnd::PassDiscUnreadable;
         }
         let changed = files != self.files;
@@ -412,6 +439,102 @@ mod tests {
         record.settle(&mut blind, &accepted(&[(1, 2)]), &[0]);
         assert_eq!(blind.unreadable.len(), 1);
         assert!(record.report(&files).is_some());
+    }
+
+    fn vouched(index: u32, seed: u8) -> AcceptedFile {
+        AcceptedFile {
+            index,
+            blake3: [seed; 32],
+            reader: ReaderKind::FreeMkv,
+            unreadable: None,
+            hashes_unverified: false,
+            provisional: false,
+        }
+    }
+
+    fn naming(end: PassEnd, files: &[AcceptedFile]) -> PassReport {
+        PassReport {
+            accepted: files.to_vec(),
+            hashes_unverified: false,
+            ..said(end, &[])
+        }
+    }
+
+    #[test]
+    fn a_worker_that_names_the_accepted_files_vouches_for_those_only() {
+        let both = accepted(&[(0, 1), (1, 2)]);
+        let mut record = ReadRecord::default();
+        // Of other bytes, and of a file that is not accepted, nothing is
+        // noted.
+        let mut early = naming(
+            PassEnd::PassUploadFailed,
+            &[vouched(0, 1), vouched(1, 9), vouched(2, 3)],
+        );
+        assert!(record.settle(&mut early, &both, &[]));
+        assert_eq!(record.files.keys().copied().collect::<Vec<_>>(), [0]);
+        assert!(record.report(&both).is_none());
+        // Done, and yet it names no word on the second: incomplete.
+        let mut done = naming(PassEnd::PassDone, &[vouched(0, 1)]);
+        assert!(!record.settle(&mut done, &both, &[]));
+        assert_eq!(done.end, PassEnd::PassUploadFailed);
+        // What was heard before need not be said again.
+        let mut done = naming(PassEnd::PassDone, &[vouched(1, 2)]);
+        assert!(record.settle(&mut done, &both, &[]));
+        assert_eq!(done.end, PassEnd::PassDone);
+        assert_eq!(record.report(&both).unwrap().end, PassEnd::PassDone);
+    }
+
+    #[test]
+    fn a_provisional_word_is_kept_and_never_the_last() {
+        let one = accepted(&[(0, 1)]);
+        let open = AcceptedFile {
+            unreadable: Some(FileDamage { bytes: Some(4) }),
+            hashes_unverified: true,
+            provisional: true,
+            ..vouched(0, 1)
+        };
+        let mut record = ReadRecord::default();
+        let mut early = naming(PassEnd::PassReaderFailed, &[open]);
+        record.settle(&mut early, &one, &[]);
+        assert_eq!(early.unreadable.len(), 1);
+        let kept = ReadRecord::decode(&record.encode()).unwrap();
+        assert_eq!(kept, record);
+        assert!(kept.report(&one).is_none());
+        // An older worker's early end is no last word either; its done is.
+        let mut older = said(PassEnd::PassUploadFailed, &[(0, Some(2))]);
+        record.settle(&mut older, &one, &[]);
+        assert!(record.report(&one).is_none());
+        for mut last in [
+            naming(PassEnd::PassDone, &[vouched(0, 1)]),
+            said(PassEnd::PassDone, &[]),
+        ] {
+            let mut record = kept.clone();
+            assert!(record.settle(&mut last, &one, &[]));
+            assert_eq!(last.end, PassEnd::PassDiscUnreadable);
+            let again = record.report(&one).unwrap();
+            assert_eq!(
+                again.unreadable,
+                [Unreadable {
+                    index: 0,
+                    bytes: Some(4)
+                }]
+            );
+            assert!(again.hashes_unverified);
+        }
+    }
+
+    #[test]
+    fn what_is_said_of_a_file_that_cannot_be_looked_at_waits_for_its_bytes() {
+        let mut record = ReadRecord::default();
+        let bad = AcceptedFile {
+            unreadable: Some(FileDamage { bytes: None }),
+            ..vouched(0, 1)
+        };
+        let mut early = naming(PassEnd::PassUploadFailed, &[bad]);
+        assert!(record.settle(&mut early, &BTreeMap::new(), &[0]));
+        assert!(record.report(&accepted(&[(0, 9)])).is_none());
+        let again = record.report(&accepted(&[(0, 1)])).unwrap();
+        assert_eq!(again.end, PassEnd::PassDiscUnreadable);
     }
 
     #[test]

@@ -529,7 +529,9 @@ impl LinkJobs {
 
     /// Add to a run's report what was said before of the files that are held,
     /// and keep what this run says, before anyone is told. A run that says it
-    /// sent every file and did not is incomplete.
+    /// sent every file and did not is incomplete. A worker that names the
+    /// accepted files forgets what it said once it is answered, so when that
+    /// cannot be kept the answer is busy and the report comes again.
     pub(super) async fn settle_report(
         &self,
         job_id: &str,
@@ -539,7 +541,8 @@ impl LinkJobs {
         mut report: PassReport,
     ) -> Result<PassReport, LinkError> {
         let (store, sizes, job) = (self.store.clone(), sizes_of(files), job_id.to_owned());
-        Self::blocking_within(&self.finishes, move || {
+        let (own, names) = (job.clone(), !report.accepted.is_empty());
+        let settled = Self::blocking_within(&self.finishes, move || {
             if let Err(error) = store.rest_blocking(&held) {
                 debug!(job_id = %job, reason = error.code(), detail = error.detail(), "chunks of a disc read were not noted and are sent again");
             }
@@ -554,15 +557,29 @@ impl LinkJobs {
             // Told without what was said before, the damage of earlier runs
             // would be lost: the worker sends its report again instead.
             let mut record = held.record_blocking()?;
-            if record.settle(&mut report, &accepted, &unread)
-                && let Err(error) = held.keep_record_blocking(&record)
-            {
+            let complete = read_record::complete(report.end);
+            let changed = record.settle(&mut report, &accepted, &unread);
+            if complete && !read_record::complete(report.end) {
+                warn!(job_id = %job, "a disc read ended without a last word on some of its files");
+            }
+            if changed && let Err(error) = held.keep_record_blocking(&record) {
+                if names {
+                    return Err(error);
+                }
                 // The next run is given to the worker, which says it again.
                 warn!(job_id = %job, reason = error.code(), detail = error.detail(), "could not keep what was said of a disc read's files");
             }
             Ok(report)
         })
-        .await
+        .await;
+        settled.map_err(|error| match error.kind() {
+            ErrorKind::StoreFull | ErrorKind::StoreFailed => {
+                warn!(job_id = %own, reason = error.code(), detail = error.detail(), "could not keep a disc read's report; it is asked for again");
+                busy()
+            }
+            // The lease ended, or the work was cut short.
+            _ => error,
+        })
     }
 
     /// Make the read's folder, which also says that the import has the

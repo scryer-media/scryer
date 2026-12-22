@@ -15,7 +15,7 @@ use scryer_application::optical::{OpticalReaderKind, OpticalUnreadableFile};
 use scryer_application::transcoding::jobs::OpticalReadKeep;
 use scryer_transcode_link::accept::ChunkLease;
 use scryer_transcode_link::chunks::{
-    CHUNK, ChunkMap, MAX_KEEP_SECS, ReadId, chunk_hash, chunk_span,
+    AcceptedFile, CHUNK, ChunkMap, FileDamage, MAX_KEEP_SECS, ReadId, chunk_hash, chunk_span,
 };
 use scryer_transcode_link::messages::Unreadable;
 use scryer_transcode_link::messages::validate_push;
@@ -262,20 +262,24 @@ impl Keeping {
     }
 
     async fn end_pass(&self, worker: &str, start: &OpticalReadStart, report: PassReport) {
-        let pass = match self.jobs.leases().authorize(
+        let pass = self.pass_of(worker, start).unwrap();
+        self.jobs
+            .report(self.sink.as_ref(), worker, &pass, report)
+            .await
+            .unwrap();
+    }
+
+    fn pass_of(&self, worker: &str, start: &OpticalReadStart) -> Result<PassLease, LinkError> {
+        match self.jobs.leases().authorize(
             worker,
             Route::Report {
                 job: start.job_id.clone(),
                 run: start.run,
             },
-        ) {
-            Ok(Authorized::Report { pass }) => pass,
+        )? {
+            Authorized::Report { pass } => Ok(pass),
             other => panic!("not a report: {other:?}"),
-        };
-        self.jobs
-            .report(self.sink.as_ref(), worker, &pass, report)
-            .await
-            .unwrap();
+        }
     }
 
     /// End the job's lease and wait until its file work is over.
@@ -924,6 +928,183 @@ async fn a_run_that_sent_only_some_files_reports_the_damage_of_the_others() {
     let told = core.ended();
     assert_eq!(told.0, unreadable);
     assert_eq!(told.1, Some(PassReason::DiscUnreadable.code()));
+}
+
+/// What a worker says of file `index`, read whole as `bytes`.
+fn good(index: u32, bytes: &[u8]) -> AcceptedFile {
+    AcceptedFile {
+        index,
+        blake3: digest(bytes),
+        reader: scryer_transcode_command::ReaderKind::FreeMkv,
+        unreadable: None,
+        hashes_unverified: false,
+        provisional: false,
+    }
+}
+
+/// The same with 2048 unreadable bytes.
+fn bad(index: u32, bytes: &[u8]) -> AcceptedFile {
+    AcceptedFile {
+        unreadable: Some(FileDamage { bytes: Some(2048) }),
+        ..good(index, bytes)
+    }
+}
+
+/// The report of a pass that failed after these files were accepted.
+fn cut_short(accepted: &[AcceptedFile]) -> PassReport {
+    PassReport {
+        accepted: accepted.to_vec(),
+        ..report(PassEnd::PassUploadFailed)
+    }
+}
+
+#[tokio::test]
+async fn a_failed_runs_word_on_its_files_is_the_last_only_when_final_for_all() {
+    let files = stream_files(31, &[40, 50]);
+    let (first_file, second_file) = (good(0, &files[0]), bad(1, &files[1]));
+    let open = AcceptedFile {
+        provisional: true,
+        ..second_file
+    };
+    for (name, said, settled) in [
+        ("resume-said-final", vec![first_file, second_file], true),
+        ("resume-said-open", vec![first_file, open], false),
+        ("resume-said-part", vec![second_file], false),
+        // Said of other bytes than those accepted.
+        (
+            "resume-said-other",
+            vec![good(0, &files[1]), second_file],
+            false,
+        ),
+    ] {
+        let mut core = Keeping::new(name);
+        let (_, mut pushes) = core.connect(0, true);
+        let first = kept_by(IMPORT, read_start("read-af", 1, &files));
+        core.start(&worker(0), &first).await;
+        take_resumed(&mut pushes, &first);
+        bounded(core.deliver(&worker(0), &first, &files)).await;
+        bounded(core.end_pass(&worker(0), &first, cut_short(&said))).await;
+        let damage = core.ended().0;
+        assert_eq!(damage.len(), 1, "{name}");
+        core.end(&worker(0), &first).await;
+
+        core.restart();
+        let (_, mut pushes) = core.connect(0, true);
+        let second = next_run(&first);
+        core.start(&worker(0), &second).await;
+        if settled {
+            assert!(pushes.try_recv().is_err(), "{name}");
+        } else {
+            take_resumed(&mut pushes, &second);
+            // Its reader has the last word now, and takes no damage back.
+            let last = PassReport {
+                accepted: vec![good(0, &files[0]), good(1, &files[1])],
+                ..report(PassEnd::PassDone)
+            };
+            bounded(core.end_pass(&worker(0), &second, last)).await;
+        }
+        let told = core.ended();
+        assert_eq!(told.0, damage, "{name}");
+        assert_eq!(told.1, Some(PassReason::DiscUnreadable.code()), "{name}");
+    }
+}
+
+#[tokio::test]
+async fn a_report_whose_word_on_the_files_cannot_be_kept_is_asked_for_again() {
+    let mut core = Keeping::new("resume-said-unkept");
+    let (_, _pushes) = core.connect(0, true);
+    let files = stream_files(32, &[40, 50]);
+    let start = kept_by(IMPORT, read_start("read-ag", 1, &files));
+    core.start(&worker(0), &start).await;
+    bounded(core.deliver(&worker(0), &start, &files)).await;
+    let folder = core.accepted(IMPORT, &start, 0);
+    let folder = folder.parent().unwrap();
+    // A folder stands where the record is written.
+    let blocked = folder.join("reports.new");
+    std::fs::create_dir(&blocked).unwrap();
+    let pass = core.pass_of(&worker(0), &start).unwrap();
+    let said = cut_short(&[good(0, &files[0]), bad(1, &files[1])]);
+    let of = worker(0);
+    let send = || {
+        bounded(
+            core.jobs
+                .report(core.sink.as_ref(), &of, &pass, said.clone()),
+        )
+    };
+    for _ in 0..2 {
+        assert_eq!(send().await.unwrap_err().kind(), ErrorKind::Busy);
+    }
+    assert!(core.sink.reads.lock().unwrap().is_empty());
+    std::fs::remove_dir(&blocked).unwrap();
+    send().await.unwrap();
+    assert_eq!(core.ended().0.len(), 1);
+    core.end(&worker(0), &start).await;
+
+    core.restart();
+    let (_, mut pushes) = core.connect(0, true);
+    core.start(&worker(0), &next_run(&start)).await;
+    assert!(pushes.try_recv().is_err());
+    assert_eq!(core.ended().0.len(), 1);
+}
+
+#[tokio::test]
+async fn an_older_workers_report_is_taken_also_when_it_cannot_be_kept() {
+    let mut core = Keeping::new("resume-said-older");
+    let (_, _pushes) = core.connect(0, true);
+    let files = stream_files(33, &[40]);
+    let start = kept_by(IMPORT, read_start("read-ah", 1, &files));
+    core.start(&worker(0), &start).await;
+    bounded(core.deliver(&worker(0), &start, &files)).await;
+    let folder = core.accepted(IMPORT, &start, 0);
+    std::fs::create_dir(folder.parent().unwrap().join("reports.new")).unwrap();
+    bounded(core.end_pass(&worker(0), &start, report(PassEnd::PassDone))).await;
+    assert_eq!(core.ended().1, None);
+    core.end(&worker(0), &start).await;
+    // Nothing was kept, so the worker is asked.
+    core.restart();
+    let (_, mut pushes) = core.connect(0, true);
+    let second = next_run(&start);
+    core.start(&worker(0), &second).await;
+    take_resumed(&mut pushes, &second);
+}
+
+#[tokio::test]
+async fn what_a_cancelled_job_was_not_heard_to_say_the_next_one_says() {
+    let mut core = Keeping::new("resume-said-cancelled");
+    let (_, mut pushes) = core.connect(0, true);
+    let files = stream_files(34, &[40, 50]);
+    let first = kept_by(IMPORT, read_start("read-ai", 1, &files));
+    core.start(&worker(0), &first).await;
+    take_resumed(&mut pushes, &first);
+    bounded(core.deliver(&worker(0), &first, &files)).await;
+    let said = cut_short(&[good(0, &files[0]), bad(1, &files[1])]);
+    let pass = core.pass_of(&worker(0), &first).unwrap();
+    core.jobs.stop(&worker(0), &first.job_id);
+    assert!(matches!(pushes.try_recv(), Ok(Push::Cancel { .. })));
+    // The report is refused, on its way already or not.
+    let refused = bounded(
+        core.jobs
+            .report(core.sink.as_ref(), &worker(0), &pass, said.clone()),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(refused.kind(), ErrorKind::LeaseUnknown);
+    assert!(core.pass_of(&worker(0), &first).is_err());
+    core.rest(&first).await;
+
+    // Everything is held and unknown: the next job's worker is asked, and
+    // says it.
+    let next = kept_by(IMPORT, read_start("read-aj", 1, &files));
+    core.start(&worker(0), &next).await;
+    take_resumed(&mut pushes, &next);
+    bounded(core.end_pass(&worker(0), &next, said)).await;
+    let damage = core.ended().0;
+    assert_eq!(damage.len(), 1);
+    core.end(&worker(0), &next).await;
+
+    core.start(&worker(0), &next_run(&next)).await;
+    assert!(pushes.try_recv().is_err());
+    assert_eq!(core.ended().0, damage);
 }
 
 /// Let a worker's kept job go on, as an opening control stream does.
