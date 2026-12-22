@@ -199,8 +199,8 @@ const MIGRATIONS: &[MigrationSpec] = &[
         legacy_state_key: None,
     },
     MigrationSpec {
-        id: super::_0025_media_analysis_attempt_move::ID,
-        description: super::_0025_media_analysis_attempt_move::DESCRIPTION,
+        id: super::_0026_media_analysis_attempt_move::ID,
+        description: super::_0026_media_analysis_attempt_move::DESCRIPTION,
         phase: MigrationPhase::Background,
         legacy_state_key: None,
     },
@@ -602,7 +602,7 @@ impl ApplicationMigrator {
                         self.spawn_payload_blob_compression(app.restore_coordinator().clone()),
                     );
                 }
-                super::_0025_media_analysis_attempt_move::ID => {
+                super::_0026_media_analysis_attempt_move::ID => {
                     std::mem::drop(
                         self.spawn_media_analysis_attempt_move(app.restore_coordinator().clone()),
                     );
@@ -648,14 +648,14 @@ impl ApplicationMigrator {
     ) -> Option<tokio::sync::oneshot::Receiver<()>> {
         let spec = *MIGRATIONS
             .iter()
-            .find(|spec| spec.id == super::_0025_media_analysis_attempt_move::ID)
+            .find(|spec| spec.id == super::_0026_media_analysis_attempt_move::ID)
             .unwrap();
         if self.applied.contains(spec.id) {
             return None;
         }
         let datastore = self.ledger.datastore.clone();
         Some(self.spawn_retryable(restore, spec, async move {
-            super::_0025_media_analysis_attempt_move::migrate(&datastore).await
+            super::_0026_media_analysis_attempt_move::migrate(&datastore).await
         }))
     }
 
@@ -1321,7 +1321,7 @@ mod tests {
 
     #[tokio::test]
     async fn attempt_move_records_completion_and_never_runs_again() {
-        use super::super::_0025_media_analysis_attempt_move::{ID, tests as pass};
+        use super::super::_0026_media_analysis_attempt_move::{ID, tests as pass};
 
         let (_temp, services, expected) = pass::seeded().await;
         let settings = Arc::new(SettingsStore::new(

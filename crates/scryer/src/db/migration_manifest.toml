@@ -4970,70 +4970,53 @@ engine = "postgres"
 scope = "all"
 
 [[migration]]
-version = 396
-description = "discovery rank component numeric value"
-checksum_algo = "blake3"
-
-[[migration.steps]]
-kind = "sql"
-file = "migrations/0396_discovery_rank_component_numeric_value.sql"
-engine = "sqlite"
-scope = "all"
-
-[[migration.steps]]
-kind = "sql"
-file = "postgres/migrations/0396_discovery_rank_component_numeric_value.sql"
-engine = "postgres"
-scope = "all"
-
-[[migration]]
-version = 397
+version = 398
 description = "media file analysis attempts table"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0397_media_file_analysis_attempts.sql"
+file = "migrations/0398_media_file_analysis_attempts.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0397_media_file_analysis_attempts.sql"
-engine = "postgres"
-scope = "all"
-
-[[migration]]
-version = 398
-description = "discovery item rank blobs"
-checksum_algo = "blake3"
-
-[[migration.steps]]
-kind = "sql"
-file = "migrations/0398_discovery_item_rank_blobs.sql"
-engine = "sqlite"
-scope = "all"
-
-[[migration.steps]]
-kind = "sql"
-file = "postgres/migrations/0398_discovery_item_rank_blobs.sql"
+file = "postgres/migrations/0398_media_file_analysis_attempts.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 399
-description = "title labels"
+description = "discovery item rank blobs"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0399_title_labels.sql"
+file = "migrations/0399_discovery_item_rank_blobs.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0399_title_labels.sql"
+file = "postgres/migrations/0399_discovery_item_rank_blobs.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 400
+description = "title labels"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0400_title_labels.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0400_title_labels.sql"
 engine = "postgres"
 scope = "all"
 
@@ -5044,19 +5027,19 @@ engine = "all"
 scope = "all"
 
 [[migration]]
-version = 400
+version = 401
 description = "title acquisition options"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0400_title_acquisition_options.sql"
+file = "migrations/0401_title_acquisition_options.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0400_title_acquisition_options.sql"
+file = "postgres/migrations/0401_title_acquisition_options.sql"
 engine = "postgres"
 scope = "all"
 
@@ -5068,30 +5051,30 @@ scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0400_title_acquisition_options_index.sql"
+file = "migrations/0401_title_acquisition_options_index.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0400_title_acquisition_options_index.sql"
+file = "postgres/migrations/0401_title_acquisition_options_index.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
-version = 401
+version = 402
 description = "title monitoring options"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0401_title_monitoring_options.sql"
+file = "migrations/0402_title_monitoring_options.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0401_title_monitoring_options.sql"
+file = "postgres/migrations/0402_title_monitoring_options.sql"
 engine = "postgres"
 scope = "all"
 
@@ -5102,19 +5085,19 @@ engine = "all"
 scope = "all"
 
 [[migration]]
-version = 402
+version = 403
 description = "title search overrides"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0402_title_search_overrides.sql"
+file = "migrations/0403_title_search_overrides.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0402_title_search_overrides.sql"
+file = "postgres/migrations/0403_title_search_overrides.sql"
 engine = "postgres"
 scope = "all"
 
@@ -5125,19 +5108,19 @@ engine = "all"
 scope = "all"
 
 [[migration]]
-version = 403
+version = 404
 description = "title layout options"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0403_title_layout_options.sql"
+file = "migrations/0404_title_layout_options.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0403_title_layout_options.sql"
+file = "postgres/migrations/0404_title_layout_options.sql"
 engine = "postgres"
 scope = "all"
 
@@ -5148,19 +5131,19 @@ engine = "all"
 scope = "all"
 
 [[migration]]
-version = 404
+version = 405
 description = "title anime facts"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0404_title_anime_facts.sql"
+file = "migrations/0405_title_anime_facts.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0404_title_anime_facts.sql"
+file = "postgres/migrations/0405_title_anime_facts.sql"
 engine = "postgres"
 scope = "all"
 
@@ -5171,19 +5154,19 @@ engine = "all"
 scope = "all"
 
 [[migration]]
-version = 405
+version = 406
 description = "title content certifications"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0405_title_content_certifications.sql"
+file = "migrations/0406_title_content_certifications.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0405_title_content_certifications.sql"
+file = "postgres/migrations/0406_title_content_certifications.sql"
 engine = "postgres"
 scope = "all"
 
@@ -5195,30 +5178,30 @@ scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0405_title_content_certifications_index.sql"
+file = "migrations/0406_title_content_certifications_index.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0405_title_content_certifications_index.sql"
+file = "postgres/migrations/0406_title_content_certifications_index.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
-version = 406
+version = 407
 description = "discovery title content ratings"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0406_discovery_title_content_ratings.sql"
+file = "migrations/0407_discovery_title_content_ratings.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0406_discovery_title_content_ratings.sql"
+file = "postgres/migrations/0407_discovery_title_content_ratings.sql"
 engine = "postgres"
 scope = "all"
 
@@ -5230,30 +5213,30 @@ scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0406_discovery_title_content_ratings_index.sql"
+file = "migrations/0407_discovery_title_content_ratings_index.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0406_discovery_title_content_ratings_index.sql"
+file = "postgres/migrations/0407_discovery_title_content_ratings_index.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
-version = 407
+version = 408
 description = "indexer facet learning titles"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0407_indexer_facet_learning_titles.sql"
+file = "migrations/0408_indexer_facet_learning_titles.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0407_indexer_facet_learning_titles.sql"
+file = "postgres/migrations/0408_indexer_facet_learning_titles.sql"
 engine = "postgres"
 scope = "all"
 
@@ -5264,19 +5247,19 @@ engine = "all"
 scope = "all"
 
 [[migration]]
-version = 408
+version = 409
 description = "indexer client protocol bits"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0408_indexer_client_protocol_bits.sql"
+file = "migrations/0409_indexer_client_protocol_bits.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0408_indexer_client_protocol_bits.sql"
+file = "postgres/migrations/0409_indexer_client_protocol_bits.sql"
 engine = "postgres"
 scope = "all"
 
@@ -5287,35 +5270,35 @@ engine = "all"
 scope = "all"
 
 [[migration]]
-version = 409
+version = 410
 description = "drop unread json columns"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0409_drop_unread_json_columns.sql"
+file = "migrations/0410_drop_unread_json_columns.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0409_drop_unread_json_columns.sql"
+file = "postgres/migrations/0410_drop_unread_json_columns.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
-version = 410
+version = 411
 description = "drop unread history event metadata"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0410_drop_history_event_metadata.sql"
+file = "migrations/0411_drop_history_event_metadata.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0410_drop_history_event_metadata.sql"
+file = "postgres/migrations/0411_drop_history_event_metadata.sql"
 engine = "postgres"
 scope = "all"

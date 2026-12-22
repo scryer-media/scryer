@@ -1,20 +1,20 @@
-//! Migrations 0399–0404 — a title's tag bag splits into its parts.
+//! Migrations 0400–0405 — a title's tag bag splits into its parts.
 //!
 //! Until 0.24.1 one JSON list on `titles.tags` carried three different things:
 //! operator labels, per-title settings written as `scryer:<setting>:<value>`
 //! strings, and MyAnimeList facts hydration copied in. Each migration moves
 //! one part to where it is read from:
 //!
-//! - 0399 labels: `title_tags` and `series_movie_link_tags`, keyed by the tag
+//! - 0400 labels: `title_tags` and `series_movie_link_tags`, keyed by the tag
 //!   registry's id, in bag order.
-//! - 0400 acquisition: `titles.quality_profile_id`, `titles.release_numbering`.
-//! - 0401 monitoring: monitor type, specials, inter-season movies, filler and
+//! - 0401 acquisition: `titles.quality_profile_id`, `titles.release_numbering`.
+//! - 0402 monitoring: monitor type, specials, inter-season movies, filler and
 //!   recap policy columns.
-//! - 0402 search overrides: `title_search_languages`, `title_search_aliases`
+//! - 0403 search overrides: `title_search_languages`, `title_search_aliases`
 //!   and the explicit-override flag.
-//! - 0403 layout: season folders, library numbering, layout applied,
+//! - 0404 layout: season folders, library numbering, layout applied,
 //!   community layout available.
-//! - 0404 anime facts: score, media type and status columns.
+//! - 0405 anime facts: score, media type and status columns.
 //!
 //! Every part is read by [`parse_title_tag_bag`], which reads each setting the
 //! way the code acting on it did: a duplicated setting keeps the entry that
