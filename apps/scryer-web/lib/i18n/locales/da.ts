@@ -3504,6 +3504,10 @@ const da: LocaleDictionary = {
   "error.reason.RULE_PACK_ALREADY_INSTALLED":
     "Denne regelpakke er allerede installeret.",
   "error.reason.RULE_PACK_FACET_INVALID": "Regelpakkens facet er ugyldig.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "En regel kan kun begrænses til medietyper, som dens pakke dækker.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Medietyperne for én regel blev angivet to gange i samme ændring.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Installationen af regelpakken kom i konflikt med en anden ændring.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8214,6 +8218,12 @@ const da: LocaleDictionary = {
   "settings.rulePackInstalling": "Installerer…",
   "settings.rulePackTagFilter": "Mærkefilter",
   "settings.rulePackTagFilterAll": "Alle titler",
+  "settings.rulePackFacetScopeAll": "Anvend hele pakken på",
+  "settings.rulePackFacetScopeLast":
+    "En regel skal beholde mindst én medietype. Slå reglen fra for at stoppe den helt.",
+  "settings.rulePackFacetScopeNowhere":
+    "Denne regel gælder ikke for noget: pakken dækker ikke længere de medietyper, den er begrænset til. Vælg en for at bruge den igen.",
+  "settings.rulePackFacetScopeRule": "Medietyper for {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Ingen regelpakker fra fællesskabet tilgængelige. Opdater pluginregistret for at se efter nye pakker.",
   "settings.arrImportAction": "Importer fra Arr",

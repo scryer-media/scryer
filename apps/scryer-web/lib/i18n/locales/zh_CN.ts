@@ -2663,6 +2663,10 @@ const zh_CN: LocaleDictionary = {
     "只有一个已启用的规则可以使用互斥群组。",
   "error.reason.RULE_PACK_ALREADY_INSTALLED": "此规则包已安装。",
   "error.reason.RULE_PACK_FACET_INVALID": "规则包的媒体类型无效。",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "规则只能限定于其规则包涵盖的媒体类型。",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "同一次更改中对一条规则的媒体类型设置了两次。",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "规则包的安装与另一项变更冲突。",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -7938,6 +7942,12 @@ const zh_CN: LocaleDictionary = {
   "settings.rulePackInstalling": "正在安装…",
   "settings.rulePackTagFilter": "标签过滤器",
   "settings.rulePackTagFilterAll": "所有条目",
+  "settings.rulePackFacetScopeAll": "整个规则包适用于",
+  "settings.rulePackFacetScopeLast":
+    "规则必须至少保留一种媒体类型。要完全停用规则，请将其关闭。",
+  "settings.rulePackFacetScopeNowhere":
+    "此规则不适用于任何内容：规则包不再涵盖它所限定的媒体类型。请选择一种以重新使用它。",
+  "settings.rulePackFacetScopeRule": "{{name}} 的媒体类型",
   "settings.ruleLibraryCommunityEmpty":
     "没有可用的社区规则包。刷新插件注册表以检查新包。",
   "settings.arrImportAction": "从 Arr 导入",

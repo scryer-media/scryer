@@ -3465,6 +3465,10 @@ const en: LocaleDictionary = {
   "error.reason.RULE_PACK_ALREADY_INSTALLED":
     "This rule pack is already installed.",
   "error.reason.RULE_PACK_FACET_INVALID": "The rule pack facet is invalid.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "A rule can only be limited to media types its pack covers.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "The media types of one rule were set twice in the same change.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Rule pack installation conflicted with another change.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8068,6 +8072,12 @@ const en: LocaleDictionary = {
   "settings.rulePackInstalling": "Installing…",
   "settings.rulePackTagFilter": "Tag filter",
   "settings.rulePackTagFilterAll": "All titles",
+  "settings.rulePackFacetScopeAll": "Apply the whole pack to",
+  "settings.rulePackFacetScopeLast":
+    "A rule must keep at least one media type. To stop a rule completely, turn it off.",
+  "settings.rulePackFacetScopeNowhere":
+    "This rule applies to nothing: the pack no longer covers the media types it is limited to. Select one to use it again.",
+  "settings.rulePackFacetScopeRule": "Media types for {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "No community rule packs available. Refresh the plugin registry to check for new packs.",
   "settings.arrImportAction": "Import from Arr",

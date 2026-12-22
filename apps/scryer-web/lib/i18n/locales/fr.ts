@@ -3018,6 +3018,10 @@ const fr: LocaleDictionary = {
     "Ce pack de règles est déjà installé.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Le type du pack de règles n'est pas valide.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Une règle ne peut être limitée qu'aux types de médias couverts par son pack.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Les types de médias d'une règle ont été définis deux fois dans la même modification.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "L'installation du pack de règles est entrée en conflit avec une autre modification.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8639,6 +8643,12 @@ const fr: LocaleDictionary = {
   "settings.rulePackInstalling": "Installation…",
   "settings.rulePackTagFilter": "Filtre d'étiquettes",
   "settings.rulePackTagFilterAll": "Tous les titres",
+  "settings.rulePackFacetScopeAll": "Appliquer tout le pack à",
+  "settings.rulePackFacetScopeLast":
+    "Une règle doit conserver au moins un type de média. Pour l'arrêter complètement, désactivez-la.",
+  "settings.rulePackFacetScopeNowhere":
+    "Cette règle ne s'applique à rien : le pack ne couvre plus les types de médias auxquels elle est limitée. Sélectionnez-en un pour l'utiliser à nouveau.",
+  "settings.rulePackFacetScopeRule": "Types de médias pour {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Aucun pack de règles communautaires disponible. Actualisez le registre des plugins pour rechercher de nouveaux packs.",
   "settings.arrImportAction": "Importer depuis Arr",

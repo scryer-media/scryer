@@ -3024,6 +3024,10 @@ const de: LocaleDictionary = {
     "Dieses Regelpaket ist bereits installiert.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Die Facette des Regelpakets ist ungültig.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Eine Regel kann nur auf Medientypen beschränkt werden, die ihr Paket abdeckt.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Die Medientypen einer Regel wurden in derselben Änderung zweimal festgelegt.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Die Installation des Regelpakets kollidierte mit einer anderen Änderung.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8574,6 +8578,12 @@ const de: LocaleDictionary = {
   "settings.rulePackInstalling": "Wird installiert…",
   "settings.rulePackTagFilter": "Tag-Filter",
   "settings.rulePackTagFilterAll": "Alle Titel",
+  "settings.rulePackFacetScopeAll": "Gesamtes Paket anwenden auf",
+  "settings.rulePackFacetScopeLast":
+    "Eine Regel muss mindestens einen Medientyp behalten. Um eine Regel ganz zu stoppen, schalten Sie sie aus.",
+  "settings.rulePackFacetScopeNowhere":
+    "Diese Regel gilt für nichts: Das Paket deckt die Medientypen, auf die sie beschränkt ist, nicht mehr ab. Wählen Sie einen aus, um sie wieder zu verwenden.",
+  "settings.rulePackFacetScopeRule": "Medientypen für {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Keine Community-Regelpakete verfügbar. Aktualisieren Sie die Plugin-Registrierung, um nach neuen Paketen zu suchen.",
   "settings.arrImportAction": "Aus Arr importieren",

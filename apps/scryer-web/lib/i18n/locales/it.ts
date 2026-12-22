@@ -3007,6 +3007,10 @@ const it: LocaleDictionary = {
     "Questo pacchetto di regole è già installato.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Il tipo del pacchetto di regole non è valido.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Una regola può essere limitata solo ai tipi di media coperti dal suo pacchetto.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "I tipi di media di una regola sono stati impostati due volte nella stessa modifica.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "L'installazione del pacchetto di regole è entrata in conflitto con un'altra modifica.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8577,6 +8581,12 @@ const it: LocaleDictionary = {
   "settings.rulePackInstalling": "Installazione…",
   "settings.rulePackTagFilter": "Filtro tag",
   "settings.rulePackTagFilterAll": "Tutti i titoli",
+  "settings.rulePackFacetScopeAll": "Applica l'intero pacchetto a",
+  "settings.rulePackFacetScopeLast":
+    "Una regola deve mantenere almeno un tipo di media. Per fermarla del tutto, disattivala.",
+  "settings.rulePackFacetScopeNowhere":
+    "Questa regola non si applica a nulla: il pacchetto non copre più i tipi di media a cui è limitata. Selezionane uno per usarla di nuovo.",
+  "settings.rulePackFacetScopeRule": "Tipi di media per {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Nessun pacchetto di regole della community disponibile. Aggiorna il registro dei plugin per verificare la presenza di nuovi pacchetti.",
   "settings.arrImportAction": "Importa da Arr",

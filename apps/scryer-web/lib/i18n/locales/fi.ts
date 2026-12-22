@@ -3499,6 +3499,10 @@ const fi: LocaleDictionary = {
     "Tämä sääntöpaketti on jo asennettu.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Sääntöpaketin mediatyyppi on virheellinen.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Säännön voi rajata vain mediatyyppeihin, jotka sen paketti kattaa.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Yhden säännön mediatyypit määritettiin kahdesti samassa muutoksessa.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Sääntöpaketin asennus oli ristiriidassa toisen muutoksen kanssa.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8192,6 +8196,12 @@ const fi: LocaleDictionary = {
   "settings.rulePackInstalling": "Asennetaan…",
   "settings.rulePackTagFilter": "Tunnistesuodatin",
   "settings.rulePackTagFilterAll": "Kaikki nimikkeet",
+  "settings.rulePackFacetScopeAll": "Käytä koko pakettia tyypeille",
+  "settings.rulePackFacetScopeLast":
+    "Säännöllä on oltava vähintään yksi mediatyyppi. Jos haluat pysäyttää säännön kokonaan, poista se käytöstä.",
+  "settings.rulePackFacetScopeNowhere":
+    "Tämä sääntö ei koske mitään: paketti ei enää kata mediatyyppejä, joihin se on rajattu. Valitse jokin, jotta sääntö on taas käytössä.",
+  "settings.rulePackFacetScopeRule": "Mediatyypit: {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Yhteisön sääntöpaketteja ei ole saatavilla. Päivitä liitännäisrekisteri tarkistaaksesi uudet paketit.",
   "settings.arrImportAction": "Tuo Arr-sovelluksesta",

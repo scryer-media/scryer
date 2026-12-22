@@ -322,6 +322,7 @@ async fn a_stored_file_scores_from_its_frozen_snapshot_exactly_as_its_bar() {
             is_managed: false,
             managed_key: None,
             managed_tag_filter: None,
+            facet_scope: Vec::new(),
         }],
         vec![],
         crate::rules::metrics::Purpose::Preview,

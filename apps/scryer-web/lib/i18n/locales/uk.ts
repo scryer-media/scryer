@@ -3496,6 +3496,10 @@ const uk: LocaleDictionary = {
   "error.reason.RULE_PACK_ALREADY_INSTALLED":
     "Цей пакет правил уже встановлено.",
   "error.reason.RULE_PACK_FACET_INVALID": "Тип медіа пакета правил недійсний.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Правило можна обмежити лише типами медіа, які охоплює його пакет.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Типи медіа одного правила задано двічі в одній зміні.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Встановлення пакета правил конфліктувало з іншою зміною.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8222,6 +8226,12 @@ const uk: LocaleDictionary = {
   "settings.rulePackInstalling": "Встановлення…",
   "settings.rulePackTagFilter": "Фільтр міток",
   "settings.rulePackTagFilterAll": "Усі тайтли",
+  "settings.rulePackFacetScopeAll": "Застосовувати весь пакет до",
+  "settings.rulePackFacetScopeLast":
+    "Правило має зберігати принаймні один тип медіа. Щоб повністю зупинити правило, вимкніть його.",
+  "settings.rulePackFacetScopeNowhere":
+    "Це правило ні до чого не застосовується: пакет більше не охоплює типи медіа, якими воно обмежене. Виберіть один, щоб знову його використовувати.",
+  "settings.rulePackFacetScopeRule": "Типи медіа для {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Немає доступних пакетів правил спільноти. Оновіть реєстр плагінів, щоб перевірити нові пакети.",
   "settings.arrImportAction": "Імпорт з Arr",

@@ -4974,6 +4974,12 @@ const zh_HK: LocaleDictionary = {
   "settings.rulePackInstalling": "正在安裝…",
   "settings.rulePackTagFilter": "標籤過濾器",
   "settings.rulePackTagFilterAll": "所有條目",
+  "settings.rulePackFacetScopeAll": "整個規則包適用於",
+  "settings.rulePackFacetScopeLast":
+    "規則必須至少保留一種媒體類型。要完全停用規則，請將其關閉。",
+  "settings.rulePackFacetScopeNowhere":
+    "此規則不適用於任何內容：規則包不再涵蓋它所限定的媒體類型。請選擇一種以重新使用它。",
+  "settings.rulePackFacetScopeRule": "{{name}} 的媒體類型",
   "settings.ruleLibraryCommunityEmpty":
     "沒有可用的社區規則包。重新整理插件註冊表以檢查新包。",
   "settings.arrImportAction": "從 Arr 導入",
@@ -8783,6 +8789,10 @@ const zh_HK: LocaleDictionary = {
     "只有一個已啟用的規則可以使用互斥群組。",
   "error.reason.RULE_PACK_ALREADY_INSTALLED": "此規則包已安裝。",
   "error.reason.RULE_PACK_FACET_INVALID": "規則包的媒體類型無效。",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "規則只能限定於其規則包涵蓋的媒體類型。",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "同一次更改中對一條規則的媒體類型設定了兩次。",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "規則包的安裝與另一項變更衝突。",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":

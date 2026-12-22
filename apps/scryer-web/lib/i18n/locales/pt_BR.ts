@@ -3022,6 +3022,10 @@ const pt_BR: LocaleDictionary = {
     "Este pacote de regras já está instalado.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "O tipo de mídia do pacote de regras é inválido.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Uma regra só pode ser limitada a tipos de mídia que o pacote dela cobre.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Os tipos de mídia de uma regra foram definidos duas vezes na mesma alteração.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "A instalação do pacote de regras entrou em conflito com outra alteração.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8569,6 +8573,12 @@ const pt_BR: LocaleDictionary = {
   "settings.rulePackInstalling": "Instalando…",
   "settings.rulePackTagFilter": "Filtro de tags",
   "settings.rulePackTagFilterAll": "Todos os títulos",
+  "settings.rulePackFacetScopeAll": "Aplicar o pacote inteiro a",
+  "settings.rulePackFacetScopeLast":
+    "Uma regra deve manter pelo menos um tipo de mídia. Para parar a regra por completo, desligue-a.",
+  "settings.rulePackFacetScopeNowhere":
+    "Esta regra não se aplica a nada: o pacote não cobre mais os tipos de mídia aos quais ela está limitada. Selecione um para voltar a usá-la.",
+  "settings.rulePackFacetScopeRule": "Tipos de mídia de {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Nenhum pacote de regras da comunidade disponível. Atualize o registro do plugin para verificar novos pacotes.",
   "settings.arrImportAction": "Importar do Arr",

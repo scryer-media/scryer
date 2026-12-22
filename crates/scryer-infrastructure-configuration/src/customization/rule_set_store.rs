@@ -59,8 +59,9 @@ impl RuleSetRepository for RuleSetStore {
             "INSERT INTO rule_sets
                 (id, name, description, rego_source, enabled, priority,
                  applied_facets, created_at, updated_at, is_managed, managed_key,
-                 managed_tag_filter, evaluation_phase, exclusive_group, disabled_reason, disabled_reason_code)
-             VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
+                 managed_tag_filter, evaluation_phase, exclusive_group, disabled_reason, disabled_reason_code,
+                 facet_scope)
+             VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
             args,
         )
         .await
@@ -509,32 +510,34 @@ impl RuleSetRepository for RuleSetStore {
 
 const RULE_SET_COLUMNS: &str = "id, name, description, rego_source, enabled, priority,
     applied_facets, created_at, updated_at, is_managed, managed_key, managed_tag_filter,
-    evaluation_phase, exclusive_group, disabled_reason, disabled_reason_code";
+    evaluation_phase, exclusive_group, disabled_reason, disabled_reason_code, facet_scope";
 
 const UPSERT_RULE_SET_SQL: &str = "INSERT INTO rule_sets
     (id, name, description, rego_source, enabled, priority, applied_facets, created_at,
      updated_at, is_managed, managed_key, managed_tag_filter, evaluation_phase,
-     exclusive_group, disabled_reason, disabled_reason_code)
- VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+     exclusive_group, disabled_reason, disabled_reason_code, facet_scope)
+ VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
  ON CONFLICT(id) DO UPDATE SET
     name = excluded.name, description = excluded.description, rego_source = excluded.rego_source,
     enabled = excluded.enabled, priority = excluded.priority, applied_facets = excluded.applied_facets,
     updated_at = excluded.updated_at, is_managed = excluded.is_managed,
     managed_key = excluded.managed_key, managed_tag_filter = excluded.managed_tag_filter,
     evaluation_phase = excluded.evaluation_phase, exclusive_group = excluded.exclusive_group,
-    disabled_reason = excluded.disabled_reason, disabled_reason_code = excluded.disabled_reason_code";
+    disabled_reason = excluded.disabled_reason, disabled_reason_code = excluded.disabled_reason_code,
+    facet_scope = excluded.facet_scope";
 
 const INSERT_RULE_SET_SQL: &str = "INSERT INTO rule_sets
     (id, name, description, rego_source, enabled, priority, applied_facets, created_at,
      updated_at, is_managed, managed_key, managed_tag_filter, evaluation_phase,
-     exclusive_group, disabled_reason, disabled_reason_code)
- VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})";
+     exclusive_group, disabled_reason, disabled_reason_code, facet_scope)
+ VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})";
 
 const UPDATE_RULE_SET_SQL: &str = "UPDATE rule_sets
     SET name = {}, description = {}, rego_source = {}, enabled = {},
         priority = {}, applied_facets = {}, updated_at = {},
         is_managed = {}, managed_key = {}, managed_tag_filter = {},
-        evaluation_phase = {}, exclusive_group = {}, disabled_reason = {}, disabled_reason_code = {}
+        evaluation_phase = {}, exclusive_group = {}, disabled_reason = {}, disabled_reason_code = {},
+        facet_scope = {}
   WHERE id = {}";
 
 /// The builder document is written on its own statement so every other
@@ -558,6 +561,7 @@ fn update_rule_set_args(rule_set: &RuleSet) -> AppResult<Vec<SqlArg>> {
         args[13].clone(),
         args[14].clone(),
         args[15].clone(),
+        args[16].clone(),
         args[0].clone(),
     ])
 }
@@ -627,6 +631,7 @@ fn rule_set_args(rule_set: &RuleSet) -> AppResult<Vec<SqlArg>> {
         SqlArg::OptText(rule_set.exclusive_group.clone()),
         SqlArg::OptText(rule_set.disabled_reason.clone()),
         SqlArg::OptText(rule_set.disabled_reason_code.clone()),
+        facet_scope_arg(&rule_set.facet_scope)?,
     ])
 }
 
@@ -636,6 +641,16 @@ fn managed_tag_filter_arg(tags: Option<&[String]>) -> AppResult<SqlArg> {
         Some(tags) => canonical_json_text(&tags).map(|json| SqlArg::OptText(Some(json))),
         None => Ok(SqlArg::OptText(None)),
     }
+}
+
+/// Stored as a JSON array of facet codes, or SQL NULL when the rule is not
+/// narrowed. The list holds at most one entry per facet, is always read with
+/// its rule and is never filtered on.
+fn facet_scope_arg(facets: &[MediaFacet]) -> AppResult<SqlArg> {
+    if facets.is_empty() {
+        return Ok(SqlArg::OptText(None));
+    }
+    canonical_json_text(&facets).map(|json| SqlArg::OptText(Some(json)))
 }
 
 fn row_to_rule_set(row: &SqlRow) -> AppResult<RuleSet> {
@@ -651,6 +666,7 @@ fn row_to_rule_set(row: &SqlRow) -> AppResult<RuleSet> {
         disabled_reason: row.opt_text("disabled_reason")?,
         disabled_reason_code: row.opt_text("disabled_reason_code")?,
         applied_facets: applied_facets(row)?,
+        facet_scope: facet_scope(row)?,
         created_at: row.timestamp_or_now("created_at")?,
         updated_at: row.timestamp_or_now("updated_at")?,
         is_managed: row.bool("is_managed")?,
@@ -677,6 +693,16 @@ fn managed_tag_filter(row: &SqlRow) -> AppResult<Option<Vec<String>>> {
 fn applied_facets(row: &SqlRow) -> AppResult<Vec<MediaFacet>> {
     let raw = json_text_or(row, "applied_facets", "[]")?;
     Ok(serde_json::from_str(&raw).unwrap_or_default())
+}
+
+/// A scope this build cannot read is an error: dropping it would apply the
+/// rule to facets the operator turned off.
+fn facet_scope(row: &SqlRow) -> AppResult<Vec<MediaFacet>> {
+    let Some(raw) = opt_json_text(row, "facet_scope")? else {
+        return Ok(Vec::new());
+    };
+    serde_json::from_str(&raw)
+        .map_err(|error| AppError::Repository(format!("invalid rule set facet scope: {error}")))
 }
 
 fn rule_pack_installation_args(installation: &RulePackInstallation) -> Vec<SqlArg> {
@@ -910,6 +936,7 @@ mod tests {
         include_str!("../../../scryer/src/db/migrations/0225_tracked_rule_packs.sql"),
         include_str!("../../../scryer/src/db/migrations/0239_rule_pack_customizable.sql"),
         include_str!("../../../scryer/src/db/migrations/0397_rule_set_history_sources.sql"),
+        include_str!("../../../scryer/src/db/migrations/0399_rule_set_facet_scope.sql"),
     ];
     const METADATA_MIGRATION: &str =
         include_str!("../../../scryer/src/db/migrations/0228_rule_set_evaluation_metadata.sql");
@@ -978,6 +1005,7 @@ mod tests {
             is_managed: true,
             managed_key: Some("trash-guides:locale:fixture".to_string()),
             managed_tag_filter: Some(vec!["fr".to_string()]),
+            facet_scope: vec![MediaFacet::Movie],
         }
     }
 
@@ -1033,6 +1061,27 @@ mod tests {
                 .await
                 .unwrap()
                 .is_some()
+        );
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_facet_scope_is_an_error_and_a_null_one_does_not_narrow() {
+        let (store, pool) = store(true).await;
+        let rule = rule_set("package scryer.rules.user.rule_1");
+        store.create_rule_set(&rule).await.expect("rule is stored");
+        let mut cleared = rule.clone();
+        cleared.facet_scope = Vec::new();
+        store.update_rule_set(&cleared).await.expect("scope clears");
+        let read = store.get_rule_set(&rule.id).await.expect("rule reads");
+        assert_eq!(read, Some(cleared));
+
+        sqlx::query("UPDATE rule_sets SET facet_scope = '[\"unknown\"]'")
+            .execute(&pool)
+            .await
+            .expect("fixture scope is written");
+        assert_matches!(
+            store.get_rule_set(&rule.id).await,
+            Err(AppError::Repository(_))
         );
     }
 

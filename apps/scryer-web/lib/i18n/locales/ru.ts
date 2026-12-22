@@ -2846,6 +2846,12 @@ const ru: LocaleDictionary = {
   "settings.rulePackInstalling": "Установка…",
   "settings.rulePackTagFilter": "Фильтр по тегам",
   "settings.rulePackTagFilterAll": "Все тайтлы",
+  "settings.rulePackFacetScopeAll": "Применять весь пакет к",
+  "settings.rulePackFacetScopeLast":
+    "У правила должен оставаться хотя бы один тип медиа. Чтобы полностью остановить правило, выключите его.",
+  "settings.rulePackFacetScopeNowhere":
+    "Это правило ни к чему не применяется: пакет больше не охватывает типы медиа, которыми оно ограничено. Выберите один, чтобы снова его использовать.",
+  "settings.rulePackFacetScopeRule": "Типы медиа для {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Пакеты правил сообщества отсутствуют. Обновите реестр плагинов, чтобы проверить наличие новых пакетов.",
   "settings.refTitle": "Справочник входного контекста",
@@ -10679,6 +10685,10 @@ const ru: LocaleDictionary = {
     "Этот пакет правил уже установлен.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Некорректный тип медиа пакета правил.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Правило можно ограничить только теми типами медиа, которые охватывает его пакет.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Типы медиа одного правила заданы дважды в одном изменении.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Установка пакета правил вступила в конфликт с другим изменением.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":

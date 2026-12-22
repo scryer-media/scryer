@@ -3020,6 +3020,10 @@ const es: LocaleDictionary = {
     "Este paquete de reglas ya está instalado.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "El tipo del paquete de reglas no es válido.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Una regla solo puede limitarse a los tipos de contenido que cubre su paquete.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Los tipos de contenido de una regla se definieron dos veces en el mismo cambio.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "La instalación del paquete de reglas entró en conflicto con otro cambio.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8601,6 +8605,12 @@ const es: LocaleDictionary = {
   "settings.rulePackInstalling": "Instalando…",
   "settings.rulePackTagFilter": "Filtro de etiquetas",
   "settings.rulePackTagFilterAll": "Todos los títulos",
+  "settings.rulePackFacetScopeAll": "Aplicar todo el paquete a",
+  "settings.rulePackFacetScopeLast":
+    "Una regla debe conservar al menos un tipo de contenido. Para detenerla por completo, desactívala.",
+  "settings.rulePackFacetScopeNowhere":
+    "Esta regla no se aplica a nada: el paquete ya no cubre los tipos de contenido a los que está limitada. Selecciona uno para volver a usarla.",
+  "settings.rulePackFacetScopeRule": "Tipos de contenido de {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "No hay paquetes de reglas comunitarias disponibles. Actualice el registro de complementos para buscar nuevos paquetes.",
   "settings.arrImportAction": "Importar desde Arr",

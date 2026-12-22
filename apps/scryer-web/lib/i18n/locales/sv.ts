@@ -3496,6 +3496,10 @@ const sv: LocaleDictionary = {
   "error.reason.RULE_PACK_ALREADY_INSTALLED":
     "Det här regelpaketet är redan installerat.",
   "error.reason.RULE_PACK_FACET_INVALID": "Regelpaketets fasett är ogiltig.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "En regel kan bara begränsas till medietyper som dess paket täcker.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Medietyperna för en regel angavs två gånger i samma ändring.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Installationen av regelpaketet krockade med en annan ändring.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8227,6 +8231,12 @@ const sv: LocaleDictionary = {
   "settings.rulePackInstalling": "Installerar…",
   "settings.rulePackTagFilter": "Taggfilter",
   "settings.rulePackTagFilterAll": "Alla titlar",
+  "settings.rulePackFacetScopeAll": "Använd hela paketet för",
+  "settings.rulePackFacetScopeLast":
+    "En regel måste behålla minst en medietyp. Stäng av regeln om du vill stoppa den helt.",
+  "settings.rulePackFacetScopeNowhere":
+    "Den här regeln gäller ingenting: paketet täcker inte längre de medietyper den är begränsad till. Välj en för att använda den igen.",
+  "settings.rulePackFacetScopeRule": "Medietyper för {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Inga regelpaket från communityn är tillgängliga. Uppdatera pluginregistret för att leta efter nya paket.",
   "settings.arrImportAction": "Importera från Arr",

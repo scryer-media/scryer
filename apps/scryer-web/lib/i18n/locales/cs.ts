@@ -5309,6 +5309,12 @@ const cs: LocaleDictionary = {
   "settings.rulePackInstalling": "Instalace…",
   "settings.rulePackTagFilter": "Filtr podle štítků",
   "settings.rulePackTagFilterAll": "Všechny tituly",
+  "settings.rulePackFacetScopeAll": "Použít celý balíček na",
+  "settings.rulePackFacetScopeLast":
+    "Pravidlu musí zůstat alespoň jeden typ média. Chcete-li pravidlo zcela zastavit, vypněte ho.",
+  "settings.rulePackFacetScopeNowhere":
+    "Toto pravidlo se na nic nevztahuje: balíček už nepokrývá typy médií, na které je omezeno. Chcete-li ho znovu používat, nějaký vyberte.",
+  "settings.rulePackFacetScopeRule": "Typy médií pro {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Nejsou dostupné žádné komunitní balíčky pravidel. Obnovte registr pluginů a zkontrolujte nové balíčky.",
   "settings.arrImportAction": "Importovat z Arr",
@@ -9653,6 +9659,10 @@ const cs: LocaleDictionary = {
     "Tento balíček pravidel už je nainstalován.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Typ média balíčku pravidel je neplatný.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Pravidlo lze omezit jen na typy médií, které jeho balíček pokrývá.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Typy médií jednoho pravidla byly v téže změně nastaveny dvakrát.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Instalace balíčku pravidel se střetla s jinou změnou.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":

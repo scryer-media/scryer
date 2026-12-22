@@ -8,15 +8,27 @@ use crate::AppError;
 pub enum RuleRefusal {
     /// The tested listing's info hash is not a BitTorrent v1 hash.
     TestInfoHashInvalid,
+    /// One settings change names the same template's facet scope twice.
+    PackFacetScopeTemplateDuplicated,
+    /// A facet scope names a facet the pack's rule does not declare.
+    PackFacetScopeOutsideDeclared,
 }
 
 impl RuleRefusal {
-    pub const ALL: &'static [Self] = &[Self::TestInfoHashInvalid];
+    pub const ALL: &'static [Self] = &[
+        Self::TestInfoHashInvalid,
+        Self::PackFacetScopeTemplateDuplicated,
+        Self::PackFacetScopeOutsideDeclared,
+    ];
 
     /// The stable code clients read.
     pub const fn code(self) -> &'static str {
         match self {
             Self::TestInfoHashInvalid => "RULE_TEST_INFO_HASH_INVALID",
+            Self::PackFacetScopeTemplateDuplicated => {
+                "RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED"
+            }
+            Self::PackFacetScopeOutsideDeclared => "RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED",
         }
     }
 
@@ -32,6 +44,10 @@ impl RuleRefusal {
         match self {
             Self::TestInfoHashInvalid => {
                 "info hash must be 40 hexadecimal digits or 32 base32 characters"
+            }
+            Self::PackFacetScopeTemplateDuplicated => "duplicate rule pack facet scope template ID",
+            Self::PackFacetScopeOutsideDeclared => {
+                "a rule can only be narrowed to facets it applies to"
             }
         }
     }

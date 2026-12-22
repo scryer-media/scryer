@@ -2971,6 +2971,10 @@ const ko: LocaleDictionary = {
   "error.reason.RULE_PACK_ALREADY_INSTALLED":
     "이 규칙 팩은 이미 설치되어 있습니다.",
   "error.reason.RULE_PACK_FACET_INVALID": "규칙 팩 유형이 올바르지 않습니다.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "규칙은 해당 팩이 다루는 미디어 유형으로만 제한할 수 있습니다.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "같은 변경에서 한 규칙의 미디어 유형이 두 번 설정되었습니다.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "규칙 팩 설치가 다른 변경과 충돌했습니다.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8327,6 +8331,12 @@ const ko: LocaleDictionary = {
   "settings.rulePackInstalling": "설치하는 중…",
   "settings.rulePackTagFilter": "태그 필터",
   "settings.rulePackTagFilterAll": "모든 타이틀",
+  "settings.rulePackFacetScopeAll": "팩 전체 적용 대상",
+  "settings.rulePackFacetScopeLast":
+    "규칙에는 미디어 유형이 하나 이상 있어야 합니다. 규칙을 완전히 중지하려면 끄세요.",
+  "settings.rulePackFacetScopeNowhere":
+    "이 규칙은 어디에도 적용되지 않습니다. 팩이 이 규칙이 제한된 미디어 유형을 더 이상 다루지 않습니다. 다시 사용하려면 하나를 선택하세요.",
+  "settings.rulePackFacetScopeRule": "{{name}}의 미디어 유형",
   "settings.ruleLibraryCommunityEmpty":
     "사용 가능한 커뮤니티 규칙 팩이 없습니다. 새 팩이 있는지 확인하려면 플러그인 레지스트리를 새로 고치세요.",
   "settings.arrImportAction": "Arr에서 가져오기",

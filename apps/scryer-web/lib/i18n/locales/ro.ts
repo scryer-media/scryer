@@ -3550,6 +3550,10 @@ const ro: LocaleDictionary = {
     "Acest pachet de reguli este deja instalat.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Tipul media al pachetului de reguli nu este valid.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "O regulă poate fi limitată doar la tipurile media acoperite de pachetul ei.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Tipurile media ale unei reguli au fost setate de două ori în aceeași modificare.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Instalarea pachetului de reguli a intrat în conflict cu o altă modificare.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8368,6 +8372,12 @@ const ro: LocaleDictionary = {
   "settings.rulePackInstalling": "Se instalează…",
   "settings.rulePackTagFilter": "Filtru de etichete",
   "settings.rulePackTagFilterAll": "Toate titlurile",
+  "settings.rulePackFacetScopeAll": "Aplică întregul pachet la",
+  "settings.rulePackFacetScopeLast":
+    "O regulă trebuie să păstreze cel puțin un tip media. Pentru a o opri complet, dezactivați-o.",
+  "settings.rulePackFacetScopeNowhere":
+    "Această regulă nu se aplică la nimic: pachetul nu mai acoperă tipurile media la care este limitată. Selectați unul pentru a o folosi din nou.",
+  "settings.rulePackFacetScopeRule": "Tipuri media pentru {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Nu sunt disponibile pachete de reguli ale comunității. Reîmprospătați registrul de pluginuri pentru a verifica pachete noi.",
   "settings.arrImportAction": "Importă din Arr",

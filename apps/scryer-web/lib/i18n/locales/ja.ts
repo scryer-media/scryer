@@ -3023,6 +3023,10 @@ const ja: LocaleDictionary = {
     "このルールパックはすでにインストールされています。",
   "error.reason.RULE_PACK_FACET_INVALID":
     "ルールパックのメディアタイプが無効です。",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "ルールは、そのパックが対象とするメディアタイプにのみ限定できます。",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "同じ変更の中で、1 つのルールのメディアタイプが 2 回設定されました。",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "ルールパックのインストールが別の変更と競合しました。",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8501,6 +8505,12 @@ const ja: LocaleDictionary = {
   "settings.rulePackInstalling": "インストールしています…",
   "settings.rulePackTagFilter": "タグフィルター",
   "settings.rulePackTagFilterAll": "すべてのタイトル",
+  "settings.rulePackFacetScopeAll": "パック全体の適用先",
+  "settings.rulePackFacetScopeLast":
+    "ルールには少なくとも 1 つのメディアタイプが必要です。ルールを完全に止めるには、オフにしてください。",
+  "settings.rulePackFacetScopeNowhere":
+    "このルールはどこにも適用されません。限定先のメディアタイプがパックの対象外になりました。再び使うには 1 つ選択してください。",
+  "settings.rulePackFacetScopeRule": "{{name}} のメディアタイプ",
   "settings.ruleLibraryCommunityEmpty":
     "利用可能なコミュニティ ルール パックはありません。プラグイン レジストリを更新して、新しいパックを確認します。",
   "settings.arrImportAction": "Arr からインポート",

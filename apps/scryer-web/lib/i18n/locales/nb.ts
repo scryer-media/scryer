@@ -3501,6 +3501,10 @@ const nb: LocaleDictionary = {
     "Denne regelpakken er allerede installert.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Fasetten for regelpakken er ugyldig.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "En regel kan bare begrenses til medietyper som pakken dekker.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Medietypene for én regel ble angitt to ganger i samme endring.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Installasjonen av regelpakken kom i konflikt med en annen endring.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8222,6 +8226,12 @@ const nb: LocaleDictionary = {
   "settings.rulePackInstalling": "Installerer…",
   "settings.rulePackTagFilter": "Etikettfilter",
   "settings.rulePackTagFilterAll": "Alle titler",
+  "settings.rulePackFacetScopeAll": "Bruk hele pakken på",
+  "settings.rulePackFacetScopeLast":
+    "En regel må beholde minst én medietype. Slå av regelen for å stoppe den helt.",
+  "settings.rulePackFacetScopeNowhere":
+    "Denne regelen gjelder ikke for noe: pakken dekker ikke lenger medietypene den er begrenset til. Velg en for å bruke den igjen.",
+  "settings.rulePackFacetScopeRule": "Medietyper for {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Ingen regelpakker fra fellesskapet er tilgjengelige. Oppdater registeret for programtillegg for å se etter nye pakker.",
   "settings.arrImportAction": "Importer fra Arr",

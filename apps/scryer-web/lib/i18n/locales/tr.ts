@@ -3447,6 +3447,10 @@ const tr: LocaleDictionary = {
   "error.reason.RULE_PACK_ALREADY_INSTALLED": "Bu kural paketi zaten kurulu.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Kural paketinin medya türü geçersiz.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Bir kural yalnızca paketinin kapsadığı medya türleriyle sınırlandırılabilir.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Aynı değişiklikte bir kuralın medya türleri iki kez ayarlandı.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Kural paketi kurulumu başka bir değişiklikle çakıştı.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8077,6 +8081,12 @@ const tr: LocaleDictionary = {
   "settings.rulePackInstalling": "Yükleniyor…",
   "settings.rulePackTagFilter": "Etiket filtresi",
   "settings.rulePackTagFilterAll": "Tüm yapımlar",
+  "settings.rulePackFacetScopeAll": "Tüm paketi şunlara uygula",
+  "settings.rulePackFacetScopeLast":
+    "Bir kural en az bir medya türünü korumalıdır. Kuralı tamamen durdurmak için kapatın.",
+  "settings.rulePackFacetScopeNowhere":
+    "Bu kural hiçbir şeye uygulanmıyor: paket artık kuralın sınırlandığı medya türlerini kapsamıyor. Yeniden kullanmak için birini seçin.",
+  "settings.rulePackFacetScopeRule": "{{name}} için medya türleri",
   "settings.ruleLibraryCommunityEmpty":
     "Kullanılabilir topluluk kural paketi yok. Yeni paketleri denetlemek için eklenti kayıt defterini yenileyin.",
   "settings.arrImportAction": "Arr'dan içe aktar",

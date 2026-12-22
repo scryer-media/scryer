@@ -3538,6 +3538,10 @@ const pl: LocaleDictionary = {
     "Ten pakiet reguł jest już zainstalowany.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Typ mediów pakietu reguł jest nieprawidłowy.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Regułę można ograniczyć tylko do typów mediów obsługiwanych przez jej pakiet.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Typy mediów jednej reguły ustawiono dwukrotnie w tej samej zmianie.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Instalacja pakietu reguł kolidowała z inną zmianą.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8293,6 +8297,12 @@ const pl: LocaleDictionary = {
   "settings.rulePackInstalling": "Instalowanie…",
   "settings.rulePackTagFilter": "Filtr tagów",
   "settings.rulePackTagFilterAll": "Wszystkie tytuły",
+  "settings.rulePackFacetScopeAll": "Zastosuj cały pakiet do",
+  "settings.rulePackFacetScopeLast":
+    "Reguła musi zachować co najmniej jeden typ mediów. Aby całkowicie zatrzymać regułę, wyłącz ją.",
+  "settings.rulePackFacetScopeNowhere":
+    "Ta reguła niczego nie obejmuje: pakiet nie obsługuje już typów mediów, do których jest ograniczona. Wybierz jeden, aby znów jej używać.",
+  "settings.rulePackFacetScopeRule": "Typy mediów dla {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Brak dostępnych pakietów reguł społeczności. Odśwież rejestr wtyczek, aby sprawdzić nowe pakiety.",
   "settings.arrImportAction": "Importuj z Arr",

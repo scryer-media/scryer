@@ -3518,6 +3518,10 @@ const hu: LocaleDictionary = {
     "Ez a szabálycsomag már telepítve van.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "A szabálycsomag médiatípusa érvénytelen.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Egy szabály csak olyan médiatípusokra korlátozható, amelyeket a csomagja lefed.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Egy szabály médiatípusai kétszer lettek megadva ugyanabban a módosításban.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "A szabálycsomag telepítése ütközött egy másik módosítással.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8249,6 +8253,12 @@ const hu: LocaleDictionary = {
   "settings.rulePackInstalling": "Telepítés…",
   "settings.rulePackTagFilter": "Címkeszűrő",
   "settings.rulePackTagFilterAll": "Minden cím",
+  "settings.rulePackFacetScopeAll": "A teljes csomag alkalmazása erre",
+  "settings.rulePackFacetScopeLast":
+    "Egy szabálynak legalább egy médiatípust meg kell tartania. A teljes leállításához kapcsolja ki a szabályt.",
+  "settings.rulePackFacetScopeNowhere":
+    "Ez a szabály semmire sem vonatkozik: a csomag már nem fedi le azokat a médiatípusokat, amelyekre korlátozva van. Válasszon egyet az ismételt használatához.",
+  "settings.rulePackFacetScopeRule": "Médiatípusok: {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Nincs elérhető közösségi szabálycsomag. Az új csomagok kereséséhez frissítse a bővítmény-nyilvántartást.",
   "settings.arrImportAction": "Importálás Arr-ból",

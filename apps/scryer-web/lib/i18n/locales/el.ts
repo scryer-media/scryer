@@ -3562,6 +3562,10 @@ const el: LocaleDictionary = {
     "Αυτό το πακέτο κανόνων είναι ήδη εγκατεστημένο.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Ο τύπος πολυμέσων του πακέτου κανόνων δεν είναι έγκυρος.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Ένας κανόνας μπορεί να περιοριστεί μόνο σε τύπους πολυμέσων που καλύπτει το πακέτο του.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Οι τύποι πολυμέσων ενός κανόνα ορίστηκαν δύο φορές στην ίδια αλλαγή.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Η εγκατάσταση του πακέτου κανόνων συγκρούστηκε με άλλη αλλαγή.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8387,6 +8391,12 @@ const el: LocaleDictionary = {
   "settings.rulePackInstalling": "Εγκατάσταση…",
   "settings.rulePackTagFilter": "Φίλτρο ετικετών",
   "settings.rulePackTagFilterAll": "Όλοι οι τίτλοι",
+  "settings.rulePackFacetScopeAll": "Εφαρμογή όλου του πακέτου σε",
+  "settings.rulePackFacetScopeLast":
+    "Ένας κανόνας πρέπει να διατηρεί τουλάχιστον έναν τύπο πολυμέσων. Για να σταματήσει εντελώς, απενεργοποιήστε τον.",
+  "settings.rulePackFacetScopeNowhere":
+    "Αυτός ο κανόνας δεν εφαρμόζεται πουθενά: το πακέτο δεν καλύπτει πλέον τους τύπους πολυμέσων στους οποίους περιορίζεται. Επιλέξτε έναν για να τον χρησιμοποιήσετε ξανά.",
+  "settings.rulePackFacetScopeRule": "Τύποι πολυμέσων για {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Δεν υπάρχουν διαθέσιμα πακέτα κανόνων της κοινότητας. Ανανεώστε το μητρώο πρόσθετων για να ελέγξετε για νέα πακέτα.",
   "settings.arrImportAction": "Εισαγωγή από Arr",

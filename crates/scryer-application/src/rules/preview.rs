@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use chrono::{DateTime, Utc};
-use scryer_domain::{AppPermission, Id, MediaFacet, RuleSet, User};
+use scryer_domain::{AppPermission, Id, MediaFacet, RuleFacetReach, RuleSet, User};
 use serde_json::Value;
 
 use crate::canonical_scoring::ListingFacts;
@@ -165,7 +165,7 @@ struct SavedRulePreviewMetadata {
     name: String,
     is_managed: bool,
     enabled: bool,
-    applied_facets: Vec<MediaFacet>,
+    facet_reach: RuleFacetReach,
 }
 
 #[derive(Clone, Debug)]
@@ -400,6 +400,7 @@ impl AppUseCase {
             draft_phase,
             draft_exclusive_group,
             draft_tags,
+            draft_facet_scope,
             draft,
             draft_id,
             saved_rule_test,
@@ -415,7 +416,7 @@ impl AppUseCase {
                 name: rule.name.clone(),
                 is_managed: rule.is_managed,
                 enabled: rule.enabled,
-                applied_facets: rule.applied_facets.clone(),
+                facet_reach: rule.facet_reach(),
             });
             let edit_source = match request.edit_rule_set_id.as_deref() {
                 Some(id) => Some(self.require_preview_source_rule(id).await?),
@@ -486,6 +487,12 @@ impl AppUseCase {
             let draft_exclusive_group =
                 inherited_source.and_then(|source| source.exclusive_group.clone());
             let draft_tags = inherited_source.and_then(|source| source.managed_tag_filter.clone());
+            // A copy picks its own facets, so only the rule under test or edit
+            // keeps the narrowing saved on it.
+            let draft_facet_scope = saved_rule
+                .as_ref()
+                .or(edit_source.as_ref())
+                .map_or_default(|rule| rule.facet_scope.clone());
             let plugin_policies = self
                 .services
                 .integrations
@@ -520,6 +527,7 @@ impl AppUseCase {
                 draft_phase,
                 draft_exclusive_group,
                 draft_tags,
+                draft_facet_scope,
                 draft,
                 draft_id,
                 saved_rule_test,
@@ -556,6 +564,7 @@ impl AppUseCase {
         let compute_episode = episode.clone();
         let compute_draft = draft.clone();
         let compute_draft_id = draft_id.clone();
+        let compute_facet_scope = draft_facet_scope.clone();
         let subject = match (stored_file, request.release_name.clone()) {
             (Some((file, episode_ids)), _) => PreviewSubject::StoredFile {
                 file: Box::new(file),
@@ -614,6 +623,7 @@ impl AppUseCase {
                     disabled_reason_code: None,
                     disabled_reason: None,
                     applied_facets: compute_draft.applied_facets.clone(),
+                    facet_scope: compute_facet_scope,
                     created_at: now,
                     updated_at: now,
                     is_managed: false,
@@ -776,12 +786,13 @@ impl AppUseCase {
             !saved_rule_test,
         );
         if let Some(rule) = saved_rule_result {
-            ensure_saved_rule_result(&mut rule_sets, &rule, title.facet.as_str());
+            ensure_saved_rule_result(&mut rule_sets, &rule, &title.facet);
         }
         let draft_contribution = preview_draft_contribution(
             &draft,
             &draft_id,
-            title.facet.as_str(),
+            &RuleFacetReach::of(&draft.applied_facets, &draft_facet_scope),
+            &title.facet,
             &decision.scoring_log,
             &preview.rule_errors,
         );
@@ -1076,7 +1087,7 @@ fn preview_rule_sets(
 fn ensure_saved_rule_result(
     results: &mut Vec<RuleSetTestRuleSetResult>,
     rule: &SavedRulePreviewMetadata,
-    facet: &str,
+    facet: &MediaFacet,
 ) {
     if results
         .iter()
@@ -1084,17 +1095,13 @@ fn ensure_saved_rule_result(
     {
         return;
     }
-    let applies = rule.applied_facets.is_empty()
-        || rule
-            .applied_facets
-            .iter()
-            .any(|rule_facet| rule_facet.as_str() == facet);
+    let applies = rule.facet_reach.covers(facet);
     let mut messages = Vec::new();
     if !rule.enabled {
         messages.push("rule is disabled".to_string());
     }
     if !applies {
-        messages.push(format!("rule does not apply to {facet}"));
+        messages.push(format!("rule does not apply to {}", facet.as_str()));
     }
     if messages.is_empty() {
         messages.push("rule did not match this release".to_string());
@@ -1115,15 +1122,12 @@ fn ensure_saved_rule_result(
 fn preview_draft_contribution(
     draft: &RuleSetTestDraft,
     draft_id: &str,
-    facet: &str,
+    reach: &RuleFacetReach,
+    facet: &MediaFacet,
     entries: &[crate::quality_profile::ScoringEntry],
     errors: &[scryer_rules::RuleEvalError],
 ) -> RuleSetTestDraftContribution {
-    let applies = draft.applied_facets.is_empty()
-        || draft
-            .applied_facets
-            .iter()
-            .any(|item| item.as_str() == facet);
+    let applies = reach.covers(facet);
     let matching = entries
         .iter()
         .filter(|entry| !is_rule_diagnostic(entry, errors))
@@ -1141,7 +1145,10 @@ fn preview_draft_contribution(
     let message = if !draft.enabled {
         Some("The draft is disabled, so it was validated but not evaluated.".into())
     } else if !applies {
-        Some(format!("The draft does not apply to the {facet} facet."))
+        Some(format!(
+            "The draft does not apply to the {} facet.",
+            facet.as_str()
+        ))
     } else {
         error
     };

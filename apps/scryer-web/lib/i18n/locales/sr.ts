@@ -3495,6 +3495,10 @@ const sr: LocaleDictionary = {
     "Овај пакет правила је већ инсталиран.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Врста медија пакета правила није важећа.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Правило може да се ограничи само на врсте медија које његов пакет покрива.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Врсте медија једног правила су подешене двапут у истој измени.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Инсталација пакета правила сукобила се са другом променом.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8212,6 +8216,12 @@ const sr: LocaleDictionary = {
   "settings.rulePackInstalling": "Инсталирање…",
   "settings.rulePackTagFilter": "Филтер ознака",
   "settings.rulePackTagFilterAll": "Сви наслови",
+  "settings.rulePackFacetScopeAll": "Примени цео пакет на",
+  "settings.rulePackFacetScopeLast":
+    "Правило мора да задржи бар једну врсту медија. Да бисте правило потпуно зауставили, искључите га.",
+  "settings.rulePackFacetScopeNowhere":
+    "Ово правило се не примењује ни на шта: пакет више не покрива врсте медија на које је ограничено. Изаберите једну да бисте га поново користили.",
+  "settings.rulePackFacetScopeRule": "Врсте медија за {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Нема доступних пакета правила заједнице. Освежите регистар додатака да проверите има ли нових пакета.",
   "settings.arrImportAction": "Увези из Arr-а",
