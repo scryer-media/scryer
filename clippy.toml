@@ -64,6 +64,15 @@
 # lint with the disk and hashing guards, so an allow for one silences the
 # others.
 
+# Response body guard.
+#
+# reqwest's own whole-body readers have no size limit, and its `json` decodes
+# with serde_json. The entries whose reason reads "response bodies go through
+# scryer_outbound_http" ban them, async and blocking: a body is read through
+# that crate's bounded `read_json`, `read_text`, `read_body_with` or
+# `read_body_bounded`. Test code is exempt. Reading chunk by chunk
+# (`chunk`, `bytes_stream`) stays open.
+
 disallowed-methods = [
     { path = "aws_lc_rs::digest::digest", reason = "first-party hashing goes through scryer_application::blake3_identity_hex; SHA-* is allowed only where an external contract fixes the algorithm (see helpers.rs)" },
     { path = "aws_lc_rs::digest::Context::new", reason = "first-party hashing goes through scryer_application::blake3_identity_hex; SHA-* is allowed only where an external contract fixes the algorithm (see helpers.rs)" },
@@ -228,6 +237,15 @@ disallowed-methods = [
     { path = "quick_xml::de::from_reader", reason = "XML is read through scryer_codec::xml", allow-invalid = true },
     { path = "quick_xml::de::Deserializer::from_str", reason = "XML is read through scryer_codec::xml", allow-invalid = true },
     { path = "quick_xml::de::Deserializer::from_reader", reason = "XML is read through scryer_codec::xml", allow-invalid = true },
+    # Response body guard (see the comment above).
+    { path = "reqwest::Response::json", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
+    { path = "reqwest::Response::text", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
+    { path = "reqwest::Response::text_with_charset", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
+    { path = "reqwest::Response::bytes", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
+    { path = "reqwest::blocking::Response::json", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
+    { path = "reqwest::blocking::Response::text", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
+    { path = "reqwest::blocking::Response::text_with_charset", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
+    { path = "reqwest::blocking::Response::bytes", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
 ]
 
 disallowed-types = [

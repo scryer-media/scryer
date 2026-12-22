@@ -31,10 +31,13 @@
 use std::borrow::Cow;
 use std::error::Error as StdError;
 use std::fmt;
+use std::io;
 
+use quick_xml::errors::{IllFormedError, SyntaxError};
+use quick_xml::escape::{EscapeError, ParseCharRefError};
 use quick_xml::events::attributes::{AttrError, Attribute};
 use quick_xml::events::{BytesCData, BytesRef, BytesText, Event};
-use quick_xml::name::QName;
+use quick_xml::name::{NamespaceError, QName};
 use quick_xml::reader::{Config, Span};
 use quick_xml::{NsReader, Reader, XmlVersion};
 
@@ -232,17 +235,18 @@ pub fn resolve_ref(reference: &BytesRef<'_>) -> Result<Reference, XmlError> {
     let name: &str = reference;
     match quick_xml::escape::resolve_predefined_entity(name) {
         Some(text) => Ok(Reference::Predefined(text)),
-        None => Err(XmlError::bare(XmlErrorKind::Escape)),
+        None => Err(XmlError {
+            cause: Some(XmlCause::UnknownEntity),
+            ..XmlError::bare(XmlErrorKind::Escape)
+        }),
     }
 }
 
 /// Unescape raw markup text holding entity references (for example from
 /// `read_text`). Borrowed when there is nothing to unescape.
 pub fn unescape(raw: &str) -> Result<Cow<'_, str>, XmlError> {
-    quick_xml::escape::unescape(raw).map_err(|error| XmlError {
-        source: Some(Box::new(error)),
-        ..XmlError::bare(XmlErrorKind::Escape)
-    })
+    quick_xml::escape::unescape(raw)
+        .map_err(|error| XmlError::from_quick_xml(quick_xml::Error::Escape(error), None))
 }
 
 /// An attribute's value, unescaped and normalized as XML 1.0 requires.
@@ -294,15 +298,131 @@ impl XmlErrorKind {
     }
 }
 
+/// What was wrong, in more detail than [`XmlErrorKind`]. Holds nothing from
+/// the document: no element, attribute, entity or prefix name, and no
+/// character code.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum XmlCause {
+    /// A construct the document ends inside of.
+    Syntax(SyntaxError),
+    /// A malformed attribute; positions are relative to its tag.
+    Attribute(AttrError),
+    /// The XML declaration does not start with a `version`.
+    MissingDeclVersion,
+    /// The XML declaration names a version other than 1.0 or 1.1.
+    UnknownVersion,
+    /// A `<!DOCTYPE>` without a name.
+    MissingDoctypeName,
+    /// The document ends before an element is closed.
+    MissingEndTag,
+    /// A closing tag with no element open.
+    UnmatchedEndTag,
+    /// A closing tag for another element than the open one.
+    MismatchedEndTag,
+    /// `--` inside a comment.
+    DoubleHyphenInComment,
+    /// A `&` with no `;` after it.
+    UnclosedReference,
+    /// An entity that is not one of the five predefined ones.
+    UnknownEntity,
+    /// A character reference that is not a number, or not a character XML
+    /// allows.
+    InvalidCharacterReference,
+    /// Entities that expand into too many others.
+    TooManyNestedEntities,
+    /// A namespace prefix nothing declares.
+    UnknownPrefix,
+    /// A namespace binding the standard reserves.
+    ReservedNamespace,
+    /// More namespace bindings than the reader accepts.
+    TooManyNamespaces,
+    /// Deeper nesting than the namespace reader accepts.
+    NamespacesTooDeep,
+    /// The stream's error kind.
+    Io(io::ErrorKind),
+}
+
+impl XmlCause {
+    fn from_quick_xml(error: quick_xml::Error) -> Option<Self> {
+        Some(match error {
+            quick_xml::Error::Io(error) => Self::Io(error.kind()),
+            quick_xml::Error::Syntax(error) => Self::Syntax(error),
+            quick_xml::Error::InvalidAttr(error) => Self::Attribute(error),
+            // The kind already says all there is.
+            quick_xml::Error::Encoding(_) => return None,
+            quick_xml::Error::IllFormed(error) => match error {
+                IllFormedError::MissingDeclVersion(_) => Self::MissingDeclVersion,
+                IllFormedError::UnknownVersion => Self::UnknownVersion,
+                IllFormedError::MissingDoctypeName => Self::MissingDoctypeName,
+                IllFormedError::MissingEndTag(_) => Self::MissingEndTag,
+                IllFormedError::UnmatchedEndTag(_) => Self::UnmatchedEndTag,
+                IllFormedError::MismatchedEndTag { .. } => Self::MismatchedEndTag,
+                IllFormedError::DoubleHyphenInComment => Self::DoubleHyphenInComment,
+                IllFormedError::UnclosedReference => Self::UnclosedReference,
+            },
+            quick_xml::Error::Escape(error) => match error {
+                EscapeError::UnrecognizedEntity(..) => Self::UnknownEntity,
+                EscapeError::UnterminatedEntity(_) => Self::UnclosedReference,
+                EscapeError::InvalidCharRef(
+                    ParseCharRefError::UnexpectedSign
+                    | ParseCharRefError::InvalidNumber(_)
+                    | ParseCharRefError::InvalidCodepoint(_)
+                    | ParseCharRefError::IllegalCharacter(_),
+                ) => Self::InvalidCharacterReference,
+                EscapeError::TooManyNestedEntities => Self::TooManyNestedEntities,
+            },
+            quick_xml::Error::Namespace(error) => match error {
+                NamespaceError::UnknownPrefix(_) => Self::UnknownPrefix,
+                NamespaceError::InvalidXmlPrefixBind(_)
+                | NamespaceError::InvalidXmlnsPrefixBind(_)
+                | NamespaceError::InvalidPrefixForXml(_)
+                | NamespaceError::InvalidPrefixForXmlns(_) => Self::ReservedNamespace,
+                NamespaceError::TooManyBindings(_) => Self::TooManyNamespaces,
+                NamespaceError::TooDeeplyNested(_) => Self::NamespacesTooDeep,
+            },
+        })
+    }
+}
+
+impl fmt::Display for XmlCause {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Syntax(error) => return error.fmt(f),
+            Self::Attribute(error) => return error.fmt(f),
+            Self::Io(kind) => return kind.fmt(f),
+            Self::MissingDeclVersion => "the XML declaration does not start with `version`",
+            Self::UnknownVersion => "the XML version is neither 1.0 nor 1.1",
+            Self::MissingDoctypeName => "`<!DOCTYPE>` has no name",
+            Self::MissingEndTag => "an element is not closed before the end of input",
+            Self::UnmatchedEndTag => "a closing tag has no open element",
+            Self::MismatchedEndTag => "a closing tag does not match the open element",
+            Self::DoubleHyphenInComment => "`--` inside a comment",
+            Self::UnclosedReference => "`&` is not followed by a `;`",
+            Self::UnknownEntity => "unknown entity",
+            Self::InvalidCharacterReference => "invalid character reference",
+            Self::TooManyNestedEntities => "too many nested entities",
+            Self::UnknownPrefix => "unknown namespace prefix",
+            Self::ReservedNamespace => "a reserved namespace is bound again",
+            Self::TooManyNamespaces => "too many namespace bindings",
+            Self::NamespacesTooDeep => "elements nest too deeply",
+        })
+    }
+}
+
 /// A failed XML read. Branch on [`kind`](Self::kind); `Display` is for logs
 /// and people only.
+///
+/// Nothing in it comes from the document. `quick-xml`'s own errors name the
+/// tags and entities they stumble on, so none of them is kept;
+/// [`cause`](Self::cause) says what was wrong instead. An error is safe to
+/// log and to show.
 #[derive(Debug)]
 pub struct XmlError {
     kind: XmlErrorKind,
     offset: Option<u64>,
     limit: Option<usize>,
     actual: Option<usize>,
-    source: Option<Box<dyn StdError + Send + Sync + 'static>>,
+    cause: Option<XmlCause>,
 }
 
 impl XmlError {
@@ -312,7 +432,7 @@ impl XmlError {
             offset: None,
             limit: None,
             actual: None,
-            source: None,
+            cause: None,
         }
     }
 
@@ -330,7 +450,7 @@ impl XmlError {
         };
         Self {
             offset,
-            source: Some(Box::new(error)),
+            cause: XmlCause::from_quick_xml(error),
             ..Self::bare(kind)
         }
     }
@@ -338,6 +458,11 @@ impl XmlError {
     /// The cause. Closed enum; match it exhaustively.
     pub fn kind(&self) -> XmlErrorKind {
         self.kind
+    }
+
+    /// What was wrong, when more is known than the kind says.
+    pub fn cause(&self) -> Option<&XmlCause> {
+        self.cause.as_ref()
     }
 
     /// Byte offset of the error from the start of the document, when known.
@@ -366,7 +491,7 @@ impl From<quick_xml::Error> for XmlError {
 impl From<AttrError> for XmlError {
     fn from(error: AttrError) -> Self {
         Self {
-            source: Some(Box::new(error)),
+            cause: Some(XmlCause::Attribute(error)),
             ..Self::bare(XmlErrorKind::Attribute)
         }
     }
@@ -397,17 +522,11 @@ impl fmt::Display for XmlError {
         if let Some(offset) = self.offset {
             write!(f, " at byte {offset}")?;
         }
-        if let Some(source) = &self.source {
-            write!(f, ": {source}")?;
+        if let Some(cause) = &self.cause {
+            write!(f, ": {cause}")?;
         }
         Ok(())
     }
 }
 
-impl StdError for XmlError {
-    fn source(&self) -> Option<&(dyn StdError + 'static)> {
-        self.source
-            .as_deref()
-            .map(|source| source as &(dyn StdError + 'static))
-    }
-}
+impl StdError for XmlError {}

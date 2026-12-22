@@ -54,6 +54,25 @@ impl fmt::Display for TransportError {
 
 impl std::error::Error for TransportError {}
 
+/// Why a running read of a response body should stop.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadStop {
+    /// The caller abandoned the operation.
+    Cancelled,
+    /// The operation is past its deadline.
+    DeadlinePassed,
+}
+
+/// Why the host has no outcome for a read it was asked to run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadFailure {
+    /// The read panicked.
+    Panicked,
+    /// The host dropped the read before it ran, as it does when it shuts
+    /// down.
+    Cancelled,
+}
+
 /// The configured provider profile could not be decoded.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InvalidProviderProfile {
@@ -118,21 +137,25 @@ pub trait NabContext {
         false
     }
 
-    /// Run one read of a response body and return what it found, or `None`
-    /// when the host ended the read before it finished.
+    /// Run one read of a response body and return what it found, or why the
+    /// host has no outcome for it.
     ///
     /// `read` gets the body, the indexer's provider profile, and a check it
-    /// asks as it goes that answers true once the operation is abandoned or
-    /// past its deadline; the read then stops. A host that can runs a large
+    /// asks as it goes that names a reason to stop once the operation is
+    /// abandoned or past its deadline; the read then stops. A host that can runs a large
     /// read where it does not hold the caller's task, moving `body` there,
     /// and may measure it. The default runs it here, stopping it on
     /// [`NabContext::is_cancelled`].
     fn read_feed_body<T: Send + 'static>(
         &self,
         body: FeedBody,
-        read: impl FnOnce(&str, Option<&PluginNewznabProfile>, &dyn Fn() -> bool) -> T + Send + 'static,
-    ) -> impl Future<Output = Option<T>> {
+        read: impl FnOnce(&str, Option<&PluginNewznabProfile>, &dyn Fn() -> Option<ReadStop>) -> T
+        + Send
+        + 'static,
+    ) -> impl Future<Output = Result<T, ReadFailure>> {
         let profile = self.provider_profile().ok().flatten();
-        std::future::ready(Some(read(&body, profile, &|| self.is_cancelled())))
+        std::future::ready(Ok(read(&body, profile, &|| {
+            self.is_cancelled().then_some(ReadStop::Cancelled)
+        })))
     }
 }

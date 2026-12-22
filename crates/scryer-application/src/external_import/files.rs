@@ -1,12 +1,14 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
 use super::wire::{self, Array, Field, FileRecord, OptionalObject};
 use super::{
-    ArrEpisode, ArrMovie, ExternalArrApiBucket, ExternalArrClient, join_arr_relative_path,
+    ArrEpisode, ArrMovie, ExternalArrApiBucket, ExternalArrClient, SourceBody,
+    join_arr_relative_path, unexpected_source_response,
 };
-use crate::{ArrFileEvidence, ArrFileOrigin};
+use crate::{AppResult, ArrFileEvidence, ArrFileOrigin};
 
 mod facts;
 mod history;
@@ -264,6 +266,7 @@ impl ExternalArrClient {
                 true
             }
         });
+        let requested = Arc::new(requested);
         let ids: Vec<_> = requested
             .iter()
             .map(|&(id, _)| id)
@@ -279,31 +282,15 @@ impl ExternalArrClient {
             let Ok(body) = self.api_body(&query).await else {
                 continue;
             };
-            let Ok(Array::Items(response)) = body.decode::<Array<OptionalObject<FileRecord<'_>>>>()
+            let ids = ids.to_vec();
+            let requested = Arc::clone(&requested);
+            let Ok(batch) = body
+                .read(move |body| file_batch_from(body, &ids, &requested, api))
+                .await
             else {
                 continue;
             };
-            let mut seen = BTreeSet::new();
-            for record in response.iter().filter_map(|record| record.0.as_ref()) {
-                let Some(id) = wire::positive_id(&record.id) else {
-                    continue;
-                };
-                let Some(owner_id) = wire::positive_id(record.owner(api.origin)) else {
-                    continue;
-                };
-                let key = (id, owner_id);
-                if ids.binary_search(&id).is_err() || !requested.contains(&key) {
-                    continue;
-                }
-                if !seen.insert(key) {
-                    details.remove(&key);
-                    continue;
-                }
-                let file = decode_file(record, api, id, owner_id);
-                if file.details_loaded {
-                    details.insert(key, file);
-                }
-            }
+            details.extend(batch);
         }
 
         let missing_count = requested
@@ -319,6 +306,43 @@ impl ExternalArrClient {
         };
         (details, warnings)
     }
+}
+
+/// The requested files one batch answer describes. A file the answer names
+/// twice is left out.
+fn file_batch_from(
+    body: &SourceBody,
+    ids: &[i64],
+    requested: &BTreeSet<(i64, i64)>,
+    api: FileApi,
+) -> AppResult<HashMap<(i64, i64), ArrSourceFile>> {
+    let response = body
+        .decode::<Array<OptionalObject<FileRecord<'_>>>>()?
+        .into_items()
+        .ok_or_else(|| unexpected_source_response("file response was not an array"))?;
+    let mut details = HashMap::new();
+    let mut seen = BTreeSet::new();
+    for record in response.iter().filter_map(|record| record.0.as_ref()) {
+        let Some(id) = wire::positive_id(&record.id) else {
+            continue;
+        };
+        let Some(owner_id) = wire::positive_id(record.owner(api.origin)) else {
+            continue;
+        };
+        let key = (id, owner_id);
+        if ids.binary_search(&id).is_err() || !requested.contains(&key) {
+            continue;
+        }
+        if !seen.insert(key) {
+            details.remove(&key);
+            continue;
+        }
+        let file = decode_file(record, api, id, owner_id);
+        if file.details_loaded {
+            details.insert(key, file);
+        }
+    }
+    Ok(details)
 }
 
 fn update_details<'a>(

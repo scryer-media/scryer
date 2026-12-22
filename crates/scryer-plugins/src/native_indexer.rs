@@ -11,8 +11,8 @@ use std::time::Instant;
 
 use scryer_nab::providers::NabProvider;
 use scryer_nab::{
-    FeedBody, InvalidProviderProfile, LogLevel, NabContext, PluginNewznabProfile,
-    SharedHttpResponse, TransportError,
+    FeedBody, InvalidProviderProfile, LogLevel, NabContext, PluginNewznabProfile, ReadFailure,
+    ReadStop, SharedHttpResponse, TransportError,
 };
 use scryer_plugin_sdk::host::{PluginHttpRequest, PluginHttpResponse};
 
@@ -164,26 +164,30 @@ impl NabContext for NativeNabContext<'_> {
     /// check rather than running the body to the end. Nothing it produces is
     /// kept.
     ///
+    /// A read that panics on the pool is reported as
+    /// [`ReadFailure::Panicked`], never as a cancel.
+    ///
     /// [`NativeReadStop`]: crate::wasmtime_host::component_host::NativeReadStop
     fn read_feed_body<T: Send + 'static>(
         &self,
         body: FeedBody,
-        read: impl FnOnce(&str, Option<&PluginNewznabProfile>, &dyn Fn() -> bool) -> T + Send + 'static,
-    ) -> impl Future<Output = Option<T>> {
+        read: impl FnOnce(&str, Option<&PluginNewznabProfile>, &dyn Fn() -> Option<ReadStop>) -> T
+        + Send
+        + 'static,
+    ) -> impl Future<Output = Result<T, ReadFailure>> {
         let response_bytes = body.len();
         self.feed_bytes.fetch_add(response_bytes, Ordering::Relaxed);
         let profile = self.profile.cloned();
         let stop = self.host.native_read_stop();
         async move {
             let started = Instant::now();
-            let job = move || {
-                let should_stop = || stop.should_stop();
-                read(&body, profile.as_deref(), &should_stop)
-            };
+            let job = move || read(&body, profile.as_deref(), &|| stop.reason());
             let output = if response_bytes >= BLOCKING_READ_BYTES {
-                tokio::task::spawn_blocking(job).await.ok()
+                tokio::task::spawn_blocking(job)
+                    .await
+                    .map_err(|error| read_failure(&error))
             } else {
-                Some(job())
+                Ok(job())
             };
             metrics::histogram!("scryer_indexer_feed_parse_seconds", "backend" => IndexerBackendKind::Native.as_str())
                 .record(started.elapsed().as_secs_f64());
@@ -191,6 +195,16 @@ impl NabContext for NativeNabContext<'_> {
                 .increment(u64::try_from(response_bytes).unwrap_or(u64::MAX));
             output
         }
+    }
+}
+
+/// Why the blocking pool has no outcome for a read. A panic is not logged
+/// here: the process panic hook has already logged its message and place.
+fn read_failure(error: &tokio::task::JoinError) -> ReadFailure {
+    if error.is_panic() {
+        ReadFailure::Panicked
+    } else {
+        ReadFailure::Cancelled
     }
 }
 
@@ -245,7 +259,7 @@ mod tests {
         });
         let sibling = async move { signal.send(()).expect("the read is listening") };
         let (output, ()) = tokio::join!(read, sibling);
-        assert_eq!(output, Some((BLOCKING_READ_BYTES, true, true)));
+        assert_eq!(output, Ok((BLOCKING_READ_BYTES, true, true)));
         assert_eq!(ctx.feed_bytes(), BLOCKING_READ_BYTES);
     }
 
@@ -260,7 +274,7 @@ mod tests {
                 move |body, _, _| (body.len(), std::thread::current().id() == caller),
             )
             .await;
-        assert_eq!(output, Some((BLOCKING_READ_BYTES - 1, true)));
+        assert_eq!(output, Ok((BLOCKING_READ_BYTES - 1, true)));
     }
 
     #[tokio::test(flavor = "current_thread")]
@@ -270,16 +284,13 @@ mod tests {
         host.bind_cancellation(token.clone());
         let ctx = context(&host);
         let output = ctx
-            .read_feed_body(
-                "x".repeat(BLOCKING_READ_BYTES).into(),
-                move |_, _, should_stop| {
-                    let before = should_stop();
-                    token.cancel();
-                    (before, should_stop())
-                },
-            )
+            .read_feed_body("x".repeat(BLOCKING_READ_BYTES).into(), move |_, _, stop| {
+                let before = stop();
+                token.cancel();
+                (before, stop())
+            })
             .await;
-        assert_eq!(output, Some((false, true)));
+        assert_eq!(output, Ok((None, Some(ReadStop::Cancelled))));
     }
 
     #[tokio::test(flavor = "current_thread")]
@@ -287,12 +298,38 @@ mod tests {
         let host = host(Duration::ZERO);
         let ctx = context(&host);
         let output = ctx
-            .read_feed_body(
-                "x".repeat(BLOCKING_READ_BYTES).into(),
-                |_, _, should_stop| should_stop(),
-            )
+            .read_feed_body("x".repeat(BLOCKING_READ_BYTES).into(), |_, _, stop| stop())
             .await;
-        assert_eq!(output, Some(true));
+        assert_eq!(output, Ok(Some(ReadStop::DeadlinePassed)));
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_cancel_is_named_even_past_the_deadline() {
+        let host = host(Duration::ZERO);
+        let token = CancellationToken::new();
+        host.bind_cancellation(token.clone());
+        token.cancel();
+        let output = context(&host)
+            .read_feed_body("x".repeat(BLOCKING_READ_BYTES).into(), |_, _, stop| stop())
+            .await;
+        assert_eq!(output, Ok(Some(ReadStop::Cancelled)));
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_read_that_panics_off_the_task_is_not_a_cancel() {
+        let host = host(Duration::from_secs(600));
+        let output = context(&host)
+            .read_feed_body("x".repeat(BLOCKING_READ_BYTES).into(), |_, _, _| -> usize {
+                panic!("the read broke")
+            })
+            .await;
+        assert_eq!(output, Err(ReadFailure::Panicked));
+        let error = scryer_nab::NabError::from(ReadFailure::Panicked);
+        assert!(matches!(error, scryer_nab::NabError::ReadPanicked));
+        assert_eq!(
+            error.into_plugin_error().public_message,
+            "reading the service's answer failed inside Scryer"
+        );
     }
 
     #[tokio::test(flavor = "current_thread")]
@@ -315,6 +352,6 @@ mod tests {
             )
             .await;
         // The read is handed the indexer's own profile, not a copy.
-        assert_eq!(output, Some(Some(Arc::as_ptr(&profile) as usize)));
+        assert_eq!(output, Ok(Some(Arc::as_ptr(&profile) as usize)));
     }
 }

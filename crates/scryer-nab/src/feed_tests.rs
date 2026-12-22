@@ -1,5 +1,7 @@
 //! One read of a feed body: synthetic documents with explicit expectations.
 
+use scryer_codec::json::JsonErrorKind;
+
 use super::*;
 
 fn options(limit: usize) -> FeedOptions<'static> {
@@ -498,6 +500,30 @@ fn a_json_number_in_a_string_field_fails_the_page() {
 }
 
 #[test]
+fn a_json_failure_keeps_its_kind_and_shows_none_of_the_feed() {
+    for (body, kind) in [
+        (
+            r#"{"channel":{"item":{"title":1917}}}"#,
+            JsonErrorKind::Data,
+        ),
+        (
+            r#"{"channel":{"item":{"title":"hunter2swordfish"x}}}"#,
+            JsonErrorKind::Syntax,
+        ),
+    ] {
+        let detail = failure(body).detail;
+        let FeedFailureDetail::Json(error) = &detail else {
+            panic!("{body}: {detail:?}");
+        };
+        assert_eq!(error.kind(), kind, "{body}");
+        let shown = format!("{detail} {detail:?}");
+        assert!(shown.starts_with("invalid Newznab JSON feed: "), "{shown}");
+        assert!(!shown.contains("1917"), "{shown}");
+        assert!(!shown.contains("swordfish"), "{shown}");
+    }
+}
+
+#[test]
 fn json_duplicate_keys_and_null_values_keep_their_outcomes() {
     assert!(matches!(
         failure(r#"{"channel":{},"channel":{}}"#).detail,
@@ -700,11 +726,13 @@ fn a_read_is_asked_every_256_items_and_stops_when_told() {
 }
 
 #[test]
-fn a_stop_closure_ends_the_read_as_cancelled() {
-    let told = std::cell::Cell::new(false);
-    let stop = || told.replace(true);
-    assert_eq!(
-        parse_feed_probed(&wide_json_page(600), options(100), &StopWhen(&stop)).map(|_| ()),
-        Err(ReadCancelled)
-    );
+fn a_stop_closure_ends_the_read_with_its_reason() {
+    for reason in [ReadStop::Cancelled, ReadStop::DeadlinePassed] {
+        let told = std::cell::Cell::new(false);
+        let stop = || told.replace(true).then_some(reason);
+        assert_eq!(
+            parse_feed_probed(&wide_json_page(600), options(100), &StopWhen(&stop)).map(|_| ()),
+            Err(reason)
+        );
+    }
 }

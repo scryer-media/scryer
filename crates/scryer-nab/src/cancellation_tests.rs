@@ -19,6 +19,20 @@ struct CancellingIndexer {
     urls: RefCell<Vec<String>>,
 }
 
+/// Serves one page and answers every read of it with a fixed outcome.
+struct EndedReads {
+    indexer: CancellingIndexer,
+    ended: EndedRead,
+}
+
+#[derive(Clone, Copy)]
+enum EndedRead {
+    /// The check the read asks names this reason.
+    Stopped(ReadStop),
+    /// The host has no outcome.
+    Failed(ReadFailure),
+}
+
 fn full_page(offset: usize, items: usize) -> String {
     let mut body = String::from("<rss><channel>");
     for index in offset..offset + items {
@@ -98,6 +112,64 @@ impl NabContext for CancellingIndexer {
     }
 }
 
+impl NabContext for EndedReads {
+    fn http(
+        &self,
+        request: PluginHttpRequest,
+    ) -> impl Future<Output = Result<PluginHttpResponse, TransportError>> {
+        self.indexer.http(request)
+    }
+
+    fn sleep(&self, duration_ms: u64) -> impl Future<Output = ()> {
+        self.indexer.sleep(duration_ms)
+    }
+
+    fn monotonic_now_ms(&self) -> u64 {
+        self.indexer.monotonic_now_ms()
+    }
+
+    fn operation_deadline_monotonic_ms(&self) -> u64 {
+        self.indexer.operation_deadline_monotonic_ms()
+    }
+
+    fn wall_now_ms(&self) -> u64 {
+        self.indexer.wall_now_ms()
+    }
+
+    fn config_get(&self, key: &str) -> Option<String> {
+        self.indexer.config_get(key)
+    }
+
+    fn provider_profile(&self) -> Result<Option<&PluginNewznabProfile>, InvalidProviderProfile> {
+        self.indexer.provider_profile()
+    }
+
+    fn state_get(&self, key: &str) -> Option<Vec<u8>> {
+        self.indexer.state_get(key)
+    }
+
+    fn state_cas(&self, key: &str, expected: Option<&[u8]>, replacement: Option<&[u8]>) -> bool {
+        self.indexer.state_cas(key, expected, replacement)
+    }
+
+    fn log(&self, level: LogLevel, message: &str) {
+        self.indexer.log(level, message);
+    }
+
+    fn read_feed_body<T: Send + 'static>(
+        &self,
+        body: FeedBody,
+        read: impl FnOnce(&str, Option<&PluginNewznabProfile>, &dyn Fn() -> Option<ReadStop>) -> T
+        + Send
+        + 'static,
+    ) -> impl Future<Output = Result<T, ReadFailure>> {
+        std::future::ready(match self.ended {
+            EndedRead::Stopped(reason) => Ok(read(&body, None, &|| Some(reason))),
+            EndedRead::Failed(failure) => Err(failure),
+        })
+    }
+}
+
 fn config() -> NewznabConfig {
     NewznabConfig {
         base_url: "https://nab.example.invalid".to_string(),
@@ -112,7 +184,7 @@ fn config() -> NewznabConfig {
     }
 }
 
-fn run(indexer: &CancellingIndexer, request: &SearchRequest) -> Result<SearchResponse, Error> {
+fn run<C: NabContext>(indexer: &C, request: &SearchRequest) -> Result<SearchResponse, Error> {
     let config = config();
     let future = execute_full_search(indexer, &config, request, extract_base_metadata);
     let mut future = std::pin::pin!(future);
@@ -255,4 +327,60 @@ fn a_cancel_during_a_long_page_ends_its_read() {
         "{:?}",
         outcome.err().map(|e| e.to_string())
     );
+}
+
+/// How a search over one long page ends when its read ends as `ended`, with
+/// the number of feed requests it made.
+fn ended_search(ended: EndedRead, request: &SearchRequest) -> (Error, usize) {
+    let host = EndedReads {
+        indexer: CancellingIndexer {
+            cancel_after: usize::MAX,
+            page_items: 600,
+            feed_requests: Cell::new(0),
+            urls: RefCell::new(Vec::new()),
+        },
+        ended,
+    };
+    match run(&host, request) {
+        Ok(_) => panic!("a read that ended early answers nothing"),
+        Err(error) => (error, host.indexer.feed_requests.get()),
+    }
+}
+
+#[test]
+fn a_read_that_ends_early_says_which_way() {
+    let text_search = SearchRequest {
+        query: "Example".to_string(),
+        limit: 10,
+        ..SearchRequest::default()
+    };
+    // Both ways a search reads its pages: a tiered search and an RSS poll.
+    for request in [text_search, rss_catch_up()] {
+        let (error, requests) =
+            ended_search(EndedRead::Stopped(ReadStop::DeadlinePassed), &request);
+        assert!(matches!(error, Error::ReadTimedOut), "{error}");
+        assert_eq!(requests, 1);
+        let error = error.into_plugin_error();
+        assert_eq!(error.code, PluginErrorCode::Temporary);
+        assert_eq!(error.public_message, "the request to the service timed out");
+
+        let (error, requests) = ended_search(EndedRead::Failed(ReadFailure::Panicked), &request);
+        assert!(matches!(error, Error::ReadPanicked), "{error}");
+        assert_eq!(requests, 1);
+        let error = error.into_plugin_error();
+        assert_eq!(error.code, PluginErrorCode::Temporary);
+        assert_eq!(
+            error.public_message,
+            "reading the service's answer failed inside Scryer"
+        );
+
+        for ended in [
+            EndedRead::Stopped(ReadStop::Cancelled),
+            EndedRead::Failed(ReadFailure::Cancelled),
+        ] {
+            let (error, requests) = ended_search(ended, &request);
+            assert!(matches!(error, Error::Cancelled), "{error}");
+            assert_eq!(requests, 1);
+        }
+    }
 }
