@@ -4219,6 +4219,8 @@ const ru: LocaleDictionary = {
   "setup.appearanceTitle": "Выберите оформление",
   "setup.appearanceDescription":
     "Выберите стиль и цвета для своей учётной записи. Их можно изменить в любой момент в профиле.",
+  "setup.stepVisibility": "Что вы видите",
+  "setup.visibilityTitle": "Выберите, что вы видите",
   "setup.stepPrivacy": "Конфиденциальность",
   "setup.privacyTitle": "Ваша конфиденциальность",
   "setup.privacyDescription":

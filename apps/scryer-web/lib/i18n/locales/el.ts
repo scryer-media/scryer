@@ -10607,6 +10607,8 @@ const el: LocaleDictionary = {
   "setup.appearanceTitle": "Επιλέξτε την εμφάνισή σας",
   "setup.appearanceDescription":
     "Επιλέξτε στυλ και χρώματα για τον λογαριασμό σας. Μπορείτε να τα αλλάξετε οποιαδήποτε στιγμή από το προφίλ σας.",
+  "setup.stepVisibility": "Τι βλέπετε",
+  "setup.visibilityTitle": "Επιλέξτε τι βλέπετε",
   "setup.stepPrivacy": "Απόρρητο",
   "setup.privacyTitle": "Το απόρρητό σας",
   "setup.privacyDescription":

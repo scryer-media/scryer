@@ -10342,6 +10342,8 @@ const pt_BR: LocaleDictionary = {
   "setup.appearanceTitle": "Escolha sua aparência",
   "setup.appearanceDescription":
     "Escolha um estilo e cores para sua conta. Você pode alterá-los a qualquer momento no seu perfil.",
+  "setup.stepVisibility": "O que você vê",
+  "setup.visibilityTitle": "Escolha o que você vê",
   "setup.stepPrivacy": "Privacidade",
   "setup.privacyTitle": "Sua privacidade",
   "setup.privacyDescription":

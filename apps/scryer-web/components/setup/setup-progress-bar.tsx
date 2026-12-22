@@ -36,10 +36,10 @@ export function SetupProgressBar({
             >
               {isComplete ? <Check className="h-3.5 w-3.5" /> : index + 1}
             </div>
-            {/* On phones only the current step is named, so the bar fits. */}
+            {/* Below a desktop width only the current step is named, so the bar fits. */}
             <span
               className={`whitespace-nowrap text-xs ${
-                isCurrent ? "" : "sr-only sm:not-sr-only"
+                isCurrent ? "" : "sr-only lg:not-sr-only"
               } ${
                 isCurrent
                   ? "font-semibold text-[var(--scry-ink2)]"
@@ -57,7 +57,7 @@ export function SetupProgressBar({
           <div key={label} className="flex items-center gap-1 sm:gap-2">
             {index > 0 && (
               <div
-                className="h-px w-3 rounded-full sm:w-6"
+                className="h-px w-3 rounded-full xl:w-6"
                 style={{
                   background: isComplete
                     ? "var(--scry-accent)"

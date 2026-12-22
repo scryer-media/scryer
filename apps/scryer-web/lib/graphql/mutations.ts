@@ -1148,6 +1148,13 @@ export const updateSetupPrivacySettingsMutation = `mutation UpdateSetupPrivacySe
   }
 }`;
 
+export const updateSetupVisibilitySettingsMutation = `mutation UpdateSetupVisibilitySettings($input: UpdateGeneralSettingsInput!) {
+  updateGeneralSettings(input: $input) {
+    disabledFacets
+    hiddenSubsystems
+  }
+}`;
+
 export const updateGeneralSettingsMutation = `mutation UpdateGeneralSettings($input: UpdateGeneralSettingsInput!) {
   updateGeneralSettings(input: $input) {
     disabledFacets

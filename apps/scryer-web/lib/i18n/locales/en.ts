@@ -10187,6 +10187,8 @@ const en: LocaleDictionary = {
   "setup.appearanceTitle": "Choose your look",
   "setup.appearanceDescription":
     "Pick a style and colors for your account. You can change them any time in your profile.",
+  "setup.stepVisibility": "What you see",
+  "setup.visibilityTitle": "Choose what you see",
   "setup.stepPrivacy": "Privacy",
   "setup.privacyTitle": "Your privacy",
   "setup.privacyDescription":

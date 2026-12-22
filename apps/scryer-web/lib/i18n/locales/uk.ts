@@ -10386,6 +10386,8 @@ const uk: LocaleDictionary = {
   "setup.appearanceTitle": "Виберіть оформлення",
   "setup.appearanceDescription":
     "Виберіть стиль і кольори для свого облікового запису. Їх можна змінити будь-коли в профілі.",
+  "setup.stepVisibility": "Що ви бачите",
+  "setup.visibilityTitle": "Виберіть, що ви бачите",
   "setup.stepPrivacy": "Конфіденційність",
   "setup.privacyTitle": "Ваша конфіденційність",
   "setup.privacyDescription":

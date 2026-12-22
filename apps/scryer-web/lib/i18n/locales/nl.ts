@@ -10294,6 +10294,8 @@ const nl: LocaleDictionary = {
   "setup.appearanceTitle": "Kies je weergave",
   "setup.appearanceDescription":
     "Kies een stijl en kleuren voor je account. Je kunt ze altijd wijzigen in je profiel.",
+  "setup.stepVisibility": "Wat je ziet",
+  "setup.visibilityTitle": "Kies wat je ziet",
   "setup.stepPrivacy": "Privacy",
   "setup.privacyTitle": "Je privacy",
   "setup.privacyDescription":

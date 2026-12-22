@@ -10261,6 +10261,8 @@ const ja: LocaleDictionary = {
   "setup.appearanceTitle": "外観を選択",
   "setup.appearanceDescription":
     "アカウントのスタイルと色を選択します。プロフィールからいつでも変更できます。",
+  "setup.stepVisibility": "表示する内容",
+  "setup.visibilityTitle": "表示する内容を選択",
   "setup.stepPrivacy": "プライバシー",
   "setup.privacyTitle": "プライバシー",
   "setup.privacyDescription":
