@@ -165,6 +165,20 @@ function MenuImage({
   );
 }
 
+/** Whether a button has a picture of its own to show beside its title. */
+export function hasMenuButtonThumbnail({ page, button }: MenuButtonPlace) {
+  return (
+    button.rect.width > 0 &&
+    button.rect.height > 0 &&
+    buttonPicture(
+      button,
+      page,
+      "NORMAL",
+      menuRectPercent(button.rect, page),
+    ) !== null
+  );
+}
+
 /**
  * The picture of the menu button that leads to a title, as small as a table
  * row; nothing when the disc draws the button into the page's video.
@@ -190,8 +204,11 @@ export function MenuButtonThumbnail({
       id={id}
       role="img"
       aria-label={label}
-      className="relative mt-1 h-8 overflow-hidden rounded-sm bg-black/80"
-      style={{ aspectRatio: `${button.rect.width} / ${button.rect.height}` }}
+      className="relative max-w-full overflow-hidden rounded-sm bg-black/80"
+      style={{
+        aspectRatio: `${button.rect.width} / ${button.rect.height}`,
+        width: `${(2 * button.rect.width) / button.rect.height}rem`,
+      }}
     >
       <MenuImage path={picture.path} crop={picture.crop} />
     </div>

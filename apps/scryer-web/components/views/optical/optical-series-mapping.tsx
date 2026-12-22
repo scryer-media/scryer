@@ -25,6 +25,7 @@ import type { OpticalPreviews } from "@/components/containers/optical-disc-menu"
 import {
   DiscMenuPanel,
   type DiscMenuTitle,
+  hasMenuButtonThumbnail,
   MenuButtonThumbnail,
 } from "@/components/views/optical/disc-menu-panel";
 import { OpticalTitlePreviews } from "@/components/views/optical/optical-title-previews";
@@ -237,6 +238,8 @@ export function OpticalMappingTable({
           const refused = refusal?.titleIds.has(title.id) ?? false;
           const isPlaying = playing === title.id && previews !== null;
           const button = buttons?.get(title.id);
+          const thumbnail =
+            button && hasMenuButtonThumbnail(button) ? button : undefined;
           const open = locked ? undefined : suggested?.get(title.id);
           const suggestion =
             open ?? (locked ? undefined : followed?.get(title.id));
@@ -246,6 +249,7 @@ export function OpticalMappingTable({
                 id={rowId}
                 data-highlighted={highlighted.has(title.id) || undefined}
                 className={cn(
+                  thumbnail && "border-b-0",
                   highlighted.has(title.id) &&
                     "bg-[rgba(var(--scry-accent-rgb),0.1)]",
                 )}
@@ -280,15 +284,6 @@ export function OpticalMappingTable({
                     >
                       {t("optical.mapping.possiblePlayAll")}
                     </div>
-                  ) : null}
-                  {button ? (
-                    <MenuButtonThumbnail
-                      id={selectorId(rowId, "button")}
-                      place={button}
-                      label={t("optical.mapping.menuButton", {
-                        title: title.label,
-                      })}
-                    />
                   ) : null}
                 </TableCell>
                 <TableCell className="align-top whitespace-nowrap tabular-nums">
@@ -434,6 +429,29 @@ export function OpticalMappingTable({
                   </Button>
                 </TableCell>
               </TableRow>
+              {thumbnail ? (
+                // A line of its own: a wide button must not set the width of
+                // the title column and push the others out of the table.
+                <TableRow
+                  className={cn(
+                    highlighted.has(title.id) &&
+                      "bg-[rgba(var(--scry-accent-rgb),0.1)]",
+                  )}
+                >
+                  <TableCell
+                    colSpan={4}
+                    className={cn("max-w-0 pt-0", title.partOf && "pl-8")}
+                  >
+                    <MenuButtonThumbnail
+                      id={selectorId(rowId, "button")}
+                      place={thumbnail}
+                      label={t("optical.mapping.menuButton", {
+                        title: title.label,
+                      })}
+                    />
+                  </TableCell>
+                </TableRow>
+              ) : null}
               {isPlaying && previews ? (
                 <TableRow id={selectorId(rowId, "previews")}>
                   {/* The frames scroll inside the cell; they never widen
