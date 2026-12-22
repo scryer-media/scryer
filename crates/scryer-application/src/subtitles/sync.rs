@@ -17,12 +17,13 @@ pub use super::sync_targets::{SyncAudioTrack, SyncPreview, SyncReference, SyncTa
 use crate::{
     AppError, AppResult,
     disk::{Access, Disk, Open, Replace},
-    ports::{SubtitleSyncClient, SubtitleSyncJob, SubtitleSyncReferenceSubtitle},
+    ports::{
+        SubtitleSyncAlignment, SubtitleSyncClient, SubtitleSyncJob, SubtitleSyncReferenceSubtitle,
+    },
 };
-use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use scryer_plugin_sdk::{
-    SubtitleSyncAlignResponse, SubtitleSyncAlignSkipReason, SubtitleSyncAudioCodec,
-    SubtitleSyncMediaMetadataSnapshot, SubtitleSyncOptions,
+    SubtitleSyncAlignSkipReason, SubtitleSyncAudioCodec, SubtitleSyncMediaMetadataSnapshot,
+    SubtitleSyncOptions,
 };
 
 /// Result of a subtitle sync operation.
@@ -452,18 +453,11 @@ async fn align_subtitle(
         ));
     }
 
-    let rewritten_subtitle = response.rewritten_subtitle.as_ref().ok_or_else(|| {
+    let rewritten_subtitle = response.rewritten_subtitle.ok_or_else(|| {
         AppError::Repository(
             "subtitle sync plugin reported applied without rewritten_subtitle".to_string(),
         )
     })?;
-    let bytes = BASE64
-        .decode(&rewritten_subtitle.content_base64)
-        .map_err(|error| {
-            AppError::Repository(format!(
-                "subtitle sync plugin returned invalid rewritten subtitle base64: {error}"
-            ))
-        })?;
     tracing::debug!(
         path = %subtitle_path.display(),
         backend = response.backend.as_str(),
@@ -480,7 +474,7 @@ async fn align_subtitle(
             split_score: response.split_score,
             skipped_reason: None,
         },
-        Some((bytes, prepared.subtitle_access)),
+        Some((rewritten_subtitle.content, prepared.subtitle_access)),
     ))
 }
 
@@ -583,7 +577,7 @@ fn missing_enhanced_sync_update_hint() -> String {
 
 fn sync_result_from_plugin_response(
     subtitle_format: SubtitleTimingFormat,
-    response: SubtitleSyncAlignResponse,
+    response: SubtitleSyncAlignment,
 ) -> SyncResult {
     skipped_sync_result(
         response.offset_ms,
@@ -875,7 +869,7 @@ mod tests {
         async fn align_subtitle(
             &self,
             job: crate::ports::SubtitleSyncJob,
-        ) -> AppResult<SubtitleSyncAlignResponse> {
+        ) -> AppResult<SubtitleSyncAlignment> {
             assert_eq!(job.subtitle_content, self.expected_subtitle_content);
             assert_eq!(job.subtitle_format, self.expected_subtitle_format);
             assert_eq!(
@@ -897,11 +891,11 @@ mod tests {
             assert_eq!(job.sync_options.max_subtitle_duration_ms, 10_000);
             assert!(job.sync_options.precise_framerate_search);
             assert_eq!(job.sync_options.output_encoding, "same");
-            Ok(SubtitleSyncAlignResponse {
+            Ok(SubtitleSyncAlignment {
                 applied: true,
                 offset_ms: -1000,
-                rewritten_subtitle: Some(scryer_plugin_sdk::SubtitleSyncRewrittenSubtitle {
-                    content_base64: BASE64.encode(&self.rewritten_subtitle_content),
+                rewritten_subtitle: Some(crate::ports::SubtitleSyncRewrite {
+                    content: self.rewritten_subtitle_content.clone(),
                     format: self.expected_subtitle_format.to_string(),
                 }),
                 score: Some(42.0),
@@ -1154,13 +1148,13 @@ mod tests {
         async fn align_subtitle(
             &self,
             job: crate::ports::SubtitleSyncJob,
-        ) -> AppResult<SubtitleSyncAlignResponse> {
+        ) -> AppResult<SubtitleSyncAlignment> {
             self.jobs.lock().unwrap().push(job);
-            Ok(SubtitleSyncAlignResponse {
+            Ok(SubtitleSyncAlignment {
                 applied: true,
                 offset_ms: 1500,
-                rewritten_subtitle: Some(scryer_plugin_sdk::SubtitleSyncRewrittenSubtitle {
-                    content_base64: BASE64.encode(b"1\n00:00:02,500 --> 00:00:03,500\nHello\n"),
+                rewritten_subtitle: Some(crate::ports::SubtitleSyncRewrite {
+                    content: b"1\n00:00:02,500 --> 00:00:03,500\nHello\n".to_vec(),
                     format: "srt".to_string(),
                 }),
                 score: None,
@@ -1365,8 +1359,8 @@ mod tests {
             async fn align_subtitle(
                 &self,
                 _job: crate::ports::SubtitleSyncJob,
-            ) -> AppResult<SubtitleSyncAlignResponse> {
-                Ok(SubtitleSyncAlignResponse {
+            ) -> AppResult<SubtitleSyncAlignment> {
+                Ok(SubtitleSyncAlignment {
                     applied: true,
                     offset_ms: 1000,
                     rewritten_subtitle: None,
@@ -1455,7 +1449,7 @@ mod tests {
             async fn align_subtitle(
                 &self,
                 job: crate::ports::SubtitleSyncJob,
-            ) -> AppResult<SubtitleSyncAlignResponse> {
+            ) -> AppResult<SubtitleSyncAlignment> {
                 assert_eq!(job.expected_codec, Some(SubtitleSyncAudioCodec::Eac3));
                 assert_eq!(
                     job.media_metadata
@@ -1463,7 +1457,7 @@ mod tests {
                         .and_then(|metadata| metadata.audio_codec.as_deref()),
                     Some("eac3")
                 );
-                Ok(SubtitleSyncAlignResponse {
+                Ok(SubtitleSyncAlignment {
                     applied: false,
                     offset_ms: 0,
                     rewritten_subtitle: None,

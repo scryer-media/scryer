@@ -325,7 +325,7 @@ impl AppUseCase {
         };
         let cleaned = cleaner
             .cleanup(&crate::SubtitleCleanupInput {
-                content: content.to_vec(),
+                content: bytes::Bytes::copy_from_slice(content),
                 format: "srt".to_string(),
                 language,
                 source: crate::SubtitleCleanupOrigin::Ocr,
