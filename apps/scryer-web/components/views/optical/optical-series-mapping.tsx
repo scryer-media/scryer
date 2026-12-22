@@ -90,6 +90,8 @@ export type OpticalMappingEpisode = {
   tag: string;
   /** The season's label, as the season picker lists it. */
   season: string;
+  /** The season's number; 0 for specials. */
+  seasonNumber: number;
 };
 
 /**

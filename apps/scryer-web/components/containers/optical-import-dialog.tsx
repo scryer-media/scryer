@@ -817,16 +817,17 @@ export function OpticalImportDialog({
           (collection) => collection.episodes ?? [],
         );
         setEpisodes(
-          [...groupEpisodesBySeason(all)].flatMap(([season, group]) =>
-            group.map((episode) => ({
+          [...groupEpisodesBySeason(all)].flatMap(([key, group]) => {
+            const number = seasonGroupNumber(key);
+            const season = t("episodeAssign.seasonGroup", { season: number });
+            return group.map((episode) => ({
               id: episode.id,
               label: episodeTargetLabel(episode, t),
               tag: episodeTargetTag(episode),
-              season: t("episodeAssign.seasonGroup", {
-                season: seasonGroupNumber(season),
-              }),
-            })),
-          ),
+              season,
+              seasonNumber: Number(number),
+            }));
+          }),
         );
       });
     return () => {
