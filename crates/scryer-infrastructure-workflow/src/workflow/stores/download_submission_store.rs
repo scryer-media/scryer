@@ -473,6 +473,29 @@ async fn bound_download_is_terminal_tx(
         .is_some_and(TrackedDownloadState::is_terminal))
 }
 
+/// Is this download over for Scryer: it reached a terminal outcome, or it was
+/// ended, as a removal or a later grab of the same client job does?
+pub(super) async fn download_is_over_tx(
+    tx: &mut SqlTx<'_>,
+    download_id: &DownloadId,
+) -> AppResult<bool> {
+    if bound_download_is_terminal_tx(tx, download_id).await? {
+        return Ok(true);
+    }
+    Ok(SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT d.id
+         FROM downloads d
+         LEFT JOIN download_client_bindings b ON b.download_id = d.id
+         WHERE d.id = {}
+           AND (d.terminal_at IS NOT NULL OR b.ended_at IS NOT NULL)
+         LIMIT 1",
+        &[SqlArg::Text(download_id.to_string())],
+    )
+    .await?
+    .is_some())
+}
+
 /// Is the bound parent a Scryer-owned download rather than a foreign
 /// observation? Only a [`BindingClaim::Observation`] asks.
 async fn bound_download_is_scryer_submission_tx(

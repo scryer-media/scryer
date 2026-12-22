@@ -1693,6 +1693,8 @@ pub(super) struct TrackingImportRepo {
     pub(super) keep_disc_download_fails: Arc<std::sync::atomic::AtomicBool>,
     /// The imports whose download the store reports as no longer tracked.
     pub(super) untracked: Arc<Mutex<HashSet<String>>>,
+    /// The downloads the store reads as over: ignored, removed or superseded.
+    pub(super) ended_downloads: Arc<Mutex<HashSet<scryer_domain::download_identity::DownloadId>>>,
 }
 
 fn tracking_payload_has_hold(record: &ImportRecord) -> bool {
@@ -2037,11 +2039,43 @@ impl ImportRepository for TrackingImportRepo {
         canonical: Option<&scryer_domain::download_identity::DownloadId>,
     ) -> AppResult<String> {
         // As the store: an import found by its download id only takes an id
-        // it lacks; one queued by its source takes a supplied id, and keeps
-        // what it holds when none is supplied.
-        let by_download_id = identity
+        // it lacks, and one of another download is settled when that download
+        // is over or else refuses; one queued by its source takes a supplied
+        // id, and keeps what it holds when none is supplied.
+        let download_id = identity
             .as_ref()
-            .is_some_and(|identity| identity.download_id.is_some());
+            .and_then(|identity| identity.download_id.clone());
+        let by_download_id = download_id.is_some();
+        if let (Some(download_id), Some(canonical)) = (download_id, canonical) {
+            let canonical_ids = self.canonical_ids.lock().await;
+            let ended = self.ended_downloads.lock().await;
+            let mut records = self.records.lock().await;
+            if let Some((record, held)) = records.iter_mut().rev().find_map(|record| {
+                let held = *canonical_ids.get(&record.id)?;
+                (record.status.is_active()
+                    && record.source_client_id.as_deref().unwrap_or("")
+                        == source.client_id_or_empty()
+                    && record.source_system == source.client_type
+                    && record.download_id.as_deref() == Some(download_id.trim())
+                    && held != *canonical)
+                    .then_some((record, held))
+            }) {
+                if record.status != ImportStatus::Pending || !ended.contains(&held) {
+                    return Err(AppError::validation_refused(
+                        crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
+                        "another download of the same client job is still being imported",
+                    ));
+                }
+                let now = Utc::now();
+                record.result_json = Some(
+                    crate::untracked_import_result_json(record, now)
+                        .map_err(|error| AppError::Repository(error.to_string()))?,
+                );
+                record.status = ImportStatus::Failed;
+                record.finished_at = Some(now.to_rfc3339());
+                record.updated_at = now.to_rfc3339();
+            }
+        }
         let id = self
             .queue_import_request_with_identity(source, kind, payload, identity)
             .await?;
