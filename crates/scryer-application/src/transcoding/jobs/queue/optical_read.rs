@@ -572,8 +572,16 @@ impl AppUseCase {
                 (end.outcome != TranscodePassOutcome::Done).then_some(PassReason::ReadIncomplete)
             }
         };
+        // The worker's own words, for people: shown beside the reason,
+        // which alone decides.
+        let detail = (end.outcome != TranscodePassOutcome::Done)
+            .then(|| bounded_detail(&end.detail))
+            .flatten();
         if let Some(said) = &said {
-            let report = unreadable_files_named(&job, reason, said.report);
+            let mut report = unreadable_files_named(&job, reason, said.report);
+            if detail.is_some() {
+                report.to_mut().detail = detail.clone();
+            }
             self.services
                 .workflow
                 .imports
@@ -610,8 +618,14 @@ impl AppUseCase {
             // One that delivered less, as when the drive lost its disc
             // before the first file, could not read the disc.
             (_, Some(PassReason::DiscUnreadable)) if !every_file_accepted(&job) => {
-                self.end_optical_read(state, &job_id, PassReason::DiscUnreadable.code())
-                    .await?;
+                self.finish_optical_read(
+                    state,
+                    &job_id,
+                    TranscodeJobState::Failed,
+                    Some(PassReason::DiscUnreadable.code()),
+                    detail,
+                )
+                .await?;
                 Ok(drop)
             }
             (TranscodePassOutcome::Done, None) | (_, Some(PassReason::DiscUnreadable)) => {
@@ -643,7 +657,14 @@ impl AppUseCase {
             }
             (_, reason) => {
                 let reason = reason.unwrap_or(PassReason::ReadIncomplete);
-                self.end_optical_read(state, &job_id, reason.code()).await?;
+                self.finish_optical_read(
+                    state,
+                    &job_id,
+                    TranscodeJobState::Failed,
+                    Some(reason.code()),
+                    detail,
+                )
+                .await?;
                 Ok(drop)
             }
         }
@@ -946,7 +967,7 @@ impl AppUseCase {
         // them, so its end removes nothing of them.
         job.ledger.pieces.retain(|piece| piece.run != run);
         self.store_transcode_job(state, job.clone()).await?;
-        self.finish_optical_read(state, &job_id, TranscodeJobState::Placed, None)
+        self.finish_optical_read(state, &job_id, TranscodeJobState::Placed, None, None)
             .await
     }
 
@@ -958,7 +979,7 @@ impl AppUseCase {
         job_id: &str,
         reason: &'static str,
     ) -> AppResult<()> {
-        self.finish_optical_read(state, job_id, TranscodeJobState::Failed, Some(reason))
+        self.finish_optical_read(state, job_id, TranscodeJobState::Failed, Some(reason), None)
             .await
     }
 
@@ -968,12 +989,13 @@ impl AppUseCase {
         job_id: &str,
         end: TranscodeJobState,
         reason: Option<&'static str>,
+        detail: Option<String>,
     ) -> AppResult<()> {
         let Some(job) = state.jobs.get(job_id).cloned() else {
             return Ok(());
         };
         let ending = self
-            .prepare_transcode_job_end(job, end, reason, Vec::new(), None)
+            .prepare_transcode_job_end(job, end, reason, Vec::new(), detail)
             .await;
         self.store_transcode_job(state, ending.job.clone()).await?;
         let message = match reason {

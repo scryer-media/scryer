@@ -17350,6 +17350,7 @@ const hu: LocaleDictionary = {
   "optical.read.triedHeading": "Kipróbált olvasók",
   "optical.read.triedFinished": "Kész",
   "optical.read.triedSame": "A fenti okból állt le",
+  "optical.read.workerSaid": "Amit a feldolgozó jelentett",
   "optical.read.readerLabel": "Olvasó a következő olvasáshoz",
   "optical.read.readerAutomatic": "Automatikus",
   "optical.read.readerAutomaticHelp":

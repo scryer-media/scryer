@@ -17687,6 +17687,7 @@ const fr: LocaleDictionary = {
   "optical.read.triedHeading": "Programmes de lecture essayés",
   "optical.read.triedFinished": "Terminé",
   "optical.read.triedSame": "Arrêté pour la raison ci-dessus",
+  "optical.read.workerSaid": "Ce qu'a signalé le worker",
   "optical.read.readerLabel": "Programme de lecture pour la prochaine lecture",
   "optical.read.readerAutomatic": "Automatique",
   "optical.read.readerAutomaticHelp":

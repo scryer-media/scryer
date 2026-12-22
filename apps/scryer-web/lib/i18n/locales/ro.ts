@@ -17653,6 +17653,7 @@ const ro: LocaleDictionary = {
   "optical.read.triedHeading": "Cititoare încercate",
   "optical.read.triedFinished": "Terminat",
   "optical.read.triedSame": "Oprit din motivul de mai sus",
+  "optical.read.workerSaid": "Ce a raportat lucrătorul",
   "optical.read.readerLabel": "Cititorul pentru următoarea citire",
   "optical.read.readerAutomatic": "Automat",
   "optical.read.readerAutomaticHelp":

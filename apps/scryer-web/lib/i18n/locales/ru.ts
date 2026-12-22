@@ -17486,6 +17486,7 @@ const ru: LocaleDictionary = {
   "optical.read.triedHeading": "Опробованные считыватели",
   "optical.read.triedFinished": "Готово",
   "optical.read.triedSame": "Остановлено по причине, указанной выше",
+  "optical.read.workerSaid": "Что сообщил обработчик",
   "optical.read.readerLabel": "Считыватель для следующего чтения",
   "optical.read.readerAutomatic": "Автоматически",
   "optical.read.readerAutomaticHelp":

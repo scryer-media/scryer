@@ -15583,6 +15583,7 @@ const zh_CN: LocaleDictionary = {
   "optical.read.triedHeading": "已尝试的读取器",
   "optical.read.triedFinished": "已完成",
   "optical.read.triedSame": "因上述原因停止",
+  "optical.read.workerSaid": "工作节点的说明",
   "optical.read.readerLabel": "下次读取使用的读取器",
   "optical.read.readerAutomatic": "自动",
   "optical.read.readerAutomaticHelp":

@@ -573,6 +573,8 @@ fn optical_read_report(
                 .unwrap_or_default()
         },
         hashes_unverified: report.hashes_unverified,
+        // The queue bounds and adds it, with the pass's end.
+        detail: None,
     }
 }
 

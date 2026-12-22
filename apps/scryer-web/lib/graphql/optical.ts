@@ -117,6 +117,11 @@ export type OpticalImport = {
   selectionPhase: OpticalSelectionPhase;
   attentionCode: string | null;
   readersTried: { reader: OpticalReaderKind; endCode: string | null }[];
+  /**
+   * The worker's own words on a read that did not end well, untranslated;
+   * null when it said nothing. For showing only.
+   */
+  readDetail: string | null;
   /** The reader named for the next read; null reads in the default order. */
   readerChoice: OpticalReaderKind | null;
   /** The last read could not check the disc's hashes. Not a failure. */
@@ -155,6 +160,7 @@ const IMPORT_FIELDS = `
     selectionPhase
     attentionCode
     readersTried { reader endCode }
+    readDetail
     readerChoice
     hashesUnverified
     discRelease

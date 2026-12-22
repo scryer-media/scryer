@@ -234,6 +234,11 @@ pub struct OpticalImportPayload {
     reader_kind: Option<OpticalReaderKindValue>,
     /// The readers the read tried, in order.
     readers_tried: Vec<OpticalReaderTriedPayload>,
+    /// What the worker said of a read that did not end well, in its own
+    /// words and untranslated: a line for each reader it has a cause for,
+    /// at most 4096 bytes. For people; `attentionCode` and `readersTried`
+    /// say what happened. Null when it said nothing.
+    read_detail: Option<String>,
     /// The reader named for the next read, which then runs alone without
     /// fallback; null reads with the default order.
     reader_choice: Option<OpticalReaderKindValue>,
@@ -329,6 +334,7 @@ impl OpticalImportPayload {
             attention_facts,
             reader_kind: row.reader_kind.map(Into::into),
             readers_tried,
+            read_detail: row.read_detail,
             reader_choice: row.reader_choice.map(Into::into),
             hashes_unverified: row.hashes_unverified,
             disc_release,

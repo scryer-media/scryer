@@ -17309,6 +17309,7 @@ const da: LocaleDictionary = {
   "optical.read.triedHeading": "Afprøvede læsere",
   "optical.read.triedFinished": "Færdig",
   "optical.read.triedSame": "Stoppede af grunden ovenfor",
+  "optical.read.workerSaid": "Det sagde workeren",
   "optical.read.readerLabel": "Læser til næste læsning",
   "optical.read.readerAutomatic": "Automatisk",
   "optical.read.readerAutomaticHelp":

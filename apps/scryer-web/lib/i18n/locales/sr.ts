@@ -17322,6 +17322,7 @@ const sr: LocaleDictionary = {
   "optical.read.triedHeading": "Испробани читачи",
   "optical.read.triedFinished": "Завршено",
   "optical.read.triedSame": "Заустављено из горе наведеног разлога",
+  "optical.read.workerSaid": "Шта је радник пријавио",
   "optical.read.readerLabel": "Читач за следеће читање",
   "optical.read.readerAutomatic": "Аутоматски",
   "optical.read.readerAutomaticHelp":

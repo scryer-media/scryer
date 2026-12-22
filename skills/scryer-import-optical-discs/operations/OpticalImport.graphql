@@ -17,6 +17,7 @@ query OpticalImport($id: ID!) {
       reader
       endCode
     }
+    readDetail
     readerChoice
     hashesUnverified
     discRelease

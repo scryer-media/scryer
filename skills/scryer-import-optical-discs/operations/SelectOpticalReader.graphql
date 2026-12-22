@@ -17,6 +17,7 @@ mutation SelectOpticalReader($importId: ID!, $reader: OpticalReaderKind) {
       reader
       endCode
     }
+    readDetail
     readerChoice
     hashesUnverified
     totalBytes

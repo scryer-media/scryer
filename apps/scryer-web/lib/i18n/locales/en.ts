@@ -16997,6 +16997,7 @@ const en: LocaleDictionary = {
   "optical.read.triedHeading": "Readers tried",
   "optical.read.triedFinished": "Finished",
   "optical.read.triedSame": "Stopped for the reason above",
+  "optical.read.workerSaid": "What the worker said",
   "optical.read.readerLabel": "Reader for the next read",
   "optical.read.readerAutomatic": "Automatic",
   "optical.read.readerAutomaticHelp":

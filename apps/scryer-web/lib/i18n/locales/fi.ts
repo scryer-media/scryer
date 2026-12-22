@@ -17280,6 +17280,7 @@ const fi: LocaleDictionary = {
   "optical.read.triedHeading": "Kokeillut lukijat",
   "optical.read.triedFinished": "Valmis",
   "optical.read.triedSame": "Pysähtyi yllä mainitusta syystä",
+  "optical.read.workerSaid": "Mitä työntekijä ilmoitti",
   "optical.read.readerLabel": "Lukija seuraavaan lukuun",
   "optical.read.readerAutomatic": "Automaattinen",
   "optical.read.readerAutomaticHelp":

@@ -17336,6 +17336,7 @@ const nb: LocaleDictionary = {
   "optical.read.triedHeading": "Leser som er prøvd",
   "optical.read.triedFinished": "Ferdig",
   "optical.read.triedSame": "Stoppet av grunnen ovenfor",
+  "optical.read.workerSaid": "Dette sa arbeideren",
   "optical.read.readerLabel": "Leser for neste lesing",
   "optical.read.readerAutomatic": "Automatisk",
   "optical.read.readerAutomaticHelp":

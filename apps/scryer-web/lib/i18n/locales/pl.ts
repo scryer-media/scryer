@@ -17453,6 +17453,7 @@ const pl: LocaleDictionary = {
   "optical.read.triedHeading": "Wypróbowane czytniki",
   "optical.read.triedFinished": "Zakończono",
   "optical.read.triedSame": "Zatrzymano z powodu podanego wyżej",
+  "optical.read.workerSaid": "Komunikat procesu roboczego",
   "optical.read.readerLabel": "Czytnik do następnego odczytu",
   "optical.read.readerAutomatic": "Automatycznie",
   "optical.read.readerAutomaticHelp":

@@ -17322,6 +17322,7 @@ const ja: LocaleDictionary = {
   "optical.read.triedHeading": "試したリーダー",
   "optical.read.triedFinished": "完了",
   "optical.read.triedSame": "上記の理由で停止しました",
+  "optical.read.workerSaid": "ワーカーからのメッセージ",
   "optical.read.readerLabel": "次の読み取りに使うリーダー",
   "optical.read.readerAutomatic": "自動",
   "optical.read.readerAutomaticHelp":

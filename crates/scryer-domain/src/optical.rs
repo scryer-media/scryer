@@ -120,6 +120,10 @@ pub struct OpticalImport {
     /// alone; `None` reads with the default order.
     pub reader_choice: Option<OpticalReaderKind>,
     pub readers_tried_json: String,
+    /// What the worker said of a read that did not end well, in its own
+    /// words, for people only; `attention_code` and `readers_tried_json`
+    /// say what happened.
+    pub read_detail: Option<String>,
     /// The last read's reader could not check the disc's hashes; its files
     /// were read without that check. Not a failure.
     pub hashes_unverified: bool,
@@ -218,6 +222,7 @@ impl OpticalImport {
             reader_kind: None,
             reader_choice: None,
             readers_tried_json: "[]".into(),
+            read_detail: None,
             hashes_unverified: false,
             total_bytes: 0,
             reserved_bytes: 0,
@@ -331,6 +336,9 @@ pub struct OpticalReadReport {
     /// by its path in the navigation listing.
     pub unreadable: Vec<OpticalUnreadableFile>,
     pub hashes_unverified: bool,
+    /// The worker's own words on a pass that did not end well, bounded; a
+    /// line for each reader it has a cause for.
+    pub detail: Option<String>,
 }
 
 /// A stream file a disc read delivered full length with bytes its reader

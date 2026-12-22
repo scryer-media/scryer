@@ -8558,6 +8558,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
                     }],
                     unreadable: Vec::new(),
                     hashes_unverified: false,
+                    detail: None,
                 },
             )
             .await
@@ -8851,13 +8852,17 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
         let worker = queue_disc_read(&f).await;
         f.pass().await;
         assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+        // The worker's words are longer than Scryer keeps: their end is kept.
+        let said = format!("{}\nMakeMKV ended {code}", "x".repeat(8192));
+        let mut end = pass_end(TranscodePassOutcome::Failed, code);
+        end.detail = said.clone();
         let answer = f
             .app
             .optical_read_pass_ended(
                 &worker,
                 "read-job",
                 1,
-                pass_end(TranscodePassOutcome::Failed, code),
+                end,
                 Some(reason),
                 &scryer_domain::OpticalReadReport {
                     reader: None,
@@ -8867,6 +8872,7 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
                     }],
                     unreadable: Vec::new(),
                     hashes_unverified: true,
+                    detail: None,
                 },
             )
             .await
@@ -8883,6 +8889,9 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
         assert_eq!(reports[0].0, "read-job");
         assert!(reports[0].1.hashes_unverified, "{code}");
         assert_eq!(reports[0].1.tried[0].end.as_deref(), Some(reason.code()));
+        let kept = reports[0].1.detail.clone().expect("the worker's words");
+        assert!(kept.len() <= 4096 && said.ends_with(&kept), "{code}");
+        assert_eq!(ended.detail.as_deref(), Some(kept.as_str()), "{code}");
         f.pass().await;
         assert_eq!(
             disc_read_runs(&f, &worker).len(),
@@ -10136,6 +10145,7 @@ async fn end_read_with_disc_gone(
                 }],
                 unreadable: Vec::new(),
                 hashes_unverified: false,
+                detail: None,
             },
         )
         .await
@@ -10543,6 +10553,7 @@ async fn a_read_with_reader_progress_and_no_received_bytes_reports_that_progress
                 tried: vec![],
                 unreadable: Vec::new(),
                 hashes_unverified: false,
+                detail: None,
             },
         )
         .await

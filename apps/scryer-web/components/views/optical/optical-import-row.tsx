@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { OpticalWorkerSaid } from "@/components/views/optical/optical-read-failure";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type { OpticalDiscFormat } from "@/lib/graphql/optical";
@@ -120,6 +121,7 @@ export function OpticalImportRow({
   presentation,
   progress,
   discRelease = null,
+  readDetail = null,
   expiresAt,
   busy = false,
   onAction,
@@ -135,6 +137,8 @@ export function OpticalImportRow({
   progress: OpticalReadProgress | null;
   /** What to say of the disc once its read ended; null while it is needed. */
   discRelease?: string | null;
+  /** The worker's own words on a read that did not end well. */
+  readDetail?: string | null;
   /** When an idle copy of the disc lapses. */
   expiresAt: string | null;
   busy?: boolean;
@@ -177,6 +181,11 @@ export function OpticalImportRow({
         ) : null}
         {attention ? (
           <p className="text-xs text-[var(--scry-warning-text)]">{attention}</p>
+        ) : null}
+        {readDetail && !closed ? (
+          <OpticalWorkerSaid id={selectorId(id, "worker-said")}>
+            {readDetail}
+          </OpticalWorkerSaid>
         ) : null}
         {discRelease ? (
           <p

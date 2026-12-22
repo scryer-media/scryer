@@ -17,6 +17,7 @@ mutation ConfirmOpticalImport($importId: ID!, $titles: [OpticalSelectedTitleInpu
       reader
       endCode
     }
+    readDetail
     readerChoice
     hashesUnverified
     totalBytes

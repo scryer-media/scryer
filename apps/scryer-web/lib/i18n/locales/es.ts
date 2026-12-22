@@ -17611,6 +17611,7 @@ const es: LocaleDictionary = {
   "optical.read.triedHeading": "Lectores probados",
   "optical.read.triedFinished": "Terminado",
   "optical.read.triedSame": "Se detuvo por el motivo indicado arriba",
+  "optical.read.workerSaid": "Lo que dijo el worker",
   "optical.read.readerLabel": "Lector para la próxima lectura",
   "optical.read.readerAutomatic": "Automático",
   "optical.read.readerAutomaticHelp":

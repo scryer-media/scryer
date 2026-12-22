@@ -34,7 +34,7 @@ const COLUMNS: &str = "id, import_id, created_by, worker_id, drive_id,
     disc_fingerprint, disc_label, disc_type, state, read_phase, attempt, read_job_id,
     selection_phase, attention_code, reader_kind, reader_choice, readers_tried_json, hashes_unverified, total_bytes,
     reserved_bytes, received_bytes, reader_read_bytes, reader_total_bytes, expires_at, title_id, library_id, quality_profile_id,
-    attention_facts_json, disc_eject, disc_eject_code, created_at, updated_at";
+    attention_facts_json, disc_eject, disc_eject_code, read_detail, created_at, updated_at";
 
 /// [`unreadable_waits`] as the column the row is read with.
 fn unreadable_pending() -> String {
@@ -222,7 +222,8 @@ const RESERVED: &str = "SELECT CAST(COALESCE(SUM(
 /// phase.
 const QUEUE: &str = "UPDATE optical_imports
     SET read_phase = 'queued', read_job_id = {}, reserved_bytes = {}, received_bytes = 0,
-        reader_read_bytes = NULL, reader_total_bytes = NULL, attention_code = NULL, attention_facts_json = NULL, attempt = 0,
+        reader_read_bytes = NULL, reader_total_bytes = NULL, read_detail = NULL,
+        attention_code = NULL, attention_facts_json = NULL, attempt = 0,
         title_id = {}, library_id = {}, quality_profile_id = {}, expires_at = {}, updated_at = {}
     WHERE id = {} AND state = 'open' AND read_phase IN ('none', 'failed', 'ready')";
 
@@ -416,7 +417,7 @@ pub(super) async fn note_disc_eject(
 /// Keep what the worker said of the read job's pass on the open import it
 /// reads.
 const NOTE_REPORT: &str = "UPDATE optical_imports SET reader_kind = {},
-    readers_tried_json = {}, hashes_unverified = {}, updated_at = {}
+    readers_tried_json = {}, hashes_unverified = {}, read_detail = {}, updated_at = {}
     WHERE read_job_id = {} AND state = 'open'
     RETURNING id, import_id";
 
@@ -440,6 +441,7 @@ pub(super) async fn note_read_report(
         SqlArg::OptText(report.reader.map(|reader| reader.as_str().to_owned())),
         SqlArg::Text(tried),
         SqlArg::Bool(report.hashes_unverified),
+        SqlArg::OptText(report.detail.clone()),
         SqlArg::Timestamp(at),
         SqlArg::Text(job_id.into()),
     ];
@@ -1018,6 +1020,7 @@ fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
             .map(|v| OpticalReaderKind::parse(&v).ok_or_else(|| invalid("reader choice")))
             .transpose()?,
         readers_tried_json: row.text("readers_tried_json")?,
+        read_detail: row.opt_text("read_detail")?,
         hashes_unverified: row.bool("hashes_unverified")?,
         total_bytes: bytes("total_bytes")?,
         reserved_bytes: bytes("reserved_bytes")?,
@@ -1091,6 +1094,7 @@ mod tests {
             &titles,
             SQLITE_UNREADABLE,
             SQLITE_ACCEPTED_BY,
+            SQLITE_READ_DETAIL,
         ] {
             sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
                 .execute(pool)
@@ -1130,6 +1134,11 @@ mod tests {
     const SQLITE_UNREADABLE: &str =
         include_str!("../../../../scryer/src/db/migrations/0405_optical_unreadable_files.sql");
 
+    const SQLITE_READ_DETAIL: &str =
+        include_str!("../../../../scryer/src/db/migrations/0409_optical_read_detail.sql");
+    const POSTGRES_READ_DETAIL: &str =
+        include_str!("../../../../scryer/src/db/postgres/migrations/0409_optical_read_detail.sql");
+
     const SQLITE_ACCEPTED_BY: &str =
         include_str!("../../../../scryer/src/db/migrations/0408_disc_read_accepted_by.sql");
 
@@ -1151,6 +1160,10 @@ mod tests {
         );
         assert_eq!(POSTGRES_PROFILE.replace("text", "TEXT"), SQLITE_PROFILE);
         assert_eq!(POSTGRES_BY_TITLE, SQLITE_BY_TITLE);
+        assert_eq!(
+            POSTGRES_READ_DETAIL.replace("detail text", "detail TEXT"),
+            SQLITE_READ_DETAIL
+        );
         assert_eq!(POSTGRES_DISC_EJECT, SQLITE_DISC_EJECT);
         assert_eq!(
             POSTGRES_READER_PROGRESS.replace("bigint", "INTEGER"),
@@ -1521,6 +1534,7 @@ mod tests {
                     },
                 ],
                 hashes_unverified: true,
+                detail: Some("MakeMKV ended PASS_READER_FAILED: 2 of 3 listed files not as listed".into()),
             };
             assert!(!store.note_optical_read_report("job-0", &report, now).await.unwrap());
             assert!(store.note_optical_read_report("job-1", &report, now).await.unwrap());
@@ -1530,6 +1544,7 @@ mod tests {
             let tried: Vec<scryer_domain::OpticalReaderTried> =
                 serde_json::from_str(&read.readers_tried_json).unwrap();
             assert_eq!(tried, report.tried);
+            assert_eq!(read.read_detail, report.detail);
             assert_eq!(
                 store.optical_unreadable_files("disc").await.unwrap(),
                 ["BDMV/STREAM/00001.m2ts", "BDMV/STREAM/00002.m2ts"]

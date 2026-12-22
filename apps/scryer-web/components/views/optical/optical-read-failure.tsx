@@ -41,6 +41,7 @@ export function OpticalReadFailure({
     | "readersTried"
     | "readerChoice"
     | "attentionCode"
+    | "readDetail"
   >;
   canReadAgain: boolean;
   canChooseReader: boolean;
@@ -101,6 +102,11 @@ export function OpticalReadFailure({
           </ul>
         </div>
       ) : null}
+      {row.readDetail ? (
+        <OpticalWorkerSaid id={selectorId(id, "worker-said")}>
+          {row.readDetail}
+        </OpticalWorkerSaid>
+      ) : null}
       <OpticalReadAgain
         id={id}
         row={row}
@@ -112,6 +118,30 @@ export function OpticalReadFailure({
         onChooseReader={onChooseReader}
       />
     </section>
+  );
+}
+
+/** The worker's own words on a read, as it said them: never translated. */
+export function OpticalWorkerSaid({
+  id,
+  children,
+}: {
+  id: string;
+  children: string;
+}) {
+  const t = useTranslate();
+  return (
+    <div id={id} className="space-y-1">
+      <h4 className="text-xs font-medium text-muted-foreground">
+        {t("optical.read.workerSaid")}
+      </h4>
+      <p
+        dir="ltr"
+        className="max-h-32 overflow-y-auto font-mono text-xs break-words whitespace-pre-line text-muted-foreground"
+      >
+        {children}
+      </p>
+    </div>
   );
 }
 

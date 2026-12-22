@@ -17707,6 +17707,7 @@ const el: LocaleDictionary = {
   "optical.read.triedHeading": "Αναγνώστες που δοκιμάστηκαν",
   "optical.read.triedFinished": "Ολοκληρώθηκε",
   "optical.read.triedSame": "Σταμάτησε για τον παραπάνω λόγο",
+  "optical.read.workerSaid": "Τι ανέφερε ο εργάτης",
   "optical.read.readerLabel": "Αναγνώστης για την επόμενη ανάγνωση",
   "optical.read.readerAutomatic": "Αυτόματα",
   "optical.read.readerAutomaticHelp":

@@ -17350,6 +17350,7 @@ const uk: LocaleDictionary = {
   "optical.read.triedHeading": "Випробувані зчитувачі",
   "optical.read.triedFinished": "Готово",
   "optical.read.triedSame": "Зупинено з причини, зазначеної вище",
+  "optical.read.workerSaid": "Що повідомив обробник",
   "optical.read.readerLabel": "Зчитувач для наступного читання",
   "optical.read.readerAutomatic": "Автоматично",
   "optical.read.readerAutomaticHelp":

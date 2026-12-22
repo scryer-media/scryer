@@ -17404,6 +17404,7 @@ const nl: LocaleDictionary = {
   "optical.read.triedHeading": "Geprobeerde lezers",
   "optical.read.triedFinished": "Klaar",
   "optical.read.triedSame": "Gestopt om de reden hierboven",
+  "optical.read.workerSaid": "Wat de worker meldde",
   "optical.read.readerLabel": "Lezer voor de volgende keer lezen",
   "optical.read.readerAutomatic": "Automatisch",
   "optical.read.readerAutomaticHelp":

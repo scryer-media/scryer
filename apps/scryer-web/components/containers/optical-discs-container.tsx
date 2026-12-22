@@ -305,6 +305,7 @@ export function OpticalDiscsContainer() {
                     presentation={served}
                     progress={opticalReadProgress(facts)}
                     discRelease={opticalDiscReleaseMessage(row, t)}
+                    readDetail={row.readDetail}
                     expiresAt={row.expiresAt}
                     onAction={() => setViewing(row.id)}
                   />

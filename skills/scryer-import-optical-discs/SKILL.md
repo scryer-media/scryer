@@ -131,7 +131,9 @@ turns on the fallback to it, or asks about it.
    still reading the disc (MakeMKV reads it all on the worker before
    Scryer receives a byte); then follow `receivedBytes` of `totalBytes`,
    the copy to Scryer. Both are written about once a minute. `readersTried` lists each reader's
-   `endCode`. `hashesUnverified: true` means the disc's checksums could not
+   `endCode`. `readDetail` holds the worker's own words on a read that did
+   not end well, untranslated: quote it to the operator beside the reason,
+   and decide nothing from it. `hashesUnverified: true` means the disc's checksums could not
    be checked on this read. `discRelease` says whether the disc can leave
    the drive: `NEEDED` while the import may still read it, `REMOVABLE`
    once the read ended, `EJECTED` when Scryer ejected it after the read
