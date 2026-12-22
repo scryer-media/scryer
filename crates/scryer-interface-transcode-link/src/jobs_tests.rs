@@ -1053,17 +1053,32 @@ fn pass_ends_map_to_what_the_queue_does() {
         outcome(PassEnd::PassCancelled),
         TranscodePassOutcome::Cancelled
     );
-    for end in [
-        PassEnd::PassFfmpegFailed,
-        PassEnd::PassStalled,
-        PassEnd::PassUploadFailed,
-        PassEnd::PassWorkerError,
-        PassEnd::PassSourceFailed,
-        PassEnd::PassScratchLow,
-        PassEnd::PassWorkerPanicked,
-        PassEnd::Unknown,
-    ] {
+    let told_apart = [
+        PassEnd::PassDone,
+        PassEnd::PassRefused,
+        PassEnd::PassNotHeld,
+        PassEnd::PassCancelled,
+    ];
+    let failed: Vec<PassEnd> = PassEnd::ALL
+        .iter()
+        .copied()
+        .filter(|end| !told_apart.contains(end))
+        .collect();
+    assert!(failed.contains(&PassEnd::Unknown));
+    // A mapped read's failure counts only with the end it explains.
+    for end in failed {
         assert_eq!(outcome(end), TranscodePassOutcome::Failed, "{end:?}");
+        let mut mapped = report(end);
+        mapped.source = Some(scryer_transcode_link::messages::SourceUse {
+            mode: SourceMode::Mapped,
+            fallback: Some(link_mapped::codes::READ_FAILED.to_string()),
+        });
+        let expected = if end == PassEnd::PassSourceFailed {
+            TranscodePassOutcome::MappedReadFailed
+        } else {
+            TranscodePassOutcome::Failed
+        };
+        assert_eq!(pass_end(mapped).outcome, expected, "{end:?}");
     }
 }
 

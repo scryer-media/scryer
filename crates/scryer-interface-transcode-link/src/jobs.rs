@@ -690,9 +690,6 @@ fn mapped_source(source: &MappedSource) -> link_mapped::MappedSource {
     }
 }
 
-/// How a pass ended, as the job queue acts on it. A pass whose mapped
-/// source read failed is told apart, so the job goes on over the link
-/// without the failure counting against it.
 /// The readers a disc read's report names, in Scryer's terms: each tried
 /// reader with the import's code for its end, `None` for the one whose
 /// files were used. A reader this build does not know is left out. The
@@ -741,20 +738,47 @@ fn optical_read_report(
     }
 }
 
+/// How a pass ended, as the job queue acts on it. A pass whose mapped
+/// source read failed is told apart, so the job goes on over the link
+/// without the failure counting against it.
 pub fn pass_end(report: PassReport) -> TranscodePassEnd {
-    let mapped_read_failed = report.end == PassEnd::PassSourceFailed
-        && report
-            .source
-            .as_ref()
-            .and_then(|source| source.fallback.as_deref())
-            == Some(link_mapped::codes::READ_FAILED);
+    let mapped_read_failed = report
+        .source
+        .as_ref()
+        .and_then(|source| source.fallback.as_deref())
+        == Some(link_mapped::codes::READ_FAILED);
     let outcome = match report.end {
         PassEnd::PassDone => TranscodePassOutcome::Done,
         PassEnd::PassRefused => TranscodePassOutcome::Refused,
         PassEnd::PassNotHeld => TranscodePassOutcome::NotHeld,
         PassEnd::PassCancelled => TranscodePassOutcome::Cancelled,
-        _ if mapped_read_failed => TranscodePassOutcome::MappedReadFailed,
-        _ => TranscodePassOutcome::Failed,
+        PassEnd::PassSourceFailed if mapped_read_failed => TranscodePassOutcome::MappedReadFailed,
+        PassEnd::PassSourceFailed
+        | PassEnd::PassFfmpegFailed
+        | PassEnd::PassStalled
+        | PassEnd::PassUploadFailed
+        | PassEnd::PassWorkerError
+        | PassEnd::PassScratchLow
+        | PassEnd::PassWorkerPanicked
+        | PassEnd::PassStopTimedOut
+        | PassEnd::PassDiscChanged
+        | PassEnd::PassDiscRemoved
+        | PassEnd::PassDiscUnreadable
+        | PassEnd::PassDiscTooLarge
+        | PassEnd::PassReaderUnavailable
+        | PassEnd::PassReaderKeysMissing
+        | PassEnd::PassReaderRegistrationRequired
+        | PassEnd::PassReaderCannotOpen
+        | PassEnd::PassReaderFailed
+        | PassEnd::PassReaderReadError
+        | PassEnd::PassReaderHashMismatch
+        | PassEnd::PassReaderAuthRefused
+        | PassEnd::PassReaderDriveUnresolved
+        | PassEnd::PassFieldScanTimedOut
+        | PassEnd::PassTitleNotMapped
+        | PassEnd::PassTitleTooLarge => TranscodePassOutcome::Failed,
+        // An end a newer worker sends that this version does not know.
+        PassEnd::Unknown => TranscodePassOutcome::Failed,
     };
     // ffmpeg stopped for a fault every run of the source would hit: the
     // job's own reason stands in for the pass end.
