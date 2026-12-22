@@ -8,7 +8,7 @@
 use scryer_application::{
     AppResult, LibraryMediaFileFilterOptions, LibraryMediaFilePage, LibraryMediaFilePageRequest,
     LibraryMediaFileRow, LibraryMediaFileScope, LibraryMediaFileSortKey, LibraryMediaFileTotals,
-    MediaFileRole, SortDirection, TitleCatalogTextOperator,
+    MediaFileRole, SortDirection, TitleCatalogTextOperator, derive_primary_quality_label,
 };
 use scryer_domain::{MediaFacet, ProfileSlot};
 use std::collections::HashMap;
@@ -42,15 +42,36 @@ fn bind_all(values: &[String], args: &mut Vec<SqlArg>) -> String {
     vec!["{}"; values.len()].join(", ")
 }
 
-/// Ranks a stored quality label, higher is better; 0 for a label outside the
+/// The quality label a file shows, empty when nothing tells its quality: the
+/// SQL form of `derive_primary_quality_label`, which the rows are labelled by.
+/// The order, the filter and the filter options all read this one expression.
+/// The text is an index expression of migration 0398 and must stay in step
+/// with it.
+// Mirrors `quality_from_video_dimensions` in scryer-application; the two must change together.
+fn quality_label_expression(alias: &str) -> String {
+    format!(
+        "CASE WHEN {alias}.video_width >= 7680 OR {alias}.video_height >= 4200 THEN '4320p' \
+         WHEN {alias}.video_width >= 3200 OR {alias}.video_height >= 2100 THEN '4K' \
+         WHEN {alias}.video_width >= 2400 OR {alias}.video_height >= 1300 THEN '1440p' \
+         WHEN {alias}.video_width >= 1800 OR {alias}.video_height >= 1000 THEN '1080p' \
+         WHEN {alias}.video_width >= 1200 OR {alias}.video_height >= 700 THEN '720p' \
+         WHEN {alias}.video_width >= 1000 OR {alias}.video_height >= 560 THEN '576p' \
+         WHEN {alias}.video_width > 0 AND {alias}.video_height > 0 THEN '480p' \
+         WHEN TRIM(COALESCE({alias}.quality_id, '')) <> '' THEN TRIM({alias}.quality_id) \
+         ELSE TRIM(COALESCE({alias}.resolution, '')) END"
+    )
+}
+
+/// Ranks a file's quality label, higher is better; 0 for a label outside the
 /// known ladder. The text is an index expression of migration 0398 and must
 /// stay in step with it.
-fn quality_rank_expression(column: &str) -> String {
+fn quality_rank_expression(alias: &str) -> String {
     format!(
-        "CASE UPPER(TRIM(COALESCE({column}, ''))) \
-         WHEN '4320P' THEN 9 WHEN '2160P' THEN 8 WHEN '1440P' THEN 7 WHEN '1080P' THEN 6 \
-         WHEN '1080I' THEN 5 WHEN '720P' THEN 4 WHEN '576P' THEN 3 WHEN '480P' THEN 2 \
-         WHEN '360P' THEN 1 ELSE 0 END"
+        "CASE UPPER({label}) \
+         WHEN '4320P' THEN 9 WHEN '4K' THEN 8 WHEN '2160P' THEN 8 WHEN '1440P' THEN 7 \
+         WHEN '1080P' THEN 6 WHEN '1080I' THEN 5 WHEN '720P' THEN 4 WHEN '576P' THEN 3 \
+         WHEN '480P' THEN 2 WHEN '360P' THEN 1 ELSE 0 END",
+        label = quality_label_expression(alias)
     )
 }
 
@@ -172,7 +193,8 @@ fn filter_sql(
     }
     if !filter.quality_labels.is_empty() {
         clauses.push(format!(
-            "mf.quality_id IN ({})",
+            "({}) IN ({})",
+            quality_label_expression("mf"),
             bind_all(&filter.quality_labels, args)
         ));
     }
@@ -246,9 +268,9 @@ pub(super) fn page_ids_statement(
             format!("mf.size_bytes {direction}, mf.id {direction}")
         }
         LibraryMediaFileSortKey::Quality => format!(
-            "{} {direction}, COALESCE(mf.quality_id, '') COLLATE {collation} {direction}, \
-             mf.id {direction}",
-            quality_rank_expression("mf.quality_id")
+            "{} {direction}, ({}) COLLATE {collation} {direction}, mf.id {direction}",
+            quality_rank_expression("mf"),
+            quality_label_expression("mf")
         ),
         LibraryMediaFileSortKey::ReleaseGroup => {
             let release_group = release_group_expression(&request.scope, &mut args);
@@ -321,7 +343,7 @@ fn rows_statement(
                     (SELECT COUNT(*) FROM file_episode_map cf WHERE cf.file_id = mf.id) \
                       AS episode_count, \
                     {ROLE} AS role, mf.file_path AS file_path, mf.size_bytes AS size_bytes, \
-                    mf.quality_id AS quality_label, {release_group} AS release_group, \
+                    mf.quality_id AS quality_id, mf.resolution AS resolution, {release_group} AS release_group, \
                     mf.audio_languages AS audio_languages, mf.video_codec AS video_codec, \
                     mf.video_width AS video_width, mf.video_height AS video_height, \
                     mf.video_hdr_format AS video_hdr_format, mf.audio_codec AS audio_codec, \
@@ -337,6 +359,8 @@ fn rows_statement(
 }
 
 fn row_from_sql(row: &SqlRow, facet: &MediaFacet) -> AppResult<LibraryMediaFileRow> {
+    let video_width = row.opt_i32("video_width")?;
+    let video_height = row.opt_i32("video_height")?;
     Ok(LibraryMediaFileRow {
         id: row.text("id")?,
         title_id: row.text("title_id")?,
@@ -359,14 +383,19 @@ fn row_from_sql(row: &SqlRow, facet: &MediaFacet) -> AppResult<LibraryMediaFileR
         role: MediaFileRole::from_label(&row.text("role")?),
         file_path: row.text("file_path")?,
         size_bytes: row.i64("size_bytes")?,
-        quality_label: row.opt_text("quality_label")?,
+        quality_label: derive_primary_quality_label(
+            video_width,
+            video_height,
+            row.opt_text("quality_id")?.as_deref(),
+            row.opt_text("resolution")?.as_deref(),
+        ),
         release_group: row.opt_text("release_group")?,
         audio_languages: scryer_application::audio_languages_from_stored(
             row.opt_text("audio_languages")?.as_deref(),
         ),
         video_codec: parse_stored_video_codec(row.opt_text("video_codec")?)?,
-        video_width: row.opt_i32("video_width")?,
-        video_height: row.opt_i32("video_height")?,
+        video_width,
+        video_height,
         video_hdr_format: row.opt_text("video_hdr_format")?,
         audio_codec: row.opt_text("audio_codec")?,
         audio_channels: row.opt_i32("audio_channels")?,
@@ -427,12 +456,15 @@ pub(super) async fn filter_options(
     let mut args = Vec::new();
     let (from, scoped) = scoped_source(datastore, scope, Driver::Titles, false, &mut args);
     args.push(SqlArg::I64(limit));
+    let label = quality_label_expression("mf");
     let sql = format!(
-        "SELECT mf.quality_id AS value {from} \
-          WHERE {scoped} AND TRIM(COALESCE(mf.quality_id, '')) <> '' \
-          GROUP BY mf.quality_id \
-          ORDER BY {} DESC, mf.quality_id COLLATE {collation} ASC LIMIT {{}}",
-        quality_rank_expression("mf.quality_id")
+        "SELECT value FROM ( \
+            SELECT {label} AS value, {rank} AS quality_rank {from} WHERE {scoped} \
+         ) labelled \
+          WHERE value <> '' \
+          GROUP BY value, quality_rank \
+          ORDER BY quality_rank DESC, value COLLATE {collation} ASC LIMIT {{}}",
+        rank = quality_rank_expression("mf")
     );
     let quality_labels = values(datastore, &sql, &args).await?;
 

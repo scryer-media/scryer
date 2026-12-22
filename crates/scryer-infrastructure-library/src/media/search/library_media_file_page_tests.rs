@@ -650,6 +650,259 @@ async fn check_filter_options_are_distinct_ordered_scoped_and_capped(store: &Med
     assert_eq!(title.release_groups, ["gamma"]);
 }
 
+/// One movie with `files`, each `(id, width, height, quality label, resolution)`.
+async fn seed_quality_files(
+    datastore: &StoreDatastore,
+    title: &str,
+    files: &[(String, Option<i32>, Option<i32>, Option<&str>, Option<&str>)],
+) -> LibraryMediaFilePageRequest {
+    let root = scryer_domain::root_folder_id_for_path(&format!("/data/{MOVIES}"));
+    execute(
+        datastore,
+        format!(
+            "INSERT INTO titles (id, name, name_normalized, facet, monitored, status, tags,
+                                 external_ids, created_at, library_id, root_folder_id,
+                                 catalog_sort_key, catalog_name_tie_key)
+             VALUES ('{title}', '{title}', '{title}', 'movie', TRUE, 'active', '[]', '[]',
+                     '2026-01-01T00:00:00Z', '{MOVIES}', '{root}', '{title}', '{title}')"
+        ),
+    )
+    .await;
+    let number = |value: Option<i32>| value.map_or("NULL".to_string(), |value| value.to_string());
+    let rows = files
+        .iter()
+        .map(|(id, width, height, label, resolution)| {
+            format!(
+                "('{id}', '{title}', '/media/movies/{title}/{id}.mkv', 1, {}, {}, {}, {},
+                  'primary', '2026-01-01T00:00:00Z')",
+                number(*width),
+                number(*height),
+                literal(*label),
+                literal(*resolution),
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    execute(
+        datastore,
+        format!(
+            "INSERT INTO media_files (id, title_id, file_path, size_bytes, video_width,
+                                      video_height, quality_id, resolution, role, created_at)
+             VALUES {rows}"
+        ),
+    )
+    .await;
+    LibraryMediaFilePageRequest {
+        scope: LibraryMediaFileScope {
+            title_id: Some(title.to_string()),
+            ..scope(MediaFacet::Movie, &[MOVIES])
+        },
+        sort: LibraryMediaFileSortKey::Quality,
+        limit: 10_000,
+        ..series()
+    }
+}
+
+#[tokio::test]
+async fn the_sql_quality_label_is_the_rule_the_rows_show() {
+    let (services, store) = seeded().await;
+    check_the_sql_quality_label_is_the_rule_the_rows_show(&services.datastore(), &store).await;
+}
+
+async fn check_the_sql_quality_label_is_the_rule_the_rows_show(
+    datastore: &StoreDatastore,
+    store: &MediaFileStore,
+) {
+    // Either side of every tier's width and height, in every combination, over
+    // each kind of stored text.
+    const WIDTHS: [Option<i32>; 16] = [
+        None,
+        Some(-1),
+        Some(0),
+        Some(1),
+        Some(999),
+        Some(1000),
+        Some(1199),
+        Some(1200),
+        Some(1799),
+        Some(1800),
+        Some(2399),
+        Some(2400),
+        Some(3199),
+        Some(3200),
+        Some(7679),
+        Some(7680),
+    ];
+    const HEIGHTS: [Option<i32>; 16] = [
+        None,
+        Some(-1),
+        Some(0),
+        Some(1),
+        Some(559),
+        Some(560),
+        Some(699),
+        Some(700),
+        Some(999),
+        Some(1000),
+        Some(1299),
+        Some(1300),
+        Some(2099),
+        Some(2100),
+        Some(4199),
+        Some(4200),
+    ];
+    const STORED: [(Option<&str>, Option<&str>); 8] = [
+        (None, None),
+        (Some(" "), Some("")),
+        (Some(" 720p "), Some("1080p")),
+        (Some("2160p"), None),
+        (Some("1080i"), None),
+        (Some("SDTV"), None),
+        (Some(" "), Some(" 360p ")),
+        (None, Some("480p")),
+    ];
+    let mut files = Vec::new();
+    for width in WIDTHS {
+        for height in HEIGHTS {
+            for (label, resolution) in STORED {
+                files.push((
+                    format!("q-{:04}", files.len()),
+                    width,
+                    height,
+                    label,
+                    resolution,
+                ));
+            }
+        }
+    }
+    let mut request = seed_quality_files(datastore, "t-quality", &files).await;
+
+    let labels = SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        &format!(
+            "SELECT mf.id AS id, {} AS label FROM media_files mf \
+              WHERE mf.title_id = 't-quality' ORDER BY mf.id",
+            quality_label_expression("mf")
+        ),
+        &[],
+    )
+    .await
+    .expect("labels should load");
+    assert_eq!(labels.len(), files.len());
+    for (row, (id, width, height, label, resolution)) in labels.iter().zip(&files) {
+        assert_eq!(&row.text("id").unwrap(), id);
+        assert_eq!(
+            row.text("label").unwrap(),
+            derive_primary_quality_label(*width, *height, *label, *resolution).unwrap_or_default(),
+            "{width:?}x{height:?} {label:?} {resolution:?}"
+        );
+    }
+
+    // What the rows show is what orders them, is offered, and filters them.
+    let tier = |label: Option<&str>| match label {
+        Some("4320p") => 9,
+        Some("4K" | "2160p") => 8,
+        Some("1440p") => 7,
+        Some("1080p") => 6,
+        Some("1080i") => 5,
+        Some("720p") => 4,
+        Some("576p") => 3,
+        Some("480p") => 2,
+        Some("360p") => 1,
+        _ => 0,
+    };
+    let whole = store.library_media_files_page(&request).await.unwrap();
+    assert_eq!(whole.items.len(), files.len());
+    let shown = whole
+        .items
+        .iter()
+        .map(|row| {
+            (
+                tier(row.quality_label.as_deref()),
+                row.quality_label.clone().unwrap_or_default(),
+                row.id.clone(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert!(shown.is_sorted(), "by the tier shown, its label, then id");
+
+    let options = store
+        .library_media_file_filter_options(&request.scope, 500)
+        .await
+        .unwrap();
+    assert_eq!(
+        options.quality_labels,
+        [
+            "4320p", "2160p", "4K", "1440p", "1080p", "1080i", "720p", "576p", "480p", "360p",
+            "SDTV"
+        ]
+    );
+    let mut labelled = 0;
+    for label in options.quality_labels {
+        request.filter.quality_labels = vec![label.clone()];
+        let expected = shown
+            .iter()
+            .filter(|(_, shown, _)| *shown == label)
+            .map(|(_, _, id)| id.clone())
+            .collect::<Vec<_>>();
+        assert_eq!(ids(store, &request).await, expected, "{label}");
+        labelled += expected.len();
+    }
+    let unlabelled = shown
+        .iter()
+        .filter(|(_, shown, _)| shown.is_empty())
+        .count();
+    assert!(unlabelled > 0);
+    assert_eq!(labelled + unlabelled, files.len());
+}
+
+#[tokio::test]
+async fn scanned_files_without_a_stored_label_order_filter_and_are_offered_by_picture_size() {
+    let (services, store) = seeded().await;
+    check_scanned_files_order_filter_and_are_offered_by_picture_size(&services.datastore(), &store)
+        .await;
+}
+
+async fn check_scanned_files_order_filter_and_are_offered_by_picture_size(
+    datastore: &StoreDatastore,
+    store: &MediaFileStore,
+) {
+    let mut request = seed_quality_files(
+        datastore,
+        "t-scanned",
+        &[
+            ("s-wide".into(), Some(3840), Some(1600), None, None),
+            ("s-full".into(), Some(1920), Some(1080), None, None),
+            ("s-crop".into(), Some(1920), Some(800), None, None),
+            ("s-small".into(), Some(720), Some(480), None, None),
+            ("s-new".into(), None, None, None, None),
+        ],
+    )
+    .await;
+    request.direction = SortDirection::Desc;
+    let page = store.library_media_files_page(&request).await.unwrap();
+    assert_eq!(
+        page.items
+            .iter()
+            .map(|row| (row.id.as_str(), row.quality_label.as_deref()))
+            .collect::<Vec<_>>(),
+        [
+            ("s-wide", Some("4K")),
+            ("s-full", Some("1080p")),
+            ("s-crop", Some("1080p")),
+            ("s-small", Some("480p")),
+            ("s-new", None),
+        ]
+    );
+    let options = store
+        .library_media_file_filter_options(&request.scope, 500)
+        .await
+        .unwrap();
+    assert_eq!(options.quality_labels, ["4K", "1080p", "480p"]);
+    request.filter.quality_labels = vec!["4K".into(), "1080p".into()];
+    assert_eq!(ids(store, &request).await, ["s-wide", "s-full", "s-crop"]);
+}
+
 #[tokio::test]
 async fn a_stored_analysis_gives_the_row_its_audio_languages() {
     let (_services, store) = seeded().await;
@@ -825,6 +1078,8 @@ async fn the_page_reads_the_same_from_postgres() {
     check_a_library_that_hides_its_release_groups_shows_filters_and_offers_none(&store).await;
     check_filter_options_are_distinct_ordered_scoped_and_capped(&store).await;
     check_a_stored_analysis_gives_the_row_its_audio_languages(&store).await;
+    check_the_sql_quality_label_is_the_rule_the_rows_show(&datastore, &store).await;
+    check_scanned_files_order_filter_and_are_offered_by_picture_size(&datastore, &store).await;
 
     // With scans and sorts priced out, each order shows the index it can use.
     let mut tx = services.pool().begin().await.expect("begin");
