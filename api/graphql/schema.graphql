@@ -713,6 +713,74 @@ type AddTitleResult {
 }
 
 """
+The kind of anime MyAnimeList lists a title as.
+"""
+enum AnimeMediaTypeValue {
+	"""
+	A television series.
+	"""
+	TV
+	"""
+	A television special.
+	"""
+	TV_SPECIAL
+	"""
+	A film.
+	"""
+	MOVIE
+	"""
+	An original video animation, released on disc first.
+	"""
+	OVA
+	"""
+	An original net animation, released online first.
+	"""
+	ONA
+	"""
+	A special released with or beside a series.
+	"""
+	SPECIAL
+	"""
+	A music video.
+	"""
+	MUSIC
+	"""
+	A commercial.
+	"""
+	CM
+	"""
+	A promotional video.
+	"""
+	PV
+	"""
+	Metadata named a type this version does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+Whether an anime has aired, as MyAnimeList reports it.
+"""
+enum AnimeStatusValue {
+	"""
+	Every episode has aired.
+	"""
+	FINISHED_AIRING
+	"""
+	Episodes are airing now.
+	"""
+	CURRENTLY_AIRING
+	"""
+	No episode has aired yet.
+	"""
+	NOT_YET_AIRED
+	"""
+	Metadata named a status this version does not know.
+	"""
+	UNKNOWN
+}
+
+"""
 How much of its owner's access an API key carries.
 """
 enum ApiKeyAccessKindValue {
@@ -33583,7 +33651,7 @@ type QueryRoot {
 		"""
 		The sample values to draw with.
 		"""
-		input: OverlayTemplateThumbnailsInput! = {resolution: null, hdr: null, audio: null, audioChannels: null, edition: null, seriesStatus: null, videoCodec: null, source: null}
+		input: OverlayTemplateThumbnailsInput! = {resolution: null, hdr: null, audio: null, audioChannels: null, edition: null, seriesStatus: null, videoCodec: null, source: null, genre: null}
 	): [OverlayTemplateThumbnail!]!
 	"""
 	Check a template against the format without saving it.
@@ -42094,9 +42162,35 @@ type TitlePayload {
 	"""
 	monitored: Boolean!
 	"""
-	User-defined tags plus reserved `scryer:` settings entries.
+	The title's labels followed by its settings and anime facts as
+	reserved `scryer:` entries, in a fixed order.
 	"""
-	tags: [String!]!
+	tags: [String!]! @deprecated(reason: "Read `labels` and the typed settings fields instead; settings are no longer stored as tags.")
+	"""
+	Operator labels from the title tag registry, in the title's order.
+	"""
+	labels: [String!]!
+	"""
+	Languages the title's searches use instead of its library's, or null
+	when it inherits them. An empty list searches in no language.
+	"""
+	searchLanguages: [String!]
+	"""
+	Extra names the title is searched and matched by, in order.
+	"""
+	searchAliases: [String!]!
+	"""
+	The title's MyAnimeList score, or null when unknown or not anime.
+	"""
+	malScore: Float
+	"""
+	The anime media type metadata reports, or null when it reports none.
+	"""
+	animeMediaType: AnimeMediaTypeValue
+	"""
+	The anime airing status metadata reports, or null when it reports none.
+	"""
+	animeStatus: AnimeStatusValue
 	"""
 	External catalog identifiers attached to the title.
 	"""
