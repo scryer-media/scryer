@@ -5930,6 +5930,7 @@ dependencies = [
  "icu_collator",
  "icu_locale",
  "regex",
+ "scryer-codec",
  "scryer-media-types",
  "serde",
  "serde_json",
