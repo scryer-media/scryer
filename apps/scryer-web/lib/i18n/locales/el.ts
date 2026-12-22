@@ -5382,6 +5382,7 @@ const el: LocaleDictionary = {
   "discovery.section.allTimeFavorites": "Αγαπημένα όλων των εποχών",
   "discovery.section.rightNow": "Αυτή τη στιγμή",
   "discovery.section.fromYourTaste": "Με βάση τα γούστα σας",
+  "discovery.section.becauseYouWatched": "Επειδή είδατε το {{title}}",
   "discovery.section.fromYourWatchlist": "Από τη λίστα παρακολούθησής σας",
   "discovery.section.almostComplete": "Σχεδόν πλήρη",
   "discovery.section.nextAnimeSeason": "Επόμενη σεζόν anime",

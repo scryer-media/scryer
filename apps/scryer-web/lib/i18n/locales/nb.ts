@@ -5292,6 +5292,7 @@ const nb: LocaleDictionary = {
   "discovery.section.allTimeFavorites": "Tidenes favoritter",
   "discovery.section.rightNow": "Akkurat nå",
   "discovery.section.fromYourTaste": "Etter din smak",
+  "discovery.section.becauseYouWatched": "Fordi du har sett {{title}}",
   "discovery.section.fromYourWatchlist": "Fra ønskelisten din",
   "discovery.section.almostComplete": "Nesten komplett",
   "discovery.section.nextAnimeSeason": "Neste animesesong",

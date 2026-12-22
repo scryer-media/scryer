@@ -6537,6 +6537,7 @@ const pt_BR: LocaleDictionary = {
   "discovery.section.loadMore": "Carregar mais",
   "discovery.section.preferenceSaveFailed":
     "Não foi possível salvar a preferência de grade.",
+  "discovery.section.becauseYouWatched": "Porque você assistiu a {{title}}",
   "discovery.section.fromYourWatchlist": "Da sua lista para assistir",
   "discovery.section.almostComplete": "Quase completos",
   "discovery.section.nextAnimeSeason": "Próxima temporada de anime",

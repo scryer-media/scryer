@@ -5338,6 +5338,7 @@ const pl: LocaleDictionary = {
   "discovery.section.allTimeFavorites": "Ulubione wszech czasów",
   "discovery.section.rightNow": "W tej chwili",
   "discovery.section.fromYourTaste": "W twoim guście",
+  "discovery.section.becauseYouWatched": "Na podstawie obejrzanego tytułu {{title}}",
   "discovery.section.fromYourWatchlist": "Z twojej listy do obejrzenia",
   "discovery.section.almostComplete": "Prawie kompletne",
   "discovery.section.nextAnimeSeason": "Następny sezon anime",

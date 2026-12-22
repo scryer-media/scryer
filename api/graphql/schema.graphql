@@ -5284,6 +5284,12 @@ type DiscoveryHomeSectionPayload {
 	"""
 	labelKey: String
 	"""
+	The title a "because you watched" section is named after; null for every
+	other section. Clients build the heading from its title and fall back to
+	`title` when they do not know the section type.
+	"""
+	seed: DiscoverySectionSeedPayload
+	"""
 	Total matching items before the returned item page is applied.
 	"""
 	totalCount: Long!
@@ -5715,6 +5721,12 @@ type DiscoverySectionPayload {
 	"""
 	labelKey: String
 	"""
+	The title a "because you watched" section is named after; null for every
+	other section. Clients build the heading from its title and fall back to
+	`title` when they do not know the section type.
+	"""
+	seed: DiscoverySectionSeedPayload
+	"""
 	Total matching items before the returned item page is applied.
 	"""
 	totalCount: Long!
@@ -5722,6 +5734,24 @@ type DiscoverySectionPayload {
 	Items returned for this section.
 	"""
 	items: [DiscoveryItemPayload!]!
+}
+
+"""
+A title of the caller's library that a personalized section is named after.
+"""
+type DiscoverySectionSeedPayload {
+	"""
+	ID of the title.
+	"""
+	titleId: ID!
+	"""
+	Name of the title.
+	"""
+	title: String!
+	"""
+	Media facet of the library that holds the title.
+	"""
+	facet: MediaFacetValue!
 }
 
 """

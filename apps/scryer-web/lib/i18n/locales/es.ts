@@ -6558,6 +6558,7 @@ const es: LocaleDictionary = {
   "discovery.section.loadMore": "Cargar más",
   "discovery.section.preferenceSaveFailed":
     "No se pudo guardar la preferencia de cuadrícula.",
+  "discovery.section.becauseYouWatched": "Porque viste {{title}}",
   "discovery.section.fromYourWatchlist": "De tu lista para ver",
   "discovery.section.almostComplete": "Casi completo",
   "discovery.section.nextAnimeSeason": "Próxima temporada de anime",

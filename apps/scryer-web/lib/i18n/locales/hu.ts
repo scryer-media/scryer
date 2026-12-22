@@ -5314,6 +5314,7 @@ const hu: LocaleDictionary = {
   "discovery.section.allTimeFavorites": "Minden idők kedvencei",
   "discovery.section.rightNow": "Épp most",
   "discovery.section.fromYourTaste": "Az Ön ízlése szerint",
+  "discovery.section.becauseYouWatched": "Mert megnézte ezt: {{title}}",
   "discovery.section.fromYourWatchlist": "A megtekintendők listájáról",
   "discovery.section.almostComplete": "Majdnem teljes",
   "discovery.section.nextAnimeSeason": "Következő animeszezon",

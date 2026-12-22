@@ -63,9 +63,12 @@ import {
   discoveryBrowseLabelTitle,
   discoveryRailLabelTitle,
   discoverySectionIsBrowse,
+  discoverySectionIsUpcoming,
   discoverySectionType,
+  discoveryWatchedRailTitle,
   orderDiscoveryHomeSectionsDetailed,
   sectionIsPublicPromotion,
+  sectionsWithShownSeeds,
 } from "@/lib/utils/discovery-sections";
 import {
   selectBackdropVariantUrl,
@@ -332,10 +335,6 @@ function normalizedPublicHomeSections(
   });
 }
 
-function normalizedSectionText(section: DiscoveryHomeSection) {
-  return `${section.sectionId} ${section.sectionType} ${section.title} ${section.surface}`.toLowerCase();
-}
-
 // sectionType -> i18n key. Preferred over SMG's raw section.title so product can
 // re-word a rail purely in locale files. Unmapped types fall back to the raw title.
 // This is also how provider names are kept off the dashboard: EVERGREEN_POPULAR
@@ -394,6 +393,11 @@ function sectionDisplayTitle(
       t("discovery.section.recommended")
     );
   }
+  // A "because you watched" rail is named after one title of the library.
+  const watchedTitle = discoveryWatchedRailTitle(section, t);
+  if (watchedTitle) {
+    return watchedTitle;
+  }
   const key = SECTION_DISPLAY_NAME_KEYS[discoverySectionType(section)];
   if (key) {
     const label = t(key);
@@ -428,14 +432,12 @@ function orderedHomeSections(
   // hero whose item rendered nowhere else.
   return orderDiscoveryHomeSectionsDetailed<DiscoveryHomeSection>({
     publicSections: normalizedPublicHomeSections(home, hidden),
-    personalizedSections: home.personalizedSections,
+    personalizedSections: sectionsWithShownSeeds(
+      home.personalizedSections,
+      hidden,
+    ),
     completeCollection: home.completeCollection,
   });
-}
-
-function sectionIsUpcoming(section: DiscoveryHomeSection) {
-  const haystack = normalizedSectionText(section);
-  return haystack.includes("upcoming") || haystack.includes("future");
 }
 
 function uniqueDiscoveryItems(items: DiscoveryHomeCard[]) {
@@ -1818,11 +1820,12 @@ export function DiscoveryView({
     [heroItem, heroRailSection, sections],
   );
   const primaryRailSections = React.useMemo(
-    () => railSections.filter((section) => !sectionIsUpcoming(section)),
+    () =>
+      railSections.filter((section) => !discoverySectionIsUpcoming(section)),
     [railSections],
   );
   const upcomingRailSections = React.useMemo(
-    () => railSections.filter(sectionIsUpcoming),
+    () => railSections.filter(discoverySectionIsUpcoming),
     [railSections],
   );
   const hasRenderableContent =

@@ -109,6 +109,10 @@ export const DISCOVERY_SECTION_FIELDS = `
     sectionType
     title
     labelKey
+    seed {
+      title
+      facet
+    }
     surface
     totalCount
     items {
@@ -120,6 +124,10 @@ const DISCOVERY_HOME_SECTION_FIELDS = `
     sectionType
     title
     labelKey
+    seed {
+      title
+      facet
+    }
     surface
     totalCount
     items {

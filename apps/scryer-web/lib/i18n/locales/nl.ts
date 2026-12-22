@@ -4945,6 +4945,7 @@ const nl: LocaleDictionary = {
   "discovery.section.allTimeFavorites": "All-time favorieten",
   "discovery.section.rightNow": "Nu populair",
   "discovery.section.fromYourTaste": "Op basis van jouw smaak",
+  "discovery.section.becauseYouWatched": "Omdat je {{title}} hebt bekeken",
   "discovery.section.fromYourWatchlist": "Uit je kijklijst",
   "discovery.section.almostComplete": "Bijna compleet",
   "discovery.section.nextAnimeSeason": "Volgend anime-seizoen",

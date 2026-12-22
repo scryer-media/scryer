@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  BECAUSE_YOU_WATCHED_SECTION_TYPE,
   FROM_YOUR_WATCHLIST_SECTION_TYPE,
+  discoverySectionIsUpcoming,
+  discoveryWatchedRailTitle,
   orderDiscoveryHomeSections,
+  sectionsWithShownSeeds,
   type OrderableDiscoveryItem,
   type OrderableDiscoverySection,
 } from "./discovery-sections.ts";
@@ -259,6 +263,108 @@ test("the watchlist rail is not library context, so FOR_YOU still falls back", (
       ],
     }),
     [FROM_YOUR_WATCHLIST_SECTION_TYPE, "FOR_YOU"],
+  );
+});
+
+test("watched rails follow the watchlist and lead every theme rail", () => {
+  assert.deepEqual(
+    orderedTypes({
+      personalizedSections: [
+        section("BECAUSE_YOU_LIKE_TAG"),
+        { ...section(BECAUSE_YOU_WATCHED_SECTION_TYPE), sectionId: "newer" },
+        {
+          ...section(BECAUSE_YOU_WATCHED_SECTION_TYPE, [item("older-only")]),
+          sectionId: "older",
+        },
+        section(FROM_YOUR_WATCHLIST_SECTION_TYPE),
+      ],
+    }),
+    [
+      FROM_YOUR_WATCHLIST_SECTION_TYPE,
+      BECAUSE_YOU_WATCHED_SECTION_TYPE,
+      BECAUSE_YOU_WATCHED_SECTION_TYPE,
+      "BECAUSE_YOU_LIKE_TAG",
+    ],
+  );
+});
+
+test("a watched rail is not library context, so FOR_YOU still falls back", () => {
+  assert.deepEqual(
+    orderedTypes({
+      personalizedSections: [
+        section("FOR_YOU"),
+        section(BECAUSE_YOU_WATCHED_SECTION_TYPE),
+      ],
+    }),
+    [BECAUSE_YOU_WATCHED_SECTION_TYPE, "FOR_YOU"],
+  );
+});
+
+test("a rail named after a title of a hidden facet is left out", () => {
+  const anime = {
+    ...section(BECAUSE_YOU_WATCHED_SECTION_TYPE),
+    seed: { title: "Example Anime", facet: "ANIME" as const },
+  };
+  const movie = {
+    ...section(BECAUSE_YOU_WATCHED_SECTION_TYPE),
+    seed: { title: "Example Movie", facet: "MOVIE" as const },
+  };
+  const theme = { ...section("BECAUSE_YOU_LIKE_TAG"), seed: null };
+  assert.deepEqual(
+    sectionsWithShownSeeds([anime, movie, theme], new Set(["ANIME" as const])),
+    [movie, theme],
+  );
+  assert.deepEqual(sectionsWithShownSeeds([anime, movie, theme], new Set()), [
+    anime,
+    movie,
+    theme,
+  ]);
+});
+
+test("a watched rail's title comes from its seed, else from the server", () => {
+  const seed = { title: " Example Movie ", facet: "MOVIE" as const };
+  const translate = (key: string, values?: Record<string, string>) =>
+    `${key}|${values?.title}`;
+  assert.equal(
+    discoveryWatchedRailTitle(
+      { sectionType: BECAUSE_YOU_WATCHED_SECTION_TYPE, seed },
+      translate,
+    ),
+    "discovery.section.becauseYouWatched|Example Movie",
+  );
+  for (const [entry, t] of [
+    [{ sectionType: BECAUSE_YOU_WATCHED_SECTION_TYPE }, translate],
+    [{ sectionType: BECAUSE_YOU_WATCHED_SECTION_TYPE, seed: null }, translate],
+    [{ sectionType: "FOR_YOU", seed }, translate],
+    // A locale that does not hold the key yet answers with the key itself.
+    [
+      { sectionType: BECAUSE_YOU_WATCHED_SECTION_TYPE, seed },
+      (key: string) => key,
+    ],
+  ] as const) {
+    assert.equal(discoveryWatchedRailTitle(entry, t), null);
+  }
+});
+
+test("only a section's type makes it upcoming, never a title it is named after", () => {
+  for (const sectionType of [
+    "UPCOMING",
+    "UPCOMING_MOVIES",
+    "UPCOMING_SERIES",
+    "UPCOMING_NEXT_SEASON",
+  ]) {
+    assert.equal(discoverySectionIsUpcoming({ sectionType }), true);
+  }
+  const watched = {
+    ...section(BECAUSE_YOU_WATCHED_SECTION_TYPE),
+    sectionId: "because_you_watched_future",
+    title: "Because you watched Future Harbor",
+    seed: { title: "Future Harbor", facet: "MOVIE" as const },
+  };
+  assert.equal(discoverySectionIsUpcoming(watched), false);
+  assert.equal(
+    discoverySectionIsUpcoming({ sectionType: "MOST_ANTICIPATED_ANIME" }),
+    false,
   );
 });
 

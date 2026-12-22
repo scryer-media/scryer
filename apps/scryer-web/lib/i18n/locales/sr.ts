@@ -5291,6 +5291,7 @@ const sr: LocaleDictionary = {
   "discovery.section.allTimeFavorites": "Омиљено свих времена",
   "discovery.section.rightNow": "Тренутно",
   "discovery.section.fromYourTaste": "По вашем укусу",
+  "discovery.section.becauseYouWatched": "Зато што сте гледали „{{title}}“",
   "discovery.section.fromYourWatchlist": "Са ваше листе за гледање",
   "discovery.section.almostComplete": "Скоро комплетно",
   "discovery.section.nextAnimeSeason": "Следећа аниме сезона",

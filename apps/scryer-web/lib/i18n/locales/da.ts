@@ -5283,6 +5283,7 @@ const da: LocaleDictionary = {
   "discovery.section.allTimeFavorites": "Favoritter gennem tiden",
   "discovery.section.rightNow": "Lige nu",
   "discovery.section.fromYourTaste": "Ud fra din smag",
+  "discovery.section.becauseYouWatched": "Fordi du har set {{title}}",
   "discovery.section.fromYourWatchlist": "Fra din ønskeliste",
   "discovery.section.almostComplete": "Næsten komplet",
   "discovery.section.nextAnimeSeason": "Næste animesæson",

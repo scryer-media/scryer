@@ -2160,6 +2160,7 @@ const cs: LocaleDictionary = {
   "discovery.section.allTimeFavorites": "Oblíbené všech dob",
   "discovery.section.rightNow": "Právě teď",
   "discovery.section.fromYourTaste": "Podle vašeho vkusu",
+  "discovery.section.becauseYouWatched": "Protože jste zhlédli titul {{title}}",
   "discovery.section.fromYourWatchlist": "Z vašeho seznamu ke zhlédnutí",
   "discovery.section.almostComplete": "Téměř dokončené",
   "discovery.section.nextAnimeSeason": "Příští sezóna anime",

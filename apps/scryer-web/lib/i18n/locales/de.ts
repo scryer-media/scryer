@@ -6536,6 +6536,7 @@ const de: LocaleDictionary = {
   "discovery.section.loadMore": "Mehr laden",
   "discovery.section.preferenceSaveFailed":
     "Die Rastereinstellung konnte nicht gespeichert werden.",
+  "discovery.section.becauseYouWatched": "Weil Sie {{title}} gesehen haben",
   "discovery.section.fromYourWatchlist": "Von Ihrer Merkliste",
   "discovery.section.almostComplete": "Fast vollständig",
   "discovery.section.nextAnimeSeason": "Nächste Anime-Season",

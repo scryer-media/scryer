@@ -6526,6 +6526,7 @@ const it: LocaleDictionary = {
   "discovery.section.loadMore": "Carica altri",
   "discovery.section.preferenceSaveFailed":
     "Impossibile salvare la preferenza della griglia.",
+  "discovery.section.becauseYouWatched": "Perché hai guardato {{title}}",
   "discovery.section.fromYourWatchlist": "Dalla tua lista da guardare",
   "discovery.section.almostComplete": "Quasi completi",
   "discovery.section.nextAnimeSeason": "Prossima stagione anime",

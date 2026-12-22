@@ -176,12 +176,20 @@ export type DiscoveryNeighbors = {
   groups: DiscoveryNeighborGroup[];
 };
 
+/** A title of the library that a personalized section is named after. */
+export type DiscoverySectionSeed = {
+  title: string;
+  facet: Facet;
+};
+
 export type DiscoverySection = {
   sectionId: string;
   sectionType: string;
   title: string;
   /** Rail-label key of a "because you like" section; null for the rest. */
   labelKey?: string | null;
+  /** The title a "because you watched" section is named after. */
+  seed?: DiscoverySectionSeed | null;
   surface: string;
   totalCount: number;
   items: DiscoveryItem[];
@@ -249,6 +257,8 @@ export type DiscoveryHomeSection = {
   title: string;
   /** Rail-label key of a "because you like" section; null for the rest. */
   labelKey?: string | null;
+  /** The title a "because you watched" section is named after. */
+  seed?: DiscoverySectionSeed | null;
   surface: CatalogDiscoverySurface;
   totalCount: number;
   items: DiscoveryHomeCard[];

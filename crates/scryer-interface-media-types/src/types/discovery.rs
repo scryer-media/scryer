@@ -314,6 +314,17 @@ pub struct DiscoveryHomeCardsPayload {
 }
 
 #[derive(SimpleObject, Clone)]
+/// A title of the caller's library that a personalized section is named after.
+pub struct DiscoverySectionSeedPayload {
+    /// ID of the title.
+    pub title_id: ID,
+    /// Name of the title.
+    pub title: String,
+    /// Media facet of the library that holds the title.
+    pub facet: MediaFacetValue,
+}
+
+#[derive(SimpleObject, Clone)]
 /// A titled discovery home section with its source surface, total count, and bounded items.
 pub struct DiscoveryHomeSectionPayload {
     /// Stable section identifier.
@@ -329,6 +340,10 @@ pub struct DiscoveryHomeSectionPayload {
     /// section. Clients translate the key and fall back to `title` for a key they
     /// do not know.
     pub label_key: Option<String>,
+    /// The title a "because you watched" section is named after; null for every
+    /// other section. Clients build the heading from its title and fall back to
+    /// `title` when they do not know the section type.
+    pub seed: Option<DiscoverySectionSeedPayload>,
     /// Total matching items before the returned item page is applied.
     pub total_count: Long,
     /// Items returned for this section, possibly fewer than the total.
@@ -545,6 +560,10 @@ pub struct DiscoverySectionPayload {
     /// section. Clients translate the key and fall back to `title` for a key they
     /// do not know.
     pub label_key: Option<String>,
+    /// The title a "because you watched" section is named after; null for every
+    /// other section. Clients build the heading from its title and fall back to
+    /// `title` when they do not know the section type.
+    pub seed: Option<DiscoverySectionSeedPayload>,
     /// Total matching items before the returned item page is applied.
     pub total_count: Long,
     /// Items returned for this section.

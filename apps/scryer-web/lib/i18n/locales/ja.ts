@@ -6505,6 +6505,7 @@ const ja: LocaleDictionary = {
   "discovery.section.loadMore": "さらに読み込む",
   "discovery.section.preferenceSaveFailed":
     "グリッドの設定を保存できませんでした。",
+  "discovery.section.becauseYouWatched": "「{{title}}」を視聴したあなたへ",
   "discovery.section.fromYourWatchlist": "ウォッチリストから",
   "discovery.section.almostComplete": "あと少しでコンプリート",
   "discovery.section.nextAnimeSeason": "次のアニメシーズン",

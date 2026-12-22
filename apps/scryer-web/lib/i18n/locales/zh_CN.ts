@@ -6133,6 +6133,7 @@ const zh_CN: LocaleDictionary = {
   "discovery.section.empty": "没有符合这些筛选条件的作品。",
   "discovery.section.loadMore": "加载更多",
   "discovery.section.preferenceSaveFailed": "无法保存格状检视偏好设置。",
+  "discovery.section.becauseYouWatched": "因为你看过《{{title}}》",
   "discovery.section.fromYourWatchlist": "来自你的待看清单",
   "discovery.section.almostComplete": "即将完整",
   "discovery.section.nextAnimeSeason": "下季新番",

@@ -5291,6 +5291,7 @@ const uk: LocaleDictionary = {
   "discovery.section.allTimeFavorites": "Улюблене всіх часів",
   "discovery.section.rightNow": "Просто зараз",
   "discovery.section.fromYourTaste": "За вашим смаком",
+  "discovery.section.becauseYouWatched": "Бо ви переглянули «{{title}}»",
   "discovery.section.fromYourWatchlist": "З вашого списку перегляду",
   "discovery.section.almostComplete": "Майже повні",
   "discovery.section.nextAnimeSeason": "Наступний сезон аніме",

@@ -5288,6 +5288,7 @@ const fi: LocaleDictionary = {
   "discovery.section.allTimeFavorites": "Kaikkien aikojen suosikit",
   "discovery.section.rightNow": "Juuri nyt",
   "discovery.section.fromYourTaste": "Makusi mukaan",
+  "discovery.section.becauseYouWatched": "Koska katsoit nimikkeen {{title}}",
   "discovery.section.fromYourWatchlist": "Katselulistaltasi",
   "discovery.section.almostComplete": "Melkein valmiit",
   "discovery.section.nextAnimeSeason": "Seuraava animekausi",

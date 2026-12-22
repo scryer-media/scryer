@@ -5362,6 +5362,7 @@ const ro: LocaleDictionary = {
   "discovery.section.allTimeFavorites": "Preferate din toate timpurile",
   "discovery.section.rightNow": "Chiar acum",
   "discovery.section.fromYourTaste": "Pe gustul dvs.",
+  "discovery.section.becauseYouWatched": "Pentru că ați vizionat {{title}}",
   "discovery.section.fromYourWatchlist": "Din lista dvs. de vizionare",
   "discovery.section.almostComplete": "Aproape complete",
   "discovery.section.nextAnimeSeason": "Următorul sezon anime",

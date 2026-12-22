@@ -529,6 +529,16 @@ fn from_catalog_discovery_surface(
     }
 }
 
+pub(super) fn from_discovery_section_seed(
+    seed: DiscoverySectionSeed,
+) -> DiscoverySectionSeedPayload {
+    DiscoverySectionSeedPayload {
+        title_id: ID::from(seed.title_id),
+        title: seed.title,
+        facet: MediaFacetValue::from_domain(seed.facet),
+    }
+}
+
 pub fn from_discovery_section(
     app: &AppUseCase,
     section: DiscoverySectionResult,
@@ -539,6 +549,7 @@ pub fn from_discovery_section(
         title: section.title,
         surface: section.surface,
         label_key: section.label_key,
+        seed: section.seed.map(from_discovery_section_seed),
         total_count: Long(section.total_count),
         items: section
             .items
@@ -577,6 +588,7 @@ fn from_discovery_home_section(
         title: section.title,
         surface,
         label_key: section.label_key,
+        seed: section.seed.map(from_discovery_section_seed),
         total_count: Long(section.total_count),
         items,
         generation_ids: Vec::new(),

@@ -6376,6 +6376,7 @@ const ko: LocaleDictionary = {
   "discovery.section.loadMore": "더 불러오기",
   "discovery.section.preferenceSaveFailed":
     "그리드 기본 설정을 저장할 수 없습니다.",
+  "discovery.section.becauseYouWatched": "{{title}} 작품을 시청한 분께",
   "discovery.section.fromYourWatchlist": "보고 싶은 목록에서",
   "discovery.section.almostComplete": "거의 다 모음",
   "discovery.section.nextAnimeSeason": "다음 애니메이션 시즌",

@@ -5201,6 +5201,7 @@ const tr: LocaleDictionary = {
   "discovery.section.allTimeFavorites": "Tüm zamanların favorileri",
   "discovery.section.rightNow": "Şu anda",
   "discovery.section.fromYourTaste": "Zevkinize göre",
+  "discovery.section.becauseYouWatched": "{{title}} yapımını izlediğiniz için",
   "discovery.section.fromYourWatchlist": "İzleme listenizden",
   "discovery.section.almostComplete": "Neredeyse tamam",
   "discovery.section.nextAnimeSeason": "Sonraki anime sezonu",

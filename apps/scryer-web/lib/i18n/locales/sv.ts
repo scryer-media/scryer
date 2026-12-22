@@ -5284,6 +5284,7 @@ const sv: LocaleDictionary = {
   "discovery.section.allTimeFavorites": "Favoriter genom tiderna",
   "discovery.section.rightNow": "Just nu",
   "discovery.section.fromYourTaste": "Efter din smak",
+  "discovery.section.becauseYouWatched": "Eftersom du har sett {{title}}",
   "discovery.section.fromYourWatchlist": "Från din bevakningslista",
   "discovery.section.almostComplete": "Nästan kompletta",
   "discovery.section.nextAnimeSeason": "Nästa animesäsong",

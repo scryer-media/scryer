@@ -14,6 +14,8 @@
 // there pins its copy to that file.
 
 import sectionOrder from "../contracts/discovery-section-order.json" with { type: "json" };
+import type { HiddenFacets } from "../facets/visibility.ts";
+import type { DiscoverySectionSeed } from "../types/discovery.ts";
 
 // Only the fields the ordering actually inspects, so tests can use plain
 // fixtures and the view can pass its full DiscoveryHomeSection.
@@ -52,6 +54,44 @@ export function discoveryRailLabelTitle(
   const key = discoveryRailLabelTitleKey(labelKey);
   const title = t(key);
   return title && title !== key ? title : null;
+}
+
+// A rail named after one title the viewer watched.
+export const BECAUSE_YOU_WATCHED_SECTION_TYPE = "BECAUSE_YOU_WATCHED";
+
+// The translated "because you watched" title, or null when the section is not
+// one or names no title, so the caller keeps the server's.
+export function discoveryWatchedRailTitle(
+  section: { sectionType: string; seed?: DiscoverySectionSeed | null },
+  t: (key: string, values?: Record<string, string>) => string,
+): string | null {
+  const seedTitle = section.seed?.title.trim();
+  if (
+    !seedTitle ||
+    discoverySectionType(section) !== BECAUSE_YOU_WATCHED_SECTION_TYPE
+  ) {
+    return null;
+  }
+  const key = "discovery.section.becauseYouWatched";
+  const title = t(key, { title: seedTitle });
+  return title && title !== key ? title : null;
+}
+
+// Sections without those named after a title of a facet that is not shown.
+export function sectionsWithShownSeeds<
+  TSection extends { seed?: DiscoverySectionSeed | null },
+>(sections: readonly TSection[], hidden: HiddenFacets): TSection[] {
+  return sections.filter(
+    (section) => !section.seed || !hidden.has(section.seed.facet),
+  );
+}
+
+// Whether a section lists titles that are not out yet. Its type decides: a
+// section can carry the name of a title, which may hold any word.
+export function discoverySectionIsUpcoming(section: { sectionType: string }) {
+  return discoverySectionType(section)
+    .split("_")
+    .some((word) => word === "UPCOMING" || word === "FUTURE");
 }
 
 // A "browse by" card and the section it opens carry the same allowlisted label
