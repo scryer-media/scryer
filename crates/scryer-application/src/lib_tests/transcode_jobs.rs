@@ -11334,14 +11334,33 @@ async fn two_reads_held_on_one_drive_check_its_disc_in_turn() {
         cause: DiscHoldCause::Removed,
     });
     f.app.queue_optical_read_job(second).await.expect("queued");
+    let held_for = async || {
+        let read = f.job("read-job-2").await.optical.unwrap();
+        read.disc_hold.map(|hold| hold.cause)
+    };
     check_held_disc(&f).await;
     check_held_disc(&f).await;
     f.pass().await;
+    // The first read's check found its disc, and its run has the drive.
     assert_eq!(disc_read_runs(&f, &worker), [(1, 4), (2, 5)]);
-    let other = f.job("read-job-2").await.optical.unwrap().disc_hold;
-    // Its check, if the first one's run left the drive free for it, found
-    // another disc; it never starts.
-    assert!(other.is_some());
+    assert_eq!(*f.link.navigations.lock().unwrap(), [5]);
+    assert_eq!(held_for().await, Some(DiscHoldCause::Removed));
+
+    // That run over, the second read's check has its turn, and finds
+    // another disc than its own.
+    f.app
+        .transcode_pass_ended(
+            &worker,
+            "read-job",
+            2,
+            pass_end(TranscodePassOutcome::Failed, "PASS_FFMPEG_FAILED"),
+        )
+        .await
+        .expect("answered");
+    assert_eq!(f.job("read-job").await.state, TranscodeJobState::Failed);
+    check_held_disc(&f).await;
+    assert_eq!(*f.link.navigations.lock().unwrap(), [5, 5]);
+    assert_eq!(held_for().await, Some(DiscHoldCause::OtherDisc));
     assert_eq!(f.job("read-job-2").await.state, TranscodeJobState::Queued);
 }
 
