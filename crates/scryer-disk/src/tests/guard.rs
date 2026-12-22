@@ -1076,8 +1076,8 @@ fn strings_and_block_comments_are_not_code_and_what_follows_them_is() {
 }
 
 /// The disk service keeps its crate-wide allow of `disallowed_methods`, which
-/// would also hide a direct JSON or XML call from the codec guard. It links
-/// no JSON or XML parser, so no such call can appear here unseen.
+/// would also hide a direct JSON or XML call from the codec guard. Its
+/// manifest links no JSON or XML parser in the forms [`linked_parsers`] reads.
 #[test]
 fn the_disk_service_links_no_json_or_xml_parser() {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
@@ -1089,9 +1089,15 @@ fn the_disk_service_links_no_json_or_xml_parser() {
     );
 }
 
-/// The lines of a crate manifest that link a JSON or XML parser, in any form
-/// Cargo reads: `name = ..`, `name.workspace = true`, a `[dependencies.name]`
-/// table of any dependency kind or target, or a rename with `package = ..`.
+/// The lines of a crate manifest that link a JSON or XML parser, read line by
+/// line in the forms this workspace writes: `name = ..`,
+/// `name.workspace = true`, a `[dependencies.name]` table of any dependency
+/// kind or target, or a rename with `package = ..`.
+///
+/// It is not a TOML parser. It does not see a dotted key from the top of the
+/// file (`dependencies.serde_json = "1"`), a whole dependency table written
+/// inline (`dependencies = { serde_json = "1" }`), or a parser the workspace
+/// manifest itself renames.
 fn linked_parsers(manifest: &str) -> Vec<&str> {
     const PARSERS: [&str; 4] = ["serde_json", "sonic_rs", "quick_xml", "simd_json"];
     let is_parser = |name: &str| {

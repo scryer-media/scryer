@@ -1438,8 +1438,8 @@ const BODY_GROWTH_FACTOR: usize = 8;
 
 /// The capacity to grow a body's buffer to when it must hold `needed` bytes:
 /// the declared length divided by [`BODY_GROWTH_FACTOR`] as often as still
-/// fits `needed`. The reservation stays within that factor of the bytes that
-/// arrived, and the last move, straight to the declared length, copies at most
+/// fits `needed`. The grown capacity stays within that factor of the bytes
+/// that arrived, and the last move, straight to the declared length, copies at most
 /// that fraction of the body. `None` when no declared length covers `needed`.
 fn grown_body_capacity(declared: Option<u64>, needed: usize) -> Option<usize> {
     let mut capacity = usize::try_from(declared?)
@@ -1459,6 +1459,10 @@ fn grown_body_capacity(declared: Option<u64>, needed: usize) -> Option<usize> {
 /// header, so a small compressed body that expands past the limit is refused
 /// while it is read, never after it is held in memory. A declared length past
 /// the limit is refused before any of the body is read.
+///
+/// The buffer reserves up to 64 KiB of the declared length before any byte
+/// arrives. Only growth past that first reservation is held to
+/// [`BODY_GROWTH_FACTOR`] times the bytes in hand.
 pub async fn read_body_bounded(
     mut response: Response,
     limit: usize,
