@@ -758,6 +758,19 @@ impl OpticalRead {
     }
 }
 
+/// How a disc read's run ends when all of its files are held already and
+/// nothing more is to be said of them.
+#[derive(Clone, Debug)]
+pub struct SettledOpticalRead {
+    /// Every file, as the run's accepted pieces.
+    pub pieces: Vec<TranscodePiece>,
+    pub end: TranscodePassEnd,
+    /// The import's reason; `None` for a read that ended well.
+    pub reason: Option<crate::optical::refusal::PassReason>,
+    /// What was said of the files when they were read.
+    pub report: scryer_domain::OpticalReadReport,
+}
+
 impl TranscodeJob {
     /// The current run of the disc read this job is, at the drive's current
     /// `generation`; `None` for any other job.

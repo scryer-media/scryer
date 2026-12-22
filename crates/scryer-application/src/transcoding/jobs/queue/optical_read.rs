@@ -178,6 +178,44 @@ fn run_progress(
     }
 }
 
+/// The next run of a waiting read that has every byte of its files held.
+fn whole_read_start(job: &TranscodeJob) -> Option<OpticalReadStart> {
+    let read = job.optical.as_ref()?;
+    if job.state != TranscodeJobState::Queued || read.held_bytes < read.total_bytes() {
+        return None;
+    }
+    let start = job.optical_start(0).filter(|start| start.keep.is_some())?;
+    Some(OpticalReadStart {
+        run: start.run + 1,
+        ..start
+    })
+}
+
+/// The counts of what is held that have not been told, by their job: the
+/// turn of the one begun last. An entry goes when that one is told.
+#[derive(Debug, Default)]
+pub(super) struct OpticalCounts(std::sync::Mutex<(u64, HashMap<String, u64>)>);
+
+impl OpticalCounts {
+    fn begin(&self, job_id: &str) -> u64 {
+        let mut counts = self.0.lock().unwrap_or_else(|error| error.into_inner());
+        counts.0 += 1;
+        let turn = counts.0;
+        counts.1.insert(job_id.to_owned(), turn);
+        turn
+    }
+
+    /// Whether no count of the job began after `turn`.
+    fn is_last(&self, job_id: &str, turn: u64) -> bool {
+        let mut counts = self.0.lock().unwrap_or_else(|error| error.into_inner());
+        let last = counts.1.get(job_id) == Some(&turn);
+        if last {
+            counts.1.remove(job_id);
+        }
+        last
+    }
+}
+
 impl AppUseCase {
     /// Hold a read job queued by an operator's start. Callers check
     /// permission and reserve its space first.
@@ -215,6 +253,10 @@ impl AppUseCase {
         drop(state);
         queue.note_waiting_changed();
         queue.ring();
+        if let Some(start) = whole_read_start(&job) {
+            let app = self.clone();
+            queue.spawn_optical(async move { app.settle_held_optical_read(start).await });
+        }
         Ok(job)
     }
 
@@ -417,8 +459,10 @@ impl AppUseCase {
 
     /// Count what the import holds of the read's files, chunks of unfinished
     /// ones included, in a task of its own, as that reads the disk, and show
-    /// it as where the read stands.
-    fn count_optical_held(&self, job: &TranscodeJob) {
+    /// it as where the read stands. A read that waits with all of it held
+    /// then ends without its worker, if nothing more is to be said of it.
+    /// Of several counts of a read only the one begun last is told.
+    pub(super) fn count_optical_held(&self, job: &TranscodeJob) {
         // Which generation is no part of what is held.
         let Some(start) = job.optical_start(0).filter(|start| start.keep.is_some()) else {
             return;
@@ -427,6 +471,7 @@ impl AppUseCase {
             self.clone(),
             job.subject.optical_import_id().map(str::to_owned),
         );
+        let turn = self.transcode_queue().optical_counts.begin(&start.job_id);
         self.transcode_queue().spawn_optical(async move {
             let held = app
                 .services
@@ -435,14 +480,31 @@ impl AppUseCase {
                 .held_optical_bytes(&start)
                 .await
                 .min(start.total_bytes());
-            app.optical_held_counted(&start.job_id, import.as_deref(), held)
+            let whole = app
+                .optical_held_counted(&start.job_id, import.as_deref(), held, turn)
                 .await;
+            if let Some(start) = whole {
+                app.settle_held_optical_read(start).await;
+            }
         });
     }
 
-    async fn optical_held_counted(&self, job_id: &str, import: Option<&str>, held: u64) {
+    /// Note that `held` bytes of the read were counted. Returns the run a
+    /// waiting read of which all is held would take next.
+    async fn optical_held_counted(
+        &self,
+        job_id: &str,
+        import: Option<&str>,
+        held: u64,
+        turn: u64,
+    ) -> Option<OpticalReadStart> {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
+        // Looked at under the lock: a file withdrawn since had another count
+        // begun, which knows better.
+        if !queue.optical_counts.is_last(job_id, turn) {
+            return None;
+        }
         if let Some(mut job) = state
             .jobs
             .get(job_id)
@@ -454,14 +516,15 @@ impl AppUseCase {
             })
             .cloned()
         {
-            let Some(read) = job.optical.as_mut().filter(|read| read.held_bytes != held) else {
-                return;
-            };
+            let read = job.optical.as_mut()?;
+            if read.held_bytes == held {
+                return whole_read_start(&job);
+            }
             read.held_bytes = held;
             let hold = read.disc_hold;
             if let Err(error) = self.store_transcode_job(&mut state, job.clone()).await {
                 warn!(job_id, error = %error, "could not record what is held of an optical read");
-                return;
+                return None;
             }
             if job.state == TranscodeJobState::Running {
                 let total = job.optical.as_ref().map_or(0, OpticalRead::total_bytes);
@@ -473,12 +536,10 @@ impl AppUseCase {
                 self.note_optical_read(&job, OpticalReadPhase::Queued, self.optical_kept(&job))
                     .await;
             }
-            return;
+            return whole_read_start(&job);
         }
         drop(state);
-        let Some(import) = import.filter(|_| held > 0) else {
-            return;
-        };
+        let import = import.filter(|_| held > 0)?;
         match self
             .services
             .workflow
@@ -492,6 +553,73 @@ impl AppUseCase {
                 warn!(optical_import_id = import, job_id, error = %error, "could not record what is held of a failed optical read");
             }
         }
+        None
+    }
+
+    /// End a waiting read whose next run `start` would find every file held,
+    /// by what was said of the files when they were read: neither its worker
+    /// nor its disc is needed. A read of which more is to be said, or that
+    /// was given to its worker meanwhile, goes on as it was.
+    async fn settle_held_optical_read(&self, start: OpticalReadStart) {
+        // Looked up off the queue's lock, as that reads the disk.
+        let Some(settled) = self
+            .services
+            .config
+            .transcode_worker_connections
+            .settled_optical_read(&start)
+            .await
+        else {
+            return;
+        };
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        let Some(mut job) = state
+            .jobs
+            .get(&start.job_id)
+            .filter(|job| job.state == TranscodeJobState::Queued && job.run + 1 == start.run)
+            .cloned()
+        else {
+            return;
+        };
+        // The disc in the drive is not looked at: no generation is its.
+        if self.next_optical_run(&mut job, 0).is_none() {
+            return;
+        }
+        let Some(read) = job.optical.as_mut() else {
+            return;
+        };
+        read.read_generation = None;
+        read.disc_hold = None;
+        let worker_id = read.worker_id.clone();
+        job.ledger.pieces.extend(settled.pieces);
+        // As it would be with the run at its worker, so that a start after
+        // Scryer stopped while the files moved finishes that.
+        job.state = TranscodeJobState::Running;
+        job.worker_id = Some(worker_id.clone());
+        job.started_at.get_or_insert_with(Utc::now);
+        queue.waiting_for().remove(&start.job_id);
+        info!(job_id = %start.job_id, run = start.run, "an optical read whose files are all held ends without its worker");
+        let said = OpticalPassEnd {
+            reason: settled.reason,
+            report: &settled.report,
+            kept: None,
+        };
+        if let Err(error) = self
+            .optical_read_ended(&mut state, &worker_id, job, &settled.end, Some(said))
+            .await
+        {
+            warn!(job_id = %start.job_id, error = %error, "could not end an optical read whose files are all held");
+        }
+    }
+
+    /// Count what is held of the reads that were waiting when Scryer
+    /// stopped, so that one with every file held ends without its worker.
+    pub(super) fn count_waiting_optical_reads(&self, state: &QueueState) {
+        state
+            .jobs
+            .values()
+            .filter(|job| job.state == TranscodeJobState::Queued && job.optical.is_some())
+            .for_each(|job| self.count_optical_held(job));
     }
 
     /// Take the job's next run. The pieces of earlier runs leave its ledger;
@@ -803,7 +931,8 @@ impl AppUseCase {
             self.services
                 .workflow
                 .imports
-                .note_optical_read_report(&job_id, &report, delivered, Utc::now())
+                // A run nothing was said of vouches for none of its files.
+                .note_optical_read_report(&job_id, &report, delivered && said.is_some(), Utc::now())
                 .await?;
         }
         let tried = said

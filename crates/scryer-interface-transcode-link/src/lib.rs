@@ -353,6 +353,13 @@ impl TranscodeWorkerConnections for TranscodeLink {
         self.jobs.held_bytes(start).await
     }
 
+    async fn settled_optical_read(
+        &self,
+        start: &scryer_application::transcoding::jobs::OpticalReadStart,
+    ) -> Option<scryer_application::transcoding::jobs::SettledOpticalRead> {
+        self.jobs.settled_read(start).await
+    }
+
     async fn release_optical_reads(&self, import_id: &str) {
         self.jobs.release_import(import_id).await;
     }

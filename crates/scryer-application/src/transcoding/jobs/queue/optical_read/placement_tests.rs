@@ -7,6 +7,21 @@ use crate::optical::titles::tests::{disc, frame};
 
 const IMPORT: &str = "5b1d7c80-2f4e-4a69-93c8-6d0e1f2a3b4c";
 
+/// A count that ends after a later one began says nothing any more.
+#[test]
+fn only_the_count_begun_last_is_told() {
+    let counts = OpticalCounts::default();
+    let (first, other, second) = (
+        counts.begin("one"),
+        counts.begin("two"),
+        counts.begin("one"),
+    );
+    assert!(!counts.is_last("one", first));
+    assert!(counts.is_last("one", second));
+    assert!(counts.is_last("two", other));
+    assert!(counts.0.lock().unwrap().1.is_empty());
+}
+
 struct Accepted {
     scratch: tempfile::TempDir,
     files: Vec<OpticalReadFile>,
