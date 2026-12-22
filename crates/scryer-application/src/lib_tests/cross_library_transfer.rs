@@ -2290,13 +2290,14 @@ async fn a_series_into_an_anime_library_converts_its_facet_and_enumerates_the_co
         MediaFacet::Anime,
         "FR-057: the facet converted with the library, not after it"
     );
-    // The label, the profile and the filler choice survive; the derived score
-    // does not.
+    // The label, the profile, the filler choice and the monitoring a new title
+    // is given survive; the derived score does not.
     assert_eq!(
         transferred.legacy_tag_bag(),
         vec![
             "favourites",
             "scryer:quality-profile:1080p",
+            "scryer:monitor-type:futureepisodes",
             "scryer:filler-policy:skip_filler",
         ]
     );
@@ -2403,6 +2404,7 @@ async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_read
     assert_eq!(
         transferred.legacy_tag_bag(),
         vec![
+            "scryer:monitor-type:futureepisodes",
             "scryer:monitor-specials:true",
             "scryer:inter-season-movies:true",
             "scryer:filler-policy:skip_filler",
