@@ -187,6 +187,8 @@ export function useLibraryFilesSavedFilters({
       }
     }
     if (entryFilter === activeId) return;
+    // Another address is already on its way: its own entry takes the choice.
+    if (window.location.search !== location.search) return;
     void navigate(
       { search: location.search, hash: location.hash },
       {
