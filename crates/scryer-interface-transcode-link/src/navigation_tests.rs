@@ -344,7 +344,15 @@ async fn menu_clips_answer_with_a_verified_frame_or_the_workers_fault() {
         bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), told))
             .await
             .unwrap();
+        let fetched = wanted.is_ok();
         assert_eq!(bounded(reply).await, wanted);
+        // The worker frees the drive by itself only after a fetch that was
+        // done.
+        match f.pushes.try_recv() {
+            Err(_) => assert!(fetched),
+            Ok(Push::Cancel { job }) => assert!(!fetched && job == JOB),
+            Ok(other) => panic!("{other:?}"),
+        }
     }
     // Nothing of a menu's clips is a piece of a read.
     assert!(f.sink.pieces.lock().unwrap().is_empty());

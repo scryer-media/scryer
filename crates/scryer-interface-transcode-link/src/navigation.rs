@@ -373,7 +373,9 @@ impl LinkJobs {
             reply = waiting => reply.unwrap_or(Err(PassReason::WorkerDisconnected.into())),
             _ = control.closed() => Err(PassReason::WorkerDisconnected.into()),
         };
-        if answer.is_ok() {
+        // The worker lets go of the job by itself only when its pass was
+        // done. After any other end it holds the drive until it is told.
+        if matches!(&answer, Ok(reply) if !matches!(reply, Reply::MenuClips(Err(_)))) {
             request.cancel = None;
         }
         answer
