@@ -6086,7 +6086,16 @@ pub mod download_failure {
     /// A torrent of Scryer's own grab made no download progress for the
     /// configured time.
     pub const STALLED: &str = "DOWNLOAD_FAILURE_STALLED";
-    pub const ALL: &[&str] = &[UNWANTED_EXECUTABLES, IMPORT_REFUSED, STALLED];
+    /// A torrent that stalled before it finished stays in the download client
+    /// with its data: its seeding profile never removes, or the client reports
+    /// it as private. Scryer does nothing more with it.
+    pub const STALLED_ENTRY_KEPT: &str = "DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT";
+    pub const ALL: &[&str] = &[
+        UNWANTED_EXECUTABLES,
+        IMPORT_REFUSED,
+        STALLED,
+        STALLED_ENTRY_KEPT,
+    ];
 }
 
 /// Why Scryer itself wrote a blocklist entry. Stored as the entry's reason.

@@ -155,6 +155,7 @@ pub async fn process_failed(app: &AppUseCase, td: &mut TrackedDownload) {
             | Kind::PathUnsupported
             | Kind::SceneSubtitlePending
             | Kind::SeedingHold
+            | Kind::StalledEntryKept
             | Kind::ManualReview
             | Kind::ArchiveExtractorRequired
             | Kind::ImportRetryLimitReached => None,

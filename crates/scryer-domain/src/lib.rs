@@ -3903,7 +3903,9 @@ pub struct DownloadQueueItem {
     pub size_bytes: Option<i64>,
     /// How many of the item's bytes the client reports as downloaded. `None`
     /// when the client reports nothing it can be read from, which is not the
-    /// same as nothing downloaded.
+    /// same as nothing downloaded. Exactly `size_bytes` when the client has
+    /// nothing left to download. A client's running total can pass
+    /// `size_bytes` before that, because it includes data fetched twice.
     #[serde(default)]
     pub downloaded_bytes: Option<i64>,
     pub remaining_seconds: Option<i64>,

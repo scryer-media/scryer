@@ -4754,6 +4754,8 @@ const nb: LocaleDictionary = {
     "TorBox har ikke lenger denne nedlastingen.",
   "error.reason.DOWNLOAD_FAILURE_STALLED":
     "Denne torrenten står fast: nedlastingen hadde ingen fremdrift i den angitte tiden.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Denne torrenten sluttet å laste ned og ble aldri ferdig. Den blir i nedlastingsklienten med de ufullstendige dataene fordi delingsprofilen aldri fjerner eller klienten melder den som privat. Fjern den der selv hvis du ikke lenger vil ha den.",
   "error.reason.TORBOX_STALLED": "Denne nedlastingen står fast hos TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Filnavnene i denne TorBox-nedlastingen kan ikke lagres på dette systemet.",
@@ -5978,7 +5980,7 @@ const nb: LocaleDictionary = {
     "Det høyeste antallet etterspurte elementer ett biblioteksøk ser på. Indekserernes hastighetsgrenser avgjør hvor mange søk som faktisk sendes.",
   "settings.stalledTorrentRecovery": "Gjenoppretting av fastlåste torrenter",
   "settings.stalledTorrentRecoveryHelp":
-    "Når en torrent Scryer har hentet, ikke laster ned noe i tiden nedenfor, markerer Scryer den som mislykket, blokkerer utgivelsen og leter etter en annen. Nedlastingsklientens innstilling «Fjern mislykkede» avgjør om torrenten fjernes.",
+    "Når en torrent Scryer har hentet, ikke laster ned noe i tiden nedenfor, markerer Scryer den som mislykket, blokkerer utgivelsen og leter etter en annen. Når nedlastingsklientens innstilling «Fjern mislykkede» er på, fjernes torrenten og de ufullstendige dataene, med mindre delingsprofilen aldri fjerner eller klienten melder torrenten som privat.",
   "settings.stalledTorrentTimeout": "Marker en torrent som mislykket etter",
   "settings.stalledTorrentTimeoutHelp":
     "Tid helt uten fremdrift i nedlastingen, fra 1 til 720 timer.",

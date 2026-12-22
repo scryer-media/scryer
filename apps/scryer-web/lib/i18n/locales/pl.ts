@@ -4794,6 +4794,8 @@ const pl: LocaleDictionary = {
   "error.reason.TORBOX_ITEM_MISSING": "TorBox nie ma już tego pobierania.",
   "error.reason.DOWNLOAD_FAILURE_STALLED":
     "Ten torrent utknął: przez ustawiony czas pobieranie nie postąpiło.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Ten torrent przestał się pobierać i nigdy się nie ukończył. Pozostaje w kliencie pobierania z częściowo pobranymi danymi, ponieważ jego profil seedowania nigdy nie usuwa albo klient zgłasza go jako prywatny. Usuń go tam samodzielnie, jeśli już go nie chcesz.",
   "error.reason.TORBOX_STALLED": "To pobieranie utknęło w TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Nazw plików z tego pobierania TorBox nie można zapisać w tym systemie.",
@@ -6041,7 +6043,7 @@ const pl: LocaleDictionary = {
     "Maksymalna liczba poszukiwanych pozycji, które przegląda jedno wyszukiwanie w bibliotece. To limity indeksatorów decydują, ile wyszukiwań faktycznie zostanie wysłanych.",
   "settings.stalledTorrentRecovery": "Odzyskiwanie zablokowanych torrentów",
   "settings.stalledTorrentRecoveryHelp":
-    "Gdy torrent pobrany przez Scryera przez poniższy czas niczego nie pobierze, Scryer oznacza go jako nieudany, blokuje to wydanie i szuka innego. O usunięciu torrenta decyduje ustawienie klienta pobierania „Usuwaj nieudane”.",
+    "Gdy torrent pobrany przez Scryera przez poniższy czas niczego nie pobierze, Scryer oznacza go jako nieudany, blokuje to wydanie i szuka innego. Gdy ustawienie klienta pobierania „Usuwaj nieudane” jest włączone, torrent jest usuwany razem z częściowo pobranymi danymi, chyba że jego profil seedowania nigdy nie usuwa albo klient zgłasza torrent jako prywatny.",
   "settings.stalledTorrentTimeout": "Oznacz torrent jako nieudany po",
   "settings.stalledTorrentTimeoutHelp":
     "Czas bez żadnego postępu pobierania, od 1 do 720 godzin.",

@@ -2232,7 +2232,7 @@ pub(super) async fn insert_tracked_download_snapshot(
                 state,
                 status: scryer_domain::TrackedDownloadStatus::Warning,
                 status_messages: vec![format!("tracked {}", state.as_str())],
-                stalled_reason: None,
+                stalled: None,
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
                 import_retry_at: None,

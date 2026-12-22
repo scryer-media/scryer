@@ -4776,6 +4776,8 @@ const hu: LocaleDictionary = {
     "Ez a letöltés már nincs meg a TorBoxban.",
   "error.reason.DOWNLOAD_FAILURE_STALLED":
     "Ez a torrent elakadt: a beállított ideig nem haladt a letöltés.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Ennek a torrentnek leállt a letöltése, és soha nem fejeződött be. A részleges adataival együtt a letöltőkliensben marad, mert a seedelési profilja soha nem távolít el, vagy a kliens privátként jelzi. Ha már nincs rá szüksége, ott távolítsa el.",
   "error.reason.TORBOX_STALLED": "Ez a letöltés elakadt a TorBoxon.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Ennek a TorBox-letöltésnek a fájlnevei nem menthetők ezen a rendszeren.",
@@ -6003,7 +6005,7 @@ const hu: LocaleDictionary = {
     "A keresett elemek legnagyobb száma, amelyet egy könyvtárkeresés átnéz. Hogy ténylegesen hány keresés megy ki, azt az indexelők korlátai döntik el.",
   "settings.stalledTorrentRecovery": "Elakadt torrentek helyreállítása",
   "settings.stalledTorrentRecoveryHelp":
-    "Ha egy, a Scryer által megszerzett torrent az alább megadott ideig semmit sem tölt le, a Scryer sikertelennek jelöli, tiltólistára teszi a kiadást, és másikat keres. Azt, hogy a torrent törlődik-e, a letöltőkliens „Sikertelenek eltávolítása” beállítása dönti el.",
+    "Ha egy, a Scryer által megszerzett torrent az alább megadott ideig semmit sem tölt le, a Scryer sikertelennek jelöli, tiltólistára teszi a kiadást, és másikat keres. Ha a letöltőkliens „Sikertelenek eltávolítása” beállítása be van kapcsolva, a torrent a részleges adataival együtt törlődik, kivéve, ha a seedelési profilja soha nem távolít el, vagy a kliens privátként jelzi a torrentet.",
   "settings.stalledTorrentTimeout":
     "Torrent sikertelennek jelölése ennyi idő után",
   "settings.stalledTorrentTimeoutHelp":

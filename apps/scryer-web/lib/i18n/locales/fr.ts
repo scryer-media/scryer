@@ -4093,6 +4093,8 @@ const fr: LocaleDictionary = {
     "TorBox ne détient plus ce téléchargement.",
   "error.reason.DOWNLOAD_FAILURE_STALLED":
     "Ce torrent est bloqué : le téléchargement n'a pas progressé pendant la durée configurée.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Ce torrent a cessé de télécharger et ne s'est jamais terminé. Il reste dans le client de téléchargement avec ses données partielles, car son profil de partage ne retire jamais ou le client le signale comme privé. Retirez-le vous-même si vous n'en voulez plus.",
   "error.reason.TORBOX_STALLED": "Ce téléchargement est bloqué sur TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Les noms de fichiers de ce téléchargement TorBox ne peuvent pas être enregistrés sur ce système.",
@@ -5840,7 +5842,7 @@ const fr: LocaleDictionary = {
     "Nombre maximal d'éléments recherchés qu'examine une recherche dans la bibliothèque. Les limites de débit des indexeurs décident du nombre de recherches réellement envoyées.",
   "settings.stalledTorrentRecovery": "Récupération des torrents bloqués",
   "settings.stalledTorrentRecoveryHelp":
-    "Lorsqu'un torrent récupéré par Scryer ne télécharge rien pendant la durée ci-dessous, Scryer le marque comme échoué, bloque cette release et en cherche une autre. Le réglage « Supprimer les échoués » du client de téléchargement détermine si le torrent est supprimé.",
+    "Lorsqu'un torrent récupéré par Scryer ne télécharge rien pendant la durée ci-dessous, Scryer le marque comme échoué, bloque cette release et en cherche une autre. Si le réglage « Supprimer les échoués » du client de téléchargement est activé, le torrent et ses données partielles sont supprimés, sauf si son profil de partage ne retire jamais ou si le client signale le torrent comme privé.",
   "settings.stalledTorrentTimeout": "Marquer un torrent comme échoué après",
   "settings.stalledTorrentTimeoutHelp":
     "Durée sans aucune progression du téléchargement, de 1 à 720 heures.",

@@ -558,6 +558,8 @@ export function importHoldReasonKey(code: string): string | null {
 /** Scryer's own verdicts on a download that has not been imported. */
 const DOWNLOAD_FAILURE_KEYS: Readonly<Record<string, string>> = {
   DOWNLOAD_FAILURE_STALLED: "error.reason.DOWNLOAD_FAILURE_STALLED",
+  DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT:
+    "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT",
 };
 
 const QUEUE_ATTENTION_REASON_KEYS: Readonly<Record<string, string>> = {

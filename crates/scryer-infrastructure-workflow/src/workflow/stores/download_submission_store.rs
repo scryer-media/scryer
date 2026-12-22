@@ -7281,7 +7281,12 @@ mod seed_goal_tests {
 
     #[tokio::test]
     async fn cleanup_replays_settled_outcomes_after_restart() {
-        for outcome in ["policy_retained", "handed_off", "seeding_entry_kept"] {
+        for outcome in [
+            "policy_retained",
+            "handed_off",
+            "seeding_entry_kept",
+            "stalled_entry_kept",
+        ] {
             let store = store().await;
             let id = DownloadId::new();
             store

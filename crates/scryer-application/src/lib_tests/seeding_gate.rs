@@ -597,7 +597,7 @@ async fn record_completed_download_import(
     imports
 }
 
-fn cleanup_record_for(tracked: &TrackedDownload) -> crate::DownloadCleanupRecord {
+pub(super) fn cleanup_record_for(tracked: &TrackedDownload) -> crate::DownloadCleanupRecord {
     crate::DownloadCleanupRecord {
         download_id: tracked.download_id,
         client_id: tracked.client_id.clone(),
@@ -4334,7 +4334,7 @@ pub(super) struct SeedGoalOnlySubmissionRepo {
     /// When set, the batched read fails — the prefetch must then degrade to
     /// per-row reads, never to "these torrents have no obligation".
     batch_fails: std::sync::atomic::AtomicBool,
-    identity_fails: std::sync::atomic::AtomicBool,
+    pub(super) identity_fails: std::sync::atomic::AtomicBool,
     info_hash_fails: std::sync::atomic::AtomicBool,
     /// The grab record failure handling asks for. Empty unless a test sets it.
     grabbed: std::sync::Mutex<Vec<DownloadSubmission>>,

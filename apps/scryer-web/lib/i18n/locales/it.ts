@@ -4200,6 +4200,8 @@ const it: LocaleDictionary = {
   "error.reason.TORBOX_ITEM_MISSING": "TorBox non ha più questo download.",
   "error.reason.DOWNLOAD_FAILURE_STALLED":
     "Questo torrent è bloccato: il download non è avanzato per il tempo configurato.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Questo torrent ha smesso di scaricare e non è mai stato completato. Resta nel client di download con i suoi dati parziali perché il suo profilo di seeding non rimuove mai o il client lo segnala come privato. Rimuovilo lì tu stesso se non lo vuoi più.",
   "error.reason.TORBOX_STALLED": "Questo download è bloccato su TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "I nomi dei file di questo download TorBox non possono essere salvati su questo sistema.",
@@ -5811,7 +5813,7 @@ const it: LocaleDictionary = {
     "Il numero massimo di elementi cercati che una ricerca nella libreria esamina. I limiti di frequenza degli indexer decidono quante ricerche vengono effettivamente inviate.",
   "settings.stalledTorrentRecovery": "Recupero dei torrent bloccati",
   "settings.stalledTorrentRecoveryHelp":
-    "Quando un torrent acquisito da Scryer non scarica nulla per il tempo indicato sotto, Scryer lo segna come non riuscito, blocca quella release e ne cerca un'altra. L'impostazione \"Rimuovi falliti\" del client di download decide se il torrent viene rimosso.",
+    "Quando un torrent acquisito da Scryer non scarica nulla per il tempo indicato sotto, Scryer lo segna come non riuscito, blocca quella release e ne cerca un'altra. Se l'impostazione \"Rimuovi falliti\" del client di download è attiva, il torrent e i suoi dati parziali vengono rimossi, a meno che il suo profilo di seeding non rimuova mai o il client segnali il torrent come privato.",
   "settings.stalledTorrentTimeout": "Segna un torrent come non riuscito dopo",
   "settings.stalledTorrentTimeoutHelp":
     "Tempo senza alcun avanzamento del download, da 1 a 720 ore.",

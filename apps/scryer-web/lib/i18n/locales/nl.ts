@@ -4164,6 +4164,8 @@ const nl: LocaleDictionary = {
   "error.reason.TORBOX_ITEM_MISSING": "TorBox heeft deze download niet meer.",
   "error.reason.DOWNLOAD_FAILURE_STALLED":
     "Deze torrent is vastgelopen: er was geen downloadvoortgang gedurende de ingestelde tijd.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Deze torrent is gestopt met downloaden en nooit voltooid. Hij blijft met de onvolledige gegevens in de downloadclient staan, omdat het seedingprofiel nooit verwijdert of de client hem als privé meldt. Verwijder hem daar zelf als je hem niet meer wilt.",
   "error.reason.TORBOX_STALLED": "Deze download staat stil bij TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "De bestandsnamen in deze TorBox-download kunnen op dit systeem niet worden opgeslagen.",
@@ -5694,7 +5696,7 @@ const nl: LocaleDictionary = {
     "Het maximale aantal gezochte items dat één bibliotheekzoekopdracht bekijkt. De limieten van de indexers bepalen hoeveel zoekopdrachten echt worden verstuurd.",
   "settings.stalledTorrentRecovery": "Herstel van vastgelopen torrents",
   "settings.stalledTorrentRecoveryHelp":
-    "Als een torrent die Scryer heeft opgehaald gedurende de onderstaande tijd niets downloadt, markeert Scryer die als mislukt, blokkeert de release en zoekt een andere. De instelling ‘Mislukte verwijderen’ van de downloadclient bepaalt of de torrent wordt verwijderd.",
+    "Als een torrent die Scryer heeft opgehaald gedurende de onderstaande tijd niets downloadt, markeert Scryer die als mislukt, blokkeert de release en zoekt een andere. Als de instelling ‘Mislukte verwijderen’ van de downloadclient aan staat, worden de torrent en de onvolledige gegevens verwijderd, tenzij het seedingprofiel nooit verwijdert of de client de torrent als privé meldt.",
   "settings.stalledTorrentTimeout": "Torrent als mislukt markeren na",
   "settings.stalledTorrentTimeoutHelp":
     "Tijd zonder enige downloadvoortgang, van 1 tot 720 uur.",

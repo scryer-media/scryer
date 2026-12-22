@@ -4671,6 +4671,8 @@ const tr: LocaleDictionary = {
   "error.reason.TORBOX_ITEM_MISSING": "Bu indirme artık TorBox'ta yok.",
   "error.reason.DOWNLOAD_FAILURE_STALLED":
     "Bu torrent takıldı: ayarlanan süre boyunca indirme ilerlemedi.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Bu torrentin indirilmesi durdu ve hiç tamamlanmadı. Gönderim profili hiçbir zaman kaldırmadığı veya istemci onu özel olarak bildirdiği için yarım kalan verileriyle indirme istemcisinde kalır. Artık istemiyorsanız oradan kendiniz kaldırın.",
   "error.reason.TORBOX_STALLED": "Bu indirme TorBox'ta takıldı.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Bu TorBox indirmesindeki dosya adları bu sisteme kaydedilemiyor.",
@@ -5879,7 +5881,7 @@ const tr: LocaleDictionary = {
     "Bir kitaplık aramasının incelediği en fazla aranan öğe sayısı. Gerçekte kaç arama gönderileceğine indeksleyicilerin hız sınırları karar verir.",
   "settings.stalledTorrentRecovery": "Takılan torrentleri kurtarma",
   "settings.stalledTorrentRecoveryHelp":
-    "Scryer'ın aldığı bir torrent aşağıdaki süre boyunca hiçbir şey indirmezse Scryer onu başarısız sayar, o sürümü engellenenler listesine ekler ve başka bir sürüm arar. Torrentin kaldırılıp kaldırılmayacağını indirme istemcisinin \"Başarısız olanları kaldır\" ayarı belirler.",
+    "Scryer'ın aldığı bir torrent aşağıdaki süre boyunca hiçbir şey indirmezse Scryer onu başarısız sayar, o sürümü engellenenler listesine ekler ve başka bir sürüm arar. İndirme istemcisinin \"Başarısız olanları kaldır\" ayarı açıksa torrent, yarım kalan verileriyle birlikte kaldırılır; gönderim profili hiçbir zaman kaldırmıyorsa veya istemci torrenti özel olarak bildiriyorsa kaldırılmaz.",
   "settings.stalledTorrentTimeout": "Torrenti şu süreden sonra başarısız say",
   "settings.stalledTorrentTimeoutHelp":
     "Hiçbir indirme ilerlemesi olmadan geçen süre, 1 ile 720 saat arası.",

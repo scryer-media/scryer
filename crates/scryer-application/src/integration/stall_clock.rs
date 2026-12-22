@@ -168,6 +168,9 @@ fn stall_phase(
         || !is_torrent
         || td.blocklist_confirmation_failed
         || facet_disabled
+        // A client can call a torrent downloading that has all of its data,
+        // in a state its plugin does not know. No more bytes will come.
+        || crate::seeding_gate::item_has_nothing_left_to_download(&td.client_item)
     {
         return StallPhase::Reset;
     }
@@ -350,8 +353,8 @@ async fn save_changed_records(app: &AppUseCase, tracker: &mut TrackedDownloadSer
 impl TrackedDownloadService {
     /// Hand a stalled download to the existing failed-download path.
     ///
-    /// `burned_by_import_gate` stays false: nothing was imported or refused,
-    /// so for cleanup this is a download that failed in its client.
+    /// `burned_by_import_gate` stays false: nothing was imported or refused.
+    /// Cleanup knows the download by its message kind.
     fn fail_stalled_download(&mut self, download_id: DownloadId, hours: u64) -> bool {
         let Some(tracked) = self.get_mut_by_download_id(download_id) else {
             return false;

@@ -1196,6 +1196,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.TORBOX_ITEM_MISSING": "TorBox 中已不再有此下載。",
   "error.reason.DOWNLOAD_FAILURE_STALLED":
     "此種子已停滯：在設定的時間內沒有下載進度。",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "此種子已停止下載，且從未完成。由於其做種設定檔設為永不移除，或客戶端回報其為私有種子，它會連同未完成的資料保留在下載客戶端中。如不再需要，請自行在客戶端中移除。",
   "error.reason.TORBOX_STALLED": "此下載在 TorBox 上停滯。",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "此 TorBox 下載中的檔案名稱無法在此系統上儲存。",
@@ -2432,7 +2434,7 @@ const zh_HK: LocaleDictionary = {
     "一次媒體庫搜尋最多查看的需要項目數。實際發出多少次搜尋由索引器的速率限制決定。",
   "settings.stalledTorrentRecovery": "停滯種子復原",
   "settings.stalledTorrentRecoveryHelp":
-    "當 Scryer 抓取的種子在下方設定的時間內沒有下載任何內容時，Scryer 會將其判定為失敗，把該發佈加入封鎖清單，並尋找其他發佈。是否移除該種子由下載客戶端的「移除失敗項」設定決定。",
+    "當 Scryer 抓取的種子在下方設定的時間內沒有下載任何內容時，Scryer 會將其判定為失敗，把該發佈加入封鎖清單，並尋找其他發佈。下載客戶端的「移除失敗項」設定開啟時，會移除該種子及其未完成的資料；如果其做種設定檔設為永不移除，或客戶端回報該種子為私有種子，則會保留。",
   "settings.stalledTorrentTimeout": "多久後判定種子失敗",
   "settings.stalledTorrentTimeoutHelp":
     "完全沒有下載進度的時間，1 至 720 小時。",

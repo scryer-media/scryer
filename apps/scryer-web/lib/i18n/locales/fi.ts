@@ -4751,6 +4751,8 @@ const fi: LocaleDictionary = {
   "error.reason.TORBOX_ITEM_MISSING": "TorBoxilla ei ole enää tätä latausta.",
   "error.reason.DOWNLOAD_FAILURE_STALLED":
     "Tämä torrent on jumissa: lataus ei edennyt asetettuna aikana.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Tämän torrentin lataus pysähtyi eikä koskaan valmistunut. Se jää latausohjelmaan keskeneräisine tietoineen, koska sen jakoprofiili ei koskaan poista tai ohjelma ilmoittaa sen olevan yksityinen. Poista se sieltä itse, jos et enää tarvitse sitä.",
   "error.reason.TORBOX_STALLED": "Tämä lataus on jumissa TorBoxissa.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Tämän TorBox-latauksen tiedostonimiä ei voi tallentaa tässä järjestelmässä.",
@@ -5975,7 +5977,7 @@ const fi: LocaleDictionary = {
     "Suurin määrä haettavia kohteita, jotka yksi kirjastohaku käy läpi. Hakupalveluiden nopeusrajat ratkaisevat, montako hakua todella lähetetään.",
   "settings.stalledTorrentRecovery": "Jumiutuneiden torrentien palautus",
   "settings.stalledTorrentRecoveryHelp":
-    "Kun Scryerin noutama torrent ei lataa mitään alla asetettuna aikana, Scryer merkitsee sen epäonnistuneeksi, estää julkaisun ja etsii toisen. Latausohjelman asetus ”Poista epäonnistuneet” määrää, poistetaanko torrent.",
+    "Kun Scryerin noutama torrent ei lataa mitään alla asetettuna aikana, Scryer merkitsee sen epäonnistuneeksi, estää julkaisun ja etsii toisen. Kun latausohjelman asetus ”Poista epäonnistuneet” on käytössä, torrent ja sen keskeneräiset tiedot poistetaan, ellei sen jakoprofiili estä poistamista kokonaan tai ohjelma ilmoita torrentin olevan yksityinen.",
   "settings.stalledTorrentTimeout":
     "Merkitse torrent epäonnistuneeksi, kun on kulunut",
   "settings.stalledTorrentTimeoutHelp":

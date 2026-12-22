@@ -4215,6 +4215,8 @@ const es: LocaleDictionary = {
   "error.reason.TORBOX_ITEM_MISSING": "TorBox ya no tiene esta descarga.",
   "error.reason.DOWNLOAD_FAILURE_STALLED":
     "Este torrent está estancado: no hubo progreso de descarga durante el tiempo configurado.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Este torrent dejó de descargar y nunca se completó. Permanece en el cliente de descarga con sus datos parciales porque su perfil de siembra no elimina nunca o el cliente indica que es privado. Elimínalo allí tú mismo si ya no lo quieres.",
   "error.reason.TORBOX_STALLED": "Esta descarga está estancada en TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Los nombres de archivo de esta descarga de TorBox no se pueden guardar en este sistema.",
@@ -5836,7 +5838,7 @@ const es: LocaleDictionary = {
     "El máximo de elementos buscados que revisa una búsqueda en la biblioteca. Los límites de frecuencia de los indexadores deciden cuántas búsquedas se envían realmente.",
   "settings.stalledTorrentRecovery": "Recuperación de torrents estancados",
   "settings.stalledTorrentRecoveryHelp":
-    "Cuando un torrent obtenido por Scryer no descarga nada durante el tiempo indicado abajo, Scryer lo marca como fallido, bloquea esa release y busca otra. El ajuste «Eliminar fallidos» del cliente de descarga decide si se elimina el torrent.",
+    "Cuando un torrent obtenido por Scryer no descarga nada durante el tiempo indicado abajo, Scryer lo marca como fallido, bloquea esa release y busca otra. Si el ajuste «Eliminar fallidos» del cliente de descarga está activado, se eliminan el torrent y sus datos parciales, salvo que su perfil de siembra no elimine nunca o el cliente indique que el torrent es privado.",
   "settings.stalledTorrentTimeout": "Marcar un torrent como fallido tras",
   "settings.stalledTorrentTimeoutHelp":
     "Tiempo sin ningún progreso de descarga, de 1 a 720 horas.",

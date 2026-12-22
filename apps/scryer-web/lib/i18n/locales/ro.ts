@@ -4818,6 +4818,8 @@ const ro: LocaleDictionary = {
     "TorBox nu mai conține această descărcare.",
   "error.reason.DOWNLOAD_FAILURE_STALLED":
     "Acest torrent este blocat: descărcarea nu a avansat pe durata configurată.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Acest torrent s-a oprit din descărcat și nu s-a finalizat niciodată. Rămâne în clientul de descărcare cu datele sale parțiale, deoarece profilul de partajare nu elimină niciodată sau clientul îl raportează ca privat. Eliminați-l de acolo dvs. dacă nu îl mai doriți.",
   "error.reason.TORBOX_STALLED": "Această descărcare este blocată pe TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Numele fișierelor din această descărcare TorBox nu pot fi salvate pe acest sistem.",
@@ -6082,7 +6084,7 @@ const ro: LocaleDictionary = {
     "Numărul maxim de elemente căutate pe care le examinează o căutare în bibliotecă. Limitele indexatorilor decid câte căutări sunt trimise efectiv.",
   "settings.stalledTorrentRecovery": "Recuperarea torrentelor blocate",
   "settings.stalledTorrentRecoveryHelp":
-    "Când un torrent obținut de Scryer nu descarcă nimic pe durata de mai jos, Scryer îl marchează ca eșuat, blochează lansarea și caută alta. Setarea „Elimină eșuatele” a clientului de descărcare decide dacă torrentul este eliminat.",
+    "Când un torrent obținut de Scryer nu descarcă nimic pe durata de mai jos, Scryer îl marchează ca eșuat, blochează lansarea și caută alta. Când setarea „Elimină eșuatele” a clientului de descărcare este activă, torrentul și datele sale parțiale sunt eliminate, cu excepția cazului în care profilul de partajare nu elimină niciodată sau clientul raportează torrentul ca privat.",
   "settings.stalledTorrentTimeout": "Marchează un torrent ca eșuat după",
   "settings.stalledTorrentTimeoutHelp":
     "Timpul fără niciun progres al descărcării, de la 1 la 720 de ore.",

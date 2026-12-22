@@ -4209,6 +4209,8 @@ const pt_BR: LocaleDictionary = {
   "error.reason.TORBOX_ITEM_MISSING": "O TorBox não tem mais este download.",
   "error.reason.DOWNLOAD_FAILURE_STALLED":
     "Este torrent está parado: não houve progresso de download durante o tempo configurado.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Este torrent parou de baixar e nunca foi concluído. Ele permanece no cliente de download com seus dados parciais porque o perfil de semeadura nunca remove ou o cliente informa que ele é privado. Remova-o lá manualmente se não o quiser mais.",
   "error.reason.TORBOX_STALLED": "Este download está parado no TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Os nomes de arquivo deste download do TorBox não podem ser salvos neste sistema.",
@@ -5823,7 +5825,7 @@ const pt_BR: LocaleDictionary = {
     "O máximo de itens procurados que uma pesquisa na biblioteca examina. Os limites de taxa dos indexadores decidem quantas pesquisas são realmente enviadas.",
   "settings.stalledTorrentRecovery": "Recuperação de torrents parados",
   "settings.stalledTorrentRecoveryHelp":
-    "Quando um torrent obtido pelo Scryer não baixa nada durante o tempo abaixo, o Scryer o marca como falho, bloqueia esse lançamento e procura outro. A configuração \"Remover com falha\" do cliente de download decide se o torrent é removido.",
+    "Quando um torrent obtido pelo Scryer não baixa nada durante o tempo abaixo, o Scryer o marca como falho, bloqueia esse lançamento e procura outro. Quando a configuração \"Remover com falha\" do cliente de download está ativada, o torrent e seus dados parciais são removidos, a menos que o perfil de semeadura nunca remova ou o cliente informe que o torrent é privado.",
   "settings.stalledTorrentTimeout": "Marcar um torrent como falho após",
   "settings.stalledTorrentTimeoutHelp":
     "Tempo sem nenhum progresso de download, de 1 a 720 horas.",

@@ -835,17 +835,33 @@ fn map_queue_item(
     }
 }
 
-/// How much of the item the client says it has: the torrent's own count when
-/// it reports one, else what its size and remainder leave. A negative figure
-/// is a client's way of saying it does not know.
+/// How much of the item the client says it has: all of a known size when
+/// nothing is left, else the torrent's own count when it reports one, else
+/// what its size and remainder leave. A negative figure is a client's way of
+/// saying it does not know.
+///
+/// The torrent's own count is a running total. It passes the size when data is
+/// fetched twice and stays below it when the data was already on disk, so it
+/// says that nothing is left only when the client reports neither a remainder
+/// nor a progress.
 fn downloaded_bytes_for_item(item: &PluginDownloadItem) -> Option<i64> {
     let known = |value: Option<i64>| value.filter(|value| *value >= 0);
-    known(
+    let count = known(
         item.torrent
             .as_ref()
             .and_then(|torrent| torrent.downloaded_bytes),
-    )
-    .or_else(|| {
+    );
+    if let Some(total) = known(item.total_size_bytes).filter(|total| *total > 0) {
+        let nothing_left = match (known(item.remaining_size_bytes), item.progress_percent) {
+            (Some(remaining), _) => remaining == 0,
+            (None, Some(progress)) => progress >= 100,
+            (None, None) => count.is_some_and(|count| count >= total),
+        };
+        if nothing_left {
+            return Some(total);
+        }
+    }
+    count.or_else(|| {
         let total = known(item.total_size_bytes)?;
         let remaining = known(item.remaining_size_bytes)?;
         Some(total.saturating_sub(remaining).max(0))
@@ -3037,6 +3053,40 @@ mod tests {
                 .downloaded_bytes,
                 expected,
                 "{downloaded:?} {total:?} {remaining:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn downloaded_bytes_are_the_whole_size_only_when_nothing_is_left() {
+        for (downloaded, total, remaining, progress, expected) in [
+            // The data was already on disk, so the count never reached the size.
+            (Some(0), Some(1000), Some(0), Some(100), Some(1000)),
+            (Some(1300), Some(1000), Some(0), None, Some(1000)),
+            (Some(0), Some(1000), None, Some(100), Some(1000)),
+            (Some(1300), Some(1000), None, None, Some(1000)),
+            // Data fetched twice and a rounded progress leave a remainder.
+            (Some(1300), Some(1000), Some(4), Some(100), Some(1300)),
+            (Some(996), Some(1000), Some(4), Some(100), Some(996)),
+            // Without a size there is no telling.
+            (Some(0), Some(0), Some(0), Some(0), Some(0)),
+            (Some(0), None, Some(0), None, Some(0)),
+            (Some(0), Some(-1), Some(0), Some(100), Some(0)),
+        ] {
+            let item = serde_json::from_value::<PluginDownloadItem>(serde_json::json!({
+                "client_item_id": "item-1",
+                "title": "Example.Show.S01E01",
+                "state": "downloading",
+                "torrent": { "downloaded_bytes": downloaded },
+                "total_size_bytes": total,
+                "remaining_size_bytes": remaining,
+                "progress_percent": progress,
+            }))
+            .expect("plugin item");
+            assert_eq!(
+                map_queue_item(item, "client-1", "Torrents", "qbittorrent").downloaded_bytes,
+                expected,
+                "{downloaded:?} {total:?} {remaining:?} {progress:?}"
             );
         }
     }

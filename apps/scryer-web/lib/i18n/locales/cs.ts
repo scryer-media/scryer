@@ -1633,6 +1633,8 @@ const cs: LocaleDictionary = {
   "error.reason.TORBOX_ITEM_MISSING": "TorBox už toto stahování nemá.",
   "error.reason.DOWNLOAD_FAILURE_STALLED":
     "Tento torrent uvázl: po nastavenou dobu se nic nestáhlo.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Tento torrent se přestal stahovat a nikdy se nedokončil. Zůstává v klientovi pro stahování i s částečně staženými daty, protože jeho profil seedování nikdy neodebírá nebo ho klient hlásí jako soukromý. Pokud ho už nechcete, odeberte ho tam sami.",
   "error.reason.TORBOX_STALLED": "Toto stahování na TorBoxu uvázlo.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Názvy souborů tohoto stahování TorBox nelze v tomto systému uložit.",
@@ -2849,7 +2851,7 @@ const cs: LocaleDictionary = {
     "Nejvyšší počet hledaných položek, které jedno hledání v knihovně projde. Kolik hledání se skutečně odešle, určují limity indexerů.",
   "settings.stalledTorrentRecovery": "Obnova uvázlých torrentů",
   "settings.stalledTorrentRecoveryHelp":
-    "Když torrent, který Scryer získal, po níže nastavenou dobu nic nestáhne, Scryer jej označí za neúspěšný, přidá vydání na seznam blokovaných a hledá jiné. O odebrání torrentu rozhoduje nastavení klienta pro stahování „Odebrat neúspěšné“.",
+    "Když torrent, který Scryer získal, po níže nastavenou dobu nic nestáhne, Scryer jej označí za neúspěšný, přidá vydání na seznam blokovaných a hledá jiné. Když je v klientovi pro stahování zapnuté nastavení „Odebrat neúspěšné“, torrent se odebere i s částečně staženými daty, pokud jeho profil seedování odebírání nezakazuje nebo klient nehlásí torrent jako soukromý.",
   "settings.stalledTorrentTimeout": "Označit torrent za neúspěšný po",
   "settings.stalledTorrentTimeoutHelp":
     "Doba bez jakéhokoli postupu stahování, od 1 do 720 hodin.",

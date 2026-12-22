@@ -5,11 +5,15 @@ use std::time::{Duration, Instant};
 
 use super::facet_disabled_jobs::set_disabled_facets;
 use super::seeding_gate::{
-    bootstrap_with_torrent_clients, goals_repo, movie_title, persisted_goals, tracked_for,
+    bootstrap_with_torrent_clients, cleanup_record_for, goals_repo, movie_title, persisted_goals,
+    tracked_for,
 };
 use super::*;
+use crate::import::import::{TerminalDownloadCleanupOutcome, run_claimed_download_cleanup};
 use crate::integration::stall_clock::observe_stalled_torrents;
-use crate::tracked_downloads::{TrackedDownload, TrackedDownloadService, TrackedStatusMessageKind};
+use crate::tracked_downloads::{
+    TrackedDownload, TrackedDownloadQueueMetadata, TrackedDownloadService, TrackedStatusMessageKind,
+};
 use scryer_domain::download_identity::DownloadId;
 use scryer_domain::{DownloadQueueState, DownloadSeedingSnapshot, MediaFacet};
 
@@ -239,6 +243,44 @@ impl Fixture {
         );
     }
 
+    /// Fail the download on the clock under `goals`, without cleaning it up.
+    async fn fail_under(&mut self, goals: crate::PersistedSeedGoals) {
+        self.passes(ONE_HOUR).await;
+        assert!(self.has_fired());
+        self.process_failed().await;
+        self.app.services.workflow.download_submissions = goals_repo(ITEM, goals);
+    }
+
+    fn has_message(&mut self, kind: TrackedStatusMessageKind) -> bool {
+        self.tracked()
+            .status_messages
+            .iter()
+            .any(|message| message.kind == kind)
+    }
+
+    /// Settled for good with its entry and data in the client, and the queue
+    /// says so.
+    async fn assert_kept_for_good(&mut self, what: &str) {
+        assert!(
+            self.client.deleted_requests.lock().await.is_empty(),
+            "{what}"
+        );
+        self.assert_failed_by_the_clock();
+        assert!(self.tracked().retained_in_client_after_cleanup, "{what}");
+        assert!(
+            !self.has_message(TrackedStatusMessageKind::SeedingHold),
+            "{what}: an unfinished torrent has no seeding goal to wait for"
+        );
+        let stalled = TrackedDownloadQueueMetadata::from(&*self.tracked())
+            .stalled
+            .expect("the queue explains the download");
+        assert_eq!(
+            stalled.code(),
+            "DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT",
+            "{what}"
+        );
+    }
+
     async fn scope_status(&self) -> AcquisitionScopeStatus {
         self.scopes
             .list_acquisition_scope_states_for_title_ids(std::slice::from_ref(&self.title_id))
@@ -325,7 +367,7 @@ async fn an_operators_own_grab_is_recorded_without_a_replacement() {
 #[tokio::test]
 async fn downloads_the_clock_does_not_count_never_fail() {
     type Change = fn(&mut TrackedDownload);
-    let changes: [(&str, Change); 4] = [
+    let changes: [(&str, Change); 6] = [
         ("a torrent Scryer did not grab", |td| {
             td.client_item.is_scryer_origin = false;
         }),
@@ -335,6 +377,15 @@ async fn downloads_the_clock_does_not_count_never_fail() {
         }),
         ("a client that reports no byte count", |td| {
             td.client_item.downloaded_bytes = None;
+        }),
+        ("a torrent with nothing left to download", |td| {
+            td.client_item.size_bytes = Some(1_000);
+            td.client_item.progress_percent = 0;
+        }),
+        ("a complete torrent that reports only its progress", |td| {
+            td.client_item.size_bytes = Some(1_000);
+            td.client_item.downloaded_bytes = None;
+            td.client_item.progress_percent = 100;
         }),
     ];
     for (what, change) in changes {
@@ -435,52 +486,126 @@ async fn a_torrent_that_moves_again_clears_its_record_once() {
     assert_eq!(writes[1], (fixture.id, None));
 }
 
+/// A client says `can_remove` about a finished torrent, so its verdict on one
+/// that never finished does not matter, and neither does one that cannot say
+/// whether the torrent is private.
 #[tokio::test]
-async fn remove_failed_takes_the_stalled_torrent_and_its_data_and_nothing_else() {
-    let mut fixture = stalling().await;
-    fixture.report_seeding(releasable());
-    let mut neighbour = fixture.tracked().clone();
-    neighbour.download_id = DownloadId::new();
-    neighbour.id = crate::tracked_downloads::tracked_download_id(
-        Some(&fixture.client_id),
-        "qbittorrent",
-        "neighbour-torrent",
-    );
-    neighbour.client_item.download_client_item_id = "neighbour-torrent".to_string();
-    neighbour.client_item.is_scryer_origin = false;
-    let neighbour = fixture.tracker.insert_for_tests(neighbour);
-    for _ in 0..ONE_HOUR {
-        fixture.pass_listing(&[fixture.id, neighbour]).await;
-    }
-    assert!(fixture.has_fired());
+async fn remove_failed_takes_the_unfinished_torrent_and_its_data_and_nothing_else() {
+    for (can_remove, is_private) in [
+        (None, None),
+        (Some(false), None),
+        (Some(false), Some(false)),
+        (Some(true), None),
+    ] {
+        let what = format!("can_remove {can_remove:?}, is_private {is_private:?}");
+        let mut fixture = stalling().await;
+        fixture.report_seeding(DownloadSeedingSnapshot {
+            can_remove,
+            is_private,
+            can_move_files: Some(false),
+            ..DownloadSeedingSnapshot::default()
+        });
+        let mut neighbour = fixture.tracked().clone();
+        neighbour.download_id = DownloadId::new();
+        neighbour.id = crate::tracked_downloads::tracked_download_id(
+            Some(&fixture.client_id),
+            "qbittorrent",
+            "neighbour-torrent",
+        );
+        neighbour.client_item.download_client_item_id = "neighbour-torrent".to_string();
+        neighbour.client_item.is_scryer_origin = false;
+        let neighbour = fixture.tracker.insert_for_tests(neighbour);
+        for _ in 0..ONE_HOUR {
+            fixture.pass_listing(&[fixture.id, neighbour]).await;
+        }
+        assert!(fixture.has_fired());
 
-    fixture.process_failed().await;
+        fixture.process_failed().await;
+        fixture.settle().await;
+
+        assert_eq!(
+            fixture.client.deleted_requests.lock().await.clone(),
+            vec![(
+                Some(fixture.client_id.clone()),
+                None,
+                ITEM.to_string(),
+                true,
+                true
+            )],
+            "{what}"
+        );
+        assert!(
+            fixture.tracker.get_by_download_id(fixture.id).is_none(),
+            "{what}: a removed download is settled"
+        );
+        assert_eq!(
+            fixture
+                .tracker
+                .get_by_download_id(neighbour)
+                .expect("the neighbour stays tracked")
+                .state,
+            TrackedDownloadState::Downloading
+        );
+    }
+}
+
+/// Known data still missing, or a size nobody knows yet, is a torrent that can
+/// stall and that has nothing worth keeping.
+#[tokio::test]
+async fn a_torrent_with_data_missing_or_no_known_size_stalls_and_is_removed() {
+    for (what, bytes_done, size, progress) in [
+        ("12% done", 120, Some(1_000), 12),
+        ("nearly done, shown as 100%", 996, Some(1_000), 100),
+        ("data fetched twice", 1_300, Some(1_000), 99),
+        ("metadata only, no size", 0, None, 0),
+        ("metadata only, size zero", 0, Some(0), 0),
+    ] {
+        let mut fixture = stalling().await;
+        let item = &mut fixture.tracked().client_item;
+        item.downloaded_bytes = Some(bytes_done);
+        item.size_bytes = size;
+        item.progress_percent = progress;
+
+        fixture.passes(ONE_HOUR).await;
+        assert!(fixture.has_fired(), "{what}");
+        fixture.process_failed().await;
+        fixture.settle().await;
+
+        assert_eq!(
+            fixture.client.deleted_requests.lock().await.clone(),
+            vec![(
+                Some(fixture.client_id.clone()),
+                None,
+                ITEM.to_string(),
+                true,
+                true
+            )],
+            "{what}"
+        );
+    }
+}
+
+/// Goals describe seeding, which an unfinished torrent never started: an unmet
+/// one, and what to do once it is met, keep nothing.
+#[tokio::test]
+async fn seeding_goals_do_not_keep_an_unfinished_torrent() {
+    let mut fixture = stalling().await;
+    fixture
+        .fail_under(crate::PersistedSeedGoals {
+            goal_met_action: Some(scryer_domain::SeedGoalMetAction::Keep),
+            post_import_tracking: scryer_domain::PostImportTracking::HandOff,
+            ..persisted_goals(false)
+        })
+        .await;
+
     fixture.settle().await;
 
-    assert_eq!(
-        fixture.client.deleted_requests.lock().await.clone(),
-        vec![(
-            Some(fixture.client_id.clone()),
-            None,
-            ITEM.to_string(),
-            true,
-            true
-        )]
-    );
-    assert_eq!(
-        fixture
-            .tracker
-            .get_by_download_id(neighbour)
-            .expect("the neighbour stays tracked")
-            .state,
-        TrackedDownloadState::Downloading
-    );
+    assert_eq!(fixture.client.deleted_requests.lock().await.len(), 1);
 }
 
 #[tokio::test]
 async fn without_remove_failed_the_client_is_asked_nothing() {
     let mut fixture = stalling().await;
-    fixture.report_seeding(releasable());
     let user = User::new_admin("admin");
     set_download_client_cleanup_routing(
         &fixture.app,
@@ -499,44 +624,270 @@ async fn without_remove_failed_the_client_is_asked_nothing() {
 }
 
 #[tokio::test]
-async fn a_stalled_torrent_its_client_will_not_release_keeps_its_entry_and_data() {
-    for can_remove in [None, Some(false)] {
+async fn a_profile_that_never_removes_keeps_an_unfinished_torrent_for_good() {
+    for can_remove in [None, Some(false), Some(true)] {
         let mut fixture = stalling().await;
         fixture.report_seeding(DownloadSeedingSnapshot {
             can_remove,
             ..DownloadSeedingSnapshot::default()
         });
+        fixture.fail_under(persisted_goals(true)).await;
 
-        fixture.fail_and_settle().await;
+        fixture.settle().await;
 
-        assert!(
-            fixture.client.deleted_requests.lock().await.is_empty(),
-            "{can_remove:?}"
-        );
-        fixture.assert_failed_by_the_clock();
+        fixture
+            .assert_kept_for_good(&format!("can_remove {can_remove:?}"))
+            .await;
     }
 }
 
-/// Held by its seeding goals, the download stays a failure: it was never
-/// imported, so it must not turn into an imported torrent that is seeding.
 #[tokio::test]
-async fn a_stalled_torrent_held_by_its_seeding_goals_stays_failed() {
+async fn a_torrent_its_client_reports_as_private_is_kept_for_good() {
+    let already_met = crate::PersistedSeedGoals {
+        seed_goal_ratio: Some(0.0),
+        ..persisted_goals(false)
+    };
+    for goals in [None, Some(already_met)] {
+        let what = format!("goals {goals:?}");
+        let mut fixture = stalling().await;
+        fixture.report_seeding(DownloadSeedingSnapshot {
+            is_private: Some(true),
+            ..releasable()
+        });
+        match goals {
+            Some(goals) => {
+                fixture.fail_under(goals).await;
+                fixture.settle().await;
+            }
+            None => fixture.fail_and_settle().await,
+        }
+
+        fixture.assert_kept_for_good(&what).await;
+    }
+}
+
+#[tokio::test]
+async fn a_kept_torrent_is_not_cleaned_up_again_after_a_restart() {
     let mut fixture = stalling().await;
-    fixture.report_seeding(releasable());
+    let token = fixture.id.to_wire();
+    fixture.tracked().client_item.download_id = Some(token);
+    fixture.report_seeding(DownloadSeedingSnapshot {
+        is_private: Some(true),
+        ..DownloadSeedingSnapshot::default()
+    });
+    fixture.fail_and_settle().await;
+
+    // The stored settlement answers, even once the client would let it go.
+    fixture
+        .submissions
+        .settled_cleanup
+        .lock()
+        .await
+        .insert(fixture.id, "stalled_entry_kept".to_string());
+    let mut listed = fixture.tracked().client_item.clone();
+    listed.seeding = Some(releasable());
+    fixture.tracker = TrackedDownloadService::new();
+    let app = fixture.app.clone();
+    fixture
+        .tracker
+        .track(&app, listed)
+        .await
+        .expect("the client still lists the torrent");
+    crate::app_usecase_integration::finalize_tracked_terminal_state_for_download(
+        &app,
+        &mut fixture.tracker,
+        fixture.id,
+        TrackedDownloadState::Failed,
+    )
+    .await;
+
+    fixture.assert_kept_for_good("after a restart").await;
+}
+
+#[tokio::test]
+async fn a_torrent_blackhole_entry_is_never_removed() {
+    for state in [
+        DownloadQueueState::Downloading,
+        DownloadQueueState::Completed,
+    ] {
+        let mut fixture = stalling().await;
+        fixture.passes(ONE_HOUR).await;
+        fixture.process_failed().await;
+        fixture.tracked().client_type = "torrent-blackhole".to_string();
+        fixture.tracked().client_item.client_type = "torrent-blackhole".to_string();
+        fixture.tracked().client_item.state = state;
+
+        fixture.settle().await;
+
+        assert!(
+            fixture.client.deleted_requests.lock().await.is_empty(),
+            "{state:?}"
+        );
+        fixture.assert_failed_by_the_clock();
+        assert!(
+            fixture.tracked().retained_in_client_after_cleanup,
+            "{state:?}: settled, not retried"
+        );
+    }
+}
+
+/// Every sign that the data is complete puts the torrent under the rules of a
+/// finished one, which wait for the client's verdict.
+#[tokio::test]
+async fn a_torrent_that_finished_is_not_removed_as_an_unfinished_one() {
+    type Finish = fn(&mut TrackedDownload);
+    fn seeding(td: &mut TrackedDownload) -> &mut DownloadSeedingSnapshot {
+        td.client_item.seeding.get_or_insert_default()
+    }
+    let signs: [(&str, Finish); 5] = [
+        ("the client lists it as completed", |td| {
+            td.client_item.state = DownloadQueueState::Completed;
+        }),
+        ("nothing is left to download", |td| {
+            td.client_item.size_bytes = Some(1_000);
+        }),
+        ("the client says its data is complete", |td| {
+            seeding(td).can_move_files = Some(true);
+        }),
+        ("the client reports when it completed", |td| {
+            seeding(td).completed_at = Some("2026-01-02T03:04:05Z".to_string());
+        }),
+        ("the client seeded it", |td| seeding(td).torrent_gone = true),
+    ];
+    for (what, finish) in signs {
+        for can_remove in [None, Some(false)] {
+            let mut fixture = stalling().await;
+            fixture.passes(ONE_HOUR).await;
+            fixture.process_failed().await;
+            finish(fixture.tracked());
+            seeding(fixture.tracked()).can_remove = can_remove;
+
+            fixture.settle().await;
+
+            assert!(
+                fixture.client.deleted_requests.lock().await.is_empty(),
+                "{what}, can_remove {can_remove:?}"
+            );
+            fixture.assert_failed_by_the_clock();
+            assert!(fixture.has_message(TrackedStatusMessageKind::SeedingHold));
+            assert!(!fixture.has_message(TrackedStatusMessageKind::StalledEntryKept));
+        }
+
+        let mut released = stalling().await;
+        released.passes(ONE_HOUR).await;
+        released.process_failed().await;
+        finish(released.tracked());
+        seeding(released.tracked()).can_remove = Some(true);
+        released.settle().await;
+        assert_eq!(
+            released.client.deleted_requests.lock().await.len(),
+            1,
+            "{what}: the client let it go"
+        );
+    }
+}
+
+/// The durable cleanup reads the client again, so a torrent that finished
+/// after it was failed is judged by what the client says now.
+#[tokio::test]
+async fn cleanup_judges_the_torrent_by_a_fresh_reading_of_the_client() {
+    for finished in [false, true] {
+        let mut fixture = stalling().await;
+        let token = fixture.id.to_wire();
+        fixture.tracked().client_item.download_id = Some(token);
+        fixture.passes(ONE_HOUR).await;
+        fixture.process_failed().await;
+        assert!(
+            fixture
+                .tracker
+                .persist_terminal_state_by_download_id(
+                    &fixture.app,
+                    fixture.id,
+                    TrackedDownloadState::Failed,
+                )
+                .await
+        );
+        let record = cleanup_record_for(fixture.tracked());
+        let mut listed = fixture.tracked().client_item.clone();
+        if finished {
+            listed.state = DownloadQueueState::Completed;
+        }
+        fixture.client.history_items.lock().await.push(listed);
+
+        let (_, _, cleanup) = run_claimed_download_cleanup(&fixture.app, record, None)
+            .await
+            .expect("the cleanup ran");
+
+        let deleted = fixture.client.deleted_requests.lock().await.len();
+        if finished {
+            assert_eq!(cleanup, TerminalDownloadCleanupOutcome::HeldForSeeding);
+            assert_eq!(deleted, 0);
+        } else {
+            assert_eq!(cleanup, TerminalDownloadCleanupOutcome::Removed);
+            assert_eq!(deleted, 1);
+        }
+    }
+}
+
+/// Goals that cannot be read may say to keep the torrent, so nothing goes
+/// until they are read.
+#[tokio::test]
+async fn unreadable_goals_keep_the_torrent_until_they_are_read() {
+    let mut fixture = stalling().await;
     fixture.passes(ONE_HOUR).await;
     fixture.process_failed().await;
-    fixture.app.services.workflow.download_submissions = goals_repo(ITEM, persisted_goals(true));
+    let repository = goals_repo(ITEM, persisted_goals(false));
+    repository
+        .identity_fails
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    fixture.app.services.workflow.download_submissions = repository.clone();
 
     fixture.settle().await;
 
     assert!(fixture.client.deleted_requests.lock().await.is_empty());
+    assert!(!fixture.tracked().retained_in_client_after_cleanup);
+    assert!(!fixture.has_message(TrackedStatusMessageKind::SeedingHold));
     fixture.assert_failed_by_the_clock();
+
+    repository
+        .identity_fails
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    fixture.settle().await;
+    assert_eq!(fixture.client.deleted_requests.lock().await.len(), 1);
+}
+
+/// A failure the client reported still needs the client to release the
+/// torrent, however little of it was downloaded.
+#[tokio::test]
+async fn a_failure_the_client_reported_still_needs_its_verdict() {
+    for (can_remove, removals) in [(None, 0), (Some(false), 0), (Some(true), 1)] {
+        let mut fixture = stalling().await;
+        fixture.report_seeding(DownloadSeedingSnapshot {
+            can_remove,
+            ..DownloadSeedingSnapshot::default()
+        });
+        fixture.tracked().state = TrackedDownloadState::FailedPending;
+        fixture.tracked().client_item.state = DownloadQueueState::Failed;
+        fixture.process_failed().await;
+        assert_eq!(fixture.tracked().state, TrackedDownloadState::Failed);
+
+        fixture.settle().await;
+
+        assert_eq!(
+            fixture.client.deleted_requests.lock().await.len(),
+            removals,
+            "{can_remove:?}"
+        );
+        if removals == 0 {
+            assert!(!fixture.has_message(TrackedStatusMessageKind::StalledEntryKept));
+            assert!(!fixture.has_message(TrackedStatusMessageKind::SeedingHold));
+        }
+    }
 }
 
 #[tokio::test]
 async fn a_refused_removal_leaves_the_failure_in_place_and_is_retried() {
     let mut fixture = stalling().await;
-    fixture.report_seeding(releasable());
     fixture
         .client
         .set_delete_error(Some("synthetic refusal"))
@@ -544,6 +895,7 @@ async fn a_refused_removal_leaves_the_failure_in_place_and_is_retried() {
     fixture.fail_and_settle().await;
     assert!(fixture.client.deleted_requests.lock().await.is_empty());
     fixture.assert_failed_by_the_clock();
+    assert!(!fixture.has_message(TrackedStatusMessageKind::StalledEntryKept));
 
     fixture.client.set_delete_error(None).await;
     fixture.settle().await;
@@ -555,6 +907,8 @@ async fn a_recorded_stall_is_still_a_stall_after_a_restart() {
     let mut fixture = stalling().await;
     let token = fixture.id.to_wire();
     fixture.tracked().client_item.download_id = Some(token);
+    // The client refuses the removal, so the torrent is still there to track.
+    fixture.client.set_delete_error(Some("refused")).await;
     fixture.fail_and_settle().await;
     fixture.assert_failed_by_the_clock();
 

@@ -36,6 +36,9 @@ pub enum TrackedStatusMessageKind {
     /// The torrent made no download progress for the configured time. Failure
     /// handling reads this kind to name the failure.
     DownloadStalled,
+    /// The stalled torrent never finished, and its entry stays in the client
+    /// for good.
+    StalledEntryKept,
     PasswordRetryReconciliation,
     TitleUnmatched,
     PathWaiting,
@@ -261,6 +264,44 @@ pub struct NoVideoImportSourceSignature {
     pub latest_mtime: Option<DateTime<Utc>>,
 }
 
+/// What the queue says about a download the stall clock failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StalledAttention {
+    /// It made no download progress for the configured time.
+    Failed(String),
+    /// It never finished, and its entry stays in the client for good.
+    EntryKept(String),
+}
+
+impl StalledAttention {
+    /// The latest word on the download: that its entry stays comes after the
+    /// failure itself.
+    fn of(messages: &[TrackedStatusMessage]) -> Option<Self> {
+        let text = |kind| {
+            messages
+                .iter()
+                .find(|message| message.kind == kind)
+                .map(|message| message.text.clone())
+        };
+        text(TrackedStatusMessageKind::StalledEntryKept)
+            .map(Self::EntryKept)
+            .or_else(|| text(TrackedStatusMessageKind::DownloadStalled).map(Self::Failed))
+    }
+
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Failed(_) => crate::error_reasons::download_failure::STALLED,
+            Self::EntryKept(_) => crate::error_reasons::download_failure::STALLED_ENTRY_KEPT,
+        }
+    }
+
+    pub fn text(&self) -> &str {
+        match self {
+            Self::Failed(text) | Self::EntryKept(text) => text,
+        }
+    }
+}
+
 /// `Eq` is not derivable: the client item carries an observed seed ratio
 /// (`f64`).
 #[derive(Clone, Debug, PartialEq)]
@@ -274,8 +315,8 @@ pub struct TrackedDownloadQueueMetadata {
     pub state: TrackedDownloadState,
     pub status: TrackedDownloadStatus,
     pub status_messages: Vec<String>,
-    /// Why the stall clock failed this download, when it did.
-    pub stalled_reason: Option<String>,
+    /// What became of a download the stall clock failed.
+    pub stalled: Option<StalledAttention>,
     pub match_type: TitleMatchType,
     pub import_hold: Option<ImportHold>,
     /// When the next automatic import attempt is due, while one waits out its
@@ -299,11 +340,7 @@ impl From<&TrackedDownload> for TrackedDownloadQueueMetadata {
                 .iter()
                 .map(|message| message.text.clone())
                 .collect(),
-            stalled_reason: value
-                .status_messages
-                .iter()
-                .find(|message| message.kind == TrackedStatusMessageKind::DownloadStalled)
-                .map(|message| message.text.clone()),
+            stalled: StalledAttention::of(&value.status_messages),
             match_type: value.match_type,
             import_hold: value.import_hold,
             import_retry_at: value.import_retry_at(),
@@ -514,7 +551,7 @@ pub(crate) const MANUAL_FAILURE_NO_REACQUIRE_REASON: &str =
     "manual_blocklist_remove_data_no_reacquire";
 pub(crate) const WARNING_TIMEOUT_TRACKED_STATE_REASON: &str = "warning_timeout";
 /// A torrent that made no download progress for the configured time. Cleanup
-/// treats it as a failure in the client.
+/// tells one that never finished from one that has all of its data.
 pub(crate) const DOWNLOAD_STALLED_TRACKED_STATE_REASON: &str = "download_stalled";
 pub(crate) const WARNING_TIMEOUT_STATUS_MESSAGE_PREFIX: &str =
     "download client warning persisted for 24h:";

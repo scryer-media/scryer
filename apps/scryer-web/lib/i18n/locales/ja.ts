@@ -4204,6 +4204,8 @@ const ja: LocaleDictionary = {
     "TorBox にこのダウンロードはもうありません。",
   "error.reason.DOWNLOAD_FAILURE_STALLED":
     "この torrent は停滞しています。設定された時間、ダウンロードが進みませんでした。",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "この torrent はダウンロードが止まり、完了しませんでした。シードプロファイルが削除しない設定であるか、クライアントがプライベートと報告しているため、途中までのデータとともにダウンロードクライアントに残ります。不要になった場合は、クライアントで手動で削除してください。",
   "error.reason.TORBOX_STALLED": "このダウンロードは TorBox で停滞しています。",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "この TorBox ダウンロードのファイル名は、このシステムに保存できません。",
@@ -5800,7 +5802,7 @@ const ja: LocaleDictionary = {
     "1 回のライブラリ検索で確認する、求めるアイテムの最大数です。実際に送信される検索の数はインデクサーのレート制限で決まります。",
   "settings.stalledTorrentRecovery": "停滞した torrent の復旧",
   "settings.stalledTorrentRecoveryHelp":
-    "Scryer が取得した torrent が下で設定した時間にわたって何もダウンロードしない場合、Scryer はそれを失敗として扱い、そのリリースをブロックリストに追加して別のリリースを探します。torrent を削除するかどうかは、ダウンロードクライアントの「失敗時に削除」設定で決まります。",
+    "Scryer が取得した torrent が下で設定した時間にわたって何もダウンロードしない場合、Scryer はそれを失敗として扱い、そのリリースをブロックリストに追加して別のリリースを探します。ダウンロードクライアントの「失敗時に削除」設定がオンの場合、torrent は途中までのデータとともに削除されます。ただし、シードプロファイルが削除しない設定の場合や、クライアントがその torrent をプライベートと報告している場合は削除されません。",
   "settings.stalledTorrentTimeout": "torrent を失敗とするまでの時間",
   "settings.stalledTorrentTimeoutHelp":
     "ダウンロードがまったく進まない時間です。1〜720 時間で指定します。",

@@ -4751,6 +4751,8 @@ const da: LocaleDictionary = {
   "error.reason.TORBOX_ITEM_MISSING": "TorBox har ikke længere denne download.",
   "error.reason.DOWNLOAD_FAILURE_STALLED":
     "Denne torrent er gået i stå: der var ingen fremskridt i downloadet i den indstillede tid.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Denne torrent holdt op med at downloade og blev aldrig færdig. Den bliver i downloadklienten med sine ufuldstændige data, fordi dens seedingprofil aldrig fjerner, eller klienten melder den som privat. Fjern den selv der, hvis du ikke længere vil have den.",
   "error.reason.TORBOX_STALLED": "Denne download er gået i stå på TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Filnavnene i denne TorBox-download kan ikke gemmes på dette system.",
@@ -5964,7 +5966,7 @@ const da: LocaleDictionary = {
     "Det højeste antal efterspurgte elementer, én bibliotekssøgning ser på. Indeksernes hastighedsgrænser afgør, hvor mange søgninger der faktisk sendes.",
   "settings.stalledTorrentRecovery": "Gendannelse af fastlåste torrents",
   "settings.stalledTorrentRecoveryHelp":
-    "Når en torrent, som Scryer har hentet, ikke downloader noget i tiden nedenfor, markerer Scryer den som mislykket, blokerer udgivelsen og leder efter en anden. Downloadklientens indstilling “Fjern mislykkede” afgør, om torrenten fjernes.",
+    "Når en torrent, som Scryer har hentet, ikke downloader noget i tiden nedenfor, markerer Scryer den som mislykket, blokerer udgivelsen og leder efter en anden. Når downloadklientens indstilling “Fjern mislykkede” er slået til, fjernes torrenten og dens ufuldstændige data, medmindre dens seedingprofil aldrig fjerner, eller klienten melder torrenten som privat.",
   "settings.stalledTorrentTimeout": "Markér en torrent som mislykket efter",
   "settings.stalledTorrentTimeoutHelp":
     "Tid helt uden fremskridt i downloadet, fra 1 til 720 timer.",

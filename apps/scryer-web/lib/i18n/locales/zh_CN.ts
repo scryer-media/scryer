@@ -3698,6 +3698,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.TORBOX_ITEM_MISSING": "TorBox 中已不再有此下载。",
   "error.reason.DOWNLOAD_FAILURE_STALLED":
     "此种子已停滞：在设定的时间内没有下载进度。",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "此种子已停止下载，且从未完成。由于其做种配置文件设为永不移除，或客户端报告其为私有种子，它会连同未完成的数据保留在下载客户端中。如不再需要，请自行在客户端中移除。",
   "error.reason.TORBOX_STALLED": "此下载在 TorBox 上停滞。",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "此 TorBox 下载中的文件名无法在此系统上保存。",
@@ -5484,7 +5486,7 @@ const zh_CN: LocaleDictionary = {
     "一次媒体库搜索最多查看的需要项目数。实际发送多少次搜索由索引器的速率限制决定。",
   "settings.stalledTorrentRecovery": "停滞种子恢复",
   "settings.stalledTorrentRecoveryHelp":
-    "当 Scryer 抓取的种子在下方设定的时间内没有下载任何内容时，Scryer 会将其判为失败，把该发布加入阻止列表，并寻找其他发布。是否移除该种子由下载客户端的“移除失败项”设置决定。",
+    "当 Scryer 抓取的种子在下方设定的时间内没有下载任何内容时，Scryer 会将其判为失败，把该发布加入阻止列表，并寻找其他发布。下载客户端的“移除失败项”设置开启时，会移除该种子及其未完成的数据；如果其做种配置文件设为永不移除，或客户端报告该种子为私有种子，则会保留。",
   "settings.stalledTorrentTimeout": "多久后判定种子失败",
   "settings.stalledTorrentTimeoutHelp":
     "完全没有下载进度的时间，1 到 720 小时。",
