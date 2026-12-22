@@ -2266,6 +2266,7 @@ struct SharedTorrentGrabs {
     user: User,
     registry: Arc<RecordingDownloadRegistry>,
     import_repo: Arc<TrackingImportRepo>,
+    submissions: Arc<TrackingDownloadSubmissionRepo>,
     first: scryer_domain::Title,
     second: scryer_domain::Title,
     third: scryer_domain::Title,
@@ -2366,6 +2367,7 @@ impl SharedTorrentGrabs {
             user,
             registry,
             import_repo,
+            submissions: download_submissions,
             first,
             second,
             third,
@@ -2373,6 +2375,42 @@ impl SharedTorrentGrabs {
             second_grab: grabs[1],
             _source_dir: source_dir,
         }
+    }
+
+    /// Make both grabs the first title's: an episode, then its season.
+    async fn grab_first_title_twice(&self) {
+        let mut store = self.submissions.store.lock().await;
+        for (grab, scope) in store.iter_mut().zip([
+            SubmissionScope::Episode {
+                episode_id: "episode-1".to_string(),
+            },
+            SubmissionScope::Collection {
+                collection_id: "season-1".to_string(),
+            },
+        ]) {
+            grab.title_id = self.first.id.clone();
+            grab.scope = scope;
+        }
+    }
+
+    /// The title the tracker gives the client job when no grab is known to own
+    /// it.
+    async fn tracked_title(&self) -> Option<String> {
+        let mut item =
+            queue_history_fixture_item(SHARED_TORRENT_HASH, DownloadQueueState::Downloading, 20);
+        item.title_id = None;
+        item.title_name = "Copper.Orchard.and.Velvet.Harbor.1080p.WEB-DL".to_string();
+        item.client_id = "qbit-primary".to_string();
+        item.client_type = "qbittorrent".to_string();
+        item.download_id = Some(SHARED_TORRENT_HASH.to_string());
+        let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+        tracker
+            .track(&self.app, item)
+            .await
+            .expect("the job is tracked");
+        let tracked = tracker.get_all();
+        assert_eq!(tracked.len(), 1);
+        tracked[0].title_id.clone()
     }
 
     async fn resolve(&self, title: &scryer_domain::Title) -> AppResult<CompletedDownload> {
@@ -2497,6 +2535,47 @@ async fn manual_import_of_a_shared_torrent_with_no_known_grab_takes_either_title
         assert_eq!(completed.download_client_item_id, SHARED_TORRENT_HASH);
     }
     shared.assert_refused(&shared.third).await;
+}
+
+/// With no grab known to own the client job, the tracker and the queue read the
+/// job's grabs as the import does: grabs for two titles name neither, grabs
+/// for one title name it and the newer one gives the scope.
+#[tokio::test]
+async fn the_queue_reads_the_grabs_of_a_shared_torrent_as_the_import_does() {
+    let queue_scope = async |shared: &SharedTorrentGrabs| {
+        shared
+            .submissions
+            .closed_bindings
+            .lock()
+            .await
+            .insert(SharedTorrentGrabs::job());
+        shared
+            .app
+            .find_download_queue_scope(
+                &shared.user,
+                Some("qbit-primary"),
+                "qbittorrent",
+                SHARED_TORRENT_HASH,
+            )
+            .await
+            .expect("queue scope")
+    };
+
+    let shared = SharedTorrentGrabs::new().await;
+    assert_eq!(shared.tracked_title().await, None);
+    assert_eq!(queue_scope(&shared).await, None);
+    // The job has its grabs, so no observation is recorded beside them.
+    assert_eq!(shared.submissions.store.lock().await.len(), 2);
+
+    let shared = SharedTorrentGrabs::new().await;
+    shared.grab_first_title_twice().await;
+    assert_eq!(shared.tracked_title().await, Some(shared.first.id.clone()));
+    assert_eq!(
+        queue_scope(&shared).await,
+        Some(SubmissionScope::Collection {
+            collection_id: "season-1".to_string()
+        })
+    );
 }
 
 /// The first title's import of a shared torrent is no proof that the second

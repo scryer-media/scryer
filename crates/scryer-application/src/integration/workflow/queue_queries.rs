@@ -2197,8 +2197,9 @@ impl AppUseCase {
         Ok(())
     }
 }
-/// The grab recorded for the download that owns a client job, or the job's
-/// newest recorded grab when no grab is recorded under that download.
+/// The grab recorded for the download that owns a client job, or, when no grab
+/// is recorded under that download, the one the job's grabs agree on as the
+/// import reads them.
 async fn submission_owning_client_job(
     app: &AppUseCase,
     canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
@@ -2210,7 +2211,10 @@ async fn submission_owning_client_job(
         .await?
     {
         Some(submission) => Ok(Some(submission)),
-        None => submissions.find_by_client_item_id(locator).await,
+        None => Ok(match crate::download_identity::ClientJobGrab::by_client_job(app, locator).await? {
+            crate::download_identity::ClientJobGrab::Grab(submission) => Some(*submission),
+            crate::download_identity::ClientJobGrab::Unrecorded | crate::download_identity::ClientJobGrab::Ambiguous(_) => None,
+        }),
     }
 }
 

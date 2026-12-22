@@ -2,7 +2,7 @@ use chrono::Utc;
 use scryer_domain::{CompletedDownload, download_identity::DownloadId};
 
 use crate::{
-    AppUseCase, ClientJobLocator, DownloadSourceKind, DownloadSubmission,
+    AppResult, AppUseCase, ClientJobLocator, DownloadSourceKind, DownloadSubmission,
     DownloadSubmissionIdentity, ObservationResolution, ObservedClientJob, SubmissionScope,
     extract_magnet_info_hash,
 };
@@ -43,6 +43,56 @@ pub(crate) fn agreed_download_submission(
     titled
         .all(|submission| submission.title_id.trim() == newest.title_id.trim())
         .then(|| newest.clone())
+}
+
+/// What the grabs recorded for a client job say about it when the download
+/// that owns the job is not known.
+pub(crate) enum ClientJobGrab {
+    /// No grab is recorded.
+    Unrecorded,
+    Grab(Box<DownloadSubmission>),
+    /// The grabs name different titles, newest first.
+    Ambiguous(Vec<DownloadSubmission>),
+}
+
+impl ClientJobGrab {
+    fn of(submissions: Vec<DownloadSubmission>) -> Self {
+        if submissions.is_empty() {
+            return Self::Unrecorded;
+        }
+        match agreed_download_submission(&submissions) {
+            Some(submission) => Self::Grab(Box::new(submission)),
+            None => Self::Ambiguous(submissions),
+        }
+    }
+
+    /// The grabs recorded under the download id the client reports.
+    pub(crate) async fn by_reported_download_id(
+        app: &AppUseCase,
+        client_id: &str,
+        client_type: &str,
+        download_id: &str,
+    ) -> AppResult<Self> {
+        app.services
+            .workflow
+            .download_submissions
+            .list_by_download_id(Some(client_id), client_type, download_id)
+            .await
+            .map(Self::of)
+    }
+
+    /// The grabs recorded under the client's own job id.
+    pub(crate) async fn by_client_job(
+        app: &AppUseCase,
+        locator: &ClientJobLocator,
+    ) -> AppResult<Self> {
+        app.services
+            .workflow
+            .download_submissions
+            .list_by_client_item_id(locator)
+            .await
+            .map(Self::of)
+    }
 }
 
 fn coalesce_download_submissions_by_release_attempt(

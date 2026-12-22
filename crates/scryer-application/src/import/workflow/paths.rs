@@ -308,9 +308,13 @@ pub(crate) async fn resolve_release_evidence_for_completed_download(
 ) -> AppResult<ReleaseEvidence> {
     let canonical_download_id =
         active_canonical_download_id(app, &completed_download_identity(completed)).await?;
-    let resolution =
-        resolve_completed_download_submission(app, completed, item, canonical_download_id.as_ref())
-            .await?;
+    let resolution = resolve_completed_download_submission(
+        app,
+        completed,
+        item,
+        canonical_download_id.as_ref(),
+    )
+    .await?;
     Ok(release_evidence_for_resolution(completed, &resolution))
 }
 
@@ -411,37 +415,35 @@ async fn resolve_completed_download_submission(
         let trimmed = value.trim();
         (!trimmed.is_empty()).then_some(trimmed)
     }) {
-        let download_id_submissions = app
-            .services
-            .workflow
-            .download_submissions
-            .list_by_download_id(
-                Some(completed.client_id.as_str()),
-                &completed.client_type,
-                download_id,
-            )
-            .await?;
-
-        if download_id_submissions.is_empty() {
-            if let Some(submission) = hash_keyed_round_trip_submission(app, completed, item).await?
-            {
-                return matched_completed_download_submission(app, submission, &observed_identity)
-                    .await;
-            }
-            return Ok(CompletedDownloadSubmissionResolution::MissingDownloadId {
-                identity: observed_identity,
-            });
-        }
-        if let Some(submission) =
-            crate::download_identity::agreed_download_submission(&download_id_submissions)
+        return match crate::download_identity::ClientJobGrab::by_reported_download_id(
+            app,
+            &completed.client_id,
+            &completed.client_type,
+            download_id,
+        )
+        .await?
         {
-            return matched_completed_download_submission(app, submission, &observed_identity)
-                .await;
-        }
-        return Ok(CompletedDownloadSubmissionResolution::AmbiguousDownloadId {
-            download_id: download_id.to_string(),
-            matches: download_id_submissions.len(),
-        });
+            crate::download_identity::ClientJobGrab::Grab(submission) => {
+                matched_completed_download_submission(app, *submission, &observed_identity).await
+            }
+            crate::download_identity::ClientJobGrab::Ambiguous(grabs) => {
+                Ok(CompletedDownloadSubmissionResolution::AmbiguousDownloadId {
+                    download_id: download_id.to_string(),
+                    matches: grabs.len(),
+                })
+            }
+            crate::download_identity::ClientJobGrab::Unrecorded => {
+                match hash_keyed_round_trip_submission(app, completed, item).await? {
+                    Some(submission) => {
+                        matched_completed_download_submission(app, submission, &observed_identity)
+                            .await
+                    }
+                    None => Ok(CompletedDownloadSubmissionResolution::MissingDownloadId {
+                        identity: observed_identity,
+                    }),
+                }
+            }
+        };
     }
 
     if !download_submission_identity_is_empty(&observed_identity) {
@@ -459,23 +461,17 @@ async fn resolve_completed_download_submission(
         ));
     }
     for source_identity in source_identities {
-        let submissions = app
-            .services
-            .workflow
-            .download_submissions
-            .list_by_client_item_id(&source_identity)
-            .await?;
-        if submissions.is_empty() {
-            continue;
-        }
-        return match crate::download_identity::agreed_download_submission(&submissions) {
-            Some(submission) => {
-                matched_completed_download_submission(app, submission, &observed_identity).await
+        return match crate::download_identity::ClientJobGrab::by_client_job(app, &source_identity).await? {
+            crate::download_identity::ClientJobGrab::Unrecorded => continue,
+            crate::download_identity::ClientJobGrab::Grab(submission) => {
+                matched_completed_download_submission(app, *submission, &observed_identity).await
             }
-            None => Ok(CompletedDownloadSubmissionResolution::AmbiguousDownloadId {
-                download_id: source_identity.item_id,
-                matches: submissions.len(),
-            }),
+            crate::download_identity::ClientJobGrab::Ambiguous(grabs) => {
+                Ok(CompletedDownloadSubmissionResolution::AmbiguousDownloadId {
+                    download_id: source_identity.item_id,
+                    matches: grabs.len(),
+                })
+            }
         };
     }
 
@@ -531,13 +527,8 @@ async fn hash_keyed_round_trip_submission(
         ));
     }
     for source_identity in source_identities {
-        let submissions = app
-            .services
-            .workflow
-            .download_submissions
-            .list_by_client_item_id(&source_identity)
-            .await?;
-        let Some(submission) = crate::download_identity::agreed_download_submission(&submissions)
+        let crate::download_identity::ClientJobGrab::Grab(submission) =
+            crate::download_identity::ClientJobGrab::by_client_job(app, &source_identity).await?
         else {
             continue;
         };
@@ -550,7 +541,7 @@ async fn hash_keyed_round_trip_submission(
         if crate::normalize_torrent_info_hash(stored_identity.download_id.as_deref())
             == Some(recorded_hash)
         {
-            return Ok(Some(submission));
+            return Ok(Some(*submission));
         }
     }
     Ok(None)
@@ -997,11 +988,16 @@ fn probe_video_content(
     {
         let started = std::time::Instant::now();
         let result = if disc_image {
-            mediaprobe::probe_disc(path, Default::default(), &mediaprobe::ProbeOptions::new())
+            mediaprobe::probe_disc(
+                path,
+                Default::default(),
+                &mediaprobe::ProbeOptions::new(),
+            )
         } else {
             mediaprobe::probe_path(
                 path,
-                &mediaprobe::ProbeOptions::new().with_depth(mediaprobe::ProbeDepth::Identify),
+                &mediaprobe::ProbeOptions::new()
+                    .with_depth(mediaprobe::ProbeDepth::Identify),
             )
         };
         crate::media::metrics::record_probe(
@@ -1010,11 +1006,13 @@ fn probe_video_content(
             result.as_ref().ok().map(|details| &details.report),
         );
         match result {
-            Ok(details) if disc_image || details.is_playable_video() => {
+            Ok(details)
+                if disc_image || details.is_playable_video() =>
+            {
                 use crate::media::analysis_summary as summary;
                 let video = details.selected_video();
-                let (video_width, video_height) =
-                    video.map_or_default(scryer_media_types::StreamDetail::picture_size);
+                let (video_width, video_height) = video
+                    .map_or_default(scryer_media_types::StreamDetail::picture_size);
                 Ok(Some(ManualImportVideoFacts {
                     video_codec: video
                         .and_then(|video| video.codec.as_ref())
@@ -1544,12 +1542,7 @@ impl SrrdbFilenameRecovery {
 fn pick_largest_import_video_file(files: &[ImportVideoFile]) -> AppResult<ImportVideoFile> {
     files
         .iter()
-        .max_by_key(|file| {
-            Disk::process()
-                .follow_blocking(file.path())
-                .size()
-                .unwrap_or(0)
-        })
+        .max_by_key(|file| Disk::process().follow_blocking(file.path()).size().unwrap_or(0))
         .cloned()
         .ok_or_else(|| AppError::Repository("no files to pick from".to_string()))
 }
