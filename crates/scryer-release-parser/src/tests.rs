@@ -5868,7 +5868,6 @@ enum Issue472Reading {
     /// A run of episodes in one season, read as a batch.
     SeasonBatch(u32),
     AirDate(i32, u32, u32, Option<u32>),
-    NoAirDate,
     WebRip,
 }
 
@@ -5906,13 +5905,6 @@ fn assert_issue_472_readings(rows: &[(&str, Issue472Reading)]) {
                     "{raw}: {episode:?}"
                 );
                 assert_eq!(episode.daily_part, *part, "{raw}: {episode:?}");
-            }
-            Issue472Reading::NoAirDate => {
-                assert_eq!(
-                    episode.and_then(|episode| episode.air_date),
-                    None,
-                    "{raw}: {episode:?}"
-                );
             }
             Issue472Reading::WebRip => {
                 assert_eq!(
@@ -5973,6 +5965,14 @@ fn issue_472_names_read_as_listed() {
         ),
         // Air dates.
         (
+            "Show_A_04.28.2014_hdtv.x264.Grp.mp4",
+            AirDate(2014, 4, 28, None),
+        ),
+        (
+            "Show.A.140722.720p.HDTV.x264-Grp",
+            AirDate(2014, 7, 22, None),
+        ),
+        (
             "Show A 2011 04 18 Guest Name HDTV XviD-Grp",
             AirDate(2011, 4, 18, None),
         ),
@@ -6005,24 +6005,22 @@ fn issue_472_names_read_as_listed() {
             Episodes(1, vec![4]),
         ),
     ];
-    assert_eq!(rows.len(), 29);
+    assert_eq!(rows.len(), 31);
     assert_issue_472_readings(&rows);
 }
 
 /// The names of the same tables whose listed reading the parser does not give:
 /// an episode run written with a hyphen after a separate marker is a batch of
-/// its season, and a month-first or six-digit date is no air date.
+/// its season.
 #[test]
 fn issue_472_names_that_keep_another_reading() {
-    use Issue472Reading::{NoAirDate, SeasonBatch};
+    use Issue472Reading::SeasonBatch;
     let rows = [
         ("Show.A.S6.E1-E3.Some Title.1080p.WEB-DL", SeasonBatch(6)),
         ("Show A Season 01 Episode 05-06 720p", SeasonBatch(1)),
         ("Show A - S42 Ep10718 - Ep10720", SeasonBatch(42)),
-        ("Show_A_04.28.2014_hdtv.x264.Grp.mp4", NoAirDate),
-        ("Show.A.140722.720p.HDTV.x264-Grp", NoAirDate),
     ];
-    assert_eq!(rows.len(), 5);
+    assert_eq!(rows.len(), 3);
     assert_issue_472_readings(&rows);
 }
 
