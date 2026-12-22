@@ -47,10 +47,20 @@ pub use notification::{
     PluginNotificationTargetResult, coalesce_media_updates, rich_embed_from_request,
     to_script_environment, to_webhook_json,
 };
-pub const SDK_VERSION: &str = "3.23.0";
+pub const SDK_VERSION: &str = "3.24.0";
 
+/// The constraint of a plugin that needs the SDK it was built with: only hosts
+/// on that minor version or a later one are offered it. A plugin that uses
+/// nothing that new states its own floor with [`sdk_constraint_since`].
 pub fn current_sdk_constraint() -> String {
     legacy_sdk_constraint(SDK_VERSION)
+}
+
+/// The constraint of a plugin that runs on hosts from SDK `major.minor` on,
+/// whatever SDK it was built with. The floor is a promise: the plugin uses no
+/// field, host call or contract added after it. Added in SDK 3.24.0.
+pub fn sdk_constraint_since(major: u64, minor: u64) -> String {
+    legacy_sdk_constraint(&Version::new(major, minor, 0).to_string())
 }
 
 pub fn sdk_constraint_or_legacy(sdk_version: &str, sdk_constraint: &str) -> String {
@@ -139,22 +149,144 @@ pub fn validate_plugin_descriptor_sdk_contract(
         &descriptor.sdk_constraint,
         host_sdk_version,
     )?;
-    if descriptor
-        .indexer()
-        .is_some_and(|indexer| indexer.capabilities.resolve_network_endpoints)
-    {
-        let minimum = Version::new(3, 16, 0);
-        // Both versions were parsed by validate_sdk_contract above.
-        if Version::parse(descriptor.sdk_version.trim()).unwrap() < minimum
-            || Version::parse(host_sdk_version).unwrap() < minimum
-        {
-            return Err(format!(
-                "{}: resolve_network_endpoints requires plugin and host SDK >=3.16.0",
-                descriptor.id
-            ));
+    check_capability_sdk(descriptor, host_sdk_version)
+        .map_err(|refusal| format!("{}: {refusal}", descriptor.id))
+}
+
+/// A capability that needs a newer SDK than its major version promises.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SdkGatedCapability {
+    /// `IndexerCapabilities::resolve_network_endpoints`.
+    ResolveNetworkEndpoints,
+    /// [`DownloadClientCapabilities::host_held_payload`].
+    HostHeldPayload,
+}
+
+impl SdkGatedCapability {
+    fn field(self) -> &'static str {
+        match self {
+            Self::ResolveNetworkEndpoints => "resolve_network_endpoints",
+            Self::HostHeldPayload => "host_held_payload",
+        }
+    }
+
+    /// The first SDK that has the capability.
+    fn minimum(self) -> Version {
+        match self {
+            Self::ResolveNetworkEndpoints => Version::new(3, 16, 0),
+            Self::HostHeldPayload => Version::new(3, 24, 0),
+        }
+    }
+
+    fn declared_by(self, descriptor: &PluginDescriptor) -> bool {
+        match self {
+            Self::ResolveNetworkEndpoints => descriptor
+                .indexer()
+                .is_some_and(|indexer| indexer.capabilities.resolve_network_endpoints),
+            Self::HostHeldPayload => descriptor
+                .download_client()
+                .is_some_and(|client| client.capabilities.host_held_payload),
+        }
+    }
+
+    /// Whether the plugin's own constraint must keep it from older hosts.
+    /// Plugins with endpoint resolution were released before this was checked.
+    fn needs_its_own_floor(self) -> bool {
+        match self {
+            Self::ResolveNetworkEndpoints => false,
+            Self::HostHeldPayload => true,
+        }
+    }
+}
+
+/// Why a declared capability does not fit the SDK versions around it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SdkCapabilityRefusal {
+    /// The plugin or the host is on an SDK older than the capability.
+    SdkTooOld(SdkGatedCapability),
+    /// The plugin's `sdk_constraint` admits hosts older than the capability,
+    /// so they would be offered a plugin they cannot run.
+    ConstraintTooLow(SdkGatedCapability),
+}
+
+impl std::fmt::Display for SdkCapabilityRefusal {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::SdkTooOld(capability) => write!(
+                formatter,
+                "{} requires plugin and host SDK >={}",
+                capability.field(),
+                capability.minimum()
+            ),
+            Self::ConstraintTooLow(capability) => write!(
+                formatter,
+                "{} requires an sdk_constraint that starts at {} or later",
+                capability.field(),
+                capability.minimum()
+            ),
+        }
+    }
+}
+
+impl std::error::Error for SdkCapabilityRefusal {}
+
+/// Checks the capabilities that need a newer SDK than the major version alone
+/// promises. Part of [`validate_plugin_descriptor_sdk_contract`].
+pub fn check_capability_sdk(
+    descriptor: &PluginDescriptor,
+    host_sdk_version: &str,
+) -> Result<(), SdkCapabilityRefusal> {
+    for capability in [
+        SdkGatedCapability::ResolveNetworkEndpoints,
+        SdkGatedCapability::HostHeldPayload,
+    ] {
+        if !capability.declared_by(descriptor) {
+            continue;
+        }
+        let minimum = capability.minimum();
+        let has_it =
+            |version: &str| Version::parse(version.trim()).is_ok_and(|version| version >= minimum);
+        if !has_it(&descriptor.sdk_version) || !has_it(host_sdk_version) {
+            return Err(SdkCapabilityRefusal::SdkTooOld(capability));
+        }
+        let constraint = effective_host_sdk_constraint(
+            Some(&descriptor.sdk_version),
+            &descriptor.sdk_constraint,
+        );
+        if capability.needs_its_own_floor() && !constraint_starts_at(&constraint, &minimum) {
+            return Err(SdkCapabilityRefusal::ConstraintTooLow(capability));
         }
     }
     Ok(())
+}
+
+/// Whether `constraint` admits nothing below `minimum`. A version must satisfy
+/// every comparator, so one with a high enough floor is enough.
+fn constraint_starts_at(constraint: &str, minimum: &Version) -> bool {
+    use semver::Op;
+
+    let Ok(required) = VersionReq::parse(constraint.trim()) else {
+        return false;
+    };
+    required.comparators.iter().any(|comparator| {
+        let floor = match (comparator.op, comparator.minor, comparator.patch) {
+            (Op::Greater, None, _) => Version::new(comparator.major.saturating_add(1), 0, 0),
+            (Op::Greater, Some(minor), None) => {
+                Version::new(comparator.major, minor.saturating_add(1), 0)
+            }
+            (
+                Op::Exact | Op::Greater | Op::GreaterEq | Op::Tilde | Op::Caret | Op::Wildcard,
+                minor,
+                patch,
+            ) => Version {
+                pre: comparator.pre.clone(),
+                ..Version::new(comparator.major, minor.unwrap_or(0), patch.unwrap_or(0))
+            },
+            // `<`, `<=` and any operator added later promise no floor.
+            _ => return false,
+        };
+        floor >= *minimum
+    })
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -944,6 +1076,16 @@ pub struct DownloadClientCapabilities {
     /// Present only for clients that accept `DownloadInputKind::HttpResource`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub http: Option<DownloadHttpCapabilities>,
+    /// The client takes torrent and NZB bytes from the host instead of from
+    /// the add request. Such an add arrives with
+    /// `PluginDownloadSource.torrent_bytes_base64` and `nzb_bytes_base64`
+    /// absent, and the bytes are reached through the
+    /// `scryer:download-client/payload@1.1.0` import.
+    ///
+    /// Requires the `scryer:download-client/download-client@1.1.0` world and an
+    /// SDK of at least 3.24.0 on both sides. Added in SDK 3.24.0.
+    #[serde(default)]
+    pub host_held_payload: bool,
 }
 
 /// What an HTTP-family download client can take from a `PluginHttpRelease`.
@@ -2706,6 +2848,8 @@ pub struct PluginDownloadSource {
     pub download_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub magnet_uri: Option<String>,
+    /// The torrent file. Absent, with `kind` still `TorrentBytes`, for a client
+    /// that declares [`DownloadClientCapabilities::host_held_payload`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub torrent_bytes_base64: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2714,6 +2858,8 @@ pub struct PluginDownloadSource {
     pub torrent_file_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub torrent_content_type: Option<String>,
+    /// The NZB file. Absent, with `kind` still `Nzb`, for a client that declares
+    /// [`DownloadClientCapabilities::host_held_payload`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nzb_bytes_base64: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -4415,6 +4561,125 @@ mod tests {
         let err = validate_sdk_contract("sdk2-plugin", "2.3.0", ">=2.3.0, <3.0.0", SDK_VERSION)
             .expect_err("SDK 2 plugin should not load on SDK 3 host");
         assert!(err.contains(&format!("host sdk_version {SDK_VERSION}")));
+    }
+
+    /// A download client built on SDK 3.24.0.
+    fn client_on_sdk_324(host_held_payload: bool, sdk_constraint: &str) -> PluginDescriptor {
+        let mut descriptor = download_fixture("fixture", DownloadTorrentCapabilities::default());
+        descriptor.sdk_version = "3.24.0".into();
+        descriptor.sdk_constraint = sdk_constraint.into();
+        let ProviderDescriptor::DownloadClient(client) = &mut descriptor.provider else {
+            panic!("a download client descriptor");
+        };
+        client.capabilities.host_held_payload = host_held_payload;
+        descriptor
+    }
+
+    #[test]
+    fn a_host_held_payload_requires_sdk_324_on_both_sides() {
+        let too_old = Err(SdkCapabilityRefusal::SdkTooOld(
+            SdkGatedCapability::HostHeldPayload,
+        ));
+        let mut descriptor = client_on_sdk_324(true, ">=3.24.0, <4.0.0");
+        assert_eq!(check_capability_sdk(&descriptor, "3.24.0"), Ok(()));
+        assert!(validate_plugin_descriptor_sdk_contract(&descriptor, "3.24.0").is_ok());
+        assert_eq!(check_capability_sdk(&descriptor, "3.23.0"), too_old);
+        assert!(validate_plugin_descriptor_sdk_contract(&descriptor, "3.23.0").is_err());
+        descriptor.sdk_version = "3.23.0".into();
+        assert_eq!(check_capability_sdk(&descriptor, "3.24.0"), too_old);
+        assert!(validate_plugin_descriptor_sdk_contract(&descriptor, "3.24.0").is_err());
+    }
+
+    /// An older host ignores the capability it does not know, so the constraint
+    /// has to keep the plugin away from it.
+    #[test]
+    fn a_host_held_payload_requires_a_constraint_that_starts_at_324() {
+        for constraint in [
+            "",
+            ">=3.24.0, <4.0.0",
+            ">=3.24.0, <3.25.0",
+            "<4.0.0, >=3.24.0",
+            "^3.24",
+            "~3.24",
+            "=3.24.0",
+            "3.24.*",
+            ">3.23",
+        ] {
+            let descriptor = client_on_sdk_324(true, constraint);
+            assert_eq!(
+                check_capability_sdk(&descriptor, "3.24.0"),
+                Ok(()),
+                "{constraint}"
+            );
+            assert!(
+                validate_plugin_descriptor_sdk_contract(&descriptor, "3.24.0").is_ok(),
+                "{constraint}"
+            );
+        }
+        for constraint in [
+            ">=3.18.0, <4.0.0",
+            ">=3.23.9, <4.0.0",
+            ">3.23.0",
+            ">=3.24.0-rc.1, <4.0.0",
+            "^3",
+            "<4.0.0",
+            "*",
+        ] {
+            let descriptor = client_on_sdk_324(true, constraint);
+            assert_eq!(
+                check_capability_sdk(&descriptor, "3.24.0"),
+                Err(SdkCapabilityRefusal::ConstraintTooLow(
+                    SdkGatedCapability::HostHeldPayload
+                )),
+                "{constraint}"
+            );
+            assert!(
+                validate_plugin_descriptor_sdk_contract(&descriptor, "3.24.0").is_err(),
+                "{constraint}"
+            );
+        }
+    }
+
+    /// A plugin that uses nothing new keeps serving older hosts after it moves
+    /// to this SDK, on every host SDK since the floor it states.
+    #[test]
+    fn a_stated_floor_keeps_a_plugin_on_older_hosts() {
+        assert_eq!(sdk_constraint_since(3, 18), ">=3.18.0, <4.0.0");
+        assert_eq!(sdk_constraint_since(3, 24), ">=3.24.0, <4.0.0");
+
+        let descriptor = client_on_sdk_324(false, &sdk_constraint_since(3, 18));
+        for host in ["3.18.0", "3.19.0", "3.20.0", "3.22.0", "3.24.0"] {
+            assert!(
+                validate_plugin_descriptor_sdk_contract(&descriptor, host).is_ok(),
+                "{host}"
+            );
+            // The catalog asks this of a release before offering it.
+            let offered = effective_host_sdk_constraint(None, &descriptor.sdk_constraint);
+            assert_eq!(
+                host_version_matches_constraint(host, &offered),
+                Ok(true),
+                "{host}"
+            );
+        }
+        assert!(validate_plugin_descriptor_sdk_contract(&descriptor, "3.17.0").is_err());
+        assert!(validate_plugin_descriptor_sdk_contract(&descriptor, "4.0.0").is_err());
+    }
+
+    #[test]
+    fn capabilities_written_before_the_held_payload_decode_without_it() {
+        let mut written = serde_json::to_value(DownloadClientCapabilities {
+            host_held_payload: true,
+            ..DownloadClientCapabilities::default()
+        })
+        .expect("capabilities encode");
+        written
+            .as_object_mut()
+            .expect("an object")
+            .remove("host_held_payload")
+            .expect("the capability is written");
+        let read: DownloadClientCapabilities =
+            serde_json::from_value(written).expect("the older form decodes");
+        assert!(!read.host_held_payload);
     }
 
     #[test]
