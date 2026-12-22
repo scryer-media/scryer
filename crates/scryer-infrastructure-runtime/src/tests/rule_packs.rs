@@ -1,5 +1,5 @@
 use super::*;
-use scryer_application::{RuleSetHistoryChange, RuleSetRepository};
+use scryer_application::{RuleSetHistoryAction, RuleSetHistoryChange, RuleSetRepository};
 use scryer_domain::{RuleEvaluationPhase, RulePackInstallation, RulePackMember, RuleSet};
 
 fn managed_rule(id: &str) -> RuleSet {
@@ -253,7 +253,7 @@ async fn tracked_rule_pack_apply_copy_and_uninstall_are_atomic_and_revision_guar
     copied.managed_key = None;
     let history = vec![RuleSetHistoryChange {
         rule_set_id: copied.id.clone(),
-        action: "copied_from_rule_pack".to_string(),
+        action: RuleSetHistoryAction::RulePackRuleCopied,
         rego_source: Some(copied.rego_source.clone()),
         actor_id: Some("user-1".to_string()),
     }];

@@ -5654,7 +5654,43 @@ pub struct HousekeepingReport {
     /// Stale pending recycle entries committed so they become visible and expirable.
     pub recycled_pending_reconciled: u32,
     pub discovery_pruned_runs: u32,
+    pub title_image_blobs_pruned: u32,
     pub ran_at: String,
+}
+
+impl HousekeepingReport {
+    /// Whether the pass removed or settled anything.
+    pub fn did_work(&self) -> bool {
+        let Self {
+            orphaned_media_files,
+            stale_release_decisions,
+            stale_release_attempts,
+            stale_indexer_errors,
+            stale_history_events,
+            stale_history_records,
+            staged_nzb_artifacts_pruned,
+            recycled_purged,
+            recycled_pending_reconciled,
+            discovery_pruned_runs,
+            title_image_blobs_pruned,
+            ran_at: _,
+        } = self;
+        [
+            orphaned_media_files,
+            stale_release_decisions,
+            stale_release_attempts,
+            stale_indexer_errors,
+            stale_history_events,
+            stale_history_records,
+            staged_nzb_artifacts_pruned,
+            recycled_purged,
+            recycled_pending_reconciled,
+            discovery_pruned_runs,
+            title_image_blobs_pruned,
+        ]
+        .into_iter()
+        .any(|count| *count > 0)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

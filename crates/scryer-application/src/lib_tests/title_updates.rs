@@ -3048,7 +3048,7 @@ impl crate::ports::RuleSetRepository for FixedRuleSetRepo {
     async fn record_rule_set_history(
         &self,
         _rule_set_id: &str,
-        _action: &str,
+        _action: crate::RuleSetHistoryAction,
         _rego_source: Option<&str>,
         _actor_id: Option<&str>,
     ) -> AppResult<()> {

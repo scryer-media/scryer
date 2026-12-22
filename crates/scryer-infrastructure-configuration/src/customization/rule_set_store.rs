@@ -1,9 +1,13 @@
 use async_trait::async_trait;
 use chrono::Utc;
-use scryer_application::{AppError, AppResult, RuleSetHistoryChange, RuleSetRepository};
+use scryer_application::{
+    AppError, AppResult, RULE_SET_HISTORY_SOURCES_KEPT, RuleSetHistoryAction, RuleSetHistoryChange,
+    RuleSetRepository,
+};
 use scryer_domain::{
     Id, MediaFacet, RuleEvaluationPhase, RulePackInstallation, RulePackMember, RuleSet,
 };
+use scryer_infrastructure_sql::compressed_blob::{RULE_SOURCE_MAX_BYTES, compress_text};
 use std::sync::Arc;
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
@@ -146,25 +150,21 @@ impl RuleSetRepository for RuleSetStore {
     async fn record_rule_set_history(
         &self,
         rule_set_id: &str,
-        action: &str,
+        action: RuleSetHistoryAction,
         rego_source: Option<&str>,
         actor_id: Option<&str>,
     ) -> AppResult<()> {
-        execute_write(
-            &self.datastore,
-            "record_rule_set_history",
-            "INSERT INTO rule_set_history
-                (id, rule_set_id, action, rego_source, actor_id, created_at)
-             VALUES ({}, {}, {}, {}, {}, {})",
-            vec![
-                SqlArg::Text(Id::new().0),
-                SqlArg::Text(rule_set_id.to_string()),
-                SqlArg::Text(action.to_string()),
-                SqlArg::OptText(rego_source.map(str::to_string)),
-                SqlArg::OptText(actor_id.map(str::to_string)),
-                SqlArg::Timestamp(Utc::now()),
-            ],
-        )
+        let history = history_rows(&[RuleSetHistoryChange {
+            rule_set_id: rule_set_id.to_string(),
+            action,
+            rego_source: rego_source.map(str::to_string),
+            actor_id: actor_id.map(str::to_string),
+        }])
+        .await?;
+        SqlRuntime::run_in_transaction(&self.datastore, "record_rule_set_history", move |tx| {
+            let history = history.clone();
+            Box::pin(async move { insert_rule_set_history(tx, &history).await })
+        })
         .await
     }
 
@@ -220,7 +220,7 @@ impl RuleSetRepository for RuleSetStore {
             .map(rule_set_args)
             .collect::<AppResult<Vec<_>>>()?
             .into();
-        let history: Arc<[RuleSetHistoryChange]> = history.into();
+        let history = history_rows(history).await?;
         SqlRuntime::run_in_transaction(&self.datastore, "create_rule_sets", move |tx| {
             let rows = rows.clone();
             let history = history.clone();
@@ -300,7 +300,7 @@ impl RuleSetRepository for RuleSetStore {
     ) -> AppResult<bool> {
         let installation = installation.clone();
         let changed_rule_sets: Arc<[RuleSet]> = changed_rule_sets.into();
-        let history: Arc<[RuleSetHistoryChange]> = history.into();
+        let history = history_rows(history).await?;
         SqlRuntime::run_in_transaction(&self.datastore, "apply_rule_pack_installation", move |tx| {
             let installation = installation.clone();
             let changed_rule_sets = changed_rule_sets.clone();
@@ -373,7 +373,7 @@ impl RuleSetRepository for RuleSetStore {
         history: &[RuleSetHistoryChange],
     ) -> AppResult<bool> {
         let pack_id = pack_id.to_string();
-        let history = history.to_vec();
+        let history = history_rows(history).await?;
         SqlRuntime::run_in_transaction(&self.datastore, "uninstall_rule_pack", move |tx| {
             let pack_id = pack_id.clone();
             let history = history.clone();
@@ -445,7 +445,7 @@ impl RuleSetRepository for RuleSetStore {
         let pack_id = pack_id.to_string();
         let source_rule_set_id = source_rule_set_id.to_string();
         let custom_rule_set = custom_rule_set.clone();
-        let history = history.to_vec();
+        let history = history_rows(history).await?;
         SqlRuntime::run_in_transaction(
             &self.datastore,
             "copy_rule_pack_rule_set_to_custom",
@@ -738,28 +738,158 @@ async fn row_to_rule_pack_installation(
     })
 }
 
-async fn insert_rule_set_history(
-    tx: &mut SqlTx<'_>,
-    history: &[RuleSetHistoryChange],
-) -> AppResult<()> {
-    for change in history {
-        SqlRuntime::execute(
+/// One history row ready to write, its source already compressed.
+struct HistoryRow {
+    rule_set_id: String,
+    action: RuleSetHistoryAction,
+    actor_id: Option<String>,
+    source: Option<HistorySource>,
+}
+
+struct HistorySource {
+    /// The source as the migration to `rule_set_history_sources` copied it.
+    plain: Vec<u8>,
+    compressed: Vec<u8>,
+}
+
+/// Compresses the sources of `history` off the async runtime, before any
+/// transaction opens.
+async fn history_rows(history: &[RuleSetHistoryChange]) -> AppResult<Arc<[HistoryRow]>> {
+    let history = history.to_vec();
+    tokio::task::spawn_blocking(move || {
+        history
+            .into_iter()
+            .map(|change| {
+                let source = change
+                    .rego_source
+                    .map(|source| {
+                        Ok::<_, AppError>(HistorySource {
+                            compressed: compress_text(&source, RULE_SOURCE_MAX_BYTES)?,
+                            plain: source.into_bytes(),
+                        })
+                    })
+                    .transpose()?;
+                Ok(HistoryRow {
+                    rule_set_id: change.rule_set_id,
+                    action: change.action,
+                    actor_id: change.actor_id,
+                    source,
+                })
+            })
+            .collect()
+    })
+    .await
+    .map_err(|error| AppError::Repository(format!("rule history compression failed: {error}")))?
+}
+
+/// Holds when the newest source kept for a rule set is not the one given, in
+/// either stored form. Takes the compressed bytes, the plain bytes and the
+/// rule set id.
+const NEWEST_SOURCE_DIFFERS: &str = "NOT EXISTS (
+    SELECT 1 FROM rule_set_history_sources newest
+     WHERE newest.source IN ({}, {})
+       AND newest.history_id = (
+            SELECT history.id
+              FROM rule_set_history history
+              JOIN rule_set_history_sources kept ON kept.history_id = history.id
+             WHERE history.rule_set_id = {}
+             ORDER BY history.created_at DESC, history.id DESC
+             LIMIT 1))";
+
+/// Records `history` in order. A source is stored only when it differs from
+/// the rule set's newest one, and an action that records a new source writes
+/// nothing without it. The rule set keeps its newest
+/// [`RULE_SET_HISTORY_SOURCES_KEPT`] sources.
+async fn insert_rule_set_history(tx: &mut SqlTx<'_>, history: &[HistoryRow]) -> AppResult<()> {
+    for row in history {
+        let id = Id::new().0;
+        let rule_set_id = SqlArg::Text(row.rule_set_id.clone());
+        let row_args = [
+            SqlArg::Text(id.clone()),
+            rule_set_id.clone(),
+            SqlArg::Text(row.action.as_str().to_string()),
+            SqlArg::OptText(row.actor_id.clone()),
+            SqlArg::Timestamp(Utc::now()),
+        ];
+        let Some(source) = &row.source else {
+            insert_history_row(tx, &row_args).await?;
+            continue;
+        };
+        if !row.action.records_new_source() {
+            insert_history_row(tx, &row_args).await?;
+        }
+        let differs_args = [
+            SqlArg::OptBytes(Some(source.compressed.clone())),
+            SqlArg::OptBytes(Some(source.plain.clone())),
+            rule_set_id.clone(),
+        ];
+        if row.action.records_new_source() {
+            let written = SqlRuntime::execute(
+                SqlExec::Tx(tx),
+                &format!(
+                    "INSERT INTO rule_set_history (id, rule_set_id, action, actor_id, created_at)
+                     SELECT {{}}, {{}}, {{}}, {{}}, {{}} WHERE {NEWEST_SOURCE_DIFFERS}"
+                ),
+                &[row_args.as_slice(), differs_args.as_slice()].concat(),
+            )
+            .await?;
+            if written == 0 {
+                continue;
+            }
+        }
+        let stored = SqlRuntime::execute(
             SqlExec::Tx(tx),
-            "INSERT INTO rule_set_history
-                (id, rule_set_id, action, rego_source, actor_id, created_at)
-             VALUES ({}, {}, {}, {}, {}, {})",
+            &format!(
+                "INSERT INTO rule_set_history_sources (history_id, source)
+                 SELECT {{}}, {{}} WHERE {NEWEST_SOURCE_DIFFERS}"
+            ),
             &[
-                SqlArg::Text(Id::new().0),
-                SqlArg::Text(change.rule_set_id.clone()),
-                SqlArg::Text(change.action.clone()),
-                SqlArg::OptText(change.rego_source.clone()),
-                SqlArg::OptText(change.actor_id.clone()),
-                SqlArg::Timestamp(Utc::now()),
-            ],
+                [SqlArg::Text(id), differs_args[0].clone()].as_slice(),
+                differs_args.as_slice(),
+            ]
+            .concat(),
         )
         .await?;
+        if stored > 0 {
+            prune_rule_set_history_sources(tx, rule_set_id).await?;
+        }
     }
     Ok(())
+}
+
+async fn insert_history_row(tx: &mut SqlTx<'_>, args: &[SqlArg]) -> AppResult<()> {
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        "INSERT INTO rule_set_history (id, rule_set_id, action, actor_id, created_at)
+         VALUES ({}, {}, {}, {}, {})",
+        args,
+    )
+    .await
+    .map(|_| ())
+}
+
+/// Drops the sources of one rule set beyond its newest
+/// [`RULE_SET_HISTORY_SOURCES_KEPT`]. The history rows stay.
+async fn prune_rule_set_history_sources(tx: &mut SqlTx<'_>, rule_set_id: SqlArg) -> AppResult<()> {
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        "DELETE FROM rule_set_history_sources
+          WHERE history_id IN (SELECT id FROM rule_set_history WHERE rule_set_id = {})
+            AND history_id NOT IN (
+                SELECT history.id
+                  FROM rule_set_history history
+                  JOIN rule_set_history_sources kept ON kept.history_id = history.id
+                 WHERE history.rule_set_id = {}
+                 ORDER BY history.created_at DESC, history.id DESC
+                 LIMIT {})",
+        &[
+            rule_set_id.clone(),
+            rule_set_id,
+            SqlArg::I64(RULE_SET_HISTORY_SOURCES_KEPT as i64),
+        ],
+    )
+    .await
+    .map(|_| ())
 }
 
 #[cfg(test)]
@@ -768,6 +898,7 @@ mod tests {
     use std::sync::Arc;
 
     use chrono::Utc;
+    use scryer_infrastructure_sql::compressed_blob::{decompress_text, is_compressed_text};
     use sqlx::sqlite::{SqlitePool, SqlitePoolOptions};
 
     use super::*;
@@ -778,6 +909,7 @@ mod tests {
         include_str!("../../../scryer/src/db/migrations/0149_rule_set_managed_tag_filter.sql"),
         include_str!("../../../scryer/src/db/migrations/0225_tracked_rule_packs.sql"),
         include_str!("../../../scryer/src/db/migrations/0239_rule_pack_customizable.sql"),
+        include_str!("../../../scryer/src/db/migrations/0397_rule_set_history_sources.sql"),
     ];
     const METADATA_MIGRATION: &str =
         include_str!("../../../scryer/src/db/migrations/0228_rule_set_evaluation_metadata.sql");
@@ -917,7 +1049,7 @@ mod tests {
                     std::slice::from_ref(&initial),
                     &[RuleSetHistoryChange {
                         rule_set_id: initial.id.clone(),
-                        action: "created".to_string(),
+                        action: RuleSetHistoryAction::Created,
                         rego_source: Some(source_v1.to_string()),
                         actor_id: Some("system".to_string()),
                     }],
@@ -947,8 +1079,8 @@ mod tests {
                     std::slice::from_ref(&updated),
                     &[RuleSetHistoryChange {
                         rule_set_id: updated.id.clone(),
-                        action: "updated".to_string(),
-                        rego_source: Some(source_v1.to_string()),
+                        action: RuleSetHistoryAction::Updated,
+                        rego_source: Some(source_v2.to_string()),
                         actor_id: Some("system".to_string()),
                     }],
                 )
@@ -963,14 +1095,155 @@ mod tests {
                 .expect("rule lookup should succeed"),
             Some(updated),
         );
-        let history = sqlx::query_scalar::<_, String>(
-            "SELECT rego_source FROM rule_set_history WHERE rule_set_id = ? ORDER BY created_at, id",
+        assert_eq!(
+            history(&pool, "rule-1").await,
+            vec![
+                (RuleSetHistoryAction::Created, Some(source_v1.to_string())),
+                (RuleSetHistoryAction::Updated, Some(source_v2.to_string())),
+            ]
+        );
+    }
+
+    /// A rule set's history, oldest first, with each row's stored source.
+    async fn history(
+        pool: &SqlitePool,
+        rule_set_id: &str,
+    ) -> Vec<(RuleSetHistoryAction, Option<String>)> {
+        sqlx::query_as::<_, (String, Option<Vec<u8>>)>(
+            "SELECT h.action, s.source
+               FROM rule_set_history h
+               LEFT JOIN rule_set_history_sources s ON s.history_id = h.id
+              WHERE h.rule_set_id = ? ORDER BY h.created_at, h.id",
         )
-        .bind("rule-1")
-        .fetch_all(&pool)
+        .bind(rule_set_id)
+        .fetch_all(pool)
         .await
-        .expect("history should load");
-        assert_eq!(history, vec![source_v1.to_string(), source_v1.to_string()]);
+        .expect("history should load")
+        .into_iter()
+        .map(|(action, source)| {
+            (
+                RuleSetHistoryAction::parse(&action).expect("a known action"),
+                source.map(|source| {
+                    decompress_text(&source, RULE_SOURCE_MAX_BYTES).expect("source decodes")
+                }),
+            )
+        })
+        .collect()
+    }
+
+    /// Seeds one history row at a fixed time before any row a test writes.
+    async fn seed_history(pool: &SqlitePool, id: &str, rule_set_id: &str, day: u32, plain: &str) {
+        sqlx::query(
+            "INSERT INTO rule_set_history (id, rule_set_id, action, created_at)
+             VALUES (?, ?, 'rule_pack_updated', ?)",
+        )
+        .bind(id)
+        .bind(rule_set_id)
+        .bind(format!("2026-01-{day:02}T00:00:00+00:00"))
+        .execute(pool)
+        .await
+        .expect("history row should seed");
+        sqlx::query("INSERT INTO rule_set_history_sources (history_id, source) VALUES (?, ?)")
+            .bind(id)
+            .bind(plain.as_bytes())
+            .execute(pool)
+            .await
+            .expect("history source should seed");
+    }
+
+    #[test]
+    fn every_history_action_has_its_own_code() {
+        for action in RuleSetHistoryAction::ALL {
+            assert_eq!(RuleSetHistoryAction::parse(action.as_str()), Some(action));
+        }
+        assert_eq!(RuleSetHistoryAction::parse("not_an_action"), None);
+    }
+
+    #[tokio::test]
+    async fn sqlite_history_keeps_the_newest_three_sources_of_each_rule_set() {
+        let (store, pool) = store(true).await;
+        for (day, source) in [(1, "one"), (2, "two"), (3, "three")] {
+            seed_history(&pool, &format!("a-{day}"), "rule-a", day, source).await;
+            seed_history(&pool, &format!("b-{day}"), "rule-b", day, source).await;
+        }
+
+        store
+            .record_rule_set_history(
+                "rule-a",
+                RuleSetHistoryAction::RulePackUpdated,
+                Some("four"),
+                None,
+            )
+            .await
+            .expect("history should record");
+
+        let updated = RuleSetHistoryAction::RulePackUpdated;
+        assert_eq!(
+            history(&pool, "rule-a").await,
+            vec![
+                (updated, None),
+                (updated, Some("two".to_string())),
+                (updated, Some("three".to_string())),
+                (updated, Some("four".to_string())),
+            ],
+            "the oldest row stays without its source"
+        );
+        assert_eq!(
+            history(&pool, "rule-b").await,
+            vec![
+                (updated, Some("one".to_string())),
+                (updated, Some("two".to_string())),
+                (updated, Some("three".to_string())),
+            ],
+            "another rule set is untouched"
+        );
+        let newest: Vec<u8> = sqlx::query_scalar(
+            "SELECT s.source FROM rule_set_history_sources s
+               JOIN rule_set_history h ON h.id = s.history_id
+              WHERE h.rule_set_id = 'rule-a' ORDER BY h.created_at DESC LIMIT 1",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("newest source");
+        assert!(is_compressed_text(&newest));
+    }
+
+    #[tokio::test]
+    async fn sqlite_an_unchanged_source_records_no_update_but_keeps_other_actions() {
+        let (store, pool) = store(true).await;
+        // The newest source is still in the plain form the migration copies.
+        seed_history(&pool, "a-1", "rule-a", 1, "same").await;
+        let record = async |action, source| {
+            store
+                .record_rule_set_history("rule-a", action, source, None)
+                .await
+                .expect("history should record");
+        };
+        record(RuleSetHistoryAction::Updated, Some("same")).await;
+        record(RuleSetHistoryAction::RulePackUpdated, Some("same")).await;
+        let seeded = (
+            RuleSetHistoryAction::RulePackUpdated,
+            Some("same".to_string()),
+        );
+        assert_eq!(history(&pool, "rule-a").await, vec![seeded.clone()]);
+
+        record(RuleSetHistoryAction::RulePackAdopted, Some("same")).await;
+        record(RuleSetHistoryAction::Disabled, None).await;
+        record(RuleSetHistoryAction::Updated, Some("new")).await;
+        // Now the newest source is compressed.
+        record(RuleSetHistoryAction::Updated, Some("new")).await;
+        // Going back to an older source is a change.
+        record(RuleSetHistoryAction::Updated, Some("same")).await;
+        assert_eq!(
+            history(&pool, "rule-a").await,
+            vec![
+                seeded,
+                (RuleSetHistoryAction::RulePackAdopted, None),
+                (RuleSetHistoryAction::Disabled, None),
+                (RuleSetHistoryAction::Updated, Some("new".to_string())),
+                (RuleSetHistoryAction::Updated, Some("same".to_string())),
+            ]
+        );
     }
 
     #[tokio::test]

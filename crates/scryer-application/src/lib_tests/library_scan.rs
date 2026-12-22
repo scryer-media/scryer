@@ -13433,6 +13433,7 @@ async fn unchanged_title_deltas_coalesce_into_few_events_without_moving_projecti
         arr_files_direct: 0,
         arr_files_from_history: 0,
         arr_files_conflicted: 0,
+        other_changes: 0,
     };
     coordinator.set_summary(summary.clone()).await;
     coordinator.publish_progress().await;
@@ -13469,6 +13470,102 @@ async fn unchanged_title_deltas_coalesce_into_few_events_without_moving_projecti
     assert_eq!(projected.metadata_progress, baseline.metadata_progress);
     assert_eq!(projected.file_progress, baseline.file_progress);
     assert_eq!(projected.summary, Some(summary));
+}
+
+/// An unattended refresh that finds the library as it was leaves no trace in
+/// the event log: its events are held until it is known to have done
+/// something. Released, they tell the same story as events never held; live
+/// progress moves either way; and progress itself is never an event.
+#[tokio::test]
+async fn held_scan_events_are_dropped_or_released_in_order() {
+    let (app, _user) = bootstrap();
+    let tracker = app.runtime.library.library_scan_tracker.clone();
+    let events = || async {
+        app.services
+            .events
+            .domain_events
+            .list(&DomainEventFilter {
+                limit: 0,
+                ..DomainEventFilter::default()
+            })
+            .await
+            .expect("list events")
+    };
+    let scan = |session_id: &'static str| {
+        let app = app.clone();
+        let tracker = tracker.clone();
+        async move {
+            let session = tracker
+                .start_session_with_id_for_library(
+                    session_id.to_string(),
+                    MediaFacet::Movie,
+                    Some(format!("library-{session_id}")),
+                    LibraryScanMode::Additive,
+                )
+                .await
+                .expect("start scan session");
+            let coordinator = crate::library_scan_coordinator::LibraryScanCoordinator::with_facet(
+                app,
+                session_id,
+                MediaFacet::Movie,
+            );
+            coordinator.publish_started(&session).await;
+            coordinator.register_discovery_batch(3, false).await;
+            coordinator.mark_discovery_complete(false).await;
+            coordinator.publish_progress().await;
+            coordinator.mark_title_match_completed(3).await;
+            let live = tracker
+                .get_session(session_id)
+                .await
+                .expect("live session during scan");
+            assert_eq!(live.title_match_progress.completed, 3);
+            coordinator.set_summary(LibraryScanSummary::default()).await;
+            coordinator.publish_progress().await;
+            coordinator.maybe_complete().await;
+        }
+    };
+    let before = events().await.len();
+
+    let held = tracker.hold_events("dropped");
+    scan("dropped").await;
+    assert_eq!(events().await.len(), before, "held events are not stored");
+    drop(held);
+    assert!(!tracker.holds_events("dropped"));
+    assert_eq!(events().await.len(), before, "dropped events never are");
+
+    let held = tracker.hold_events("released");
+    scan("released").await;
+    let released = held.release();
+    assert!(matches!(
+        released.first().map(|event| &event.payload),
+        Some(DomainEventPayload::LibraryScanStarted(_))
+    ));
+    assert!(matches!(
+        released.last().map(|event| &event.payload),
+        Some(DomainEventPayload::LibraryScanCompleted(_))
+    ));
+    app.append_domain_events(released)
+        .await
+        .expect("append released events");
+
+    scan("stored").await;
+    for session_id in ["released", "stored"] {
+        let projected =
+            crate::library_scan_coordinator::load_projected_library_scan_session(&app, session_id)
+                .await
+                .expect("projected session")
+                .expect("session snapshot");
+        assert_eq!(projected.status, LibraryScanStatus::Completed);
+        assert_eq!(projected.title_match_progress.completed, 3);
+        assert!(projected.summary.is_some());
+    }
+    assert!(
+        events()
+            .await
+            .iter()
+            .all(|event| !matches!(event.payload, DomainEventPayload::LibraryScanProgressed(_))),
+        "progress is live state, not an event"
+    );
 }
 
 async fn recorded_library_scan_delta_events(app: &AppUseCase) -> usize {

@@ -459,7 +459,8 @@ pub async fn start_background_title_image_loop(app: AppUseCase, token: Cancellat
                     .await
                     != Some(next)
             {
-                app.set_job_next_run_at(JobKey::ArtworkEncoding, next).await;
+                app.advertise_job_next_run_at(JobKey::ArtworkEncoding, next)
+                    .await;
             }
             if !open {
                 services.scheduled(crate::ServiceKey::ArtworkSchedule, next);

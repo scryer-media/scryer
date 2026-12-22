@@ -59,7 +59,11 @@ impl AppUseCase {
             installation.last_updated = Utc::now();
             let engine = self.prospective_engine(&retired, &[]).await?;
             let actor = crate::identity::scryer_caller();
-            let history = history_for(&retired, "builtin_policy_updated", &actor.id);
+            let history = history_for(
+                &retired,
+                RuleSetHistoryAction::BuiltinPolicyUpdated,
+                &actor.id,
+            );
             if !self
                 .services
                 .customization
@@ -118,14 +122,18 @@ impl AppUseCase {
 
         let engine = self.prospective_engine(&changed, &[]).await?;
         let actor = crate::identity::scryer_caller();
-        let mut history = history_for(&changed, "builtin_trash_seeded", &actor.id);
+        let mut history = history_for(
+            &changed,
+            RuleSetHistoryAction::BuiltinTrashSeeded,
+            &actor.id,
+        );
         for change in &mut history {
             if adopted_ids.contains(change.rule_set_id.as_str()) {
-                change.action = "rule_pack_adopted".to_string();
+                change.action = RuleSetHistoryAction::RulePackAdopted;
             } else if changed.iter().any(|rule| {
                 rule.id == change.rule_set_id && !rule.enabled && rule.disabled_reason.is_some()
             }) {
-                change.action = "retired_input_disabled".to_string();
+                change.action = RuleSetHistoryAction::RetiredInputDisabled;
             }
         }
         if !self
@@ -224,7 +232,7 @@ impl AppUseCase {
         let (installation, changed) =
             prepare_pack_rules(pack, installation, &[], enabled_template_ids, &[])?;
         let engine = self.prospective_engine(&changed, &[]).await?;
-        let history = history_for(&changed, "rule_pack_installed", &actor.id);
+        let history = history_for(&changed, RuleSetHistoryAction::RulePackInstalled, &actor.id);
         if !self
             .services
             .customization
@@ -385,7 +393,7 @@ impl AppUseCase {
             .iter()
             .map(|rule| RuleSetHistoryChange {
                 rule_set_id: rule.id.clone(),
-                action: "rule_pack_settings_updated".into(),
+                action: RuleSetHistoryAction::RulePackSettingsUpdated,
                 rego_source: None,
                 actor_id: Some(actor.id.clone()),
             })
@@ -485,12 +493,12 @@ impl AppUseCase {
             .await?;
         let mut history = history_for(
             std::slice::from_ref(&custom),
-            "rule_pack_rule_copied",
+            RuleSetHistoryAction::RulePackRuleCopied,
             &actor.id,
         );
         history.push(RuleSetHistoryChange {
             rule_set_id: rule_set_id.to_string(),
-            action: "rule_pack_rule_disabled_after_copy".to_string(),
+            action: RuleSetHistoryAction::RulePackRuleDisabledAfterCopy,
             rego_source: None,
             actor_id: Some(actor.id.clone()),
         });
@@ -547,7 +555,7 @@ impl AppUseCase {
             .iter()
             .map(|member| RuleSetHistoryChange {
                 rule_set_id: member.rule_set_id.clone(),
-                action: "rule_pack_uninstalled".to_string(),
+                action: RuleSetHistoryAction::RulePackUninstalled,
                 rego_source: None,
                 actor_id: Some(actor.id.clone()),
             })
@@ -679,6 +687,7 @@ impl AppUseCase {
                 preserve_adopted_metadata(rule, existing);
             }
         }
+        let mut history = history_for(&changed, RuleSetHistoryAction::RulePackUpdated, &actor.id);
         for member in current.members.iter().filter(|member| {
             !member.removed
                 && !pack
@@ -693,11 +702,16 @@ impl AppUseCase {
             {
                 rule.enabled = false;
                 rule.updated_at = Utc::now();
+                history.push(RuleSetHistoryChange {
+                    rule_set_id: rule.id.clone(),
+                    action: RuleSetHistoryAction::RulePackRuleDropped,
+                    rego_source: None,
+                    actor_id: Some(actor.id.clone()),
+                });
                 changed.push(rule);
             }
         }
         let engine = self.prospective_engine(&changed, &[]).await?;
-        let history = history_for(&changed, "rule_pack_updated", &actor.id);
         if !self
             .services
             .customization
@@ -1026,12 +1040,16 @@ fn validate_pack_source(source: &str, id: &str) -> AppResult<String> {
         ))
     }
 }
-fn history_for(rules: &[RuleSet], action: &str, actor_id: &str) -> Vec<RuleSetHistoryChange> {
+fn history_for(
+    rules: &[RuleSet],
+    action: RuleSetHistoryAction,
+    actor_id: &str,
+) -> Vec<RuleSetHistoryChange> {
     rules
         .iter()
         .map(|rule| RuleSetHistoryChange {
             rule_set_id: rule.id.clone(),
-            action: action.to_string(),
+            action,
             rego_source: Some(rule.rego_source.clone()),
             actor_id: Some(actor_id.to_string()),
         })

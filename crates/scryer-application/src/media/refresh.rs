@@ -2,8 +2,9 @@ use super::discs::MediaSourceVersion;
 use crate::{AppResult, AppUseCase, MediaAnalysisOutcome, MediaFileAnalysis};
 
 impl AppUseCase {
-    /// Drain a small revision queue independently of directory timestamp shortcuts.
-    pub(crate) async fn refresh_stale_media_analysis(&self, library_id: &str) -> AppResult<()> {
+    /// Drain a small revision queue independently of directory timestamp
+    /// shortcuts. Returns how many files had a result stored.
+    pub(crate) async fn refresh_stale_media_analysis(&self, library_id: &str) -> AppResult<u32> {
         let Ok(guard) = self
             .runtime
             .library
@@ -11,7 +12,7 @@ impl AppUseCase {
             .clone()
             .try_lock_owned()
         else {
-            return Ok(());
+            return Ok(0);
         };
         let app = self.clone();
         let library_id = library_id.to_string();
@@ -25,7 +26,7 @@ impl AppUseCase {
         .map_err(|error| crate::AppError::Repository(error.to_string()))?
     }
 
-    async fn refresh_stale_media_analysis_batch(&self, library_id: &str) -> AppResult<()> {
+    async fn refresh_stale_media_analysis_batch(&self, library_id: &str) -> AppResult<u32> {
         let files = &self.services.library.media_files;
         let candidates = files
             .list_media_files_needing_analysis(
@@ -191,7 +192,7 @@ impl AppUseCase {
             failed = progress.failed,
             "stale media analysis batch finished"
         );
-        Ok(())
+        Ok(progress.updated + progress.failed)
     }
 
     pub(crate) async fn record_failed_analysis_refresh(

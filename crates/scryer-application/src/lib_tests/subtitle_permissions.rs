@@ -1914,7 +1914,7 @@ async fn subtitle_batch_accepts_without_waiting_and_deduplicates_shared_files() 
         .acquire(&format!("subtitle-file:{}", fixture.series_media_file_id))
         .await;
     let next = Utc::now() + chrono::Duration::hours(6);
-    app.set_job_next_run_at(crate::JobKey::SubtitleSearch, next)
+    app.advertise_job_next_run_at(crate::JobKey::SubtitleSearch, next)
         .await;
     let mut events = app.runtime.jobs.job_run_tracker.subscribe();
     let mut selected = episodes.clone();

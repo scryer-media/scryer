@@ -10,7 +10,7 @@ use scryer_application::{
     IndexerErrorRepository, IndexerSearchLearningRepository, LibraryRepository,
     LogicalBackupExporter, MediaRequestRepository, MediaServerConnectionRepository,
     OAuthRepository, PluginInstallationRepository, PostProcessingScriptRepository,
-    QualityProfileRepository, RuleSetHistoryChange, RuleSetRepository,
+    QualityProfileRepository, RuleSetHistoryAction, RuleSetHistoryChange, RuleSetRepository,
     ScopeIndexerCoverageRepository, SettingsRepository, ShowRepository,
     SubtitleProviderConfigRepository, TitleImageProcessor, TitleImageRepository, TitleRepository,
     TotpRepository, UpstreamScheduler, UserExternalAccountRepository, UserRepository,
@@ -460,7 +460,7 @@ impl RuleSetRepository for DatastoreCustomizationStore {
     async fn record_rule_set_history(
         &self,
         rule_set_id: &str,
-        action: &str,
+        action: RuleSetHistoryAction,
         rego_source: Option<&str>,
         actor_id: Option<&str>,
     ) -> AppResult<()> {
