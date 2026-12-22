@@ -1689,6 +1689,8 @@ pub(super) struct TrackingImportRepo {
     pub(super) retry_finished_states: Arc<Mutex<Vec<TrackedDownloadState>>>,
     /// Held-source reads of one download.
     pub(super) held_reads_per_download: Arc<std::sync::atomic::AtomicUsize>,
+    /// Fail every held-source read, as an unavailable store would.
+    pub(super) sources_read_fails: Arc<std::sync::atomic::AtomicBool>,
     /// Refuse to mark a disc download kept, as a store that cannot would.
     pub(super) keep_disc_download_fails: Arc<std::sync::atomic::AtomicBool>,
     /// The imports whose download the store reports as no longer tracked.
@@ -1930,25 +1932,28 @@ impl ImportRepository for TrackingImportRepo {
 
     async fn download_import_sources(
         &self,
-        download_id: &scryer_domain::download_identity::DownloadId,
+        download_id: Option<&scryer_domain::download_identity::DownloadId>,
+        job: &ClientJobLocator,
     ) -> AppResult<crate::DownloadImportSources> {
         self.held_reads_per_download
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if self
+            .sources_read_fails
+            .load(std::sync::atomic::Ordering::Relaxed)
+        {
+            return Err(AppError::Repository("import sources unavailable".into()));
+        }
         let canonical_ids = self.canonical_ids.lock().await;
         let mut answer = crate::DownloadImportSources::default();
         for record in self.records.lock().await.iter() {
-            if canonical_ids.get(&record.id) != Some(download_id) {
-                continue;
-            }
-            let payload =
-                serde_json::from_str::<serde_json::Value>(&record.payload_json).unwrap_or_default();
-            answer.held |= payload["archive_processing_pending"] == true
-                || crate::disc_download_held(&payload);
-            answer.library_holds_payload |= payload[crate::LIBRARY_HOLDS_PAYLOAD_KEY] == true;
-            for file in crate::UnsettledLibraryFile::from_payload(&payload) {
-                if !answer.library_file_unsettled.contains(&file) {
-                    answer.library_file_unsettled.push(file);
-                }
+            let of_download = download_id.is_some() && canonical_ids.get(&record.id) == download_id;
+            let of_job = ClientJobLocator::new(
+                record.source_client_id.as_deref(),
+                &record.source_system,
+                &record.source_ref,
+            ) == *job;
+            if of_download || of_job {
+                answer.add_payload(&serde_json::from_str(&record.payload_json).unwrap_or_default());
             }
         }
         Ok(answer)

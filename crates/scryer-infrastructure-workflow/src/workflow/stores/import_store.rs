@@ -57,6 +57,17 @@ fn payload_keeps_disc_download(payload: &serde_json::Value) -> bool {
     scryer_application::disc_download_held(payload)
 }
 
+/// The payload of every import of one client job. Not limited: a mark left out
+/// would release files it keeps, and a client job has a handful of imports.
+pub(super) const CLIENT_JOB_IMPORT_PAYLOADS_SQL: &str = "SELECT payload_json FROM imports
+     WHERE COALESCE(source_client_id, '') = {} AND source_system = {} AND source_ref = {}";
+
+/// [`CLIENT_JOB_IMPORT_PAYLOADS_SQL`] with the imports of one download, which
+/// may have been recorded under another client entry.
+pub(super) const DOWNLOAD_IMPORT_PAYLOADS_SQL: &str = "SELECT payload_json FROM imports
+     WHERE (COALESCE(source_client_id, '') = {} AND source_system = {} AND source_ref = {})
+        OR canonical_download_id = {}";
+
 /// Identities per import lookup query: far below SQLite's 1000-deep expression
 /// limit, and at three parameters per identity below even the legacy 999
 /// bound-parameter limit.
@@ -431,28 +442,29 @@ impl ImportRepository for ImportStore {
 
     async fn download_import_sources(
         &self,
-        download_id: &scryer_domain::download_identity::DownloadId,
+        download_id: Option<&scryer_domain::download_identity::DownloadId>,
+        job: &ClientJobLocator,
     ) -> AppResult<scryer_application::DownloadImportSources> {
-        let rows = SqlRuntime::fetch_all(
-            self.datastore.read_exec(),
-            "SELECT payload_json FROM imports WHERE canonical_download_id = {}",
-            &[SqlArg::Text(download_id.to_string())],
-        )
-        .await?;
+        let mut args = vec![
+            SqlArg::Text(normalize_download_client_id(job.client_id.as_deref())),
+            SqlArg::Text(job.client_type.clone()),
+            SqlArg::Text(job.item_id.clone()),
+        ];
+        let sql = match download_id {
+            Some(download_id) => {
+                args.push(SqlArg::Text(download_id.to_string()));
+                DOWNLOAD_IMPORT_PAYLOADS_SQL
+            }
+            None => CLIENT_JOB_IMPORT_PAYLOADS_SQL,
+        };
+        let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), sql, &args).await?;
         let mut answer = scryer_application::DownloadImportSources::default();
         for row in rows {
             let payload: serde_json::Value = serde_json::from_str(&import_payload_json(&row)?)
                 .map_err(|_| {
                     AppError::Repository("import preservation metadata is unavailable".into())
                 })?;
-            answer.held |= payload_holds_sources(&payload);
-            answer.library_holds_payload |=
-                payload[scryer_application::LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true);
-            for file in scryer_application::UnsettledLibraryFile::from_payload(&payload) {
-                if !answer.library_file_unsettled.contains(&file) {
-                    answer.library_file_unsettled.push(file);
-                }
-            }
+            answer.add_payload(&payload);
         }
         Ok(answer)
     }

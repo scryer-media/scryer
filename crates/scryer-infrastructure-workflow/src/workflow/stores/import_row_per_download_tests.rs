@@ -3,12 +3,18 @@
 
 use std::sync::Arc;
 
-use scryer_application::{ImportExpiryReason, ImportRepository, LIBRARY_HOLDS_PAYLOAD_KEY};
+use scryer_application::{
+    DownloadCleanupClaim, DownloadImportSources, DownloadSubmissionRepository, ImportExpiryReason,
+    ImportRepository, LIBRARY_HOLDS_PAYLOAD_KEY,
+};
 use scryer_domain::ImportResult;
 use sqlx::SqlitePool;
 use sqlx::sqlite::SqlitePoolOptions;
 
-use super::super::import_store::ImportStore;
+use super::super::download_submission_store::{CLEANUP_CLAIM_IMPORTS_SQL, DownloadSubmissionStore};
+use super::super::import_store::{
+    CLIENT_JOB_IMPORT_PAYLOADS_SQL, DOWNLOAD_IMPORT_PAYLOADS_SQL, ImportStore,
+};
 use super::*;
 
 const JOB: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -16,6 +22,7 @@ const JOB: &str = "0123456789abcdef0123456789abcdef01234567";
 struct Fixture {
     pool: SqlitePool,
     store: ImportStore,
+    cleanups: DownloadSubmissionStore,
     first: DownloadId,
     second: DownloadId,
 }
@@ -39,11 +46,13 @@ impl Fixture {
             .execute(&pool)
             .await
             .unwrap();
+        let datastore = StoreDatastore::Sqlite {
+            pool: pool.clone(),
+            writer_gate: Arc::new(tokio::sync::Mutex::new(())),
+        };
         let fixture = Self {
-            store: ImportStore::new(StoreDatastore::Sqlite {
-                pool: pool.clone(),
-                writer_gate: Arc::new(tokio::sync::Mutex::new(())),
-            }),
+            store: ImportStore::new(datastore.clone()),
+            cleanups: DownloadSubmissionStore::new(datastore),
             pool,
             first: DownloadId::new(),
             second: DownloadId::new(),
@@ -111,12 +120,58 @@ impl Fixture {
             .unwrap()
     }
 
-    async fn library_holds(&self, download: DownloadId) -> bool {
+    async fn sources(&self, download: DownloadId, job: &str) -> AppResult<DownloadImportSources> {
         self.store
-            .download_import_sources(&download)
+            .download_import_sources(
+                Some(&download),
+                &ClientJobLocator::new(Some("client-1"), "qbittorrent", job),
+            )
+            .await
+    }
+
+    async fn library_holds(&self, download: DownloadId) -> bool {
+        self.sources(download, JOB)
             .await
             .unwrap()
             .library_holds_payload
+    }
+
+    /// The first download imported and ended, then the second one imported and
+    /// due for cleanup. Returns the two imports.
+    async fn both_imported(&self) -> (String, String) {
+        let first_import = self.queue("title-a", Some(self.first)).await.unwrap();
+        self.finish(&first_import).await;
+        self.track_first_as("ignored").await;
+        let second_import = self.queue("title-b", Some(self.second)).await.unwrap();
+        self.finish(&second_import).await;
+        assert_ne!(first_import, second_import);
+        self.cleanup_due(self.second, JOB).await;
+        (first_import, second_import)
+    }
+
+    async fn finish(&self, import: &str) {
+        self.store
+            .update_import_status(import, ImportStatus::Completed, None)
+            .await
+            .unwrap();
+    }
+
+    async fn cleanup_due(&self, download: DownloadId, job: &str) {
+        self.run(&format!(
+            "INSERT INTO download_cleanup
+                 (download_id, client_id, client_type, item_id, tracked_state,
+                  next_attempt_at, created_at, updated_at)
+             VALUES ('{download}', 'client-1', 'qbittorrent', '{job}', 'imported',
+                 '2026-01-03T00:00:00Z', '2026-01-03T00:00:00Z', '2026-01-03T00:00:00Z')"
+        ))
+        .await;
+    }
+
+    async fn claim(&self, download: DownloadId) -> DownloadCleanupClaim {
+        self.cleanups
+            .claim_download_cleanup(&download)
+            .await
+            .unwrap()
     }
 
     async fn assert_second_is_refused(&self, case: &str) {
@@ -283,5 +338,201 @@ async fn an_import_is_reused_unless_it_belongs_to_another_download() {
     for download in [Some(fixture.first), Some(fixture.first), None] {
         assert_eq!(fixture.queue("title-a", download).await.unwrap(), import);
         assert_eq!(fixture.canonical(&import).await, Some(fixture.first));
+    }
+}
+
+/// The first import found the torrent's file is the library file. The second
+/// download's cleanup reads that too: removing the torrent with its data would
+/// take the first title's library file.
+#[tokio::test]
+async fn a_library_file_mark_is_read_by_every_download_of_the_client_job() {
+    let fixture = Fixture::new().await;
+    let (first_import, _) = fixture.both_imported().await;
+    assert!(!fixture.library_holds(fixture.second).await);
+    assert!(
+        fixture
+            .store
+            .record_library_holds_download_payload(&first_import)
+            .await
+            .unwrap()
+    );
+
+    assert!(fixture.library_holds(fixture.first).await);
+    assert!(fixture.library_holds(fixture.second).await);
+}
+
+/// A delivery that still reads the first download's files defers the second
+/// download's cleanup.
+#[tokio::test]
+async fn a_cleanup_claim_waits_for_a_delivery_of_the_same_client_job() {
+    let fixture = Fixture::new().await;
+    let (first_import, _) = fixture.both_imported().await;
+    fixture
+        .store
+        .set_archive_processing_pending(&first_import, true)
+        .await
+        .unwrap();
+    assert!(matches!(
+        fixture.claim(fixture.second).await,
+        DownloadCleanupClaim::Deferred
+    ));
+
+    fixture
+        .store
+        .set_archive_processing_pending(&first_import, false)
+        .await
+        .unwrap();
+    assert!(matches!(
+        fixture.claim(fixture.second).await,
+        DownloadCleanupClaim::Claimed(_)
+    ));
+}
+
+/// The first download's cleanup reads the second's mark as well.
+#[tokio::test]
+async fn the_first_download_reads_a_mark_the_second_import_made() {
+    let fixture = Fixture::new().await;
+    let (_, second_import) = fixture.both_imported().await;
+    assert!(
+        fixture
+            .store
+            .record_library_holds_download_payload(&second_import)
+            .await
+            .unwrap()
+    );
+
+    assert!(fixture.library_holds(fixture.first).await);
+}
+
+/// A manual import reading the first download's files defers the second's
+/// cleanup until it ends.
+#[tokio::test]
+async fn a_cleanup_claim_waits_for_a_manual_import_of_the_same_client_job() {
+    let fixture = Fixture::new().await;
+    let (first_import, _) = fixture.both_imported().await;
+    fixture
+        .run(&format!(
+            "UPDATE imports SET import_type = 'manual_import', status = 'running'
+             WHERE id = '{first_import}'"
+        ))
+        .await;
+    assert!(matches!(
+        fixture.claim(fixture.second).await,
+        DownloadCleanupClaim::Deferred
+    ));
+
+    fixture.finish(&first_import).await;
+    assert!(matches!(
+        fixture.claim(fixture.second).await,
+        DownloadCleanupClaim::Claimed(_)
+    ));
+}
+
+/// Another client job's marks and deliveries hold nothing here.
+#[tokio::test]
+async fn an_unrelated_client_job_is_not_held() {
+    const OTHER_JOB: &str = "fedcba9876543210fedcba9876543210fedcba98";
+    let fixture = Fixture::new().await;
+    let (first_import, second_import) = fixture.both_imported().await;
+    for import in [&first_import, &second_import] {
+        assert!(
+            fixture
+                .store
+                .record_library_holds_download_payload(import)
+                .await
+                .unwrap()
+        );
+        fixture
+            .store
+            .set_archive_processing_pending(import, true)
+            .await
+            .unwrap();
+    }
+    let unrelated = DownloadId::new();
+    fixture
+        .run(&format!(
+            "INSERT INTO downloads (id, origin, created_at)
+             VALUES ('{unrelated}', 'scryer_submission', '2026-01-01T00:00:00Z')"
+        ))
+        .await;
+    fixture.cleanup_due(unrelated, OTHER_JOB).await;
+
+    assert_eq!(
+        fixture.sources(unrelated, OTHER_JOB).await.unwrap(),
+        DownloadImportSources::default()
+    );
+    assert!(matches!(
+        fixture.claim(unrelated).await,
+        DownloadCleanupClaim::Claimed(_)
+    ));
+}
+
+/// An import of the job whose payload does not read is an error, never an
+/// answer that nothing is held.
+#[tokio::test]
+async fn an_unreadable_import_of_the_client_job_releases_nothing() {
+    let fixture = Fixture::new().await;
+    let (first_import, _) = fixture.both_imported().await;
+    fixture
+        .run(&format!(
+            "UPDATE imports SET payload_json = 'unreadable' WHERE id = '{first_import}'"
+        ))
+        .await;
+
+    assert!(fixture.sources(fixture.second, JOB).await.is_err());
+    assert!(
+        fixture
+            .cleanups
+            .claim_download_cleanup(&fixture.second)
+            .await
+            .is_err()
+    );
+}
+
+/// The reads a cleanup makes of the import history search it by index.
+#[tokio::test]
+async fn cleanup_reads_of_a_client_job_use_its_indexes() {
+    let fixture = Fixture::new().await;
+    for (sql, indexes) in [
+        (
+            CLIENT_JOB_IMPORT_PAYLOADS_SQL,
+            vec!["idx_imports_source_identity"],
+        ),
+        (
+            DOWNLOAD_IMPORT_PAYLOADS_SQL,
+            vec![
+                "idx_imports_source_identity",
+                "idx_imports_canonical_download_id",
+            ],
+        ),
+        (
+            CLEANUP_CLAIM_IMPORTS_SQL,
+            vec![
+                "idx_imports_source_identity",
+                "idx_imports_canonical_download_id",
+            ],
+        ),
+    ] {
+        let mut query = sqlx::query_as::<_, (i64, i64, i64, String)>(sqlx::AssertSqlSafe(format!(
+            "EXPLAIN QUERY PLAN {}",
+            sql.replace("{}", "?")
+        )));
+        for _ in 0..sql.matches("{}").count() {
+            query = query.bind("value");
+        }
+        let plan: Vec<String> = query
+            .fetch_all(&fixture.pool)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|(_, _, _, detail)| detail)
+            .collect();
+        for index in indexes {
+            assert!(plan.iter().any(|line| line.contains(index)), "{plan:?}");
+        }
+        assert!(
+            !plan.iter().any(|line| line.starts_with("SCAN")),
+            "{plan:?}"
+        );
     }
 }

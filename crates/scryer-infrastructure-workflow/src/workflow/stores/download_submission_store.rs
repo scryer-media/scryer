@@ -3210,6 +3210,9 @@ mod seed_goal_tests {
              );
              CREATE TABLE imports (
                  id TEXT PRIMARY KEY,
+                 source_client_id TEXT,
+                 source_system TEXT NOT NULL DEFAULT '',
+                 source_ref TEXT NOT NULL DEFAULT '',
                  canonical_download_id TEXT,
                  import_type TEXT NOT NULL DEFAULT 'movie_download',
                  payload_json TEXT NOT NULL DEFAULT '{}',
