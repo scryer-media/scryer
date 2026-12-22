@@ -1,3 +1,11 @@
+import { useId } from "react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useTranslate } from "@/lib/context/translate-context";
 import { DiscTitleDetails } from "@/components/common/media-analysis-details";
 import { Badge } from "@/components/ui/badge";
@@ -42,7 +50,7 @@ export function ManualDiscSelectionControl({
     <div className="min-w-64 space-y-2 text-xs">
       <p>{t("mediaInfo.discIntactImport")}</p>
       {report && report.status.toLowerCase() !== "complete" && (
-        <p className="text-amber-600">
+        <p className="text-[var(--scry-warning-text)]">
           {t("mediaInfo.discReviewRequired")} ({report.status})
         </p>
       )}
@@ -150,6 +158,9 @@ export function ManualDiscSelectionControl({
   );
 }
 
+/** The value of the choice that imports nothing: an item cannot be empty. */
+const SKIP_TITLE = "__skip__";
+
 type FolderProps = {
   folder: ManualDiscFolder;
   value: ManualDiscSelection | null;
@@ -176,6 +187,7 @@ export function ManualDiscFolderSelectionControl({
   // A disc folder becomes a movie file through a transcode job, so its title
   // is picked only while transcoding is offered.
   const transcodingAvailable = useTranscodingAvailable();
+  const pickId = useId();
   const holdKey = folder.holdReasonCode
     ? importHoldReasonKey(folder.holdReasonCode)
     : null;
@@ -183,34 +195,40 @@ export function ManualDiscFolderSelectionControl({
     <div className="min-w-64 space-y-2 text-xs">
       <p>{intro ?? t("mediaInfo.discFolderImport")}</p>
       {folder.holdReasonCode && (
-        <p className="text-amber-600">
+        <p className="text-[var(--scry-warning-text)]">
           {t("mediaInfo.discFolderHeld", {
             reason: holdKey ? t(holdKey) : folder.holdReasonCode,
           })}
         </p>
       )}
       {transcodingAvailable ? (
-        <label className="flex flex-col gap-1">
-          {t("mediaInfo.discImportMovie")}
-          <select
-            className="rounded border bg-background p-2"
-            value={value?.titleId ?? ""}
-            onChange={(event) =>
+        <div className="flex flex-col gap-1">
+          <label htmlFor={pickId}>{t("mediaInfo.discImportMovie")}</label>
+          <Select
+            value={value?.titleId ?? SKIP_TITLE}
+            onValueChange={(titleId) =>
               onChange(
-                event.target.value
-                  ? { titleId: event.target.value, episodeMappings: [] }
-                  : null,
+                titleId === SKIP_TITLE
+                  ? null
+                  : { titleId, episodeMappings: [] },
               )
             }
           >
-            <option value="">{t("mediaInfo.discSkip")}</option>
-            {folder.titles.map((title) => (
-              <option key={title.id} value={title.id}>
-                {discFolderTitleLabel(title, folder, t)}
-              </option>
-            ))}
-          </select>
-        </label>
+            <SelectTrigger id={pickId} size="compact" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={SKIP_TITLE}>
+                {t("mediaInfo.discSkip")}
+              </SelectItem>
+              {folder.titles.map((title) => (
+                <SelectItem key={title.id} value={title.id}>
+                  {discFolderTitleLabel(title, folder, t)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       ) : (
         <p>{t("mediaInfo.discFolderTranscodingOff")}</p>
       )}

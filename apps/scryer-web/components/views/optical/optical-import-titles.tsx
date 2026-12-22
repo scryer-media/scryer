@@ -1,8 +1,10 @@
+import type { ComponentProps } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { STATUS_TONE_CLASS } from "@/components/views/settings/transcoding/transcode-section-card";
+import { SECTION_FRAME_CLASS } from "@/components/views/settings/transcoding/transcode-section-card";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
   OpticalImportTitle,
@@ -25,13 +27,16 @@ function retryable(title: OpticalImportTitle): boolean {
   return opticalTitleRetryable(title.state) && !opticalTitleNotDelivered(title);
 }
 
-const STATE_TONE: Record<OpticalImportTitleState, string> = {
-  PENDING: STATUS_TONE_CLASS.muted,
-  RUNNING: STATUS_TONE_CLASS.muted,
-  PLACED: STATUS_TONE_CLASS.ok,
-  HELD: STATUS_TONE_CLASS.warn,
-  FAILED: STATUS_TONE_CLASS.bad,
-  CANCELLED: STATUS_TONE_CLASS.muted,
+const STATE_TONE: Record<
+  OpticalImportTitleState,
+  ComponentProps<typeof Badge>["tone"]
+> = {
+  PENDING: "neutral",
+  RUNNING: "info",
+  PLACED: "positive",
+  HELD: "warning",
+  FAILED: "negative",
+  CANCELLED: "neutral",
 };
 
 /**
@@ -81,10 +86,10 @@ export function OpticalImportTitles({
   return (
     <section id={id} className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xs font-medium text-muted-foreground">
+        <h3 className="font-semibold text-[var(--scry-ink2)]">
           {t("optical.import.chosenTitles")}
         </h3>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span
             id={selectorId(id, "placed")}
             className="text-xs text-muted-foreground"
@@ -127,7 +132,12 @@ export function OpticalImportTitles({
           ) : null}
         </div>
       </div>
-      <ul className="divide-y divide-[var(--scry-border3)] rounded-[12px] border border-[var(--scry-border3)]">
+      <ul
+        className={cn(
+          SECTION_FRAME_CLASS,
+          "divide-y divide-[var(--scry-border3)]",
+        )}
+      >
         {titles.map((title, index) => {
           const rowId = selectorId(id, "title", index);
           const unreadable = opticalTitleUnreadableFiles(title);
@@ -142,9 +152,9 @@ export function OpticalImportTitles({
             <li
               key={title.discTitleId}
               id={rowId}
-              className="flex flex-wrap items-center justify-between gap-3 px-3 py-2"
+              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-1.5"
             >
-              <div className="min-w-0 space-y-0.5">
+              <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="text-[var(--scry-ink2)]">
                   {labelOf(title.discTitleId) ??
                     t("optical.import.unlistedTitle")}
@@ -164,19 +174,16 @@ export function OpticalImportTitles({
                   </p>
                 ) : null}
               </div>
-              <div className="flex items-center gap-2">
-                <span
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Badge
                   id={selectorId(rowId, "state")}
-                  className={cn(
-                    "flex items-center gap-1 text-xs",
-                    STATE_TONE[title.state],
-                  )}
+                  tone={STATE_TONE[title.state]}
                 >
                   {title.state === "RUNNING" ? (
                     <LoadingMark className="h-3 w-3" />
                   ) : null}
                   {t(OPTICAL_TITLE_STATE_KEYS[title.state])}
-                </span>
+                </Badge>
                 {canRetry && unreadable ? (
                   <Button
                     id={selectorId(rowId, "accept")}

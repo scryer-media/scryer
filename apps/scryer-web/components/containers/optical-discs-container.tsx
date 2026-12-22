@@ -1,7 +1,15 @@
 import { Disc3 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { PageHeader } from "@/components/common/page-header";
 import {
   OpticalTitleChooser,
   useOpticalImportForTitle,
@@ -16,6 +24,10 @@ import {
   OpticalImportRow,
   OpticalImportsTable,
 } from "@/components/views/optical/optical-import-row";
+import {
+  SECTION_FOOTER_CLASS,
+  TranscodeSectionCard,
+} from "@/components/views/settings/transcoding/transcode-section-card";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
@@ -31,6 +43,7 @@ import { transcodeWorkersChangedSubscription } from "@/lib/graphql/transcoding";
 import { useOpenItemParam } from "@/lib/hooks/use-open-item-param";
 import { useRefreshOnChange } from "@/lib/hooks/use-refresh-on-change";
 import { OpticalCancelConfirm } from "@/components/views/optical/optical-cancel-confirm";
+import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
   groupOpticalDrivesByWorker,
@@ -91,6 +104,9 @@ export function OpticalDiscsContainer() {
   /** The drive a library title is being chosen for. */
   const [importing, setImporting] = useState<OpticalDrive | null>(null);
   const importFlow = useOpticalImportForTitle();
+  /** Why the first load of a section failed, until one succeeds. */
+  const [drivesError, setDrivesError] = useState<string | null>(null);
+  const [importsError, setImportsError] = useState<string | null>(null);
   const drivesShown = useRef(false);
   const importsShown = useRef(false);
 
@@ -105,16 +121,14 @@ export function OpticalDiscsContainer() {
         .toPromise();
       if (error) throw error;
       setDrives(data?.opticalDrives ?? []);
+      setDrivesError(null);
       drivesShown.current = true;
     } catch (error) {
       // The drives on screen stay, and the next check-in reads them again.
       if (drivesShown.current) return;
-      setDrives([]);
-      setGlobalStatus(opticalErrorMessage(error, t, t("status.failedToLoad")), {
-        level: "ERROR",
-      });
+      setDrivesError(opticalErrorMessage(error, t, t("status.failedToLoad")));
     }
-  }, [client, setGlobalStatus, t]);
+  }, [client, t]);
 
   const readImports = useCallback(
     async (after: string | null) => {
@@ -139,15 +153,13 @@ export function OpticalDiscsContainer() {
       setImports(page?.items ?? []);
       setCursor(page?.endCursor ?? null);
       setHasMore(page?.hasNextPage ?? false);
+      setImportsError(null);
       importsShown.current = true;
     } catch (error) {
       if (importsShown.current) return;
-      setImports([]);
-      setGlobalStatus(opticalErrorMessage(error, t, t("status.failedToLoad")), {
-        level: "ERROR",
-      });
+      setImportsError(opticalErrorMessage(error, t, t("status.failedToLoad")));
     }
-  }, [readImports, setGlobalStatus, t]);
+  }, [readImports, t]);
 
   const loadMore = async () => {
     if (!cursor) return;
@@ -232,24 +244,37 @@ export function OpticalDiscsContainer() {
       return t("optical.importCancelled");
     });
 
-  if (drives === null || imports === null) {
+  if (
+    (drives === null && drivesError === null) ||
+    (imports === null && importsError === null)
+  ) {
     return (
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <LoadingMark className="h-4 w-4" />
-        {t("label.loading")}
-      </div>
+      <OpticalDiscsPage>
+        <SectionLoading />
+      </OpticalDiscsPage>
     );
   }
 
   return (
-    <div className="space-y-6 text-sm">
-      {groups.length === 0 ? (
+    <OpticalDiscsPage>
+      {drives === null ? (
+        <SectionLoadFailed
+          id="optical-discs-load-failed"
+          message={drivesError}
+          onRetry={() => {
+            setDrivesError(null);
+            void loadDrives();
+          }}
+        />
+      ) : groups.length === 0 ? (
         <div
           id="optical-discs-empty"
           className="flex flex-col items-center gap-2 py-12 text-center text-muted-foreground"
         >
           <Disc3 className="h-8 w-8" aria-hidden="true" />
-          <p>{t("optical.noDrives")}</p>
+          <p className="font-medium text-[var(--scry-ink2)]">
+            {t("optical.noDrives")}
+          </p>
           <p>{t("optical.noDrivesHelp")}</p>
         </div>
       ) : (
@@ -283,67 +308,79 @@ export function OpticalDiscsContainer() {
         </div>
       )}
 
-      <section id="optical-imports" className="space-y-2">
-        <h2 className="font-medium text-[var(--scry-ink2)]">
-          {t("optical.imports.title")}
-        </h2>
-        {imports.length === 0 ? (
-          <p id="optical-imports-empty" className="text-muted-foreground">
+      <TranscodeSectionCard
+        id="optical-imports"
+        title={t("optical.imports.title")}
+      >
+        {imports === null ? (
+          <SectionLoadFailed
+            id="optical-imports-load-failed"
+            message={importsError}
+            onRetry={() => {
+              setImportsError(null);
+              void loadImports();
+            }}
+          />
+        ) : imports.length === 0 ? (
+          <p
+            id="optical-imports-empty"
+            className="px-4 py-8 text-center text-muted-foreground"
+          >
             {t("optical.imports.empty")}
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <OpticalImportsTable id="optical-imports-table">
-              {imports.map((row, rowIndex) => {
-                const facts = opticalImportFacts(row);
-                const presentation = opticalImportPresentation(facts);
-                // A failed read is read again from the import, where its
-                // reader is chosen; a failed inspection is not retried here.
-                const served =
-                  presentation.action === "VIEW" ||
-                  presentation.action === "REVIEW"
-                    ? presentation
-                    : presentation.status === "readFailed"
-                      ? { ...presentation, action: "REVIEW" as const }
-                      : { ...presentation, action: null };
-                return (
-                  <OpticalImportRow
-                    key={row.id}
-                    id={selectorId("optical-import", String(rowIndex))}
-                    discLabel={row.discLabel}
-                    discFormat={row.discType}
-                    libraryTitle={row.titleName}
-                    titleChosen={row.titleId !== null}
-                    presentation={served}
-                    progress={opticalReadProgress(facts)}
-                    discRelease={opticalDiscReleaseMessage(row, t)}
-                    outcome={
-                      opticalReadEndedBadly(row)
-                        ? opticalReadOutcome(row, t)
-                        : null
-                    }
-                    expiresAt={row.expiresAt}
-                    onAction={() => setViewing(row.id)}
-                  />
-                );
-              })}
-            </OpticalImportsTable>
-          </div>
+          <OpticalImportsTable id="optical-imports-table">
+            {imports.map((row, rowIndex) => {
+              const facts = opticalImportFacts(row);
+              const presentation = opticalImportPresentation(facts);
+              // A failed read is read again from the import, where its
+              // reader is chosen; a failed inspection is not retried here.
+              const served =
+                presentation.action === "VIEW" ||
+                presentation.action === "REVIEW"
+                  ? presentation
+                  : presentation.status === "readFailed"
+                    ? { ...presentation, action: "REVIEW" as const }
+                    : { ...presentation, action: null };
+              return (
+                <OpticalImportRow
+                  key={row.id}
+                  id={selectorId("optical-import", String(rowIndex))}
+                  discLabel={row.discLabel}
+                  discFormat={row.discType}
+                  libraryTitle={row.titleName}
+                  titleChosen={row.titleId !== null}
+                  presentation={served}
+                  progress={opticalReadProgress(facts)}
+                  discRelease={opticalDiscReleaseMessage(row, t)}
+                  outcome={
+                    opticalReadEndedBadly(row)
+                      ? opticalReadOutcome(row, t)
+                      : null
+                  }
+                  expiresAt={row.expiresAt}
+                  onAction={() => setViewing(row.id)}
+                />
+              );
+            })}
+          </OpticalImportsTable>
         )}
         {hasMore ? (
-          <Button
-            id="optical-imports-more"
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={loadingMore}
-            onClick={() => void loadMore()}
-          >
-            {loadingMore ? <LoadingMark className="h-3.5 w-3.5" /> : null}
-            {t("label.loadMore")}
-          </Button>
+          <div className={cn(SECTION_FOOTER_CLASS, "flex justify-center")}>
+            <Button
+              id="optical-imports-more"
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={loadingMore}
+              onClick={() => void loadMore()}
+            >
+              {loadingMore ? <LoadingMark className="h-3.5 w-3.5" /> : null}
+              {t("label.loadMore")}
+            </Button>
+          </div>
         ) : null}
-      </section>
+      </TranscodeSectionCard>
 
       <OpticalTitleChooser
         open={importing !== null}
@@ -369,6 +406,69 @@ export function OpticalDiscsContainer() {
         onConfirm={() => (cancelAsked ? cancel(cancelAsked) : undefined)}
         onClose={() => setCancelAsked(null)}
       />
+    </OpticalDiscsPage>
+  );
+}
+
+/** The page every state of the drives and imports is shown in. */
+function OpticalDiscsPage({ children }: { children: ReactNode }) {
+  const t = useTranslate();
+  return (
+    <div className="min-w-0 flex-1 overflow-y-auto bg-transparent">
+      <div className="mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col gap-6 px-4 py-5 text-sm sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
+        <PageHeader
+          className="mb-0"
+          trail={[t("nav.group.automation")]}
+          icon={Disc3}
+          title={t("activity.optical")}
+        />
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function SectionLoading() {
+  const t = useTranslate();
+  return (
+    <div
+      role="status"
+      className="flex items-center justify-center gap-2 py-16 text-muted-foreground"
+    >
+      <LoadingMark className="h-4 w-4" />
+      {t("label.loading")}
+    </div>
+  );
+}
+
+/** A section that could not be read at all, and reading it again. */
+function SectionLoadFailed({
+  id,
+  message,
+  onRetry,
+}: {
+  id: string;
+  message: string | null;
+  onRetry: () => void;
+}) {
+  const t = useTranslate();
+  return (
+    <div
+      id={id}
+      className="flex flex-col items-center gap-3 px-4 py-8 text-center"
+    >
+      <p role="alert" className="text-[var(--scry-danger-text-soft)]">
+        {message}
+      </p>
+      <Button
+        id={selectorId(id, "retry")}
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={onRetry}
+      >
+        {t("label.retry")}
+      </Button>
     </div>
   );
 }
@@ -417,7 +517,7 @@ function OpticalDriveEntry({
           : null
       }
       actions={
-        <div className="flex flex-wrap gap-2">
+        <>
           {actions.import ? (
             <Button
               id={selectorId(id, "import")}
@@ -472,7 +572,7 @@ function OpticalDriveEntry({
               {t("optical.drive.eject")}
             </Button>
           ) : null}
-        </div>
+        </>
       }
     />
   );
