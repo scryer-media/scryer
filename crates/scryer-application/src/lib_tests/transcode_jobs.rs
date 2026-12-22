@@ -8895,6 +8895,15 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
         let kept = reports[0].1.detail.clone().expect("the worker's words");
         assert!(kept.len() <= 4096 && said.ends_with(&kept), "{code}");
         assert_eq!(ended.detail.as_deref(), Some(kept.as_str()), "{code}");
+        // Its run in Activity carries them beside the reason.
+        assert_eq!(
+            ended.reason_facts,
+            [crate::RefusalFact::new(
+                crate::optical::refusal::WORKER_SAID_FACT,
+                kept
+            )],
+            "{code}"
+        );
         f.pass().await;
         assert_eq!(
             disc_read_runs(&f, &worker).len(),

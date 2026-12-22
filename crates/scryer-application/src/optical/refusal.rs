@@ -151,6 +151,9 @@ pub const EPISODE_IDS_FACT: &str = "episodeIds";
 /// The fact naming the disc's stream files a code is about, by their path
 /// on the disc.
 pub const FILES_FACT: &str = "files";
+/// The fact carrying the worker's own words on a read that failed, for
+/// showing only.
+pub const WORKER_SAID_FACT: &str = "workerSaid";
 
 pub const ALL: &[&str] = &[
     DISABLED,

@@ -1054,8 +1054,13 @@ impl AppUseCase {
         let Some(job) = state.jobs.get(job_id).cloned() else {
             return Ok(());
         };
+        // Kept as a fact too, so the job's run shows it with its reason.
+        let said = detail
+            .iter()
+            .map(|detail| RefusalFact::new(optical_refusal::WORKER_SAID_FACT, detail.clone()))
+            .collect();
         let ending = self
-            .prepare_transcode_job_end(job, end, reason, Vec::new(), detail)
+            .prepare_transcode_job_end(job, end, reason, said, detail)
             .await;
         self.store_transcode_job(state, ending.job.clone()).await?;
         let message = match reason {
