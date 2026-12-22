@@ -88,7 +88,14 @@ impl Lab {
         self.leases.admit_chunk(&file, index, length).unwrap()
     }
 
+    /// Store a chunk and have the map name it.
     fn store(&self, store: &ChunkStore, index: u32, seed: u8) -> Result<Stored, LinkError> {
+        let stored = self.store_only(store, index, seed)?;
+        store.lock_blocking(&self.held, 0, SIZE).save()?;
+        Ok(stored)
+    }
+
+    fn store_only(&self, store: &ChunkStore, index: u32, seed: u8) -> Result<Stored, LinkError> {
         let data = chunk(index, seed);
         store.lock_blocking(&self.held, 0, SIZE).store(
             &self.admit(index),
@@ -96,6 +103,16 @@ impl Lab {
             hash(index, &data),
             &data,
         )
+    }
+
+    /// The names in the read's folder.
+    fn names(&self) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(self.held.folder())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
     }
 
     /// The chunks a store opened anew finds held.
@@ -212,12 +229,7 @@ fn a_store_that_stops_with_a_chunk_half_kept_goes_on_without_that_chunk() {
     // over by the next.
     let entries = std::fs::read_dir(lab.held.folder()).unwrap().count();
     lab.store(&ChunkStore::default(), 1, 0).unwrap();
-    let digest = blake3::hash(lab.file(FileKind::Map).as_os_str().as_encoded_bytes()).to_hex();
-    let half = lab
-        .held
-        .folder()
-        .join(format!(".scry-sf-{}.partial", &digest[..9]));
-    std::fs::write(&half, b"half a map").unwrap();
+    std::fs::write(lab.held.folder().join("0.map.new"), b"half a map").unwrap();
     assert_eq!(lab.reopened(), [0, 1]);
     lab.store(&ChunkStore::default(), 2, 0).unwrap();
     assert_eq!(lab.reopened(), [0, 1, 2]);
@@ -231,8 +243,9 @@ fn a_store_that_stops_with_a_chunk_half_kept_goes_on_without_that_chunk() {
 #[test]
 fn only_a_map_that_is_gone_or_no_map_of_the_file_means_nothing_is_held() {
     let lab = Lab::new();
-    let store = ChunkStore::default();
+    // Each fill is by a store that knows nothing of the file yet.
     let fill = || {
+        let store = ChunkStore::default();
         for index in 0..3 {
             lab.store(&store, index, 0).unwrap();
         }
@@ -265,7 +278,7 @@ fn only_a_map_that_is_gone_or_no_map_of_the_file_means_nothing_is_held() {
     // Anything else is the store's trouble, and nothing is removed for it.
     std::fs::remove_file(lab.file(FileKind::Map)).unwrap();
     std::fs::create_dir(lab.file(FileKind::Map)).unwrap();
-    let refused = lab.store(&store, 1, 0).unwrap_err();
+    let refused = lab.store(&ChunkStore::default(), 1, 0).unwrap_err();
     assert_eq!(refused.kind(), ErrorKind::StoreFailed);
     assert!(lab.file(FileKind::Map).is_dir());
     assert_eq!(std::fs::read(lab.file(FileKind::Part)).unwrap(), whole(0));
@@ -343,11 +356,11 @@ fn a_removed_import_is_not_given_a_folder_again_and_its_neighbours_stay() {
     assert_eq!(reads(IMPORT), [read(1)].into());
     assert_eq!(reads(OTHER), [read(1), read(2)].into());
     assert_eq!(
-        reads_elsewhere_blocking(scratch, IMPORT, &reads(IMPORT)),
+        reads_elsewhere_blocking(scratch, Some(IMPORT), &reads(IMPORT)).unwrap(),
         [read(1)].into()
     );
     assert_eq!(
-        reads_elsewhere_blocking(scratch, OTHER, &reads(OTHER)),
+        reads_elsewhere_blocking(scratch, Some(OTHER), &reads(OTHER)).unwrap(),
         [read(1)].into()
     );
 
@@ -360,6 +373,136 @@ fn a_removed_import_is_not_given_a_folder_again_and_its_neighbours_stay() {
         b"synthetic neighbour"
     );
     assert!(own.folder().is_dir());
+}
+
+#[test]
+fn new_chunks_wait_for_the_map_by_count_and_by_time() {
+    let start = Instant::now();
+    let noted = |unsaved| Noted {
+        unsaved,
+        since: (unsaved > 0).then_some(start),
+        ..Noted::default()
+    };
+    assert!(!noted(0).due(start + UNSAVED_FOR));
+    assert!(!noted(UNSAVED_CHUNKS - 1).due(start));
+    assert!(noted(UNSAVED_CHUNKS).due(start));
+    assert!(noted(1).due(start + UNSAVED_FOR));
+}
+
+#[test]
+fn a_chunk_waiting_for_the_map_is_known_to_its_store_and_kept_when_it_rests() {
+    let lab = Lab::new();
+    let store = ChunkStore::default();
+    for index in [0, 2] {
+        lab.store_only(&store, index, 0).unwrap();
+    }
+    // Other files taken meanwhile do not make it forget them.
+    for index in 1..20 {
+        drop(store.lock_blocking(&lab.held, index, SIZE));
+    }
+    assert_eq!(lab.store_only(&store, 0, 0).unwrap(), Stored::Held);
+    store.rest_blocking(&lab.held).unwrap();
+    assert_eq!(lab.reopened(), [0, 2]);
+}
+
+#[test]
+fn a_map_that_finds_no_room_names_what_it_did_and_is_written_later() {
+    let lab = Lab::new();
+    let store = ChunkStore::default();
+    lab.store(&store, 0, 0).unwrap();
+    let full: Arc<OnStep> = Arc::new(|at| match at {
+        Step::Map => Err(io::ErrorKind::StorageFull.into()),
+        Step::Begun | Step::Written => Ok(()),
+    });
+    *store.on_step.lock().unwrap() = Some(full);
+    assert_eq!(
+        lab.store(&store, 1, 0).unwrap_err().kind(),
+        ErrorKind::StoreFull
+    );
+    assert_eq!(lab.reopened(), [0]);
+    // A chunk the map names is not replaced while the map cannot say so.
+    assert_eq!(
+        lab.store(&store, 0, 9).unwrap_err().kind(),
+        ErrorKind::StoreFull
+    );
+    assert_eq!(lab.reopened(), [0]);
+    let data = std::fs::read(lab.file(FileKind::Part)).unwrap();
+    assert!(data.starts_with(&chunk(0, 0)));
+    // With room again, nothing has to be sent twice.
+    *store.on_step.lock().unwrap() = None;
+    assert_eq!(lab.store(&store, 1, 0).unwrap(), Stored::Held);
+    assert_eq!(lab.reopened(), [0, 1]);
+}
+
+#[test]
+fn a_file_started_anew_touches_only_its_own_names() {
+    let lab = Lab::new();
+    let folder = lab.held.folder();
+    let others = [
+        "1.part",
+        "1.map",
+        "1.done",
+        "10.part",
+        "10.map",
+        "10.done",
+        "reports",
+        "run",
+        "Synthetic Notes.txt",
+    ];
+    for name in others {
+        std::fs::write(folder.join(name), name).unwrap();
+    }
+    // Accepted, and its map lost: nothing is held, and nothing is deleted.
+    for index in 0..3 {
+        lab.store(&ChunkStore::default(), index, 0).unwrap();
+    }
+    lab.accept(&ChunkStore::default());
+    std::fs::remove_file(lab.file(FileKind::Map)).unwrap();
+    assert_eq!(lab.reopened(), [0u32; 0]);
+    assert_eq!(std::fs::read(lab.file(FileKind::Done)).unwrap(), whole(0));
+
+    lab.store(&ChunkStore::default(), 1, 9).unwrap();
+    assert_eq!(lab.reopened(), [1]);
+    let data = std::fs::read(lab.file(FileKind::Part)).unwrap();
+    assert_eq!(data, [chunk(0, 0), chunk(1, 9), chunk(2, 0)].concat());
+    for name in others {
+        assert_eq!(std::fs::read(folder.join(name)).unwrap(), name.as_bytes());
+    }
+    let mut names: Vec<String> = others.iter().map(|&name| name.to_owned()).collect();
+    names.extend(["0.map".to_owned(), "0.part".to_owned()]);
+    names.sort();
+    assert_eq!(lab.names(), names);
+}
+
+#[test]
+fn what_is_noted_after_the_import_went_makes_no_folder() {
+    let lab = Lab::new();
+    let store = ChunkStore::default();
+    lab.store_only(&store, 0, 0).unwrap();
+    let scratch = lab.scratch.path();
+    remove_import_folder_blocking(scratch, IMPORT).unwrap();
+    assert!(
+        lab.held
+            .keep_record_blocking(&ReadRecord::default())
+            .is_err()
+    );
+    assert!(lab.held.note_run_blocking("read", 1).is_err());
+    assert!(lab.store_only(&store, 1, 0).is_err());
+    // Rested or found by its next chunk, whichever wrote the map failed.
+    let _ = store.rest_blocking(&lab.held);
+    assert!(!import_folder(scratch, IMPORT).unwrap().exists());
+}
+
+#[test]
+fn the_run_noted_is_the_last_one() {
+    let lab = Lab::new();
+    assert!(!lab.held.has_run_blocking("read", 1).unwrap());
+    lab.held.note_run_blocking("read", 1).unwrap();
+    assert!(lab.held.has_run_blocking("read", 1).unwrap());
+    lab.held.note_run_blocking("read", 2).unwrap();
+    for (job, run, noted) in [("read", 1, false), ("read", 2, true), ("other", 2, false)] {
+        assert_eq!(lab.held.has_run_blocking(job, run).unwrap(), noted);
+    }
 }
 
 #[test]
@@ -398,21 +541,41 @@ fn measure_storing_chunks() {
         "4 MiB chunk replaced: median {:.1} ms, p90 {:.1} ms, min {:.1} ms",
         taken[30], taken[54], taken[0]
     );
-    // New chunks, as a first read sends them.
-    let size = 64 * CHUNK;
-    let mut fresh = Vec::new();
-    for index in 0..64u32 {
-        let data = vec![index as u8; CHUNK as usize];
-        let digest = chunk_hash(size, index, &data).unwrap();
-        let locked = store.lock_blocking(&lab.held, 9, size);
-        let admitted = lab.admit(1);
-        let started = std::time::Instant::now();
-        locked.store(&admitted, index, digest, &data).unwrap();
-        fresh.push(started.elapsed().as_secs_f64() * 1000.0);
+    // New chunks, as a first read sends them: the first 2 GiB of a file, and
+    // the last 1 GiB of one of 64 GiB, whose map names all before them. The
+    // holes between are not written.
+    for (index, size, from) in [(9, 512 * CHUNK, 0u32), (10, 16_384 * CHUNK, 16_128)] {
+        if from > 0 {
+            let mut map = ChunkMap::new(size).unwrap();
+            for chunk in 0..from {
+                map.set(chunk, Some([chunk as u8 | 1; 32]));
+            }
+            std::fs::File::create(lab.held.file(index, FileKind::Part))
+                .unwrap()
+                .set_len(u64::from(from) * CHUNK)
+                .unwrap();
+            lab.held.keep(index, &map).unwrap();
+        }
+        let whole = std::time::Instant::now();
+        let mut fresh = Vec::new();
+        for chunk in from..u32::try_from(size / CHUNK).unwrap() {
+            let data = vec![chunk as u8; CHUNK as usize];
+            let digest = chunk_hash(size, chunk, &data).unwrap();
+            let mut locked = store.lock_blocking(&lab.held, index, size);
+            let admitted = lab.admit(1);
+            let started = std::time::Instant::now();
+            locked.store(&admitted, chunk, digest, &data).unwrap();
+            fresh.push(started.elapsed().as_secs_f64() * 1000.0);
+        }
+        store.rest_blocking(&lab.held).unwrap();
+        let whole = whole.elapsed();
+        fresh.sort_by(f64::total_cmp);
+        println!(
+            "{} new chunks after {from}: median {:.1} ms, p90 {:.1} ms, all {:.1} s",
+            fresh.len(),
+            fresh[fresh.len() / 2],
+            fresh[fresh.len() * 9 / 10],
+            whole.as_secs_f64(),
+        );
     }
-    fresh.sort_by(f64::total_cmp);
-    println!(
-        "4 MiB chunk new: median {:.1} ms, p90 {:.1} ms, min {:.1} ms",
-        fresh[32], fresh[57], fresh[0]
-    );
 }
