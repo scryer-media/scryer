@@ -12,10 +12,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use chrono::{DateTime, TimeDelta, Utc};
-use oauth_client::client::{ClientConfig, TokenResponse};
-use oauth_client::linking::{self, ServerMetadata};
-use oauth_client::{Error as OAuthError, HttpTransport, Secret};
 use scryer_domain::ProxyConfig;
+use scryer_media_auth::client::{ClientConfig, TokenResponse};
+use scryer_media_auth::linking::{self, ServerMetadata};
+use scryer_media_auth::{Error as OAuthError, HttpTransport, Secret};
 use scryer_outbound_http::OAuthTransport;
 use tokio::sync::OwnedMutexGuard;
 

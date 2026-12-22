@@ -10,15 +10,15 @@ use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use chrono::{Duration, Utc};
-use oauth_client::oidc::claims::{GroupsClaim, VerifiedIdentity};
-use oauth_client::oidc::{
-    GroupsUse, IdentityNeeds, LogoutRequest, ProfileUse, Prompt, SignInOptions,
-};
-use oauth_client::{Error as OAuthError, OsRandom, Secret};
 use scryer_domain::{
     ActorCapability, AppPermission, CallerAuthentication, ExternalAccountProvider,
     ExternalAccountStatus, Id, User, UserAccountKind, UserExternalAccount,
 };
+use scryer_media_auth::oidc::claims::{GroupsClaim, VerifiedIdentity};
+use scryer_media_auth::oidc::{
+    GroupsUse, IdentityNeeds, LogoutRequest, ProfileUse, Prompt, SignInOptions,
+};
+use scryer_media_auth::{Error as OAuthError, OsRandom, Secret};
 
 use super::flows::{CodeOutcome, KeepRefusal, OidcFlowPurpose, PendingFlow};
 use super::{CLAIM_LINK_TTL_HOURS, OidcClaimLink, OidcProviderRecord, protocol_refusal, refusal};
@@ -1311,7 +1311,7 @@ mod tests {
         );
         assert_eq!(
             reason(GroupsClaim::Malformed(
-                oauth_client::oidc::claims::GroupsClaimProblem::NotAList
+                scryer_media_auth::oidc::claims::GroupsClaimProblem::NotAList
             )),
             None
         );
@@ -1330,7 +1330,7 @@ mod tests {
             present(&["Scryer-Users"]),
             present(&[]),
             GroupsClaim::Absent,
-            GroupsClaim::Malformed(oauth_client::oidc::claims::GroupsClaimProblem::NotAList),
+            GroupsClaim::Malformed(scryer_media_auth::oidc::claims::GroupsClaimProblem::NotAList),
         ] {
             assert_eq!(
                 check_groups_claim(&required, &identity(groups))

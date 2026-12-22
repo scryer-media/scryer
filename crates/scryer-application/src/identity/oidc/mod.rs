@@ -179,6 +179,6 @@ impl OidcRepository for NullOidcRepository {
 }
 
 /// A refusal from the protocol layer, with its reason.
-pub(crate) fn protocol_refusal(error: &oauth_client::Error) -> AppError {
+pub(crate) fn protocol_refusal(error: &scryer_media_auth::Error) -> AppError {
     AppError::validation_refused(error.reason().code(), error.to_string())
 }

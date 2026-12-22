@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 
-use oauth_client::oidc::{OidcProvider, PendingSignIn};
+use scryer_media_auth::oidc::{OidcProvider, PendingSignIn};
 use scryer_outbound_http::OAuthTransport;
 
 use crate::integration::weaver_link::PendingWeaverLink;
@@ -51,7 +51,7 @@ pub(crate) struct PendingFlow {
     pub client: IpAddr,
     pub pending: PendingSignIn,
     /// The value of the browser's flow cookie; the callback must bring it.
-    pub browser_binding: oauth_client::Secret,
+    pub browser_binding: scryer_media_auth::Secret,
     /// The provider settings the flow was started under.
     pub provider_version: String,
     pub created_at: i64,
@@ -64,7 +64,7 @@ pub(crate) enum CodeOutcome {
     /// cookie the callback set.
     SignIn {
         user_id: String,
-        browser_binding: oauth_client::Secret,
+        browser_binding: scryer_media_auth::Secret,
         /// The person signed in again at the provider just now to confirm
         /// a protected change, so the session starts with it confirmed.
         confirms_protected_change: bool,
@@ -313,7 +313,7 @@ mod tests {
         let runtime = OidcRuntime::default();
         let outcome = CodeOutcome::SignIn {
             user_id: "u".into(),
-            browser_binding: oauth_client::Secret::new("b".to_string()),
+            browser_binding: scryer_media_auth::Secret::new("b".to_string()),
             confirms_protected_change: true,
         };
         runtime.keep_code("a".into(), outcome.clone(), 100).unwrap();
@@ -370,14 +370,14 @@ mod tests {
             },
             client,
             pending: PendingSignIn {
-                state: oauth_client::Secret::new("s"),
-                nonce: oauth_client::Secret::new("n"),
-                code_verifier: oauth_client::Secret::new("v"),
+                state: scryer_media_auth::Secret::new("s"),
+                nonce: scryer_media_auth::Secret::new("n"),
+                code_verifier: scryer_media_auth::Secret::new("v"),
                 redirect_uri: "https://scryer.example/auth/oidc/callback".parse().unwrap(),
                 max_age: None,
                 min_auth_time: None,
             },
-            browser_binding: oauth_client::Secret::new("b"),
+            browser_binding: scryer_media_auth::Secret::new("b"),
             provider_version: "v".into(),
             created_at: 100,
         };

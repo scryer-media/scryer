@@ -1,11 +1,11 @@
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{Duration, Utc};
-use serde::{Deserialize, Serialize};
-use uuid::Uuid;
-use webauthn_rs::prelude::{
+use scryer_media_auth::passkey::prelude::{
     DiscoverableAuthentication, DiscoverableKey, Passkey, PasskeyAuthentication,
     PasskeyRegistration, PublicKeyCredential, RegisterPublicKeyCredential,
 };
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 use super::*;
 
@@ -43,7 +43,7 @@ impl AppUseCase {
         self.ensure_passkey_management_enabled()
     }
 
-    fn webauthn_runtime(&self) -> AppResult<&webauthn_rs::Webauthn> {
+    fn webauthn_runtime(&self) -> AppResult<&scryer_media_auth::passkey::Webauthn> {
         self.webauthn.available().map(Arc::as_ref).ok_or_else(|| {
             AppError::validation_refused(
                 crate::error_reasons::security::PASSKEY_AUTHENTICATION_NOT_CONFIGURED,

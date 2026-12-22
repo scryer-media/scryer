@@ -1,4 +1,4 @@
-use oauth_client::{Error as OAuthError, ProviderErrorCode, Reason};
+use scryer_media_auth::{Error as OAuthError, ProviderErrorCode, Reason};
 
 use super::WeaverLinkBreak;
 
@@ -236,7 +236,7 @@ impl From<WeaverLinkBreak> for WeaverLinkReason {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oauth_client::Endpoint;
+    use scryer_media_auth::Endpoint;
 
     #[test]
     fn every_reason_has_its_own_code() {

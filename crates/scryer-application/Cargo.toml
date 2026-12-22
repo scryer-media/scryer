@@ -49,7 +49,7 @@ scryer-release-parser = { path = "../scryer-release-parser" }
 scryer-rules = { path = "../scryer-rules" }
 mediaprobe = { workspace = true, optional = true }
 scryer-outbound-http = { path = "../scryer-outbound-http" }
-oauth-client = { workspace = true }
+scryer-media-auth = { workspace = true }
 scryer-tunnel = { workspace = true }
 scryer-logging = { path = "../scryer-logging" }
 scryer-runtime-info = { path = "../scryer-runtime-info" }
@@ -58,7 +58,6 @@ rand_core = { workspace = true }
 argon2 = { workspace = true }
 aws-lc-rs = { workspace = true }
 uuid = { workspace = true }
-webauthn-rs = { workspace = true }
 reqwest = { version = "0.13", default-features = false, features = ["json", "query", "stream", "rustls-no-provider", "http2", "gzip", "brotli", "deflate"] }
 quick-xml = { workspace = true }
 serde = { workspace = true }

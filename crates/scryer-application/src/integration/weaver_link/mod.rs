@@ -13,7 +13,7 @@ mod tokens;
 mod tests;
 
 use chrono::{DateTime, Utc};
-pub use oauth_client::Secret;
+pub use scryer_media_auth::Secret;
 
 pub(crate) use flow::PendingWeaverLink;
 pub use flow::{

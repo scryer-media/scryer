@@ -488,9 +488,10 @@ impl HashDomain {
 /// codebase **only** where an external contract fixes the algorithm and we have
 /// no choice:
 ///
-/// - WebAuthn `rpIdHash` and ECDSA-P256-SHA256 verification (`scryer-webauthn`)
+/// - WebAuthn `rpIdHash` and ECDSA-P256-SHA256 verification
+///   (`scryer-media-auth`)
 /// - TOTP, where the algorithm is user-selectable per RFC 6238 and stored
-///   (`security/totp.rs`)
+///   (`scryer-media-auth`, driven by `security/totp.rs`)
 /// - HMAC-SHA256 signing for JWTs, sessions, API keys, and OAuth
 /// - OAuth PKCE `S256` challenges, fixed by RFC 7636 (`oauth.rs`)
 /// - GraphQL Automatic Persisted Queries, where the server keys on SHA-256 of

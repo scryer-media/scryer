@@ -177,12 +177,12 @@ use scryer_interface::{
     LogBuffer, build_schema_with_log_buffer_and_restore_and_application_upgrade,
 };
 use scryer_logging::{JsonContextFormatter, LocalTimer, LogContextLayer, enable_context_spans};
+use scryer_media_auth::passkey::WebauthnBuilder;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 use tower_http::compression::CompressionLayer;
 use url::Url;
-use webauthn_rs::WebauthnBuilder;
 
 use backup_routes::{
     BackupRouteState, download_backup_handler, finalize_pending_restore_if_present,
@@ -3782,7 +3782,7 @@ fn select_webauthn_relying_party(
 fn build_webauthn_runtime(
     public_url: Option<&Url>,
 ) -> (
-    Option<Arc<webauthn_rs::Webauthn>>,
+    Option<Arc<scryer_media_auth::passkey::Webauthn>>,
     scryer_application::public_url::PasskeyRelyingPartySource,
     Option<(String, String)>,
 ) {

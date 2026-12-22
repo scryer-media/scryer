@@ -3,8 +3,10 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
-use oauth_client::{Error, HttpRequest, HttpResponse, HttpTransport, RequestBody, TransportError};
 use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE};
+use scryer_media_auth::{
+    Error, HttpRequest, HttpResponse, HttpTransport, RequestBody, TransportError,
+};
 
 use crate::{BoundedBodyError, read_body_bounded};
 
@@ -106,8 +108,8 @@ impl HttpTransport for OAuthTransport {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oauth_client::Secret;
-    use oauth_client::http::DEFAULT_TIMEOUT;
+    use scryer_media_auth::Secret;
+    use scryer_media_auth::http::DEFAULT_TIMEOUT;
     use wiremock::matchers::{body_string, header, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 

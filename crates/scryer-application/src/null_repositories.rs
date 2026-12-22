@@ -3271,7 +3271,7 @@ impl crate::weaver_link::WeaverLinkRepository for NullWeaverLinkRepository {
             "Weaver links are not stored here".into(),
         ))
     }
-    async fn rotate(&self, _: &str, _: &str, _: &oauth_client::Secret) -> AppResult<bool> {
+    async fn rotate(&self, _: &str, _: &str, _: &scryer_media_auth::Secret) -> AppResult<bool> {
         Ok(false)
     }
     async fn set_state(
