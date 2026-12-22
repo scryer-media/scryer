@@ -1,4 +1,4 @@
-import { Check, ClipboardCheck } from "lucide-react";
+import { Check, ClipboardCheck, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   SetupBackButton,
@@ -17,11 +17,17 @@ import type {
   FacetQualityPrefs,
   ViewCategoryId,
 } from "@/lib/types/quality-profiles";
+import type {
+  SetupStepOutcomes,
+  SetupSummaryStep,
+} from "@/lib/utils/setup-step-outcomes";
 
 interface SummaryItem {
   label: string;
   value: string;
   code?: boolean;
+  /** Nothing was set up here, so it gets no tick. */
+  notSet?: boolean;
 }
 
 interface SetupSummaryViewProps {
@@ -32,6 +38,8 @@ interface SetupSummaryViewProps {
   animePaths?: string[];
   downloadClientName: string;
   indexerName: string;
+  /** What became of each step; a step not named was not skipped. */
+  stepOutcomes?: SetupStepOutcomes;
   importedDcCount?: number;
   importedIdxCount?: number;
   monitorWarmupProgress?: ExternalImportMonitorWarmupProgress | null;
@@ -136,6 +144,7 @@ export function SetupSummaryView({
   animePaths,
   downloadClientName,
   indexerName,
+  stepOutcomes,
   importedDcCount,
   importedIdxCount,
   monitorWarmupProgress,
@@ -173,16 +182,30 @@ export function SetupSummaryView({
         )
       : null;
 
+  const stepItem = (step: SetupSummaryStep, item: SummaryItem): SummaryItem =>
+    stepOutcomes?.[step] === "skipped"
+      ? { label: item.label, value: t("setup.summarySkipped"), notSet: true }
+      : item;
+
   const items: SummaryItem[] = [
-    {
+    stepItem("quality", {
       label: t("setup.summaryPersona"),
       value: formatFacetPrefs(facetPrefs, t),
-    },
-    {
-      label: t("setup.summaryMediaPaths"),
-      value: mediaPathsSummary,
-      code: true,
-    },
+    }),
+    stepItem(
+      "mediaPaths",
+      mediaPathsSummary
+        ? {
+            label: t("setup.summaryMediaPaths"),
+            value: mediaPathsSummary,
+            code: true,
+          }
+        : {
+            label: t("setup.summaryMediaPaths"),
+            value: t("label.none"),
+            notSet: true,
+          },
+    ),
   ];
 
   if (isImportPath) {
@@ -199,11 +222,16 @@ export function SetupSummaryView({
       });
     }
   } else {
-    items.push({
-      label: t("setup.summaryDownloadClient"),
-      value: downloadClientName,
-    });
-    items.push({ label: t("setup.summaryIndexer"), value: indexerName });
+    items.push(
+      stepItem("downloadClient", {
+        label: t("setup.summaryDownloadClient"),
+        value: downloadClientName,
+      }),
+      stepItem("indexer", {
+        label: t("setup.summaryIndexer"),
+        value: indexerName,
+      }),
+    );
   }
 
   return (
@@ -217,7 +245,11 @@ export function SetupSummaryView({
         <CardContent className="flex flex-col gap-3 p-5">
           {items.map((item) => (
             <div key={item.label} className="flex items-start gap-3">
-              <Check className="mt-0.5 h-4 w-4 flex-none text-[var(--scry-success-text-soft)]" />
+              {item.notSet ? (
+                <Minus className="mt-0.5 h-4 w-4 flex-none text-muted-foreground" />
+              ) : (
+                <Check className="mt-0.5 h-4 w-4 flex-none text-[var(--scry-success-text-soft)]" />
+              )}
               <div>
                 <p className="text-sm font-medium">{item.label}</p>
                 <p

@@ -6969,6 +6969,7 @@ const zh_TW: LocaleDictionary = {
   "setup.summaryMediaPaths": "媒體路徑",
   "setup.summaryDownloadClient": "下載使用者端",
   "setup.summaryIndexer": "索引器",
+  "setup.summarySkipped": "已略過",
   "setup.next": "下一步",
   "setup.back": "上一步",
   "setup.finish": "完成設定",

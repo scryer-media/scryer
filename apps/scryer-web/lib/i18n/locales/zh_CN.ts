@@ -9282,6 +9282,7 @@ const zh_CN: LocaleDictionary = {
   "setup.summaryMediaPaths": "媒体路径",
   "setup.summaryDownloadClient": "下载客户端",
   "setup.summaryIndexer": "索引器",
+  "setup.summarySkipped": "已跳过",
   "setup.next": "下一步",
   "setup.back": "上一步",
   "setup.finish": "完成设置",

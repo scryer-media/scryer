@@ -10754,6 +10754,7 @@ const el: LocaleDictionary = {
   "setup.summaryMediaPaths": "Διαδρομές πολυμέσων",
   "setup.summaryDownloadClient": "Πρόγραμμα λήψης",
   "setup.summaryIndexer": "Indexer",
+  "setup.summarySkipped": "Παραλείφθηκε",
   "setup.next": "Επόμενο",
   "setup.back": "Πίσω",
   "setup.finish": "Ολοκλήρωση ρύθμισης",

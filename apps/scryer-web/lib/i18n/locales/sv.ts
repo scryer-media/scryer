@@ -10562,6 +10562,7 @@ const sv: LocaleDictionary = {
   "setup.summaryMediaPaths": "Mediesökvägar",
   "setup.summaryDownloadClient": "Nedladdningsklient",
   "setup.summaryIndexer": "Indexerare",
+  "setup.summarySkipped": "Överhoppat",
   "setup.next": "Nästa",
   "setup.back": "Tillbaka",
   "setup.finish": "Slutför konfigurationen",

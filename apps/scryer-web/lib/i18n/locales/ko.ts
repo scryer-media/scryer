@@ -10173,6 +10173,7 @@ const ko: LocaleDictionary = {
   "setup.summaryMediaPaths": "미디어 경로",
   "setup.summaryDownloadClient": "다운로드 클라이언트",
   "setup.summaryIndexer": "인덱서",
+  "setup.summarySkipped": "건너뜀",
   "setup.next": "다음",
   "setup.back": "뒤로",
   "setup.finish": "설정 완료",

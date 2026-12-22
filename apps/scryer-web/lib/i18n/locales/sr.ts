@@ -10510,6 +10510,7 @@ const sr: LocaleDictionary = {
   "setup.summaryMediaPaths": "Медијске путање",
   "setup.summaryDownloadClient": "Клијент за преузимање",
   "setup.summaryIndexer": "Индексер",
+  "setup.summarySkipped": "Прескочено",
   "setup.next": "Даље",
   "setup.back": "Назад",
   "setup.finish": "Заврши подешавање",

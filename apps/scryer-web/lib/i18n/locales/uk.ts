@@ -10528,6 +10528,7 @@ const uk: LocaleDictionary = {
   "setup.summaryMediaPaths": "Шляхи до медіа",
   "setup.summaryDownloadClient": "Клієнт завантаження",
   "setup.summaryIndexer": "Індексатор",
+  "setup.summarySkipped": "Пропущено",
   "setup.next": "Далі",
   "setup.back": "Назад",
   "setup.finish": "Завершити налаштування",

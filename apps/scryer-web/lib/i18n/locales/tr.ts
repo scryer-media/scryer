@@ -10356,6 +10356,7 @@ const tr: LocaleDictionary = {
   "setup.summaryMediaPaths": "Medya yolları",
   "setup.summaryDownloadClient": "İndirme istemcisi",
   "setup.summaryIndexer": "İndeksleyici",
+  "setup.summarySkipped": "Atlandı",
   "setup.next": "İleri",
   "setup.back": "Geri",
   "setup.finish": "Kurulumu bitir",

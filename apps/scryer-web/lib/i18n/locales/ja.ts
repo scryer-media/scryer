@@ -10430,6 +10430,7 @@ const ja: LocaleDictionary = {
   "setup.summaryMediaPaths": "メディアパス",
   "setup.summaryDownloadClient": "ダウンロードクライアント",
   "setup.summaryIndexer": "インデクサー",
+  "setup.summarySkipped": "スキップ済み",
   "setup.next": "次へ",
   "setup.back": "戻る",
   "setup.finish": "セットアップを完了",

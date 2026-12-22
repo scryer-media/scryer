@@ -10545,6 +10545,7 @@ const da: LocaleDictionary = {
   "setup.summaryMediaPaths": "Mediestier",
   "setup.summaryDownloadClient": "Downloadklient",
   "setup.summaryIndexer": "Indekser",
+  "setup.summarySkipped": "Sprunget over",
   "setup.next": "Næste",
   "setup.back": "Tilbage",
   "setup.finish": "Afslut opsætning",

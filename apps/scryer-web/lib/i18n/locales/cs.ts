@@ -7521,6 +7521,7 @@ const cs: LocaleDictionary = {
   "setup.summaryMediaPaths": "Cesty k médiím",
   "setup.summaryDownloadClient": "Klient pro stahování",
   "setup.summaryIndexer": "Indexer",
+  "setup.summarySkipped": "Přeskočeno",
   "setup.next": "Další",
   "setup.back": "Zpět",
   "setup.finish": "Dokončit nastavení",

@@ -10493,6 +10493,7 @@ const fi: LocaleDictionary = {
   "setup.summaryMediaPaths": "Mediapolut",
   "setup.summaryDownloadClient": "Latauspalvelu",
   "setup.summaryIndexer": "Hakupalvelu",
+  "setup.summarySkipped": "Ohitettu",
   "setup.next": "Seuraava",
   "setup.back": "Takaisin",
   "setup.finish": "Viimeistele määritys",

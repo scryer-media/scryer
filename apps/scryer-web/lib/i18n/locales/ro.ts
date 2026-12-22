@@ -10731,6 +10731,7 @@ const ro: LocaleDictionary = {
   "setup.summaryMediaPaths": "Căi media",
   "setup.summaryDownloadClient": "Client de descărcare",
   "setup.summaryIndexer": "Indexator",
+  "setup.summarySkipped": "Omis",
   "setup.next": "Următorul",
   "setup.back": "Înapoi",
   "setup.finish": "Finalizează configurarea",

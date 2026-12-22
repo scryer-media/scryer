@@ -10511,6 +10511,7 @@ const pt_BR: LocaleDictionary = {
   "setup.summaryMediaPaths": "Caminhos de mídia",
   "setup.summaryDownloadClient": "Cliente de download",
   "setup.summaryIndexer": "Indexador",
+  "setup.summarySkipped": "Ignorado",
   "setup.next": "Próximo",
   "setup.back": "Voltar",
   "setup.finish": "Finalizar configuração",

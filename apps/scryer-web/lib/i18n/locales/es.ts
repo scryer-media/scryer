@@ -10572,6 +10572,7 @@ const es: LocaleDictionary = {
   "setup.summaryMediaPaths": "Rutas de medios",
   "setup.summaryDownloadClient": "Cliente de descarga",
   "setup.summaryIndexer": "Indexador",
+  "setup.summarySkipped": "Omitido",
   "setup.next": "Siguiente",
   "setup.back": "Atrás",
   "setup.finish": "Finalizar configuración",

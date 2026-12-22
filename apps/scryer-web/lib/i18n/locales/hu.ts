@@ -10556,6 +10556,7 @@ const hu: LocaleDictionary = {
   "setup.summaryMediaPaths": "Médiaútvonalak",
   "setup.summaryDownloadClient": "Letöltőkliens",
   "setup.summaryIndexer": "Indexelő",
+  "setup.summarySkipped": "Kihagyva",
   "setup.next": "Tovább",
   "setup.back": "Vissza",
   "setup.finish": "Beállítás befejezése",

@@ -10462,6 +10462,7 @@ const nl: LocaleDictionary = {
   "setup.summaryMediaPaths": "Mediapaden",
   "setup.summaryDownloadClient": "Downloadclient",
   "setup.summaryIndexer": "Indexer",
+  "setup.summarySkipped": "Overgeslagen",
   "setup.next": "Volgende",
   "setup.back": "Terug",
   "setup.finish": "Setup voltooien",

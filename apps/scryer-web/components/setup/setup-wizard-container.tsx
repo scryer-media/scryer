@@ -68,6 +68,11 @@ import { SetupMediaPathsView } from "./setup-media-paths-view";
 import { SetupDownloadClientView } from "./setup-download-client-view";
 import { SetupIndexerView } from "./setup-indexer-view";
 import { SetupSummaryView } from "./setup-summary-view";
+import {
+  withSetupStepOutcome,
+  type SetupStepOutcomes,
+  type SetupSummaryStep,
+} from "@/lib/utils/setup-step-outcomes";
 import SetupImportWizard from "./setup-import-wizard";
 import { SetupPluginsView } from "./setup-plugins-view";
 import { SetupRestoreView } from "./setup-restore-view";
@@ -150,6 +155,17 @@ export function SetupWizardContainer({
       });
     },
     [wizardPath, setSearchParams],
+  );
+
+  const [stepOutcomes, setStepOutcomes] = useState<SetupStepOutcomes>({});
+  const leaveStep = useCallback(
+    (step: SetupSummaryStep, outcome: "saved" | "skipped", next: number) => {
+      setStepOutcomes((current) =>
+        withSetupStepOutcome(current, step, outcome),
+      );
+      goToStep(next);
+    },
+    [goToStep],
   );
 
   // The import wizard numbers its own steps from Connect (1). The container
@@ -462,7 +478,7 @@ export function SetupWizardContainer({
           })
           .toPromise();
 
-        goToStep(nextStep);
+        leaveStep("quality", "saved", nextStep);
       } catch (err) {
         console.warn("Failed to save quality preferences, continuing", err);
         goToStep(nextStep);
@@ -470,7 +486,7 @@ export function SetupWizardContainer({
         setPersonaSaving(false);
       }
     },
-    [client, facetPrefs, goToStep],
+    [client, facetPrefs, goToStep, leaveStep],
   );
 
   // ── Media paths save ────────────────────────────────────────────────
@@ -545,7 +561,7 @@ export function SetupWizardContainer({
           } else if (unavailable) {
             toast.warning(t("setup.mediaPathsVerificationUnavailable"));
           }
-          goToStep(5);
+          leaveStep("mediaPaths", "saved", 5);
         },
       });
     } catch (err) {
@@ -566,7 +582,7 @@ export function SetupWizardContainer({
     } finally {
       setMediaPathsSaving(false);
     }
-  }, [client, goToStep, loadMediaLibraries, mediaRoots, t]);
+  }, [client, leaveStep, loadMediaLibraries, mediaRoots, t]);
 
   // ── Complete setup ──────────────────────────────────────────────────
   const navigateAfterSetup = useCallback(() => {
@@ -688,7 +704,7 @@ export function SetupWizardContainer({
           }
           onNext={() => saveFacetQualityPrefs(4)}
           onBack={() => goToStep(2)}
-          onSkip={() => goToStep(4)}
+          onSkip={() => leaveStep("quality", "skipped", 4)}
           saving={personaSaving}
         />
       )}
@@ -713,7 +729,7 @@ export function SetupWizardContainer({
           }
           onNext={saveMediaPaths}
           onBack={() => goToStep(3)}
-          onSkip={() => goToStep(5)}
+          onSkip={() => leaveStep("mediaPaths", "skipped", 5)}
           saving={mediaPathsSaving}
           error={mediaPathsError}
           invalidPaths={invalidMediaPaths}
@@ -753,9 +769,11 @@ export function SetupWizardContainer({
           localPathStyle={dcLocalPathStyle}
           onDraftChange={handleDcDraftChange}
           onTestConnection={dcSaved ? testDownloadClient : handleDcTestAndSave}
-          onNext={() => goToStep(7)}
+          onNext={() => leaveStep("downloadClient", "saved", 7)}
           onBack={() => goToStep(5)}
-          onSkip={() => goToStep(7)}
+          onSkip={() =>
+            leaveStep("downloadClient", dcSaved ? "saved" : "skipped", 7)
+          }
           testing={dcTesting}
           testResult={dcTestResult}
           saving={dcSaving}
@@ -775,9 +793,9 @@ export function SetupWizardContainer({
           onProviderTypeChange={handleIdxProviderTypeChange}
           onConfigValueChange={handleIdxConfigValueChange}
           onTestConnection={idxSaved ? testIndexer : handleIdxTestAndSave}
-          onNext={() => goToStep(8)}
+          onNext={() => leaveStep("indexer", "saved", 8)}
           onBack={() => goToStep(6)}
-          onSkip={() => goToStep(8)}
+          onSkip={() => leaveStep("indexer", idxSaved ? "saved" : "skipped", 8)}
           testing={idxTesting}
           testResult={idxTestResult}
           saving={idxSaving}
@@ -797,6 +815,7 @@ export function SetupWizardContainer({
             dcSavedName ?? (dcDraft.name || dcDraft.clientType)
           }
           indexerName={idxName || idxProviderType}
+          stepOutcomes={stepOutcomes}
           onFinish={finishSetup}
           onBack={() => goToStep(7)}
           finishing={finishing}
