@@ -5207,6 +5207,8 @@ const zh_TW: LocaleDictionary = {
   "settings.refReleaseAgeDays": "發行版本發布至今的天數",
   "settings.refReleaseThumbsUp": "索引器好評 / 贊同票數",
   "settings.refReleaseThumbsDown": "索引器差評 / 反對票數",
+  "settings.refReleaseInfoHash":
+    "所列種子的 BitTorrent v1 資訊雜湊，為 40 位小寫十六進位數字。Usenet、僅 v2 的種子以及索引器未回報時為 null",
   "settings.refReleaseExtra":
     "外掛程式提供的中繼資料物件，可透過 input.release.extra.<key> 讀取",
   "settings.refReleaseProtocol":
@@ -5232,6 +5234,7 @@ const zh_TW: LocaleDictionary = {
     "2024-01-31、2024-01-31T12:00:00Z 或 Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "讚",
   "settings.ruleTestListingThumbsDown": "倒讚",
+  "settings.ruleTestListingInfoHash": "資訊雜湊",
   "settings.ruleTestListingPasswordProtected": "受密碼保護",
   "settings.ruleTestListingUnknown": "不明",
   "settings.ruleTestListingYes": "是",
@@ -5241,6 +5244,8 @@ const zh_TW: LocaleDictionary = {
   "settings.ruleTestListingPublishedAtInvalid":
     "發布時間必須是日期（2024-01-31）、含秒數與時區的 RFC 3339 時間（2024-01-31T12:00:00Z），或 RFC 2822 日期（Wed, 31 Jan 2024 12:00:00 +0000）。",
   "settings.ruleTestListingVotesInvalid": "票數必須是零或以上的整數。",
+  "settings.ruleTestListingInfoHashInvalid":
+    "資訊雜湊必須是 40 位十六進位數字或 32 個 base32 字元。",
   "settings.ruleTestListingExtraInvalid": "額外屬性必須是 JSON 物件。",
   "settings.ruleTestResultRelease": "已評分的發行",
   "settings.ruleTestResultListingUnknown":
@@ -8839,6 +8844,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.RULE_VALIDATION_FAILED": "規則驗證失敗。",
   "error.reason.RULE_VERSION_INVALID": "此版本不是有效的語意化版本。",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "票數不能為負數。",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "資訊雜湊必須是 40 位十六進位數字或 32 個 base32 字元。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "指令碼排程無效。",
   "settings.requestRulesDefault":
     "沒有啟用任何規則時，擁有自動核准權限的成員所提出的請求會被核准，其他請求則等待審查。",

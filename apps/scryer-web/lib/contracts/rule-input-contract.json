@@ -379,6 +379,11 @@
           "min": 0
         },
         {
+          "field": "info_hash",
+          "type": "string?",
+          "descKey": "settings.refReleaseInfoHash"
+        },
+        {
           "field": "normalized_tokens",
           "type": "string[]",
           "descKey": "settings.refReleaseNormalizedTokens"

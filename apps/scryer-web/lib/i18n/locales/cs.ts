@@ -5574,6 +5574,8 @@ const cs: LocaleDictionary = {
     "Počet kladných hlasů z indexeru. Fakt ze záznamu indexeru zmrazený v okamžiku stažení vydání; null, pokud indexer hlasy neuváděl, a null pro soubory naskenované, přejaté nebo importované před zachováním snímků záznamů",
   "settings.refReleaseThumbsDown":
     "Počet záporných hlasů z indexeru. Fakt ze záznamu indexeru zmrazený v okamžiku stažení vydání; null, pokud indexer hlasy neuváděl, a null pro soubory naskenované, přejaté nebo importované před zachováním snímků záznamů",
+  "settings.refReleaseInfoHash":
+    "Info hash BitTorrent v1 uvedeného torrentu jako 40 malých hexadecimálních číslic. Null u Usenetu, u torrentů pouze v2 a pokud indexer žádný neuvedl",
   "settings.refReleaseExtra":
     "Atributy záznamu specifické pro indexer (ploché hodnoty a seznamy hodnot), dostupné jako input.release.extra.<key>. Fakta ze záznamu indexeru zmrazená v okamžiku stažení vydání; u souborů naskenovaných, přejatých nebo importovaných před zachováním snímků záznamů jde o prázdný objekt, takže každé vyhledání input.release.extra.<key> je nedefinované (nikoli null) a porovnání jako == null nic nenajde",
   "settings.refReleaseProtocol":
@@ -5601,6 +5603,7 @@ const cs: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z, nebo Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Kladné hlasy",
   "settings.ruleTestListingThumbsDown": "Záporné hlasy",
+  "settings.ruleTestListingInfoHash": "Info hash",
   "settings.ruleTestListingPasswordProtected": "Chráněno heslem",
   "settings.ruleTestListingUnknown": "Neznámé",
   "settings.ruleTestListingYes": "Ano",
@@ -5612,6 +5615,8 @@ const cs: LocaleDictionary = {
     "Čas zveřejnění musí být datum (2024-01-31), čas RFC 3339 se sekundami a pásmem (2024-01-31T12:00:00Z), nebo datum RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Hlasy musí být celá nezáporná čísla.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Info hash musí mít 40 hexadecimálních číslic nebo 32 znaků base32.",
   "settings.ruleTestListingExtraInvalid":
     "Další atributy musí být objekt JSON.",
   "settings.ruleTestResultRelease": "Ohodnocené vydání",
@@ -9707,6 +9712,8 @@ const cs: LocaleDictionary = {
   "error.reason.RULE_VALIDATION_FAILED": "Ověření pravidla selhalo.",
   "error.reason.RULE_VERSION_INVALID": "Verze není platná sémantická verze.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Počet hlasů nesmí být záporný.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Info hash musí mít 40 hexadecimálních číslic nebo 32 znaků base32.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Plán skriptu je neplatný.",
   "requests.preflightReason": "Důvod: {{reason}}.",
   "requests.preflightMetadataPartial":

@@ -3626,6 +3626,8 @@ const el: LocaleDictionary = {
     "Η έκδοση δεν είναι έγκυρη σημασιολογική έκδοση.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Οι ψήφοι δεν μπορούν να είναι αρνητικοί.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Το info hash πρέπει να έχει 40 δεκαεξαδικά ψηφία ή 32 χαρακτήρες base32.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Το χρονοδιάγραμμα του σεναρίου δεν είναι έγκυρο.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -8657,6 +8659,8 @@ const el: LocaleDictionary = {
     "Θετικές ψήφοι του indexer. Στοιχείο καταχώρισης indexer παγωμένο τη στιγμή της λήψης της κυκλοφορίας· null όταν ο indexer δεν ανέφερε ψήφους, και null για αρχεία που σαρώθηκαν, υιοθετήθηκαν ή εισήχθησαν πριν αρχίσουν να διατηρούνται στιγμιότυπα καταχωρίσεων",
   "settings.refReleaseThumbsDown":
     "Αρνητικές ψήφοι του indexer. Στοιχείο καταχώρισης indexer παγωμένο τη στιγμή της λήψης της κυκλοφορίας· null όταν ο indexer δεν ανέφερε ψήφους, και null για αρχεία που σαρώθηκαν, υιοθετήθηκαν ή εισήχθησαν πριν αρχίσουν να διατηρούνται στιγμιότυπα καταχωρίσεων",
+  "settings.refReleaseInfoHash":
+    "Info hash BitTorrent v1 του torrent της καταχώρισης, ως 40 πεζά δεκαεξαδικά ψηφία. Null για Usenet, για torrent μόνο v2 και όταν ο indexer δεν ανέφερε κανένα",
   "settings.refReleaseExtra":
     "Χαρακτηριστικά καταχώρισης ειδικά για τον indexer (απλές τιμές και λίστες τιμών), αναγνώσιμα ως input.release.extra.<key>. Στοιχεία καταχώρισης indexer παγωμένα τη στιγμή της λήψης της κυκλοφορίας· κενό αντικείμενο για αρχεία που σαρώθηκαν, υιοθετήθηκαν ή εισήχθησαν πριν αρχίσουν να διατηρούνται στιγμιότυπα καταχωρίσεων, οπότε κάθε αναζήτηση input.release.extra.<key> είναι undefined (όχι null) και μια σύγκριση όπως == null δεν ταιριάζει",
   "settings.refReleaseProtocol":
@@ -8685,6 +8689,7 @@ const el: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z ή Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Θετικές ψήφοι",
   "settings.ruleTestListingThumbsDown": "Αρνητικές ψήφοι",
+  "settings.ruleTestListingInfoHash": "Info hash",
   "settings.ruleTestListingPasswordProtected": "Προστασία με κωδικό πρόσβασης",
   "settings.ruleTestListingUnknown": "Άγνωστο",
   "settings.ruleTestListingYes": "Ναι",
@@ -8696,6 +8701,8 @@ const el: LocaleDictionary = {
     "Το πεδίο Χρόνος δημοσίευσης πρέπει να είναι ημερομηνία (2024-01-31), ώρα RFC 3339 με δευτερόλεπτα και ζώνη (2024-01-31T12:00:00Z) ή ημερομηνία RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Οι ψήφοι πρέπει να είναι ακέραιοι αριθμοί μηδέν ή μεγαλύτεροι.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Το info hash πρέπει να έχει 40 δεκαεξαδικά ψηφία ή 32 χαρακτήρες base32.",
   "settings.ruleTestListingExtraInvalid":
     "Τα επιπλέον χαρακτηριστικά πρέπει να είναι αντικείμενο JSON.",
   "settings.ruleTestResultRelease": "Βαθμολογημένη κυκλοφορία",

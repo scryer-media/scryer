@@ -3611,6 +3611,8 @@ const ro: LocaleDictionary = {
   "error.reason.RULE_VERSION_INVALID":
     "Versiunea nu este o versiune semantică validă.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Voturile nu pot fi negative.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Info hash-ul trebuie să aibă 40 de cifre hexazecimale sau 32 de caractere base32.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Programul scriptului nu este valid.",
   "error.reason.STANDBY_NOT_FOUND": "Acest candidat salvat nu mai există.",
@@ -8637,6 +8639,8 @@ const ro: LocaleDictionary = {
     "Voturi pozitive la indexator. Un fapt al listării indexatorului, fixat la preluarea lansării; null când indexatorul nu a raportat voturi și null pentru fișierele scanate, adoptate sau importate înainte de păstrarea instantaneelor de listare",
   "settings.refReleaseThumbsDown":
     "Voturi negative la indexator. Un fapt al listării indexatorului, fixat la preluarea lansării; null când indexatorul nu a raportat voturi și null pentru fișierele scanate, adoptate sau importate înainte de păstrarea instantaneelor de listare",
+  "settings.refReleaseInfoHash":
+    "Info hash BitTorrent v1 al torrentului listat, ca 40 de cifre hexazecimale minuscule. Null pentru Usenet, pentru torrentele exclusiv v2 și când indexatorul nu a raportat niciunul",
   "settings.refReleaseExtra":
     "Atribute de listare specifice indexatorului (valori simple și liste de valori), citibile ca input.release.extra.<key>. Fapte ale listării indexatorului, fixate la preluarea lansării; un obiect gol pentru fișierele scanate, adoptate sau importate înainte de păstrarea instantaneelor de listare, așa că orice căutare input.release.extra.<key> este nedefinită (nu null), iar o comparație precum == null nu se potrivește",
   "settings.refReleaseProtocol":
@@ -8665,6 +8669,7 @@ const ro: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z sau Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Voturi pozitive",
   "settings.ruleTestListingThumbsDown": "Voturi negative",
+  "settings.ruleTestListingInfoHash": "Info hash",
   "settings.ruleTestListingPasswordProtected": "Protejat prin parolă",
   "settings.ruleTestListingUnknown": "Necunoscut",
   "settings.ruleTestListingYes": "Da",
@@ -8676,6 +8681,8 @@ const ro: LocaleDictionary = {
     "„Publicat la” trebuie să fie o dată (2024-01-31), o oră RFC 3339 cu secunde și fus orar (2024-01-31T12:00:00Z) sau o dată RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Voturile trebuie să fie numere întregi, zero sau mai mari.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Info hash-ul trebuie să aibă 40 de cifre hexazecimale sau 32 de caractere base32.",
   "settings.ruleTestListingExtraInvalid":
     "Atributele suplimentare trebuie să fie un obiect JSON.",
   "settings.ruleTestResultRelease": "Lansare punctată",

@@ -110,6 +110,7 @@ async fn listing_inputs_reach_the_rules_a_release_name_is_tested_with() {
                 .unwrap()
                 .clone(),
         ),
+        info_hash: None,
     };
     let result = app
         .test_rule_set(&user, request)
@@ -272,6 +273,7 @@ async fn a_stored_file_scores_from_its_frozen_snapshot_exactly_as_its_bar() {
         indexer_languages: vec!["en".into()],
         extra,
         captured_at: grabbed_at,
+        info_hash: None,
     };
     let file_id = seed_stored_file(&media_files, &title.id, Some(snapshot.to_json_string())).await;
 
@@ -448,6 +450,42 @@ async fn a_newznab_publish_time_is_accepted_as_written() {
         Some("Wed, 01 Jan 2025 12:00:00 +0000")
     );
     assert_eq!(listing.age_days, Some(424));
+}
+
+#[tokio::test]
+async fn an_info_hash_reaches_the_rules_or_is_refused_with_its_reason() {
+    const HASH: &str = "0123456789abcdef0123456789abcdef01234567";
+    let (app, user, _) = tester_app(at(2026, 3, 1));
+    let title = synthetic_movie(&app, &user).await;
+    let rules = format!(
+        r#"import rego.v1
+score_entry["listed_hash"] := 40 if {{ input.release.info_hash == "{HASH}" }}
+score_entry["no_hash"] := 1 if {{ input.release.info_hash == null }}
+"#
+    );
+    for (typed, code, echoed) in [
+        (Some(HASH.to_uppercase()), "listed_hash", Some(HASH)),
+        (None, "no_hash", None),
+    ] {
+        let mut request = release_request(&title.id);
+        request.draft = Some(draft(&rules));
+        request.listing.info_hash = typed;
+        let result = app.test_rule_set(&user, request).await.unwrap();
+        assert_eq!(draft_codes(&result), [code]);
+        assert_eq!(result.listing.unwrap().info_hash.as_deref(), echoed);
+    }
+
+    let mut request = release_request(&title.id);
+    request.listing.info_hash = Some("not a hash".into());
+    let error = app
+        .test_rule_set(&user, request)
+        .await
+        .expect_err("only a v1 info hash is a listing fact");
+    assert_matches!(
+        error,
+        AppError::ValidationRefused { reason, .. }
+            if reason == crate::rules::refusal::RuleRefusal::TestInfoHashInvalid.code()
+    );
 }
 
 #[tokio::test]

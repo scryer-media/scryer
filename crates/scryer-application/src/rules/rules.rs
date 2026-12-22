@@ -1828,6 +1828,7 @@ pub(crate) mod tests {
                 thumbs_up: None,
                 thumbs_down: None,
                 extra: Default::default(),
+                info_hash: None,
             },
             profile: scryer_rules::ProfileDoc {
                 id: profile_id.to_string(),

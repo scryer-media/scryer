@@ -62,6 +62,11 @@ pub(crate) struct ReleaseListingSnapshot {
     /// [`bounded_indexer_languages`].
     #[serde(default, deserialize_with = "null_as_default")]
     pub indexer_languages: Vec<String>,
+    /// BitTorrent v1 info hash as 40 lowercase hex digits, see
+    /// [`v1_info_hash`]. Taken at capture because the magnet link that may be
+    /// its only source is dropped from `extra` as a secret.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub info_hash: Option<String>,
     /// Indexer-specific scalars, bounded by [`bounded_extra`].
     #[serde(default, deserialize_with = "null_as_default")]
     pub extra: BTreeMap<String, Value>,
@@ -108,6 +113,7 @@ impl ReleaseListingSnapshot {
             thumbs_down: result.thumbs_down,
             is_password_protected,
             indexer_languages: bounded_indexer_languages(result.indexer_languages.iter().flatten()),
+            info_hash: listed_info_hash(result),
             extra: bounded_extra(&result.extra),
             captured_at: now,
         }
@@ -196,6 +202,7 @@ impl ReleaseListingSnapshot {
             thumbs_down: None,
             is_password_protected: password_protection_hint(release.source_password.as_deref()),
             indexer_languages: Vec::new(),
+            info_hash: release.info_hash.as_deref().and_then(v1_info_hash),
             extra: BTreeMap::new(),
             captured_at: now,
         }
@@ -247,6 +254,13 @@ impl ReleaseListingSnapshot {
         let stored = std::mem::take(&mut snapshot.extra);
         snapshot.extra = bound_extra_entries(stored);
         snapshot.indexer_languages = bounded_indexer_languages(&snapshot.indexer_languages);
+        // Snapshots written before the dedicated field kept an announced hash
+        // only among the indexer's own attributes.
+        snapshot.info_hash = snapshot
+            .info_hash
+            .as_deref()
+            .or_else(|| snapshot.extra.get("info_hash").and_then(Value::as_str))
+            .and_then(v1_info_hash);
         Some(snapshot)
     }
 }
@@ -311,6 +325,57 @@ pub(crate) fn captured_at_of(json: Option<&str>) -> DateTime<Utc> {
 /// their own explicitly typed indexer field.
 fn password_protection_hint(raw: Option<&str>) -> Option<bool> {
     raw.filter(|value| !value.trim().is_empty()).map(|_| true)
+}
+
+/// The v1 info hash a listing carries: the one the indexer announced, else the
+/// one in the magnet link the release would be grabbed from. Never fetched.
+fn listed_info_hash(result: &crate::IndexerSearchResult) -> Option<String> {
+    result.info_hash().and_then(v1_info_hash).or_else(|| {
+        let (source, kind) = result.canonical_download_source()?;
+        (kind == crate::DownloadSourceKind::MagnetUri)
+            .then(|| crate::extract_magnet_info_hash(&source))
+            .flatten()
+            .as_deref()
+            .and_then(v1_info_hash)
+    })
+}
+
+/// Bytes in a BitTorrent v1 info hash.
+const V1_INFO_HASH_BYTES: usize = 20;
+
+/// Normalize a BitTorrent v1 info hash to 40 lowercase hex digits. Accepts the
+/// hex form and the 32-character base32 form magnet links may use, each with
+/// an optional `urn:btih:` prefix. Anything else, a v2 hash included, is
+/// unknown.
+pub(crate) fn v1_info_hash(raw: &str) -> Option<String> {
+    const URN_PREFIX: &str = "urn:btih:";
+    let lowered = raw.trim().to_ascii_lowercase();
+    let value = lowered.strip_prefix(URN_PREFIX).unwrap_or(&lowered);
+    if value.len() == V1_INFO_HASH_BYTES * 2 && value.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Some(value.to_string());
+    }
+    base32_info_hash(value)
+}
+
+fn base32_info_hash(value: &str) -> Option<String> {
+    if value.len() != 32 {
+        return None;
+    }
+    let mut hex = String::with_capacity(V1_INFO_HASH_BYTES * 2);
+    // Four base32 characters carry 20 bits, exactly five hex digits.
+    for chunk in value.as_bytes().chunks(4) {
+        let mut bits = 0_u32;
+        for byte in chunk {
+            let digit = match byte {
+                b'a'..=b'z' => byte - b'a',
+                b'2'..=b'7' => byte - b'2' + 26,
+                _ => return None,
+            };
+            bits = (bits << 5) | u32::from(digit);
+        }
+        hex.push_str(&format!("{bits:05x}"));
+    }
+    Some(hex)
 }
 
 fn parseable_published_at(raw: Option<&str>) -> Option<String> {
@@ -577,6 +642,7 @@ mod tests {
             indexer_languages: vec!["en".to_string(), "fr".to_string()],
             extra,
             captured_at: at(2024, 2, 1),
+            info_hash: None,
         }
     }
 
@@ -949,6 +1015,7 @@ mod tests {
                 indexer_languages: Vec::new(),
                 extra: BTreeMap::new(),
                 captured_at: at(2024, 2, 1),
+                info_hash: None,
             }
         );
     }
@@ -1317,9 +1384,109 @@ mod tests {
                 indexer_languages: Vec::new(),
                 extra: BTreeMap::new(),
                 captured_at: at(2024, 1, 1),
+                info_hash: None,
             }
         );
         assert_eq!(snapshot.age_days(at(2024, 1, 1)), Some(10));
+    }
+
+    const INFO_HASH: &str = "0123456789abcdef0123456789abcdef01234567";
+    /// `INFO_HASH` in the base32 form a magnet link may use.
+    const INFO_HASH_BASE32: &str = "AERUKZ4JVPG66AJDIVTYTK6N54ASGRLH";
+
+    #[test]
+    fn info_hashes_normalize_to_lowercase_hex() {
+        for raw in [
+            INFO_HASH.to_string(),
+            INFO_HASH.to_uppercase(),
+            format!(" urn:btih:{INFO_HASH} "),
+            INFO_HASH_BASE32.to_string(),
+            INFO_HASH_BASE32.to_lowercase(),
+        ] {
+            assert_eq!(v1_info_hash(&raw).as_deref(), Some(INFO_HASH), "{raw}");
+        }
+        for raw in [
+            String::new(),
+            "<redacted>".to_string(),
+            "a".repeat(39),
+            "g".repeat(40),
+            // A v2 hash is 64 digits, or 68 as the multihash a magnet carries.
+            "a".repeat(64),
+            format!("1220{}", "a".repeat(64)),
+            // 0, 1, 8 and 9 are not base32 digits.
+            "1".repeat(32),
+            "é".repeat(20),
+        ] {
+            assert_eq!(v1_info_hash(&raw), None, "{raw}");
+        }
+    }
+
+    #[test]
+    fn capture_takes_the_info_hash_the_listing_carries() {
+        let capture = |result: &crate::IndexerSearchResult| {
+            ReleaseListingSnapshot::capture_from_search_result(result, at(2024, 3, 1)).info_hash
+        };
+        let magnet = |hash: &str| json!(format!("magnet:?xt=urn:btih:{hash}&dn=Synthetic"));
+
+        assert_eq!(capture(&search_result()), None);
+
+        let mut announced = search_result();
+        announced
+            .extra
+            .insert("info_hash".into(), json!(INFO_HASH.to_uppercase()));
+        assert_eq!(capture(&announced).as_deref(), Some(INFO_HASH));
+
+        for hash in [INFO_HASH, INFO_HASH_BASE32] {
+            let mut linked = search_result();
+            linked.extra.insert("magnet_uri".into(), magnet(hash));
+            assert_eq!(capture(&linked).as_deref(), Some(INFO_HASH), "{hash}");
+        }
+
+        // An announced value that is not a v1 hash does not hide the magnet's.
+        let mut unusable = search_result();
+        unusable
+            .extra
+            .insert("info_hash".into(), json!("a".repeat(64)));
+        assert_eq!(capture(&unusable), None);
+        unusable
+            .extra
+            .insert("magnet_uri".into(), magnet(INFO_HASH));
+        assert_eq!(capture(&unusable).as_deref(), Some(INFO_HASH));
+
+        let mut pending = pending_release(None);
+        pending.info_hash = Some(INFO_HASH.to_uppercase());
+        assert_eq!(
+            ReleaseListingSnapshot::capture_from_pending_release(&pending, at(2024, 3, 1))
+                .info_hash
+                .as_deref(),
+            Some(INFO_HASH)
+        );
+    }
+
+    #[test]
+    fn stored_snapshots_keep_the_info_hash_and_read_the_older_form() {
+        let snapshot = ReleaseListingSnapshot {
+            info_hash: Some(INFO_HASH.to_string()),
+            ..full_snapshot()
+        };
+        assert_eq!(
+            ReleaseListingSnapshot::from_json_str(&snapshot.to_json_string()),
+            Some(snapshot)
+        );
+        assert!(!full_snapshot().to_json_string().contains("info_hash"));
+
+        let older = json!({
+            "v": 1,
+            "captured_at": "2024-02-01T12:00:00Z",
+            "extra": { "info_hash": INFO_HASH.to_uppercase() },
+        });
+        assert_eq!(
+            ReleaseListingSnapshot::from_json_str(&older.to_string())
+                .unwrap()
+                .info_hash
+                .as_deref(),
+            Some(INFO_HASH)
+        );
     }
 
     #[test]
@@ -1412,6 +1579,7 @@ mod tests {
                 ("tags".to_string(), json!(["internal"])),
             ]),
             captured_at: at(2024, 3, 15),
+            info_hash: None,
         };
 
         let view = release_listing_view(&snapshot.to_json_string()).expect("view reads");

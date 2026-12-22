@@ -3557,6 +3557,8 @@ const sv: LocaleDictionary = {
     "Versionen är inte en giltig semantisk version.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Antalet röster kan inte vara negativt.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Infohash måste vara 40 hexadecimala siffror eller 32 base32-tecken.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Skriptets schema är ogiltigt.",
   "error.reason.STANDBY_NOT_FOUND":
     "Den här sparade kandidaten finns inte längre.",
@@ -8489,6 +8491,8 @@ const sv: LocaleDictionary = {
     "Tumme upp-röster hos indexeraren. En uppgift från indexerarens listning, fryst när utgåvan hämtades; null när indexeraren inte rapporterade röster, och null för filer som söktes in, adopterades eller importerades innan ögonblicksbilder av listningar sparades",
   "settings.refReleaseThumbsDown":
     "Tumme ner-röster hos indexeraren. En uppgift från indexerarens listning, fryst när utgåvan hämtades; null när indexeraren inte rapporterade röster, och null för filer som söktes in, adopterades eller importerades innan ögonblicksbilder av listningar sparades",
+  "settings.refReleaseInfoHash":
+    "BitTorrent v1-infohash för den listade torrenten, som 40 gemena hexadecimala siffror. Null för Usenet, för torrenter med enbart v2 och när indexeraren inte angav någon",
   "settings.refReleaseExtra":
     "Indexerarspecifika listningsattribut (enkla värden och listor av värden), läsbara som input.release.extra.<key>. Uppgifter från indexerarens listning, frysta när utgåvan hämtades; ett tomt objekt för filer som söktes in, adopterades eller importerades innan ögonblicksbilder av listningar sparades, så varje uppslag av input.release.extra.<key> är undefined (inte null) och en jämförelse som == null matchar inte",
   "settings.refReleaseProtocol":
@@ -8516,6 +8520,7 @@ const sv: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z eller Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Tumme upp",
   "settings.ruleTestListingThumbsDown": "Tumme ner",
+  "settings.ruleTestListingInfoHash": "Infohash",
   "settings.ruleTestListingPasswordProtected": "Lösenordsskyddad",
   "settings.ruleTestListingUnknown": "Okänt",
   "settings.ruleTestListingYes": "Ja",
@@ -8527,6 +8532,8 @@ const sv: LocaleDictionary = {
     "Publicerad måste vara ett datum (2024-01-31), en RFC 3339-tid med sekunder och zon (2024-01-31T12:00:00Z) eller ett RFC 2822-datum (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Röster måste vara heltal som är noll eller större.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Infohash måste vara 40 hexadecimala siffror eller 32 base32-tecken.",
   "settings.ruleTestListingExtraInvalid":
     "Extra attribut måste vara ett JSON-objekt.",
   "settings.ruleTestResultRelease": "Poängsatt utgåva",

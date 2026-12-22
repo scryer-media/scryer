@@ -3069,6 +3069,8 @@ const it: LocaleDictionary = {
     "La versione non è una versione semantica valida.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "I voti non possono essere negativi.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "L'info hash deve avere 40 cifre esadecimali o 32 caratteri base32.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "La pianificazione dello script non è valida.",
   "error.reason.STANDBY_NOT_FOUND": "Questo candidato salvato non esiste più.",
@@ -8847,6 +8849,8 @@ const it: LocaleDictionary = {
     "Voti positivi sull'indexer. Un dato dell'annuncio dell'indexer fissato al momento dell'acquisizione; null quando l'indexer non riportava voti, e null per i file scansionati, adottati o importati prima che venissero conservate le istantanee degli annunci",
   "settings.refReleaseThumbsDown":
     "Voti negativi sull'indexer. Un dato dell'annuncio dell'indexer fissato al momento dell'acquisizione; null quando l'indexer non riportava voti, e null per i file scansionati, adottati o importati prima che venissero conservate le istantanee degli annunci",
+  "settings.refReleaseInfoHash":
+    "Info hash BitTorrent v1 del torrent elencato, in 40 cifre esadecimali minuscole. Null per Usenet, per i torrent solo v2 e quando l'indexer non ne ha indicato alcuno",
   "settings.refReleaseExtra":
     "Attributi dell'annuncio specifici dell'indexer (valori semplici e liste di valori), leggibili come input.release.extra.<key>. Dati dell'annuncio dell'indexer fissati al momento dell'acquisizione della release; un oggetto vuoto per i file scansionati, adottati o importati prima che venissero conservate le istantanee degli annunci, quindi ogni lettura di input.release.extra.<key> è undefined (non null) e un confronto come == null non corrisponde",
   "settings.refReleaseProtocol":
@@ -8874,6 +8878,7 @@ const it: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z o Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Voti positivi",
   "settings.ruleTestListingThumbsDown": "Voti negativi",
+  "settings.ruleTestListingInfoHash": "Info hash",
   "settings.ruleTestListingPasswordProtected": "Protetta da password",
   "settings.ruleTestListingUnknown": "Sconosciuto",
   "settings.ruleTestListingYes": "Sì",
@@ -8885,6 +8890,8 @@ const it: LocaleDictionary = {
     "La data di pubblicazione deve essere una data (2024-01-31), un orario RFC 3339 con secondi e fuso (2024-01-31T12:00:00Z) o una data RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "I voti devono essere numeri interi pari o superiori a zero.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "L'info hash deve avere 40 cifre esadecimali o 32 caratteri base32.",
   "settings.ruleTestListingExtraInvalid":
     "Gli attributi extra devono essere un oggetto JSON.",
   "settings.ruleTestResultRelease": "Release valutata",

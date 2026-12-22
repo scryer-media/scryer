@@ -3507,6 +3507,8 @@ const tr: LocaleDictionary = {
   "error.reason.RULE_VERSION_INVALID":
     "Sürüm geçerli bir anlamsal sürüm değil.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Oy sayısı negatif olamaz.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Bilgi karması 40 onaltılık basamak veya 32 base32 karakteri olmalıdır.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Betik zamanlaması geçersiz.",
   "error.reason.STANDBY_NOT_FOUND": "Bu kayıtlı aday artık yok.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -8336,6 +8338,8 @@ const tr: LocaleDictionary = {
     "İndeksleyicideki beğeni oyları. Sürüm alındığında sabitlenen bir indeksleyici listesi bilgisi; indeksleyici oy bildirmediyse null, liste anlık görüntüleri tutulmaya başlanmadan önce taranan, benimsenen veya içe aktarılan dosyalar için de null",
   "settings.refReleaseThumbsDown":
     "İndeksleyicideki beğenmeme oyları. Sürüm alındığında sabitlenen bir indeksleyici listesi bilgisi; indeksleyici oy bildirmediyse null, liste anlık görüntüleri tutulmaya başlanmadan önce taranan, benimsenen veya içe aktarılan dosyalar için de null",
+  "settings.refReleaseInfoHash":
+    "Listelenen torrentin BitTorrent v1 bilgi karması, 40 küçük harfli onaltılık basamak olarak. Usenet için, yalnızca v2 torrentler için ve indeksleyici bildirmediğinde null",
   "settings.refReleaseExtra":
     "İndeksleyiciye özgü liste öznitelikleri (düz değerler ve değer listeleri), input.release.extra.<key> olarak okunabilir. Sürüm alındığında sabitlenen indeksleyici listesi bilgileri; liste anlık görüntüleri tutulmaya başlanmadan önce taranan, benimsenen veya içe aktarılan dosyalar için boş bir nesnedir, bu yüzden her input.release.extra.<key> araması undefined olur (null değil) ve == null gibi bir karşılaştırma eşleşmez",
   "settings.refReleaseProtocol":
@@ -8361,6 +8365,7 @@ const tr: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z veya Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Beğeni",
   "settings.ruleTestListingThumbsDown": "Beğenmeme",
+  "settings.ruleTestListingInfoHash": "Bilgi karması",
   "settings.ruleTestListingPasswordProtected": "Parola korumalı",
   "settings.ruleTestListingUnknown": "Bilinmiyor",
   "settings.ruleTestListingYes": "Evet",
@@ -8372,6 +8377,8 @@ const tr: LocaleDictionary = {
     "Yayımlanma zamanı bir tarih (2024-01-31), saniye ve saat dilimi içeren bir RFC 3339 zamanı (2024-01-31T12:00:00Z) veya bir RFC 2822 tarihi (Wed, 31 Jan 2024 12:00:00 +0000) olmalıdır.",
   "settings.ruleTestListingVotesInvalid":
     "Oylar sıfır veya daha büyük tam sayılar olmalıdır.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Bilgi karması 40 onaltılık basamak veya 32 base32 karakteri olmalıdır.",
   "settings.ruleTestListingExtraInvalid":
     "Ek öznitelikler bir JSON nesnesi olmalıdır.",
   "settings.ruleTestResultRelease": "Puanlanan sürüm",

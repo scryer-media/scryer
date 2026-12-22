@@ -3564,6 +3564,8 @@ const da: LocaleDictionary = {
   "error.reason.RULE_VERSION_INVALID":
     "Versionen er ikke en gyldig semantisk version.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Stemmer kan ikke være negative.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Infohash skal være 40 hexcifre eller 32 base32-tegn.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Scriptets tidsplan er ugyldig.",
   "error.reason.STANDBY_NOT_FOUND": "Denne gemte kandidat findes ikke længere.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -8480,6 +8482,8 @@ const da: LocaleDictionary = {
     "Indekserens tommel op-stemmer. Et faktum fra indekserens opslag, fastfrosset da udgivelsen blev hentet; null, når indekseren ikke rapporterede stemmer, og null for filer, der blev scannet ind, overtaget eller importeret, før øjebliksbilleder af opslag blev gemt",
   "settings.refReleaseThumbsDown":
     "Indekserens tommel ned-stemmer. Et faktum fra indekserens opslag, fastfrosset da udgivelsen blev hentet; null, når indekseren ikke rapporterede stemmer, og null for filer, der blev scannet ind, overtaget eller importeret, før øjebliksbilleder af opslag blev gemt",
+  "settings.refReleaseInfoHash":
+    "BitTorrent v1-infohash for den viste torrent som 40 små hexcifre. Null for Usenet, for torrents kun med v2, og når indekseren ikke oplyste nogen",
   "settings.refReleaseExtra":
     "Indekserspecifikke opslagsattributter (enkeltværdier og lister af værdier), der kan læses som input.release.extra.<key>. Fakta fra indekserens opslag, fastfrosset da udgivelsen blev hentet; et tomt objekt for filer, der blev scannet ind, overtaget eller importeret, før øjebliksbilleder af opslag blev gemt, så hvert opslag i input.release.extra.<key> er undefined (ikke null), og en sammenligning som == null matcher ikke",
   "settings.refReleaseProtocol":
@@ -8506,6 +8510,7 @@ const da: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z eller Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Tommel op",
   "settings.ruleTestListingThumbsDown": "Tommel ned",
+  "settings.ruleTestListingInfoHash": "Infohash",
   "settings.ruleTestListingPasswordProtected": "Adgangskodebeskyttet",
   "settings.ruleTestListingUnknown": "Ukendt",
   "settings.ruleTestListingYes": "Ja",
@@ -8517,6 +8522,8 @@ const da: LocaleDictionary = {
     "»Udgivet« skal være en dato (2024-01-31), et RFC 3339-tidspunkt med sekunder og zone (2024-01-31T12:00:00Z) eller en RFC 2822-dato (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Stemmer skal være hele tal på nul eller derover.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Infohash skal være 40 hexcifre eller 32 base32-tegn.",
   "settings.ruleTestListingExtraInvalid":
     "Ekstra attributter skal være et JSON-objekt.",
   "settings.ruleTestResultRelease": "Vurderet udgivelse",

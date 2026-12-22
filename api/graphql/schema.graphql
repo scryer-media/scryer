@@ -36124,6 +36124,10 @@ input RuleSetTestListingInput {
 	"""
 	indexerLanguages: [String!]
 	"""
+	BitTorrent v1 info hash, as 40 hex digits or 32 base32 characters.
+	"""
+	infoHash: String
+	"""
 	Indexer-specific attributes as a flat JSON object. Nested values are
 	dropped and the map is size-bounded, as for a live listing.
 	"""
@@ -36163,6 +36167,10 @@ type RuleSetTestListingPayload {
 	Audio languages the indexer reported.
 	"""
 	indexerLanguages: [String!]!
+	"""
+	BitTorrent v1 info hash as 40 lowercase hex digits, or null when unknown.
+	"""
+	infoHash: String
 	"""
 	Bounded indexer-specific attributes rules read as `input.release.extra`.
 	"""

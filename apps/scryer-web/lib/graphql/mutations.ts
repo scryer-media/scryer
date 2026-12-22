@@ -2924,6 +2924,7 @@ export const testRuleSetMutation = `mutation TestRuleSet($input: TestRuleSetInpu
       thumbsDown
       isPasswordProtected
       indexerLanguages
+      infoHash
       extra
       capturedAt
     }

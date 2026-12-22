@@ -2933,6 +2933,8 @@ const ru: LocaleDictionary = {
     "Положительные голоса индексатора. Факт листинга индексатора, зафиксированный при захвате релиза; null, если индексатор не сообщил голоса, и null для файлов, которые были найдены сканированием, приняты или импортированы до того, как начали сохраняться снимки листинга",
   "settings.refReleaseThumbsDown":
     "Отрицательные голоса индексатора. Факт листинга индексатора, зафиксированный при захвате релиза; null, если индексатор не сообщил голоса, и null для файлов, которые были найдены сканированием, приняты или импортированы до того, как начали сохраняться снимки листинга",
+  "settings.refReleaseInfoHash":
+    "Инфохеш BitTorrent v1 торрента из листинга: 40 шестнадцатеричных цифр в нижнем регистре. Null для Usenet, для торрентов только v2 и если индексатор его не сообщил",
   "settings.refReleaseExtra":
     "Атрибуты листинга, специфичные для индексатора (простые значения и списки значений), доступны через input.release.extra.<key>. Факты листинга индексатора, зафиксированные при захвате релиза; пустой объект для файлов, найденных сканированием, принятых или импортированных до того, как начали сохраняться снимки листинга, поэтому любое обращение к input.release.extra.<key> даёт undefined (а не null), и сравнение вида == null не срабатывает",
   "settings.refSectionProfile": "— Конфигурация активного профиля качества",
@@ -10740,6 +10742,8 @@ const ru: LocaleDictionary = {
     "Версия не соответствует формату семантического версионирования.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Количество голосов не может быть отрицательным.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Инфохеш должен состоять из 40 шестнадцатеричных цифр или 32 символов base32.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Недопустимое расписание скрипта.",
   "error.reason.SECURITY_ACCOUNT_NO_PASSWORD_SET":
     "Для учётной записи не установлен пароль.",
@@ -12699,6 +12703,7 @@ const ru: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z или Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Положительные голоса",
   "settings.ruleTestListingThumbsDown": "Отрицательные голоса",
+  "settings.ruleTestListingInfoHash": "Инфохеш",
   "settings.ruleTestListingPasswordProtected": "Защищён паролем",
   "settings.ruleTestListingUnknown": "Неизвестно",
   "settings.ruleTestListingYes": "Да",
@@ -12710,6 +12715,8 @@ const ru: LocaleDictionary = {
     "Дата публикации должна быть датой (2024-01-31), временем RFC 3339 с секундами и часовым поясом (2024-01-31T12:00:00Z) или датой RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Число голосов должно быть целым неотрицательным числом.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Инфохеш должен состоять из 40 шестнадцатеричных цифр или 32 символов base32.",
   "settings.ruleTestListingExtraInvalid":
     "Дополнительные атрибуты должны быть объектом JSON.",
   "settings.ruleTestResultRelease": "Оценённый релиз",

@@ -3560,6 +3560,8 @@ const fi: LocaleDictionary = {
     "Versio ei ole kelvollinen semanttinen versio.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Äänet eivät voi olla negatiivisia.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Infohashin on oltava 40 heksadesimaalimerkkiä tai 32 base32-merkkiä.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Skriptin aikataulu on virheellinen.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -8459,6 +8461,8 @@ const fi: LocaleDictionary = {
     "Hakupalvelun peukku ylös -äänet. Hakupalvelun listauksen tieto, joka jäädytettiin julkaisun kaappaushetkellä; null, jos hakupalvelu ei ilmoittanut ääniä, ja null tiedostoille, jotka tarkistettiin, otettiin hallintaan tai tuotiin ennen kuin listausten tilannekuvia säilytettiin",
   "settings.refReleaseThumbsDown":
     "Hakupalvelun peukku alas -äänet. Hakupalvelun listauksen tieto, joka jäädytettiin julkaisun kaappaushetkellä; null, jos hakupalvelu ei ilmoittanut ääniä, ja null tiedostoille, jotka tarkistettiin, otettiin hallintaan tai tuotiin ennen kuin listausten tilannekuvia säilytettiin",
+  "settings.refReleaseInfoHash":
+    "Listatun torrentin BitTorrent v1 -infohash 40 pienenä heksadesimaalimerkkinä. Null Usenetille, pelkille v2-torrenteille ja kun hakupalvelu ei ilmoittanut sitä",
   "settings.refReleaseExtra":
     "Hakupalvelukohtaiset listausattribuutit (yksittäiset arvot ja arvolistat), luettavissa muodossa input.release.extra.<key>. Hakupalvelun listauksen tietoja, jotka jäädytettiin julkaisun kaappaushetkellä; tyhjä olio tiedostoille, jotka tarkistettiin, otettiin hallintaan tai tuotiin ennen kuin listausten tilannekuvia säilytettiin, joten jokainen input.release.extra.<key>-haku on undefined (ei null) eikä vertailu kuten == null täsmää",
   "settings.refReleaseProtocol":
@@ -8486,6 +8490,7 @@ const fi: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z tai Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Peukku ylös",
   "settings.ruleTestListingThumbsDown": "Peukku alas",
+  "settings.ruleTestListingInfoHash": "Infohash",
   "settings.ruleTestListingPasswordProtected": "Salasanasuojattu",
   "settings.ruleTestListingUnknown": "Tuntematon",
   "settings.ruleTestListingYes": "Kyllä",
@@ -8497,6 +8502,8 @@ const fi: LocaleDictionary = {
     "Julkaisuajan on oltava päivämäärä (2024-01-31), RFC 3339 -aika sekunteineen ja aikavyöhykkeineen (2024-01-31T12:00:00Z) tai RFC 2822 -päivämäärä (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Äänien on oltava nollan tai sitä suurempia kokonaislukuja.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Infohashin on oltava 40 heksadesimaalimerkkiä tai 32 base32-merkkiä.",
   "settings.ruleTestListingExtraInvalid":
     "Lisäattribuuttien on oltava JSON-olio.",
   "settings.ruleTestResultRelease": "Pisteytetty julkaisu",

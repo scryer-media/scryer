@@ -3524,6 +3524,8 @@ const en: LocaleDictionary = {
   "error.reason.RULE_VERSION_INVALID":
     "The version is not a valid semantic version.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Votes cannot be negative.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Info hash must be 40 hexadecimal digits or 32 base32 characters.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "The script schedule is invalid.",
   "error.reason.STANDBY_NOT_FOUND": "This saved candidate no longer exists.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -8330,6 +8332,8 @@ const en: LocaleDictionary = {
     "Indexer thumbs-up votes. An indexer listing fact frozen when the release was grabbed; null when the indexer did not report votes, and null for files that were scanned in, adopted, or imported before listing snapshots were kept",
   "settings.refReleaseThumbsDown":
     "Indexer thumbs-down votes. An indexer listing fact frozen when the release was grabbed; null when the indexer did not report votes, and null for files that were scanned in, adopted, or imported before listing snapshots were kept",
+  "settings.refReleaseInfoHash":
+    "BitTorrent v1 info hash of the listed torrent, as 40 lowercase hex digits. Null for Usenet, for v2-only torrents and when the indexer reported none",
   "settings.refReleaseExtra":
     "Indexer-specific listing attributes (flat values and lists of values), readable as input.release.extra.<key>. Indexer listing facts frozen when the release was grabbed; an empty object for files that were scanned in, adopted, or imported before listing snapshots were kept, so every input.release.extra.<key> lookup is undefined (not null) and a comparison such as == null does not match",
   "settings.refReleaseProtocol":
@@ -8355,6 +8359,7 @@ const en: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z, or Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Thumbs up",
   "settings.ruleTestListingThumbsDown": "Thumbs down",
+  "settings.ruleTestListingInfoHash": "Info hash",
   "settings.ruleTestListingPasswordProtected": "Password protected",
   "settings.ruleTestListingUnknown": "Unknown",
   "settings.ruleTestListingYes": "Yes",
@@ -8366,6 +8371,8 @@ const en: LocaleDictionary = {
     "Published at must be a date (2024-01-31), an RFC 3339 time with seconds and a zone (2024-01-31T12:00:00Z), or an RFC 2822 date (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Votes must be whole numbers of zero or more.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Info hash must be 40 hexadecimal digits or 32 base32 characters.",
   "settings.ruleTestListingExtraInvalid":
     "Extra attributes must be a JSON object.",
   "settings.ruleTestResultRelease": "Scored release",

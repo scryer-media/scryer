@@ -373,6 +373,7 @@ impl RulesMutations {
                 thumbs_down: listing.thumbs_down,
                 is_password_protected: listing.is_password_protected,
                 indexer_languages: listing.indexer_languages,
+                info_hash: listing.info_hash,
                 extra: Json(serde_json::Value::Object(
                     listing.extra.into_iter().collect(),
                 )),
@@ -619,6 +620,7 @@ fn listing_input(
         thumbs_down: input.thumbs_down,
         is_password_protected: input.is_password_protected,
         indexer_languages: input.indexer_languages,
+        info_hash: input.info_hash,
         extra,
     })
 }

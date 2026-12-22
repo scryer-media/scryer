@@ -3085,6 +3085,8 @@ const de: LocaleDictionary = {
     "Die Version ist keine gültige semantische Version.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Stimmen dürfen nicht negativ sein.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Der Info-Hash muss aus 40 Hexadezimalziffern oder 32 Base32-Zeichen bestehen.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Der Zeitplan des Skripts ist ungültig.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -8846,6 +8848,8 @@ const de: LocaleDictionary = {
     "Positive Indexer-Stimmen. Ein Fakt des Indexer-Eintrags, beim Grab eingefroren; null, wenn der Indexer keine Stimmen gemeldet hat, und null für Dateien, die eingescannt, übernommen oder importiert wurden, bevor Eintrags-Snapshots gespeichert wurden",
   "settings.refReleaseThumbsDown":
     "Negative Indexer-Stimmen. Ein Fakt des Indexer-Eintrags, beim Grab eingefroren; null, wenn der Indexer keine Stimmen gemeldet hat, und null für Dateien, die eingescannt, übernommen oder importiert wurden, bevor Eintrags-Snapshots gespeichert wurden",
+  "settings.refReleaseInfoHash":
+    "BitTorrent-v1-Info-Hash des gelisteten Torrents als 40 kleingeschriebene Hexadezimalziffern. Null bei Usenet, bei reinen v2-Torrents und wenn der Indexer keinen angegeben hat",
   "settings.refReleaseExtra":
     "Indexer-spezifische Eintragsattribute (einfache Werte und Wertlisten), lesbar als input.release.extra.<key>. Fakten des Indexer-Eintrags, beim Grab eingefroren; ein leeres Objekt für Dateien, die eingescannt, übernommen oder importiert wurden, bevor Eintrags-Snapshots gespeichert wurden, sodass jeder Zugriff auf input.release.extra.<key> undefined (nicht null) ist und ein Vergleich wie == null nicht zutrifft",
   "settings.refReleaseProtocol":
@@ -8874,6 +8878,7 @@ const de: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z oder Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Daumen hoch",
   "settings.ruleTestListingThumbsDown": "Daumen runter",
+  "settings.ruleTestListingInfoHash": "Info-Hash",
   "settings.ruleTestListingPasswordProtected": "Passwortgeschützt",
   "settings.ruleTestListingUnknown": "Unbekannt",
   "settings.ruleTestListingYes": "Ja",
@@ -8885,6 +8890,8 @@ const de: LocaleDictionary = {
     "„Veröffentlicht am“ muss ein Datum (2024-01-31), eine RFC-3339-Zeit mit Sekunden und Zone (2024-01-31T12:00:00Z) oder ein RFC-2822-Datum (Wed, 31 Jan 2024 12:00:00 +0000) sein.",
   "settings.ruleTestListingVotesInvalid":
     "Stimmen müssen ganze Zahlen ab null sein.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Der Info-Hash muss aus 40 Hexadezimalziffern oder 32 Base32-Zeichen bestehen.",
   "settings.ruleTestListingExtraInvalid":
     "Zusätzliche Attribute müssen ein JSON-Objekt sein.",
   "settings.ruleTestResultRelease": "Bewertetes Release",

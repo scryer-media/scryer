@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::canonical_scoring::ListingFacts;
 use crate::quality::release_listing::{
-    ReleaseListingSnapshot, bounded_extra, bounded_indexer_languages,
+    ReleaseListingSnapshot, bounded_extra, bounded_indexer_languages, v1_info_hash,
 };
 use crate::{AppError, AppResult, AppUseCase};
 
@@ -57,6 +57,8 @@ pub struct RuleSetTestListingInput {
     pub thumbs_down: Option<i32>,
     pub is_password_protected: Option<bool>,
     pub indexer_languages: Option<Vec<String>>,
+    /// BitTorrent v1 info hash, in hex or base32.
+    pub info_hash: Option<String>,
     /// Indexer-specific scalars; bounded the same way a live listing's are.
     pub extra: Option<serde_json::Map<String, Value>>,
 }
@@ -69,6 +71,7 @@ impl RuleSetTestListingInput {
             && self.thumbs_down.is_none()
             && self.is_password_protected.is_none()
             && self.indexer_languages.is_none()
+            && self.info_hash.is_none()
             && self.extra.is_none()
     }
 
@@ -92,6 +95,11 @@ impl RuleSetTestListingInput {
             thumbs_down: self.thumbs_down,
             is_password_protected: self.is_password_protected,
             indexer_languages: bounded_indexer_languages(self.indexer_languages.iter().flatten()),
+            info_hash: self
+                .info_hash
+                .as_deref()
+                .or_else(|| extra.get("info_hash").and_then(Value::as_str))
+                .and_then(v1_info_hash),
             extra: bounded_extra(&extra),
             captured_at: now,
         }
@@ -110,6 +118,7 @@ pub struct RuleSetTestListingFacts {
     pub thumbs_down: Option<i32>,
     pub is_password_protected: Option<bool>,
     pub indexer_languages: Vec<String>,
+    pub info_hash: Option<String>,
     pub extra: BTreeMap<String, Value>,
     pub captured_at: DateTime<Utc>,
 }
@@ -125,6 +134,7 @@ impl RuleSetTestListingFacts {
             thumbs_down: snapshot.thumbs_down,
             is_password_protected: snapshot.is_password_protected,
             indexer_languages: snapshot.indexer_languages.clone(),
+            info_hash: snapshot.info_hash.clone(),
             extra: snapshot.extra.clone(),
             captured_at: snapshot.captured_at,
         }
@@ -934,6 +944,13 @@ fn validate_preview_request(request: &RuleSetTestRequest) -> AppResult<()> {
             crate::error_reasons::rules::INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW,
             "indexer languages are too large for a scoring preview",
         ));
+    }
+    if listing
+        .info_hash
+        .as_deref()
+        .is_some_and(|raw| v1_info_hash(raw).is_none())
+    {
+        return Err(crate::rules::refusal::RuleRefusal::TestInfoHashInvalid.into_app_error());
     }
     Ok(())
 }
