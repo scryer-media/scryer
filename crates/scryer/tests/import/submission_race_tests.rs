@@ -220,6 +220,7 @@ impl RaceHarness {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: Some(1_000),
+            downloaded_bytes: None,
             remaining_seconds: Some(0),
             queued_at: Some(chrono::Utc::now().to_rfc3339()),
             last_updated_at: Some(chrono::Utc::now().to_rfc3339()),

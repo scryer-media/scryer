@@ -779,6 +779,7 @@ impl NzbgetDownloadClient {
                     import_transfer_started_at: None,
                     import_transfer_updated_at: None,
                     size_bytes: size_to_bytes(size_mb),
+                    downloaded_bytes: None,
                     remaining_seconds,
                     queued_at: extract_i64_value(
                         group
@@ -991,6 +992,7 @@ impl NzbgetDownloadClient {
                     import_transfer_started_at: None,
                     import_transfer_updated_at: None,
                     size_bytes: size_to_bytes(size_mb),
+                    downloaded_bytes: None,
                     remaining_seconds,
                     queued_at: None,
                     last_updated_at: updated_at,
@@ -1222,6 +1224,7 @@ fn history_queue_item_from_nzbget_entry(entry: &Value) -> Option<DownloadQueueIt
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: size_to_bytes(size_mb),
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: None,
         last_updated_at: history_ts.map(|value| value.to_string()),
@@ -3338,6 +3341,7 @@ mod tests {
             import_transfer_started_at: None,
             import_transfer_updated_at: None,
             size_bytes: None,
+            downloaded_bytes: None,
             remaining_seconds: None,
             queued_at: None,
             last_updated_at: None,

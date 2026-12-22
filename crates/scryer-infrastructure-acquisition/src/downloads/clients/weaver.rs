@@ -2235,6 +2235,7 @@ pub fn weaver_item_to_queue_item(job: &WeaverQueueItem) -> DownloadQueueItem {
         import_transfer_started_at: None,
         import_transfer_updated_at: None,
         size_bytes: Some(job.total_bytes as i64),
+        downloaded_bytes: None,
         remaining_seconds: None,
         queued_at: Some(job.created_at.to_rfc3339()),
         last_updated_at: None,

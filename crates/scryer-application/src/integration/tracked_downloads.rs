@@ -5093,6 +5093,7 @@ mod tests {
     fn build_tracked_download(id: &str) -> TrackedDownload {
         let mut client_item = build_client_item();
         client_item.download_client_item_id = id.to_string();
+            downloaded_bytes: None,
         client_item.title_id = None;
         client_item.facet = None;
         client_item.title_name = id.to_string();

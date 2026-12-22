@@ -3901,6 +3901,11 @@ pub struct DownloadQueueItem {
     #[serde(default)]
     pub import_transfer_updated_at: Option<String>,
     pub size_bytes: Option<i64>,
+    /// How many of the item's bytes the client reports as downloaded. `None`
+    /// when the client reports nothing it can be read from, which is not the
+    /// same as nothing downloaded.
+    #[serde(default)]
+    pub downloaded_bytes: Option<i64>,
     pub remaining_seconds: Option<i64>,
     pub queued_at: Option<String>,
     pub last_updated_at: Option<String>,
