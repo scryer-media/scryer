@@ -333,13 +333,19 @@ pub(crate) fn ffmpeg_source(source: checkin::FfmpegSource) -> FfmpegSource {
     }
 }
 
-/// Why a worker did not eject a disc: its wire code, `None` when it gave
-/// none, as Scryer keeps it. A code this build does not know is an eject
+/// Why a worker did not eject a disc, `None` when it gave no reason, as
+/// Scryer keeps it. A code this build does not know is an eject
 /// that failed for no named reason.
-pub(crate) fn eject_code(reason: Option<&str>) -> scryer_application::optical::OpticalEjectCode {
+pub(crate) fn eject_code(
+    reason: Option<&scryer_transcode_link::messages::EjectReason>,
+) -> scryer_application::optical::OpticalEjectCode {
     use scryer_application::optical::OpticalEjectCode as Code;
-    use scryer_transcode_link::messages::EjectRefusal;
-    match reason.and_then(EjectRefusal::from_code) {
+    use scryer_transcode_link::messages::{EjectReason, EjectRefusal};
+    let refusal = match reason {
+        Some(EjectReason::Refused(refusal)) => Some(*refusal),
+        Some(EjectReason::Unknown(_)) | None => None,
+    };
+    match refusal {
         Some(EjectRefusal::Disabled) => Code::Disabled,
         Some(EjectRefusal::DriveNotFound) => Code::DriveNotFound,
         Some(EjectRefusal::DriveBusy) => Code::DriveBusy,
@@ -354,19 +360,22 @@ pub(crate) fn eject_code(reason: Option<&str>) -> scryer_application::optical::O
 #[cfg(test)]
 mod eject_tests {
     use scryer_application::optical::OpticalEjectCode;
-    use scryer_transcode_link::messages::EjectRefusal;
+    use scryer_transcode_link::messages::{EjectReason, EjectRefusal};
 
     /// Every refusal the worker sends keeps its wire code; one this build
     /// does not know, or none, is a plain failure.
     #[test]
     fn a_workers_eject_refusal_keeps_its_code() {
         for refusal in EjectRefusal::ALL {
-            let kept = super::eject_code(Some(refusal.code()));
+            let kept = super::eject_code(Some(&EjectReason::Refused(*refusal)));
             assert_eq!(kept.as_str(), refusal.code());
             assert_eq!(OpticalEjectCode::parse(kept.as_str()), Some(kept));
         }
-        for unknown in [None, Some("OPTICAL_LATER")] {
-            assert_eq!(super::eject_code(unknown), OpticalEjectCode::Failed);
+        for unknown in [None, Some(EjectReason::Unknown("OPTICAL_LATER".into()))] {
+            assert_eq!(
+                super::eject_code(unknown.as_ref()),
+                OpticalEjectCode::Failed
+            );
         }
     }
 }

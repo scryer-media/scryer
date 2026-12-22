@@ -17497,6 +17497,69 @@ const ru: LocaleDictionary = {
   "optical.read.triedFinished": "Готово",
   "optical.read.triedSame": "Остановлено по причине, указанной выше",
   "optical.read.workerSaid": "Что сообщил обработчик",
+  "optical.cause.driveCheck":
+    "Не удалось проверить привод перед началом чтения.",
+  "optical.cause.navigation": "Не удалось прочитать навигационные файлы диска.",
+  "optical.cause.scratchRoom":
+    "Обработчику не хватило свободного места, чтобы скопировать диск.",
+  "optical.cause.scratchFolder":
+    "Обработчик не смог подготовить свою рабочую папку.",
+  "optical.cause.notStarted":
+    "Эту программу чтения нельзя использовать для этого диска, поэтому она не запускалась.",
+  "optical.cause.output":
+    "Обработчик не смог разобрать сообщения программы чтения.",
+  "optical.cause.message":
+    "Программа чтения остановилась с собственным сообщением.",
+  "optical.cause.error": "Программа чтения сообщила об ошибке.",
+  "optical.cause.exited": "Программа чтения завершилась с ошибкой.",
+  "optical.cause.killed": "Система обработчика завершила программу чтения.",
+  "optical.cause.noEnd":
+    "Программа чтения остановилась, не сообщив результата.",
+  "optical.cause.noTree":
+    "Программа чтения завершила работу, но не оставила пригодной копии диска.",
+  "optical.cause.scanTimedOut":
+    "Составление списка заголовков диска заняло слишком много времени.",
+  "optical.cause.scanTooLarge":
+    "Список заголовков диска от MakeMKV оказался слишком большим или неполным.",
+  "optical.cause.fileNotReported":
+    "Программа чтения так и не сообщила о копировании одного из файлов диска.",
+  "optical.cause.fileIncomplete":
+    "Программа чтения скопировала файл только частично.",
+  "optical.cause.fileMissing": "В копии программы чтения не хватает файла.",
+  "optical.cause.fileAmbiguous":
+    "Обработчик не смог определить, какой из скопированных файлов нужен.",
+  "optical.cause.fileLength": "У скопированного файла неверный размер.",
+  "optical.cause.fileUnopened":
+    "Обработчик не смог открыть скопированный файл.",
+  "optical.cause.folder":
+    "Обработчик не смог выполнить поиск файла в копии программы чтения.",
+  "optical.cause.upload": "Не удалось отправить файл с обработчика в Scryer.",
+  "optical.cause.fileKept":
+    "Обработчик не смог удалить свою копию уже отправленного файла.",
+  "optical.cause.damaged":
+    "В некоторых файлах есть участки, которые программа чтения не смогла прочитать.",
+  "optical.cause.notHeld": "Читаемого диска больше не было в приводе.",
+  "optical.cause.titleNotSent":
+    "Некоторые из выбранных заголовков не скопированы.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV не предлагает одного заголовка, который соответствовал бы этому.",
+  "optical.cause.titleTooLarge": "Заголовок больше отведённого для него места.",
+  "optical.cause.titleNoFile": "MakeMKV не создал файл для этого заголовка.",
+  "optical.upload.refused": "Scryer отклонил файл.",
+  "optical.upload.busy": "Scryer был слишком занят, чтобы принять файл.",
+  "optical.upload.timedOut": "Scryer не ответил вовремя.",
+  "optical.upload.connection": "Соединение со Scryer прервалось.",
+  "optical.upload.sourceUnreadable":
+    "Обработчик не смог прочитать отправляемый файл.",
+  "optical.upload.stopped": "Обработчик прекратил отправку.",
+  "optical.upload.workerFailed": "В обработчике произошла внутренняя ошибка.",
+  "optical.fact.file": "Файл: {{file}}",
+  "optical.fact.affected": "Затронуто: {{count}} из {{total}}",
+  "optical.fact.expected": "Ожидалось: {{size}}",
+  "optical.fact.found": "Обнаружено: {{size}}",
+  "optical.fact.needed": "Требуется: {{size}}",
+  "optical.fact.free": "Свободно: {{size}}",
+  "optical.fact.code": "Код: {{code}}",
   "optical.read.gotAsFar":
     "Когда чтение остановилось, в Scryer поступило {{received}} из {{total}}.",
   "optical.read.readerLabel": "Считыватель для следующего чтения",

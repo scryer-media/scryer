@@ -17664,6 +17664,71 @@ const ro: LocaleDictionary = {
   "optical.read.triedFinished": "Terminat",
   "optical.read.triedSame": "Oprit din motivul de mai sus",
   "optical.read.workerSaid": "Ce a raportat lucrătorul",
+  "optical.cause.driveCheck":
+    "Unitatea nu a putut fi verificată înainte de începerea citirii.",
+  "optical.cause.navigation":
+    "Fișierele de navigare ale discului nu au putut fi citite.",
+  "optical.cause.scratchRoom":
+    "Lucrătorul nu a avut destul spațiu liber pentru a copia discul.",
+  "optical.cause.scratchFolder":
+    "Lucrătorul nu și-a putut pregăti dosarul de lucru.",
+  "optical.cause.notStarted":
+    "Acest cititor nu poate fi folosit pentru acest disc, așa că nu a fost pornit.",
+  "optical.cause.output":
+    "Lucrătorul nu a putut înțelege ce a raportat cititorul.",
+  "optical.cause.message": "Cititorul s-a oprit cu un mesaj propriu.",
+  "optical.cause.error": "Cititorul a raportat o eroare.",
+  "optical.cause.exited": "Cititorul s-a închis cu o eroare.",
+  "optical.cause.killed": "Sistemul lucrătorului a închis cititorul.",
+  "optical.cause.noEnd": "Cititorul s-a oprit fără să spună cum s-a încheiat.",
+  "optical.cause.noTree":
+    "Cititorul a terminat, dar nu a lăsat o copie utilizabilă a discului.",
+  "optical.cause.scanTimedOut":
+    "Listarea titlurilor discului a durat prea mult.",
+  "optical.cause.scanTooLarge":
+    "Lista titlurilor discului de la MakeMKV a fost prea mare sau incompletă.",
+  "optical.cause.fileNotReported":
+    "Cititorul nu a raportat niciodată unul dintre fișierele discului ca fiind copiat.",
+  "optical.cause.fileIncomplete":
+    "Cititorul a copiat doar o parte dintr-un fișier.",
+  "optical.cause.fileMissing": "Din copia cititorului lipsește un fișier.",
+  "optical.cause.fileAmbiguous":
+    "Lucrătorul nu a putut stabili care fișier copiat este cel necesar.",
+  "optical.cause.fileLength": "Un fișier copiat are dimensiunea greșită.",
+  "optical.cause.fileUnopened":
+    "Lucrătorul nu a putut deschide un fișier copiat.",
+  "optical.cause.folder":
+    "Lucrătorul nu a putut căuta un fișier în copia cititorului.",
+  "optical.cause.upload":
+    "Un fișier nu a putut fi trimis de la lucrător la Scryer.",
+  "optical.cause.fileKept":
+    "Lucrătorul nu și-a putut elimina copia unui fișier deja trimis.",
+  "optical.cause.damaged":
+    "Unele fișiere conțin părți pe care cititorul nu le-a putut citi.",
+  "optical.cause.notHeld": "Discul citit nu mai era în unitate.",
+  "optical.cause.titleNotSent":
+    "Unele dintre titlurile alese nu au fost copiate.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV nu oferă un singur titlu care să corespundă acestuia.",
+  "optical.cause.titleTooLarge":
+    "Titlul este mai mare decât spațiul rezervat pentru el.",
+  "optical.cause.titleNoFile":
+    "MakeMKV nu a creat niciun fișier pentru acest titlu.",
+  "optical.upload.refused": "Scryer a refuzat fișierul.",
+  "optical.upload.busy": "Scryer era prea ocupat pentru a primi fișierul.",
+  "optical.upload.timedOut": "Scryer nu a răspuns la timp.",
+  "optical.upload.connection": "Conexiunea la Scryer a eșuat.",
+  "optical.upload.sourceUnreadable":
+    "Lucrătorul nu a putut citi fișierul pe care îl trimitea.",
+  "optical.upload.stopped": "Lucrătorul a oprit trimiterea.",
+  "optical.upload.workerFailed": "Lucrătorul a avut o eroare internă.",
+  "optical.fact.file": "Fișier: {{file}}",
+  "optical.fact.affected": "Afectate: {{count}} din {{total}}",
+  "optical.fact.expected": "Așteptat: {{size}}",
+  "optical.fact.found": "Găsit: {{size}}",
+  "optical.fact.needed": "Necesar: {{size}}",
+  "optical.fact.free": "Liber: {{size}}",
+  "optical.fact.code": "Cod: {{code}}",
   "optical.read.gotAsFar":
     "{{received}} din {{total}} ajunseseră la Scryer când citirea s-a oprit.",
   "optical.read.readerLabel": "Cititorul pentru următoarea citire",

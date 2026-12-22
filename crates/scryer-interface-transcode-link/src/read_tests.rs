@@ -342,26 +342,43 @@ async fn a_disc_file_that_fails_its_digest_is_refused_and_a_reader_end_keeps_its
 
 #[test]
 fn a_read_report_names_its_readers_in_scryer_terms() {
-    use scryer_application::optical::{OpticalReaderKind, OpticalReaderTried};
+    use scryer_application::optical::{
+        OpticalReadCause, OpticalReadCauseKind, OpticalReaderKind, OpticalReaderTried,
+    };
+    use scryer_application::transcoding::jobs::OpticalReadFile;
     use scryer_transcode_command::ReaderKind;
     use scryer_transcode_link::messages::ReaderAttempt;
+    use scryer_transcode_link::read_cause::{ReadCause, ReadCauseKind};
     let mut report = report(PassEnd::PassDone);
     report.reader = Some(ReaderKind::MakeMkv);
     report.tried = vec![
         ReaderAttempt {
             reader: ReaderKind::FreeMkv,
             end: PassEnd::PassReaderCannotOpen,
+            cause: Some(ReadCause {
+                file: Some(1),
+                expected_bytes: Some(2048),
+                actual_bytes: Some(150),
+                ..ReadCause::new(ReadCauseKind::FileLength)
+            }),
         },
         ReaderAttempt {
             reader: ReaderKind::Unknown,
             end: PassEnd::PassReaderFailed,
+            cause: None,
         },
         ReaderAttempt {
             reader: ReaderKind::MakeMkv,
             end: PassEnd::PassDone,
+            cause: None,
         },
     ];
-    let read = super::super::optical_read_report(&report, &[]);
+    report.read_cause = Some(ReadCause::new(ReadCauseKind::DriveCheckFailed));
+    let files = ["00800", "00801"].map(|name| OpticalReadFile {
+        path: format!("BDMV/STREAM/{name}.m2ts"),
+        length: 2048,
+    });
+    let read = super::super::optical_read_report(&report, &files);
     assert_eq!(read.reader, Some(OpticalReaderKind::MakeMkv));
     assert_eq!(
         read.tried,
@@ -369,12 +386,25 @@ fn a_read_report_names_its_readers_in_scryer_terms() {
             OpticalReaderTried {
                 reader: OpticalReaderKind::FreeMkv,
                 end: Some(optical::READER_CANNOT_OPEN.into()),
+                cause: Some(OpticalReadCause {
+                    file: Some("BDMV/STREAM/00801.m2ts".into()),
+                    expected_bytes: Some(2048),
+                    actual_bytes: Some(150),
+                    ..OpticalReadCause::new(OpticalReadCauseKind::FileLength)
+                }),
             },
             OpticalReaderTried {
                 reader: OpticalReaderKind::MakeMkv,
                 end: None,
+                cause: None,
             },
         ]
+    );
+    assert_eq!(
+        read.cause,
+        Some(OpticalReadCause::new(
+            OpticalReadCauseKind::DriveCheckFailed
+        ))
     );
     assert!(!read.hashes_unverified);
     assert!(read.unreadable.is_empty());

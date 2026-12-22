@@ -16919,6 +16919,60 @@ const ko: LocaleDictionary = {
   "optical.read.triedFinished": "완료",
   "optical.read.triedSame": "위의 이유로 멈췄습니다",
   "optical.read.workerSaid": "워커가 보낸 메시지",
+  "optical.cause.driveCheck":
+    "읽기를 시작하기 전에 드라이브를 확인하지 못했습니다.",
+  "optical.cause.navigation": "디스크의 탐색 파일을 읽지 못했습니다.",
+  "optical.cause.scratchRoom":
+    "워커에 디스크를 복사할 여유 공간이 부족했습니다.",
+  "optical.cause.scratchFolder": "워커가 작업 폴더를 준비하지 못했습니다.",
+  "optical.cause.notStarted":
+    "이 리더는 이 디스크에 사용할 수 없어 시작되지 않았습니다.",
+  "optical.cause.output": "워커가 리더의 보고 내용을 이해하지 못했습니다.",
+  "optical.cause.message": "리더가 자체 메시지를 내고 중지되었습니다.",
+  "optical.cause.error": "리더가 오류를 보고했습니다.",
+  "optical.cause.exited": "리더가 오류와 함께 종료되었습니다.",
+  "optical.cause.killed": "워커의 시스템이 리더를 종료했습니다.",
+  "optical.cause.noEnd": "리더가 결과를 알리지 않고 중지되었습니다.",
+  "optical.cause.noTree":
+    "리더가 끝났지만 사용할 수 있는 디스크 사본이 없습니다.",
+  "optical.cause.scanTimedOut":
+    "디스크의 타이틀 목록을 만드는 데 너무 오래 걸렸습니다.",
+  "optical.cause.scanTooLarge":
+    "MakeMKV의 디스크 타이틀 목록이 너무 크거나 불완전했습니다.",
+  "optical.cause.fileNotReported":
+    "리더가 디스크의 파일 하나를 복사했다고 보고하지 않았습니다.",
+  "optical.cause.fileIncomplete": "리더가 파일의 일부만 복사했습니다.",
+  "optical.cause.fileMissing": "리더의 사본에 파일이 하나 없습니다.",
+  "optical.cause.fileAmbiguous":
+    "워커가 복사된 파일 중 어느 것이 필요한 파일인지 구별하지 못했습니다.",
+  "optical.cause.fileLength": "복사된 파일의 크기가 올바르지 않습니다.",
+  "optical.cause.fileUnopened": "워커가 복사된 파일을 열지 못했습니다.",
+  "optical.cause.folder": "워커가 리더의 사본에서 파일을 찾아볼 수 없었습니다.",
+  "optical.cause.upload": "워커에서 Scryer로 파일을 보내지 못했습니다.",
+  "optical.cause.fileKept":
+    "워커가 이미 보낸 파일의 자체 사본을 제거하지 못했습니다.",
+  "optical.cause.damaged": "일부 파일에 리더가 읽지 못한 부분이 있습니다.",
+  "optical.cause.notHeld": "읽고 있던 디스크가 더 이상 드라이브에 없었습니다.",
+  "optical.cause.titleNotSent": "선택한 타이틀 중 일부가 복사되지 않았습니다.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV에 이 타이틀과 일치하는 단일 타이틀이 없습니다.",
+  "optical.cause.titleTooLarge": "타이틀이 확보해 둔 공간보다 큽니다.",
+  "optical.cause.titleNoFile":
+    "MakeMKV가 이 타이틀의 파일을 만들지 않았습니다.",
+  "optical.upload.refused": "Scryer가 파일을 거부했습니다.",
+  "optical.upload.busy": "Scryer가 너무 바빠서 파일을 받지 못했습니다.",
+  "optical.upload.timedOut": "Scryer가 제시간에 응답하지 않았습니다.",
+  "optical.upload.connection": "Scryer에 연결하지 못했습니다.",
+  "optical.upload.sourceUnreadable": "워커가 보내던 파일을 읽지 못했습니다.",
+  "optical.upload.stopped": "워커가 전송을 중지했습니다.",
+  "optical.upload.workerFailed": "워커에서 내부 오류가 발생했습니다.",
+  "optical.fact.file": "파일: {{file}}",
+  "optical.fact.affected": "해당: {{total}}개 중 {{count}}개",
+  "optical.fact.expected": "예상: {{size}}",
+  "optical.fact.found": "실제: {{size}}",
+  "optical.fact.needed": "필요: {{size}}",
+  "optical.fact.free": "여유: {{size}}",
+  "optical.fact.code": "코드: {{code}}",
   "optical.read.gotAsFar":
     "읽기가 멈췄을 때 {{total}} 중 {{received}}이(가) Scryer에 도착했습니다.",
   "optical.read.readerLabel": "다음 읽기에 사용할 리더",

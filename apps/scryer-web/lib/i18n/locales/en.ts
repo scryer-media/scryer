@@ -17008,6 +17008,64 @@ const en: LocaleDictionary = {
   "optical.read.triedFinished": "Finished",
   "optical.read.triedSame": "Stopped for the reason above",
   "optical.read.workerSaid": "What the worker said",
+  "optical.cause.driveCheck":
+    "The drive could not be checked before the read started.",
+  "optical.cause.navigation": "The disc's navigation files could not be read.",
+  "optical.cause.scratchRoom":
+    "The worker did not have enough free space to copy the disc.",
+  "optical.cause.scratchFolder":
+    "The worker could not prepare its working folder.",
+  "optical.cause.notStarted":
+    "This reader cannot be used for this disc, so it was not started.",
+  "optical.cause.output":
+    "The worker could not understand what the reader reported.",
+  "optical.cause.message": "The reader stopped with a message of its own.",
+  "optical.cause.error": "The reader reported an error.",
+  "optical.cause.exited": "The reader closed with an error.",
+  "optical.cause.killed": "The worker's system ended the reader.",
+  "optical.cause.noEnd": "The reader stopped without saying how it ended.",
+  "optical.cause.noTree":
+    "The reader finished but left no usable copy of the disc.",
+  "optical.cause.scanTimedOut": "Listing the disc's titles took too long.",
+  "optical.cause.scanTooLarge":
+    "MakeMKV's list of the disc's titles was too large or incomplete.",
+  "optical.cause.fileNotReported":
+    "The reader never reported one of the disc's files as copied.",
+  "optical.cause.fileIncomplete": "The reader copied only part of a file.",
+  "optical.cause.fileMissing": "A file is missing from the reader's copy.",
+  "optical.cause.fileAmbiguous":
+    "The worker could not tell which copied file is the one it needs.",
+  "optical.cause.fileLength": "A copied file has the wrong size.",
+  "optical.cause.fileUnopened": "The worker could not open a copied file.",
+  "optical.cause.folder":
+    "The worker could not search the reader's copy for a file.",
+  "optical.cause.upload": "A file could not be sent from the worker to Scryer.",
+  "optical.cause.fileKept":
+    "The worker could not remove its copy of a file it had already sent.",
+  "optical.cause.damaged":
+    "Some files contain parts the reader could not read.",
+  "optical.cause.notHeld": "The disc being read was no longer in the drive.",
+  "optical.cause.titleNotSent": "Some of the chosen titles were not copied.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV offers no single title that matches this one.",
+  "optical.cause.titleTooLarge":
+    "The title is larger than the space set aside for it.",
+  "optical.cause.titleNoFile": "MakeMKV produced no file for this title.",
+  "optical.upload.refused": "Scryer refused the file.",
+  "optical.upload.busy": "Scryer was too busy to take the file.",
+  "optical.upload.timedOut": "Scryer did not answer in time.",
+  "optical.upload.connection": "The connection to Scryer failed.",
+  "optical.upload.sourceUnreadable":
+    "The worker could not read the file it was sending.",
+  "optical.upload.stopped": "The worker stopped sending.",
+  "optical.upload.workerFailed": "The worker had an internal error.",
+  "optical.fact.file": "File: {{file}}",
+  "optical.fact.affected": "Affected: {{count}} of {{total}}",
+  "optical.fact.expected": "Expected: {{size}}",
+  "optical.fact.found": "Found: {{size}}",
+  "optical.fact.needed": "Needed: {{size}}",
+  "optical.fact.free": "Free: {{size}}",
+  "optical.fact.code": "Code: {{code}}",
   "optical.read.gotAsFar":
     "{{received}} of {{total}} had reached Scryer when the read stopped.",
   "optical.read.readerLabel": "Reader for the next read",

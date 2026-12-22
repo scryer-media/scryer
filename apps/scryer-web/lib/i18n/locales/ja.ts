@@ -17333,6 +17333,74 @@ const ja: LocaleDictionary = {
   "optical.read.triedFinished": "完了",
   "optical.read.triedSame": "上記の理由で停止しました",
   "optical.read.workerSaid": "ワーカーからのメッセージ",
+  "optical.cause.driveCheck":
+    "読み取りを始める前にドライブを確認できませんでした。",
+  "optical.cause.navigation":
+    "ディスクのナビゲーションファイルを読み取れませんでした。",
+  "optical.cause.scratchRoom":
+    "ワーカーにディスクをコピーするための空き容量が足りませんでした。",
+  "optical.cause.scratchFolder":
+    "ワーカーが作業フォルダーを準備できませんでした。",
+  "optical.cause.notStarted":
+    "このリーダーはこのディスクに使用できないため、起動されませんでした。",
+  "optical.cause.output":
+    "リーダーの報告内容をワーカーが解釈できませんでした。",
+  "optical.cause.message": "リーダーが独自のメッセージを出して停止しました。",
+  "optical.cause.error": "リーダーがエラーを報告しました。",
+  "optical.cause.exited": "リーダーがエラーで終了しました。",
+  "optical.cause.killed": "ワーカーのシステムがリーダーを終了させました。",
+  "optical.cause.noEnd": "リーダーが結果を報告せずに停止しました。",
+  "optical.cause.noTree":
+    "リーダーは終了しましたが、使用できるディスクのコピーがありません。",
+  "optical.cause.scanTimedOut":
+    "ディスクのタイトル一覧の取得に時間がかかりすぎました。",
+  "optical.cause.scanTooLarge":
+    "MakeMKV が出力したディスクのタイトル一覧が大きすぎるか、不完全でした。",
+  "optical.cause.fileNotReported":
+    "ディスクのファイルの 1 つについて、リーダーからコピー完了の報告がありませんでした。",
+  "optical.cause.fileIncomplete":
+    "リーダーはファイルの一部しかコピーできませんでした。",
+  "optical.cause.fileMissing": "リーダーのコピーにファイルが不足しています。",
+  "optical.cause.fileAmbiguous":
+    "コピーされたどのファイルが必要なものか、ワーカーが判別できませんでした。",
+  "optical.cause.fileLength":
+    "コピーされたファイルのサイズが正しくありません。",
+  "optical.cause.fileUnopened":
+    "ワーカーがコピーされたファイルを開けませんでした。",
+  "optical.cause.folder":
+    "ワーカーがリーダーのコピー内でファイルを検索できませんでした。",
+  "optical.cause.upload":
+    "ワーカーから Scryer にファイルを送信できませんでした。",
+  "optical.cause.fileKept":
+    "ワーカーが送信済みファイルの手元のコピーを削除できませんでした。",
+  "optical.cause.damaged":
+    "一部のファイルに、リーダーが読み取れなかった部分があります。",
+  "optical.cause.notHeld":
+    "読み取り中のディスクがドライブからなくなっていました。",
+  "optical.cause.titleNotSent":
+    "選択したタイトルの一部がコピーされませんでした。",
+  "optical.cause.titleNotMapped":
+    "MakeMKV には、このタイトルに一致する単独のタイトルがありません。",
+  "optical.cause.titleTooLarge":
+    "タイトルが確保した容量より大きくなっています。",
+  "optical.cause.titleNoFile":
+    "MakeMKV はこのタイトルのファイルを出力しませんでした。",
+  "optical.upload.refused": "Scryer がファイルを拒否しました。",
+  "optical.upload.busy":
+    "Scryer が混み合っていてファイルを受け取れませんでした。",
+  "optical.upload.timedOut": "Scryer が時間内に応答しませんでした。",
+  "optical.upload.connection": "Scryer への接続に失敗しました。",
+  "optical.upload.sourceUnreadable":
+    "ワーカーが送信中のファイルを読み取れませんでした。",
+  "optical.upload.stopped": "ワーカーが送信を停止しました。",
+  "optical.upload.workerFailed": "ワーカーで内部エラーが発生しました。",
+  "optical.fact.file": "ファイル: {{file}}",
+  "optical.fact.affected": "該当: {{total}} 件中 {{count}} 件",
+  "optical.fact.expected": "想定: {{size}}",
+  "optical.fact.found": "実際: {{size}}",
+  "optical.fact.needed": "必要: {{size}}",
+  "optical.fact.free": "空き: {{size}}",
+  "optical.fact.code": "コード: {{code}}",
   "optical.read.gotAsFar":
     "読み取りが止まった時点で、{{total}} 中 {{received}} が Scryer に届いていました。",
   "optical.read.readerLabel": "次の読み取りに使うリーダー",

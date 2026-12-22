@@ -17,6 +17,7 @@ mod placement;
 pub mod preview_tickets;
 pub mod previews;
 mod read;
+mod read_cause;
 mod records;
 pub mod refusal;
 pub mod settings;
@@ -45,10 +46,11 @@ pub use previews::{
     OpticalPreview, OpticalPreviewFile, OpticalPreviewRequest, OpticalPreviewStart,
     OpticalPreviewState, is_preview_job,
 };
+pub use read_cause::read_cause;
 pub use records::OpticalImportChangeFilter;
 pub use scryer_domain::{
-    OpticalEjectCode, OpticalReadReport, OpticalReaderKind, OpticalReaderTried,
-    OpticalUnreadableFile,
+    OpticalEjectCode, OpticalReadCause, OpticalReadCauseKind, OpticalReadReport, OpticalReaderKind,
+    OpticalReaderTried, OpticalUnreadableFile,
 };
 pub use suggestions::{
     OpticalEpisodeSuggestion, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionStatus,

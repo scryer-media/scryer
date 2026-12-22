@@ -144,6 +144,9 @@ pub struct OpticalImport {
     /// words, for people only; `attention_code` and `readers_tried_json`
     /// say what happened.
     pub read_detail: Option<String>,
+    /// What ended the last read before any reader took part; a reader's own
+    /// cause is with it in `readers_tried_json`.
+    pub read_cause: Option<crate::OpticalReadCause>,
     /// The last read's reader could not check the disc's hashes; its files
     /// were read without that check. Not a failure.
     pub hashes_unverified: bool,
@@ -192,6 +195,19 @@ pub struct OpticalReaderTried {
     pub reader: OpticalReaderKind,
     #[serde(default)]
     pub end: Option<String>,
+    /// What made it end so, when the worker knows more than the end says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cause: Option<crate::OpticalReadCause>,
+}
+
+impl OpticalReaderTried {
+    /// Whether the reader ran at all: one the worker could not use for the
+    /// disc was only looked at.
+    pub fn started(&self) -> bool {
+        self.cause
+            .as_ref()
+            .is_none_or(|cause| cause.kind != crate::OpticalReadCauseKind::ReaderNotStarted)
+    }
 }
 
 impl OpticalImport {
@@ -243,6 +259,7 @@ impl OpticalImport {
             reader_choice: None,
             readers_tried_json: "[]".into(),
             read_detail: None,
+            read_cause: None,
             hashes_unverified: false,
             total_bytes: 0,
             reserved_bytes: 0,
@@ -359,6 +376,9 @@ pub struct OpticalReadReport {
     /// The worker's own words on a pass that did not end well, bounded; a
     /// line for each reader it has a cause for.
     pub detail: Option<String>,
+    /// What ended a pass no reader took part in; a reader's own cause is
+    /// with it in `tried`.
+    pub cause: Option<crate::OpticalReadCause>,
 }
 
 /// A stream file a disc read delivered full length with bytes its reader

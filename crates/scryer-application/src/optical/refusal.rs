@@ -411,9 +411,9 @@ impl PassReason {
             PassEnd::PassScratchLow => Self::WorkerScratchInsufficient,
             PassEnd::PassUploadFailed => Self::UploadFailed,
             PassEnd::PassStalled => Self::ReaderStalled,
-            PassEnd::PassWorkerError
-            | PassEnd::PassWorkerPanicked
-            | PassEnd::PassStopTimedOut => Self::WorkerFailed,
+            PassEnd::PassWorkerError | PassEnd::PassWorkerPanicked | PassEnd::PassStopTimedOut => {
+                Self::WorkerFailed
+            }
             PassEnd::PassRefused => Self::WorkerRefused,
             // A pass stopped on request, and ends only a transcode has.
             PassEnd::PassCancelled

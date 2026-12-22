@@ -17347,6 +17347,64 @@ const nb: LocaleDictionary = {
   "optical.read.triedFinished": "Ferdig",
   "optical.read.triedSame": "Stoppet av grunnen ovenfor",
   "optical.read.workerSaid": "Dette sa arbeideren",
+  "optical.cause.driveCheck":
+    "Stasjonen kunne ikke kontrolleres før lesingen startet.",
+  "optical.cause.navigation": "Platens navigasjonsfiler kunne ikke leses.",
+  "optical.cause.scratchRoom":
+    "Arbeideren hadde ikke nok ledig plass til å kopiere platen.",
+  "optical.cause.scratchFolder":
+    "Arbeideren kunne ikke klargjøre arbeidsmappen sin.",
+  "optical.cause.notStarted":
+    "Denne leseren kan ikke brukes til denne platen, så den ble ikke startet.",
+  "optical.cause.output": "Arbeideren kunne ikke forstå det leseren meldte.",
+  "optical.cause.message": "Leseren stoppet med en egen melding.",
+  "optical.cause.error": "Leseren meldte en feil.",
+  "optical.cause.exited": "Leseren avsluttet med en feil.",
+  "optical.cause.killed": "Arbeiderens system avsluttet leseren.",
+  "optical.cause.noEnd": "Leseren stoppet uten å si hvordan det endte.",
+  "optical.cause.noTree":
+    "Leseren ble ferdig, men etterlot ingen brukbar kopi av platen.",
+  "optical.cause.scanTimedOut":
+    "Det tok for lang tid å liste opp platens titler.",
+  "optical.cause.scanTooLarge":
+    "MakeMKVs liste over platens titler var for stor eller ufullstendig.",
+  "optical.cause.fileNotReported":
+    "Leseren meldte aldri en av platens filer som kopiert.",
+  "optical.cause.fileIncomplete": "Leseren kopierte bare en del av en fil.",
+  "optical.cause.fileMissing": "Det mangler en fil i leserens kopi.",
+  "optical.cause.fileAmbiguous":
+    "Arbeideren kunne ikke avgjøre hvilken kopiert fil som er den riktige.",
+  "optical.cause.fileLength": "En kopiert fil har feil størrelse.",
+  "optical.cause.fileUnopened": "Arbeideren kunne ikke åpne en kopiert fil.",
+  "optical.cause.folder":
+    "Arbeideren kunne ikke lete etter en fil i leserens kopi.",
+  "optical.cause.upload": "En fil kunne ikke sendes fra arbeideren til Scryer.",
+  "optical.cause.fileKept":
+    "Arbeideren kunne ikke fjerne sin kopi av en fil den allerede hadde sendt.",
+  "optical.cause.damaged":
+    "Noen filer inneholder deler leseren ikke kunne lese.",
+  "optical.cause.notHeld": "Platen som ble lest, var ikke lenger i stasjonen.",
+  "optical.cause.titleNotSent": "Noen av de valgte titlene ble ikke kopiert.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV tilbyr ingen enkelt tittel som samsvarer med denne.",
+  "optical.cause.titleTooLarge":
+    "Tittelen er større enn plassen som er satt av til den.",
+  "optical.cause.titleNoFile": "MakeMKV laget ingen fil for denne tittelen.",
+  "optical.upload.refused": "Scryer avviste filen.",
+  "optical.upload.busy": "Scryer var for opptatt til å ta imot filen.",
+  "optical.upload.timedOut": "Scryer svarte ikke i tide.",
+  "optical.upload.connection": "Forbindelsen til Scryer mislyktes.",
+  "optical.upload.sourceUnreadable":
+    "Arbeideren kunne ikke lese filen den var i ferd med å sende.",
+  "optical.upload.stopped": "Arbeideren sluttet å sende.",
+  "optical.upload.workerFailed": "Arbeideren fikk en intern feil.",
+  "optical.fact.file": "Fil: {{file}}",
+  "optical.fact.affected": "Berørt: {{count}} av {{total}}",
+  "optical.fact.expected": "Forventet: {{size}}",
+  "optical.fact.found": "Funnet: {{size}}",
+  "optical.fact.needed": "Nødvendig: {{size}}",
+  "optical.fact.free": "Ledig: {{size}}",
+  "optical.fact.code": "Kode: {{code}}",
   "optical.read.gotAsFar":
     "{{received}} av {{total}} hadde kommet fram til Scryer da lesingen stoppet.",
   "optical.read.readerLabel": "Leser for neste lesing",

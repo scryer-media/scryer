@@ -16,8 +16,36 @@ mutation SelectOpticalReader($importId: ID!, $reader: OpticalReaderKind) {
     readersTried {
       reader
       endCode
+      cause {
+        kind
+        file
+        count
+        of
+        expectedBytes
+        actualBytes
+        message
+        error
+        exitStatus
+        uploadStage
+        uploadFault
+        uploadStatus
+      }
     }
     readDetail
+    readCause {
+      kind
+      file
+      count
+      of
+      expectedBytes
+      actualBytes
+      message
+      error
+      exitStatus
+      uploadStage
+      uploadFault
+      uploadStatus
+    }
     readerChoice
     hashesUnverified
     totalBytes

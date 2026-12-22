@@ -17063,6 +17063,60 @@ const tr: LocaleDictionary = {
   "optical.read.triedFinished": "Tamamlandı",
   "optical.read.triedSame": "Yukarıdaki nedenle durdu",
   "optical.read.workerSaid": "Çalışanın bildirdiği",
+  "optical.cause.driveCheck": "Okuma başlamadan önce sürücü denetlenemedi.",
+  "optical.cause.navigation": "Diskin gezinme dosyaları okunamadı.",
+  "optical.cause.scratchRoom":
+    "Çalışanda diski kopyalamak için yeterli boş alan yoktu.",
+  "optical.cause.scratchFolder": "Çalışan, çalışma klasörünü hazırlayamadı.",
+  "optical.cause.notStarted":
+    "Bu okuyucu bu disk için kullanılamıyor, bu yüzden başlatılmadı.",
+  "optical.cause.output": "Çalışan, okuyucunun bildirdiklerini anlayamadı.",
+  "optical.cause.message": "Okuyucu kendi iletisiyle durdu.",
+  "optical.cause.error": "Okuyucu bir hata bildirdi.",
+  "optical.cause.exited": "Okuyucu bir hatayla kapandı.",
+  "optical.cause.killed": "Çalışanın sistemi okuyucuyu sonlandırdı.",
+  "optical.cause.noEnd": "Okuyucu nasıl bittiğini bildirmeden durdu.",
+  "optical.cause.noTree":
+    "Okuyucu bitirdi ancak diskin kullanılabilir bir kopyasını bırakmadı.",
+  "optical.cause.scanTimedOut":
+    "Diskin başlıklarını listelemek çok uzun sürdü.",
+  "optical.cause.scanTooLarge":
+    "MakeMKV'nin disk başlıkları listesi çok büyüktü veya eksikti.",
+  "optical.cause.fileNotReported":
+    "Okuyucu, diskin dosyalarından birini hiçbir zaman kopyalandı olarak bildirmedi.",
+  "optical.cause.fileIncomplete":
+    "Okuyucu bir dosyanın yalnızca bir bölümünü kopyaladı.",
+  "optical.cause.fileMissing": "Okuyucunun kopyasında bir dosya eksik.",
+  "optical.cause.fileAmbiguous":
+    "Çalışan, kopyalanan dosyalardan hangisinin gereken dosya olduğunu belirleyemedi.",
+  "optical.cause.fileLength": "Kopyalanan bir dosyanın boyutu yanlış.",
+  "optical.cause.fileUnopened": "Çalışan, kopyalanan bir dosyayı açamadı.",
+  "optical.cause.folder": "Çalışan, okuyucunun kopyasında dosya arayamadı.",
+  "optical.cause.upload": "Bir dosya çalışandan Scryer'a gönderilemedi.",
+  "optical.cause.fileKept":
+    "Çalışan, zaten gönderdiği bir dosyanın kendi kopyasını kaldıramadı.",
+  "optical.cause.damaged":
+    "Bazı dosyalarda okuyucunun okuyamadığı bölümler var.",
+  "optical.cause.notHeld": "Okunan disk artık sürücüde değildi.",
+  "optical.cause.titleNotSent": "Seçilen başlıklardan bazıları kopyalanmadı.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV bununla eşleşen tek bir başlık sunmuyor.",
+  "optical.cause.titleTooLarge": "Başlık, kendisi için ayrılan alandan büyük.",
+  "optical.cause.titleNoFile": "MakeMKV bu başlık için dosya oluşturmadı.",
+  "optical.upload.refused": "Scryer dosyayı reddetti.",
+  "optical.upload.busy": "Scryer dosyayı alamayacak kadar meşguldü.",
+  "optical.upload.timedOut": "Scryer zamanında yanıt vermedi.",
+  "optical.upload.connection": "Scryer bağlantısı başarısız oldu.",
+  "optical.upload.sourceUnreadable": "Çalışan, gönderdiği dosyayı okuyamadı.",
+  "optical.upload.stopped": "Çalışan göndermeyi durdurdu.",
+  "optical.upload.workerFailed": "Çalışanda dahili bir hata oluştu.",
+  "optical.fact.file": "Dosya: {{file}}",
+  "optical.fact.affected": "Etkilenen: {{count}}/{{total}}",
+  "optical.fact.expected": "Beklenen: {{size}}",
+  "optical.fact.found": "Bulunan: {{size}}",
+  "optical.fact.needed": "Gereken: {{size}}",
+  "optical.fact.free": "Boş: {{size}}",
+  "optical.fact.code": "Kod: {{code}}",
   "optical.read.gotAsFar":
     "Okuma durduğunda {{total}} içinden {{received}} Scryer'a ulaşmıştı.",
   "optical.read.readerLabel": "Sonraki okuma için okuyucu",

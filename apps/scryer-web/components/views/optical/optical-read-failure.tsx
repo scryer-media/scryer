@@ -3,13 +3,18 @@ import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useTranslate } from "@/lib/context/translate-context";
-import type { OpticalImport, OpticalReaderKind } from "@/lib/graphql/optical";
+import type {
+  OpticalImport,
+  OpticalReadCause,
+  OpticalReaderKind,
+} from "@/lib/graphql/optical";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { opticalReasonMessage } from "@/lib/utils/optical-error-message";
 import {
   opticalAttentionMessage,
   opticalReadStoppedAt,
 } from "@/lib/utils/optical-import-status";
+import { opticalReadCauseText } from "@/lib/utils/optical-read-cause";
 import { opticalReaderOptions } from "@/lib/utils/optical-read-failure";
 
 const READER_NAME_KEYS: Record<OpticalReaderKind, string> = {
@@ -45,6 +50,7 @@ export function OpticalReadFailure({
     | "readerChoice"
     | "attentionCode"
     | "readDetail"
+    | "readCause"
     | "receivedBytes"
     | "totalBytes"
   >;
@@ -75,6 +81,13 @@ export function OpticalReadFailure({
         <p id={selectorId(id, "what")} className="text-[var(--scry-ink2)]">
           {what}
         </p>
+        <OpticalReadCauseLine
+          id={selectorId(id, "cause")}
+          cause={
+            row.readCause ??
+            (row.readersTried.length === 1 ? row.readersTried[0].cause : null)
+          }
+        />
         {gotAsFar ? (
           <p id={selectorId(id, "got-as-far")} className="text-xs">
             {gotAsFar}
@@ -108,6 +121,10 @@ export function OpticalReadFailure({
                       : (opticalReasonMessage(tried.endCode, t) ??
                         t("optical.status.attentionUnknown"))}
                 </span>
+                <OpticalReadCauseLine
+                  id={selectorId(id, "tried", String(index), "cause")}
+                  cause={tried.cause}
+                />
               </li>
             ))}
           </ul>
@@ -129,6 +146,31 @@ export function OpticalReadFailure({
         onChooseReader={onChooseReader}
       />
     </section>
+  );
+}
+
+/** What ended a read or a reader and its facts; nothing when it is unknown. */
+function OpticalReadCauseLine({
+  id,
+  cause,
+}: {
+  id: string;
+  cause: OpticalReadCause | null;
+}) {
+  const t = useTranslate();
+  const text = opticalReadCauseText(cause, t);
+  if (!text) return null;
+  return (
+    <div id={id} className="w-full text-xs text-muted-foreground">
+      <p>{text.sentences.join(" ")}</p>
+      {text.facts.length > 0 ? (
+        <ul className="flex flex-wrap gap-x-3 break-all">
+          {text.facts.map((fact) => (
+            <li key={fact}>{fact}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }
 

@@ -134,7 +134,11 @@ turns on the fallback to it, or asks about it.
    `FAILED` keeps them as they were when it stopped. `readersTried` lists each reader's
    `endCode`. `readDetail` holds the worker's own words on a read that did
    not end well, untranslated: quote it to the operator beside the reason,
-   and decide nothing from it. `hashesUnverified: true` means the disc's checksums could not
+   and decide nothing from it. Each reader's `cause`, or `readCause` when no
+   reader took part, gives the same as data: a `kind` and its facts, such as
+   the first `file` affected, `expectedBytes` and `actualBytes`, or for
+   `READ_UPLOAD_FAILED` the `uploadFault` and `uploadStatus`. A reader with
+   `READ_READER_NOT_STARTED` was never run. `hashesUnverified: true` means the disc's checksums could not
    be checked on this read. `discRelease` says whether the disc can leave
    the drive: `NEEDED` while the import may still read it, `REMOVABLE`
    once the read ended, `EJECTED` when Scryer ejected it after the read

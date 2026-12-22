@@ -1,0 +1,80 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import en from "../i18n/locales/en.ts";
+import type { OpticalReadCause } from "../graphql/optical.ts";
+import {
+  OPTICAL_READ_CAUSE_KEYS,
+  OPTICAL_UPLOAD_FAULT_KEYS,
+  opticalReadCauseText,
+} from "./optical-read-cause.ts";
+
+const t = (key: string, values?: Record<string, unknown>) =>
+  values ? `${key} ${Object.values(values).join("/")}` : key;
+
+const cause: OpticalReadCause = {
+  kind: "READ_FILE_LENGTH",
+  file: null,
+  count: null,
+  of: null,
+  expectedBytes: null,
+  actualBytes: null,
+  message: null,
+  error: null,
+  exitStatus: null,
+  uploadFault: null,
+  uploadStatus: null,
+};
+
+test("every cause and upload fault but the unknown one has its text", () => {
+  for (const table of [OPTICAL_READ_CAUSE_KEYS, OPTICAL_UPLOAD_FAULT_KEYS]) {
+    for (const [code, key] of Object.entries(table)) {
+      if (code === "UNKNOWN") assert.equal(key, null);
+      else assert.ok(key && Object.hasOwn(en, key), code);
+    }
+  }
+});
+
+test("a cause says what happened and the facts it has", () => {
+  assert.deepEqual(
+    opticalReadCauseText(
+      {
+        ...cause,
+        file: "BDMV/STREAM/00001.m2ts",
+        count: 2,
+        of: 3,
+        expectedBytes: 1024,
+        actualBytes: "0",
+      },
+      t,
+    )?.facts.map((fact) => fact.split(" ")[0]),
+    [
+      "optical.fact.file",
+      "optical.fact.affected",
+      "optical.fact.expected",
+      "optical.fact.found",
+    ],
+  );
+  assert.deepEqual(
+    opticalReadCauseText(
+      {
+        ...cause,
+        kind: "READ_UPLOAD_FAILED",
+        uploadFault: "UPLOAD_TIMED_OUT",
+        uploadStatus: 504,
+      },
+      t,
+    ),
+    {
+      sentences: ["optical.cause.upload", "optical.upload.timedOut"],
+      facts: ["optical.fact.code HTTP 504"],
+    },
+  );
+});
+
+test("a cause this client does not know leaves the worker's own words alone", () => {
+  assert.equal(opticalReadCauseText(null, t), null);
+  assert.equal(opticalReadCauseText({ ...cause, kind: "UNKNOWN" }, t), null);
+  const later = { ...cause, kind: "READ_LATER" } as unknown as OpticalReadCause;
+  assert.equal(opticalReadCauseText(later, t), null);
+});

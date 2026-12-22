@@ -537,11 +537,20 @@ fn optical_read_report(
     report: &PassReport,
     files: &[scryer_application::transcoding::jobs::OpticalReadFile],
 ) -> OpticalReadReport {
+    use scryer_application::optical::read_cause;
     use scryer_transcode_command::ReaderKind;
+    use scryer_transcode_link::read_cause::ReadCause;
     let kind = |reader: ReaderKind| match reader {
         ReaderKind::FreeMkv => Some(OpticalReaderKind::FreeMkv),
         ReaderKind::MakeMkv => Some(OpticalReaderKind::MakeMkv),
         ReaderKind::Unknown => None,
+    };
+    let cause = |cause: &Option<ReadCause>| {
+        cause.as_ref().map(|cause| {
+            read_cause(cause, |index| {
+                files.get(index).map(|file| file.path.clone())
+            })
+        })
     };
     OpticalReadReport {
         reader: report.reader.and_then(kind),
@@ -553,6 +562,7 @@ fn optical_read_report(
                     reader: kind(attempt.reader)?,
                     end: scryer_application::optical::refusal::PassReason::of(attempt.end)
                         .map(|reason| reason.code().to_owned()),
+                    cause: cause(&attempt.cause),
                 })
             })
             .collect(),
@@ -575,6 +585,7 @@ fn optical_read_report(
         hashes_unverified: report.hashes_unverified,
         // The queue bounds and adds it, with the pass's end.
         detail: None,
+        cause: cause(&report.read_cause),
     }
 }
 

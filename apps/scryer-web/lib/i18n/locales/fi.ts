@@ -17291,6 +17291,66 @@ const fi: LocaleDictionary = {
   "optical.read.triedFinished": "Valmis",
   "optical.read.triedSame": "Pysähtyi yllä mainitusta syystä",
   "optical.read.workerSaid": "Mitä työntekijä ilmoitti",
+  "optical.cause.driveCheck": "Asemaa ei voitu tarkistaa ennen luvun alkua.",
+  "optical.cause.navigation": "Levyn navigointitiedostoja ei voitu lukea.",
+  "optical.cause.scratchRoom":
+    "Työntekijällä ei ollut tarpeeksi vapaata tilaa levyn kopiointiin.",
+  "optical.cause.scratchFolder":
+    "Työntekijä ei voinut valmistella työkansiotaan.",
+  "optical.cause.notStarted":
+    "Tätä lukijaa ei voi käyttää tälle levylle, joten sitä ei käynnistetty.",
+  "optical.cause.output": "Työntekijä ei ymmärtänyt lukijan ilmoittamaa.",
+  "optical.cause.message": "Lukija pysähtyi omaan ilmoitukseensa.",
+  "optical.cause.error": "Lukija ilmoitti virheestä.",
+  "optical.cause.exited": "Lukija sulkeutui virheeseen.",
+  "optical.cause.killed": "Työntekijän järjestelmä lopetti lukijan.",
+  "optical.cause.noEnd": "Lukija pysähtyi kertomatta, miten se päättyi.",
+  "optical.cause.noTree":
+    "Lukija valmistui, mutta ei jättänyt käyttökelpoista kopiota levystä.",
+  "optical.cause.scanTimedOut":
+    "Levyn nimikkeiden luettelointi kesti liian kauan.",
+  "optical.cause.scanTooLarge":
+    "MakeMKV:n luettelo levyn nimikkeistä oli liian suuri tai puutteellinen.",
+  "optical.cause.fileNotReported":
+    "Lukija ei koskaan ilmoittanut yhtä levyn tiedostoista kopioiduksi.",
+  "optical.cause.fileIncomplete": "Lukija kopioi vain osan tiedostosta.",
+  "optical.cause.fileMissing": "Lukijan kopiosta puuttuu tiedosto.",
+  "optical.cause.fileAmbiguous":
+    "Työntekijä ei pystynyt päättelemään, mikä kopioiduista tiedostoista on oikea.",
+  "optical.cause.fileLength": "Kopioidun tiedoston koko on väärä.",
+  "optical.cause.fileUnopened":
+    "Työntekijä ei voinut avata kopioitua tiedostoa.",
+  "optical.cause.folder":
+    "Työntekijä ei voinut etsiä tiedostoa lukijan kopiosta.",
+  "optical.cause.upload":
+    "Tiedostoa ei voitu lähettää työntekijältä Scryeriin.",
+  "optical.cause.fileKept":
+    "Työntekijä ei voinut poistaa omaa kopiotaan jo lähetetystä tiedostosta.",
+  "optical.cause.damaged":
+    "Joissakin tiedostoissa on osia, joita lukija ei voinut lukea.",
+  "optical.cause.notHeld": "Luettava levy ei ollut enää asemassa.",
+  "optical.cause.titleNotSent": "Joitakin valituista nimikkeistä ei kopioitu.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV ei tarjoa yhtä nimikettä, joka vastaisi tätä.",
+  "optical.cause.titleTooLarge": "Nimike on suurempi kuin sille varattu tila.",
+  "optical.cause.titleNoFile":
+    "MakeMKV ei tuottanut tiedostoa tälle nimikkeelle.",
+  "optical.upload.refused": "Scryer hylkäsi tiedoston.",
+  "optical.upload.busy":
+    "Scryer oli liian kiireinen ottamaan tiedostoa vastaan.",
+  "optical.upload.timedOut": "Scryer ei vastannut ajoissa.",
+  "optical.upload.connection": "Yhteys Scryeriin katkesi.",
+  "optical.upload.sourceUnreadable":
+    "Työntekijä ei voinut lukea lähettämäänsä tiedostoa.",
+  "optical.upload.stopped": "Työntekijä lopetti lähettämisen.",
+  "optical.upload.workerFailed": "Työntekijässä tapahtui sisäinen virhe.",
+  "optical.fact.file": "Tiedosto: {{file}}",
+  "optical.fact.affected": "Koskee: {{count}} / {{total}}",
+  "optical.fact.expected": "Odotettu: {{size}}",
+  "optical.fact.found": "Löytyi: {{size}}",
+  "optical.fact.needed": "Tarvitaan: {{size}}",
+  "optical.fact.free": "Vapaana: {{size}}",
+  "optical.fact.code": "Koodi: {{code}}",
   "optical.read.gotAsFar":
     "{{received}} / {{total}} oli ehtinyt Scryeriin, kun luku pysähtyi.",
   "optical.read.readerLabel": "Lukija seuraavaan lukuun",

@@ -34,7 +34,8 @@ const COLUMNS: &str = "id, import_id, created_by, worker_id, drive_id,
     disc_fingerprint, disc_label, disc_type, state, read_phase, attempt, read_job_id,
     selection_phase, attention_code, reader_kind, reader_choice, readers_tried_json, hashes_unverified, total_bytes,
     reserved_bytes, received_bytes, reader_read_bytes, reader_total_bytes, expires_at, title_id, library_id, quality_profile_id,
-    attention_facts_json, disc_eject, disc_eject_code, read_detail, created_at, updated_at";
+    attention_facts_json, disc_eject, disc_eject_code, read_detail,
+    read_cause_json, created_at, updated_at";
 
 /// [`unreadable_waits`] as the column the row is read with.
 fn unreadable_pending() -> String {
@@ -223,6 +224,7 @@ const RESERVED: &str = "SELECT CAST(COALESCE(SUM(
 const QUEUE: &str = "UPDATE optical_imports
     SET read_phase = 'queued', read_job_id = {}, reserved_bytes = {}, received_bytes = 0,
         reader_read_bytes = NULL, reader_total_bytes = NULL, read_detail = NULL,
+        read_cause_json = NULL,
         attention_code = NULL, attention_facts_json = NULL, attempt = 0,
         title_id = {}, library_id = {}, quality_profile_id = {}, expires_at = {}, updated_at = {}
     WHERE id = {} AND state = 'open' AND read_phase IN ('none', 'failed', 'ready')";
@@ -417,7 +419,8 @@ pub(super) async fn note_disc_eject(
 /// Keep what the worker said of the read job's pass on the open import it
 /// reads.
 const NOTE_REPORT: &str = "UPDATE optical_imports SET reader_kind = {},
-    readers_tried_json = {}, hashes_unverified = {}, read_detail = {}, updated_at = {}
+    readers_tried_json = {}, hashes_unverified = {}, read_detail = {},
+    read_cause_json = {}, updated_at = {}
     WHERE read_job_id = {} AND state = 'open'
     RETURNING id, import_id";
 
@@ -437,11 +440,18 @@ pub(super) async fn note_read_report(
 ) -> AppResult<bool> {
     let tried = serde_json::to_string(&report.tried)
         .map_err(|error| AppError::Repository(format!("encoding readers tried: {error}")))?;
+    let cause = report
+        .cause
+        .as_ref()
+        .map(serde_json::to_string)
+        .transpose()
+        .map_err(|error| AppError::Repository(format!("encoding a read's cause: {error}")))?;
     let args = vec![
         SqlArg::OptText(report.reader.map(|reader| reader.as_str().to_owned())),
         SqlArg::Text(tried),
         SqlArg::Bool(report.hashes_unverified),
         SqlArg::OptText(report.detail.clone()),
+        SqlArg::OptText(cause),
         SqlArg::Timestamp(at),
         SqlArg::Text(job_id.into()),
     ];
@@ -1021,6 +1031,10 @@ fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
             .transpose()?,
         readers_tried_json: row.text("readers_tried_json")?,
         read_detail: row.opt_text("read_detail")?,
+        read_cause: row
+            .opt_text("read_cause_json")?
+            .map(|cause| serde_json::from_str(&cause).map_err(|_| invalid("read cause")))
+            .transpose()?,
         hashes_unverified: row.bool("hashes_unverified")?,
         total_bytes: bytes("total_bytes")?,
         reserved_bytes: bytes("reserved_bytes")?,
@@ -1164,7 +1178,9 @@ mod tests {
         assert_eq!(POSTGRES_PROFILE.replace("text", "TEXT"), SQLITE_PROFILE);
         assert_eq!(POSTGRES_BY_TITLE, SQLITE_BY_TITLE);
         assert_eq!(
-            POSTGRES_READ_DETAIL.replace("detail text", "detail TEXT"),
+            POSTGRES_READ_DETAIL
+                .replace("detail text", "detail TEXT")
+                .replace("json text", "json TEXT"),
             SQLITE_READ_DETAIL
         );
         assert_eq!(POSTGRES_DISC_EJECT, SQLITE_DISC_EJECT);
@@ -1523,8 +1539,14 @@ mod tests {
                     scryer_domain::OpticalReaderTried {
                         reader: OpticalReaderKind::FreeMkv,
                         end: Some("OPTICAL_READER_CANNOT_OPEN".into()),
+                        cause: Some(scryer_domain::OpticalReadCause {
+                            error: Some(7012),
+                            ..scryer_domain::OpticalReadCause::new(
+                                scryer_domain::OpticalReadCauseKind::ReaderError,
+                            )
+                        }),
                     },
-                    scryer_domain::OpticalReaderTried { reader: OpticalReaderKind::MakeMkv, end: None },
+                    scryer_domain::OpticalReaderTried { reader: OpticalReaderKind::MakeMkv, end: None, cause: None },
                 ],
                 unreadable: vec![
                     scryer_domain::OpticalUnreadableFile {
@@ -1538,6 +1560,17 @@ mod tests {
                 ],
                 hashes_unverified: true,
                 detail: Some("MakeMKV ended PASS_READER_FAILED: 2 of 3 listed files not as listed".into()),
+                cause: Some(scryer_domain::OpticalReadCause {
+                    file: Some("BDMV/STREAM/00001.m2ts".into()),
+                    upload: Some(scryer_domain::OpticalUploadFault {
+                        stage: scryer_domain::OpticalUploadStage::Finish,
+                        kind: scryer_domain::OpticalUploadFaultKind::TimedOut,
+                        status: Some(504),
+                    }),
+                    ..scryer_domain::OpticalReadCause::new(
+                        scryer_domain::OpticalReadCauseKind::UploadFailed,
+                    )
+                }),
             };
             assert!(!store.note_optical_read_report("job-0", &report, now).await.unwrap());
             assert!(store.note_optical_read_report("job-1", &report, now).await.unwrap());
@@ -1548,6 +1581,7 @@ mod tests {
                 serde_json::from_str(&read.readers_tried_json).unwrap();
             assert_eq!(tried, report.tried);
             assert_eq!(read.read_detail, report.detail);
+            assert_eq!(read.read_cause, report.cause);
             assert_eq!(
                 store.optical_unreadable_files("disc").await.unwrap(),
                 ["BDMV/STREAM/00001.m2ts", "BDMV/STREAM/00002.m2ts"]

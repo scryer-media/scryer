@@ -17718,6 +17718,76 @@ const el: LocaleDictionary = {
   "optical.read.triedFinished": "Ολοκληρώθηκε",
   "optical.read.triedSame": "Σταμάτησε για τον παραπάνω λόγο",
   "optical.read.workerSaid": "Τι ανέφερε ο εργάτης",
+  "optical.cause.driveCheck":
+    "Δεν ήταν δυνατός ο έλεγχος της μονάδας πριν ξεκινήσει η ανάγνωση.",
+  "optical.cause.navigation":
+    "Δεν ήταν δυνατή η ανάγνωση των αρχείων πλοήγησης του δίσκου.",
+  "optical.cause.scratchRoom":
+    "Ο εργάτης δεν είχε αρκετό ελεύθερο χώρο για να αντιγράψει τον δίσκο.",
+  "optical.cause.scratchFolder":
+    "Ο εργάτης δεν μπόρεσε να προετοιμάσει τον φάκελο εργασίας του.",
+  "optical.cause.notStarted":
+    "Αυτό το πρόγραμμα ανάγνωσης δεν μπορεί να χρησιμοποιηθεί για αυτόν τον δίσκο, οπότε δεν ξεκίνησε.",
+  "optical.cause.output":
+    "Ο εργάτης δεν μπόρεσε να κατανοήσει όσα ανέφερε το πρόγραμμα ανάγνωσης.",
+  "optical.cause.message":
+    "Το πρόγραμμα ανάγνωσης σταμάτησε με δικό του μήνυμα.",
+  "optical.cause.error": "Το πρόγραμμα ανάγνωσης ανέφερε σφάλμα.",
+  "optical.cause.exited": "Το πρόγραμμα ανάγνωσης έκλεισε με σφάλμα.",
+  "optical.cause.killed":
+    "Το σύστημα του εργάτη τερμάτισε το πρόγραμμα ανάγνωσης.",
+  "optical.cause.noEnd":
+    "Το πρόγραμμα ανάγνωσης σταμάτησε χωρίς να πει πώς τελείωσε.",
+  "optical.cause.noTree":
+    "Το πρόγραμμα ανάγνωσης ολοκληρώθηκε αλλά δεν άφησε χρησιμοποιήσιμο αντίγραφο του δίσκου.",
+  "optical.cause.scanTimedOut":
+    "Η καταγραφή των τίτλων του δίσκου διήρκεσε πολύ.",
+  "optical.cause.scanTooLarge":
+    "Η λίστα τίτλων του δίσκου από το MakeMKV ήταν πολύ μεγάλη ή ελλιπής.",
+  "optical.cause.fileNotReported":
+    "Το πρόγραμμα ανάγνωσης δεν ανέφερε ποτέ ένα αρχείο του δίσκου ως αντιγραμμένο.",
+  "optical.cause.fileIncomplete":
+    "Το πρόγραμμα ανάγνωσης αντέγραψε μόνο μέρος ενός αρχείου.",
+  "optical.cause.fileMissing":
+    "Λείπει ένα αρχείο από το αντίγραφο του προγράμματος ανάγνωσης.",
+  "optical.cause.fileAmbiguous":
+    "Ο εργάτης δεν μπόρεσε να διακρίνει ποιο αντιγραμμένο αρχείο είναι αυτό που χρειάζεται.",
+  "optical.cause.fileLength": "Ένα αντιγραμμένο αρχείο έχει λάθος μέγεθος.",
+  "optical.cause.fileUnopened":
+    "Ο εργάτης δεν μπόρεσε να ανοίξει ένα αντιγραμμένο αρχείο.",
+  "optical.cause.folder":
+    "Ο εργάτης δεν μπόρεσε να αναζητήσει ένα αρχείο στο αντίγραφο του προγράμματος ανάγνωσης.",
+  "optical.cause.upload":
+    "Δεν ήταν δυνατή η αποστολή ενός αρχείου από τον εργάτη στο Scryer.",
+  "optical.cause.fileKept":
+    "Ο εργάτης δεν μπόρεσε να αφαιρέσει το αντίγραφό του από αρχείο που είχε ήδη στείλει.",
+  "optical.cause.damaged":
+    "Ορισμένα αρχεία περιέχουν τμήματα που το πρόγραμμα ανάγνωσης δεν μπόρεσε να διαβάσει.",
+  "optical.cause.notHeld": "Ο δίσκος που διαβαζόταν δεν ήταν πια στη μονάδα.",
+  "optical.cause.titleNotSent":
+    "Ορισμένοι από τους επιλεγμένους τίτλους δεν αντιγράφηκαν.",
+  "optical.cause.titleNotMapped":
+    "Το MakeMKV δεν προσφέρει έναν μοναδικό τίτλο που να αντιστοιχεί σε αυτόν.",
+  "optical.cause.titleTooLarge":
+    "Ο τίτλος είναι μεγαλύτερος από τον χώρο που δεσμεύτηκε για αυτόν.",
+  "optical.cause.titleNoFile":
+    "Το MakeMKV δεν δημιούργησε αρχείο για αυτόν τον τίτλο.",
+  "optical.upload.refused": "Το Scryer απέρριψε το αρχείο.",
+  "optical.upload.busy":
+    "Το Scryer ήταν πολύ απασχολημένο για να δεχτεί το αρχείο.",
+  "optical.upload.timedOut": "Το Scryer δεν απάντησε εγκαίρως.",
+  "optical.upload.connection": "Η σύνδεση με το Scryer απέτυχε.",
+  "optical.upload.sourceUnreadable":
+    "Ο εργάτης δεν μπόρεσε να διαβάσει το αρχείο που έστελνε.",
+  "optical.upload.stopped": "Ο εργάτης σταμάτησε την αποστολή.",
+  "optical.upload.workerFailed": "Ο εργάτης παρουσίασε εσωτερικό σφάλμα.",
+  "optical.fact.file": "Αρχείο: {{file}}",
+  "optical.fact.affected": "Επηρεάζονται: {{count}} από {{total}}",
+  "optical.fact.expected": "Αναμενόμενο: {{size}}",
+  "optical.fact.found": "Βρέθηκε: {{size}}",
+  "optical.fact.needed": "Απαιτούμενο: {{size}}",
+  "optical.fact.free": "Ελεύθερο: {{size}}",
+  "optical.fact.code": "Κωδικός: {{code}}",
   "optical.read.gotAsFar":
     "{{received}} από {{total}} είχαν φτάσει στο Scryer όταν σταμάτησε η ανάγνωση.",
   "optical.read.readerLabel": "Αναγνώστης για την επόμενη ανάγνωση",

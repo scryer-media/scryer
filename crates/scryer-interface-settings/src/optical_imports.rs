@@ -1,6 +1,7 @@
 //! Optical imports as the API gives them: one import, a page of them, and
 //! the titles of an import's disc.
 
+use crate::optical_read_cause::OpticalReadCausePayload;
 use async_graphql::{Enum, ID, Json, SimpleObject};
 use chrono::{DateTime, Utc};
 use scryer_application::optical::{
@@ -250,6 +251,8 @@ pub struct OpticalReaderTriedPayload {
     /// The code it ended with; null while it runs or when its files were
     /// used.
     end_code: Option<String>,
+    /// What made it end so and the facts of it, when the worker told.
+    cause: Option<OpticalReadCausePayload>,
 }
 
 /// An optical import: a disc inspected in a drive, its read, and where it
@@ -291,6 +294,10 @@ pub struct OpticalImportPayload {
     /// at most 4096 bytes. For people; `attentionCode` and `readersTried`
     /// say what happened. Null when it said nothing.
     read_detail: Option<String>,
+    /// What ended the last read before any reader took part, and the facts
+    /// of it; null when a reader ended it (see `readersTried`) or the worker
+    /// told nothing.
+    read_cause: Option<OpticalReadCausePayload>,
     /// The reader named for the next read, which then runs alone without
     /// fallback; null reads with the default order.
     reader_choice: Option<OpticalReaderKindValue>,
@@ -370,6 +377,7 @@ impl OpticalImportPayload {
             .map(|tried| OpticalReaderTriedPayload {
                 reader: tried.reader.into(),
                 end_code: tried.end,
+                cause: tried.cause.map(Into::into),
             })
             .collect();
         Self {
@@ -387,6 +395,7 @@ impl OpticalImportPayload {
             reader_kind: row.reader_kind.map(Into::into),
             readers_tried,
             read_detail: row.read_detail,
+            read_cause: row.read_cause.map(Into::into),
             reader_choice: row.reader_choice.map(Into::into),
             hashes_unverified: row.hashes_unverified,
             disc_release,

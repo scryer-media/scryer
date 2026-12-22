@@ -17116,6 +17116,63 @@ const cs: LocaleDictionary = {
   "optical.read.triedFinished": "Dokončeno",
   "optical.read.triedSame": "Zastaveno z výše uvedeného důvodu",
   "optical.read.workerSaid": "Co ohlásil worker",
+  "optical.cause.driveCheck":
+    "Mechaniku se před začátkem čtení nepodařilo zkontrolovat.",
+  "optical.cause.navigation": "Navigační soubory disku se nepodařilo přečíst.",
+  "optical.cause.scratchRoom":
+    "Worker neměl dost volného místa ke zkopírování disku.",
+  "optical.cause.scratchFolder":
+    "Worker nemohl připravit svou pracovní složku.",
+  "optical.cause.notStarted":
+    "Tuto čtečku nelze pro tento disk použít, takže nebyla spuštěna.",
+  "optical.cause.output": "Worker nerozuměl tomu, co čtečka hlásila.",
+  "optical.cause.message": "Čtečka skončila s vlastní zprávou.",
+  "optical.cause.error": "Čtečka ohlásila chybu.",
+  "optical.cause.exited": "Čtečka se ukončila s chybou.",
+  "optical.cause.killed": "Systém workeru čtečku ukončil.",
+  "optical.cause.noEnd": "Čtečka skončila, aniž by řekla jak.",
+  "optical.cause.noTree":
+    "Čtečka skončila, ale nezanechala použitelnou kopii disku.",
+  "optical.cause.scanTimedOut": "Vypsání titulů disku trvalo příliš dlouho.",
+  "optical.cause.scanTooLarge":
+    "Seznam titulů disku od MakeMKV byl příliš velký nebo neúplný.",
+  "optical.cause.fileNotReported":
+    "Čtečka u jednoho souboru disku nikdy nehlásila, že je zkopírovaný.",
+  "optical.cause.fileIncomplete": "Čtečka zkopírovala jen část souboru.",
+  "optical.cause.fileMissing": "V kopii od čtečky chybí soubor.",
+  "optical.cause.fileAmbiguous":
+    "Worker nedokázal určit, který zkopírovaný soubor je ten potřebný.",
+  "optical.cause.fileLength": "Zkopírovaný soubor má špatnou velikost.",
+  "optical.cause.fileUnopened": "Worker nemohl otevřít zkopírovaný soubor.",
+  "optical.cause.folder": "Worker nemohl v kopii od čtečky vyhledat soubor.",
+  "optical.cause.upload": "Soubor se nepodařilo odeslat z workeru do Scryeru.",
+  "optical.cause.fileKept":
+    "Worker nemohl odstranit svou kopii už odeslaného souboru.",
+  "optical.cause.damaged":
+    "Některé soubory obsahují části, které čtečka nedokázala přečíst.",
+  "optical.cause.notHeld": "Čtený disk už nebyl v mechanice.",
+  "optical.cause.titleNotSent": "Některé zvolené tituly nebyly zkopírovány.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV nenabízí jediný titul, který by tomuto odpovídal.",
+  "optical.cause.titleTooLarge":
+    "Titul je větší než místo, které pro něj bylo vyhrazeno.",
+  "optical.cause.titleNoFile":
+    "MakeMKV pro tento titul nevytvořil žádný soubor.",
+  "optical.upload.refused": "Scryer soubor odmítl.",
+  "optical.upload.busy": "Scryer byl příliš vytížený, než aby soubor přijal.",
+  "optical.upload.timedOut": "Scryer neodpověděl včas.",
+  "optical.upload.connection": "Spojení se Scryerem selhalo.",
+  "optical.upload.sourceUnreadable":
+    "Worker nemohl přečíst soubor, který odesílal.",
+  "optical.upload.stopped": "Worker přestal odesílat.",
+  "optical.upload.workerFailed": "Worker narazil na vnitřní chybu.",
+  "optical.fact.file": "Soubor: {{file}}",
+  "optical.fact.affected": "Dotčeno: {{count}} z {{total}}",
+  "optical.fact.expected": "Očekáváno: {{size}}",
+  "optical.fact.found": "Zjištěno: {{size}}",
+  "optical.fact.needed": "Potřeba: {{size}}",
+  "optical.fact.free": "Volné: {{size}}",
+  "optical.fact.code": "Kód: {{code}}",
   "optical.read.gotAsFar":
     "Když se čtení zastavilo, do Scryeru dorazilo {{received}} z {{total}}.",
   "optical.read.readerLabel": "Čtečka pro další čtení",

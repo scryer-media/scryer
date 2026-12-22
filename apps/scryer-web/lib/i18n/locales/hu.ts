@@ -17361,6 +17361,68 @@ const hu: LocaleDictionary = {
   "optical.read.triedFinished": "Kész",
   "optical.read.triedSame": "A fenti okból állt le",
   "optical.read.workerSaid": "Amit a feldolgozó jelentett",
+  "optical.cause.driveCheck":
+    "A meghajtót nem sikerült ellenőrizni az olvasás kezdete előtt.",
+  "optical.cause.navigation":
+    "A lemez navigációs fájljait nem sikerült beolvasni.",
+  "optical.cause.scratchRoom":
+    "A feldolgozónak nem volt elég szabad helye a lemez másolásához.",
+  "optical.cause.scratchFolder":
+    "A feldolgozó nem tudta előkészíteni a munkamappáját.",
+  "optical.cause.notStarted":
+    "Ez az olvasó ehhez a lemezhez nem használható, ezért nem indult el.",
+  "optical.cause.output":
+    "A feldolgozó nem tudta értelmezni az olvasó jelentését.",
+  "optical.cause.message": "Az olvasó saját üzenettel állt le.",
+  "optical.cause.error": "Az olvasó hibát jelentett.",
+  "optical.cause.exited": "Az olvasó hibával lépett ki.",
+  "optical.cause.killed": "A feldolgozó rendszere leállította az olvasót.",
+  "optical.cause.noEnd": "Az olvasó leállt, de nem jelezte, hogyan végzett.",
+  "optical.cause.noTree":
+    "Az olvasó végzett, de nem hagyott használható másolatot a lemezről.",
+  "optical.cause.scanTimedOut":
+    "A lemez címeinek listázása túl sokáig tartott.",
+  "optical.cause.scanTooLarge":
+    "A MakeMKV listája a lemez címeiről túl nagy vagy hiányos volt.",
+  "optical.cause.fileNotReported":
+    "Az olvasó a lemez egyik fájlját sosem jelentette átmásoltnak.",
+  "optical.cause.fileIncomplete":
+    "Az olvasó egy fájlnak csak egy részét másolta át.",
+  "optical.cause.fileMissing": "Az olvasó másolatából hiányzik egy fájl.",
+  "optical.cause.fileAmbiguous":
+    "A feldolgozó nem tudta eldönteni, melyik átmásolt fájlra van szüksége.",
+  "optical.cause.fileLength": "Egy átmásolt fájl mérete hibás.",
+  "optical.cause.fileUnopened":
+    "A feldolgozó nem tudott megnyitni egy átmásolt fájlt.",
+  "optical.cause.folder":
+    "A feldolgozó nem tudott fájlt keresni az olvasó másolatában.",
+  "optical.cause.upload":
+    "Egy fájlt nem sikerült elküldeni a feldolgozóról a Scryerbe.",
+  "optical.cause.fileKept":
+    "A feldolgozó nem tudta eltávolítani egy már elküldött fájl saját másolatát.",
+  "optical.cause.damaged":
+    "Néhány fájlban olyan részek vannak, amelyeket az olvasó nem tudott beolvasni.",
+  "optical.cause.notHeld": "Az olvasott lemez már nem volt a meghajtóban.",
+  "optical.cause.titleNotSent": "Néhány kiválasztott cím nem lett átmásolva.",
+  "optical.cause.titleNotMapped":
+    "A MakeMKV nem kínál egyetlen, ennek megfelelő címet.",
+  "optical.cause.titleTooLarge": "A cím nagyobb a számára fenntartott helynél.",
+  "optical.cause.titleNoFile": "A MakeMKV nem készített fájlt ehhez a címhez.",
+  "optical.upload.refused": "A Scryer elutasította a fájlt.",
+  "optical.upload.busy": "A Scryer túlterhelt volt a fájl fogadásához.",
+  "optical.upload.timedOut": "A Scryer nem válaszolt időben.",
+  "optical.upload.connection": "A kapcsolat a Scryerrel megszakadt.",
+  "optical.upload.sourceUnreadable":
+    "A feldolgozó nem tudta beolvasni a küldött fájlt.",
+  "optical.upload.stopped": "A feldolgozó abbahagyta a küldést.",
+  "optical.upload.workerFailed": "A feldolgozóban belső hiba történt.",
+  "optical.fact.file": "Fájl: {{file}}",
+  "optical.fact.affected": "Érintett: {{count}} / {{total}}",
+  "optical.fact.expected": "Várt: {{size}}",
+  "optical.fact.found": "Talált: {{size}}",
+  "optical.fact.needed": "Szükséges: {{size}}",
+  "optical.fact.free": "Szabad: {{size}}",
+  "optical.fact.code": "Kód: {{code}}",
   "optical.read.gotAsFar":
     "Az olvasás leállásakor {{received}} érkezett meg a Scryerbe a(z) {{total}} méretből.",
   "optical.read.readerLabel": "Olvasó a következő olvasáshoz",

@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 
 use scryer_domain::{
     OpticalImportState, OpticalReadChange, OpticalReadPhase, OpticalReadReport, OpticalReaderKind,
-    OpticalReaderProgress, OpticalUnreadableFile,
+    OpticalReaderProgress, OpticalReaderTried, OpticalUnreadableFile,
 };
 use scryer_transcode_link::checkin::DriveState;
 
@@ -611,17 +611,14 @@ impl AppUseCase {
                 .note_optical_read_report(&job_id, &report, Utc::now())
                 .await?;
         }
-        // The reader the pass ended on: the last one it tried.
-        let failed_reader = said
+        let tried = said
             .as_ref()
-            .and_then(|said| said.report.tried.last())
-            .map(|tried| tried.reader);
+            .map_or(&[][..], |said| said.report.tried.as_slice());
         let drop = TranscodeRunAnswer::Drop {
             job_id: job_id.clone(),
         };
         debug!(job_id = %job_id, worker_id, run = job.run, end = %end.code, reason = reason.map_or("", PassReason::code), "an optical read pass ended");
-        if let Some(readers) = self.optical_fallback_readers(&job, worker_id, reason, failed_reader)
-        {
+        if let Some(readers) = self.optical_fallback_readers(&job, worker_id, reason, tried) {
             // The worker falls back by itself until Scryer accepts a file
             // of the run; after that, a new run starts at the next reader.
             debug!(job_id = %job_id, ?readers, "an optical read falls back to its next reader");
@@ -952,9 +949,10 @@ impl AppUseCase {
         .await;
     }
 
-    /// The readers a new run of `job` starts with after `failed` ended its
-    /// run with `reason`: the readers after it in the job's list, without
-    /// MakeMKV when the worker reports it unregistered. Only an end that
+    /// The readers a new run of `job` starts with after its run ended with
+    /// `reason`, having `tried` these readers: the ones after the last that
+    /// ran in the job's list, without those the worker could not start and
+    /// without MakeMKV when it reports that unregistered. Only an end that
     /// [`PassReason::lets_next_reader_try`] falls back, never a read error,
     /// a hash mismatch or a damaged disc, and only once Scryer accepted a
     /// file of the run: before that the worker moves on by itself. Each
@@ -964,7 +962,7 @@ impl AppUseCase {
         job: &TranscodeJob,
         worker_id: &str,
         reason: Option<PassReason>,
-        failed: Option<OpticalReaderKind>,
+        tried: &[OpticalReaderTried],
     ) -> Option<Vec<OpticalReaderKind>> {
         if !reason?.lets_next_reader_try() {
             return None;
@@ -973,15 +971,18 @@ impl AppUseCase {
         if !job.ledger.pieces.iter().any(|piece| piece.run == job.run) {
             return None;
         }
-        let at = read
-            .readers
-            .iter()
-            .position(|reader| Some(*reader) == failed)?;
+        let failed = tried.iter().rfind(|tried| tried.started())?.reader;
+        let at = read.readers.iter().position(|reader| *reader == failed)?;
         let unregistered = self.optical_reader_missing_registration(worker_id);
         let rest: Vec<OpticalReaderKind> = read.readers[at + 1..]
             .iter()
             .copied()
             .filter(|reader| !(unregistered && *reader == OpticalReaderKind::MakeMkv))
+            .filter(|reader| {
+                !tried
+                    .iter()
+                    .any(|tried| tried.reader == *reader && !tried.started())
+            })
             .collect();
         (!rest.is_empty()).then_some(rest)
     }

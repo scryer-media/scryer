@@ -113,6 +113,73 @@ export type OpticalEjectCode =
   | "OPTICAL_WORKER_DISCONNECTED"
   | "OPTICAL_EJECT_FAILED";
 
+/** What ended a disc read, or one of its readers. */
+export type OpticalReadCauseKind =
+  | "READ_DRIVE_CHECK_FAILED"
+  | "READ_NAVIGATION_FAILED"
+  | "READ_SCRATCH_ROOM"
+  | "READ_SCRATCH_FOLDER"
+  | "READ_READER_NOT_STARTED"
+  | "READ_READER_OUTPUT_OVERLONG"
+  | "READ_READER_OUTPUT_GARBLED"
+  | "READ_READER_MESSAGE"
+  | "READ_READER_ERROR"
+  | "READ_READER_EXITED"
+  | "READ_READER_KILLED"
+  | "READ_READER_NO_END"
+  | "READ_READER_NO_TREE"
+  | "READ_SCAN_TIMED_OUT"
+  | "READ_SCAN_TOO_LONG"
+  | "READ_SCAN_TOO_MANY"
+  | "READ_FILE_NOT_REPORTED"
+  | "READ_FILE_INCOMPLETE"
+  | "READ_FILE_MISSING"
+  | "READ_FILE_AMBIGUOUS"
+  | "READ_FILE_SHARED"
+  | "READ_FILE_LENGTH"
+  | "READ_FILE_UNOPENED"
+  | "READ_FOLDER_TOO_MANY"
+  | "READ_FOLDER_UNLISTABLE"
+  | "READ_UPLOAD_FAILED"
+  | "READ_FILE_KEPT"
+  | "READ_DAMAGED"
+  | "READ_DISC_NOT_HELD"
+  | "READ_TITLE_NOT_SENT"
+  | "READ_TITLE_NOT_MAPPED"
+  | "READ_TITLE_ESTIMATE_TOO_LARGE"
+  | "READ_TITLE_TOO_LARGE"
+  | "READ_TITLE_UNNAMED"
+  | "READ_TITLE_NO_FILE"
+  | "UNKNOWN";
+
+/** How a file's upload from the worker to Scryer failed. */
+export type OpticalUploadFaultKind =
+  | "UPLOAD_REFUSED"
+  | "UPLOAD_BUSY"
+  | "UPLOAD_TIMED_OUT"
+  | "UPLOAD_CONNECTION_FAILED"
+  | "UPLOAD_SOURCE_UNREADABLE"
+  | "UPLOAD_STOPPED"
+  | "UPLOAD_WORKER_FAILED"
+  | "UNKNOWN";
+
+/** A cause and its facts; a fact is null when it does not apply. */
+export type OpticalReadCause = {
+  kind: OpticalReadCauseKind;
+  /** The path on the disc of the first file affected. */
+  file: string | null;
+  /** Long scalars, as the API sends them. */
+  count: number | string | null;
+  of: number | string | null;
+  expectedBytes: number | string | null;
+  actualBytes: number | string | null;
+  message: number | string | null;
+  error: number | string | null;
+  exitStatus: number | null;
+  uploadFault: OpticalUploadFaultKind | null;
+  uploadStatus: number | null;
+};
+
 /** Whether an import still needs its disc in the drive. */
 export type OpticalDiscRelease =
   "NEEDED" | "REMOVABLE" | "EJECTED" | "EJECT_FAILED";
@@ -128,12 +195,19 @@ export type OpticalImport = {
   readPhase: OpticalReadPhase;
   selectionPhase: OpticalSelectionPhase;
   attentionCode: string | null;
-  readersTried: { reader: OpticalReaderKind; endCode: string | null }[];
+  readersTried: {
+    reader: OpticalReaderKind;
+    endCode: string | null;
+    /** What made it end so; null when the worker told nothing. */
+    cause: OpticalReadCause | null;
+  }[];
   /**
    * The worker's own words on a read that did not end well, untranslated;
    * null when it said nothing. For showing only.
    */
   readDetail: string | null;
+  /** What ended the last read before any reader took part. */
+  readCause: OpticalReadCause | null;
   /** The reader named for the next read; null reads in the default order. */
   readerChoice: OpticalReaderKind | null;
   /** The last read could not check the disc's hashes. Not a failure. */
@@ -161,6 +235,8 @@ export type OpticalImport = {
   updatedAt: string;
 };
 
+const CAUSE_FIELDS = `kind file count of expectedBytes actualBytes message error exitStatus uploadFault uploadStatus`;
+
 const IMPORT_FIELDS = `
     id
     driveId
@@ -171,8 +247,9 @@ const IMPORT_FIELDS = `
     readPhase
     selectionPhase
     attentionCode
-    readersTried { reader endCode }
+    readersTried { reader endCode cause { ${CAUSE_FIELDS} } }
     readDetail
+    readCause { ${CAUSE_FIELDS} }
     readerChoice
     hashesUnverified
     discRelease

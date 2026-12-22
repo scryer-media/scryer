@@ -17415,6 +17415,72 @@ const nl: LocaleDictionary = {
   "optical.read.triedFinished": "Klaar",
   "optical.read.triedSame": "Gestopt om de reden hierboven",
   "optical.read.workerSaid": "Wat de worker meldde",
+  "optical.cause.driveCheck":
+    "Het station kon niet worden gecontroleerd voordat het lezen begon.",
+  "optical.cause.navigation":
+    "De navigatiebestanden van de schijf konden niet worden gelezen.",
+  "optical.cause.scratchRoom":
+    "De worker had niet genoeg vrije ruimte om de schijf te kopiëren.",
+  "optical.cause.scratchFolder":
+    "De worker kon zijn werkmap niet voorbereiden.",
+  "optical.cause.notStarted":
+    "Deze lezer kan niet voor deze schijf worden gebruikt en is dus niet gestart.",
+  "optical.cause.output": "De worker begreep niet wat de lezer meldde.",
+  "optical.cause.message": "De lezer stopte met een eigen melding.",
+  "optical.cause.error": "De lezer meldde een fout.",
+  "optical.cause.exited": "De lezer sloot af met een fout.",
+  "optical.cause.killed": "Het systeem van de worker heeft de lezer beëindigd.",
+  "optical.cause.noEnd": "De lezer stopte zonder te melden hoe het afliep.",
+  "optical.cause.noTree":
+    "De lezer was klaar, maar liet geen bruikbare kopie van de schijf achter.",
+  "optical.cause.scanTimedOut":
+    "Het opsommen van de titels van de schijf duurde te lang.",
+  "optical.cause.scanTooLarge":
+    "De titellijst van MakeMKV voor de schijf was te groot of onvolledig.",
+  "optical.cause.fileNotReported":
+    "De lezer heeft een van de bestanden op de schijf nooit als gekopieerd gemeld.",
+  "optical.cause.fileIncomplete":
+    "De lezer heeft maar een deel van een bestand gekopieerd.",
+  "optical.cause.fileMissing":
+    "Er ontbreekt een bestand in de kopie van de lezer.",
+  "optical.cause.fileAmbiguous":
+    "De worker kon niet bepalen welk gekopieerd bestand het juiste is.",
+  "optical.cause.fileLength":
+    "Een gekopieerd bestand heeft de verkeerde grootte.",
+  "optical.cause.fileUnopened":
+    "De worker kon een gekopieerd bestand niet openen.",
+  "optical.cause.folder":
+    "De worker kon in de kopie van de lezer niet naar een bestand zoeken.",
+  "optical.cause.upload":
+    "Een bestand kon niet van de worker naar Scryer worden verzonden.",
+  "optical.cause.fileKept":
+    "De worker kon zijn kopie van een al verzonden bestand niet verwijderen.",
+  "optical.cause.damaged":
+    "Sommige bestanden bevatten delen die de lezer niet kon lezen.",
+  "optical.cause.notHeld":
+    "De schijf die werd gelezen, zat niet meer in het station.",
+  "optical.cause.titleNotSent": "Sommige gekozen titels zijn niet gekopieerd.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV biedt geen enkele titel die met deze overeenkomt.",
+  "optical.cause.titleTooLarge":
+    "De titel is groter dan de ruimte die ervoor is gereserveerd.",
+  "optical.cause.titleNoFile":
+    "MakeMKV heeft geen bestand voor deze titel gemaakt.",
+  "optical.upload.refused": "Scryer weigerde het bestand.",
+  "optical.upload.busy": "Scryer had het te druk om het bestand aan te nemen.",
+  "optical.upload.timedOut": "Scryer antwoordde niet op tijd.",
+  "optical.upload.connection": "De verbinding met Scryer is mislukt.",
+  "optical.upload.sourceUnreadable":
+    "De worker kon het bestand dat hij verzond niet lezen.",
+  "optical.upload.stopped": "De worker is gestopt met verzenden.",
+  "optical.upload.workerFailed": "De worker had een interne fout.",
+  "optical.fact.file": "Bestand: {{file}}",
+  "optical.fact.affected": "Betreft: {{count}} van {{total}}",
+  "optical.fact.expected": "Verwacht: {{size}}",
+  "optical.fact.found": "Gevonden: {{size}}",
+  "optical.fact.needed": "Nodig: {{size}}",
+  "optical.fact.free": "Vrij: {{size}}",
+  "optical.fact.code": "Code: {{code}}",
   "optical.read.gotAsFar":
     "{{received}} van {{total}} was bij Scryer aangekomen toen het lezen stopte.",
   "optical.read.readerLabel": "Lezer voor de volgende keer lezen",

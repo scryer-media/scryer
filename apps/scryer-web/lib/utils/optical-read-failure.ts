@@ -13,7 +13,10 @@ export type OpticalReaderOption = {
 };
 
 type ReadRow = Pick<OpticalImport, "state" | "readPhase" | "discType"> & {
-  readersTried: readonly OpticalImport["readersTried"][number][];
+  readersTried: readonly Pick<
+    OpticalImport["readersTried"][number],
+    "reader" | "endCode"
+  >[];
 };
 
 /** Whether the reader of the next read can be named: one could be started. */

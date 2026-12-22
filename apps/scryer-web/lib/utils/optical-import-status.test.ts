@@ -15,6 +15,7 @@ import {
   opticalDiscReleaseMessage,
   opticalReadProgress,
   opticalReadProgressLabel,
+  opticalReadStoppedAt,
 } from "./optical-import-status.ts";
 import {
   opticalDriveActions,
@@ -260,7 +261,7 @@ test("an import as the API serves it reads as its facts", () => {
     receivedBytes: 12_500_000_000,
     readerReadBytes: null,
     readerTotalBytes: null,
-    readersTried: [{ reader: "FREE_MKV", endCode: null }],
+    readersTried: [{ reader: "FREE_MKV", endCode: null, cause: null }],
   });
   assert.equal(read.totalBytes, 50_000_000_000);
   assert.equal(read.receivedBytes, 12_500_000_000);
@@ -436,4 +437,27 @@ test("an open import says when its disc can leave the drive", () => {
   const failed = release("EJECT_FAILED", "OPEN", "OPTICAL_DRIVE_BUSY");
   assert.ok(failed?.includes(en["optical.refusal.driveBusy"]));
   assert.ok(!failed?.includes("{{"));
+});
+
+test("a failed read says how much of it had arrived, when any had", () => {
+  const said: unknown[] = [];
+  const say = (key: string, values?: Record<string, unknown>) => {
+    said.push(values);
+    return key;
+  };
+  const failed = {
+    readPhase: "FAILED",
+    receivedBytes: "1024",
+    totalBytes: "4096",
+  } as const;
+  assert.equal(opticalReadStoppedAt(failed, say), "optical.read.gotAsFar");
+  assert.equal(said.length, 1);
+  assert.equal(
+    opticalReadStoppedAt({ ...failed, receivedBytes: 0 }, say),
+    null,
+  );
+  assert.equal(
+    opticalReadStoppedAt({ ...failed, readPhase: "READING" }, say),
+    null,
+  );
 });

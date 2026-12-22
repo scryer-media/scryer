@@ -17519,6 +17519,71 @@ const pt_BR: LocaleDictionary = {
   "optical.read.triedFinished": "Concluído",
   "optical.read.triedSame": "Parou pelo motivo acima",
   "optical.read.workerSaid": "O que o worker informou",
+  "optical.cause.driveCheck":
+    "Não foi possível verificar a unidade antes de começar a leitura.",
+  "optical.cause.navigation":
+    "Não foi possível ler os arquivos de navegação do disco.",
+  "optical.cause.scratchRoom":
+    "O worker não tinha espaço livre suficiente para copiar o disco.",
+  "optical.cause.scratchFolder":
+    "O worker não conseguiu preparar sua pasta de trabalho.",
+  "optical.cause.notStarted":
+    "Este leitor não pode ser usado com este disco, então não foi iniciado.",
+  "optical.cause.output":
+    "O worker não conseguiu entender o que o leitor informou.",
+  "optical.cause.message": "O leitor parou com uma mensagem própria.",
+  "optical.cause.error": "O leitor informou um erro.",
+  "optical.cause.exited": "O leitor foi encerrado com um erro.",
+  "optical.cause.killed": "O sistema do worker encerrou o leitor.",
+  "optical.cause.noEnd": "O leitor parou sem dizer como terminou.",
+  "optical.cause.noTree":
+    "O leitor terminou, mas não deixou uma cópia utilizável do disco.",
+  "optical.cause.scanTimedOut": "Listar os títulos do disco demorou demais.",
+  "optical.cause.scanTooLarge":
+    "A lista de títulos do disco do MakeMKV era grande demais ou estava incompleta.",
+  "optical.cause.fileNotReported":
+    "O leitor nunca informou que um dos arquivos do disco foi copiado.",
+  "optical.cause.fileIncomplete": "O leitor copiou apenas parte de um arquivo.",
+  "optical.cause.fileMissing": "Falta um arquivo na cópia do leitor.",
+  "optical.cause.fileAmbiguous":
+    "O worker não conseguiu saber qual arquivo copiado é o necessário.",
+  "optical.cause.fileLength": "Um arquivo copiado tem o tamanho errado.",
+  "optical.cause.fileUnopened":
+    "O worker não conseguiu abrir um arquivo copiado.",
+  "optical.cause.folder":
+    "O worker não conseguiu procurar um arquivo na cópia do leitor.",
+  "optical.cause.upload":
+    "Não foi possível enviar um arquivo do worker para o Scryer.",
+  "optical.cause.fileKept":
+    "O worker não conseguiu remover sua cópia de um arquivo já enviado.",
+  "optical.cause.damaged":
+    "Alguns arquivos contêm partes que o leitor não conseguiu ler.",
+  "optical.cause.notHeld":
+    "O disco que estava sendo lido não estava mais na unidade.",
+  "optical.cause.titleNotSent":
+    "Alguns dos títulos escolhidos não foram copiados.",
+  "optical.cause.titleNotMapped":
+    "O MakeMKV não oferece um título único que corresponda a este.",
+  "optical.cause.titleTooLarge":
+    "O título é maior que o espaço reservado para ele.",
+  "optical.cause.titleNoFile":
+    "O MakeMKV não gerou nenhum arquivo para este título.",
+  "optical.upload.refused": "O Scryer recusou o arquivo.",
+  "optical.upload.busy":
+    "O Scryer estava ocupado demais para receber o arquivo.",
+  "optical.upload.timedOut": "O Scryer não respondeu a tempo.",
+  "optical.upload.connection": "A conexão com o Scryer falhou.",
+  "optical.upload.sourceUnreadable":
+    "O worker não conseguiu ler o arquivo que estava enviando.",
+  "optical.upload.stopped": "O worker parou de enviar.",
+  "optical.upload.workerFailed": "O worker teve um erro interno.",
+  "optical.fact.file": "Arquivo: {{file}}",
+  "optical.fact.affected": "Afetados: {{count}} de {{total}}",
+  "optical.fact.expected": "Esperado: {{size}}",
+  "optical.fact.found": "Encontrado: {{size}}",
+  "optical.fact.needed": "Necessário: {{size}}",
+  "optical.fact.free": "Livre: {{size}}",
+  "optical.fact.code": "Código: {{code}}",
   "optical.read.gotAsFar":
     "{{received}} de {{total}} tinham chegado ao Scryer quando a leitura parou.",
   "optical.read.readerLabel": "Leitor da próxima leitura",

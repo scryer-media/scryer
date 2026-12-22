@@ -17574,6 +17574,76 @@ const de: LocaleDictionary = {
   "optical.read.triedFinished": "Fertig",
   "optical.read.triedSame": "Aus dem oben genannten Grund angehalten",
   "optical.read.workerSaid": "Meldung des Workers",
+  "optical.cause.driveCheck":
+    "Das Laufwerk konnte vor dem Lesen nicht geprüft werden.",
+  "optical.cause.navigation":
+    "Die Navigationsdateien der Disc konnten nicht gelesen werden.",
+  "optical.cause.scratchRoom":
+    "Der Worker hatte nicht genug freien Speicherplatz, um die Disc zu kopieren.",
+  "optical.cause.scratchFolder":
+    "Der Worker konnte seinen Arbeitsordner nicht vorbereiten.",
+  "optical.cause.notStarted":
+    "Dieses Leseprogramm kann für diese Disc nicht verwendet werden und wurde daher nicht gestartet.",
+  "optical.cause.output":
+    "Der Worker konnte die Ausgabe des Leseprogramms nicht verstehen.",
+  "optical.cause.message":
+    "Das Leseprogramm hat mit einer eigenen Meldung abgebrochen.",
+  "optical.cause.error": "Das Leseprogramm hat einen Fehler gemeldet.",
+  "optical.cause.exited": "Das Leseprogramm wurde mit einem Fehler beendet.",
+  "optical.cause.killed":
+    "Das System des Workers hat das Leseprogramm beendet.",
+  "optical.cause.noEnd":
+    "Das Leseprogramm endete, ohne ein Ergebnis zu melden.",
+  "optical.cause.noTree":
+    "Das Leseprogramm wurde fertig, hinterließ aber keine brauchbare Kopie der Disc.",
+  "optical.cause.scanTimedOut":
+    "Das Auflisten der Titel auf der Disc hat zu lange gedauert.",
+  "optical.cause.scanTooLarge":
+    "Die Titelliste von MakeMKV für diese Disc war zu groß oder unvollständig.",
+  "optical.cause.fileNotReported":
+    "Das Leseprogramm hat eine Datei der Disc nie als kopiert gemeldet.",
+  "optical.cause.fileIncomplete":
+    "Das Leseprogramm hat eine Datei nur teilweise kopiert.",
+  "optical.cause.fileMissing":
+    "In der Kopie des Leseprogramms fehlt eine Datei.",
+  "optical.cause.fileAmbiguous":
+    "Der Worker konnte nicht erkennen, welche kopierte Datei die benötigte ist.",
+  "optical.cause.fileLength": "Eine kopierte Datei hat die falsche Größe.",
+  "optical.cause.fileUnopened":
+    "Der Worker konnte eine kopierte Datei nicht öffnen.",
+  "optical.cause.folder":
+    "Der Worker konnte die Kopie des Leseprogramms nicht nach einer Datei durchsuchen.",
+  "optical.cause.upload":
+    "Eine Datei konnte nicht vom Worker an Scryer gesendet werden.",
+  "optical.cause.fileKept":
+    "Der Worker konnte seine Kopie einer bereits gesendeten Datei nicht entfernen.",
+  "optical.cause.damaged":
+    "Einige Dateien enthalten Teile, die das Leseprogramm nicht lesen konnte.",
+  "optical.cause.notHeld": "Die gelesene Disc war nicht mehr im Laufwerk.",
+  "optical.cause.titleNotSent":
+    "Einige der gewählten Titel wurden nicht kopiert.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV bietet keinen einzelnen Titel an, der diesem entspricht.",
+  "optical.cause.titleTooLarge":
+    "Der Titel ist größer als der dafür reservierte Platz.",
+  "optical.cause.titleNoFile":
+    "MakeMKV hat für diesen Titel keine Datei erzeugt.",
+  "optical.upload.refused": "Scryer hat die Datei abgelehnt.",
+  "optical.upload.busy": "Scryer war zu ausgelastet, um die Datei anzunehmen.",
+  "optical.upload.timedOut": "Scryer hat nicht rechtzeitig geantwortet.",
+  "optical.upload.connection": "Die Verbindung zu Scryer ist fehlgeschlagen.",
+  "optical.upload.sourceUnreadable":
+    "Der Worker konnte die Datei, die er sendete, nicht lesen.",
+  "optical.upload.stopped": "Der Worker hat das Senden beendet.",
+  "optical.upload.workerFailed":
+    "Beim Worker ist ein interner Fehler aufgetreten.",
+  "optical.fact.file": "Datei: {{file}}",
+  "optical.fact.affected": "Betroffen: {{count}} von {{total}}",
+  "optical.fact.expected": "Erwartet: {{size}}",
+  "optical.fact.found": "Gefunden: {{size}}",
+  "optical.fact.needed": "Benötigt: {{size}}",
+  "optical.fact.free": "Frei: {{size}}",
+  "optical.fact.code": "Code: {{code}}",
   "optical.read.gotAsFar":
     "{{received}} von {{total}} waren bei Scryer angekommen, als das Lesen stoppte.",
   "optical.read.readerLabel": "Reader für das nächste Lesen",

@@ -8558,10 +8558,12 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
                     tried: vec![scryer_domain::OpticalReaderTried {
                         reader,
                         end: Some(reason.code().into()),
+                        cause: None,
                     }],
                     unreadable: Vec::new(),
                     hashes_unverified: false,
                     detail: None,
+                    cause: None,
                 },
             )
             .await
@@ -8625,6 +8627,48 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
     );
     f.pass().await;
     assert_eq!(started_readers(&f).len(), 2, "no third run");
+
+    // The worker could not start MakeMKV, so the reader that failed is
+    // FreeMKV, and MakeMKV is not asked for again.
+    let f = with_imports();
+    let worker = queue_disc_read_with(&f, both.clone(), vec![]).await;
+    f.pass().await;
+    accept(&f, worker.clone(), 1).await;
+    let reason = refusal::PassReason::ReaderCannotOpen;
+    f.app
+        .optical_read_pass_ended(
+            &worker,
+            "read-job",
+            1,
+            pass_end(TranscodePassOutcome::Failed, "PASS_READER_CANNOT_OPEN"),
+            Some(reason),
+            &scryer_domain::OpticalReadReport {
+                tried: vec![
+                    scryer_domain::OpticalReaderTried {
+                        reader: FreeMkv,
+                        end: Some(reason.code().into()),
+                        cause: None,
+                    },
+                    scryer_domain::OpticalReaderTried {
+                        reader: MakeMkv,
+                        end: Some(refusal::READER_REGISTRATION_REQUIRED.into()),
+                        cause: Some(scryer_domain::OpticalReadCause::new(
+                            scryer_domain::OpticalReadCauseKind::ReaderNotStarted,
+                        )),
+                    },
+                ],
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("answered");
+    let ended = f.job("read-job").await;
+    assert_eq!(
+        (ended.state, ended.reason.as_deref()),
+        (TranscodeJobState::Failed, Some(refusal::READER_CANNOT_OPEN))
+    );
+    f.pass().await;
+    assert_eq!(started_readers(&f), [both.clone()]);
 
     // The drive refused MakeMKV's authentication after a file was
     // accepted: FreeMKV, after it in the list, runs next with key files.
@@ -8872,10 +8916,12 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
                     tried: vec![scryer_domain::OpticalReaderTried {
                         reader: scryer_domain::OpticalReaderKind::MakeMkv,
                         end: Some(reason.code().into()),
+                        cause: None,
                     }],
                     unreadable: Vec::new(),
                     hashes_unverified: true,
                     detail: None,
+                    cause: None,
                 },
             )
             .await
@@ -10154,10 +10200,12 @@ async fn end_read_with_disc_gone(
                 tried: vec![scryer_domain::OpticalReaderTried {
                     reader: scryer_domain::OpticalReaderKind::FreeMkv,
                     end: Some(reason.code().into()),
+                    cause: None,
                 }],
                 unreadable: Vec::new(),
                 hashes_unverified: false,
                 detail: None,
+                cause: None,
             },
         )
         .await
@@ -10622,6 +10670,7 @@ async fn a_read_with_reader_progress_and_no_received_bytes_reports_that_progress
                 unreadable: Vec::new(),
                 hashes_unverified: false,
                 detail: None,
+                cause: None,
             },
         )
         .await
