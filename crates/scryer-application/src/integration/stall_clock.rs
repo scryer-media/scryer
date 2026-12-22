@@ -7,6 +7,7 @@
 //! record only carries a long stall across a restart, and a torrent that
 //! makes progress is never written.
 
+use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
@@ -245,17 +246,15 @@ pub(crate) async fn observe_stalled_torrents(
         for (id, phase) in phases {
             match phase {
                 StallPhase::Counting { bytes_done } => {
-                    if !tracker.stall_clocks.contains_key(&id) {
-                        // An unread record is asked for again on the next pass.
-                        let Some(stored) = stored.as_mut() else {
-                            continue;
-                        };
-                        tracker
-                            .stall_clocks
-                            .insert(id, StallClock::start(bytes_done, stored.remove(&id)));
-                    }
-                    let Some(clock) = tracker.stall_clocks.get_mut(&id) else {
-                        continue;
+                    let clock = match tracker.stall_clocks.entry(id) {
+                        Entry::Occupied(clock) => clock.into_mut(),
+                        Entry::Vacant(slot) => {
+                            // An unread record is asked for again on the next pass.
+                            let Some(stored) = stored.as_mut() else {
+                                continue;
+                            };
+                            slot.insert(StallClock::start(bytes_done, stored.remove(&id)))
+                        }
                     };
                     clock.observe(bytes_done, now);
                     if clock.stalled < timeout {
