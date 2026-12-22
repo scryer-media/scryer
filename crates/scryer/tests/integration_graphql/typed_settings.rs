@@ -1856,6 +1856,96 @@ async fn graphql_instance_features_report_transcoding_turned_off_by_the_environm
 }
 
 #[tokio::test]
+async fn graphql_transcode_worker_schedules_round_trip() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+
+    let registered = gql(
+        &ctx,
+        r#"mutation { registerTranscodeWorker(name: "server") {
+            worker { id schedule { workerId mode windows { days } allowedNow blockedBy changesAt } }
+        } }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&registered);
+    let worker = &registered["data"]["registerTranscodeWorker"]["worker"];
+    let id = worker["id"].as_str().expect("worker id");
+    // With no schedule of its own it follows the instance, which has no
+    // windows.
+    assert_eq!(
+        worker["schedule"],
+        json!({
+            "workerId": id, "mode": "FOLLOW_INSTANCE", "windows": [],
+            "allowedNow": true, "blockedBy": null, "changesAt": null
+        })
+    );
+
+    let set = r#"mutation Set($workerId: ID!, $schedule: TranscodeWorkerScheduleInput!) {
+        setTranscodeWorkerSchedule(workerId: $workerId, schedule: $schedule) {
+            workerId mode windows { days startLocal endLocal }
+        }
+    }"#;
+    let window = json!({"days": ["MONDAY"], "startLocal": "01:00", "endLocal": "07:00"});
+    let own = json!({"workerId": id, "mode": "OWN_WINDOWS", "windows": [window]});
+    let saved = gql(
+        &ctx,
+        set,
+        json!({"workerId": id, "schedule": {"mode": "OWN_WINDOWS", "windows": [window]}}),
+    )
+    .await;
+    assert_no_errors(&saved);
+    assert_eq!(saved["data"]["setTranscodeWorkerSchedule"], own);
+
+    let always = gql(
+        &ctx,
+        set,
+        json!({"workerId": "local", "schedule": {"mode": "ALWAYS"}}),
+    )
+    .await;
+    assert_no_errors(&always);
+
+    let read = gql(
+        &ctx,
+        r#"query {
+            transcodeWorkers { workers {
+                id schedule { workerId mode windows { days startLocal endLocal } }
+            } }
+            transcodeLocalWorker { schedule { workerId mode } }
+        }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&read);
+    let workers = read["data"]["transcodeWorkers"]["workers"]
+        .as_array()
+        .expect("workers");
+    let listed = workers
+        .iter()
+        .find(|worker| worker["id"] == id)
+        .expect("the registered worker");
+    assert_eq!(listed["schedule"], own);
+    assert_eq!(
+        read["data"]["transcodeLocalWorker"]["schedule"],
+        json!({"workerId": "local", "mode": "ALWAYS"})
+    );
+
+    for (schedule, reason) in [
+        (
+            json!({"mode": "OWN_WINDOWS", "windows": []}),
+            "TRANSCODE_WORKER_SCHEDULE_NO_WINDOWS",
+        ),
+        (
+            json!({"mode": "ALWAYS", "windows": [window]}),
+            "TRANSCODE_WORKER_SCHEDULE_WINDOWS_NOT_TAKEN",
+        ),
+    ] {
+        let refused = gql(&ctx, set, json!({"workerId": id, "schedule": schedule})).await;
+        assert_eq!(refused["errors"][0]["extensions"]["reason"], reason);
+    }
+}
+
+#[tokio::test]
 async fn graphql_hidden_subsystems_round_trip_and_reach_every_signed_in_user() {
     let ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;
