@@ -726,10 +726,10 @@ fn install_panic_logging_hook() {
 }
 
 /// The executable "Transcode on this machine" starts as its worker: the
-/// running one. On Linux that is `/proc/self/exe`, which stays this build
-/// when an upgrade replaces the file in place.
+/// running one. On Linux and Android that is `/proc/self/exe`, which stays
+/// this build when an upgrade replaces the file in place.
 fn transcode_worker_executable() -> Option<std::path::PathBuf> {
-    if cfg!(target_os = "linux") {
+    if cfg!(any(target_os = "linux", target_os = "android")) {
         Some(std::path::PathBuf::from("/proc/self/exe"))
     } else {
         std::env::current_exe().ok()

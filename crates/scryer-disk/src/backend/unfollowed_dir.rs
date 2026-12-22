@@ -294,7 +294,7 @@ struct Entries {
 fn clear_errno() {
     // SAFETY: each returns the calling thread's own `errno`.
     unsafe {
-        #[cfg(any(target_os = "linux", target_os = "android"))]
+        #[cfg(target_os = "linux")]
         let errno = libc::__errno_location();
         #[cfg(any(
             target_os = "macos",
@@ -305,12 +305,12 @@ fn clear_errno() {
         let errno = libc::__error();
         #[cfg(not(any(
             target_os = "linux",
-            target_os = "android",
             target_os = "macos",
             target_os = "ios",
             target_os = "freebsd",
             target_os = "dragonfly"
         )))]
+        // Android's C library among them.
         let errno = libc::__errno();
         *errno = 0;
     }

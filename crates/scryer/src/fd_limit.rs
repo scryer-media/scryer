@@ -56,9 +56,9 @@ pub(crate) fn current_limits() -> Option<Limits> {
 
 /// How many files the process has open, from the kernel's per-process
 /// descriptor directory. Reads a directory: call it off the async runtime.
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
 pub(crate) fn open_file_count() -> Option<u64> {
-    let directory = if cfg!(target_os = "linux") {
+    let directory = if cfg!(any(target_os = "linux", target_os = "android")) {
         "/proc/self/fd"
     } else {
         "/dev/fd"
@@ -75,7 +75,7 @@ pub(crate) fn open_file_count() -> Option<u64> {
     Some(count.saturating_sub(1))
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[cfg(not(any(target_os = "linux", target_os = "android", target_os = "macos")))]
 pub(crate) fn open_file_count() -> Option<u64> {
     None
 }

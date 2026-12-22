@@ -20,6 +20,8 @@ use chrono::{DateTime, Utc};
 use super::reading::{EntryKind, FileIdentity, PathReading};
 use super::{Access, Open, OpenMode, OwnerOnly, Replace};
 
+#[cfg(any(target_os = "android", test))]
+mod android_api;
 #[cfg(windows)]
 pub(crate) mod by_handle;
 mod unfollowed_dir;
@@ -892,7 +894,7 @@ impl DiskBackend for SystemBackend {
             use std::os::unix::fs::PermissionsExt;
             let _ = file.set_permissions(std::fs::Permissions::from_mode(mode));
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "android"))]
         if open.sequential {
             use std::os::fd::AsRawFd;
             // Advisory only: a filesystem that does not take it is still read.
@@ -1180,15 +1182,22 @@ fn owner_only(what: OwnerOnly) -> std::fs::Permissions {
     })
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
 fn exclusive_rename(source: &Path, dest: &Path) -> io::Result<()> {
     use std::ffi::CString;
     use std::os::unix::ffi::OsStrExt;
 
+    // An Android release that does not let an app make the call ends the
+    // process for trying, so it is never tried there.
+    #[cfg(target_os = "android")]
+    if !android_api::renameat2_allowed() {
+        return Err(io::ErrorKind::Unsupported.into());
+    }
+
     let nul = |_| io::Error::new(io::ErrorKind::InvalidInput, "path contains an interior NUL");
     let source_c = CString::new(source.as_os_str().as_bytes()).map_err(nul)?;
     let dest_c = CString::new(dest.as_os_str().as_bytes()).map_err(nul)?;
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     // SAFETY: both paths are NUL-terminated and outlive the call. The raw
     // syscall avoids a libc `renameat2` wrapper, which musl does not export.
     let code = unsafe {
@@ -1413,7 +1422,12 @@ fn long_path_form(
     })
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "macos",
+    windows
+)))]
 fn exclusive_rename(_source: &Path, _dest: &Path) -> io::Result<()> {
     Err(io::ErrorKind::Unsupported.into())
 }
