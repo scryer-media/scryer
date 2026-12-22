@@ -9,6 +9,7 @@ use std::path::Path;
 
 use mediaprobe::{DiscFolder, DiscFolderEntry, ProbeOptions};
 use scryer_disk::Disk;
+use scryer_domain::{OpticalFileDoubt, OpticalUnreadableFile};
 use scryer_media_types::{DiscMetadata, DiscTitle};
 
 use super::folder::{self, Listing};
@@ -381,63 +382,87 @@ impl DiscFolder for ArrivingDisc<'_> {
     }
 }
 
-/// The stream files a read delivered with bytes its reader could not read,
-/// by their path in the navigation listing, matched to the titles that
+/// What a title plays that its read does not leave known good, each file
+/// once and in play order.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TitleDoubts {
+    /// Files with damage the reader reported.
+    pub reported: Vec<String>,
+    /// Files the reader reported nothing wrong with and cannot vouch for.
+    pub unvouched: Vec<String>,
+}
+
+/// The stream files a read delivered that are not known whole, by their path
+/// in the navigation listing, matched to the titles that
 /// play them as [`title_bytes`] matches a title's clips: without regard to
 /// ASCII case. Built once per queueing; one entry per unreadable file.
 pub struct UnreadableFiles {
-    by_upper: HashMap<String, String>,
+    by_upper: HashMap<String, OpticalUnreadableFile>,
     /// Every stream file the disc lists, by its name in upper case, so a
     /// title's file is named as the disc names it.
     listed: HashMap<String, String>,
 }
 
 impl UnreadableFiles {
-    /// The files `paths` the read could not read whole, among the disc's
-    /// stream files `listed`.
-    pub fn new(paths: Vec<String>, listed: impl IntoIterator<Item = String>) -> Self {
-        let by_upper = |paths: Vec<String>| {
-            paths
+    /// The `files` the read does not vouch for, among the disc's stream
+    /// files `listed`.
+    pub fn new(
+        files: Vec<OpticalUnreadableFile>,
+        listed: impl IntoIterator<Item = String>,
+    ) -> Self {
+        Self {
+            by_upper: files
+                .into_iter()
+                .map(|file| (file.path.to_ascii_uppercase(), file))
+                .collect(),
+            listed: listed
                 .into_iter()
                 .map(|path| (path.to_ascii_uppercase(), path))
-                .collect()
-        };
-        Self {
-            by_upper: by_upper(paths),
-            listed: by_upper(listed.into_iter().collect()),
+                .collect(),
         }
     }
 
-    /// The unreadable files the disc title `disc_title_id` plays, each
-    /// once, in play order. Every file the title plays when `every` is
-    /// set: a reader that cannot tell which bytes it could not read, as
-    /// MakeMKV, leaves none of the title's files known good. Empty when
-    /// the disc has no such title.
-    pub fn played_by(&self, disc: &DiscMetadata, disc_title_id: &str, every: bool) -> Vec<String> {
+    /// The files the disc title `disc_title_id` plays that are not known
+    /// good. Every file the title plays is at least unvouched when `every`
+    /// is set: a reader that cannot tell which bytes it could not read, as
+    /// MakeMKV, leaves none of the title's files known good. A read of
+    /// chosen titles names a title by its own id: damage reported for it is
+    /// in every file it plays. None when the disc has no such title.
+    pub fn played_by(&self, disc: &DiscMetadata, disc_title_id: &str, every: bool) -> TitleDoubts {
+        let mut doubts = TitleDoubts::default();
         let Some(title) = disc.titles.iter().find(|title| title.id == disc_title_id) else {
-            return Vec::new();
+            return doubts;
         };
+        let whole = self
+            .by_upper
+            .get(&disc_title_id.to_ascii_uppercase())
+            .map(|file| file.doubt);
         let mut seen = std::collections::HashSet::new();
-        title
-            .segments
-            .iter()
-            .filter_map(|segment| {
-                let upper = segment.path.to_ascii_uppercase();
-                if !seen.insert(upper.clone()) {
-                    return None;
-                }
-                match self.by_upper.get(&upper) {
-                    Some(path) => Some(path.clone()),
-                    None if every => Some(
-                        self.listed
-                            .get(&upper)
-                            .cloned()
-                            .unwrap_or_else(|| segment.path.clone()),
-                    ),
-                    None => None,
-                }
-            })
-            .collect()
+        for segment in &title.segments {
+            let upper = segment.path.to_ascii_uppercase();
+            let own = self.by_upper.get(&upper);
+            let doubt =
+                match (whole, own.map(|file| file.doubt)) {
+                    (Some(OpticalFileDoubt::Reported), _)
+                    | (_, Some(OpticalFileDoubt::Reported)) => OpticalFileDoubt::Reported,
+                    (Some(OpticalFileDoubt::Unvouched), _)
+                    | (_, Some(OpticalFileDoubt::Unvouched)) => OpticalFileDoubt::Unvouched,
+                    (None, None) if every => OpticalFileDoubt::Unvouched,
+                    (None, None) => continue,
+                };
+            let path = own
+                .map(|file| file.path.clone())
+                .or_else(|| self.listed.get(&upper).cloned())
+                .unwrap_or_else(|| segment.path.clone());
+            if !seen.insert(upper) {
+                continue;
+            }
+            match doubt {
+                OpticalFileDoubt::Reported => doubts.reported.push(path),
+                OpticalFileDoubt::Unvouched => doubts.unvouched.push(path),
+            }
+        }
+        doubts
     }
 }
 

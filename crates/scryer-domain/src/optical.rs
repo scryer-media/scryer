@@ -144,6 +144,51 @@ optical_codes!(OpticalReaderKind {
     MakeMkv => "make_mkv",
 });
 
+// Why a file a read delivered is not taken as whole: its reader reported
+// damage in it, or reported nothing and cannot vouch for it.
+optical_codes!(OpticalFileDoubt {
+    Reported => "reported",
+    Unvouched => "unvouched",
+});
+
+// What becomes of a chosen episode or film that already has a file: the
+// import replaces it as any import the operator mapped does, or it is kept
+// and the disc's title is held.
+optical_codes!(OpticalExistingFiles {
+    Replace => "replace",
+    Keep => "keep",
+});
+
+/// The operator's answers to what an import may meet after its read starts,
+/// as they are kept on it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OpticalAnswers {
+    /// Who accepted, before the read ended, files its reader reports nothing
+    /// wrong with but cannot vouch for, and when. Damage a reader reports is
+    /// never covered by it.
+    pub unvouched_accepted: Option<OpticalAnswerGiven>,
+    /// What becomes of a chosen episode or film that already has a file;
+    /// `None` when it was not asked.
+    pub existing_files: Option<OpticalExistingFiles>,
+}
+
+/// Who gave an answer, and when.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpticalAnswerGiven {
+    pub by: String,
+    /// That user's name, where the read joins it.
+    pub by_name: Option<String>,
+    pub at: DateTime<Utc>,
+}
+
+/// Answers being given, which replace those an import has.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpticalAnswersGiven {
+    pub accept_unvouched: bool,
+    pub existing_files: Option<OpticalExistingFiles>,
+    pub by: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpticalImport {
     pub id: String,
@@ -211,6 +256,8 @@ pub struct OpticalImport {
     pub disc_eject: Option<OpticalDiscEject>,
     /// Why ejecting failed; `None` unless it did.
     pub disc_eject_code: Option<OpticalEjectCode>,
+    /// What the operator answered ahead of the read's end.
+    pub answers: OpticalAnswers,
     /// The read left files it could not read whole, and a title that may
     /// play one waits for the operator: to be chosen, or to accept the read
     /// for it. Read with the import; not stored on it.
@@ -330,6 +377,7 @@ impl OpticalImport {
             attention_facts_json: None,
             disc_eject: None,
             disc_eject_code: None,
+            answers: OpticalAnswers::default(),
             unreadable_pending: false,
             created_at: now,
             updated_at: now,
@@ -398,6 +446,8 @@ pub struct OpticalReadReservation {
     pub quality_profile_id: String,
     /// Whether the read copies the whole disc or chosen titles.
     pub copy_mode: OpticalCopyMode,
+    /// The answers given with the start; `None` keeps the import's.
+    pub answers: Option<OpticalAnswersGiven>,
     /// Bytes the read needs on Scryer's scratch volume.
     pub required_bytes: u64,
     /// Bytes of those already there from an earlier read of the disc.
@@ -518,8 +568,8 @@ impl OpticalReadReport {
     }
 }
 
-/// A stream file a disc read delivered full length with bytes its reader
-/// could not read.
+/// A stream file a disc read delivered full length that is not known whole:
+/// its reader could not read some of its bytes, or cannot vouch for it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpticalUnreadableFile {
     /// The file's path in the navigation listing.
@@ -527,6 +577,7 @@ pub struct OpticalUnreadableFile {
     /// How many bytes could not be read; `None` when the reader cannot
     /// tell, as MakeMKV, which marks every file it reads so.
     pub bytes: Option<u64>,
+    pub doubt: OpticalFileDoubt,
 }
 
 /// How far a worker's reader has read a disc: bytes read of the bytes it

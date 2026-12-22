@@ -10915,14 +10915,32 @@ pub trait ImportRepository: Send + Sync {
 
     /// Replace the chosen titles of an optical import and confirm its
     /// selection. `false` when it is not open with that record, or one of
-    /// its titles already runs or was placed.
+    /// its titles already runs or was placed. `answers` replace the import's
+    /// in the same transaction; `None` keeps them.
     async fn confirm_optical_selection(
         &self,
         _optical_id: &str,
         _import_id: &str,
         _titles: &[scryer_domain::DiscImportTitle],
+        _answers: Option<&scryer_domain::OpticalAnswersGiven>,
         _at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Replace the answers of the open optical import `optical_id`, and
+    /// return its titles held for want of one now given to pending: those
+    /// nobody vouches for when they are accepted, and those whose existing
+    /// file was kept when it is to be replaced. Returns how many titles, or
+    /// `None` when the import is not open.
+    async fn answer_optical_import(
+        &self,
+        _optical_id: &str,
+        _answers: &scryer_domain::OpticalAnswersGiven,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Option<u64>> {
         Err(AppError::Repository(
             "disc import titles are unavailable".into(),
         ))
@@ -11009,9 +11027,39 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
-    /// The paths of the stream files the last read of the optical import
-    /// `optical_id` delivered with bytes it could not read, in path order.
-    async fn optical_unreadable_files(&self, _optical_id: &str) -> AppResult<Vec<String>> {
+    /// How many chosen titles each of `import_ids` has in each state. An
+    /// import with none has no entry.
+    async fn disc_import_title_counts(
+        &self,
+        import_ids: &[String],
+    ) -> AppResult<Vec<(String, scryer_domain::DiscImportTitleState, u64)>> {
+        let mut counts = Vec::new();
+        for import_id in import_ids {
+            let mut of_import: Vec<(scryer_domain::DiscImportTitleState, u64)> = Vec::new();
+            for title in self.disc_import_titles(import_id).await? {
+                match of_import
+                    .iter_mut()
+                    .find(|(state, _)| *state == title.state)
+                {
+                    Some((_, count)) => *count += 1,
+                    None => of_import.push((title.state, 1)),
+                }
+            }
+            counts.extend(
+                of_import
+                    .into_iter()
+                    .map(|(state, count)| (import_id.clone(), state, count)),
+            );
+        }
+        Ok(counts)
+    }
+
+    /// The stream files the last read of the optical import `optical_id`
+    /// delivered that are not known whole, in path order.
+    async fn optical_unreadable_files(
+        &self,
+        _optical_id: &str,
+    ) -> AppResult<Vec<scryer_domain::OpticalUnreadableFile>> {
         Err(AppError::Repository(
             "optical inspections are unavailable".into(),
         ))

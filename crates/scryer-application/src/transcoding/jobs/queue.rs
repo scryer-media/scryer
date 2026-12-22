@@ -5669,6 +5669,36 @@ impl AppUseCase {
             }))
     }
 
+    /// Whether a connected worker that takes jobs has an encoder for
+    /// `needs`, whatever else keeps it from a job now; `None` while no worker
+    /// is connected.
+    pub(crate) async fn connected_worker_encodes(
+        &self,
+        needs: &plan::EncoderNeeds,
+    ) -> AppResult<Option<bool>> {
+        let queue = self.transcode_queue();
+        let views = self.transcode_worker_views_for_dispatch().await?;
+        if !views.iter().any(|view| view.connected) {
+            return Ok(None);
+        }
+        Ok(Some(
+            views
+                .iter()
+                .filter(|view| {
+                    view.connected
+                        && view.takes_jobs
+                        && view.worker.revoked_at.is_none()
+                        && view.dispatch_refusal_reason().is_none()
+                })
+                .any(|view| {
+                    let depths = queue.encoder_depths(&view.worker.id);
+                    view.worker.check_in.as_ref().is_some_and(|check_in| {
+                        plan::choose_encoder_for(Some(needs), check_in, depths.as_deref()).is_some()
+                    })
+                }),
+        ))
+    }
+
     /// Whether the job's current run delivered every piece its plan makes.
     fn transcode_pieces_complete(&self, job: &TranscodeJob) -> bool {
         if in_remux_stage(job) {

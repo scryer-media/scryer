@@ -573,6 +573,8 @@ impl LinkJobs {
                 // The next run is given to the worker, which says it again.
                 warn!(job_id = %job, reason = error.code(), detail = error.detail(), "could not keep what was said of a disc read's files");
             }
+            // What stands of each file, whichever run said it.
+            report.accepted = record.said();
             Ok(report)
         })
         .await;

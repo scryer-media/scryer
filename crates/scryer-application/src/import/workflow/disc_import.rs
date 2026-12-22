@@ -651,20 +651,27 @@ async fn end_disc_titles(app: &AppUseCase, ended: &[EndedDiscCopy]) {
     let at = Utc::now();
     let changes: Vec<DiscImportTitleChange> = ended
         .iter()
-        .map(|copy| DiscImportTitleChange {
-            import_id: copy.import_id.clone(),
-            disc_title_id: copy.disc_title_id.clone(),
-            from: vec![DiscImportTitleState::Pending, DiscImportTitleState::Running],
-            state: if copy.end.state == "cancelled" {
-                DiscImportTitleState::Cancelled
-            } else {
-                DiscImportTitleState::Failed
-            },
-            job_id: Some(copy.end.job_id.clone()),
-            reason_code: copy.end.reason_code.clone(),
-            reason_facts_json: None,
-            result_json: None,
-            at,
+        .map(|copy| {
+            let cancelled = copy.end.state == "cancelled";
+            // A failed title always says something of why.
+            let reason_code = copy.end.reason_code.clone().or_else(|| {
+                (!cancelled).then(|| crate::optical::ImportReason::TitleFailed.code().to_string())
+            });
+            DiscImportTitleChange {
+                import_id: copy.import_id.clone(),
+                disc_title_id: copy.disc_title_id.clone(),
+                from: vec![DiscImportTitleState::Pending, DiscImportTitleState::Running],
+                state: if cancelled {
+                    DiscImportTitleState::Cancelled
+                } else {
+                    DiscImportTitleState::Failed
+                },
+                job_id: Some(copy.end.job_id.clone()),
+                reason_code,
+                reason_facts_json: None,
+                result_json: None,
+                at,
+            }
         })
         .collect();
     if let Err(error) = app

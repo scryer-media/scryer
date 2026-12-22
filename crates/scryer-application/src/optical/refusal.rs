@@ -211,6 +211,12 @@ pub const ALL: &[&str] = &[
     ReadReason::TitleScanRequired.code(),
     ReadReason::TitleScanTimedOut.code(),
     ReadReason::TitleNotOffered.code(),
+    ReadReason::Unvouched.code(),
+    ImportReason::ExistingFilesUnanswered.code(),
+    ImportReason::ExistingFileKept.code(),
+    ImportReason::DolbyVisionLost.code(),
+    ImportReason::ProfileNotEncodable.code(),
+    ImportReason::TitleFailed.code(),
     PassReason::UploadFailed.code(),
     PassReason::ReaderStalled.code(),
     PassReason::WorkerFailed.code(),
@@ -284,10 +290,13 @@ pub enum ReadReason {
     /// MakeMKV cannot deliver a title that was chosen for a read of chosen
     /// titles.
     TitleNotOffered,
+    /// The title's files were read by a reader that reported nothing wrong
+    /// with them and cannot vouch for them.
+    Unvouched,
 }
 
 impl ReadReason {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::NotAcceptable,
         Self::AnotherDisc,
         Self::WorkerBusy,
@@ -295,6 +304,7 @@ impl ReadReason {
         Self::TitleScanRequired,
         Self::TitleScanTimedOut,
         Self::TitleNotOffered,
+        Self::Unvouched,
     ];
 
     /// The refusal code.
@@ -307,6 +317,52 @@ impl ReadReason {
             Self::TitleScanRequired => "OPTICAL_TITLE_SCAN_REQUIRED",
             Self::TitleScanTimedOut => "OPTICAL_TITLE_SCAN_TIMED_OUT",
             Self::TitleNotOffered => "OPTICAL_TITLE_NOT_OFFERED",
+            Self::Unvouched => "OPTICAL_READ_UNVOUCHED",
+        }
+    }
+
+    /// The reason a code names; `None` for any other code.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|reason| reason.code() == code)
+    }
+}
+
+/// Why an import is not started as it was answered, or one of its titles
+/// is not placed. Its wire form is the refusal code; [`ImportReason::code`]
+/// and [`ImportReason::parse`] are the one conversion each way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ImportReason {
+    /// A chosen episode or film has a file already, and nobody said whether
+    /// it is replaced.
+    ExistingFilesUnanswered,
+    /// The title is held: its episode or film has a file already, and the
+    /// operator chose to keep it.
+    ExistingFileKept,
+    /// The quality profile would lose the Dolby Vision of a chosen title.
+    DolbyVisionLost,
+    /// No connected worker can encode what the quality profile asks for.
+    ProfileNotEncodable,
+    /// The title's copy failed, and nothing more is known of why.
+    TitleFailed,
+}
+
+impl ImportReason {
+    pub const ALL: [Self; 5] = [
+        Self::ExistingFilesUnanswered,
+        Self::ExistingFileKept,
+        Self::DolbyVisionLost,
+        Self::ProfileNotEncodable,
+        Self::TitleFailed,
+    ];
+
+    /// The refusal code.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::ExistingFilesUnanswered => "OPTICAL_EXISTING_FILES_UNANSWERED",
+            Self::ExistingFileKept => "OPTICAL_EXISTING_FILE_KEPT",
+            Self::DolbyVisionLost => "OPTICAL_DOLBY_VISION_LOST",
+            Self::ProfileNotEncodable => "OPTICAL_PROFILE_NOT_ENCODABLE",
+            Self::TitleFailed => "OPTICAL_TITLE_FAILED",
         }
     }
 
@@ -659,6 +715,10 @@ mod tests {
         for reason in ReadReason::ALL {
             assert!(ALL.contains(&reason.code()));
             assert_eq!(ReadReason::parse(reason.code()), Some(reason));
+        }
+        for reason in ImportReason::ALL {
+            assert!(ALL.contains(&reason.code()));
+            assert_eq!(ImportReason::parse(reason.code()), Some(reason));
         }
         for refusal in Refusal::ALL {
             assert!(ALL.contains(&refusal.code()));

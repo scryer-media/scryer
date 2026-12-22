@@ -75,6 +75,28 @@ pub(crate) fn disc() -> (Vec<(&'static str, Vec<u8>)>, u64) {
     (files, clip.len() as u64)
 }
 
+/// A disc of two clips, each played whole by the title of its number.
+pub(crate) fn disc_of_two_clips() -> Vec<(&'static str, Vec<u8>)> {
+    let clip = include_bytes!("../../test-fixtures/media/matrix_ts_002.m2ts");
+    let packets = (clip.len() / 192) as u32;
+    let info = authored::clpi(packets, 65_536, &[(0, 0)]);
+    vec![
+        ("BDMV/CLIPINF/00001.clpi", info.clone()),
+        ("BDMV/CLIPINF/00002.clpi", info),
+        (
+            "BDMV/PLAYLIST/00001.mpls",
+            playlist(&[("00001", 0, 65_536)]),
+        ),
+        (
+            "BDMV/PLAYLIST/00002.mpls",
+            playlist(&[("00002", 0, 65_536)]),
+        ),
+        ("BDMV/STREAM/00001.m2ts", clip.to_vec()),
+        ("BDMV/STREAM/00002.m2ts", clip.to_vec()),
+        ("BDMV/index.bdmv", b"INDX0300".to_vec()),
+    ]
+}
+
 /// The import's folder with its navigation stored, and `tree/` holding
 /// `files` as a read would leave it.
 fn stored(scratch: &Path, navigation: &[(&str, Vec<u8>)], read: &[(&str, Vec<u8>)]) {
@@ -420,23 +442,53 @@ fn a_title_is_named_with_the_unreadable_files_it_plays_and_no_others() {
     // The listing names the file in its own case; the title matches it
     // without regard to case.
     let listed = || ["BDMV/STREAM/00001.M2TS", "BDMV/STREAM/00002.M2TS"].map(String::from);
-    let unreadable = UnreadableFiles::new(vec!["BDMV/STREAM/00002.M2TS".into()], listed());
+    let file = |path: &str, doubt| OpticalUnreadableFile {
+        path: path.into(),
+        bytes: None,
+        doubt,
+    };
+    let unreadable = UnreadableFiles::new(
+        vec![file("BDMV/STREAM/00002.M2TS", OpticalFileDoubt::Reported)],
+        listed(),
+    );
+    let none = TitleDoubts::default();
+    let damaged = |files: &[&str]| files.iter().map(|file| (*file).to_string()).collect();
     assert_eq!(
         unreadable.played_by(&disc, "00800", false),
-        ["BDMV/STREAM/00002.M2TS"]
+        TitleDoubts {
+            reported: damaged(&["BDMV/STREAM/00002.M2TS"]),
+            unvouched: Vec::new(),
+        }
     );
-    assert!(unreadable.played_by(&disc, "00801", false).is_empty());
-    assert!(unreadable.played_by(&disc, "99999", false).is_empty());
+    assert_eq!(unreadable.played_by(&disc, "00801", false), none);
+    assert_eq!(unreadable.played_by(&disc, "99999", false), none);
     // A reader that cannot tell which bytes it missed leaves every file of
     // the title unknown, each named once and as the disc lists it.
+    // The damage it did report stays told apart.
     assert_eq!(
         unreadable.played_by(&disc, "00800", true),
-        ["BDMV/STREAM/00001.M2TS", "BDMV/STREAM/00002.M2TS"]
+        TitleDoubts {
+            reported: damaged(&["BDMV/STREAM/00002.M2TS"]),
+            unvouched: damaged(&["BDMV/STREAM/00001.M2TS"]),
+        }
     );
     assert_eq!(
         UnreadableFiles::new(Vec::new(), listed()).played_by(&disc, "00801", true),
-        ["BDMV/STREAM/00003.m2ts"]
+        TitleDoubts {
+            reported: Vec::new(),
+            unvouched: damaged(&["BDMV/STREAM/00003.m2ts"]),
+        }
     );
+    // A read of chosen titles names a title by its id.
+    for (doubt, reported) in [
+        (OpticalFileDoubt::Reported, true),
+        (OpticalFileDoubt::Unvouched, false),
+    ] {
+        let doubts = UnreadableFiles::new(vec![file("00801", doubt)], listed())
+            .played_by(&disc, "00801", true);
+        assert_eq!(!doubts.reported.is_empty(), reported);
+        assert_eq!(doubts.unvouched.is_empty(), reported);
+    }
 }
 
 #[test]

@@ -357,10 +357,34 @@ impl ImportRepository for ImportStore {
         optical_id: &str,
         import_id: &str,
         titles: &[scryer_domain::DiscImportTitle],
+        answers: Option<&scryer_domain::OpticalAnswersGiven>,
         at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
-        disc_import_titles::confirm_selection(&self.datastore, optical_id, import_id, titles, at)
-            .await
+        disc_import_titles::confirm_selection(
+            &self.datastore,
+            optical_id,
+            import_id,
+            titles,
+            answers,
+            at,
+        )
+        .await
+    }
+
+    async fn disc_import_title_counts(
+        &self,
+        import_ids: &[String],
+    ) -> AppResult<Vec<(String, scryer_domain::DiscImportTitleState, u64)>> {
+        disc_import_titles::count_states(&self.datastore, import_ids).await
+    }
+
+    async fn answer_optical_import(
+        &self,
+        optical_id: &str,
+        answers: &scryer_domain::OpticalAnswersGiven,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Option<u64>> {
+        disc_import_titles::answer(&self.datastore, optical_id, answers, at).await
     }
 
     async fn return_optical_selection(
@@ -424,7 +448,10 @@ impl ImportRepository for ImportStore {
         optical_import::note_disc_eject(&self.datastore, id, eject, code, at).await
     }
 
-    async fn optical_unreadable_files(&self, optical_id: &str) -> AppResult<Vec<String>> {
+    async fn optical_unreadable_files(
+        &self,
+        optical_id: &str,
+    ) -> AppResult<Vec<scryer_domain::OpticalUnreadableFile>> {
         optical_import::unreadable_files(&self.datastore, optical_id).await
     }
 

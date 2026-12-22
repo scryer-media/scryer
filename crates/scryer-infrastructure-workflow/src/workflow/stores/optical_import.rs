@@ -2,15 +2,16 @@
 //! supports the advisory availability check and arbitrates concurrent claims.
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
-    EndedOpticalNavigation, MAX_OPTICAL_IMPORTS_PAGE, MAX_OPTICAL_SELECTION_BYTES, OpticalCopyMode,
-    OpticalDiscEject, OpticalDiscType, OpticalEjectCode, OpticalImport, OpticalImportListing,
-    OpticalImportState, OpticalReadChange, OpticalReadPhase, OpticalReadQueued, OpticalReadReport,
-    OpticalReadReservation, OpticalReaderKind, OpticalReaderPhase, OpticalReaderProgress,
-    OpticalSelectionPhase, OpticalTitleReason, OpticalTitleScan, OpticalTitleScanStart,
-    optical_copy_expires_at,
+    EndedOpticalNavigation, MAX_OPTICAL_IMPORTS_PAGE, MAX_OPTICAL_SELECTION_BYTES,
+    OpticalAnswerGiven, OpticalAnswers, OpticalAnswersGiven, OpticalCopyMode, OpticalDiscEject,
+    OpticalDiscType, OpticalEjectCode, OpticalExistingFiles, OpticalFileDoubt, OpticalImport,
+    OpticalImportListing, OpticalImportState, OpticalReadChange, OpticalReadPhase,
+    OpticalReadQueued, OpticalReadReport, OpticalReadReservation, OpticalReaderKind,
+    OpticalReaderPhase, OpticalReaderProgress, OpticalSelectionPhase, OpticalTitleReason,
+    OpticalTitleScan, OpticalTitleScanStart, OpticalUnreadableFile, optical_copy_expires_at,
 };
 
-use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
 
 const BUSY: &str = "SELECT id FROM optical_imports
     WHERE worker_id = {} AND drive_id = {}
@@ -37,7 +38,8 @@ const COLUMNS: &str = "id, import_id, created_by, worker_id, drive_id,
     selection_phase, attention_code, reader_kind, reader_choice, readers_tried_json, hashes_unverified, total_bytes,
     reserved_bytes, received_bytes, reader_read_bytes, reader_total_bytes, reader_phase, expires_at, title_id, library_id, quality_profile_id,
     attention_facts_json, disc_eject, disc_eject_code, read_detail,
-    read_cause_json, copy_mode, earlier_read_kept, title_scan, title_scan_code, created_at,
+    read_cause_json, copy_mode, earlier_read_kept, title_scan, title_scan_code,
+    unvouched_accepted_by, unvouched_accepted_at, existing_files, created_at,
     updated_at";
 
 /// [`unreadable_waits`] as the column the row is read with.
@@ -67,7 +69,10 @@ fn may_be_read() -> String {
 /// whole (any file, for a reader that cannot tell which) and a title that
 /// may play one waits for the operator: before the titles are confirmed any
 /// may, and after that one held for such files, one held because a read of
-/// chosen titles did not deliver it, or one not yet checked. Both reads are by primary key, and only for a ready import.
+/// chosen titles did not deliver it, or one not yet checked. One not yet
+/// checked does not wait when the operator accepted unvouched files ahead
+/// and the reader reported no damage. The reads are by primary key, and only
+/// for a ready import.
 fn unreadable_waits() -> String {
     format!(
         "(o.state = 'open' AND o.read_phase = 'ready'
@@ -75,13 +80,19 @@ fn unreadable_waits() -> String {
                 SELECT 1 FROM optical_unreadable_files u WHERE u.optical_import_id = o.id))
             AND (o.selection_phase <> '{confirmed}' OR EXISTS (
                 SELECT 1 FROM disc_import_titles d WHERE d.import_id = o.import_id
-                  AND ((d.state = 'pending' AND NOT d.unreadable_accepted)
+                  AND ((d.state = 'pending' AND NOT d.unreadable_accepted
+                        AND (o.unvouched_accepted_at IS NULL OR EXISTS (
+                            SELECT 1 FROM optical_unreadable_files r
+                            WHERE r.optical_import_id = o.id AND r.doubt = '{reported}')))
                     OR (d.state = 'held' AND (
                         (d.reason_code = '{unreadable}' AND d.reason_facts_json IS NOT NULL)
+                        OR d.reason_code = '{unvouched}'
                         OR d.reason_code IN ({not_read})))))))",
         make_mkv = OpticalReaderKind::MakeMkv.as_str(),
         confirmed = OpticalSelectionPhase::Confirmed.as_str(),
         unreadable = scryer_application::optical::refusal::DISC_UNREADABLE,
+        unvouched = scryer_application::optical::ReadReason::Unvouched.code(),
+        reported = OpticalFileDoubt::Reported.as_str(),
         not_read = not_read_codes(),
     )
 }
@@ -106,14 +117,16 @@ fn joined_columns() -> String {
     columns.push("t.name AS title_name".to_string());
     columns.push("t.facet AS title_facet".to_string());
     columns.push("qp.name AS quality_profile_name".to_string());
+    columns.push("u.username AS unvouched_accepted_name".to_string());
     columns.push(unreadable_pending());
     columns.join(", ")
 }
 
-/// The import, its title and its quality profile, if it has them, in one
-/// statement: each by its primary key.
+/// The import, its title, its quality profile and who accepted its read
+/// ahead, if it has them, in one statement: each by its primary key.
 const TITLE_JOIN: &str = "optical_imports o LEFT JOIN titles t ON t.id = o.title_id
-    LEFT JOIN quality_profiles qp ON qp.id = o.quality_profile_id";
+    LEFT JOIN quality_profiles qp ON qp.id = o.quality_profile_id
+    LEFT JOIN users u ON u.id = o.unvouched_accepted_by";
 
 fn read_sql(selection: bool) -> String {
     let selection = if selection { ", selection_json" } else { "" };
@@ -239,7 +252,8 @@ fn release_unreadable_held() -> String {
                 updated_at = {{}}
             WHERE import_id = {{}} AND state = 'held'
               AND ((reason_code = {{}} AND reason_facts_json IS NOT NULL)
-                OR reason_code IN ({}))",
+                OR reason_code = '{}' OR reason_code IN ({}))",
+        scryer_application::optical::ReadReason::Unvouched.code(),
         not_read_codes()
     )
 }
@@ -554,6 +568,9 @@ pub(super) async fn queue_read(
             if queued != 1 {
                 return Ok(OpticalReadQueued::NotReady);
             }
+            if let Some(answers) = &reservation.answers {
+                give_answers(tx, &reservation.id, answers, reservation.at).await?;
+            }
             if let Some(import_id) = target.opt_text("import_id")? {
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
@@ -572,6 +589,38 @@ pub(super) async fn queue_read(
         })
     })
     .await
+}
+
+const GIVE_ANSWERS: &str = "UPDATE optical_imports
+    SET unvouched_accepted_by = {}, unvouched_accepted_at = {}, existing_files = {},
+        updated_at = {}
+    WHERE id = {} AND state = 'open'";
+
+/// Replace the open import's answers with `answers`, in the caller's
+/// transaction. Returns whether the import took them.
+pub(super) async fn give_answers(
+    tx: &mut SqlTx<'_>,
+    id: &str,
+    answers: &OpticalAnswersGiven,
+    at: chrono::DateTime<chrono::Utc>,
+) -> AppResult<bool> {
+    let changed = SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        GIVE_ANSWERS,
+        &[
+            SqlArg::OptText(answers.accept_unvouched.then(|| answers.by.clone())),
+            SqlArg::OptTimestamp(answers.accept_unvouched.then_some(at)),
+            SqlArg::OptText(
+                answers
+                    .existing_files
+                    .map(|choice| choice.as_str().to_owned()),
+            ),
+            SqlArg::Timestamp(at),
+            SqlArg::Text(id.to_owned()),
+        ],
+    )
+    .await?;
+    Ok(changed == 1)
 }
 
 pub(super) async fn change_read(
@@ -822,13 +871,13 @@ pub(super) async fn note_read_report(
                 .await?;
             }
             for chunk in unreadable.chunks(UNREADABLE_CHUNK) {
-                let marks = vec!["({}, {}, {})"; chunk.len()].join(", ");
+                let marks = vec!["({}, {}, {}, {})"; chunk.len()].join(", ");
                 let sql = format!(
                     "INSERT INTO optical_unreadable_files
-                     (optical_import_id, path, unreadable_bytes) VALUES {marks}
+                     (optical_import_id, path, unreadable_bytes, doubt) VALUES {marks}
                      ON CONFLICT (optical_import_id, path) DO NOTHING"
                 );
-                let mut args = Vec::with_capacity(chunk.len() * 3);
+                let mut args = Vec::with_capacity(chunk.len() * 4);
                 for file in chunk {
                     args.push(SqlArg::Text(import.clone()));
                     args.push(SqlArg::Text(file.path.clone()));
@@ -836,6 +885,7 @@ pub(super) async fn note_read_report(
                         file.bytes
                             .map(|bytes| i64::try_from(bytes).unwrap_or(i64::MAX)),
                     ));
+                    args.push(SqlArg::Text(file.doubt.as_str().to_owned()));
                 }
                 SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
             }
@@ -847,25 +897,25 @@ pub(super) async fn note_read_report(
 
 const CLEAR_UNREADABLE: &str = "DELETE FROM optical_unreadable_files WHERE optical_import_id = {}";
 
-/// Rows per statement when writing a read's unreadable files: three binds
+/// Rows per statement when writing a read's unreadable files: four binds
 /// each, well under either engine's bind limit.
 const UNREADABLE_CHUNK: usize = 500;
 
-const UNREADABLE_FILES: &str = "SELECT path FROM optical_unreadable_files
+const UNREADABLE_FILES: &str = "SELECT path, unreadable_bytes, doubt FROM optical_unreadable_files
     WHERE optical_import_id = {} ORDER BY path LIMIT {}";
 
 /// The most unreadable files one import can have: the most files a disc
 /// read may name to its worker.
 const MAX_UNREADABLE_FILES: usize = 100_000;
 
-/// The paths of the stream files the last read of `optical_id` delivered
-/// with bytes it could not read, in path order. Served by the table's
+/// The stream files the last read of `optical_id` delivered that are not
+/// known whole, in path order. Served by the table's
 /// primary key. More than [`MAX_UNREADABLE_FILES`] is an error, never a
 /// shortened list: a title that plays one left out would be placed.
 pub(super) async fn unreadable_files(
     db: &StoreDatastore,
     optical_id: &str,
-) -> AppResult<Vec<String>> {
+) -> AppResult<Vec<OpticalUnreadableFile>> {
     unreadable_files_up_to(db, optical_id, MAX_UNREADABLE_FILES).await
 }
 
@@ -873,7 +923,7 @@ async fn unreadable_files_up_to(
     db: &StoreDatastore,
     optical_id: &str,
     most: usize,
-) -> AppResult<Vec<String>> {
+) -> AppResult<Vec<OpticalUnreadableFile>> {
     let rows = SqlRuntime::fetch_all(
         db.read_exec(),
         UNREADABLE_FILES,
@@ -888,7 +938,18 @@ async fn unreadable_files_up_to(
             "an optical import has more than {most} unreadable files"
         )));
     }
-    rows.into_iter().map(|row| row.text("path")).collect()
+    rows.into_iter()
+        .map(|row| {
+            Ok(OpticalUnreadableFile {
+                path: row.text("path")?,
+                bytes: row
+                    .opt_i64("unreadable_bytes")?
+                    .and_then(|bytes| u64::try_from(bytes).ok()),
+                doubt: OpticalFileDoubt::parse(&row.text("doubt")?)
+                    .ok_or_else(|| invalid("file doubt"))?,
+            })
+        })
+        .collect()
 }
 
 pub(super) async fn expire(
@@ -1159,12 +1220,17 @@ fn decode_titled(row: SqlRow) -> AppResult<OpticalImport> {
     let title_name = row.opt_text("title_name")?;
     let title_facet = row.opt_text("title_facet")?;
     let quality_profile_name = row.opt_text("quality_profile_name")?;
-    Ok(OpticalImport {
+    let accepted_name = row.opt_text("unvouched_accepted_name")?;
+    let mut import = OpticalImport {
         title_name,
         title_facet,
         quality_profile_name,
         ..decode(row, false)?
-    })
+    };
+    if let Some(given) = &mut import.answers.unvouched_accepted {
+        given.by_name = accepted_name;
+    }
+    Ok(import)
 }
 
 /// Most library ids one listing statement binds. A list that fits is one
@@ -1429,6 +1495,20 @@ fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
             .opt_text("disc_eject_code")?
             .as_deref()
             .map(OpticalEjectCode::of_stored),
+        answers: OpticalAnswers {
+            unvouched_accepted: row
+                .opt_text("unvouched_accepted_by")?
+                .zip(row.opt_timestamp("unvouched_accepted_at")?)
+                .map(|(by, at)| OpticalAnswerGiven {
+                    by,
+                    by_name: None,
+                    at,
+                }),
+            existing_files: row
+                .opt_text("existing_files")?
+                .map(|v| OpticalExistingFiles::parse(&v).ok_or_else(|| invalid("existing files")))
+                .transpose()?,
+        },
         unreadable_pending: row.i64("unreadable_pending")? != 0,
         created_at: row.timestamp("created_at")?,
         updated_at: row.timestamp("updated_at")?,
@@ -1480,12 +1560,25 @@ mod tests {
             SQLITE_COPY_MODE,
             SQLITE_EARLIER_READ,
             SQLITE_READER_PHASE,
+            SQLITE_ANSWERS,
+            "CREATE TABLE users (id TEXT PRIMARY KEY NOT NULL, username TEXT NOT NULL)",
         ] {
             sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
                 .execute(pool)
                 .await
                 .expect("the tables are made");
         }
+    }
+
+    /// The paths of the files the read of `disc` left not known whole.
+    async fn unreadable_paths(store: &ImportStore) -> Vec<String> {
+        store
+            .optical_unreadable_files("disc")
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|file| file.path)
+            .collect()
     }
 
     /// The disc titles table alone, without the migration's changes to the
@@ -1524,6 +1617,11 @@ mod tests {
         include_str!("../../../../scryer/src/db/migrations/0415_optical_reader_phase.sql");
     const POSTGRES_READER_PHASE: &str =
         include_str!("../../../../scryer/src/db/postgres/migrations/0415_optical_reader_phase.sql");
+
+    const SQLITE_ANSWERS: &str =
+        include_str!("../../../../scryer/src/db/migrations/0416_optical_answers.sql");
+    const POSTGRES_ANSWERS: &str =
+        include_str!("../../../../scryer/src/db/postgres/migrations/0416_optical_answers.sql");
 
     const SQLITE_UNREADABLE: &str =
         include_str!("../../../../scryer/src/db/migrations/0408_optical_unreadable_files.sql");
@@ -1572,6 +1670,12 @@ mod tests {
         assert_eq!(
             POSTGRES_READER_PHASE.replace(" text", " TEXT"),
             SQLITE_READER_PHASE
+        );
+        assert_eq!(
+            POSTGRES_ANSWERS
+                .replace("timestamp with time zone", "TEXT")
+                .replace(" text", " TEXT"),
+            SQLITE_ANSWERS
         );
         assert_eq!(
             POSTGRES_HASHES.replace(
@@ -1849,6 +1953,7 @@ mod tests {
                 required_bytes: 1,
                 held_bytes: 0,
                 free_bytes: 100,
+                answers: None,
                 at: now,
             };
             let free = Some(OpticalReaderKind::FreeMkv);
@@ -1887,6 +1992,98 @@ mod tests {
         .expect("bounded");
     }
 
+    /// The answers given with the start are kept through the read's report and
+    /// a start that gives none, are named by who gave them, and cover a file
+    /// nobody vouches for but not one with reported damage.
+    #[tokio::test]
+    async fn answers_given_with_the_start_are_kept_and_cover_only_unvouched_files() {
+        use scryer_domain::{
+            OpticalAnswersGiven, OpticalExistingFiles, OpticalFileDoubt, OpticalUnreadableFile,
+        };
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+            sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)").execute(&pool).await.unwrap();
+            sqlx::query("INSERT INTO imports (id) VALUES ('import-1')").execute(&pool).await.unwrap();
+            create_sqlite(&pool).await;
+            sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
+            sqlx::query("CREATE TABLE quality_profiles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)").execute(&pool).await.unwrap();
+            sqlx::query("INSERT INTO users (id, username) VALUES ('operator', 'Synthetic Operator')").execute(&pool).await.unwrap();
+            let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
+            let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
+            let row = OpticalImport::navigating(
+                "disc".into(), "operator".into(), "worker".into(), "drive".into(), now,
+            );
+            assert!(store.create_optical_import(&row).await.unwrap());
+            sqlx::query(
+                "UPDATE optical_imports SET read_phase = 'none', selection_phase = 'confirmed',
+                 import_id = 'import-1' WHERE id = 'disc'",
+            )
+            .execute(&pool).await.unwrap();
+            sqlx::query(
+                "INSERT INTO disc_import_titles
+                 (import_id, disc_title_id, episode_ids_json, state, created_at, updated_at)
+                 VALUES ('import-1', '00001', '[]', 'pending', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            )
+            .execute(&pool).await.unwrap();
+            let start = |job: &str, answers| OpticalReadReservation {
+                id: "disc".into(),
+                job_id: job.into(),
+                title_id: "title".into(),
+                library_id: "library".into(),
+                quality_profile_id: "profile".into(),
+                copy_mode: OpticalCopyMode::WholeDisc,
+                required_bytes: 1,
+                held_bytes: 0,
+                free_bytes: 100,
+                answers,
+                at: now,
+            };
+            let given = OpticalAnswersGiven {
+                accept_unvouched: true,
+                existing_files: Some(OpticalExistingFiles::Replace),
+                by: "operator".into(),
+            };
+            assert_eq!(
+                store.queue_optical_read(&start("job-1", Some(given))).await.unwrap(),
+                OpticalReadQueued::Queued
+            );
+            let doubted = |doubt| OpticalReadReport {
+                reader: Some(OpticalReaderKind::MakeMkv),
+                unreadable: vec![OpticalUnreadableFile {
+                    path: "BDMV/STREAM/00001.m2ts".into(),
+                    bytes: None,
+                    doubt,
+                }],
+                hashes_unverified: true,
+                ..Default::default()
+            };
+            for (doubt, waits) in [
+                (OpticalFileDoubt::Unvouched, false),
+                (OpticalFileDoubt::Reported, true),
+            ] {
+                assert!(store.note_optical_read_report("job-1", &doubted(doubt), true, now).await.unwrap());
+                sqlx::query("UPDATE optical_imports SET read_phase = 'ready' WHERE id = 'disc'")
+                    .execute(&pool).await.unwrap();
+                let read = store.optical_import("disc").await.unwrap().unwrap();
+                assert_eq!(read.unreadable_pending, waits, "{doubt:?}");
+                assert_eq!(store.optical_unreadable_files("disc").await.unwrap()[0].doubt, doubt);
+            }
+            // Read again without answering: what was answered stands.
+            assert_eq!(
+                store.queue_optical_read(&start("job-2", None)).await.unwrap(),
+                OpticalReadQueued::Queued
+            );
+            let read = store.optical_import_summary("disc").await.unwrap().unwrap();
+            let accepted = read.answers.unvouched_accepted.expect("accepted ahead");
+            assert_eq!(accepted.by, "operator");
+            assert_eq!(accepted.by_name.as_deref(), Some("Synthetic Operator"));
+            assert_eq!(accepted.at, now);
+            assert_eq!(read.answers.existing_files, Some(OpticalExistingFiles::Replace));
+        })
+        .await
+        .expect("bounded");
+    }
+
     /// A run that finds every file held already delivers what an earlier pass
     /// read: what that pass said of the disc and of its damaged files stands,
     /// and the read takes an earlier ready one's place.
@@ -1908,7 +2105,7 @@ mod tests {
             .execute(&pool).await.unwrap();
             let damaged = |path: &str| scryer_domain::OpticalUnreadableFile {
                 path: path.into(),
-                bytes: Some(2048),
+                bytes: Some(2048), doubt: scryer_domain::OpticalFileDoubt::Reported,
             };
             let read = OpticalReadReport {
                 reader: Some(OpticalReaderKind::MakeMkv),
@@ -1935,7 +2132,7 @@ mod tests {
             assert_eq!(tried, read.tried);
             assert_eq!(row.read_detail, None, "how the run before ended is past");
             assert_eq!(
-                store.optical_unreadable_files("disc").await.unwrap(),
+                unreadable_paths(&store).await,
                 ["BDMV/STREAM/00001.m2ts", "BDMV/STREAM/00002.m2ts"]
             );
         })
@@ -1971,7 +2168,7 @@ mod tests {
             let held = OpticalReadReport {
                 unreadable: vec![scryer_domain::OpticalUnreadableFile {
                     path: "BDMV/STREAM/00002.m2ts".into(),
-                    bytes: Some(2048),
+                    bytes: Some(2048), doubt: scryer_domain::OpticalFileDoubt::Reported,
                 }],
                 hashes_unverified: true,
                 ..Default::default()
@@ -1980,12 +2177,12 @@ mod tests {
             assert!(store.note_optical_read_report("job-1", &held, false, now).await.unwrap());
             let row = store.optical_import("disc").await.unwrap().unwrap();
             assert_eq!((row.reader_kind, row.hashes_unverified), (Some(OpticalReaderKind::MakeMkv), false));
-            assert_eq!(store.optical_unreadable_files("disc").await.unwrap(), ["BDMV/STREAM/00001.m2ts"]);
+            assert_eq!(unreadable_paths(&store).await, ["BDMV/STREAM/00001.m2ts"]);
 
             assert!(store.note_optical_read_report("job-1", &held, true, now).await.unwrap());
             let row = store.optical_import("disc").await.unwrap().unwrap();
             assert_eq!((row.reader_kind, row.hashes_unverified), (None, true));
-            assert_eq!(store.optical_unreadable_files("disc").await.unwrap(), ["BDMV/STREAM/00002.m2ts"]);
+            assert_eq!(unreadable_paths(&store).await, ["BDMV/STREAM/00002.m2ts"]);
             let earlier: Option<String> =
                 sqlx::query_scalar("SELECT earlier_copy_mode FROM optical_imports WHERE id = 'disc'")
                     .fetch_one(&pool).await.unwrap();
@@ -2041,6 +2238,7 @@ mod tests {
                         required_bytes: 1,
                 held_bytes: 0,
                         free_bytes: 100,
+                        answers: None,
                         at: now,
                     })
                     .await
@@ -2078,7 +2276,7 @@ mod tests {
                 assert_eq!(read.earlier_read_kept, code.is_some());
                 assert!(!read.hashes_unverified && read.unreadable_pending);
                 assert_eq!(
-                    store.optical_unreadable_files("disc").await.unwrap(),
+                    unreadable_paths(&store).await,
                     ["BDMV/STREAM/00002.m2ts"]
                 );
                 assert_eq!(accepted().await, 1);
@@ -2122,7 +2320,7 @@ mod tests {
             queue("job-5").await;
             assert!(store.note_optical_read_report("job-5", &report, true, now).await.unwrap());
             assert_eq!(accepted().await, 0);
-            assert!(store.optical_unreadable_files("disc").await.unwrap().is_empty());
+            assert!(unreadable_paths(&store).await.is_empty());
             // One that never got to read the disc tells only how it ended.
             let before = store.optical_import("disc").await.unwrap().unwrap();
             let unread = OpticalReadReport { detail: Some("no reader ran".into()), ..Default::default() };
@@ -2209,11 +2407,11 @@ mod tests {
                 unreadable: vec![
                     scryer_domain::OpticalUnreadableFile {
                         path: "BDMV/STREAM/00002.m2ts".into(),
-                        bytes: Some(4096),
+                        bytes: Some(4096), doubt: scryer_domain::OpticalFileDoubt::Reported,
                     },
                     scryer_domain::OpticalUnreadableFile {
                         path: "BDMV/STREAM/00001.m2ts".into(),
-                        bytes: None,
+                        bytes: None, doubt: scryer_domain::OpticalFileDoubt::Reported,
                     },
                 ],
                 hashes_unverified: true,
@@ -2243,7 +2441,7 @@ mod tests {
             assert_eq!(read.read_detail, report.detail);
             assert_eq!(read.read_cause, report.cause);
             assert_eq!(
-                store.optical_unreadable_files("disc").await.unwrap(),
+                unreadable_paths(&store).await,
                 ["BDMV/STREAM/00001.m2ts", "BDMV/STREAM/00002.m2ts"]
             );
             // More files than may be read back is an error, not a shorter
@@ -2308,7 +2506,7 @@ mod tests {
                 ..report.clone()
             };
             assert!(store.note_optical_read_report("job-1", &clean, true, now).await.unwrap());
-            assert!(store.optical_unreadable_files("disc").await.unwrap().is_empty());
+            assert!(unreadable_paths(&store).await.is_empty());
             let accepted: Vec<(String,)> = sqlx::query_as(
                 "SELECT disc_title_id FROM disc_import_titles WHERE unreadable_accepted = 1",
             )
@@ -2405,6 +2603,7 @@ mod tests {
                 required_bytes: required,
                 held_bytes: 0,
                 free_bytes: free,
+                answers: None,
                 at: now,
             };
             assert_eq!(
@@ -2623,6 +2822,7 @@ mod tests {
                     required_bytes: 1,
                 held_bytes: 0,
                     free_bytes: 100,
+                        answers: None,
                     at: base,
                 };
                 assert_eq!(

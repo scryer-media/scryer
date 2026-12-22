@@ -989,8 +989,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Whether each disc title can be previewed yet adds
     // `opticalPreviewAvailability`: 287->288.
     assert!(query_field_names.contains(&"opticalPreviewAvailability"));
+    // What a start of an optical import would meet adds `opticalStartCheck`:
+    // 288->289.
+    assert!(query_field_names.contains(&"opticalStartCheck"));
     assert_eq!(
-        query_field_count, 288,
+        query_field_count, 289,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1319,8 +1322,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `removeOpticalMakemkvKey`: 423->425. No query returns it.
     assert!(mutation_field_names.contains(&"setOpticalMakemkvKey"));
     assert!(mutation_field_names.contains(&"removeOpticalMakemkvKey"));
+    // Changing what was answered ahead for an optical import adds
+    // `answerOpticalImport`: 425->426.
+    assert!(mutation_field_names.contains(&"answerOpticalImport"));
     assert_eq!(
-        mutation_field_count, 425,
+        mutation_field_count, 426,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2240,10 +2246,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // registration comes from adds OpticalReaderRegistration: 1456. Whether a
     // disc's reader still reads it adds OpticalReaderPhase: 1457. Whether a
     // disc title can be previewed yet adds OpticalPreviewAvailability and
-    // OpticalTitlePreviewAvailability: 1459.
+    // OpticalTitlePreviewAvailability: 1459. Answers given before a disc is
+    // read, the check of its start and the counts of its titles add four
+    // objects, one input and two enums (listed with the counts below), and
+    // one enum the count had missed is counted: 1467.
     assert_eq!(
         public_types.len(),
-        1459,
+        1467,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2439,7 +2448,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // 756->759.
     assert!(public_type_names.contains(&"OpticalReadCause"));
     // OpticalTitlePreviewAvailability: 759->760.
-    assert_eq!(kind_count("OBJECT"), 760);
+    // OpticalImportAnswers, OpticalImportTitleCount, OpticalStartWarning and
+    // OpticalStartCheck: 760->764.
+    assert_eq!(kind_count("OBJECT"), 764);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2490,7 +2501,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalPreviewRequestInput, OpticalBackgroundPreviewInput,
     // OpticalTitlePreviewInput and OpticalClipPreviewInput: 328->332.
     // OpticalSelectedTitleInput: 332->333.
-    assert_eq!(kind_count("INPUT_OBJECT"), 333);
+    // OpticalImportAnswersInput: 333->334.
+    assert_eq!(kind_count("INPUT_OBJECT"), 334);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2590,7 +2602,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalUploadRefusal and OpticalKeyFileState: 349->351.
     // OpticalReaderRegistration: 351->352. OpticalReaderPhase: 352->353.
     // OpticalPreviewAvailability: 353->354.
-    assert_eq!(kind_count("ENUM"), 354);
+    // OpticalExistingFiles and OpticalStartWarningKind, and one enum the
+    // count had missed: 354->357.
+    assert_eq!(kind_count("ENUM"), 357);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

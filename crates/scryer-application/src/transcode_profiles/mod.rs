@@ -212,6 +212,15 @@ pub enum TranscodeVideoFormat {
 impl TranscodeVideoFormat {
     pub const ALL: [Self; 3] = [Self::Av1, Self::Hevc, Self::H264];
 
+    /// The token this value is stored as.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Av1 => "av1",
+            Self::Hevc => "hevc",
+            Self::H264 => "h264",
+        }
+    }
+
     /// Whether the format is written as 8-bit SDR only.
     pub fn sdr_only(self) -> bool {
         self == Self::H264

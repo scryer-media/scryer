@@ -6,17 +6,18 @@ use async_graphql::{Enum, ID, Json, SimpleObject};
 use chrono::{DateTime, Utc};
 use scryer_application::optical::{
     OpticalCopyChoices, OpticalDiscTitlePage, OpticalEpisodeSuggestionPage,
-    OpticalEpisodeSuggestionStatus, OpticalImportPage, OpticalImportViewer,
-    optical_attention_facts, optical_readers_tried,
+    OpticalEpisodeSuggestionStatus, OpticalImportPage, OpticalImportViewer, OpticalStartCheck,
+    OpticalStartWarning, optical_attention_facts, optical_readers_tried,
 };
 use scryer_application::{RefusalFact, RefusalFactValue};
 use scryer_domain::{
     DiscImportTitle, DiscImportTitleState, MediaFacet, OpticalCopyMode, OpticalDiscRelease,
-    OpticalDiscType, OpticalEjectCode, OpticalImport, OpticalImportState, OpticalReadPhase,
-    OpticalReaderKind, OpticalReaderPhase, OpticalSelectionPhase, OpticalTitleReason,
-    OpticalTitleScan,
+    OpticalDiscType, OpticalEjectCode, OpticalExistingFiles, OpticalImport, OpticalImportState,
+    OpticalReadPhase, OpticalReaderKind, OpticalReaderPhase, OpticalSelectionPhase,
+    OpticalTitleReason, OpticalTitleScan,
 };
 use scryer_interface_media::types::{Long, ManualImportDiscFolderTitlePayload, MediaFacetValue};
+use std::collections::HashMap;
 
 /// Whether an optical import is still live.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
@@ -432,6 +433,139 @@ impl From<(String, OpticalTitleReason)> for OpticalTitleNotOfferedPayload {
     }
 }
 
+/// What becomes of a chosen episode or film that has a file already.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalExistingFiles", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum OpticalExistingFilesValue {
+    /// The disc's copy replaces the file, as any upgrade does.
+    Replace,
+    /// The file stays, and the disc title is held with
+    /// `OPTICAL_EXISTING_FILE_KEPT`.
+    Keep,
+}
+
+impl From<OpticalExistingFiles> for OpticalExistingFilesValue {
+    fn from(value: OpticalExistingFiles) -> Self {
+        match value {
+            OpticalExistingFiles::Replace => Self::Replace,
+            OpticalExistingFiles::Keep => Self::Keep,
+        }
+    }
+}
+
+impl From<OpticalExistingFilesValue> for OpticalExistingFiles {
+    fn from(value: OpticalExistingFilesValue) -> Self {
+        match value {
+            OpticalExistingFilesValue::Replace => Self::Replace,
+            OpticalExistingFilesValue::Keep => Self::Keep,
+        }
+    }
+}
+
+/// What the operator answered ahead for an import.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalImportAnswers")]
+pub struct OpticalImportAnswersPayload {
+    /// Files a reader reports nothing wrong with and cannot vouch for are
+    /// used. Never covers damage a reader reports.
+    accept_unvouched: bool,
+    /// Who accepted those; null when nobody did or the user is gone.
+    accepted_by: Option<String>,
+    /// When they were accepted; null when they were not.
+    accepted_at: Option<DateTime<Utc>>,
+    /// What becomes of a chosen episode or film with a file; null when it
+    /// was not asked.
+    existing_files: Option<OpticalExistingFilesValue>,
+}
+
+/// How many of an import's chosen titles stand in one state.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalImportTitleCount")]
+pub struct OpticalImportTitleCountPayload {
+    /// The state.
+    state: OpticalImportTitleStateValue,
+    /// How many titles are in it, never 0.
+    count: i32,
+}
+
+/// What does not stop a start, and makes its encodes wait.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(
+    name = "OpticalStartWarningKind",
+    rename_items = "SCREAMING_SNAKE_CASE"
+)]
+pub enum OpticalStartWarningKindValue {
+    /// Transcoding is paused.
+    TranscodingPaused,
+    /// The transcode schedule allows nothing now.
+    OutsideSchedule,
+}
+
+/// Something to know before starting an import.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalStartWarning")]
+pub struct OpticalStartWarningPayload {
+    /// What it is.
+    kind: OpticalStartWarningKindValue,
+    /// When the transcode schedule next allows encodes; null when it never
+    /// does, and for another kind.
+    opens_at: Option<DateTime<Utc>>,
+}
+
+impl From<OpticalStartWarning> for OpticalStartWarningPayload {
+    fn from(value: OpticalStartWarning) -> Self {
+        match value {
+            OpticalStartWarning::TranscodingPaused => Self {
+                kind: OpticalStartWarningKindValue::TranscodingPaused,
+                opens_at: None,
+            },
+            OpticalStartWarning::OutsideSchedule { opens_at } => Self {
+                kind: OpticalStartWarningKindValue::OutsideSchedule,
+                opens_at,
+            },
+        }
+    }
+}
+
+/// What starting an import as mapped and answered would meet.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalStartCheck")]
+pub struct OpticalStartCheckPayload {
+    /// Why the start would be refused, as the reason it would carry; null
+    /// when the read would start.
+    refusal_code: Option<String>,
+    /// The facts beside `refusalCode`, as an object of fact name to a
+    /// string or a list of strings; null when there are none.
+    refusal_facts: Option<Json<serde_json::Value>>,
+    /// What does not stop the start and makes its encodes wait.
+    warnings: Vec<OpticalStartWarningPayload>,
+    /// The chosen disc titles whose episode or film has a file already, so
+    /// that `existingFiles` needs an answer.
+    title_ids_with_files: Vec<ID>,
+    /// The chosen disc titles whose Dolby Vision the quality profile would
+    /// lose.
+    title_ids_losing_dolby_vision: Vec<ID>,
+}
+
+impl From<OpticalStartCheck> for OpticalStartCheckPayload {
+    fn from(check: OpticalStartCheck) -> Self {
+        let (refusal_code, refusal_facts) = check.refusal.map_or((None, None), |refusal| {
+            (Some(refusal.code.to_owned()), facts_json(refusal.facts))
+        });
+        let ids = |ids: Vec<String>| ids.into_iter().map(ID).collect();
+        Self {
+            refusal_code,
+            refusal_facts,
+            warnings: check.warnings.into_iter().map(Into::into).collect(),
+            title_ids_with_files: ids(check.titles_with_files),
+            title_ids_losing_dolby_vision: ids(check.titles_losing_dolby_vision),
+        }
+    }
+}
+
+/// The counts of the imports of one answer, by import id.
+pub type OpticalTitleCounts = HashMap<String, Vec<(DiscImportTitleState, u64)>>;
+
 /// One reader a read tried, and how it ended.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalReaderTried")]
@@ -544,6 +678,12 @@ pub struct OpticalImportPayload {
     quality_profile_id: Option<ID>,
     /// That quality profile's name; null until the read starts.
     quality_profile_name: Option<String>,
+    /// What the operator answered ahead. Cleared when the titles go back to
+    /// be chosen again.
+    answers: OpticalImportAnswersPayload,
+    /// How many chosen titles stand in each state, one entry for each state
+    /// a title is in; empty before titles are confirmed.
+    title_counts: Vec<OpticalImportTitleCountPayload>,
     /// When the disc's copy is removed if nothing changes.
     expires_at: DateTime<Utc>,
     /// When the disc was first inspected.
@@ -581,8 +721,22 @@ fn long(value: u64) -> Long {
 
 impl OpticalImportPayload {
     /// The import as `viewer` sees it; `viewer` is `None` only when the
-    /// query does not select `viewerCanCancel`.
-    pub fn new(row: OpticalImport, viewer: Option<&OpticalImportViewer>) -> Self {
+    /// query does not select `viewerCanCancel`, and `counts` lacks the
+    /// import when it has no titles or the query does not select them.
+    pub fn new(
+        row: OpticalImport,
+        viewer: Option<&OpticalImportViewer>,
+        counts: &OpticalTitleCounts,
+    ) -> Self {
+        let title_counts = counts
+            .get(&row.id)
+            .into_iter()
+            .flatten()
+            .map(|&(state, count)| OpticalImportTitleCountPayload {
+                state: state.into(),
+                count: i32::try_from(count).unwrap_or(i32::MAX),
+            })
+            .collect();
         let viewer_can_cancel = viewer.is_some_and(|viewer| viewer.may_cancel(&row));
         let attention_facts = facts_json(optical_attention_facts(&row));
         let disc_release = row.disc_release().into();
@@ -596,6 +750,13 @@ impl OpticalImportPayload {
                 total_bytes: tried.total_bytes.map(long),
             })
             .collect();
+        let accepted = row.answers.unvouched_accepted;
+        let answers = OpticalImportAnswersPayload {
+            accept_unvouched: accepted.is_some(),
+            accepted_at: accepted.as_ref().map(|given| given.at),
+            accepted_by: accepted.and_then(|given| given.by_name),
+            existing_files: row.answers.existing_files.map(Into::into),
+        };
         Self {
             id: ID(row.id),
             drive_id: ID(format!("{}:{}", row.worker_id, row.drive_id)),
@@ -638,6 +799,8 @@ impl OpticalImportPayload {
                 .map(MediaFacetValue::from_domain),
             quality_profile_id: row.quality_profile_id.map(ID),
             quality_profile_name: row.quality_profile_name,
+            answers,
+            title_counts,
             expires_at: row.expires_at,
             created_at: row.created_at,
             updated_at: row.updated_at,
@@ -661,12 +824,16 @@ pub struct OpticalImportConnectionPayload {
 
 impl OpticalImportConnectionPayload {
     /// The page as `viewer` sees it, as [`OpticalImportPayload::new`].
-    pub fn new(page: OpticalImportPage, viewer: Option<&OpticalImportViewer>) -> Self {
+    pub fn new(
+        page: OpticalImportPage,
+        viewer: Option<&OpticalImportViewer>,
+        counts: &OpticalTitleCounts,
+    ) -> Self {
         Self {
             items: page
                 .items
                 .into_iter()
-                .map(|row| OpticalImportPayload::new(row, viewer))
+                .map(|row| OpticalImportPayload::new(row, viewer, counts))
                 .collect(),
             end_cursor: page.end_cursor,
             has_next_page: page.has_next_page,
@@ -838,7 +1005,8 @@ pub struct OpticalImportTitlePayload {
     /// The facts beside `reasonCode`, as an object of fact name to a
     /// string or a list of strings; null when there are none. With
     /// `OPTICAL_DISC_UNREADABLE`, `files` names the disc's stream files the
-    /// title plays that its read could not read whole. With
+    /// title plays that its read reported damage in, and with
+    /// `OPTICAL_READ_UNVOUCHED` those its reader cannot vouch for. With
     /// `IMPORT_DISC_NAVIGATION_INCOMPLETE`, it names the file or folder
     /// missing from what was read, where one is known.
     reason_facts: Option<Json<serde_json::Value>>,

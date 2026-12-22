@@ -26406,10 +26406,18 @@ type MutationRoot {
 	profile with no transcode policy is refused with
 	`OPTICAL_NO_TRANSCODE_POLICY`.
 	
+	`titles` and `answers` are stored before the read is queued, with the
+	refusals of `confirmOpticalImport`: once the read ends the titles are
+	copied with nothing more asked. Nothing starts, and nothing is
+	stored, when `titleIds` names titles whose Dolby Vision the quality
+	profile would lose (`OPTICAL_DOLBY_VISION_LOST`), when no connected
+	worker can encode with it (`OPTICAL_PROFILE_NOT_ENCODABLE`), or when
+	the drive's worker reports that no reader of the read is ready.
+	`opticalStartCheck` answers the same without starting.
+	
 	A read of `SELECTED_TITLES` needs the disc scanned first
-	(`scanOpticalTitles`, else `OPTICAL_TITLE_SCAN_REQUIRED`) and
-	confirms `titles` with its start, with the refusals of
-	`confirmOpticalImport`; `OPTICAL_TITLE_NOT_OFFERED` names in
+	(`scanOpticalTitles`, else `OPTICAL_TITLE_SCAN_REQUIRED`);
+	`OPTICAL_TITLE_NOT_OFFERED` names in
 	`titleIds` the titles MakeMKV cannot deliver. It is refused with
 	`OPTICAL_READER_UNSUITED` for a DVD, and with
 	`OPTICAL_TITLES_MODE_UNAVAILABLE`,
@@ -26426,7 +26434,7 @@ type MutationRoot {
 		"""
 		titleId: ID!,
 		"""
-		The quality profile whose transcode policy copies the chosen titles. Absent: the profile the title resolves to, its own or the one it inherits.
+		The quality profile whose transcode policy copies the chosen titles. Absent: the one the import was started with before, else the profile the title resolves to, its own or the one it inherits.
 		"""
 		qualityProfileId: ID,
 		"""
@@ -26434,9 +26442,13 @@ type MutationRoot {
 		"""
 		copyMode: OpticalCopyMode,
 		"""
-		The titles a read of `SELECTED_TITLES` reads, each once. Absent: those already chosen that still need the disc. None for a whole disc.
+		The titles to import, each once, and all that a read of `SELECTED_TITLES` reads. Absent: those already chosen; a whole disc can then be read and its titles confirmed later.
 		"""
-		titles: [OpticalSelectedTitleInput!]
+		titles: [OpticalSelectedTitleInput!],
+		"""
+		What is answered ahead, in place of what the import has. Absent: the import's answers stay.
+		"""
+		answers: OpticalImportAnswersInput
 	): ID!
 	"""
 	Confirm which titles of an import's disc go into the library, and
@@ -26449,6 +26461,8 @@ type MutationRoot {
 	`titleIds`) for a title whose contents the disc reader could not
 	describe, `OPTICAL_IMPORT_NOT_READY` before the read was started,
 	`OPTICAL_IMPORT_ENDED` for an import that ended,
+	`OPTICAL_EXISTING_FILES_UNANSWERED` (with `titleIds`) when a chosen
+	episode or film has a file and `existingFiles` was never answered,
 	and `OPTICAL_SELECTION_LOCKED` once a chosen title runs or was
 	placed.
 	"""
@@ -26460,7 +26474,30 @@ type MutationRoot {
 		"""
 		The chosen titles, each once.
 		"""
-		titles: [OpticalSelectedTitleInput!]!
+		titles: [OpticalSelectedTitleInput!]!,
+		"""
+		What is answered ahead, in place of what the import has. Absent: the import's answers stay.
+		"""
+		answers: OpticalImportAnswersInput
+	): OpticalImport!
+	"""
+	Change what was answered ahead for an open import whose read was
+	started. A title held for want of an answer now given goes on: one
+	held with `OPTICAL_READ_UNVOUCHED` when `acceptUnvouched` is true,
+	and one held with `OPTICAL_EXISTING_FILE_KEPT` when `existingFiles`
+	is `REPLACE`. Needs the import resolving permission in the title's
+	library. Refused with `OPTICAL_IMPORT_NOT_READY` before the read was
+	started and with `OPTICAL_IMPORT_ENDED` for an import that ended.
+	"""
+	answerOpticalImport(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		The answers, in place of those the import has.
+		"""
+		answers: OpticalImportAnswersInput!
 	): OpticalImport!
 	"""
 	Try again a chosen title that is held, failed or cancelled, or every
@@ -27938,6 +27975,21 @@ enum OpticalEpisodeSuggestionStatus {
 }
 
 """
+What becomes of a chosen episode or film that has a file already.
+"""
+enum OpticalExistingFiles {
+	"""
+	The disc's copy replaces the file, as any upgrade does.
+	"""
+	REPLACE
+	"""
+	The file stays, and the disc title is held with
+	`OPTICAL_EXISTING_FILE_KEPT`.
+	"""
+	KEEP
+}
+
+"""
 An optical import: a disc inspected in a drive, its read, and where it
 stands. Carries no selection.
 """
@@ -28096,6 +28148,16 @@ type OpticalImport {
 	"""
 	qualityProfileName: String
 	"""
+	What the operator answered ahead. Cleared when the titles go back to
+	be chosen again.
+	"""
+	answers: OpticalImportAnswers!
+	"""
+	How many chosen titles stand in each state, one entry for each state
+	a title is in; empty before titles are confirmed.
+	"""
+	titleCounts: [OpticalImportTitleCount!]!
+	"""
 	When the disc's copy is removed if nothing changes.
 	"""
 	expiresAt: DateTime!
@@ -28113,6 +28175,47 @@ type OpticalImport {
 	`ACTION_PERMISSION_DENIED`.
 	"""
 	viewerCanCancel: Boolean!
+}
+
+"""
+What the operator answered ahead for an import.
+"""
+type OpticalImportAnswers {
+	"""
+	Files a reader reports nothing wrong with and cannot vouch for are
+	used. Never covers damage a reader reports.
+	"""
+	acceptUnvouched: Boolean!
+	"""
+	Who accepted those; null when nobody did or the user is gone.
+	"""
+	acceptedBy: String
+	"""
+	When they were accepted; null when they were not.
+	"""
+	acceptedAt: DateTime
+	"""
+	What becomes of a chosen episode or film with a file; null when it
+	was not asked.
+	"""
+	existingFiles: OpticalExistingFiles
+}
+
+"""
+What the operator answers ahead, so an import can be left alone.
+"""
+input OpticalImportAnswersInput {
+	"""
+	Use files a reader reports nothing wrong with and cannot vouch for,
+	as every file MakeMKV reads. Damage a reader reports still holds the
+	titles that play it.
+	"""
+	acceptUnvouched: Boolean!
+	"""
+	What becomes of a chosen episode or film that has a file already.
+	Absent: not answered, which a selection with such a title refuses.
+	"""
+	existingFiles: OpticalExistingFiles
 }
 
 """
@@ -28184,7 +28287,8 @@ type OpticalImportTitle {
 	The facts beside `reasonCode`, as an object of fact name to a
 	string or a list of strings; null when there are none. With
 	`OPTICAL_DISC_UNREADABLE`, `files` names the disc's stream files the
-	title plays that its read could not read whole. With
+	title plays that its read reported damage in, and with
+	`OPTICAL_READ_UNVOUCHED` those its reader cannot vouch for. With
 	`IMPORT_DISC_NAVIGATION_INCOMPLETE`, it names the file or folder
 	missing from what was read, where one is known.
 	"""
@@ -28198,6 +28302,20 @@ type OpticalImportTitle {
 	When it last changed.
 	"""
 	updatedAt: DateTime!
+}
+
+"""
+How many of an import's chosen titles stand in one state.
+"""
+type OpticalImportTitleCount {
+	"""
+	The state.
+	"""
+	state: OpticalImportTitleState!
+	"""
+	How many titles are in it, never 0.
+	"""
+	count: Int!
 }
 
 """
@@ -29184,6 +29302,65 @@ type OpticalSettings {
 	returned.
 	"""
 	makemkvKeySet: Boolean!
+}
+
+"""
+What starting an import as mapped and answered would meet.
+"""
+type OpticalStartCheck {
+	"""
+	Why the start would be refused, as the reason it would carry; null
+	when the read would start.
+	"""
+	refusalCode: String
+	"""
+	The facts beside `refusalCode`, as an object of fact name to a
+	string or a list of strings; null when there are none.
+	"""
+	refusalFacts: JSON
+	"""
+	What does not stop the start and makes its encodes wait.
+	"""
+	warnings: [OpticalStartWarning!]!
+	"""
+	The chosen disc titles whose episode or film has a file already, so
+	that `existingFiles` needs an answer.
+	"""
+	titleIdsWithFiles: [ID!]!
+	"""
+	The chosen disc titles whose Dolby Vision the quality profile would
+	lose.
+	"""
+	titleIdsLosingDolbyVision: [ID!]!
+}
+
+"""
+Something to know before starting an import.
+"""
+type OpticalStartWarning {
+	"""
+	What it is.
+	"""
+	kind: OpticalStartWarningKind!
+	"""
+	When the transcode schedule next allows encodes; null when it never
+	does, and for another kind.
+	"""
+	opensAt: DateTime
+}
+
+"""
+What does not stop a start, and makes its encodes wait.
+"""
+enum OpticalStartWarningKind {
+	"""
+	Transcoding is paused.
+	"""
+	TRANSCODING_PAUSED
+	"""
+	The transcode schedule allows nothing now.
+	"""
+	OUTSIDE_SCHEDULE
 }
 
 """
@@ -34737,6 +34914,39 @@ type QueryRoot {
 		"""
 		id: ID!
 	): OpticalImport!
+	"""
+	What `startOpticalImport` would do with the same arguments, starting
+	nothing: why it would be refused, what would make its encodes wait,
+	and which titles need an answer. Scratch space other reads reserve
+	meanwhile can still refuse the start. Needs the import resolving
+	permission in the title's library.
+	"""
+	opticalStartCheck(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		The library title the disc would be read for.
+		"""
+		titleId: ID!,
+		"""
+		As in `startOpticalImport`.
+		"""
+		qualityProfileId: ID,
+		"""
+		As in `startOpticalImport`.
+		"""
+		copyMode: OpticalCopyMode,
+		"""
+		As in `startOpticalImport`.
+		"""
+		titles: [OpticalSelectedTitleInput!],
+		"""
+		As in `startOpticalImport`.
+		"""
+		answers: OpticalImportAnswersInput
+	): OpticalStartCheck!
 	"""
 	The optical imports the caller may see, newest first. A cursor no
 	listing gave is refused with `OPTICAL_CURSOR_INVALID`.

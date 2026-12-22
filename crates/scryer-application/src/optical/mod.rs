@@ -17,6 +17,7 @@ pub mod menu_targets;
 #[cfg(feature = "runtime-media-analysis")]
 mod navigation;
 mod placement;
+mod preflight;
 mod preview_availability;
 pub mod preview_tickets;
 pub mod previews;
@@ -46,6 +47,7 @@ pub use menu::{
     OpticalMenuStatus, OpticalMenuTarget, OpticalMenuTargetKind, OpticalMenuTitleButtons,
 };
 pub use menu_targets::ResolvedMenuTarget;
+pub use preflight::{OpticalStartCheck, OpticalStartRefusal, OpticalStartWarning};
 pub use preview_availability::{
     MAX_PREVIEW_AVAILABILITY_TITLES, OpticalPreviewAvailability, OpticalTitlePreviewAvailability,
 };
@@ -54,13 +56,16 @@ pub use previews::{
     OpticalPreview, OpticalPreviewFile, OpticalPreviewRequest, OpticalPreviewStart,
     OpticalPreviewState, is_preview_job,
 };
-pub use read::OpticalReadChoice;
+pub use read::{OpticalAnswersInput, OpticalReadChoice};
 pub use read_cause::read_cause;
 pub use records::OpticalImportChangeFilter;
+pub use refusal::{ImportReason, ReadReason};
 pub use scryer_domain::{
-    OpticalCopyMode, OpticalEjectCode, OpticalReadCause, OpticalReadCauseKind, OpticalReadReport,
-    OpticalReaderKind, OpticalReaderPhase, OpticalReaderProgress, OpticalReaderTried,
-    OpticalTitleRead, OpticalTitleReason, OpticalTitleScan, OpticalUnreadableFile,
+    OpticalAnswerGiven, OpticalAnswers, OpticalAnswersGiven, OpticalCopyMode, OpticalEjectCode,
+    OpticalExistingFiles, OpticalFileDoubt, OpticalReadCause, OpticalReadCauseKind,
+    OpticalReadReport, OpticalReaderKind, OpticalReaderPhase, OpticalReaderProgress,
+    OpticalReaderTried, OpticalTitleRead, OpticalTitleReason, OpticalTitleScan,
+    OpticalUnreadableFile,
 };
 pub use suggestions::{
     OpticalEpisodeSuggestion, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionStatus,

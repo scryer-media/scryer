@@ -237,7 +237,13 @@ impl ReadRecord {
             accepted: Vec::new(),
         };
         self.clone().settle(&mut report, accepted, &[]);
+        report.accepted = files.iter().map(|file| file.said).collect();
         Some(report)
+    }
+
+    /// What was last said of each file.
+    pub fn said(&self) -> Vec<AcceptedFile> {
+        self.files.values().map(|file| file.said).collect()
     }
 
     /// Note what `report` says of the `accepted` files, and add to it what
