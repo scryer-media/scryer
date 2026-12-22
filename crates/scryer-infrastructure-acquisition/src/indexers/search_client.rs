@@ -18,7 +18,7 @@ use scryer_application::{
     IndexerSearchPageSink, IndexerSearchPlanRequest, IndexerSearchResponse, IndexerSearchResult,
     IndexerSearchRunWrite, IndexerSearchStrategyEvent, IndexerSearchStrategyEventSink,
     IndexerSearchStrategyRequest, IndexerStatsTracker, IndexerSystemBackoff, NewIndexerError,
-    NormalizedIndexerSearchCandidate, NullIndexerErrorRepository,
+    NormalizedIndexerSearchCandidate, NullBlocklistRepository, NullIndexerErrorRepository,
     NullIndexerSearchLearningRepository, NullProxyConfigRepository, NullUpstreamScheduler,
     ProxyConfigRepository, RateLimitCooldownAction, RateLimitSignal, RawTextSearchRequest,
     ReleaseCandidateProvenance, ReleaseSearchSubjectKind, ReusableIndexerSearchCandidate,
@@ -43,7 +43,7 @@ use super::providers::prowlarr::ProwlarrManagementClient;
 use super::search_learning::FREETEXT_LEARNING_KEY_PREFIX;
 use scryer_application::{
     IndexerFacetLearningPolicy, IndexerFacetLearningState, IndexerFacetSearchOutcome,
-    IndexerFacetTransition, IndexerSearchLearningBatch,
+    IndexerFacetTransition, IndexerSearchFailureReason, IndexerSearchLearningBatch,
 };
 
 use scryer_outbound_http::{
@@ -454,7 +454,8 @@ struct ReusableStrategySelection {
     /// Strategies held back: a deferred error, or a contained strategy whose
     /// backoff has not yet run out.
     deferred_count: usize,
-    replayed_result_count: usize,
+    /// The releases replayed from stored answers.
+    replayed: Vec<FoundRelease>,
     /// Complete strategies whose finished paged read cannot be replayed: their
     /// results were ranked by the passes that read them.
     unreplayed_complete_count: usize,
@@ -492,7 +493,7 @@ async fn select_reusable_strategies(
         live: Vec::new(),
         complete_count: 0,
         deferred_count: 0,
-        replayed_result_count: 0,
+        replayed: Vec::new(),
         unreplayed_complete_count: 0,
         contained_retry_at: None,
         deferred_open: false,
@@ -511,10 +512,7 @@ async fn select_reusable_strategies(
         let mut replay_unavailable = state.replay_unavailable;
         if let Some(replay) = state.replay {
             match replay.send(page_sink, indexer_id).await {
-                Ok(ReplayOutcome::Served(count)) => {
-                    selection.replayed_result_count =
-                        selection.replayed_result_count.saturating_add(count);
-                }
+                Ok(ReplayOutcome::Served(releases)) => selection.replayed.extend(releases),
                 // Stored pages that cannot all be rebuilt are not replayed,
                 // but they were scored in the pass that read them: the
                 // strategy still waits on its gates below, and a paged read
@@ -701,9 +699,18 @@ struct ReusableStrategyState {
 // History length changes the number of batches, not the size of a batch.
 const CANDIDATE_REPLAY_BATCH_SIZE: u32 = 100;
 
+/// A release the ID tier found, as the blocklist knows it: its name and its
+/// infohash.
+type FoundRelease = (String, Option<String>);
+
+fn found_release(result: &IndexerSearchResult) -> FoundRelease {
+    (result.title.clone(), result.info_hash().map(str::to_string))
+}
+
 #[derive(Debug)]
 enum ReplayOutcome {
-    Served(usize),
+    /// The releases the replay sent to scoring.
+    Served(Vec<FoundRelease>),
     Unavailable,
 }
 
@@ -759,7 +766,7 @@ impl CandidateReplay {
         if !self.preflight().await? {
             return Ok(ReplayOutcome::Unavailable);
         }
-        let mut count = 0usize;
+        let mut served = Vec::new();
         let mut cursor = None;
         loop {
             let reservation = sink
@@ -796,7 +803,7 @@ impl CandidateReplay {
                 candidate.provenance = Some(self.provenance.clone());
                 candidate.indexer_id = Some(indexer_id.to_string());
             }
-            count = count.saturating_add(candidates.len());
+            served.extend(candidates.iter().map(found_release));
             if !candidates.is_empty() {
                 reservation
                     .send(candidates)
@@ -815,7 +822,7 @@ impl CandidateReplay {
                 }
             }
         }
-        Ok(ReplayOutcome::Served(count))
+        Ok(ReplayOutcome::Served(served))
     }
 }
 
@@ -947,8 +954,8 @@ struct ListingPassState {
     /// first page: their runs keep the indexer's whole answer and advance
     /// the chain.
     owned: HashMap<String, String>,
-    /// Candidates replayed successfully before followers stopped reading.
-    follower_replayed: usize,
+    /// Releases replayed successfully before followers stopped reading.
+    follower_replayed: Vec<FoundRelease>,
     /// Followers whose listing is still being read: their answer is open, not
     /// contained.
     riders: HashSet<String>,
@@ -964,8 +971,8 @@ struct ListingTierPlan {
     served: usize,
     /// Of those, the ones whose listing is still being read.
     served_open: usize,
-    /// Results the listing replays sent.
-    replayed: usize,
+    /// The releases the listing replays sent.
+    replayed: Vec<FoundRelease>,
     /// Chains taken over from an idle owner, resumed where it stopped.
     page_chains: HashMap<String, PageChain>,
 }
@@ -1074,7 +1081,7 @@ impl ListingProbe {
             strategies: Vec::with_capacity(strategies.len()),
             served: 0,
             served_open: 0,
-            replayed: 0,
+            replayed: Vec::new(),
             page_chains: HashMap::new(),
         };
         let mut tracked = false;
@@ -1140,9 +1147,7 @@ impl ListingProbe {
                         .replay_listing(listing, &strategy.strategy_id, page_sink)
                         .await?
                     {
-                        ReplayOutcome::Served(count) => {
-                            plan.replayed = plan.replayed.saturating_add(count)
-                        }
+                        ReplayOutcome::Served(releases) => plan.replayed.extend(releases),
                         // The owner keeps its gates and its place in the
                         // chain; selection reads on from there.
                         ReplayOutcome::Unavailable => {
@@ -1156,7 +1161,7 @@ impl ListingProbe {
                 }
                 ListingRelation::Reads(listing) => listing,
             };
-            let ReplayOutcome::Served(count) = self
+            let ReplayOutcome::Served(releases) = self
                 .replay_listing(listing, &strategy.strategy_id, page_sink)
                 .await?
             else {
@@ -1168,7 +1173,7 @@ impl ListingProbe {
                 continue;
             };
             let own_state = reusable.remove(&strategy.strategy_id);
-            plan.replayed = plan.replayed.saturating_add(count);
+            plan.replayed.extend(releases);
             let idle = listing.advanced_at < idle_before;
             if !listing.finished && idle {
                 match listing.page_cursor.as_deref() {
@@ -1425,7 +1430,7 @@ impl ListingProbe {
                 else {
                     return IndexerFirstPageVerdict::ReadOn;
                 };
-                let Ok(ReplayOutcome::Served(count)) =
+                let Ok(ReplayOutcome::Served(releases)) =
                     self.replay_listing(listing, strategy_id, sink).await
                 else {
                     return IndexerFirstPageVerdict::ReadOn;
@@ -1435,7 +1440,7 @@ impl ListingProbe {
                 if listing_open {
                     state.riders.insert(strategy_id.to_string());
                 }
-                state.follower_replayed = state.follower_replayed.saturating_add(count);
+                state.follower_replayed.extend(releases);
                 IndexerFirstPageVerdict::Stop { listing_open }
             }
             Err(error) => {
@@ -1472,8 +1477,9 @@ impl ListingProbe {
         }
     }
 
-    /// Collects counts only: replay must succeed before a follower stops.
-    fn take_follower_replayed(&self) -> usize {
+    /// The releases already sent for followers: replay must succeed before a
+    /// follower stops.
+    fn take_follower_replayed(&self) -> Vec<FoundRelease> {
         std::mem::take(&mut self.lock().follower_replayed)
     }
 
@@ -1510,7 +1516,7 @@ impl ListingProbe {
         let outcome = if already_replayed {
             replay.preflight().await.map(|safe| {
                 if safe {
-                    ReplayOutcome::Served(0)
+                    ReplayOutcome::Served(Vec::new())
                 } else {
                     ReplayOutcome::Unavailable
                 }
@@ -1519,11 +1525,11 @@ impl ListingProbe {
             replay.send(page_sink, &self.diagnostics.indexer_id).await
         };
         match outcome {
-            Ok(ReplayOutcome::Served(count)) => {
+            Ok(ReplayOutcome::Served(releases)) => {
                 self.lock()
                     .replayed
                     .insert(listing.first_page_fingerprint.clone());
-                Ok(ReplayOutcome::Served(count))
+                Ok(ReplayOutcome::Served(releases))
             }
             Ok(ReplayOutcome::Unavailable) => Ok(ReplayOutcome::Unavailable),
             Err(error) if error.is_canceled() => Err(error),
@@ -3108,6 +3114,125 @@ fn strategy_retry_after(
             AppError::TemporaryUnavailable { retry_after, .. } => *retry_after,
             _ => None,
         })
+}
+
+/// What an indexer, or a whole search, reports when nothing it tried worked.
+const ALL_STRATEGIES_FAILED: &str = "all attempted indexer strategies failed";
+
+/// Why one indexer's search task ended without an answer.
+enum SearchTaskError {
+    /// The search itself failed, was refused or was canceled.
+    Search(AppError),
+    /// The challenge solver failed, so the indexer was never reached.
+    Solver(AppError),
+    /// The indexer answered and Scryer could not keep the answer.
+    Local(AppError),
+}
+
+impl SearchTaskError {
+    fn error(&self) -> &AppError {
+        match self {
+            Self::Search(error) | Self::Solver(error) | Self::Local(error) => error,
+        }
+    }
+
+    fn into_error(self) -> AppError {
+        match self {
+            Self::Search(error) | Self::Solver(error) | Self::Local(error) => error,
+        }
+    }
+
+    /// Whether the scheduler should hear of transport trouble instead of a
+    /// provider failure. A search error passed through from an RSS poll still
+    /// names a solver failure only in its text.
+    fn is_solver_failure(&self) -> bool {
+        match self {
+            Self::Solver(_) => true,
+            Self::Local(_) => false,
+            Self::Search(error) => {
+                scryer_application::challenge_solver::is_solver_service_error_message(
+                    &error.to_string(),
+                )
+            }
+        }
+    }
+}
+
+/// The failures of one search's indexers, folded into the error the search
+/// reports when none of them gave a usable answer.
+#[derive(Default)]
+struct SearchFailures {
+    /// The first answer Scryer itself failed to keep.
+    local: Option<AppError>,
+    /// The first failure whose sentence is written for people.
+    message: Option<String>,
+    /// The cooldown the first rate limit already recorded.
+    rate_limit_cooldown: Option<RateLimitCooldownAction>,
+    /// The shortest delay an indexer asked for.
+    shortest_delay: Option<std::time::Duration>,
+    /// An indexer failed without asking for the search to be repeated later.
+    failed_outright: bool,
+}
+
+impl SearchFailures {
+    fn add(&mut self, failure: &SearchTaskError) {
+        let error = match failure {
+            SearchTaskError::Search(error) | SearchTaskError::Solver(error) => error,
+            SearchTaskError::Local(error) => {
+                self.local.get_or_insert_with(|| error.clone());
+                return;
+            }
+        };
+        // An uncoded error can quote internals. It is in the log; the caller
+        // gets the general sentence.
+        if self.message.is_none() && error.reason().is_some() {
+            self.message = Some(error.to_string());
+        }
+        let signal = rate_limit_signal_from_error(error);
+        let deferred = signal.is_some()
+            || IndexerSearchFailureReason::of(error) == Some(IndexerSearchFailureReason::Deferred);
+        self.failed_outright |= !deferred;
+        let delay = strategy_retry_after(error, signal.as_ref());
+        self.shortest_delay = match (self.shortest_delay, delay) {
+            (Some(known), Some(delay)) => Some(known.min(delay)),
+            (known, delay) => known.or(delay),
+        };
+        if self.rate_limit_cooldown.is_none() {
+            self.rate_limit_cooldown = signal.map(|signal| signal.cooldown_action);
+        }
+    }
+
+    /// A failure with no error of the indexer's own, such as a panicked task.
+    fn add_unexplained(&mut self) {
+        self.failed_outright = true;
+    }
+
+    fn into_error(self) -> AppError {
+        // An indexer answered, so neither code would be true of the search.
+        if let Some(error) = self.local {
+            return error;
+        }
+        let message = self
+            .message
+            .unwrap_or_else(|| ALL_STRATEGIES_FAILED.to_string());
+        // One indexer that failed without naming a pause can be asked again at
+        // once, so the search as a whole is neither rate limited nor delayed.
+        if self.failed_outright {
+            return AppError::temporary_unavailable_reason(
+                IndexerSearchFailureReason::AllFailed.as_str(),
+                message,
+                None,
+            );
+        }
+        AppError::TemporaryUnavailable {
+            message,
+            reason: Some(IndexerSearchFailureReason::Deferred.as_str()),
+            retry_after: self.shortest_delay,
+            rate_limit_cooldown: self
+                .rate_limit_cooldown
+                .unwrap_or(RateLimitCooldownAction::None),
+        }
+    }
 }
 
 /// What one RSS poll of an indexer returned, gathered from every response
@@ -4783,6 +4908,9 @@ pub struct MultiIndexerSearchClient {
     proxy_configs: Arc<dyn ProxyConfigRepository>,
     stats_tracker: Arc<dyn IndexerStatsTracker>,
     search_learning: Arc<dyn IndexerSearchLearningRepository>,
+    /// Read when an indexer's ID searches answered, to learn whether anything
+    /// they found can still be grabbed.
+    blocklist: Arc<dyn scryer_application::BlocklistRepository>,
     indexer_errors: Arc<dyn IndexerErrorRepository>,
     plugin_provider: Arc<dyn IndexerPluginProvider>,
     upstream_scheduler: Arc<dyn UpstreamScheduler>,
@@ -4821,6 +4949,7 @@ impl MultiIndexerSearchClient {
             proxy_configs: Arc::new(NullProxyConfigRepository),
             stats_tracker,
             search_learning: Arc::new(NullIndexerSearchLearningRepository),
+            blocklist: Arc::new(NullBlocklistRepository),
             indexer_errors: Arc::new(NullIndexerErrorRepository),
             plugin_provider,
             upstream_scheduler: Arc::new(NullUpstreamScheduler),
@@ -4852,6 +4981,14 @@ impl MultiIndexerSearchClient {
         search_learning: Arc<dyn IndexerSearchLearningRepository>,
     ) -> Self {
         self.search_learning = search_learning;
+        self
+    }
+
+    pub fn with_blocklist_repository(
+        mut self,
+        blocklist: Arc<dyn scryer_application::BlocklistRepository>,
+    ) -> Self {
+        self.blocklist = blocklist;
         self
     }
 
@@ -5417,7 +5554,7 @@ impl MultiIndexerSearchClient {
     async fn record_indexer_scheduler_error(
         &self,
         lease: Option<SchedulerLease>,
-        error: &AppError,
+        failure: &SearchTaskError,
     ) {
         let response = IndexerSearchResponse {
             next_cursor: None,
@@ -5435,8 +5572,7 @@ impl MultiIndexerSearchClient {
         };
         // Solver-service failures never reached the indexer: report transport
         // trouble to the scheduler instead of blaming the provider.
-        if scryer_application::challenge_solver::is_solver_service_error_message(&error.to_string())
-        {
+        if failure.is_solver_failure() {
             self.record_indexer_scheduler_feedback(
                 lease,
                 &response,
@@ -5448,7 +5584,7 @@ impl MultiIndexerSearchClient {
             .await;
             return;
         }
-        let rate_limit_signal = rate_limit_signal_from_error(error);
+        let rate_limit_signal = rate_limit_signal_from_error(failure.error());
         let retry_after = rate_limit_signal
             .as_ref()
             .and_then(|signal| signal.retry_after);
@@ -7352,7 +7488,7 @@ impl IndexerClient for MultiIndexerSearchClient {
             String,
             String,
             Option<SchedulerLease>,
-            AppResult<(IndexerSearchResponse, Option<RssFeedSummary>)>,
+            Result<(IndexerSearchResponse, Option<RssFeedSummary>), SearchTaskError>,
             bool,
         )>::new();
         let search_limit =
@@ -7672,7 +7808,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                     indexer_id,
                                     indexer_name,
                                     scheduler_lease_for_task.clone(),
-                                    Err(AppError::canceled("RSS indexer search canceled")),
+                                    Err(SearchTaskError::Search(AppError::canceled("RSS indexer search canceled"))),
                                     false,
                                 );
                             }
@@ -7700,7 +7836,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                     indexer_id,
                                     indexer_name,
                                     scheduler_lease_for_task.clone(),
-                                    Err(AppError::canceled("RSS indexer search canceled")),
+                                    Err(SearchTaskError::Search(AppError::canceled("RSS indexer search canceled"))),
                                     false,
                                 );
                             }
@@ -7709,9 +7845,9 @@ impl IndexerClient for MultiIndexerSearchClient {
                                     indexer_id,
                                     indexer_name,
                                     scheduler_lease_for_task.clone(),
-                                    Err(AppError::Repository(
+                                    Err(SearchTaskError::Search(AppError::Repository(
                                         "RSS indexer search timed out before dispatch".to_string(),
-                                    )),
+                                    ))),
                                     false,
                                 );
                             }
@@ -7720,9 +7856,9 @@ impl IndexerClient for MultiIndexerSearchClient {
                                     indexer_id,
                                     indexer_name,
                                     scheduler_lease_for_task.clone(),
-                                    Err(AppError::Repository(format!(
+                                    Err(SearchTaskError::Search(AppError::Repository(format!(
                                         "RSS hand-off limiter closed: {error}"
-                                    ))),
+                                    )))),
                                     false,
                                 );
                             }
@@ -7733,7 +7869,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                     indexer_id,
                                     indexer_name,
                                     scheduler_lease_for_task.clone(),
-                                    Err(AppError::canceled("RSS indexer search canceled")),
+                                    Err(SearchTaskError::Search(AppError::canceled("RSS indexer search canceled"))),
                                     false,
                                 );
                             }
@@ -7973,7 +8109,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                 indexer_id,
                                 indexer_name,
                                 scheduler_lease_for_task.clone(),
-                                Err(AppError::canceled("RSS indexer search canceled")),
+                                Err(SearchTaskError::Search(AppError::canceled("RSS indexer search canceled"))),
                                 false,
                             );
                         }
@@ -8019,7 +8155,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                     indexer_id,
                                     indexer_name,
                                     scheduler_lease_for_task.clone(),
-                                    Err(AppError::Repository(error)),
+                                    Err(SearchTaskError::Search(AppError::Repository(error))),
                                     should_record_feedback,
                                 );
                             }
@@ -8227,6 +8363,7 @@ impl IndexerClient for MultiIndexerSearchClient {
             let search_learning = self.search_learning.clone();
             let facet_evidence = facet_evidence.clone();
             let learning_context = learning_context.clone();
+            let blocklist = self.blocklist.clone();
             let backoff_tracker = self.backoff_tracker.clone();
             let indexer_configs = self.indexer_configs.clone();
             let indexer_errors = self.indexer_errors.clone();
@@ -8260,7 +8397,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                         indexer_id,
                         indexer_name,
                         scheduler_lease_for_task.clone(),
-                        Err(AppError::canceled("indexer search canceled")),
+                        Err(SearchTaskError::Search(AppError::canceled("indexer search canceled"))),
                         false,
                     );
                 }
@@ -8285,7 +8422,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                             indexer_id,
                             indexer_name,
                             scheduler_lease_for_task.clone(),
-                            Err(AppError::canceled("indexer search canceled")),
+                            Err(SearchTaskError::Search(AppError::canceled("indexer search canceled"))),
                             false,
                         );
                     }
@@ -8294,9 +8431,9 @@ impl IndexerClient for MultiIndexerSearchClient {
                             indexer_id,
                             indexer_name,
                             scheduler_lease_for_task.clone(),
-                            Err(AppError::Repository(
+                            Err(SearchTaskError::Search(AppError::Repository(
                                 "RSS indexer search timed out before dispatch".to_string(),
-                            )),
+                            ))),
                             false,
                         );
                     }
@@ -8305,9 +8442,9 @@ impl IndexerClient for MultiIndexerSearchClient {
                             indexer_id,
                             indexer_name,
                             scheduler_lease_for_task.clone(),
-                            Err(AppError::Repository(format!(
+                            Err(SearchTaskError::Search(AppError::Repository(format!(
                                 "RSS hand-off limiter closed: {error}"
-                            ))),
+                            )))),
                             false,
                         );
                     }
@@ -8345,8 +8482,15 @@ impl IndexerClient for MultiIndexerSearchClient {
                 let mut only_unattested_incompleteness = true;
                 let mut primary_attempted;
                 let mut primary_had_error;
-                let mut primary_usable_result_count = 0_usize;
                 let mut primary_unreplayed_complete = false;
+                // The title the blocklist can be read for, when a title tier
+                // could still follow.
+                let blocklist_title_id = learning_context
+                    .as_ref()
+                    .map(|context| context.title_id.trim())
+                    .filter(|title_id| !title_id.is_empty() && !fallback_strategies.is_empty());
+                // Every usable release the ID tier found, live or replayed.
+                let mut primary_releases: Vec<FoundRelease> = Vec::new();
                 let mut batch_had_timeout = false;
                 let mut batch_health = StrategyBatchHealth::default();
                 let mut quota_observation = IndexerQuotaObservation::default();
@@ -8389,8 +8533,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                         Ok(plan) => {
                             primary_strategies = plan.strategies;
                             primary_listing_served = plan.served;
-                            primary_usable_result_count =
-                                primary_usable_result_count.saturating_add(plan.replayed);
+                            primary_releases.extend(plan.replayed);
                             page_chains.extend(plan.page_chains);
                             // A listing still being read leaves its readers
                             // open with it, not contained.
@@ -8405,7 +8548,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                 indexer_id,
                                 indexer_name,
                                 scheduler_lease_for_task.clone(),
-                                Err(error),
+                                Err(SearchTaskError::Search(error)),
                                 false,
                             );
                         }
@@ -8426,7 +8569,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                             indexer_id,
                             indexer_name,
                             scheduler_lease_for_task.clone(),
-                            Err(error),
+                            Err(SearchTaskError::Search(error)),
                             false,
                         );
                     }
@@ -8441,8 +8584,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                     only_unattested_incompleteness = false;
                 }
                 contained.note_selection(&primary_selection);
-                primary_usable_result_count = primary_usable_result_count
-                    .saturating_add(primary_selection.replayed_result_count);
+                primary_releases.extend(primary_selection.replayed);
                 // A finished paged read that cannot be replayed answered the
                 // passes that read it; the title tier is not owed in its place.
                 primary_unreplayed_complete |= primary_selection.unreplayed_complete_count > 0;
@@ -8500,7 +8642,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                 indexer_id,
                                 indexer_name,
                                 scheduler_lease_for_task.clone(),
-                                Err(AppError::canceled("indexer search canceled")),
+                                Err(SearchTaskError::Search(AppError::canceled("indexer search canceled"))),
                                 false,
                             );
                         }
@@ -8624,8 +8766,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                     is_rss_request,
                                 },
                             );
-                            primary_usable_result_count = primary_usable_result_count
-                                .saturating_add(response.results.len());
+                            primary_releases.extend(response.results.iter().map(found_release));
                             if response.completion == IndexerSearchCompletion::Complete {
                                 for label in &outcome.labels {
                                     learning_batch.observe(
@@ -8663,7 +8804,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                                 indexer_id,
                                                 indexer_name,
                                                 scheduler_lease_for_task.clone(),
-                                                Err(error),
+                                                Err(SearchTaskError::Local(error)),
                                                 true,
                                             );
                                         }
@@ -8679,9 +8820,9 @@ impl IndexerClient for MultiIndexerSearchClient {
                                             indexer_id,
                                             indexer_name,
                                             scheduler_lease_for_task.clone(),
-                                            Err(AppError::Repository(
+                                            Err(SearchTaskError::Local(AppError::Repository(
                                                 "indexer result page was not reserved".to_string(),
-                                            )),
+                                            ))),
                                             true,
                                         );
                                     };
@@ -8690,7 +8831,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                             indexer_id,
                                             indexer_name,
                                             scheduler_lease_for_task.clone(),
-                                            Err(AppError::canceled("indexer scoring pipeline closed")),
+                                            Err(SearchTaskError::Search(AppError::canceled("indexer scoring pipeline closed"))),
                                             true,
                                         );
                                     }
@@ -8720,7 +8861,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                     indexer_id,
                                     indexer_name,
                                     scheduler_lease_for_task.clone(),
-                                    Err(AppError::canceled("indexer search canceled")),
+                                    Err(SearchTaskError::Search(AppError::canceled("indexer search canceled"))),
                                     true,
                                 );
                             }
@@ -8792,9 +8933,42 @@ impl IndexerClient for MultiIndexerSearchClient {
 
                 // Followers already replayed before their first-page gate stopped them.
                 if let Some(probe) = listing_probe.as_ref() {
-                    primary_usable_result_count =
-                        primary_usable_result_count.saturating_add(probe.take_follower_replayed());
+                    primary_releases.extend(probe.take_follower_replayed());
                 }
+
+                // Releases the title's blocklist refuses cannot be grabbed, so an
+                // ID tier that found nothing else is as empty as one that found
+                // nothing. Stored answers replayed here are judged with the live
+                // ones: one may have been blocked since it was recorded. Read
+                // only when that answer decides whether the title tier runs.
+                let mut primary_usable_result_count = primary_releases.len();
+                if let Some(title_id) = blocklist_title_id
+                    && query_budget_wait.is_none()
+                    && local_limit_reason.is_none()
+                    && !primary_unreplayed_complete
+                    && should_run_fallback_tier(
+                        mode,
+                        0,
+                        primary_attempted,
+                        primary_had_error,
+                        &fallback_strategies,
+                    )
+                    && scryer_application::all_releases_blocklisted(
+                        blocklist.as_ref(),
+                        title_id,
+                        &indexer_id,
+                        &primary_releases,
+                    )
+                    .await
+                {
+                    debug!(
+                        indexer = indexer_name.as_str(),
+                        blocklisted = primary_releases.len(),
+                        "every release the ID searches found is blocklisted"
+                    );
+                    primary_usable_result_count = 0;
+                }
+                drop(primary_releases);
 
                 // An indexer over its query budget or at a local monthly
                 // limit is skipped for the rest of this search: its fallback
@@ -8862,7 +9036,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                     indexer_id,
                                     indexer_name,
                                     scheduler_lease_for_task.clone(),
-                                    Err(error),
+                                    Err(SearchTaskError::Search(error)),
                                     false,
                                 );
                             }
@@ -8883,7 +9057,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                 indexer_id,
                                 indexer_name,
                                 scheduler_lease_for_task.clone(),
-                                Err(error),
+                                Err(SearchTaskError::Search(error)),
                                 false,
                             );
                         }
@@ -8946,7 +9120,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                     indexer_id,
                                     indexer_name,
                                     scheduler_lease_for_task.clone(),
-                                    Err(AppError::canceled("indexer search canceled")),
+                                    Err(SearchTaskError::Search(AppError::canceled("indexer search canceled"))),
                                     false,
                                 );
                             }
@@ -9091,7 +9265,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                                     indexer_id,
                                                     indexer_name,
                                                     scheduler_lease_for_task.clone(),
-                                                    Err(error),
+                                                    Err(SearchTaskError::Local(error)),
                                                     true,
                                                 );
                                             }
@@ -9107,9 +9281,9 @@ impl IndexerClient for MultiIndexerSearchClient {
                                                 indexer_id,
                                                 indexer_name,
                                                 scheduler_lease_for_task.clone(),
-                                                Err(AppError::Repository(
+                                                Err(SearchTaskError::Local(AppError::Repository(
                                                     "indexer result page was not reserved".to_string(),
-                                                )),
+                                                ))),
                                                 true,
                                             );
                                         };
@@ -9118,7 +9292,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                                 indexer_id,
                                                 indexer_name,
                                                 scheduler_lease_for_task.clone(),
-                                                Err(AppError::canceled("indexer scoring pipeline closed")),
+                                                Err(SearchTaskError::Search(AppError::canceled("indexer scoring pipeline closed"))),
                                                 true,
                                             );
                                         }
@@ -9148,7 +9322,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                         indexer_id,
                                         indexer_name,
                                         scheduler_lease_for_task.clone(),
-                                        Err(AppError::canceled("indexer search canceled")),
+                                        Err(SearchTaskError::Search(AppError::canceled("indexer search canceled"))),
                                         true,
                                     );
                                 }
@@ -9246,41 +9420,47 @@ impl IndexerClient for MultiIndexerSearchClient {
                     && !batch_had_success
                     && batch_had_error
                 {
+                    if let Some(detail) = batch_rate_limit_error.as_deref() {
+                        info!(
+                            indexer = indexer_name.as_str(),
+                            error = detail,
+                            "every strategy of the indexer failed and it is rate limited"
+                        );
+                    }
                     return (
                         indexer_id,
                         indexer_name,
                         scheduler_lease_for_task.clone(),
                         Err(if batch_had_rate_limit {
-                            AppError::TemporaryUnavailable {
-                                reason: None,
-                                // Carry the upstream rate-limit text (status and
-                                // Retry-After) with the aggregate: the interactive
-                                // per-indexer status, the logs, and text-based
-                                // rate-limit classification all read this
-                                // message, and "all strategies failed" alone
-                                // hides *why*.
-                                message: match batch_rate_limit_error.as_deref() {
-                                    Some(detail) => format!(
-                                        "repository: all attempted indexer strategies failed: {detail}"
-                                    ),
-                                    None => "repository: all attempted indexer strategies failed"
-                                        .to_string(),
-                                },
+                            SearchTaskError::Search(AppError::TemporaryUnavailable {
+                                reason: Some(IndexerSearchFailureReason::Deferred.as_str()),
+                                // The code, delay and cooldown say what the
+                                // caller needs. The upstream's own words stay
+                                // in the log.
+                                message: ALL_STRATEGIES_FAILED.to_string(),
                                 retry_after: batch_retry_after,
                                 rate_limit_cooldown: RateLimitCooldownAction::AlreadyRecorded,
-                            }
+                            })
                         } else if batch_had_solver_failure {
-                            // Keep the solver-side marker so scheduler feedback
-                            // classifies this as transport trouble, not a
-                            // provider failure.
-                            AppError::Repository(format!(
-                                "all attempted indexer strategies failed: {}",
-                                scryer_application::challenge_solver::BYPARR_UNAVAILABLE_MESSAGE
+                            SearchTaskError::Solver(AppError::temporary_unavailable_reason(
+                                IndexerSearchFailureReason::AllFailed.as_str(),
+                                ALL_STRATEGIES_FAILED,
+                                None,
                             ))
                         } else {
-                            AppError::Repository(
-                                "all attempted indexer strategies failed".to_string(),
-                            )
+                            // A deferral that names a delay is no rate-limit
+                            // signal, so it reaches the scheduler as the
+                            // provider failure it has always been.
+                            let reason = if batch_retry_after.is_some() {
+                                IndexerSearchFailureReason::Deferred
+                            } else {
+                                IndexerSearchFailureReason::AllFailed
+                            };
+                            SearchTaskError::Search(AppError::temporary_unavailable_reason(
+                                reason.as_str(),
+                                ALL_STRATEGIES_FAILED,
+                                batch_retry_after,
+                            ))
                         }),
                         any_strategy_fired,
                     );
@@ -9403,9 +9583,7 @@ impl IndexerClient for MultiIndexerSearchClient {
         let mut rss_forwarded_urls: HashSet<String> = HashSet::new();
         let mut successful_searches = 0usize;
         let mut failed_searches = 0usize;
-        let mut first_failure: Option<String> = None;
-        let mut first_rate_limit: Option<(Option<std::time::Duration>, RateLimitCooldownAction)> =
-            None;
+        let mut search_failures = SearchFailures::default();
         'collect: loop {
             let join_result = tokio::select! {
                 _ = cancel_token.cancelled() => {
@@ -9561,12 +9739,13 @@ impl IndexerClient for MultiIndexerSearchClient {
                         indexer_outcomes.extend(explicit_outcomes);
                     }
                 }
-                Ok((id, name, scheduler_lease, Err(err), should_record_feedback)) => {
+                Ok((id, name, scheduler_lease, Err(failure), should_record_feedback)) => {
+                    let err = failure.error();
                     if err.is_canceled() {
                         set.abort_all();
                         while set.join_next().await.is_some() {}
                         self.rss_feed_cache.lock().await.clear();
-                        return Err(err);
+                        return Err(failure.into_error());
                     }
                     let was_fired = should_record_feedback
                         || scheduler_lease
@@ -9581,17 +9760,13 @@ impl IndexerClient for MultiIndexerSearchClient {
                         continue;
                     }
                     failed_searches += 1;
-                    first_failure = first_failure.or_else(|| Some(err.to_string()));
-                    if first_rate_limit.is_none() {
-                        first_rate_limit = rate_limit_signal_from_error(&err)
-                            .map(|signal| (signal.retry_after, signal.cooldown_action));
-                    }
+                    search_failures.add(&failure);
                     if should_record_feedback {
-                        self.record_indexer_scheduler_error(scheduler_lease, &err)
+                        self.record_indexer_scheduler_error(scheduler_lease, &failure)
                             .await;
                     }
                     let retry_after =
-                        rate_limit_signal_from_error(&err).and_then(|signal| signal.retry_after);
+                        rate_limit_signal_from_error(err).and_then(|signal| signal.retry_after);
                     warn!(indexer = name.as_str(), error = %err, "indexer search failed");
                     indexer_outcomes.push(IndexerQueryOutcome {
                         page: None,
@@ -9605,7 +9780,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                 }
                 Err(err) => {
                     failed_searches += 1;
-                    first_failure = first_failure.or_else(|| Some(err.to_string()));
+                    search_failures.add_unexplained();
                     warn!(error = %err, "indexer search task panicked");
                 }
             }
@@ -9663,17 +9838,7 @@ impl IndexerClient for MultiIndexerSearchClient {
             && failed_searches > 0
             && mode == SearchMode::Interactive
         {
-            let failure =
-                first_failure.unwrap_or_else(|| "all indexer search attempts failed".to_string());
-            if let Some((retry_after, cooldown_action)) = first_rate_limit {
-                return Err(AppError::TemporaryUnavailable {
-                    reason: None,
-                    message: format!("repository: {failure}"),
-                    retry_after,
-                    rate_limit_cooldown: cooldown_action,
-                });
-            }
-            return Err(AppError::Repository(failure));
+            return Err(search_failures.into_error());
         }
 
         for result in &mut all_results {
@@ -11459,6 +11624,15 @@ mod tests {
         }
     }
 
+    type FeedbackVerdictLog = StdArc<
+        StdMutex<
+            Vec<(
+                SchedulerFeedbackOutcome,
+                Option<std::time::Duration>,
+                RateLimitCooldownAction,
+            )>,
+        >,
+    >;
     type CandidateDeadlineLog = StdArc<StdMutex<Vec<Vec<Option<chrono::DateTime<Utc>>>>>>;
 
     #[derive(Default)]
@@ -11466,6 +11640,7 @@ mod tests {
         candidate_ids: StdArc<StdMutex<Vec<Vec<String>>>>,
         candidate_deadlines: CandidateDeadlineLog,
         feedback_candidate_ids: StdArc<StdMutex<Vec<String>>>,
+        feedback_verdicts: FeedbackVerdictLog,
         reverse_decisions: bool,
         skip_retry_after: Option<std::time::Duration>,
     }
@@ -11535,6 +11710,14 @@ mod tests {
         }
 
         async fn record_feedback(&self, feedback: SchedulerFeedback) -> AppResult<()> {
+            self.feedback_verdicts
+                .lock()
+                .expect("scheduler feedback verdicts")
+                .push((
+                    feedback.outcome,
+                    feedback.retry_after,
+                    feedback.cooldown_action,
+                ));
             if let Some(lease) = feedback.lease {
                 self.feedback_candidate_ids
                     .lock()
@@ -13681,7 +13864,7 @@ mod tests {
                 .send(&sink, "idx-1")
                 .await
                 .unwrap(),
-            ReplayOutcome::Served(0)
+            ReplayOutcome::Served(releases) if releases.is_empty()
         ));
         let mut unavailable = test_candidate_replay(repository);
         unavailable.run_ids.clear();
@@ -13716,7 +13899,8 @@ mod tests {
             if batch == 4 {
                 assert!(matches!(
                     progress,
-                    std::task::Poll::Ready(Ok(ReplayOutcome::Served(410)))
+                    std::task::Poll::Ready(Ok(ReplayOutcome::Served(releases)))
+                        if releases.len() == 410
                 ));
             } else {
                 assert!(progress.is_pending());
@@ -13931,7 +14115,7 @@ mod tests {
 
         assert_eq!(selection.complete_count, 1);
         assert_eq!(selection.deferred_count, 3);
-        assert_eq!(selection.replayed_result_count, 5);
+        assert_eq!(selection.replayed.len(), 5);
         let live = selection
             .live
             .iter()
@@ -14330,7 +14514,7 @@ mod tests {
 
         assert_eq!(selection.deferred_count, 3);
         assert_eq!(selection.complete_count, 0);
-        assert_eq!(selection.replayed_result_count, 0);
+        assert!(selection.replayed.is_empty());
         assert!(page_rx.try_recv().is_err(), "nothing is replayed");
         assert!(
             selection
@@ -18265,6 +18449,217 @@ mod tests {
         assert_eq!(response.results[0].title, "Signal.Run.S01E12.720p.WEB-DL");
     }
 
+    /// A blocklist holding one release, for one indexer, that counts its reads.
+    struct OneBlockedRelease {
+        indexer_id: &'static str,
+        normalized_release_name: &'static str,
+        reads: AtomicUsize,
+    }
+
+    impl OneBlockedRelease {
+        fn new(indexer_id: &'static str, normalized_release_name: &'static str) -> StdArc<Self> {
+            StdArc::new(Self {
+                indexer_id,
+                normalized_release_name,
+                reads: AtomicUsize::new(0),
+            })
+        }
+    }
+
+    #[async_trait]
+    impl scryer_application::BlocklistRepository for OneBlockedRelease {
+        async fn block(&self, _: &scryer_application::NewBlocklistEntry) -> AppResult<bool> {
+            Ok(false)
+        }
+        async fn list_for_title(
+            &self,
+            _: &str,
+            _: usize,
+        ) -> AppResult<Vec<scryer_domain::BlocklistEntry>> {
+            Ok(vec![])
+        }
+        async fn list_matching_for_title(
+            &self,
+            title_id: &str,
+            normalized_release_names: &[String],
+            _: &[String],
+        ) -> AppResult<Vec<scryer_application::BlocklistMatch>> {
+            self.reads.fetch_add(1, Ordering::SeqCst);
+            assert_eq!(title_id, "title-1");
+            Ok(normalized_release_names
+                .iter()
+                .filter(|name| name.as_str() == self.normalized_release_name)
+                .map(|name| scryer_application::BlocklistMatch {
+                    indexer_id: self.indexer_id.to_string(),
+                    normalized_release_name: name.clone(),
+                    info_hash: None,
+                })
+                .collect())
+        }
+        async fn list_all(
+            &self,
+            _: usize,
+            _: usize,
+        ) -> AppResult<(Vec<scryer_domain::BlocklistEntry>, i64)> {
+            Ok((vec![], 0))
+        }
+        async fn get(&self, _: &str) -> AppResult<Option<scryer_domain::BlocklistEntry>> {
+            Ok(None)
+        }
+        async fn is_blocked(&self, _: &str, _: &str, _: &str, _: Option<&str>) -> AppResult<bool> {
+            Ok(false)
+        }
+        async fn remove(&self, _: &str) -> AppResult<()> {
+            Ok(())
+        }
+        async fn delete_for_title(&self, _: &str) -> AppResult<()> {
+            Ok(())
+        }
+        async fn delete_for_indexer(&self, _: &str) -> AppResult<()> {
+            Ok(())
+        }
+    }
+
+    /// Searches one indexer for `Signal Run S01E12` by its TVDB id, for a
+    /// stored title. The ID search answers `id_titles`; the text search answers
+    /// one other release. Returns the text of each query sent and the names of
+    /// the releases found.
+    async fn search_with_blocklist(
+        blocklist: StdArc<OneBlockedRelease>,
+        id_titles: &'static [&'static str],
+        mode: SearchMode,
+        operation: IndexerErrorOperation,
+    ) -> (Vec<String>, Vec<String>) {
+        let (client, calls) = scripted_search_client(series_caps(), move |call| {
+            if call.ids.contains_key("tvdb_id") {
+                response_with_titles(id_titles)
+            } else {
+                response_with_titles(&["Signal.Run.S01E12.1080p.WEB-DL"])
+            }
+        });
+        let client = client.with_blocklist_repository(blocklist);
+        let response = <MultiIndexerSearchClient as IndexerClient>::search(
+            &client,
+            "Signal Run S01E12".into(),
+            HashMap::from([("tvdb_id".to_string(), "78874".to_string())]),
+            Some("series".into()),
+            Some("series".into()),
+            None,
+            None,
+            None,
+            mode,
+            operation,
+            Some(1),
+            Some(12),
+            None,
+            None,
+            vec![],
+            Some(IndexerSearchLearningContext {
+                title_id: "title-1".into(),
+                facet: "series".into(),
+                subject_kind: ReleaseSearchSubjectKind::Episode,
+                search_session_id: "session".into(),
+                background_value: None,
+                candidate_reuse_allowed: false,
+                background_pages_per_pass: None,
+            }),
+            CancellationToken::new(),
+        )
+        .await
+        .expect("search should succeed");
+        let queries = calls
+            .lock()
+            .expect("call log mutex")
+            .iter()
+            .map(|call| call.query.clone())
+            .collect();
+        let titles = response
+            .results
+            .into_iter()
+            .map(|result| result.title)
+            .collect();
+        (queries, titles)
+    }
+
+    #[tokio::test]
+    async fn id_results_that_are_all_blocklisted_do_not_hold_back_the_text_search() {
+        for (mode, operation) in [
+            (
+                SearchMode::Interactive,
+                IndexerErrorOperation::InteractiveSearch,
+            ),
+            (SearchMode::Auto, IndexerErrorOperation::AutomaticSearch),
+        ] {
+            // An empty indexer id blocks the name on every indexer.
+            for blocked_on in ["idx-1", ""] {
+                let blocklist = OneBlockedRelease::new(blocked_on, "signal.run.s01e12.720p.web-dl");
+                let (queries, titles) = search_with_blocklist(
+                    blocklist.clone(),
+                    &["Signal.Run.S01E12.720p.WEB-DL"],
+                    mode,
+                    operation,
+                )
+                .await;
+
+                assert_eq!(
+                    queries,
+                    vec![String::new(), "Signal Run S01E12".to_string()],
+                    "{mode:?} blocked on {blocked_on:?}"
+                );
+                assert!(
+                    titles.contains(&"Signal.Run.S01E12.1080p.WEB-DL".to_string()),
+                    "{titles:?}"
+                );
+                assert_eq!(blocklist.reads.load(Ordering::SeqCst), 1);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn one_usable_id_result_still_spares_the_text_search() {
+        // One of the two is blocked; the other can be grabbed.
+        let blocklist = OneBlockedRelease::new("idx-1", "signal.run.s01e12.720p.web-dl");
+        let (queries, titles) = search_with_blocklist(
+            blocklist.clone(),
+            &[
+                "Signal.Run.S01E12.720p.WEB-DL",
+                "Signal.Run.S01E12.2160p.WEB-DL",
+            ],
+            SearchMode::Auto,
+            IndexerErrorOperation::AutomaticSearch,
+        )
+        .await;
+        assert_eq!(queries, vec![String::new()]);
+        assert_eq!(titles.len(), 2);
+        assert_eq!(blocklist.reads.load(Ordering::SeqCst), 1);
+
+        // Blocked on another indexer only, so this one's copy is usable.
+        let blocklist = OneBlockedRelease::new("idx-2", "signal.run.s01e12.720p.web-dl");
+        let (queries, _) = search_with_blocklist(
+            blocklist,
+            &["Signal.Run.S01E12.720p.WEB-DL"],
+            SearchMode::Auto,
+            IndexerErrorOperation::AutomaticSearch,
+        )
+        .await;
+        assert_eq!(queries, vec![String::new()]);
+    }
+
+    #[tokio::test]
+    async fn an_empty_id_tier_reads_no_blocklist() {
+        let blocklist = OneBlockedRelease::new("idx-1", "signal.run.s01e12.720p.web-dl");
+        let (queries, titles) = search_with_blocklist(
+            blocklist.clone(),
+            &[],
+            SearchMode::Auto,
+            IndexerErrorOperation::AutomaticSearch,
+        )
+        .await;
+        assert_eq!(queries.len(), 2);
+        assert_eq!(titles, vec!["Signal.Run.S01E12.1080p.WEB-DL".to_string()]);
+        assert_eq!(blocklist.reads.load(Ordering::SeqCst), 0);
+    }
+
     #[tokio::test]
     async fn id_empty_then_fallback_still_rejects_false_positive_titles() {
         let (client, calls) = scripted_search_client(series_caps(), |call| {
@@ -18436,6 +18831,251 @@ mod tests {
         );
     }
 
+    /// The error an interactive movie search ends in.
+    async fn failed_interactive_search(client: &MultiIndexerSearchClient) -> AppError {
+        client
+            .search(
+                "Iron Rail 2020".into(),
+                HashMap::from([("imdb_id".to_string(), "tt11032374".to_string())]),
+                Some("movie".into()),
+                Some("movie".into()),
+                None,
+                None,
+                None,
+                SearchMode::Interactive,
+                None,
+                None,
+                None,
+                vec![],
+            )
+            .await
+            .expect_err("no indexer answered")
+    }
+
+    fn deferral(seconds: u64) -> AppError {
+        AppError::temporary_unavailable(
+            "synthetic provider deferral",
+            Some(std::time::Duration::from_secs(seconds)),
+        )
+    }
+
+    fn assert_search_failure(
+        error: &AppError,
+        reason: IndexerSearchFailureReason,
+        delay_secs: Option<u64>,
+    ) {
+        assert!(
+            matches!(error, AppError::TemporaryUnavailable { .. }),
+            "{error:?}"
+        );
+        assert_eq!(error.reason(), Some(reason.as_str()), "{error:?}");
+        assert_eq!(
+            error.retry_delay(),
+            delay_secs.map(std::time::Duration::from_secs),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_indexer_that_defers_a_search_is_reported_with_its_delay() {
+        let scheduler = Arc::new(RecordingScheduler::default());
+        let (client, _calls) = scripted_search_client(movie_caps(), |_call| Err(deferral(90)));
+        let client = client.with_upstream_scheduler(scheduler.clone());
+
+        let error = failed_interactive_search(&client).await;
+
+        assert_search_failure(&error, IndexerSearchFailureReason::Deferred, Some(90));
+        assert!(
+            scryer_application::RateLimitSignal::from_error(&error).is_none(),
+            "a deferral is no rate-limit signal: {error:?}"
+        );
+        // The scheduler still hears of a provider failure, with no cooldown.
+        assert_eq!(
+            *scheduler
+                .feedback_verdicts
+                .lock()
+                .expect("scheduler feedback verdicts"),
+            vec![(
+                SchedulerFeedbackOutcome::ProviderFailure,
+                None,
+                RateLimitCooldownAction::None
+            )]
+        );
+    }
+
+    #[tokio::test]
+    async fn an_indexer_that_fails_outright_is_reported_without_its_own_text() {
+        let (client, _calls) = scripted_search_client(movie_caps(), |_call| {
+            Err(AppError::Repository("synthetic internal detail".into()))
+        });
+
+        let error = failed_interactive_search(&client).await;
+
+        assert_search_failure(&error, IndexerSearchFailureReason::AllFailed, None);
+        assert_eq!(error.to_string(), "all attempted indexer strategies failed");
+    }
+
+    #[tokio::test]
+    async fn a_solver_failure_stays_a_transport_failure_for_the_scheduler() {
+        let scheduler = Arc::new(RecordingScheduler::default());
+        let (client, _calls) = scripted_search_client(movie_caps(), |_call| {
+            Err(AppError::Repository(
+                scryer_application::challenge_solver::BYPARR_UNREACHABLE_MESSAGE.to_string(),
+            ))
+        });
+        let client = client.with_upstream_scheduler(scheduler.clone());
+
+        let error = failed_interactive_search(&client).await;
+
+        assert_search_failure(&error, IndexerSearchFailureReason::AllFailed, None);
+        // The verdict below comes from the typed cause, not from the sentence.
+        assert_eq!(error.to_string(), "all attempted indexer strategies failed");
+        assert_eq!(
+            *scheduler
+                .feedback_verdicts
+                .lock()
+                .expect("scheduler feedback verdicts"),
+            vec![(
+                SchedulerFeedbackOutcome::TransportFailure,
+                None,
+                RateLimitCooldownAction::None
+            )]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_search_reads_as_deferred_only_when_every_indexer_deferred_it() {
+        let (both_defer, _, _) = two_indexer_search_client(
+            movie_caps(),
+            StdArc::new(|_call: &RecordedCall| Err(deferral(90))),
+            StdArc::new(|_call: &RecordedCall| Err(deferral(30))),
+        );
+        assert_search_failure(
+            &failed_interactive_search(&both_defer).await,
+            IndexerSearchFailureReason::Deferred,
+            Some(30),
+        );
+
+        let (one_fails, _, _) = two_indexer_search_client(
+            movie_caps(),
+            StdArc::new(|_call: &RecordedCall| Err(deferral(90))),
+            StdArc::new(|_call: &RecordedCall| {
+                Err(AppError::Repository("synthetic outage".into()))
+            }),
+        );
+        assert_search_failure(
+            &failed_interactive_search(&one_fails).await,
+            IndexerSearchFailureReason::AllFailed,
+            None,
+        );
+    }
+
+    fn rate_limited(seconds: u64) -> AppError {
+        AppError::TemporaryUnavailable {
+            reason: None,
+            message: "synthetic upstream limit".to_string(),
+            retry_after: Some(std::time::Duration::from_secs(seconds)),
+            rate_limit_cooldown: RateLimitCooldownAction::AlreadyRecorded,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_search_every_indexer_deferred_reports_the_shortest_delay() {
+        for (first, second) in [
+            (rate_limited(90), rate_limited(30)),
+            (rate_limited(30), rate_limited(90)),
+            (rate_limited(90), deferral(30)),
+            (deferral(30), rate_limited(90)),
+        ] {
+            let (client, _, _) = two_indexer_search_client(
+                movie_caps(),
+                StdArc::new(move |_call: &RecordedCall| Err(first.clone())),
+                StdArc::new(move |_call: &RecordedCall| Err(second.clone())),
+            );
+            let error = failed_interactive_search(&client).await;
+            assert_search_failure(&error, IndexerSearchFailureReason::Deferred, Some(30));
+            let signal = scryer_application::RateLimitSignal::from_error(&error)
+                .expect("a rate limit among the deferrals is kept");
+            assert_eq!(
+                signal.cooldown_action,
+                RateLimitCooldownAction::AlreadyRecorded
+            );
+        }
+    }
+
+    /// The indexer that failed outright named no pause, so the search is not
+    /// held back by the other one's rate limit.
+    #[tokio::test]
+    async fn an_outright_failure_beside_a_rate_limit_carries_no_delay() {
+        let (client, _, _) = two_indexer_search_client(
+            movie_caps(),
+            StdArc::new(|_call: &RecordedCall| Err(rate_limited(90))),
+            StdArc::new(|_call: &RecordedCall| {
+                Err(AppError::Repository("synthetic outage".into()))
+            }),
+        );
+        let error = failed_interactive_search(&client).await;
+        assert_search_failure(&error, IndexerSearchFailureReason::AllFailed, None);
+        assert!(
+            scryer_application::RateLimitSignal::from_error(&error).is_none(),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_answer_scryer_cannot_record_is_not_reported_as_an_indexer_failure() {
+        let (client, calls) = scripted_search_client(movie_caps(), |_call| {
+            response_with_titles(&["Iron.Rail.2020.1080p.WEB-DL"])
+        });
+        let client =
+            client.with_search_learning_repository(Arc::new(InMemorySearchLearningRepository {
+                refuse_diagnostics: true,
+                ..Default::default()
+            }));
+        let (page_tx, _page_rx) = tokio::sync::mpsc::channel(8);
+
+        let error = client
+            .search_stream(
+                "Iron Rail 2020".into(),
+                HashMap::from([("imdb_id".to_string(), "tt11032374".to_string())]),
+                Some("movie".into()),
+                Some("movie".into()),
+                None,
+                None,
+                None,
+                SearchMode::Interactive,
+                IndexerErrorOperation::InteractiveSearch,
+                None,
+                None,
+                None,
+                None,
+                vec![],
+                Some(background_pass_context()),
+                CancellationToken::new(),
+                IndexerSearchPageSink::new(page_tx, 8),
+            )
+            .await
+            .expect_err("the answer could not be recorded");
+
+        assert!(!calls.lock().expect("call log mutex").is_empty());
+        assert!(
+            matches!(&error, AppError::Repository(message) if message == "synthetic write failure"),
+            "{error:?}"
+        );
+        assert_eq!(error.reason(), None);
+    }
+
+    #[test]
+    fn a_local_failure_outranks_the_indexer_failures_beside_it() {
+        let mut failures = SearchFailures::default();
+        failures.add(&SearchTaskError::Search(rate_limited(90)));
+        failures.add(&SearchTaskError::Local(AppError::Repository(
+            "synthetic write failure".into(),
+        )));
+        failures.add_unexplained();
+        assert!(matches!(failures.into_error(), AppError::Repository(_)));
+    }
+
     #[tokio::test]
     async fn interactive_search_all_strategies_failed_preserves_rate_limit_signal() {
         let retry_after = std::time::Duration::from_secs(42);
@@ -18471,11 +19111,15 @@ mod tests {
             rendered.contains("all attempted indexer strategies failed"),
             "unexpected error: {rendered}"
         );
-        // The upstream rate-limit text travels with the aggregate so a reader
-        // (the interactive per-indexer status, a log line) sees why it failed.
+        // The code, delay and cooldown say why it failed. The upstream's own
+        // text does not travel beside them.
+        assert_eq!(
+            error.reason(),
+            Some(IndexerSearchFailureReason::Deferred.as_str())
+        );
         assert!(
-            rendered.contains("upstream returned 429"),
-            "rate-limit detail should be carried: {rendered}"
+            !rendered.contains("upstream returned 429"),
+            "upstream text should stay in the log: {rendered}"
         );
         let signal = scryer_application::RateLimitSignal::from_error(&error)
             .expect("aggregated failure should preserve rate-limit signal");
@@ -21377,6 +22021,8 @@ mod tests {
         /// method name, in call order.
         learning_calls: StdArc<StdMutex<Vec<&'static str>>>,
         learning_batches: StdArc<StdMutex<Vec<IndexerSearchLearningBatch>>>,
+        /// Fails every diagnostics write.
+        refuse_diagnostics: bool,
     }
 
     impl InMemorySearchLearningRepository {
@@ -21555,6 +22201,9 @@ mod tests {
             run: &IndexerSearchRunWrite,
             candidates: &[IndexerSearchCandidateWrite],
         ) -> AppResult<()> {
+            if self.refuse_diagnostics {
+                return Err(AppError::Repository("synthetic write failure".into()));
+            }
             self.diagnostics
                 .lock()
                 .expect("search diagnostics mutex")
@@ -25072,6 +25721,31 @@ mod tests {
         results.into_iter().map(|result| result.title).collect()
     }
 
+    /// Community queries leave the title's trailing year out, so releases that
+    /// carry it have to pass the guard all the same.
+    #[test]
+    fn exact_title_guard_keeps_a_release_that_adds_the_year() {
+        let numbering_context = IndexerSearchNumberingContext::default();
+        let context = FilterStrategyContext {
+            query: "Ashen Ledger - 05",
+            season: None,
+            episode: None,
+            numbering_context: &numbering_context,
+            tagged_aliases: &[],
+            known_ids: no_known_ids(),
+            title_guard_mode: TitleGuardMode::Exact,
+            strategy_label: "freetext",
+            is_rss_request: false,
+        };
+        let with_year = "[Group] Ashen Ledger (2026) - 05 [1080p]";
+        let without_year = "[Group] Ashen Ledger - 05 [1080p]";
+        let other = "[Group] Ashen Lantern (2026) - 05 [1080p]";
+        assert_eq!(
+            surviving_titles(&[with_year, without_year, other], &context),
+            vec![with_year, without_year]
+        );
+    }
+
     #[test]
     fn exact_title_guard_preserves_parenthetical_qualifiers() {
         let numbering_context = IndexerSearchNumberingContext::default();
@@ -25599,7 +26273,18 @@ mod tests {
         mode: SearchMode,
         background: bool,
         session: &str,
+        scope: (u32, u32),
+    ) -> IndexerSearchResponse {
+        harbor_pass_for_year(client, mode, background, session, scope, None).await
+    }
+
+    async fn harbor_pass_for_year(
+        client: &MultiIndexerSearchClient,
+        mode: SearchMode,
+        background: bool,
+        session: &str,
         (season, episode): (u32, u32),
+        year: Option<i32>,
     ) -> IndexerSearchResponse {
         <MultiIndexerSearchClient as IndexerClient>::search(
             client,
@@ -25615,7 +26300,7 @@ mod tests {
             Some(season),
             Some(episode),
             None,
-            None,
+            year,
             vec![],
             Some(IndexerSearchLearningContext {
                 title_id: "title-1".into(),
@@ -25676,6 +26361,158 @@ mod tests {
         .fetch_all(pool)
         .await
         .expect("listing rows")
+    }
+
+    /// The number of text queries sent.
+    fn text_fetches(fetches: &StdMutex<Vec<ListingPageFetch>>) -> usize {
+        fetches
+            .lock()
+            .expect("fetch log")
+            .iter()
+            .filter(|fetch| !fetch.query.trim().is_empty())
+            .count()
+    }
+
+    /// One id page holding the first three episodes, and a text answer holding
+    /// other releases of the second and third.
+    fn three_episode_listing(
+        call: &RecordedCall,
+        _: Option<&str>,
+    ) -> (Vec<String>, Option<String>) {
+        if call.query.trim().is_empty() {
+            ((1..=3).map(|episode| harbor(1, episode)).collect(), None)
+        } else {
+            (
+                vec![
+                    "Quiet.Harbor.S01E02.720p.WEB-DL".to_string(),
+                    "Quiet.Harbor.S01E03.720p.WEB-DL".to_string(),
+                ],
+                None,
+            )
+        }
+    }
+
+    #[tokio::test]
+    async fn a_replayed_id_result_that_is_blocklisted_does_not_hold_back_the_text_search() {
+        let blocklist = OneBlockedRelease::new("idx-1", "quiet.harbor.s01e03.1080p.web-dl");
+        let (client, fetches, pool) = listing_search_client(three_episode_listing).await;
+        let client = client.with_blocklist_repository(blocklist.clone());
+        background_pass(&client, "owner", (1, 1)).await;
+        // A second scope joins the listing, so later ones are served from it.
+        background_pass(&client, "follower", (1, 2)).await;
+        assert_eq!(text_fetches(&fetches), 0);
+
+        // The third episode's only id result is replayed, and is blocked.
+        let asked = fetched(&fetches);
+        let reads = blocklist.reads.load(Ordering::SeqCst);
+        let response = background_pass(&client, "reader", (1, 3)).await;
+        assert!(
+            id_fetches(&fetches, asked).is_empty(),
+            "the id query is not sent again"
+        );
+        assert_eq!(text_fetches(&fetches), 1);
+        assert_eq!(blocklist.reads.load(Ordering::SeqCst), reads + 1);
+        assert!(result_titles(&response).contains("Quiet.Harbor.S01E03.720p.WEB-DL"));
+
+        // Once release search finalizes the pass, its text answer is stored
+        // too, and a later pass sends nothing.
+        let fingerprints =
+            sqlx::query_scalar::<_, String>("SELECT fingerprint FROM indexer_search_candidates")
+                .fetch_all(&pool)
+                .await
+                .expect("candidate fingerprints");
+        client
+            .finalize_search_session("reader", &fingerprints)
+            .await
+            .expect("finalize should succeed");
+        let asked = fetched(&fetches);
+        let response = background_pass(&client, "reader-again", (1, 3)).await;
+        assert_eq!(fetched(&fetches), asked);
+        assert_eq!(blocklist.reads.load(Ordering::SeqCst), reads + 2);
+        assert!(result_titles(&response).contains("Quiet.Harbor.S01E03.720p.WEB-DL"));
+    }
+
+    #[tokio::test]
+    async fn a_followers_replayed_result_is_judged_by_the_blocklist() {
+        for (blocked, text_queries) in [
+            ("quiet.harbor.s01e02.1080p.web-dl", 1),
+            ("quiet.harbor.s01e09.1080p.web-dl", 0),
+        ] {
+            let blocklist = OneBlockedRelease::new("idx-1", blocked);
+            let (client, fetches, _pool) = listing_search_client(three_episode_listing).await;
+            let client = client.with_blocklist_repository(blocklist.clone());
+            background_pass(&client, "owner", (1, 1)).await;
+
+            // Another year is another shape of lookup, so the listing is
+            // recognised only by the first page this pass reads.
+            let asked = fetched(&fetches);
+            let reads = blocklist.reads.load(Ordering::SeqCst);
+            harbor_pass_for_year(
+                &client,
+                SearchMode::Auto,
+                true,
+                "follower",
+                (1, 2),
+                Some(2020),
+            )
+            .await;
+            assert_eq!(id_fetches(&fetches, asked).len(), 1, "{blocked}");
+            assert_eq!(text_fetches(&fetches), text_queries, "{blocked}");
+            assert_eq!(
+                blocklist.reads.load(Ordering::SeqCst),
+                reads + 1,
+                "{blocked}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_replayed_usable_id_result_still_spares_the_text_search() {
+        let blocklist = OneBlockedRelease::new("idx-1", "quiet.harbor.s01e09.1080p.web-dl");
+        let (client, fetches, _pool) = listing_search_client(three_episode_listing).await;
+        let client = client.with_blocklist_repository(blocklist.clone());
+        background_pass(&client, "owner", (1, 1)).await;
+        background_pass(&client, "follower", (1, 2)).await;
+
+        let asked = fetched(&fetches);
+        let reads = blocklist.reads.load(Ordering::SeqCst);
+        let response = background_pass(&client, "reader", (1, 3)).await;
+        assert!(id_fetches(&fetches, asked).is_empty());
+        assert_eq!(text_fetches(&fetches), 0);
+        assert_eq!(blocklist.reads.load(Ordering::SeqCst), reads + 1);
+        assert!(result_titles(&response).contains(&harbor(1, 3)));
+    }
+
+    #[tokio::test]
+    async fn a_replayed_usable_result_beside_a_live_blocklisted_one_spares_the_text_search() {
+        const BLOCKED: &str = "Quiet.Harbor.S01E01.720p.WEB-DL";
+        let blocklist = OneBlockedRelease::new("idx-1", "quiet.harbor.s01e01.720p.web-dl");
+        let (client, fetches, _pool) = listing_search_client(|call, cursor| {
+            let (mut titles, next) = title_level_pages(7)(call, cursor);
+            if cursor == Some("p6") {
+                titles.push(BLOCKED.to_string());
+            }
+            (titles, next)
+        })
+        .await;
+        let client = client.with_blocklist_repository(blocklist.clone());
+        // The first pass stops before the page that holds the blocked release.
+        background_pass(&client, "owner-1", (1, 1)).await;
+
+        let asked = fetched(&fetches);
+        let reads = blocklist.reads.load(Ordering::SeqCst);
+        let response = background_pass(&client, "owner-2", (1, 1)).await;
+        assert_eq!(
+            id_fetches(&fetches, asked),
+            vec![
+                (Some(1), Some(1), page_cursor(6)),
+                (Some(1), Some(1), page_cursor(7))
+            ]
+        );
+        let titles = result_titles(&response);
+        assert!(titles.contains(&harbor(1, 1)) && titles.contains(BLOCKED));
+        assert_eq!(text_fetches(&fetches), 0);
+        assert_eq!(blocklist.reads.load(Ordering::SeqCst), reads + 1);
     }
 
     #[tokio::test]

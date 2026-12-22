@@ -373,25 +373,29 @@ pub(crate) async fn settle_released_import_hold(
             "the completed download has not been observed yet; release again once it has",
         ));
     };
-    let (completed, release_evidence) =
-        match resolve_completed_download_origin_for_import(app, &completed, Some(&td.client_item))
-            .await?
-        {
-            ResolvedCompletedDownloadOriginForImport::Ready {
-                completed,
-                release_evidence,
-            } => (*completed, Some(release_evidence)),
-            ResolvedCompletedDownloadOriginForImport::NoScryerOrigin => {
-                if td.client_item.is_scryer_origin {
-                    return Err(crate::AppError::validation_refused(
-                        crate::error_reasons::import::GRAB_DOWNLOAD_CAME_COULD_NOT_RESOLVED,
-                        "the grab this download came from could not be resolved; release again \
+    let (completed, release_evidence) = match resolve_completed_download_origin_for_import(
+        app,
+        &completed,
+        Some(&td.client_item),
+        td.canonical_download_id(),
+    )
+    .await?
+    {
+        ResolvedCompletedDownloadOriginForImport::Ready {
+            completed,
+            release_evidence,
+        } => (*completed, Some(release_evidence)),
+        ResolvedCompletedDownloadOriginForImport::NoScryerOrigin => {
+            if td.client_item.is_scryer_origin {
+                return Err(crate::AppError::validation_refused(
+                    crate::error_reasons::import::GRAB_DOWNLOAD_CAME_COULD_NOT_RESOLVED,
+                    "the grab this download came from could not be resolved; release again \
                          once it can",
-                    ));
-                }
-                (completed, None)
+                ));
             }
-        };
+            (completed, None)
+        }
+    };
     let snapshot = td.clone();
     let verified = async {
         use super::verification::{VerificationOutcome, verify_released_hold_outcome};

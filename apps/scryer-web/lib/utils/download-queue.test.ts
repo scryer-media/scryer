@@ -102,6 +102,22 @@ test("media queue refusals translate the code and suppress duplicated server pro
   );
 });
 
+test("a wait for another import of the client job is translated by its code", () => {
+  const item = queueItem({
+    attentionReasonCode: "IMPORT_DOWNLOAD_ALREADY_BEING_IMPORTED",
+    attentionReason: "changed server wording",
+    trackedStatusMessages: ["changed server wording"],
+  });
+  assert.equal(
+    downloadQueue.buildQueueStatusDetail(item, (key) => key),
+    "queue.attention.importWaitsForOther",
+  );
+  assert.equal(
+    downloadQueue.buildQueueStatusDetail(item),
+    "changed server wording",
+  );
+});
+
 test("a truncated-container hold names its structure and sizes", () => {
   const item = queueItem({
     attentionReasonCode: "MEDIA_PROBE_CONTAINER_TRUNCATED",
@@ -147,6 +163,23 @@ test("TorBox queue reasons translate the code instead of the client's status lin
     downloadQueue.buildQueueStatusDetail(item, (key) => key),
     "error.reason.TORBOX_STALLED",
   );
+});
+
+test("a stalled torrent translates its code instead of the tracked sentence", () => {
+  for (const code of [
+    "DOWNLOAD_FAILURE_STALLED",
+    "DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT",
+  ]) {
+    const item = queueItem({
+      attentionReasonCode: code,
+      attentionReason: "changed server wording",
+      trackedStatusMessages: ["changed server wording"],
+    });
+    assert.equal(
+      downloadQueue.buildQueueStatusDetail(item, (key) => key),
+      `error.reason.${code}`,
+    );
+  }
 });
 
 test("import blocks translate the code and suppress duplicated server prose", () => {

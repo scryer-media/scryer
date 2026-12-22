@@ -1233,6 +1233,8 @@ impl AppUseCase {
         };
 
         let languages = vec![language.clone()];
+        let mut media_file = media_file;
+        media_file.episode_id = subtitle_episode_id(self, &media_file, None).await?;
         let episode_context = media_file_episode_context(self, &title, &media_file).await;
         let query = build_subtitle_query(
             &title,
@@ -1338,6 +1340,8 @@ impl AppUseCase {
             scryer_domain::LibraryPermission::ManageSubtitles,
         )
         .await?;
+        let mut media_file = media_file;
+        media_file.episode_id = subtitle_episode_id(self, &media_file, None).await?;
         let settings = self.subtitle_settings().await?;
         let file_path = stored_path_to_path_buf(&media_file.file_path);
         // A subtitle the operator placed (or another tool wrote) where this
@@ -1524,9 +1528,9 @@ impl AppUseCase {
         Ok(())
     }
 
-    pub(crate) async fn run_subtitle_search_job(&self) -> AppResult<String> {
-        run_subtitle_search_cycle(self).await?;
-        Ok("Subtitle search cycle completed".to_string())
+    /// One automatic subtitle cycle. Returns whether any file was due.
+    pub(crate) async fn run_subtitle_search_job(&self) -> AppResult<bool> {
+        run_subtitle_search_cycle(self).await
     }
 }
 
@@ -1891,7 +1895,7 @@ async fn schedule_subtitle_poller(
         JobTriggerSource::ScheduledStartup => Utc::now() + chrono::Duration::seconds(120),
         _ => Utc::now() + chrono::Duration::hours(settings.search_interval_hours.max(1) as i64),
     };
-    app.set_job_next_run_at(JobKey::SubtitleSearch, next_run_at)
+    app.advertise_job_next_run_at(JobKey::SubtitleSearch, next_run_at)
         .await;
     Some(next_run_at)
 }
@@ -2150,6 +2154,61 @@ fn parsed_episode_context(parsed: &ParsedReleaseMetadata) -> SubtitleEpisodeCont
         community_entry: None,
         external_ids: BTreeMap::new(),
     }
+}
+
+/// The episode `media_file` is for in subtitle work. A read of a file by id
+/// carries no episode, so a file that names none takes the one episode it is
+/// linked to. A file linked to several episodes, or to none, is for no single
+/// episode: its search falls back to its release name. `links` are the
+/// file's episode links when the caller has already read them, so they are
+/// never read twice. Reads: none for a file that names its episode or when
+/// `links` are given, otherwise one indexed read of the file's links. A
+/// failed read fails the caller, as a failed read of the file does.
+///
+/// A caller that reads the file to learn its library calls this only after
+/// the permission check passes.
+pub(crate) async fn subtitle_episode_id(
+    app: &AppUseCase,
+    media_file: &TitleMediaFile,
+    links: Option<&[String]>,
+) -> AppResult<Option<String>> {
+    if media_file.episode_id.is_some() {
+        return Ok(media_file.episode_id.clone());
+    }
+    let read;
+    let links = match links {
+        Some(links) => links,
+        None => {
+            read = app
+                .services
+                .library
+                .media_files
+                .score_evaluation_episode_ids(media_file)
+                .await?;
+            read.as_slice()
+        }
+    };
+    Ok(match links {
+        [episode_id] => Some(episode_id.clone()),
+        _ => None,
+    })
+}
+
+/// `media_file` carrying its [`subtitle_episode_id`]; borrowed when that is
+/// the episode it already names.
+pub(crate) async fn with_subtitle_episode<'a>(
+    app: &AppUseCase,
+    media_file: &'a TitleMediaFile,
+    links: Option<&[String]>,
+) -> AppResult<std::borrow::Cow<'a, TitleMediaFile>> {
+    let episode_id = subtitle_episode_id(app, media_file, links).await?;
+    Ok(match episode_id == media_file.episode_id {
+        true => std::borrow::Cow::Borrowed(media_file),
+        false => std::borrow::Cow::Owned(TitleMediaFile {
+            episode_id,
+            ..media_file.clone()
+        }),
+    })
 }
 
 async fn media_file_episode_context(
@@ -2550,7 +2609,21 @@ pub(crate) async fn run_subtitle_search_for_file(
             )
         })?;
 
-    if monitored_only && carries_only_unmonitored_episodes(app, &mf).await? {
+    // The file's episode links, read once: an import's monitoring check and
+    // the search's episode both come from them.
+    let links = match monitored_only {
+        true => Some(
+            app.services
+                .library
+                .media_files
+                .score_evaluation_episode_ids(&mf)
+                .await?,
+        ),
+        false => None,
+    };
+    if let Some(links) = &links
+        && carries_only_unmonitored_episodes(app, &mf.title_id, links).await?
+    {
         return Ok(());
     }
     let mut search = AutomaticSubtitleSearch {
@@ -2558,22 +2631,19 @@ pub(crate) async fn run_subtitle_search_for_file(
         profiles: Some(profiles),
         ..Default::default()
     };
-    search_automatic_subtitles_for_file(app, &title, &mf, None, &mut search).await?;
+    search_automatic_subtitles_for_file(app, &title, &mf, links.as_deref(), None, &mut search)
+        .await?;
     Ok(())
 }
 
-/// Whether every episode an imported file carries is unmonitored. A file with
-/// no episode, such as a movie's, follows its title.
+/// Whether every episode an imported file carries, `episode_ids` being its
+/// episode links, is unmonitored. A file with no episode, such as a movie's,
+/// follows its title.
 async fn carries_only_unmonitored_episodes(
     app: &AppUseCase,
-    media_file: &TitleMediaFile,
+    title_id: &str,
+    episode_ids: &[String],
 ) -> AppResult<bool> {
-    let episode_ids = app
-        .services
-        .library
-        .media_files
-        .score_evaluation_episode_ids(media_file)
-        .await?;
     if episode_ids.is_empty() {
         return Ok(false);
     }
@@ -2581,7 +2651,7 @@ async fn carries_only_unmonitored_episodes(
         .services
         .catalog
         .shows
-        .list_unmonitored_episode_ids(&media_file.title_id)
+        .list_unmonitored_episode_ids(title_id)
         .await?
         .into_iter()
         .collect();
@@ -2746,10 +2816,13 @@ impl AutomaticSubtitleOutcome {
     }
 }
 
+/// `links` are the file's episode links when the caller has already read
+/// them; see [`subtitle_episode_id`].
 async fn search_automatic_subtitles_for_file(
     app: &AppUseCase,
     title: &Title,
     mf: &TitleMediaFile,
+    links: Option<&[String]>,
     actor: Option<&User>,
     search: &mut AutomaticSubtitleSearch,
 ) -> AppResult<AutomaticSubtitleOutcome> {
@@ -2930,6 +3003,10 @@ async fn search_automatic_subtitles_for_file(
     let media_kind = subtitle_media_kind(title);
     let min_score = subtitle_minimum_raw_score(media_kind, min_score_series, min_score_movie);
 
+    // The file read again above carries no episode: it is taken from the
+    // file's links, once a provider is about to be asked.
+    let linked = with_subtitle_episode(app, mf, links).await?;
+    let mf = linked.as_ref();
     let file_path = stored_path_to_path_buf(&mf.file_path);
     let episode_context = media_file_episode_context(app, title, mf).await;
     // Read once for every language of this file, not once per result.
@@ -3418,10 +3495,10 @@ async fn record_subtitle_upgrade_candidate(
 /// Rows of the stored missing list one cycle page covers.
 const SUBTITLE_CYCLE_PAGE: usize = 200;
 
-async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<()> {
+async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<bool> {
     let settings = app.subtitle_settings().await?;
     if !settings.enabled {
-        return Ok(());
+        return Ok(false);
     }
     // Resolve once before walking the list. An unavailable provider must not
     // repeat initialization for every file in a periodic cycle.
@@ -3429,7 +3506,7 @@ async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<()> {
         Ok(providers) => providers,
         Err(error) => {
             warn!(%error, "skipping subtitle cycle: providers unavailable");
-            return Ok(());
+            return Ok(false);
         }
     };
     let circuit = SubtitleProviderCircuit::with_probation(std::mem::take(
@@ -3452,8 +3529,10 @@ async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<()> {
         ..Default::default()
     };
     let mut result = walk_due_subtitle_rows(app, &mut search).await;
-    if result.is_ok() {
-        result = run_subtitle_upgrade_pass(app, &mut search).await;
+    if let Ok(searched) = result {
+        result = run_subtitle_upgrade_pass(app, &mut search)
+            .await
+            .map(|upgraded| searched || upgraded);
     }
     *app.runtime
         .plugins
@@ -3467,14 +3546,15 @@ async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<()> {
 /// facet. A facet turned off for the instance is frozen: no subtitles are
 /// fetched for its titles. Each page's titles are worked out again after it,
 /// which moves the rows of files still missing a language past their new
-/// backoff.
+/// backoff. Returns whether any row was due.
 async fn walk_due_subtitle_rows(
     app: &AppUseCase,
     search: &mut AutomaticSubtitleSearch,
-) -> AppResult<()> {
+) -> AppResult<bool> {
     let disabled_facets = app.disabled_facets().await?;
     let repo = app.services.workflow.subtitle_wanted.clone();
     let now = app.runtime.environment.now();
+    let mut any_due = false;
     for facet in [
         scryer_domain::MediaFacet::Movie,
         scryer_domain::MediaFacet::Series,
@@ -3491,6 +3571,7 @@ async fn walk_due_subtitle_rows(
             let Some(last) = rows.last() else {
                 break;
             };
+            any_due = true;
             after = Some(last.into());
             let mut title_ids = rows
                 .iter()
@@ -3531,7 +3612,7 @@ async fn walk_due_subtitle_rows(
             let mut stopped = false;
             for row in &rows {
                 if app.restore_coordinator().shutdown_workers.is_cancelled() {
-                    return Ok(());
+                    return Ok(any_due);
                 }
                 if search.providers.as_ref().is_some_and(|providers| {
                     providers
@@ -3548,21 +3629,21 @@ async fn walk_due_subtitle_rows(
                     continue;
                 };
                 if let Err(error) =
-                    search_automatic_subtitles_for_file(app, title, mf, None, search).await
+                    search_automatic_subtitles_for_file(app, title, mf, None, None, search).await
                 {
                     warn!(%error, media_file_id = %mf.id, "automatic subtitle search failed");
                 }
             }
             app.recompute_subtitle_missing(&title_ids).await?;
             if stopped {
-                return Ok(());
+                return Ok(any_due);
             }
             if rows.len() < SUBTITLE_CYCLE_PAGE {
                 break;
             }
         }
     }
-    Ok(())
+    Ok(any_due)
 }
 
 /// What became of one subtitle searched again for a better one.
@@ -3627,15 +3708,15 @@ impl SubtitleUpgradePass {
 
 /// Search again for the subtitles Scryer chose below a full match that are
 /// due, and replace one only with a clearly better subtitle. One bounded read
-/// when nothing is due, and no write.
+/// when nothing is due, and no write. Returns whether any was due.
 async fn run_subtitle_upgrade_pass(
     app: &AppUseCase,
     search: &mut AutomaticSubtitleSearch,
-) -> AppResult<()> {
+) -> AppResult<bool> {
     use crate::subtitles::upgrade;
     let settings = search.settings(app).await?;
     if !settings.enabled || !settings.upgrade_enabled {
-        return Ok(());
+        return Ok(false);
     }
     let repo = app.services.workflow.subtitle_wanted.clone();
     let now = app.runtime.environment.now();
@@ -3643,7 +3724,7 @@ async fn run_subtitle_upgrade_pass(
         .list_due_subtitle_upgrades(now, upgrade::SUBTITLE_UPGRADE_PASS_LIMIT)
         .await?;
     if due.is_empty() {
-        return Ok(());
+        return Ok(false);
     }
     let disabled_facets = app.disabled_facets().await?;
     let mut media_file_ids = due
@@ -3738,7 +3819,7 @@ async fn run_subtitle_upgrade_pass(
     repo.delete_subtitle_upgrades(&dropped).await?;
     repo.reschedule_subtitle_upgrades(&later, upgrade::next_upgrade_due(now))
         .await?;
-    Ok(())
+    Ok(true)
 }
 
 /// Search once more for a clearly better subtitle than `download` and, when
@@ -3802,6 +3883,9 @@ async fn upgrade_subtitle_download(
     let Some((root, config)) = usable else {
         return Ok(SubtitleUpgradeStep::Later);
     };
+    // The file rows of an upgrade pass carry no episode either.
+    let linked = with_subtitle_episode(app, mf, None).await?;
+    let mf = linked.as_ref();
     let file_path = stored_path_to_path_buf(&mf.file_path);
     let episode_context = media_file_episode_context(app, title, mf).await;
     let query = build_subtitle_query(

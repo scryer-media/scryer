@@ -1122,6 +1122,8 @@ const fr: LocaleDictionary = {
     "Cette nouvelle tentative d'importation est déjà en cours ou attend un rapprochement.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "L'enregistrement d'importation à réessayer est introuvable.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Cette importation n'a jamais été terminée et Scryer ne suit plus son téléchargement.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Les nouvelles tentatives automatiques d'importation se sont arrêtées : les tentatives répétées n'ont pas progressé. Relancez l'importation une fois la cause corrigée.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -4024,6 +4026,8 @@ const fr: LocaleDictionary = {
     "Le chemin du fichier est en dehors de toutes les racines de bibliothèque configurées. Corrigez les racines de bibliothèque ou le dossier du titre et actualisez l’aperçu.",
   "queue.attention.downloadPasswordRetry":
     "Une nouvelle tentative de mot de passe du téléchargement attend sa réconciliation. Supprimez ce téléchargement si le client n’a plus la tâche.",
+  "queue.attention.importWaitsForOther":
+    "Une autre importation de la même tâche du client n’est pas terminée. Cette importation démarrera ensuite d’elle-même.",
   "titleDelete.refusal.recycle":
     "Le titre a été supprimé, mais certaines entrées de la corbeille n’ont pas pu être purgées.",
   "titleDelete.refusal.retry":
@@ -4102,6 +4106,10 @@ const fr: LocaleDictionary = {
     "TorBox indique que ce téléchargement a échoué.",
   "error.reason.TORBOX_ITEM_MISSING":
     "TorBox ne détient plus ce téléchargement.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Ce torrent est bloqué : le téléchargement n'a pas progressé pendant la durée configurée.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Ce torrent a cessé de télécharger et ne s'est jamais terminé. Il reste dans le client de téléchargement avec ses données partielles, car son profil de partage ne retire jamais ou le client le signale comme privé. Retirez-le vous-même si vous n'en voulez plus.",
   "error.reason.TORBOX_STALLED": "Ce téléchargement est bloqué sur TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Les noms de fichiers de ce téléchargement TorBox ne peuvent pas être enregistrés sur ce système.",
@@ -4518,6 +4526,8 @@ const fr: LocaleDictionary = {
     "L'intervalle d'interrogation de l'acquisition doit être d'au moins 1 seconde.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Les seuils d'acquisition ne peuvent pas être négatifs.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Le délai pour les torrents bloqués doit être compris entre 1 et 720 heures.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "L'intervalle de parcours de l'acquisition doit être d'au moins 1 seconde.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4786,6 +4796,7 @@ const fr: LocaleDictionary = {
   "label.createEnabled": "Créer activée",
   "label.createDisabled": "Créer désactivée",
   "unit.seconds": "secondes",
+  "unit.hours": "heures",
   "unit.days": "jours",
   "label.enable": "Activer",
   "label.disable": "Désactiver",
@@ -5846,6 +5857,12 @@ const fr: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Éléments examinés par recherche",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Nombre maximal d'éléments recherchés qu'examine une recherche dans la bibliothèque. Les limites de débit des indexeurs décident du nombre de recherches réellement envoyées.",
+  "settings.stalledTorrentRecovery": "Récupération des torrents bloqués",
+  "settings.stalledTorrentRecoveryHelp":
+    "Lorsqu'un torrent récupéré par Scryer ne télécharge rien pendant la durée ci-dessous, Scryer le marque comme échoué, bloque cette release et en cherche une autre. Si le réglage « Supprimer les échoués » du client de téléchargement est activé, le torrent et ses données partielles sont supprimés, sauf si son profil de partage ne retire jamais ou si le client signale le torrent comme privé.",
+  "settings.stalledTorrentTimeout": "Marquer un torrent comme échoué après",
+  "settings.stalledTorrentTimeoutHelp":
+    "Durée sans aucune progression du téléchargement, de 1 à 720 heures.",
   "settings.acquisitionReconvergeDays": "Rechercher de nouveau après",
   "settings.acquisitionReconvergeDaysHelp":
     "Une fois qu'un élément a été recherché sur chaque indexeur, les flux RSS guettent les nouvelles releases. Indiquez un nombre de jours pour le rechercher quand même de nouveau, au cas où un flux manquerait quelque chose. 0 désactive cette option.",
@@ -6998,6 +7015,10 @@ const fr: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Prévisualiser et appliquer les renommages des {{count}} titres sélectionnés.",
   "title.selectTitle": "Sélectionner {{name}}",
+  "title.menuOpen": "Ouvrir",
+  "title.menuSelect": "Sélection",
+  "title.menuDeselect": "Désélectionner",
+  "title.menuActionsFor": "Actions pour {{name}}",
   "title.selectAllTitles": "Sélectionner tous les titres visibles",
   "title.seasonMonitored": "Saison surveillée",
   "title.episodeMonitored": "Épisode surveillé",
@@ -10461,6 +10482,8 @@ const fr: LocaleDictionary = {
   "setup.appearanceTitle": "Choisissez votre apparence",
   "setup.appearanceDescription":
     "Choisissez un style et des couleurs pour votre compte. Vous pourrez les modifier à tout moment dans votre profil.",
+  "setup.stepVisibility": "Ce que vous voyez",
+  "setup.visibilityTitle": "Choisissez ce que vous voyez",
   "setup.stepPrivacy": "Confidentialité",
   "setup.privacyTitle": "Votre vie privée",
   "setup.privacyDescription":
@@ -15509,6 +15532,32 @@ const fr: LocaleDictionary = {
     "Noms d’édition séparés par des virgules, par exemple Director's Cut, Extended. Laissez Afficher si vide pour afficher le badge pour toutes les éditions. Masquer l’emporte.",
   "settings.overlays.genreValuesHelp":
     "Noms de genre tels que Scryer les affiche, séparés par des virgules, par exemple Science Fiction, Comedy. Laissez Afficher si vide pour afficher le badge pour tous les genres. Masquer l’emporte.",
+  "settings.overlays.badgeKindContentRating":
+    "Classification",
+  "settings.overlays.badgeKindNetwork":
+    "Chaîne",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Original de streaming",
+  "settings.overlays.badgeKindAspectRatio":
+    "Format d’image",
+  "settings.overlays.badgeKindFrameRate":
+    "Fréquence d’images",
+  "settings.overlays.badgeKindBitDepth":
+    "Profondeur de bits",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Langue d’origine",
+  "settings.overlays.conditionFieldCountry":
+    "Pays",
+  "settings.overlays.conditionFieldUserTag":
+    "Étiquette",
+  "settings.overlays.conditionFieldList":
+    "Liste",
+  "settings.overlays.namesValuesHelp":
+    "Noms tels que Scryer les affiche, séparés par des virgules, par exemple HBO, A24. Laissez Afficher si vide pour afficher le badge pour toutes les valeurs. Masquer l’emporte.",
+  "settings.overlays.codeValuesHelp":
+    "Codes de deux ou trois lettres, séparés par des virgules, par exemple en, ja. Laissez Afficher si vide pour afficher le badge pour toutes les valeurs. Masquer l’emporte.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Largeur",

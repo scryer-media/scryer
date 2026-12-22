@@ -8,12 +8,13 @@ use scryer_application::overlays::reasons;
 use scryer_application::overlays::{
     CHANNEL_LAYOUTS, DEFAULT_COUNTDOWN_STYLE, EpisodeMasterLibraryCounts, ItemArtworkKind,
     ItemBadgeCounts, LogoChoice, MAX_COLLECTION_LOGO_BYTES, MAX_COLLECTION_POSTER_TEXT,
-    OverlayAudio, OverlayDiskEstimate, OverlayDiskUsage, OverlayHdr, OverlayResolution,
-    OverlaySampleValues, OverlaySeriesStatus, OverlaySource, OverlayTemplateShape,
-    OverlayVideoCodec, PlexCollectionListStatus, PosterCountdownStyle, PosterOverlayLibraryConfig,
-    PosterOverlayOverview, PosterOverlayPassProgress, PosterOverlayPreviewChoice,
-    PosterOverlaySettings, PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushTarget,
-    TEMPLATE_FIELDS, TEMPLATE_SPEC_VERSION, episode_overlays_offered,
+    OverlayAspectRatio, OverlayAudio, OverlayDiskEstimate, OverlayDiskUsage, OverlayFrameRate,
+    OverlayHdr, OverlayResolution, OverlaySampleValues, OverlaySeriesStatus, OverlaySource,
+    OverlayStreamingOriginal, OverlayTemplateShape, OverlayVideoCodec, PlexCollectionListStatus,
+    PosterCountdownStyle, PosterOverlayLibraryConfig, PosterOverlayOverview,
+    PosterOverlayPassProgress, PosterOverlayPreviewChoice, PosterOverlaySettings,
+    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushTarget, TEMPLATE_FIELDS,
+    TEMPLATE_SPEC_VERSION, episode_overlays_offered,
 };
 use scryer_domain::{MediaFacet, MediaServerProvider};
 
@@ -532,6 +533,12 @@ pub struct OverlaySampleOptionsPayload {
     pub video_codec: Vec<OverlaySampleOptionPayload>,
     /// Values of `source` and `source_label`.
     pub source: Vec<OverlaySampleOptionPayload>,
+    /// Values of `frame_rate`; the label is the token.
+    pub frame_rate: Vec<OverlaySampleOptionPayload>,
+    /// Values of `aspect_ratio` and `aspect_ratio_label`.
+    pub aspect_ratio: Vec<OverlaySampleOptionPayload>,
+    /// Values of `streaming_original` and `streaming_original_label`.
+    pub streaming_original: Vec<OverlaySampleOptionPayload>,
 }
 
 impl OverlaySampleOptionsPayload {
@@ -570,6 +577,18 @@ impl OverlaySampleOptionsPayload {
             audio_channels: CHANNEL_LAYOUTS
                 .iter()
                 .map(|layout| layout.to_string())
+                .collect(),
+            frame_rate: OverlayFrameRate::ALL
+                .iter()
+                .map(|value| option(value.token(), value.token()))
+                .collect(),
+            aspect_ratio: OverlayAspectRatio::ALL
+                .iter()
+                .map(|value| option(value.token(), value.label()))
+                .collect(),
+            streaming_original: OverlayStreamingOriginal::ALL
+                .iter()
+                .map(|value| option(value.token(), value.label()))
                 .collect(),
         }
     }

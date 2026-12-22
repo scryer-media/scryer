@@ -1659,6 +1659,8 @@ const pl: LocaleDictionary = {
     "To ponowienie importu już trwa lub czeka na uzgodnienie.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Nie znaleziono rekordu ponowienia importu.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Ten import nigdy nie został ukończony, a Scryer nie śledzi już jego pobierania.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatyczne ponawianie importu zatrzymano: kolejne próby nie przyniosły postępu. Ponów import po usunięciu przyczyny.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -4025,6 +4027,8 @@ const pl: LocaleDictionary = {
     "Interwał odpytywania pozyskiwania musi wynosić co najmniej 1 sekundę.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Progi pozyskiwania nie mogą być ujemne.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Limit czasu dla zablokowanych torrentów musi wynosić od 1 do 720 godzin.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Interwał przeglądu pozyskiwania musi wynosić co najmniej 1 sekundę.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4725,6 +4729,8 @@ const pl: LocaleDictionary = {
     "Ścieżka pliku leży poza wszystkimi skonfigurowanymi folderami głównymi biblioteki. Popraw foldery główne lub folder tytułu i ponownie wyświetl podgląd.",
   "queue.attention.downloadPasswordRetry":
     "Ponowna próba pobierania z hasłem czeka na uzgodnienie. Usuń to pobieranie, jeśli klient nie ma już tego zadania.",
+  "queue.attention.importWaitsForOther":
+    "Inny import tego samego zadania klienta jeszcze się nie zakończył. Ten import rozpocznie się potem samoczynnie.",
   "titleDelete.refusal.recycle":
     "Tytuł usunięto, ale nie udało się wyczyścić niektórych wpisów kosza.",
   "titleDelete.refusal.retry":
@@ -4800,6 +4806,10 @@ const pl: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox zgłasza, że to pobieranie się nie powiodło.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox nie ma już tego pobierania.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Ten torrent utknął: przez ustawiony czas pobieranie nie postąpiło.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Ten torrent przestał się pobierać i nigdy się nie ukończył. Pozostaje w kliencie pobierania z częściowo pobranymi danymi, ponieważ jego profil seedowania nigdy nie usuwa albo klient zgłasza go jako prywatny. Usuń go tam samodzielnie, jeśli już go nie chcesz.",
   "error.reason.TORBOX_STALLED": "To pobieranie utknęło w TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Nazw plików z tego pobierania TorBox nie można zapisać w tym systemie.",
@@ -5087,6 +5097,7 @@ const pl: LocaleDictionary = {
   "label.createEnabled": "Utwórz włączone",
   "label.createDisabled": "Utwórz wyłączone",
   "unit.seconds": "sekundy",
+  "unit.hours": "godz.",
   "unit.days": "dni",
   "label.enable": "Włącz",
   "label.disable": "Wyłącz",
@@ -6048,6 +6059,12 @@ const pl: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Pozycje na jedno wyszukiwanie",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Maksymalna liczba poszukiwanych pozycji, które przegląda jedno wyszukiwanie w bibliotece. To limity indeksatorów decydują, ile wyszukiwań faktycznie zostanie wysłanych.",
+  "settings.stalledTorrentRecovery": "Odzyskiwanie zablokowanych torrentów",
+  "settings.stalledTorrentRecoveryHelp":
+    "Gdy torrent pobrany przez Scryera przez poniższy czas niczego nie pobierze, Scryer oznacza go jako nieudany, blokuje to wydanie i szuka innego. Gdy ustawienie klienta pobierania „Usuwaj nieudane” jest włączone, torrent jest usuwany razem z częściowo pobranymi danymi, chyba że jego profil seedowania nigdy nie usuwa albo klient zgłasza torrent jako prywatny.",
+  "settings.stalledTorrentTimeout": "Oznacz torrent jako nieudany po",
+  "settings.stalledTorrentTimeoutHelp":
+    "Czas bez żadnego postępu pobierania, od 1 do 720 godzin.",
   "settings.acquisitionReconvergeDays": "Wyszukaj ponownie po",
   "settings.acquisitionReconvergeDaysHelp":
     "Gdy pozycja została wyszukana we wszystkich indeksatorach, nowych wydań pilnują kanały RSS. Ustaw liczbę dni, po której mimo to ma być wyszukana ponownie, na wypadek gdyby kanał coś pominął. 0 wyłącza tę funkcję.",
@@ -7163,6 +7180,10 @@ const pl: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Podejrzyj i zastosuj zmianę nazw zaznaczonych tytułów ({{count}}).",
   "title.selectTitle": "Zaznacz {{name}}",
+  "title.menuOpen": "Otwórz",
+  "title.menuSelect": "Zaznacz",
+  "title.menuDeselect": "Odznacz",
+  "title.menuActionsFor": "Akcje: {{name}}",
   "title.selectAllTitles": "Zaznacz wszystkie widoczne tytuły",
   "title.seasonMonitored": "Sezon monitorowany",
   "title.episodeMonitored": "Odcinek monitorowany",
@@ -9025,6 +9046,32 @@ const pl: LocaleDictionary = {
     "Nazwy edycji oddzielone przecinkami, na przykład Director's Cut, Extended. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdej edycji. Ukrywanie ma pierwszeństwo.",
   "settings.overlays.genreValuesHelp":
     "Nazwy gatunków w postaci, w jakiej pokazuje je Scryer, oddzielone przecinkami, na przykład Science Fiction, Comedy. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdego gatunku. Ukrywanie ma pierwszeństwo.",
+  "settings.overlays.badgeKindContentRating":
+    "Kategoria wiekowa",
+  "settings.overlays.badgeKindNetwork":
+    "Stacja",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Oryginalna produkcja serwisu streamingowego",
+  "settings.overlays.badgeKindAspectRatio":
+    "Proporcje obrazu",
+  "settings.overlays.badgeKindFrameRate":
+    "Liczba klatek",
+  "settings.overlays.badgeKindBitDepth":
+    "Głębia bitowa",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Język oryginalny",
+  "settings.overlays.conditionFieldCountry":
+    "Kraj",
+  "settings.overlays.conditionFieldUserTag":
+    "Tag",
+  "settings.overlays.conditionFieldList":
+    "Lista",
+  "settings.overlays.namesValuesHelp":
+    "Nazwy w postaci, w jakiej pokazuje je Scryer, oddzielone przecinkami, na przykład HBO, A24. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdej wartości. Ukrywanie ma pierwszeństwo.",
+  "settings.overlays.codeValuesHelp":
+    "Kody dwu- lub trzyliterowe oddzielone przecinkami, na przykład en, ja. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdej wartości. Ukrywanie ma pierwszeństwo.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Szerokość",
@@ -10474,6 +10521,8 @@ const pl: LocaleDictionary = {
   "setup.appearanceTitle": "Wybierz wygląd",
   "setup.appearanceDescription":
     "Wybierz styl i kolory dla swojego konta. Możesz je zmienić w dowolnym momencie w swoim profilu.",
+  "setup.stepVisibility": "Co widzisz",
+  "setup.visibilityTitle": "Wybierz, co widzisz",
   "setup.stepPrivacy": "Prywatność",
   "setup.privacyTitle": "Twoja prywatność",
   "setup.privacyDescription":

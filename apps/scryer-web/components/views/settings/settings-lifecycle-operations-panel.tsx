@@ -6,11 +6,12 @@ import {
 import { useState } from "react";
 import { Link } from "react-router";
 import type * as React from "react";
-import { Ban, Play, Trash2, Zap } from "lucide-react";
+import { Play, CircleMinus, FilterX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { useItemMenu } from "@/components/ui/item-menu";
 import { TableDisclosureButton } from "@/components/ui/table-disclosure-button";
 import { Label } from "@/components/ui/label";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
@@ -67,6 +68,15 @@ import {
   TOOLBAR_SELECT_LABEL,
   TOOLBAR_SHELL,
 } from "@/components/views/settings/rule-pane-section";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+} from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { LifecycleDecidedActionsSummary } from "@/components/views/settings/lifecycle-action-summary";
 
 export type LifecycleLibraryOption = { id: string; name: string };
@@ -437,6 +447,8 @@ function CandidateDetail({ candidate }: { candidate: LifecycleCandidate }) {
   );
 }
 
+const candidateId = (candidate: LifecycleCandidate) => candidate.id;
+
 function CandidateRows({
   candidate,
   expanded,
@@ -464,7 +476,8 @@ function CandidateRows({
       <TableRow
         data-ui="settings-table-row"
         id={selectorId("settings-lifecycle-candidate-row", candidate.id)}
-        className={expanded ? "border-b-0" : undefined}
+        {...recordMenuItem(candidate.id)}
+        className={cn(RECORD_MENU_CLASS, expanded && "border-b-0")}
       >
         <TableCell className="w-[1%] pr-0">
           {hasDetail ? (
@@ -551,7 +564,7 @@ function CandidateRows({
             tone="delete"
             onClick={() => excludeCandidate(candidate)}
           >
-            <Ban className="h-4 w-4" />
+            <FilterX className="h-4 w-4" />
           </IconButton>
         </TableCell>
       </TableRow>
@@ -593,6 +606,32 @@ export function LifecycleCandidatesPanel({
       if (!next.delete(id)) next.add(id);
       return next;
     });
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: candidates,
+    recordId: candidateId,
+    contents: (candidate) => ({
+      name: candidate.titleName,
+      entries: joinMenuGroups([
+        candidateHasDetail(candidate)
+          ? openMenuEntries(t, expandedIds.has(candidate.id), () =>
+              toggle(candidate.id),
+            )
+          : [],
+        [
+          {
+            kind: "action",
+            id: "exclude",
+            label: t("settings.lifecycleCandidateExclude"),
+            icon: FilterX,
+            tone: "danger",
+            onSelect: () => excludeCandidate(candidate),
+          },
+        ],
+      ]),
+    }),
+  });
 
   return (
     <PaneSection
@@ -688,6 +727,7 @@ export function LifecycleCandidatesPanel({
         <Table
           id="settings-lifecycle-candidates-table"
           wrapperClassName={TABLE_SHELL}
+          {...menuGesture}
         >
           <TableHeader>
             <TableRow>
@@ -719,6 +759,7 @@ export function LifecycleCandidatesPanel({
           </TableBody>
         </Table>
       )}
+      {itemMenu.element}
     </PaneSection>
   );
 }
@@ -888,7 +929,7 @@ export function LifecycleRunsPanel({
                 {actionTriggering ? (
                   <LoadingMark className="h-4 w-4" />
                 ) : (
-                  <Zap className="h-4 w-4" />
+                  <Play className="h-4 w-4" />
                 )}
                 {actionTriggering
                   ? t("settings.lifecycleRunActionsRunning")
@@ -1045,6 +1086,8 @@ export function LifecycleRunsPanel({
 
 // ── Exclusions ────────────────────────────────────────────────────────
 
+const exclusionId = (exclusion: LifecycleExclusion) => exclusion.id;
+
 export type LifecycleExclusionsPanelProps = {
   exclusions: LifecycleExclusion[];
   exclusionsError: string | null;
@@ -1065,6 +1108,26 @@ export function LifecycleExclusionsPanel({
   const ruleNames = new Map(
     ruleSetRecords.map((record) => [record.id, record.name]),
   );
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: exclusions,
+    recordId: exclusionId,
+    contents: (exclusion) => ({
+      name: exclusion.titleName,
+      entries: [
+        {
+          kind: "action",
+          id: "remove",
+          label: t("settings.lifecycleExclusionRemove"),
+          icon: CircleMinus,
+          tone: "danger",
+          disabled: removingExclusionId === exclusion.id,
+          onSelect: () => removeExclusion(exclusion),
+        },
+      ],
+    }),
+  });
 
   return (
     <PaneSection
@@ -1082,6 +1145,7 @@ export function LifecycleExclusionsPanel({
         <Table
           id="settings-lifecycle-exclusions"
           wrapperClassName={TABLE_SHELL}
+          {...menuGesture}
         >
           <TableHeader>
             <TableRow>
@@ -1107,6 +1171,8 @@ export function LifecycleExclusionsPanel({
                   "settings-lifecycle-exclusion-row",
                   exclusion.id,
                 )}
+                {...recordMenuItem(exclusion.id)}
+                className={RECORD_MENU_CLASS}
               >
                 <TableCell>
                   <SubjectCell
@@ -1147,7 +1213,7 @@ export function LifecycleExclusionsPanel({
                     disabled={removingExclusionId === exclusion.id}
                     onClick={() => removeExclusion(exclusion)}
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <CircleMinus className="h-4 w-4" />
                   </IconButton>
                 </TableCell>
               </TableRow>
@@ -1155,6 +1221,7 @@ export function LifecycleExclusionsPanel({
           </TableBody>
         </Table>
       )}
+      {itemMenu.element}
     </PaneSection>
   );
 }

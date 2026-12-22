@@ -541,6 +541,46 @@ async fn fix_title_match_conflicts_are_scoped_to_the_title_library_and_facet() {
 }
 
 #[tokio::test]
+async fn fix_title_match_keeps_an_anime_title_anime() {
+    let (app, user) = bootstrap();
+    let title = app
+        .create_title_without_hydration(
+            &user,
+            NewTitle {
+                name: "Fixture Lantern".to_string(),
+                facet: MediaFacet::Anime,
+                monitored: true,
+                external_ids: vec![ExternalId::new("tvdb".to_string(), "810001".to_string())],
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("anime title should be created")
+        .title;
+
+    app.fix_title_match(&user, &title.id, Some("810003"), None)
+        .await
+        .expect("an anime title takes any series identity");
+
+    let rematched = app
+        .services
+        .catalog
+        .titles
+        .get_by_id(&title.id)
+        .await
+        .expect("rematched title should load")
+        .expect("rematched title should exist");
+    assert_eq!(rematched.facet, MediaFacet::Anime);
+    assert_eq!(rematched.library_id, title.library_id);
+    assert!(
+        rematched
+            .external_ids
+            .iter()
+            .any(|external_id| external_id.source == "tvdb" && external_id.value == "810003")
+    );
+}
+
+#[tokio::test]
 async fn set_primary_movie_file_promotes_selected_and_demotes_same_folder_files() {
     let media_files = Arc::new(MockMediaFileRepo::default());
     let (app, user, _) = bootstrap_with_cutoff_projection_state(
@@ -3048,7 +3088,7 @@ impl crate::ports::RuleSetRepository for FixedRuleSetRepo {
     async fn record_rule_set_history(
         &self,
         _rule_set_id: &str,
-        _action: &str,
+        _action: crate::RuleSetHistoryAction,
         _rego_source: Option<&str>,
         _actor_id: Option<&str>,
     ) -> AppResult<()> {

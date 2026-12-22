@@ -3284,6 +3284,39 @@ fn numeric_anime_title_uses_context_before_absolute_episode() {
 }
 
 #[test]
+fn an_alias_ending_in_a_number_keeps_the_dash_number_as_the_episode() {
+    for alias in ["Harbor Watch 1978", "Harbor Watch 0080", "Harbor 1978"] {
+        for with_absolutes in [false, true] {
+            let mut target = context(ContextFacetHint::Anime, "Copper Lantern");
+            target.aliases.push(ContextAlias {
+                name: alias.to_string(),
+                season: None,
+            });
+            if with_absolutes {
+                target.episodes = (1..=26)
+                    .map(|number| ContextEpisode {
+                        season: Some(1),
+                        episode: Some(number),
+                        absolute_number: Some(number),
+                        ..Default::default()
+                    })
+                    .collect();
+            }
+            for number in [1, 12, 26] {
+                let raw = format!("[Grp] {alias} - {number:02} [BD 1080p FLAC] [A1B2C3D4]");
+                let analysis = analyze_release_for_target(&raw, &target);
+                let candidate = analysis.best_candidate().expect(&raw);
+                let episode = candidate.projected.episode.as_ref().expect(&raw);
+                assert_eq!(candidate.family, ParseFamily::AnimeAbsolute, "{raw}");
+                assert_eq!(episode.season, None, "{raw}");
+                assert_eq!(episode.absolute_episode_numbers, vec![number], "{raw}");
+                assert!(episode.episode_numbers.is_empty(), "{raw}");
+            }
+        }
+    }
+}
+
+#[test]
 fn short_service_alias_can_remain_a_title_word() {
     let mut target = context(ContextFacetHint::Movie, "Max Lantern");
     target.known_years.push(1985);
@@ -5858,6 +5891,181 @@ fn localized_season_words_with_their_number_parse() {
         &context(ContextFacetHint::Series, "Show De Saison"),
     );
     assert_eq!(parsed.episode.expect("episode").episode_numbers, vec![2]);
+}
+
+/// What a name in the issue 472 tables says.
+#[derive(Clone, Debug)]
+enum Issue472Reading {
+    Episodes(u32, Vec<u32>),
+    Seasons(Vec<u32>),
+    /// A run of episodes in one season, read as a batch of exactly those.
+    EpisodeRun(u32, Vec<u32>),
+    AirDate(i32, u32, u32, Option<u32>),
+    WebRip,
+}
+
+fn assert_issue_472_readings(rows: &[(&str, Issue472Reading)]) {
+    let target = context(ContextFacetHint::Series, "Show A");
+    for (raw, reading) in rows {
+        let parsed = crate::best_parse_for_target(raw, &target);
+        let episode = parsed.episode.as_ref();
+        match reading {
+            Issue472Reading::Episodes(season, numbers) => {
+                let episode = episode.expect(raw);
+                assert_eq!(episode.season, Some(*season), "{raw}: {episode:?}");
+                assert_eq!(&episode.episode_numbers, numbers, "{raw}: {episode:?}");
+                assert!(!episode.full_season, "{raw}: {episode:?}");
+            }
+            Issue472Reading::Seasons(seasons) => {
+                let episode = episode.expect(raw);
+                assert_eq!(&episode.season_numbers, seasons, "{raw}: {episode:?}");
+                assert!(episode.episode_numbers.is_empty(), "{raw}: {episode:?}");
+            }
+            Issue472Reading::EpisodeRun(season, numbers) => {
+                let episode = episode.expect(raw);
+                assert_eq!(episode.season, Some(*season), "{raw}: {episode:?}");
+                assert_eq!(&episode.episode_numbers, numbers, "{raw}: {episode:?}");
+                assert!(!episode.full_season, "{raw}: {episode:?}");
+                assert_eq!(
+                    episode.release_type,
+                    ParsedEpisodeReleaseType::RangePack,
+                    "{raw}: {episode:?}"
+                );
+            }
+            Issue472Reading::AirDate(year, month, day, part) => {
+                let episode = episode.expect(raw);
+                assert_eq!(
+                    episode.air_date,
+                    NaiveDate::from_ymd_opt(*year, *month, *day),
+                    "{raw}: {episode:?}"
+                );
+                assert_eq!(episode.daily_part, *part, "{raw}: {episode:?}");
+            }
+            Issue472Reading::WebRip => {
+                assert_eq!(
+                    source_label(parsed.source.as_ref()),
+                    Some("WEBRip"),
+                    "{raw}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn issue_472_names_read_as_listed() {
+    use Issue472Reading::{AirDate, Episodes, Seasons, WebRip};
+    let rows = [
+        // Season and episode as separate markers.
+        ("Show.A.S03.E05.720p.HDTV.x264-Grp", Episodes(3, vec![5])),
+        ("Show A - S15 E06 - Some Title", Episodes(15, vec![6])),
+        ("Show A S1-E1-WEB-DL-1080p-Grp", Episodes(1, vec![1])),
+        (
+            "Show.A.S01.Ep06.1080p.BluRay.x264-Grp",
+            Episodes(1, vec![6]),
+        ),
+        ("Show.A.S01.E.01.1080p.BluRay-Grp", Episodes(1, vec![1])),
+        (
+            "Show A - Season 1 - Episode 01 (720p).avi",
+            Episodes(1, vec![1]),
+        ),
+        ("Show A Season 01 Episode 05 720p", Episodes(1, vec![5])),
+        // Season ranges.
+        (
+            "Show A S01-05 WS BDRip X264-Grp",
+            Seasons(vec![1, 2, 3, 4, 5]),
+        ),
+        (
+            "Show A Season 01-07 BluRay 1080p x264-Grp",
+            Seasons(vec![1, 2, 3, 4, 5, 6, 7]),
+        ),
+        (
+            "Show A Season 01 - Season 07 BluRay 1080p x264-Grp",
+            Seasons(vec![1, 2, 3, 4, 5, 6, 7]),
+        ),
+        // Repeated episode markers.
+        (
+            "Show.A.S03E01.S03E02.720p.HDTV.x264-Grp",
+            Episodes(3, vec![1, 2]),
+        ),
+        ("Show A S02E09 E10 HDTV x264-Grp", Episodes(2, vec![9, 10])),
+        ("Show.A.2x04.2x05.720p.BluRay-Grp", Episodes(2, vec![4, 5])),
+        ("Show.A.2x04x05.720p.BluRay-Grp", Episodes(2, vec![4, 5])),
+        ("Show A - [02x01-x02] - Some Title", Episodes(2, vec![1, 2])),
+        // Hyphenated WEB-Rip.
+        ("Show.A.S01E01.1080p.WEB-Rip.x264-Grp", WebRip),
+        (
+            "Show A S09E13 1.54 GB WEB-RIP 1080p Dual-Audio 2019 MKV",
+            WebRip,
+        ),
+        // Air dates.
+        (
+            "Show_A_04.28.2014_hdtv.x264.Grp.mp4",
+            AirDate(2014, 4, 28, None),
+        ),
+        (
+            "Show.A.140722.720p.HDTV.x264-Grp",
+            AirDate(2014, 7, 22, None),
+        ),
+        (
+            "Show A 2011 04 18 Guest Name HDTV XviD-Grp",
+            AirDate(2011, 4, 18, None),
+        ),
+        (
+            "Show_A_2018_06_22_Guest_720p_HEVC_x265-Grp",
+            AirDate(2018, 6, 22, None),
+        ),
+        (
+            "Show.A.2012.16.02.PDTV.XviD-Grp",
+            AirDate(2012, 2, 16, None),
+        ),
+        ("Show A 5th Mar 2025 1080 (Grp)", AirDate(2025, 3, 5, None)),
+        (
+            "Show.A.2015.09.07.Part2.720p.WEBRip.x264-Grp",
+            AirDate(2015, 9, 7, Some(2)),
+        ),
+        // Season words in other languages.
+        ("Show.A.Saison3.VOSTFR.HDTV.XviD-Grp", Seasons(vec![3])),
+        ("Show.A.SAISON.1.VFQ.PDTV.H264-Grp", Seasons(vec![1])),
+        ("Show.A.Stagione.3.HDTV.XviD-Grp", Seasons(vec![3])),
+        ("Show A (1994) - Temporada 10", Seasons(vec![10])),
+        ("Show A [Sezon 3] [1080p] [WEB-DL] [H264]", Seasons(vec![3])),
+        // A three-digit number after `Cap.` splits into season and episode.
+        (
+            "Show A - Temporada 2 [HDTV 720p][Cap.201][AC3 5.1]",
+            Episodes(2, vec![1]),
+        ),
+        (
+            "Show A [HDTV][Cap.104](site.example).avi",
+            Episodes(1, vec![4]),
+        ),
+    ];
+    assert_eq!(rows.len(), 31);
+    assert_issue_472_readings(&rows);
+}
+
+/// The names of the same tables whose listed reading the parser does not give:
+/// an episode run written with a hyphen after a separate marker is a batch of
+/// its season.
+#[test]
+fn issue_472_names_that_keep_another_reading() {
+    use Issue472Reading::EpisodeRun;
+    let rows = [
+        (
+            "Show.A.S6.E1-E3.Some Title.1080p.WEB-DL",
+            EpisodeRun(6, vec![1, 2, 3]),
+        ),
+        (
+            "Show A Season 01 Episode 05-06 720p",
+            EpisodeRun(1, vec![5, 6]),
+        ),
+        (
+            "Show A - S42 Ep10718 - Ep10720",
+            EpisodeRun(42, vec![10718, 10719, 10720]),
+        ),
+    ];
+    assert_eq!(rows.len(), 3);
+    assert_issue_472_readings(&rows);
 }
 
 #[test]

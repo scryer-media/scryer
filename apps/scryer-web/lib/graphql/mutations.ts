@@ -1128,6 +1128,8 @@ export const updateAcquisitionSettingsMutation = `mutation UpdateAcquisitionSett
     walkIntensity
     longTailBackfillMaxScopesPerCycle
     longTailReconvergeDays
+    stalledTorrentRecoveryEnabled
+    stalledTorrentTimeoutHours
   }
 }`;
 
@@ -1145,6 +1147,13 @@ export const updateSetupPrivacySettingsMutation = `mutation UpdateSetupPrivacySe
     personalizedDiscoveryEnabled
     srrdbFilenameRecoveryEnabled
     thediscdbLookupEnabled
+  }
+}`;
+
+export const updateSetupVisibilitySettingsMutation = `mutation UpdateSetupVisibilitySettings($input: UpdateGeneralSettingsInput!) {
+  updateGeneralSettings(input: $input) {
+    disabledFacets
+    hiddenSubsystems
   }
 }`;
 

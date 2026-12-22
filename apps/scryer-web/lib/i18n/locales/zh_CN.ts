@@ -1002,6 +1002,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.IMPORT_RETRY_ALREADY_RUNNING_AWAITING_RECONCILIATION":
     "此导入重试已在执行中或正在等待核对。",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND": "找不到重试导入纪录。",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "此导入一直未完成，Scryer 已不再跟踪其下载。",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "已停止自动导入重试：多次尝试都没有进展。修正原因后请重试导入。",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -3091,6 +3093,8 @@ const zh_CN: LocaleDictionary = {
     "取得轮询间隔至少必须为 1 秒。",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "取得门槛不能为负数。",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "停滞种子超时必须在 1 到 720 小时之间。",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "取得巡查间隔至少必须为 1 秒。",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -3639,6 +3643,8 @@ const zh_CN: LocaleDictionary = {
     "文件路径不在任何已配置的媒体库根目录内。请修正媒体库根目录或标题文件夹后重新预览。",
   "queue.attention.downloadPasswordRetry":
     "下载密码重试正在等待核对。如果客户端已不再有该任务，请移除此下载。",
+  "queue.attention.importWaitsForOther":
+    "同一客户端任务的另一个导入尚未完成。完成后，此导入会自动开始。",
   "titleDelete.refusal.recycle": "标题已删除，但部分回收站条目无法清除。",
   "titleDelete.refusal.retry": "目录清理失败。请获取新的预览后再重试。",
   "titleDelete.refusal.recycleBinChanged":
@@ -3698,6 +3704,10 @@ const zh_CN: LocaleDictionary = {
   "error.reason.TORBOX_NO_VIDEO_FILE": "此 TorBox 下载中没有视频文件。",
   "error.reason.TORBOX_REMOTE_FAILED": "TorBox 报告此下载失败。",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox 中已不再有此下载。",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "此种子已停滞：在设定的时间内没有下载进度。",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "此种子已停止下载，且从未完成。由于其做种配置文件设为永不移除，或客户端报告其为私有种子，它会连同未完成的数据保留在下载客户端中。如不再需要，请自行在客户端中移除。",
   "error.reason.TORBOX_STALLED": "此下载在 TorBox 上停滞。",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "此 TorBox 下载中的文件名无法在此系统上保存。",
@@ -4535,6 +4545,7 @@ const zh_CN: LocaleDictionary = {
   "label.createEnabled": "创建并启用",
   "label.createDisabled": "创建但禁用",
   "unit.seconds": "秒",
+  "unit.hours": "小时",
   "unit.days": "天",
   "label.enable": "启用",
   "label.disable": "禁用",
@@ -5483,6 +5494,12 @@ const zh_CN: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "每次搜索检查的项目数",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "一次媒体库搜索最多查看的需要项目数。实际发送多少次搜索由索引器的速率限制决定。",
+  "settings.stalledTorrentRecovery": "停滞种子恢复",
+  "settings.stalledTorrentRecoveryHelp":
+    "当 Scryer 抓取的种子在下方设定的时间内没有下载任何内容时，Scryer 会将其判为失败，把该发布加入阻止列表，并寻找其他发布。下载客户端的“移除失败项”设置开启时，会移除该种子及其未完成的数据；如果其做种配置文件设为永不移除，或客户端报告该种子为私有种子，则会保留。",
+  "settings.stalledTorrentTimeout": "多久后判定种子失败",
+  "settings.stalledTorrentTimeoutHelp":
+    "完全没有下载进度的时间，1 到 720 小时。",
   "settings.acquisitionReconvergeDays": "多久后再次搜索",
   "settings.acquisitionReconvergeDaysHelp":
     "某个项目在所有索引器上搜索过之后，由 RSS 订阅源关注新的发布。设置天数，以便到时仍然再次搜索，以防订阅源漏掉内容。设为 0 即关闭。",
@@ -6477,6 +6494,10 @@ const zh_CN: LocaleDictionary = {
   "title.bulkRenameTitle": "重新命名选择的作品",
   "title.bulkRenameDescription": "预览并套用 {{count}} 部选择作品的重新命名。",
   "title.selectTitle": "选择 {{name}}",
+  "title.menuOpen": "打开",
+  "title.menuSelect": "选择",
+  "title.menuDeselect": "取消选择",
+  "title.menuActionsFor": "{{name}} 的操作",
   "title.selectAllTitles": "全选所有可见作品",
   "title.seasonMonitored": "季度监控中",
   "title.episodeMonitored": "集监控中",
@@ -9145,6 +9166,8 @@ const zh_CN: LocaleDictionary = {
   "setup.appearanceTitle": "选择外观",
   "setup.appearanceDescription":
     "为您的账号选择样式和颜色。您可以随时在个人资料中更改。",
+  "setup.stepVisibility": "显示内容",
+  "setup.visibilityTitle": "选择要显示的内容",
   "setup.stepPrivacy": "隐私",
   "setup.privacyTitle": "您的隐私",
   "setup.privacyDescription":
@@ -13640,6 +13663,32 @@ const zh_CN: LocaleDictionary = {
     "以逗号分隔的版本名称，例如 Director's Cut, Extended。将“显示条件”留空即可在所有版本上显示。隐藏优先。",
   "settings.overlays.genreValuesHelp":
     "按 Scryer 显示的类型名称，以逗号分隔，例如 Science Fiction, Comedy。将“显示条件”留空即可在所有类型上显示。隐藏优先。",
+  "settings.overlays.badgeKindContentRating":
+    "内容分级",
+  "settings.overlays.badgeKindNetwork":
+    "电视网",
+  "settings.overlays.badgeKindStudio":
+    "制片公司",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "流媒体原创",
+  "settings.overlays.badgeKindAspectRatio":
+    "宽高比",
+  "settings.overlays.badgeKindFrameRate":
+    "帧率",
+  "settings.overlays.badgeKindBitDepth":
+    "位深",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "原始语言",
+  "settings.overlays.conditionFieldCountry":
+    "国家/地区",
+  "settings.overlays.conditionFieldUserTag":
+    "标签",
+  "settings.overlays.conditionFieldList":
+    "列表",
+  "settings.overlays.namesValuesHelp":
+    "按 Scryer 显示的名称，以逗号分隔，例如 HBO, A24。将“显示条件”留空即可对任何值显示。隐藏优先。",
+  "settings.overlays.codeValuesHelp":
+    "两个或三个字母的代码，以逗号分隔，例如 en, ja。将“显示条件”留空即可对任何值显示。隐藏优先。",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "宽度",

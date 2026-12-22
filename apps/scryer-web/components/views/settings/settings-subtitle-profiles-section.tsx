@@ -1,4 +1,4 @@
-import { Pencil, Plus, Trash2, X } from "lucide-react";
+import { Plus, Trash2, Edit, CircleMinus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -18,6 +18,14 @@ import {
   HEARING_IMPAIRED_MODES,
 } from "@/components/views/settings/settings-subtitles-section";
 import { getSubtitleLanguage } from "@/lib/constants/subtitle-languages";
+import { useItemMenu } from "@/components/ui/item-menu";
+import { joinMenuGroups } from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
+import { cn } from "@/lib/utils";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useFacets } from "@/lib/facets/use-facets";
 import type {
@@ -79,6 +87,8 @@ type SectionProps = {
 };
 
 /** The language profiles, and the profile each library uses. */
+const subtitleProfileId = (profile: SubtitleLanguageProfile) => profile.id;
+
 export function SettingsSubtitleProfilesSection({
   profiles,
   libraries,
@@ -98,6 +108,41 @@ export function SettingsSubtitleProfilesSection({
   // A library is a choice offered here: those of a facet the user hides or
   // the instance turns off are left out, as `useFacets()` merges both.
   const visibleLibraries = filter(libraries, (library) => library.facet);
+
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: profiles,
+    recordId: subtitleProfileId,
+    contents: (profile) => ({
+      name: profile.name,
+      entries: joinMenuGroups([
+        [
+          {
+            kind: "action",
+            id: "edit",
+            label: t("label.edit"),
+            icon: Edit,
+            disabled: busy,
+            onSelect: () => onEdit(profile),
+          },
+        ],
+        profile.isDefault
+          ? []
+          : [
+              {
+                kind: "action",
+                id: "delete",
+                label: t("label.delete"),
+                icon: Trash2,
+                tone: "danger",
+                disabled: busy,
+                onSelect: () => onDelete(profile),
+              },
+            ],
+      ]),
+    }),
+  });
 
   return (
     <div className={`${PANEL_INSET_CLASS} space-y-3 p-4 text-sm`}>
@@ -122,9 +167,13 @@ export function SettingsSubtitleProfilesSection({
           {t("settings.sub.profileNew")}
         </Button>
       </div>
-      <div className="space-y-2">
+      <div className="space-y-2" {...menuGesture}>
         {profiles.map((profile) => (
-          <div key={profile.id} className={ROW_CLASS}>
+          <div
+            key={profile.id}
+            {...recordMenuItem(profile.id)}
+            className={cn(ROW_CLASS, RECORD_MENU_CLASS)}
+          >
             <div className="min-w-0">
               <p className="text-sm font-medium text-[var(--scry-ink2)]">
                 {profile.name}
@@ -153,7 +202,7 @@ export function SettingsSubtitleProfilesSection({
                 title={t("label.edit")}
                 onClick={() => onEdit(profile)}
               >
-                <Pencil className="h-4 w-4" />
+                <Edit className="h-4 w-4" />
               </Button>
               {profile.isDefault ? null : (
                 <Button
@@ -209,6 +258,7 @@ export function SettingsSubtitleProfilesSection({
           ))}
         </div>
       ) : null}
+      {itemMenu.element}
     </div>
   );
 }
@@ -421,7 +471,7 @@ export function SubtitleProfileEditorDialog({
                     title={t("settings.sub.removeLanguageRow")}
                     onClick={() => removeItem(index)}
                   >
-                    <X className="h-4 w-4" />
+                    <CircleMinus className="h-4 w-4" />
                   </Button>
                 </div>
               </div>

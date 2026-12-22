@@ -3999,6 +3999,7 @@ impl TitleRepository for TitleStore {
                 Box::pin(async move {
                     let ratings = metadata.ratings.clone();
                     let content_ratings = metadata.content_ratings.clone();
+                    let production_companies = metadata.production_companies.clone();
                     let awards = metadata.awards.clone();
                     let credits = metadata.credits.clone();
                     let canonical_tags = metadata.canonical_tags.clone();
@@ -4050,6 +4051,14 @@ impl TitleRepository for TitleStore {
                     if let Some(awards) = awards {
                         crate::media::title_awards::replace_title_awards_tx(tx, &title.id, &awards)
                             .await?;
+                    }
+                    if let Some(production_companies) = production_companies {
+                        crate::media::title_production_companies::replace_title_production_companies_tx(
+                            tx,
+                            &title.id,
+                            &production_companies,
+                        )
+                        .await?;
                     }
                     if let Some(artworks) = artworks {
                         replace_and_resolve_title_artworks_tx(
@@ -4135,6 +4144,12 @@ impl TitleRepository for TitleStore {
                 crate::media::title_content_ratings::clear_title_content_ratings_tx(tx, &title.id)
                     .await?;
                 crate::media::title_awards::clear_title_awards_tx(tx, &title.id).await?;
+                crate::media::title_production_companies::replace_title_production_companies_tx(
+                    tx,
+                    &title.id,
+                    &[],
+                )
+                .await?;
                 // Frozen layout seasons belong to the old match's entries.
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
@@ -8913,6 +8928,8 @@ mod external_id_presence_tests;
 mod catalog_order_tests;
 #[cfg(test)]
 mod catalog_sort_scope_tests;
+#[cfg(test)]
+mod production_company_tests;
 #[cfg(test)]
 mod release_day_tests;
 #[cfg(test)]

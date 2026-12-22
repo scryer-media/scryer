@@ -867,9 +867,13 @@ impl HousekeepingRepository for TestLibraryStateStore {
         self.housekeeping.delete_media_files_by_ids(ids).await
     }
 
-    async fn prune_unreferenced_title_image_blobs(&self, limit: u32) -> AppResult<u32> {
+    async fn prune_unreferenced_title_image_blobs(
+        &self,
+        after: Option<&str>,
+        limit: u32,
+    ) -> AppResult<scryer_application::TitleImageBlobPrune> {
         self.housekeeping
-            .prune_unreferenced_title_image_blobs(limit)
+            .prune_unreferenced_title_image_blobs(after, limit)
             .await
     }
 

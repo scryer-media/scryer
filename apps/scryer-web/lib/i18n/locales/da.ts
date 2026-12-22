@@ -1639,6 +1639,8 @@ const da: LocaleDictionary = {
     "Dette nye importforsøg kører allerede eller venter på afstemning.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Importposten til det nye forsøg blev ikke fundet.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Denne import blev aldrig fuldført, og Scryer sporer ikke længere dens download.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatiske nye importforsøg er stoppet: gentagne forsøg kom ikke videre. Prøv importen igen, når årsagen er rettet.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -3987,6 +3989,8 @@ const da: LocaleDictionary = {
     "Anskaffelsens forespørgselsinterval skal være mindst 1 sekund.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Anskaffelsens tærskler kan ikke være negative.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Tidsgrænsen for fastlåste torrents skal være fra 1 til 720 timer.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Anskaffelsens gennemløbsinterval skal være mindst 1 sekund.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4683,6 +4687,8 @@ const da: LocaleDictionary = {
     "Filstien ligger uden for alle konfigurerede biblioteksrodmapper. Ret biblioteksrodmapperne eller titelmappen, og forhåndsvis igen.",
   "queue.attention.downloadPasswordRetry":
     "Et nyt forsøg med downloadadgangskode afventer afstemning. Fjern denne download, hvis klienten ikke længere har jobbet.",
+  "queue.attention.importWaitsForOther":
+    "En anden import af samme klientjob er ikke færdig. Denne import starter af sig selv bagefter.",
   "titleDelete.refusal.recycle":
     "Titlen blev slettet, men nogle poster i papirkurven kunne ikke tømmes.",
   "titleDelete.refusal.retry":
@@ -4757,6 +4763,10 @@ const da: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox rapporterer, at denne download mislykkedes.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox har ikke længere denne download.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Denne torrent er gået i stå: der var ingen fremskridt i downloadet i den indstillede tid.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Denne torrent holdt op med at downloade og blev aldrig færdig. Den bliver i downloadklienten med sine ufuldstændige data, fordi dens seedingprofil aldrig fjerner, eller klienten melder den som privat. Fjern den selv der, hvis du ikke længere vil have den.",
   "error.reason.TORBOX_STALLED": "Denne download er gået i stå på TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Filnavnene i denne TorBox-download kan ikke gemmes på dette system.",
@@ -5040,6 +5050,7 @@ const da: LocaleDictionary = {
   "label.createEnabled": "Opret aktiveret",
   "label.createDisabled": "Opret deaktiveret",
   "unit.seconds": "sekunder",
+  "unit.hours": "timer",
   "unit.days": "dage",
   "label.enable": "Aktivér",
   "label.disable": "Deaktiver",
@@ -5969,6 +5980,12 @@ const da: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Elementer pr. søgning",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Det højeste antal efterspurgte elementer, én bibliotekssøgning ser på. Indeksernes hastighedsgrænser afgør, hvor mange søgninger der faktisk sendes.",
+  "settings.stalledTorrentRecovery": "Gendannelse af fastlåste torrents",
+  "settings.stalledTorrentRecoveryHelp":
+    "Når en torrent, som Scryer har hentet, ikke downloader noget i tiden nedenfor, markerer Scryer den som mislykket, blokerer udgivelsen og leder efter en anden. Når downloadklientens indstilling “Fjern mislykkede” er slået til, fjernes torrenten og dens ufuldstændige data, medmindre dens seedingprofil aldrig fjerner, eller klienten melder torrenten som privat.",
+  "settings.stalledTorrentTimeout": "Markér en torrent som mislykket efter",
+  "settings.stalledTorrentTimeoutHelp":
+    "Tid helt uden fremskridt i downloadet, fra 1 til 720 timer.",
   "settings.acquisitionReconvergeDays": "Søg igen efter",
   "settings.acquisitionReconvergeDaysHelp":
     "Når et element er søgt hos alle indeksere, holder RSS-feeds øje med nye udgivelser. Angiv et antal dage for at søge igen alligevel, hvis et feed skulle overse noget. 0 slår dette fra.",
@@ -7070,6 +7087,10 @@ const da: LocaleDictionary = {
   "title.bulkRenameDescription.one":
     "Forhåndsvis og udfør omdøbninger for {{count}} valgt titel.",
   "title.selectTitle": "Vælg {{name}}",
+  "title.menuOpen": "Åbn",
+  "title.menuSelect": "Vælg",
+  "title.menuDeselect": "Fravælg",
+  "title.menuActionsFor": "Handlinger for {{name}}",
   "title.selectAllTitles": "Vælg alle synlige titler",
   "title.seasonMonitored": "Sæson overvåget",
   "title.episodeMonitored": "Afsnit overvåget",
@@ -8938,6 +8959,32 @@ const da: LocaleDictionary = {
     "Udgavenavne adskilt af kommaer, for eksempel Director's Cut, Extended. Lad »Vis når« være tom for at vise for alle udgaver. »Skjul« vinder.",
   "settings.overlays.genreValuesHelp":
     "Genrenavne som Scryer viser dem, adskilt af kommaer, for eksempel Science Fiction, Comedy. Lad »Vis når« være tom for at vise for alle genrer. »Skjul« vinder.",
+  "settings.overlays.badgeKindContentRating":
+    "Aldersgrænse",
+  "settings.overlays.badgeKindNetwork":
+    "Netværk",
+  "settings.overlays.badgeKindStudio":
+    "Studie",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Streamingtjenestens egenproduktion",
+  "settings.overlays.badgeKindAspectRatio":
+    "Billedformat",
+  "settings.overlays.badgeKindFrameRate":
+    "Billedhastighed",
+  "settings.overlays.badgeKindBitDepth":
+    "Bitdybde",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Originalsprog",
+  "settings.overlays.conditionFieldCountry":
+    "Land",
+  "settings.overlays.conditionFieldUserTag":
+    "Tag",
+  "settings.overlays.conditionFieldList":
+    "Liste",
+  "settings.overlays.namesValuesHelp":
+    "Navne som Scryer viser dem, adskilt af kommaer, for eksempel HBO, A24. Lad »Vis når« være tom for at vise for alle værdier. »Skjul« vinder.",
+  "settings.overlays.codeValuesHelp":
+    "Koder på to eller tre bogstaver, adskilt af kommaer, for eksempel en, ja. Lad »Vis når« være tom for at vise for alle værdier. »Skjul« vinder.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Bredde",
@@ -10397,6 +10444,8 @@ const da: LocaleDictionary = {
   "setup.appearanceTitle": "Vælg dit udseende",
   "setup.appearanceDescription":
     "Vælg en stil og farver til din konto. Du kan altid ændre dem i din profil.",
+  "setup.stepVisibility": "Det du ser",
+  "setup.visibilityTitle": "Vælg, hvad du ser",
   "setup.stepPrivacy": "Privatliv",
   "setup.privacyTitle": "Dit privatliv",
   "setup.privacyDescription":

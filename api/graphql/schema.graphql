@@ -147,6 +147,14 @@ type AcquisitionSettingsPayload {
 	"""
 	longTailReconvergeDays: Int!
 	"""
+	Whether a torrent Scryer grabbed is failed and its release replaced after `stalledTorrentTimeoutHours` without download progress. Off by default.
+	"""
+	stalledTorrentRecoveryEnabled: Boolean!
+	"""
+	Hours without download progress before a torrent is failed, from 1 to 720.
+	"""
+	stalledTorrentTimeoutHours: Int!
+	"""
 	Deprecated: the Movie facet's default availability threshold, now
 	read from `mediaSettings(scope: MOVIE)`. Removed in the next minor.
 	"""
@@ -11401,13 +11409,17 @@ type InteractiveReleaseSearchIndexerPayload {
 	`MONTHLY_LIMIT`. `INDEXER_QUERY_BUDGET_NOT_SEARCHED` marks an indexer
 	skipped for its query budget, and `INDEXER_QUERY_BUDGET_PARTLY_SEARCHED`
 	a completed indexer that sent some of its requests before its budget
-	stopped the rest; its results are kept. Null for other failures and
-	when the indexer did not fail.
+	stopped the rest; its results are kept. `INDEXER_SEARCH_ALL_FAILED`
+	marks a search in which no request to the indexer worked, and
+	`INDEXER_SEARCH_DEFERRED` one the indexer asked to have repeated later.
+	Any other failure that has a stable code carries it here. Null when the
+	failure has no code and when the indexer did not fail.
 	"""
 	failureReasonCode: String
 	"""
-	Seconds until the indexer can be asked again, when its query budget or
-	a rate limit stopped the search and the delay is known.
+	Seconds until the indexer can be asked again, when its query budget, a
+	rate limit or a pause its provider asked for stopped the search and the
+	delay is known.
 	"""
 	retryAfterSeconds: Int
 	"""
@@ -29606,6 +29618,18 @@ type OverlaySampleOptions {
 	Values of `source` and `source_label`.
 	"""
 	source: [OverlaySampleOption!]!
+	"""
+	Values of `frame_rate`; the label is the token.
+	"""
+	frameRate: [OverlaySampleOption!]!
+	"""
+	Values of `aspect_ratio` and `aspect_ratio_label`.
+	"""
+	aspectRatio: [OverlaySampleOption!]!
+	"""
+	Values of `streaming_original` and `streaming_original_label`.
+	"""
+	streamingOriginal: [OverlaySampleOption!]!
 }
 
 """
@@ -49306,6 +49330,14 @@ input UpdateAcquisitionSettingsInput {
 	Days between long-tail reconvergence passes.
 	"""
 	longTailReconvergeDays: Int!
+	"""
+	Whether a torrent Scryer grabbed is failed and its release replaced after `stalledTorrentTimeoutHours` without download progress. Omitted by older clients, which keeps the stored value.
+	"""
+	stalledTorrentRecoveryEnabled: Boolean
+	"""
+	Hours without download progress before a torrent is failed, from 1 to 720. Omitted by older clients, which keeps the stored value.
+	"""
+	stalledTorrentTimeoutHours: Int
 	"""
 	Deprecated and ignored: set `defaultMovieAvailability` through
 	`updateMediaSettings` for the Movie facet. Removed in the next minor.

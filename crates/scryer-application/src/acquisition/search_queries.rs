@@ -293,7 +293,11 @@ pub(crate) fn community_numbering_queries(
             })
         && coordinates.episode > 0
     {
-        queries.push(format!("{season_title} - {:0>2}", coordinates.episode));
+        queries.push(format!(
+            "{} - {:0>2}",
+            without_trailing_year(season_title),
+            coordinates.episode
+        ));
     }
     // The absolute number the catalog carries, or the one the bridge's season
     // start implies when the catalog has none — both on the title's scale.
@@ -309,9 +313,49 @@ pub(crate) fn community_numbering_queries(
                 .filter(|&value| value > 0)
         })
     {
-        queries.push(format!("{} - {:0>2}", query_title, absolute));
+        let absolute_query = format!("{} - {:0>2}", query_title, absolute);
+        // A cour named for the series plus a year asks the same thing here
+        // when its episode number is also the absolute one.
+        if !queries
+            .iter()
+            .any(|query| query.eq_ignore_ascii_case(&absolute_query))
+        {
+            queries.push(absolute_query);
+        }
     }
     queries
+}
+
+/// `name` without the bracketed year that ends it, as in `Name (2026)` or
+/// `Name [2026]`. The metadata adds the year to tell entries apart; release
+/// names rarely carry it, and an indexer matches every word it is asked for.
+///
+/// Only a year that ends the name goes. One followed by more words, as in
+/// `Name (2026) Part 2`, is part of the name, and a name that is nothing but
+/// a year stays whole.
+fn without_trailing_year(name: &str) -> &str {
+    let name = name.trim();
+    let Some((stem, year)) = name
+        .strip_suffix(')')
+        .and_then(|name| name.rsplit_once('('))
+        .or_else(|| {
+            name.strip_suffix(']')
+                .and_then(|name| name.rsplit_once('['))
+        })
+    else {
+        return name;
+    };
+    let is_year = year.len() == 4
+        && year.bytes().all(|byte| byte.is_ascii_digit())
+        && year
+            .parse::<u16>()
+            .is_ok_and(|year| (1888..=2100).contains(&year));
+    let stem = stem.trim_end();
+    if is_year && !stem.is_empty() {
+        stem
+    } else {
+        name
+    }
 }
 
 /// The `(season, episode)` numberings that all denote one wanted TVDB episode:
@@ -1193,6 +1237,91 @@ mod tests {
             None,
         );
         assert!(!queries.iter().any(|query| query.contains("S05E01")));
+    }
+
+    /// The queries for official S01E20 of a series whose second entry, from
+    /// official episode 13, carries `cour_title`.
+    fn queries_for_cour_titled(cour_title: &str) -> Vec<String> {
+        let bridge = bridge_of(vec![
+            entry(1, &["Ashen Ledger"], 1, 1, 12),
+            entry(2, &[cour_title], 1, 13, 24),
+        ]);
+        community_numbering_queries(
+            &titled(SPLIT_SERIES_NAME),
+            Some(&episode_in(1, 20)),
+            1,
+            20,
+            Some(&bridge),
+            AbsoluteScale::Raw,
+            None,
+        )
+    }
+
+    #[test]
+    fn a_cour_title_is_searched_without_the_year_that_ends_it() {
+        let plain = queries_for_cour_titled("Ashen Ledger: Cinder Court");
+        assert!(plain.contains(&"Ashen Ledger: Cinder Court - 08".to_string()));
+
+        for dated in [
+            "Ashen Ledger: Cinder Court (2031)",
+            "Ashen Ledger: Cinder Court [2031]",
+            " Ashen Ledger: Cinder Court (2031) ",
+        ] {
+            assert_eq!(queries_for_cour_titled(dated), plain, "{dated}");
+        }
+
+        // The entry may be the series name and a year alone.
+        let named_for_the_series = queries_for_cour_titled("Ashen Ledger (2031)");
+        assert!(named_for_the_series.contains(&"Ashen Ledger - 08".to_string()));
+        assert!(
+            !named_for_the_series
+                .iter()
+                .any(|query| query.contains("2031")),
+            "{named_for_the_series:?}"
+        );
+    }
+
+    #[test]
+    fn only_a_bracketed_year_that_ends_the_name_is_dropped() {
+        for (name, expected) in [
+            ("Ashen Ledger (2031)", "Ashen Ledger"),
+            ("Ashen Ledger [2031]", "Ashen Ledger"),
+            ("Ashen Ledger (2031) Part 2", "Ashen Ledger (2031) Part 2"),
+            ("Ashen Ledger 2031", "Ashen Ledger 2031"),
+            ("Ashen Ledger (Part 2)", "Ashen Ledger (Part 2)"),
+            ("Ashen Ledger (0042)", "Ashen Ledger (0042)"),
+            ("Ashen Ledger (20311)", "Ashen Ledger (20311)"),
+            ("(2031)", "(2031)"),
+            ("Ashen Ledger (2031]", "Ashen Ledger (2031]"),
+            ("灰の帳簿 (2031)", "灰の帳簿"),
+            ("", ""),
+        ] {
+            assert_eq!(without_trailing_year(name), expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_dated_cour_whose_episode_is_the_absolute_one_is_asked_for_once() {
+        // The dated entry opens the series, so its episode 8 is absolute 8.
+        let mut opening = entry(1, &["Ashen Ledger (2031)"], 1, 1, 12);
+        opening.absolute_start = Some(1);
+        let queries = community_numbering_queries(
+            &titled(SPLIT_SERIES_NAME),
+            None,
+            1,
+            8,
+            Some(&bridge_of(vec![opening])),
+            AbsoluteScale::Raw,
+            None,
+        );
+        assert_eq!(
+            queries
+                .iter()
+                .filter(|query| query.as_str() == "Ashen Ledger - 08")
+                .count(),
+            1,
+            "{queries:?}"
+        );
     }
 
     #[test]

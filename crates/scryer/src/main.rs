@@ -1786,6 +1786,7 @@ async fn bootstrap_application(
     )
     .with_proxy_config_repository(datastore.proxy_configs())
     .with_search_learning_repository(indexer_learning)
+    .with_blocklist_repository(datastore.blocklist())
     .with_indexer_error_repository(indexer_errors.clone())
     .with_upstream_scheduler(upstream_scheduler.clone())
     .with_caps_resolution(indexer_caps_cache.clone(), indexer_caps_refresher.clone());

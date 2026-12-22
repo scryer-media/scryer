@@ -6,6 +6,14 @@ import { useClient } from "urql";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
+import { joinMenuGroups } from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+  focusWentToItemMenu,
+} from "@/components/views/settings/record-menu";
 import { useSearchContext } from "@/lib/context/search-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
@@ -34,6 +42,8 @@ import { PANEL_CLASS, PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 const MAX_SAVED_FILTER_NAME_CHARS = 120;
 
 const CARD_CLASS = `${PANEL_CLASS} space-y-4 p-5`;
+
+const savedFilterId = (item: SavedFilterRecord) => item.id;
 
 /** Settings > Profile card that lists and manages the user's saved filters. */
 export function SavedFiltersProfileCard() {
@@ -164,8 +174,79 @@ export function SavedFiltersProfileCard() {
     }
   };
 
+  // A page the user no longer sees stays listed while the filter is its
+  // default, so that default can be cleared.
+  const defaultPagesOf = (item: SavedFilterRecord) => [
+    ...pages,
+    ...item.defaultFor.filter((scope) => !pages.includes(scope)),
+  ];
+
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: snapshot.items,
+    recordId: savedFilterId,
+    contents: (item) => {
+      const disabled = busyId === item.id;
+      const actions: ItemMenuEntry[] = [
+        {
+          kind: "group",
+          id: "default-for",
+          label: t("savedFilters.defaultFor"),
+          disabled,
+          entries: defaultPagesOf(item).map((scope) => ({
+            kind: "action",
+            id: scope,
+            label: t(savedFilterScopeLabelKey(scope)),
+            icon: isSavedFilterDefaultFor(item, scope) ? Star : undefined,
+            onSelect: () => void toggleDefault(item, scope),
+          })),
+        },
+        {
+          kind: "action",
+          id: "rename",
+          label: t("savedFilters.rename"),
+          disabled,
+          onSelect: () => startRename(item),
+        },
+      ];
+      const confirming = confirmingDelete === item.id;
+      if (confirming) {
+        actions.push({
+          kind: "action",
+          id: "delete-cancel",
+          label: t("label.cancel"),
+          onSelect: () => setConfirmingDelete(null),
+        });
+      }
+      return {
+        name: item.name,
+        entries: joinMenuGroups([
+          actions,
+          [
+            {
+              kind: "action",
+              id: confirming ? "delete-confirm" : "delete",
+              label: t(
+                confirming ? "savedFilters.confirmDelete" : "label.delete",
+              ),
+              tone: "danger",
+              disabled,
+              onSelect: () =>
+                confirming ? void remove(item) : setConfirmingDelete(item.id),
+            },
+          ],
+        ]),
+      };
+    },
+  });
+
   return (
-    <section id="settings-profile-saved-filters" className={CARD_CLASS}>
+    <section
+      id="settings-profile-saved-filters"
+      className={CARD_CLASS}
+      {...menuGesture}
+    >
       <div className="space-y-1">
         <h3 className="text-[15px] font-semibold text-[var(--scry-ink2)]">
           {t("savedFilters.title")}
@@ -202,17 +283,16 @@ export function SavedFiltersProfileCard() {
                 item.scope,
               );
               const busy = busyId === item.id;
-              // A page the user no longer sees stays listed while the
-              // filter is its default, so that default can be cleared.
-              const defaultPages = [
-                ...pages,
-                ...item.defaultFor.filter((scope) => !pages.includes(scope)),
-              ];
               return (
                 <div
                   key={item.id}
                   id={profileSavedFilterId(item.id)}
-                  className={`${PANEL_INSET_CLASS} flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between`}
+                  {...recordMenuItem(item.id)}
+                  className={cn(
+                    PANEL_INSET_CLASS,
+                    "flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between",
+                    RECORD_MENU_CLASS,
+                  )}
                 >
                   <div className="min-w-0 space-y-1">
                     {renaming === item.id ? (
@@ -224,7 +304,14 @@ export function SavedFiltersProfileCard() {
                         aria-label={t("savedFilters.renameAria")}
                         className="max-w-xs"
                         onChange={(event) => setDraft(event.target.value)}
-                        onBlur={() => void commitRename(item)}
+                        onBlur={(event) => {
+                          if (focusWentToItemMenu(event.relatedTarget)) {
+                            const input = event.currentTarget;
+                            window.requestAnimationFrame(() => input.focus());
+                            return;
+                          }
+                          void commitRename(item);
+                        }}
                         onKeyDown={(event) => {
                           if (event.key === "Enter") void commitRename(item);
                           if (event.key === "Escape") cancelRename();
@@ -251,7 +338,7 @@ export function SavedFiltersProfileCard() {
                       <span className="text-xs text-[var(--scry-muted3)]">
                         {t("savedFilters.defaultFor")}
                       </span>
-                      {defaultPages.map((scope) => {
+                      {defaultPagesOf(item).map((scope) => {
                         const on = isSavedFilterDefaultFor(item, scope);
                         return (
                           <button
@@ -337,6 +424,7 @@ export function SavedFiltersProfileCard() {
           {t("savedFilters.empty")}
         </p>
       ) : null}
+      {itemMenu.element}
     </section>
   );
 }

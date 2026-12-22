@@ -122,6 +122,7 @@ const DOWNLOAD_REASON_KEYS: Readonly<Record<string, string>> = {
 
 const REASON_CODE_KEYS: Readonly<Record<string, string>> = {
   MEDIA_IMPORT_MATCHES_BAD_FILE: "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE",
+  DOWNLOAD_FAILURE_STALLED: "error.reason.DOWNLOAD_FAILURE_STALLED",
 };
 
 export function buildHistoryEventDetail(event: TitleHistoryEvent): {

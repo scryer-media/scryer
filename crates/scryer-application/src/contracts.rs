@@ -874,6 +874,19 @@ pub struct IndexerConfigSyncResult {
     pub created_ids: Vec<String>,
     pub updated_ids: Vec<String>,
     pub deleted_ids: Vec<String>,
+    /// Whether anything an operator can see changed: an indexer added,
+    /// removed or altered, or its routing.
+    pub changed: bool,
+}
+
+/// What one sync of every enabled Prowlarr parent did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ProwlarrSyncReport {
+    pub synced: u32,
+    /// Synced parents whose sync changed something.
+    pub changed: u32,
+    /// One line per parent that failed.
+    pub failures: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

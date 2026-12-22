@@ -14,10 +14,15 @@ use crate::error_reasons::{
 };
 use crate::mcp::catalog::{CATALOG, Operation, OperationKind, Resolution};
 use crate::mcp::confirm::{self, CONFIRM_TTL, Redemption, TOKEN_CHARS};
+use crate::mcp::schema_index::{NamedType, SchemaIndex, base_name, schema_index};
 use crate::mcp::server::{graphql_value, json_error, json_result, text_result};
 use crate::rate_limit::GraphqlRateLimitClass;
+use async_graphql::parser::types::{BaseType, Type};
 use rmcp::model::{CallToolResult, ToolAnnotations};
 use serde_json::{Map, Value, json};
+
+/// The GraphQL scalar limits, offsets and page sizes are written in.
+const INT_SCALAR: &str = "Int";
 
 fn schema(confirmable: bool) -> Value {
     let mut properties = json!({
@@ -118,7 +123,22 @@ fn run(context: ToolContext, mut arguments: Arguments, expected: OperationKind) 
             request = request.variables(async_graphql::Variables::from_json(variables));
         }
         let (value, failed) = graphql_value(execute(&context, request).await);
-        Ok(capped(value, failed, context.result_max_bytes, expected))
+        let text = value.to_string();
+        // The paging facts are worked out only for a result that is refused.
+        let paging = if text.len() > context.result_max_bytes {
+            let index = schema_index(&context.auth).await;
+            paging_variables(operation, index.as_deref())
+        } else {
+            Map::new()
+        };
+        Ok(capped(
+            value,
+            text,
+            failed,
+            context.result_max_bytes,
+            expected,
+            paging,
+        ))
     })
 }
 
@@ -179,8 +199,9 @@ fn confirm_or_refuse(
 }
 
 /// What a person approves: the operation, its purpose from the skill and the
-/// variables, secrets hidden. Variables too large for a result are left out
-/// and counted instead. Nothing here ran.
+/// variables, secrets hidden and long lists shown as their counts, which
+/// `list_counts` also names by path. Variables still too large for a result
+/// are left out and counted instead. Nothing here ran.
 fn confirmation_request(
     operation: &Operation,
     variables: Option<&Value>,
@@ -194,7 +215,11 @@ fn confirmation_request(
         summary.insert("purpose".into(), json!(purpose));
     }
     if let Some(variables) = variables {
-        let shown = confirm::redacted(variables);
+        let mut counts = Map::new();
+        let shown = confirm::summarized(&confirm::redacted(variables), &mut counts);
+        if !counts.is_empty() {
+            summary.insert("list_counts".into(), Value::Object(counts));
+        }
         let bytes = shown.to_string().len();
         if bytes <= context.result_max_bytes / 2 {
             summary.insert("variables".into(), shown);
@@ -211,19 +236,56 @@ fn confirmation_request(
     }))
 }
 
-/// The result of `value` when its serialized text fits `max_bytes`.
-/// Otherwise a coded error with both sizes, never a cut result: a success
-/// becomes that error alone; an error keeps its errors, drops its partial
-/// data and gains that error. For a mutation whose data has any non-null
-/// root field, failed or not, the error says `applied`: something ran.
-fn capped(value: Value, failed: bool, max_bytes: usize, kind: OperationKind) -> CallToolResult {
-    let text = value.to_string();
+/// The operation's `Int` variables, and the `Int` fields of its
+/// input-object variables as `variable.field`, each with its type: the
+/// limits, offsets and page sizes a caller can lower to get a smaller
+/// result. Lists are left out.
+fn paging_variables(operation: &Operation, index: Option<&SchemaIndex>) -> Map<String, Value> {
+    let single = |ty: &str| Type::new(ty).filter(|ty| matches!(ty.base, BaseType::Named(_)));
+    let mut paging = Map::new();
+    for variable in &operation.variables {
+        let Some(ty) = single(&variable.ty) else {
+            continue;
+        };
+        let base = base_name(&ty);
+        if base == INT_SCALAR {
+            paging.insert(variable.name.clone(), json!(variable.ty));
+            continue;
+        }
+        if let Some(NamedType::Input { fields, .. }) = index.and_then(|index| index.named(base)) {
+            for field in fields {
+                if field.base == INT_SCALAR && single(&field.ty).is_some() {
+                    paging.insert(format!("{}.{}", variable.name, field.name), json!(field.ty));
+                }
+            }
+        }
+    }
+    paging
+}
+
+/// The result of `value`, serialized as `text`, when it fits `max_bytes`.
+/// Otherwise a coded error with both sizes and the operation's `paging`
+/// variables, never a cut result: a success becomes that error alone; an
+/// error keeps its errors, drops its partial data and gains that error.
+/// For a mutation whose data has any non-null root field, failed or not,
+/// the error says `applied`: something ran.
+fn capped(
+    value: Value,
+    text: String,
+    failed: bool,
+    max_bytes: usize,
+    kind: OperationKind,
+    paging: Map<String, Value>,
+) -> CallToolResult {
     if text.len() <= max_bytes {
         return text_result(text, failed);
     }
     let mut facts = Map::new();
     facts.insert("result_bytes".into(), json!(text.len()));
     facts.insert("max_bytes".into(), json!(max_bytes));
+    if !paging.is_empty() {
+        facts.insert("paging".into(), Value::Object(paging));
+    }
     if kind == OperationKind::Mutation && any_root_field_set(&value, failed) {
         facts.insert("applied".into(), json!(true));
     }
@@ -261,6 +323,45 @@ fn any_root_field_set(value: &Value, failed: bool) -> bool {
 mod tests {
     use super::*;
 
+    fn capped_test(value: Value, failed: bool, kind: OperationKind) -> CallToolResult {
+        let text = value.to_string();
+        capped(value, text, failed, 100, kind, Map::new())
+    }
+
+    #[test]
+    fn a_refusal_names_the_paging_variables_to_lower() {
+        let catalog = crate::mcp::catalog::Catalog::build(
+            &[crate::mcp::catalog::SkillOperationFile {
+                skill: "skill-a",
+                file: "Paged.graphql",
+                text: "query Paged($limit: Int, $offset: Int!, $ids: [Int!], $name: String, $input: FixtureInput!) { me { username } }\n",
+            }],
+            &[],
+        );
+        let operation = catalog.get("Paged").expect("parsed");
+        let index = SchemaIndex::from_sdl(
+            "type Query { me: String }\ninput FixtureInput { first: Int\n  sizes: [Int!]\n  name: String }\n",
+        )
+        .expect("index");
+        assert_eq!(
+            Value::Object(paging_variables(operation, Some(&index))),
+            json!({"limit": "Int", "offset": "Int!", "input.first": "Int"})
+        );
+        assert_eq!(
+            Value::Object(paging_variables(operation, None)),
+            json!({"limit": "Int", "offset": "Int!"})
+        );
+        let mut paging = Map::new();
+        paging.insert("limit".into(), json!("Int"));
+        let big = json!({"items": "x".repeat(200)});
+        let text = big.to_string();
+        let refused = capped(big, text, false, 100, OperationKind::Query, paging);
+        assert_eq!(
+            parsed(&refused)["errors"][0]["paging"],
+            json!({"limit": "Int"})
+        );
+    }
+
     /// A result's one text block, parsed.
     fn parsed(result: &CallToolResult) -> Value {
         assert!(result.structured_content.is_none());
@@ -272,7 +373,7 @@ mod tests {
     #[test]
     fn an_oversized_result_is_refused_with_its_sizes_never_cut() {
         let big = json!({"items": "x".repeat(200)});
-        let query = capped(big.clone(), false, 100, OperationKind::Query);
+        let query = capped_test(big.clone(), false, OperationKind::Query);
         assert_eq!(query.is_error, Some(true));
         let content = parsed(&query);
         let error = &content["errors"][0];
@@ -281,17 +382,16 @@ mod tests {
         assert!(error["result_bytes"].as_u64().unwrap() > 200);
         assert!(error.get("applied").is_none());
 
-        let mutation = capped(big.clone(), false, 100, OperationKind::Mutation);
+        let mutation = capped_test(big.clone(), false, OperationKind::Mutation);
         assert_eq!(parsed(&mutation)["errors"][0]["applied"], true);
 
         // A mutation that partly failed but set a root field still ran.
-        let partial = capped(
+        let partial = capped_test(
             json!({
                 "errors": [{"code": "FIXTURE", "message": "fixture"}],
                 "data": {"first": big, "second": null},
             }),
             true,
-            100,
             OperationKind::Mutation,
         );
         let content = parsed(&partial);
@@ -301,18 +401,17 @@ mod tests {
         assert_eq!(content["errors"][1]["applied"], true);
 
         // A failure whose root fields are all null applied nothing.
-        let none_set = capped(
+        let none_set = capped_test(
             json!({
                 "errors": [{"code": "FIXTURE", "message": "x".repeat(200)}],
                 "data": {"first": null},
             }),
             true,
-            100,
             OperationKind::Mutation,
         );
         assert!(parsed(&none_set)["errors"][1].get("applied").is_none());
 
-        let small = capped(json!({"a": 1}), false, 100, OperationKind::Query);
+        let small = capped_test(json!({"a": 1}), false, OperationKind::Query);
         assert_eq!(small.is_error, Some(false));
         assert_eq!(parsed(&small), json!({"a": 1}));
     }

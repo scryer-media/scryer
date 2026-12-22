@@ -1432,21 +1432,21 @@ mod tests {
     use sqlx::sqlite::SqlitePoolOptions;
 
     const SQLITE: &str =
-        include_str!("../../../../scryer/src/db/migrations/0396_optical_imports.sql");
+        include_str!("../../../../scryer/src/db/migrations/0399_optical_imports.sql");
     const POSTGRES: &str =
-        include_str!("../../../../scryer/src/db/postgres/migrations/0396_optical_imports.sql");
+        include_str!("../../../../scryer/src/db/postgres/migrations/0399_optical_imports.sql");
     const SQLITE_READER_CHOICE: &str =
-        include_str!("../../../../scryer/src/db/migrations/0400_optical_reader_choice.sql");
+        include_str!("../../../../scryer/src/db/migrations/0403_optical_reader_choice.sql");
     const POSTGRES_READER_CHOICE: &str = include_str!(
-        "../../../../scryer/src/db/postgres/migrations/0400_optical_reader_choice.sql"
+        "../../../../scryer/src/db/postgres/migrations/0403_optical_reader_choice.sql"
     );
     const SQLITE_DISC_TITLES: &str =
-        include_str!("../../../../scryer/src/db/migrations/0399_disc_import_titles.sql");
+        include_str!("../../../../scryer/src/db/migrations/0402_disc_import_titles.sql");
     const POSTGRES_DISC_TITLES: &str =
-        include_str!("../../../../scryer/src/db/postgres/migrations/0399_disc_import_titles.sql");
+        include_str!("../../../../scryer/src/db/postgres/migrations/0402_disc_import_titles.sql");
 
     const SQLITE_EARLIER_READ: &str =
-        include_str!("../../../../scryer/src/db/migrations/0411_optical_earlier_read.sql");
+        include_str!("../../../../scryer/src/db/migrations/0414_optical_earlier_read.sql");
 
     /// The tables the optical import store reads, on a new database that has
     /// its `imports`.
@@ -1485,46 +1485,46 @@ mod tests {
     }
 
     const SQLITE_COPY_MODE: &str =
-        include_str!("../../../../scryer/src/db/migrations/0410_optical_copy_mode.sql");
+        include_str!("../../../../scryer/src/db/migrations/0413_optical_copy_mode.sql");
     const POSTGRES_COPY_MODE: &str =
-        include_str!("../../../../scryer/src/db/postgres/migrations/0410_optical_copy_mode.sql");
+        include_str!("../../../../scryer/src/db/postgres/migrations/0413_optical_copy_mode.sql");
     const SQLITE_HASHES: &str =
-        include_str!("../../../../scryer/src/db/migrations/0401_optical_hashes_unverified.sql");
+        include_str!("../../../../scryer/src/db/migrations/0404_optical_hashes_unverified.sql");
     const POSTGRES_HASHES: &str = include_str!(
-        "../../../../scryer/src/db/postgres/migrations/0401_optical_hashes_unverified.sql"
+        "../../../../scryer/src/db/postgres/migrations/0404_optical_hashes_unverified.sql"
     );
 
     const SQLITE_DISC_EJECT: &str =
-        include_str!("../../../../scryer/src/db/migrations/0406_optical_disc_eject.sql");
+        include_str!("../../../../scryer/src/db/migrations/0409_optical_disc_eject.sql");
     const POSTGRES_DISC_EJECT: &str =
-        include_str!("../../../../scryer/src/db/postgres/migrations/0406_optical_disc_eject.sql");
+        include_str!("../../../../scryer/src/db/postgres/migrations/0409_optical_disc_eject.sql");
 
     const SQLITE_READER_PROGRESS: &str =
-        include_str!("../../../../scryer/src/db/migrations/0407_optical_reader_progress.sql");
+        include_str!("../../../../scryer/src/db/migrations/0410_optical_reader_progress.sql");
     const POSTGRES_READER_PROGRESS: &str = include_str!(
-        "../../../../scryer/src/db/postgres/migrations/0407_optical_reader_progress.sql"
+        "../../../../scryer/src/db/postgres/migrations/0410_optical_reader_progress.sql"
     );
 
     const SQLITE_UNREADABLE: &str =
-        include_str!("../../../../scryer/src/db/migrations/0405_optical_unreadable_files.sql");
+        include_str!("../../../../scryer/src/db/migrations/0408_optical_unreadable_files.sql");
 
     const SQLITE_READ_DETAIL: &str =
-        include_str!("../../../../scryer/src/db/migrations/0409_optical_read_detail.sql");
+        include_str!("../../../../scryer/src/db/migrations/0412_optical_read_detail.sql");
     const POSTGRES_READ_DETAIL: &str =
-        include_str!("../../../../scryer/src/db/postgres/migrations/0409_optical_read_detail.sql");
+        include_str!("../../../../scryer/src/db/postgres/migrations/0412_optical_read_detail.sql");
 
     const SQLITE_ACCEPTED_BY: &str =
-        include_str!("../../../../scryer/src/db/migrations/0408_disc_read_accepted_by.sql");
+        include_str!("../../../../scryer/src/db/migrations/0411_disc_read_accepted_by.sql");
 
     const SQLITE_PROFILE: &str =
-        include_str!("../../../../scryer/src/db/migrations/0402_optical_quality_profile.sql");
+        include_str!("../../../../scryer/src/db/migrations/0405_optical_quality_profile.sql");
     const POSTGRES_PROFILE: &str = include_str!(
-        "../../../../scryer/src/db/postgres/migrations/0402_optical_quality_profile.sql"
+        "../../../../scryer/src/db/postgres/migrations/0405_optical_quality_profile.sql"
     );
     const SQLITE_BY_TITLE: &str =
-        include_str!("../../../../scryer/src/db/migrations/0403_disc_titles_by_title.sql");
+        include_str!("../../../../scryer/src/db/migrations/0406_disc_titles_by_title.sql");
     const POSTGRES_BY_TITLE: &str =
-        include_str!("../../../../scryer/src/db/postgres/migrations/0403_disc_titles_by_title.sql");
+        include_str!("../../../../scryer/src/db/postgres/migrations/0406_disc_titles_by_title.sql");
 
     #[test]
     fn optical_reader_choice_is_the_same_on_both_engines() {

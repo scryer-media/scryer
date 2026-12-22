@@ -7,7 +7,7 @@
 //! texts differ has one entry per text, each listing its own skills; a call
 //! names the skill to pick one, and [`Catalog::varied`] lists such names.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::LazyLock;
 
 use async_graphql::parser::parse_query;
@@ -16,6 +16,7 @@ use async_graphql::parser::types::{
 };
 use async_graphql::{Name, Positioned};
 
+use super::search::{Place, TermIndex};
 use crate::rate_limit::{GraphqlRateLimitClass, classify_graphql_request};
 
 /// One embedded operation file, as `build.rs` lists them.
@@ -35,7 +36,7 @@ pub(crate) const DENIED: &[&str] = &[];
 /// Characters of an operation's one-line purpose.
 pub(crate) const PURPOSE_MAX_CHARS: usize = 100;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum OperationKind {
     Query,
     Mutation,
@@ -115,12 +116,43 @@ pub(crate) struct Catalog {
     pub withheld: Vec<String>,
     /// Files that are not one named query or mutation, left out.
     pub unreadable: Vec<String>,
+    /// Every root field a served operation selects, with its kind.
+    selected: HashSet<(OperationKind, String)>,
 }
 
 pub(crate) static CATALOG: LazyLock<Catalog> =
     LazyLock::new(|| Catalog::build(SKILL_OPERATIONS, DENIED));
 
+/// The words of [`CATALOG`], by position in [`Catalog::operations`]; built
+/// once, at startup beside the catalog.
+pub(crate) static SEARCH: LazyLock<TermIndex> = LazyLock::new(|| CATALOG.search_index());
+
 impl Catalog {
+    /// Each operation's name, root fields, variable names, purpose and notes
+    /// as one document, numbered by its position in [`Self::operations`].
+    pub(crate) fn search_index(&self) -> TermIndex {
+        let mut index = TermIndex::default();
+        for (position, operation) in self.operations.iter().enumerate() {
+            let Ok(document) = u32::try_from(position) else {
+                break;
+            };
+            index.add(document, &operation.name, Place::Name);
+            for field in &operation.root_fields {
+                index.add(document, field, Place::RootField);
+            }
+            for variable in &operation.variables {
+                index.add(document, &variable.name, Place::Variable);
+            }
+            if let Some(purpose) = &operation.purpose {
+                index.add(document, purpose, Place::Purpose);
+            }
+            for note in &operation.notes {
+                index.add(document, note, Place::Note);
+            }
+        }
+        index
+    }
+
     /// The catalog of `files`, less operations that select a `denied` root
     /// field.
     pub(crate) fn build(files: &[SkillOperationFile], denied: &[&str]) -> Self {
@@ -167,7 +199,22 @@ impl Catalog {
             }
             catalog.operations.extend(variants);
         }
+        catalog.selected = catalog
+            .operations
+            .iter()
+            .flat_map(|operation| {
+                operation
+                    .root_fields
+                    .iter()
+                    .map(|field| (operation.kind, field.clone()))
+            })
+            .collect();
         catalog
+    }
+
+    /// Whether a served operation of `kind` selects the root field `field`.
+    pub(crate) fn selects(&self, kind: OperationKind, field: &str) -> bool {
+        self.selected.contains(&(kind, field.to_string()))
     }
 
     /// Every variant of `name`, in skill order.

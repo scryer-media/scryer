@@ -1620,6 +1620,8 @@ const en: LocaleDictionary = {
     "This import retry is already running or awaiting reconciliation.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Retry import record was not found.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "This import was never finished, and Scryer no longer tracks its download.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatic import retries stopped: repeated attempts made no progress. Retry the import once the cause is fixed.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -3940,6 +3942,8 @@ const en: LocaleDictionary = {
     "Acquisition poll interval must be at least 1 second.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Acquisition thresholds cannot be negative.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "The stalled torrent timeout must be from 1 to 720 hours.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Acquisition walk interval must be at least 1 second.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4638,6 +4642,8 @@ const en: LocaleDictionary = {
     "The file path is outside every configured library root. Fix the library roots or the title folder and preview again.",
   "queue.attention.downloadPasswordRetry":
     "A download password retry is awaiting reconciliation. Remove this download if the client no longer has the job.",
+  "queue.attention.importWaitsForOther":
+    "Another import of the same client job is not finished. This import starts on its own afterwards.",
   "titleDelete.refusal.recycle":
     "The title was deleted, but some recycle entries could not be purged.",
   "titleDelete.refusal.retry":
@@ -4713,6 +4719,10 @@ const en: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox reports that this download failed.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox no longer holds this download.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "This torrent stalled: it made no download progress for the configured time.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "This torrent stopped downloading and never finished. It stays in the download client with its partial data because its seeding profile never removes or the client reports it as private. Remove it there yourself if you no longer want it.",
   "error.reason.TORBOX_STALLED": "This download is stalled on TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "The file names in this TorBox download cannot be saved on this system.",
@@ -4990,6 +5000,7 @@ const en: LocaleDictionary = {
   "label.createEnabled": "Create Enabled",
   "label.createDisabled": "Create Disabled",
   "unit.seconds": "seconds",
+  "unit.hours": "hours",
   "unit.days": "days",
   "label.enable": "Enable",
   "label.disable": "Disable",
@@ -5902,6 +5913,12 @@ const en: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Items checked per search",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "The most wanted items one library search looks at. Indexer rate limits decide how many searches are actually sent.",
+  "settings.stalledTorrentRecovery": "Stalled torrent recovery",
+  "settings.stalledTorrentRecoveryHelp":
+    "When a torrent Scryer grabbed downloads nothing for the time below, Scryer fails it, blocklists that release and looks for another. When the download client's “Remove failed” setting is on, the torrent and its partial data are removed, unless its seeding profile never removes or the client reports the torrent as private.",
+  "settings.stalledTorrentTimeout": "Fail a torrent after",
+  "settings.stalledTorrentTimeoutHelp":
+    "Time without any download progress, from 1 to 720 hours.",
   "settings.acquisitionReconvergeDays": "Search again after",
   "settings.acquisitionReconvergeDaysHelp":
     "Once an item has been searched on every indexer, RSS feeds watch for new releases. Set a number of days to search it again anyway, in case a feed misses something. 0 turns this off.",
@@ -6977,6 +6994,10 @@ const en: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Preview and apply renames for {{count}} selected titles.",
   "title.selectTitle": "Select {{name}}",
+  "title.menuOpen": "Open",
+  "title.menuSelect": "Select",
+  "title.menuDeselect": "Deselect",
+  "title.menuActionsFor": "Actions for {{name}}",
   "title.selectAllTitles": "Select all visible titles",
   "title.seasonMonitored": "Season monitored",
   "title.episodeMonitored": "Episode monitored",
@@ -8776,6 +8797,32 @@ const en: LocaleDictionary = {
     "Edition names, separated by commas, for example Director's Cut, Extended. Leave Show when empty to show for every edition. Hide wins.",
   "settings.overlays.genreValuesHelp":
     "Genre names as Scryer shows them, separated by commas, for example Science Fiction, Comedy. Leave Show when empty to show for every genre. Hide wins.",
+  "settings.overlays.badgeKindContentRating":
+    "Content rating",
+  "settings.overlays.badgeKindNetwork":
+    "Network",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Streaming original",
+  "settings.overlays.badgeKindAspectRatio":
+    "Aspect ratio",
+  "settings.overlays.badgeKindFrameRate":
+    "Frame rate",
+  "settings.overlays.badgeKindBitDepth":
+    "Bit depth",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Original language",
+  "settings.overlays.conditionFieldCountry":
+    "Country",
+  "settings.overlays.conditionFieldUserTag":
+    "Tag",
+  "settings.overlays.conditionFieldList":
+    "List",
+  "settings.overlays.namesValuesHelp":
+    "Names as Scryer shows them, separated by commas, for example HBO, A24. Leave Show when empty to show for any value. Hide wins.",
+  "settings.overlays.codeValuesHelp":
+    "Two- or three-letter codes, separated by commas, for example en, ja. Leave Show when empty to show for any value. Hide wins.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Width",
@@ -10179,6 +10226,8 @@ const en: LocaleDictionary = {
   "setup.appearanceTitle": "Choose your look",
   "setup.appearanceDescription":
     "Pick a style and colors for your account. You can change them any time in your profile.",
+  "setup.stepVisibility": "What you see",
+  "setup.visibilityTitle": "Choose what you see",
   "setup.stepPrivacy": "Privacy",
   "setup.privacyTitle": "Your privacy",
   "setup.privacyDescription":

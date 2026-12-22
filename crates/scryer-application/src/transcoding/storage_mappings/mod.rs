@@ -189,7 +189,9 @@ pub enum MappedSourceUnavailable {
     /// No mapping of the executor holds the source, or its path cannot be
     /// written on the executor's side.
     NoMapping,
-    /// Scryer could not open or read the source to take its proof.
+    /// Scryer could not open or read the source to take its proof: the
+    /// failure's kind, `InvalidInput` for something that is not a regular
+    /// file, `Interrupted` for a file that changed while it was read.
     SourceUnreadable(std::io::ErrorKind),
     /// The stored proof's digest is not 64 hex digits.
     ProofMalformed,
@@ -225,13 +227,19 @@ fn digest_bytes(hex: &str) -> Result<[u8; 32], MappedSourceUnavailable> {
         .map_err(|_| MappedSourceUnavailable::ProofMalformed)
 }
 
-/// Take the content proof of the file at `path`: one open, one metadata read
-/// on the open handle for the size, and the two window reads of
-/// [`scryer_disk::sample_reader`]. Blocking.
-fn take_proof(path: &std::path::Path) -> std::io::Result<ContentSample> {
-    let mut file = crate::disk::Disk::process().open_blocking(path, crate::disk::Open::read())?;
-    let size = file.metadata()?.len();
-    scryer_disk::sample_reader(&mut file, size).map_err(|(_, error)| error)
+/// Take the content proof of the file at `path` through the disk service's
+/// one sampler: one open, a metadata read on the open handle before and
+/// after the two window reads of [`scryer_disk::sample_reader`], and no
+/// probe of the path. Anything but a regular file is refused, and a file
+/// that changed while it was read gives no proof. Blocking.
+fn take_proof(path: &std::path::Path) -> Result<ContentSample, MappedSourceUnavailable> {
+    match crate::disk::Disk::process().take_sample_or_error_blocking(path) {
+        Ok(Some(proof)) => Ok(proof),
+        Ok(None) => Err(MappedSourceUnavailable::SourceUnreadable(
+            std::io::ErrorKind::Interrupted,
+        )),
+        Err(error) => Err(MappedSourceUnavailable::SourceUnreadable(error.kind())),
+    }
 }
 
 /// The mapped source for a pass that reads `scryer_path` on an executor with
@@ -240,7 +248,7 @@ fn take_proof(path: &std::path::Path) -> std::io::Result<ContentSample> {
 /// `stored` is the content proof the catalog already holds for this exact
 /// file, when the caller has one taken with [`scryer_disk::sample_reader`];
 /// it is used as it is and the file is not opened. Otherwise the proof is
-/// taken now, off the async runtime: one open, one metadata read on the open
+/// taken now, off the async runtime: one open, two metadata reads on the open
 /// handle and two reads of at most 1 MiB, with no `stat` or `lstat` of the
 /// path. The executor checks the proof against the file it opens, so a stale
 /// stored proof costs a fallback to the link, not a wrong read.
@@ -259,8 +267,9 @@ pub async fn mapped_source(
             let path = std::path::PathBuf::from(scryer_path);
             tokio::task::spawn_blocking(move || take_proof(&path))
                 .await
-                .map_err(|_| MappedSourceUnavailable::SourceUnreadable(std::io::ErrorKind::Other))?
-                .map_err(|error| MappedSourceUnavailable::SourceUnreadable(error.kind()))?
+                .map_err(|_| {
+                    MappedSourceUnavailable::SourceUnreadable(std::io::ErrorKind::Other)
+                })??
         }
     };
     Ok(MappedSource {

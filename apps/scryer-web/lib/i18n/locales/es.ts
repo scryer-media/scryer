@@ -1124,6 +1124,8 @@ const es: LocaleDictionary = {
     "Este reintento de importación ya está en curso o esperando la conciliación.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "No se encontró el registro de importación que reintentar.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Esta importación nunca se completó y Scryer ya no hace seguimiento de su descarga.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Se detuvieron los reintentos automáticos de importación: los intentos repetidos no avanzaron. Reintenta la importación cuando se haya corregido la causa.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -3511,6 +3513,8 @@ const es: LocaleDictionary = {
     "El intervalo de sondeo de adquisición debe ser de al menos 1 segundo.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Los umbrales de adquisición no pueden ser negativos.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "El tiempo límite para torrents estancados debe estar entre 1 y 720 horas.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "El intervalo de recorrido de adquisición debe ser de al menos 1 segundo.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4144,6 +4148,8 @@ const es: LocaleDictionary = {
     "La ruta del archivo está fuera de todas las raíces de biblioteca configuradas. Corrige las raíces de la biblioteca o la carpeta del título y genera otra vista previa.",
   "queue.attention.downloadPasswordRetry":
     "Un reintento de contraseña de la descarga está pendiente de conciliación. Elimina esta descarga si el cliente ya no tiene el trabajo.",
+  "queue.attention.importWaitsForOther":
+    "Otra importación del mismo trabajo del cliente aún no ha terminado. Esta importación comenzará por sí sola después.",
   "titleDelete.refusal.recycle":
     "Se eliminó el título, pero no se pudieron purgar algunas entradas de la papelera.",
   "titleDelete.refusal.retry":
@@ -4221,6 +4227,10 @@ const es: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox informa de que esta descarga falló.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox ya no tiene esta descarga.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Este torrent está estancado: no hubo progreso de descarga durante el tiempo configurado.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Este torrent dejó de descargar y nunca se completó. Permanece en el cliente de descarga con sus datos parciales porque su perfil de siembra no elimina nunca o el cliente indica que es privado. Elimínalo allí tú mismo si ya no lo quieres.",
   "error.reason.TORBOX_STALLED": "Esta descarga está estancada en TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Los nombres de archivo de esta descarga de TorBox no se pueden guardar en este sistema.",
@@ -4787,6 +4797,7 @@ const es: LocaleDictionary = {
   "label.createEnabled": "Crear habilitada",
   "label.createDisabled": "Crear deshabilitada",
   "unit.seconds": "segundos",
+  "unit.hours": "horas",
   "unit.days": "días",
   "label.enable": "Habilitar",
   "label.disable": "Deshabilitar",
@@ -5841,6 +5852,12 @@ const es: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Elementos revisados por búsqueda",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "El máximo de elementos buscados que revisa una búsqueda en la biblioteca. Los límites de frecuencia de los indexadores deciden cuántas búsquedas se envían realmente.",
+  "settings.stalledTorrentRecovery": "Recuperación de torrents estancados",
+  "settings.stalledTorrentRecoveryHelp":
+    "Cuando un torrent obtenido por Scryer no descarga nada durante el tiempo indicado abajo, Scryer lo marca como fallido, bloquea esa release y busca otra. Si el ajuste «Eliminar fallidos» del cliente de descarga está activado, se eliminan el torrent y sus datos parciales, salvo que su perfil de siembra no elimine nunca o el cliente indique que el torrent es privado.",
+  "settings.stalledTorrentTimeout": "Marcar un torrent como fallido tras",
+  "settings.stalledTorrentTimeoutHelp":
+    "Tiempo sin ningún progreso de descarga, de 1 a 720 horas.",
   "settings.acquisitionReconvergeDays": "Volver a buscar después de",
   "settings.acquisitionReconvergeDaysHelp":
     "Cuando un elemento se ha buscado en todos los indexadores, los feeds RSS vigilan las nuevas releases. Indica un número de días para volver a buscarlo de todos modos, por si un feed se pierde algo. 0 lo desactiva.",
@@ -6984,6 +7001,10 @@ const es: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Previsualiza y aplica los renombrados de {{count}} títulos seleccionados.",
   "title.selectTitle": "Seleccionar {{name}}",
+  "title.menuOpen": "Abrir",
+  "title.menuSelect": "Seleccionar",
+  "title.menuDeselect": "Deseleccionar",
+  "title.menuActionsFor": "Acciones para {{name}}",
   "title.selectAllTitles": "Seleccionar todos los títulos visibles",
   "title.seasonMonitored": "Temporada monitorizada",
   "title.episodeMonitored": "Episodio monitorizado",
@@ -10422,6 +10443,8 @@ const es: LocaleDictionary = {
   "setup.appearanceTitle": "Elige tu aspecto",
   "setup.appearanceDescription":
     "Elige un estilo y unos colores para tu cuenta. Puedes cambiarlos cuando quieras en tu perfil.",
+  "setup.stepVisibility": "Lo que ves",
+  "setup.visibilityTitle": "Elige lo que ves",
   "setup.stepPrivacy": "Privacidad",
   "setup.privacyTitle": "Tu privacidad",
   "setup.privacyDescription":
@@ -15445,6 +15468,32 @@ const es: LocaleDictionary = {
     "Nombres de edición separados por comas, por ejemplo Director's Cut, Extended. Deja Mostrar cuando vacío para mostrarla en todas las ediciones. Ocultar tiene prioridad.",
   "settings.overlays.genreValuesHelp":
     "Nombres de género tal como los muestra Scryer, separados por comas, por ejemplo Science Fiction, Comedy. Deja Mostrar cuando vacío para mostrarla en todos los géneros. Ocultar tiene prioridad.",
+  "settings.overlays.badgeKindContentRating":
+    "Clasificación por edades",
+  "settings.overlays.badgeKindNetwork":
+    "Cadena",
+  "settings.overlays.badgeKindStudio":
+    "Estudio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Original de streaming",
+  "settings.overlays.badgeKindAspectRatio":
+    "Relación de aspecto",
+  "settings.overlays.badgeKindFrameRate":
+    "Velocidad de fotogramas",
+  "settings.overlays.badgeKindBitDepth":
+    "Profundidad de bits",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Idioma original",
+  "settings.overlays.conditionFieldCountry":
+    "País",
+  "settings.overlays.conditionFieldUserTag":
+    "Etiqueta",
+  "settings.overlays.conditionFieldList":
+    "Lista",
+  "settings.overlays.namesValuesHelp":
+    "Nombres tal como los muestra Scryer, separados por comas, por ejemplo HBO, A24. Deja Mostrar cuando vacío para mostrarla con cualquier valor. Ocultar tiene prioridad.",
+  "settings.overlays.codeValuesHelp":
+    "Códigos de dos o tres letras, separados por comas, por ejemplo en, ja. Deja Mostrar cuando vacío para mostrarla con cualquier valor. Ocultar tiene prioridad.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Ancho",

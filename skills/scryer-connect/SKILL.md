@@ -113,15 +113,23 @@ HTTP 403 with `reason` `HTTP_MCP_API_KEY_NOT_ALLOWED`; the operator ticks it
 under **Edit access**, or the agent uses `gql.sh`.
 
 - `whoami` replaces the section 4 check.
-- `list_operations` (optionally one `skill`) names operations;
-  `describe_operation` gives one operation's variables and types.
+- `list_operations` (optionally one `skill`) names operations; with `query`
+  (a few words) it returns the best 10 as `[name, kind, purpose, skill]`.
+  Add `uncatalogued: true` to also get matching API root fields that no
+  operation covers, under `uncatalogued` with `run_at: "/graphql"`: these
+  run only through `gql.sh`, never through `run_query` or `run_mutation`.
+- `describe_operation` gives one operation's variables and types; with
+  `field` instead of `name`, one root field's arguments, result type and
+  types. An operation on one id shows `one_id` and `at_scale`: for many ids,
+  script the same document (`document: true`) with `gql.sh`.
 - `run_query` / `run_mutation` take `name`, `variables`, and `skill` when two
   skills ship different text under one name. Only operations under a skill's
   `operations/` directory run.
 - Mutations with lasting effects (`describe_operation` shows `confirm: true`)
   run in two calls. The first runs nothing and returns
   `status: "confirmation_required"`, a `summary` (secrets shown as
-  `<redacted>`) and a `confirm_token` good for 5 minutes. Show the summary to
+  `<redacted>`, lists over 20 items as their count under `list_counts`) and
+  a `confirm_token` good for 5 minutes. Show the summary to
   the operator; only after their yes, repeat the same call with
   `confirm_token`. One use, this key only, same `name` and `variables`. A
   changed call gets `HTTP_MCP_CONFIRMATION_MISMATCH` and needs a new yes; an
@@ -132,8 +140,9 @@ under **Edit access**, or the agent uses `gql.sh`.
 
 A step `gql.sh operations/X.graphql vars.json` = `run_query` or
 `run_mutation` with `name: "X"` and the same variables. Result over 32 KiB is
-refused with `reason` `HTTP_MCP_RESULT_TOO_LARGE`: narrow with paging or
-filter variables. Every section 8 rule applies unchanged.
+refused with `reason` `HTTP_MCP_RESULT_TOO_LARGE`; its `paging` field names
+the limit and offset variables to lower. Narrow with those or filter
+variables. Every section 8 rule applies unchanged.
 
 ## 6. Reading errors
 

@@ -1105,6 +1105,8 @@ const ko: LocaleDictionary = {
     "이 가져오기 재시도가 이미 실행 중이거나 조정을 기다리고 있습니다.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "재시도할 가져오기 기록을 찾을 수 없습니다.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "이 가져오기는 완료되지 않았으며, Scryer가 해당 다운로드를 더 이상 추적하지 않습니다.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "반복된 시도에 진척이 없어 자동 가져오기 재시도를 중단했습니다. 원인을 해결한 뒤 가져오기를 다시 시도하세요.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -3454,6 +3456,8 @@ const ko: LocaleDictionary = {
     "획득 폴링 간격은 1초 이상이어야 합니다.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "획득 임곗값은 음수일 수 없습니다.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "멈춘 토렌트 제한 시간은 1~720시간이어야 합니다.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "획득 순회 간격은 1초 이상이어야 합니다.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4065,6 +4069,8 @@ const ko: LocaleDictionary = {
     "파일 경로가 구성된 모든 라이브러리 루트 밖에 있습니다. 라이브러리 루트나 타이틀 폴더를 수정하고 다시 미리보세요.",
   "queue.attention.downloadPasswordRetry":
     "다운로드 비밀번호 재시도가 조정을 기다리고 있습니다. 클라이언트에 작업이 더 이상 없으면 이 다운로드를 제거하세요.",
+  "queue.attention.importWaitsForOther":
+    "같은 클라이언트 작업의 다른 가져오기가 아직 끝나지 않았습니다. 끝나면 이 가져오기가 자동으로 시작됩니다.",
   "titleDelete.refusal.recycle":
     "제목은 삭제되었지만 일부 휴지통 항목을 영구 삭제하지 못했습니다.",
   "titleDelete.refusal.retry":
@@ -4140,6 +4146,10 @@ const ko: LocaleDictionary = {
     "TorBox가 이 다운로드가 실패했다고 보고합니다.",
   "error.reason.TORBOX_ITEM_MISSING":
     "TorBox에 더 이상 이 다운로드가 없습니다.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "이 토렌트가 멈췄습니다. 설정된 시간 동안 다운로드가 진행되지 않았습니다.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "이 토렌트는 다운로드가 멈춰 완료되지 않았습니다. 시딩 프로필이 제거하지 않도록 설정되어 있거나 클라이언트가 비공개로 보고하므로, 일부만 받은 데이터와 함께 다운로드 클라이언트에 남습니다. 더 이상 필요하지 않으면 클라이언트에서 직접 제거하세요.",
   "error.reason.TORBOX_STALLED": "이 다운로드가 TorBox에서 멈춰 있습니다.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "이 TorBox 다운로드의 파일 이름을 이 시스템에 저장할 수 없습니다.",
@@ -4693,6 +4703,7 @@ const ko: LocaleDictionary = {
   "label.createEnabled": "활성화하여 만들기",
   "label.createDisabled": "비활성화하여 만들기",
   "unit.seconds": "초",
+  "unit.hours": "시간",
   "unit.days": "일",
   "label.enable": "활성화",
   "label.disable": "비활성화",
@@ -5699,6 +5710,12 @@ const ko: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "검색당 확인할 항목 수",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "한 번의 라이브러리 검색이 살펴보는 찾는 항목의 최대 수입니다. 실제로 보내는 검색 수는 인덱서의 속도 제한이 정합니다.",
+  "settings.stalledTorrentRecovery": "멈춘 토렌트 복구",
+  "settings.stalledTorrentRecoveryHelp":
+    "Scryer가 가져온 토렌트가 아래 시간 동안 아무것도 다운로드하지 않으면 Scryer가 실패로 처리하고 해당 릴리스를 차단 목록에 추가한 뒤 다른 릴리스를 찾습니다. 다운로드 클라이언트의 \"실패 시 제거\" 설정이 켜져 있으면 토렌트와 일부만 받은 데이터를 제거합니다. 단, 시딩 프로필이 제거하지 않도록 설정되어 있거나 클라이언트가 비공개 토렌트로 보고하면 제거하지 않습니다.",
+  "settings.stalledTorrentTimeout": "토렌트를 실패로 처리할 시간",
+  "settings.stalledTorrentTimeoutHelp":
+    "다운로드가 전혀 진행되지 않은 시간으로, 1~720시간입니다.",
   "settings.acquisitionReconvergeDays": "다시 검색할 때까지",
   "settings.acquisitionReconvergeDaysHelp":
     "항목을 모든 인덱서에서 검색한 뒤에는 RSS 피드가 새 릴리스를 지켜봅니다. 피드가 놓치는 경우에 대비해 그래도 다시 검색할 일수를 정하세요. 0이면 꺼집니다.",
@@ -6763,6 +6780,10 @@ const ko: LocaleDictionary = {
   "title.bulkRenameDescription":
     "선택한 타이틀 {{count}}개의 이름 변경을 미리 보고 적용합니다.",
   "title.selectTitle": "{{name}} 선택",
+  "title.menuOpen": "열기",
+  "title.menuSelect": "선택",
+  "title.menuDeselect": "선택 해제",
+  "title.menuActionsFor": "{{name}} 작업",
   "title.selectAllTitles": "표시된 모든 타이틀 선택",
   "title.seasonMonitored": "시즌 모니터링 중",
   "title.episodeMonitored": "에피소드 모니터링 중",
@@ -10027,6 +10048,8 @@ const ko: LocaleDictionary = {
   "setup.appearanceTitle": "모양 선택",
   "setup.appearanceDescription":
     "계정의 스타일과 색상을 선택하세요. 프로필에서 언제든지 변경할 수 있습니다.",
+  "setup.stepVisibility": "표시할 항목",
+  "setup.visibilityTitle": "표시할 항목 선택",
   "setup.stepPrivacy": "개인정보",
   "setup.privacyTitle": "개인정보 보호",
   "setup.privacyDescription":
@@ -14801,6 +14824,32 @@ const ko: LocaleDictionary = {
     "쉼표로 구분한 에디션 이름입니다(예: Director's Cut, Extended). 모든 에디션에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
   "settings.overlays.genreValuesHelp":
     "Scryer에 표시되는 그대로의 장르 이름을 쉼표로 구분해 입력합니다(예: Science Fiction, Comedy). 모든 장르에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
+  "settings.overlays.badgeKindContentRating":
+    "관람 등급",
+  "settings.overlays.badgeKindNetwork":
+    "방송사",
+  "settings.overlays.badgeKindStudio":
+    "스튜디오",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "스트리밍 오리지널",
+  "settings.overlays.badgeKindAspectRatio":
+    "화면비",
+  "settings.overlays.badgeKindFrameRate":
+    "프레임 속도",
+  "settings.overlays.badgeKindBitDepth":
+    "비트 심도",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "원어",
+  "settings.overlays.conditionFieldCountry":
+    "국가",
+  "settings.overlays.conditionFieldUserTag":
+    "태그",
+  "settings.overlays.conditionFieldList":
+    "목록",
+  "settings.overlays.namesValuesHelp":
+    "Scryer에 표시되는 그대로의 이름을 쉼표로 구분해 입력합니다(예: HBO, A24). 모든 값에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
+  "settings.overlays.codeValuesHelp":
+    "두 글자 또는 세 글자 코드를 쉼표로 구분해 입력합니다(예: en, ja). 모든 값에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "너비",

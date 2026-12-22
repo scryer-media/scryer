@@ -1046,6 +1046,277 @@ async fn automatic_reimport_prefers_live_reassignment_row_over_persisted_evidenc
     );
 }
 
+// ── One torrent grabbed for two titles ──
+//
+// A torrent client names its jobs by hash, so both grabs have the same client
+// job id and the same download id at the client.
+
+const SHARED_HASH: &str = "0123456789abcdef0123456789abcdef01234567";
+const SHARED_RELEASE: &str = "Lantern.Harbor.Double.Feature.2012.1080p.WEB-DL";
+
+fn shared_job() -> ClientJobLocator {
+    ClientJobLocator::new(Some("client-1"), "qbittorrent", SHARED_HASH)
+}
+
+/// A torrent grabbed first for title-a, then for title-b.
+struct SharedTorrent {
+    app: AppUseCase,
+    import_repo: Arc<TestImportRepo>,
+    first_grab: scryer_domain::download_identity::DownloadId,
+    second_grab: scryer_domain::download_identity::DownloadId,
+    completed: CompletedDownload,
+    _dir: tempfile::TempDir,
+}
+
+impl SharedTorrent {
+    async fn new() -> Self {
+        Self::grabbed_for([
+            ("title-a", crate::SubmissionScope::Title),
+            ("title-b", crate::SubmissionScope::Title),
+        ])
+        .await
+    }
+
+    async fn grabbed_for(wanted: [(&str, crate::SubmissionScope); 2]) -> Self {
+        let submission_repo = Arc::new(TestDownloadSubmissionRepo::default());
+        let mut grabs = Vec::new();
+        for (title_id, scope) in wanted {
+            let mut grab = submission_row(title_id, scope, Some(SHARED_RELEASE));
+            grab.download_client_type = "qbittorrent".to_string();
+            grab.download_client_item_id = SHARED_HASH.to_string();
+            grab.source_kind = Some(crate::DownloadSourceKind::TorrentFile);
+            grab.info_hash = Some(SHARED_HASH.to_string());
+            grabs.push(grab.download_id);
+            submission_repo
+                .record_submission_with_identity(
+                    grab,
+                    DownloadSubmissionIdentity {
+                        download_id: Some(SHARED_HASH.to_string()),
+                    },
+                    None,
+                )
+                .await
+                .expect("record grab");
+        }
+        let import_repo = Arc::new(TestImportRepo::default());
+        let (dir, mut completed) = completed_without_video(Some(SHARED_RELEASE));
+        completed.client_type = "qbittorrent".to_string();
+        completed.download_client_item_id = SHARED_HASH.to_string();
+        completed.download_id = Some(SHARED_HASH.to_string());
+        Self {
+            app: app_for_import(submission_repo, import_repo.clone()),
+            import_repo,
+            first_grab: grabs[0],
+            second_grab: grabs[1],
+            completed,
+            _dir: dir,
+        }
+    }
+
+    /// An earlier import of the job for `title_id`, recorded under `download`.
+    async fn record_import(
+        &self,
+        title_id: &str,
+        status: ImportStatus,
+        download: Option<scryer_domain::download_identity::DownloadId>,
+    ) {
+        self.import_repo
+            .records
+            .lock()
+            .await
+            .push(test_import_record(
+                "import-1",
+                &shared_job(),
+                status,
+                completed_request_payload(
+                    &self.completed,
+                    scryer_submission_evidence_json(title_id, SHARED_RELEASE),
+                    None,
+                ),
+            ));
+        if let Some(download) = download {
+            self.import_repo
+                .canonical_ids
+                .lock()
+                .await
+                .insert("import-1".to_string(), download);
+        }
+    }
+
+    /// Import the job automatically as `download`, tracked for `title_id`.
+    async fn import_as(
+        &self,
+        title_id: &str,
+        download: scryer_domain::download_identity::DownloadId,
+    ) {
+        let lookup = index_completed_downloads(
+            vec![self.completed.clone()],
+            CompletedDownloadLookupCoverage::Recent,
+        );
+        let mut td = build_tracked_download(title_id, "movie", SHARED_RELEASE);
+        td.id = format!("download:{SHARED_HASH}");
+        td.state = TrackedDownloadState::ImportPending;
+        td.download_id = download;
+        td.client_type = "qbittorrent".to_string();
+        td.client_item.client_type = "qbittorrent".to_string();
+        td.client_item.download_client_item_id = SHARED_HASH.to_string();
+        td.client_item.download_id = Some(SHARED_HASH.to_string());
+
+        import_with_lookup(&self.app, &import_actor(), &mut td, &lookup).await;
+    }
+}
+
+#[tokio::test]
+async fn a_torrent_grabbed_for_a_second_title_imports_into_that_title() {
+    let shared = SharedTorrent::new().await;
+
+    shared.import_as("title-b", shared.second_grab).await;
+
+    assert_lands_in(&shared.import_repo, "title-b").await;
+}
+
+#[tokio::test]
+async fn each_grab_of_a_shared_torrent_imports_into_its_own_title() {
+    let shared = SharedTorrent::new().await;
+
+    shared.import_as("title-a", shared.first_grab).await;
+
+    assert_lands_in(&shared.import_repo, "title-a").await;
+}
+
+#[tokio::test]
+async fn the_first_titles_failed_import_is_not_replayed_for_the_second_grab() {
+    let shared = SharedTorrent::new().await;
+    shared
+        .record_import("title-a", ImportStatus::Failed, Some(shared.first_grab))
+        .await;
+
+    shared.import_as("title-b", shared.second_grab).await;
+
+    assert_lands_in(&shared.import_repo, "title-b").await;
+}
+
+#[tokio::test]
+async fn the_first_titles_completed_import_does_not_stop_the_second_grab() {
+    let shared = SharedTorrent::new().await;
+    shared
+        .record_import("title-a", ImportStatus::Completed, Some(shared.first_grab))
+        .await;
+
+    shared.import_as("title-b", shared.second_grab).await;
+
+    assert_lands_in(&shared.import_repo, "title-b").await;
+}
+
+#[tokio::test]
+async fn a_shared_torrent_with_no_known_grab_imports_into_the_tracked_title() {
+    // Neither grab is recorded under the download, and the earlier import
+    // names no download: nothing says it was this one.
+    let shared = SharedTorrent::new().await;
+    shared
+        .record_import("title-a", ImportStatus::Failed, None)
+        .await;
+
+    shared
+        .import_as(
+            "title-b",
+            scryer_domain::download_identity::DownloadId::new(),
+        )
+        .await;
+
+    assert_lands_in(&shared.import_repo, "title-b").await;
+}
+
+/// Two grabs of one torrent for the same title, an episode first and then its
+/// season, leave no doubt about the title when nothing says which grab the
+/// download is. The newer grab is the one taken.
+#[tokio::test]
+async fn a_torrent_grabbed_twice_for_one_title_keeps_that_title() {
+    let episode = crate::SubmissionScope::Episode {
+        episode_id: "episode-1".to_string(),
+    };
+    let season = crate::SubmissionScope::Collection {
+        collection_id: "season-1".to_string(),
+    };
+    for reported_download_id in [Some(SHARED_HASH.to_string()), None] {
+        let mut shared =
+            SharedTorrent::grabbed_for([("title-a", episode.clone()), ("title-a", season.clone())])
+                .await;
+        shared.completed.download_id = reported_download_id.clone();
+
+        let origin = crate::import_workflow::resolve_completed_download_origin_for_import(
+            &shared.app,
+            &shared.completed,
+            None,
+            None,
+        )
+        .await
+        .expect("resolve the grab");
+
+        let crate::import_workflow::ResolvedCompletedDownloadOriginForImport::Ready {
+            release_evidence,
+            ..
+        } = origin
+        else {
+            panic!("{reported_download_id:?}: the title of both grabs must be taken");
+        };
+        assert_eq!(release_evidence.title_id(), Some("title-a"));
+        let crate::import_workflow::ReleaseEvidence::ScryerSubmission { scope, .. } =
+            release_evidence
+        else {
+            panic!("{reported_download_id:?}: the grab's own evidence must be used");
+        };
+        assert_eq!(scope, season, "{reported_download_id:?}");
+    }
+}
+
+/// Grabs for two titles still name neither.
+#[tokio::test]
+async fn a_torrent_grabbed_for_two_titles_names_neither_without_its_grab() {
+    let shared = SharedTorrent::new().await;
+
+    let origin = crate::import_workflow::resolve_completed_download_origin_for_import(
+        &shared.app,
+        &shared.completed,
+        None,
+        None,
+    )
+    .await
+    .expect("resolve the grab");
+
+    assert!(matches!(
+        origin,
+        crate::import_workflow::ResolvedCompletedDownloadOriginForImport::NoScryerOrigin
+    ));
+}
+
+#[tokio::test]
+async fn retry_of_a_shared_torrent_stays_with_the_title_of_its_own_grab() {
+    for (title_id, second) in [("title-a", false), ("title-b", true)] {
+        let shared = SharedTorrent::new().await;
+        let grab = if second {
+            shared.second_grab
+        } else {
+            shared.first_grab
+        };
+        shared
+            .record_import(title_id, ImportStatus::Failed, Some(grab))
+            .await;
+
+        let result = crate::import_workflow::retry_failed_import(
+            &shared.app,
+            &import_actor(),
+            "import-1",
+            None,
+        )
+        .await
+        .expect("retry must run");
+
+        assert_eq!(result.title_id.as_deref(), Some(title_id), "{result:?}");
+        assert_eq!(result.skip_reason, Some(ImportSkipReason::NoVideoFiles));
+    }
+}
+
 // ── A1: a Scryer submission without a persisted release title stays importable ──
 
 #[tokio::test]
@@ -1744,11 +2015,11 @@ async fn history_and_tracked_retry_share_the_same_source_reservation() {
         repo.clone(),
     );
     let mut tracked = import_pending_observation("title-a", TitleMatchType::Submission);
-    tracked.download_id = repo
-        .canonical_download_id_for_import("import-1")
+    tracked.download_id = scryer_domain::download_identity::DownloadId::new();
+    repo.canonical_ids
+        .lock()
         .await
-        .unwrap()
-        .unwrap();
+        .insert("import-1".to_string(), tracked.download_id);
     let _permit = app
         .runtime
         .imports

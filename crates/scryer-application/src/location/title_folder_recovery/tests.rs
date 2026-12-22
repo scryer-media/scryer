@@ -378,6 +378,8 @@ async fn recovery_recognizes_both_external_id_spellings_and_rejects_conflicting_
     for name in [
         "Example Series (2014) - [tvdbid-123456]",
         "Example Series (2014) {tvdb-123456}",
+        "Example.Series.14.27.85 (2014) {tvdb-123456}",
+        "Example Series Vol. 2 (2014) [tvdbid-123456]",
     ] {
         let folder = base.join(name);
         tokio::fs::create_dir(&folder).await.unwrap();
@@ -548,6 +550,18 @@ async fn recovery_journaled_copy_preserves_staging_collisions_and_sources() {
     tokio::fs::write(&fresh, b"changed copy").await.unwrap();
     assert_eq!(tokio::fs::read(&source).await.unwrap(), b"original");
     assert_eq!(tokio::fs::read(&staging).await.unwrap(), b"unrelated");
+}
+
+#[tokio::test]
+async fn recovery_refuses_a_dotted_folder_naming_another_id() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp
+        .path()
+        .canonicalize()
+        .unwrap()
+        .join("Example.Series.14.27.85 (2014) {tvdb-999999}");
+    tokio::fs::create_dir(&folder).await.unwrap();
+    assert!(!folder_matches(&title(), &folder).await.unwrap());
 }
 
 #[tokio::test]

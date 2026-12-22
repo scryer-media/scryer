@@ -12,6 +12,17 @@ import {
   Send,
 } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
+import type { ItemMenuEntry } from "@/components/ui/item-menu";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+} from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+} from "@/components/views/settings/record-menu";
+import type { VisibleCatalogResult } from "@/components/root/global-search-model";
+import type { Translate } from "@/components/root/types";
 import { boxedActionButtonToneClass } from "@/lib/utils/action-button-styles";
 import {
   Popover,
@@ -235,8 +246,54 @@ export type SearchCatalogResultAction = {
   onClick: () => void;
 };
 
-type SearchCatalogResultCardProps = {
+/** What an "In Library" card offers, shared by its buttons and its menu. */
+export type SearchCatalogResultActions = {
   action: SearchCatalogResultAction | null;
+  /** The libraries holding the title, in result order. Never empty. */
+  libraries: SearchCatalogResultLibrary[];
+  onView: (library: SearchCatalogResultLibrary) => void;
+};
+
+export const catalogResultId = ({ title }: VisibleCatalogResult) => title.id;
+
+export function searchCatalogResultMenuEntries(
+  t: Translate,
+  { action, libraries, onView }: SearchCatalogResultActions,
+): ItemMenuEntry[] {
+  const single = libraries.length === 1 ? libraries[0] : undefined;
+  const actions: ItemMenuEntry[] = [];
+  if (action) {
+    actions.push({
+      kind: "action",
+      id: action.kind,
+      label: action.label,
+      icon: action.kind === "add" ? Plus : Send,
+      onSelect: action.onClick,
+    });
+  }
+  if (!single) {
+    actions.push({
+      kind: "choice",
+      id: "view",
+      label: t("search.view"),
+      icon: ArrowUpRight,
+      options: libraries.map((library) => ({
+        value: library.titleId,
+        label: library.libraryName,
+      })),
+      onSelect: (titleId) => {
+        const picked = libraries.find((library) => library.titleId === titleId);
+        if (picked) onView(picked);
+      },
+    });
+  }
+  return joinMenuGroups([
+    single ? openMenuEntries(t, false, () => onView(single)) : [],
+    actions,
+  ]);
+}
+
+type SearchCatalogResultCardProps = SearchCatalogResultActions & {
   /** Accessible name of the library picker shown when several libraries hold the title. */
   chooseLibraryLabel: string;
   createdAt?: string | null;
@@ -245,13 +302,10 @@ type SearchCatalogResultCardProps = {
   facet: Facet;
   facetLabel: string;
   id?: string;
-  /** The libraries holding the title, in result order. Never empty. */
-  libraries: SearchCatalogResultLibrary[];
   metadataFetchedAt?: string | null;
   monitored: boolean;
   monitoredLabel: string;
   onKeyDown: React.KeyboardEventHandler<HTMLButtonElement>;
-  onView: (library: SearchCatalogResultLibrary) => void;
   posterAlt: string;
   posterUrl?: string | null;
   resultAttribute: SearchResultDataAttribute;
@@ -330,7 +384,9 @@ export function SearchCatalogResultCard({
   return (
     <div
       data-global-search-result-card="catalog"
+      {...recordMenuItem(titleId)}
       className={cn(
+        RECORD_MENU_CLASS,
         "group flex w-full items-center gap-2 rounded-[12px] border border-[var(--scry-border)] bg-[var(--scry-surfA)] p-2.5 transition",
         isDesktop
           ? "hover:border-[var(--scry-bhover)] hover:bg-[var(--scry-hover)]"

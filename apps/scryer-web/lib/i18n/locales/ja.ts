@@ -1123,6 +1123,8 @@ const ja: LocaleDictionary = {
     "このインポートの再試行はすでに実行中か、照合待ちです。",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "再試行するインポートの記録が見つかりませんでした。",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "このインポートは完了しないまま、Scryer によるダウンロードの追跡が終了しました。",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "繰り返し試行しても進展がなかったため、インポートの自動再試行を停止しました。原因を解決してからインポートを再試行してください。",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -3510,6 +3512,8 @@ const ja: LocaleDictionary = {
     "取得のポーリング間隔は 1 秒以上である必要があります。",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "取得のしきい値は負の値にできません。",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "停滞した torrent のタイムアウトは 1〜720 時間にしてください。",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "取得の巡回間隔は 1 秒以上である必要があります。",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4131,6 +4135,8 @@ const ja: LocaleDictionary = {
     "ファイルパスが設定済みのどのライブラリルートにも含まれていません。ライブラリルートまたはタイトルフォルダーを修正して、再度プレビューしてください。",
   "queue.attention.downloadPasswordRetry":
     "ダウンロードのパスワード再試行が照合待ちです。クライアントにジョブが残っていない場合は、このダウンロードを削除してください。",
+  "queue.attention.importWaitsForOther":
+    "同じクライアントジョブの別のインポートがまだ終わっていません。終わりしだい、このインポートは自動的に始まります。",
   "titleDelete.refusal.recycle":
     "タイトルは削除されましたが、一部のごみ箱項目を完全に削除できませんでした。",
   "titleDelete.refusal.retry":
@@ -4210,6 +4216,10 @@ const ja: LocaleDictionary = {
     "TorBox はこのダウンロードが失敗したと報告しています。",
   "error.reason.TORBOX_ITEM_MISSING":
     "TorBox にこのダウンロードはもうありません。",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "この torrent は停滞しています。設定された時間、ダウンロードが進みませんでした。",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "この torrent はダウンロードが止まり、完了しませんでした。シードプロファイルが削除しない設定であるか、クライアントがプライベートと報告しているため、途中までのデータとともにダウンロードクライアントに残ります。不要になった場合は、クライアントで手動で削除してください。",
   "error.reason.TORBOX_STALLED": "このダウンロードは TorBox で停滞しています。",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "この TorBox ダウンロードのファイル名は、このシステムに保存できません。",
@@ -4772,6 +4782,7 @@ const ja: LocaleDictionary = {
   "label.createEnabled": "有効で作成",
   "label.createDisabled": "無効で作成",
   "unit.seconds": "秒",
+  "unit.hours": "時間",
   "unit.days": "日",
   "label.enable": "有効化",
   "label.disable": "無効化",
@@ -5805,6 +5816,12 @@ const ja: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "1 回の検索で確認するアイテム数",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "1 回のライブラリ検索で確認する、求めるアイテムの最大数です。実際に送信される検索の数はインデクサーのレート制限で決まります。",
+  "settings.stalledTorrentRecovery": "停滞した torrent の復旧",
+  "settings.stalledTorrentRecoveryHelp":
+    "Scryer が取得した torrent が下で設定した時間にわたって何もダウンロードしない場合、Scryer はそれを失敗として扱い、そのリリースをブロックリストに追加して別のリリースを探します。ダウンロードクライアントの「失敗時に削除」設定がオンの場合、torrent は途中までのデータとともに削除されます。ただし、シードプロファイルが削除しない設定の場合や、クライアントがその torrent をプライベートと報告している場合は削除されません。",
+  "settings.stalledTorrentTimeout": "torrent を失敗とするまでの時間",
+  "settings.stalledTorrentTimeoutHelp":
+    "ダウンロードがまったく進まない時間です。1〜720 時間で指定します。",
   "settings.acquisitionReconvergeDays": "再検索までの日数",
   "settings.acquisitionReconvergeDaysHelp":
     "アイテムをすべてのインデクサーで検索した後は、RSS フィードが新しいリリースを監視します。フィードが何かを見逃した場合に備えて、それでも再検索するまでの日数を設定します。0 でオフになります。",
@@ -6900,6 +6917,10 @@ const ja: LocaleDictionary = {
   "title.bulkRenameDescription":
     "選択した {{count}} 件のタイトルの名前変更をプレビューして適用します。",
   "title.selectTitle": "{{name}} を選択",
+  "title.menuOpen": "開く",
+  "title.menuSelect": "選択",
+  "title.menuDeselect": "選択解除",
+  "title.menuActionsFor": "{{name}} の操作",
   "title.selectAllTitles": "表示中のタイトルをすべて選択",
   "title.seasonMonitored": "シーズンモニタリング中",
   "title.episodeMonitored": "エピソードモニタリング中",
@@ -10281,6 +10302,8 @@ const ja: LocaleDictionary = {
   "setup.appearanceTitle": "外観を選択",
   "setup.appearanceDescription":
     "アカウントのスタイルと色を選択します。プロフィールからいつでも変更できます。",
+  "setup.stepVisibility": "表示する内容",
+  "setup.visibilityTitle": "表示する内容を選択",
   "setup.stepPrivacy": "プライバシー",
   "setup.privacyTitle": "プライバシー",
   "setup.privacyDescription":
@@ -15179,6 +15202,32 @@ const ja: LocaleDictionary = {
     "エディション名をカンマ区切りで入力します（例: Director's Cut, Extended）。すべてのエディションで表示するには「表示する条件」を空欄にします。非表示が優先されます。",
   "settings.overlays.genreValuesHelp":
     "Scryer に表示されるジャンル名をカンマ区切りで入力します（例: Science Fiction, Comedy）。すべてのジャンルで表示するには「表示する条件」を空欄にします。非表示が優先されます。",
+  "settings.overlays.badgeKindContentRating":
+    "年齢区分",
+  "settings.overlays.badgeKindNetwork":
+    "放送局",
+  "settings.overlays.badgeKindStudio":
+    "スタジオ",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "配信オリジナル",
+  "settings.overlays.badgeKindAspectRatio":
+    "アスペクト比",
+  "settings.overlays.badgeKindFrameRate":
+    "フレームレート",
+  "settings.overlays.badgeKindBitDepth":
+    "ビット深度",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "原語",
+  "settings.overlays.conditionFieldCountry":
+    "国",
+  "settings.overlays.conditionFieldUserTag":
+    "タグ",
+  "settings.overlays.conditionFieldList":
+    "リスト",
+  "settings.overlays.namesValuesHelp":
+    "Scryer に表示される名前をカンマ区切りで入力します（例: HBO, A24）。すべての値で表示するには「表示する条件」を空欄にします。非表示が優先されます。",
+  "settings.overlays.codeValuesHelp":
+    "2 文字または 3 文字のコードをカンマ区切りで入力します（例: en, ja）。すべての値で表示するには「表示する条件」を空欄にします。非表示が優先されます。",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "幅",

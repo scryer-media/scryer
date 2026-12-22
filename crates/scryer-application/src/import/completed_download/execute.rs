@@ -115,34 +115,41 @@ async fn import_inner(
         crate::tracked_downloads::publish_runtime_tracked_download_snapshot(app, td).await;
     }
 
-    let (completed, release_evidence) =
-        match resolve_completed_download_origin_for_import(app, &completed, Some(&td.client_item))
-            .await
-        {
-            Ok(ResolvedCompletedDownloadOriginForImport::Ready {
-                completed,
-                release_evidence,
-            }) => (*completed, Some(release_evidence)),
-            Ok(ResolvedCompletedDownloadOriginForImport::NoScryerOrigin) => (completed, None),
-            Err(error) => {
-                tracing::warn!(
-                    id = %td.id,
-                    item_id = %td.client_item.download_client_item_id,
-                    error = %error,
-                    "import: completed download origin resolution failed, will retry"
-                );
-                td.state = TrackedDownloadState::ImportPending;
-                td.status = TrackedDownloadStatus::Warning;
-                td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::from(
-                    "Download origin could not be resolved yet; retrying automatically."
-                        .to_string(),
-                )];
-                return false;
-            }
-        };
+    let (completed, release_evidence) = match resolve_completed_download_origin_for_import(
+        app,
+        &completed,
+        Some(&td.client_item),
+        td.canonical_download_id(),
+    )
+    .await
+    {
+        Ok(ResolvedCompletedDownloadOriginForImport::Ready {
+            completed,
+            release_evidence,
+        }) => (*completed, Some(release_evidence)),
+        Ok(ResolvedCompletedDownloadOriginForImport::NoScryerOrigin) => (completed, None),
+        Err(error) => {
+            tracing::warn!(
+                id = %td.id,
+                item_id = %td.client_item.download_client_item_id,
+                error = %error,
+                "import: completed download origin resolution failed, will retry"
+            );
+            td.state = TrackedDownloadState::ImportPending;
+            td.status = TrackedDownloadStatus::Warning;
+            td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::from(
+                "Download origin could not be resolved yet; retrying automatically.".to_string(),
+            )];
+            return false;
+        }
+    };
 
-    match crate::import_workflow::recent_download_submission_persistence_is_pending(app, &completed)
-        .await
+    match crate::import_workflow::recent_download_submission_persistence_is_pending(
+        app,
+        &completed,
+        td.canonical_download_id(),
+    )
+    .await
     {
         Ok(true) => {
             tracing::info!(
@@ -164,12 +171,19 @@ async fn import_inner(
         Err(_) => {}
     }
 
-    tracing::info!(
-        id = %td.id,
-        dest_dir = %completed.dest_dir,
-        title_id = ?td.title_id,
-        "import: starting import from completed download"
-    );
+    // A download that waits for another import tries again every short delay;
+    // only the first of those attempts is news.
+    let was_waiting = td.waits_for_running_import();
+    if was_waiting {
+        tracing::debug!(id = %td.id, "import: trying again after waiting for another import");
+    } else {
+        tracing::info!(
+            id = %td.id,
+            dest_dir = %completed.dest_dir,
+            title_id = ?td.title_id,
+            "import: starting import from completed download"
+        );
+    }
 
     let success_before = match recorded_import_successes(app, td, Some(&completed)).await {
         Ok(successes) => successes,
@@ -184,7 +198,7 @@ async fn import_inner(
             return false;
         }
     };
-    td.import_attempted = true;
+    let attempted_before = std::mem::replace(&mut td.import_attempted, true);
 
     let import_actor = actor_for_tracked_download_import(app, actor, td).await;
     let target_title_id = tracked_import_target_title_id(td, release_evidence.as_ref());
@@ -250,6 +264,21 @@ async fn import_inner(
                 td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::from(
                     message.to_owned(),
                 )];
+                return false;
+            }
+            if error.reason() == Some(crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED)
+            {
+                // Another import holds the client job or its source. Nothing
+                // of this download was tried, so it only waits its turn.
+                if !was_waiting {
+                    tracing::info!(
+                        id = %td.id,
+                        dest_dir = %completed.dest_dir,
+                        "import: another import of the client job is not finished; waiting for it"
+                    );
+                }
+                td.import_attempted = attempted_before;
+                td.wait_for_running_import(Utc::now());
                 return false;
             }
             // The pipeline itself erred before it could produce a result

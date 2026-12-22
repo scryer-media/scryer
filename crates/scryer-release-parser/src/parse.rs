@@ -11243,10 +11243,116 @@ fn previous_numeric_token_is_context_title(
     if parse_numeric_token(previous.normalized.as_str()).is_none() {
         return false;
     }
-    context
-        .aliases
-        .iter()
-        .any(|alias| alias.tokens.len() == 1 && alias.tokens[0] == previous.normalized)
+    // The whole name has to stand right before the number: a name that only
+    // shares its closing number says nothing about this one. A longer name
+    // also needs a spaced separator: `Name 7-12` is a range of `Name`.
+    let spaced = tokens
+        .get(index)
+        .is_some_and(|token| token.separator_before_has_space);
+    context.aliases.iter().any(|alias| {
+        !alias.tokens.is_empty()
+            && (spaced || alias.tokens.len() == 1)
+            && index
+                .checked_sub(alias.tokens.len())
+                .and_then(|start| tokens.get(start..index))
+                .is_some_and(|written| {
+                    written
+                        .iter()
+                        .map(|token| &token.normalized)
+                        .eq(alias.tokens.iter())
+                })
+    })
+}
+
+#[cfg(test)]
+mod number_ending_name_tests {
+    use super::*;
+
+    fn number_at(raw: &str, index: usize, name: &str) -> Option<(Vec<u32>, Option<u32>)> {
+        let context = build_context_index(&ReleaseParseContext {
+            facet_hint: ContextFacetHint::Anime,
+            title: crate::ContextTitle {
+                name: name.to_string(),
+            },
+            aliases: Vec::new(),
+            known_years: Vec::new(),
+            imdb_ids: Vec::new(),
+            episodes: Vec::new(),
+        });
+        parse_anime_absolute_at(&crate::lex::lex_lossless(raw).tokens, index, &context)
+    }
+
+    #[test]
+    fn the_number_after_a_whole_known_name_is_the_episode() {
+        for (raw, index, name) in [
+            ("1978 - 01 [1080p]", 1, "1978"),
+            ("Harbor 1978 - 01 [1080p]", 2, "Harbor 1978"),
+            ("Harbor Watch 1978 - 01 [1080p]", 3, "Harbor Watch 1978"),
+            ("Harbor Watch 0080 - 01 [1080p]", 3, "Harbor Watch 0080"),
+        ] {
+            assert_eq!(number_at(raw, index, name), Some((vec![1], None)), "{raw}");
+            // The number of the name itself is no episode.
+            assert_eq!(number_at(raw, index - 1, name), None, "{raw}");
+        }
+    }
+
+    /// A tight hyphen after a number is a range, even when the number also
+    /// closes a longer known name. A name that is only a number has no such
+    /// shorter reading.
+    #[test]
+    fn a_tight_range_after_a_known_name_stays_a_range() {
+        let absolutes = |raw: &str, name: &str, alias: Option<&str>| {
+            crate::best_parse_for_target(
+                raw,
+                &ReleaseParseContext {
+                    facet_hint: ContextFacetHint::Anime,
+                    title: crate::ContextTitle {
+                        name: name.to_string(),
+                    },
+                    aliases: alias
+                        .into_iter()
+                        .map(|name| crate::ContextAlias {
+                            name: name.to_string(),
+                            season: None,
+                        })
+                        .collect(),
+                    known_years: Vec::new(),
+                    imdb_ids: Vec::new(),
+                    episodes: Vec::new(),
+                },
+            )
+            .episode
+            .expect(raw)
+            .absolute_episode_numbers
+        };
+        let alias = Some("Harbor Watch 7");
+        for raw in ["Harbor Watch 7-12", "[Grp] Harbor Watch 7-12 [1080p]"] {
+            assert_eq!(
+                absolutes(raw, "Harbor Watch", alias),
+                vec![7, 8, 9, 10, 11, 12],
+                "{raw}"
+            );
+        }
+        assert_eq!(
+            absolutes("Harbor Watch 7 - 12", "Harbor Watch", alias),
+            vec![12]
+        );
+        assert_eq!(absolutes("1978-01 [1080p]", "1978", None), vec![1]);
+    }
+
+    #[test]
+    fn a_number_after_another_name_stays_unread() {
+        let raw = "Harbor Watch 1978 - 01 [1080p]";
+        for name in [
+            "Copper Lantern",
+            "Harbor Watch",
+            "Tower Watch 1978",
+            "The Harbor Watch 1978",
+            "Harbor Watch 1979",
+        ] {
+            assert_eq!(number_at(raw, 3, name), None, "{name}");
+        }
+    }
 }
 
 pub(crate) fn parse_special_kind(token: &str) -> Option<ParsedSpecialKind> {

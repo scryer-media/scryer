@@ -1,6 +1,16 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { PageHeader } from "@/components/common/page-header";
-import { StandbyDownloadButton } from "@/components/common/standby-download-button";
+import {
+  StandbyDownloadButton,
+  useStandbyDownload,
+} from "@/components/common/standby-download-button";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { TitleAutocompletePicker } from "@/components/common/title-autocomplete-picker";
 import type {
@@ -29,6 +39,14 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
+  ITEM_MENU_HOLD_CLASS,
+  useItemMenu,
+  useItemMenuGesture,
+  type ItemMenuAsk,
+  type ItemMenuEntry,
+  type ItemMenuRequest,
+} from "@/components/ui/item-menu";
+import {
   Table,
   TableActionsCell,
   TableActionsHead,
@@ -52,10 +70,14 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
-  Search,
-  X,
+  Zap,
+  ThumbsDown,
 } from "lucide-react";
 import { ConvergenceBadge } from "@/components/views/convergence-badge";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+} from "@/components/views/series-overview/series-item-menu";
 import { SubtitleMissingView } from "@/components/views/subtitle-missing-view";
 import {
   CutoffUnmetHeaderActions,
@@ -79,6 +101,16 @@ import type {
 import type { UiDateTimeFormat } from "@/lib/types/settings";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
 import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import { cn } from "@/lib/utils";
+
+/** The search button also carries the item's id, so the row is named too. */
+const WANTED_ITEM_SELECTOR =
+  '[data-ui="wanted-item-row"], [data-ui="wanted-item-card"]';
+const WANTED_MENU_ITEMS = { items: WANTED_ITEM_SELECTOR };
+const PENDING_RELEASE_SELECTOR = "[data-pending-release-id]";
+const PENDING_RELEASE_MENU_ITEMS = { items: PENDING_RELEASE_SELECTOR };
+
+type OpenItemMenu = (request: ItemMenuRequest) => void;
 
 type CutoffUnmetViewState = {
   items: CutoffUnmetItem[];
@@ -347,17 +379,103 @@ function isSeasonPackRelease(title: string) {
   );
 }
 
+function StandbyReleaseItem({
+  release,
+  rank,
+  onQueued,
+  onOpenItemMenu,
+}: {
+  release: PendingReleaseItem;
+  rank: number;
+  onQueued: () => Promise<void>;
+  onOpenItemMenu?: OpenItemMenu;
+}) {
+  const t = useTranslate();
+  const dateTimeFormat = useUiDateTimeFormat();
+  const download = useStandbyDownload({ release, onQueued });
+  const menuGesture = useItemMenuGesture((ask: ItemMenuAsk) => {
+    onOpenItemMenu?.({
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      heading: release.releaseTitle,
+      label: t("title.menuActionsFor", { name: release.releaseTitle }),
+      entries: [
+        {
+          kind: "action",
+          id: "download-standby",
+          label: t("wanted.downloadStandby"),
+          icon: Download,
+          disabled: download.busy,
+          onSelect: () => void download.queue("CHECK"),
+        },
+      ],
+      opener: ask.opener,
+    });
+  });
+
+  return (
+    <div
+      className={cn(
+        "rounded-lg border border-border bg-background/40 p-3",
+        onOpenItemMenu && ITEM_MENU_HOLD_CLASS,
+      )}
+      {...(onOpenItemMenu ? menuGesture : undefined)}
+    >
+      <div className="flex flex-wrap items-start gap-2">
+        <span className="rounded bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+          {t("wanted.standbyRank", { rank })}
+        </span>
+        {isSeasonPackRelease(release.releaseTitle) ? (
+          <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+            {t("wanted.seasonPack")}
+          </span>
+        ) : null}
+        <p className="min-w-0 flex-1 break-words text-xs font-medium text-foreground">
+          {release.releaseTitle}
+        </p>
+        <StandbyDownloadButton
+          release={release}
+          onQueued={onQueued}
+          download={download}
+        />
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-muted-foreground sm:grid-cols-3">
+        <span>
+          {t("wanted.standbyIndexer")}: {release.indexerSource ?? "—"}
+        </span>
+        <span>
+          {t("wanted.standbySize")}: {formatBytes(release.releaseSizeBytes)}
+        </span>
+        {release.seeders == null ? null : (
+          <span>
+            {t("wanted.standbySeeders")}: {release.seeders}
+          </span>
+        )}
+        <span>
+          {t("wanted.standbyScore")}:{" "}
+          <ScoreValue score={release.releaseScore} />
+        </span>
+        <span>
+          {t("wanted.standbyAge")}:{" "}
+          {formatDate(release.publishedAt ?? release.addedAt, dateTimeFormat)}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function StandbyReleasesList({
   items,
   loading,
   onQueued,
+  onOpenItemMenu,
 }: {
   items: PendingReleaseItem[];
   loading: boolean;
   onQueued: () => Promise<void>;
+  onOpenItemMenu?: OpenItemMenu;
 }) {
   const t = useTranslate();
-  const dateTimeFormat = useUiDateTimeFormat();
 
   if (loading) {
     return (
@@ -377,50 +495,13 @@ function StandbyReleasesList({
       </h4>
       <div className="space-y-2">
         {items.map((release, index) => (
-          <div
+          <StandbyReleaseItem
             key={release.id}
-            className="rounded-lg border border-border bg-background/40 p-3"
-          >
-            <div className="flex flex-wrap items-start gap-2">
-              <span className="rounded bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                {t("wanted.standbyRank", { rank: index + 1 })}
-              </span>
-              {isSeasonPackRelease(release.releaseTitle) ? (
-                <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                  {t("wanted.seasonPack")}
-                </span>
-              ) : null}
-              <p className="min-w-0 flex-1 break-words text-xs font-medium text-foreground">
-                {release.releaseTitle}
-              </p>
-              <StandbyDownloadButton release={release} onQueued={onQueued} />
-            </div>
-            <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-muted-foreground sm:grid-cols-3">
-              <span>
-                {t("wanted.standbyIndexer")}: {release.indexerSource ?? "—"}
-              </span>
-              <span>
-                {t("wanted.standbySize")}:{" "}
-                {formatBytes(release.releaseSizeBytes)}
-              </span>
-              {release.seeders == null ? null : (
-                <span>
-                  {t("wanted.standbySeeders")}: {release.seeders}
-                </span>
-              )}
-              <span>
-                {t("wanted.standbyScore")}:{" "}
-                <ScoreValue score={release.releaseScore} />
-              </span>
-              <span>
-                {t("wanted.standbyAge")}:{" "}
-                {formatDate(
-                  release.publishedAt ?? release.addedAt,
-                  dateTimeFormat,
-                )}
-              </span>
-            </div>
-          </div>
+            release={release}
+            rank={index + 1}
+            onQueued={onQueued}
+            onOpenItemMenu={onOpenItemMenu}
+          />
         ))}
       </div>
     </section>
@@ -541,6 +622,7 @@ export function WantedView({
   onOpenOverview,
 }: WantedViewProps) {
   const t = useTranslate();
+  const itemMenu = useItemMenu();
   const wantedNav: Array<{
     section: WantedSection;
     label: string;
@@ -586,13 +668,7 @@ export function WantedView({
       label: t("wanted.tabSubtitles"),
       count: null,
       icon: Captions,
-      to: buildViewPath(
-        "wanted",
-        undefined,
-        undefined,
-        undefined,
-        "subtitles",
-      ),
+      to: buildViewPath("wanted", undefined, undefined, undefined, "subtitles"),
       active: section === "subtitles",
     },
   ];
@@ -608,6 +684,7 @@ export function WantedView({
 
   return (
     <div className="md:flex md:h-full md:min-h-0 md:flex-row">
+      {itemMenu.element}
       <main className="min-w-0 flex-1 overflow-y-auto bg-transparent">
         <div className="mx-auto flex min-h-full w-full max-w-none flex-col px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
           <PageHeader
@@ -636,13 +713,20 @@ export function WantedView({
           />
           <div className="min-h-0 flex-1">
             {section === "cutoff" ? (
-              <CutoffUnmetView state={cutoffState} />
+              <CutoffUnmetView
+                state={cutoffState}
+                onOpenItemMenu={itemMenu.open}
+              />
             ) : section === "pending" ? (
-              <PendingReleasesCard state={pendingState} />
+              <PendingReleasesCard
+                state={pendingState}
+                onOpenItemMenu={itemMenu.open}
+              />
             ) : section === "subtitles" ? (
               <SubtitleMissingView
                 libraries={cutoffState.libraries}
                 librariesLoading={cutoffState.librariesLoading}
+                onOpenItemMenu={itemMenu.open}
               />
             ) : (
               <WantedItemsCard
@@ -653,6 +737,7 @@ export function WantedView({
                     : t("wanted.noItems")
                 }
                 onOpenOverview={onOpenOverview}
+                onOpenItemMenu={itemMenu.open}
               />
             )}
           </div>
@@ -666,6 +751,7 @@ function WantedItemsCard({
   state,
   emptyMessage,
   onOpenOverview,
+  onOpenItemMenu,
 }: {
   state: WantedViewState;
   emptyMessage: string;
@@ -674,6 +760,7 @@ function WantedItemsCard({
     overviewTarget: OverviewTitleTarget,
     episodeId?: string,
   ) => void;
+  onOpenItemMenu?: OpenItemMenu;
 }) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
@@ -742,6 +829,80 @@ function WantedItemsCard({
     onOpenOverview(targetView, overviewTarget, item.episodeId ?? undefined);
   };
 
+  const itemsById = useMemo(
+    () => new Map(items.map((item) => [item.id, item])),
+    [items],
+  );
+  const wantedMenuEntries = (item: WantedItem): ItemMenuEntry[] => {
+    const canOpen =
+      onOpenOverview !== undefined &&
+      wantedItemOverviewView(item) !== null &&
+      wantedItemOverviewTarget(item) !== null;
+    const actions: ItemMenuEntry[] = [];
+    if (item.standbyCount > 0) {
+      actions.push({
+        kind: "action",
+        id: "standby",
+        label: t("wanted.standby", { count: item.standbyCount }),
+        onSelect: () => void loadItemDetails(item.id, item.standbyCount),
+      });
+    }
+    if (!isHeldOnAvailability(item.movieAvailability)) {
+      actions.push({
+        kind: "action",
+        id: "search-now",
+        label: t("wanted.searchNow"),
+        icon: Zap,
+        onSelect: () => void triggerSearch(item.id),
+      });
+    }
+    actions.push(
+      item.status === "PAUSED"
+        ? {
+            kind: "action",
+            id: "resume",
+            label: t("wanted.resume"),
+            icon: Play,
+            onSelect: () => void resumeItem(item.id),
+          }
+        : {
+            kind: "action",
+            id: "pause",
+            label: t("wanted.pause"),
+            icon: Pause,
+            onSelect: () => void pauseItem(item.id),
+          },
+    );
+    if (item.mismatchRecoveryEligible) {
+      actions.push({
+        kind: "action",
+        id: "recover-mismatch",
+        label: t("wanted.actionRecoverMismatch"),
+        icon: RotateCcw,
+        onSelect: () => void triggerMismatchRecovery(item.titleId),
+      });
+    }
+    return joinMenuGroups([
+      openMenuEntries(t, !canOpen, () => openWantedItemOverview(item)),
+      actions,
+    ]);
+  };
+  const menuGesture = useItemMenuGesture((ask: ItemMenuAsk) => {
+    const row = ask.target.closest<HTMLElement>(WANTED_ITEM_SELECTOR);
+    const item = itemsById.get(row?.dataset.wantedItemId ?? "");
+    if (!row || !item) return;
+    const name = item.titleName ?? item.titleId.slice(0, 8);
+    onOpenItemMenu?.({
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      heading: name,
+      label: t("title.menuActionsFor", { name }),
+      entries: wantedMenuEntries(item),
+      opener: row.querySelector<HTMLElement>("[data-wanted-item-open]"),
+    });
+  }, WANTED_MENU_ITEMS);
+  const menuHandlers = onOpenItemMenu ? menuGesture : undefined;
+
   return (
     <Card
       className={
@@ -791,19 +952,23 @@ function WantedItemsCard({
               {emptyMessage}
             </p>
           ) : (
-            <div className="space-y-3">
+            <div {...menuHandlers} className="space-y-3">
               {items.map((item) => (
                 <div
                   key={item.id}
                   data-ui="wanted-item-card"
                   data-wanted-item-id={item.id}
                   {...wantedItemDataAttributes(item)}
-                  className="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3 shadow-[0_12px_28px_rgba(2,6,23,0.10)]"
+                  className={cn(
+                    "rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3 shadow-[0_12px_28px_rgba(2,6,23,0.10)]",
+                    onOpenItemMenu && ITEM_MENU_HOLD_CLASS,
+                  )}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <button
                         type="button"
+                        data-wanted-item-open
                         className="block text-left hover:text-foreground"
                         onClick={() => openWantedItemOverview(item)}
                       >
@@ -891,7 +1056,7 @@ function WantedItemsCard({
                         className="flex-1"
                         onClick={() => void triggerSearch(item.id)}
                       >
-                        <Search className="h-4 w-4" />
+                        <Zap className="h-4 w-4" />
                         <span>{t("wanted.searchNow")}</span>
                       </Button>
                     )}
@@ -936,6 +1101,7 @@ function WantedItemsCard({
                         items={standbyReleases}
                         loading={standbyLoading}
                         onQueued={refreshStandby}
+                        onOpenItemMenu={onOpenItemMenu}
                       />
                       {decisionsLoading ? (
                         <p className="text-sm text-muted-foreground">
@@ -1033,6 +1199,7 @@ function WantedItemsCard({
           </p>
         ) : (
           <div
+            {...menuHandlers}
             className={
               shouldScrollDesktopTable
                 ? `min-h-0 flex-1 overflow-auto ${TABLE_FRAME_CLASS}`
@@ -1095,7 +1262,10 @@ function WantedItemsCard({
                       data-wanted-item-id={item.id}
                       data-wanted-title={item.titleName ?? item.titleId}
                       {...wantedItemDataAttributes(item)}
-                      className="group"
+                      className={cn(
+                        "group",
+                        onOpenItemMenu && ITEM_MENU_HOLD_CLASS,
+                      )}
                     >
                       <TableCell className="text-center">
                         <button
@@ -1117,6 +1287,7 @@ function WantedItemsCard({
                       >
                         <button
                           type="button"
+                          data-wanted-item-open
                           className="block min-w-0 max-w-full text-left hover:text-foreground"
                           onClick={() => openWantedItemOverview(item)}
                         >
@@ -1198,7 +1369,7 @@ function WantedItemsCard({
                               className="h-7 w-7"
                               onClick={() => void triggerSearch(item.id)}
                             >
-                              <Search className="h-3.5 w-3.5" />
+                              <Zap className="h-3.5 w-3.5" />
                             </IconButton>
                           )}
                           {item.status === "PAUSED" ? (
@@ -1229,7 +1400,7 @@ function WantedItemsCard({
                                 void triggerMismatchRecovery(item.titleId)
                               }
                             >
-                              <RefreshCw className="h-3.5 w-3.5" />
+                              <RotateCcw className="h-3.5 w-3.5" />
                             </IconButton>
                           ) : null}
                         </div>
@@ -1245,6 +1416,7 @@ function WantedItemsCard({
                             items={standbyReleases}
                             loading={standbyLoading}
                             onQueued={refreshStandby}
+                            onOpenItemMenu={onOpenItemMenu}
                           />
                           {decisionsLoading ? (
                             <p className="text-sm text-muted-foreground">
@@ -1474,7 +1646,13 @@ function pendingPhaseBadge(status: PendingReleaseStatus, t: Translate) {
   );
 }
 
-function PendingReleasesCard({ state }: { state: PendingViewState }) {
+function PendingReleasesCard({
+  state,
+  onOpenItemMenu,
+}: {
+  state: PendingViewState;
+  onOpenItemMenu?: OpenItemMenu;
+}) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
   const contentRef = useRef<HTMLDivElement | null>(null);
@@ -1511,6 +1689,45 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
     setExpandedPendingId((current) => (current === id ? null : id));
   };
 
+  const itemsById = useMemo(
+    () => new Map(items.map((item) => [item.id, item])),
+    [items],
+  );
+  const menuGesture = useItemMenuGesture((ask: ItemMenuAsk) => {
+    const row = ask.target.closest<HTMLElement>(PENDING_RELEASE_SELECTOR);
+    const item = itemsById.get(row?.dataset.pendingReleaseId ?? "");
+    if (!item) return;
+    onOpenItemMenu?.({
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      heading: item.releaseTitle,
+      label: t("title.menuActionsFor", { name: item.releaseTitle }),
+      entries: [
+        {
+          kind: "action",
+          id: "force-grab",
+          label: t("pending.forceGrab"),
+          icon: Download,
+          onSelect: () => void forceGrab(item.id),
+        },
+        {
+          kind: "action",
+          id: "dismiss",
+          label: t("pending.dismiss"),
+          icon: ThumbsDown,
+          onSelect: () => void dismiss(item.id),
+        },
+      ],
+      opener: document.getElementById(
+        selectorId(
+          "pending-release",
+          useCards ? "force-grab-card" : "force-grab",
+          item.id,
+        ),
+      ),
+    });
+  }, PENDING_RELEASE_MENU_ITEMS);
+
   useEffect(() => {
     const node = loadMoreRef.current;
     if (!node || !hasMore || loadingMore) {
@@ -1539,7 +1756,7 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
   return (
     <Card className="overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none">
       <CardContent>
-        <div ref={contentRef}>
+        <div ref={contentRef} {...(onOpenItemMenu ? menuGesture : undefined)}>
           {useCards ? (
             items.length === 0 && !loading ? (
               <p className="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] px-4 py-8 text-center text-sm text-[var(--scry-muted3)]">
@@ -1556,7 +1773,11 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                       data-ui="pending-release-row"
                       data-release-title={item.releaseTitle}
                       data-pending-status={item.status}
-                      className="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3 shadow-[0_12px_28px_rgba(2,6,23,0.10)]"
+                      data-pending-release-id={item.id}
+                      className={cn(
+                        "rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3 shadow-[0_12px_28px_rgba(2,6,23,0.10)]",
+                        onOpenItemMenu && ITEM_MENU_HOLD_CLASS,
+                      )}
                     >
                       <div className="flex items-start gap-2">
                         <button
@@ -1685,7 +1906,7 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                           className="flex-1"
                           onClick={() => void dismiss(item.id)}
                         >
-                          <X className="h-4 w-4" />
+                          <ThumbsDown className="h-4 w-4" />
                           <span>{t("pending.dismiss")}</span>
                         </Button>
                       </div>
@@ -1747,6 +1968,10 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                           data-ui="pending-release-row"
                           data-release-title={item.releaseTitle}
                           data-pending-status={item.status}
+                          data-pending-release-id={item.id}
+                          className={
+                            onOpenItemMenu ? ITEM_MENU_HOLD_CLASS : undefined
+                          }
                         >
                           <TableCell className="text-center">
                             <button
@@ -1844,7 +2069,7 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                                 className="h-7 w-7"
                                 onClick={() => void dismiss(item.id)}
                               >
-                                <X className="h-3.5 w-3.5" />
+                                <ThumbsDown className="h-3.5 w-3.5" />
                               </IconButton>
                             </div>
                           </TableActionsCell>

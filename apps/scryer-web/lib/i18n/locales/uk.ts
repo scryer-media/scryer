@@ -1642,6 +1642,8 @@ const uk: LocaleDictionary = {
     "Цей повтор імпорту вже виконується або очікує узгодження.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Запис імпорту для повтору не знайдено.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Цей імпорт так і не було завершено, і Scryer більше не відстежує його завантаження.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Автоматичні повтори імпорту зупинено: повторні спроби не дали результату. Повторіть імпорт, коли причину буде усунено.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -3978,6 +3980,8 @@ const uk: LocaleDictionary = {
     "Інтервал опитування для отримання має бути не менше 1 секунди.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Пороги отримання не можуть бути від'ємними.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Тайм-аут для торентів, що застрягли, має бути від 1 до 720 годин.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Інтервал обходу для отримання має бути не менше 1 секунди.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4677,6 +4681,8 @@ const uk: LocaleDictionary = {
     "Шлях до файлу розташований поза всіма налаштованими кореневими папками бібліотек. Виправте кореневі папки бібліотеки або папку тайтлу й перегляньте ще раз.",
   "queue.attention.downloadPasswordRetry":
     "Повторна спроба з паролем для завантаження очікує на узгодження. Вилучіть це завантаження, якщо клієнт більше не має завдання.",
+  "queue.attention.importWaitsForOther":
+    "Інший імпорт того самого завдання клієнта ще не завершено. Після цього цей імпорт почнеться сам.",
   "titleDelete.refusal.recycle":
     "Тайтл видалено, але деякі записи кошика не вдалося очистити.",
   "titleDelete.refusal.retry":
@@ -4754,6 +4760,10 @@ const uk: LocaleDictionary = {
     "TorBox повідомляє, що це завантаження не вдалося.",
   "error.reason.TORBOX_ITEM_MISSING":
     "TorBox більше не містить цього завантаження.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Цей торент застряг: протягом заданого часу завантаження не просунулося.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Цей торент перестав завантажуватися й так і не завершився. Він залишається в клієнті завантаження з частково завантаженими даними, бо його профіль роздачі ніколи не вилучає або клієнт повідомляє, що він приватний. Вилучіть його там вручну, якщо він вам більше не потрібен.",
   "error.reason.TORBOX_STALLED": "Це завантаження застрягло на TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Назви файлів у цьому завантаженні TorBox неможливо зберегти в цій системі.",
@@ -5038,6 +5048,7 @@ const uk: LocaleDictionary = {
   "label.createEnabled": "Створити ввімкненим",
   "label.createDisabled": "Створити вимкненим",
   "unit.seconds": "секунд",
+  "unit.hours": "год.",
   "unit.days": "дн.",
   "label.enable": "Увімкнути",
   "label.disable": "Вимкнути",
@@ -5998,6 +6009,12 @@ const uk: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Елементів за один пошук",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Найбільша кількість розшукуваних елементів, яку переглядає один пошук у бібліотеці. Скільки запитів справді надсилається, вирішують ліміти індексаторів.",
+  "settings.stalledTorrentRecovery": "Відновлення торентів, що застрягли",
+  "settings.stalledTorrentRecoveryHelp":
+    "Якщо торент, отриманий Scryer, нічого не завантажує протягом указаного нижче часу, Scryer позначає його як невдалий, блокує цей реліз і шукає інший. Якщо в клієнті завантаження ввімкнено налаштування «Вилучати невдалі», торент вилучається разом із частково завантаженими даними, крім випадків, коли його профіль роздачі ніколи не вилучає або клієнт повідомляє, що торент приватний.",
+  "settings.stalledTorrentTimeout": "Вважати торент невдалим через",
+  "settings.stalledTorrentTimeoutHelp":
+    "Час без жодного поступу завантаження, від 1 до 720 годин.",
   "settings.acquisitionReconvergeDays": "Шукати знову через",
   "settings.acquisitionReconvergeDaysHelp":
     "Коли елемент шукали в усіх індексаторах, за новими релізами стежать RSS-стрічки. Вкажіть кількість днів, через яку все одно шукати знову, на випадок якщо стрічка щось пропустить. 0 вимикає це.",
@@ -7111,6 +7128,10 @@ const uk: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Переглянути й застосувати перейменування для вибраних тайтлів ({{count}}).",
   "title.selectTitle": "Вибрати {{name}}",
+  "title.menuOpen": "Відкрити",
+  "title.menuSelect": "Вибір",
+  "title.menuDeselect": "Зняти вибір",
+  "title.menuActionsFor": "Дії: {{name}}",
   "title.selectAllTitles": "Вибрати всі видимі тайтли",
   "title.seasonMonitored": "Сезон відстежується",
   "title.episodeMonitored": "Епізод відстежується",
@@ -8938,6 +8959,32 @@ const uk: LocaleDictionary = {
     "Назви видань через кому, наприклад Director's Cut, Extended. Залиште «Показувати, коли» порожнім, щоб показувати для всіх видань. «Ховати» має пріоритет.",
   "settings.overlays.genreValuesHelp":
     "Назви жанрів так, як їх показує Scryer, через кому, наприклад Science Fiction, Comedy. Залиште «Показувати, коли» порожнім, щоб показувати для всіх жанрів. «Ховати» має пріоритет.",
+  "settings.overlays.badgeKindContentRating":
+    "Віковий рейтинг",
+  "settings.overlays.badgeKindNetwork":
+    "Телеканал",
+  "settings.overlays.badgeKindStudio":
+    "Студія",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Оригінальний проєкт стримінгового сервісу",
+  "settings.overlays.badgeKindAspectRatio":
+    "Співвідношення сторін",
+  "settings.overlays.badgeKindFrameRate":
+    "Частота кадрів",
+  "settings.overlays.badgeKindBitDepth":
+    "Глибина кольору",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Мова оригіналу",
+  "settings.overlays.conditionFieldCountry":
+    "Країна",
+  "settings.overlays.conditionFieldUserTag":
+    "Тег",
+  "settings.overlays.conditionFieldList":
+    "Список",
+  "settings.overlays.namesValuesHelp":
+    "Назви так, як їх показує Scryer, через кому, наприклад HBO, A24. Залиште «Показувати, коли» порожнім, щоб показувати для будь-якого значення. «Ховати» має пріоритет.",
+  "settings.overlays.codeValuesHelp":
+    "Коди з двох або трьох літер через кому, наприклад en, ja. Залиште «Показувати, коли» порожнім, щоб показувати для будь-якого значення. «Ховати» має пріоритет.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Ширина",
@@ -10380,6 +10427,8 @@ const uk: LocaleDictionary = {
   "setup.appearanceTitle": "Виберіть оформлення",
   "setup.appearanceDescription":
     "Виберіть стиль і кольори для свого облікового запису. Їх можна змінити будь-коли в профілі.",
+  "setup.stepVisibility": "Що ви бачите",
+  "setup.visibilityTitle": "Виберіть, що ви бачите",
   "setup.stepPrivacy": "Конфіденційність",
   "setup.privacyTitle": "Ваша конфіденційність",
   "setup.privacyDescription":

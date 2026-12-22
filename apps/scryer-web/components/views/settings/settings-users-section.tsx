@@ -1,7 +1,6 @@
 import * as React from "react";
 import { Panel } from "@/components/common/panel";
 import {
-  Check,
   KeyRound,
   Plus,
   Power,
@@ -9,6 +8,7 @@ import {
   ShieldOff,
   Trash2,
   X,
+  Save,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -33,6 +33,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
+import { joinMenuGroups } from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
   LibraryRecord,
@@ -356,6 +363,12 @@ function UserLoginStatusBadge({ enabled }: { enabled: boolean }) {
   );
 }
 
+const userRecordId = (user: UserRecord) => user.id;
+const isRecoveryManagedUser = (user: UserRecord) =>
+  user.username.toLowerCase() === "recovery-admin";
+const canSetUserPassword = (user: UserRecord) =>
+  user.accountKind !== "EXTERNAL_AUTO_PROVISIONED";
+
 export function SettingsUsersSection({
   settingsUsers,
   libraries,
@@ -410,6 +423,78 @@ export function SettingsUsersSection({
     passwordMinLength !== null &&
     password.length > 0 &&
     password.length < passwordMinLength;
+  const startPasswordReset = async (user: UserRecord) => {
+    setPasswordMinLength(await loadPasswordMinLength());
+    setPasswordResetEditorUserId(user.id);
+  };
+
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: settingsUsers,
+    recordId: userRecordId,
+    contents: (user) => {
+      const isOwnUser = currentUserId === user.id;
+      const mutating = mutatingUserId === user.id;
+      const actions: ItemMenuEntry[] = [];
+      if (
+        canSetUserPassword(user) &&
+        !isOwnUser &&
+        passwordResetEditorUserId !== user.id
+      ) {
+        actions.push({
+          kind: "action",
+          id: "reset-password",
+          label: t("settings.resetPassword"),
+          icon: KeyRound,
+          disabled: mutating,
+          onSelect: () => void startPasswordReset(user),
+        });
+      }
+      if (!isOwnUser && (user.hasMfa || user.hasPasskey)) {
+        actions.push({
+          kind: "action",
+          id: "reset-mfa",
+          label: t("settings.resetMfa"),
+          icon: ShieldOff,
+          disabled: mutating,
+          onSelect: () => void resetUserMfa(user),
+        });
+      }
+      if (!isRecoveryManagedUser(user)) {
+        actions.push({
+          kind: "action",
+          id: "login",
+          label: t(
+            user.loginEnabled
+              ? "settings.disableLogin"
+              : "settings.enableLogin",
+          ),
+          icon: user.loginEnabled ? PowerOff : Power,
+          disabled: mutating || isOwnUser,
+          onSelect: () => void setUserLoginEnabled(user),
+        });
+      }
+      const remove: ItemMenuEntry[] = user.isDefaultAdmin
+        ? []
+        : [
+            {
+              kind: "action",
+              id: "delete",
+              label: t("label.delete"),
+              icon: Trash2,
+              tone: "danger",
+              disabled: mutating || isOwnUser,
+              onSelect: () => void deleteUser(user),
+            },
+          ];
+      return {
+        name: user.username,
+        entries: joinMenuGroups([actions, remove]),
+      };
+    },
+  });
+
   return (
     <div id="settings-users-section" className="space-y-4 text-sm">
       <Panel
@@ -434,6 +519,7 @@ export function SettingsUsersSection({
           >
             <Table
               id="settings-users-table"
+              {...menuGesture}
               overflow="visible"
               className="min-w-[1180px] table-fixed"
             >
@@ -488,10 +574,8 @@ export function SettingsUsersSection({
                 ) : (
                   settingsUsers.map((user) => {
                     const isOwnUser = currentUserId === user.id;
-                    const isRecoveryManaged =
-                      user.username.toLowerCase() === "recovery-admin";
-                    const canSetPassword =
-                      user.accountKind !== "EXTERNAL_AUTO_PROVISIONED";
+                    const isRecoveryManaged = isRecoveryManagedUser(user);
+                    const canSetPassword = canSetUserPassword(user);
                     const permissionControlsDisabled =
                       mutatingUserId === user.id || !canManagePermissions;
                     const appSelected =
@@ -509,6 +593,8 @@ export function SettingsUsersSection({
                         key={user.id}
                         id={selectorId("settings-user-row", user.username)}
                         data-ui="settings-user-table-row"
+                        {...recordMenuItem(user.id)}
+                        className={RECORD_MENU_CLASS}
                       >
                         <TableCell className="align-middle">
                           <div className="text-lg font-semibold text-[var(--scry-ink2)]">
@@ -679,7 +765,7 @@ export function SettingsUsersSection({
                                   {mutatingUserId === user.id ? (
                                     <LoadingMark className="h-4 w-4" />
                                   ) : (
-                                    <Check className="h-4 w-4" />
+                                    <Save className="h-4 w-4" />
                                   )}
                                 </IconButton>
                                 <IconButton
@@ -706,12 +792,7 @@ export function SettingsUsersSection({
                                 )}
                                 variant="primary"
                                 size="sm"
-                                onClick={async () => {
-                                  setPasswordMinLength(
-                                    await loadPasswordMinLength(),
-                                  );
-                                  setPasswordResetEditorUserId(user.id);
-                                }}
+                                onClick={() => void startPasswordReset(user)}
                                 disabled={mutatingUserId === user.id}
                               >
                                 <KeyRound className="h-3.5 w-3.5" />
@@ -910,6 +991,7 @@ export function SettingsUsersSection({
       {permissionGroupsPanel}
       {externalAccountInvitesPanel}
       {memberListPoliciesPanel}
+      {itemMenu.element}
     </div>
   );
 }

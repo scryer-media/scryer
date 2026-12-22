@@ -132,6 +132,8 @@ const ru: LocaleDictionary = {
     "Путь к файлу находится вне всех настроенных корней библиотеки. Исправьте корни библиотеки или папку тайтла и обновите предварительный просмотр.",
   "queue.attention.downloadPasswordRetry":
     "Повторная попытка ввода пароля для загрузки ожидает сверки. Удалите эту загрузку, если в клиенте больше нет задания.",
+  "queue.attention.importWaitsForOther":
+    "Другой импорт того же задания клиента ещё не завершён. После этого данный импорт начнётся сам.",
   "titleDelete.refusal.recycle":
     "Название удалено, но некоторые записи корзины не удалось очистить.",
   "titleDelete.refusal.retry":
@@ -205,6 +207,10 @@ const ru: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox сообщает, что эта загрузка завершилась ошибкой.",
   "error.reason.TORBOX_ITEM_MISSING": "У TorBox больше нет этой загрузки.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Этот торрент остановился: за заданное время загрузка не продвинулась.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Этот торрент перестал загружаться и так и не завершился. Он остаётся в клиенте загрузки с частично загруженными данными, потому что его профиль сидирования никогда не удаляет или клиент сообщает, что он приватный. Удалите его там вручную, если он больше не нужен.",
   "error.reason.TORBOX_STALLED": "Эта загрузка остановилась на TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Имена файлов этой загрузки TorBox нельзя сохранить в этой системе.",
@@ -374,6 +380,7 @@ const ru: LocaleDictionary = {
   "label.createEnabled": "Создать включённым",
   "label.createDisabled": "Создать отключённым",
   "unit.seconds": "секунды",
+  "unit.hours": "ч.",
   "unit.days": "дн.",
   "label.enable": "Включить",
   "label.disable": "Отключить",
@@ -1032,6 +1039,12 @@ const ru: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Элементов за один поиск",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Наибольшее число разыскиваемых элементов, которое просматривает один поиск по библиотеке. Сколько запросов отправляется на самом деле, решают лимиты индексаторов.",
+  "settings.stalledTorrentRecovery": "Восстановление остановившихся торрентов",
+  "settings.stalledTorrentRecoveryHelp":
+    "Если торрент, полученный Scryer, ничего не загружает в течение указанного ниже времени, Scryer помечает его как неудачный, блокирует этот релиз и ищет другой. Если в клиенте загрузки включена настройка «Удалять неудачные», торрент удаляется вместе с частично загруженными данными, кроме случаев, когда его профиль сидирования никогда не удаляет или клиент сообщает, что торрент приватный.",
+  "settings.stalledTorrentTimeout": "Считать торрент неудачным через",
+  "settings.stalledTorrentTimeoutHelp":
+    "Время без какого-либо прогресса загрузки, от 1 до 720 часов.",
   "settings.acquisitionReconvergeDays": "Искать снова через",
   "settings.acquisitionReconvergeDaysHelp":
     "Когда элемент найден у всех индексаторов, за новыми релизами следят RSS-ленты. Укажите число дней, через которое всё равно искать снова, на случай если лента что-то пропустит. 0 отключает это.",
@@ -1785,6 +1798,10 @@ const ru: LocaleDictionary = {
   "title.bulkDeleteDescription":
     "Удалить из каталога {{count}} выбранных материалов.",
   "title.selectTitle": "Выбрать {{name}}",
+  "title.menuOpen": "Открыть",
+  "title.menuSelect": "Выбрать",
+  "title.menuDeselect": "Снять выбор",
+  "title.menuActionsFor": "Действия: {{name}}",
   "title.selectAllTitles": "Выбрать все отображаемые материалы",
   "title.seasonMonitored": "Сезон отслеживается",
   "title.episodeMonitored": "Эпизод отслеживается",
@@ -4227,6 +4244,8 @@ const ru: LocaleDictionary = {
   "setup.appearanceTitle": "Выберите оформление",
   "setup.appearanceDescription":
     "Выберите стиль и цвета для своей учётной записи. Их можно изменить в любой момент в профиле.",
+  "setup.stepVisibility": "Что вы видите",
+  "setup.visibilityTitle": "Выберите, что вы видите",
   "setup.stepPrivacy": "Конфиденциальность",
   "setup.privacyTitle": "Ваша конфиденциальность",
   "setup.privacyDescription":
@@ -8814,6 +8833,8 @@ const ru: LocaleDictionary = {
     "Эта повторная попытка импорта уже выполняется или ожидает сверки состояния.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Запись повторного импорта не найдена.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Этот импорт так и не был завершён, и Scryer больше не отслеживает его загрузку.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Автоматические повторы импорта остановлены: повторные попытки не дали результата. Повторите импорт после устранения причины.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -11149,6 +11170,8 @@ const ru: LocaleDictionary = {
     "Интервал опроса для получения контента должен составлять не менее 1 секунды.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Пороговые значения получения контента не могут быть отрицательными.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Тайм-аут для остановившихся торрентов должен быть от 1 до 720 часов.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Интервал обхода для получения контента должен составлять не менее 1 секунды.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -15342,6 +15365,32 @@ const ru: LocaleDictionary = {
     "Названия изданий через запятую, например Director's Cut, Extended. Оставьте «Показывать, когда» пустым, чтобы показывать для любого издания. Скрытие важнее.",
   "settings.overlays.genreValuesHelp":
     "Названия жанров так, как их показывает Scryer, через запятую, например Science Fiction, Comedy. Оставьте «Показывать, когда» пустым, чтобы показывать для любого жанра. Скрытие важнее.",
+  "settings.overlays.badgeKindContentRating":
+    "Возрастной рейтинг",
+  "settings.overlays.badgeKindNetwork":
+    "Телеканал",
+  "settings.overlays.badgeKindStudio":
+    "Студия",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Оригинальный проект стримингового сервиса",
+  "settings.overlays.badgeKindAspectRatio":
+    "Соотношение сторон",
+  "settings.overlays.badgeKindFrameRate":
+    "Частота кадров",
+  "settings.overlays.badgeKindBitDepth":
+    "Глубина цвета",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Язык оригинала",
+  "settings.overlays.conditionFieldCountry":
+    "Страна",
+  "settings.overlays.conditionFieldUserTag":
+    "Тег",
+  "settings.overlays.conditionFieldList":
+    "Список",
+  "settings.overlays.namesValuesHelp":
+    "Названия так, как их показывает Scryer, через запятую, например HBO, A24. Оставьте «Показывать, когда» пустым, чтобы показывать для любого значения. Скрытие важнее.",
+  "settings.overlays.codeValuesHelp":
+    "Коды из двух или трёх букв через запятую, например en, ja. Оставьте «Показывать, когда» пустым, чтобы показывать для любого значения. Скрытие важнее.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Ширина",

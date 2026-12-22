@@ -22,6 +22,14 @@ import {
   Layers,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  ITEM_MENU_HOLD_CLASS,
+  useItemMenu,
+  useItemMenuGesture,
+  type ItemMenuAsk,
+  type ItemMenuEntry,
+  type ItemMenuRequest,
+} from "@/components/ui/item-menu";
 import { MovieAvailabilityBadge } from "@/components/common/movie-availability-badge";
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
@@ -61,6 +69,20 @@ export type {
 type SortKey = ReleaseSearchSortKey;
 type SortDirection = ReleaseSearchSortDirection;
 type SearchResultPresentation = "default" | "selected-title";
+
+/** The menu is a release's; around the releases the browser's stays. */
+const RELEASE_ROW_SELECTOR = '[data-ui="release-search-result-row"]';
+const RELEASE_MENU_ITEMS = { items: RELEASE_ROW_SELECTOR };
+
+type ReleaseMenuContents = Pick<ItemMenuRequest, "heading" | "entries">;
+/**
+ * A row's way to answer for its menu: how far its grabs have come is known to
+ * the row alone. Returns the call that takes the answer back.
+ */
+type RegisterReleaseMenu = (
+  rowId: string,
+  read: () => ReleaseMenuContents,
+) => () => void;
 
 const selectedTitleTagClassNames = [
   "bg-[var(--scry-facet-series-bg)] text-[var(--scry-facet-series-text)]",
@@ -178,6 +200,24 @@ function ReleaseSeeders({
   );
 }
 
+/** One layout's releases, with the one gesture that asks for their menus. */
+function ReleaseRows({
+  onAskItemMenu,
+  className,
+  children,
+}: {
+  onAskItemMenu: (ask: ItemMenuAsk) => void;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const menuGesture = useItemMenuGesture(onAskItemMenu, RELEASE_MENU_ITEMS);
+  return (
+    <div {...menuGesture} className={className}>
+      {children}
+    </div>
+  );
+}
+
 function SearchResultRow({
   result,
   currentFile = false,
@@ -187,6 +227,7 @@ function SearchResultRow({
   requireCandidateToken = false,
   mobile = false,
   presentation = "default",
+  registerMenu,
 }: {
   result: Release;
   currentFile?: boolean;
@@ -196,6 +237,7 @@ function SearchResultRow({
   requireCandidateToken?: boolean;
   mobile?: boolean;
   presentation?: SearchResultPresentation;
+  registerMenu: RegisterReleaseMenu;
 }) {
   const t = useTranslate();
   const [expanded, setExpanded] = React.useState(false);
@@ -377,6 +419,44 @@ function SearchResultRow({
     );
   }, [additionalQueueDisabled, onQueueAdditional, result]);
 
+  const readMenu = (): ReleaseMenuContents => {
+    const entries: ItemMenuEntry[] = [];
+    if (hasLog) {
+      entries.push({
+        kind: "action",
+        id: "scoring-log",
+        label: t(expanded ? "nzb.hideScoringLog" : "nzb.showScoringLog"),
+        onSelect: () => setExpanded((prev) => !prev),
+      });
+    }
+    // Only the selected title's queue button carries an icon before a grab.
+    const queueIcon = presentation === "selected-title" ? Download : undefined;
+    entries.push({
+      kind: "action",
+      id: "queue",
+      label: t(queueQueued ? "queue.state.queued" : "nzb.queue"),
+      icon: queueQueued ? Check : queueIcon,
+      disabled: queueDisabled,
+      onSelect: handleQueueClick,
+    });
+    if (onQueueAdditional) {
+      entries.push({
+        kind: "action",
+        id: "queue-additional",
+        label: t(
+          additionalQueueQueued
+            ? "queue.state.queued"
+            : "nzb.queueAdditionalFile",
+        ),
+        icon: additionalQueueQueued ? Check : FilePlus2,
+        disabled: additionalQueueDisabled,
+        onSelect: handleQueueAdditionalClick,
+      });
+    }
+    return { heading: result.title, entries };
+  };
+  React.useEffect(() => registerMenu(rowId, readMenu));
+
   if (presentation === "selected-title") {
     const scoreClassName = scoreToneClassName(decision?.releaseScore);
     const selectedTitleTags = [
@@ -403,7 +483,10 @@ function SearchResultRow({
           data-release-link={result.link ?? ""}
           data-release-download-url={result.downloadUrl ?? ""}
           data-release-candidate-token={result.candidateToken ?? ""}
-          className="flex items-center gap-4 px-4 py-3.5 transition-colors hover:bg-[var(--scry-hover)] max-md:flex-col max-md:items-stretch"
+          className={cn(
+            "flex items-center gap-4 px-4 py-3.5 transition-colors hover:bg-[var(--scry-hover)] max-md:flex-col max-md:items-stretch",
+            ITEM_MENU_HOLD_CLASS,
+          )}
         >
           <div className="min-w-0 flex-1">
             <div className="mb-1.5 break-words text-[13px] font-semibold leading-[1.35] text-[var(--scry-ink2)]">
@@ -568,7 +651,10 @@ function SearchResultRow({
         data-release-link={result.link ?? ""}
         data-release-download-url={result.downloadUrl ?? ""}
         data-release-candidate-token={result.candidateToken ?? ""}
-        className="rounded-lg border border-border bg-background/40 px-2.5 py-2"
+        className={cn(
+          "rounded-lg border border-border bg-background/40 px-2.5 py-2",
+          ITEM_MENU_HOLD_CLASS,
+        )}
       >
         <div className="space-y-1.5">
           <p className="min-w-0 whitespace-normal break-words text-sm font-semibold leading-snug text-foreground">
@@ -737,6 +823,7 @@ function SearchResultRow({
         data-release-link={result.link ?? ""}
         data-release-download-url={result.downloadUrl ?? ""}
         data-release-candidate-token={result.candidateToken ?? ""}
+        className={ITEM_MENU_HOLD_CLASS}
       >
         <td className="rounded-l-lg border border-border border-r-0 px-4 py-2 align-middle">
           <div className="space-y-1">
@@ -1073,6 +1160,32 @@ function SearchResultBucketsContent({
     [sortDirection, sortKey],
   );
 
+  const itemMenu = useItemMenu();
+  const openItemMenu = itemMenu.open;
+  const rowMenus = React.useRef(new Map<string, () => ReleaseMenuContents>());
+  const registerMenu = React.useCallback<RegisterReleaseMenu>((rowId, read) => {
+    const menus = rowMenus.current;
+    menus.set(rowId, read);
+    return () => {
+      if (menus.get(rowId) === read) menus.delete(rowId);
+    };
+  }, []);
+  const handleAskItemMenu = React.useCallback(
+    (ask: ItemMenuAsk) => {
+      const row = ask.target.closest<HTMLElement>(RELEASE_ROW_SELECTOR);
+      const contents = row ? rowMenus.current.get(row.id)?.() : undefined;
+      if (!row || !contents) return;
+      openItemMenu({
+        ...contents,
+        label: t("title.menuActionsFor", { name: contents.heading ?? "" }),
+        anchor: ask.anchor,
+        byKeyboard: ask.byKeyboard,
+        opener: row.querySelector<HTMLElement>("button:not(:disabled)"),
+      });
+    },
+    [openItemMenu, t],
+  );
+
   const renderTable = React.useCallback(
     (entries: Release[]) => {
       return (
@@ -1106,7 +1219,10 @@ function SearchResultBucketsContent({
             </div>
           )}
 
-          <div className={cn("space-y-2", !compact && "md:hidden")}>
+          <ReleaseRows
+            onAskItemMenu={handleAskItemMenu}
+            className={cn("space-y-2", !compact && "md:hidden")}
+          >
             {entries.map((result) => (
               <SearchResultRow
                 key={`${result.source}-${result.title}-${result.link}`}
@@ -1124,11 +1240,13 @@ function SearchResultBucketsContent({
                 disabled={disabled}
                 requireCandidateToken={requireCandidateToken}
                 mobile
+                registerMenu={registerMenu}
               />
             ))}
-          </div>
+          </ReleaseRows>
 
-          <div
+          <ReleaseRows
+            onAskItemMenu={handleAskItemMenu}
             className={cn(
               "hidden overflow-x-auto",
               TABLE_FRAME_CLASS,
@@ -1187,11 +1305,12 @@ function SearchResultBucketsContent({
                     }
                     disabled={disabled}
                     requireCandidateToken={requireCandidateToken}
+                    registerMenu={registerMenu}
                   />
                 ))}
               </tbody>
             </table>
-          </div>
+          </ReleaseRows>
         </div>
       );
     },
@@ -1200,10 +1319,12 @@ function SearchResultBucketsContent({
       currentNames,
       compact,
       disabled,
+      handleAskItemMenu,
       handleSort,
       hideInlineSortControls,
       onQueue,
       onQueueAdditional,
+      registerMenu,
       renderSortIcon,
       requireCandidateToken,
       sortKey,
@@ -1214,7 +1335,7 @@ function SearchResultBucketsContent({
   const renderSelectedTitleList = React.useCallback(
     (entries: Release[]) => {
       return (
-        <div>
+        <ReleaseRows onAskItemMenu={handleAskItemMenu}>
           {entries.map((result) => (
             <SearchResultRow
               key={`${result.source}-${result.title}-${result.link}`}
@@ -1230,17 +1351,20 @@ function SearchResultBucketsContent({
               disabled={disabled}
               requireCandidateToken={requireCandidateToken}
               presentation="selected-title"
+              registerMenu={registerMenu}
             />
           ))}
-        </div>
+        </ReleaseRows>
       );
     },
     [
       canQueueAdditional,
       currentNames,
       disabled,
+      handleAskItemMenu,
       onQueue,
       onQueueAdditional,
+      registerMenu,
       requireCandidateToken,
     ],
   );
@@ -1258,6 +1382,7 @@ function SearchResultBucketsContent({
         ) : (
           renderSelectedTitleList(sortedResults)
         )}
+        {itemMenu.element}
       </div>
     );
   }
@@ -1273,6 +1398,7 @@ function SearchResultBucketsContent({
         ) : (
           renderTable(sortedResults)
         )}
+        {itemMenu.element}
       </div>
     );
   }
@@ -1287,6 +1413,7 @@ function SearchResultBucketsContent({
       ) : (
         renderTable(sortedResults)
       )}
+      {itemMenu.element}
     </div>
   );
 }

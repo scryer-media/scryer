@@ -4,11 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useClient } from "urql";
 import {
   CheckCircle2,
-  Clipboard,
   KeyRound,
-  Pencil,
   ShieldAlert,
-  Trash2,
+  Check,
+  Copy,
+  Edit,
+  Plus,
+  ShieldX,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { TotpCodeForm } from "@/components/auth/totp-code-form";
@@ -28,6 +30,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SingleSelectField } from "@/components/ui/select";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { AuthUser } from "@/lib/hooks/use-auth";
 import { withMfaStepUp } from "@/lib/utils/with-mfa-step-up";
@@ -107,6 +115,8 @@ function apiKeyStatus(
 function formatTimestamp(value: string, dateTimeFormat: UiDateTimeFormat) {
   return formatUiDateTime(value, dateTimeFormat, { fallback: value });
 }
+
+const apiKeyId = (key: ApiKeySummary) => key.id;
 
 export function ApiKeysPanel({
   adoptSession,
@@ -412,6 +422,47 @@ export function ApiKeysPanel({
     [client, load, t],
   );
 
+  const editKeyAccess = (key: ApiKeySummary) =>
+    setAccessEdit({
+      key,
+      limit: false,
+      draft: draftFromApiKey(key),
+      mcpAccess: key.mcpAccess,
+    });
+
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: keys,
+    recordId: apiKeyId,
+    contents: (key) => ({
+      name: key.label,
+      entries:
+        key.provisioningSource === "environment" || key.revokedAt
+          ? []
+          : [
+              {
+                kind: "action",
+                id: "edit-access",
+                label: t("apiKeys.permissions.editAccess"),
+                icon: Edit,
+                disabled: savingAccess || owner === null,
+                onSelect: () => editKeyAccess(key),
+              },
+              { kind: "separator" },
+              {
+                kind: "action",
+                id: "revoke",
+                label: t("apiKeys.ui.Revoke"),
+                icon: ShieldX,
+                tone: "danger",
+                disabled: revokingId === key.id,
+                onSelect: () => setPendingRevoke(key),
+              },
+            ],
+    }),
+  });
+
   return (
     <>
       <Dialog
@@ -512,15 +563,15 @@ export function ApiKeysPanel({
                 onClick={() => void copyRevealedKey()}
               >
                 {revealedCopied ? (
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  <Check className="h-4 w-4" aria-hidden="true" />
                 ) : (
-                  <Clipboard className="h-4 w-4" aria-hidden="true" />
+                  <Copy className="h-4 w-4" aria-hidden="true" />
                 )}
               </Button>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" onClick={() => void copyRevealedKey()}>
-                <Clipboard aria-hidden="true" />
+                <Copy aria-hidden="true" />
                 {t("uiText.copyKey")}
               </Button>
               <Button
@@ -588,7 +639,7 @@ export function ApiKeysPanel({
                   disabled={busy || label.trim().length === 0}
                   className="h-10 w-full sm:w-auto"
                 >
-                  {busy ? <LoadingMark /> : <KeyRound aria-hidden="true" />}
+                  {busy ? <LoadingMark /> : <Plus aria-hidden="true" />}
                   {busy
                     ? t("apiKeys.ui.Creating")
                     : t("apiKeys.ui.Create_API_key")}
@@ -628,13 +679,14 @@ export function ApiKeysPanel({
             {t("uiText.noAPIKeysYet")}
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-3" {...menuGesture}>
             {keys.map((key) => {
               const keyStatus = apiKeyStatus(key, canCreate, t);
               return (
                 <div
                   key={key.id}
-                  className={`${PANEL_INSET_CLASS} flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between`}
+                  {...recordMenuItem(key.id)}
+                  className={`${PANEL_INSET_CLASS} ${RECORD_MENU_CLASS} flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between`}
                 >
                   <div className="min-w-0 flex-1 space-y-3">
                     <div className="flex flex-wrap items-center gap-2">
@@ -708,17 +760,10 @@ export function ApiKeysPanel({
                         type="button"
                         variant="outline"
                         disabled={savingAccess || owner === null}
-                        onClick={() =>
-                          setAccessEdit({
-                            key,
-                            limit: false,
-                            draft: draftFromApiKey(key),
-                            mcpAccess: key.mcpAccess,
-                          })
-                        }
+                        onClick={() => editKeyAccess(key)}
                         className="w-fit"
                       >
-                        <Pencil aria-hidden="true" />
+                        <Edit aria-hidden="true" />
                         {t("apiKeys.permissions.editAccess")}
                       </Button>
                       <Button
@@ -731,7 +776,7 @@ export function ApiKeysPanel({
                         {revokingId === key.id ? (
                           <LoadingMark />
                         ) : (
-                          <Trash2 aria-hidden="true" />
+                          <ShieldX aria-hidden="true" />
                         )}
                         {revokingId === key.id
                           ? t("apiKeys.ui.Revoking")
@@ -849,6 +894,7 @@ export function ApiKeysPanel({
           }
         }}
       />
+      {itemMenu.element}
     </>
   );
 }

@@ -1,14 +1,21 @@
 //! What `describe_operation` and `list_operations` read from the served
-//! schema: root field descriptions, input objects, enums and described
-//! scalars. It is built once per process from the schema's SDL, off the async
-//! runtime, and never per call.
+//! schema: root fields with their arguments, input objects, enums, described
+//! scalars and the fields of output objects, and a word index of the root
+//! fields. It is built once per process from the schema's SDL, off the async
+//! runtime, and never per call. Its size follows the schema, which is fixed
+//! for the life of the binary.
 
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
+use async_graphql::parser::Positioned;
 use async_graphql::parser::parse_schema;
-use async_graphql::parser::types::{BaseType, Type, TypeKind, TypeSystemDefinition};
+use async_graphql::parser::types::{
+    BaseType, InputValueDefinition, Type, TypeKind, TypeSystemDefinition,
+};
 
+use super::catalog::OperationKind;
+use super::search::{Place, Query, TermIndex};
 use crate::middleware::AuthState;
 
 pub(crate) struct InputField {
@@ -18,6 +25,19 @@ pub(crate) struct InputField {
     pub base: String,
     pub description: Option<String>,
     pub default: Option<String>,
+}
+
+/// A field of the query or mutation root.
+pub(crate) struct RootField {
+    pub name: String,
+    pub kind: OperationKind,
+    pub description: Option<String>,
+    pub arguments: Vec<InputField>,
+    /// The result type, as written.
+    pub returns: String,
+    /// The named type under any list and non-null wrappers.
+    pub returns_base: String,
+    pub deprecated: bool,
 }
 
 pub(crate) enum NamedType {
@@ -36,9 +56,15 @@ pub(crate) enum NamedType {
 
 #[derive(Default)]
 pub(crate) struct SchemaIndex {
-    query_fields: HashMap<String, String>,
-    mutation_fields: HashMap<String, String>,
+    /// Query root fields, then mutation root fields, in schema order.
+    roots: Vec<RootField>,
+    query_roots: HashMap<String, usize>,
+    mutation_roots: HashMap<String, usize>,
     types: HashMap<String, NamedType>,
+    /// Each output object or interface's fields as (name, type).
+    outputs: HashMap<String, Vec<(String, String)>>,
+    /// The words of each root field, by position in `roots`.
+    root_search: TermIndex,
 }
 
 static INDEX: OnceLock<Arc<SchemaIndex>> = OnceLock::new();
@@ -55,6 +81,12 @@ pub(crate) async fn schema_index(auth: &AuthState) -> Option<Arc<SchemaIndex>> {
     Some(INDEX.get_or_init(|| Arc::new(built)).clone())
 }
 
+/// The index once a call has built it.
+#[cfg(test)]
+pub(crate) fn built_index() -> Option<Arc<SchemaIndex>> {
+    INDEX.get().cloned()
+}
+
 /// The named type under any list and non-null wrappers.
 pub(crate) fn base_name(ty: &Type) -> &str {
     match &ty.base {
@@ -63,10 +95,21 @@ pub(crate) fn base_name(ty: &Type) -> &str {
     }
 }
 
-fn described(description: Option<&async_graphql::parser::Positioned<String>>) -> Option<String> {
+fn described(description: Option<&Positioned<String>>) -> Option<String> {
     description
         .map(|text| text.node.split_whitespace().collect::<Vec<_>>().join(" "))
         .filter(|text| !text.is_empty())
+}
+
+fn input_field(field: Positioned<InputValueDefinition>) -> InputField {
+    let field = field.node;
+    InputField {
+        name: field.name.node.to_string(),
+        ty: field.ty.node.to_string(),
+        base: base_name(&field.ty.node).to_string(),
+        description: described(field.description.as_ref()),
+        default: field.default_value.map(|value| value.node.to_string()),
+    }
 }
 
 impl SchemaIndex {
@@ -85,6 +128,8 @@ impl SchemaIndex {
             }
         }
         let mut index = Self::default();
+        let mut query_fields = Vec::new();
+        let mut mutation_fields = Vec::new();
         for definition in document.definitions {
             let TypeSystemDefinition::Type(definition) = definition else {
                 continue;
@@ -94,31 +139,63 @@ impl SchemaIndex {
             let description = described(definition.description.as_ref());
             match definition.kind {
                 TypeKind::Object(object) if name == query_root || name == mutation_root => {
-                    let fields = object.fields.into_iter().filter_map(|field| {
-                        described(field.node.description.as_ref())
-                            .map(|text| (field.node.name.node.to_string(), text))
-                    });
-                    if name == query_root {
-                        index.query_fields.extend(fields);
+                    let kind = if name == query_root {
+                        OperationKind::Query
                     } else {
-                        index.mutation_fields.extend(fields);
+                        OperationKind::Mutation
+                    };
+                    let fields = object.fields.into_iter().map(|field| {
+                        let field = field.node;
+                        RootField {
+                            name: field.name.node.to_string(),
+                            kind,
+                            description: described(field.description.as_ref()),
+                            arguments: field.arguments.into_iter().map(input_field).collect(),
+                            returns: field.ty.node.to_string(),
+                            returns_base: base_name(&field.ty.node).to_string(),
+                            deprecated: field
+                                .directives
+                                .iter()
+                                .any(|directive| directive.node.name.node == "deprecated"),
+                        }
+                    });
+                    match kind {
+                        OperationKind::Query => query_fields.extend(fields),
+                        OperationKind::Mutation => mutation_fields.extend(fields),
                     }
                 }
+                TypeKind::Object(object) => {
+                    index.outputs.insert(
+                        name,
+                        object
+                            .fields
+                            .into_iter()
+                            .map(|field| {
+                                (
+                                    field.node.name.node.to_string(),
+                                    field.node.ty.node.to_string(),
+                                )
+                            })
+                            .collect(),
+                    );
+                }
+                TypeKind::Interface(interface) => {
+                    index.outputs.insert(
+                        name,
+                        interface
+                            .fields
+                            .into_iter()
+                            .map(|field| {
+                                (
+                                    field.node.name.node.to_string(),
+                                    field.node.ty.node.to_string(),
+                                )
+                            })
+                            .collect(),
+                    );
+                }
                 TypeKind::InputObject(input) => {
-                    let fields = input
-                        .fields
-                        .into_iter()
-                        .map(|field| {
-                            let field = field.node;
-                            InputField {
-                                name: field.name.node.to_string(),
-                                ty: field.ty.node.to_string(),
-                                base: base_name(&field.ty.node).to_string(),
-                                description: described(field.description.as_ref()),
-                                default: field.default_value.map(|value| value.node.to_string()),
-                            }
-                        })
-                        .collect();
+                    let fields = input.fields.into_iter().map(input_field).collect();
                     index.types.insert(
                         name,
                         NamedType::Input {
@@ -151,7 +228,28 @@ impl SchemaIndex {
                         index.types.insert(name, NamedType::Scalar { description });
                     }
                 }
-                _ => {}
+                TypeKind::Union(_) => {}
+            }
+        }
+        index.roots = query_fields;
+        index.roots.extend(mutation_fields);
+        for (position, root) in index.roots.iter().enumerate() {
+            let roots = match root.kind {
+                OperationKind::Query => &mut index.query_roots,
+                OperationKind::Mutation => &mut index.mutation_roots,
+            };
+            roots.insert(root.name.clone(), position);
+            let Ok(document) = u32::try_from(position) else {
+                break;
+            };
+            index.root_search.add(document, &root.name, Place::Name);
+            for argument in &root.arguments {
+                index
+                    .root_search
+                    .add(document, &argument.name, Place::Variable);
+            }
+            if let Some(description) = &root.description {
+                index.root_search.add(document, description, Place::Purpose);
             }
         }
         Some(index)
@@ -159,16 +257,44 @@ impl SchemaIndex {
 
     /// The schema's description of a root field of `mutation` or query.
     pub(crate) fn root_field(&self, mutation: bool, name: &str) -> Option<&str> {
-        let fields = if mutation {
-            &self.mutation_fields
+        let roots = if mutation {
+            &self.mutation_roots
         } else {
-            &self.query_fields
+            &self.query_roots
         };
-        fields.get(name).map(String::as_str)
+        self.roots.get(*roots.get(name)?)?.description.as_deref()
+    }
+
+    /// The root field `name`, a query field before a mutation field.
+    pub(crate) fn root(&self, name: &str) -> Option<&RootField> {
+        let position = self
+            .query_roots
+            .get(name)
+            .or_else(|| self.mutation_roots.get(name))?;
+        self.roots.get(*position)
+    }
+
+    /// Root fields whose words match `query`, best first.
+    pub(crate) fn search_roots(&self, query: &Query) -> impl Iterator<Item = &RootField> {
+        self.root_search
+            .search(query)
+            .into_iter()
+            .filter_map(|document| self.roots.get(usize::try_from(document).ok()?))
+    }
+
+    /// Every root field, query fields first.
+    #[cfg(test)]
+    pub(crate) fn roots(&self) -> &[RootField] {
+        &self.roots
     }
 
     pub(crate) fn named(&self, name: &str) -> Option<&NamedType> {
         self.types.get(name)
+    }
+
+    /// An output object or interface's fields as (name, type).
+    pub(crate) fn output_fields(&self, name: &str) -> Option<&[(String, String)]> {
+        self.outputs.get(name).map(Vec::as_slice)
     }
 }
 

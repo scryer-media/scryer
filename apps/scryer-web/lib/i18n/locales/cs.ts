@@ -1566,6 +1566,8 @@ const cs: LocaleDictionary = {
     "Cesta k souboru leží mimo všechny nakonfigurované kořenové složky knihoven. Opravte kořenové složky nebo složku titulu a vytvořte náhled znovu.",
   "queue.attention.downloadPasswordRetry":
     "Čeká se na vyřešení opakovaného pokusu s heslem stahování. Pokud klient tuto úlohu už nemá, odeberte toto stahování.",
+  "queue.attention.importWaitsForOther":
+    "Jiný import téže úlohy klienta ještě neskončil. Tento import se pak spustí sám.",
   "titleDelete.refusal.recycle":
     "Titul byl smazán, ale některé záznamy v koši se nepodařilo vyprázdnit.",
   "titleDelete.refusal.retry":
@@ -1639,6 +1641,10 @@ const cs: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "TorBox hlásí, že toto stahování selhalo.",
   "error.reason.TORBOX_ITEM_MISSING": "TorBox už toto stahování nemá.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Tento torrent uvázl: po nastavenou dobu se nic nestáhlo.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Tento torrent se přestal stahovat a nikdy se nedokončil. Zůstává v klientovi pro stahování i s částečně staženými daty, protože jeho profil seedování nikdy neodebírá nebo ho klient hlásí jako soukromý. Pokud ho už nechcete, odeberte ho tam sami.",
   "error.reason.TORBOX_STALLED": "Toto stahování na TorBoxu uvázlo.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Názvy souborů tohoto stahování TorBox nelze v tomto systému uložit.",
@@ -1923,6 +1929,7 @@ const cs: LocaleDictionary = {
   "label.createEnabled": "Vytvořit zapnuté",
   "label.createDisabled": "Vytvořit vypnuté",
   "unit.seconds": "sekund",
+  "unit.hours": "hodin",
   "unit.days": "dní",
   "label.enable": "Zapnout",
   "label.disable": "Vypnout",
@@ -2856,6 +2863,12 @@ const cs: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Položek na jedno hledání",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Nejvyšší počet hledaných položek, které jedno hledání v knihovně projde. Kolik hledání se skutečně odešle, určují limity indexerů.",
+  "settings.stalledTorrentRecovery": "Obnova uvázlých torrentů",
+  "settings.stalledTorrentRecoveryHelp":
+    "Když torrent, který Scryer získal, po níže nastavenou dobu nic nestáhne, Scryer jej označí za neúspěšný, přidá vydání na seznam blokovaných a hledá jiné. Když je v klientovi pro stahování zapnuté nastavení „Odebrat neúspěšné“, torrent se odebere i s částečně staženými daty, pokud jeho profil seedování odebírání nezakazuje nebo klient nehlásí torrent jako soukromý.",
+  "settings.stalledTorrentTimeout": "Označit torrent za neúspěšný po",
+  "settings.stalledTorrentTimeoutHelp":
+    "Doba bez jakéhokoli postupu stahování, od 1 do 720 hodin.",
   "settings.acquisitionReconvergeDays": "Hledat znovu po",
   "settings.acquisitionReconvergeDaysHelp":
     "Jakmile byla položka hledána u všech indexerů, hlídají nová vydání RSS kanály. Nastavte počet dní, po kterém se má přesto hledat znovu, pro případ, že kanál něco vynechá. 0 tuto funkci vypne.",
@@ -3937,6 +3950,10 @@ const cs: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Zobrazit náhled a použít přejmenování pro vybrané tituly ({{count}}).",
   "title.selectTitle": "Vybrat {{name}}",
+  "title.menuOpen": "Otevřít",
+  "title.menuSelect": "Vybrat",
+  "title.menuDeselect": "Zrušit výběr",
+  "title.menuActionsFor": "Akce pro {{name}}",
   "title.selectAllTitles": "Vybrat všechny zobrazené tituly",
   "title.seasonMonitored": "Řada sledována",
   "title.episodeMonitored": "Epizoda sledována",
@@ -7387,6 +7404,8 @@ const cs: LocaleDictionary = {
   "setup.appearanceTitle": "Zvolte si vzhled",
   "setup.appearanceDescription":
     "Vyberte styl a barvy pro svůj účet. Kdykoli je můžete změnit ve svém profilu.",
+  "setup.stepVisibility": "Co uvidíte",
+  "setup.visibilityTitle": "Vyberte, co uvidíte",
   "setup.stepPrivacy": "Soukromí",
   "setup.privacyTitle": "Vaše soukromí",
   "setup.privacyDescription":
@@ -12256,6 +12275,8 @@ const cs: LocaleDictionary = {
     "Toto opakování importu už běží nebo čeká na sladění.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Záznam opakovaného importu nebyl nalezen.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Tento import nebyl nikdy dokončen a Scryer už jeho stahování nesleduje.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatické opakování importu bylo zastaveno: opakované pokusy nepřinesly žádný pokrok. Po odstranění příčiny import zopakujte.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -13735,6 +13756,8 @@ const cs: LocaleDictionary = {
     "Interval dotazování získávání musí být alespoň 1 sekunda.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Prahy získávání nesmí být záporné.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Časový limit pro uvázlé torrenty musí být od 1 do 720 hodin.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Interval procházení získávání musí být alespoň 1 sekunda.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -14990,6 +15013,32 @@ const cs: LocaleDictionary = {
     "Názvy edic oddělené čárkami, například Director's Cut, Extended. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou edici. Skrytí má přednost.",
   "settings.overlays.genreValuesHelp":
     "Názvy žánrů tak, jak je Scryer zobrazuje, oddělené čárkami, například Science Fiction, Comedy. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každý žánr. Skrytí má přednost.",
+  "settings.overlays.badgeKindContentRating":
+    "Věkové hodnocení",
+  "settings.overlays.badgeKindNetwork":
+    "Stanice",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Původní tvorba streamovací služby",
+  "settings.overlays.badgeKindAspectRatio":
+    "Poměr stran",
+  "settings.overlays.badgeKindFrameRate":
+    "Snímková frekvence",
+  "settings.overlays.badgeKindBitDepth":
+    "Bitová hloubka",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Původní jazyk",
+  "settings.overlays.conditionFieldCountry":
+    "Země",
+  "settings.overlays.conditionFieldUserTag":
+    "Štítek",
+  "settings.overlays.conditionFieldList":
+    "Seznam",
+  "settings.overlays.namesValuesHelp":
+    "Názvy tak, jak je Scryer zobrazuje, oddělené čárkami, například HBO, A24. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou hodnotu. Skrytí má přednost.",
+  "settings.overlays.codeValuesHelp":
+    "Dvou- nebo třípísmenné kódy oddělené čárkami, například en, ja. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou hodnotu. Skrytí má přednost.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Šířka",

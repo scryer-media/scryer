@@ -1672,6 +1672,8 @@ const el: LocaleDictionary = {
     "Αυτή η επανάληψη εισαγωγής εκτελείται ήδη ή αναμένει συμφωνία.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Δεν βρέθηκε η εγγραφή εισαγωγής για επανάληψη.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Αυτή η εισαγωγή δεν ολοκληρώθηκε ποτέ και το Scryer δεν παρακολουθεί πλέον τη λήψη της.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Οι αυτόματες επαναλήψεις εισαγωγής σταμάτησαν: οι επαναλαμβανόμενες προσπάθειες δεν σημείωσαν πρόοδο. Επαναλάβετε την εισαγωγή μόλις διορθωθεί η αιτία.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -4056,6 +4058,8 @@ const el: LocaleDictionary = {
     "Το διάστημα ελέγχου απόκτησης πρέπει να είναι τουλάχιστον 1 δευτερόλεπτο.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Τα κατώφλια απόκτησης δεν μπορούν να είναι αρνητικά.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "Το χρονικό όριο για κολλημένα torrent πρέπει να είναι από 1 έως 720 ώρες.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "Το διάστημα του κύκλου απόκτησης πρέπει να είναι τουλάχιστον 1 δευτερόλεπτο.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4764,6 +4768,8 @@ const el: LocaleDictionary = {
     "Η διαδρομή του αρχείου βρίσκεται έξω από κάθε ρυθμισμένο ριζικό φάκελο βιβλιοθήκης. Διορθώστε τους ριζικούς φακέλους ή τον φάκελο του τίτλου και κάντε ξανά προεπισκόπηση.",
   "queue.attention.downloadPasswordRetry":
     "Μια επανάληψη λήψης με κωδικό πρόσβασης περιμένει συμφωνία. Αφαιρέστε αυτή τη λήψη αν το πρόγραμμα λήψης δεν έχει πλέον την εργασία.",
+  "queue.attention.importWaitsForOther":
+    "Μια άλλη εισαγωγή της ίδιας εργασίας του προγράμματος λήψης δεν έχει ολοκληρωθεί. Αυτή η εισαγωγή θα ξεκινήσει μόνη της αμέσως μετά.",
   "titleDelete.refusal.recycle":
     "Ο τίτλος διαγράφηκε, αλλά ορισμένες εγγραφές του κάδου ανακύκλωσης δεν μπόρεσαν να εκκαθαριστούν.",
   "titleDelete.refusal.retry":
@@ -4843,6 +4849,10 @@ const el: LocaleDictionary = {
     "Το TorBox αναφέρει ότι αυτή η λήψη απέτυχε.",
   "error.reason.TORBOX_ITEM_MISSING":
     "Το TorBox δεν διαθέτει πλέον αυτή τη λήψη.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Αυτό το torrent έχει κολλήσει: δεν υπήρξε πρόοδος λήψης για το καθορισμένο διάστημα.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Αυτό το torrent σταμάτησε να κατεβαίνει και δεν ολοκληρώθηκε ποτέ. Παραμένει στο πρόγραμμα λήψης με τα ημιτελή δεδομένα του, επειδή το προφίλ seeding του δεν αφαιρεί ποτέ ή το πρόγραμμα το αναφέρει ως ιδιωτικό. Αφαιρέστε το εκεί μόνοι σας αν δεν το θέλετε πια.",
   "error.reason.TORBOX_STALLED": "Αυτή η λήψη έχει κολλήσει στο TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Τα ονόματα αρχείων αυτής της λήψης TorBox δεν μπορούν να αποθηκευτούν σε αυτό το σύστημα.",
@@ -5133,6 +5143,7 @@ const el: LocaleDictionary = {
   "label.createEnabled": "Δημιουργία ως ενεργού",
   "label.createDisabled": "Δημιουργία ως ανενεργού",
   "unit.seconds": "δευτερόλεπτα",
+  "unit.hours": "ώρες",
   "unit.days": "ημέρες",
   "label.enable": "Ενεργοποίηση",
   "label.disable": "Απενεργοποίηση",
@@ -6100,6 +6111,12 @@ const el: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Στοιχεία ανά αναζήτηση",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "Ο μέγιστος αριθμός αναζητούμενων στοιχείων που εξετάζει μία αναζήτηση βιβλιοθήκης. Τα όρια ρυθμού των indexer καθορίζουν πόσες αναζητήσεις στέλνονται πραγματικά.",
+  "settings.stalledTorrentRecovery": "Αποκατάσταση κολλημένων torrent",
+  "settings.stalledTorrentRecoveryHelp":
+    "Όταν ένα torrent που πήρε το Scryer δεν κατεβάζει τίποτα για το παρακάτω διάστημα, το Scryer το σημειώνει ως αποτυχημένο, αποκλείει τη συγκεκριμένη κυκλοφορία και αναζητά άλλη. Όταν η ρύθμιση «Αφαίρεση αποτυχημένων» του προγράμματος λήψης είναι ενεργή, το torrent αφαιρείται μαζί με τα ημιτελή δεδομένα του, εκτός αν το προφίλ seeding του δεν αφαιρεί ποτέ ή το πρόγραμμα αναφέρει το torrent ως ιδιωτικό.",
+  "settings.stalledTorrentTimeout": "Αποτυχία torrent μετά από",
+  "settings.stalledTorrentTimeoutHelp":
+    "Χρόνος χωρίς καμία πρόοδο λήψης, από 1 έως 720 ώρες.",
   "settings.acquisitionReconvergeDays": "Νέα αναζήτηση μετά από",
   "settings.acquisitionReconvergeDaysHelp":
     "Αφού ένα στοιχείο αναζητηθεί σε κάθε indexer, οι ροές RSS παρακολουθούν για νέες κυκλοφορίες. Ορίστε αριθμό ημερών για να αναζητηθεί ξανά ούτως ή άλλως, σε περίπτωση που μια ροή χάσει κάτι. Το 0 το απενεργοποιεί.",
@@ -7244,6 +7261,10 @@ const el: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Προεπισκόπηση και εφαρμογή μετονομασιών για τους επιλεγμένους τίτλους ({{count}}).",
   "title.selectTitle": "Επιλογή: {{name}}",
+  "title.menuOpen": "Άνοιγμα",
+  "title.menuSelect": "Επιλογή",
+  "title.menuDeselect": "Αποεπιλογή",
+  "title.menuActionsFor": "Ενέργειες για {{name}}",
   "title.selectAllTitles": "Επιλογή όλων των ορατών τίτλων",
   "title.seasonMonitored": "Η σεζόν παρακολουθείται",
   "title.episodeMonitored": "Το επεισόδιο παρακολουθείται",
@@ -9126,6 +9147,32 @@ const el: LocaleDictionary = {
     "Ονόματα εκδόσεων, διαχωρισμένα με κόμματα, για παράδειγμα Director's Cut, Extended. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε έκδοση. Η απόκρυψη υπερισχύει.",
   "settings.overlays.genreValuesHelp":
     "Ονόματα ειδών όπως τα εμφανίζει το Scryer, διαχωρισμένα με κόμματα, για παράδειγμα Science Fiction, Comedy. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε είδος. Η απόκρυψη υπερισχύει.",
+  "settings.overlays.badgeKindContentRating":
+    "Κατάταξη ηλικίας",
+  "settings.overlays.badgeKindNetwork":
+    "Δίκτυο",
+  "settings.overlays.badgeKindStudio":
+    "Στούντιο",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Πρωτότυπη παραγωγή streaming",
+  "settings.overlays.badgeKindAspectRatio":
+    "Αναλογία διαστάσεων",
+  "settings.overlays.badgeKindFrameRate":
+    "Ρυθμός καρέ",
+  "settings.overlays.badgeKindBitDepth":
+    "Βάθος bit",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Αρχική γλώσσα",
+  "settings.overlays.conditionFieldCountry":
+    "Χώρα",
+  "settings.overlays.conditionFieldUserTag":
+    "Ετικέτα",
+  "settings.overlays.conditionFieldList":
+    "Λίστα",
+  "settings.overlays.namesValuesHelp":
+    "Ονόματα όπως τα εμφανίζει το Scryer, διαχωρισμένα με κόμματα, για παράδειγμα HBO, A24. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε τιμή. Η απόκρυψη υπερισχύει.",
+  "settings.overlays.codeValuesHelp":
+    "Κωδικοί δύο ή τριών γραμμάτων, διαχωρισμένοι με κόμματα, για παράδειγμα en, ja. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε τιμή. Η απόκρυψη υπερισχύει.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Πλάτος",
@@ -10603,6 +10650,8 @@ const el: LocaleDictionary = {
   "setup.appearanceTitle": "Επιλέξτε την εμφάνισή σας",
   "setup.appearanceDescription":
     "Επιλέξτε στυλ και χρώματα για τον λογαριασμό σας. Μπορείτε να τα αλλάξετε οποιαδήποτε στιγμή από το προφίλ σας.",
+  "setup.stepVisibility": "Τι βλέπετε",
+  "setup.visibilityTitle": "Επιλέξτε τι βλέπετε",
   "setup.stepPrivacy": "Απόρρητο",
   "setup.privacyTitle": "Το απόρρητό σας",
   "setup.privacyDescription":

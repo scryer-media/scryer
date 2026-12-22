@@ -106,6 +106,7 @@ mod indexer_category;
 mod indexer_errors;
 mod indexer_provider_registry;
 mod indexer_requests;
+mod indexer_search_failure;
 pub use indexer_provider_registry::{IndexerProviderRegistry, NativeIndexerProvider};
 pub mod transport_proxy;
 pub mod tunnel_proxy;
@@ -153,6 +154,7 @@ pub mod overlays;
 pub mod persisted_records;
 pub mod plugin_failure;
 pub mod reference_bundle;
+pub use indexer_search_failure::IndexerSearchFailureReason;
 pub use plugin_failure::{PluginFailure, PluginFailureReason, plugin_codes};
 mod plugins;
 mod polling_worker;
@@ -169,8 +171,8 @@ pub use ports::{
     IndexerSearchNumberingContext, TitleOptionsPatch,
 };
 pub use ports::{
-    ClientPresenceScopeUpdate, ClientPresenceTransition, IMPORT_BLOCKED_SUBMISSIONS_PER_PASS,
-    ImportBlockedSubmission,
+    ClientPresenceScopeUpdate, ClientPresenceTransition, DownloadStallRecord,
+    IMPORT_BLOCKED_SUBMISSIONS_PER_PASS, ImportBlockedSubmission,
 };
 pub use ports::{
     DOWNLOAD_PASSWORD_AMBIGUOUS_REASON, DOWNLOAD_PASSWORD_REQUIRED_REASON,
@@ -478,7 +480,7 @@ pub use catalog::interactive_release_search::{
     RAW_SEARCH_PAGE_SIZE, RawSearchOutputLease, RawSearchPage, RawSearchRow,
     RawSearchSourceProgress, SearchPrincipal,
 };
-pub use catalog::release_search::release_candidate_fingerprint;
+pub use catalog::release_search::{all_releases_blocklisted, release_candidate_fingerprint};
 pub use catalog::title_artwork::{
     TitleArtworkGoneReporter, TitleArtworkOptionView, TitleArtworkView, is_image_source_gone,
 };
@@ -510,16 +512,16 @@ pub use contracts::{
     MediaFileProfileMoveRequest, MediaFileProfileRestore, MediaFileRole, MediaIssueRecycleIntent,
     NewBlocklistEntry, NewMediaIssue, NewProxyConfig, NewSeedingProfile, NotificationScopeIdUpdate,
     ObservationResolution, ObservedClientJob, PendingReleasePageSort, PendingReleasesPageQuery,
-    PendingStagedNzb, PersistedSeedGoals, PreparedIndexerArtifact, ProxyConfigUpdate,
-    ProxyTestResult, QueueDownloadOutcome, QueuedDownloadResult, QueuedManualImport,
-    QueuedReleaseSelection, ReleaseDecisionsQuery, ResolvedDownloadArtifact, SearchMode,
-    SeedingProfileUpdate, StagedNzbRef, StandbyQueueChoice, StandbyQueueOutcome, StorageRootUsage,
-    SubmissionConflictPolicy, SubmissionScope, SubmissionScopeConflict, SubtitleCleanupInput,
-    SubtitleCleanupOrigin, SubtitleCleanupOutput, SubtitleGenerationImage, SubtitleGenerationInput,
-    SubtitleProviderConfigUpdate, SubtitleProviderValidationResult, SubtitleStreamDetail,
-    SuccessfulGrabCommit, TerminalDownloadHistoryRow, TitleHistoryConditions, TitleHistoryFilter,
-    TitleHistoryOccurred, TitleHistoryPage, UnconfirmedDownloadSubmission, UnmarkedMediaIssue,
-    WantedSearchOutcome, indexer_search_eligibility,
+    PendingStagedNzb, PersistedSeedGoals, PreparedIndexerArtifact, ProwlarrSyncReport,
+    ProxyConfigUpdate, ProxyTestResult, QueueDownloadOutcome, QueuedDownloadResult,
+    QueuedManualImport, QueuedReleaseSelection, ReleaseDecisionsQuery, ResolvedDownloadArtifact,
+    SearchMode, SeedingProfileUpdate, StagedNzbRef, StandbyQueueChoice, StandbyQueueOutcome,
+    StorageRootUsage, SubmissionConflictPolicy, SubmissionScope, SubmissionScopeConflict,
+    SubtitleCleanupInput, SubtitleCleanupOrigin, SubtitleCleanupOutput, SubtitleGenerationImage,
+    SubtitleGenerationInput, SubtitleProviderConfigUpdate, SubtitleProviderValidationResult,
+    SubtitleStreamDetail, SuccessfulGrabCommit, TerminalDownloadHistoryRow, TitleHistoryConditions,
+    TitleHistoryFilter, TitleHistoryOccurred, TitleHistoryPage, UnconfirmedDownloadSubmission,
+    UnmarkedMediaIssue, WantedSearchOutcome, indexer_search_eligibility,
 };
 pub use disk::capacity::{CapacityCaveat, sampled_available_bytes, start_storage_capacity_sampler};
 pub use domain_events::DomainEventActor;
@@ -543,6 +545,7 @@ pub use import::disc_folder_pick::{
     DiscAudioCodec, DiscAudioLayout, DiscFolderAudioTrack, DiscFolderSubtitleTrack,
     DiscFolderTitle, DiscFolderTitlePart, DiscFolderTitles,
 };
+pub use import_workflow::IMPORT_STALE_RECOVERY_SECONDS;
 pub use import_workflow::disc_import::{
     disc_pick_refusal, ended_disc_copy_for_same_title, manual_pick_payload_is_disc,
 };
@@ -612,7 +615,10 @@ pub use plugins::plugins::{
     ManualPluginPreview, PluginCatalogStatus, RegistryPlugin, RulePackRegistryEntry,
     RulePackTemplate, VerifiedRulePack,
 };
-pub use ports::{MediaServerCatalogItem, MediaServerCatalogItemKind, RuleSetHistoryChange};
+pub use ports::{
+    MediaServerCatalogItem, MediaServerCatalogItemKind, RULE_SET_HISTORY_SOURCES_KEPT,
+    RuleSetHistoryAction, RuleSetHistoryChange,
+};
 pub use request_rules::{
     ALL_FALLBACKS, ArbitratedShaping, Arbitration, ArbitrationReason, FALLBACK_ERROR,
     FALLBACK_HELD, FALLBACK_LIBRARY_PERMISSION, FALLBACK_NO_RULE_MATCHED, FALLBACK_RULE_MANUAL,
@@ -841,9 +847,9 @@ pub use ports::{
     SeedingProfileRepository, SettingsRepository, ShowRepository, SrrdbFilenameLookup, SrrdbOutage,
     StagedMediaRequestMetadata, StagedNzbStore, SubtitleDownloadRepository, SubtitlePluginProvider,
     SubtitleProviderClient, SubtitleProviderConfigRepository, SubtitleWantedRepository,
-    SystemInfoProvider, TitleCatalogMatch, TitleHistoryTitleScope, TitleImageProcessor,
-    TitleImageRepository, TitleListProjection, TitleNameBucketQuery, TitleNameCandidate,
-    TitleRepository, TitleRowProjection, TitleSqlPredicate, TotpRepository,
+    SystemInfoProvider, TitleCatalogMatch, TitleHistoryTitleScope, TitleImageBlobPrune,
+    TitleImageProcessor, TitleImageRepository, TitleListProjection, TitleNameBucketQuery,
+    TitleNameCandidate, TitleRepository, TitleRowProjection, TitleSqlPredicate, TotpRepository,
     UserExternalAccountRepository, UserRepository, VerifiedExternalIdentity, WebauthnRepository,
     WorkflowOperationInfo, WorkflowOperationRepository, disc_download_held,
 };
@@ -1507,6 +1513,14 @@ impl AppError {
         }
     }
 
+    /// How long the refusing service asked callers to wait, when it said.
+    pub fn retry_delay(&self) -> Option<std::time::Duration> {
+        match self {
+            Self::TemporaryUnavailable { retry_after, .. } => *retry_after,
+            _ => None,
+        }
+    }
+
     /// The FR-077 refusal, worded once so every path that retires a direct root
     /// write says the same thing: the options update path and the reused-title
     /// branch of the creation path (SC-009).
@@ -1684,6 +1698,9 @@ pub(crate) mod lib_tests;
 #[cfg(test)]
 pub(crate) mod test_wait;
 
+pub use import::expiry::{
+    EndedImport, ExpiredImport, ImportExpiryCutoffs, ImportExpiryReason, ended_import,
+};
 pub use library::profile_slots::{
     BulkQualityProfileSwitchOutcome, BulkQualityProfileSwitchSkip, LibraryProfileSlotInput,
     LibraryProfileSlotView, MAX_BULK_QUALITY_PROFILE_SWITCH_TITLES, TitleProfileSlotOverrideInput,
@@ -1693,6 +1710,7 @@ pub use ports::TitleCounts;
 pub use ports::TitleEpisodeShape;
 pub use ports::TitleRecyclePurge;
 pub use ports::{LIBRARY_FILE_UNSETTLED_PAYLOAD_KEY, UnsettledLibraryFile};
+pub use ports::{PendingImportCursor, UntrackedPendingImports};
 pub use ports::{
     ProfileSlotRetireScope, ProfileSlotRetirement, QualityProfileSlotCounts,
     QualityProfileSlotReference, QualityProfileSlotRepository, TitleProfileSlotRows,

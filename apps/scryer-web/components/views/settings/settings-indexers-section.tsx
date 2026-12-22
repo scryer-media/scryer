@@ -22,6 +22,17 @@ import { ProxyAssignmentSelect } from "@/components/common/proxy-assignment-sele
 import { IndexerCategoryPicker } from "@/components/views/media-content/indexer-category-picker";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+} from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+  focusWentToItemMenu,
+} from "@/components/views/settings/record-menu";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Collapsible,
@@ -255,6 +266,8 @@ function IndexerActionButton({
   );
 }
 
+const indexerId = (indexer: IndexerRecord) => indexer.id;
+
 /**
  * Row-level rate limit editor for a managed child. The full editor is closed
  * to managed rows because the parent sync owns everything else on them, but
@@ -262,10 +275,53 @@ function IndexerActionButton({
  * small form of their own.
  */
 function ManagedIndexerRateLimitsPopover({
-  indexer,
-  busy,
-  onSave,
-}: {
+  open,
+  onOpenChange,
+  ...form
+}: Omit<ManagedIndexerRateLimitsFormProps, "onClose"> & {
+  /** Held by the section: the row's menu opens this too. */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const t = useTranslate();
+  const { indexer, busy } = form;
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <IndexerActionButton
+          id={selectorId("settings-indexer-rate-limits", indexer.name)}
+          tone="edit"
+          label={t("settings.indexerRateLimits")}
+          disabled={busy}
+        >
+          <Gauge className="h-4 w-4" />
+        </IndexerActionButton>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        className="w-[280px] p-3"
+        onFocusOutside={(event) => {
+          if (!focusWentToItemMenu(event.target)) return;
+          event.preventDefault();
+          window.requestAnimationFrame(() =>
+            document.getElementById(rateLimitSecondsId(indexer))?.focus(),
+          );
+        }}
+      >
+        <ManagedIndexerRateLimitsForm
+          {...form}
+          onClose={() => onOpenChange(false)}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function rateLimitSecondsId(indexer: IndexerRecord): string {
+  return selectorId("settings-indexer-rate-limit-seconds", indexer.name);
+}
+
+type ManagedIndexerRateLimitsFormProps = {
   indexer: IndexerRecord;
   busy: boolean;
   onSave: (draft: {
@@ -276,19 +332,36 @@ function ManagedIndexerRateLimitsPopover({
     maxRequestsPerDay: string;
     maxGrabsPerDay: string;
   }) => Promise<boolean>;
-}) {
+  onClose: () => void;
+};
+
+/** Mounted each time the popover opens, so it starts from the saved limits. */
+function ManagedIndexerRateLimitsForm({
+  indexer,
+  busy,
+  onSave,
+  onClose,
+}: ManagedIndexerRateLimitsFormProps) {
   const t = useTranslate();
-  const [open, setOpen] = React.useState(false);
-  const [rateLimitSeconds, setRateLimitSeconds] = React.useState("");
-  const [maxQueriesPerMinute, setMaxQueriesPerMinute] = React.useState("");
-  const [maxRequestsPerMonth, setMaxRequestsPerMonth] = React.useState("");
-  const [maxGrabsPerMonth, setMaxGrabsPerMonth] = React.useState("");
-  const [maxRequestsPerDay, setMaxRequestsPerDay] = React.useState("");
-  const [maxGrabsPerDay, setMaxGrabsPerDay] = React.useState("");
-  const intervalId = selectorId(
-    "settings-indexer-rate-limit-seconds",
-    indexer.name,
+  const [rateLimitSeconds, setRateLimitSeconds] = React.useState(() =>
+    indexerRateLimitSecondsDraftValue(indexer),
   );
+  const [maxQueriesPerMinute, setMaxQueriesPerMinute] = React.useState(() =>
+    indexerQueryBudgetDraftValue(indexer),
+  );
+  const [maxRequestsPerMonth, setMaxRequestsPerMonth] = React.useState(() =>
+    indexerMonthlyRequestLimitDraftValue(indexer),
+  );
+  const [maxGrabsPerMonth, setMaxGrabsPerMonth] = React.useState(() =>
+    indexerMonthlyGrabLimitDraftValue(indexer),
+  );
+  const [maxRequestsPerDay, setMaxRequestsPerDay] = React.useState(() =>
+    indexerDailyRequestLimitDraftValue(indexer),
+  );
+  const [maxGrabsPerDay, setMaxGrabsPerDay] = React.useState(() =>
+    indexerDailyGrabLimitDraftValue(indexer),
+  );
+  const intervalId = rateLimitSecondsId(indexer);
   const budgetId = selectorId(
     "settings-indexer-max-queries-per-minute",
     indexer.name,
@@ -310,169 +383,141 @@ function ManagedIndexerRateLimitsPopover({
     indexer.name,
   );
 
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (nextOpen) {
-      setRateLimitSeconds(indexerRateLimitSecondsDraftValue(indexer));
-      setMaxQueriesPerMinute(indexerQueryBudgetDraftValue(indexer));
-      setMaxRequestsPerMonth(indexerMonthlyRequestLimitDraftValue(indexer));
-      setMaxGrabsPerMonth(indexerMonthlyGrabLimitDraftValue(indexer));
-      setMaxRequestsPerDay(indexerDailyRequestLimitDraftValue(indexer));
-      setMaxGrabsPerDay(indexerDailyGrabLimitDraftValue(indexer));
-    }
-    setOpen(nextOpen);
-  };
-
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild>
-        <IndexerActionButton
-          id={selectorId("settings-indexer-rate-limits", indexer.name)}
-          tone="edit"
-          label={t("settings.indexerRateLimits")}
+    <form
+      className="space-y-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onSave({
+          rateLimitSeconds,
+          maxQueriesPerMinute,
+          maxRequestsPerMonth,
+          maxGrabsPerMonth,
+          maxRequestsPerDay,
+          maxGrabsPerDay,
+        }).then((saved) => {
+          if (saved) {
+            onClose();
+          }
+        });
+      }}
+    >
+      <p className="text-sm font-medium">{t("settings.indexerRateLimits")}</p>
+      <p className="text-xs text-muted-foreground">
+        {t("form.indexerMonthlyLimitHelp")}
+      </p>
+      <label className="block">
+        <Label className="mb-2 block" htmlFor={intervalId}>
+          {t("form.indexerRateLimitSeconds")}
+        </Label>
+        <Input
+          id={intervalId}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          step={1}
+          value={rateLimitSeconds}
+          onChange={(event) => setRateLimitSeconds(event.target.value)}
+          placeholder={t("form.indexerRateLimitSecondsPlaceholder")}
+        />
+      </label>
+      <label className="block">
+        <Label className="mb-2 block" htmlFor={requestsId}>
+          {t("form.indexerMaxRequestsPerMonth")}
+        </Label>
+        <Input
+          id={requestsId}
+          type="number"
+          inputMode="numeric"
+          min={1}
+          step={1}
+          value={maxRequestsPerMonth}
+          onChange={(event) => setMaxRequestsPerMonth(event.target.value)}
+          placeholder={t("form.indexerMonthlyLimitPlaceholder")}
+        />
+      </label>
+      <label className="block">
+        <Label className="mb-2 block" htmlFor={grabsId}>
+          {t("form.indexerMaxGrabsPerMonth")}
+        </Label>
+        <Input
+          id={grabsId}
+          type="number"
+          inputMode="numeric"
+          min={1}
+          step={1}
+          value={maxGrabsPerMonth}
+          onChange={(event) => setMaxGrabsPerMonth(event.target.value)}
+          placeholder={t("form.indexerMonthlyLimitPlaceholder")}
+        />
+      </label>
+      <p className="text-xs text-muted-foreground">
+        {t("form.indexerDailyLimitHelp")}
+      </p>
+      <label className="block">
+        <Label className="mb-2 block" htmlFor={dailyRequestsId}>
+          {t("form.indexerMaxRequestsPerDay")}
+        </Label>
+        <Input
+          id={dailyRequestsId}
+          type="number"
+          inputMode="numeric"
+          min={1}
+          step={1}
+          value={maxRequestsPerDay}
+          onChange={(event) => setMaxRequestsPerDay(event.target.value)}
+          placeholder={t("form.indexerMonthlyLimitPlaceholder")}
+        />
+      </label>
+      <label className="block">
+        <Label className="mb-2 block" htmlFor={dailyGrabsId}>
+          {t("form.indexerMaxGrabsPerDay")}
+        </Label>
+        <Input
+          id={dailyGrabsId}
+          type="number"
+          inputMode="numeric"
+          min={1}
+          step={1}
+          value={maxGrabsPerDay}
+          onChange={(event) => setMaxGrabsPerDay(event.target.value)}
+          placeholder={t("form.indexerMonthlyLimitPlaceholder")}
+        />
+      </label>
+      <label className="block">
+        <Label className="mb-2 block" htmlFor={budgetId}>
+          {t("form.indexerMaxQueriesPerMinute")}
+        </Label>
+        <Input
+          id={budgetId}
+          type="number"
+          inputMode="numeric"
+          min={1}
+          step={1}
+          value={maxQueriesPerMinute}
+          onChange={(event) => setMaxQueriesPerMinute(event.target.value)}
+          placeholder={t("form.indexerMaxQueriesPerMinutePlaceholder")}
+        />
+      </label>
+      <div className="flex justify-end gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => onClose()}
+        >
+          {t("label.cancel")}
+        </Button>
+        <Button
+          id={selectorId("settings-indexer-rate-limits-save", indexer.name)}
+          type="submit"
+          size="sm"
           disabled={busy}
         >
-          <Gauge className="h-4 w-4" />
-        </IndexerActionButton>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-[280px] p-3">
-        <form
-          className="space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void onSave({
-              rateLimitSeconds,
-              maxQueriesPerMinute,
-              maxRequestsPerMonth,
-              maxGrabsPerMonth,
-              maxRequestsPerDay,
-              maxGrabsPerDay,
-            }).then((saved) => {
-              if (saved) {
-                setOpen(false);
-              }
-            });
-          }}
-        >
-          <p className="text-sm font-medium">
-            {t("settings.indexerRateLimits")}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {t("form.indexerMonthlyLimitHelp")}
-          </p>
-          <label className="block">
-            <Label className="mb-2 block" htmlFor={intervalId}>
-              {t("form.indexerRateLimitSeconds")}
-            </Label>
-            <Input
-              id={intervalId}
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={1}
-              value={rateLimitSeconds}
-              onChange={(event) => setRateLimitSeconds(event.target.value)}
-              placeholder={t("form.indexerRateLimitSecondsPlaceholder")}
-            />
-          </label>
-          <label className="block">
-            <Label className="mb-2 block" htmlFor={requestsId}>
-              {t("form.indexerMaxRequestsPerMonth")}
-            </Label>
-            <Input
-              id={requestsId}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              step={1}
-              value={maxRequestsPerMonth}
-              onChange={(event) => setMaxRequestsPerMonth(event.target.value)}
-              placeholder={t("form.indexerMonthlyLimitPlaceholder")}
-            />
-          </label>
-          <label className="block">
-            <Label className="mb-2 block" htmlFor={grabsId}>
-              {t("form.indexerMaxGrabsPerMonth")}
-            </Label>
-            <Input
-              id={grabsId}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              step={1}
-              value={maxGrabsPerMonth}
-              onChange={(event) => setMaxGrabsPerMonth(event.target.value)}
-              placeholder={t("form.indexerMonthlyLimitPlaceholder")}
-            />
-          </label>
-          <p className="text-xs text-muted-foreground">
-            {t("form.indexerDailyLimitHelp")}
-          </p>
-          <label className="block">
-            <Label className="mb-2 block" htmlFor={dailyRequestsId}>
-              {t("form.indexerMaxRequestsPerDay")}
-            </Label>
-            <Input
-              id={dailyRequestsId}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              step={1}
-              value={maxRequestsPerDay}
-              onChange={(event) => setMaxRequestsPerDay(event.target.value)}
-              placeholder={t("form.indexerMonthlyLimitPlaceholder")}
-            />
-          </label>
-          <label className="block">
-            <Label className="mb-2 block" htmlFor={dailyGrabsId}>
-              {t("form.indexerMaxGrabsPerDay")}
-            </Label>
-            <Input
-              id={dailyGrabsId}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              step={1}
-              value={maxGrabsPerDay}
-              onChange={(event) => setMaxGrabsPerDay(event.target.value)}
-              placeholder={t("form.indexerMonthlyLimitPlaceholder")}
-            />
-          </label>
-          <label className="block">
-            <Label className="mb-2 block" htmlFor={budgetId}>
-              {t("form.indexerMaxQueriesPerMinute")}
-            </Label>
-            <Input
-              id={budgetId}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              step={1}
-              value={maxQueriesPerMinute}
-              onChange={(event) => setMaxQueriesPerMinute(event.target.value)}
-              placeholder={t("form.indexerMaxQueriesPerMinutePlaceholder")}
-            />
-          </label>
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setOpen(false)}
-            >
-              {t("label.cancel")}
-            </Button>
-            <Button
-              id={selectorId("settings-indexer-rate-limits-save", indexer.name)}
-              type="submit"
-              size="sm"
-              disabled={busy}
-            >
-              {busy ? <LoadingMark className="h-4 w-4" /> : t("label.save")}
-            </Button>
-          </div>
-        </form>
-      </PopoverContent>
-    </Popover>
+          {busy ? <LoadingMark className="h-4 w-4" /> : t("label.save")}
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -1334,6 +1379,87 @@ export function SettingsIndexersSection({
   const indexersById = React.useMemo(() => {
     return new Map(settingsIndexers.map((indexer) => [indexer.id, indexer]));
   }, [settingsIndexers]);
+  const [rateLimitsIndexerId, setRateLimitsIndexerId] = React.useState<
+    string | null
+  >(null);
+  const showErrorHistory = (indexer: IndexerRecord) =>
+    setErrorHistoryIndexer({ id: indexer.id, name: indexer.name });
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: settingsIndexers,
+    recordId: indexerId,
+    contents: (indexer) => {
+      const mutating = mutatingIndexerId === indexer.id;
+      const actions: ItemMenuEntry[] = [
+        {
+          kind: "action",
+          id: indexer.isEnabled ? "disable" : "enable",
+          label: t(indexer.isEnabled ? "label.disable" : "label.enable"),
+          disabled: mutating,
+          onSelect: () =>
+            void updateIndexerToggles(indexer, {
+              isEnabled: !indexer.isEnabled,
+            }),
+        },
+        {
+          kind: "action",
+          id: "error-history",
+          label: t("indexerErrors.history"),
+          icon: Logs,
+          onSelect: () => showErrorHistory(indexer),
+        },
+      ];
+      if (!indexer.isManaged && indexer.supportsManagedChildrenSync) {
+        actions.push({
+          kind: "action",
+          id: "sync",
+          label: t("settings.indexerSyncNow"),
+          icon: RefreshCw,
+          disabled: mutating,
+          onSelect: () => void syncIndexer(indexer),
+        });
+      }
+      const remove: ItemMenuEntry[] = [];
+      if (indexer.isManaged) {
+        actions.push({
+          kind: "action",
+          id: "rate-limits",
+          label: t("settings.indexerRateLimits"),
+          icon: Gauge,
+          disabled: mutating,
+          onSelect: () => setRateLimitsIndexerId(indexer.id),
+        });
+      } else {
+        actions.push({
+          kind: "action",
+          id: "edit",
+          label: t("label.edit"),
+          icon: Edit,
+          onSelect: () => editIndexer(indexer),
+        });
+        remove.push({
+          kind: "action",
+          id: "delete",
+          label: t(mutating ? "label.deleting" : "label.delete"),
+          icon: Trash2,
+          tone: "danger",
+          disabled: mutating,
+          onSelect: () => void deleteIndexer(indexer),
+        });
+      }
+      return {
+        name: indexer.name,
+        entries: joinMenuGroups([
+          openMenuEntries(t, expandedRoutingIndexerIds.has(indexer.id), () =>
+            toggleIndexerRouting(indexer.id),
+          ),
+          actions,
+          remove,
+        ]),
+      };
+    },
+  });
   const managedChildCounts = React.useMemo(() => {
     const counts = new Map<string, number>();
     for (const indexer of settingsIndexers) {
@@ -1571,6 +1697,7 @@ export function SettingsIndexersSection({
                 layout="fixed"
                 density="dense"
                 className="[&_td]:align-middle [&_td]:px-2 [&_th]:align-middle [&_th]:px-2 max-[1279px]:block max-[1279px]:[&_colgroup]:hidden max-[1279px]:[&_thead]:hidden max-[1279px]:[&_tbody]:block"
+                {...menuGesture}
               >
                 <colgroup>
                   <col className={showProxyColumn ? "w-[12%]" : "w-[15%]"} />
@@ -1623,9 +1750,11 @@ export function SettingsIndexersSection({
                         <TableRow
                           data-ui="settings-table-row"
                           id={selectorId("settings-indexer-row", indexer.name)}
+                          {...recordMenuItem(indexer.id)}
                           className={cn(
                             indexer.isManaged && "bg-muted/25",
                             "cursor-pointer max-[1279px]:mb-3 max-[1279px]:block max-[1279px]:overflow-hidden max-[1279px]:rounded-lg max-[1279px]:border max-[1279px]:border-border",
+                            RECORD_MENU_CLASS,
                           )}
                           onClick={(event) => {
                             if (
@@ -1876,10 +2005,7 @@ export function SettingsIndexersSection({
                             <IndexerStatusCell
                               indexer={indexer}
                               onOpenErrorHistory={() =>
-                                setErrorHistoryIndexer({
-                                  id: indexer.id,
-                                  name: indexer.name,
-                                })
+                                showErrorHistory(indexer)
                               }
                             />
                           </TableCell>
@@ -1897,12 +2023,7 @@ export function SettingsIndexersSection({
                                   indexer.name,
                                 )}
                                 tone="search"
-                                onClick={() =>
-                                  setErrorHistoryIndexer({
-                                    id: indexer.id,
-                                    name: indexer.name,
-                                  })
-                                }
+                                onClick={() => showErrorHistory(indexer)}
                                 label={t("indexerErrors.history")}
                               >
                                 <Logs className="h-4 w-4" />
@@ -1931,6 +2052,16 @@ export function SettingsIndexersSection({
                                   <ManagedIndexerRateLimitsPopover
                                     indexer={indexer}
                                     busy={mutatingIndexerId === indexer.id}
+                                    open={rateLimitsIndexerId === indexer.id}
+                                    onOpenChange={(open) =>
+                                      setRateLimitsIndexerId((current) =>
+                                        open
+                                          ? indexer.id
+                                          : current === indexer.id
+                                            ? null
+                                            : current,
+                                      )
+                                    }
                                     onSave={(draft) =>
                                       updateIndexerRateLimits(indexer, draft)
                                     }
@@ -2551,6 +2682,7 @@ export function SettingsIndexersSection({
         }}
         indexer={errorHistoryIndexer}
       />
+      {itemMenu.element}
     </div>
   );
 }

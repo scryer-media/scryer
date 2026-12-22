@@ -3796,6 +3796,8 @@ export const acquisitionSettingsQuery = `query AcquisitionSettings {
     walkIntensity
     longTailBackfillMaxScopesPerCycle
     longTailReconvergeDays
+    stalledTorrentRecoveryEnabled
+    stalledTorrentTimeoutHours
   }
 }`;
 
@@ -3827,6 +3829,13 @@ export const setupPrivacySettingsQuery = `query SetupPrivacySettings {
     personalizedDiscoveryEnabled
     srrdbFilenameRecoveryEnabled
     thediscdbLookupEnabled
+  }
+}`;
+
+export const setupVisibilitySettingsQuery = `query SetupVisibilitySettings {
+  generalSettings {
+    disabledFacets
+    hiddenSubsystems
   }
 }`;
 
@@ -7267,6 +7276,9 @@ export const overlaysQuery = `query Overlays {
       seriesStatus { token label }
       videoCodec { token label }
       source { token label }
+      frameRate { token label }
+      aspectRatio { token label }
+      streamingOriginal { token label }
     }
   }
 }`;

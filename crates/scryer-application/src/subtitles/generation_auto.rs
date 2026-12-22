@@ -117,6 +117,17 @@ impl AppUseCase {
             .iter()
             .filter(|pref| super::generation::ocr_source_for(&file, pref).is_some())
             .collect::<Vec<_>>();
+        // The file read by id carries no episode: take it from its links,
+        // once for every language of the row.
+        let file = match wanted.is_empty() {
+            true => file,
+            false => {
+                let mut file = file;
+                file.episode_id =
+                    super::orchestration::subtitle_episode_id(self, &file, None).await?;
+                file
+            }
+        };
         for pref in wanted {
             let result = if self.ocr_generator_serves(&generators, &file, pref) {
                 let _permit = self.subtitle_generation_permit().await?;
@@ -472,7 +483,7 @@ async fn schedule_subtitle_ocr_job(app: &AppUseCase) -> Option<DateTime<Utc>> {
     .await;
     match next {
         Ok(Some(next)) => {
-            app.set_job_next_run_at(JobKey::SubtitleOcrBacklog, next)
+            app.advertise_job_next_run_at(JobKey::SubtitleOcrBacklog, next)
                 .await;
             Some(next)
         }

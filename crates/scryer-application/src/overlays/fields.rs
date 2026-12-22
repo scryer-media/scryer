@@ -10,6 +10,10 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Days, Local, NaiveDate, TimeZone, Utc};
 
+use super::facts::{
+    LaterGroup, OverlayAspectRatio, OverlayFrameRate, OverlayRatingCountry,
+    OverlayStreamingOriginal, OverlayTitleFacts, overlay_code,
+};
 use super::reasons;
 use crate::helpers::{
     HashDomain, blake3_identity_hex, blake3_identity_hex_of_bytes, blake3_identity_hex_of_parts,
@@ -41,6 +45,10 @@ pub struct OverlayMediaFacts {
     /// The file's path; its `{edition-...}` tag names the edition when the
     /// parsed `edition` is empty.
     pub file_path: Option<String>,
+    /// Probed bits per video sample.
+    pub video_bit_depth: Option<i64>,
+    /// Probed frame rate, as stored (`23.976`).
+    pub video_frame_rate: Option<String>,
 }
 
 impl OverlayMediaFacts {
@@ -773,6 +781,14 @@ pub struct OverlayFields {
     pub countdown: Option<OverlayCountdown>,
     /// The title's genres, primary first. Empty on episode images.
     pub genres: Vec<OverlayGenre>,
+    /// Facts about the title, not its files. Empty on episode images.
+    pub title: OverlayTitleFacts,
+    /// The deepest video bit depth present.
+    pub bit_depth: Option<u32>,
+    /// The frame rate of the file with the best resolution.
+    pub frame_rate: Option<OverlayFrameRate>,
+    /// The picture shape of the file with the best resolution.
+    pub aspect_ratio: Option<OverlayAspectRatio>,
 }
 
 /// One of a title's genres: the slug conditions match and the name labels
@@ -820,10 +836,43 @@ pub const GENRES_LABEL_SEPARATOR: &str = " / ";
 /// Most genres `genres_label` names, so a long list cannot overrun a badge.
 pub const MAX_GENRES_LABEL: usize = 3;
 
-/// Fields added to the contract after its first release. They enter a
-/// poster's input hash only with a value, and genres only when the template
-/// names one, so adding them redraws no poster that does not show them.
-const LATER_FIELDS: [&str; 3] = ["genre", "genre_label", "genres_label"];
+/// The fields of the contract's first release. Any other field enters a
+/// poster's input hash only with a value, and only when the template may
+/// show it ([`OverlayFields::for_template`]), so adding a field redraws no
+/// poster that does not show it.
+pub const FIRST_RELEASE_FIELDS: &[&str] = &[
+    "audio_channels",
+    "audio_codec",
+    "audio_label",
+    "edition",
+    "edition_label",
+    "hdr",
+    "hdr_label",
+    "lifecycle_date",
+    "lifecycle_days_left",
+    "lifecycle_days_text",
+    "rating_imdb",
+    "rating_letterboxd",
+    "rating_mdblist",
+    "rating_metacritic",
+    "rating_metacritic_user",
+    "rating_popcornmeter",
+    "rating_rottentomatoes",
+    "rating_tmdb",
+    "rating_trakt",
+    "resolution",
+    "resolution_label",
+    "series_status",
+    "series_status_label",
+    "source",
+    "source_label",
+    "video_codec",
+    "video_codec_label",
+];
+
+/// Most bits per sample a bit depth reads as; a larger stored value is not
+/// a real depth.
+const MAX_BIT_DEPTH: i64 = 16;
 
 /// Whether `value` is a genre slug: lowercase ASCII letters and digits in
 /// words joined by single hyphens.
@@ -856,14 +905,6 @@ pub fn genre_token(name: &str) -> String {
         }
     }
     out
-}
-
-/// Whether a template may name a genre field. Over-approximates: any
-/// mention of `genre`, comments included, counts. Used only to keep genres
-/// out of the input hash of a template that cannot show them, where a false
-/// yes costs a redraw when a title's genres change and nothing else.
-pub fn template_may_use_genre(svg: &str) -> bool {
-    svg.contains("genre")
 }
 
 /// Most days a countdown counts. A date further out shows this many, so a
@@ -958,6 +999,29 @@ impl OverlayFields {
                 editions.push(name);
             }
         }
+        let bit_depth = files
+            .iter()
+            .filter_map(|facts| facts.video_bit_depth)
+            .filter(|depth| (1..=MAX_BIT_DEPTH).contains(depth))
+            .max()
+            .and_then(|depth| u32::try_from(depth).ok());
+        // The first file of the best resolution; a title without one has no
+        // frame rate or shape.
+        let mut best: Option<(OverlayResolution, &OverlayMediaFacts)> = None;
+        for facts in files {
+            if let Some(resolution) = OverlayResolution::resolve(facts)
+                && best.is_none_or(|(known, _)| resolution > known)
+            {
+                best = Some((resolution, facts));
+            }
+        }
+        let best = best.map(|(_, facts)| facts);
+        let frame_rate = best
+            .and_then(|facts| facts.video_frame_rate.as_deref())
+            .and_then(OverlayFrameRate::from_stored);
+        let aspect_ratio = best.and_then(|facts| {
+            OverlayAspectRatio::from_dimensions(facts.video_width?, facts.video_height?)
+        });
         Self {
             resolution,
             hdr,
@@ -970,6 +1034,10 @@ impl OverlayFields {
             ratings: BTreeMap::new(),
             countdown: None,
             genres: Vec::new(),
+            title: OverlayTitleFacts::default(),
+            bit_depth,
+            frame_rate,
+            aspect_ratio,
         }
     }
 
@@ -979,11 +1047,34 @@ impl OverlayFields {
         self
     }
 
-    /// These fields as `template_svg` can show them: without genres when it
-    /// names no genre field, so a genre change leaves its posters alone.
+    /// Add the facts about the title that do not come from its files.
+    pub fn with_title_facts(mut self, facts: &OverlayTitleFacts) -> Self {
+        self.title = facts.clone();
+        self
+    }
+
+    /// These fields as `template_svg` can show them: without each group of
+    /// later fields it names none of, so a change to one leaves its posters
+    /// alone.
     pub fn for_template(mut self, template_svg: &str) -> Self {
-        if !template_may_use_genre(template_svg) {
-            self.genres.clear();
+        for group in LaterGroup::ALL {
+            if group.named_in(template_svg) {
+                continue;
+            }
+            match group {
+                LaterGroup::Genre => self.genres.clear(),
+                LaterGroup::ContentRating => self.title.content_ratings.clear(),
+                LaterGroup::Network => self.title.network = None,
+                LaterGroup::Studio => self.title.studio = None,
+                LaterGroup::OriginalLanguage => self.title.original_language = None,
+                LaterGroup::Country => self.title.country = None,
+                LaterGroup::UserTag => self.title.user_tags.clear(),
+                LaterGroup::List => self.title.lists.clear(),
+                LaterGroup::BitDepth => self.bit_depth = None,
+                LaterGroup::FrameRate => self.frame_rate = None,
+                LaterGroup::AspectRatio => self.aspect_ratio = None,
+                LaterGroup::StreamingOriginal => self.title.streaming_original = None,
+            }
         }
         self
     }
@@ -1097,6 +1188,58 @@ impl OverlayFields {
                 self.ratings.get(&source).cloned().unwrap_or_default(),
             );
         }
+        let title = &self.title;
+        for country in OverlayRatingCountry::ALL {
+            values.insert(
+                country.field(),
+                title
+                    .content_ratings
+                    .get(&country)
+                    .cloned()
+                    .unwrap_or_default(),
+            );
+        }
+        let token_of = |name: &Option<super::OverlayName>| {
+            name.as_ref()
+                .map(|name| name.token.clone())
+                .unwrap_or_default()
+        };
+        let name_of = |name: &Option<super::OverlayName>| {
+            name.as_ref()
+                .map(|name| name.name.clone())
+                .unwrap_or_default()
+        };
+        values.insert("network", token_of(&title.network));
+        values.insert("network_label", name_of(&title.network));
+        values.insert("studio", token_of(&title.studio));
+        values.insert("studio_label", name_of(&title.studio));
+        values.insert(
+            "streaming_original",
+            token(title.streaming_original.map(|v| v.token())),
+        );
+        values.insert(
+            "streaming_original_label",
+            token(title.streaming_original.map(|v| v.label())),
+        );
+        values.insert(
+            "original_language",
+            title.original_language.clone().unwrap_or_default(),
+        );
+        values.insert("country", title.country.clone().unwrap_or_default());
+        values.insert("user_tag", title.user_tags.join(LIST_TOKEN_SEPARATOR));
+        values.insert("list", title.lists.join(LIST_TOKEN_SEPARATOR));
+        values.insert(
+            "bit_depth",
+            self.bit_depth
+                .map(|depth| depth.to_string())
+                .unwrap_or_default(),
+        );
+        values.insert("frame_rate", token(self.frame_rate.map(|v| v.token())));
+        values.insert("aspect_ratio", token(self.aspect_ratio.map(|v| v.token())));
+        values.insert(
+            "aspect_ratio_label",
+            token(self.aspect_ratio.map(|v| v.label())),
+        );
         let countdown = self.countdown;
         values.insert(
             "lifecycle_days_left",
@@ -1119,7 +1262,7 @@ impl OverlayFields {
     pub fn canonical(&self) -> String {
         let mut out = String::new();
         for (key, value) in self.template_values() {
-            if value.is_empty() && LATER_FIELDS.contains(&key) {
+            if value.is_empty() && !FIRST_RELEASE_FIELDS.contains(&key) {
                 continue;
             }
             out.push_str(key);
@@ -1141,6 +1284,10 @@ impl OverlayFields {
             && self.ratings.is_empty()
             && self.countdown.is_none()
             && self.genres.is_empty()
+            && self.title == OverlayTitleFacts::default()
+            && self.bit_depth.is_none()
+            && self.frame_rate.is_none()
+            && self.aspect_ratio.is_none()
     }
 }
 
@@ -1194,6 +1341,26 @@ pub fn condition_values(field: &str) -> Option<Vec<&'static str>> {
             .iter()
             .map(|value| value.label())
             .collect(),
+        "frame_rate" => OverlayFrameRate::ALL
+            .iter()
+            .map(|value| value.token())
+            .collect(),
+        "aspect_ratio" => OverlayAspectRatio::ALL
+            .iter()
+            .map(|value| value.token())
+            .collect(),
+        "aspect_ratio_label" => OverlayAspectRatio::ALL
+            .iter()
+            .map(|value| value.label())
+            .collect(),
+        "streaming_original" => OverlayStreamingOriginal::ALL
+            .iter()
+            .map(|value| value.token())
+            .collect(),
+        "streaming_original_label" => OverlayStreamingOriginal::ALL
+            .iter()
+            .map(|value| value.label())
+            .collect(),
         _ => return None,
     })
 }
@@ -1213,7 +1380,11 @@ pub fn is_possible_condition_value(field: &str, value: &str) -> bool {
                 })
         }
         "edition" => !value.is_empty() && edition_token(value) == value,
-        "genre" => is_genre_token(value),
+        "genre" | "network" | "studio" | "user_tag" | "list" => is_genre_token(value),
+        "original_language" | "country" => overlay_code(value).as_deref() == Some(value),
+        "bit_depth" => value
+            .parse::<i64>()
+            .is_ok_and(|depth| (1..=MAX_BIT_DEPTH).contains(&depth) && depth.to_string() == value),
         "lifecycle_days_left" => value
             .parse::<u32>()
             .is_ok_and(|days| days <= MAX_COUNTDOWN_DAYS && days.to_string() == value),
@@ -1364,6 +1535,10 @@ impl OverlayFields {
                 OverlayVideoCodec::from_token,
             )?,
             source: parse(&sample.source, "source", OverlaySource::from_token)?,
+            title: OverlayTitleFacts::default(),
+            bit_depth: None,
+            frame_rate: None,
+            aspect_ratio: None,
             ratings: BTreeMap::new(),
             countdown: sample
                 .lifecycle_days_left
@@ -1406,6 +1581,9 @@ fn channel_layout(channels: i64) -> Option<String> {
 pub const EDITION_TOKEN_SEPARATOR: &str = ",";
 /// `edition_label` joins the display names.
 pub const EDITION_LABEL_SEPARATOR: &str = " / ";
+/// `user_tag` and `list` hold every slug, comma separated; a condition
+/// matches when any of them equals a listed value.
+pub const LIST_TOKEN_SEPARATOR: &str = ",";
 
 /// The values a condition compares against for one field: each edition
 /// or genre separately for the multi-valued edition and genre fields, the
@@ -1419,6 +1597,7 @@ pub fn condition_value_set<'v>(field: &str, value: &'v str) -> Vec<&'v str> {
         "edition_label" => value.split(EDITION_LABEL_SEPARATOR).collect(),
         "genre" => value.split(GENRE_TOKEN_SEPARATOR).collect(),
         "genres_label" => value.split(GENRES_LABEL_SEPARATOR).collect(),
+        "user_tag" | "list" => value.split(LIST_TOKEN_SEPARATOR).collect(),
         _ => vec![value],
     }
 }
@@ -1458,11 +1637,29 @@ pub fn edition_token(edition: &str) -> String {
 /// Every placeholder and condition field a template may reference, in the
 /// order `template_values` yields them. Part of the public contract.
 pub const TEMPLATE_FIELDS: &[&str] = &[
+    "aspect_ratio",
+    "aspect_ratio_label",
     "audio_channels",
     "audio_codec",
     "audio_label",
+    "bit_depth",
+    "content_rating_au",
+    "content_rating_br",
+    "content_rating_ca",
+    "content_rating_de",
+    "content_rating_es",
+    "content_rating_fr",
+    "content_rating_gb",
+    "content_rating_it",
+    "content_rating_jp",
+    "content_rating_kr",
+    "content_rating_nl",
+    "content_rating_nz",
+    "content_rating_us",
+    "country",
     "edition",
     "edition_label",
+    "frame_rate",
     "genre",
     "genre_label",
     "genres_label",
@@ -1471,6 +1668,10 @@ pub const TEMPLATE_FIELDS: &[&str] = &[
     "lifecycle_date",
     "lifecycle_days_left",
     "lifecycle_days_text",
+    "list",
+    "network",
+    "network_label",
+    "original_language",
     "rating_imdb",
     "rating_letterboxd",
     "rating_mdblist",
@@ -1486,6 +1687,11 @@ pub const TEMPLATE_FIELDS: &[&str] = &[
     "series_status_label",
     "source",
     "source_label",
+    "streaming_original",
+    "streaming_original_label",
+    "studio",
+    "studio_label",
+    "user_tag",
     "video_codec",
     "video_codec_label",
 ];

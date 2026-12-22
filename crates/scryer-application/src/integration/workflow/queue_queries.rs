@@ -1244,7 +1244,7 @@ impl AppUseCase {
     }
 }
 fn password_retry_recovery_queue_item(submission: DownloadSubmission) -> DownloadQueueItem {
-    DownloadQueueItem { client_job_protocol: None,
+    DownloadQueueItem { client_job_protocol: None, downloaded_bytes: None,
         supports_pause: true,
         supports_resume: true,
         id: submission.download_id.to_string(),
@@ -2197,6 +2197,27 @@ impl AppUseCase {
         Ok(())
     }
 }
+/// The grab recorded for the download that owns a client job, or, when no grab
+/// is recorded under that download, the one the job's grabs agree on as the
+/// import reads them.
+async fn submission_owning_client_job(
+    app: &AppUseCase,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
+    locator: &ClientJobLocator,
+) -> AppResult<Option<DownloadSubmission>> {
+    let submissions = &app.services.workflow.download_submissions;
+    match submissions
+        .find_by_client_item_id_for_download(canonical_download_id, locator)
+        .await?
+    {
+        Some(submission) => Ok(Some(submission)),
+        None => Ok(match crate::download_identity::ClientJobGrab::by_client_job(app, locator).await? {
+            crate::download_identity::ClientJobGrab::Grab(submission) => Some(*submission),
+            crate::download_identity::ClientJobGrab::Unrecorded | crate::download_identity::ClientJobGrab::Ambiguous(_) => None,
+        }),
+    }
+}
+
 impl AppUseCase {
     pub async fn find_download_queue_scope(
         &self,
@@ -2207,16 +2228,12 @@ impl AppUseCase {
     ) -> AppResult<Option<SubmissionScope>> {
         self.require_privileged_queue_library_ids(actor).await?;
 
-        let submission = self
-            .services
-            .workflow
-            .download_submissions
-            .find_by_client_item_id(&ClientJobLocator::new(
-                client_id,
-                client_type,
-                download_client_item_id,
-            ))
-            .await?;
+        let submission = submission_owning_client_job(
+            self,
+            None,
+            &ClientJobLocator::new(client_id, client_type, download_client_item_id),
+        )
+        .await?;
         if let Some(submission) = submission.as_ref() {
             if matches!(submission.scope, SubmissionScope::Orphan) {
                 return Ok(Some(SubmissionScope::Orphan));
@@ -2381,7 +2398,7 @@ mod queue_query_unit_tests {
     use crate::{DownloadSubmission, DownloadSubmissionPurpose, SubmissionScope};
 
     fn queue_item() -> DownloadQueueItem {
-        DownloadQueueItem { client_job_protocol: None,
+        DownloadQueueItem { client_job_protocol: None, downloaded_bytes: None,
             supports_pause: true,
             supports_resume: true,
             id: "item-1".to_string(),

@@ -1124,6 +1124,8 @@ const pt_BR: LocaleDictionary = {
     "Esta nova tentativa de importação já está em andamento ou aguardando reconciliação.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "O registro de importação a repetir não foi encontrado.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Esta importação nunca foi concluída, e o Scryer não acompanha mais o download dela.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "As novas tentativas automáticas de importação pararam: as tentativas repetidas não avançaram. Tente a importação novamente depois de corrigir a causa.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -3509,6 +3511,8 @@ const pt_BR: LocaleDictionary = {
     "O intervalo de consulta da aquisição deve ser de pelo menos 1 segundo.",
   "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
     "Os limites da aquisição não podem ser negativos.",
+  "error.reason.SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE":
+    "O tempo limite para torrents parados deve ser de 1 a 720 horas.",
   "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
     "O intervalo de varredura da aquisição deve ser de pelo menos 1 segundo.",
   "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
@@ -4140,6 +4144,8 @@ const pt_BR: LocaleDictionary = {
     "O caminho do arquivo está fora de todas as raízes de biblioteca configuradas. Corrija as raízes da biblioteca ou a pasta do título e gere outra prévia.",
   "queue.attention.downloadPasswordRetry":
     "Uma nova tentativa de senha do download aguarda reconciliação. Remova este download se o cliente não tiver mais a tarefa.",
+  "queue.attention.importWaitsForOther":
+    "Outra importação da mesma tarefa do cliente ainda não terminou. Esta importação começará sozinha em seguida.",
   "titleDelete.refusal.recycle":
     "O título foi excluído, mas algumas entradas da lixeira não puderam ser removidas.",
   "titleDelete.refusal.retry":
@@ -4216,6 +4222,10 @@ const pt_BR: LocaleDictionary = {
   "error.reason.TORBOX_REMOTE_FAILED":
     "O TorBox informa que este download falhou.",
   "error.reason.TORBOX_ITEM_MISSING": "O TorBox não tem mais este download.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED":
+    "Este torrent está parado: não houve progresso de download durante o tempo configurado.",
+  "error.reason.DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT":
+    "Este torrent parou de baixar e nunca foi concluído. Ele permanece no cliente de download com seus dados parciais porque o perfil de semeadura nunca remove ou o cliente informa que ele é privado. Remova-o lá manualmente se não o quiser mais.",
   "error.reason.TORBOX_STALLED": "Este download está parado no TorBox.",
   "error.reason.TORBOX_FILE_PATHS_UNUSABLE":
     "Os nomes de arquivo deste download do TorBox não podem ser salvos neste sistema.",
@@ -4780,6 +4790,7 @@ const pt_BR: LocaleDictionary = {
   "label.createEnabled": "Criar habilitada",
   "label.createDisabled": "Criar desabilitada",
   "unit.seconds": "segundos",
+  "unit.hours": "horas",
   "unit.days": "dias",
   "label.enable": "Habilitar",
   "label.disable": "Desabilitar",
@@ -5829,6 +5840,12 @@ const pt_BR: LocaleDictionary = {
   "settings.acquisitionMaxScopesPerCycle": "Itens verificados por pesquisa",
   "settings.acquisitionMaxScopesPerCycleHelp":
     "O máximo de itens procurados que uma pesquisa na biblioteca examina. Os limites de taxa dos indexadores decidem quantas pesquisas são realmente enviadas.",
+  "settings.stalledTorrentRecovery": "Recuperação de torrents parados",
+  "settings.stalledTorrentRecoveryHelp":
+    "Quando um torrent obtido pelo Scryer não baixa nada durante o tempo abaixo, o Scryer o marca como falho, bloqueia esse lançamento e procura outro. Quando a configuração \"Remover com falha\" do cliente de download está ativada, o torrent e seus dados parciais são removidos, a menos que o perfil de semeadura nunca remova ou o cliente informe que o torrent é privado.",
+  "settings.stalledTorrentTimeout": "Marcar um torrent como falho após",
+  "settings.stalledTorrentTimeoutHelp":
+    "Tempo sem nenhum progresso de download, de 1 a 720 horas.",
   "settings.acquisitionReconvergeDays": "Pesquisar de novo após",
   "settings.acquisitionReconvergeDaysHelp":
     "Depois que um item foi pesquisado em todos os indexadores, os feeds RSS ficam de olho em novos lançamentos. Defina um número de dias para pesquisá-lo de novo mesmo assim, caso um feed deixe algo passar. 0 desativa isso.",
@@ -6963,6 +6980,10 @@ const pt_BR: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Ver a prévia e aplicar as renomeações de {{count}} títulos selecionados.",
   "title.selectTitle": "Selecionar {{name}}",
+  "title.menuOpen": "Abrir",
+  "title.menuSelect": "Selecionar",
+  "title.menuDeselect": "Desmarcar",
+  "title.menuActionsFor": "Ações para {{name}}",
   "title.selectAllTitles": "Selecionar todos os títulos visíveis",
   "title.seasonMonitored": "Temporada monitorada",
   "title.episodeMonitored": "Episódio monitorado",
@@ -10363,6 +10384,8 @@ const pt_BR: LocaleDictionary = {
   "setup.appearanceTitle": "Escolha sua aparência",
   "setup.appearanceDescription":
     "Escolha um estilo e cores para sua conta. Você pode alterá-los a qualquer momento no seu perfil.",
+  "setup.stepVisibility": "O que você vê",
+  "setup.visibilityTitle": "Escolha o que você vê",
   "setup.stepPrivacy": "Privacidade",
   "setup.privacyTitle": "Sua privacidade",
   "setup.privacyDescription":
@@ -15349,6 +15372,32 @@ const pt_BR: LocaleDictionary = {
     "Nomes de edição separados por vírgulas, por exemplo Director's Cut, Extended. Deixe Mostrar quando vazio para mostrar em todas as edições. Ocultar tem prioridade.",
   "settings.overlays.genreValuesHelp":
     "Nomes de gênero como o Scryer os mostra, separados por vírgulas, por exemplo Science Fiction, Comedy. Deixe Mostrar quando vazio para mostrar em todos os gêneros. Ocultar tem prioridade.",
+  "settings.overlays.badgeKindContentRating":
+    "Classificação indicativa",
+  "settings.overlays.badgeKindNetwork":
+    "Emissora",
+  "settings.overlays.badgeKindStudio":
+    "Estúdio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Original de streaming",
+  "settings.overlays.badgeKindAspectRatio":
+    "Proporção de tela",
+  "settings.overlays.badgeKindFrameRate":
+    "Taxa de quadros",
+  "settings.overlays.badgeKindBitDepth":
+    "Profundidade de bits",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Idioma original",
+  "settings.overlays.conditionFieldCountry":
+    "País",
+  "settings.overlays.conditionFieldUserTag":
+    "Tag",
+  "settings.overlays.conditionFieldList":
+    "Lista",
+  "settings.overlays.namesValuesHelp":
+    "Nomes como o Scryer os mostra, separados por vírgulas, por exemplo HBO, A24. Deixe Mostrar quando vazio para mostrar com qualquer valor. Ocultar tem prioridade.",
+  "settings.overlays.codeValuesHelp":
+    "Códigos de duas ou três letras, separados por vírgulas, por exemplo en, ja. Deixe Mostrar quando vazio para mostrar com qualquer valor. Ocultar tem prioridade.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Largura",

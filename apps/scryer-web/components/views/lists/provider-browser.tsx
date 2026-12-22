@@ -2,6 +2,7 @@ import * as React from "react";
 import { Link2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import type { ItemMenuRequest } from "@/components/ui/item-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
   ListAuthBadge,
@@ -47,6 +48,8 @@ type ProviderBrowserProps = {
     provider: string,
     changes: ListProviderSettingChange[],
   ) => Promise<boolean>;
+  /** Opens the screen's one item menu; omitted = lists have no menu. */
+  onOpenItemMenu?: (request: ItemMenuRequest) => void;
 };
 
 /**
@@ -63,6 +66,7 @@ export function ProviderBrowser({
   onPreviewSource,
   providerSettings,
   onSaveProviderSettings,
+  onOpenItemMenu,
 }: ProviderBrowserProps) {
   const t = useTranslate();
   const catalog = React.useMemo(() => publicProviders(providers), [providers]);
@@ -166,6 +170,7 @@ export function ProviderBrowser({
                 key={`lists-catalog-${shown.providerType}-${group.items[0]?.id ?? "group"}`}
                 id={`lists-catalog-${shown.providerType}-${group.items[0]?.id ?? "group"}`}
                 providerType={shown.providerType}
+                onOpenItemMenu={onOpenItemMenu}
                 rows={group.items.map((item) => ({
                   key: item.id,
                   name: item.name,

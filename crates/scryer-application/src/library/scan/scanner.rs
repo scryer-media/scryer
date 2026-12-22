@@ -45,9 +45,21 @@ pub struct LibraryScanSummary {
     pub arr_files_direct: usize,
     pub arr_files_from_history: usize,
     pub arr_files_conflicted: usize,
+    /// Changes a refresh made that none of the counts above names: a title's
+    /// folder or root set right, metadata brought up to date, a linked folder
+    /// converted, a file analysed again, or a part of the refresh that failed.
+    /// Internal: it only decides whether an unattended refresh did anything.
+    pub other_changes: usize,
 }
 
 impl LibraryScanSummary {
+    /// Whether the scan changed the library, as opposed to finding it as it
+    /// was. Unmatched and skipped items are met again on every scan, so they
+    /// are not changes.
+    pub(crate) fn changed_library(&self) -> bool {
+        self.matched > 0 || self.imported > 0 || self.relinked > 0 || self.other_changes > 0
+    }
+
     pub fn absorb(&mut self, delta: &LibraryScanSummary) {
         self.scanned = self.scanned.saturating_add(delta.scanned);
         self.matched = self.matched.saturating_add(delta.matched);
@@ -62,6 +74,7 @@ impl LibraryScanSummary {
         self.arr_files_conflicted = self
             .arr_files_conflicted
             .saturating_add(delta.arr_files_conflicted);
+        self.other_changes = self.other_changes.saturating_add(delta.other_changes);
     }
 }
 
@@ -779,6 +792,9 @@ pub struct MovieMetadata {
     pub anidb_id: Option<i64>,
     pub canonical_tags: Vec<CanonicalMediaTag>,
     pub studio: String,
+    /// TMDB's production companies, in its order, as SMG serves them. Empty
+    /// when TMDB lists none or SMG has not fetched them yet.
+    pub production_companies: Vec<String>,
     pub tmdb_release_date: Option<String>,
     pub movie_release_dates: Option<scryer_domain::MovieReleaseDates>,
     pub ratings: crate::TitleRatingSummary,

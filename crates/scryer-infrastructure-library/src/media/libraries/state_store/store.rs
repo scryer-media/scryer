@@ -12,8 +12,8 @@ use scryer_application::{
     LibraryProbeRepository, LibraryProbeSignature, MediaIssueRecycleIntent, NewBlocklistEntry,
     NewMediaIssue, PendingRelease, PendingReleaseObservation, PendingReleasePageSort,
     PendingReleaseRepository, PendingReleaseRole, PendingReleaseStatus, PendingReleasesPageQuery,
-    ReleaseDecision, ReleaseSeedMinimums, SubtitleDownloadRepository, UnmarkedMediaIssue,
-    normalize_release_name,
+    ReleaseDecision, ReleaseSeedMinimums, SubtitleDownloadRepository, TitleImageBlobPrune,
+    UnmarkedMediaIssue, normalize_release_name,
     subtitles::{
         ExternalSubtitleDetectionSource, ExternalSubtitleProbeCacheEntry, SubtitleSearchBackoff,
         SubtitleSearchBackoffKey,
@@ -2084,6 +2084,42 @@ async fn execute_housekeeping_delete(
     Ok(rows_affected as u32)
 }
 
+const UNREFERENCED_TITLE_IMAGE_BLOBS_SQL: &str = "SELECT blob.digest
+   FROM title_image_blobs blob
+  WHERE blob.digest > {}
+    AND NOT EXISTS (
+        SELECT 1
+          FROM title_image_variants variant
+         WHERE variant.blob_digest = blob.digest
+    )
+  ORDER BY blob.digest
+  LIMIT {}";
+
+/// Delete the blobs in `digests` that no title image variant uses. The list was
+/// read before this write began, so a blob that has gained a variant since is
+/// kept.
+async fn delete_unreferenced_title_image_blobs(
+    datastore: &StoreDatastore,
+    digests: Vec<String>,
+) -> AppResult<u32> {
+    execute_housekeeping_delete(
+        datastore,
+        "prune_unreferenced_title_image_blobs",
+        format!(
+            "DELETE FROM title_image_blobs
+              WHERE digest IN ({})
+                AND NOT EXISTS (
+                    SELECT 1
+                      FROM title_image_variants variant
+                     WHERE variant.blob_digest = title_image_blobs.digest
+                )",
+            placeholders(digests.len())
+        ),
+        digests.into_iter().map(SqlArg::Text).collect(),
+    )
+    .await
+}
+
 /// Most rows one retention batch deletes, so a large backlog never holds the
 /// single SQLite writer for one long statement.
 const HOUSEKEEPING_DELETE_BATCH: i64 = 5_000;
@@ -2626,25 +2662,31 @@ impl HousekeepingRepository for HousekeepingStore {
         delete_media_files_by_ids_shared(&self.datastore, ids).await
     }
 
-    async fn prune_unreferenced_title_image_blobs(&self, limit: u32) -> AppResult<u32> {
-        execute_housekeeping_delete(
-            &self.datastore,
-            "prune_unreferenced_title_image_blobs",
-            "DELETE FROM title_image_blobs
-              WHERE digest IN (
-                    SELECT blob.digest
-                      FROM title_image_blobs blob
-                     WHERE NOT EXISTS (
-                            SELECT 1
-                              FROM title_image_variants variant
-                             WHERE variant.blob_digest = blob.digest
-                     )
-                     ORDER BY blob.digest
-                     LIMIT {}
-              )",
-            vec![SqlArg::I64(i64::from(limit))],
+    async fn prune_unreferenced_title_image_blobs(
+        &self,
+        after: Option<&str>,
+        limit: u32,
+    ) -> AppResult<TitleImageBlobPrune> {
+        // Walking on from the last digest keeps the whole sweep one pass over
+        // the blobs, instead of stepping over every used one again per batch.
+        let digests = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            UNREFERENCED_TITLE_IMAGE_BLOBS_SQL,
+            &[
+                SqlArg::Text(after.unwrap_or_default().to_string()),
+                SqlArg::I64(i64::from(limit)),
+            ],
         )
-        .await
+        .await?
+        .iter()
+        .map(|row| row.text("digest"))
+        .collect::<AppResult<Vec<_>>>()?;
+        let Some(last) = digests.last().cloned() else {
+            return Ok(TitleImageBlobPrune::default());
+        };
+        let next_after = (digests.len() >= limit as usize).then_some(last);
+        let pruned = delete_unreferenced_title_image_blobs(&self.datastore, digests).await?;
+        Ok(TitleImageBlobPrune { pruned, next_after })
     }
 
     async fn run_database_maintenance(&self) -> AppResult<()> {
@@ -3099,20 +3141,6 @@ impl PendingReleaseRepository for PendingReleaseStore {
             encryption_key.as_ref(),
         )
         .await
-    }
-
-    async fn has_waiting_pending_releases(&self) -> AppResult<bool> {
-        // Seeks `idx_pending_releases_status`; no row is decoded.
-        Ok(SqlRuntime::fetch_optional(
-            self.datastore.read_exec(),
-            "SELECT 1 AS present
-               FROM pending_releases
-              WHERE status IN ('waiting', 'standby')
-              LIMIT 1",
-            &[],
-        )
-        .await?
-        .is_some())
     }
 
     async fn has_expired_pending_releases(&self, now: &str) -> AppResult<bool> {
@@ -5355,9 +5383,10 @@ mod index_plan_tests {
     use std::sync::Arc;
 
     use super::{
-        RELEASE_DECISION_IDENTITY_SELECT_SQL, WantedProjection,
-        active_release_age_unknown_pending_releases_sql, grabbed_scopes_for_titles_sql,
-        mismatch_recovery_scopes_for_title_statement, wanted_item_projection_sql,
+        RELEASE_DECISION_IDENTITY_SELECT_SQL, UNREFERENCED_TITLE_IMAGE_BLOBS_SQL, WantedProjection,
+        active_release_age_unknown_pending_releases_sql, delete_unreferenced_title_image_blobs,
+        grabbed_scopes_for_titles_sql, mismatch_recovery_scopes_for_title_statement,
+        wanted_item_projection_sql,
     };
     use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
 
@@ -5387,6 +5416,73 @@ mod index_plan_tests {
         .iter()
         .map(|row| row.text("detail").expect("plan detail"))
         .collect()
+    }
+
+    #[tokio::test]
+    async fn unused_image_blobs_are_walked_by_digest_and_checked_by_index() {
+        let datastore = datastore().await;
+        let args = [SqlArg::Text("blob-1".to_string()), SqlArg::I64(100)];
+        let plan = query_plan(&datastore, UNREFERENCED_TITLE_IMAGE_BLOBS_SQL, &args).await;
+        assert!(
+            plan.iter()
+                .any(|line| line.starts_with("SEARCH blob ") && line.contains("(digest>?)")),
+            "the walk must seek past the last digest: {plan:#?}"
+        );
+        assert!(
+            plan.iter()
+                .any(|line| line.contains("idx_title_image_variants_blob_digest")),
+            "a blob's variants must be sought by digest: {plan:#?}"
+        );
+        assert!(
+            !plan
+                .iter()
+                .any(|line| line.starts_with("SCAN") || line.contains("TEMP B-TREE")),
+            "neither table may be scanned or sorted: {plan:#?}"
+        );
+    }
+
+    /// The list of unused blobs is read before the delete takes the write lock,
+    /// so artwork stored in between may use a listed blob.
+    #[tokio::test]
+    async fn a_listed_blob_that_gained_a_variant_is_not_deleted() {
+        let datastore = datastore().await;
+        for sql in [
+            "PRAGMA foreign_keys = OFF",
+            "INSERT INTO title_image_blobs (digest, format, width, height, bytes, created_at, updated_at)
+             VALUES ('reused', 'avif', 1, 1, x'00', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+                    ('unused', 'avif', 1, 1, x'00', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        ] {
+            SqlRuntime::execute(datastore.read_exec(), sql, &[])
+                .await
+                .expect("seed blobs");
+        }
+        let listed = vec!["reused".to_string(), "unused".to_string()];
+        SqlRuntime::execute(
+            datastore.read_exec(),
+            "INSERT INTO title_image_variants
+                 (id, title_image_id, variant_key, blob_digest, created_at, updated_at)
+             VALUES ('variant', 'image', 'w250', 'reused',
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            &[],
+        )
+        .await
+        .expect("store a variant");
+
+        let pruned = delete_unreferenced_title_image_blobs(&datastore, listed)
+            .await
+            .expect("the delete succeeds");
+        assert_eq!(pruned, 1);
+        let left = SqlRuntime::fetch_all(
+            datastore.read_exec(),
+            "SELECT digest FROM title_image_blobs",
+            &[],
+        )
+        .await
+        .expect("blobs should list")
+        .iter()
+        .map(|row| row.text("digest").expect("digest"))
+        .collect::<Vec<_>>();
+        assert_eq!(left, ["reused"]);
     }
 
     #[tokio::test]

@@ -8,6 +8,7 @@ import {
 } from "./setup-chrome";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { useFacets } from "@/lib/facets/use-facets";
 import type {
   ExternalImportMonitorWarmupPhaseProgress,
   ExternalImportMonitorWarmupProgress,
@@ -55,6 +56,7 @@ interface SetupSummaryViewProps {
 function formatFacetPrefs(
   facetPrefs: Record<ViewCategoryId, FacetQualityPrefs>,
   t: (key: string) => string,
+  isVisible: (facet: string) => boolean,
 ): string {
   const FACET_LABELS: Record<ViewCategoryId, string> = {
     MOVIE: t("setup.facetMovies"),
@@ -63,6 +65,7 @@ function formatFacetPrefs(
   };
   // eslint-disable-next-line no-restricted-syntax -- setup creates libraries for every facet before any user preference exists
   return (["MOVIE", "SERIES", "ANIME"] as ViewCategoryId[])
+    .filter(isVisible)
     .map((facet) => {
       const p = facetPrefs[facet];
       const quality = formatQualityTarget(p.quality);
@@ -158,10 +161,11 @@ export function SetupSummaryView({
 }: SetupSummaryViewProps) {
   const isImportPath =
     importedDcCount !== undefined || importedIdxCount !== undefined;
+  const { isVisible } = useFacets();
   const mediaPathsSummary = [
-    ...moviesPaths,
-    ...seriesPaths,
-    ...(animePaths ?? []),
+    ...(isVisible("MOVIE") ? moviesPaths : []),
+    ...(isVisible("SERIES") ? seriesPaths : []),
+    ...(isVisible("ANIME") ? (animePaths ?? []) : []),
   ].join(", ");
   const warmupPhaseState = monitorWarmupProgress
     ? activeWarmupPhaseState(monitorWarmupProgress, t)
@@ -190,7 +194,7 @@ export function SetupSummaryView({
   const items: SummaryItem[] = [
     stepItem("quality", {
       label: t("setup.summaryPersona"),
-      value: formatFacetPrefs(facetPrefs, t),
+      value: formatFacetPrefs(facetPrefs, t, isVisible),
     }),
     stepItem(
       "mediaPaths",

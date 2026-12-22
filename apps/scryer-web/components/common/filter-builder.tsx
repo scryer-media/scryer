@@ -5,7 +5,7 @@
  * filters where it already does.
  */
 import * as React from "react";
-import { Ban, Check, ChevronDown, Plus, X } from "lucide-react";
+import { Check, ChevronDown, Plus, CircleMinus, FilterX } from "lucide-react";
 
 import { SubtitleLanguagePicker } from "@/components/common/subtitle-language-picker";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -205,7 +205,7 @@ export function IncludeExcludeField({
             onClick={() => setExcludeAsked(true)}
             className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--scry-accent-ring)] disabled:opacity-40"
           >
-            <Ban className="h-3 w-3" aria-hidden="true" />
+            <FilterX className="h-3 w-3" aria-hidden="true" />
             {t("filterBuilder.exclude")}
           </button>
         )}
@@ -225,7 +225,7 @@ export function IncludeExcludeField({
       {showExclude ? (
         <div className="mt-1.5 flex items-start gap-2">
           <span className="mt-2.5 inline-flex shrink-0 items-center gap-1 text-[11.5px] font-semibold text-[var(--scry-danger-text)]">
-            <Ban className="h-3 w-3" aria-hidden="true" />
+            <FilterX className="h-3 w-3" aria-hidden="true" />
             {t("filterBuilder.not")}
           </span>
           <SubtitleLanguagePicker
@@ -312,7 +312,7 @@ export function TriStateChips({
                 <Check className="h-3 w-3" aria-hidden="true" />
               ) : null}
               {state === "exclude" ? (
-                <Ban className="h-3 w-3" aria-hidden="true" />
+                <FilterX className="h-3 w-3" aria-hidden="true" />
               ) : null}
               <span
                 className={cn(
@@ -387,7 +387,7 @@ export function TriStateLegend() {
         {t("filterBuilder.legendInclude")}
       </span>
       <span className="inline-flex items-center gap-1 text-[var(--scry-danger-text)]">
-        <Ban className="h-3 w-3" aria-hidden="true" />
+        <FilterX className="h-3 w-3" aria-hidden="true" />
         {t("filterBuilder.legendExclude")}
       </span>
       <span>{t("filterBuilder.legendCycle")}</span>
@@ -461,7 +461,7 @@ export function ConditionRowCard({
           onClick={onRemove}
           className="flex size-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
         >
-          <X className="h-3.5 w-3.5" aria-hidden="true" />
+          <CircleMinus className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1.5 text-[11.5px] text-[var(--scry-faint)]">

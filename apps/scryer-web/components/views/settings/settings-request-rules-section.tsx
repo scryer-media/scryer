@@ -4,7 +4,7 @@ import {
 } from "@/lib/utils/rego-diagnostics";
 import { Panel } from "@/components/common/panel";
 import * as React from "react";
-import { BookOpen, Copy, Edit, Plus, Sparkles, Trash2 } from "lucide-react";
+import { BookOpen, Edit, Plus, Sparkles, Trash2, CopyPlus } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { HelpLabel } from "@/components/common/info-help";
 import {
@@ -71,6 +71,12 @@ import {
   REQUEST_RULE_TEMPLATES,
   type RequestRuleTemplate,
 } from "@/lib/constants/request-rule-templates";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
 import type { LibraryRecord } from "@/lib/types";
@@ -1104,6 +1110,8 @@ function RequestDecisionsPanel({
   );
 }
 
+const requestRuleId = (record: RequestRuleSetRecord) => record.id;
+
 export function SettingsRequestRulesSection({
   section,
   isEditorOpen,
@@ -1218,6 +1226,42 @@ export function SettingsRequestRulesSection({
     />
   );
 
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: rulePage.rows,
+    recordId: requestRuleId,
+    contents: (record) => ({
+      name: record.name,
+      entries: [
+        {
+          kind: "action",
+          id: "copy",
+          label: t("settings.requestRuleCopy"),
+          icon: CopyPlus,
+          onSelect: () => copyRuleSet(record),
+        },
+        {
+          kind: "action",
+          id: "edit",
+          label: t("label.edit"),
+          icon: Edit,
+          onSelect: () => editRuleSet(record),
+        },
+        { kind: "separator" },
+        {
+          kind: "action",
+          id: "delete",
+          label: t("label.delete"),
+          icon: Trash2,
+          tone: "danger",
+          disabled: mutatingRuleSetId === record.id,
+          onSelect: () => deleteRuleSet(record),
+        },
+      ],
+    }),
+  });
+
   // Trying a request and reading decisions are one pane each, in the same
   // column width as the rule list so the tabs do not move between them. A
   // draft open in the rule editor stays open, so it can still be tried here.
@@ -1293,7 +1337,7 @@ export function SettingsRequestRulesSection({
           flush
         >
           <div className="overflow-x-auto">
-            <Table>
+            <Table {...menuGesture}>
               <TableHeader>
                 <TableRow>
                   {(
@@ -1339,6 +1383,8 @@ export function SettingsRequestRulesSection({
                       data-ui="settings-table-row"
                       key={record.id}
                       id={settingsRequestRuleRowId(record.id)}
+                      {...recordMenuItem(record.id)}
+                      className={RECORD_MENU_CLASS}
                       data-request-rule-enabled={
                         record.enabled ? "true" : "false"
                       }
@@ -1385,7 +1431,7 @@ export function SettingsRequestRulesSection({
                             tone="neutral"
                             onClick={() => copyRuleSet(record)}
                           >
-                            <Copy className="h-4 w-4" />
+                            <CopyPlus className="h-4 w-4" />
                           </IconButton>
                           <IconButton
                             id={settingsRequestRuleEditId(record.id)}
@@ -1591,6 +1637,7 @@ export function SettingsRequestRulesSection({
       >
         <RequestContextReference />
       </GutterPanel>
+      {itemMenu.element}
     </div>
   );
 }

@@ -273,6 +273,8 @@ export type AcquisitionSettingsInput = {
   walkIntensity: AcquisitionWalkIntensity;
   longTailBackfillMaxScopesPerCycle: number;
   longTailReconvergeDays: number;
+  stalledTorrentRecoveryEnabled: boolean;
+  stalledTorrentTimeoutHours: number;
 };
 
 /**
@@ -291,6 +293,8 @@ export function buildAcquisitionSettingsInput(
     longTailBackfillMaxScopesPerCycle:
       settings.longTailBackfillMaxScopesPerCycle,
     longTailReconvergeDays: settings.longTailReconvergeDays,
+    stalledTorrentRecoveryEnabled: settings.stalledTorrentRecoveryEnabled,
+    stalledTorrentTimeoutHours: settings.stalledTorrentTimeoutHours,
   };
 }
 

@@ -18,13 +18,13 @@ import {
   HardDrive,
   Import as ImportIcon,
   Layers,
-  Pencil,
   Plus,
   RefreshCw,
   Save,
   Send,
   SlidersVertical,
   Trash2,
+  Edit,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -2025,7 +2025,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                                 onClick={() => openEdit(index)}
                                 disabled={actionBusy}
                               >
-                                <Pencil className="h-4 w-4" />
+                                <Edit className="h-4 w-4" />
                               </IconButton>
                               <IconButton
                                 id={selectorId(

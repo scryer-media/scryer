@@ -70,7 +70,9 @@ use std::time::{Duration, Instant};
 const IMPORT_TRANSFER_PROGRESS_MIN_INTERVAL: Duration = Duration::from_secs(1);
 const IMPORT_TRANSFER_PROGRESS_MIN_BYTES: u64 = 64 * 1024 * 1024;
 const IMPORT_TRANSFER_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(30);
-const IMPORT_STALE_RECOVERY_SECONDS: i64 = 45 * 60;
+/// How long a running import may go without writing anything before it counts
+/// as cut off. A transfer writes its progress far more often.
+pub const IMPORT_STALE_RECOVERY_SECONDS: i64 = 45 * 60;
 
 fn should_persist_import_transfer_progress(
     progress: &crate::ImportFileTransferProgress,

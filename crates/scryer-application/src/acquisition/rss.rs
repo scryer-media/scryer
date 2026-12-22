@@ -3283,32 +3283,14 @@ impl AppUseCase {
         true
     }
 
-    /// The scheduler's pre-flight for the pending-release tick.
-    ///
-    /// The job itself only reports; the re-evaluation happens inside the RSS
-    /// cycle. With nothing parked there is nothing to report on, and a run
-    /// record saying so every minute is the scheduler's heartbeat rather than
-    /// the workflow's state. Anything that fails to answer is treated as
-    /// "there is work", so a broken read degrades to the old always-record
-    /// behaviour.
+    /// The scheduler's pre-flight for the pending-release job: is an external
+    /// announcement parked? A release an indexer observed is re-evaluated by
+    /// the RSS cycle, so one waiting is no work for this job. A failed read
+    /// counts as work, so the run that follows reports it.
     pub(crate) async fn pending_release_tick_has_work(&self) -> bool {
-        let waiting = self
-            .services
-            .workflow
-            .pending_releases
-            .has_waiting_pending_releases()
+        self.next_parked_announcement_check(Utc::now())
             .await
-            .unwrap_or(true);
-        if waiting {
-            return true;
-        }
-        self.services
-            .workflow
-            .pending_releases
-            .list_active_release_age_unknown_pending_releases()
-            .await
-            .map(|pending| !pending.is_empty())
-            .unwrap_or(true)
+            .map_or(true, |check| check.is_some())
     }
 
     /// Takes one page of feed results through the cycle: records every GUID

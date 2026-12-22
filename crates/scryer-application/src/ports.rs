@@ -7506,6 +7506,15 @@ pub trait LogicalBackupExporter: Send + Sync {
     ) -> AppResult<crate::BackupExportOutcome>;
 }
 
+/// What one batch of the unused image blob sweep did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TitleImageBlobPrune {
+    pub pruned: u32,
+    /// Where the next batch starts. `None` once no unused blob is left past
+    /// this batch.
+    pub next_after: Option<String>,
+}
+
 #[async_trait]
 pub trait HousekeepingRepository: Send + Sync {
     async fn delete_stale_workflow_operations(
@@ -7546,7 +7555,13 @@ pub trait HousekeepingRepository: Send + Sync {
     async fn list_all_media_file_paths(&self) -> AppResult<Vec<(String, String)>>;
     async fn list_media_files_with_roots(&self) -> AppResult<Vec<HousekeepingMediaFileRootRow>>;
     async fn delete_media_files_by_ids(&self, ids: &[String]) -> AppResult<u32>;
-    async fn prune_unreferenced_title_image_blobs(&self, limit: u32) -> AppResult<u32>;
+    /// Delete up to `limit` image blobs no title image variant uses, in digest
+    /// order from just past `after` (from the first digest when `None`).
+    async fn prune_unreferenced_title_image_blobs(
+        &self,
+        after: Option<&str>,
+        limit: u32,
+    ) -> AppResult<TitleImageBlobPrune>;
     async fn run_database_maintenance(&self) -> AppResult<()> {
         Ok(())
     }
@@ -8711,8 +8726,32 @@ pub struct DownloadPasswordRetryObservation {
     pub confirmed: bool,
 }
 
+/// How long a download had been observed without progress, and where it
+/// stood, when that was last written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DownloadStallRecord {
+    pub stalled_seconds: i64,
+    pub bytes_done: i64,
+}
+
 #[async_trait]
 pub trait DownloadSubmissionRepository: Send + Sync {
+    /// The stall records of these submissions; one without a record is absent.
+    async fn list_download_stall_records(
+        &self,
+        _download_ids: &[DownloadId],
+    ) -> AppResult<std::collections::HashMap<DownloadId, DownloadStallRecord>> {
+        Ok(std::collections::HashMap::new())
+    }
+
+    /// Store or clear each submission's stall record, all in one transaction.
+    async fn save_download_stall_records(
+        &self,
+        _records: &[(DownloadId, Option<DownloadStallRecord>)],
+    ) -> AppResult<()> {
+        Ok(())
+    }
+
     async fn claim_password_retry(
         &self,
         _claim: &DownloadPasswordRetryClaim,
@@ -9003,6 +9042,21 @@ pub trait DownloadSubmissionRepository: Send + Sync {
         &self,
         identity: &ClientJobLocator,
     ) -> AppResult<Option<DownloadSubmission>>;
+
+    /// Every grab recorded for one client job, newest first. A client that
+    /// names its jobs by torrent hash gives a second grab of the same torrent
+    /// the job id of the first, so a job can carry grabs of several titles.
+    /// Bounded: a job with more grabs than the store's limit keeps the newest.
+    async fn list_by_client_item_id(
+        &self,
+        identity: &ClientJobLocator,
+    ) -> AppResult<Vec<DownloadSubmission>> {
+        Ok(self
+            .find_by_client_item_id(identity)
+            .await?
+            .into_iter()
+            .collect())
+    }
 
     /// Prefer the canonical submission row when its download id is already
     /// known, then retain the legacy source-identity lookup as a fallback.
@@ -10454,7 +10508,7 @@ impl UnsettledLibraryFile {
     }
 }
 
-/// What the imports of one download say about its sources.
+/// What the imports of one client job say about its files.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DownloadImportSources {
     /// An import still holds the download's sources, so nothing is removed.
@@ -10467,6 +10521,20 @@ pub struct DownloadImportSources {
     pub library_file_unsettled: Vec<UnsettledLibraryFile>,
 }
 
+impl DownloadImportSources {
+    /// Add what one import's payload says. An answer only ever holds more.
+    pub fn add_payload(&mut self, payload: &serde_json::Value) {
+        self.held |= payload["archive_processing_pending"].as_bool() == Some(true)
+            || disc_download_held(payload);
+        self.library_holds_payload |= payload[LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true);
+        for file in UnsettledLibraryFile::from_payload(payload) {
+            if !self.library_file_unsettled.contains(&file) {
+                self.library_file_unsettled.push(file);
+            }
+        }
+    }
+}
+
 /// One import's new status and result, for
 /// [`ImportRepository::update_import_statuses`].
 #[derive(Clone, Debug)]
@@ -10477,6 +10545,22 @@ pub struct ImportStatusUpdate {
     /// Leave the import as it is when it is already completed, decided in
     /// the same statement as the write.
     pub keep_completed: bool,
+}
+
+/// One page of [`ImportRepository::list_untracked_pending_imports`].
+#[derive(Clone, Debug, Default)]
+pub struct UntrackedPendingImports {
+    pub imports: Vec<ImportRecord>,
+    /// Where the next page starts; `None` once the last page was read.
+    pub next_after: Option<PendingImportCursor>,
+}
+
+/// The last import a page read: least recently changed first, then by id.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PendingImportCursor {
+    /// Exactly as [`ImportRecord::updated_at`] gave it.
+    pub updated_at: String,
+    pub import_id: String,
 }
 
 #[async_trait]
@@ -11045,20 +11129,31 @@ pub trait ImportRepository: Send + Sync {
         Ok(false)
     }
 
-    /// Whether an import holds `download_id`'s sources, and whether one found
-    /// that the download's file is the library file, in one read. A store
-    /// that keeps no such mark answers the hold alone.
+    /// What every import of the client job `job` says about its files, in one
+    /// read, with those of `download_id` when it is known. Two grabs of one
+    /// torrent are two downloads over one set of files, so an import of either
+    /// answers for both, whatever its status.
     async fn download_import_sources(
         &self,
-        download_id: &DownloadId,
+        download_id: Option<&DownloadId>,
+        job: &ClientJobLocator,
     ) -> AppResult<DownloadImportSources> {
-        Ok(DownloadImportSources {
-            held: self
+        let mut answer = DownloadImportSources::default();
+        for record in self
+            .list_imports_for_identities(std::slice::from_ref(job))
+            .await?
+        {
+            match serde_json::from_str(&record.payload_json) {
+                Ok(payload) => answer.add_payload(&payload),
+                Err(_) => answer.held = true,
+            }
+        }
+        if let Some(download_id) = download_id {
+            answer.held |= self
                 .archive_processing_pending_for_download(download_id)
-                .await?,
-            library_holds_payload: false,
-            library_file_unsettled: Vec::new(),
-        })
+                .await?;
+        }
+        Ok(answer)
     }
 
     /// Mark the import `import_id` as one whose download's file is the
@@ -11143,6 +11238,21 @@ pub trait ImportRepository: Send + Sync {
     /// one was available while it was queued.
     async fn canonical_download_id_for_import(&self, _id: &str) -> AppResult<Option<DownloadId>> {
         Ok(None)
+    }
+
+    /// The canonical ids attached to `ids`, keyed by import. An import that
+    /// carries none, or does not exist, is absent from the map.
+    async fn canonical_download_ids_for_imports(
+        &self,
+        ids: &[String],
+    ) -> AppResult<HashMap<String, DownloadId>> {
+        let mut found = HashMap::new();
+        for id in ids {
+            if let Some(download_id) = self.canonical_download_id_for_import(id).await? {
+                found.insert(id.clone(), download_id);
+            }
+        }
+        Ok(found)
     }
 
     /// Every import attached to `canonical_download_id`, whatever client
@@ -11240,6 +11350,30 @@ pub trait ImportRepository: Send + Sync {
         &self,
         import_type: ImportType,
     ) -> AppResult<Vec<ImportRecord>>;
+
+    /// One page, oldest first, of the pending automatic imports whose download is
+    /// proven to be no longer tracked, judged against `cutoffs`. An import is
+    /// left out while its download has a retry or a cleanup in progress, or
+    /// while any import of that download still holds its sources.
+    async fn list_untracked_pending_imports(
+        &self,
+        _cutoffs: &crate::ImportExpiryCutoffs,
+        _after: Option<&PendingImportCursor>,
+        _limit: usize,
+    ) -> AppResult<UntrackedPendingImports> {
+        Ok(UntrackedPendingImports::default())
+    }
+
+    /// Mark `expired` failed in one transaction. Each row is judged again as
+    /// it is written; one that changed since it was listed is kept. Returns
+    /// the rows changed.
+    async fn expire_untracked_pending_imports(
+        &self,
+        _cutoffs: &crate::ImportExpiryCutoffs,
+        _expired: &[crate::ExpiredImport],
+    ) -> AppResult<u64> {
+        Ok(0)
+    }
 
     async fn list_imports_for_identities(
         &self,
@@ -13466,11 +13600,6 @@ pub trait PendingReleaseRepository: Send + Sync {
     ) -> AppResult<String>;
     async fn list_expired_pending_releases(&self, now: &str) -> AppResult<Vec<PendingRelease>>;
     async fn list_waiting_pending_releases(&self) -> AppResult<Vec<PendingRelease>>;
-    /// Whether [`Self::list_waiting_pending_releases`] would return any row,
-    /// answered without reading one.
-    async fn has_waiting_pending_releases(&self) -> AppResult<bool> {
-        Ok(!self.list_waiting_pending_releases().await?.is_empty())
-    }
     /// Whether [`Self::list_expired_pending_releases`] would return any row for
     /// `now`: a waiting row whose delay has run out, answered without reading
     /// one.
@@ -13873,7 +14002,7 @@ pub trait RuleSetRepository: Send + Sync {
     async fn record_rule_set_history(
         &self,
         rule_set_id: &str,
-        action: &str,
+        action: RuleSetHistoryAction,
         rego_source: Option<&str>,
         actor_id: Option<&str>,
     ) -> AppResult<()>;
@@ -13968,10 +14097,123 @@ pub trait RuleSetRepository: Send + Sync {
     }
 }
 
+/// How many of a rule set's history rows keep their Rego source. Older rows
+/// keep who did what and when, without the source.
+pub const RULE_SET_HISTORY_SOURCES_KEPT: usize = 3;
+
+/// What happened to a rule set, as its history records it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RuleSetHistoryAction {
+    /// A user created the rule.
+    Created,
+    /// A user edited the rule.
+    Updated,
+    /// A user deleted the rule.
+    Deleted,
+    /// A user turned the rule on.
+    Enabled,
+    /// A user turned the rule off.
+    Disabled,
+    /// An upgrade changed the rule to follow the bundled policy.
+    BuiltinPolicyUpdated,
+    /// The bundled pack was installed at startup.
+    BuiltinTrashSeeded,
+    /// A rule from before tracked packs became a member of one.
+    RulePackAdopted,
+    /// The rule reads an input that no longer exists and was turned off.
+    RetiredInputDisabled,
+    /// The rule arrived with a pack.
+    RulePackInstalled,
+    /// The rule's settings in its pack changed.
+    RulePackSettingsUpdated,
+    /// The rule was copied from a pack into a user rule.
+    RulePackRuleCopied,
+    /// The pack rule was turned off because a user copied it.
+    RulePackRuleDisabledAfterCopy,
+    /// A newer version of the pack no longer carries the rule.
+    RulePackRuleDropped,
+    /// The pack was uninstalled.
+    RulePackUninstalled,
+    /// A newer version of the pack was applied to the rule.
+    RulePackUpdated,
+}
+
+impl RuleSetHistoryAction {
+    pub const ALL: [Self; 16] = [
+        Self::Created,
+        Self::Updated,
+        Self::Deleted,
+        Self::Enabled,
+        Self::Disabled,
+        Self::BuiltinPolicyUpdated,
+        Self::BuiltinTrashSeeded,
+        Self::RulePackAdopted,
+        Self::RetiredInputDisabled,
+        Self::RulePackInstalled,
+        Self::RulePackSettingsUpdated,
+        Self::RulePackRuleCopied,
+        Self::RulePackRuleDisabledAfterCopy,
+        Self::RulePackRuleDropped,
+        Self::RulePackUninstalled,
+        Self::RulePackUpdated,
+    ];
+
+    /// The stored code.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Created => "created",
+            Self::Updated => "updated",
+            Self::Deleted => "deleted",
+            Self::Enabled => "enabled",
+            Self::Disabled => "disabled",
+            Self::BuiltinPolicyUpdated => "builtin_policy_updated",
+            Self::BuiltinTrashSeeded => "builtin_trash_seeded",
+            Self::RulePackAdopted => "rule_pack_adopted",
+            Self::RetiredInputDisabled => "retired_input_disabled",
+            Self::RulePackInstalled => "rule_pack_installed",
+            Self::RulePackSettingsUpdated => "rule_pack_settings_updated",
+            Self::RulePackRuleCopied => "rule_pack_rule_copied",
+            Self::RulePackRuleDisabledAfterCopy => "rule_pack_rule_disabled_after_copy",
+            Self::RulePackRuleDropped => "rule_pack_rule_dropped",
+            Self::RulePackUninstalled => "rule_pack_uninstalled",
+            Self::RulePackUpdated => "rule_pack_updated",
+        }
+    }
+
+    /// The action a stored code names, or `None` for a code this version does
+    /// not know.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|action| action.as_str() == code)
+    }
+
+    /// Whether the action is recorded for a new source. Such a row says
+    /// nothing when the source is the one already on record, so it is not
+    /// written. Every other action is a fact of its own.
+    pub const fn records_new_source(self) -> bool {
+        match self {
+            Self::Updated | Self::RulePackUpdated => true,
+            Self::Created
+            | Self::Deleted
+            | Self::Enabled
+            | Self::Disabled
+            | Self::BuiltinPolicyUpdated
+            | Self::BuiltinTrashSeeded
+            | Self::RulePackAdopted
+            | Self::RetiredInputDisabled
+            | Self::RulePackInstalled
+            | Self::RulePackSettingsUpdated
+            | Self::RulePackRuleCopied
+            | Self::RulePackRuleDisabledAfterCopy
+            | Self::RulePackRuleDropped
+            | Self::RulePackUninstalled => false,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RuleSetHistoryChange {
     pub rule_set_id: String,
-    pub action: String,
+    pub action: RuleSetHistoryAction,
     pub rego_source: Option<String>,
     pub actor_id: Option<String>,
 }

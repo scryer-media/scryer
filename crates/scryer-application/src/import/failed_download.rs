@@ -83,6 +83,7 @@ pub async fn process_failed(app: &AppUseCase, td: &mut TrackedDownload) {
                     attempts,
                     next_retry_at: chrono::Utc::now()
                         + crate::tracked_downloads::import_execution_retry_delay(attempts),
+                    cause: crate::tracked_downloads::RetryCause::Failure,
                 });
             warn_download_not_grabbed(td);
             td.state = TrackedDownloadState::Downloading;
@@ -126,30 +127,49 @@ pub async fn process_failed(app: &AppUseCase, td: &mut TrackedDownload) {
         return;
     }
 
-    // Import's verdict lives in the status messages: the client item is the
-    // client's own report and is refreshed on every poll.
-    let import_verdict = td
+    use crate::tracked_downloads::TrackedStatusMessageKind as Kind;
+    // Scryer's own verdict lives in the status messages: the client item is
+    // the client's own report and is refreshed on every poll.
+    let verdict = td
         .status_messages
         .iter()
         .find_map(|message| match message.kind {
-            crate::tracked_downloads::TrackedStatusMessageKind::UnwantedExecutables => Some((
+            Kind::UnwantedExecutables => Some((
                 message,
                 crate::error_reasons::download_failure::UNWANTED_EXECUTABLES,
             )),
-            crate::tracked_downloads::TrackedStatusMessageKind::ImportRefused => Some((
+            Kind::ImportRefused => Some((
                 message,
                 crate::error_reasons::download_failure::IMPORT_REFUSED,
             )),
-            _ => None,
+            Kind::DownloadStalled => {
+                Some((message, crate::error_reasons::download_failure::STALLED))
+            }
+            Kind::Informational
+            | Kind::IdOnlyConfirmation
+            | Kind::IdOnlyConflict
+            | Kind::WarningTimeout
+            | Kind::PasswordRetryReconciliation
+            | Kind::TitleUnmatched
+            | Kind::PathWaiting
+            | Kind::PathUnavailable
+            | Kind::PathUnsupported
+            | Kind::SceneSubtitlePending
+            | Kind::SeedingHold
+            | Kind::StalledEntryKept
+            | Kind::ManualReview
+            | Kind::ArchiveExtractorRequired
+            | Kind::ImportRetryLimitReached => None,
         });
-    let failure_code = import_verdict.map(|(_, code)| code);
-    let failure_reason = import_verdict
+    let failure_code = verdict.map(|(_, code)| code);
+    let failure_reason = verdict
         .map(|(message, _)| message)
         .map(|message| message.text.as_str())
         .or(td.client_item.attention_reason.as_deref())
         .unwrap_or("Failed download detected")
         .to_owned();
     let failure_reason = failure_reason.as_str();
+    let stalled = crate::integration::stall_clock::failed_by_stall(td);
 
     tracing::warn!(
         id = %td.id,
@@ -174,11 +194,14 @@ pub async fn process_failed(app: &AppUseCase, td: &mut TrackedDownload) {
                 .unwrap_or_else(|| td.client_item.title_name.clone()),
             reason: failure_reason.to_string(),
             // The import gate and the warning timeout route a download here
-            // with this flag set; the blocklist then names Scryer's verdict,
-            // not the client.
-            blocklist_reason: td
-                .burned_by_import_gate
-                .then(|| format!("import rejected: {failure_reason}")),
+            // with this flag set, and the stall clock with its message; the
+            // blocklist then names Scryer's verdict, not the client.
+            blocklist_reason: if stalled {
+                Some(failure_reason.to_string())
+            } else {
+                td.burned_by_import_gate
+                    .then(|| format!("import rejected: {failure_reason}"))
+            },
             failure_code,
             skip_reacquire: td.skip_reacquire_on_failure,
         },
@@ -186,9 +209,13 @@ pub async fn process_failed(app: &AppUseCase, td: &mut TrackedDownload) {
     )
     .await;
     if outcome == FailureHandlingOutcome::RecordingFailed {
-        td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::from(
-            "Could not confirm blocklist entry; download preserved for retry",
-        )];
+        // The retry reads the stall verdict again, so it stays.
+        td.status_messages
+            .retain(|message| message.kind == Kind::DownloadStalled);
+        td.status_messages
+            .push(crate::tracked_downloads::TrackedStatusMessage::from(
+                "Could not confirm blocklist entry; download preserved for retry",
+            ));
         return;
     }
     if outcome == FailureHandlingOutcome::MissingBlocklistKey {
