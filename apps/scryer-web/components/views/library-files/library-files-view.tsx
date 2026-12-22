@@ -38,6 +38,7 @@ import { cn } from "@/lib/utils";
 import { toggleEveryFile, totalFileSize } from "@/lib/utils/library-files";
 import {
   defaultHiddenLibraryFileColumns,
+  libraryFilesTableFits,
   hiddenLibraryFileColumns,
 } from "@/lib/utils/library-files-columns";
 import {
@@ -112,13 +113,20 @@ export function LibraryFilesView({
   const [widthRef, measuredWidth] = useMeasuredElementWidth<HTMLDivElement>();
   // Less the borders of the table's frame, and the pixel rounding may add.
   const tableWidth = Math.max(0, (measuredWidth ?? 0) - 3);
+  const columnContext = {
+    hasEpisodes: facet.hasEpisodes,
+    selectable: canDeleteFiles,
+  };
   const hiddenColumns = hiddenLibraryFileColumns(
     columnChoices,
-    defaultHiddenLibraryFileColumns(tableWidth, {
-      hasEpisodes: facet.hasEpisodes,
-      selectable: canDeleteFiles,
-    }),
+    defaultHiddenLibraryFileColumns(tableWidth, columnContext),
   );
+  // Cards also where the table's fixed columns would not fit, such as beside
+  // the sidebar on a narrow window. Until the width is known, the table.
+  const showCards =
+    isMobile ||
+    (measuredWidth !== null &&
+      !libraryFilesTableFits(tableWidth, columnContext));
   const itemMenu = useItemMenu();
   const files = page?.items ?? NO_FILES;
   const loading = page === null && error === null;
@@ -238,7 +246,7 @@ export function LibraryFilesView({
                 search={state.search}
                 onSearchChange={changeSearch}
               />
-              {isMobile ? null : (
+              {showCards ? null : (
                 <LibraryFilesColumnsButton
                   hiddenColumns={hiddenColumns}
                   onColumnVisibleChange={setColumnVisible}
@@ -339,7 +347,7 @@ export function LibraryFilesView({
             </div>
           ) : (
             <div className={cn(TABLE_FRAME_CLASS, "overflow-hidden")}>
-              {isMobile ? (
+              {showCards ? (
                 <LibraryFilesCards {...list} />
               ) : (
                 <LibraryFilesTable
