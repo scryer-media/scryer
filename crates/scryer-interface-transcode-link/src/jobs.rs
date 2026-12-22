@@ -1665,6 +1665,9 @@ impl LinkJobs {
                     self.settle_later(worker_id, [(job_id, run)]);
                     return;
                 }
+                // As at the job's start: the copied tracks are checked
+                // against what this run is served.
+                ServedTaps::process().begin(&job_id, run, &source);
                 let pass = Push::Pass {
                     job: job_id.clone(),
                     run,

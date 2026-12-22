@@ -1527,6 +1527,129 @@ fn a_run_after_one_that_could_not_go_on_is_given_with_its_job() {
     assert_eq!(fixture.jobs.take_settle(WORKER), None);
 }
 
+/// The tracks a job's second run copied are checked against what that run
+/// was served, as its first run's are.
+#[tokio::test]
+async fn a_later_runs_copied_tracks_are_checked_against_what_it_was_served() {
+    use crate::assemble::MatroskaJoinAssembler;
+    use scryer_application::transcoding::jobs::output_check::{
+        CHECK_CONTENT, CopiedTrack, OutputCheck, SourceTiming,
+    };
+    use scryer_application::transcoding::jobs::{
+        AssemblyCheck, AssemblyRequest, AssemblySide, TranscodeAssembler,
+    };
+    use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+
+    let file = SynthFile {
+        scale: 1_000_000,
+        tracks: vec![SynthTrack::video(1, 0xA1), SynthTrack::opus(2, 0xB1)],
+        ..Default::default()
+    };
+    let mut packets: Vec<SynthPacket> = (0..100)
+        .map(|k| SynthPacket::simple(1, k * 40, k % 25 == 0, packet_bytes(1, k as u64, 64)))
+        .collect();
+    packets.extend(
+        (0..200).map(|k| SynthPacket::simple(2, k * 20, true, packet_bytes(2, k as u64, 32))),
+    );
+    packets.sort_by_key(|packet| (packet.ts, packet.track));
+    let bytes = file.to_bytes(&packets);
+    // An audio packet inside the cluster at 2 s, which has one after it.
+    let audio = packet_bytes(2, 110, 32);
+    let at = bytes
+        .windows(audio.len())
+        .position(|window| window == &audio[..])
+        .expect("the packet");
+    let mut changed = bytes.clone();
+    changed[at + 10] ^= 0x01;
+
+    for (name, side_bytes, differs) in [
+        ("later-run-untouched", &bytes, false),
+        ("later-run-changed", &changed, true),
+    ] {
+        let mut fixture = Fixture::new(name, 10);
+        std::fs::write(&fixture.source, &bytes).unwrap();
+        fixture.data = bytes.clone();
+        // The first run was served the head of the source and failed.
+        let handle = fixture.grant();
+        let source = fixture.file_source();
+        fixture.jobs.leases().allow_run(WORKER, JOB, 1);
+        ServedTaps::process().begin(JOB, 1, &source);
+        let head = fixture.source_lease(&handle, 0, 100);
+        fixture
+            .jobs
+            .read(&fixture.sink, WORKER, &head, 0, 100)
+            .await
+            .unwrap();
+        *fixture.sink.answer.lock().unwrap() = Some(TranscodeRunAnswer::Start {
+            job_id: JOB.to_string(),
+            run: 2,
+            pass: copy_pass(),
+            mapped: None,
+            source,
+        });
+        let pass = fixture.pass_lease(1);
+        fixture
+            .jobs
+            .report(
+                &fixture.sink,
+                WORKER,
+                &pass,
+                report(PassEnd::PassFfmpegFailed),
+            )
+            .await
+            .unwrap();
+        assert!(matches!(
+            fixture.pushes.try_recv(),
+            Ok(Push::Pass { run: 2, .. })
+        ));
+        for offset in (0..bytes.len() as u64).step_by(UNIT as usize) {
+            let length = UNIT.min(bytes.len() as u64 - offset);
+            let lease = fixture.source_lease(&handle, offset, length);
+            fixture
+                .jobs
+                .read(&fixture.sink, WORKER, &lease, offset, length)
+                .await
+                .unwrap();
+        }
+
+        let side = fixture.folder.0.join("r2-side.mkv");
+        std::fs::write(&side, side_bytes).unwrap();
+        let joined = MatroskaJoinAssembler
+            .assemble(AssemblyRequest {
+                check: Some(AssemblyCheck {
+                    check: OutputCheck {
+                        timing: SourceTiming::default(),
+                        tracks: vec![0, 1],
+                        encoded: None,
+                        turn: None,
+                    },
+                    source: fixture.source.clone(),
+                    run: 2,
+                    copies: [(0, 1), (1, 2)]
+                        .map(|(index, source_track)| CopiedTrack {
+                            output_index: index,
+                            stream: index as u32,
+                            source_track,
+                        })
+                        .to_vec(),
+                }),
+                job_id: JOB.into(),
+                video_segments: vec![],
+                video_turn: None,
+                side: vec![AssemblySide::whole(side, 2)],
+                side_tracks: 2,
+                output: fixture.folder.0.join("r2-joined.mkv"),
+                metadata: None,
+            })
+            .await
+            .expect("copied");
+        let found = joined
+            .copy_mismatch
+            .map(|mismatch| (mismatch.stream, mismatch.check));
+        assert_eq!(found, differs.then_some((Some(1), CHECK_CONTENT)), "{name}");
+    }
+}
+
 #[test]
 fn only_a_full_volume_or_quota_makes_an_upload_wait_for_scratch() {
     for kind in [io::ErrorKind::StorageFull, io::ErrorKind::QuotaExceeded] {
