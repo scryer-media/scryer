@@ -17364,6 +17364,8 @@ const ru: LocaleDictionary = {
     "Сейчас загружается другой файл ключей. Повторите попытку, когда загрузка завершится.",
   "optical.refusal.menuPictureNotFound": "В меню диска нет такого изображения.",
   "optical.refusal.previewNotFound": "У импорта нет такого предпросмотра.",
+  "optical.refusal.previewCannotBeRemade":
+    "Этот предпросмотр нельзя создать заново: копия диска больше не хранится.",
   "optical.refusal.previewTimedOut": "Предпросмотр не был создан вовремя.",
   "optical.refusal.previewTicketInvalid":
     "Этот фрагмент больше нельзя открыть. Откройте его снова.",

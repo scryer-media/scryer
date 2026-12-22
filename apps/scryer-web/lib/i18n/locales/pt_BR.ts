@@ -17386,6 +17386,8 @@ const pt_BR: LocaleDictionary = {
     "Outro arquivo de chaves está sendo enviado. Tente novamente quando ele terminar.",
   "optical.refusal.menuPictureNotFound": "O menu do disco não tem essa imagem.",
   "optical.refusal.previewNotFound": "A importação não tem essa prévia.",
+  "optical.refusal.previewCannotBeRemade":
+    "Esta prévia não pode ser gerada novamente: a cópia do disco não está mais guardada.",
   "optical.refusal.previewTimedOut": "A prévia não foi gerada a tempo.",
   "optical.refusal.previewTicketInvalid":
     "Este clipe não pode mais ser aberto. Abra-o novamente.",

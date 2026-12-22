@@ -17162,6 +17162,8 @@ const fi: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound":
     "Levyn valikossa ei ole tällaista kuvaa.",
   "optical.refusal.previewNotFound": "Tuonnilla ei ole tällaista esikatselua.",
+  "optical.refusal.previewCannotBeRemade":
+    "Tätä esikatselua ei voi tehdä uudelleen: levyn kopiota ei enää säilytetä.",
   "optical.refusal.previewTimedOut": "Esikatselua ei saatu tehtyä ajoissa.",
   "optical.refusal.previewTicketInvalid":
     "Tätä leikettä ei voi enää avata. Avaa se uudelleen.",

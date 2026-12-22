@@ -131,7 +131,11 @@ test("a failed preview is made again unless its import or copy ended", () => {
   ]) {
     assert.equal(previewCanRemake({ state: "FAILED", reasonCode }), true);
   }
-  for (const reasonCode of ["OPTICAL_IMPORT_ENDED", "OPTICAL_COPY_EXPIRED"]) {
+  for (const reasonCode of [
+    "OPTICAL_IMPORT_ENDED",
+    "OPTICAL_COPY_EXPIRED",
+    "OPTICAL_PREVIEW_CANNOT_BE_REMADE",
+  ]) {
     assert.equal(previewCanRemake({ state: "FAILED", reasonCode }), false);
   }
   assert.equal(previewCanRemake({ state: "READY", reasonCode: null }), false);
@@ -141,6 +145,7 @@ test("a refusal that holds for the whole import blocks further preview requests"
   for (const reason of [
     "OPTICAL_IMPORT_ENDED",
     "OPTICAL_COPY_EXPIRED",
+    "OPTICAL_PREVIEW_CANNOT_BE_REMADE",
     "TRANSCODE_DISABLED_BY_ENVIRONMENT",
   ]) {
     assert.equal(previewRequestsBlocked(reason), true, reason);

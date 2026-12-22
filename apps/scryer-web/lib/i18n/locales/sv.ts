@@ -17238,6 +17238,8 @@ const sv: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound": "Skivmenyn har ingen sådan bild.",
   "optical.refusal.previewNotFound":
     "Importen har ingen sådan förhandsvisning.",
+  "optical.refusal.previewCannotBeRemade":
+    "Den här förhandsvisningen kan inte göras om: kopian av skivan finns inte längre kvar.",
   "optical.refusal.previewTimedOut": "Förhandsvisningen gjordes inte i tid.",
   "optical.refusal.previewTicketInvalid":
     "Det här klippet kan inte längre öppnas. Öppna det igen.",

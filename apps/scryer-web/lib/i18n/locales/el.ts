@@ -17582,6 +17582,8 @@ const el: LocaleDictionary = {
     "Το μενού του δίσκου δεν έχει τέτοια εικόνα.",
   "optical.refusal.previewNotFound":
     "Η εισαγωγή δεν έχει τέτοια προεπισκόπηση.",
+  "optical.refusal.previewCannotBeRemade":
+    "Αυτή η προεπισκόπηση δεν μπορεί να δημιουργηθεί ξανά: το αντίγραφο του δίσκου δεν διατηρείται πλέον.",
   "optical.refusal.previewTimedOut":
     "Η προεπισκόπηση δεν δημιουργήθηκε εγκαίρως.",
   "optical.refusal.previewTicketInvalid":

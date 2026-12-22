@@ -61,16 +61,19 @@ export function clipStartMs(durationSeconds: number | null): number {
 
 /**
  * Preview ends that asking again cannot undo: the import was cancelled or
- * removed, or its copy expired. Any other failed preview can be made again.
+ * removed, or its copy expired or is gone. Any other failed preview can be
+ * made again.
  */
 const PREVIEW_ENDS_FOR_GOOD = new Set([
   "OPTICAL_IMPORT_ENDED",
   "OPTICAL_COPY_EXPIRED",
+  "OPTICAL_PREVIEW_CANNOT_BE_REMADE",
 ]);
 
 /**
  * Whether a refused request for a preview holds for every preview of the
- * import: it ended, its copy expired, or the host turned transcoding off.
+ * import: it ended, its copy expired or is gone, or the host turned
+ * transcoding off.
  * Asking again would be refused the same way, so nothing more is offered.
  */
 export function previewRequestsBlocked(reason: string | null): boolean {

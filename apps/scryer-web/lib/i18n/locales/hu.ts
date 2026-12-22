@@ -17229,6 +17229,8 @@ const hu: LocaleDictionary = {
     "Éppen egy másik kulcsfájl feltöltése zajlik. Próbálja újra, ha az befejeződött.",
   "optical.refusal.menuPictureNotFound": "A lemezmenüben nincs ilyen kép.",
   "optical.refusal.previewNotFound": "Az importnak nincs ilyen előnézete.",
+  "optical.refusal.previewCannotBeRemade":
+    "Ez az előnézet nem készíthető el újra: a lemez másolata már nincs meg.",
   "optical.refusal.previewTimedOut": "Az előnézet nem készült el időben.",
   "optical.refusal.previewTicketInvalid":
     "Ez a klip már nem nyitható meg. Nyissa meg újra.",

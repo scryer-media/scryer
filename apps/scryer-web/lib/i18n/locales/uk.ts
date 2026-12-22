@@ -17230,6 +17230,8 @@ const uk: LocaleDictionary = {
     "У меню диска немає такого зображення.",
   "optical.refusal.previewNotFound":
     "Імпорт не має такого попереднього перегляду.",
+  "optical.refusal.previewCannotBeRemade":
+    "Цей попередній перегляд не можна створити знову: копія диска більше не зберігається.",
   "optical.refusal.previewTimedOut":
     "Попередній перегляд не було створено вчасно.",
   "optical.refusal.previewTicketInvalid":

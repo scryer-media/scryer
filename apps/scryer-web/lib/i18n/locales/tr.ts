@@ -16934,6 +16934,8 @@ const tr: LocaleDictionary = {
     "Başka bir anahtar dosyası yükleniyor. Tamamlandığında yeniden deneyin.",
   "optical.refusal.menuPictureNotFound": "Disk menüsünde böyle bir resim yok.",
   "optical.refusal.previewNotFound": "İçe aktarmanın böyle bir önizlemesi yok.",
+  "optical.refusal.previewCannotBeRemade":
+    "Bu önizleme yeniden yapılamaz: diskin kopyası artık saklanmıyor.",
   "optical.refusal.previewTimedOut": "Önizleme zamanında yapılamadı.",
   "optical.refusal.previewTicketInvalid":
     "Bu klip artık açılamıyor. Yeniden açın.",

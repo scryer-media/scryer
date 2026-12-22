@@ -17564,6 +17564,8 @@ const fr: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound":
     "Le menu du disque n’a pas cette image.",
   "optical.refusal.previewNotFound": "L’import n’a pas cet aperçu.",
+  "optical.refusal.previewCannotBeRemade":
+    "Cet aperçu ne peut pas être recréé : la copie du disque n’est plus conservée.",
   "optical.refusal.previewTimedOut": "L’aperçu n’a pas été créé à temps.",
   "optical.refusal.previewTicketInvalid":
     "Cet extrait ne peut plus être ouvert. Ouvrez-le à nouveau.",

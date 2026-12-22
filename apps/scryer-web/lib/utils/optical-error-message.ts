@@ -98,6 +98,7 @@ export const OPTICAL_REFUSAL_KEYS = {
   OPTICAL_MAKEMKV_KEY_INVALID: "optical.refusal.makemkvKeyInvalid",
   OPTICAL_MENU_PICTURE_NOT_FOUND: "optical.refusal.menuPictureNotFound",
   OPTICAL_PREVIEW_NOT_FOUND: "optical.refusal.previewNotFound",
+  OPTICAL_PREVIEW_CANNOT_BE_REMADE: "optical.refusal.previewCannotBeRemade",
   OPTICAL_PREVIEW_TIMED_OUT: "optical.refusal.previewTimedOut",
   OPTICAL_MENU_TIMED_OUT: "optical.refusal.menuTimedOut",
   OPTICAL_PREVIEW_TICKET_INVALID: "optical.refusal.previewTicketInvalid",

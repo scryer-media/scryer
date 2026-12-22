@@ -17430,6 +17430,8 @@ const it: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound":
     "Il menu del disco non ha questa immagine.",
   "optical.refusal.previewNotFound": "L’importazione non ha questa anteprima.",
+  "optical.refusal.previewCannotBeRemade":
+    "Questa anteprima non può essere ricreata: la copia del disco non è più conservata.",
   "optical.refusal.previewTimedOut": "L’anteprima non è stata creata in tempo.",
   "optical.refusal.previewTicketInvalid":
     "Questa clip non può più essere aperta. Aprila di nuovo.",

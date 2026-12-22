@@ -17206,6 +17206,8 @@ const sr: LocaleDictionary = {
     "Тренутно се отпрема друга датотека кључева. Покушајте поново када се заврши.",
   "optical.refusal.menuPictureNotFound": "Мени диска нема такву слику.",
   "optical.refusal.previewNotFound": "Увоз нема такав преглед.",
+  "optical.refusal.previewCannotBeRemade":
+    "Овај преглед не може поново да се направи: копија диска се више не чува.",
   "optical.refusal.previewTimedOut": "Преглед није направљен на време.",
   "optical.refusal.previewTicketInvalid":
     "Овај исечак више не може да се отвори. Отворите га поново.",

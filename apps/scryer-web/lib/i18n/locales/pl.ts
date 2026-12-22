@@ -17336,6 +17336,8 @@ const pl: LocaleDictionary = {
     "Trwa przesyłanie innego pliku kluczy. Spróbuj ponownie, gdy się zakończy.",
   "optical.refusal.menuPictureNotFound": "Menu płyty nie ma takiego obrazu.",
   "optical.refusal.previewNotFound": "Import nie ma takiego podglądu.",
+  "optical.refusal.previewCannotBeRemade":
+    "Tego podglądu nie można utworzyć ponownie: kopia płyty nie jest już przechowywana.",
   "optical.refusal.previewTimedOut": "Podgląd nie został utworzony na czas.",
   "optical.refusal.previewTicketInvalid":
     "Tego klipu nie można już otworzyć. Otwórz go ponownie.",

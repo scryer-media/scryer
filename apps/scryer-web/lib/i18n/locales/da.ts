@@ -17188,6 +17188,8 @@ const da: LocaleDictionary = {
     "En anden nøglefil er ved at blive uploadet. Prøv igen, når den er færdig.",
   "optical.refusal.menuPictureNotFound": "Diskmenuen har ikke det billede.",
   "optical.refusal.previewNotFound": "Importen har ikke den forhåndsvisning.",
+  "optical.refusal.previewCannotBeRemade":
+    "Denne forhåndsvisning kan ikke laves igen: diskens kopi er ikke længere gemt.",
   "optical.refusal.previewTimedOut":
     "Forhåndsvisningen blev ikke lavet i tide.",
   "optical.refusal.previewTicketInvalid":
