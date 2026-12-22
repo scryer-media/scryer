@@ -274,6 +274,7 @@ fn report(end: PassEnd) -> PassReport {
         fields: None,
         title_scan: None,
         titles: Vec::new(),
+        read_cause: None,
     }
 }
 
