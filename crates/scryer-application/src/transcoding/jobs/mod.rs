@@ -493,16 +493,21 @@ pub struct OpticalRead {
     /// counted: the next run goes on from them.
     #[serde(default, skip_serializing_if = "is_no_bytes")]
     pub held_bytes: u64,
-    /// Set once every file was delivered and they go into the import's disc
-    /// folder: a start that finds it finishes that instead of reading again.
+    /// Set once every file was delivered, or for chosen titles what will be
+    /// was, and they go into the import's folder: a start that finds it
+    /// finishes that instead of reading again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placement: Option<OpticalPlacement>,
+    /// How each chosen title ended, kept while its files are placed: what a
+    /// start that finishes the placement goes by.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub title_ends: Vec<scryer_domain::OpticalTitleRead>,
     /// The resource the read holds on its worker, `drive:<drive id>`.
     #[serde(skip)]
     resource: String,
 }
 
-/// How far a delivered read's files are on their way into its import's disc
+/// How far a delivered read's files are on their way into its import's
 /// folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -699,6 +704,7 @@ impl OpticalRead {
             read_generation: None,
             held_bytes: 0,
             placement: None,
+            title_ends: Vec::new(),
             resource,
         }
     }

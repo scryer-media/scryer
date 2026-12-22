@@ -466,7 +466,7 @@ impl OpticalTitleReason {
 }
 
 /// How one title of a read of chosen titles ended.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpticalTitleRead {
     pub disc_title_id: String,
     /// Why its file did not arrive; `None` when it did.

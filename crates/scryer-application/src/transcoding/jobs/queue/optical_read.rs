@@ -28,7 +28,8 @@ use std::path::{Path, PathBuf};
 
 use scryer_domain::{
     OpticalImportState, OpticalReadChange, OpticalReadPhase, OpticalReadReport, OpticalReaderKind,
-    OpticalReaderProgress, OpticalReaderTried, OpticalTitleReason, OpticalUnreadableFile,
+    OpticalReaderProgress, OpticalReaderTried, OpticalTitleRead, OpticalTitleReason,
+    OpticalUnreadableFile,
 };
 use scryer_transcode_link::checkin::DriveState;
 
@@ -642,6 +643,7 @@ impl AppUseCase {
         read.read_generation = Some(generation);
         read.held_bytes = held;
         read.placement = None;
+        read.title_ends.clear();
         job.optical_start(generation)
     }
 
@@ -736,8 +738,8 @@ impl AppUseCase {
             .as_ref()
             .is_some_and(|read| read.placement.is_some())
         {
-            // Its files all came before Scryer stopped.
-            self.promote_optical_read(state, job).await?;
+            // Its files all came before; they are placed, not read again.
+            self.place_optical_read(state, job).await?;
             return Ok(drop());
         }
         if !job
@@ -864,6 +866,10 @@ impl AppUseCase {
         said: Option<OpticalPassEnd<'_>>,
     ) -> AppResult<TranscodeRunAnswer> {
         let job_id = job.id.clone();
+        if state.places_read(&job_id) {
+            // The end was told before: what it delivered is being placed.
+            return Ok(TranscodeRunAnswer::Drop { job_id });
+        }
         if end.outcome == TranscodePassOutcome::NotHeld {
             // The worker never took the run, as when it still held the
             // drive's last job: nothing ran, so nothing is told of a disc
@@ -900,7 +906,12 @@ impl AppUseCase {
             Some(PassReason::DiscRemoved | PassReason::DiscChanged)
         );
         let titles = (reads_titles(&job) && discs_own)
-            .then(|| titles_of_run(&job, said.as_ref().map(|said| said.report)))
+            .then(|| {
+                let ends = said
+                    .as_ref()
+                    .map_or(&[][..], |said| said.report.titles.as_slice());
+                titles_of_run(&job, ends).map(|_| ends.to_vec())
+            })
             .flatten();
         // Whether the run's files become the import's: only then do they
         // take the place of an earlier read's.
@@ -956,7 +967,10 @@ impl AppUseCase {
         if let Some(titles) = titles {
             // Each title stands alone: those that arrived are the import's,
             // whatever ended the others.
-            self.promote_optical_titles(state, job, titles).await?;
+            if let Some(read) = job.optical.as_mut() {
+                read.title_ends = titles;
+            }
+            self.place_optical_read(state, job).await?;
             return Ok(drop);
         }
         match (end.outcome, reason) {
@@ -984,7 +998,7 @@ impl AppUseCase {
             (TranscodePassOutcome::Done, None) | (_, Some(PassReason::DiscUnreadable))
                 if !reads_titles(&job) =>
             {
-                self.promote_optical_read(state, job).await?;
+                self.place_optical_read(state, job).await?;
                 Ok(drop)
             }
             // The disc left the drive, or another took its place: nothing
@@ -1035,6 +1049,9 @@ impl AppUseCase {
         state: &mut QueueState,
         job_id: &str,
     ) -> AppResult<()> {
+        if state.places_read(job_id) {
+            return Ok(());
+        }
         let Some(mut job) = state.jobs.get(job_id).cloned() else {
             return Ok(());
         };
@@ -1322,167 +1339,191 @@ impl AppUseCase {
     }
 
     /// Finish the reads whose files were on their way into their import's
-    /// disc folder when Scryer stopped, each in a task of its own.
-    pub(super) fn resume_optical_placements(&self, state: &QueueState) {
-        for job in state.jobs.values().filter(|job| {
-            job.state == TranscodeJobState::Running
-                && job
-                    .optical
-                    .as_ref()
-                    .is_some_and(|read| read.placement.is_some())
-        }) {
-            let (app, job_id) = (self.clone(), job.id.clone());
-            self.transcode_queue().spawn_optical(async move {
-                if let Err(error) = app.resume_optical_placement(&job_id).await {
-                    warn!(job_id = %job_id, error = %error, "could not finish placing an optical read's files");
-                }
-            });
+    /// folder when Scryer stopped, each in a task of its own.
+    pub(super) fn resume_optical_placements(&self, state: &mut QueueState) {
+        let placing: Vec<TranscodeJob> = state
+            .jobs
+            .values()
+            .filter(|job| {
+                job.state == TranscodeJobState::Running
+                    && job
+                        .optical
+                        .as_ref()
+                        .is_some_and(|read| read.placement.is_some())
+            })
+            .cloned()
+            .collect();
+        for job in placing {
+            info!(job_id = %job.id, "finishing an optical read whose files had all come");
+            self.spawn_optical_placement(state, job, true);
         }
     }
 
-    async fn resume_optical_placement(&self, job_id: &str) -> AppResult<()> {
-        let queue = self.transcode_queue();
-        let mut state = queue.state.lock().await;
-        // Its worker may have come back, or an operator cancelled it, since.
-        let Some(job) = state
-            .jobs
-            .get(job_id)
-            .filter(|job| job.state == TranscodeJobState::Running)
-            .filter(|job| {
-                job.optical
-                    .as_ref()
-                    .is_some_and(|read| read.placement.is_some())
-            })
-            .cloned()
-        else {
-            return Ok(());
-        };
-        info!(job_id, "finishing an optical read whose files had all come");
-        self.promote_optical_read(&mut state, job).await
-    }
-
-    /// Move every accepted file of the run into the import's `tree/` and
-    /// end the job placed. That it began is stored first, so a start after
-    /// Scryer stopped halfway finishes it. A file missing or a move that
-    /// fails ends the job failed instead, and what moved goes back to where
-    /// it was accepted.
-    async fn promote_optical_read(
+    /// Place what the run of a read delivered: its files go into the
+    /// import's folder and the job ends placed. That it began is stored
+    /// first, so a start after Scryer stopped halfway finishes it. The files
+    /// move in a task of the queue's own with its lock released; until that
+    /// ends, nothing else takes, stops or ends the job.
+    async fn place_optical_read(
         &self,
         state: &mut QueueState,
         mut job: TranscodeJob,
     ) -> AppResult<()> {
-        let job_id = job.id.clone();
-        let scratch = self.transcode_scratch().map(Path::to_path_buf);
-        let (Some(scratch), Some(optical_import_id)) =
-            (scratch, job.subject.optical_import_id().map(str::to_string))
-        else {
-            return self
-                .end_optical_read(state, &job_id, optical_refusal::READ_INCOMPLETE)
-                .await;
-        };
-        let run = job.run;
+        if state.places_read(&job.id) {
+            return Ok(());
+        }
         let Some(read) = job.optical.as_mut() else {
             return Ok(());
         };
-        let began = read.placement;
-        let files = read.files.clone();
-        if began == Some(OpticalPlacement::Moved) {
-            return self
-                .finish_optical_read(state, &job_id, TranscodeJobState::Placed, None, None)
-                .await;
-        }
-        if began.is_none() {
+        let resuming = read.placement.is_some();
+        if !resuming {
             read.placement = Some(OpticalPlacement::Moving);
             self.store_transcode_job(state, job.clone()).await?;
         }
-        let pieces: Vec<TranscodePiece> = job
-            .ledger
-            .pieces
-            .iter()
-            .filter(|piece| piece.run == run)
+        self.spawn_optical_placement(state, job, resuming);
+        Ok(())
+    }
+
+    /// Start the task that places `job`'s files. It is not dropped when the
+    /// dispatcher stops, nor with the request that began it.
+    fn spawn_optical_placement(&self, state: &mut QueueState, job: TranscodeJob, resuming: bool) {
+        let (app, job_id) = (self.clone(), job.id.clone());
+        state.placing.insert(job_id.clone());
+        let placement = self.transcode_queue().optical_tasks.spawn(async move {
+            let job_id = job.id.clone();
+            let ended = app.run_optical_placement(job, resuming).await;
+            if let Err(error) = &ended {
+                warn!(job_id = %job_id, error = %error, "could not finish placing an optical read's files");
+            }
+            ended
+        });
+        state.optical_placements.insert(job_id, placement);
+    }
+
+    /// Move the files of a placement that began, holding no lock of the
+    /// queue, and end its job: placed, or failed with what moved back where
+    /// it was accepted.
+    async fn run_optical_placement(&self, job: TranscodeJob, resuming: bool) -> AppResult<()> {
+        #[cfg(test)]
+        self.pass_placement_gate().await;
+        let (job_id, run) = (job.id.clone(), job.run);
+        let moved = self.move_optical_files(&job, resuming).await;
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        state.placing.remove(&job_id);
+        state.optical_placements.remove(&job_id);
+        let Some(mut job) = state
+            .jobs
+            .get(&job_id)
+            .filter(|job| job.state == TranscodeJobState::Running && job.run == run)
             .cloned()
-            .collect();
-        let moved = tokio::task::spawn_blocking(move || {
-            promote_blocking(
-                &scratch,
-                &optical_import_id,
-                &files,
-                &pieces,
-                began.is_some(),
-            )
-        })
-        .await
-        .unwrap_or(Err(optical_refusal::READ_INCOMPLETE));
+        else {
+            warn!(job_id = %job_id, "an optical read ended while its files were placed");
+            return Ok(());
+        };
         if let Err(reason) = moved {
-            warn!(job_id = %job_id, reason, "could not move an optical read's files into its disc folder");
-            return self.end_optical_read(state, &job_id, reason).await;
+            warn!(job_id = %job_id, reason, "could not move an optical read's files into its import's folder");
+            return self.end_optical_read(&mut state, &job_id, reason).await;
         }
-        // The files are the import's now; the job's ledger no longer names
-        // them, so its end removes nothing of them.
-        job.ledger.pieces.retain(|piece| piece.run != run);
-        if let Some(read) = job.optical.as_mut() {
+        if let Some(read) = job
+            .optical
+            .as_mut()
+            .filter(|read| read.placement != Some(OpticalPlacement::Moved))
+        {
+            if read.reads_titles() {
+                // Each title is as long as it arrived.
+                let sizes: HashMap<u32, u64> = job
+                    .ledger
+                    .pieces
+                    .iter()
+                    .filter(|piece| piece.run == run)
+                    .filter_map(|piece| Some((piece.item?, piece.size)))
+                    .collect();
+                let arrived: HashSet<&str> = read
+                    .title_ends
+                    .iter()
+                    .filter(|title| title.reason.is_none())
+                    .map(|title| title.disc_title_id.as_str())
+                    .collect();
+                for (index, file) in read.files.iter_mut().enumerate() {
+                    file.length = u32::try_from(index)
+                        .ok()
+                        .filter(|_| arrived.contains(file.path.as_str()))
+                        .and_then(|index| sizes.get(&index))
+                        .copied()
+                        .unwrap_or(0);
+                }
+            }
+            read.title_ends.clear();
             read.placement = Some(OpticalPlacement::Moved);
+            // The files are the import's now; the job's ledger no longer
+            // names them, so its end removes nothing of them.
+            job.ledger.pieces.retain(|piece| piece.run != run);
+            self.store_transcode_job(&mut state, job).await?;
         }
-        self.store_transcode_job(state, job.clone()).await?;
-        self.finish_optical_read(state, &job_id, TranscodeJobState::Placed, None, None)
+        self.finish_optical_read(&mut state, &job_id, TranscodeJobState::Placed, None, None)
             .await
     }
 
-    /// Move the titles that arrived into the import's folder, note why each
-    /// other did not, and end the job placed.
-    async fn promote_optical_titles(
+    /// Move the accepted files of `job`'s run into its import's folder: the
+    /// disc's into its `tree/`, or the chosen titles that arrived beside why
+    /// each other did not. Nothing removes the folder or draws from it
+    /// meanwhile. With `resuming`, a move cut short before goes on.
+    async fn move_optical_files(
         &self,
-        state: &mut QueueState,
-        mut job: TranscodeJob,
-        titles: TitlesOfRun,
-    ) -> AppResult<()> {
-        let job_id = job.id.clone();
-        let scratch = self.transcode_scratch().map(Path::to_path_buf);
-        let (Some(scratch), Some(optical_import_id)) =
-            (scratch, job.subject.optical_import_id().map(str::to_string))
-        else {
-            return self
-                .end_optical_read(state, &job_id, optical_refusal::READ_INCOMPLETE)
-                .await;
+        job: &TranscodeJob,
+        resuming: bool,
+    ) -> Result<(), &'static str> {
+        let (Some(read), Some(scratch), Some(import)) = (
+            job.optical.as_ref(),
+            self.transcode_scratch().map(Path::to_path_buf),
+            job.subject.optical_import_id().map(str::to_owned),
+        ) else {
+            return Err(optical_refusal::READ_INCOMPLETE);
         };
-        let sizes: HashMap<String, u64> = titles
-            .arrived
-            .iter()
-            .map(|(_, title)| (title.disc_title_id.clone(), title.size))
-            .collect();
-        info!(job_id = %job_id, arrived = titles.arrived.len(), missing = titles.missing.len(), "a read of chosen titles ended");
-        let kept = tokio::task::spawn_blocking(move || {
-            let outside = titles
-                .arrived
+        if read.placement == Some(OpticalPlacement::Moved) {
+            return Ok(());
+        }
+        let work: Box<dyn FnOnce() -> Result<(), &'static str> + Send> = if read.reads_titles() {
+            let titles =
+                titles_of_run(job, &read.title_ends).ok_or(optical_refusal::READ_INCOMPLETE)?;
+            info!(job_id = %job.id, arrived = titles.arrived.len(), missing = titles.missing.len(), "a read of chosen titles ended");
+            let import = import.clone();
+            Box::new(move || {
+                if titles
+                    .arrived
+                    .iter()
+                    .any(|(from, _)| !inside_transcode_scratch(&scratch, from))
+                {
+                    return Err(optical_refusal::READ_INCOMPLETE);
+                }
+                crate::optical::chosen_titles::keep_titles_blocking(
+                    &scratch,
+                    &import,
+                    titles.arrived,
+                    titles.missing,
+                    resuming,
+                )
+            })
+        } else {
+            let files = read.files.clone();
+            let pieces: Vec<TranscodePiece> = job
+                .ledger
+                .pieces
                 .iter()
-                .any(|(from, _)| !inside_transcode_scratch(&scratch, from));
-            if outside {
-                return Err(optical_refusal::READ_INCOMPLETE);
-            }
-            crate::optical::chosen_titles::keep_titles_blocking(
-                &scratch,
-                &optical_import_id,
-                titles.arrived,
-                titles.missing,
-            )
+                .filter(|piece| piece.run == job.run)
+                .cloned()
+                .collect();
+            let import = import.clone();
+            Box::new(move || promote_blocking(&scratch, &import, &files, &pieces, resuming))
+        };
+        let folder = self.optical_previews_state().folders.lock(&import).await;
+        tokio::task::spawn_blocking(move || {
+            let _folder = folder;
+            work()
         })
         .await
-        .unwrap_or(Err(optical_refusal::READ_INCOMPLETE));
-        if let Err(reason) = kept {
-            warn!(job_id = %job_id, reason, "could not move a read's titles into the import's folder");
-            return self.end_optical_read(state, &job_id, reason).await;
-        }
-        // The files are the import's now, and each as long as it arrived.
-        let run = job.run;
-        job.ledger.pieces.retain(|piece| piece.run != run);
-        if let Some(read) = job.optical.as_mut() {
-            for file in &mut read.files {
-                file.length = sizes.get(&file.path).copied().unwrap_or(0);
-            }
-        }
-        self.store_transcode_job(state, job).await?;
-        self.finish_optical_read(state, &job_id, TranscodeJobState::Placed, None, None)
-            .await
+        .unwrap_or(Err(optical_refusal::READ_INCOMPLETE))
     }
 
     /// End a read failed with `reason`. The import stays open, so it can be
@@ -1625,6 +1666,10 @@ impl AppUseCase {
         job_id: &str,
         tell_worker: bool,
     ) -> AppResult<()> {
+        // All its files came: they are placed, whatever became of the worker.
+        if state.places_read(job_id) {
+            return Ok(());
+        }
         self.requeue_transcode_job(state, job_id, tell_worker)
             .await?;
         state.optical_noted.remove(job_id);
@@ -1797,8 +1842,8 @@ struct TitlesOfRun {
 }
 
 /// The titles of the job's current run, by whether their file was accepted
-/// and its worker calls it done; `None` when none was.
-fn titles_of_run(job: &TranscodeJob, report: Option<&OpticalReadReport>) -> Option<TitlesOfRun> {
+/// and its worker calls it done in `ends`; `None` when none was.
+fn titles_of_run(job: &TranscodeJob, ends: &[OpticalTitleRead]) -> Option<TitlesOfRun> {
     let read = job.optical.as_ref()?;
     let pieces: HashMap<u32, &TranscodePiece> = job
         .ledger
@@ -1807,9 +1852,7 @@ fn titles_of_run(job: &TranscodeJob, report: Option<&OpticalReadReport>) -> Opti
         .filter(|piece| piece.run == job.run)
         .filter_map(|piece| Some((piece.item?, piece)))
         .collect();
-    let said: HashMap<&str, Option<OpticalTitleReason>> = report
-        .map(|report| report.titles.as_slice())
-        .unwrap_or_default()
+    let said: HashMap<&str, Option<OpticalTitleReason>> = ends
         .iter()
         .map(|title| (title.disc_title_id.as_str(), title.reason))
         .collect();
@@ -1879,65 +1922,12 @@ fn promote_blocking(
         moves.push((from, tree.join(&file.path), file.length));
     }
     folder::create_parents_blocking(&tree, files.iter().map(|file| file.path.as_str()))?;
-    let mut moved = 0;
-    let placed = move_all_blocking(&moves, resuming, &mut moved).and_then(|()| {
+    folder::move_all_or_none_blocking(&moves, resuming, || {
         // The navigation files join the streams, so `tree/` is the disc
         // folder the title jobs read.
         let listing = folder::read_listing_blocking(scratch, optical_import_id)?;
         folder::copy_navigation_into_tree_blocking(scratch, optical_import_id, &listing)
-    });
-    if placed.is_err() {
-        let disk = Disk::process();
-        for (from, to, _) in &moves[..moved] {
-            if let Err(error) = disk.move_replacing_blocking(to, from) {
-                warn!(
-                    reason = error.reason(),
-                    "could not put back a file of an optical read that was not placed"
-                );
-            }
-        }
-    }
-    placed
-}
-
-/// Move each of `moves` and sync the folders they came to, counting in
-/// `moved` those that are at their place.
-fn move_all_blocking(
-    moves: &[(PathBuf, PathBuf, u64)],
-    resuming: bool,
-    moved: &mut usize,
-) -> Result<(), &'static str> {
-    let disk = Disk::process();
-    let failed = |_| optical_refusal::READ_INCOMPLETE;
-    for (from, to, length) in moves {
-        // The tree is the import's own folder: a file an earlier read of
-        // the same disc left at this path is replaced.
-        if let Err(error) = disk.move_replacing_blocking(from, to) {
-            let was_moved = resuming
-                && matches!(
-                    disk.uncached_blocking(from),
-                    scryer_disk::PathReading::Missing { .. }
-                )
-                && matches!(
-                    disk.uncached_blocking(to),
-                    scryer_disk::PathReading::Known {
-                        kind: scryer_disk::EntryKind::File,
-                        len: Some(len),
-                        ..
-                    } if len == *length
-                );
-            if !was_moved {
-                return Err(failed(error));
-            }
-        }
-        *moved += 1;
-    }
-    let folders: std::collections::BTreeSet<&Path> =
-        moves.iter().filter_map(|(_, to, _)| to.parent()).collect();
-    for folder in folders {
-        disk.sync_dir_blocking(folder).map_err(failed)?;
-    }
-    Ok(())
+    })
 }
 
 #[cfg(all(test, feature = "runtime-media-analysis"))]

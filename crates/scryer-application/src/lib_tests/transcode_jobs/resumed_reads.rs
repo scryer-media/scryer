@@ -321,3 +321,209 @@ async fn a_cancelled_import_lets_go_of_its_reads_before_their_folder_goes() {
     assert!(!accepted_path(&read).exists());
     assert!(other.exists());
 }
+
+/// End run 1 of the read in a task and wait until its files are about to
+/// move, held there by the gate.
+async fn end_held_at_its_placement(
+    read: &RunningRead,
+) -> (
+    Arc<crate::transcoding::jobs::ProofGate>,
+    tokio::task::JoinHandle<crate::AppResult<crate::transcoding::jobs::TranscodeRunAnswer>>,
+) {
+    let gate = Arc::new(crate::transcoding::jobs::ProofGate::default());
+    read.f.app.hold_transcode_placements(gate.clone());
+    let (app, worker) = (read.f.app.clone(), read.worker.clone());
+    let ended = tokio::spawn(async move {
+        app.optical_read_pass_ended(
+            &worker,
+            "read-job",
+            1,
+            pass_end(TranscodePassOutcome::Done, "PASS_DONE"),
+            None,
+            &OpticalReadReport::default(),
+            KEPT,
+        )
+        .await
+    });
+    within_deadline("the placement to begin", gate.entered.acquire())
+        .await
+        .expect("gate open")
+        .forget();
+    (gate, ended)
+}
+
+/// While a read's files move, the queue goes on: it hands out work and
+/// answers. Only the read itself is left alone, whatever is asked of it.
+#[tokio::test]
+async fn the_queue_goes_on_while_the_files_of_a_read_move() {
+    let read = kept_read().await;
+    accept_kept(&read, 1).await;
+    let (gate, ended) = end_held_at_its_placement(&read).await;
+    let app = &read.f.app;
+
+    let refused = within_deadline(
+        "a cancel",
+        app.cancel_transcode_job(&read.f.admin, "read-job"),
+    )
+    .await
+    .expect_err("not while its files move");
+    assert_eq!(refused.validation_reason(), Some(refusal::STATE_CONFLICT));
+    let refused = within_deadline("a pause", app.pause_transcode_job_now("read-job"))
+        .await
+        .expect_err("not while its files move");
+    assert_eq!(refused.validation_reason(), Some(refusal::STATE_CONFLICT));
+    within_deadline(
+        "a withdrawal",
+        app.withdraw_transcode_piece(&read.worker, "read-job", 1, 0),
+    )
+    .await
+    .expect("answered");
+    within_deadline("a pass of the dispatcher", read.f.pass()).await;
+    // Its worker tells the same end again.
+    within_deadline(
+        "the end told again",
+        app.optical_read_pass_ended(
+            &read.worker,
+            "read-job",
+            1,
+            pass_end(TranscodePassOutcome::Failed, "PASS_SYNTHETIC"),
+            Some(PassReason::ReadIncomplete),
+            &OpticalReadReport::default(),
+            KEPT,
+        ),
+    )
+    .await
+    .expect("answered");
+    let job = read.f.job("read-job").await;
+    assert_eq!((job.state, job.run), (TranscodeJobState::Running, 1));
+    assert_eq!(
+        job.optical.expect("a disc read").placement,
+        Some(OpticalPlacement::Moving)
+    );
+    assert!(accepted_path(&read).exists());
+
+    gate.release.add_permits(1);
+    within_deadline("the read's end", ended)
+        .await
+        .expect("no panic")
+        .expect("answered");
+    read.settled().await;
+    assert_eq!(
+        read.f.job("read-job").await.state,
+        TranscodeJobState::Placed
+    );
+    assert_eq!(row(&read).await.read_phase, OpticalReadPhase::Ready);
+    assert!(!accepted_path(&read).exists(), "moved into the disc folder");
+    assert_eq!(disc_read_runs(&read.f, &read.worker), [(1, 4)]);
+}
+
+/// An import cancelled while its files are about to move is gone: the move
+/// makes no folder for it again, and touches nothing beside it.
+#[tokio::test]
+async fn an_import_cancelled_while_its_files_move_stays_gone() {
+    let read = kept_read().await;
+    accept_kept(&read, 1).await;
+    let folder = folder::import_folder(read.scratch.path(), RUNNING_READ).unwrap();
+    let neighbour = folder.with_file_name("neighbour.txt");
+    std::fs::write(&neighbour, "synthetic neighbour").unwrap();
+    let (gate, ended) = end_held_at_its_placement(&read).await;
+    within_deadline(
+        "the import's cancel",
+        read.f
+            .app
+            .cancel_optical_import(&read.f.admin, RUNNING_READ),
+    )
+    .await
+    .expect("cancelled");
+    assert!(!folder.exists());
+    gate.release.add_permits(1);
+    within_deadline("the read's end", ended)
+        .await
+        .expect("no panic")
+        .expect("answered");
+    read.settled().await;
+    assert!(!folder.exists());
+    assert_eq!(
+        std::fs::read_to_string(&neighbour).unwrap(),
+        "synthetic neighbour"
+    );
+    assert_eq!(
+        row(&read).await.state,
+        scryer_domain::OpticalImportState::Cancelled
+    );
+    assert!(!read.f.job("read-job").await.state.is_open());
+}
+
+async fn kept_titles_read() -> RunningRead {
+    let read = running_titles_read().await;
+    *read.f.link.scratch.lock().unwrap() = Some(read.scratch.path().to_path_buf());
+    read
+}
+
+fn title_bytes(item: u32) -> String {
+    format!("synthetic title {item}")
+}
+
+/// Accept the title at `item` for `run`, as the link keeps it.
+async fn accept_kept_title(read: &RunningRead, run: u32, item: u32) -> PathBuf {
+    let bytes = title_bytes(item);
+    let done = accepted_path(read).with_file_name(format!("{item}.done"));
+    std::fs::create_dir_all(done.parent().unwrap()).unwrap();
+    std::fs::write(&done, &bytes).unwrap();
+    let piece = TranscodePiece {
+        run,
+        segment: Some(item),
+        path: done.to_string_lossy().into_owned(),
+        size: bytes.len() as u64,
+        crc: None,
+        item: Some(item),
+        blake3: Some(blake3::hash(bytes.as_bytes()).to_hex().to_string()),
+    };
+    assert!(
+        read.f
+            .app
+            .record_transcode_pieces(&read.worker, "read-job", vec![piece])
+            .await
+            .expect("recorded")
+    );
+    done
+}
+
+fn placed_title(read: &RunningRead, id: &str) -> PathBuf {
+    crate::optical::chosen_titles::title_path(read.scratch.path(), RUNNING_READ, id).unwrap()
+}
+
+/// Scryer stopped while the titles moved: the next start finishes that by
+/// what the worker had said of them, and gives the read to no worker.
+#[tokio::test]
+async fn a_start_finishes_the_placement_of_titles_scryer_stopped_in() {
+    let read = kept_titles_read().await;
+    let first = accept_kept_title(&read, 1, 0).await;
+    accept_kept_title(&read, 1, 1).await;
+    let mut job = read.f.job("read-job").await;
+    let optical = job.optical.as_mut().unwrap();
+    optical.placement = Some(OpticalPlacement::Moving);
+    optical.title_ends = read
+        .titles_report(&[("00001", None), ("00002", None)])
+        .titles;
+    let to = placed_title(&read, "00001");
+    std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+    std::fs::rename(&first, &to).unwrap();
+    read.f.jobs.update(&job, None).await.expect("stored");
+
+    let app = restarted(&read.f);
+    let given = app
+        .transcode_assignment_for_worker(&read.worker)
+        .await
+        .expect("loaded");
+    assert!(given.iter().all(|given| given.drive.is_none()));
+    within_deadline("the placement", app.transcode_queue().optical_tasks_ended()).await;
+    assert_eq!(row(&read).await.read_phase, OpticalReadPhase::Ready);
+    for (item, id) in [(0, "00001"), (1, "00002")] {
+        assert_eq!(
+            std::fs::read_to_string(placed_title(&read, id)).unwrap(),
+            title_bytes(item)
+        );
+    }
+    assert_eq!(disc_read_runs(&read.f, &read.worker), [(1, 4)]);
+}
