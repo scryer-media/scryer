@@ -1109,6 +1109,8 @@ const it: LocaleDictionary = {
     "Questo nuovo tentativo di importazione è già in corso o in attesa di riconciliazione.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Record di importazione da riprovare non trovato.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Questa importazione non è mai stata completata e Scryer non tiene più traccia del suo download.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "I nuovi tentativi automatici di importazione si sono fermati: i tentativi ripetuti non hanno fatto progressi. Riprova l'importazione dopo aver risolto la causa.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -6946,6 +6948,10 @@ const it: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Visualizza in anteprima e applica la rinomina di {{count}} titoli selezionati.",
   "title.selectTitle": "Seleziona {{name}}",
+  "title.menuOpen": "Apri",
+  "title.menuSelect": "Seleziona",
+  "title.menuDeselect": "Deseleziona",
+  "title.menuActionsFor": "Azioni per {{name}}",
   "title.selectAllTitles": "Seleziona tutti i titoli visibili",
   "title.seasonMonitored": "Stagione monitorata",
   "title.episodeMonitored": "Episodio monitorato",
@@ -10366,6 +10372,8 @@ const it: LocaleDictionary = {
   "setup.appearanceTitle": "Scegli il tuo aspetto",
   "setup.appearanceDescription":
     "Scegli uno stile e dei colori per il tuo account. Puoi cambiarli in qualsiasi momento dal tuo profilo.",
+  "setup.stepVisibility": "Cosa vedi",
+  "setup.visibilityTitle": "Scegli cosa vedere",
   "setup.stepPrivacy": "Privacy",
   "setup.privacyTitle": "La tua privacy",
   "setup.privacyDescription":
@@ -15373,6 +15381,32 @@ const it: LocaleDictionary = {
     "Nomi delle edizioni separati da virgole, per esempio Director's Cut, Extended. Lascia vuoto Mostra quando per mostrarlo per ogni edizione. Nascondi ha la precedenza.",
   "settings.overlays.genreValuesHelp":
     "Nomi dei generi come li mostra Scryer, separati da virgole, per esempio Science Fiction, Comedy. Lascia vuoto Mostra quando per mostrarlo per ogni genere. Nascondi ha la precedenza.",
+  "settings.overlays.badgeKindContentRating":
+    "Classificazione per età",
+  "settings.overlays.badgeKindNetwork":
+    "Rete",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Originale di streaming",
+  "settings.overlays.badgeKindAspectRatio":
+    "Formato",
+  "settings.overlays.badgeKindFrameRate":
+    "Frequenza fotogrammi",
+  "settings.overlays.badgeKindBitDepth":
+    "Profondità di bit",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Lingua originale",
+  "settings.overlays.conditionFieldCountry":
+    "Paese",
+  "settings.overlays.conditionFieldUserTag":
+    "Tag",
+  "settings.overlays.conditionFieldList":
+    "Lista",
+  "settings.overlays.namesValuesHelp":
+    "Nomi come li mostra Scryer, separati da virgole, per esempio HBO, A24. Lascia vuoto Mostra quando per mostrarlo per ogni valore. Nascondi ha la precedenza.",
+  "settings.overlays.codeValuesHelp":
+    "Codici di due o tre lettere, separati da virgole, per esempio en, ja. Lascia vuoto Mostra quando per mostrarlo per ogni valore. Nascondi ha la precedenza.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Larghezza",

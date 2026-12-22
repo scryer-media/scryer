@@ -6,7 +6,7 @@ import {
   Info,
   Lock,
   Plus,
-  Trash2,
+  CircleMinus,
 } from "lucide-react";
 import {
   PointerReorderHandle,
@@ -218,7 +218,7 @@ export function QualityDecisionOrderEditor({
                         onChange(removeDecisionGate(pipeline, gate))
                       }
                     >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      <CircleMinus className="h-4 w-4" aria-hidden="true" />
                     </IconButton>
                   </div>
                 </li>

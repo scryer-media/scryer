@@ -281,13 +281,15 @@ impl AppUseCase {
         source_id: &str,
         language: Option<String>,
     ) -> AppResult<JobRun> {
-        let (media_file, title) = self.manual_media_file(actor, media_file_id).await?;
+        let (mut media_file, title) = self.manual_media_file(actor, media_file_id).await?;
         if !self.subtitle_ocr_enabled().await? {
             return Err(AppError::validation_refused(
                 reasons::GENERATE_DISABLED,
                 "image subtitle OCR is turned off in the subtitle settings",
             ));
         }
+        media_file.episode_id =
+            super::orchestration::subtitle_episode_id(self, &media_file, None).await?;
         let source_key =
             SourceId::parse(source_id).ok_or_else(|| source_invalid("unknown source"))?;
         let resolved = self.resolve_source(&media_file, &source_key).await?;

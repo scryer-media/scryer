@@ -312,10 +312,12 @@ fn sample_values_resolve_through_the_same_vocabulary_as_titles() {
         lifecycle_days_left: None,
     };
     let from_sample = OverlayFields::from_sample(&sample).expect("valid sample");
-    let from_title = OverlayFields::aggregate(&[OverlayMediaFacts {
+    let mut from_title = OverlayFields::aggregate(&[OverlayMediaFacts {
         edition: Some("Director's Cut".into()),
         ..uhd_dv_atmos()
     }]);
+    // A sample has no picture shape; the preview fills one in.
+    from_title.aspect_ratio = None;
     assert_eq!(from_sample.template_values(), from_title.template_values());
 }
 
@@ -945,37 +947,152 @@ fn genre_tags_need_a_canonical_genre_key_and_a_slug() {
     assert_eq!(genre_token("Boys' Love"), "boys-love");
 }
 
-#[test]
-fn posters_without_genres_keep_their_input_hash() {
-    // The canonical lines as the first release wrote them: no genre field.
-    let fields = OverlayFields::aggregate(&[uhd_dv_atmos()]);
-    let canonical = fields.canonical();
-    assert!(!canonical.contains("genre"), "{canonical}");
-    assert_eq!(canonical.lines().count(), TEMPLATE_FIELDS.len() - 3);
+fn full_title_facts() -> OverlayTitleFacts {
+    let mut facts = OverlayTitleFacts {
+        network: OverlayName::from_name("HBO Max"),
+        studio: OverlayName::from_name("A24"),
+        original_language: overlay_code("ja"),
+        country: overlay_code("JP"),
+        ..OverlayTitleFacts::default()
+    };
+    facts.add_certification("US", "TV-MA");
+    facts.add_certification("DE", "16");
+    facts.add_user_tag("kids");
+    facts.add_user_tag("4k remaster");
+    facts.add_list("IMDb Top 250");
+    facts
+}
 
-    // A template that names no genre field ignores the title's genres.
-    let with_genres = fields
-        .clone()
-        .with_genres(&genres(&[("canonical:genre:drama", "Drama")]));
-    let version = template_version("<svg/>");
+/// Every later field set: genres, title facts and video facts.
+fn every_later_field() -> OverlayFields {
+    OverlayFields::aggregate(&[OverlayMediaFacts {
+        video_bit_depth: Some(10),
+        video_frame_rate: Some("23.976".into()),
+        ..uhd_dv_atmos()
+    }])
+    .with_genres(&genres(&[("canonical:genre:drama", "Drama")]))
+    .with_title_facts(&full_title_facts())
+}
+
+#[test]
+fn posters_without_later_fields_keep_their_input_hash() {
+    // A template naming no later field hashes the first release's lines,
+    // whatever the title and its files carry.
+    let plain = "<svg/>";
+    let first = OverlayFields::aggregate(&[uhd_dv_atmos()]).for_template(plain);
+    let canonical = first.canonical();
+    assert_eq!(canonical.lines().count(), FIRST_RELEASE_FIELDS.len());
+    for line in canonical.lines() {
+        let key = line.split('=').next().unwrap_or_default();
+        assert!(FIRST_RELEASE_FIELDS.contains(&key), "{line}");
+    }
+    let version = template_version(plain);
     assert_eq!(
         input_hash(
             "original",
             &version,
-            &with_genres.clone().for_template("<svg/>")
+            &every_later_field().for_template(plain)
         ),
-        input_hash("original", &version, &fields)
+        input_hash("original", &version, &first)
     );
-    // One that does redraws when they change.
-    let genre_template = r#"<svg><text>{{genre_label}}</text></svg>"#;
-    assert_ne!(
-        input_hash(
-            "original",
-            &version,
-            &with_genres.for_template(genre_template)
-        ),
-        input_hash("original", &version, &fields.for_template(genre_template))
+
+    // A template naming a field of a group redraws when that group changes.
+    for template in [
+        "{{genre_label}}",
+        "{{content_rating_us}}",
+        "{{network_label}}",
+        "{{studio}}",
+        "{{original_language}}",
+        "{{country}}",
+        r#"<g data-scryer-if="user_tag=kids"/>"#,
+        r#"<g data-scryer-if="list=imdb-top-250"/>"#,
+        "{{bit_depth}}",
+        "{{frame_rate}}",
+        "{{aspect_ratio_label}}",
+    ] {
+        let svg = format!("<svg>{template}</svg>");
+        let version = template_version(&svg);
+        assert_ne!(
+            input_hash(
+                "original",
+                &version,
+                &every_later_field().for_template(&svg)
+            ),
+            input_hash("original", &version, &first.clone().for_template(&svg)),
+            "{template}"
+        );
+    }
+}
+
+#[test]
+fn later_fields_fill_their_template_values() {
+    let values = every_later_field().template_values();
+    assert_eq!(values["content_rating_us"], "TV-MA");
+    assert_eq!(values["content_rating_de"], "16");
+    assert_eq!(values["content_rating_gb"], "");
+    assert_eq!(values["network"], "hbo-max");
+    assert_eq!(values["network_label"], "HBO Max");
+    assert_eq!(values["studio_label"], "A24");
+    assert_eq!(values["original_language"], "ja");
+    assert_eq!(values["country"], "jp");
+    assert_eq!(values["user_tag"], "kids,4k-remaster");
+    assert_eq!(values["list"], "imdb-top-250");
+    assert_eq!(values["bit_depth"], "10");
+    assert_eq!(values["frame_rate"], "23.976");
+    assert_eq!(values["aspect_ratio"], "2.39");
+    assert_eq!(values["aspect_ratio_label"], "2.39:1");
+    assert_eq!(
+        condition_value_set("user_tag", &values["user_tag"]),
+        ["kids", "4k-remaster"]
     );
+}
+
+#[test]
+fn video_facts_come_from_the_best_file() {
+    // The deepest bit depth of any file; frame rate and shape of the first
+    // file of the best resolution.
+    let fields = OverlayFields::aggregate(&[
+        OverlayMediaFacts {
+            video_bit_depth: Some(8),
+            video_frame_rate: Some("25.000".into()),
+            ..hd_sdr_ac3()
+        },
+        OverlayMediaFacts {
+            video_bit_depth: Some(10),
+            video_frame_rate: Some("23.976".into()),
+            ..uhd_dv_atmos()
+        },
+        OverlayMediaFacts {
+            video_bit_depth: Some(12),
+            video_frame_rate: Some("60.000".into()),
+            video_width: Some(1280),
+            video_height: Some(720),
+            ..facts()
+        },
+        OverlayMediaFacts {
+            video_bit_depth: Some(64),
+            ..facts()
+        },
+    ]);
+    assert_eq!(fields.bit_depth, Some(12));
+    assert_eq!(fields.frame_rate, Some(OverlayFrameRate::Fps23976));
+    assert_eq!(fields.aspect_ratio, Some(OverlayAspectRatio::Ratio239));
+}
+
+#[test]
+fn later_condition_values_are_checked() {
+    assert!(is_possible_condition_value("frame_rate", "23.976"));
+    assert!(!is_possible_condition_value("frame_rate", "23.98"));
+    assert!(is_possible_condition_value("aspect_ratio", "1.78"));
+    assert!(is_possible_condition_value("aspect_ratio_label", "16:9"));
+    assert!(is_possible_condition_value("bit_depth", "10"));
+    assert!(!is_possible_condition_value("bit_depth", "010"));
+    assert!(!is_possible_condition_value("bit_depth", "99"));
+    assert!(is_possible_condition_value("network", "hbo-max"));
+    assert!(!is_possible_condition_value("network", "HBO Max"));
+    assert!(is_possible_condition_value("original_language", "en"));
+    assert!(!is_possible_condition_value("original_language", "EN"));
+    assert!(is_possible_condition_value("content_rating_us", "PG-13"));
 }
 
 #[test]

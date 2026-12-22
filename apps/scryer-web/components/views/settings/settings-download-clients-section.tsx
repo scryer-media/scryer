@@ -1,12 +1,12 @@
 import * as React from "react";
 import { useFacets } from "@/lib/facets/use-facets";
 import {
-  ChevronDown,
   ChevronRight,
-  ChevronUp,
   Edit,
   Plus,
   Trash2,
+  ArrowDown,
+  ArrowUp,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { DownloadClientConfigField } from "@/components/common/download-client-config-field";
@@ -55,6 +55,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { IconButton } from "@/components/ui/icon-button";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+} from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
   DownloadClientRecord,
@@ -78,6 +88,8 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import type { BoxedActionButtonTone } from "@/lib/utils/action-button-styles";
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
 import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+
+const downloadClientId = (client: DownloadClientRecord) => client.id;
 
 function DownloadClientActionButton({
   label,
@@ -783,6 +795,69 @@ export function SettingsDownloadClientsSection({
     [areRemotePathMappingsValid, submitDownloadClient],
   );
 
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: orderedClients,
+    recordId: downloadClientId,
+    contents: (client, index) => {
+      const mutating = mutatingDownloadClientId === client.id;
+      return {
+        name: client.name,
+        entries: joinMenuGroups([
+          openMenuEntries(
+            t,
+            expandedDownloadClientRoutingIds.has(client.id),
+            () => toggleDownloadClientRouting(client.id),
+          ),
+          [
+            {
+              kind: "action",
+              id: "move-up",
+              label: t("label.moveUp"),
+              icon: ArrowUp,
+              disabled: isSavingOrder || index === 0,
+              onSelect: () => moveDownloadClient(client.id, "up"),
+            },
+            {
+              kind: "action",
+              id: "move-down",
+              label: t("label.moveDown"),
+              icon: ArrowDown,
+              disabled: isSavingOrder || index >= orderedClients.length - 1,
+              onSelect: () => moveDownloadClient(client.id, "down"),
+            },
+            {
+              kind: "action",
+              id: client.isEnabled ? "disable" : "enable",
+              label: t(client.isEnabled ? "label.disable" : "label.enable"),
+              disabled: mutating,
+              onSelect: () => void toggleDownloadClientEnabled(client),
+            },
+            {
+              kind: "action",
+              id: "edit",
+              label: t("label.edit"),
+              icon: Edit,
+              onSelect: () => editDownloadClient(client),
+            },
+          ],
+          [
+            {
+              kind: "action",
+              id: "delete",
+              label: t(mutating ? "label.deleting" : "label.delete"),
+              icon: Trash2,
+              tone: "danger",
+              disabled: mutating,
+              onSelect: () => void deleteDownloadClient(client),
+            },
+          ],
+        ]),
+      };
+    },
+  });
+
   return (
     <div id="settings-download-clients-section" className="space-y-4 text-sm">
       <Panel
@@ -803,7 +878,7 @@ export function SettingsDownloadClientsSection({
         flush
       >
         <div className="overflow-x-auto">
-          <Table id="settings-download-clients-table">
+          <Table id="settings-download-clients-table" {...menuGesture}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("settings.downloadClientPriority")}</TableHead>
@@ -835,7 +910,8 @@ export function SettingsDownloadClientsSection({
                         "settings-download-client-row",
                         client.name,
                       )}
-                      className="cursor-pointer"
+                      {...recordMenuItem(client.id)}
+                      className={cn("cursor-pointer", RECORD_MENU_CLASS)}
                       onClick={(event) => {
                         if (
                           event.target instanceof Element &&
@@ -891,7 +967,7 @@ export function SettingsDownloadClientsSection({
                             onClick={() => moveDownloadClient(client.id, "up")}
                             disabled={isSavingOrder || index === 0}
                           >
-                            <ChevronUp className="h-4 w-4" />
+                            <ArrowUp className="h-4 w-4" />
                           </Button>
                           <Button
                             id={selectorId(
@@ -911,7 +987,7 @@ export function SettingsDownloadClientsSection({
                               index >= orderedClients.length - 1
                             }
                           >
-                            <ChevronDown className="h-4 w-4" />
+                            <ArrowDown className="h-4 w-4" />
                           </Button>
                         </div>
                       </TableCell>
@@ -1520,6 +1596,7 @@ export function SettingsDownloadClientsSection({
           </Panel>
         </>
       ) : null}
+      {itemMenu.element}
     </div>
   );
 }

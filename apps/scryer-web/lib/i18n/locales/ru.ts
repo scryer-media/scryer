@@ -1796,6 +1796,10 @@ const ru: LocaleDictionary = {
   "title.bulkDeleteDescription":
     "Удалить из каталога {{count}} выбранных материалов.",
   "title.selectTitle": "Выбрать {{name}}",
+  "title.menuOpen": "Открыть",
+  "title.menuSelect": "Выбрать",
+  "title.menuDeselect": "Снять выбор",
+  "title.menuActionsFor": "Действия: {{name}}",
   "title.selectAllTitles": "Выбрать все отображаемые материалы",
   "title.seasonMonitored": "Сезон отслеживается",
   "title.episodeMonitored": "Эпизод отслеживается",
@@ -4226,6 +4230,8 @@ const ru: LocaleDictionary = {
   "setup.appearanceTitle": "Выберите оформление",
   "setup.appearanceDescription":
     "Выберите стиль и цвета для своей учётной записи. Их можно изменить в любой момент в профиле.",
+  "setup.stepVisibility": "Что вы видите",
+  "setup.visibilityTitle": "Выберите, что вы видите",
   "setup.stepPrivacy": "Конфиденциальность",
   "setup.privacyTitle": "Ваша конфиденциальность",
   "setup.privacyDescription":
@@ -8801,6 +8807,8 @@ const ru: LocaleDictionary = {
     "Эта повторная попытка импорта уже выполняется или ожидает сверки состояния.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Запись повторного импорта не найдена.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Этот импорт так и не был завершён, и Scryer больше не отслеживает его загрузку.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Автоматические повторы импорта остановлены: повторные попытки не дали результата. Повторите импорт после устранения причины.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -15327,6 +15335,32 @@ const ru: LocaleDictionary = {
     "Названия изданий через запятую, например Director's Cut, Extended. Оставьте «Показывать, когда» пустым, чтобы показывать для любого издания. Скрытие важнее.",
   "settings.overlays.genreValuesHelp":
     "Названия жанров так, как их показывает Scryer, через запятую, например Science Fiction, Comedy. Оставьте «Показывать, когда» пустым, чтобы показывать для любого жанра. Скрытие важнее.",
+  "settings.overlays.badgeKindContentRating":
+    "Возрастной рейтинг",
+  "settings.overlays.badgeKindNetwork":
+    "Телеканал",
+  "settings.overlays.badgeKindStudio":
+    "Студия",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Оригинальный проект стримингового сервиса",
+  "settings.overlays.badgeKindAspectRatio":
+    "Соотношение сторон",
+  "settings.overlays.badgeKindFrameRate":
+    "Частота кадров",
+  "settings.overlays.badgeKindBitDepth":
+    "Глубина цвета",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Язык оригинала",
+  "settings.overlays.conditionFieldCountry":
+    "Страна",
+  "settings.overlays.conditionFieldUserTag":
+    "Тег",
+  "settings.overlays.conditionFieldList":
+    "Список",
+  "settings.overlays.namesValuesHelp":
+    "Названия так, как их показывает Scryer, через запятую, например HBO, A24. Оставьте «Показывать, когда» пустым, чтобы показывать для любого значения. Скрытие важнее.",
+  "settings.overlays.codeValuesHelp":
+    "Коды из двух или трёх букв через запятую, например en, ja. Оставьте «Показывать, когда» пустым, чтобы показывать для любого значения. Скрытие важнее.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Ширина",

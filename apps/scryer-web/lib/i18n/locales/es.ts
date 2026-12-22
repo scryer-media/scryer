@@ -1114,6 +1114,8 @@ const es: LocaleDictionary = {
     "Este reintento de importación ya está en curso o esperando la conciliación.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "No se encontró el registro de importación que reintentar.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Esta importación nunca se completó y Scryer ya no hace seguimiento de su descarga.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Se detuvieron los reintentos automáticos de importación: los intentos repetidos no avanzaron. Reintenta la importación cuando se haya corregido la causa.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -6983,6 +6985,10 @@ const es: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Previsualiza y aplica los renombrados de {{count}} títulos seleccionados.",
   "title.selectTitle": "Seleccionar {{name}}",
+  "title.menuOpen": "Abrir",
+  "title.menuSelect": "Seleccionar",
+  "title.menuDeselect": "Deseleccionar",
+  "title.menuActionsFor": "Acciones para {{name}}",
   "title.selectAllTitles": "Seleccionar todos los títulos visibles",
   "title.seasonMonitored": "Temporada monitorizada",
   "title.episodeMonitored": "Episodio monitorizado",
@@ -10409,6 +10415,8 @@ const es: LocaleDictionary = {
   "setup.appearanceTitle": "Elige tu aspecto",
   "setup.appearanceDescription":
     "Elige un estilo y unos colores para tu cuenta. Puedes cambiarlos cuando quieras en tu perfil.",
+  "setup.stepVisibility": "Lo que ves",
+  "setup.visibilityTitle": "Elige lo que ves",
   "setup.stepPrivacy": "Privacidad",
   "setup.privacyTitle": "Tu privacidad",
   "setup.privacyDescription":
@@ -15431,6 +15439,32 @@ const es: LocaleDictionary = {
     "Nombres de edición separados por comas, por ejemplo Director's Cut, Extended. Deja Mostrar cuando vacío para mostrarla en todas las ediciones. Ocultar tiene prioridad.",
   "settings.overlays.genreValuesHelp":
     "Nombres de género tal como los muestra Scryer, separados por comas, por ejemplo Science Fiction, Comedy. Deja Mostrar cuando vacío para mostrarla en todos los géneros. Ocultar tiene prioridad.",
+  "settings.overlays.badgeKindContentRating":
+    "Clasificación por edades",
+  "settings.overlays.badgeKindNetwork":
+    "Cadena",
+  "settings.overlays.badgeKindStudio":
+    "Estudio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Original de streaming",
+  "settings.overlays.badgeKindAspectRatio":
+    "Relación de aspecto",
+  "settings.overlays.badgeKindFrameRate":
+    "Velocidad de fotogramas",
+  "settings.overlays.badgeKindBitDepth":
+    "Profundidad de bits",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Idioma original",
+  "settings.overlays.conditionFieldCountry":
+    "País",
+  "settings.overlays.conditionFieldUserTag":
+    "Etiqueta",
+  "settings.overlays.conditionFieldList":
+    "Lista",
+  "settings.overlays.namesValuesHelp":
+    "Nombres tal como los muestra Scryer, separados por comas, por ejemplo HBO, A24. Deja Mostrar cuando vacío para mostrarla con cualquier valor. Ocultar tiene prioridad.",
+  "settings.overlays.codeValuesHelp":
+    "Códigos de dos o tres letras, separados por comas, por ejemplo en, ja. Deja Mostrar cuando vacío para mostrarla con cualquier valor. Ocultar tiene prioridad.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Ancho",

@@ -10665,8 +10665,11 @@ fn pending_import_title_request(
     }
 }
 
+#[derive(Default)]
 struct PendingImportSearchMetadataGateway {
     results: Vec<RichMetadataSearchItem>,
+    /// The search type of every title search, in order.
+    searched_kinds: std::sync::Mutex<Vec<String>>,
     /// Series served to hydration through the title surface, keyed by TVDB id.
     series: HashMap<i64, SeriesMetadata>,
 }
@@ -10717,12 +10720,26 @@ impl MetadataGateway for PendingImportSearchMetadataGateway {
     async fn search_titles(
         &self,
         _query: &str,
-        _kind: &str,
+        kind: &str,
         _limit: i32,
         _language: &str,
         _year: Option<i32>,
     ) -> AppResult<Vec<RichMetadataSearchItem>> {
-        Ok(self.results.clone())
+        self.searched_kinds
+            .lock()
+            .expect("searched kinds lock")
+            .push(kind.to_string());
+        // Like the gateway: the series search returns every series, the anime
+        // search only those classified as anime.
+        Ok(self
+            .results
+            .iter()
+            .filter(|result| match (kind, result.type_hint.as_deref()) {
+                ("series", Some("series" | "anime")) => true,
+                (kind, hint) => hint == Some(kind),
+            })
+            .cloned()
+            .collect())
     }
 
     async fn get_series_titles(
@@ -10794,12 +10811,12 @@ async fn pending_import_title_search_annotates_same_library_titles_only() {
         library_scanner,
         unmatched_items.clone(),
         Arc::new(PendingImportSearchMetadataGateway {
-            series: HashMap::new(),
             results: vec![
                 pending_import_search_result("123456", "Other Library Movie"),
                 pending_import_search_result("333333", "Existing Movie"),
                 pending_import_search_result("222222", "New Movie"),
             ],
+            ..Default::default()
         }),
     );
 
@@ -10884,6 +10901,131 @@ async fn pending_import_title_search_annotates_same_library_titles_only() {
         1,
         "pending-import title search should batch the same-library lookup"
     );
+}
+
+/// One movie, one series SMG has classified as anime and one it has not, all
+/// answering the same query, searched for a folder in a library of `facet`.
+/// Returns the search types asked for and the names offered.
+async fn folder_match_search(facet: MediaFacet) -> (Vec<String>, Vec<String>) {
+    let candidate = |tvdb_id: &str, name: &str, type_hint: &str| RichMetadataSearchItem {
+        type_hint: Some(type_hint.to_string()),
+        ..pending_import_search_result(tvdb_id, name)
+    };
+    let gateway = Arc::new(PendingImportSearchMetadataGateway {
+        results: vec![
+            candidate("810001", "Fixture Lantern Film", "movie"),
+            candidate("810002", "Fixture Lantern Classified", "anime"),
+            candidate("810003", "Fixture Lantern Unclassified", "series"),
+        ],
+        ..Default::default()
+    });
+    let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
+    let (app, user, _titles) = bootstrap_with_scan_unmatched_and_metadata_tracking_and_titles(
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(MutableLibraryScanner::default()),
+        unmatched_items.clone(),
+        gateway.clone(),
+    );
+    unmatched_items
+        .upsert_library_scan_unmatched_item(&build_test_unmatched_item(
+            "folder-match-search-1",
+            facet,
+            "/fixture-root",
+            "/fixture-root/Fixture Lantern",
+            "Fixture Lantern",
+            "Fixture Lantern",
+            None,
+        ))
+        .await
+        .expect("seed pending import");
+
+    let names = app
+        .pending_import_title_search(
+            &user,
+            "folder-match-search-1",
+            "Fixture Lantern",
+            8,
+            "eng",
+            None,
+        )
+        .await
+        .expect("search pending import titles")
+        .into_iter()
+        .map(|result| result.item.name)
+        .collect();
+    let kinds = gateway
+        .searched_kinds
+        .lock()
+        .expect("searched kinds lock")
+        .clone();
+    (kinds, names)
+}
+
+#[tokio::test]
+async fn pending_import_title_search_finds_an_anime_the_gateway_has_not_classified() {
+    let (kinds, names) = folder_match_search(MediaFacet::Anime).await;
+    assert_eq!(kinds, ["series"]);
+    assert_eq!(
+        names,
+        ["Fixture Lantern Classified", "Fixture Lantern Unclassified"]
+    );
+}
+
+#[tokio::test]
+async fn pending_import_title_search_keeps_movie_and_series_libraries_on_their_own_search() {
+    let (kinds, names) = folder_match_search(MediaFacet::Movie).await;
+    assert_eq!(kinds, ["movie"]);
+    assert_eq!(names, ["Fixture Lantern Film"]);
+
+    let (kinds, names) = folder_match_search(MediaFacet::Series).await;
+    assert_eq!(kinds, ["series"]);
+    assert_eq!(
+        names,
+        ["Fixture Lantern Classified", "Fixture Lantern Unclassified"]
+    );
+}
+
+#[tokio::test]
+async fn resolving_an_anime_folder_with_a_series_result_keeps_the_library_facet() {
+    let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
+    let (app, user) = bootstrap_with_scan_unmatched_tracking(
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(MutableLibraryScanner::default()),
+        unmatched_items.clone(),
+    );
+    let item = build_test_unmatched_item(
+        "anime-resolve-series-result-1",
+        MediaFacet::Anime,
+        "/anime",
+        "/anime/Fixture Lantern",
+        "Fixture Lantern",
+        "Fixture Lantern",
+        None,
+    );
+    unmatched_items
+        .upsert_library_scan_unmatched_item(&item)
+        .await
+        .expect("seed pending import");
+
+    // The request carries the facet of the result, a plain series.
+    let result = app
+        .resolve_pending_import(
+            &user,
+            &item.id,
+            pending_import_title_request(
+                MediaFacet::Series,
+                "Fixture Lantern Unclassified",
+                Some("810003"),
+                None,
+            ),
+            false,
+        )
+        .await
+        .expect("resolve the anime folder with a series result");
+
+    assert!(result.created);
+    assert_eq!(result.title.facet, MediaFacet::Anime);
+    assert_eq!(result.title.library_id, item.library_id);
 }
 
 #[tokio::test]
@@ -12009,7 +12151,6 @@ async fn resolve_pending_import_creating_series_title_from_folder_claims_folder_
         library_scanner,
         unmatched_items.clone(),
         Arc::new(PendingImportSearchMetadataGateway {
-            results: Vec::new(),
             // The folder scan hydrates the brand-new title before it walks
             // the files; this series has no episodes yet, so nothing matches.
             series: HashMap::from([(
@@ -12023,6 +12164,7 @@ async fn resolve_pending_import_creating_series_title_from_folder_claims_folder_
                     ..Default::default()
                 },
             )]),
+            ..Default::default()
         }),
     );
     app.reconcile_default_library_roots()
@@ -13434,6 +13576,7 @@ async fn unchanged_title_deltas_coalesce_into_few_events_without_moving_projecti
         arr_files_direct: 0,
         arr_files_from_history: 0,
         arr_files_conflicted: 0,
+        other_changes: 0,
     };
     coordinator.set_summary(summary.clone()).await;
     coordinator.publish_progress().await;
@@ -13470,6 +13613,102 @@ async fn unchanged_title_deltas_coalesce_into_few_events_without_moving_projecti
     assert_eq!(projected.metadata_progress, baseline.metadata_progress);
     assert_eq!(projected.file_progress, baseline.file_progress);
     assert_eq!(projected.summary, Some(summary));
+}
+
+/// An unattended refresh that finds the library as it was leaves no trace in
+/// the event log: its events are held until it is known to have done
+/// something. Released, they tell the same story as events never held; live
+/// progress moves either way; and progress itself is never an event.
+#[tokio::test]
+async fn held_scan_events_are_dropped_or_released_in_order() {
+    let (app, _user) = bootstrap();
+    let tracker = app.runtime.library.library_scan_tracker.clone();
+    let events = || async {
+        app.services
+            .events
+            .domain_events
+            .list(&DomainEventFilter {
+                limit: 0,
+                ..DomainEventFilter::default()
+            })
+            .await
+            .expect("list events")
+    };
+    let scan = |session_id: &'static str| {
+        let app = app.clone();
+        let tracker = tracker.clone();
+        async move {
+            let session = tracker
+                .start_session_with_id_for_library(
+                    session_id.to_string(),
+                    MediaFacet::Movie,
+                    Some(format!("library-{session_id}")),
+                    LibraryScanMode::Additive,
+                )
+                .await
+                .expect("start scan session");
+            let coordinator = crate::library_scan_coordinator::LibraryScanCoordinator::with_facet(
+                app,
+                session_id,
+                MediaFacet::Movie,
+            );
+            coordinator.publish_started(&session).await;
+            coordinator.register_discovery_batch(3, false).await;
+            coordinator.mark_discovery_complete(false).await;
+            coordinator.publish_progress().await;
+            coordinator.mark_title_match_completed(3).await;
+            let live = tracker
+                .get_session(session_id)
+                .await
+                .expect("live session during scan");
+            assert_eq!(live.title_match_progress.completed, 3);
+            coordinator.set_summary(LibraryScanSummary::default()).await;
+            coordinator.publish_progress().await;
+            coordinator.maybe_complete().await;
+        }
+    };
+    let before = events().await.len();
+
+    let held = tracker.hold_events("dropped");
+    scan("dropped").await;
+    assert_eq!(events().await.len(), before, "held events are not stored");
+    drop(held);
+    assert!(!tracker.holds_events("dropped"));
+    assert_eq!(events().await.len(), before, "dropped events never are");
+
+    let held = tracker.hold_events("released");
+    scan("released").await;
+    let released = held.release();
+    assert!(matches!(
+        released.first().map(|event| &event.payload),
+        Some(DomainEventPayload::LibraryScanStarted(_))
+    ));
+    assert!(matches!(
+        released.last().map(|event| &event.payload),
+        Some(DomainEventPayload::LibraryScanCompleted(_))
+    ));
+    app.append_domain_events(released)
+        .await
+        .expect("append released events");
+
+    scan("stored").await;
+    for session_id in ["released", "stored"] {
+        let projected =
+            crate::library_scan_coordinator::load_projected_library_scan_session(&app, session_id)
+                .await
+                .expect("projected session")
+                .expect("session snapshot");
+        assert_eq!(projected.status, LibraryScanStatus::Completed);
+        assert_eq!(projected.title_match_progress.completed, 3);
+        assert!(projected.summary.is_some());
+    }
+    assert!(
+        events()
+            .await
+            .iter()
+            .all(|event| !matches!(event.payload, DomainEventPayload::LibraryScanProgressed(_))),
+        "progress is live state, not an event"
+    );
 }
 
 async fn recorded_library_scan_delta_events(app: &AppUseCase) -> usize {
@@ -14271,8 +14510,8 @@ async fn pending_import_identity_fixture(
         library_scanner,
         unmatched_items.clone(),
         Arc::new(PendingImportSearchMetadataGateway {
-            series: HashMap::new(),
             results,
+            ..Default::default()
         }),
     );
 

@@ -323,6 +323,40 @@ async fn a_missing_source_is_unreadable() {
 }
 
 #[tokio::test]
+async fn a_folder_in_the_sources_place_is_unreadable_and_gets_no_proof() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let folder = dir.path().join("sample-film.mkv");
+    std::fs::create_dir(&folder).expect("folder");
+    let mappings = [mapping(dir.path().to_str().expect("utf-8"), "/srv")];
+    let outcome = mapped_source(&mappings, folder.to_str().expect("utf-8"), None).await;
+    let Err(why) = outcome else {
+        panic!("a folder must never get a proof: {outcome:?}");
+    };
+    assert_eq!(why.code(), refusal::unavailable::SOURCE_UNREADABLE);
+    // Windows refuses to open a folder for reading at all; elsewhere the
+    // open succeeds and the kind check on the handle refuses it.
+    if cfg!(unix) {
+        assert_eq!(
+            why,
+            MappedSourceUnavailable::SourceUnreadable(std::io::ErrorKind::InvalidInput)
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_empty_sources_proof_is_the_empty_sample() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let file = dir.path().join("empty.mkv");
+    std::fs::write(&file, b"").expect("write");
+    let mappings = [mapping(dir.path().to_str().expect("utf-8"), "/srv")];
+    let source = mapped_source(&mappings, file.to_str().expect("utf-8"), None)
+        .await
+        .expect("mapped");
+    assert_eq!((source.size_bytes, source.sample_bytes), (0, 0));
+    assert_eq!(source.sample_blake3, *blake3::hash(b"").as_bytes());
+}
+
+#[tokio::test]
 async fn a_stored_proof_is_used_without_opening_the_file() {
     let mappings = [mapping("/media", "/srv/media")];
     let digest = blake3::hash(b"synthetic");

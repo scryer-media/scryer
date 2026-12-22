@@ -166,6 +166,9 @@ pub struct TitleMetadataUpdate {
     /// request rules read. `Some(vec![])` clears stale stored ratings; `None`
     /// leaves the stored rows untouched for callers that do not hydrate.
     pub content_ratings: Option<Vec<ContentRating>>,
+    /// A movie's production companies returned by SMG, in its order, under the
+    /// same contract as `content_ratings`. Series never carry them.
+    pub production_companies: Option<Vec<String>>,
     /// Awards returned by SMG, in its order, under the same contract as
     /// `content_ratings`.
     pub awards: Option<Vec<TitleAward>>,
@@ -5783,12 +5786,52 @@ pub struct HousekeepingReport {
     pub stale_indexer_errors: u32,
     pub stale_history_events: u32,
     pub stale_history_records: u32,
+    /// Automatic imports marked failed because their download is no longer tracked.
+    pub expired_pending_imports: u32,
     pub staged_nzb_artifacts_pruned: u32,
     pub recycled_purged: u32,
     /// Stale pending recycle entries committed so they become visible and expirable.
     pub recycled_pending_reconciled: u32,
     pub discovery_pruned_runs: u32,
+    pub title_image_blobs_pruned: u32,
     pub ran_at: String,
+}
+
+impl HousekeepingReport {
+    /// Whether the pass removed or settled anything.
+    pub fn did_work(&self) -> bool {
+        let Self {
+            orphaned_media_files,
+            stale_release_decisions,
+            stale_release_attempts,
+            stale_indexer_errors,
+            stale_history_events,
+            stale_history_records,
+            expired_pending_imports,
+            staged_nzb_artifacts_pruned,
+            recycled_purged,
+            recycled_pending_reconciled,
+            discovery_pruned_runs,
+            title_image_blobs_pruned,
+            ran_at: _,
+        } = self;
+        [
+            orphaned_media_files,
+            stale_release_decisions,
+            stale_release_attempts,
+            stale_indexer_errors,
+            stale_history_events,
+            stale_history_records,
+            expired_pending_imports,
+            staged_nzb_artifacts_pruned,
+            recycled_purged,
+            recycled_pending_reconciled,
+            discovery_pruned_runs,
+            title_image_blobs_pruned,
+        ]
+        .into_iter()
+        .any(|count| *count > 0)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

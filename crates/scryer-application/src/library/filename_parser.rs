@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
 use std::path::Path;
 use std::sync::OnceLock;
 
@@ -76,9 +77,29 @@ pub(crate) struct LibraryFilenameExistingRecord<'a> {
     pub(crate) snapshot_matches: bool,
 }
 
+/// What the parsed path names. Only a file name ends in an extension; the last
+/// dot of a folder name is part of the name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LibraryEntryKind {
+    File,
+    Folder,
+}
+
+impl LibraryEntryKind {
+    /// The part of `path`'s own name that describes its content: a file name
+    /// without its extension, or a folder name in full.
+    fn descriptive_name(self, path: &Path) -> Option<&OsStr> {
+        match self {
+            Self::File => path.file_stem(),
+            Self::Folder => path.file_name(),
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct LibraryFilenameParseInput<'a> {
     pub(crate) path: &'a Path,
+    pub(crate) kind: LibraryEntryKind,
     pub(crate) display_name: Option<&'a str>,
     pub(crate) library_root: Option<&'a Path>,
     pub(crate) title: Option<&'a Title>,
@@ -96,9 +117,25 @@ pub(crate) struct LibraryFilenameParseInput<'a> {
 }
 
 impl<'a> LibraryFilenameParseInput<'a> {
+    /// The title evidence of a media file.
     pub(crate) fn title_only(path: &'a Path, library_root: Option<&'a Path>) -> Self {
+        Self::title_only_entry(path, LibraryEntryKind::File, library_root)
+    }
+
+    /// The title evidence of a title folder's own name. Whatever holds the
+    /// folder organizes titles and names none, so it is treated as the root.
+    pub(crate) fn title_folder(folder: &'a Path) -> Self {
+        Self::title_only_entry(folder, LibraryEntryKind::Folder, folder.parent())
+    }
+
+    fn title_only_entry(
+        path: &'a Path,
+        kind: LibraryEntryKind,
+        library_root: Option<&'a Path>,
+    ) -> Self {
         Self {
             path,
+            kind,
             display_name: None,
             library_root,
             title: None,
@@ -281,9 +318,13 @@ pub(crate) fn parse_library_filename_with_index(
 ) -> LibraryFilenameParse {
     let allow_title_release_fallback = input.mode == LibraryFilenameParseMode::TitleOnly
         && input.fallback_policy != LibraryFilenameFallbackPolicy::Never;
-    let query_build =
-        build_library_query_evidence(input.path, input.library_root, allow_title_release_fallback);
-    let raw_name = filename_parse_raw_name(input.path, input.display_name);
+    let query_build = build_library_query_evidence(
+        input.path,
+        input.kind,
+        input.library_root,
+        allow_title_release_fallback,
+    );
+    let raw_name = filename_parse_raw_name(input.path, input.kind, input.display_name);
     let mut parsed_release = query_build
         .parsed_release
         .unwrap_or_else(|| synthesize_release_metadata(&raw_name, input, None));
@@ -572,13 +613,14 @@ pub(crate) fn strip_year_suffix(folder: &str) -> (String, Option<u32>) {
 
 fn build_library_query_evidence(
     path: &Path,
+    kind: LibraryEntryKind,
     library_root: Option<&Path>,
     allow_release_fallback: bool,
 ) -> QueryEvidenceBuild {
     let root = library_root.map(Path::to_path_buf);
-    let stem = path
-        .file_stem()
-        .map_or_default(|stem| stem.to_string_lossy().into_owned());
+    let stem = kind
+        .descriptive_name(path)
+        .map_or_default(|name| name.to_string_lossy().into_owned());
     let file_walk = library_title_walk(stem.as_str());
     let parsed = allow_release_fallback
         .then(|| normalize_release_title_signal(crate::parse_release_metadata(stem.as_str())));
@@ -723,9 +765,13 @@ fn build_library_query_evidence(
     }
 }
 
-fn filename_parse_raw_name(path: &Path, display_name: Option<&str>) -> String {
-    let raw_name = path
-        .file_stem()
+fn filename_parse_raw_name(
+    path: &Path,
+    kind: LibraryEntryKind,
+    display_name: Option<&str>,
+) -> String {
+    let raw_name = kind
+        .descriptive_name(path)
         .and_then(|stem| stem.to_str())
         .or(display_name)
         .unwrap_or_default()
@@ -1912,15 +1958,27 @@ mod tests {
     #[test]
     fn filename_parse_raw_name_strips_generated_restore_suffix() {
         assert_eq!(
-            filename_parse_raw_name(Path::new("/library/Movie.2024-restored.mkv"), None),
+            filename_parse_raw_name(
+                Path::new("/library/Movie.2024-restored.mkv"),
+                LibraryEntryKind::File,
+                None
+            ),
             "Movie.2024"
         );
         assert_eq!(
-            filename_parse_raw_name(Path::new("/library/Movie.2024-restored-2.mkv"), None),
+            filename_parse_raw_name(
+                Path::new("/library/Movie.2024-restored-2.mkv"),
+                LibraryEntryKind::File,
+                None
+            ),
             "Movie.2024"
         );
         assert_eq!(
-            filename_parse_raw_name(Path::new("/library/Movie.2024-restored-cut.mkv"), None),
+            filename_parse_raw_name(
+                Path::new("/library/Movie.2024-restored-cut.mkv"),
+                LibraryEntryKind::File,
+                None
+            ),
             "Movie.2024-restored-cut"
         );
     }
@@ -2114,6 +2172,66 @@ mod tests {
     }
 
     #[test]
+    fn a_dotted_folder_name_is_read_in_full() {
+        for (folder, title, year, tvdb_id) in [
+            (
+                "/library/14.27.85 (2016) {tvdb-900021}",
+                Some("14 27 85"),
+                Some(2016),
+                Some("900021"),
+            ),
+            (
+                "/library/Dr. Quillfeather (2019) [tvdbid-900022]",
+                Some("Dr Quillfeather"),
+                Some(2019),
+                Some("900022"),
+            ),
+            (
+                "/library/Dr. Quillfeather (2019)",
+                Some("Dr Quillfeather"),
+                Some(2019),
+                None,
+            ),
+            (
+                "/library/Quillfeather (2019) {tvdb-900022}",
+                Some("Quillfeather"),
+                Some(2019),
+                Some("900022"),
+            ),
+        ] {
+            let parse =
+                parse_library_filename(&LibraryFilenameParseInput::title_folder(Path::new(folder)));
+            let walk = parse.query_evidence.file_walk.expect(folder);
+            assert_eq!(walk.title.as_deref(), title, "{folder}");
+            assert_eq!(walk.year, year, "{folder}");
+            assert_eq!(walk.tvdb_id.as_deref(), tvdb_id, "{folder}");
+            assert_eq!(parse.query_evidence.folder_walk, None, "{folder}");
+        }
+    }
+
+    #[test]
+    fn a_file_name_still_loses_only_its_extension() {
+        let parse = parse_library_filename(&LibraryFilenameParseInput::title_only(
+            Path::new("/library/14.27.85 (2016) {tvdb-900021}.mkv"),
+            Some(Path::new("/library")),
+        ));
+        let walk = parse.query_evidence.file_walk.expect("file walk");
+        assert_eq!(walk.title.as_deref(), Some("14 27 85"));
+        assert_eq!(walk.year, Some(2016));
+        assert_eq!(walk.tvdb_id.as_deref(), Some("900021"));
+
+        let path = Path::new("/library/Copper.Vale.2024.mkv");
+        assert_eq!(
+            filename_parse_raw_name(path, LibraryEntryKind::File, None),
+            "Copper.Vale.2024"
+        );
+        assert_eq!(
+            filename_parse_raw_name(path, LibraryEntryKind::Folder, None),
+            "Copper.Vale.2024.mkv"
+        );
+    }
+
+    #[test]
     fn title_only_plain_dotted_episode_uses_release_parser_evidence() {
         let parse = parse_library_filename(&LibraryFilenameParseInput::title_only(
             Path::new("/library/Example.Show.S01E01.mkv"),
@@ -2229,6 +2347,7 @@ mod tests {
             let path = Path::new(&path);
             let input = LibraryFilenameParseInput {
                 path,
+                kind: LibraryEntryKind::File,
                 display_name: None,
                 library_root: Some(Path::new("/library")),
                 title: Some(&title),
@@ -2274,6 +2393,7 @@ mod tests {
         for facet in [MediaFacet::Series, MediaFacet::Anime] {
             let title = title("Show A", facet);
             let input = LibraryFilenameParseInput {
+                kind: LibraryEntryKind::File,
                 path: Path::new(
                     "/library/Show A (2011)/Season 13/Show A (2011) - S13E01 - 13 [WEBDL-1080p].mkv",
                 ),
@@ -2319,6 +2439,7 @@ mod tests {
             .collect();
         let bridge = anime_numbering_bridge_fixture();
         let input = LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new("/library/Lantern Verge/Season 01/Lantern Verge - S04E20.mkv"),
             display_name: None,
             library_root: Some(Path::new("/library")),
@@ -2427,6 +2548,7 @@ mod tests {
         let title = title("Re:ZERO", MediaFacet::Anime);
         let path = format!("/library/Re ZERO/Season 01/{file_name}");
         let input = LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new(&path),
             display_name: None,
             library_root: Some(Path::new("/library")),
@@ -2619,6 +2741,7 @@ mod tests {
             "Rantan Kyokai Monogatari Saigo no Gassho o Utau Toki no Hikari to Kage no Uta",
         ]);
         let input = LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new(
                 "/library/Rantan Kyoukai Monogatari Honzuki no Gekokujou/Season 01/Rantan Kyoukai Monogatari Saigo no Gasshou wo Utau Toki no Hikari to Kage no Uta - 05.mkv",
             ),
@@ -2658,6 +2781,7 @@ mod tests {
         );
 
         let explicitly_seasoned_input = LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new(
                 "/library/Rantan Kyoukai Monogatari Honzuki no Gekokujou/Season 01/Rantan Kyoukai Monogatari Saigo no Gasshou wo Utau Toki no Hikari to Kage no Uta - S01E05.mkv",
             ),
@@ -2682,6 +2806,7 @@ mod tests {
             .map(|number| episode(&format!("ep-{number}"), "1", &number.to_string()))
             .collect();
         let input = LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new("/library/Lantern Verge/Season 01/Lantern Verge - S04E20.mkv"),
             display_name: None,
             library_root: Some(Path::new("/library")),
@@ -2709,6 +2834,7 @@ mod tests {
         let title = title("Example Show", MediaFacet::Series);
         let episodes = vec![episode("ep-2-3", "2", "3")];
         let input = LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new("/library/Example Show/Season 02/Example Show - S02E03.mkv"),
             display_name: None,
             library_root: Some(Path::new("/library")),
@@ -2762,6 +2888,7 @@ mod tests {
             .expect("file name");
         let input = LibraryFilenameParseInput {
             path,
+            kind: LibraryEntryKind::File,
             display_name: Some(display_name),
             library_root: None,
             title: Some(title),
@@ -2876,6 +3003,7 @@ mod tests {
         let title = title("Special Scan Show", MediaFacet::Series);
         let episodes = vec![episode("sp-1", "0", "1")];
         let input = LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new(
                 "/library/Special Scan Show/Specials/Special Scan Show - 01 - OVA 1080p WEB-DL.mkv",
             ),
@@ -2907,6 +3035,7 @@ mod tests {
             Some("ep-0-1"),
         )];
         let input = LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new(
                 "/library/Example Animated Saga/Season 01/Example Animated Saga Synthetic Bridge Feature - S01E01.mkv",
             ),
@@ -2953,6 +3082,7 @@ mod tests {
             None,
         )];
         let input = LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new(
                 "/library/Cipher-Pass (2024)/Cipher-Pass.Keepers.of.the.Signal.Case.3.In.the.Harbor.Beyond.Is.2024.720p.WEB-DL.AV1.mkv",
             ),
@@ -2989,6 +3119,7 @@ mod tests {
         let title = title("Example Show", MediaFacet::Series);
         let episodes = vec![episode("ep-1-12", "1", "12")];
         let input = LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new(
                 "/library/Example Show/Season 01/Example Show - 01x12 - Finale WEBDL-1080p.mkv",
             ),
@@ -3028,6 +3159,7 @@ mod tests {
         let episodes = vec![episode("ep-0-1", "0", "1")];
         let series_movie_links = vec![series_movie_link("Example Bonus Feature", Some("ep-0-1"))];
         let input = LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new("/library/Example Animated Saga/Example Bonus Feature.mkv"),
             display_name: None,
             library_root: Some(Path::new("/library")),
@@ -3070,6 +3202,7 @@ mod tests {
         link.placement = Some("Special".into());
         let series_movie_links = vec![link];
         let input = LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new("/library/Example Animated Saga/Special.mkv"),
             display_name: None,
             library_root: Some(Path::new("/library")),
@@ -3095,6 +3228,7 @@ mod tests {
         let episodes = vec![episode("ep-0-1", "0", "1")];
         let series_movie_links = vec![series_movie_link("Example Bonus Feature", Some("ep-0-1"))];
         let input = LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new("/library/Example Animated Saga/Example Bonus Feature (2023).mkv"),
             display_name: None,
             library_root: Some(Path::new("/library")),
@@ -3119,6 +3253,7 @@ mod tests {
         let title = title("Example Show", MediaFacet::Series);
         let episodes = vec![episode("ep-2-3", "2", "3")];
         let input = LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new(
                 "/library/Example Show/Season 02/Example Show - S02E03 - The Episode.mkv",
             ),
@@ -3159,6 +3294,7 @@ mod tests {
         let title = title("Example Show", MediaFacet::Series);
         let episodes = vec![episode("ep-2-3", "2", "3")];
         let input = LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new(
                 "/library/Example Show/Season 02/Example Show - S02E03 - The Episode 1080p WEB-DL-GROUP.mkv",
             ),
@@ -3195,6 +3331,7 @@ mod tests {
         let title = title("Example Show", MediaFacet::Series);
         let episodes = vec![episode("ep-2-3", "2", "3")];
         let input = LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new(
                 "/library/Example Show/Season 02/Example Show - S02E03 - The Episode 2160p BluRay Remux-GRP.mkv",
             ),
@@ -3231,6 +3368,7 @@ mod tests {
         let title = title("13", MediaFacet::Series);
         let episodes = vec![episode("ep-2-1", "2", "1")];
         let input = LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new(
                 "/library/13 (2024)/Season 02/13 (2024) - S02E01 - Day 2 800 A.M. 900 A.M. [WEBDL-1080p].mkv",
             ),
@@ -3382,6 +3520,7 @@ mod tests {
             let path = Path::new(&path);
             let input = LibraryFilenameParseInput {
                 path,
+                kind: LibraryEntryKind::File,
                 display_name: None,
                 library_root: Some(Path::new("/library")),
                 title: Some(&title),
@@ -3472,6 +3611,7 @@ mod tests {
         path: &str,
     ) -> Vec<String> {
         let input = LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new(path),
             display_name: None,
             library_root: Some(Path::new("/library")),
@@ -3546,6 +3686,7 @@ mod tests {
         existing_episode_id: Option<&str>,
     ) -> LibraryFilenameParse {
         parse_library_filename(&LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new(path),
             display_name: None,
             library_root: Some(Path::new("/library")),
@@ -3626,6 +3767,7 @@ mod tests {
             .collect();
         let path = format!("/library/Lantern Verge/{file_name}");
         parse_library_filename(&LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new(&path),
             display_name: None,
             library_root: Some(Path::new("/library")),
@@ -3885,6 +4027,7 @@ mod tests {
         ] {
             let path = format!("/library/Lantern Verge/{file_name}");
             let input = LibraryFilenameParseInput {
+                kind: LibraryEntryKind::File,
                 path: Path::new(&path),
                 display_name: None,
                 library_root: Some(Path::new("/library")),
@@ -3989,6 +4132,7 @@ mod tests {
     fn layout_scan(title: &Title, episodes: &[Episode], file_name: &str) -> LibraryFilenameParse {
         let path = format!("/library/Lantern Harbor/Season 02/{file_name}");
         let input = LibraryFilenameParseInput {
+            kind: LibraryEntryKind::File,
             path: Path::new(&path),
             display_name: None,
             library_root: Some(Path::new("/library")),

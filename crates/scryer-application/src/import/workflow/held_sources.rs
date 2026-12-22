@@ -377,18 +377,21 @@ fn held_import_workspaces(record: &ImportRecord, title: &Title) -> OwnedWorkspac
     )
 }
 
+/// The payload fields that name a folder an unfinished import works from.
+pub(crate) const WORKSPACE_PAYLOAD_KEYS: [&str; 3] = [
+    "archive_workspace_root",
+    "trusted_source_root",
+    "source_path",
+];
+
 fn import_references_workspace(record: &ImportRecord, workspace: &Path) -> bool {
     let Ok(payload) = scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json) else {
         // An unreadable payload might reference anything.
         return true;
     };
-    [
-        "archive_workspace_root",
-        "trusted_source_root",
-        "source_path",
-    ]
-    .iter()
-    .filter_map(|key| payload[*key].as_str())
+    WORKSPACE_PAYLOAD_KEYS
+        .iter()
+        .filter_map(|key| payload[*key].as_str())
     .map(stored_path_to_path_buf)
     .any(|root| paths_overlap(&root, workspace))
 }

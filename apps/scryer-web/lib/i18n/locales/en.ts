@@ -1612,6 +1612,8 @@ const en: LocaleDictionary = {
     "This import retry is already running or awaiting reconciliation.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Retry import record was not found.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "This import was never finished, and Scryer no longer tracks its download.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatic import retries stopped: repeated attempts made no progress. Retry the import once the cause is fixed.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -6978,6 +6980,10 @@ const en: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Preview and apply renames for {{count}} selected titles.",
   "title.selectTitle": "Select {{name}}",
+  "title.menuOpen": "Open",
+  "title.menuSelect": "Select",
+  "title.menuDeselect": "Deselect",
+  "title.menuActionsFor": "Actions for {{name}}",
   "title.selectAllTitles": "Select all visible titles",
   "title.seasonMonitored": "Season monitored",
   "title.episodeMonitored": "Episode monitored",
@@ -8765,6 +8771,32 @@ const en: LocaleDictionary = {
     "Edition names, separated by commas, for example Director's Cut, Extended. Leave Show when empty to show for every edition. Hide wins.",
   "settings.overlays.genreValuesHelp":
     "Genre names as Scryer shows them, separated by commas, for example Science Fiction, Comedy. Leave Show when empty to show for every genre. Hide wins.",
+  "settings.overlays.badgeKindContentRating":
+    "Content rating",
+  "settings.overlays.badgeKindNetwork":
+    "Network",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Streaming original",
+  "settings.overlays.badgeKindAspectRatio":
+    "Aspect ratio",
+  "settings.overlays.badgeKindFrameRate":
+    "Frame rate",
+  "settings.overlays.badgeKindBitDepth":
+    "Bit depth",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Original language",
+  "settings.overlays.conditionFieldCountry":
+    "Country",
+  "settings.overlays.conditionFieldUserTag":
+    "Tag",
+  "settings.overlays.conditionFieldList":
+    "List",
+  "settings.overlays.namesValuesHelp":
+    "Names as Scryer shows them, separated by commas, for example HBO, A24. Leave Show when empty to show for any value. Hide wins.",
+  "settings.overlays.codeValuesHelp":
+    "Two- or three-letter codes, separated by commas, for example en, ja. Leave Show when empty to show for any value. Hide wins.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Width",
@@ -10168,6 +10200,8 @@ const en: LocaleDictionary = {
   "setup.appearanceTitle": "Choose your look",
   "setup.appearanceDescription":
     "Pick a style and colors for your account. You can change them any time in your profile.",
+  "setup.stepVisibility": "What you see",
+  "setup.visibilityTitle": "Choose what you see",
   "setup.stepPrivacy": "Privacy",
   "setup.privacyTitle": "Your privacy",
   "setup.privacyDescription":

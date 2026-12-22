@@ -25,8 +25,10 @@ const DOWNLOAD_DELETE_RETENTION_DAYS: i64 = 7;
 const DISCOVERY_SUCCESSFUL_GENERATIONS_TO_RETAIN: usize = 1;
 const DISCOVERY_DIAGNOSTIC_RETENTION_DAYS: i64 = 30;
 const TITLE_IMAGE_BLOB_GC_BATCH_SIZE: u32 = 100;
-const TITLE_IMAGE_BLOB_GC_MAX_BATCHES: usize = 10;
 const RECYCLE_BIN_BATCH_MAX_ITEMS: usize = 250;
+/// Warnings about single entries one purge pass logs for one bin. Any more are
+/// reported as one count.
+const RECYCLE_PURGE_WARNING_LIMIT: u32 = 10;
 /// Pre-flight traces left by older builds, removed per transaction.
 const PREFLIGHT_TRACE_PURGE_BATCH_SIZE: usize = 500;
 /// Batches per housekeeping pass, so one pass holds the writer for a bounded
@@ -496,6 +498,8 @@ impl AppUseCase {
 
     /// Purge the expired entries of one bin, and every entry of a recorded
     /// deleted title whose library the bin serves. The bin is listed once.
+    /// An entry that cannot be removed stays for a later pass and does not
+    /// hold up the others.
     async fn purge_expired_recycle_entries(
         &self,
         media_root: &str,
@@ -520,6 +524,7 @@ impl AppUseCase {
             }
         }
         let mut purged = 0u32;
+        let mut warnings = RecyclePurgeWarnings::default();
         for entry in entries {
             if let Some(title_id) = entry
                 .manifest
@@ -534,6 +539,7 @@ impl AppUseCase {
                     entry,
                     DomainEventActor::system(),
                     &mut outcome,
+                    &mut warnings,
                 )
                 .await;
                 purged += outcome.purged as u32;
@@ -546,10 +552,12 @@ impl AppUseCase {
                 continue;
             }
             let Some(entry_id) = entry.manifest.entry_id.as_deref() else {
-                warn!(
-                    path = %entry.entry_dir.display(),
-                    "skipping recycle entry with no identifier during expiry sweep"
-                );
+                if warnings.admit() {
+                    warn!(
+                        path = %entry.entry_dir.display(),
+                        "skipping recycle entry with no identifier during expiry sweep"
+                    );
+                }
                 continue;
             };
             let guard_key = format!("recycle-entry:{entry_id}");
@@ -566,17 +574,29 @@ impl AppUseCase {
                 );
                 continue;
             };
-            if self
+            match self
                 .purge_recycle_entry_after_validation(
                     media_root,
                     config,
                     &entry,
                     DomainEventActor::system(),
                     &mut upgrades,
+                    &mut warnings,
                 )
-                .await?
+                .await
             {
-                purged += 1;
+                Ok(true) => purged += 1,
+                Ok(false) => {}
+                Err(error) => {
+                    if warnings.admit() {
+                        warn!(
+                            media_root = %media_root,
+                            path = %entry.entry_dir.display(),
+                            error = %error,
+                            "failed to purge an expired recycle entry"
+                        );
+                    }
+                }
             }
         }
         // An entry quarantined because nothing in the library covered what
@@ -593,14 +613,19 @@ impl AppUseCase {
             {
                 Ok(true) => purged += 1,
                 Ok(false) => {}
-                Err(error) => warn!(
-                    media_root = %media_root,
-                    path = %entry.entry_dir.display(),
-                    error = %error,
-                    "failed to purge a quarantined recycle entry the library now covers"
-                ),
+                Err(error) => {
+                    if warnings.admit() {
+                        warn!(
+                            media_root = %media_root,
+                            path = %entry.entry_dir.display(),
+                            error = %error,
+                            "failed to purge a quarantined recycle entry the library now covers"
+                        );
+                    }
+                }
             }
         }
+        warnings.finish(media_root);
         Ok(purged)
     }
 
@@ -678,7 +703,7 @@ impl AppUseCase {
                 Ok(n) => recycled_purged += n,
                 Err(e) => {
                     recorded.keep_libraries(&bin_libraries);
-                    info!(error = %e, media_root = %media_root, "recycle bin purge failed")
+                    warn!(error = %e, media_root = %media_root, "recycle bin purge failed")
                 }
             }
         }
@@ -695,21 +720,25 @@ impl AppUseCase {
         entry: &crate::recycle_bin::CommittedRecycleEntry,
         actor: impl Into<DomainEventActor>,
         upgrades: &mut UpgradePurgeContext,
+        warnings: &mut RecyclePurgeWarnings,
     ) -> AppResult<bool> {
         let actor = actor.into();
         if let Err(reason) = self
             .validate_recycle_entry_before_permanent_delete(&entry.manifest, upgrades)
             .await
         {
-            warn!(
-                media_root = %media_root,
-                path = %entry.entry_dir.display(),
-                reason = %reason,
-                "quarantining recycle entry that failed purge validation"
-            );
+            if warnings.admit() {
+                warn!(
+                    media_root = %media_root,
+                    path = %entry.entry_dir.display(),
+                    reason = %reason,
+                    "quarantining recycle entry that failed purge validation"
+                );
+            }
             if let Err(error) =
                 crate::recycle_bin::quarantine_entry(&entry.entry_dir, &entry.manifest, &reason)
                     .await
+                && warnings.admit()
             {
                 warn!(
                     media_root = %media_root,
@@ -1194,10 +1223,12 @@ impl AppUseCase {
             stale_indexer_errors: 0,
             stale_history_events: 0,
             stale_history_records: 0,
+            expired_pending_imports: 0,
             staged_nzb_artifacts_pruned: 0,
             recycled_purged: 0,
             recycled_pending_reconciled: 0,
             discovery_pruned_runs: 0,
+            title_image_blobs_pruned: 0,
             ran_at: String::new(),
         };
         let orphaned_media_files = {
@@ -1364,6 +1395,14 @@ impl AppUseCase {
         let superseded_traces_purged = self.purge_superseded_request_rule_traces().await;
         let staged_request_metadata_purged =
             self.purge_stale_staged_request_metadata(Utc::now()).await;
+
+        // Before the import history goes, so an import expired now is kept
+        // as history for a full retention period.
+        if !general_settings.keep_history_forever {
+            report.expired_pending_imports = self
+                .expire_untracked_pending_imports(history_retention_days)
+                .await?;
+        }
 
         let (
             stale_history_events,
@@ -1572,24 +1611,34 @@ impl AppUseCase {
             );
         }
 
-        {
-            let _title_image_maintenance_guard = self
-                .runtime
-                .catalog
-                .title_image_maintenance_lock
-                .write()
-                .await;
-            for _ in 0..TITLE_IMAGE_BLOB_GC_MAX_BATCHES {
-                let pruned = self
-                    .services
+        // 9. Image blobs no title image variant uses any more. A blob and the
+        // variant that uses it are stored in one transaction, so a blob seen
+        // without one is unused, however new it is. Artwork writes wait for
+        // one batch at a time.
+        let mut after: Option<String> = None;
+        loop {
+            let batch = {
+                let _title_image_maintenance_guard = self
+                    .runtime
+                    .catalog
+                    .title_image_maintenance_lock
+                    .write()
+                    .await;
+                self.services
                     .workflow
                     .housekeeping
-                    .prune_unreferenced_title_image_blobs(TITLE_IMAGE_BLOB_GC_BATCH_SIZE)
-                    .await?;
-                if pruned < TITLE_IMAGE_BLOB_GC_BATCH_SIZE {
-                    break;
-                }
+                    .prune_unreferenced_title_image_blobs(
+                        after.as_deref(),
+                        TITLE_IMAGE_BLOB_GC_BATCH_SIZE,
+                    )
+                    .await?
+            };
+            report.title_image_blobs_pruned =
+                report.title_image_blobs_pruned.saturating_add(batch.pruned);
+            if batch.next_after.is_none() || stopped() {
+                break;
             }
+            after = batch.next_after;
         }
 
         if stopped() {
@@ -1621,10 +1670,12 @@ impl AppUseCase {
             superseded_traces_purged,
             staged_request_metadata_purged,
             stale_history_records,
+            expired_pending_imports = report.expired_pending_imports,
             staged_nzb_artifacts_pruned,
             recycled_purged,
             recycled_pending_reconciled,
             discovery_pruned_runs,
+            title_image_blobs_pruned = report.title_image_blobs_pruned,
             "housekeeping completed"
         );
 
@@ -1638,9 +1689,11 @@ impl AppUseCase {
         info!(
             orphaned_media_files = report.orphaned_media_files,
             stale_history_records = report.stale_history_records,
+            expired_pending_imports = report.expired_pending_imports,
             staged_nzb_artifacts_pruned = report.staged_nzb_artifacts_pruned,
             recycled_purged = report.recycled_purged,
             discovery_pruned_runs = report.discovery_pruned_runs,
+            title_image_blobs_pruned = report.title_image_blobs_pruned,
             "housekeeping stopped by a cancel"
         );
         report
@@ -3776,6 +3829,7 @@ impl AppUseCase {
                         upgrades
                             .entry(config.base_path.clone())
                             .or_insert_with(|| UpgradePurgeContext::unlisted(&config)),
+                        &mut RecyclePurgeWarnings::default(),
                     )
                     .await;
             }
@@ -3873,6 +3927,7 @@ impl AppUseCase {
             match crate::recycle_bin::list_committed_entries_with_upgrade_links(&config).await {
                 Ok(listing) => {
                     let mut upgrades = UpgradePurgeContext::listed(listing.upgrade_links);
+                    let mut warnings = RecyclePurgeWarnings::default();
                     for entry in listing.committed {
                         let entry_id = entry
                             .entry_dir
@@ -3900,18 +3955,24 @@ impl AppUseCase {
                                 &entry,
                                 actor,
                                 &mut upgrades,
+                                &mut warnings,
                             )
                             .await
                         {
                             Ok(true) => total += 1,
                             Ok(false) => {}
-                            Err(error) => warn!(
-                                path = %entry.entry_dir.display(),
-                                error = %error,
-                                "failed to empty recycle entry"
-                            ),
+                            Err(error) => {
+                                if warnings.admit() {
+                                    warn!(
+                                        path = %entry.entry_dir.display(),
+                                        error = %error,
+                                        "failed to empty recycle entry"
+                                    );
+                                }
+                            }
                         }
                     }
+                    warnings.finish(&media_root);
                 }
                 Err(e) => {
                     info!(error = %e, media_root = %media_root, "failed to empty recycle bin")
@@ -3919,6 +3980,33 @@ impl AppUseCase {
             }
         }
         Ok(total)
+    }
+}
+
+/// Bounds the warnings one purge pass logs about the entries of one bin.
+/// Logging only: nothing about an entry is decided from it.
+#[derive(Debug, Default)]
+pub(crate) struct RecyclePurgeWarnings {
+    raised: u32,
+}
+
+impl RecyclePurgeWarnings {
+    /// Counts a warning, and says whether it is still one to log.
+    pub(crate) fn admit(&mut self) -> bool {
+        self.raised = self.raised.saturating_add(1);
+        self.raised <= RECYCLE_PURGE_WARNING_LIMIT
+    }
+
+    /// Reports how many warnings were counted but not logged, if any were.
+    pub(crate) fn finish(self, media_root: &str) {
+        let unlogged = self.raised.saturating_sub(RECYCLE_PURGE_WARNING_LIMIT);
+        if unlogged > 0 {
+            warn!(
+                media_root = %media_root,
+                unlogged,
+                "more recycle purge warnings were raised than were logged"
+            );
+        }
     }
 }
 

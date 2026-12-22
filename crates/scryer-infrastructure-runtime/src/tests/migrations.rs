@@ -7713,6 +7713,98 @@ async fn migration_0331_folds_facet_kinded_smg_ids_onto_title() {
     );
 }
 
+/// Migration 0397 keeps each rule set's newest three sources in their own
+/// table and every history row without one.
+#[tokio::test]
+async fn migration_0397_keeps_the_newest_three_rule_sources() {
+    let directory = tempfile::tempdir().expect("synthetic schema fixture");
+    let services = SqliteServices::new(
+        directory
+            .path()
+            .join("rule-history-0397.db")
+            .to_string_lossy(),
+    )
+    .await
+    .expect("migrations should apply");
+    let pool = services.pool().clone();
+    let mut conn = pool.acquire().await.expect("rule history connection");
+    sqlx::raw_sql(
+        "DROP TABLE rule_set_history_sources;
+         DROP INDEX idx_rule_set_history_rule_set;
+         DELETE FROM rule_set_history;
+         ALTER TABLE rule_set_history ADD COLUMN rego_source TEXT;
+         INSERT INTO rule_set_history (id, rule_set_id, action, rego_source, created_at) VALUES
+            ('a1', 'a', 'created', 'a-one', '2026-01-01T00:00:00Z'),
+            ('a2', 'a', 'updated', 'a-two', '2026-01-02T00:00:00Z'),
+            ('a3', 'a', 'updated', 'a-three', '2026-01-03T00:00:00Z'),
+            ('a4', 'a', 'disabled', NULL, '2026-01-04T00:00:00Z'),
+            ('a5', 'a', 'updated', 'a-five', '2026-01-05T00:00:00Z'),
+            ('b1', 'b', 'created', 'b-one', '2026-01-01T00:00:00Z');",
+    )
+    .execute(&mut *conn)
+    .await
+    .expect("restore the pre-0397 shape");
+
+    sqlx::raw_sql(include_str!(
+        "../../../scryer/src/db/migrations/0397_rule_set_history_sources.sql"
+    ))
+    .execute(&mut *conn)
+    .await
+    .expect("0397 should apply");
+
+    let rows: Vec<(String, String, Option<Vec<u8>>)> = sqlx::query_as(
+        "SELECT h.id, h.action, s.source FROM rule_set_history h
+           LEFT JOIN rule_set_history_sources s ON s.history_id = h.id ORDER BY h.id",
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .expect("read history");
+    let row = |id: &str, action: &str, source: Option<&str>| {
+        (
+            id.to_string(),
+            action.to_string(),
+            source.map(|source| source.as_bytes().to_vec()),
+        )
+    };
+    assert_eq!(
+        rows,
+        vec![
+            row("a1", "created", None),
+            row("a2", "updated", Some("a-two")),
+            row("a3", "updated", Some("a-three")),
+            row("a4", "disabled", None),
+            row("a5", "updated", Some("a-five")),
+            row("b1", "created", Some("b-one")),
+        ]
+    );
+
+    let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(
+        "EXPLAIN QUERY PLAN
+         SELECT h.id FROM rule_set_history h
+           JOIN rule_set_history_sources s ON s.history_id = h.id
+          WHERE h.rule_set_id = ? ORDER BY h.created_at DESC, h.id DESC LIMIT 1",
+    )
+    .bind("a")
+    .fetch_all(&mut *conn)
+    .await
+    .expect("plan");
+    assert!(
+        plan.iter()
+            .any(|(_, _, _, detail)| detail.contains("idx_rule_set_history_rule_set")),
+        "{plan:?}"
+    );
+
+    sqlx::query("DELETE FROM rule_set_history WHERE rule_set_id = 'a'")
+        .execute(&mut *conn)
+        .await
+        .expect("history deletes");
+    let left: Vec<String> = sqlx::query_scalar("SELECT history_id FROM rule_set_history_sources")
+        .fetch_all(&mut *conn)
+        .await
+        .expect("sources left");
+    assert_eq!(left, vec!["b1".to_string()], "a source goes with its row");
+}
+
 /// Migration 0338 moves `location_operations.plan_json` and
 /// `media_files.analysis_json` into keyed blob tables, copying each stored
 /// value as its plain UTF-8 bytes and leaving no row for an absent value. A

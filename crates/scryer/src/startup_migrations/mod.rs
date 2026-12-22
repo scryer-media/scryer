@@ -21,6 +21,7 @@ pub(crate) mod _0021_title_content_ratings_refresh;
 pub(crate) mod _0022_title_awards_refresh;
 pub(crate) mod _0023_empty_failed_import_files;
 pub(crate) mod _0024_title_artwork_catalog_refresh;
+pub(crate) mod _0025_rule_history_source_compression;
 pub(crate) mod _0026_media_analysis_attempt_move;
 pub(crate) mod compatibility_journal;
 pub(crate) mod runner;

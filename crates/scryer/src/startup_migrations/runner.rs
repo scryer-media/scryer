@@ -199,6 +199,12 @@ const MIGRATIONS: &[MigrationSpec] = &[
         legacy_state_key: None,
     },
     MigrationSpec {
+        id: super::_0025_rule_history_source_compression::ID,
+        description: super::_0025_rule_history_source_compression::DESCRIPTION,
+        phase: MigrationPhase::Background,
+        legacy_state_key: None,
+    },
+    MigrationSpec {
         id: super::_0026_media_analysis_attempt_move::ID,
         description: super::_0026_media_analysis_attempt_move::DESCRIPTION,
         phase: MigrationPhase::Background,
@@ -597,6 +603,13 @@ impl ApplicationMigrator {
                         super::_0024_title_artwork_catalog_refresh::migrate(&datastore).await
                     }));
                 }
+                super::_0025_rule_history_source_compression::ID => {
+                    let datastore = datastore.clone();
+                    let restore = app.restore_coordinator().clone();
+                    std::mem::drop(self.spawn_retryable(restore, spec, async move {
+                        super::_0025_rule_history_source_compression::migrate(&datastore).await
+                    }));
+                }
                 super::_0020_payload_blob_compression::ID => {
                     std::mem::drop(
                         self.spawn_payload_blob_compression(app.restore_coordinator().clone()),
@@ -878,7 +891,7 @@ mod tests {
             .copied()
             .filter(|spec| spec.phase.blocks_startup())
             .collect::<Vec<_>>();
-        assert_eq!((blocking.len(), MIGRATIONS.len()), (13, 24));
+        assert_eq!((blocking.len(), MIGRATIONS.len()), (13, 25));
 
         for spec in &blocking[1..] {
             migrator.ledger.record(*spec, 0).await.expect("record");

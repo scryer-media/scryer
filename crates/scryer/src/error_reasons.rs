@@ -108,6 +108,10 @@ pub const HTTP_MCP_OPERATION_KIND_MISMATCH: &str = "HTTP_MCP_OPERATION_KIND_MISM
 /// An operation's result is larger than one tool result may carry.
 pub const HTTP_MCP_RESULT_TOO_LARGE: &str = "HTTP_MCP_RESULT_TOO_LARGE";
 
+/// `describe_operation` named a root field the served schema does not have,
+/// or one MCP clients may not see.
+pub const HTTP_MCP_FIELD_UNKNOWN: &str = "HTTP_MCP_FIELD_UNKNOWN";
+
 /// The served schema could not be read to describe an operation.
 pub const HTTP_MCP_SCHEMA_UNREADABLE: &str = "HTTP_MCP_SCHEMA_UNREADABLE";
 
@@ -148,6 +152,7 @@ const ALL: &[&str] = &[
     HTTP_MCP_OPERATION_KIND_MISMATCH,
     HTTP_MCP_RESULT_TOO_LARGE,
     HTTP_MCP_SCHEMA_UNREADABLE,
+    HTTP_MCP_FIELD_UNKNOWN,
     HTTP_MCP_SKILL_UNKNOWN,
     HTTP_WEBSOCKET_API_KEY_UNSUPPORTED,
     HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED,

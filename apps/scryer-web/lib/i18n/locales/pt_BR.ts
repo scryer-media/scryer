@@ -1113,6 +1113,8 @@ const pt_BR: LocaleDictionary = {
     "Esta nova tentativa de importação já está em andamento ou aguardando reconciliação.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "O registro de importação a repetir não foi encontrado.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Esta importação nunca foi concluída, e o Scryer não acompanha mais o download dela.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "As novas tentativas automáticas de importação pararam: as tentativas repetidas não avançaram. Tente a importação novamente depois de corrigir a causa.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -6961,6 +6963,10 @@ const pt_BR: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Ver a prévia e aplicar as renomeações de {{count}} títulos selecionados.",
   "title.selectTitle": "Selecionar {{name}}",
+  "title.menuOpen": "Abrir",
+  "title.menuSelect": "Selecionar",
+  "title.menuDeselect": "Desmarcar",
+  "title.menuActionsFor": "Ações para {{name}}",
   "title.selectAllTitles": "Selecionar todos os títulos visíveis",
   "title.seasonMonitored": "Temporada monitorada",
   "title.episodeMonitored": "Episódio monitorado",
@@ -10349,6 +10355,8 @@ const pt_BR: LocaleDictionary = {
   "setup.appearanceTitle": "Escolha sua aparência",
   "setup.appearanceDescription":
     "Escolha um estilo e cores para sua conta. Você pode alterá-los a qualquer momento no seu perfil.",
+  "setup.stepVisibility": "O que você vê",
+  "setup.visibilityTitle": "Escolha o que você vê",
   "setup.stepPrivacy": "Privacidade",
   "setup.privacyTitle": "Sua privacidade",
   "setup.privacyDescription":
@@ -15334,6 +15342,32 @@ const pt_BR: LocaleDictionary = {
     "Nomes de edição separados por vírgulas, por exemplo Director's Cut, Extended. Deixe Mostrar quando vazio para mostrar em todas as edições. Ocultar tem prioridade.",
   "settings.overlays.genreValuesHelp":
     "Nomes de gênero como o Scryer os mostra, separados por vírgulas, por exemplo Science Fiction, Comedy. Deixe Mostrar quando vazio para mostrar em todos os gêneros. Ocultar tem prioridade.",
+  "settings.overlays.badgeKindContentRating":
+    "Classificação indicativa",
+  "settings.overlays.badgeKindNetwork":
+    "Emissora",
+  "settings.overlays.badgeKindStudio":
+    "Estúdio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Original de streaming",
+  "settings.overlays.badgeKindAspectRatio":
+    "Proporção de tela",
+  "settings.overlays.badgeKindFrameRate":
+    "Taxa de quadros",
+  "settings.overlays.badgeKindBitDepth":
+    "Profundidade de bits",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Idioma original",
+  "settings.overlays.conditionFieldCountry":
+    "País",
+  "settings.overlays.conditionFieldUserTag":
+    "Tag",
+  "settings.overlays.conditionFieldList":
+    "Lista",
+  "settings.overlays.namesValuesHelp":
+    "Nomes como o Scryer os mostra, separados por vírgulas, por exemplo HBO, A24. Deixe Mostrar quando vazio para mostrar com qualquer valor. Ocultar tem prioridade.",
+  "settings.overlays.codeValuesHelp":
+    "Códigos de duas ou três letras, separados por vírgulas, por exemplo en, ja. Deixe Mostrar quando vazio para mostrar com qualquer valor. Ocultar tem prioridade.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Largura",

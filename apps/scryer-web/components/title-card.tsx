@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Clock, Eye, EyeOff, Plus, Send, X } from "lucide-react";
+import { Clock, Eye, EyeOff, Plus, Send, ThumbsDown } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { Facet } from "@/lib/types/titles";
 import { TitlePosterSlot } from "@/components/title-poster-slot";
@@ -109,6 +109,12 @@ export type TitleCardProps = {
    * place.
    */
   selectionControlShown?: boolean;
+  /**
+   * Optional "more" button for the card's menu, at the top right: revealed on
+   * hover or focus, and always shown where there is no hover. It sits under
+   * the corner badge row when there is one.
+   */
+  menuControl?: React.ReactNode;
   /** Click the card body (opens overview/detail). When omitted, the body is inert. */
   onOpen?: () => void;
   onAdd?: () => void;
@@ -163,6 +169,7 @@ function TitleCardImpl({
   dismissLabel,
   selectionControl,
   selectionControlShown,
+  menuControl,
   onOpen,
   onAdd,
   onRequest,
@@ -323,63 +330,83 @@ function TitleCardImpl({
       </div>
 
       {/* Top-right: informational adult marker, optional corner badge, and dismiss control
-          (revealed on hover/focus). Kept clear of the top-left facet badge. */}
-      {isAdult || cornerBadge || onDismiss ? (
-        <div className="absolute right-2.5 top-2.5 z-30 flex items-center gap-1.5">
-          {cornerBadge ? (
-            <span
-              title={cornerBadge.title}
-              className={cn(
-                "pointer-events-none inline-flex max-w-[110px] items-center gap-1 truncate rounded-[8px] font-semibold uppercase tracking-[0.03em] shadow-[0_6px_14px_rgba(0,0,0,0.28)] backdrop-blur",
-                compact
-                  ? "px-1.5 py-0.5 text-[9.5px]"
-                  : "px-2 py-0.5 text-[10px]",
-                cornerBadge.tone === "neutral"
-                  ? "border border-white/15 bg-[rgba(4,6,12,0.78)] text-[var(--scry-text2)]"
-                  : "border border-[rgba(var(--scry-accent-rgb),0.42)] bg-[rgba(var(--scry-accent-rgb),0.24)] text-[#dfe3ff]",
-                cornerBadge.pulse && "animate-pulse motion-reduce:animate-none",
-              )}
-            >
-              {cornerBadge.icon ? (
-                <cornerBadge.icon
-                  className={compact ? "h-2.5 w-2.5" : "h-3 w-3"}
-                  aria-hidden="true"
-                />
+          (revealed on hover/focus), with the menu button below them. Kept clear
+          of the top-left facet badge. */}
+      {isAdult || cornerBadge || onDismiss || menuControl ? (
+        <div className="pointer-events-none absolute right-2.5 top-2.5 z-30 flex flex-col items-end gap-1.5">
+          {isAdult || cornerBadge || onDismiss ? (
+            <div className="pointer-events-auto flex items-center gap-1.5">
+              {cornerBadge ? (
+                <span
+                  title={cornerBadge.title}
+                  className={cn(
+                    "pointer-events-none inline-flex max-w-[110px] items-center gap-1 truncate rounded-[8px] font-semibold uppercase tracking-[0.03em] shadow-[0_6px_14px_rgba(0,0,0,0.28)] backdrop-blur",
+                    compact
+                      ? "px-1.5 py-0.5 text-[9.5px]"
+                      : "px-2 py-0.5 text-[10px]",
+                    cornerBadge.tone === "neutral"
+                      ? "border border-white/15 bg-[rgba(4,6,12,0.78)] text-[var(--scry-text2)]"
+                      : "border border-[rgba(var(--scry-accent-rgb),0.42)] bg-[rgba(var(--scry-accent-rgb),0.24)] text-[#dfe3ff]",
+                    cornerBadge.pulse &&
+                      "animate-pulse motion-reduce:animate-none",
+                  )}
+                >
+                  {cornerBadge.icon ? (
+                    <cornerBadge.icon
+                      className={compact ? "h-2.5 w-2.5" : "h-3 w-3"}
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <span className="truncate">{cornerBadge.label}</span>
+                </span>
               ) : null}
-              <span className="truncate">{cornerBadge.label}</span>
-            </span>
+              {onDismiss ? (
+                <ActionTooltip
+                  content={dismissLabel ?? t("discovery.notInterested")}
+                >
+                  <button
+                    type="button"
+                    aria-label={dismissLabel ?? t("discovery.notInterested")}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      event.preventDefault();
+                      onDismiss();
+                    }}
+                    className={cn(
+                      "pointer-events-auto flex items-center justify-center rounded-full border border-white/15 bg-[rgba(4,6,12,0.82)] text-white/80 opacity-0 transition hover:border-[var(--scry-accent)] hover:bg-[var(--scry-accent)] hover:text-primary-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover:opacity-100 group-focus-within:opacity-100",
+                      compact ? "h-6 w-6" : "h-7 w-7",
+                      selected && "opacity-100",
+                    )}
+                  >
+                    <ThumbsDown
+                      className={compact ? "h-3 w-3" : "h-3.5 w-3.5"}
+                    />
+                  </button>
+                </ActionTooltip>
+              ) : null}
+              {isAdult ? (
+                <span
+                  aria-label={t("uiAttr.18_and_over")}
+                  className={cn(
+                    "pointer-events-none inline-flex items-center rounded-[8px] bg-[linear-gradient(135deg,rgba(var(--scry-danger-rgb),0.96),rgba(var(--scry-danger-rgb),0.72))] font-black tracking-[0.035em] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_8px_18px_rgba(0,0,0,0.22)]",
+                    compact
+                      ? "px-2 py-1 text-[10px]"
+                      : "px-2.5 py-1 text-[11px]",
+                  )}
+                >
+                  18+
+                </span>
+              ) : null}
+            </div>
           ) : null}
-          {onDismiss ? (
-            <ActionTooltip
-              content={dismissLabel ?? t("discovery.notInterested")}
-            >
-              <button
-                type="button"
-                aria-label={dismissLabel ?? t("discovery.notInterested")}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  event.preventDefault();
-                  onDismiss();
-                }}
-                className={cn(
-                  "pointer-events-auto flex items-center justify-center rounded-full border border-white/15 bg-[rgba(4,6,12,0.82)] text-white/80 opacity-0 transition hover:border-[var(--scry-accent)] hover:bg-[var(--scry-accent)] hover:text-primary-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover:opacity-100 group-focus-within:opacity-100",
-                  compact ? "h-6 w-6" : "h-7 w-7",
-                  selected && "opacity-100",
-                )}
-              >
-                <X className={compact ? "h-3 w-3" : "h-3.5 w-3.5"} />
-              </button>
-            </ActionTooltip>
-          ) : null}
-          {isAdult ? (
+          {menuControl ? (
             <span
-              aria-label={t("uiAttr.18_and_over")}
               className={cn(
-                "pointer-events-none inline-flex items-center rounded-[8px] bg-[linear-gradient(135deg,rgba(var(--scry-danger-rgb),0.96),rgba(var(--scry-danger-rgb),0.72))] font-black tracking-[0.035em] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_8px_18px_rgba(0,0,0,0.22)]",
-                compact ? "px-2 py-1 text-[10px]" : "px-2.5 py-1 text-[11px]",
+                "pointer-events-auto flex opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 no-hover:opacity-100",
+                selected && "opacity-100",
               )}
             >
-              18+
+              {menuControl}
             </span>
           ) : null}
         </div>

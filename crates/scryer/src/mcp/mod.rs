@@ -19,6 +19,7 @@
 mod catalog;
 mod confirm;
 mod schema_index;
+mod search;
 mod server;
 mod tools;
 
@@ -76,6 +77,7 @@ impl McpState {
     pub(crate) fn new(auth: AuthState, diagnostics: Arc<DiagnosticsHost>) -> Self {
         // The catalog is parsed once, here at startup, not on a request.
         std::sync::LazyLock::force(&catalog::CATALOG);
+        std::sync::LazyLock::force(&catalog::SEARCH);
         let factory_auth = auth.clone();
         let confirmations = Arc::new(confirm::Confirmations::default());
         // Stateless mode answers every request, `initialize` included, on its

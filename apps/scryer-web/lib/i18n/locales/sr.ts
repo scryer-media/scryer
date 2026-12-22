@@ -1626,6 +1626,8 @@ const sr: LocaleDictionary = {
     "Овај поновни покушај увоза је већ у току или чека усклађивање.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Запис увоза за поновни покушај није пронађен.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Овај увоз никада није довршен, а Scryer више не прати његово преузимање.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Аутоматски поновни покушаји увоза су заустављени: поновљени покушаји нису напредовали. Поново покрените увоз када се узрок отклони.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -7098,6 +7100,10 @@ const sr: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Прегледајте и примените преименовања за изабране наслове ({{count}}).",
   "title.selectTitle": "Изабери {{name}}",
+  "title.menuOpen": "Отвори",
+  "title.menuSelect": "Избор",
+  "title.menuDeselect": "Поништи избор",
+  "title.menuActionsFor": "Радње: {{name}}",
   "title.selectAllTitles": "Изабери све видљиве наслове",
   "title.seasonMonitored": "Сезона се прати",
   "title.episodeMonitored": "Епизода се прати",
@@ -8921,6 +8927,32 @@ const sr: LocaleDictionary = {
     "Називи верзија, одвојени зарезима, на пример Director's Cut, Extended. Оставите „Прикажи када“ празно да се приказује за сваку верзију. Сакривање има предност.",
   "settings.overlays.genreValuesHelp":
     "Називи жанрова онако како их Scryer приказује, одвојени зарезима, на пример Science Fiction, Comedy. Оставите „Прикажи када“ празно да се приказује за сваки жанр. Сакривање има предност.",
+  "settings.overlays.badgeKindContentRating":
+    "Узрасна ознака",
+  "settings.overlays.badgeKindNetwork":
+    "Мрежа",
+  "settings.overlays.badgeKindStudio":
+    "Студио",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Оригинална продукција стриминг сервиса",
+  "settings.overlays.badgeKindAspectRatio":
+    "Однос страница",
+  "settings.overlays.badgeKindFrameRate":
+    "Брзина кадрова",
+  "settings.overlays.badgeKindBitDepth":
+    "Дубина боје",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Изворни језик",
+  "settings.overlays.conditionFieldCountry":
+    "Земља",
+  "settings.overlays.conditionFieldUserTag":
+    "Ознака",
+  "settings.overlays.conditionFieldList":
+    "Листа",
+  "settings.overlays.namesValuesHelp":
+    "Називи онако како их Scryer приказује, одвојени зарезима, на пример HBO, A24. Оставите „Прикажи када“ празно да се приказује за сваку вредност. Сакривање има предност.",
+  "settings.overlays.codeValuesHelp":
+    "Кодови од два или три слова, одвојени зарезима, на пример en, ja. Оставите „Прикажи када“ празно да се приказује за сваку вредност. Сакривање има предност.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Ширина",
@@ -10347,6 +10379,8 @@ const sr: LocaleDictionary = {
   "setup.appearanceTitle": "Изаберите изглед",
   "setup.appearanceDescription":
     "Изаберите стил и боје за свој налог. Можете их променити у било ком тренутку у свом профилу.",
+  "setup.stepVisibility": "Шта видите",
+  "setup.visibilityTitle": "Изаберите шта видите",
   "setup.stepPrivacy": "Приватност",
   "setup.privacyTitle": "Ваша приватност",
   "setup.privacyDescription":

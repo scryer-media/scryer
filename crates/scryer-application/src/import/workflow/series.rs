@@ -1444,11 +1444,17 @@ fn parsed_title_matches_catalog_title(
         .iter()
         .any(|name| exact_title_name_matches(name, title, &[]));
     let custom_aliases = title.custom_search_aliases();
-    if custom_aliases.is_empty() {
+    if custom_aliases.is_empty()
+        && (names_catalog_title
+            || !variants
+                .iter()
+                .any(|name| matches_name_without_apostrophe(name, title)))
+    {
         return names_catalog_title;
     }
-    // A match that rests on a custom search alias must account for the whole
-    // title zone, so an alias contained in a longer name is not enough.
+    // A match that rests on a custom search alias, or on a name written
+    // without its apostrophe, must account for the whole title zone, so such
+    // a name contained in a longer one is not enough.
     let context = crate::build_release_parse_context(title, None, None, None);
     let analysis = crate::analyze_release_for_target(&parsed.raw_title, &context);
     let Some(candidate) = analysis.best_candidate() else {
@@ -1507,11 +1513,22 @@ fn parsed_title_matches_catalog_title(
     // Numeric ordinal/range prefixes are not title words. A known alias must
     // account for the rest of the title zone, never just a contained name.
     // The parser reads a written name past the alias (`Alias 2`) as its own.
+    // A name known only by its spelling without an apostrophe is weaker
+    // evidence: a number in front of it may be part of another title's name.
+    let names_known_spelling =
+        |name: &str| exact_title_name_matches(name, title, &custom_aliases);
+    let may_follow_number = names_known_spelling(&candidate.projected.normalized_title)
+        && candidate.context_title_matches.iter().any(|matched| {
+            matched.kind != crate::release_parser::ContextTitleMatchKind::EpisodeTitle
+                && matched.token_range.start_token == first_match_start
+                && names_known_spelling(&matched.normalized)
+        });
     (matches_catalog_name && names_catalog_title)
         || exact_catalog_title_name_matches(&candidate.projected.normalized_title, title)
             && candidate.zones.title_zones.iter().all(|zone| {
             (zone.start_token..zone.end_token).all(|index| {
-                (index < first_match_start
+                (may_follow_number
+                    && index < first_match_start
                     && !analysis.tokens[index].raw.chars().any(char::is_alphabetic))
                     || matched_spans
                         .iter()
@@ -1520,8 +1537,31 @@ fn parsed_title_matches_catalog_title(
         })
 }
 
+/// Exact match against the catalog's own names and the custom search aliases.
+/// A name with an apostrophe inside a word also matches its spelling without
+/// one, as release names usually drop it.
 fn exact_catalog_title_name_matches(candidate: &str, title: &scryer_domain::Title) -> bool {
     exact_title_name_matches(candidate, title, &title.custom_search_aliases())
+        || matches_name_without_apostrophe(candidate, title)
+}
+
+/// Whether `candidate` is one of the title's names, or a custom search alias,
+/// written without the apostrophe that name has inside a word.
+fn matches_name_without_apostrophe(candidate: &str, title: &scryer_domain::Title) -> bool {
+    let custom_aliases = title.custom_search_aliases();
+    let normalized = crate::app_usecase_rss::normalize_for_matching(candidate);
+    !normalized.is_empty()
+        && own_names(title)
+            .chain(custom_aliases.iter().map(String::as_str))
+            .filter_map(scryer_domain::title_spelling::title_lookup_form_without_apostrophes)
+            .any(|elided| elided == normalized)
+}
+
+/// The names the catalog itself carries for the title.
+fn own_names(title: &scryer_domain::Title) -> impl Iterator<Item = &str> {
+    std::iter::once(title.name.as_str())
+        .chain(title.aliases.iter().map(String::as_str))
+        .chain(title.tagged_aliases.iter().map(|alias| alias.name.as_str()))
 }
 
 /// Exact match against the catalog's own names plus `extra_names`.
@@ -1532,9 +1572,7 @@ fn exact_title_name_matches(
 ) -> bool {
     let normalized = crate::app_usecase_rss::normalize_for_matching(candidate);
     !normalized.is_empty()
-        && std::iter::once(title.name.as_str())
-            .chain(title.aliases.iter().map(String::as_str))
-            .chain(title.tagged_aliases.iter().map(|alias| alias.name.as_str()))
+        && own_names(title)
             .chain(extra_names.iter().map(String::as_str))
             .any(|name| crate::app_usecase_rss::normalize_for_matching(name) == normalized)
 }

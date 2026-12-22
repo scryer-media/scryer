@@ -1,7 +1,13 @@
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
 import * as React from "react";
 import { useClient } from "urql";
-import { Search, ArrowDownToLine, Hash, CircleAlert } from "lucide-react";
+import {
+  Search,
+  Hash,
+  CircleAlert,
+  Captions,
+  ArrowDownToLine,
+} from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -385,7 +391,7 @@ export function SubtitleSearchModal({
                 {searching ? (
                   <LoadingMark className="mr-1 h-4 w-4" />
                 ) : (
-                  <Search className="mr-1 h-4 w-4" />
+                  <Captions className="mr-1 h-4 w-4" />
                 )}
                 {searching ? t("subtitle.searching") : t("subtitle.search")}
               </Button>

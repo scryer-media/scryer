@@ -1,7 +1,12 @@
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
 import { Panel } from "@/components/common/panel";
 import * as React from "react";
-import { ChevronDown, ChevronUp, RefreshCcw, TextSearch } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  TextSearch,
+  RefreshCw,
+} from "lucide-react";
 import { useClient } from "urql";
 
 import { Button } from "@/components/ui/button";
@@ -200,7 +205,7 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
             {loading ? (
               <LoadingMark className="h-4 w-4" />
             ) : (
-              <RefreshCcw className="h-4 w-4" />
+              <RefreshCw className="h-4 w-4" />
             )}
             {t("label.refresh")}
           </Button>

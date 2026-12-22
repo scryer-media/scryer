@@ -1987,6 +1987,64 @@ mod series_plan_tests {
     }
 
     #[test]
+    fn issue_624_pack_members_may_drop_the_apostrophe_of_the_title() {
+        for (name, aliases) in [
+            ("Lantern's Keeper", vec![]),
+            ("Lantern\u{2019}s Keeper", vec![]),
+            ("Lantern\u{02bc}s Keeper", vec![]),
+            // An unrelated search alias does not take the match away.
+            ("Lantern's Keeper", vec!["Harbor Watch".to_string()]),
+        ] {
+            let mut title = scene_pack_title();
+            title.name = name.into();
+            title.options.search_aliases = aliases;
+            for member in [
+                "Lanterns.Keeper.S01E03.1080p.WEB-DL-GRP.mkv",
+                "Lantern's.Keeper.S01E03.1080p.WEB-DL-GRP.mkv",
+                "Lanterns Keeper S01/Lanterns.Keeper.S01E03.1080p.WEB-DL-GRP.mkv",
+                "Lanterns Keeper/Season 01/S01E03.mkv",
+            ] {
+                let draft = member_draft(&title, member);
+                assert_eq!(
+                    resolved_ids(&draft),
+                    Some(vec!["ep-3".to_string()]),
+                    "{name}: {member}: {draft:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn issue_624_only_the_whole_name_without_its_apostrophe_matches() {
+        let mut title = scene_pack_title();
+        title.name = "Lantern's Keeper".into();
+        // An unrelated search alias changes none of them.
+        for aliases in [vec![], vec!["Harbor Watch".to_string()]] {
+            title.options.search_aliases = aliases;
+            for member in [
+                "Lanterns.Keeper.2.S01E03.1080p.WEB-DL-GRP.mkv",
+                "Lanterns.Keepers.S01E03.1080p.WEB-DL-GRP.mkv",
+                "Lantern.Keeper.S01E03.1080p.WEB-DL-GRP.mkv",
+                "Copper.Lanterns.Keeper.S01E03.1080p.WEB-DL-GRP.mkv",
+                "Lanterns.Keeper.Harbor.S01E03.1080p.WEB-DL-GRP.mkv",
+                "Copper Lanterns Keeper/Season 01/S01E03.mkv",
+                // A number in front of the name belongs to another title.
+                "7.Lanterns.Keeper.S01E03.1080p.WEB-DL-GRP.mkv",
+                "7 Lanterns Keeper S01E03.mkv",
+                "7 Lanterns Keeper/Season 01/S01E03.mkv",
+            ] {
+                let draft = member_draft(&title, member);
+                assert!(is_title_mismatch(&draft), "{member}: {draft:?}");
+            }
+        }
+        // A name whose apostrophe is a quote around a word has no other
+        // spelling.
+        title.name = "Lantern 'Keeper".into();
+        let draft = member_draft(&title, "LanternKeeper.S01E03.1080p.WEB-DL-GRP.mkv");
+        assert!(is_title_mismatch(&draft), "{draft:?}");
+    }
+
+    #[test]
     fn latin_members_of_a_russian_title_resolve_to_their_own_episodes() {
         for (name, written) in [
             ("ИИскра", "IIskra"),
@@ -2581,6 +2639,35 @@ mod series_plan_tests {
             &draft, PlannedMemberDraft::Resolved(episodes) if episodes.len() == 1 && episodes[0].id == "ep-1",
             "{draft:?}"
         );
+    }
+
+    #[test]
+    fn issue_567_a_pack_under_an_alias_ending_in_a_number_resolves_every_member() {
+        let mut title = anime_pack_title();
+        title.aliases = vec!["Harbor Watch 1978".to_string()];
+        let catalog: Vec<_> = (1..=26)
+            .map(|number| catalog_episode(&format!("ep-{number}"), number, number))
+            .collect();
+        let pack = declared_season_pack(Some(1));
+        for number in 1..=26 {
+            let member = format!(
+                "/downloads/pack/[Grp] Harbor Watch 1978 - {number:02} [BD 1080p FLAC] [A1B2C3D4].mkv"
+            );
+            let draft = plan_episode_pack_member(
+                &title,
+                Path::new("/downloads/pack"),
+                Path::new(&member),
+                &catalog,
+                None,
+                None,
+                Some(&pack),
+            );
+            assert_eq!(
+                resolved_ids(&draft),
+                Some(vec![format!("ep-{number}")]),
+                "{member}: {draft:?}"
+            );
+        }
     }
 
     #[test]

@@ -5937,6 +5937,7 @@ async fn discovery_sync_quiet_run_does_not_report_an_elapsed_incremental_window(
     };
     *discovery.state.lock().await = Some(seeded_state.clone());
 
+    let mut live_runs = app.runtime.jobs.job_run_tracker.subscribe();
     app.run_scheduled_job_now(JobKey::DiscoverySync, JobTriggerSource::ScheduledInterval)
         .await
         .expect("discovery sync should run");
@@ -5947,11 +5948,20 @@ async fn discovery_sync_quiet_run_does_not_report_an_elapsed_incremental_window(
         crate::JobRunRepository::list_job_runs(job_runs.as_ref(), Some(JobKey::DiscoverySync), 10)
             .await
             .expect("job runs should list");
-    assert_eq!(runs.len(), 1);
-    let summary = runs[0]
+    assert!(runs.is_empty(), "a quiet scheduled run is not recorded");
+    let ended = tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        loop {
+            let run = live_runs.recv().await.expect("live runs should stay open");
+            if run.job_key == JobKey::DiscoverySync && run.status.is_terminal() {
+                break run;
+            }
+        }
+    })
+    .await
+    .expect("the quiet run should end for live subscribers");
+    let summary = ended
         .summary_text
-        .as_deref()
-        .expect("discovery sync should record a summary");
+        .expect("the live end of the run should carry its summary");
     assert!(
         !summary.contains(&elapsed_window.to_rfc3339()),
         "summary must not report an elapsed window: {summary}"

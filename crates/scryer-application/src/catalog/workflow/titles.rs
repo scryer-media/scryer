@@ -2032,6 +2032,8 @@ impl AppUseCase {
                     Ok((entries, upgrade_links)) => {
                         let mut upgrades =
                             crate::jobs::housekeeping::UpgradePurgeContext::listed(upgrade_links);
+                        let mut warnings =
+                            crate::jobs::housekeeping::RecyclePurgeWarnings::default();
                         for entry in entries {
                             match self
                                 .purge_recycle_entry_after_validation(
@@ -2040,6 +2042,7 @@ impl AppUseCase {
                                     &entry,
                                     actor.clone(),
                                     &mut upgrades,
+                                    &mut warnings,
                                 )
                                 .await
                             {
@@ -2047,13 +2050,18 @@ impl AppUseCase {
                                     purged += 1;
                                 }
                                 Ok(false) => {}
-                                Err(error) => warn!(
-                                    error = %error,
-                                    title_id = %title_id,
-                                    "failed to purge recycle entry for deleted title"
-                                ),
+                                Err(error) => {
+                                    if warnings.admit() {
+                                        warn!(
+                                            error = %error,
+                                            title_id = %title_id,
+                                            "failed to purge recycle entry for deleted title"
+                                        );
+                                    }
+                                }
                             }
                         }
+                        warnings.finish(&media_root);
                     }
                     Err(e) => warn!(
                         error = %e,

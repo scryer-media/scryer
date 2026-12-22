@@ -35,6 +35,8 @@ struct ScriptedIndexerClient {
     /// them.
     outcomes: Arc<Mutex<HashMap<String, crate::IndexerSearchOutcome>>>,
     failed_query_prefix: Option<String>,
+    /// Indexers that ask to be left alone for this long.
+    deferrals: Arc<Mutex<HashMap<String, Duration>>>,
 }
 
 impl ScriptedIndexerClient {
@@ -54,6 +56,14 @@ impl ScriptedIndexerClient {
         self
     }
 
+    async fn with_deferral(self, indexer_id: &str, delay: Duration) -> Self {
+        self.deferrals
+            .lock()
+            .await
+            .insert(indexer_id.to_string(), delay);
+        self
+    }
+
     async fn calls(&self) -> Vec<RecordedSearchCall> {
         self.calls.lock().await.clone()
     }
@@ -67,6 +77,13 @@ impl ScriptedIndexerClient {
         let Some(indexer_id) = indexer_id else {
             return Err(AppError::Repository("no indexer routed".to_string()));
         };
+        if let Some(delay) = self.deferrals.lock().await.get(&indexer_id).copied() {
+            return Err(AppError::temporary_unavailable_reason(
+                crate::IndexerSearchFailureReason::Deferred.as_str(),
+                "synthetic deferral",
+                Some(delay),
+            ));
+        }
         let outcome = self.outcomes.lock().await.get(&indexer_id).copied();
         // An indexer scripted with both answers with its releases and
         // reports the outcome beside them, as a partly searched indexer does.
@@ -3410,4 +3427,64 @@ async fn download_enrichment_unlinked_grab_invalidates_before_filename_persisten
         .unwrap()
         .unwrap()
         .unwrap();
+}
+
+#[tokio::test]
+async fn a_title_search_no_indexer_answered_keeps_the_reason_and_the_delay() {
+    // The scripted client answers for the indexers a routing plan names.
+    let settings = Arc::new(StoredSettingsRepo::default());
+    settings
+        .set_scoped_value(
+            SETTINGS_SCOPE_SYSTEM,
+            INDEXER_ROUTING_SETTINGS_KEY,
+            "movie",
+            &serde_json::json!({
+                "idx-deferred": { "enabled": true, "categories": ["2000"], "priority": 1 }
+            })
+            .to_string(),
+        )
+        .await;
+    let client = ScriptedIndexerClient::default()
+        .with_deferral("idx-deferred", Duration::from_secs(90))
+        .await;
+    let (app, user) = bootstrap_search(
+        settings,
+        client,
+        vec![synthetic_direct_nab_indexer_config(
+            "idx-deferred",
+            "newznab",
+        )],
+    );
+    let title = budget_movie(&app, &user).await;
+    let subject = app
+        .resolve_release_search_subject_for_title(&title)
+        .await
+        .expect("subject");
+
+    let error = app
+        .search_and_evaluate_subject(
+            &title,
+            &subject,
+            "deferral-test",
+            SearchMode::Interactive,
+            tokio_util::sync::CancellationToken::new(),
+            Utc::now(),
+        )
+        .await
+        .expect_err("no indexer answered");
+
+    assert_matches!(error, AppError::TemporaryUnavailable { .. }, "{error:?}");
+    assert_eq!(error.reason(), Some("INDEXER_SEARCH_DEFERRED"));
+    assert_eq!(error.retry_delay(), Some(Duration::from_secs(90)));
+
+    let start = app
+        .start_interactive_release_search(&user, title_request(&title.id))
+        .await
+        .expect("start");
+    let done = await_completion(&app, &user, &start.id).await;
+    let view = indexer_view(&done, "idx-deferred");
+    assert_eq!(view.status, InteractiveReleaseSearchIndexerStatus::Failed);
+    assert_eq!(view.failure_reason_code, Some("INDEXER_SEARCH_DEFERRED"));
+    assert_eq!(view.retry_after, Some(Duration::from_secs(90)));
+    assert_eq!(view.failure_reason.as_deref(), Some("synthetic deferral"));
 }

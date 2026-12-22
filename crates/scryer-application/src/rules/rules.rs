@@ -222,7 +222,7 @@ impl AppUseCase {
         }
         let history_of = |rule_set: &RuleSet| RuleSetHistoryChange {
             rule_set_id: rule_set.id.clone(),
-            action: "created".to_string(),
+            action: RuleSetHistoryAction::Created,
             rego_source: Some(rule_set.rego_source.clone()),
             actor_id: Some(actor.id.clone()),
         };
@@ -389,7 +389,7 @@ impl AppUseCase {
             .rule_sets
             .record_rule_set_history(
                 &rule_set.id,
-                "created",
+                RuleSetHistoryAction::Created,
                 Some(&rewritten_source),
                 Some(&actor.id),
             )
@@ -599,7 +599,7 @@ impl AppUseCase {
             .rule_sets
             .record_rule_set_history(
                 &rule_set.id,
-                "updated",
+                RuleSetHistoryAction::Updated,
                 Some(&rule_set.rego_source),
                 Some(&actor.id),
             )
@@ -650,7 +650,7 @@ impl AppUseCase {
         self.services
             .customization
             .rule_sets
-            .record_rule_set_history(id, "deleted", None, Some(&actor.id))
+            .record_rule_set_history(id, RuleSetHistoryAction::Deleted, None, Some(&actor.id))
             .await?;
 
         self.rebuild_user_rules_engine_unlocked().await?;
@@ -724,7 +724,11 @@ impl AppUseCase {
             .rule_sets
             .update_rule_set(&rule_set)
             .await?;
-        let action = if enabled { "enabled" } else { "disabled" };
+        let action = if enabled {
+            RuleSetHistoryAction::Enabled
+        } else {
+            RuleSetHistoryAction::Disabled
+        };
         self.services
             .customization
             .rule_sets
@@ -1639,7 +1643,7 @@ pub(crate) mod tests {
         async fn record_rule_set_history(
             &self,
             _rule_set_id: &str,
-            _action: &str,
+            _action: RuleSetHistoryAction,
             _rego_source: Option<&str>,
             _actor_id: Option<&str>,
         ) -> AppResult<()> {

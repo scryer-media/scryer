@@ -1,6 +1,8 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+use scryer_domain::MediaFacet;
 use tokio_util::sync::CancellationToken;
 use unicode_normalization::UnicodeNormalization;
 
@@ -22,6 +24,19 @@ use crate::{
 
 pub(crate) const METADATA_TYPE_MOVIE: &str = "movie";
 pub(crate) const METADATA_TYPE_SERIES: &str = "series";
+
+/// The metadata search type that identifies a title of `facet`.
+///
+/// Anime is searched as a series: the gateway's anime search returns only the
+/// series it has classified as anime, so an anime it has not classified is
+/// missing from it. The library a title is matched into decides its facet, not
+/// the search it was found with.
+pub(crate) fn metadata_search_type(facet: &MediaFacet) -> &'static str {
+    match facet {
+        MediaFacet::Movie => METADATA_TYPE_MOVIE,
+        MediaFacet::Series | MediaFacet::Anime => METADATA_TYPE_SERIES,
+    }
+}
 
 pub(crate) const LIBRARY_SCAN_METADATA_SEARCH_BATCH_SIZE: usize = 50;
 const MOVIE_ENTRY_PREP_CONCURRENCY: usize = 8;
@@ -1487,18 +1502,15 @@ async fn build_prepared_movie_library_scan_candidate(
 
     let nfo_meta = read_valid_movie_nfo_metadata(file.nfo_path.as_deref()).await;
     let file_path = stored_path_to_path_buf(&file.path);
+    let library_root = stored_path_to_path_buf(&library_path);
     // A folder representative stands for the title folder itself. Whatever
     // sits above it is an organizing folder (an alphabetical bucket under a
-    // nested template, or the library root), never title evidence, so the
-    // parent is treated as the root the same way series folders are.
-    let evidence_root = representative_is_directory
-        .then(|| file_path.parent().map(Path::to_path_buf))
-        .flatten()
-        .unwrap_or_else(|| stored_path_to_path_buf(&library_path));
-    let filename_parse = parse_library_filename(&LibraryFilenameParseInput::title_only(
-        file_path.as_path(),
-        Some(evidence_root.as_path()),
-    ));
+    // nested template, or the library root), never title evidence.
+    let filename_parse = parse_library_filename(&if representative_is_directory {
+        LibraryFilenameParseInput::title_folder(file_path.as_path())
+    } else {
+        LibraryFilenameParseInput::title_only(file_path.as_path(), Some(library_root.as_path()))
+    });
     let parsed_release = filename_parse.parsed_release.clone();
     let query_evidence = filename_parse.query_evidence;
     let query_variants = query_evidence.queries.clone();
@@ -1657,10 +1669,8 @@ pub(crate) async fn prepare_series_library_scan_candidate(
     let plexmatch_meta = read_plexmatch_metadata(Some(folder.clone())).await;
     let clean_name = normalize_folder_name(&folder_name_value);
     let (fallback_query, extracted_year_hint) = strip_year_suffix(&clean_name);
-    let filename_parse = parse_library_filename(&LibraryFilenameParseInput::title_only(
-        folder.as_path(),
-        folder.parent(),
-    ));
+    let filename_parse =
+        parse_library_filename(&LibraryFilenameParseInput::title_folder(folder.as_path()));
     let folder_walk = filename_parse.query_evidence.file_walk.clone();
     let fallback_query = folder_walk
         .as_ref()
@@ -2685,6 +2695,36 @@ mod tests {
             candidate.search_candidates.first().map(String::as_str),
             Some("Fathomline")
         );
+    }
+
+    #[tokio::test]
+    async fn prepare_series_folder_candidate_keeps_the_id_of_a_dotted_folder() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let folder = dir.path().join("14.27.85 (2016) {tvdb-900021}");
+        std::fs::create_dir_all(&folder).expect("create series folder");
+
+        let candidate = prepare_series_library_scan_candidate(folder, None)
+            .await
+            .expect("prepared candidate");
+
+        let identity = candidate.identity_hint.as_ref().expect("identity hint");
+        assert_eq!(identity.tvdb_id.as_deref(), Some("900021"));
+        assert_eq!(candidate.year_hint, Some(2016));
+        assert_eq!(candidate.search_candidates, vec![String::new()]);
+    }
+
+    #[tokio::test]
+    async fn prepare_series_folder_candidate_reads_a_dotted_folder_without_an_id() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let folder = dir.path().join("Dr. Quillfeather (2019)");
+        std::fs::create_dir_all(&folder).expect("create series folder");
+
+        let candidate = prepare_series_library_scan_candidate(folder, None)
+            .await
+            .expect("prepared candidate");
+
+        assert_eq!(candidate.query, "Dr Quillfeather");
+        assert_eq!(candidate.year_hint, Some(2019));
     }
 
     #[tokio::test]
@@ -3965,6 +4005,31 @@ mod tests {
         assert!(prepared.discovered_files.is_empty());
         assert_eq!(scanner.scan_directory_call_count(), 1);
         assert_eq!(scanner.scan_library_call_count(), 0);
+    }
+
+    #[tokio::test]
+    async fn prepare_movie_directory_entry_keeps_the_id_of_a_dotted_empty_folder() {
+        let path = "/library/Glass Tide Vol. 2 (2024) {tmdb-900031}";
+        let scanner = DelayedLibraryScanner::default();
+        scanner.set_response(path, 0, Vec::new());
+
+        let prepared = prepare_movie_library_scan_entry(
+            Arc::new(scanner),
+            MovieTopLevelEntry {
+                path: PathBuf::from(path),
+                is_dir: true,
+            },
+            "/library".to_string(),
+            None,
+        )
+        .await
+        .expect("prepare dotted movie directory entry");
+
+        assert!(prepared.representative_is_directory);
+        let identity = prepared.identity_hint.as_ref().expect("identity hint");
+        assert_eq!(identity.tmdb_id.as_deref(), Some("900031"));
+        assert_eq!(identity.title.as_deref(), Some("Glass Tide Vol 2"));
+        assert_eq!(prepared.year_hint, Some(2024));
     }
 
     // Paused clock: the gateway, the cancel trigger and the bound are all

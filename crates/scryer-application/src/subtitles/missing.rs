@@ -1764,7 +1764,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
 impl AppUseCase {
     /// Bring the stored list up to date with everything the test changed,
     /// then run one automatic search cycle over it.
-    pub(crate) async fn run_subtitle_search_job_settled(&self) -> AppResult<String> {
+    pub(crate) async fn run_subtitle_search_job_settled(&self) -> AppResult<bool> {
         self.repair_subtitle_missing(&CancellationToken::new())
             .await?;
         self.run_subtitle_search_job().await

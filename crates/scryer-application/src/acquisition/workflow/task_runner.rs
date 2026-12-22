@@ -7390,11 +7390,6 @@ async fn advertise_acquisition_job_schedule(
             Utc::now() + rss_sync_next_run_delta(rss_sync_tick),
         )
         .await;
-        app.advertise_job_next_run_at(
-            JobKey::PendingReleaseProcessing,
-            Utc::now() + chrono::Duration::minutes(1),
-        )
-        .await;
     } else {
         app.clear_job_next_run_at(JobKey::RssSync).await;
         app.clear_job_next_run_at(JobKey::PendingReleaseProcessing)
@@ -7402,9 +7397,33 @@ async fn advertise_acquisition_job_schedule(
     }
 }
 
+/// When to look at the parked announcements again, advertised as the job's
+/// next run. `None` with none parked: the job is then not scheduled at all.
+async fn arm_parked_announcement_check(app: &AppUseCase) -> Option<tokio::time::Instant> {
+    let now = Utc::now();
+    let next = match app.next_parked_announcement_check(now).await {
+        Ok(next) => next,
+        Err(error) => {
+            warn!(error = %error, "failed to read the parked announcements; looking again later");
+            Some(now + crate::acquisition::rss::external::PARKED_ANNOUNCEMENT_RECHECK)
+        }
+    };
+    let Some(next) = next else {
+        app.clear_job_next_run_at(JobKey::PendingReleaseProcessing)
+            .await;
+        return None;
+    };
+    app.advertise_job_next_run_at(JobKey::PendingReleaseProcessing, next)
+        .await;
+    Some(tokio::time::Instant::now() + (next - now).to_std().unwrap_or_default())
+}
+
 /// The background acquisition cycle's task name; one cycle runs at a time no
 /// matter which trigger started it.
 const BACKGROUND_ACQUISITION_CYCLE_TASK: &str = "background_acquisition_cycle";
+
+/// The parked announcement pass's task name.
+const PENDING_RELEASES_TASK: &str = "pending_releases";
 
 /// The scheduled RSS sync's task name. A walk does not start while it runs.
 const RSS_SYNC_TASK: &str = "rss_sync";
@@ -7836,7 +7855,6 @@ pub async fn start_background_acquisition_poller(
     // therefore pulls the tick down with it, and the tick knob moves it
     // directly.
     let mut rss_sync_interval = tokio::time::interval(rss_sync_tick);
-    let mut pending_release_interval = tokio::time::interval(std::time::Duration::from_mins(1));
     let mut lifecycle_evaluation_interval = tokio::time::interval_at(
         tokio::time::Instant::now() + lifecycle_evaluation_offset,
         lifecycle_evaluation_cadence,
@@ -7862,7 +7880,6 @@ pub async fn start_background_acquisition_poller(
     prowlarr_sync_interval.tick().await;
     direct_indexer_caps_interval.tick().await;
     rss_sync_interval.tick().await;
-    pending_release_interval.tick().await;
     watchdog_interval.tick().await;
 
     {
@@ -7893,6 +7910,12 @@ pub async fn start_background_acquisition_poller(
     }
 
     let wake = app.runtime.acquisition.acquisition_wake.clone();
+    // Armed only while an external announcement is parked. One whose delay ran
+    // out while Scryer was down is due shortly after start, not a recheck away.
+    let parked_announcement_wake = app.runtime.acquisition.parked_announcement_wake.clone();
+    let mut parked_announcement_at = arm_parked_announcement_check(&app)
+        .await
+        .map(|at| at.min(tokio::time::Instant::now() + std::time::Duration::from_mins(1)));
     // The walk interval and the stored acquisition switch apply without a
     // restart. The poll interval, and so the failure check's cadence, is
     // still read once at startup.
@@ -8043,12 +8066,21 @@ pub async fn start_background_acquisition_poller(
         // the select never pushes the re-arm further out.
         let deferred_retry_deadline = deferred_retry_at
             .unwrap_or_else(|| tokio::time::Instant::now() + std::time::Duration::from_hours(1));
+        let parked_announcement_deadline = parked_announcement_at
+            .unwrap_or_else(|| tokio::time::Instant::now() + std::time::Duration::from_hours(1));
         tokio::select! {
             _ = token.cancelled() => {
                 info!("background acquisition poller shutting down");
                 break;
             }
             Some(completion) = supervisor.join_next(), if !supervisor.is_empty() => {
+                // Each of these can change which announcements are parked.
+                if matches!(
+                    completion.name,
+                    PENDING_RELEASES_TASK | RSS_SYNC_TASK | BACKGROUND_ACQUISITION_CYCLE_TASK
+                ) {
+                    parked_announcement_wake.notify_one();
+                }
                 if completion.name == BACKGROUND_ACQUISITION_CYCLE_TASK
                     && let Some((trigger, pass)) = acquisition_cycle.take()
                 {
@@ -8142,7 +8174,7 @@ pub async fn start_background_acquisition_poller(
                                     // restart them so missed ticks do not
                                     // fire back to back.
                                     rss_sync_interval.reset();
-                                    pending_release_interval.reset();
+                                    parked_announcement_wake.notify_one();
                                     // A no-op once seeded, so an instance
                                     // started with acquisition off still gets
                                     // its seed before the first walk.
@@ -8209,15 +8241,16 @@ pub async fn start_background_acquisition_poller(
                     }
                 }).await;
             }
-            _ = pending_release_interval.tick(), if acquisition_enabled => {
-                admit_scheduled_job(&app, &mut supervisor, "pending_releases", std::time::Duration::from_mins(1), Some((JobKey::PendingReleaseProcessing, chrono::Duration::minutes(1))), move |app| async move {
-                    app.advertise_job_next_run_at(
-                        JobKey::PendingReleaseProcessing,
-                        Utc::now() + chrono::Duration::minutes(1),
-                    ).await;
+            _ = parked_announcement_wake.notified(), if acquisition_enabled => {
+                parked_announcement_at = arm_parked_announcement_check(&app).await;
+            }
+            _ = tokio::time::sleep_until(parked_announcement_deadline), if acquisition_enabled && parked_announcement_at.is_some() => {
+                // The pass re-arms this when it ends.
+                parked_announcement_at = None;
+                admit_scheduled_job(&app, &mut supervisor, PENDING_RELEASES_TASK, crate::acquisition::rss::external::PARKED_ANNOUNCEMENT_RECHECK, None, move |app| async move {
                     if let Err(e) = app.run_scheduled_job_now(JobKey::PendingReleaseProcessing, JobTriggerSource::ScheduledInterval).await {
                         warn!(error = %e, "pending release processor failed");
-                        metrics::counter!("scryer_task_errors_total", "task" => "pending_releases").increment(1);
+                        metrics::counter!("scryer_task_errors_total", "task" => PENDING_RELEASES_TASK).increment(1);
                     }
                 }).await;
             }

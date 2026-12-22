@@ -3419,6 +3419,10 @@ const zh_TW: LocaleDictionary = {
   "title.bulkRenameTitle": "重新命名選取的作品",
   "title.bulkRenameDescription": "預覽並套用 {{count}} 部選取作品的重新命名。",
   "title.selectTitle": "選取 {{name}}",
+  "title.menuOpen": "開啟",
+  "title.menuSelect": "選取",
+  "title.menuDeselect": "取消選擇",
+  "title.menuActionsFor": "{{name}} 的操作",
   "title.selectAllTitles": "全選所有可見作品",
   "title.seasonMonitored": "季度監控中",
   "title.episodeMonitored": "集監控中",
@@ -6834,6 +6838,8 @@ const zh_TW: LocaleDictionary = {
   "setup.appearanceTitle": "選擇外觀",
   "setup.appearanceDescription":
     "為您的帳號選擇樣式和顏色。您可以隨時在個人資料中變更。",
+  "setup.stepVisibility": "顯示內容",
+  "setup.visibilityTitle": "選擇要顯示的內容",
   "setup.stepPrivacy": "隱私",
   "setup.privacyTitle": "您的隱私",
   "setup.privacyDescription":
@@ -10887,6 +10893,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.IMPORT_RETRY_ALREADY_RUNNING_AWAITING_RECONCILIATION":
     "此匯入重試已在執行中或正在等待核對。",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND": "找不到重試匯入紀錄。",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "此匯入一直未完成，Scryer 已不再追蹤其下載。",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "已停止自動匯入重試：多次嘗試都沒有進展。修正原因後請重試匯入。",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -13666,6 +13674,32 @@ const zh_TW: LocaleDictionary = {
     "以逗號分隔的版本名稱，例如 Director's Cut, Extended。將「顯示條件」留空即可在所有版本上顯示。隱藏優先。",
   "settings.overlays.genreValuesHelp":
     "依 Scryer 顯示的類型名稱，以逗號分隔，例如 Science Fiction, Comedy。將「顯示條件」留空即可在所有類型上顯示。隱藏優先。",
+  "settings.overlays.badgeKindContentRating":
+    "內容分級",
+  "settings.overlays.badgeKindNetwork":
+    "電視網",
+  "settings.overlays.badgeKindStudio":
+    "製作公司",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "串流原創",
+  "settings.overlays.badgeKindAspectRatio":
+    "長寬比",
+  "settings.overlays.badgeKindFrameRate":
+    "影格率",
+  "settings.overlays.badgeKindBitDepth":
+    "位元深度",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "原始語言",
+  "settings.overlays.conditionFieldCountry":
+    "國家/地區",
+  "settings.overlays.conditionFieldUserTag":
+    "標籤",
+  "settings.overlays.conditionFieldList":
+    "清單",
+  "settings.overlays.namesValuesHelp":
+    "依 Scryer 顯示的名稱，以逗號分隔，例如 HBO, A24。將「顯示條件」留空即可對任何值顯示。隱藏優先。",
+  "settings.overlays.codeValuesHelp":
+    "兩個或三個字母的代碼，以逗號分隔，例如 en, ja。將「顯示條件」留空即可對任何值顯示。隱藏優先。",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "寬度",

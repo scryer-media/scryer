@@ -565,6 +565,9 @@ type ImportStatusUpdates = Arc<Mutex<Vec<(String, ImportStatus, Option<String>)>
 /// listing, like the store), status updates are recorded per import id.
 #[derive(Default)]
 struct TestImportRepo {
+    /// The download each import is recorded under; an import missing here has
+    /// none in a batch read.
+    canonical_ids: Mutex<HashMap<String, scryer_domain::download_identity::DownloadId>>,
     retry_download_id: std::sync::OnceLock<scryer_domain::download_identity::DownloadId>,
     retry_claims: Mutex<HashMap<String, crate::ImportRetryClaim>>,
     retry_finish_fail: std::sync::atomic::AtomicBool,
@@ -579,6 +582,7 @@ struct TestImportRepo {
 impl TestImportRepo {
     fn with_records(records: Vec<scryer_domain::ImportRecord>) -> Self {
         Self {
+            canonical_ids: Default::default(),
             retry_download_id: Default::default(),
             retry_claims: Default::default(),
             retry_finish_fail: Default::default(),
@@ -651,10 +655,24 @@ fn test_import_record(
 
 #[async_trait]
 impl crate::ImportRepository for TestImportRepo {
+    async fn canonical_download_ids_for_imports(
+        &self,
+        ids: &[String],
+    ) -> AppResult<HashMap<String, scryer_domain::download_identity::DownloadId>> {
+        let canonical_ids = self.canonical_ids.lock().await;
+        Ok(ids
+            .iter()
+            .filter_map(|id| Some((id.clone(), *canonical_ids.get(id)?)))
+            .collect())
+    }
+
     async fn canonical_download_id_for_import(
         &self,
-        _: &str,
+        id: &str,
     ) -> AppResult<Option<scryer_domain::download_identity::DownloadId>> {
+        if let Some(download_id) = self.canonical_ids.lock().await.get(id) {
+            return Ok(Some(*download_id));
+        }
         Ok(Some(*self.retry_download_id.get_or_init(
             scryer_domain::download_identity::DownloadId::new,
         )))
@@ -1019,6 +1037,34 @@ impl DownloadSubmissionRepository for TestDownloadSubmissionRepo {
         Ok(crate::CanonicalDownloadIdentityDisposition::Requested)
     }
 
+    async fn find_by_canonical_download_id(
+        &self,
+        download_id: &scryer_domain::download_identity::DownloadId,
+    ) -> AppResult<Option<DownloadSubmission>> {
+        Ok(self
+            .rows
+            .lock()
+            .await
+            .iter()
+            .find(|(submission, _)| submission.download_id == *download_id)
+            .map(|(submission, _)| submission.clone()))
+    }
+
+    async fn list_by_client_item_id(
+        &self,
+        identity: &ClientJobLocator,
+    ) -> AppResult<Vec<DownloadSubmission>> {
+        Ok(self
+            .rows
+            .lock()
+            .await
+            .iter()
+            .rev()
+            .filter(|(submission, _)| ClientJobLocator::from_submission(submission) == *identity)
+            .map(|(submission, _)| submission.clone())
+            .collect())
+    }
+
     async fn find_by_client_item_id(
         &self,
         identity: &ClientJobLocator,
@@ -1043,6 +1089,7 @@ impl DownloadSubmissionRepository for TestDownloadSubmissionRepo {
             .lock()
             .await
             .iter()
+            .rev()
             .filter(|(submission, identity)| {
                 submission.download_client_id.as_deref().unwrap_or("") == client_id.unwrap_or("")
                     && submission

@@ -226,13 +226,6 @@ export function readOverviewSavedScroll(
   return parsed;
 }
 
-export function persistOverviewWindowScroll(
-  pathname: string,
-  storageKeySuffix = "window",
-) {
-  persistOverviewScrollValue(pathname, storageKeySuffix, window.scrollY);
-}
-
 export function persistOverviewScrollValue(
   pathname: string,
   storageKeySuffix: string,
@@ -349,6 +342,7 @@ function useOverviewScrollRestoration({
   React.useLayoutEffect(() => {
     if (!enabled || typeof window === "undefined") {
       pendingScrollTopRef.current = null;
+      pendingAnchorsRef.current = null;
       restoreAttemptsRef.current = 0;
       return;
     }
@@ -373,7 +367,10 @@ function useOverviewScrollRestoration({
     storageKeySuffix,
   ]);
 
-  React.useEffect(() => {
+  // A layout effect, so the listener is gone before any layout effect of the
+  // commit that disables it moves the target. A passive cleanup could still
+  // be waiting then, and would save that move as the list's own position.
+  React.useLayoutEffect(() => {
     if (!enabled || typeof window === "undefined") {
       return;
     }
@@ -596,15 +593,29 @@ function useOverviewScrollRestoration({
   ]);
 }
 
+/**
+ * Keeps the list's page scroll position. An open title takes over the page the
+ * list scrolled, so it starts at the top and its own scrolling is never saved
+ * as the list's.
+ *
+ * Returns a stable callback that saves the position at once, for the moment
+ * before a title opens. It saves nothing while the page is not the list's.
+ */
 export function useOverviewWindowScrollRestoration({
   enabled,
   ready,
+  openTitleId,
+  titleShowing,
   storageKeySuffix = "window",
   anchorAttribute,
   anchorRootSelector,
 }: {
   enabled: boolean;
   ready: boolean;
+  /** The title the route has open, or null on the list. */
+  openTitleId: string | null;
+  /** A title covers the list, or is about to, whatever the route says yet. */
+  titleShowing: boolean;
   storageKeySuffix?: string;
   /**
    * The attribute whose value keys each row. When given, the position is
@@ -626,8 +637,10 @@ export function useOverviewWindowScrollRestoration({
     [anchorRootSelector],
   );
 
+  const { pathname } = useLocation();
+  const listScrollsPage = enabled && openTitleId === null && !titleShowing;
   useOverviewScrollRestoration({
-    enabled,
+    enabled: listScrollsPage,
     ready,
     storageKeySuffix,
     kind: "window",
@@ -635,6 +648,28 @@ export function useOverviewWindowScrollRestoration({
     getAnchorRoot,
     getTarget,
   });
+
+  React.useLayoutEffect(() => {
+    if (openTitleId === null || typeof window === "undefined") {
+      return;
+    }
+    writeScrollTop(window, "window", 0);
+  }, [openTitleId]);
+
+  const listRef = React.useRef<{ pathname: string; suffix: string } | null>(
+    null,
+  );
+  React.useLayoutEffect(() => {
+    listRef.current = listScrollsPage
+      ? { pathname, suffix: storageKeySuffix }
+      : null;
+  }, [listScrollsPage, pathname, storageKeySuffix]);
+  return React.useCallback(() => {
+    const list = listRef.current;
+    if (list) {
+      persistOverviewScrollValue(list.pathname, list.suffix, window.scrollY);
+    }
+  }, []);
 }
 
 export function useOverviewElementScrollRestoration({

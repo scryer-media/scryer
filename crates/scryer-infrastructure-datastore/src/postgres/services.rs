@@ -292,6 +292,7 @@ mod tests {
                         first_aired: Some("2024-01-01".to_string()),
                         network: Some("Example Network".to_string()),
                         studio: Some("Example Studio".to_string()),
+                        production_companies: None,
                         country: Some("US".to_string()),
                         aliases: vec!["Smoke Movie".to_string()],
                         tagged_aliases: Vec::new(),

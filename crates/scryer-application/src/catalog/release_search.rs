@@ -1260,6 +1260,15 @@ fn record_query_coverage_outcomes(
     }
 }
 
+/// Which of two failed queries a search with no answer reports: the first one,
+/// unless only the later one says when to try again.
+fn failure_to_report(kept: Option<AppError>, next: AppError) -> AppError {
+    match kept {
+        Some(kept) if kept.retry_delay().is_some() || next.retry_delay().is_none() => kept,
+        _ => next,
+    }
+}
+
 /// The outcome that kept an indexer from covering the search.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum IncompleteIndexerKind {
@@ -1292,6 +1301,15 @@ impl IncompleteIndexerReason {
             code: None,
             retry_after: None,
             precedence: u8::MAX,
+        }
+    }
+
+    /// A search that ended in `error`, with the reason and delay it carries.
+    pub fn failed_with(error: &AppError) -> Self {
+        Self {
+            code: error.reason(),
+            retry_after: error.retry_delay(),
+            ..Self::failed(error.to_string())
         }
     }
 
@@ -2549,7 +2567,7 @@ impl AppUseCase {
 
         let mut query_failures = 0usize;
         let mut successful_searches = 0usize;
-        let mut first_failure: Option<String> = None;
+        let mut failure: Option<AppError> = None;
         let mut scored_results: Vec<IndexerSearchResult> = Vec::new();
         let mut page_source_open = true;
         let mut search_tasks_open = true;
@@ -2623,21 +2641,24 @@ impl AppUseCase {
                         return Err(error);
                     }
                     query_failures += 1;
-                    first_failure = first_failure.or_else(|| Some(error.to_string()));
                     warn!(
                         caller = caller_label,
                         error = %error,
                         "indexer search query failed"
                     );
+                    failure = Some(failure_to_report(failure, error));
                 }
                 Err(error) => {
                     query_failures += 1;
-                    first_failure = first_failure.or_else(|| Some(error.to_string()));
                     warn!(
                         caller = caller_label,
                         error = %error,
                         "indexer search task panicked"
                     );
+                    failure = Some(failure_to_report(
+                        failure,
+                        AppError::Repository(error.to_string()),
+                    ));
                 }
             }
         }
@@ -2680,9 +2701,9 @@ impl AppUseCase {
             log_quota_exhausted_releases(caller_label, &quota_exhausted_by_indexer);
         }
         if scored_results.is_empty() && successful_searches == 0 && query_failures > 0 {
-            let details =
-                first_failure.unwrap_or_else(|| "all indexer search queries failed".to_string());
-            return Err(AppError::Repository(details));
+            return Err(failure.unwrap_or_else(|| {
+                AppError::Repository("all indexer search queries failed".to_string())
+            }));
         }
         let unsupported_indexer_ids =
             unsupported_indexers(&coverage_by_indexer, required_query_count);
@@ -3697,16 +3718,29 @@ pub(crate) fn search_result_blocklist_keys(
 
 impl AppUseCase {
     /// Loads the title's blocked releases among `releases`, each given as its
-    /// `(release name, infohash)`. Every matching row counts, however old: the
-    /// read is an exact lookup of these names and hashes, not a window over
-    /// the title's newest rows. A repository error warns and yields an empty
-    /// set: a storage hiccup degrades to "nothing excluded" rather than
-    /// failing the search.
+    /// `(release name, infohash)`. See [`load_release_blocklist_signatures`].
     pub(crate) async fn load_title_release_blocklist_signatures<'a>(
         &self,
         title_id: &str,
         releases: impl IntoIterator<Item = (&'a str, Option<&'a str>)>,
     ) -> TitleReleaseBlocklistSignatures {
+        load_release_blocklist_signatures(
+            self.services.workflow.blocklist_repo.as_ref(),
+            title_id,
+            BlocklistLookupKeys::of(releases),
+        )
+        .await
+    }
+}
+
+/// The normalized names and infohashes one blocklist read asks for.
+struct BlocklistLookupKeys {
+    release_names: Vec<String>,
+    info_hashes: Vec<String>,
+}
+
+impl BlocklistLookupKeys {
+    fn of<'a>(releases: impl IntoIterator<Item = (&'a str, Option<&'a str>)>) -> Self {
         let mut release_names = HashSet::new();
         let mut info_hashes = HashSet::new();
         for (release_name, info_hash) in releases {
@@ -3717,40 +3751,81 @@ impl AppUseCase {
                 info_hashes.insert(info_hash);
             }
         }
-        if release_names.is_empty() && info_hashes.is_empty() {
-            return TitleReleaseBlocklistSignatures::default();
+        Self {
+            release_names: release_names.into_iter().collect(),
+            info_hashes: info_hashes.into_iter().collect(),
         }
-        let release_names = release_names.into_iter().collect::<Vec<_>>();
-        let info_hashes = info_hashes.into_iter().collect::<Vec<_>>();
-        let entries = match self
-            .services
-            .workflow
-            .blocklist_repo
-            .list_matching_for_title(title_id, &release_names, &info_hashes)
-            .await
-        {
-            Ok(entries) => entries,
-            Err(error) => {
-                warn!(
-                    error = %error,
-                    title_id,
-                    "failed to load title release blocklist; excluding nothing this search"
-                );
-                Vec::new()
-            }
-        };
+    }
+}
 
-        let mut signatures = TitleReleaseBlocklistSignatures::default();
-        for entry in entries {
-            if let Some(info_hash) = entry.info_hash {
-                signatures.info_hashes.insert(info_hash);
-            }
-            signatures
-                .release_names
-                .insert((entry.indexer_id, entry.normalized_release_name));
+/// Reads the title's blocked releases among `keys` in one read. Every matching
+/// row counts, however old: the read is an exact lookup of these names and
+/// hashes, not a window over the title's newest rows. A repository error warns
+/// and yields an empty set: a storage hiccup degrades to "nothing excluded"
+/// rather than failing the search.
+async fn load_release_blocklist_signatures(
+    blocklist: &dyn crate::BlocklistRepository,
+    title_id: &str,
+    keys: BlocklistLookupKeys,
+) -> TitleReleaseBlocklistSignatures {
+    if keys.release_names.is_empty() && keys.info_hashes.is_empty() {
+        return TitleReleaseBlocklistSignatures::default();
+    }
+    let entries = match blocklist
+        .list_matching_for_title(title_id, &keys.release_names, &keys.info_hashes)
+        .await
+    {
+        Ok(entries) => entries,
+        Err(error) => {
+            warn!(
+                error = %error,
+                title_id,
+                "failed to load title release blocklist; excluding nothing this search"
+            );
+            Vec::new()
+        }
+    };
+
+    let mut signatures = TitleReleaseBlocklistSignatures::default();
+    for entry in entries {
+        if let Some(info_hash) = entry.info_hash {
+            signatures.info_hashes.insert(info_hash);
         }
         signatures
+            .release_names
+            .insert((entry.indexer_id, entry.normalized_release_name));
     }
+    signatures
+}
+
+/// Whether every one of `releases`, each an indexer's `(release name,
+/// infohash)`, is blocked for the title, so none of them can be grabbed. The
+/// rule is the one the search results are judged by afterwards. One read
+/// answers for all of them. `false` for no releases, and when the blocklist
+/// cannot be read.
+pub async fn all_releases_blocklisted(
+    blocklist: &dyn crate::BlocklistRepository,
+    title_id: &str,
+    indexer_id: &str,
+    releases: &[(String, Option<String>)],
+) -> bool {
+    if releases.is_empty() {
+        return false;
+    }
+    let keys = BlocklistLookupKeys::of(
+        releases
+            .iter()
+            .map(|(release_name, info_hash)| (release_name.as_str(), info_hash.as_deref())),
+    );
+    let signatures = load_release_blocklist_signatures(blocklist, title_id, keys).await;
+    releases.iter().all(|(release_name, info_hash)| {
+        is_release_blocklisted(
+            Some(indexer_id),
+            release_name,
+            info_hash.as_deref(),
+            &signatures,
+        )
+    })
 }
 
 /// Whether this release is blocked for the title these signatures belong to.

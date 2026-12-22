@@ -1649,6 +1649,8 @@ const pl: LocaleDictionary = {
     "To ponowienie importu już trwa lub czeka na uzgodnienie.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Nie znaleziono rekordu ponowienia importu.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Ten import nigdy nie został ukończony, a Scryer nie śledzi już jego pobierania.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatyczne ponawianie importu zatrzymano: kolejne próby nie przyniosły postępu. Ponów import po usunięciu przyczyny.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -7160,6 +7162,10 @@ const pl: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Podejrzyj i zastosuj zmianę nazw zaznaczonych tytułów ({{count}}).",
   "title.selectTitle": "Zaznacz {{name}}",
+  "title.menuOpen": "Otwórz",
+  "title.menuSelect": "Zaznacz",
+  "title.menuDeselect": "Odznacz",
+  "title.menuActionsFor": "Akcje: {{name}}",
   "title.selectAllTitles": "Zaznacz wszystkie widoczne tytuły",
   "title.seasonMonitored": "Sezon monitorowany",
   "title.episodeMonitored": "Odcinek monitorowany",
@@ -9010,6 +9016,32 @@ const pl: LocaleDictionary = {
     "Nazwy edycji oddzielone przecinkami, na przykład Director's Cut, Extended. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdej edycji. Ukrywanie ma pierwszeństwo.",
   "settings.overlays.genreValuesHelp":
     "Nazwy gatunków w postaci, w jakiej pokazuje je Scryer, oddzielone przecinkami, na przykład Science Fiction, Comedy. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdego gatunku. Ukrywanie ma pierwszeństwo.",
+  "settings.overlays.badgeKindContentRating":
+    "Kategoria wiekowa",
+  "settings.overlays.badgeKindNetwork":
+    "Stacja",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Oryginalna produkcja serwisu streamingowego",
+  "settings.overlays.badgeKindAspectRatio":
+    "Proporcje obrazu",
+  "settings.overlays.badgeKindFrameRate":
+    "Liczba klatek",
+  "settings.overlays.badgeKindBitDepth":
+    "Głębia bitowa",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Język oryginalny",
+  "settings.overlays.conditionFieldCountry":
+    "Kraj",
+  "settings.overlays.conditionFieldUserTag":
+    "Tag",
+  "settings.overlays.conditionFieldList":
+    "Lista",
+  "settings.overlays.namesValuesHelp":
+    "Nazwy w postaci, w jakiej pokazuje je Scryer, oddzielone przecinkami, na przykład HBO, A24. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdej wartości. Ukrywanie ma pierwszeństwo.",
+  "settings.overlays.codeValuesHelp":
+    "Kody dwu- lub trzyliterowe oddzielone przecinkami, na przykład en, ja. Pozostaw „Pokazuj, gdy” puste, aby pokazywać dla każdej wartości. Ukrywanie ma pierwszeństwo.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Szerokość",
@@ -10459,6 +10491,8 @@ const pl: LocaleDictionary = {
   "setup.appearanceTitle": "Wybierz wygląd",
   "setup.appearanceDescription":
     "Wybierz styl i kolory dla swojego konta. Możesz je zmienić w dowolnym momencie w swoim profilu.",
+  "setup.stepVisibility": "Co widzisz",
+  "setup.visibilityTitle": "Wybierz, co widzisz",
   "setup.stepPrivacy": "Prywatność",
   "setup.privacyTitle": "Twoja prywatność",
   "setup.privacyDescription":

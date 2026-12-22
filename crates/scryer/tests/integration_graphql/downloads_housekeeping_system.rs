@@ -551,9 +551,9 @@ async fn housekeeping_respects_configured_history_retention() {
     .expect("download import artifacts should insert");
 
     sqlx::query(
-        "INSERT INTO rule_set_history (id, rule_set_id, action, rego_source, actor_id, created_at)
-         VALUES (?, 'rule-1', 'updated', NULL, NULL, ?),
-                (?, 'rule-1', 'updated', NULL, NULL, ?)",
+        "INSERT INTO rule_set_history (id, rule_set_id, action, actor_id, created_at)
+         VALUES (?, 'rule-1', 'updated', NULL, ?),
+                (?, 'rule-1', 'updated', NULL, ?)",
     )
     .bind(Id::new().0)
     .bind(&stale_at)

@@ -998,6 +998,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.IMPORT_RETRY_ALREADY_RUNNING_AWAITING_RECONCILIATION":
     "此导入重试已在执行中或正在等待核对。",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND": "找不到重试导入纪录。",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "此导入一直未完成，Scryer 已不再跟踪其下载。",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "已停止自动导入重试：多次尝试都没有进展。修正原因后请重试导入。",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -6482,6 +6484,10 @@ const zh_CN: LocaleDictionary = {
   "title.bulkRenameTitle": "重新命名选择的作品",
   "title.bulkRenameDescription": "预览并套用 {{count}} 部选择作品的重新命名。",
   "title.selectTitle": "选择 {{name}}",
+  "title.menuOpen": "打开",
+  "title.menuSelect": "选择",
+  "title.menuDeselect": "取消选择",
+  "title.menuActionsFor": "{{name}} 的操作",
   "title.selectAllTitles": "全选所有可见作品",
   "title.seasonMonitored": "季度监控中",
   "title.episodeMonitored": "集监控中",
@@ -9138,6 +9144,8 @@ const zh_CN: LocaleDictionary = {
   "setup.appearanceTitle": "选择外观",
   "setup.appearanceDescription":
     "为您的账号选择样式和颜色。您可以随时在个人资料中更改。",
+  "setup.stepVisibility": "显示内容",
+  "setup.visibilityTitle": "选择要显示的内容",
   "setup.stepPrivacy": "隐私",
   "setup.privacyTitle": "您的隐私",
   "setup.privacyDescription":
@@ -13633,6 +13641,32 @@ const zh_CN: LocaleDictionary = {
     "以逗号分隔的版本名称，例如 Director's Cut, Extended。将“显示条件”留空即可在所有版本上显示。隐藏优先。",
   "settings.overlays.genreValuesHelp":
     "按 Scryer 显示的类型名称，以逗号分隔，例如 Science Fiction, Comedy。将“显示条件”留空即可在所有类型上显示。隐藏优先。",
+  "settings.overlays.badgeKindContentRating":
+    "内容分级",
+  "settings.overlays.badgeKindNetwork":
+    "电视网",
+  "settings.overlays.badgeKindStudio":
+    "制片公司",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "流媒体原创",
+  "settings.overlays.badgeKindAspectRatio":
+    "宽高比",
+  "settings.overlays.badgeKindFrameRate":
+    "帧率",
+  "settings.overlays.badgeKindBitDepth":
+    "位深",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "原始语言",
+  "settings.overlays.conditionFieldCountry":
+    "国家/地区",
+  "settings.overlays.conditionFieldUserTag":
+    "标签",
+  "settings.overlays.conditionFieldList":
+    "列表",
+  "settings.overlays.namesValuesHelp":
+    "按 Scryer 显示的名称，以逗号分隔，例如 HBO, A24。将“显示条件”留空即可对任何值显示。隐藏优先。",
+  "settings.overlays.codeValuesHelp":
+    "两个或三个字母的代码，以逗号分隔，例如 en, ja。将“显示条件”留空即可对任何值显示。隐藏优先。",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "宽度",

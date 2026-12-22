@@ -1624,6 +1624,8 @@ const fi: LocaleDictionary = {
     "Tämän tuonnin uudelleenyritys on jo käynnissä tai odottaa täsmäytystä.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Uudelleen yritettävää tuontimerkintää ei löytynyt.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Tätä tuontia ei koskaan saatu valmiiksi, eikä Scryer enää seuraa sen latausta.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automaattiset tuonnin uudelleenyritykset lopetettiin: toistuvat yritykset eivät edistyneet. Yritä tuontia uudelleen, kun syy on korjattu.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -7070,6 +7072,10 @@ const fi: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Esikatsele ja toteuta valittujen nimikkeiden uudelleennimeäminen ({{count}} kpl).",
   "title.selectTitle": "Valitse {{name}}",
+  "title.menuOpen": "Avaa",
+  "title.menuSelect": "Valitse",
+  "title.menuDeselect": "Poista valinta",
+  "title.menuActionsFor": "Toiminnot: {{name}}",
   "title.selectAllTitles": "Valitse kaikki näkyvät nimikkeet",
   "title.seasonMonitored": "Kautta valvotaan",
   "title.episodeMonitored": "Jaksoa valvotaan",
@@ -8902,6 +8908,32 @@ const fi: LocaleDictionary = {
     "Versioiden nimet pilkuin eroteltuina, esimerkiksi Director's Cut, Extended. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle versiolle. Piilotus voittaa.",
   "settings.overlays.genreValuesHelp":
     "Lajityyppien nimet niin kuin Scryer ne näyttää, pilkuin eroteltuina, esimerkiksi Science Fiction, Comedy. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle lajityypille. Piilotus voittaa.",
+  "settings.overlays.badgeKindContentRating":
+    "Ikäraja",
+  "settings.overlays.badgeKindNetwork":
+    "Kanava",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Suoratoistopalvelun oma tuotanto",
+  "settings.overlays.badgeKindAspectRatio":
+    "Kuvasuhde",
+  "settings.overlays.badgeKindFrameRate":
+    "Kuvataajuus",
+  "settings.overlays.badgeKindBitDepth":
+    "Bittisyvyys",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Alkuperäinen kieli",
+  "settings.overlays.conditionFieldCountry":
+    "Maa",
+  "settings.overlays.conditionFieldUserTag":
+    "Tunniste",
+  "settings.overlays.conditionFieldList":
+    "Lista",
+  "settings.overlays.namesValuesHelp":
+    "Nimet niin kuin Scryer ne näyttää, pilkuin eroteltuina, esimerkiksi HBO, A24. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle arvolle. Piilotus voittaa.",
+  "settings.overlays.codeValuesHelp":
+    "Kahden tai kolmen kirjaimen koodit pilkuin eroteltuina, esimerkiksi en, ja. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle arvolle. Piilotus voittaa.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Leveys",
@@ -10333,6 +10365,8 @@ const fi: LocaleDictionary = {
   "setup.appearanceTitle": "Valitse ulkoasu",
   "setup.appearanceDescription":
     "Valitse tilillesi tyyli ja värit. Voit vaihtaa ne milloin tahansa profiilissasi.",
+  "setup.stepVisibility": "Mitä näet",
+  "setup.visibilityTitle": "Valitse, mitä näet",
   "setup.stepPrivacy": "Yksityisyys",
   "setup.privacyTitle": "Yksityisyytesi",
   "setup.privacyDescription":

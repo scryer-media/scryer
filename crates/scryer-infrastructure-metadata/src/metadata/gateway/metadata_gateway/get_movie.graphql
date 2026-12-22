@@ -73,6 +73,7 @@ query GetMovie($tvdbId: Int!, $language: String!) {
         is_spoiler
       }
       studio
+      production_companies
       tmdb_release_date
       rating
       rating_sources

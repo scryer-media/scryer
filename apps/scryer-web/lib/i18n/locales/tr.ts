@@ -1602,6 +1602,8 @@ const tr: LocaleDictionary = {
     "Bu içe aktarma yeniden denemesi zaten çalışıyor veya uzlaştırma bekliyor.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Yeniden deneme içe aktarma kaydı bulunamadı.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Bu içe aktarma hiç tamamlanmadı ve Scryer artık indirmesini izlemiyor.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Otomatik içe aktarma yeniden denemeleri durdu: tekrarlanan denemeler ilerleme sağlamadı. Neden giderildiğinde içe aktarmayı yeniden deneyin.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -6970,6 +6972,10 @@ const tr: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Seçili {{count}} yapım için yeniden adlandırmaları önizleyin ve uygulayın.",
   "title.selectTitle": "Seç: {{name}}",
+  "title.menuOpen": "Aç",
+  "title.menuSelect": "Seç",
+  "title.menuDeselect": "Seçimi kaldır",
+  "title.menuActionsFor": "{{name}} için işlemler",
   "title.selectAllTitles": "Görünen tüm yapımları seç",
   "title.seasonMonitored": "Sezon takip ediliyor",
   "title.episodeMonitored": "Bölüm takip ediliyor",
@@ -8770,6 +8776,32 @@ const tr: LocaleDictionary = {
     "Virgülle ayrılmış baskı adları, örneğin Director's Cut, Extended. Her baskı için göstermek üzere Şu durumda göster alanını boş bırakın. Gizleme önceliklidir.",
   "settings.overlays.genreValuesHelp":
     "Scryer'ın gösterdiği şekliyle, virgülle ayrılmış tür adları, örneğin Science Fiction, Comedy. Her tür için göstermek üzere Şu durumda göster alanını boş bırakın. Gizleme önceliklidir.",
+  "settings.overlays.badgeKindContentRating":
+    "Yaş sınırı",
+  "settings.overlays.badgeKindNetwork":
+    "Kanal",
+  "settings.overlays.badgeKindStudio":
+    "Stüdyo",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Yayın platformu yapımı",
+  "settings.overlays.badgeKindAspectRatio":
+    "En boy oranı",
+  "settings.overlays.badgeKindFrameRate":
+    "Kare hızı",
+  "settings.overlays.badgeKindBitDepth":
+    "Bit derinliği",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Özgün dil",
+  "settings.overlays.conditionFieldCountry":
+    "Ülke",
+  "settings.overlays.conditionFieldUserTag":
+    "Etiket",
+  "settings.overlays.conditionFieldList":
+    "Liste",
+  "settings.overlays.namesValuesHelp":
+    "Scryer'ın gösterdiği şekliyle, virgülle ayrılmış adlar, örneğin HBO, A24. Her değer için göstermek üzere Şu durumda göster alanını boş bırakın. Gizleme önceliklidir.",
+  "settings.overlays.codeValuesHelp":
+    "Virgülle ayrılmış iki veya üç harfli kodlar, örneğin en, ja. Her değer için göstermek üzere Şu durumda göster alanını boş bırakın. Gizleme önceliklidir.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Genişlik",
@@ -10194,6 +10226,8 @@ const tr: LocaleDictionary = {
   "setup.appearanceTitle": "Görünümünüzü seçin",
   "setup.appearanceDescription":
     "Hesabınız için bir stil ve renkler seçin. Bunları istediğiniz zaman profilinizden değiştirebilirsiniz.",
+  "setup.stepVisibility": "Ne görürsünüz",
+  "setup.visibilityTitle": "Ne göreceğinizi seçin",
   "setup.stepPrivacy": "Gizlilik",
   "setup.privacyTitle": "Gizliliğiniz",
   "setup.privacyDescription":

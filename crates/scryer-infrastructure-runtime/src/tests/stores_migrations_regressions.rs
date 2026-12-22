@@ -1745,13 +1745,6 @@ async fn pending_release_narrow_reads_match_the_full_lists() {
                     .await
                     .expect("expired list");
             assert_eq!(
-                PendingReleaseRepository::has_waiting_pending_releases(pending_store)
-                    .await
-                    .expect("has waiting"),
-                !waiting.is_empty(),
-                "{label}: has_waiting"
-            );
-            assert_eq!(
                 PendingReleaseRepository::has_expired_pending_releases(pending_store, &now_text)
                     .await
                     .expect("has expired"),

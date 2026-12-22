@@ -2723,6 +2723,9 @@ fn movie_metadata_from_item_for_release_market(
         anidb_id: m.anidb_id,
         canonical_tags: canonical_tags_from_gateway(m.canonical_tags),
         studio: m.studio,
+        production_companies: production_companies_from_gateway(
+            m.production_companies.unwrap_or_default(),
+        ),
         tmdb_release_date: m.tmdb_release_date,
         movie_release_dates,
         ratings: rating_summary_from_gateway(m.rating, m.rating_sources, m.external_ratings),
@@ -2734,6 +2737,27 @@ fn movie_metadata_from_item_for_release_market(
         tmdb_vote_average: m.tmdb_vote_average.filter(|value| value.is_finite()),
         tmdb_vote_count: m.tmdb_vote_count,
     }
+}
+
+/// Production companies kept per movie. SMG lists a handful; the bound only
+/// keeps a pathological answer from growing the title's rows.
+const MAX_PRODUCTION_COMPANIES: usize = 32;
+
+/// SMG's production companies in its order: trimmed, blanks and repeats
+/// dropped, at most [`MAX_PRODUCTION_COMPANIES`].
+fn production_companies_from_gateway(companies: Vec<String>) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for company in companies {
+        let company = company.trim();
+        if company.is_empty() || names.iter().any(|name| name == company) {
+            continue;
+        }
+        names.push(company.to_string());
+        if names.len() == MAX_PRODUCTION_COMPANIES {
+            break;
+        }
+    }
+    names
 }
 
 fn series_metadata_from_item(s: SeriesItem) -> SeriesMetadata {
@@ -3804,6 +3828,47 @@ mod tests {
             "studio": "Fixture Pictures",
             "tmdb_release_date": "2024-03-01"
         })
+    }
+
+    #[test]
+    fn movie_item_production_companies_are_cleaned_and_optional() {
+        let absent = super::movie_metadata_from_item(
+            serde_json::from_value(minimal_movie_item_fields()).unwrap(),
+        );
+        assert!(absent.production_companies.is_empty());
+        let null = super::movie_metadata_from_item(
+            serde_json::from_value(merge_json(
+                minimal_movie_item_fields(),
+                json!({"production_companies": null}),
+            ))
+            .unwrap(),
+        );
+        assert!(null.production_companies.is_empty());
+        let listed = super::movie_metadata_from_item(
+            serde_json::from_value(merge_json(
+                minimal_movie_item_fields(),
+                json!({"production_companies": [" Fixture Pictures ", "", "Netflix", "Fixture Pictures"]}),
+            ))
+            .unwrap(),
+        );
+        assert_eq!(
+            listed.production_companies,
+            vec!["Fixture Pictures", "Netflix"]
+        );
+        let many = (0..40)
+            .map(|index| format!("Company {index}"))
+            .collect::<Vec<_>>();
+        let bounded = super::movie_metadata_from_item(
+            serde_json::from_value(merge_json(
+                minimal_movie_item_fields(),
+                json!({"production_companies": many}),
+            ))
+            .unwrap(),
+        );
+        assert_eq!(
+            bounded.production_companies.len(),
+            super::MAX_PRODUCTION_COMPANIES
+        );
     }
 
     fn minimal_series_item_fields() -> serde_json::Value {
@@ -7113,6 +7178,8 @@ struct MovieItem {
     #[serde(default)]
     awards: Vec<AwardItem>,
     studio: String,
+    #[serde(default)]
+    production_companies: Option<Vec<String>>,
     tmdb_release_date: Option<String>,
     #[serde(default)]
     release_dates: MovieReleaseDatesItem,

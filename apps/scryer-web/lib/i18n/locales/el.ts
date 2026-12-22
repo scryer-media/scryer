@@ -1660,6 +1660,8 @@ const el: LocaleDictionary = {
     "Αυτή η επανάληψη εισαγωγής εκτελείται ήδη ή αναμένει συμφωνία.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Δεν βρέθηκε η εγγραφή εισαγωγής για επανάληψη.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Αυτή η εισαγωγή δεν ολοκληρώθηκε ποτέ και το Scryer δεν παρακολουθεί πλέον τη λήψη της.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Οι αυτόματες επαναλήψεις εισαγωγής σταμάτησαν: οι επαναλαμβανόμενες προσπάθειες δεν σημείωσαν πρόοδο. Επαναλάβετε την εισαγωγή μόλις διορθωθεί η αιτία.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -7241,6 +7243,10 @@ const el: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Προεπισκόπηση και εφαρμογή μετονομασιών για τους επιλεγμένους τίτλους ({{count}}).",
   "title.selectTitle": "Επιλογή: {{name}}",
+  "title.menuOpen": "Άνοιγμα",
+  "title.menuSelect": "Επιλογή",
+  "title.menuDeselect": "Αποεπιλογή",
+  "title.menuActionsFor": "Ενέργειες για {{name}}",
   "title.selectAllTitles": "Επιλογή όλων των ορατών τίτλων",
   "title.seasonMonitored": "Η σεζόν παρακολουθείται",
   "title.episodeMonitored": "Το επεισόδιο παρακολουθείται",
@@ -9111,6 +9117,32 @@ const el: LocaleDictionary = {
     "Ονόματα εκδόσεων, διαχωρισμένα με κόμματα, για παράδειγμα Director's Cut, Extended. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε έκδοση. Η απόκρυψη υπερισχύει.",
   "settings.overlays.genreValuesHelp":
     "Ονόματα ειδών όπως τα εμφανίζει το Scryer, διαχωρισμένα με κόμματα, για παράδειγμα Science Fiction, Comedy. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε είδος. Η απόκρυψη υπερισχύει.",
+  "settings.overlays.badgeKindContentRating":
+    "Κατάταξη ηλικίας",
+  "settings.overlays.badgeKindNetwork":
+    "Δίκτυο",
+  "settings.overlays.badgeKindStudio":
+    "Στούντιο",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Πρωτότυπη παραγωγή streaming",
+  "settings.overlays.badgeKindAspectRatio":
+    "Αναλογία διαστάσεων",
+  "settings.overlays.badgeKindFrameRate":
+    "Ρυθμός καρέ",
+  "settings.overlays.badgeKindBitDepth":
+    "Βάθος bit",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Αρχική γλώσσα",
+  "settings.overlays.conditionFieldCountry":
+    "Χώρα",
+  "settings.overlays.conditionFieldUserTag":
+    "Ετικέτα",
+  "settings.overlays.conditionFieldList":
+    "Λίστα",
+  "settings.overlays.namesValuesHelp":
+    "Ονόματα όπως τα εμφανίζει το Scryer, διαχωρισμένα με κόμματα, για παράδειγμα HBO, A24. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε τιμή. Η απόκρυψη υπερισχύει.",
+  "settings.overlays.codeValuesHelp":
+    "Κωδικοί δύο ή τριών γραμμάτων, διαχωρισμένοι με κόμματα, για παράδειγμα en, ja. Αφήστε κενό το Εμφάνιση όταν για εμφάνιση σε κάθε τιμή. Η απόκρυψη υπερισχύει.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Πλάτος",
@@ -10588,6 +10620,8 @@ const el: LocaleDictionary = {
   "setup.appearanceTitle": "Επιλέξτε την εμφάνισή σας",
   "setup.appearanceDescription":
     "Επιλέξτε στυλ και χρώματα για τον λογαριασμό σας. Μπορείτε να τα αλλάξετε οποιαδήποτε στιγμή από το προφίλ σας.",
+  "setup.stepVisibility": "Τι βλέπετε",
+  "setup.visibilityTitle": "Επιλέξτε τι βλέπετε",
   "setup.stepPrivacy": "Απόρρητο",
   "setup.privacyTitle": "Το απόρρητό σας",
   "setup.privacyDescription":

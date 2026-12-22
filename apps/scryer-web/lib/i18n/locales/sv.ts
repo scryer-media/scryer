@@ -1633,6 +1633,8 @@ const sv: LocaleDictionary = {
     "Det här nya importförsöket körs redan eller väntar på avstämning.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Importposten för det nya försöket hittades inte.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Den här importen slutfördes aldrig, och Scryer spårar inte längre dess nedladdning.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatiska nya importförsök har stoppats: upprepade försök gav inga framsteg. Försök importera igen när orsaken är åtgärdad.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -7090,6 +7092,10 @@ const sv: LocaleDictionary = {
   "title.bulkRenameDescription.one":
     "Förhandsgranska och verkställ namnbyten för {{count}} vald titel.",
   "title.selectTitle": "Markera {{name}}",
+  "title.menuOpen": "Öppna",
+  "title.menuSelect": "Välj",
+  "title.menuDeselect": "Avmarkera",
+  "title.menuActionsFor": "Åtgärder för {{name}}",
   "title.selectAllTitles": "Markera alla synliga titlar",
   "title.seasonMonitored": "Säsongen bevakas",
   "title.episodeMonitored": "Avsnittet bevakas",
@@ -8942,6 +8948,32 @@ const sv: LocaleDictionary = {
     "Utgåvenamn, åtskilda med kommatecken, till exempel Director's Cut, Extended. Lämna Visa när tomt för att visa för alla utgåvor. Dölj vinner.",
   "settings.overlays.genreValuesHelp":
     "Genrenamn som Scryer visar dem, åtskilda med kommatecken, till exempel Science Fiction, Comedy. Lämna Visa när tomt för att visa för alla genrer. Dölj vinner.",
+  "settings.overlays.badgeKindContentRating":
+    "Åldersgräns",
+  "settings.overlays.badgeKindNetwork":
+    "Kanal",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Streamingtjänstens egenproduktion",
+  "settings.overlays.badgeKindAspectRatio":
+    "Bildformat",
+  "settings.overlays.badgeKindFrameRate":
+    "Bildfrekvens",
+  "settings.overlays.badgeKindBitDepth":
+    "Bitdjup",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Originalspråk",
+  "settings.overlays.conditionFieldCountry":
+    "Land",
+  "settings.overlays.conditionFieldUserTag":
+    "Tagg",
+  "settings.overlays.conditionFieldList":
+    "Lista",
+  "settings.overlays.namesValuesHelp":
+    "Namn som Scryer visar dem, åtskilda med kommatecken, till exempel HBO, A24. Lämna Visa när tomt för att visa för alla värden. Dölj vinner.",
+  "settings.overlays.codeValuesHelp":
+    "Koder med två eller tre bokstäver, åtskilda med kommatecken, till exempel en, ja. Lämna Visa när tomt för att visa för alla värden. Dölj vinner.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Bredd",
@@ -10400,6 +10432,8 @@ const sv: LocaleDictionary = {
   "setup.appearanceTitle": "Välj utseende",
   "setup.appearanceDescription":
     "Välj en stil och färger för ditt konto. Du kan ändra dem när som helst i din profil.",
+  "setup.stepVisibility": "Det du ser",
+  "setup.visibilityTitle": "Välj vad du ser",
   "setup.stepPrivacy": "Integritet",
   "setup.privacyTitle": "Din integritet",
   "setup.privacyDescription":

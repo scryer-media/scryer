@@ -1632,6 +1632,8 @@ const uk: LocaleDictionary = {
     "Цей повтор імпорту вже виконується або очікує узгодження.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Запис імпорту для повтору не знайдено.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Цей імпорт так і не було завершено, і Scryer більше не відстежує його завантаження.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Автоматичні повтори імпорту зупинено: повторні спроби не дали результату. Повторіть імпорт, коли причину буде усунено.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -7110,6 +7112,10 @@ const uk: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Переглянути й застосувати перейменування для вибраних тайтлів ({{count}}).",
   "title.selectTitle": "Вибрати {{name}}",
+  "title.menuOpen": "Відкрити",
+  "title.menuSelect": "Вибір",
+  "title.menuDeselect": "Зняти вибір",
+  "title.menuActionsFor": "Дії: {{name}}",
   "title.selectAllTitles": "Вибрати всі видимі тайтли",
   "title.seasonMonitored": "Сезон відстежується",
   "title.episodeMonitored": "Епізод відстежується",
@@ -8925,6 +8931,32 @@ const uk: LocaleDictionary = {
     "Назви видань через кому, наприклад Director's Cut, Extended. Залиште «Показувати, коли» порожнім, щоб показувати для всіх видань. «Ховати» має пріоритет.",
   "settings.overlays.genreValuesHelp":
     "Назви жанрів так, як їх показує Scryer, через кому, наприклад Science Fiction, Comedy. Залиште «Показувати, коли» порожнім, щоб показувати для всіх жанрів. «Ховати» має пріоритет.",
+  "settings.overlays.badgeKindContentRating":
+    "Віковий рейтинг",
+  "settings.overlays.badgeKindNetwork":
+    "Телеканал",
+  "settings.overlays.badgeKindStudio":
+    "Студія",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Оригінальний проєкт стримінгового сервісу",
+  "settings.overlays.badgeKindAspectRatio":
+    "Співвідношення сторін",
+  "settings.overlays.badgeKindFrameRate":
+    "Частота кадрів",
+  "settings.overlays.badgeKindBitDepth":
+    "Глибина кольору",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Мова оригіналу",
+  "settings.overlays.conditionFieldCountry":
+    "Країна",
+  "settings.overlays.conditionFieldUserTag":
+    "Тег",
+  "settings.overlays.conditionFieldList":
+    "Список",
+  "settings.overlays.namesValuesHelp":
+    "Назви так, як їх показує Scryer, через кому, наприклад HBO, A24. Залиште «Показувати, коли» порожнім, щоб показувати для будь-якого значення. «Ховати» має пріоритет.",
+  "settings.overlays.codeValuesHelp":
+    "Коди з двох або трьох літер через кому, наприклад en, ja. Залиште «Показувати, коли» порожнім, щоб показувати для будь-якого значення. «Ховати» має пріоритет.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Ширина",
@@ -10367,6 +10399,8 @@ const uk: LocaleDictionary = {
   "setup.appearanceTitle": "Виберіть оформлення",
   "setup.appearanceDescription":
     "Виберіть стиль і кольори для свого облікового запису. Їх можна змінити будь-коли в профілі.",
+  "setup.stepVisibility": "Що ви бачите",
+  "setup.visibilityTitle": "Виберіть, що ви бачите",
   "setup.stepPrivacy": "Конфіденційність",
   "setup.privacyTitle": "Ваша конфіденційність",
   "setup.privacyDescription":

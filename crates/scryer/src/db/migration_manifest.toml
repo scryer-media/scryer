@@ -4970,6 +4970,40 @@ engine = "postgres"
 scope = "all"
 
 [[migration]]
+version = 396
+description = "title production companies"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0396_title_production_companies.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0396_title_production_companies.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 397
+description = "rule set history sources"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0397_rule_set_history_sources.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0397_rule_set_history_sources.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
 version = 398
 description = "media file analysis attempts table"
 checksum_algo = "blake3"

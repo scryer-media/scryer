@@ -111,6 +111,7 @@ mod indexer_category;
 mod indexer_errors;
 mod indexer_provider_registry;
 mod indexer_requests;
+mod indexer_search_failure;
 pub use indexer_provider_registry::{IndexerProviderRegistry, NativeIndexerProvider};
 pub mod transport_proxy;
 pub mod tunnel_proxy;
@@ -158,6 +159,7 @@ pub mod persisted_records;
 pub mod plugin_failure;
 pub(crate) mod present_or_null;
 pub mod reference_bundle;
+pub use indexer_search_failure::IndexerSearchFailureReason;
 pub use plugin_failure::{PluginFailure, PluginFailureReason, plugin_codes};
 mod plugins;
 mod polling_worker;
@@ -231,6 +233,9 @@ pub(crate) use acquisition::acquisition as acquisition_workflow;
 pub(crate) use acquisition::admission;
 pub(crate) use acquisition::anime_numbering;
 pub(crate) use acquisition::coverage as acquisition_coverage;
+pub use acquisition::decision_explanation::{
+    Recorded, RecordedName, ReleaseDecisionExplanation, ReleaseExplanation,
+};
 pub(crate) use acquisition::decision_helpers as acquisition_decision_helpers;
 pub(crate) use acquisition::decision_pipeline;
 pub use acquisition::decision_pipeline::{
@@ -243,9 +248,6 @@ pub use acquisition::match_facts::{
 };
 pub(crate) use acquisition::policy as acquisition_policy;
 pub(crate) use acquisition::release_search as acquisition_release_search;
-pub use acquisition::decision_explanation::{
-    Recorded, RecordedName, ReleaseDecisionExplanation, ReleaseExplanation,
-};
 pub(crate) use acquisition::rss as app_usecase_rss;
 pub(crate) use acquisition::search_queries as acquisition_search_queries;
 pub(crate) use catalog::catalog as catalog_workflow;
@@ -311,19 +313,19 @@ pub use ports::{
     DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery,
     DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord, DiscoveryNumberCondition,
     DiscoveryNumberField, DiscoveryPendingContextChangeRecord, DiscoveryPruneReport,
-    DiscoveryPublicFeedCommit, DiscoveryRepository,
-    DiscoverySectionItemsQuery, DiscoverySectionItemsRecord, DiscoverySectionRecord,
-    DiscoverySectionResult, DiscoverySectionSort, DiscoverySourceTagRecord,
-    DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord, DiscoverySyncStateRecord,
-    DiscoverySyncStatus, DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition,
-    DiscoveryValueField, EpisodeImageUrlUpdate, EpisodeLayoutWrite, EpisodeWrite, FilmFileLink,
-    FilmFileLinkState, LibraryGraphClusterRecord, LibraryGraphEdgeRecord, LibraryGraphNodeRecord,
-    LibraryGraphRunRecord, LibraryGraphSnapshotRecord, MediaRequestQualityProfileReferenceCounts,
-    MediaRequestResolution, MediaRequestResolutionResult, MediaRequestSubmissionResult,
-    MediaRequestUpdateResult, SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch,
-    SubtitleSyncClient, SubtitleSyncJob, TitleArtworkUrlUpdate, TitleDeletePreviewInfo,
-    TitleExternalIdLookup, TitleExternalIdLookupMatch, TitleExternalIdPresence,
-    TitleExternalIdPresenceLookup, UserUiSettingsRepository,
+    DiscoveryPublicFeedCommit, DiscoveryRepository, DiscoverySectionItemsQuery,
+    DiscoverySectionItemsRecord, DiscoverySectionRecord, DiscoverySectionResult,
+    DiscoverySectionSort, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
+    DiscoverySyncRunRecord, DiscoverySyncStateRecord, DiscoverySyncStatus, DiscoveryTextCondition,
+    DiscoveryTextField, DiscoveryValueCondition, DiscoveryValueField, EpisodeImageUrlUpdate,
+    EpisodeLayoutWrite, EpisodeWrite, FilmFileLink, FilmFileLinkState, LibraryGraphClusterRecord,
+    LibraryGraphEdgeRecord, LibraryGraphNodeRecord, LibraryGraphRunRecord,
+    LibraryGraphSnapshotRecord, MediaRequestQualityProfileReferenceCounts, MediaRequestResolution,
+    MediaRequestResolutionResult, MediaRequestSubmissionResult, MediaRequestUpdateResult,
+    SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, SubtitleSyncClient, SubtitleSyncJob,
+    TitleArtworkUrlUpdate, TitleDeletePreviewInfo, TitleExternalIdLookup,
+    TitleExternalIdLookupMatch, TitleExternalIdPresence, TitleExternalIdPresenceLookup,
+    UserUiSettingsRepository,
 };
 pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;
@@ -486,7 +488,7 @@ pub use catalog::interactive_release_search::{
     RAW_SEARCH_PAGE_SIZE, RawSearchOutputLease, RawSearchPage, RawSearchRow,
     RawSearchSourceProgress, SearchPrincipal,
 };
-pub use catalog::release_search::release_candidate_fingerprint;
+pub use catalog::release_search::{all_releases_blocklisted, release_candidate_fingerprint};
 pub use catalog::title_artwork::{
     TitleArtworkGoneReporter, TitleArtworkOptionView, TitleArtworkView, is_image_source_gone,
 };
@@ -507,8 +509,8 @@ pub use contracts::{
     DownloadOrigin, DownloadPasswordCandidates, DownloadRecord, DownloadSubmission,
     DownloadSubmissionActorSnapshot, DownloadSubmissionIdentity, DownloadSubmissionPurpose,
     EpisodeFileReassignOutcome, EpisodeFileReassignRequest, EpisodeFileReassignment,
-    EpisodeLinkReplacement, EpisodeUpdate, FileEpisodeLinkRecord, ImageSubtitleGenerator,
-    ImportArtifact, IndexerArtifactLease, IndexerArtifactResolutionRequest,
+    EpisodeLinkReplacement, EpisodeUpdate, ExplanationRead, FileEpisodeLinkRecord,
+    ImageSubtitleGenerator, ImportArtifact, IndexerArtifactLease, IndexerArtifactResolutionRequest,
     IndexerConfigSyncResult, IndexerConfigUpdate, IndexerDownloadClientMappingCatalog,
     IndexerDownloadClientMappingClient, IndexerDownloadClientMappingIndexer,
     IndexerDownloadClientProviderCompatibility, IndexerRoutingEntry, IndexerRoutingPlan,
@@ -518,16 +520,16 @@ pub use contracts::{
     MediaFileProfileMoveRequest, MediaFileProfileRestore, MediaFileRole, MediaIssueRecycleIntent,
     NewBlocklistEntry, NewMediaIssue, NewProxyConfig, NewSeedingProfile, NotificationScopeIdUpdate,
     ObservationResolution, ObservedClientJob, PendingReleasePageSort, PendingReleasesPageQuery,
-    PendingStagedNzb, PersistedSeedGoals, PreparedIndexerArtifact, ProxyConfigUpdate,
-    ProxyTestResult, QueueDownloadOutcome, QueuedDownloadResult, QueuedManualImport,
-    ExplanationRead, QueuedReleaseSelection, ReleaseDecisionsQuery, ResolvedDownloadArtifact, SearchMode,
-    SeedingProfileUpdate, StagedNzbRef, StandbyQueueChoice, StandbyQueueOutcome, StorageRootUsage,
-    SubmissionConflictPolicy, SubmissionScope, SubmissionScopeConflict, SubtitleCleanupInput,
-    SubtitleCleanupOrigin, SubtitleCleanupOutput, SubtitleGenerationImage, SubtitleGenerationInput,
-    SubtitleProviderConfigUpdate, SubtitleProviderValidationResult, SubtitleStreamDetail,
-    SuccessfulGrabCommit, TerminalDownloadHistoryRow, TitleHistoryConditions, TitleHistoryFilter,
-    TitleHistoryOccurred, TitleHistoryPage, UnconfirmedDownloadSubmission, UnmarkedMediaIssue,
-    WantedSearchOutcome, indexer_search_eligibility,
+    PendingStagedNzb, PersistedSeedGoals, PreparedIndexerArtifact, ProwlarrSyncReport,
+    ProxyConfigUpdate, ProxyTestResult, QueueDownloadOutcome, QueuedDownloadResult,
+    QueuedManualImport, QueuedReleaseSelection, ReleaseDecisionsQuery, ResolvedDownloadArtifact,
+    SearchMode, SeedingProfileUpdate, StagedNzbRef, StandbyQueueChoice, StandbyQueueOutcome,
+    StorageRootUsage, SubmissionConflictPolicy, SubmissionScope, SubmissionScopeConflict,
+    SubtitleCleanupInput, SubtitleCleanupOrigin, SubtitleCleanupOutput, SubtitleGenerationImage,
+    SubtitleGenerationInput, SubtitleProviderConfigUpdate, SubtitleProviderValidationResult,
+    SubtitleStreamDetail, SuccessfulGrabCommit, TerminalDownloadHistoryRow, TitleHistoryConditions,
+    TitleHistoryFilter, TitleHistoryOccurred, TitleHistoryPage, UnconfirmedDownloadSubmission,
+    UnmarkedMediaIssue, WantedSearchOutcome, indexer_search_eligibility,
 };
 pub use disk::capacity::{CapacityCaveat, sampled_available_bytes, start_storage_capacity_sampler};
 pub use domain_events::DomainEventActor;
@@ -620,7 +622,10 @@ pub use plugins::plugins::{
     ManualPluginPreview, PluginCatalogStatus, RegistryPlugin, RulePackRegistryEntry,
     RulePackTemplate, VerifiedRulePack, disabled_builtin_provider_types, is_indexer_plugin_type,
 };
-pub use ports::{MediaServerCatalogItem, MediaServerCatalogItemKind, RuleSetHistoryChange};
+pub use ports::{
+    MediaServerCatalogItem, MediaServerCatalogItemKind, RULE_SET_HISTORY_SOURCES_KEPT,
+    RuleSetHistoryAction, RuleSetHistoryChange,
+};
 pub use request_rules::{
     ALL_FALLBACKS, ArbitratedShaping, Arbitration, ArbitrationReason, FALLBACK_ERROR,
     FALLBACK_HELD, FALLBACK_LIBRARY_PERMISSION, FALLBACK_NO_RULE_MATCHED, FALLBACK_RULE_MANUAL,
@@ -869,9 +874,9 @@ pub use ports::{
     SeedingProfileRepository, SettingsRepository, ShowRepository, SrrdbFilenameLookup, SrrdbOutage,
     StagedMediaRequestMetadata, StagedNzbStore, SubtitleDownloadRepository, SubtitlePluginProvider,
     SubtitleProviderClient, SubtitleProviderConfigRepository, SubtitleWantedRepository,
-    SystemInfoProvider, TitleCatalogMatch, TitleHistoryTitleScope, TitleImageProcessor,
-    TitleImageRepository, TitleListProjection, TitleNameBucketQuery, TitleNameCandidate,
-    TitleRepository, TitleRowProjection, TitleSqlPredicate, TotpRepository,
+    SystemInfoProvider, TitleCatalogMatch, TitleHistoryTitleScope, TitleImageBlobPrune,
+    TitleImageProcessor, TitleImageRepository, TitleListProjection, TitleNameBucketQuery,
+    TitleNameCandidate, TitleRepository, TitleRowProjection, TitleSqlPredicate, TotpRepository,
     UserExternalAccountRepository, UserRepository, VerifiedExternalIdentity, WebauthnRepository,
     WorkflowOperationInfo, WorkflowOperationRepository, disc_download_held,
 };
@@ -1013,10 +1018,10 @@ pub use types::{
     PrimaryCollectionSummary, ReassignEpisodeFileResult, RecycleBinBatchJobAccepted,
     RecycleBinFreeSpaceClearing, RecycleBinFreeSpaceUnit, RecycleBinSettings,
     RecycleRestoreConflictPolicy, RecycleRestorePreview, RecycleRestorePreviewItem, RecycledItem,
-    RecycledItemHistory, ReleaseDecision,
-    ReleaseDownloadAttemptOutcome, ReleaseDownloadFailureRecord, ReleaseDownloadFailureSignature,
-    ResolvePendingImportResult, RuntimePathStyle, SavedFilter, SavedFilterDraft, SavedFilterScope,
-    SavedFilterUpdate, ScopedExternalId, SortDirection, SystemHealth, TITLE_ARTWORK_LIMIT_PER_KIND,
+    RecycledItemHistory, ReleaseDecision, ReleaseDownloadAttemptOutcome,
+    ReleaseDownloadFailureRecord, ReleaseDownloadFailureSignature, ResolvePendingImportResult,
+    RuntimePathStyle, SavedFilter, SavedFilterDraft, SavedFilterScope, SavedFilterUpdate,
+    ScopedExternalId, SortDirection, SystemHealth, TITLE_ARTWORK_LIMIT_PER_KIND,
     TITLE_CATALOG_VALUE_OPTION_LIMIT, TITLE_IMAGE_VARIANTS, TitleAcquisitionDiagnostics,
     TitleArtworkCatalog, TitleArtworkListing, TitleArtworkRecord, TitleArtworkResolution,
     TitleAward, TitleCatalogAggregates, TitleCatalogConditions, TitleCatalogContentStatus,
@@ -1538,6 +1543,14 @@ impl AppError {
         }
     }
 
+    /// How long the refusing service asked callers to wait, when it said.
+    pub fn retry_delay(&self) -> Option<std::time::Duration> {
+        match self {
+            Self::TemporaryUnavailable { retry_after, .. } => *retry_after,
+            _ => None,
+        }
+    }
+
     /// The FR-077 refusal, worded once so every path that retires a direct root
     /// write says the same thing: the options update path and the reused-title
     /// branch of the creation path (SC-009).
@@ -1717,6 +1730,9 @@ pub(crate) mod lib_tests;
 #[cfg(test)]
 pub(crate) mod test_wait;
 
+pub use import::expiry::{
+    ExpiredImport, ImportExpiryCutoffs, ImportExpiryReason, untracked_import_result_json,
+};
 pub use library::profile_slots::{
     BulkQualityProfileSwitchOutcome, BulkQualityProfileSwitchSkip, LibraryProfileSlotInput,
     LibraryProfileSlotView, MAX_BULK_QUALITY_PROFILE_SWITCH_TITLES, TitleProfileSlotOverrideInput,
@@ -1726,6 +1742,7 @@ pub use ports::TitleCounts;
 pub use ports::TitleEpisodeShape;
 pub use ports::TitleRecyclePurge;
 pub use ports::{LIBRARY_FILE_UNSETTLED_PAYLOAD_KEY, UnsettledLibraryFile};
+pub use ports::{PendingImportCursor, UntrackedPendingImports};
 pub use ports::{
     ProfileSlotRetireScope, ProfileSlotRetirement, QualityProfileSlotCounts,
     QualityProfileSlotReference, QualityProfileSlotRepository, TitleProfileSlotRows,

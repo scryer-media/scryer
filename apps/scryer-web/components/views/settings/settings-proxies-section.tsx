@@ -4,9 +4,9 @@ import {
   Edit,
   KeyRound,
   Plus,
-  RefreshCw,
   Trash2,
   Upload,
+  FlaskConical,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { InfoHelp } from "@/components/common/info-help";
@@ -40,6 +40,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { formatUiDateTime } from "@/lib/utils/date-format";
@@ -133,6 +139,8 @@ function redactWireguardPrivateKey(value: string): string {
   }
   return `${value.slice(0, 6)}••••••••${value.slice(-4)}`;
 }
+
+const proxyRecordId = (proxy: ProxyRecord) => proxy.id;
 
 export function SettingsProxiesSection({
   proxyConfigs,
@@ -264,6 +272,44 @@ export function SettingsProxiesSection({
     [editingProxyId, proxyConfigs],
   );
 
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: proxyConfigs,
+    recordId: proxyRecordId,
+    contents: (proxy) => ({
+      name: proxy.name,
+      entries: [
+        {
+          kind: "action",
+          id: "test",
+          label: t("settings.proxyTest"),
+          icon: FlaskConical,
+          disabled: testingProxyId !== null || mutatingProxyId === proxy.id,
+          onSelect: () => void testProxy(proxy),
+        },
+        {
+          kind: "action",
+          id: "edit",
+          label: t("label.edit"),
+          icon: Edit,
+          disabled: mutatingProxyId !== null,
+          onSelect: () => editProxy(proxy),
+        },
+        { kind: "separator" },
+        {
+          kind: "action",
+          id: "delete",
+          label: t("label.delete"),
+          icon: Trash2,
+          tone: "danger",
+          disabled: mutatingProxyId === proxy.id,
+          onSelect: () => void deleteProxy(proxy),
+        },
+      ],
+    }),
+  });
+
   return (
     <div id="settings-proxies-section" className="flex flex-col gap-4 text-sm">
       <div id="settings-indexer-proxies-panel" className="space-y-4">
@@ -296,7 +342,7 @@ export function SettingsProxiesSection({
           flush
         >
           <div className="overflow-x-auto">
-            <Table id="settings-indexer-proxies-table">
+            <Table id="settings-indexer-proxies-table" {...menuGesture}>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("label.name")}</TableHead>
@@ -339,6 +385,8 @@ export function SettingsProxiesSection({
                           proxy.name,
                         )}
                         data-ui="settings-table-row"
+                        {...recordMenuItem(proxy.id)}
+                        className={RECORD_MENU_CLASS}
                       >
                         <TableCell className="font-medium">
                           {proxy.name}
@@ -408,7 +456,7 @@ export function SettingsProxiesSection({
                               {testingProxyId === proxy.id ? (
                                 <LoadingMark className="h-4 w-4" />
                               ) : (
-                                <RefreshCw className="h-4 w-4" />
+                                <FlaskConical className="h-4 w-4" />
                               )}
                             </ProxyActionButton>
                             <ProxyActionButton
@@ -1322,6 +1370,7 @@ export function SettingsProxiesSection({
           </Panel>
         ) : null}
       </div>
+      {itemMenu.element}
     </div>
   );
 }

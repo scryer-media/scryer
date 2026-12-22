@@ -1113,6 +1113,8 @@ const ja: LocaleDictionary = {
     "このインポートの再試行はすでに実行中か、照合待ちです。",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "再試行するインポートの記録が見つかりませんでした。",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "このインポートは完了しないまま、Scryer によるダウンロードの追跡が終了しました。",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "繰り返し試行しても進展がなかったため、インポートの自動再試行を停止しました。原因を解決してからインポートを再試行してください。",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -6899,6 +6901,10 @@ const ja: LocaleDictionary = {
   "title.bulkRenameDescription":
     "選択した {{count}} 件のタイトルの名前変更をプレビューして適用します。",
   "title.selectTitle": "{{name}} を選択",
+  "title.menuOpen": "開く",
+  "title.menuSelect": "選択",
+  "title.menuDeselect": "選択解除",
+  "title.menuActionsFor": "{{name}} の操作",
   "title.selectAllTitles": "表示中のタイトルをすべて選択",
   "title.seasonMonitored": "シーズンモニタリング中",
   "title.episodeMonitored": "エピソードモニタリング中",
@@ -10268,6 +10274,8 @@ const ja: LocaleDictionary = {
   "setup.appearanceTitle": "外観を選択",
   "setup.appearanceDescription":
     "アカウントのスタイルと色を選択します。プロフィールからいつでも変更できます。",
+  "setup.stepVisibility": "表示する内容",
+  "setup.visibilityTitle": "表示する内容を選択",
   "setup.stepPrivacy": "プライバシー",
   "setup.privacyTitle": "プライバシー",
   "setup.privacyDescription":
@@ -15165,6 +15173,32 @@ const ja: LocaleDictionary = {
     "エディション名をカンマ区切りで入力します（例: Director's Cut, Extended）。すべてのエディションで表示するには「表示する条件」を空欄にします。非表示が優先されます。",
   "settings.overlays.genreValuesHelp":
     "Scryer に表示されるジャンル名をカンマ区切りで入力します（例: Science Fiction, Comedy）。すべてのジャンルで表示するには「表示する条件」を空欄にします。非表示が優先されます。",
+  "settings.overlays.badgeKindContentRating":
+    "年齢区分",
+  "settings.overlays.badgeKindNetwork":
+    "放送局",
+  "settings.overlays.badgeKindStudio":
+    "スタジオ",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "配信オリジナル",
+  "settings.overlays.badgeKindAspectRatio":
+    "アスペクト比",
+  "settings.overlays.badgeKindFrameRate":
+    "フレームレート",
+  "settings.overlays.badgeKindBitDepth":
+    "ビット深度",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "原語",
+  "settings.overlays.conditionFieldCountry":
+    "国",
+  "settings.overlays.conditionFieldUserTag":
+    "タグ",
+  "settings.overlays.conditionFieldList":
+    "リスト",
+  "settings.overlays.namesValuesHelp":
+    "Scryer に表示される名前をカンマ区切りで入力します（例: HBO, A24）。すべての値で表示するには「表示する条件」を空欄にします。非表示が優先されます。",
+  "settings.overlays.codeValuesHelp":
+    "2 文字または 3 文字のコードをカンマ区切りで入力します（例: en, ja）。すべての値で表示するには「表示する条件」を空欄にします。非表示が優先されます。",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "幅",

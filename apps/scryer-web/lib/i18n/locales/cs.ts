@@ -3936,6 +3936,10 @@ const cs: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Zobrazit náhled a použít přejmenování pro vybrané tituly ({{count}}).",
   "title.selectTitle": "Vybrat {{name}}",
+  "title.menuOpen": "Otevřít",
+  "title.menuSelect": "Vybrat",
+  "title.menuDeselect": "Zrušit výběr",
+  "title.menuActionsFor": "Akce pro {{name}}",
   "title.selectAllTitles": "Vybrat všechny zobrazené tituly",
   "title.seasonMonitored": "Řada sledována",
   "title.episodeMonitored": "Epizoda sledována",
@@ -7374,6 +7378,8 @@ const cs: LocaleDictionary = {
   "setup.appearanceTitle": "Zvolte si vzhled",
   "setup.appearanceDescription":
     "Vyberte styl a barvy pro svůj účet. Kdykoli je můžete změnit ve svém profilu.",
+  "setup.stepVisibility": "Co uvidíte",
+  "setup.visibilityTitle": "Vyberte, co uvidíte",
   "setup.stepPrivacy": "Soukromí",
   "setup.privacyTitle": "Vaše soukromí",
   "setup.privacyDescription":
@@ -12242,6 +12248,8 @@ const cs: LocaleDictionary = {
     "Toto opakování importu už běží nebo čeká na sladění.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Záznam opakovaného importu nebyl nalezen.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Tento import nebyl nikdy dokončen a Scryer už jeho stahování nesleduje.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatické opakování importu bylo zastaveno: opakované pokusy nepřinesly žádný pokrok. Po odstranění příčiny import zopakujte.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -14976,6 +14984,32 @@ const cs: LocaleDictionary = {
     "Názvy edic oddělené čárkami, například Director's Cut, Extended. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou edici. Skrytí má přednost.",
   "settings.overlays.genreValuesHelp":
     "Názvy žánrů tak, jak je Scryer zobrazuje, oddělené čárkami, například Science Fiction, Comedy. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každý žánr. Skrytí má přednost.",
+  "settings.overlays.badgeKindContentRating":
+    "Věkové hodnocení",
+  "settings.overlays.badgeKindNetwork":
+    "Stanice",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Původní tvorba streamovací služby",
+  "settings.overlays.badgeKindAspectRatio":
+    "Poměr stran",
+  "settings.overlays.badgeKindFrameRate":
+    "Snímková frekvence",
+  "settings.overlays.badgeKindBitDepth":
+    "Bitová hloubka",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Původní jazyk",
+  "settings.overlays.conditionFieldCountry":
+    "Země",
+  "settings.overlays.conditionFieldUserTag":
+    "Štítek",
+  "settings.overlays.conditionFieldList":
+    "Seznam",
+  "settings.overlays.namesValuesHelp":
+    "Názvy tak, jak je Scryer zobrazuje, oddělené čárkami, například HBO, A24. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou hodnotu. Skrytí má přednost.",
+  "settings.overlays.codeValuesHelp":
+    "Dvou- nebo třípísmenné kódy oddělené čárkami, například en, ja. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou hodnotu. Skrytí má přednost.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Šířka",

@@ -2810,12 +2810,8 @@ pub(crate) async fn assign_tracked_download_title_command(
         .as_deref()
         .is_none_or(|value| value.trim().is_empty());
     if (missing_source_title || submission.release_listing_json.is_none())
-        && let Some(existing) = app
-            .services
-            .workflow
-            .download_submissions
-            .find_by_client_item_id(&source_identity)
-            .await?
+        && let Some(existing) =
+            submission_owning_client_job(app, Some(&download_id), &source_identity).await?
     {
         if missing_source_title {
             submission.source_title = existing

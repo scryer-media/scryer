@@ -12,6 +12,7 @@ use scryer_domain::{
 use std::collections::{HashMap, HashSet};
 use tokio::sync::{mpsc, oneshot};
 
+use crate::download_identity::ClientJobGrab;
 use crate::{
     AppResult, AppUseCase, ClientJobLocator, DownloadSubmission, DownloadSubmissionActorSnapshot,
     DownloadSubmissionIdentity, SubmissionScope,
@@ -425,6 +426,27 @@ impl TrackedDownload {
             message(attempts, next_retry_at),
         )];
         attempts
+    }
+
+    /// Puts the import off until the one holding its client job is done. No
+    /// attempt is counted: the wait is always the shortest retry delay.
+    pub(crate) fn wait_for_running_import(&mut self, now: DateTime<Utc>) {
+        let attempts = self
+            .import_execution_retry
+            .as_ref()
+            .map_or(0, |retry| retry.attempts);
+        let next_retry_at = now + import_execution_retry_delay(0);
+        self.import_execution_retry = Some(ImportExecutionRetryState {
+            attempts,
+            next_retry_at,
+        });
+        self.state = TrackedDownloadState::ImportPending;
+        self.waiting_for_completed_history = false;
+        self.status = TrackedDownloadStatus::Warning;
+        self.status_messages = vec![TrackedStatusMessage::from(format!(
+            "Another import of this client job is not finished. Checking again at {}.",
+            next_retry_at.to_rfc3339()
+        ))];
     }
 
     pub(crate) fn clear_import_execution_retry(&mut self) {
@@ -1906,10 +1928,10 @@ impl TrackedDownloadService {
         let can_clear_stale_unmatched_state = should_clear_stale_unmatched_state_on_submission(td);
         // The row's own canonical submission comes first. The locator lookup
         // is not unique: after a title is deleted and the same torrent is
-        // grabbed again, two submissions share the client item id, and the
-        // locator query hands back whichever the store finds first — which can
-        // be the other download's title. It stays as the fallback for clients
-        // that carry no download token and for foreign observations.
+        // grabbed again, two submissions share the client item id. It stays as
+        // the fallback for clients that carry no download token and for
+        // foreign observations, read the way the import reads it: grabs for
+        // different titles name none of them.
         let canonical_submission = download_id_submission_for_tracked_download_for_download(
             app,
             td.canonical_download_id(),
@@ -1917,27 +1939,26 @@ impl TrackedDownloadService {
         )
         .await
         .filter(|submission| title_id_present(Some(submission.title_id.as_str())));
-        let existing_submission = match canonical_submission {
-            Some(submission) => Some(submission),
-            None => app
-                .services
-                .workflow
-                .download_submissions
-                .find_by_client_item_id(&ClientJobLocator::new(
-                    Some(td.client_id.as_str()),
-                    &td.client_type,
-                    &td.client_item.download_client_item_id,
-                ))
+        let grab = match canonical_submission {
+            Some(submission) => ClientJobGrab::Grab(Box::new(submission)),
+            None => client_job_grab_of_tracked_download(app, td)
                 .await
-                .ok()
-                .flatten(),
+                .unwrap_or(ClientJobGrab::Unrecorded),
+        };
+        let has_recorded_grab = !matches!(grab, ClientJobGrab::Unrecorded);
+        // Every grab of a job ran as that job, so the newest answers for its
+        // protocol even when they disagree on the title.
+        let (existing_submission, protocol_grab) = match grab {
+            ClientJobGrab::Unrecorded => (None, None),
+            ClientJobGrab::Grab(submission) => (Some(*submission), None),
+            ClientJobGrab::Ambiguous(grabs) => (None, grabs.into_iter().next()),
         };
 
         // The job's protocol comes from the same grab record, already in hand,
         // and without one from the client's own report. Neither leaves what an
         // earlier resolution established.
         td.job_protocol = crate::seeding_gate::resolve_job_protocol(
-            existing_submission.as_ref(),
+            existing_submission.as_ref().or(protocol_grab.as_ref()),
             td.client_item.client_job_protocol,
             td.job_protocol,
         );
@@ -1979,7 +2000,7 @@ impl TrackedDownloadService {
         // `DownloadSubmission::is_observation_stub`, so it carries no release
         // metadata.
         let category_admission = app.download_client_category_admission_snapshot().await;
-        if existing_submission.is_none()
+        if !has_recorded_grab
             && crate::services::download_observation_is_admitted(
                 false,
                 td.client_item.category.as_deref(),
@@ -2240,6 +2261,41 @@ impl TrackedDownloadService {
     }
 }
 
+/// The grab the import would find for a tracked download whose own download
+/// carries none: by the id the client reports, then by the client's job id.
+async fn client_job_grab_of_tracked_download(
+    app: &AppUseCase,
+    tracked: &TrackedDownload,
+) -> AppResult<ClientJobGrab> {
+    let observed_identity = observed_queue_item_identity(&tracked.client_item);
+    if let Some(download_id) = observed_identity
+        .download_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        let grab = ClientJobGrab::by_reported_download_id(
+            app,
+            &tracked.client_id,
+            &tracked.client_type,
+            download_id,
+        )
+        .await?;
+        if !matches!(grab, ClientJobGrab::Unrecorded) {
+            return Ok(grab);
+        }
+    }
+    ClientJobGrab::by_client_job(
+        app,
+        &ClientJobLocator::new(
+            Some(tracked.client_id.as_str()),
+            &tracked.client_type,
+            &tracked.client_item.download_client_item_id,
+        ),
+    )
+    .await
+}
+
 async fn download_id_submission_for_tracked_download_for_download(
     app: &AppUseCase,
     canonical_download_id: Option<&DownloadId>,
@@ -2264,9 +2320,7 @@ async fn download_id_submission_for_tracked_download_for_download(
             )
             .await
             .ok()?;
-        return crate::download_identity::coalesce_download_submissions_by_release_attempt(
-            &matches,
-        );
+        return crate::download_identity::agreed_download_submission(&matches);
     }
 
     None

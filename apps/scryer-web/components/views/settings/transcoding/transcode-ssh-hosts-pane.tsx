@@ -1,4 +1,10 @@
-import { ChevronRight, Edit, Plus, Trash2, TriangleAlert } from "lucide-react";
+import {
+  ChevronRight,
+  Edit,
+  Plus,
+  TriangleAlert,
+  CircleMinus,
+} from "lucide-react";
 import { Fragment, useCallback, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useClient } from "urql";
@@ -45,6 +51,16 @@ import {
 } from "@/components/views/settings/transcoding/transcode-worker-detail";
 import { TranscodeWorkerParkedJobsDialog } from "@/components/views/settings/transcoding/transcode-worker-parked-jobs-dialog";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+} from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import {
@@ -137,6 +153,9 @@ function hostStatus(
     ? transcodeWorkerStatus(host.worker, t)
     : { text: t("transcoding.sshHosts.workerNotStarted"), tone: "muted" };
 }
+
+const sshHostId = (host: TranscodeSshHost) => host.id;
+const NO_HOSTS: readonly TranscodeSshHost[] = [];
 
 /**
  * Machines Scryer reaches over an SSH tunnel proxy and starts its worker on.
@@ -404,6 +423,91 @@ export function TranscodeSshHostsPane({
       return next;
     });
 
+  const isOpen = (host: TranscodeSshHost) =>
+    openOverrides.get(host.id) ?? hostHasProblems(host);
+
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: hosts ?? NO_HOSTS,
+    recordId: sshHostId,
+    contents: (host) => {
+      const details: ItemMenuEntry[] = [];
+      if (host.worker?.status === "SEEN") {
+        details.push({
+          kind: "action",
+          id: "capabilities",
+          label: t("transcoding.workers.capabilities"),
+          onSelect: () => setDialog({ kind: "capabilities", hostId: host.id }),
+        });
+      }
+      if (host.worker && host.worker.parkedJobCount > 0) {
+        details.push({
+          kind: "action",
+          id: "parked",
+          label: t("transcoding.workers.parkedJobs"),
+          onSelect: () => setDialog({ kind: "parked", hostId: host.id }),
+        });
+      }
+      details.push(
+        {
+          kind: "action",
+          id: "mappings",
+          label: t("transcoding.mappings.open"),
+          onSelect: () => setDialog({ kind: "mappings", hostId: host.id }),
+        },
+        {
+          kind: "action",
+          id: "threads",
+          label:
+            host.cpuThreads.mode === "COUNT"
+              ? t("transcoding.threads.openCount", {
+                  count: host.cpuThreads.count ?? "?",
+                })
+              : t("transcoding.threads.open"),
+          onSelect: () => setDialog({ kind: "threads", hostId: host.id }),
+        },
+      );
+      if (canManageSystem) {
+        details.push({
+          kind: "action",
+          id: "reset-key",
+          label: t("transcoding.sshHosts.resetWorkerKey"),
+          disabled: busy,
+          onSelect: () => setResetting(host),
+        });
+      }
+      return {
+        name: host.name,
+        entries: joinMenuGroups([
+          openMenuEntries(t, isOpen(host), () => toggleOpen(host, false)),
+          [
+            {
+              kind: "action",
+              id: "edit",
+              label: t("label.edit"),
+              icon: Edit,
+              disabled: busy,
+              onSelect: () => openEdit(host),
+            },
+          ],
+          details,
+          [
+            {
+              kind: "action",
+              id: "remove",
+              label: t("label.remove"),
+              icon: CircleMinus,
+              tone: "danger",
+              disabled: busy,
+              onSelect: () => setRemoving(host),
+            },
+          ],
+        ]),
+      };
+    },
+  });
+
   const renderDetail = (host: TranscodeSshHost, idPrefix: string) => {
     const worker = host.worker;
     const hostProblems = [
@@ -564,7 +668,7 @@ export function TranscodeSshHostsPane({
           )
         }
       >
-        <Table id="settings-transcoding-ssh-hosts-table">
+        <Table id="settings-transcoding-ssh-hosts-table" {...menuGesture}>
           <TableHeader>
             <SectionTableHeadRow>
               <SectionTableHead className="w-10" />
@@ -620,8 +724,7 @@ export function TranscodeSshHostsPane({
                   "settings-transcoding-ssh-host",
                   host.id,
                 );
-                const open =
-                  openOverrides.get(host.id) ?? hostHasProblems(host);
+                const open = isOpen(host);
                 const status = hostStatus(host, t);
                 return (
                   <Fragment key={host.id}>
@@ -630,7 +733,8 @@ export function TranscodeSshHostsPane({
                       data-ssh-host-name={host.name}
                       data-worker-status={host.worker?.status ?? "NONE"}
                       data-connected={host.worker?.connected ? "true" : "false"}
-                      className={SECTION_TABLE_ROW_CLASS}
+                      {...recordMenuItem(host.id)}
+                      className={cn(SECTION_TABLE_ROW_CLASS, RECORD_MENU_CLASS)}
                     >
                       <TableCell>
                         <button
@@ -715,7 +819,7 @@ export function TranscodeSshHostsPane({
                             disabled={busy}
                             onClick={() => setRemoving(host)}
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <CircleMinus className="h-4 w-4" />
                           </IconButton>
                         </div>
                       </TableCell>
@@ -996,6 +1100,7 @@ export function TranscodeSshHostsPane({
           onClose={() => setDialog(null)}
         />
       ) : null}
+      {itemMenu.element}
     </div>
   );
 }

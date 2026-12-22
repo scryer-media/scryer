@@ -1096,6 +1096,8 @@ const ko: LocaleDictionary = {
     "이 가져오기 재시도가 이미 실행 중이거나 조정을 기다리고 있습니다.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "재시도할 가져오기 기록을 찾을 수 없습니다.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "이 가져오기는 완료되지 않았으며, Scryer가 해당 다운로드를 더 이상 추적하지 않습니다.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "반복된 시도에 진척이 없어 자동 가져오기 재시도를 중단했습니다. 원인을 해결한 뒤 가져오기를 다시 시도하세요.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -6763,6 +6765,10 @@ const ko: LocaleDictionary = {
   "title.bulkRenameDescription":
     "선택한 타이틀 {{count}}개의 이름 변경을 미리 보고 적용합니다.",
   "title.selectTitle": "{{name}} 선택",
+  "title.menuOpen": "열기",
+  "title.menuSelect": "선택",
+  "title.menuDeselect": "선택 해제",
+  "title.menuActionsFor": "{{name}} 작업",
   "title.selectAllTitles": "표시된 모든 타이틀 선택",
   "title.seasonMonitored": "시즌 모니터링 중",
   "title.episodeMonitored": "에피소드 모니터링 중",
@@ -10015,6 +10021,8 @@ const ko: LocaleDictionary = {
   "setup.appearanceTitle": "모양 선택",
   "setup.appearanceDescription":
     "계정의 스타일과 색상을 선택하세요. 프로필에서 언제든지 변경할 수 있습니다.",
+  "setup.stepVisibility": "표시할 항목",
+  "setup.visibilityTitle": "표시할 항목 선택",
   "setup.stepPrivacy": "개인정보",
   "setup.privacyTitle": "개인정보 보호",
   "setup.privacyDescription":
@@ -14788,6 +14796,32 @@ const ko: LocaleDictionary = {
     "쉼표로 구분한 에디션 이름입니다(예: Director's Cut, Extended). 모든 에디션에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
   "settings.overlays.genreValuesHelp":
     "Scryer에 표시되는 그대로의 장르 이름을 쉼표로 구분해 입력합니다(예: Science Fiction, Comedy). 모든 장르에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
+  "settings.overlays.badgeKindContentRating":
+    "관람 등급",
+  "settings.overlays.badgeKindNetwork":
+    "방송사",
+  "settings.overlays.badgeKindStudio":
+    "스튜디오",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "스트리밍 오리지널",
+  "settings.overlays.badgeKindAspectRatio":
+    "화면비",
+  "settings.overlays.badgeKindFrameRate":
+    "프레임 속도",
+  "settings.overlays.badgeKindBitDepth":
+    "비트 심도",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "원어",
+  "settings.overlays.conditionFieldCountry":
+    "국가",
+  "settings.overlays.conditionFieldUserTag":
+    "태그",
+  "settings.overlays.conditionFieldList":
+    "목록",
+  "settings.overlays.namesValuesHelp":
+    "Scryer에 표시되는 그대로의 이름을 쉼표로 구분해 입력합니다(예: HBO, A24). 모든 값에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
+  "settings.overlays.codeValuesHelp":
+    "두 글자 또는 세 글자 코드를 쉼표로 구분해 입력합니다(예: en, ja). 모든 값에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "너비",

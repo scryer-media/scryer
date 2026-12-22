@@ -3835,6 +3835,13 @@ export const setupPrivacySettingsQuery = `query SetupPrivacySettings {
   }
 }`;
 
+export const setupVisibilitySettingsQuery = `query SetupVisibilitySettings {
+  generalSettings {
+    disabledFacets
+    hiddenSubsystems
+  }
+}`;
+
 export const generalSettingsQuery = `query GeneralSettings {
   generalSettings {
     disabledFacets
@@ -7272,6 +7279,9 @@ export const overlaysQuery = `query Overlays {
       seriesStatus { token label }
       videoCodec { token label }
       source { token label }
+      frameRate { token label }
+      aspectRatio { token label }
+      streamingOriginal { token label }
     }
   }
 }`;

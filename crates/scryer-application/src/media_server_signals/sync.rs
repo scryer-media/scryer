@@ -317,7 +317,15 @@ impl AppUseCase {
             if !connection.enabled {
                 report.connections_skipped_disabled += 1;
                 // Still recorded: "off" is an answer, and without it a reader
-                // cannot tell a disabled connection from a silent one.
+                // cannot tell a disabled connection from a silent one. Once.
+                if prior.is_some_and(|state| {
+                    !state.enabled
+                        && state.last_error.is_none()
+                        && state.last_error_code.is_none()
+                        && state.provider == connection.provider
+                }) {
+                    continue;
+                }
                 self.record_signal_sync_state(MediaServerSignalSyncState {
                     connection_id: connection.id.clone(),
                     provider: connection.provider.clone(),

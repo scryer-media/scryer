@@ -672,6 +672,40 @@ impl ImportRepository for ImportStore {
             .and_then(scryer_domain::download_identity::DownloadId::parse))
     }
 
+    async fn canonical_download_ids_for_imports(
+        &self,
+        ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, scryer_domain::download_identity::DownloadId>>
+    {
+        // Well under both engines' bind limits per statement.
+        const IDS_PER_STATEMENT: usize = 500;
+        let mut found = std::collections::HashMap::new();
+        for chunk in ids.chunks(IDS_PER_STATEMENT) {
+            let placeholders = std::iter::repeat_n("{}", chunk.len())
+                .collect::<Vec<_>>()
+                .join(", ");
+            let rows = SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                &format!(
+                    "SELECT id, canonical_download_id FROM imports
+                     WHERE id IN ({placeholders}) AND canonical_download_id IS NOT NULL"
+                ),
+                &chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>(),
+            )
+            .await?;
+            for row in rows {
+                if let Some(download_id) = row
+                    .opt_text("canonical_download_id")?
+                    .as_deref()
+                    .and_then(scryer_domain::download_identity::DownloadId::parse)
+                {
+                    found.insert(row.text("id")?, download_id);
+                }
+            }
+        }
+        Ok(found)
+    }
+
     async fn list_imports_for_canonical_download(
         &self,
         canonical_download_id: &scryer_domain::download_identity::DownloadId,
@@ -881,6 +915,25 @@ impl ImportRepository for ImportStore {
             &[SqlArg::Text(import_type.as_str().to_string())],
         )
         .await
+    }
+
+    async fn list_untracked_pending_imports(
+        &self,
+        cutoffs: &scryer_application::ImportExpiryCutoffs,
+        after: Option<&scryer_application::PendingImportCursor>,
+        limit: usize,
+    ) -> AppResult<scryer_application::UntrackedPendingImports> {
+        super::import_expiry::list_untracked_pending_imports(&self.datastore, cutoffs, after, limit)
+            .await
+    }
+
+    async fn expire_untracked_pending_imports(
+        &self,
+        cutoffs: &scryer_application::ImportExpiryCutoffs,
+        expired: &[scryer_application::ExpiredImport],
+    ) -> AppResult<u64> {
+        super::import_expiry::expire_untracked_pending_imports(&self.datastore, cutoffs, expired)
+            .await
     }
 
     async fn list_imports_for_identities(
@@ -1999,7 +2052,8 @@ mod tests {
     /// the active download-id path. Queued again by its source with another
     /// id, as a re-grab of the same client item is, it takes the new id; one
     /// queued again with none keeps what it holds. The active download-id
-    /// path only fills an id the import lacks.
+    /// path only fills an id the import lacks; another download's request is
+    /// covered by `import_row_per_download_tests`.
     #[tokio::test]
     async fn a_requeued_import_takes_a_missing_canonical_id_and_keeps_its_own() {
         use scryer_domain::download_identity::DownloadId;
@@ -2040,7 +2094,9 @@ mod tests {
                 store.canonical_download_id_for_import(&id).await.unwrap(),
                 Some(first)
             );
-            assert_eq!(queue(Some(other)).await.expect("requeue with another"), id);
+            if kept == other {
+                assert_eq!(queue(Some(other)).await.expect("requeue with another"), id);
+            }
             assert_eq!(
                 store.canonical_download_id_for_import(&id).await.unwrap(),
                 Some(kept),
@@ -2053,6 +2109,56 @@ mod tests {
                 "{item}"
             );
         }
+    }
+
+    /// The batch read names the download of each import that has one, over
+    /// more ids than one statement takes, and leaves the others out.
+    #[tokio::test]
+    async fn canonical_download_ids_are_read_for_a_batch_of_imports() {
+        use scryer_domain::download_identity::DownloadId;
+        let store = store().await;
+        let first = DownloadId::new();
+        let second = DownloadId::new();
+        let mut ids = Vec::new();
+        for (item, canonical) in [
+            ("batch-first", Some(first)),
+            ("batch-none", None),
+            ("batch-second", Some(second)),
+        ] {
+            ids.push(
+                store
+                    .queue_import_request_with_identity_for_download(
+                        source_identity(item),
+                        "movie_download".to_string(),
+                        "{}".to_string(),
+                        None,
+                        canonical.as_ref(),
+                    )
+                    .await
+                    .expect("queue import"),
+            );
+        }
+        let expected =
+            std::collections::HashMap::from([(ids[0].clone(), first), (ids[2].clone(), second)]);
+        // Put the last import in a later statement than the first.
+        let mut asked = ids[..2].to_vec();
+        asked.extend((0..1000).map(|index| format!("missing-{index}")));
+        asked.push(ids[2].clone());
+
+        assert_eq!(
+            store
+                .canonical_download_ids_for_imports(&asked)
+                .await
+                .expect("batch read"),
+            expected
+        );
+        assert!(
+            store
+                .canonical_download_ids_for_imports(&[])
+                .await
+                .expect("empty batch")
+                .is_empty()
+        );
     }
 
     #[tokio::test]

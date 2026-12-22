@@ -733,7 +733,7 @@ impl AppUseCase {
     pub async fn sync_enabled_prowlarr_indexers(
         &self,
         actor: &User,
-    ) -> AppResult<(u32, Vec<String>)> {
+    ) -> AppResult<ProwlarrSyncReport> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
             .await?;
 
@@ -747,16 +747,18 @@ impl AppUseCase {
             .filter(|config| config.managed_parent_config_id.is_none() && config.is_enabled)
             .collect::<Vec<_>>();
 
-        let mut synced_count = 0;
-        let mut failures = Vec::new();
+        let mut report = ProwlarrSyncReport::default();
         for parent in parents {
             match self.sync_indexer_config(actor, &parent.id).await {
-                Ok(_) => synced_count += 1,
-                Err(error) => failures.push(format!("{}: {error}", parent.name)),
+                Ok(synced) => {
+                    report.synced += 1;
+                    report.changed += u32::from(synced.changed);
+                }
+                Err(error) => report.failures.push(format!("{}: {error}", parent.name)),
             }
         }
 
-        Ok((synced_count, failures))
+        Ok(report)
     }
 }
 impl AppUseCase {
@@ -1959,6 +1961,7 @@ impl AppUseCase {
             self.publish_indexers_changed();
         }
         self.queue_managed_indexer_enrichment(actor, &parent.id);
+        result.changed = indexers_changed;
         Ok(result)
     }
 }

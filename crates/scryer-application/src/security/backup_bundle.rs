@@ -599,6 +599,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "title_production_companies",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "title_content_ratings",
         classification: BackupTableClassification::Export,
     },
@@ -1484,6 +1488,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     },
     BackupTableCatalogEntry {
         table: "rule_set_history",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "rule_set_history_sources",
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
@@ -3160,6 +3168,7 @@ mod tests {
             "title_metadata_rating_sources",
             "title_metadata_external_ratings",
             "title_credits",
+            "title_production_companies",
             "title_content_ratings",
             "title_content_certifications",
             "title_awards",

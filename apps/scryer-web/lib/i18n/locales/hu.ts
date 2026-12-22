@@ -1640,6 +1640,8 @@ const hu: LocaleDictionary = {
     "Ez az importálási újrapróbálás már fut, vagy egyeztetésre vár.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Az újrapróbálandó importálási rekord nem található.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Ez az importálás soha nem fejeződött be, és a Scryer már nem követi a letöltését.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Az automatikus importálási újrapróbálások leálltak: az ismételt kísérletek nem jártak eredménnyel. Az ok elhárítása után próbálja újra az importálást.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -7110,6 +7112,10 @@ const hu: LocaleDictionary = {
   "title.bulkRenameDescription":
     "{{count}} kijelölt cím átnevezésének előnézete és alkalmazása.",
   "title.selectTitle": "Kijelölés: {{name}}",
+  "title.menuOpen": "Megnyitás",
+  "title.menuSelect": "Kijelölés",
+  "title.menuDeselect": "Kijelölés megszüntetése",
+  "title.menuActionsFor": "Műveletek: {{name}}",
   "title.selectAllTitles": "Minden látható cím kijelölése",
   "title.seasonMonitored": "Évad figyelve",
   "title.episodeMonitored": "Epizód figyelve",
@@ -8956,6 +8962,32 @@ const hu: LocaleDictionary = {
     "Változatnevek vesszővel elválasztva, például Director's Cut, Extended. Ha a Megjelenítés, ha mezőt üresen hagyja, minden változatnál megjelenik. Az elrejtés az erősebb.",
   "settings.overlays.genreValuesHelp":
     "Műfajnevek úgy, ahogy a Scryer megjeleníti őket, vesszővel elválasztva, például Science Fiction, Comedy. Ha a Megjelenítés, ha mezőt üresen hagyja, minden műfajnál megjelenik. Az elrejtés az erősebb.",
+  "settings.overlays.badgeKindContentRating":
+    "Korhatár-besorolás",
+  "settings.overlays.badgeKindNetwork":
+    "Csatorna",
+  "settings.overlays.badgeKindStudio":
+    "Stúdió",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Streamingszolgáltató saját gyártása",
+  "settings.overlays.badgeKindAspectRatio":
+    "Képarány",
+  "settings.overlays.badgeKindFrameRate":
+    "Képkockasebesség",
+  "settings.overlays.badgeKindBitDepth":
+    "Bitmélység",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Eredeti nyelv",
+  "settings.overlays.conditionFieldCountry":
+    "Ország",
+  "settings.overlays.conditionFieldUserTag":
+    "Címke",
+  "settings.overlays.conditionFieldList":
+    "Lista",
+  "settings.overlays.namesValuesHelp":
+    "Nevek úgy, ahogy a Scryer megjeleníti őket, vesszővel elválasztva, például HBO, A24. Ha a Megjelenítés, ha mezőt üresen hagyja, minden értéknél megjelenik. Az elrejtés az erősebb.",
+  "settings.overlays.codeValuesHelp":
+    "Két- vagy hárombetűs kódok vesszővel elválasztva, például en, ja. Ha a Megjelenítés, ha mezőt üresen hagyja, minden értéknél megjelenik. Az elrejtés az erősebb.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Szélesség",
@@ -10392,6 +10424,8 @@ const hu: LocaleDictionary = {
   "setup.appearanceTitle": "Válassza ki a megjelenést",
   "setup.appearanceDescription":
     "Válasszon stílust és színeket a fiókjához. Bármikor módosíthatja őket a profiljában.",
+  "setup.stepVisibility": "Amit látsz",
+  "setup.visibilityTitle": "Válaszd ki, mit látsz",
   "setup.stepPrivacy": "Adatvédelem",
   "setup.privacyTitle": "Az Ön adatainak védelme",
   "setup.privacyDescription":

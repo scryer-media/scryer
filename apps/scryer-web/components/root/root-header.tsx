@@ -28,6 +28,8 @@ import {
 } from "@/components/common/route-command-types";
 import { UnderlineFilterButton } from "@/components/common/underline-filter-button";
 import { IconButton } from "@/components/ui/icon-button";
+import { useItemMenu } from "@/components/ui/item-menu";
+import { useRecordMenuGesture } from "@/components/views/settings/record-menu";
 import {
   SearchCatalogResultCard,
   SearchEmptyState,
@@ -35,6 +37,9 @@ import {
   SearchMetadataPosterButton,
   SearchRouteCommandButton,
   SearchSectionLoading,
+  catalogResultId,
+  searchCatalogResultMenuEntries,
+  type SearchCatalogResultActions,
 } from "@/components/root/global-search-parts";
 import type { LibraryRecord } from "@/lib/types/titles";
 import {
@@ -56,6 +61,7 @@ import {
   getMetadataSectionFacetsForFilters,
   getVisibleCatalogFacetsForFilters,
   getVisibleCatalogResultsForFilters,
+  type VisibleCatalogResult,
   getVisibleRouteCommandResultsForFilters,
   isGlobalSearchFilterSelected,
   normalizeGlobalSearchFilterSelection,
@@ -294,6 +300,7 @@ export const RootHeader = React.memo(function RootHeader({
       document.body?.scrollTop ?? 0,
     );
   }, []);
+  const itemMenu = useItemMenu();
   const catalogSearchSections = React.useMemo(
     () => buildCatalogSearchSections(catalogSearchResults, globalSearch),
     [catalogSearchResults, globalSearch],
@@ -1120,52 +1127,100 @@ export const RootHeader = React.memo(function RootHeader({
     [handleRouteCommandSelect, handleSearchResultKeyDown],
   );
 
+  const catalogResultActions = React.useCallback(
+    ({ facet, title }: VisibleCatalogResult): SearchCatalogResultActions => {
+      const facetLabel = sectionLabelForFacet(t, facet);
+      const presentation = buildCatalogResultPresentation({
+        title,
+        libraryMembers: catalogLibraryMembers,
+        manageableLibraries: librariesByFacet[facet],
+        requestableLibraries: requestableLibrariesByFacet[facet],
+        canAdd: catalogQualityProfileOptions.length > 0,
+      });
+      const searchItem = presentation.action
+        ? metadataSearchItemFromCatalogTitle(title)
+        : null;
+      const action =
+        presentation.action && searchItem
+          ? {
+              kind: presentation.action,
+              label:
+                presentation.action === "add"
+                  ? t("search.addToAnotherLibrary")
+                  : t("search.requestForAnotherLibrary"),
+              onClick: () => {
+                if (presentation.action === "add") {
+                  handleOpenAddDialog(
+                    searchItem,
+                    facet,
+                    presentation.addableLibraries,
+                  );
+                  return;
+                }
+                handleOpenRequestDialog(
+                  searchItem,
+                  facet,
+                  presentation.requestableLibraries,
+                );
+              },
+            }
+          : null;
+      return {
+        action,
+        libraries: presentation.members.map((member) => ({
+          titleId: member.id,
+          libraryId: member.libraryId,
+          libraryName: member.libraryName?.trim() || facetLabel,
+        })),
+        onView: (library) => {
+          const member =
+            presentation.members.find(
+              (candidate) => candidate.id === library.titleId,
+            ) ?? title;
+          resetGlobalSearch();
+          globalSearchInputRef.current?.blur();
+          onOpenOverview?.(viewFromFacet(facet), {
+            id: member.id,
+            slug: member.slug ?? null,
+            libraryId: member.libraryId,
+            librarySlug: member.librarySlug ?? null,
+          });
+        },
+      };
+    },
+    [
+      catalogLibraryMembers,
+      catalogQualityProfileOptions.length,
+      globalSearchInputRef,
+      handleOpenAddDialog,
+      handleOpenRequestDialog,
+      librariesByFacet,
+      onOpenOverview,
+      requestableLibrariesByFacet,
+      resetGlobalSearch,
+      t,
+    ],
+  );
+  const catalogMenuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: visibleCatalogResults,
+    recordId: catalogResultId,
+    contents: (result) => ({
+      name: result.title.name,
+      entries: searchCatalogResultMenuEntries(t, catalogResultActions(result)),
+    }),
+  });
+
   const renderCatalogSection = React.useCallback(
     (items: import("@/lib/types").TitleRecord[], facet: Facet) => {
       return items.map((title) => {
-        const targetView: ViewId = viewFromFacet(facet);
         const posterUrl = selectPosterVariantUrl(title.posterUrl, "w70");
         const facetLabel = sectionLabelForFacet(t, facet);
-        const presentation = buildCatalogResultPresentation({
-          title,
-          libraryMembers: catalogLibraryMembers,
-          manageableLibraries: librariesByFacet[facet],
-          requestableLibraries: requestableLibrariesByFacet[facet],
-          canAdd: catalogQualityProfileOptions.length > 0,
-        });
-        const searchItem = presentation.action
-          ? metadataSearchItemFromCatalogTitle(title)
-          : null;
-        const action =
-          presentation.action && searchItem
-            ? {
-                kind: presentation.action,
-                label:
-                  presentation.action === "add"
-                    ? t("search.addToAnotherLibrary")
-                    : t("search.requestForAnotherLibrary"),
-                onClick: () => {
-                  if (presentation.action === "add") {
-                    handleOpenAddDialog(
-                      searchItem,
-                      facet,
-                      presentation.addableLibraries,
-                    );
-                    return;
-                  }
-                  handleOpenRequestDialog(
-                    searchItem,
-                    facet,
-                    presentation.requestableLibraries,
-                  );
-                },
-              }
-            : null;
         return (
           <SearchCatalogResultCard
             id={selectorId("global-search-catalog-result", facet, title.id)}
             key={title.id}
-            action={action}
+            {...catalogResultActions({ facet, title })}
             chooseLibraryLabel={t("search.chooseLibraryToView", {
               name: title.name,
             })}
@@ -1174,31 +1229,12 @@ export const RootHeader = React.memo(function RootHeader({
             externalIds={title.externalIds}
             facet={facet}
             facetLabel={facetLabel}
-            libraries={presentation.members.map((member) => ({
-              titleId: member.id,
-              libraryId: member.libraryId,
-              libraryName: member.libraryName?.trim() || facetLabel,
-            }))}
             metadataFetchedAt={title.metadataFetchedAt}
             monitored={title.monitored}
             monitoredLabel={
               title.monitored ? t("search.monitored") : t("search.unmonitored")
             }
             onKeyDown={handleSearchResultKeyDown}
-            onView={(library) => {
-              const member =
-                presentation.members.find(
-                  (candidate) => candidate.id === library.titleId,
-                ) ?? title;
-              resetGlobalSearch();
-              globalSearchInputRef.current?.blur();
-              onOpenOverview?.(targetView, {
-                id: member.id,
-                slug: member.slug ?? null,
-                libraryId: member.libraryId,
-                librarySlug: member.librarySlug ?? null,
-              });
-            }}
             posterAlt={t("media.posterAlt", { name: title.name })}
             posterUrl={posterUrl}
             resultAttribute="data-global-search-result"
@@ -1211,19 +1247,7 @@ export const RootHeader = React.memo(function RootHeader({
         );
       });
     },
-    [
-      catalogLibraryMembers,
-      catalogQualityProfileOptions.length,
-      globalSearchInputRef,
-      handleOpenAddDialog,
-      handleOpenRequestDialog,
-      handleSearchResultKeyDown,
-      librariesByFacet,
-      onOpenOverview,
-      requestableLibrariesByFacet,
-      resetGlobalSearch,
-      t,
-    ],
+    [catalogResultActions, handleSearchResultKeyDown, t],
   );
 
   const handleSearchPanelBackdropMouseDown = handleCloseGlobalSearchPanel;
@@ -1244,7 +1268,7 @@ export const RootHeader = React.memo(function RootHeader({
       }
       if (
         targetElement?.closest(
-          "[data-slot='select-content'], [data-slot='popover-content']",
+          "[data-slot='select-content'], [data-slot='popover-content'], [data-slot='dropdown-menu-content']",
         )
       ) {
         return;
@@ -1277,6 +1301,13 @@ export const RootHeader = React.memo(function RootHeader({
         return;
       }
       if (addDialogTarget !== null || requestDialogTarget !== null) {
+        return;
+      }
+      // Escape in a result's menu closes that menu alone.
+      if (
+        event.target instanceof Element &&
+        event.target.closest("[data-slot='dropdown-menu-content']")
+      ) {
         return;
       }
       event.preventDefault();
@@ -1652,7 +1683,10 @@ export const RootHeader = React.memo(function RootHeader({
                                         : t("search.noCatalogMatches")}
                                     </p>
                                   ) : (
-                                    <div className="grid gap-3 xl:grid-cols-2">
+                                    <div
+                                      className="grid gap-3 xl:grid-cols-2"
+                                      {...catalogMenuGesture}
+                                    >
                                       {visibleCatalogResults.flatMap(
                                         ({ facet, title }) =>
                                           renderCatalogSection([title], facet),
@@ -1988,6 +2022,7 @@ export const RootHeader = React.memo(function RootHeader({
         qualityProfileOptions={catalogQualityProfileOptions}
         onRequest={handleRequestDialogSubmit}
       />
+      {itemMenu.element}
     </>
   );
 });

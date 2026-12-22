@@ -145,6 +145,11 @@ impl Arguments {
             .ok_or_else(|| invalid_argument(name, "is required"))
     }
 
+    /// Whether the call carries the named argument.
+    pub(super) fn has(&self, name: &str) -> bool {
+        self.0.contains_key(name)
+    }
+
     pub(super) fn bool(&self, name: &'static str) -> Result<Option<bool>, ErrorData> {
         match self.0.get(name) {
             None => Ok(None),

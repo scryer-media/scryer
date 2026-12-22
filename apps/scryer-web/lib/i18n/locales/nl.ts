@@ -1103,6 +1103,8 @@ const nl: LocaleDictionary = {
     "Deze nieuwe importpoging loopt al of wacht op afstemming.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Het importrecord voor de nieuwe poging is niet gevonden.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Deze import is nooit voltooid en Scryer volgt de bijbehorende download niet meer.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatische nieuwe importpogingen zijn gestopt: herhaalde pogingen boekten geen vooruitgang. Probeer de import opnieuw zodra de oorzaak is verholpen.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -6727,6 +6729,10 @@ const nl: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Hernoemingen voorvertonen en toepassen voor {{count}} geselecteerde titels.",
   "title.selectTitle": "{{name}} selecteren",
+  "title.menuOpen": "Openen",
+  "title.menuSelect": "Selecteren",
+  "title.menuDeselect": "Deselecteren",
+  "title.menuActionsFor": "Acties voor {{name}}",
   "title.selectAllTitles": "Alle zichtbare titels selecteren",
   "title.seasonMonitored": "Seizoen gemonitord",
   "title.episodeMonitored": "Aflevering gemonitord",
@@ -10301,6 +10307,8 @@ const nl: LocaleDictionary = {
   "setup.appearanceTitle": "Kies je weergave",
   "setup.appearanceDescription":
     "Kies een stijl en kleuren voor je account. Je kunt ze altijd wijzigen in je profiel.",
+  "setup.stepVisibility": "Wat je ziet",
+  "setup.visibilityTitle": "Kies wat je ziet",
   "setup.stepPrivacy": "Privacy",
   "setup.privacyTitle": "Je privacy",
   "setup.privacyDescription":
@@ -15229,6 +15237,32 @@ const nl: LocaleDictionary = {
     "Editienamen, gescheiden door komma’s, bijvoorbeeld Director's Cut, Extended. Laat Tonen als leeg om voor elke editie te tonen. Verbergen gaat voor.",
   "settings.overlays.genreValuesHelp":
     "Genrenamen zoals Scryer ze toont, gescheiden door komma’s, bijvoorbeeld Science Fiction, Comedy. Laat Tonen als leeg om voor elk genre te tonen. Verbergen gaat voor.",
+  "settings.overlays.badgeKindContentRating":
+    "Leeftijdsclassificatie",
+  "settings.overlays.badgeKindNetwork":
+    "Zender",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Streamingoriginal",
+  "settings.overlays.badgeKindAspectRatio":
+    "Beeldverhouding",
+  "settings.overlays.badgeKindFrameRate":
+    "Framesnelheid",
+  "settings.overlays.badgeKindBitDepth":
+    "Bitdiepte",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Oorspronkelijke taal",
+  "settings.overlays.conditionFieldCountry":
+    "Land",
+  "settings.overlays.conditionFieldUserTag":
+    "Tag",
+  "settings.overlays.conditionFieldList":
+    "Lijst",
+  "settings.overlays.namesValuesHelp":
+    "Namen zoals Scryer ze toont, gescheiden door komma’s, bijvoorbeeld HBO, A24. Laat Tonen als leeg om voor elke waarde te tonen. Verbergen gaat voor.",
+  "settings.overlays.codeValuesHelp":
+    "Codes van twee of drie letters, gescheiden door komma’s, bijvoorbeeld en, ja. Laat Tonen als leeg om voor elke waarde te tonen. Verbergen gaat voor.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Breedte",

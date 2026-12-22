@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, CircleMinus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useClient } from "urql";
 import { InfoHelp } from "@/components/common/info-help";
@@ -419,7 +419,7 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
                           )
                         }
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <CircleMinus className="h-4 w-4" />
                       </IconButton>
                     </div>
                   </TableCell>

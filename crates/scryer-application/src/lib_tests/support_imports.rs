@@ -350,9 +350,10 @@ pub(crate) struct MockMediaFileRepo {
     /// `store`), the way the real store changes only `file_episode_map`, so
     /// an election's losing file keeps this role.
     pub(super) title_roles: Arc<Mutex<std::collections::HashMap<String, crate::MediaFileRole>>>,
-    /// Return episode-scoped file rows with no `episode_id`, as the SQL
-    /// store projects them (`NULL AS episode_id`): the links are only in
-    /// `episode_ids`. Off by default for fixtures written before this switch.
+    /// Return episode-scoped file rows, and a file read by id, with no
+    /// `episode_id`, as the SQL store projects them (`NULL AS episode_id`):
+    /// the links are only in `episode_ids` and the file's link rows. Off by
+    /// default for fixtures written before this switch.
     pub(super) scoped_rows_without_episode_id: bool,
     /// Stands in for a store failure while writing several file paths at once.
     pub(super) grouped_path_write_error: Arc<Mutex<Option<String>>>,
@@ -1443,7 +1444,16 @@ impl MediaFileRepository for MockMediaFileRepo {
         if let Some(hook) = self.before_file_id_read.lock().unwrap().as_ref() {
             hook(file_id, &mut store);
         }
-        Ok(store.iter().find(|entry| entry.id == file_id).cloned())
+        Ok(store
+            .iter()
+            .find(|entry| entry.id == file_id)
+            .map(|entry| TitleMediaFile {
+                episode_id: match self.scoped_rows_without_episode_id {
+                    true => None,
+                    false => entry.episode_id.clone(),
+                },
+                ..entry.clone()
+            }))
     }
 
     async fn get_media_file_by_path(&self, file_path: &str) -> AppResult<Option<TitleMediaFile>> {
@@ -1681,6 +1691,10 @@ pub(super) struct TrackingImportRepo {
     pub(super) held_reads_per_download: Arc<std::sync::atomic::AtomicUsize>,
     /// Refuse to mark a disc download kept, as a store that cannot would.
     pub(super) keep_disc_download_fails: Arc<std::sync::atomic::AtomicBool>,
+    /// The imports whose download the store reports as no longer tracked.
+    pub(super) untracked: Arc<Mutex<HashSet<String>>>,
+    /// The downloads the store reads as over: ignored, removed or superseded.
+    pub(super) ended_downloads: Arc<Mutex<HashSet<scryer_domain::download_identity::DownloadId>>>,
 }
 
 fn tracking_payload_has_hold(record: &ImportRecord) -> bool {
@@ -1696,6 +1710,44 @@ fn tracking_payload_keeps_disc(record: &ImportRecord) -> bool {
 
 #[async_trait]
 impl ImportRepository for TrackingImportRepo {
+    async fn list_untracked_pending_imports(
+        &self,
+        _cutoffs: &crate::ImportExpiryCutoffs,
+        _after: Option<&crate::PendingImportCursor>,
+        _limit: usize,
+    ) -> AppResult<crate::UntrackedPendingImports> {
+        let untracked = self.untracked.lock().await;
+        Ok(crate::UntrackedPendingImports {
+            imports: self
+                .records
+                .lock()
+                .await
+                .iter()
+                .filter(|record| {
+                    record.status == ImportStatus::Pending && untracked.contains(&record.id)
+                })
+                .cloned()
+                .collect(),
+            next_after: None,
+        })
+    }
+
+    async fn expire_untracked_pending_imports(
+        &self,
+        _cutoffs: &crate::ImportExpiryCutoffs,
+        expired: &[crate::ExpiredImport],
+    ) -> AppResult<u64> {
+        for import in expired {
+            self.update_import_status(
+                &import.import_id,
+                ImportStatus::Failed,
+                Some(import.result_json.clone()),
+            )
+            .await?;
+        }
+        Ok(expired.len() as u64)
+    }
+
     async fn set_archive_processing_pending(
         &self,
         import_id: &str,
@@ -1987,11 +2039,43 @@ impl ImportRepository for TrackingImportRepo {
         canonical: Option<&scryer_domain::download_identity::DownloadId>,
     ) -> AppResult<String> {
         // As the store: an import found by its download id only takes an id
-        // it lacks; one queued by its source takes a supplied id, and keeps
-        // what it holds when none is supplied.
-        let by_download_id = identity
+        // it lacks, and one of another download is settled when that download
+        // is over or else refuses; one queued by its source takes a supplied
+        // id, and keeps what it holds when none is supplied.
+        let download_id = identity
             .as_ref()
-            .is_some_and(|identity| identity.download_id.is_some());
+            .and_then(|identity| identity.download_id.clone());
+        let by_download_id = download_id.is_some();
+        if let (Some(download_id), Some(canonical)) = (download_id, canonical) {
+            let canonical_ids = self.canonical_ids.lock().await;
+            let ended = self.ended_downloads.lock().await;
+            let mut records = self.records.lock().await;
+            if let Some((record, held)) = records.iter_mut().rev().find_map(|record| {
+                let held = *canonical_ids.get(&record.id)?;
+                (record.status.is_active()
+                    && record.source_client_id.as_deref().unwrap_or("")
+                        == source.client_id_or_empty()
+                    && record.source_system == source.client_type
+                    && record.download_id.as_deref() == Some(download_id.trim())
+                    && held != *canonical)
+                    .then_some((record, held))
+            }) {
+                if record.status != ImportStatus::Pending || !ended.contains(&held) {
+                    return Err(AppError::validation_refused(
+                        crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
+                        "another download of the same client job is still being imported",
+                    ));
+                }
+                let now = Utc::now();
+                record.result_json = Some(
+                    crate::untracked_import_result_json(record, now)
+                        .map_err(|error| AppError::Repository(error.to_string()))?,
+                );
+                record.status = ImportStatus::Failed;
+                record.finished_at = Some(now.to_rfc3339());
+                record.updated_at = now.to_rfc3339();
+            }
+        }
         let id = self
             .queue_import_request_with_identity(source, kind, payload, identity)
             .await?;

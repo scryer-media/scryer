@@ -5599,13 +5599,14 @@ mod tests {
             Arc::new(RecordingSettingsRepository::default()),
         );
 
-        let (synced_count, failures) = app
+        let report = app
             .sync_enabled_prowlarr_indexers(&test_admin())
             .await
             .unwrap();
 
-        assert_eq!(synced_count, 1);
-        assert!(failures.is_empty());
+        assert_eq!(report.synced, 1);
+        assert_eq!(report.changed, 0, "an empty plan changes nothing");
+        assert!(report.failures.is_empty());
         assert_eq!(*provider.plan_sync_calls.lock().unwrap(), 1);
         let seen = provider.seen_management_configs.lock().unwrap().clone();
         assert_eq!(seen.len(), 1);

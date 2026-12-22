@@ -23,11 +23,11 @@ use scryer_infrastructure_sql::runtime::{SqlArg, SqlRuntime, StoreDatastore};
 pub(crate) const ID: &str = "0020_payload_blob_compression";
 pub(crate) const DESCRIPTION: &str = "compress plans and media analyses stored as plain bytes";
 
-struct PayloadTable {
-    name: &'static str,
-    key: &'static str,
-    payload: &'static str,
-    max_bytes: usize,
+pub(crate) struct PayloadTable {
+    pub(crate) name: &'static str,
+    pub(crate) key: &'static str,
+    pub(crate) payload: &'static str,
+    pub(crate) max_bytes: usize,
 }
 
 const TABLES: [PayloadTable; 2] = [
@@ -80,6 +80,20 @@ pub(crate) async fn migrate(datastore: &StoreDatastore) -> Result<(), String> {
 pub(crate) async fn run<H, F>(
     datastore: &StoreDatastore,
     limits: BatchLimits,
+    hook: H,
+) -> Result<bool, String>
+where
+    H: FnMut(Stage) -> F,
+    F: Future<Output = ControlFlow<()>>,
+{
+    run_tables(datastore, &TABLES, limits, hook).await
+}
+
+/// One pass over `tables`, as [`run`] makes over its own.
+pub(crate) async fn run_tables<H, F>(
+    datastore: &StoreDatastore,
+    tables: &[PayloadTable],
+    limits: BatchLimits,
     mut hook: H,
 ) -> Result<bool, String>
 where
@@ -87,7 +101,7 @@ where
     F: Future<Output = ControlFlow<()>>,
 {
     let magic = SqlArg::OptBytes(Some(ZSTD_FRAME_MAGIC.to_vec()));
-    for table in &TABLES {
+    for table in tables {
         let PayloadTable {
             name,
             key,

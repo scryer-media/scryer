@@ -1111,6 +1111,8 @@ const fr: LocaleDictionary = {
     "Cette nouvelle tentative d'importation est déjà en cours ou attend un rapprochement.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "L'enregistrement d'importation à réessayer est introuvable.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Cette importation n'a jamais été terminée et Scryer ne suit plus son téléchargement.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Les nouvelles tentatives automatiques d'importation se sont arrêtées : les tentatives répétées n'ont pas progressé. Relancez l'importation une fois la cause corrigée.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -6996,6 +6998,10 @@ const fr: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Prévisualiser et appliquer les renommages des {{count}} titres sélectionnés.",
   "title.selectTitle": "Sélectionner {{name}}",
+  "title.menuOpen": "Ouvrir",
+  "title.menuSelect": "Sélection",
+  "title.menuDeselect": "Désélectionner",
+  "title.menuActionsFor": "Actions pour {{name}}",
   "title.selectAllTitles": "Sélectionner tous les titres visibles",
   "title.seasonMonitored": "Saison surveillée",
   "title.episodeMonitored": "Épisode surveillé",
@@ -10447,6 +10453,8 @@ const fr: LocaleDictionary = {
   "setup.appearanceTitle": "Choisissez votre apparence",
   "setup.appearanceDescription":
     "Choisissez un style et des couleurs pour votre compte. Vous pourrez les modifier à tout moment dans votre profil.",
+  "setup.stepVisibility": "Ce que vous voyez",
+  "setup.visibilityTitle": "Choisissez ce que vous voyez",
   "setup.stepPrivacy": "Confidentialité",
   "setup.privacyTitle": "Votre vie privée",
   "setup.privacyDescription":
@@ -15494,6 +15502,32 @@ const fr: LocaleDictionary = {
     "Noms d’édition séparés par des virgules, par exemple Director's Cut, Extended. Laissez Afficher si vide pour afficher le badge pour toutes les éditions. Masquer l’emporte.",
   "settings.overlays.genreValuesHelp":
     "Noms de genre tels que Scryer les affiche, séparés par des virgules, par exemple Science Fiction, Comedy. Laissez Afficher si vide pour afficher le badge pour tous les genres. Masquer l’emporte.",
+  "settings.overlays.badgeKindContentRating":
+    "Classification",
+  "settings.overlays.badgeKindNetwork":
+    "Chaîne",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Original de streaming",
+  "settings.overlays.badgeKindAspectRatio":
+    "Format d’image",
+  "settings.overlays.badgeKindFrameRate":
+    "Fréquence d’images",
+  "settings.overlays.badgeKindBitDepth":
+    "Profondeur de bits",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Langue d’origine",
+  "settings.overlays.conditionFieldCountry":
+    "Pays",
+  "settings.overlays.conditionFieldUserTag":
+    "Étiquette",
+  "settings.overlays.conditionFieldList":
+    "Liste",
+  "settings.overlays.namesValuesHelp":
+    "Noms tels que Scryer les affiche, séparés par des virgules, par exemple HBO, A24. Laissez Afficher si vide pour afficher le badge pour toutes les valeurs. Masquer l’emporte.",
+  "settings.overlays.codeValuesHelp":
+    "Codes de deux ou trois lettres, séparés par des virgules, par exemple en, ja. Laissez Afficher si vide pour afficher le badge pour toutes les valeurs. Masquer l’emporte.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Largeur",

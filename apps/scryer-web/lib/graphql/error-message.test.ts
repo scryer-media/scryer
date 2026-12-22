@@ -358,6 +358,27 @@ test("known reasons use the current translator and unknown reasons keep their se
   );
 });
 
+test("a search no indexer answered says so instead of an internal error", () => {
+  for (const [reason, sentence] of [
+    [
+      "INDEXER_SEARCH_ALL_FAILED",
+      "No selected indexer could answer this search.",
+    ],
+    [
+      "INDEXER_SEARCH_DEFERRED",
+      "All selected indexers are cooling down. Try again later.",
+    ],
+  ] as const) {
+    assert.equal(
+      userFacingGraphQlErrorMessage(
+        coded(reason, "TEMPORARY_UNAVAILABLE"),
+        "Failed",
+      ),
+      sentence,
+    );
+  }
+});
+
 test("network failures are identified by the network field", () => {
   assert.equal(
     userFacingGraphQlErrorMessage(

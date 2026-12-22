@@ -1627,6 +1627,8 @@ const nb: LocaleDictionary = {
     "Dette nye importforsøket kjører allerede eller venter på avstemming.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Importoppføringen for det nye forsøket ble ikke funnet.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Denne importen ble aldri fullført, og Scryer sporer ikke lenger nedlastingen.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatiske nye importforsøk er stoppet: gjentatte forsøk ga ingen fremgang. Prøv importen på nytt når årsaken er rettet.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -7077,6 +7079,10 @@ const nb: LocaleDictionary = {
   "title.bulkRenameDescription.one":
     "Forhåndsvis og bruk navneendringer for {{count}} valgt tittel.",
   "title.selectTitle": "Velg {{name}}",
+  "title.menuOpen": "Åpne",
+  "title.menuSelect": "Velg",
+  "title.menuDeselect": "Fjern markering",
+  "title.menuActionsFor": "Handlinger for {{name}}",
   "title.selectAllTitles": "Velg alle synlige titler",
   "title.seasonMonitored": "Sesong overvåket",
   "title.episodeMonitored": "Episode overvåket",
@@ -8935,6 +8941,32 @@ const nb: LocaleDictionary = {
     "Utgavenavn, atskilt med komma, for eksempel Director's Cut, Extended. La Vis når stå tom for å vise for alle utgaver. Skjul vinner.",
   "settings.overlays.genreValuesHelp":
     "Sjangernavn slik Scryer viser dem, atskilt med komma, for eksempel Science Fiction, Comedy. La Vis når stå tom for å vise for alle sjangre. Skjul vinner.",
+  "settings.overlays.badgeKindContentRating":
+    "Aldersgrense",
+  "settings.overlays.badgeKindNetwork":
+    "Kanal",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Strømmetjenestens egenproduksjon",
+  "settings.overlays.badgeKindAspectRatio":
+    "Bildeformat",
+  "settings.overlays.badgeKindFrameRate":
+    "Bildefrekvens",
+  "settings.overlays.badgeKindBitDepth":
+    "Bitdybde",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Originalspråk",
+  "settings.overlays.conditionFieldCountry":
+    "Land",
+  "settings.overlays.conditionFieldUserTag":
+    "Tagg",
+  "settings.overlays.conditionFieldList":
+    "Liste",
+  "settings.overlays.namesValuesHelp":
+    "Navn slik Scryer viser dem, atskilt med komma, for eksempel HBO, A24. La Vis når stå tom for å vise for alle verdier. Skjul vinner.",
+  "settings.overlays.codeValuesHelp":
+    "Koder på to eller tre bokstaver, atskilt med komma, for eksempel en, ja. La Vis når stå tom for å vise for alle verdier. Skjul vinner.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Bredde",
@@ -10383,6 +10415,8 @@ const nb: LocaleDictionary = {
   "setup.appearanceTitle": "Velg utseende",
   "setup.appearanceDescription":
     "Velg en stil og farger for kontoen din. Du kan endre dem når som helst i profilen din.",
+  "setup.stepVisibility": "Det du ser",
+  "setup.visibilityTitle": "Velg hva du ser",
   "setup.stepPrivacy": "Personvern",
   "setup.privacyTitle": "Personvernet ditt",
   "setup.privacyDescription":

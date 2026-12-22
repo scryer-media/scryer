@@ -125,6 +125,9 @@ impl AppUseCase {
         let content = self
             .clean_uploaded(&language, format, request.content)
             .await?;
+        let mut media_file = media_file;
+        media_file.episode_id =
+            super::orchestration::subtitle_episode_id(self, &media_file, None).await?;
         let video_path = stored_path_to_path_buf(&media_file.file_path);
         let dest = build_subtitle_path(
             &video_path,
@@ -560,6 +563,14 @@ impl AppUseCase {
                 "the subtitle would stay exactly as it is",
             ));
         }
+        // The episode the event names: the record's own, or else the one the
+        // file is linked to, read before anything is replaced.
+        let episode_id = match &subtitle.record.episode_id {
+            Some(episode_id) => Some(episode_id.clone()),
+            None => {
+                super::orchestration::subtitle_episode_id(self, &subtitle.media_file, None).await?
+            }
+        };
         // The swap places the new file only while the old one still holds
         // the bytes read here, with the same version before and after.
         let read_hash = subtitle_content_hash(&adjustment.content);
@@ -611,7 +622,7 @@ impl AppUseCase {
                 language: Some(record.language.clone()),
                 provider: record.provider.clone(),
                 media_file_id: Some(subtitle.media_file.id.clone()),
-                episode_ids: subtitle.media_file.episode_id.clone().into_iter().collect(),
+                episode_ids: episode_id.into_iter().collect(),
                 sync_applied: synced,
                 sync_offset_ms,
             },

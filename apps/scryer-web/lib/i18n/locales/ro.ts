@@ -1653,6 +1653,8 @@ const ro: LocaleDictionary = {
     "Această reîncercare de import rulează deja sau așteaptă reconcilierea.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Înregistrarea importului de reîncercat nu a fost găsită.",
+  "error.reason.IMPORT_DOWNLOAD_NO_LONGER_TRACKED":
+    "Acest import nu a fost finalizat niciodată, iar Scryer nu mai urmărește descărcarea lui.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Reîncercările automate de import s-au oprit: încercările repetate nu au avansat. Reîncercați importul după ce cauza este remediată.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -7232,6 +7234,10 @@ const ro: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Previzualizați și aplicați redenumirile pentru titlurile selectate ({{count}}).",
   "title.selectTitle": "Selectează {{name}}",
+  "title.menuOpen": "Deschide",
+  "title.menuSelect": "Selectare",
+  "title.menuDeselect": "Deselectează",
+  "title.menuActionsFor": "Acțiuni pentru {{name}}",
   "title.selectAllTitles": "Selectează toate titlurile vizibile",
   "title.seasonMonitored": "Sezon monitorizat",
   "title.episodeMonitored": "Episod monitorizat",
@@ -9094,6 +9100,32 @@ const ro: LocaleDictionary = {
     "Nume de ediții, separate prin virgulă, de exemplu Director's Cut, Extended. Lăsați „Afișează când” gol pentru a afișa la orice ediție. Ascunderea are prioritate.",
   "settings.overlays.genreValuesHelp":
     "Nume de genuri așa cum le afișează Scryer, separate prin virgulă, de exemplu Science Fiction, Comedy. Lăsați „Afișează când” gol pentru a afișa la orice gen. Ascunderea are prioritate.",
+  "settings.overlays.badgeKindContentRating":
+    "Clasificare de vârstă",
+  "settings.overlays.badgeKindNetwork":
+    "Rețea",
+  "settings.overlays.badgeKindStudio":
+    "Studio",
+  "settings.overlays.badgeKindStreamingOriginal":
+    "Producție originală de streaming",
+  "settings.overlays.badgeKindAspectRatio":
+    "Raport de aspect",
+  "settings.overlays.badgeKindFrameRate":
+    "Rată de cadre",
+  "settings.overlays.badgeKindBitDepth":
+    "Adâncime de biți",
+  "settings.overlays.conditionFieldOriginalLanguage":
+    "Limba originală",
+  "settings.overlays.conditionFieldCountry":
+    "Țară",
+  "settings.overlays.conditionFieldUserTag":
+    "Etichetă",
+  "settings.overlays.conditionFieldList":
+    "Listă",
+  "settings.overlays.namesValuesHelp":
+    "Nume așa cum le afișează Scryer, separate prin virgulă, de exemplu HBO, A24. Lăsați „Afișează când” gol pentru a afișa la orice valoare. Ascunderea are prioritate.",
+  "settings.overlays.codeValuesHelp":
+    "Coduri din două sau trei litere, separate prin virgulă, de exemplu en, ja. Lăsați „Afișează când” gol pentru a afișa la orice valoare. Ascunderea are prioritate.",
   "settings.overlays.positionX": "X",
   "settings.overlays.positionY": "Y",
   "settings.overlays.width": "Lățime",
@@ -10568,6 +10600,8 @@ const ro: LocaleDictionary = {
   "setup.appearanceTitle": "Alegeți aspectul",
   "setup.appearanceDescription":
     "Alegeți un stil și culori pentru contul dvs. Le puteți schimba oricând din profilul dvs.",
+  "setup.stepVisibility": "Ce vezi",
+  "setup.visibilityTitle": "Alege ce vezi",
   "setup.stepPrivacy": "Confidențialitate",
   "setup.privacyTitle": "Confidențialitatea dvs.",
   "setup.privacyDescription":

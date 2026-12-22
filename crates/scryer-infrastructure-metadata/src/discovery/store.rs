@@ -6260,6 +6260,13 @@ async fn delete_unreferenced_discovery_titles_tx(tx: &mut SqlTx<'_>) -> AppResul
     Ok(())
 }
 
+/// Delete the cards no title recommends any more.
+///
+/// A card is live while a `title_more_like_this_items` row points at it. It
+/// carries its own payload, so it is meant to outlive its `discovery_titles`
+/// row, which [`delete_unreferenced_discovery_titles_tx`] removes as soon as
+/// the payload is stored. A missing discovery title is therefore no sign of an
+/// orphan: deleting by it would take away recommendations that are still shown.
 async fn delete_orphan_title_recommendation_cards_tx(tx: &mut SqlTx<'_>) -> AppResult<()> {
     SqlRuntime::execute(
         SqlExec::Tx(tx),
@@ -11239,6 +11246,112 @@ mod tests {
         .expect("normalized title count should parse");
         assert_eq!(remaining_cards, 12);
         assert_eq!(normalized_titles, 0);
+
+        let _ = std::fs::remove_file(db);
+    }
+
+    #[tokio::test]
+    async fn pruning_removes_unrecommended_cards_and_keeps_live_ones_without_a_discovery_title() {
+        let db = std::env::temp_dir().join(format!(
+            "scryer_discovery_card_orphans_{}.db",
+            Utc::now().timestamp_micros()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("sqlite services should initialize");
+        let store = DiscoveryStore::new(services.datastore());
+        let now = Utc::now();
+
+        for source_title_id in ["title-removed", "title-kept"] {
+            SqlRuntime::execute(
+                store.datastore.read_exec(),
+                "INSERT INTO titles (
+                    id, library_id, name, name_normalized, facet, root_folder_id, created_at
+                 )
+                 VALUES ({}, 'movie_default_library', {}, {}, 'movie',
+                         'canonical_root_for_movie_default_library', {})",
+                &[
+                    SqlArg::Text(source_title_id.to_string()),
+                    SqlArg::Text(source_title_id.to_string()),
+                    SqlArg::Text(source_title_id.to_string()),
+                    SqlArg::Timestamp(now),
+                ],
+            )
+            .await
+            .expect("source title should insert");
+        }
+        let recommendations = (0..8)
+            .map(|index| {
+                let mut item = discovery_prune_item("recommendations", now);
+                item.id = format!("recommendation-{index}");
+                item.target_key = format!("tmdb:movie:{}", 30_000 + index);
+                item.poster_url = Some(format!("https://images.test/{index}.jpg"));
+                item.display_title = format!("Recommendation {index}");
+                item.sort_title = Some(item.display_title.clone());
+                item.sort_index = index;
+                item
+            })
+            .collect::<Vec<_>>();
+        // Cards 3 and 4 are recommended by both titles.
+        store
+            .replace_title_more_like_this_items("title-removed", "eng", &recommendations[..5])
+            .await
+            .expect("recommendations should store");
+        store
+            .replace_title_more_like_this_items("title-kept", "eng", &recommendations[3..])
+            .await
+            .expect("recommendations should store");
+
+        let count = async |sql: &str| {
+            SqlRuntime::fetch_optional(store.datastore.read_exec(), sql, &[])
+                .await
+                .expect("count should query")
+                .expect("count should exist")
+                .i64("count")
+                .expect("count should parse")
+        };
+        const CARDS: &str = "SELECT COUNT(*) AS count FROM title_recommendation_cards";
+        const WITHOUT_DISCOVERY_TITLE: &str = "SELECT COUNT(*) AS count
+             FROM title_recommendation_cards c
+             WHERE NOT EXISTS (
+                 SELECT 1 FROM discovery_titles t WHERE t.id = c.discovery_title_id
+             )";
+
+        // Removing the title takes its memberships with it, not the cards.
+        SqlRuntime::execute(
+            store.datastore.read_exec(),
+            "DELETE FROM titles WHERE id = 'title-removed'",
+            &[],
+        )
+        .await
+        .expect("title should delete");
+        assert_eq!(count(CARDS).await, 8);
+
+        for _ in 0..2 {
+            store
+                .prune_discovery_history("default", 2, now)
+                .await
+                .expect("discovery history should prune");
+            assert_eq!(count(CARDS).await, 5);
+            assert_eq!(
+                count(WITHOUT_DISCOVERY_TITLE).await,
+                5,
+                "live cards stand on their own payload"
+            );
+        }
+        let shown = store
+            .list_title_more_like_this_items("title-kept", 24)
+            .await
+            .expect("recommendations should list")
+            .into_iter()
+            .map(|item| item.display_title)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            shown,
+            (3..8)
+                .map(|index| format!("Recommendation {index}"))
+                .collect::<Vec<_>>()
+        );
 
         let _ = std::fs::remove_file(db);
     }

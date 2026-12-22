@@ -1,5 +1,6 @@
 use super::*;
 use crate::media::images::normalize_title_image_source_url;
+use scryer_application::TitleImageBlobPrune;
 
 #[tokio::test]
 async fn title_image_refresh_work_uses_global_variant_priorities() {
@@ -304,9 +305,10 @@ async fn title_image_blobs_deduplicate_and_gc_only_after_last_reference() {
     assert_eq!(blob_count, 1);
     assert_eq!(variant_count, 2);
     assert_eq!(
-        HousekeepingRepository::prune_unreferenced_title_image_blobs(&housekeeping, 100)
+        HousekeepingRepository::prune_unreferenced_title_image_blobs(&housekeeping, None, 100)
             .await
-            .expect("referenced blob prune should succeed"),
+            .expect("referenced blob prune should succeed")
+            .pruned,
         0
     );
 
@@ -316,9 +318,10 @@ async fn title_image_blobs_deduplicate_and_gc_only_after_last_reference() {
         .await
         .expect("first image reference should delete");
     assert_eq!(
-        HousekeepingRepository::prune_unreferenced_title_image_blobs(&housekeeping, 100)
+        HousekeepingRepository::prune_unreferenced_title_image_blobs(&housekeeping, None, 100)
             .await
-            .expect("shared blob prune should succeed"),
+            .expect("shared blob prune should succeed")
+            .pruned,
         0
     );
 
@@ -328,9 +331,10 @@ async fn title_image_blobs_deduplicate_and_gc_only_after_last_reference() {
         .await
         .expect("last image reference should delete");
     assert_eq!(
-        HousekeepingRepository::prune_unreferenced_title_image_blobs(&housekeeping, 100)
+        HousekeepingRepository::prune_unreferenced_title_image_blobs(&housekeeping, None, 100)
             .await
-            .expect("unreferenced blob prune should succeed"),
+            .expect("unreferenced blob prune should succeed")
+            .pruned,
         1
     );
 
@@ -347,16 +351,32 @@ async fn title_image_blobs_deduplicate_and_gc_only_after_last_reference() {
         .expect("orphan blob should insert");
     }
     assert_eq!(
-        HousekeepingRepository::prune_unreferenced_title_image_blobs(&housekeeping, 1)
+        HousekeepingRepository::prune_unreferenced_title_image_blobs(&housekeeping, None, 1)
             .await
             .expect("bounded orphan prune should succeed"),
-        1
+        TitleImageBlobPrune {
+            pruned: 1,
+            next_after: Some("orphan-a".to_string()),
+        }
     );
     let remaining_blob_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM title_image_blobs")
         .fetch_one(&services.pool)
         .await
         .expect("remaining blob count should load");
     assert_eq!(remaining_blob_count, 1);
+    assert_eq!(
+        HousekeepingRepository::prune_unreferenced_title_image_blobs(
+            &housekeeping,
+            Some("orphan-a"),
+            100
+        )
+        .await
+        .expect("next orphan prune should succeed"),
+        TitleImageBlobPrune {
+            pruned: 1,
+            next_after: None,
+        }
+    );
 
     let _ = std::fs::remove_file(db);
 }

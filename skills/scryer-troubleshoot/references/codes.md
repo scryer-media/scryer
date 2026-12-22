@@ -114,6 +114,13 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   unavailable source, a full disk and denied permissions never count. A
   manual import whose source cleanup failed six times carries the same code.
   Operator fixes the cause, then retries the import from the queue item.
+- `IMPORT_DOWNLOAD_NO_LONGER_TRACKED`: an automatic import sat unfinished for
+  longer than the history retention and Scryer no longer tracks its download,
+  so housekeeping marked it failed. The same code ends a waiting import at
+  once when its download was ignored, removed or replaced and the same client
+  job, such as a torrent, was then grabbed again. No file was touched and
+  nothing was searched again. It leaves the history after one more retention
+  period.
 - `IMPORT_UPGRADE_PREPARATION_FAILED`: preparing an upgrade failed, so the
   existing library file was kept and nothing was placed.
 - `IMPORT_DESTINATION_OTHER_QUALITY_PROFILE`: the import's destination path
@@ -338,6 +345,13 @@ delay to the next slot:
   QUERY_BUDGET`, status SKIPPED
 - `INDEXER_QUERY_BUDGET_PARTLY_SEARCHED`: some requests sent, the rest not;
   status COMPLETED, its results kept
+
+A search no indexer answered is refused with `TEMPORARY_UNAVAILABLE`:
+
+- `INDEXER_SEARCH_ALL_FAILED`: every indexer asked failed; read each
+  indexer's last error
+- `INDEXER_SEARCH_DEFERRED`: every indexer asked for a pause;
+  `retryAfterSeconds` gives it when known
 
 ## Health checks
 
