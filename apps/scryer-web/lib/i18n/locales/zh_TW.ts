@@ -1367,6 +1367,26 @@ const zh_TW: LocaleDictionary = {
   "settings.trustedProxiesSaveError": "無法儲存受信任的 Proxy 設定。",
   "mediaInfo.discIntactImport":
     "光碟映像檔將作為單一檔案匯入。若為影集，請為各單集明確對應已製作的標題。",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "此標題播放什麼由光碟本身的指令決定，因此無法得知其內容。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "此標題的各部分沒有依光碟列出的順序相連，因此無法得知播放順序。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "此標題會返回已經離開的部分，因此無法得知播放順序。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "此標題的最後一部分又連結回標題內部，因此沒有明確的結尾。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "此標題有多個部分和多個攝影機角度，因此無法得知播放順序。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "此標題各部分的音軌或字幕顏色不同，因此無法作為一個標題讀取。",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "此標題會停在靜止畫面，或不依順序播放。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "光碟本身的指令可能會改變此標題播放的內容。",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "此標題的攝影機角度交錯儲存，因此無法區分。",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "此標題的一部分會停在靜止畫面，或執行光碟的指令。",
   "mediaInfo.discReviewRequired": "光碟分析需要審查",
   "mediaInfo.discImportMovie": "匯入電影",
   "mediaInfo.discSkip": "略過 (未分配)",

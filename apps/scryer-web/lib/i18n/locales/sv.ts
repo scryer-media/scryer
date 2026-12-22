@@ -4949,6 +4949,26 @@ const sv: LocaleDictionary = {
     "Det gick inte att spara inställningarna för betrodda proxyservrar.",
   "mediaInfo.discIntactImport":
     "Skivavbilden importeras som en fil. Mappa varje titel på skivan uttryckligen för avsnitt.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Skivans egna kommandon avgör vad den här titeln spelar upp, så innehållet är okänt.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Titelns delar är inte länkade i den ordning som skivan anger, så uppspelningsordningen är okänd.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Titeln återvänder till en del som den redan har lämnat, så uppspelningsordningen är okänd.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Titelns sista del leder tillbaka in i titeln, så den har inget tydligt slut.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Titeln har flera delar och flera kameravinklar, så uppspelningsordningen är okänd.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Titelns delar har olika spår eller undertextfärger, så de kan inte läsas som en enda titel.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Titeln stannar på en stillbild eller spelas inte upp i ordning.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Skivans egna kommandon kan ändra vad den här titeln spelar upp.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Titelns kameravinklar är sammanflätade, så de kan inte skiljas åt.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "En del av titeln stannar på en stillbild eller kör ett av skivans kommandon.",
   "mediaInfo.discReviewRequired": "Skivanalysen behöver granskas",
   "mediaInfo.discImportMovie": "Importera film",
   "mediaInfo.discSkip": "Hoppa över (ej tilldelad)",

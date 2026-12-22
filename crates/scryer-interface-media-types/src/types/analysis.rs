@@ -266,6 +266,97 @@ impl From<scryer_media_types::ProbeReport> for MediaProbeReportPayload {
     }
 }
 
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+/// What about a DVD title's navigation the disc reader could not follow.
+pub enum MediaDvdNavigationWarningValue {
+    /// The disc's own commands choose what the title plays.
+    DynamicNavigation,
+    /// The title's parts are not linked in the order the disc lists them, so
+    /// its play order is not known.
+    /// Automatic import then chooses a film only when a disc lookup names it.
+    ProgramChainsNotLinked,
+    /// The title returns to a part it has left, so its play order is not
+    /// known.
+    /// Automatic import then chooses a film only when a disc lookup names it.
+    ProgramChainRevisited,
+    /// The title's last part links back into the title, so it has no clear
+    /// end.
+    /// Automatic import then chooses a film only when a disc lookup names it.
+    ProgramChainLoop,
+    /// The title has several parts and several camera angles.
+    /// Automatic import then chooses a film only when a disc lookup names it.
+    ProgramChainAngles,
+    /// The title's parts differ in their streams or subtitle colours.
+    /// Automatic import then chooses a film only when a disc lookup names it.
+    ProgramChainStreamsDiffer,
+    /// The title holds on a still or does not play in order.
+    InteractiveProgramChain,
+    /// The disc's own commands can change what the title plays.
+    ProgramChainCommands,
+    /// The title's camera angles are interleaved.
+    InterleavedAngles,
+    /// Part of the title holds on a still or runs a command.
+    CellNavigation,
+}
+impl From<scryer_media_types::DvdNavigationWarning> for MediaDvdNavigationWarningValue {
+    fn from(value: scryer_media_types::DvdNavigationWarning) -> Self {
+        use scryer_media_types::DvdNavigationWarning as Warning;
+        match value {
+            Warning::DynamicNavigation => Self::DynamicNavigation,
+            Warning::ProgramChainsNotLinked => Self::ProgramChainsNotLinked,
+            Warning::ProgramChainRevisited => Self::ProgramChainRevisited,
+            Warning::ProgramChainLoop => Self::ProgramChainLoop,
+            Warning::ProgramChainAngles => Self::ProgramChainAngles,
+            Warning::ProgramChainStreamsDiffer => Self::ProgramChainStreamsDiffer,
+            Warning::InteractiveProgramChain => Self::InteractiveProgramChain,
+            Warning::ProgramChainCommands => Self::ProgramChainCommands,
+            Warning::InterleavedAngles => Self::InterleavedAngles,
+            Warning::CellNavigation => Self::CellNavigation,
+        }
+    }
+}
+
+#[test]
+fn a_probe_warning_names_its_dvd_navigation_cause() {
+    use scryer_media_types::DvdNavigationWarning;
+    let payload = |code: &str| {
+        MediaProbeWarningPayload::from(scryer_media_types::ProbeWarning {
+            code: code.into(),
+            ..Default::default()
+        })
+    };
+    for known in DvdNavigationWarning::ALL {
+        let found = payload(known.code());
+        assert_eq!(found.dvd_navigation, Some(known.into()));
+        assert_eq!(found.code, known.code());
+    }
+    for other in ["bluray_still", "dvd_something_later"] {
+        assert_eq!(payload(other).dvd_navigation, None, "{other}");
+    }
+    let schema = async_graphql::Schema::build(
+        payload("dvd_pgc_loop"),
+        async_graphql::EmptyMutation,
+        async_graphql::EmptySubscription,
+    )
+    .finish()
+    .sdl();
+    assert!(schema.contains("dvdNavigation: MediaDvdNavigationWarningValue"));
+    for value in [
+        "DYNAMIC_NAVIGATION",
+        "PROGRAM_CHAINS_NOT_LINKED",
+        "PROGRAM_CHAIN_REVISITED",
+        "PROGRAM_CHAIN_LOOP",
+        "PROGRAM_CHAIN_ANGLES",
+        "PROGRAM_CHAIN_STREAMS_DIFFER",
+        "INTERACTIVE_PROGRAM_CHAIN",
+        "PROGRAM_CHAIN_COMMANDS",
+        "INTERLEAVED_ANGLES",
+        "CELL_NAVIGATION",
+    ] {
+        assert!(schema.contains(value), "missing {value}: {schema}");
+    }
+}
+
 #[derive(SimpleObject, Clone)]
 /// A structured warning from bounded media inspection.
 pub struct MediaProbeWarningPayload {
@@ -280,10 +371,15 @@ pub struct MediaProbeWarningPayload {
     /// For a `container_truncated` warning, the structure that declares the
     /// file reaches further than it does; null for any other warning.
     pub declared_extent: Option<MediaDeclaredExtentPayload>,
+    /// For a warning about a DVD title's navigation, what could not be
+    /// followed; null for any other warning.
+    pub dvd_navigation: Option<MediaDvdNavigationWarningValue>,
 }
 impl From<scryer_media_types::ProbeWarning> for MediaProbeWarningPayload {
     fn from(value: scryer_media_types::ProbeWarning) -> Self {
         Self {
+            dvd_navigation: scryer_media_types::DvdNavigationWarning::from_code(&value.code)
+                .map(Into::into),
             code: value.code,
             message: value.message,
             stream_id: value.stream_id,

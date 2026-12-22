@@ -4329,6 +4329,26 @@ const ko: LocaleDictionary = {
     "신뢰할 수 있는 프록시 설정을 저장할 수 없습니다.",
   "mediaInfo.discIntactImport":
     "디스크 이미지는 하나의 파일로 가져옵니다. 에피소드로 쓰려면 각 디스크 타이틀을 명시적으로 매핑하세요.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "디스크의 명령이 이 타이틀의 재생 내용을 정하므로 내용을 알 수 없습니다.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "이 타이틀의 파트가 디스크에 나열된 순서대로 연결되어 있지 않아 재생 순서를 알 수 없습니다.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "이 타이틀은 이미 지나간 파트로 되돌아가므로 재생 순서를 알 수 없습니다.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "이 타이틀의 마지막 파트가 타이틀 안으로 다시 연결되어 끝이 분명하지 않습니다.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "이 타이틀에는 여러 파트와 여러 카메라 앵글이 있어 재생 순서를 알 수 없습니다.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "이 타이틀의 파트마다 트랙이나 자막 색상이 달라 하나의 타이틀로 읽을 수 없습니다.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "이 타이틀은 정지 화면에서 멈추거나 순서대로 재생되지 않습니다.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "디스크의 명령에 따라 이 타이틀의 재생 내용이 달라질 수 있습니다.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "이 타이틀의 카메라 앵글이 서로 섞여 기록되어 있어 구분할 수 없습니다.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "이 타이틀의 일부가 정지 화면에서 멈추거나 디스크의 명령을 실행합니다.",
   "mediaInfo.discReviewRequired": "디스크 분석 검토 필요",
   "mediaInfo.discImportMovie": "영화 가져오기",
   "mediaInfo.discSkip": "건너뛰기(할당 안 함)",

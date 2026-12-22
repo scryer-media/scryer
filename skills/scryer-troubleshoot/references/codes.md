@@ -177,7 +177,9 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   `IMPORT_DISC_TITLE_UNCLEAR`: no title, too many titles, several titles of
   similar length, or more than one disc in the download could be the film. A
   long title that holds on a still or cannot be read counts as a possible film
-  here; one that repeats a single clip does not.
+  here; one that repeats a single clip does not. So does a DVD title whose
+  play order the disc does not give, whatever the movie's runtime; the hold's
+  `discTitle` fact names it.
   `IMPORT_DISC_STREAMS_UNCLEAR`: the
   film's tracks differ between the clips it plays, or one cannot be carried
   over. `IMPORT_DISC_SCRAMBLED`: the disc is still copy-protected.

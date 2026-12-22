@@ -4416,6 +4416,26 @@ const es: LocaleDictionary = {
     "No se pudieron guardar los ajustes de proxies de confianza.",
   "mediaInfo.discIntactImport":
     "La imagen de disco se importa como un solo archivo. Asigna explícitamente cada título creado a episodios.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Los comandos del disco deciden qué reproduce este título, por lo que su contenido no se conoce.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Las partes de este título no están enlazadas en el orden en que las enumera el disco, por lo que el orden de reproducción no se conoce.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Este título vuelve a una parte que ya había dejado, por lo que el orden de reproducción no se conoce.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "La última parte de este título enlaza de nuevo con el propio título, por lo que no tiene un final claro.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Este título tiene varias partes y varios ángulos de cámara, por lo que el orden de reproducción no se conoce.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Las partes de este título tienen pistas o colores de subtítulos distintos, por lo que no se pueden leer como un solo título.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Este título se detiene en una imagen fija o no se reproduce en orden.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Los comandos del disco pueden cambiar lo que reproduce este título.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Los ángulos de cámara de este título están intercalados, por lo que no se pueden distinguir.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "Una parte de este título se detiene en una imagen fija o ejecuta un comando del disco.",
   "mediaInfo.discReviewRequired": "El análisis del disco necesita revisión",
   "mediaInfo.discImportMovie": "Importar película",
   "mediaInfo.discSkip": "Omitir (sin asignar)",

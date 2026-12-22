@@ -4360,6 +4360,26 @@ const nl: LocaleDictionary = {
     "Kan instellingen voor vertrouwde proxy's niet opslaan.",
   "mediaInfo.discIntactImport":
     "De schijfkopie wordt als één bestand geïmporteerd. Koppel voor afleveringen elke titel op de schijf expliciet.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "De opdrachten van de schijf bepalen wat deze titel afspeelt, dus de inhoud is niet bekend.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "De delen van deze titel zijn niet gekoppeld in de volgorde waarin de schijf ze vermeldt, dus de afspeelvolgorde is niet bekend.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Deze titel keert terug naar een deel dat al is verlaten, dus de afspeelvolgorde is niet bekend.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Het laatste deel van deze titel verwijst terug naar de titel zelf, dus er is geen duidelijk einde.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Deze titel heeft meerdere delen en meerdere camerahoeken, dus de afspeelvolgorde is niet bekend.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "De delen van deze titel hebben verschillende sporen of ondertitelkleuren, dus ze kunnen niet als één titel worden gelezen.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Deze titel stopt op een stilstaand beeld of wordt niet op volgorde afgespeeld.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "De opdrachten van de schijf kunnen veranderen wat deze titel afspeelt.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "De camerahoeken van deze titel zijn door elkaar geweven, dus ze zijn niet te onderscheiden.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "Een deel van deze titel stopt op een stilstaand beeld of voert een opdracht van de schijf uit.",
   "mediaInfo.discReviewRequired": "Schijfanalyse moet worden beoordeeld",
   "mediaInfo.discImportMovie": "Film importeren",
   "mediaInfo.discSkip": "Overslaan (niet toegewezen)",

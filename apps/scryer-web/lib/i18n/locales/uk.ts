@@ -4945,6 +4945,26 @@ const uk: LocaleDictionary = {
     "Не вдалося зберегти налаштування довірених проксі.",
   "mediaInfo.discIntactImport":
     "Образ диска імпортується як один файл. Для епізодів явно зіставте кожен авторський заголовок.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Що відтворює цей тайтл, вирішують команди диска, тому його вміст невідомий.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Частини цього тайтлу пов'язані не в тому порядку, у якому їх перелічує диск, тому порядок відтворення невідомий.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Цей тайтл повертається до частини, яку вже залишив, тому порядок відтворення невідомий.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Остання частина цього тайтлу веде назад у нього ж, тому він не має чіткого кінця.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Цей тайтл має кілька частин і кілька ракурсів камери, тому порядок відтворення невідомий.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Частини цього тайтлу мають різні доріжки або кольори субтитрів, тому їх не можна прочитати як один тайтл.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Цей тайтл зупиняється на нерухомому зображенні або відтворюється не по порядку.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Команди диска можуть змінити те, що відтворює цей тайтл.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Ракурси камери цього тайтлу чергуються, тому їх не можна розрізнити.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "Частина цього тайтлу зупиняється на нерухомому зображенні або виконує команду диска.",
   "mediaInfo.discReviewRequired": "Аналіз диска потребує перегляду",
   "mediaInfo.discImportMovie": "Імпортувати фільм",
   "mediaInfo.discSkip": "Пропустити (не призначено)",

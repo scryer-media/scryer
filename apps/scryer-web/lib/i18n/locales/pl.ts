@@ -4992,6 +4992,26 @@ const pl: LocaleDictionary = {
     "Nie można zapisać ustawień zaufanych proxy.",
   "mediaInfo.discIntactImport":
     "Obraz płyty jest importowany jako jeden plik. Dla odcinków zmapuj jawnie każdy tytuł płyty.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "O tym, co odtwarza ten tytuł, decydują polecenia płyty, więc jego zawartość nie jest znana.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Części tego tytułu nie są połączone w kolejności podanej przez płytę, więc kolejność odtwarzania nie jest znana.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Ten tytuł wraca do części, którą już opuścił, więc kolejność odtwarzania nie jest znana.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Ostatnia część tego tytułu prowadzi z powrotem do tego samego tytułu, więc nie ma on wyraźnego końca.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Ten tytuł ma kilka części i kilka kątów kamery, więc kolejność odtwarzania nie jest znana.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Części tego tytułu mają różne ścieżki lub kolory napisów, więc nie można ich odczytać jako jednego tytułu.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Ten tytuł zatrzymuje się na nieruchomym obrazie lub nie jest odtwarzany po kolei.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Polecenia płyty mogą zmienić to, co odtwarza ten tytuł.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Kąty kamery tego tytułu są ze sobą przeplecione, więc nie można ich rozróżnić.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "Część tego tytułu zatrzymuje się na nieruchomym obrazie lub wykonuje polecenie płyty.",
   "mediaInfo.discReviewRequired": "Analiza płyty wymaga przejrzenia",
   "mediaInfo.discImportMovie": "Importuj film",
   "mediaInfo.discSkip": "Pomiń (nieprzypisane)",

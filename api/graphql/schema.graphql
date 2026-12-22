@@ -19755,6 +19755,60 @@ type MediaDolbyVisionPayload {
 }
 
 """
+What about a DVD title's navigation the disc reader could not follow.
+"""
+enum MediaDvdNavigationWarningValue {
+	"""
+	The disc's own commands choose what the title plays.
+	"""
+	DYNAMIC_NAVIGATION
+	"""
+	The title's parts are not linked in the order the disc lists them, so
+	its play order is not known.
+	Automatic import then chooses a film only when a disc lookup names it.
+	"""
+	PROGRAM_CHAINS_NOT_LINKED
+	"""
+	The title returns to a part it has left, so its play order is not
+	known.
+	Automatic import then chooses a film only when a disc lookup names it.
+	"""
+	PROGRAM_CHAIN_REVISITED
+	"""
+	The title's last part links back into the title, so it has no clear
+	end.
+	Automatic import then chooses a film only when a disc lookup names it.
+	"""
+	PROGRAM_CHAIN_LOOP
+	"""
+	The title has several parts and several camera angles.
+	Automatic import then chooses a film only when a disc lookup names it.
+	"""
+	PROGRAM_CHAIN_ANGLES
+	"""
+	The title's parts differ in their streams or subtitle colours.
+	Automatic import then chooses a film only when a disc lookup names it.
+	"""
+	PROGRAM_CHAIN_STREAMS_DIFFER
+	"""
+	The title holds on a still or does not play in order.
+	"""
+	INTERACTIVE_PROGRAM_CHAIN
+	"""
+	The disc's own commands can change what the title plays.
+	"""
+	PROGRAM_CHAIN_COMMANDS
+	"""
+	The title's camera angles are interleaved.
+	"""
+	INTERLEAVED_ANGLES
+	"""
+	Part of the title holds on a still or runs a command.
+	"""
+	CELL_NAVIGATION
+}
+
+"""
 The container structure behind a declared extent.
 """
 enum MediaExtentStructureValue {
@@ -20289,6 +20343,11 @@ type MediaProbeWarningPayload {
 	file reaches further than it does; null for any other warning.
 	"""
 	declaredExtent: MediaDeclaredExtentPayload
+	"""
+	For a warning about a DVD title's navigation, what could not be
+	followed; null for any other warning.
+	"""
+	dvdNavigation: MediaDvdNavigationWarningValue
 }
 
 """

@@ -4400,6 +4400,26 @@ const it: LocaleDictionary = {
     "Impossibile salvare le impostazioni dei proxy attendibili.",
   "mediaInfo.discIntactImport":
     "L'immagine del disco viene importata come un unico file. Per gli episodi, mappa esplicitamente ogni titolo creato.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "I comandi del disco decidono che cosa riproduce questo titolo, quindi il suo contenuto non è noto.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Le parti di questo titolo non sono collegate nell'ordine in cui il disco le elenca, quindi l'ordine di riproduzione non è noto.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Questo titolo torna a una parte che ha già lasciato, quindi l'ordine di riproduzione non è noto.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "L'ultima parte di questo titolo rimanda all'interno del titolo stesso, quindi non ha una fine chiara.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Questo titolo ha più parti e più angoli di ripresa, quindi l'ordine di riproduzione non è noto.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Le parti di questo titolo hanno tracce o colori dei sottotitoli diversi, quindi non possono essere lette come un unico titolo.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Questo titolo si ferma su un'immagine fissa o non viene riprodotto in ordine.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "I comandi del disco possono cambiare ciò che questo titolo riproduce.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Gli angoli di ripresa di questo titolo sono interlacciati tra loro, quindi non si possono distinguere.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "Una parte di questo titolo si ferma su un'immagine fissa o esegue un comando del disco.",
   "mediaInfo.discReviewRequired": "L'analisi del disco richiede una revisione",
   "mediaInfo.discImportMovie": "Importa film",
   "mediaInfo.discSkip": "Salta (non assegnato)",

@@ -415,7 +415,7 @@ export const TITLE_MEDIA_FILE_FIELDS = `
       analysis { ${MEDIA_ANALYSIS_FIELDS} }
       analysisAttempt {
         revision attemptedAt succeeded
-        report { status bytesRead seeks elapsedMs budgetExhausted warnings { code message streamId offset } }
+        report { status bytesRead seeks elapsedMs budgetExhausted warnings { code message dvdNavigation streamId offset } }
         disc { ${MEDIA_DISC_FIELDS} }
       }
       id

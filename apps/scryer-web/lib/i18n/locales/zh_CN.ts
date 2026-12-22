@@ -3870,6 +3870,26 @@ const zh_CN: LocaleDictionary = {
   "settings.trustedProxiesSaveError": "无法保存受信任的 Proxy 设置。",
   "mediaInfo.discIntactImport":
     "光碟镜像将作为单一文件导入。若为剧集，请为各单集明确对应已制作的标题。",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "此标题播放什么由光盘自身的命令决定，因此无法得知其内容。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "此标题的各部分没有按光盘列出的顺序相连，因此无法得知播放顺序。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "此标题会返回已经离开的部分，因此无法得知播放顺序。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "此标题的最后一部分又链接回标题内部，因此没有明确的结尾。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "此标题有多个部分和多个摄像机角度，因此无法得知播放顺序。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "此标题各部分的轨道或字幕颜色不同，因此无法作为一个标题读取。",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "此标题会停在静止画面，或不按顺序播放。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "光盘自身的命令可能会改变此标题播放的内容。",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "此标题的摄像机角度交错存储，因此无法区分。",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "此标题的一部分会停在静止画面，或执行光盘的命令。",
   "mediaInfo.discReviewRequired": "光碟分析需要审查",
   "mediaInfo.discImportMovie": "导入电影",
   "mediaInfo.discSkip": "跳过 (未分配)",

@@ -4401,6 +4401,26 @@ const ja: LocaleDictionary = {
     "信頼済みプロキシの設定を保存できません。",
   "mediaInfo.discIntactImport":
     "ディスクイメージは 1 つのファイルとしてインポートされます。エピソードにする場合は、オーサリングされた各タイトルを明示的に割り当ててください。",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "このタイトルの再生内容はディスクのコマンドが決めるため、内容を判別できません。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "このタイトルの各パートはディスクの一覧の順序どおりにつながっていないため、再生順序がわかりません。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "このタイトルは一度離れたパートに戻るため、再生順序がわかりません。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "このタイトルの最後のパートはタイトル内に戻るため、終わりがはっきりしません。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "このタイトルには複数のパートと複数のカメラアングルがあるため、再生順序がわかりません。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "このタイトルのパートはトラックまたは字幕の色が異なるため、1 つのタイトルとして読み取れません。",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "このタイトルは静止画で停止するか、順番どおりに再生されません。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "ディスクのコマンドによって、このタイトルの再生内容が変わることがあります。",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "このタイトルのカメラアングルは交互に記録されているため、区別できません。",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "このタイトルの一部は静止画で停止するか、ディスクのコマンドを実行します。",
   "mediaInfo.discReviewRequired": "ディスクの解析結果の確認が必要です",
   "mediaInfo.discImportMovie": "映画としてインポート",
   "mediaInfo.discSkip": "スキップ（割り当てなし）",

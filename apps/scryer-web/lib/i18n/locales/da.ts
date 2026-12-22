@@ -4948,6 +4948,26 @@ const da: LocaleDictionary = {
     "Kan ikke gemme indstillinger for betroede proxyer.",
   "mediaInfo.discIntactImport":
     "Diskbilledet importeres som én fil. Knyt hver forfattet titel eksplicit til afsnit.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Diskens egne kommandoer bestemmer, hvad denne titel afspiller, så dens indhold er ukendt.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Titlens dele er ikke kædet sammen i den rækkefølge, disken angiver, så afspilningsrækkefølgen er ukendt.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Titlen vender tilbage til en del, den allerede har forladt, så afspilningsrækkefølgen er ukendt.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Titlens sidste del henviser tilbage til selve titlen, så den har ingen tydelig slutning.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Titlen har flere dele og flere kameravinkler, så afspilningsrækkefølgen er ukendt.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Titlens dele har forskellige spor eller undertekstfarver, så de kan ikke læses som én titel.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Titlen stopper på et stillbillede eller afspilles ikke i rækkefølge.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Diskens egne kommandoer kan ændre, hvad denne titel afspiller.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Titlens kameravinkler er flettet sammen, så de ikke kan skelnes fra hinanden.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "En del af titlen stopper på et stillbillede eller kører en af diskens kommandoer.",
   "mediaInfo.discReviewRequired": "Diskanalysen skal gennemgås",
   "mediaInfo.discImportMovie": "Importér film",
   "mediaInfo.discSkip": "Spring over (ikke tildelt)",

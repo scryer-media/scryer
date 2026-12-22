@@ -11880,6 +11880,26 @@ const ru: LocaleDictionary = {
     "Не удалось сохранить настройки доверенных прокси.",
   "mediaInfo.discIntactImport":
     "Образ диска импортируется одним файлом. Явно сопоставьте каждый записанный на диске тайтл с эпизодами.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Что воспроизводит этот тайтл, решают команды диска, поэтому его содержимое неизвестно.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Части этого тайтла связаны не в том порядке, в котором их перечисляет диск, поэтому порядок воспроизведения неизвестен.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Этот тайтл возвращается к части, которую уже покинул, поэтому порядок воспроизведения неизвестен.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Последняя часть этого тайтла ведёт обратно в него же, поэтому у него нет чёткого конца.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "У этого тайтла несколько частей и несколько ракурсов камеры, поэтому порядок воспроизведения неизвестен.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "У частей этого тайтла разные дорожки или цвета субтитров, поэтому их нельзя прочитать как один тайтл.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Этот тайтл останавливается на неподвижном кадре или воспроизводится не по порядку.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Команды диска могут изменить то, что воспроизводит этот тайтл.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Ракурсы камеры этого тайтла чередуются, поэтому их нельзя различить.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "Часть этого тайтла останавливается на неподвижном кадре или выполняет команду диска.",
   "mediaInfo.discReviewRequired": "Результаты анализа диска требуют проверки",
   "mediaInfo.discImportMovie": "Импортировать фильм",
   "mediaInfo.discSkip": "Пропустить (не назначено)",
