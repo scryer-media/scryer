@@ -423,9 +423,8 @@ function orderedHomeSections(
   if (!home) {
     return { sections: [], heroVisibilitySections: [] };
   }
-  // Detailed variant: hero visibility is validated against the post-dedupe
-  // PRE-floor list, so a rail hidden by the thin-rail floor can never blank a
-  // hero whose item rendered nowhere else.
+  // Detailed variant: the hero's side rail is chosen from the post-dedupe
+  // PRE-floor list, so it can still be one the thin-rail floor hides.
   return orderDiscoveryHomeSectionsDetailed<DiscoveryHomeSection>({
     publicSections: normalizedPublicHomeSections(home, hidden),
     personalizedSections: home.personalizedSections,
@@ -462,16 +461,6 @@ function sectionWithoutItem(
     (candidate) => itemIdentityKey(candidate) !== itemKey,
   );
   return items.length > 0 ? { ...section, items } : null;
-}
-
-function heroItemIsVisibleInSections(
-  item: DiscoveryHomeHero,
-  sections: DiscoveryHomeSection[],
-) {
-  const itemKey = itemIdentityKey(item);
-  return sections.some((section) =>
-    section.items.some((candidate) => itemIdentityKey(candidate) === itemKey),
-  );
 }
 
 function discoveryItemDisplayGenreLabels(item: DiscoveryHomeHero): string[] {
@@ -1771,8 +1760,6 @@ export function DiscoveryView({
   const sections = React.useMemo(() => rawSections, [rawSections]);
   const heroSections = React.useMemo(
     () =>
-      // Pre-floor list: a thin rail hidden from the page must not blank the
-      // hero when its item rendered in no other rail.
       sectionsWithoutHiddenItems(
         sectionsForDiscoveryFacets(
           orderedResult.heroVisibilitySections,
@@ -1796,10 +1783,12 @@ export function DiscoveryView({
       configuredHeroFacet !== null &&
       discoverableFacetSet.has(configuredHeroFacet) &&
       discoveryItemHasUsefulTitle(home.heroItem) &&
-      heroItemIsVisibleInSections(home.heroItem, heroSections)
+      // The server keeps the hero out of the public rails, so the hero does
+      // not have to appear in one to be shown.
+      !hiddenKeys.has(itemStableKey(home.heroItem))
       ? home.heroItem
       : null;
-  }, [discoverableFacetSet, heroSections, home?.heroItem, itemFacet]);
+  }, [discoverableFacetSet, hiddenKeys, home?.heroItem, itemFacet]);
   const heroFacet = heroItem ? itemFacet(heroItem) : null;
   const heroRailSection = React.useMemo(
     () => findHeroRailSection(heroSections),

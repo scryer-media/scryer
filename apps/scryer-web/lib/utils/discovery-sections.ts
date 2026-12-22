@@ -119,9 +119,10 @@ export const HERO_RAIL_PREFERRED_SECTION_TYPE = "POPULAR_RIGHT_NOW";
 // rails it delivers are therefore already DISJOINT: POPULAR_RIGHT_NOW holds what
 // TRENDING_NOW did not claim, and the three anime rails hold what
 // POPULAR_WITH_ANIME_FANS did not claim. Hiding a source rail would delete those
-// titles outright rather than remove duplicates - and would strand the
-// server-chosen hero, which is usually a TRENDING_NOW member. So we fold the
-// source rail's items into its target rail instead of dropping either.
+// titles outright rather than remove duplicates. So we fold the source rail's
+// items into its target rail instead of dropping either. The server folds the
+// home's rails the same way before it fills them, so a home payload arrives
+// folded already.
 const MERGED_SECTION_TARGETS = new Map<string, string>(
   sectionOrder.mergedSectionTargets.map(
     ([source, target]) => [source, target] as [string, string],
@@ -390,7 +391,9 @@ export const MIN_PUBLIC_RAIL_ITEMS: number = sectionOrder.minPublicRailItems;
 // not the gateway — owns which rail shows a title (owner directive 2026-08-05;
 // the gateway now ships public-feed sections FULL, so the same title may arrive
 // in several sections). First occurrence in reading order wins; later
-// duplicates drop; public rails falling under MIN_PUBLIC_RAIL_ITEMS hide.
+// duplicates drop; public rails falling under MIN_PUBLIC_RAIL_ITEMS hide. The
+// server applies the same order when it fills the home's public rails, so a
+// home payload passes through here unchanged.
 function applyCrossRailPresentation<TSection extends OrderableDiscoverySection>(
   ordered: readonly TSection[],
   floorExemptIds: ReadonlySet<string>,

@@ -505,9 +505,7 @@ test("cross-rail dedupe: first reading-order occurrence wins across shelves", ()
 });
 
 test("a hero sourced from TRENDING_NOW stays visible in the rendered rails", () => {
-  // The server picks the hero from the global top public item, which is almost
-  // always a TRENDING_NOW member. If that rail stopped rendering, the view's
-  // hero-visibility check would blank the hero and leave a headless dashboard.
+  // Folding a rail into another never loses a title, the hero's included.
   const heroItem = item("hero-title");
   const ordered = order({
     publicSections: [
@@ -516,4 +514,26 @@ test("a hero sourced from TRENDING_NOW stays visible in the rendered rails", () 
     ],
   });
   assert.ok(itemKeys(ordered).includes("MOVIE:hero-title"));
+});
+
+test("a home the server already filled renders exactly as it arrived", () => {
+  const filled = [
+    section("NEW_ON_STREAMING", [item("s1"), item("s2"), item("s3")]),
+    section("POPULAR_RIGHT_NOW", [item("r1"), item("r2"), item("r3")]),
+    section("POPULAR_MOVIES", [item("m1"), item("m2"), item("m3")]),
+    section("ANIME_THIS_WEEK", [
+      item("a1", "ANIME"),
+      item("a2", "ANIME"),
+      item("a3", "ANIME"),
+    ]),
+    section("SOME_BRAND_NEW_SMG_RAIL", [item("n1"), item("n2"), item("n3")]),
+    section("CURATED", [item("c1"), item("c2"), item("c3")]),
+  ];
+  const personalizedSections = [
+    section("BECAUSE_YOU_LIKE_TAG", [item("t1"), item("t2")]),
+  ];
+  assert.deepEqual(order({ publicSections: filled, personalizedSections }), [
+    ...personalizedSections,
+    ...filled,
+  ]);
 });

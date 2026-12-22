@@ -418,7 +418,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         .push(discovery_section_record(
             "public-run",
             "trending",
-            "TRENDING",
+            "TRENDING_NOW",
             "public",
         ));
     discovery.submitted_subjects.lock().await.extend([
@@ -819,7 +819,8 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
                 include_public: true,
                 include_personalized: true,
                 include_unresolved: false,
-                limit_per_section: 10,
+                // The feed holds one title; a longer rail would be too thin.
+                limit_per_section: 1,
                 filters: DiscoveryHomeFilters::default(),
             },
         )
@@ -831,14 +832,16 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         .iter()
         .map(|section| section.section_type.as_str())
         .collect::<Vec<_>>();
-    assert!(public_section_types.contains(&"TOP_RATED"));
-    assert!(public_home.public_sections.iter().any(|section| {
-        section.section_type != "TOP_RATED"
-            && section
-                .items
-                .iter()
-                .any(|item| item.display_title == "Public Movie")
-    }));
+    // The feed's rail shows its only title, so Top Rated has none left.
+    assert_eq!(public_section_types, ["TRENDING_NOW"]);
+    assert_eq!(
+        public_home.public_sections[0]
+            .items
+            .iter()
+            .map(|item| item.display_title.as_str())
+            .collect::<Vec<_>>(),
+        ["Public Movie"]
+    );
     assert!(public_home.personalized_sections.is_empty());
     assert!(public_home.complete_collection.is_none());
     assert!(
@@ -1173,7 +1176,8 @@ async fn discovery_filters_every_read_path_by_request_or_manage_facet() {
                 include_public: true,
                 include_personalized: true,
                 include_unresolved: true,
-                limit_per_section: 10,
+                // The rails hold a single title each once the hero takes one.
+                limit_per_section: 1,
                 filters: DiscoveryHomeFilters::default(),
             },
         )
@@ -1182,8 +1186,18 @@ async fn discovery_filters_every_read_path_by_request_or_manage_facet() {
     let home_titles = home
         .public_sections
         .iter()
-        .flat_map(|section| section.items.iter().map(|item| item.display_title.as_str()))
+        .flat_map(|section| section.items.iter())
+        .chain(home.hero_item.iter())
+        .map(|item| item.display_title.as_str())
         .collect::<HashSet<_>>();
+    assert_eq!(
+        home.public_sections
+            .iter()
+            .map(|section| section.total_count)
+            .collect::<Vec<_>>(),
+        [1],
+        "a title the requester may not see is not counted either"
+    );
     assert_eq!(
         home_titles,
         HashSet::from(["Visible Movie", "Visible Series"])
@@ -1304,7 +1318,13 @@ async fn discovery_filters_every_read_path_by_request_or_manage_facet() {
         &[scryer_domain::LibraryPermission::ManageTitles],
     );
     let manager_home = app
-        .discovery_home(&anime_manager, DiscoveryHomeQuery::default())
+        .discovery_home(
+            &anime_manager,
+            DiscoveryHomeQuery {
+                limit_per_section: 1,
+                ..DiscoveryHomeQuery::default()
+            },
+        )
         .await
         .expect("manager discovery home should load");
     let manager_titles = manager_home
@@ -2296,7 +2316,8 @@ async fn catalog_discovery_excludes_public_rows_owned_by_normalized_external_id(
                 include_public: true,
                 include_personalized: false,
                 include_unresolved: true,
-                limit_per_section: 10,
+                // The feed holds one title; a longer rail would be too thin.
+                limit_per_section: 1,
                 filters: DiscoveryHomeFilters::default(),
             },
         )
@@ -8846,7 +8867,8 @@ async fn discovery_reads_with_personalized_disabled_serve_public_rows_only() {
                 include_public: true,
                 include_personalized: true,
                 include_unresolved: true,
-                limit_per_section: 10,
+                // The feed holds one title; a longer rail would be too thin.
+                limit_per_section: 1,
                 filters: DiscoveryHomeFilters::default(),
             },
         )
@@ -10258,12 +10280,9 @@ async fn discovery_public_section_page_folds_its_merged_source() {
         .expect("public section should load");
     assert_eq!(first.total_count, 60);
     assert_eq!(first.items.len(), 40);
-    // Page one is the folded rail the dashboard shows: each rail's window
-    // of 25, target first, then what is left of each.
-    let expected = (30_000..30_025)
-        .chain(31_000..31_025)
-        .chain(30_025..30_030)
-        .chain(31_025..31_030)
+    // The folded rail lists its target, then its source.
+    let expected = (30_000..30_030)
+        .chain(31_000..31_030)
         .map(|id| format!("tmdb:movie:{id}"))
         .collect::<Vec<_>>();
     assert_eq!(
@@ -10378,8 +10397,8 @@ async fn discovery_public_section_pages_leave_out_the_home_hero() {
         .map(|item| item.target_key.clone())
         .expect("the home selects a hero");
     assert_eq!(hero_key, "tmdb:movie:33000");
-    // The dashboard shows the hero once, in the hero slot, and the rail
-    // starts with the next title.
+    // The home shows the hero once, in the hero slot, and the rail starts
+    // with the next title and is still full.
     let rendered_rail = home
         .public_sections
         .iter()
@@ -10388,7 +10407,6 @@ async fn discovery_public_section_pages_leave_out_the_home_hero() {
         .items
         .iter()
         .map(|item| item.target_key.clone())
-        .filter(|key| *key != hero_key)
         .collect::<Vec<_>>();
 
     let (pages, total_count) = discovery_section_pages_for(&app, &viewer, |offset| {
@@ -10396,7 +10414,7 @@ async fn discovery_public_section_pages_leave_out_the_home_hero() {
     })
     .await;
     let listed = pages.into_iter().flatten().collect::<Vec<_>>();
-    assert_eq!(rendered_rail.len(), 24);
+    assert_eq!(rendered_rail.len(), 25);
     assert_eq!(listed[..rendered_rail.len()], rendered_rail[..]);
     assert_eq!(total_count, 29, "the hero is not counted in the section");
     assert_eq!(listed.len(), 29);
@@ -10457,9 +10475,9 @@ async fn discovery_top_rated_section_skips_titles_earlier_rails_showed() {
     }
     discovery.items.lock().await.extend(items);
 
-    // Top Rated takes the ten popular titles and fifteen more; the dashboard
-    // reads the popular rail first, so Top Rated shows only the fifteen, and
-    // its section continues with the rest of the ranking.
+    // The popular rail is read first and keeps its ten titles, so Top Rated
+    // starts after them and its section continues with the rest of the
+    // ranking.
     let expected = (41_000..41_030)
         .map(|id| format!("tmdb:movie:{id}"))
         .collect::<Vec<_>>();
@@ -10493,6 +10511,126 @@ async fn discovery_top_rated_section_skips_titles_earlier_rails_showed() {
             .collect::<Vec<_>>(),
         expected[15..]
     );
+}
+
+#[tokio::test]
+async fn discovery_home_public_rails_are_disjoint_full_and_continued_by_their_sections() {
+    let gateway = Arc::new(SnapshotMetadataGateway::default());
+    let (app, _admin, titles) = bootstrap_with_metadata_gateway_and_titles(gateway);
+    let discovery = Arc::new(RecordingDiscoveryRepository::default());
+    let app = app.with_test_overrides(|builder| builder.with_discovery_store(discovery.clone()));
+    let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let viewer = library_permission_user(
+        "discovery-full-rails",
+        &movie_library_id,
+        &[
+            scryer_domain::LibraryPermission::View,
+            scryer_domain::LibraryPermission::Request,
+        ],
+    );
+    let mut owned = test_title(
+        "owned-emberfall",
+        "Emberfall 12",
+        MediaFacet::Movie,
+        vec![("tmdb_movie", "50012")],
+    );
+    owned.library_id = movie_library_id.clone();
+    titles.store.lock().await.push(owned);
+    *discovery.state.lock().await = Some(DiscoverySyncStateRecord {
+        last_public_feed_generation_id: Some("public-full".to_string()),
+        updated_at: Utc.timestamp_opt(3_000, 0).unwrap(),
+        ..DiscoverySyncStateRecord::default()
+    });
+    discovery.sections.lock().await.extend([
+        discovery_section_record("public-full", "movies", "POPULAR_MOVIES", "public"),
+        discovery_section_record("public-full", "streaming", "NEW_ON_STREAMING", "public"),
+    ]);
+    // Every streaming title is also a popular one, in the same order.
+    let mut items = Vec::new();
+    for (section_id, count) in [("movies", 40), ("streaming", 15)] {
+        for index in 0..count {
+            items.push(discovery_item_record(
+                "public-full",
+                "public-full",
+                Some(section_id),
+                &format!("tmdb:movie:{}", 50_000 + index),
+                &format!("Emberfall {index}"),
+                "movie",
+                100.0 - index as f64,
+                &["Drama"],
+                &[],
+                false,
+                true,
+            ));
+        }
+    }
+    discovery.items.lock().await.extend(items);
+
+    let home = app
+        .discovery_home(
+            &viewer,
+            DiscoveryHomeQuery {
+                limit_per_section: 10,
+                ..DiscoveryHomeQuery::default()
+            },
+        )
+        .await
+        .expect("home should load");
+    let rails = home
+        .public_sections
+        .iter()
+        .map(|section| {
+            (
+                section.section_id.as_str(),
+                section
+                    .items
+                    .iter()
+                    .map(|item| item.target_key.clone())
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .collect::<Vec<_>>();
+    let keys = |ids: std::ops::Range<usize>| {
+        ids.filter(|id| *id != 50_012)
+            .map(|id| format!("tmdb:movie:{id}"))
+            .collect::<Vec<_>>()
+    };
+    // The owned title is in no rail and leaves no gap in the one that lists
+    // it.
+    assert_eq!(
+        rails,
+        [
+            ("streaming", keys(50_000..50_010)),
+            ("movies", keys(50_010..50_021)),
+            ("top_rated", keys(50_021..50_031)),
+        ]
+    );
+
+    for section in &home.public_sections {
+        let (pages, total_count) = discovery_section_pages_for(&app, &viewer, |offset| {
+            discovery_section_items_query(&section.section_id, 10, offset, 10)
+        })
+        .await;
+        assert_eq!(
+            pages.first(),
+            rails
+                .iter()
+                .find(|(section_id, _)| *section_id == section.section_id)
+                .map(|(_, keys)| keys),
+            "the first page of {} is the home rail",
+            section.section_id
+        );
+        assert_eq!(total_count, section.total_count);
+        let listed = pages.into_iter().flatten().collect::<Vec<_>>();
+        assert_eq!(listed.len() as i64, total_count);
+        assert_eq!(
+            listed.iter().collect::<HashSet<_>>().len(),
+            listed.len(),
+            "no title repeats across the pages of {}",
+            section.section_id
+        );
+        assert!(!listed.contains(&"tmdb:movie:50012".to_string()));
+    }
 }
 
 #[tokio::test]
