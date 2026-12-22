@@ -74,7 +74,9 @@ fn recorded_names_read_into_their_values_and_unknown_names_are_kept() {
     let auto = full.auto_decision.as_ref().unwrap();
     assert_eq!(
         auto.code,
-        Some(Some(Recorded::Known(ReleaseAutoDecisionCode::UpgradeRejected)))
+        Some(Some(Recorded::Known(
+            ReleaseAutoDecisionCode::UpgradeRejected
+        )))
     );
     let parsed = full.parsed.clone().flatten().unwrap();
     assert_eq!(
@@ -100,10 +102,15 @@ fn recorded_names_read_into_their_values_and_unknown_names_are_kept() {
     assert_eq!(old.auto_decision.as_ref().unwrap().decided_by, None);
     assert_eq!(
         old.auto_decision.as_ref().unwrap().code,
-        Some(Some(Recorded::Unrecognized("synthetic_retired_code".into())))
+        Some(Some(Recorded::Unrecognized(
+            "synthetic_retired_code".into()
+        )))
     );
     let parsed = old.parsed.clone().flatten().unwrap();
-    assert_eq!(parsed.source, Some(Some(Recorded::Unrecognized("Web".into()))));
+    assert_eq!(
+        parsed.source,
+        Some(Some(Recorded::Unrecognized("Web".into())))
+    );
     assert_eq!(
         parsed.parse_family,
         Some(Recorded::Unrecognized("Episode".into()))

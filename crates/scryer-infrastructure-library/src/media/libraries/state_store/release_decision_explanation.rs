@@ -116,9 +116,8 @@ pub fn decode_release_decision_explanation(
 ) -> Result<Option<String>, ReleaseDecisionExplanationCodecError> {
     decode_release_decision_explanation_record(encoded)?
         .map(|explanation| {
-            scryer_codec::json::to_string(&explanation).map_err(|error| {
-                codec_error(format!("failed to write explanation JSON: {error}"))
-            })
+            scryer_codec::json::to_string(&explanation)
+                .map_err(|error| codec_error(format!("failed to write explanation JSON: {error}")))
         })
         .transpose()
 }
@@ -368,7 +367,10 @@ mod tests {
             r#"{"auto_decision":{"decided_by":7}}"#,
             "[1,2]",
         ] {
-            assert!(encode_release_decision_explanation(Some(text)).is_err(), "{text}");
+            assert!(
+                encode_release_decision_explanation(Some(text)).is_err(),
+                "{text}"
+            );
             assert!(
                 decode_release_decision_explanation(Some(&compress_raw(text.as_bytes()))).is_err(),
                 "{text}"
@@ -404,7 +406,9 @@ mod tests {
                 .encode_explanation(Some(&explanation))
                 .is_err()
         );
-        assert!(decode_release_decision_explanation(Some(&compress_raw(oversized.as_bytes()))).is_err());
+        assert!(
+            decode_release_decision_explanation(Some(&compress_raw(oversized.as_bytes()))).is_err()
+        );
     }
 
     #[test]

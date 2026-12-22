@@ -1052,7 +1052,10 @@ fn mark_nzb_only(item: &mut WeaverQueueItem) {
 
 /// A torrent whose content is ready is complete for import while it seeds,
 /// so its state changes publish like a completion.
-fn should_publish_weaver_terminal_delta(kind: WeaverQueueEventKind, item: &WeaverQueueItem) -> bool {
+fn should_publish_weaver_terminal_delta(
+    kind: WeaverQueueEventKind,
+    item: &WeaverQueueItem,
+) -> bool {
     match kind {
         WeaverQueueEventKind::ItemCompleted => true,
         WeaverQueueEventKind::ItemStateChanged => {

@@ -456,7 +456,10 @@ mod tests {
             ("ITEM_ATTENTION", WeaverQueueEventKind::ItemAttention),
             ("ITEM_COMPLETED", WeaverQueueEventKind::ItemCompleted),
             ("ITEM_REMOVED", WeaverQueueEventKind::ItemRemoved),
-            ("GLOBAL_STATE_CHANGED", WeaverQueueEventKind::GlobalStateChanged),
+            (
+                "GLOBAL_STATE_CHANGED",
+                WeaverQueueEventKind::GlobalStateChanged,
+            ),
             ("ITEM_TELEPORTED", WeaverQueueEventKind::Unknown),
             ("item_removed", WeaverQueueEventKind::Unknown),
         ] {

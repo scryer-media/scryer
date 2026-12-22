@@ -967,10 +967,7 @@ async fn maintainerr_rule_import_saves_disabled_lifecycle_rules_and_skips_them_o
             .iter()
             .find(|fact| fact.code == "maintainerr.group.rules_empty")
             .expect("the untranslated group says why");
-        assert_eq!(
-            details_json(&empty)["severity"],
-            "ERROR"
-        );
+        assert_eq!(details_json(&empty)["severity"], "ERROR");
         let (stored, _) = ctx
             .app
             .rule_import_status(&actor, &run.id)

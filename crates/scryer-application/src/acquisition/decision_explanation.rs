@@ -100,7 +100,13 @@ impl ReleaseDecisionExplanation {
         let Self::Release(explanation) = self else {
             return None;
         };
-        match explanation.auto_decision.as_ref()?.decided_by.as_ref()?.as_ref()? {
+        match explanation
+            .auto_decision
+            .as_ref()?
+            .decided_by
+            .as_ref()?
+            .as_ref()?
+        {
             Recorded::Known(step) => Some(*step),
             Recorded::Unrecognized(name) => ReleaseDecidingStep::parse(name),
         }
@@ -174,9 +180,17 @@ pub struct ReleaseExplanation {
     pub(crate) auto_decision: Option<RecordedAutoDecision>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) quality_profile_decision: Option<RecordedQualityDecision>,
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) parsed: Nullable<RecordedParse>,
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) external_announcement: Nullable<RecordedAnnouncement>,
 }
 
@@ -187,15 +201,27 @@ pub struct RecordedCandidate {
     /// The indexer's name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) source: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) source_kind: Nullable<Recorded<DownloadSourceKind>>,
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) guid: Nullable<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) download_url_present: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) link_present: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) external_id_conflicts: Nullable<Vec<RecordedExternalIdConflict>>,
 }
 
@@ -239,14 +265,30 @@ impl RecordedName for ExternalIdKind {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RecordedAutoDecision {
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) eligible: Nullable<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) code: Nullable<Recorded<ReleaseAutoDecisionCode>>,
     /// The sentence the code had when the decision was recorded.
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) summary: Nullable<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) decided_by: Nullable<Recorded<ReleaseDecidingStep>>,
 }
 
@@ -254,14 +296,30 @@ pub struct RecordedAutoDecision {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RecordedQualityDecision {
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) allowed: Nullable<bool>,
     /// Codes of the rules that rejected the release, as the rules name them.
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) block_codes: Nullable<Vec<String>>,
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) release_score: Nullable<i32>,
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) preference_score: Nullable<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) scoring_log: Option<Vec<RecordedScoringEntry>>,
@@ -288,14 +346,30 @@ pub struct RecordedParse {
     pub(crate) normalized_title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) normalized_title_variants: Option<Vec<String>>,
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) year: Nullable<i32>,
     /// The quality the parser read, as it names it.
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) quality: Nullable<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) source: Nullable<Recorded<scryer_release_parser::ReleaseSource>>,
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) release_group: Nullable<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) disposition: Option<Recorded<scryer_release_parser::ParseDisposition>>,
@@ -316,11 +390,23 @@ pub struct RecordedParse {
 pub struct RecordedAnnouncement {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) flags: Option<Vec<String>>,
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) tvdb_id: Nullable<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) tmdb_id: Nullable<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::present_or_null")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::present_or_null"
+    )]
     pub(crate) imdb_id: Nullable<String>,
 }
 

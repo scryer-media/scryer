@@ -159,7 +159,9 @@ const DECISIONS: &[DecisionFixture] = &[
         40,
         Some(10),
         Some(30),
-        Explanation::Encoded(r#"{"candidate":{"guid":"synthetic"},"quality_profile_decision":{"release_score":40}}"#),
+        Explanation::Encoded(
+            r#"{"candidate":{"guid":"synthetic"},"quality_profile_decision":{"release_score":40}}"#,
+        ),
         "2031-02-01T00:00:02+00:00",
     ),
     (
@@ -568,7 +570,9 @@ async fn sqlite_wanted_list_filters_pages_and_counts_in_sql() {
             .as_ref()
             .map(|value| scryer_codec::json::to_string(value).unwrap())
             .as_deref(),
-        Some(r#"{"candidate":{"guid":"synthetic"},"quality_profile_decision":{"release_score":40}}"#)
+        Some(
+            r#"{"candidate":{"guid":"synthetic"},"quality_profile_decision":{"release_score":40}}"#
+        )
     );
 
     // An explanation that cannot be decoded reads as none; the decision stays.
@@ -718,11 +722,19 @@ async fn sqlite_latest_decisions_for_kept_scopes_match_the_full_title_read() {
             .await
             .unwrap();
         assert_eq!(unexplained.len(), decisions.len(), "{max_binds:?}");
-        assert!(decisions.values().any(|decision| decision.explanation_json.is_some()));
+        assert!(
+            decisions
+                .values()
+                .any(|decision| decision.explanation_json.is_some())
+        );
         for (scope, decision) in &unexplained {
             let mut expected = decisions[scope].clone();
             expected.explanation_json = None;
-            assert_eq!(format!("{decision:?}"), format!("{expected:?}"), "{max_binds:?}");
+            assert_eq!(
+                format!("{decision:?}"),
+                format!("{expected:?}"),
+                "{max_binds:?}"
+            );
         }
         for row in &mut lean {
             row.latest_release_decision = decisions.remove(&row.id);
