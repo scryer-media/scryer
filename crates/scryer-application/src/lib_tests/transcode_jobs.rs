@@ -9123,6 +9123,33 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
         .await
         .expect("FreeMKV reads a DVD");
     assert_eq!(dvd.reader_choice, Some(OpticalReaderKind::FreeMkv));
+
+    // Denied: a caller who may resolve no imports. Wrong object: one who
+    // may, for an import of no library yet that another user started.
+    let mut member = test_user_with_app_permissions("member", AppPermissionMask::NONE);
+    let choose = |caller: User| {
+        let app = f.app.clone();
+        async move {
+            app.select_optical_reader(&caller, "dvd", None)
+                .await
+                .expect_err("refused")
+        }
+    };
+    let denied = choose(member.clone()).await;
+    assert!(
+        matches!(denied, AppError::UnauthorizedReason { .. }),
+        "{denied:?}"
+    );
+    member.authorization.default_library =
+        scryer_domain::LibraryPermissionMask::RESOLVE_IMPORTS.normalized_for_storage();
+    let wrong = choose(member).await;
+    assert_eq!(wrong.reason(), Some(refusal::IMPORT_NOT_FOUND));
+    let dvd = f.app.optical_import(&f.admin, "dvd").await.expect("read");
+    assert_eq!(
+        dvd.reader_choice,
+        Some(OpticalReaderKind::FreeMkv),
+        "a refused choice changes nothing"
+    );
 }
 
 #[tokio::test]
