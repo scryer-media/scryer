@@ -25,6 +25,7 @@ import {
 } from "@/components/views/activity/queue-row-presentation";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ITEM_MENU_HOLD_CLASS } from "@/components/ui/item-menu";
 import {
   TableCell,
   TableCheckboxCell,
@@ -211,6 +212,7 @@ export const QueueTableRow = memo(function QueueTableRow({
         data-activity-client-id={queueItem.clientId}
         data-activity-client-name={queueItem.clientName ?? ""}
         data-activity-client-type={queueItem.clientType}
+        className={ITEM_MENU_HOLD_CLASS}
       >
         {activeTab === "import" ? (
           <TableCheckboxCell>

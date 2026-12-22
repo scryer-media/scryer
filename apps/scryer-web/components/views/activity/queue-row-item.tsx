@@ -25,6 +25,7 @@ import {
 } from "@/components/views/activity/queue-row-presentation";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ITEM_MENU_HOLD_CLASS } from "@/components/ui/item-menu";
 import type { DownloadQueueItem } from "@/lib/types";
 import {
   type ActivityTab,
@@ -33,6 +34,7 @@ import {
   type QueueRowPresentation,
   type TranslateFn,
 } from "@/lib/utils/activity-utils";
+import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
 import {
@@ -112,7 +114,10 @@ export const QueueRowItem = memo(function QueueRowItem({
       data-activity-client-id={queueItem.clientId}
       data-activity-client-name={queueItem.clientName ?? ""}
       data-activity-client-type={queueItem.clientType}
-      className="rounded-xl border border-border bg-card/40 p-3"
+      className={cn(
+        "rounded-xl border border-border bg-card/40 p-3",
+        ITEM_MENU_HOLD_CLASS,
+      )}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-start gap-3">

@@ -413,6 +413,12 @@ export interface ItemMenuGestureOptions {
   items?: string;
 }
 
+/**
+ * Presses and right clicks an inner item already took. A list inside an
+ * item with a menu of its own (files inside a season) keeps its own menu.
+ */
+const claimed = new WeakSet<Event>();
+
 const EDITABLE = "input, textarea, select, [contenteditable]";
 
 function selectionCovers(target: Node): boolean {
@@ -487,7 +493,9 @@ export function useItemMenuGesture(
       if (event.pointerType === "mouse") return;
       const opener = event.currentTarget;
       const target = event.target as HTMLElement;
+      if (claimed.has(event.nativeEvent)) return;
       if (!onItem(target, opener) || native(target, opener, false)) return;
+      claimed.add(event.nativeEvent);
       const start = { x: event.clientX, y: event.clientY };
       const timer = window.setTimeout(() => {
         if (press.current === null) return;
@@ -520,7 +528,9 @@ export function useItemMenuGesture(
     onContextMenu: (event: React.MouseEvent<HTMLElement>) => {
       const opener = event.currentTarget;
       const target = event.target as HTMLElement;
+      if (claimed.has(event.nativeEvent)) return;
       if (!onItem(target, opener)) return;
+      claimed.add(event.nativeEvent);
       if (
         lastPointer.current !== "mouse" &&
         lastPointer.current !== "keyboard" &&
