@@ -7079,6 +7079,10 @@ const sv: LocaleDictionary = {
   "title.bulkRenameDescription.one":
     "Förhandsgranska och verkställ namnbyten för {{count}} vald titel.",
   "title.selectTitle": "Markera {{name}}",
+  "title.menuOpen": "Öppna",
+  "title.menuSelect": "Välj",
+  "title.menuDeselect": "Avmarkera",
+  "title.menuActionsFor": "Åtgärder för {{name}}",
   "title.selectAllTitles": "Markera alla synliga titlar",
   "title.seasonMonitored": "Säsongen bevakas",
   "title.episodeMonitored": "Avsnittet bevakas",

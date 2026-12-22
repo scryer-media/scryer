@@ -9,8 +9,8 @@ import {
   Power,
   PowerOff,
   Server,
-  ShieldCheck,
   Trash2,
+  FlaskConical,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { LocalRemotePathMappingsField } from "@/components/common/local-remote-path-mappings-field";
@@ -23,6 +23,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { IconButton } from "@/components/ui/icon-button";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { Panel } from "@/components/common/panel";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -253,6 +259,8 @@ function WatchHistoryCell({
   return lastFullRead;
 }
 
+const connectionId = (connection: MediaServerConnection) => connection.id;
+
 function MediaServerActionButton({
   label,
   tone,
@@ -376,6 +384,53 @@ export function SettingsMediaServersSection({
     },
     [setDraft],
   );
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: connections,
+    recordId: connectionId,
+    contents: (connection) => {
+      const mutating = mutatingConnectionId === connection.id;
+      return {
+        name: connection.displayName,
+        entries: [
+          {
+            kind: "action",
+            id: "test",
+            label: t("label.testConnection"),
+            icon: FlaskConical,
+            disabled: testingConnectionId === connection.id,
+            onSelect: () => void testConnection(connection),
+          },
+          {
+            kind: "action",
+            id: connection.enabled ? "disable" : "enable",
+            label: t(connection.enabled ? "label.disable" : "label.enable"),
+            icon: connection.enabled ? Power : PowerOff,
+            disabled: mutating,
+            onSelect: () => void toggleConnectionEnabled(connection),
+          },
+          {
+            kind: "action",
+            id: "edit",
+            label: t("label.edit"),
+            icon: Edit,
+            onSelect: () => editConnection(connection),
+          },
+          { kind: "separator" },
+          {
+            kind: "action",
+            id: "delete",
+            label: t("label.delete"),
+            icon: Trash2,
+            tone: "danger",
+            disabled: mutating,
+            onSelect: () => void deleteConnection(connection),
+          },
+        ],
+      };
+    },
+  });
 
   return (
     <div id="settings-media-servers-section" className="space-y-4 text-sm">
@@ -397,7 +452,7 @@ export function SettingsMediaServersSection({
         flush
       >
         <div className="overflow-x-auto">
-          <Table id="settings-media-servers-table">
+          <Table id="settings-media-servers-table" {...menuGesture}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("label.name")}</TableHead>
@@ -418,6 +473,8 @@ export function SettingsMediaServersSection({
                   data-ui="settings-table-row"
                   key={connection.id}
                   id={selectorId("settings-media-server-row", connection.id)}
+                  {...recordMenuItem(connection.id)}
+                  className={RECORD_MENU_CLASS}
                 >
                   <TableCell className="font-medium">
                     {connection.displayName}
@@ -529,7 +586,7 @@ export function SettingsMediaServersSection({
                         {testingConnectionId === connection.id ? (
                           <LoadingMark className="h-4 w-4" />
                         ) : (
-                          <ShieldCheck className="h-4 w-4" />
+                          <FlaskConical className="h-4 w-4" />
                         )}
                       </MediaServerActionButton>
                       <MediaServerActionButton
@@ -1456,6 +1513,7 @@ export function SettingsMediaServersSection({
           </Panel>
         </>
       ) : null}
+      {itemMenu.element}
     </div>
   );
 }

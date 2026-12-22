@@ -4,8 +4,9 @@ import {
   ChevronDown,
   Rocket,
   ShieldPlus,
-  Trash2,
   Upload,
+  Eraser,
+  CircleMinus,
 } from "lucide-react";
 import { Link } from "react-router";
 import {
@@ -30,6 +31,13 @@ import {
 } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SingleSelectField } from "@/components/ui/select";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
+import { cn } from "@/lib/utils";
 import { useTranslate } from "@/lib/context/translate-context";
 // eslint-disable-next-line no-restricted-imports -- the instance switch lists every facet so a turned-off one can be turned back on
 import { FACET_REGISTRY } from "@/lib/facets/registry";
@@ -82,6 +90,9 @@ type SettingsOverviewSectionProps = {
   verificationSaving: boolean;
   onVerificationDepthChange: (depth: VerificationDepth) => void;
 };
+
+const certificateId = (entry: TrustedCertificateEntry) =>
+  entry.fingerprintSha256;
 
 export function SettingsOverviewSection({
   availableLanguages,
@@ -195,6 +206,27 @@ export function SettingsOverviewSection({
     setTrustedCertUploadError(null);
     applyTrustedCertificateEntries([]);
   }, [applyTrustedCertificateEntries]);
+  const itemMenu = useItemMenu();
+  const certificateMenuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: generalSettings.pluginHttpTrustedCertificates,
+    recordId: certificateId,
+    contents: (entry) => ({
+      name: entry.fingerprintSha256,
+      entries: [
+        {
+          kind: "action",
+          id: "remove",
+          label: t("label.remove"),
+          icon: CircleMinus,
+          tone: "danger",
+          disabled: generalSaving,
+          onSelect: () =>
+            handleRemoveTrustedCertificate(entry.fingerprintSha256),
+        },
+      ],
+    }),
+  });
 
   return (
     <div className="space-y-4 text-sm">
@@ -576,7 +608,7 @@ export function SettingsOverviewSection({
                     {imageCacheClearing ? (
                       <LoadingMark className="h-4 w-4" />
                     ) : (
-                      <Trash2 className="h-4 w-4" />
+                      <Eraser className="h-4 w-4" />
                     )}
                   </IconButton>
                 </div>
@@ -739,7 +771,7 @@ export function SettingsOverviewSection({
               ) : null}
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2" {...certificateMenuGesture}>
               {generalSettings.pluginHttpTrustedCertificates.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   {t("settings.pluginHttpTrustEmpty")}
@@ -749,7 +781,11 @@ export function SettingsOverviewSection({
                   <div
                     id={`settings-general-plugin-http-trust-entry-${entry.fingerprintSha256}`}
                     key={entry.fingerprintSha256}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/30 px-3 py-2"
+                    {...recordMenuItem(entry.fingerprintSha256)}
+                    className={cn(
+                      "flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/30 px-3 py-2",
+                      RECORD_MENU_CLASS,
+                    )}
                   >
                     <div className="space-y-1">
                       <p className="font-medium">
@@ -768,7 +804,7 @@ export function SettingsOverviewSection({
                         handleRemoveTrustedCertificate(entry.fingerprintSha256)
                       }
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <CircleMinus className="h-4 w-4" />
                     </IconButton>
                   </div>
                 ))
@@ -786,6 +822,7 @@ export function SettingsOverviewSection({
           </Link>
         </Button>
       </div>
+      {itemMenu.element}
     </div>
   );
 }

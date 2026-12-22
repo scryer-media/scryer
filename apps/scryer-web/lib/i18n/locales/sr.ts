@@ -7087,6 +7087,10 @@ const sr: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Прегледајте и примените преименовања за изабране наслове ({{count}}).",
   "title.selectTitle": "Изабери {{name}}",
+  "title.menuOpen": "Отвори",
+  "title.menuSelect": "Избор",
+  "title.menuDeselect": "Поништи избор",
+  "title.menuActionsFor": "Радње: {{name}}",
   "title.selectAllTitles": "Изабери све видљиве наслове",
   "title.seasonMonitored": "Сезона се прати",
   "title.episodeMonitored": "Епизода се прати",

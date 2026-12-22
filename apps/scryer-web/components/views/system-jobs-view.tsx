@@ -48,6 +48,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useLibraryScanProgress } from "@/lib/context/library-scan-progress-context";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+} from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type {
@@ -164,6 +174,11 @@ type JobTableRow = {
   status: JobRun["status"] | "idle";
   isDisabled: boolean;
 };
+
+/** A listed job; a user-defined one carries its script. */
+type JobMenuRow = JobTableRow & { script?: PostProcessingScript };
+
+const jobMenuRowId = (row: JobMenuRow) => row.instanceKey;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -863,6 +878,105 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
     });
   }, [jobRows, sortDirection, sortKey, t]);
 
+  const menuRows = useMemo<JobMenuRow[]>(
+    () => [...customJobRows, ...sortedJobRows],
+    [customJobRows, sortedJobRows],
+  );
+  const itemMenu = useItemMenu();
+  const jobMenuEntries = ({
+    job,
+    script,
+    activeRun,
+    isDisabled,
+  }: JobMenuRow): ItemMenuEntry[] => {
+    const open = openMenuEntries(t, false, () => onSelectJob(jobTargetOf(job)));
+    if (script) {
+      const mutating = customJobEditor.mutatingScriptId === script.id;
+      return joinMenuGroups([
+        open,
+        [
+          {
+            kind: "action",
+            id: "run",
+            label: t("jobs.action.run"),
+            disabled: isDisabled || !script.enabled,
+            onSelect: () => onTriggerJob(jobTargetOf(job)),
+          },
+          {
+            kind: "action",
+            id: "edit",
+            label: t("jobs.custom.edit"),
+            icon: Edit,
+            disabled: mutating,
+            onSelect: () => customJobEditor.onEdit(script),
+          },
+          {
+            kind: "action",
+            id: "toggle",
+            label: t(
+              script.enabled ? "jobs.custom.disable" : "jobs.custom.enable",
+            ),
+            icon: Power,
+            disabled: mutating,
+            onSelect: () => void customJobEditor.onToggle(script),
+          },
+        ],
+        [
+          {
+            kind: "action",
+            id: "delete",
+            label: t("jobs.custom.delete"),
+            icon: Trash2,
+            tone: "danger",
+            disabled: mutating,
+            onSelect: () => customJobEditor.onDelete(script),
+          },
+        ],
+      ]);
+    }
+    if (activeRun?.jobKey === "ACQUISITION_SEARCH") {
+      return joinMenuGroups([
+        open,
+        [
+          {
+            kind: "action",
+            id: "cancel",
+            label: t("label.cancel"),
+            tone: "danger",
+            onSelect: () => void onCancelAcquisitionSearch(activeRun.id),
+          },
+        ],
+      ]);
+    }
+    return joinMenuGroups([
+      open,
+      job.manualTriggerAllowed
+        ? [
+            {
+              kind: "action",
+              id: "run",
+              label: t(
+                job.key === "ARTWORK_ENCODING"
+                  ? "jobs.action.runArtworkNow"
+                  : "jobs.action.run",
+              ),
+              disabled: isDisabled,
+              onSelect: () => onTriggerJob(jobTargetOf(job)),
+            },
+          ]
+        : [],
+    ]);
+  };
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: menuRows,
+    recordId: jobMenuRowId,
+    contents: (row) => ({
+      name: row.script?.name ?? jobDisplayName(row.job, t),
+      entries: jobMenuEntries(row),
+    }),
+  });
+
   const renderIdleCheck = (
     job: JobDefinition,
     lastRun: JobRun | null | undefined,
@@ -885,7 +999,11 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
       <TableRow
         key={instanceKey}
         data-ui="activity-row"
-        className="cursor-pointer border-[var(--scry-border3)]"
+        {...recordMenuItem(instanceKey)}
+        className={cn(
+          RECORD_MENU_CLASS,
+          "cursor-pointer border-[var(--scry-border3)]",
+        )}
         onClick={() => onSelectJob(jobTargetOf(job))}
       >
         <TableCell className="min-w-0">
@@ -979,7 +1097,11 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
             key={instanceKey}
             id={nameId("row")}
             data-ui="activity-row"
-            className="cursor-pointer border-[var(--scry-border3)]"
+            {...recordMenuItem(instanceKey)}
+            className={cn(
+              RECORD_MENU_CLASS,
+              "cursor-pointer border-[var(--scry-border3)]",
+            )}
             onClick={() => onSelectJob(jobTargetOf(job))}
           >
             <TableCell className="min-w-0">
@@ -1140,7 +1262,8 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
           <div
             key={instanceKey}
             id={cardId()}
-            className={`${PANEL_INSET_CLASS} p-4`}
+            {...recordMenuItem(instanceKey)}
+            className={cn(RECORD_MENU_CLASS, PANEL_INSET_CLASS, "p-4")}
           >
             <div
               className="cursor-pointer space-y-3"
@@ -1259,7 +1382,11 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
 
   const renderMobileCards = (rows: JobTableRow[]) =>
     rows.map(({ instanceKey, job, activeRun, lastRun, status, isDisabled }) => (
-      <div key={instanceKey} className={`${PANEL_INSET_CLASS} p-4`}>
+      <div
+        key={instanceKey}
+        {...recordMenuItem(instanceKey)}
+        className={cn(RECORD_MENU_CLASS, PANEL_INSET_CLASS, "p-4")}
+      >
         <div
           className="cursor-pointer space-y-3"
           onClick={() => onSelectJob(jobTargetOf(job))}
@@ -1379,7 +1506,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
 
   return (
     <>
-      <div className="space-y-4 text-sm">
+      <div className="space-y-4 text-sm" {...menuGesture}>
         <Panel
           id="jobs-custom"
           title={t("jobs.custom.title")}
@@ -1513,6 +1640,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
         </Panel>
         <SystemServicesCard />
       </div>
+      {itemMenu.element}
 
       <Dialog
         open={customJobEditor.isOpen}

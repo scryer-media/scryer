@@ -1,9 +1,16 @@
-import { memo, useState } from "react";
-import { ChevronRight, Pause, Play, RotateCcw, X } from "lucide-react";
-import { Link } from "react-router";
+import { memo, useMemo, useState } from "react";
+import { ChevronRight, Pause, Play, RotateCcw, XCircle } from "lucide-react";
+import { Link, useNavigate } from "react-router";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  ITEM_MENU_HOLD_CLASS,
+  useItemMenu,
+  useItemMenuGesture,
+  type ItemMenuAsk,
+  type ItemMenuEntry,
+} from "@/components/ui/item-menu";
 import { Progress } from "@/components/ui/progress";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
@@ -45,6 +52,15 @@ const NAME_CLASS =
 const FULL_CLASS = "col-span-2 min-w-0 @min-[56rem]/running:col-span-1";
 const ACTIONS_CLASS =
   "flex flex-wrap gap-2 @min-[56rem]/running:col-start-4 @min-[56rem]/running:justify-end";
+
+/** Rows with actions; a job that offers none keeps the browser's menu. */
+const ACTIVE_JOB_SELECTOR = "[data-active-job-id]";
+const FAILED_JOB_SELECTOR = "[data-failed-job-id]";
+const JOB_MENU_ITEMS = {
+  items: `${ACTIVE_JOB_SELECTOR}, ${FAILED_JOB_SELECTOR}`,
+};
+/** The control on a row that takes focus back when its menu closes. */
+const ROW_CONTROL_SELECTOR = "a[href], button:not(:disabled)";
 
 export type RunningJobsViewState = {
   /** Active runs, oldest first. */
@@ -148,6 +164,32 @@ function progressPercent(run: ActivityJobRun): number | null {
   return Math.min(100, (done / total) * 100);
 }
 
+function jobRunName(run: ActivityJobRun, t: Translate): string {
+  const subject = jobSubjectText(run.subject);
+  const name = jobRunDisplayName(run, t);
+  return subject ? `${name} · ${subject}` : name;
+}
+
+/** Where a failed run opens in System > Jobs. */
+function failedJobHref(run: ActivityJobRun): string {
+  return `/system/jobs?job=${encodeURIComponent(run.jobKey)}&jobRun=${encodeURIComponent(run.id)}`;
+}
+
+/** Which controls an active job's row offers, as buttons and in its menu. */
+function activeJobControls(
+  run: ActivityJobRun,
+  canManageSystemSettings: boolean,
+  transcodingAvailable: boolean,
+) {
+  const paused = run.status === "PAUSED";
+  const cancelling = run.status === "CANCELLING";
+  return {
+    pause: run.controls.pausable && !paused && !cancelling,
+    resume: jobRunResumeOffered(run, transcodingAvailable) && paused,
+    cancel: jobRunCancelOffered(run, canManageSystemSettings) && !cancelling,
+  };
+}
+
 function JobName({ run }: { run: ActivityJobRun }) {
   const t = useTranslate();
   const subject = jobSubjectText(run.subject);
@@ -193,10 +235,12 @@ const ActiveJobRow = memo(function ActiveJobRow({
     .filter((part) => part !== null)
     .join(" · ");
   const showProgress = !notStarted && (progress !== null || !paused);
-  const showPause = run.controls.pausable && !paused && !cancelling;
-  const showResume = jobRunResumeOffered(run, transcodingAvailable) && paused;
-  const showCancel =
-    jobRunCancelOffered(run, canManageSystemSettings) && !cancelling;
+  const {
+    pause: showPause,
+    resume: showResume,
+    cancel: showCancel,
+  } = activeJobControls(run, canManageSystemSettings, transcodingAvailable);
+  const hasActions = showPause || showResume || showCancel;
   const details = [
     [
       notStarted
@@ -215,7 +259,12 @@ const ActiveJobRow = memo(function ActiveJobRow({
     jobRunSourceText(run, t),
   ].filter((line) => line !== null);
   return (
-    <li id={rowId} data-status={run.status} className={ROW_CLASS}>
+    <li
+      id={rowId}
+      data-status={run.status}
+      data-active-job-id={hasActions ? run.id : undefined}
+      className={cn(ROW_CLASS, hasActions && ITEM_MENU_HOLD_CLASS)}
+    >
       <div className={STATUS_CLASS}>
         <Badge tone={statusTone(run.status)}>
           {t(JOB_RUN_STATUS_KEYS[run.status])}
@@ -258,7 +307,7 @@ const ActiveJobRow = memo(function ActiveJobRow({
           )}
         </div>
       )}
-      {(showPause || showResume || showCancel) && (
+      {hasActions && (
         <div className={cn(FULL_CLASS, ACTIONS_CLASS)}>
           {showPause && (
             <Button
@@ -292,7 +341,7 @@ const ActiveJobRow = memo(function ActiveJobRow({
               disabled={busy}
               onClick={() => onControl(run, "cancel")}
             >
-              <X aria-hidden="true" />
+              <XCircle aria-hidden="true" />
               {t("activity.jobs.cancel")}
             </Button>
           )}
@@ -328,7 +377,12 @@ const FailedJobRow = memo(function FailedJobRow({
   const endedAt = run.completedAt ?? run.startedAt;
   const rowId = selectorId("failed-job", run.id);
   return (
-    <li id={rowId} data-status={run.status} className={ROW_CLASS}>
+    <li
+      id={rowId}
+      data-status={run.status}
+      data-failed-job-id={run.id}
+      className={cn(ROW_CLASS, ITEM_MENU_HOLD_CLASS)}
+    >
       <div className={STATUS_CLASS}>
         <Badge tone={statusTone(run.status)}>
           {t(JOB_RUN_STATUS_KEYS[run.status])}
@@ -360,10 +414,7 @@ const FailedJobRow = memo(function FailedJobRow({
         )}
         {canOpenRun && (
           <Button asChild variant="outline" size="sm">
-            <Link
-              id={`${rowId}-open`}
-              to={`/system/jobs?job=${encodeURIComponent(run.jobKey)}&jobRun=${encodeURIComponent(run.id)}`}
-            >
+            <Link id={`${rowId}-open`} to={failedJobHref(run)}>
               {t("activity.running.openRun")}
             </Link>
           </Button>
@@ -411,6 +462,112 @@ export const RunningJobsView = memo(function RunningJobsView({
     onDismiss,
     onRetry,
   } = state;
+  const navigate = useNavigate();
+  const itemMenu = useItemMenu();
+  const activeJobsById = useMemo(
+    () =>
+      new Map(
+        [...activeRuns, ...(waitingJobs ?? [])].map((run) => [run.id, run]),
+      ),
+    [activeRuns, waitingJobs],
+  );
+  const failedJobsById = useMemo(
+    () => new Map(failedRuns.map((run) => [run.id, run])),
+    [failedRuns],
+  );
+  const activeJobEntries = (run: ActivityJobRun): ItemMenuEntry[] => {
+    const controls = activeJobControls(
+      run,
+      canManageSystemSettings,
+      transcodingAvailable,
+    );
+    const disabled = busyRunIds.has(run.id);
+    const entries: ItemMenuEntry[] = [];
+    if (controls.pause) {
+      entries.push({
+        kind: "action",
+        id: "pause",
+        label: t("activity.jobs.pause"),
+        icon: Pause,
+        disabled,
+        onSelect: () => onControl(run, "pause"),
+      });
+    }
+    if (controls.resume) {
+      entries.push({
+        kind: "action",
+        id: "resume",
+        label: t("activity.jobs.resume"),
+        icon: Play,
+        disabled,
+        onSelect: () => onControl(run, "resume"),
+      });
+    }
+    if (controls.cancel) {
+      // Only a job that has started loses work, as its button's tone says.
+      const started = run.transcodeJobId === null;
+      if (started && entries.length > 0) entries.push({ kind: "separator" });
+      entries.push({
+        kind: "action",
+        id: "cancel",
+        label: t("activity.jobs.cancel"),
+        icon: XCircle,
+        tone: started ? "danger" : "default",
+        disabled,
+        onSelect: () => onControl(run, "cancel"),
+      });
+    }
+    return entries;
+  };
+  const failedJobEntries = (run: ActivityJobRun): ItemMenuEntry[] => {
+    const disabled = busyRunIds.has(run.id);
+    const entries: ItemMenuEntry[] = [];
+    if (
+      jobRunRetryOffered(run, canManageSystemSettings, transcodingAvailable)
+    ) {
+      entries.push({
+        kind: "action",
+        id: "retry",
+        label: t("label.retry"),
+        icon: RotateCcw,
+        disabled,
+        onSelect: () => onRetry(run),
+      });
+    }
+    if (canManageSystemSettings) {
+      entries.push({
+        kind: "action",
+        id: "open-run",
+        label: t("activity.running.openRun"),
+        onSelect: () => void navigate(failedJobHref(run)),
+      });
+    }
+    entries.push({
+      kind: "action",
+      id: "dismiss",
+      label: t("label.dismiss"),
+      disabled,
+      onSelect: () => onDismiss([run]),
+    });
+    return entries;
+  };
+  const menuGesture = useItemMenuGesture((ask: ItemMenuAsk) => {
+    const row = ask.target.closest<HTMLElement>(JOB_MENU_ITEMS.items);
+    if (!row) return;
+    const active = activeJobsById.get(row.dataset.activeJobId ?? "");
+    const failed = failedJobsById.get(row.dataset.failedJobId ?? "");
+    const run = active ?? failed;
+    if (!run) return;
+    const name = jobRunName(run, t);
+    itemMenu.open({
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      heading: name,
+      label: t("title.menuActionsFor", { name }),
+      entries: active ? activeJobEntries(run) : failedJobEntries(run),
+      opener: row.querySelector<HTMLElement>(ROW_CONTROL_SELECTOR),
+    });
+  }, JOB_MENU_ITEMS);
   if (activeRuns.length + waitingCount + failedRuns.length === 0) return null;
   const failures = allFailures
     ? failedRuns
@@ -431,7 +588,11 @@ export const RunningJobsView = memo(function RunningJobsView({
           </span>
         )}
       </div>
-      <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60">
+      {itemMenu.element}
+      <ul
+        {...menuGesture}
+        className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60"
+      >
         {activeRuns.map((run) => (
           <ActiveJobRow
             key={run.id}

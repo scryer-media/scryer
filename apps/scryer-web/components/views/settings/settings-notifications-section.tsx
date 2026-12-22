@@ -9,6 +9,13 @@ import { LocalRemotePathMappingsField } from "@/components/common/local-remote-p
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
+import { joinMenuGroups } from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { Panel } from "@/components/common/panel";
 import { Checkbox, CheckboxField } from "@/components/ui/checkbox";
 import { Input, signedIntegerInputProps } from "@/components/ui/input";
@@ -384,6 +391,8 @@ function notificationTargetName(
   );
 }
 
+const subscriptionId = (sub: NotificationSubscriptionRow) => sub.id;
+
 export function SettingsNotificationsSection({
   channels,
   editingChannelId,
@@ -564,6 +573,128 @@ export function SettingsNotificationsSection({
     [setSubscriptionDraft],
   );
 
+  const channelsById = React.useMemo(
+    () => new Map(channels.map((channel) => [channel.id, channel])),
+    [channels],
+  );
+  // A media server target is managed on its own page, so it has no channel.
+  const targetChannel = (target: NotificationTarget) =>
+    target.targetKind === "plugin_channel"
+      ? (channelsById.get(target.id) ?? null)
+      : null;
+  const targetProvider = (target: NotificationTarget) =>
+    providerByType.get(target.providerType.trim().toLowerCase());
+  const subscriptionEventsLabel = (sub: NotificationSubscriptionRow) =>
+    orderedSubscriptionEventTypes(sub.eventTypes)
+      .map((eventType) => notificationEventLabel(eventType, t))
+      .join(", ");
+
+  const itemMenu = useItemMenu();
+  const targetMenuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: notificationTargets,
+    recordId: notificationTargetValue,
+    contents: (target) => {
+      const channel = targetChannel(target);
+      const provider = targetProvider(target);
+      const actions: ItemMenuEntry[] = [
+        {
+          kind: "action",
+          id: "create-subscription",
+          label: t("settings.notificationSubscriptionCreate"),
+          icon: Plus,
+          disabled: !target.isEnabled || !provider,
+          onSelect: () => startCreateSubscription(target),
+        },
+      ];
+      if (!channel) return { name: target.name, entries: actions };
+      const mutating = mutatingChannelId === channel.id;
+      if (provider?.supportsTest) {
+        actions.push({
+          kind: "action",
+          id: "test",
+          label: t("settings.notificationTest"),
+          icon: Send,
+          disabled: testingChannelId === channel.id,
+          onSelect: () => void testChannel(channel),
+        });
+      }
+      actions.push(
+        {
+          kind: "action",
+          id: channel.isEnabled ? "disable" : "enable",
+          label: t(channel.isEnabled ? "label.disable" : "label.enable"),
+          icon: channel.isEnabled ? Power : PowerOff,
+          disabled: mutating,
+          onSelect: () => void toggleChannelEnabled(channel),
+        },
+        {
+          kind: "action",
+          id: "edit",
+          label: t("label.edit"),
+          icon: Edit,
+          onSelect: () => editChannel(channel),
+        },
+      );
+      return {
+        name: target.name,
+        entries: joinMenuGroups([
+          actions,
+          [
+            {
+              kind: "action",
+              id: "delete",
+              label: t("label.delete"),
+              icon: Trash2,
+              tone: "danger",
+              disabled: mutating,
+              onSelect: () => void deleteChannel(channel),
+            },
+          ],
+        ]),
+      };
+    },
+  });
+  const subscriptionMenuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: subscriptions,
+    recordId: subscriptionId,
+    contents: (sub) => {
+      const mutating = mutatingSubscriptionId === sub.id;
+      return {
+        // A subscription has no name of its own: its events are what it is.
+        name: subscriptionEventsLabel(sub),
+        entries: [
+          {
+            kind: "action",
+            id: sub.isEnabled ? "disable" : "enable",
+            label: t(sub.isEnabled ? "label.disable" : "label.enable"),
+            icon: sub.isEnabled ? Power : PowerOff,
+            disabled: mutating,
+            onSelect: () => void toggleSubscriptionEnabled(sub),
+          },
+          {
+            kind: "action",
+            id: "edit",
+            label: t("label.edit"),
+            icon: Edit,
+            onSelect: () => editSubscription(sub),
+          },
+          { kind: "separator" },
+          {
+            kind: "action",
+            id: "delete",
+            label: t("label.delete"),
+            icon: Trash2,
+            tone: "danger",
+            disabled: mutating,
+            onSelect: () => void deleteSubscription(sub),
+          },
+        ],
+      };
+    },
+  });
+
   return (
     <div id="settings-notifications-section" className="space-y-6 text-sm">
       {/* ── Channels ──────────────────────────────────── */}
@@ -589,7 +720,10 @@ export function SettingsNotificationsSection({
         flush
       >
         <div className="overflow-x-auto">
-          <Table id="settings-notification-channels-table">
+          <Table
+            id="settings-notification-channels-table"
+            {...targetMenuGesture}
+          >
             <TableHeader>
               <TableRow>
                 <TableHead>{t("label.name")}</TableHead>
@@ -604,13 +738,8 @@ export function SettingsNotificationsSection({
             </TableHeader>
             <TableBody>
               {notificationTargets.map((target) => {
-                const channel =
-                  target.targetKind === "plugin_channel"
-                    ? (channels.find((item) => item.id === target.id) ?? null)
-                    : null;
-                const provider = providerByType.get(
-                  target.providerType.trim().toLowerCase(),
-                );
+                const channel = targetChannel(target);
+                const provider = targetProvider(target);
                 const providerLabel =
                   provider?.name ?? humanizeSnakeCase(target.providerType);
                 const targetLabel =
@@ -625,6 +754,8 @@ export function SettingsNotificationsSection({
                       "settings-notification-channel-row",
                       target.name,
                     )}
+                    {...recordMenuItem(notificationTargetValue(target))}
+                    className={RECORD_MENU_CLASS}
                   >
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-2">
@@ -999,7 +1130,10 @@ export function SettingsNotificationsSection({
         flush
       >
         <div className="overflow-x-auto">
-          <Table id="settings-notification-subscriptions-table">
+          <Table
+            id="settings-notification-subscriptions-table"
+            {...subscriptionMenuGesture}
+          >
             <TableHeader>
               <TableRow>
                 <TableHead>{t("settings.notificationEventType")}</TableHead>
@@ -1040,6 +1174,8 @@ export function SettingsNotificationsSection({
                   ).join(",")}
                   data-notification-scope={sub.scope}
                   data-notification-scope-id={sub.scopeId ?? ""}
+                  {...recordMenuItem(sub.id)}
+                  className={RECORD_MENU_CLASS}
                 >
                   <TableCell>
                     <div className="space-y-1">
@@ -1101,13 +1237,7 @@ export function SettingsNotificationsSection({
                   <TableCell className="text-center">
                     <RenderBooleanIcon
                       value={sub.isEnabled}
-                      label={`${t("label.enabled")}: ${orderedSubscriptionEventTypes(
-                        sub.eventTypes,
-                      )
-                        .map((eventType) =>
-                          notificationEventLabel(eventType, t),
-                        )
-                        .join(", ")}`}
+                      label={`${t("label.enabled")}: ${subscriptionEventsLabel(sub)}`}
                     />
                   </TableCell>
                   <TableCell className="text-right">
@@ -1410,6 +1540,7 @@ export function SettingsNotificationsSection({
           </Panel>
         </>
       ) : null}
+      {itemMenu.element}
     </div>
   );
 }

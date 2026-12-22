@@ -37,6 +37,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  joinMenuGroups,
+  openMenuEntries,
+  selectMenuEntry,
+} from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
+import { cn } from "@/lib/utils";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { selectorId } from "@/lib/utils/dom-ids";
@@ -510,6 +522,8 @@ function RecycleBinRelocationNotice({
   );
 }
 
+const recycledItemId = (item: RecycledItem) => item.id;
+
 export function SettingsRecycleBinSection({
   initialHistoryItemId = null,
   enabled,
@@ -614,6 +628,100 @@ export function SettingsRecycleBinSection({
     }
     updateSelection(next);
   };
+  const itemBusy = (item: RecycledItem) =>
+    pendingItemIds.has(item.id) || mutatingId === "__empty__";
+
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: visibleItems,
+    recordId: recycledItemId,
+    contents: (item) => {
+      const name = item.fileName;
+      const selected = selectedItemIds.has(item.id);
+      const disabled = itemBusy(item) || isBusy;
+      const open = openMenuEntries(t, historyItemId === item.id, () =>
+        toggleHistory(item.id),
+      );
+      const select = selectMenuEntry(t, selected, disabled, () =>
+        toggleItem(item, !selected),
+      );
+      if (selected) {
+        const selectionDisabled =
+          selectedActionableItems.length === 0 || isBusy;
+        return {
+          name,
+          heading: t("settings.recycleBinSelectedCount", {
+            count: selectedItems.length,
+          }),
+          entries: joinMenuGroups([
+            [
+              {
+                kind: "action",
+                id: "restore-selected",
+                label: t("settings.recycleBinRestoreSelected"),
+                icon: Undo2,
+                disabled: selectionDisabled,
+                onSelect: () => onRestoreItems(selectedActionableItems),
+              },
+            ],
+            [
+              {
+                kind: "action",
+                id: "clear-selection",
+                label: t("settings.recycleBinClearSelection"),
+                disabled: isBusy,
+                onSelect: () => onSelectedItemIdsChange([]),
+              },
+              select,
+            ],
+            [
+              {
+                kind: "action",
+                id: "delete-selected",
+                label: t("settings.recycleBinDeleteSelected"),
+                icon: Trash2,
+                tone: "danger",
+                disabled: selectionDisabled,
+                onSelect: () => onDeleteItems(selectedActionableItems),
+              },
+            ],
+          ]),
+        };
+      }
+      if (selectedItems.length > 0) {
+        return { name, entries: [...open, select] };
+      }
+      return {
+        name,
+        entries: joinMenuGroups([
+          open,
+          [
+            {
+              kind: "action",
+              id: "restore",
+              label: t("settings.recycleBinRestore"),
+              icon: Undo2,
+              disabled: disabled,
+              onSelect: () => onRestoreItems([item]),
+            },
+          ],
+          [select],
+          [
+            {
+              kind: "action",
+              id: "delete",
+              label: t("settings.recycleBinDelete"),
+              icon: Trash2,
+              tone: "danger",
+              disabled: disabled,
+              onSelect: () => onDeleteItems([item]),
+            },
+          ],
+        ]),
+      };
+    },
+  });
 
   if (settingsLoading) {
     return (
@@ -794,6 +902,7 @@ export function SettingsRecycleBinSection({
               ) : (
                 <Table
                   aria-label={t("settings.recycleBinSection")}
+                  {...menuGesture}
                   wrapperClassName={TABLE_FRAME_CLASS}
                   className="@max-[72rem]/recycle:block"
                 >
@@ -914,9 +1023,7 @@ export function SettingsRecycleBinSection({
                             titleId: item.titleId ?? "",
                             titleFacet: item.titleFacet ?? "",
                           });
-                          const rowBusy =
-                            pendingItemIds.has(item.id) ||
-                            mutatingId === "__empty__";
+                          const rowBusy = itemBusy(item);
                           return (
                             <Fragment key={item.id}>
                               <TableRow
@@ -925,7 +1032,11 @@ export function SettingsRecycleBinSection({
                                   item.id,
                                 )}
                                 data-ui="settings-table-row"
-                                className="scroll-mt-24 cursor-pointer @max-[72rem]/recycle:relative @max-[72rem]/recycle:grid @max-[72rem]/recycle:grid-cols-2 @max-[72rem]/recycle:gap-x-4 @max-[72rem]/recycle:gap-y-3 @max-[72rem]/recycle:p-3 @[40rem]/recycle:grid-cols-3 @max-[72rem]/recycle:[&>td]:min-w-0 @max-[72rem]/recycle:[&>td]:p-0 @max-[72rem]/recycle:[&>td]:[overflow-wrap:anywhere]"
+                                {...recordMenuItem(item.id)}
+                                className={cn(
+                                  "scroll-mt-24 cursor-pointer @max-[72rem]/recycle:relative @max-[72rem]/recycle:grid @max-[72rem]/recycle:grid-cols-2 @max-[72rem]/recycle:gap-x-4 @max-[72rem]/recycle:gap-y-3 @max-[72rem]/recycle:p-3 @[40rem]/recycle:grid-cols-3 @max-[72rem]/recycle:[&>td]:min-w-0 @max-[72rem]/recycle:[&>td]:p-0 @max-[72rem]/recycle:[&>td]:[overflow-wrap:anywhere]",
+                                  RECORD_MENU_CLASS,
+                                )}
                                 onClick={(event) => {
                                   if (
                                     event.target instanceof Element &&
@@ -1117,6 +1228,7 @@ export function SettingsRecycleBinSection({
           )}
         </Panel>
       )}
+      {itemMenu.element}
     </div>
   );
 }

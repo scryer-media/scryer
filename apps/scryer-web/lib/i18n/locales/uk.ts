@@ -7099,6 +7099,10 @@ const uk: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Переглянути й застосувати перейменування для вибраних тайтлів ({{count}}).",
   "title.selectTitle": "Вибрати {{name}}",
+  "title.menuOpen": "Відкрити",
+  "title.menuSelect": "Вибір",
+  "title.menuDeselect": "Зняти вибір",
+  "title.menuActionsFor": "Дії: {{name}}",
   "title.selectAllTitles": "Вибрати всі видимі тайтли",
   "title.seasonMonitored": "Сезон відстежується",
   "title.episodeMonitored": "Епізод відстежується",

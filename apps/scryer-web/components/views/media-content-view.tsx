@@ -20,14 +20,13 @@ import {
   LayoutList,
   Maximize2,
   PanelLeftOpen,
-  PanelRightOpen,
-  Pencil,
   Search,
   SlidersHorizontal,
   Sparkles,
   Table as TableIcon,
   Trash2,
-  X,
+  Edit,
+  Eraser,
 } from "lucide-react";
 import { GraphStar } from "@/components/common/graph-star";
 import {
@@ -53,6 +52,7 @@ import { useActiveDownloadTitleIds } from "@/lib/hooks/use-active-download-title
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
 import {
   Popover,
   PopoverContent,
@@ -150,6 +150,7 @@ import {
   useScrollOverflow,
 } from "./media-content/catalog-filters-panel";
 import type { CatalogSavedFiltersBinding } from "./media-content/catalog-saved-filters-bar";
+import type { TitleMenuSelection } from "./media-content/title-item-menu";
 import { TitleTable } from "./media-content/title-table";
 import { CompactTitleTable } from "./media-content/compact-title-table";
 import {
@@ -2722,6 +2723,94 @@ export function MediaContentView({
       monitoredTitles.filter((title) => selectedTitleIds.has(title.id)).length,
     [monitoredTitles, selectedTitleIds],
   );
+  const itemMenu = useItemMenu();
+  // The bulk bar's actions, in its order, for the menu of a selected title.
+  const menuSelection = React.useMemo<TitleMenuSelection>(() => {
+    const entries: ItemMenuEntry[] = [
+      {
+        kind: "action",
+        id: "bulk-monitor",
+        label: t("title.monitorAction"),
+        icon: Eye,
+        disabled: bulkActionBusy,
+        onSelect: () => void bulkMonitorTitles(true),
+      },
+      {
+        kind: "action",
+        id: "bulk-unmonitor",
+        label: t("title.unmonitorAction"),
+        icon: EyeOff,
+        disabled: bulkActionBusy,
+        onSelect: () => void bulkMonitorTitles(false),
+      },
+      {
+        kind: "action",
+        id: "bulk-edit",
+        label: t("label.edit"),
+        icon: Edit,
+        disabled: bulkActionBusy,
+        onSelect: openBulkTitleEdit,
+      },
+    ];
+    if (canRenameSelectedTitles) {
+      entries.push({
+        kind: "action",
+        id: "bulk-rename",
+        label: t("title.renameAction"),
+        icon: FolderPen,
+        disabled: bulkActionBusy,
+        onSelect: openBulkTitleRename,
+      });
+    }
+    if (canMoveSelectedTitles) {
+      entries.push({
+        kind: "action",
+        id: "bulk-move",
+        label: t("title.moveAction"),
+        icon: FolderInput,
+        disabled: bulkActionBusy,
+        onSelect: openBulkTitleMove,
+      });
+    }
+    entries.push(
+      {
+        kind: "action",
+        id: "bulk-delete",
+        label: t("label.delete"),
+        icon: Trash2,
+        tone: "danger",
+        disabled: bulkActionBusy,
+        onSelect: openBulkTitleDelete,
+      },
+      { kind: "separator" },
+      {
+        kind: "action",
+        id: "bulk-clear",
+        label: t("label.clear"),
+        icon: Eraser,
+        disabled: bulkActionBusy,
+        onSelect: clearSelectedTitles,
+      },
+    );
+    return {
+      selecting: selectedTitleIds.size > 0,
+      count: compactSelectedVisibleCount,
+      entries,
+    };
+  }, [
+    bulkActionBusy,
+    bulkMonitorTitles,
+    canMoveSelectedTitles,
+    canRenameSelectedTitles,
+    clearSelectedTitles,
+    compactSelectedVisibleCount,
+    selectedTitleIds,
+    openBulkTitleDelete,
+    openBulkTitleEdit,
+    openBulkTitleMove,
+    openBulkTitleRename,
+    t,
+  ]);
   const bulkPosterStackTitles = React.useMemo(
     () =>
       monitoredTitles
@@ -3776,7 +3865,7 @@ export function MediaContentView({
           title={t("discovery.filters")}
           onClick={() => setCatalogContextRailCollapsed(false)}
         >
-          <PanelRightOpen className="!size-[1.125rem]" />
+          <SlidersHorizontal className="!size-[1.125rem]" />
           <span className="sm:hidden">{t("discovery.filters")}</span>
         </Button>
       ) : null}
@@ -3843,7 +3932,7 @@ export function MediaContentView({
                     disabled={bulkActionBusy}
                     className="rounded-md"
                   >
-                    <Pencil className="h-4 w-4" />
+                    <Edit className="h-4 w-4" />
                   </TitleTableActionButton>
                   {canRenameSelectedTitles ? (
                     <TitleTableActionButton
@@ -3884,7 +3973,7 @@ export function MediaContentView({
                     disabled={bulkActionBusy}
                     className="rounded-md"
                   >
-                    <X className="h-4 w-4" />
+                    <Eraser className="h-4 w-4" />
                   </TitleTableActionButton>
                 </div>
               </div>
@@ -4310,6 +4399,8 @@ export function MediaContentView({
                       onDelete={handleDeleteCatalogTitle}
                       onAutoQueue={queueExisting}
                       isDeletingById={isDeletingCatalogTitleById}
+                      onToggleMonitored={toggleTitleMonitored}
+                      isTogglingMonitoredById={isTogglingTitleMonitoredById}
                       overviewTargetView={overviewTargetView}
                       showScanLibraryAction={
                         showEmptyStateActions && showInitialScanAction
@@ -4329,6 +4420,8 @@ export function MediaContentView({
                       onToggleSelected={toggleTitleSelection}
                       selectionMode={multiSelectActive}
                       bulkActionBusy={bulkActionBusy}
+                      onOpenItemMenu={itemMenu.open}
+                      menuSelection={menuSelection}
                     />
                   );
                 } else if (collectionViewMode === "graph") {
@@ -4407,6 +4500,8 @@ export function MediaContentView({
                       onToggleSelectAll={toggleAllVisibleTitles}
                       selectionMode={multiSelectActive}
                       bulkActionBusy={bulkActionBusy}
+                      onOpenItemMenu={itemMenu.open}
+                      menuSelection={menuSelection}
                       showScanLibraryAction={
                         showEmptyStateActions && showInitialScanAction
                       }
@@ -4456,6 +4551,8 @@ export function MediaContentView({
                       onToggleSelectAll={toggleAllVisibleTitles}
                       selectionMode={multiSelectActive}
                       bulkActionBusy={bulkActionBusy}
+                      onOpenItemMenu={itemMenu.open}
+                      menuSelection={menuSelection}
                       showScanLibraryAction={
                         showEmptyStateActions && showInitialScanAction
                       }
@@ -4565,7 +4662,7 @@ export function MediaContentView({
                           disabled={bulkActionBusy}
                           className="justify-center gap-2"
                         >
-                          <Pencil className="h-4 w-4" />
+                          <Edit className="h-4 w-4" />
                           {t("label.edit")}
                         </Button>
                         {canManageTitle ? (
@@ -4615,7 +4712,7 @@ export function MediaContentView({
                         disabled={bulkActionBusy}
                         className="gap-2 text-[var(--scry-muted2)]"
                       >
-                        <X className="h-4 w-4" />
+                        <Eraser className="h-4 w-4" />
                         {t("label.clear")}
                       </Button>
                     </div>
@@ -4852,6 +4949,7 @@ export function MediaContentView({
           queueExisting={queueExisting}
         />
       )}
+      {itemMenu.element}
     </div>
   );
 }

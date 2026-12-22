@@ -7,12 +7,12 @@ import * as React from "react";
 import {
   BookOpen,
   ChevronDown,
-  Copy,
   Edit,
   Library,
   Plus,
   Power,
   Trash2,
+  CopyPlus,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { FacetSelect, FacetTags } from "@/components/common/facet-select";
@@ -70,6 +70,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
+import { joinMenuGroups } from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useExternalRuleImport } from "@/lib/hooks/use-external-rule-import";
 import type { ArrCustomFormatDraft } from "@/components/views/settings/arr-custom-format-import-dialog";
@@ -670,6 +677,8 @@ function TemplateGrid({
   );
 }
 
+const ruleSetId = (record: RuleSetRecord) => record.id;
+
 export function SettingsRulesSection({
   canManageTrackedPacks,
   isEditorOpen,
@@ -747,6 +756,55 @@ export function SettingsRulesSection({
       }
     />
   );
+
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: rulePage.rows,
+    recordId: ruleSetId,
+    contents: (record) => {
+      const mutating = mutatingRuleSetId === record.id;
+      const actions: ItemMenuEntry[] = [
+        {
+          kind: "action",
+          id: "toggle",
+          label: t(record.enabled ? "label.disable" : "label.enable"),
+          icon: Power,
+          disabled:
+            mutating || (!record.enabled && Boolean(record.disabledReason)),
+          onSelect: () => void toggleRuleSetEnabled(record),
+        },
+      ];
+      const remove: ItemMenuEntry[] = [];
+      if (record.isManaged) {
+        actions.push({
+          kind: "action",
+          id: "copy",
+          label: t("settings.ruleCopyAsCustom"),
+          icon: CopyPlus,
+          onSelect: () => copyRuleSet(record),
+        });
+      } else if (isUserOwnedRuleSet(record)) {
+        actions.push({
+          kind: "action",
+          id: "edit",
+          label: t("label.edit"),
+          icon: Edit,
+          onSelect: () => editRuleSet(record),
+        });
+        remove.push({
+          kind: "action",
+          id: "delete",
+          label: t("label.delete"),
+          icon: Trash2,
+          tone: "danger",
+          disabled: mutating,
+          onSelect: () => void deleteRuleSet(record),
+        });
+      }
+      return { name: record.name, entries: joinMenuGroups([actions, remove]) };
+    },
+  });
 
   return (
     <div
@@ -845,7 +903,7 @@ export function SettingsRulesSection({
               flush
             >
               <div className="overflow-x-auto">
-                <Table>
+                <Table {...menuGesture}>
                   <TableHeader>
                     <TableRow>
                       {(
@@ -890,6 +948,8 @@ export function SettingsRulesSection({
                         data-ui="settings-table-row"
                         key={record.id}
                         id={selectorId("settings-rule-row", record.id)}
+                        {...recordMenuItem(record.id)}
+                        className={RECORD_MENU_CLASS}
                       >
                         <TableCell className="font-medium">
                           <span
@@ -947,7 +1007,7 @@ export function SettingsRulesSection({
                                 tone="neutral"
                                 onClick={() => copyRuleSet(record)}
                               >
-                                <Copy className="h-4 w-4" />
+                                <CopyPlus className="h-4 w-4" />
                               </IconButton>
                             ) : isUserOwnedRuleSet(record) ? (
                               <>
@@ -1240,6 +1300,7 @@ export function SettingsRulesSection({
           />
         </React.Suspense>
       ) : null}
+      {itemMenu.element}
     </div>
   );
 }

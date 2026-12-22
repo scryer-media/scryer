@@ -2,6 +2,7 @@ import * as React from "react";
 import { useClient } from "urql";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useItemMenu, type ItemMenu } from "@/components/ui/item-menu";
 import {
   Table,
   TableBody,
@@ -11,11 +12,18 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TableDisclosureButton } from "@/components/ui/table-disclosure-button";
+import { openMenuEntries } from "@/components/views/series-overview/series-item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   rulePackRegistryQuery,
   rulePackTemplatesQuery,
 } from "@/lib/graphql/queries";
+import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
@@ -35,6 +43,9 @@ type CommunityTemplate = {
   category: string;
   appliedFacets: string[];
 };
+
+const packId = (pack: CommunityPack) => pack.id;
+const templateId = (template: CommunityTemplate) => template.id;
 
 type PackTemplates =
   { status: "loading" } | { status: "ready"; templates: CommunityTemplate[] };
@@ -116,6 +127,18 @@ export function CommunityRulePacksSection({
 
   const installed = new Set(installedPackIds);
   const available = packs.filter((pack) => !installed.has(pack.id));
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: packs,
+    recordId: packId,
+    contents: (pack) => ({
+      name: pack.name,
+      entries: openMenuEntries(t, expandedPackIds.has(pack.id), () =>
+        setExpanded(pack.id, true),
+      ),
+    }),
+  });
 
   return (
     <section id="settings-community-rule-packs" className="space-y-3">
@@ -129,6 +152,7 @@ export function CommunityRulePacksSection({
           layout="fixed"
           className="min-w-[860px]"
           aria-label={t("settings.communityRulePacks")}
+          {...menuGesture}
         >
           <TableHeader>
             <TableRow>
@@ -167,12 +191,14 @@ export function CommunityRulePacksSection({
                   installing={installingPackId === pack.id}
                   installDisabled={installingPackId !== null}
                   onInstall={onInstall}
+                  menu={itemMenu}
                 />
               ))
             )}
           </TableBody>
         </Table>
       </div>
+      {itemMenu.element}
     </section>
   );
 }
@@ -186,6 +212,7 @@ function CommunityPackRow({
   installing,
   installDisabled,
   onInstall,
+  menu,
 }: {
   pack: CommunityPack;
   expanded: boolean;
@@ -195,6 +222,7 @@ function CommunityPackRow({
   installing: boolean;
   installDisabled: boolean;
   onInstall: (packId: string, templateIds: string[]) => Promise<void> | void;
+  menu: Pick<ItemMenu, "open">;
 }) {
   const t = useTranslate();
   const rowId = selectorId("settings-community-rule-pack", pack.id);
@@ -214,7 +242,12 @@ function CommunityPackRow({
       <TableRow
         id={rowId}
         data-ui="settings-table-row"
-        className="cursor-pointer hover:bg-[var(--scry-rowHover)] [&>td]:align-middle"
+        // An open pack has nothing further to offer.
+        {...(expanded ? undefined : recordMenuItem(pack.id))}
+        className={cn(
+          "cursor-pointer hover:bg-[var(--scry-rowHover)] [&>td]:align-middle",
+          !expanded && RECORD_MENU_CLASS,
+        )}
         onClick={() => onExpandedChange(!expanded)}
       >
         <TableCell>
@@ -261,70 +294,117 @@ function CommunityPackRow({
                   {t("label.loading")}
                 </p>
               ) : (
-                <>
-                  <div className="grid grid-cols-1 gap-2 @[560px]:grid-cols-2 @[900px]:grid-cols-3">
-                    {ready.map((template) => (
-                      <div
-                        key={template.id}
-                        id={selectorId(
-                          "settings-community-rule-pack-template",
-                          template.id,
-                        )}
-                        className="flex flex-col gap-3 rounded-lg border border-border bg-card/50 p-3"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium">
-                            {template.title}
-                          </p>
-                          <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
-                            {template.description}
-                          </p>
-                          <div className="mt-2 flex flex-wrap gap-1">
-                            <Badge tone="neutral" className="text-[10px]">
-                              {template.category}
-                            </Badge>
-                            {template.appliedFacets.map((facet) => (
-                              <Badge
-                                key={facet}
-                                tone="info"
-                                className="text-[10px]"
-                              >
-                                {facet}
-                              </Badge>
-                            ))}
-                          </div>
-                        </div>
-                        {canManage ? (
-                          <div className="flex justify-end">
-                            <Button
-                              id={selectorId(
-                                "settings-rules-library-template-install",
-                                template.id,
-                              )}
-                              type="button"
-                              size="sm"
-                              disabled={installDisabled}
-                              onClick={() => {
-                                setInstallingTemplateId(template.id);
-                                void onInstall(pack.id, [template.id]);
-                              }}
-                            >
-                              {installing &&
-                              installingTemplateId === template.id
-                                ? t("settings.rulePackInstalling")
-                                : t("settings.rulePackInstall")}
-                            </Button>
-                          </div>
-                        ) : null}
-                      </div>
-                    ))}
-                  </div>
-                </>
+                <CommunityTemplateGrid
+                  templates={ready}
+                  canManage={canManage}
+                  installingTemplateId={
+                    installing ? installingTemplateId : null
+                  }
+                  installDisabled={installDisabled}
+                  onInstall={(id) => {
+                    setInstallingTemplateId(id);
+                    void onInstall(pack.id, [id]);
+                  }}
+                  menu={menu}
+                />
               )}
             </div>
           </TableCell>
         </TableRow>
       ) : null}
     </>
+  );
+}
+
+/** An opened pack's rules, each with its own Install. */
+function CommunityTemplateGrid({
+  templates,
+  canManage,
+  installingTemplateId,
+  installDisabled,
+  onInstall,
+  menu,
+}: {
+  templates: readonly CommunityTemplate[];
+  canManage: boolean;
+  installingTemplateId: string | null;
+  installDisabled: boolean;
+  onInstall: (templateId: string) => void;
+  menu: Pick<ItemMenu, "open">;
+}) {
+  const t = useTranslate();
+  const menuGesture = useRecordMenuGesture({
+    menu,
+    records: templates,
+    recordId: templateId,
+    contents: (template) => ({
+      name: template.title,
+      entries: [
+        {
+          kind: "action",
+          id: "install",
+          label: t(
+            installingTemplateId === template.id
+              ? "settings.rulePackInstalling"
+              : "settings.rulePackInstall",
+          ),
+          disabled: installDisabled,
+          onSelect: () => onInstall(template.id),
+        },
+      ],
+    }),
+  });
+  return (
+    <div
+      className="grid grid-cols-1 gap-2 @[560px]:grid-cols-2 @[900px]:grid-cols-3"
+      {...(canManage ? menuGesture : undefined)}
+    >
+      {templates.map((template) => (
+        <div
+          key={template.id}
+          id={selectorId("settings-community-rule-pack-template", template.id)}
+          {...recordMenuItem(template.id)}
+          className={cn(
+            "flex flex-col gap-3 rounded-lg border border-border bg-card/50 p-3",
+            canManage && RECORD_MENU_CLASS,
+          )}
+        >
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium">{template.title}</p>
+            <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
+              {template.description}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-1">
+              <Badge tone="neutral" className="text-[10px]">
+                {template.category}
+              </Badge>
+              {template.appliedFacets.map((facet) => (
+                <Badge key={facet} tone="info" className="text-[10px]">
+                  {facet}
+                </Badge>
+              ))}
+            </div>
+          </div>
+          {canManage ? (
+            <div className="flex justify-end">
+              <Button
+                id={selectorId(
+                  "settings-rules-library-template-install",
+                  template.id,
+                )}
+                type="button"
+                size="sm"
+                disabled={installDisabled}
+                onClick={() => onInstall(template.id)}
+              >
+                {installingTemplateId === template.id
+                  ? t("settings.rulePackInstalling")
+                  : t("settings.rulePackInstall")}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ))}
+    </div>
   );
 }

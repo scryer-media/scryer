@@ -6888,6 +6888,10 @@ const ja: LocaleDictionary = {
   "title.bulkRenameDescription":
     "選択した {{count}} 件のタイトルの名前変更をプレビューして適用します。",
   "title.selectTitle": "{{name}} を選択",
+  "title.menuOpen": "開く",
+  "title.menuSelect": "選択",
+  "title.menuDeselect": "選択解除",
+  "title.menuActionsFor": "{{name}} の操作",
   "title.selectAllTitles": "表示中のタイトルをすべて選択",
   "title.seasonMonitored": "シーズンモニタリング中",
   "title.episodeMonitored": "エピソードモニタリング中",

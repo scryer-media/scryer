@@ -1,12 +1,21 @@
 import * as React from "react";
-import { RefreshScoresButton } from "@/components/common/refresh-scores-button";
+import {
+  RefreshScoresButton,
+  scoreRefreshMenuEntries,
+  useScoreRefresh,
+} from "@/components/common/refresh-scores-button";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { canManageLibrarySubtitles } from "@/lib/utils/permissions";
 import { useEpisodeSubtitleSearch } from "@/lib/hooks/use-episode-subtitle-search";
 import { episodeSelectionActions } from "@/lib/utils/episode-subtitle-search";
-import { FolderOpen, Trash2, Search, X } from "lucide-react";
+import { FolderOpen, Trash2, X, Captions } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import {
+  useItemMenu,
+  useItemMenuGesture,
+  type ItemMenuEntry,
+} from "@/components/ui/item-menu";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Clapperboard } from "lucide-react";
 import { useClient } from "urql";
@@ -108,6 +117,14 @@ import {
   coveredEpisodeIdsForQueueItem,
 } from "@/lib/utils/episode-download-activity";
 import { LoadingMark } from "@/components/common/loading-mark";
+import {
+  joinMenuGroups,
+  SERIES_MENU_ITEM_SELECTOR,
+  type RegisterSeriesItemMenu,
+  type SeriesItemMenu,
+} from "./series-item-menu";
+
+const TIMELINE_MENU_ITEMS = { items: SERIES_MENU_ITEM_SELECTOR };
 
 const EPISODE_QUEUE_PRECEDENCE: Record<string, number> = {
   downloading: 0,
@@ -1308,6 +1325,84 @@ function SeriesOverviewViewImpl({
     [hasDownloadClients, onAutoSearchSeriesMovie, setGlobalStatus, t],
   );
 
+  const itemMenu = useItemMenu();
+  const itemMenusByKeyRef = React.useRef(new Map<string, SeriesItemMenu>());
+  const registerItemMenu = React.useCallback<RegisterSeriesItemMenu>(
+    (key, menu) => {
+      const menus = itemMenusByKeyRef.current;
+      menus.set(key, menu);
+      return () => {
+        if (menus.get(key) === menu) menus.delete(key);
+      };
+    },
+    [],
+  );
+  const selectionScoreRefresh = useScoreRefresh();
+  const scoreSelection = wholeSeasonsSelected
+    ? { seasonIds: selectedSeasons.map(([id]) => id) }
+    : { episodeIds: [...selectedEpisodeIds] };
+  const handleSearchSelectedSubtitles = () => {
+    if (!title) return;
+    void subtitleBatch.start(
+      title.id,
+      [...selectedEpisodeIds],
+      handleClearEpisodeSelection,
+    );
+  };
+  // The bulk bar's actions, in its order, for the menu of a selected episode.
+  const selectionMenuEntries = (): ItemMenuEntry[] =>
+    joinMenuGroups([
+      [
+        ...(canManageTitle
+          ? scoreRefreshMenuEntries(t, selectionScoreRefresh, scoreSelection)
+          : []),
+        ...(episodeActions.canSearchSubtitles
+          ? [
+              {
+                kind: "action",
+                id: "bulk-subtitles",
+                label: t("subtitle.batchSearch"),
+                icon: Captions,
+                disabled: subtitleBatch.pending,
+                onSelect: handleSearchSelectedSubtitles,
+              } as const,
+            ]
+          : []),
+      ],
+      episodeActions.canDelete
+        ? [
+            {
+              kind: "action",
+              id: "bulk-delete",
+              label: t("seriesOverview.deleteSelectedEpisodeFiles", {
+                count: selectedEpisodeIds.size,
+              }),
+              icon: Trash2,
+              tone: "danger",
+              onSelect: handleDeleteSelectedEpisodeFiles,
+            },
+          ]
+        : [],
+    ]);
+  const timelineMenuGesture = useItemMenuGesture((ask) => {
+    const key = ask.target
+      .closest(SERIES_MENU_ITEM_SELECTOR)
+      ?.getAttribute("data-series-menu-item");
+    const menu = key ? itemMenusByKeyRef.current.get(key) : undefined;
+    if (!menu) return;
+    itemMenu.open({
+      ...menu.contents({
+        selecting: episodeSelectionEnabled && selectedEpisodeIds.size > 0,
+        count: selectedEpisodeIds.size,
+        entries: selectionMenuEntries(),
+      }),
+      label: t("title.menuActionsFor", { name: menu.name }),
+      anchor: ask.anchor,
+      byKeyboard: ask.byKeyboard,
+      opener: document.getElementById(menu.openerId),
+    });
+  }, TIMELINE_MENU_ITEMS);
+
   const settingsFocus = useTitleSettingsFocusRequest(title?.id ?? "");
   const canEditTitleSettings = canManageTitle && Boolean(onUpdateTitleOptions);
 
@@ -1657,11 +1752,8 @@ function SeriesOverviewViewImpl({
                     <>
                       {canManageTitle ? (
                         <RefreshScoresButton
-                          selection={
-                            wholeSeasonsSelected
-                              ? { seasonIds: selectedSeasons.map(([id]) => id) }
-                              : { episodeIds: [...selectedEpisodeIds] }
-                          }
+                          selection={scoreSelection}
+                          refresh={selectionScoreRefresh}
                         />
                       ) : null}
                       {episodeActions.canSearchSubtitles && title ? (
@@ -1671,15 +1763,9 @@ function SeriesOverviewViewImpl({
                           variant="outline"
                           size="sm"
                           disabled={subtitleBatch.pending}
-                          onClick={() =>
-                            void subtitleBatch.start(
-                              title.id,
-                              [...selectedEpisodeIds],
-                              handleClearEpisodeSelection,
-                            )
-                          }
+                          onClick={handleSearchSelectedSubtitles}
                         >
-                          <Search className="mr-1.5 h-4 w-4" />
+                          <Captions className="mr-1.5 h-4 w-4" />
                           {t("subtitle.batchSearch")}
                         </Button>
                       ) : null}
@@ -1709,7 +1795,7 @@ function SeriesOverviewViewImpl({
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-4" {...timelineMenuGesture}>
               {timelineItems.length > 0 ? (
                 <>
                   {timelineItems.map((item) => {
@@ -1717,6 +1803,7 @@ function SeriesOverviewViewImpl({
                       return (
                         <SeriesMovieTimelineSection
                           key={item.key}
+                          registerItemMenu={registerItemMenu}
                           link={item.link}
                           sameFilmPlaces={sameFilmPlacesByLink.get(
                             item.link.id,
@@ -1816,6 +1903,8 @@ function SeriesOverviewViewImpl({
                     return (
                       <SeasonSection
                         key={item.key}
+                        registerItemMenu={registerItemMenu}
+                        onOpenItemMenu={itemMenu.open}
                         collection={collection}
                         episodes={sortedEpisodes}
                         episodesReady={collection.id in episodesByCollection}
@@ -2004,6 +2093,7 @@ function SeriesOverviewViewImpl({
           />
         ) : null}
         {replaceConflictDialog}
+        {itemMenu.element}
       </div>
     </>
   );

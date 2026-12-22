@@ -7221,6 +7221,10 @@ const ro: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Previzualizați și aplicați redenumirile pentru titlurile selectate ({{count}}).",
   "title.selectTitle": "Selectează {{name}}",
+  "title.menuOpen": "Deschide",
+  "title.menuSelect": "Selectare",
+  "title.menuDeselect": "Deselectează",
+  "title.menuActionsFor": "Acțiuni pentru {{name}}",
   "title.selectAllTitles": "Selectează toate titlurile vizibile",
   "title.seasonMonitored": "Sezon monitorizat",
   "title.episodeMonitored": "Episod monitorizat",

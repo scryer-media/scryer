@@ -6716,6 +6716,10 @@ const nl: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Hernoemingen voorvertonen en toepassen voor {{count}} geselecteerde titels.",
   "title.selectTitle": "{{name}} selecteren",
+  "title.menuOpen": "Openen",
+  "title.menuSelect": "Selecteren",
+  "title.menuDeselect": "Deselecteren",
+  "title.menuActionsFor": "Acties voor {{name}}",
   "title.selectAllTitles": "Alle zichtbare titels selecteren",
   "title.seasonMonitored": "Seizoen gemonitord",
   "title.episodeMonitored": "Aflevering gemonitord",

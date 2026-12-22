@@ -6752,6 +6752,10 @@ const ko: LocaleDictionary = {
   "title.bulkRenameDescription":
     "선택한 타이틀 {{count}}개의 이름 변경을 미리 보고 적용합니다.",
   "title.selectTitle": "{{name}} 선택",
+  "title.menuOpen": "열기",
+  "title.menuSelect": "선택",
+  "title.menuDeselect": "선택 해제",
+  "title.menuActionsFor": "{{name}} 작업",
   "title.selectAllTitles": "표시된 모든 타이틀 선택",
   "title.seasonMonitored": "시즌 모니터링 중",
   "title.episodeMonitored": "에피소드 모니터링 중",

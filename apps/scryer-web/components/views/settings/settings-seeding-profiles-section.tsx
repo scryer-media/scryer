@@ -30,6 +30,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
+import { cn } from "@/lib/utils";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
   PostImportTracking,
@@ -184,6 +191,8 @@ const POST_IMPORT_TRACKING_LABEL_KEY: Record<PostImportTracking, string> = {
   HAND_OFF: "settings.seedingProfilePostImportTrackingHandOff",
 };
 
+const seedingProfileId = (profile: SeedingProfileRecord) => profile.id;
+
 export function SettingsSeedingProfilesSection({
   loading,
   saving,
@@ -273,6 +282,35 @@ export function SettingsSeedingProfilesSection({
   const defaultProfileMissing =
     defaultProfileId !== null &&
     !profiles.some((profile) => profile.id === defaultProfileId);
+
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: profiles,
+    recordId: seedingProfileId,
+    contents: (profile) => ({
+      name: profile.name,
+      entries: [
+        {
+          kind: "action",
+          id: "edit",
+          label: t("label.edit"),
+          icon: Edit,
+          onSelect: () => loadProfileById(profile.id),
+        },
+        { kind: "separator" },
+        {
+          kind: "action",
+          id: "delete",
+          label: t("label.delete"),
+          icon: Trash2,
+          tone: "danger",
+          disabled: saving,
+          onSelect: () => deleteProfile(profile.id),
+        },
+      ],
+    }),
+  });
 
   return (
     <div id="settings-seeding-profiles-section" className="space-y-4 text-sm">
@@ -403,7 +441,12 @@ export function SettingsSeedingProfilesSection({
             </p>
           ) : (
             <div className="overflow-hidden">
-              <Table overflow="clip" layout="fixed" density="dense">
+              <Table
+                overflow="clip"
+                layout="fixed"
+                density="dense"
+                {...menuGesture}
+              >
                 <TableHeader>
                   <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
                     <TableHead
@@ -440,7 +483,11 @@ export function SettingsSeedingProfilesSection({
                         profile.id,
                       )}
                       data-ui="settings-table-row"
-                      className="border-[var(--scry-border3)] hover:bg-[var(--scry-rowHover)]"
+                      {...recordMenuItem(profile.id)}
+                      className={cn(
+                        "border-[var(--scry-border3)] hover:bg-[var(--scry-rowHover)]",
+                        RECORD_MENU_CLASS,
+                      )}
                     >
                       <TableCell className="truncate font-medium text-[var(--scry-ink2)]">
                         {profile.name}
@@ -983,6 +1030,7 @@ export function SettingsSeedingProfilesSection({
           </Panel>
         </>
       ) : null}
+      {itemMenu.element}
     </div>
   );
 }

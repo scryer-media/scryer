@@ -7230,6 +7230,10 @@ const el: LocaleDictionary = {
   "title.bulkRenameDescription":
     "Προεπισκόπηση και εφαρμογή μετονομασιών για τους επιλεγμένους τίτλους ({{count}}).",
   "title.selectTitle": "Επιλογή: {{name}}",
+  "title.menuOpen": "Άνοιγμα",
+  "title.menuSelect": "Επιλογή",
+  "title.menuDeselect": "Αποεπιλογή",
+  "title.menuActionsFor": "Ενέργειες για {{name}}",
   "title.selectAllTitles": "Επιλογή όλων των ορατών τίτλων",
   "title.seasonMonitored": "Η σεζόν παρακολουθείται",
   "title.episodeMonitored": "Το επεισόδιο παρακολουθείται",

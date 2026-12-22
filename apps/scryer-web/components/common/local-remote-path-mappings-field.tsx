@@ -1,5 +1,5 @@
 import * as React from "react";
-import { FolderOpen, Plus, Trash2 } from "lucide-react";
+import { FolderOpen, Plus, CircleMinus } from "lucide-react";
 import { FolderBrowserDialog } from "@/components/setup/folder-browser-dialog";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
@@ -297,7 +297,7 @@ export function LocalRemotePathMappingsField({
                     className="h-9 w-9 shrink-0"
                     onClick={() => removeRow(index)}
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <CircleMinus className="h-4 w-4" />
                   </IconButton>
                 ) : (
                   <div className="h-9 w-9 shrink-0" aria-hidden="true" />

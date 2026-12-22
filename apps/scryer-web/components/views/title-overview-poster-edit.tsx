@@ -1,5 +1,7 @@
 import * as React from "react";
-import { Pencil } from "lucide-react";
+import {
+  Edit,
+} from "lucide-react";
 
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
@@ -46,7 +48,7 @@ export function TitleOverviewPosterEdit({
           aria-hidden="true"
           className="flex size-11 items-center justify-center rounded-full bg-black/55 shadow-[0_4px_14px_rgba(0,0,0,0.4)] ring-1 ring-white/25 [@media(hover:none)]:size-auto [@media(hover:none)]:bg-transparent [@media(hover:none)]:shadow-none [@media(hover:none)]:ring-0"
         >
-          <Pencil className="size-5 [@media(hover:none)]:size-4" />
+          <Edit className="size-5 [@media(hover:none)]:size-4" />
         </span>
       </button>
     </div>

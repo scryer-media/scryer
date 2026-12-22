@@ -12,6 +12,7 @@ import {
 import { TextActionButton } from "@/components/ui/text-action-button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ITEM_MENU_HOLD_CLASS } from "@/components/ui/item-menu";
 import {
   TableActionsCell,
   TableCell,
@@ -60,6 +61,14 @@ import {
   type TranslateFn,
 } from "./season-section-utils";
 import { LoadingMark } from "@/components/common/loading-mark";
+import {
+  episodeMenuContents,
+  openMenuEntries,
+  selectMenuEntry,
+  seriesMenuItemKey,
+  useRegisterSeriesItemMenu,
+  type RegisterSeriesItemMenu,
+} from "./series-item-menu";
 
 function renderEpisodeTypeBadges(episode: CollectionEpisode, t: TranslateFn) {
   return (
@@ -164,6 +173,8 @@ export type EpisodeRowProps = {
   selected?: boolean;
   /** True while a deletion job is working through this episode's media files. */
   selectionPending?: boolean;
+  /** Hands this row's menu to the screen, whose gesture opens it. */
+  registerItemMenu?: RegisterSeriesItemMenu;
   queueItem?: DownloadQueueItem;
   releaseBlocklistEntries: TitleReleaseBlocklistEntry[];
   searchBlocked: boolean;
@@ -202,6 +213,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
   onToggleSelected,
   selected = false,
   selectionPending = false,
+  registerItemMenu,
   queueItem,
   releaseBlocklistEntries,
   searchBlocked,
@@ -321,6 +333,73 @@ export const EpisodeRow = React.memo(function EpisodeRow({
     );
   }, [episode.id, episode.monitored, onSetEpisodeMonitored]);
 
+  const canInteractiveSearch = Boolean(
+    onRunEpisodeSearch && onQueueFromEpisodeSearch,
+  );
+  const menuItemKey = seriesMenuItemKey("episode", episode.id);
+  useRegisterSeriesItemMenu(registerItemMenu, menuItemKey, {
+    name: episodeDisplayTitle(episode, t),
+    // The table's title cell takes no focus; the card's is a button.
+    openerId: selectorId(
+      isMobile
+        ? "series-overview-episode-details-toggle"
+        : "series-overview-episode-monitor",
+      episode.id,
+    ),
+    contents: (selection) =>
+      episodeMenuContents({
+        t,
+        name: episodeDisplayTitle(episode, t),
+        selected,
+        selection,
+        open: openMenuEntries(
+          t,
+          isPanelOpen && activeTab === "details",
+          handleToggleEpisodeDetails,
+        ),
+        actions: [
+          {
+            kind: "action",
+            id: "monitor",
+            label: t("title.episodeMonitored"),
+            icon: episode.monitored ? Eye : EyeOff,
+            disabled: !onSetEpisodeMonitored || episodeToggling,
+            onSelect: handleToggleEpisodeMonitored,
+          },
+          ...(onAutoSearchEpisode
+            ? [
+                {
+                  kind: "action",
+                  id: "auto-search",
+                  label: t("label.search"),
+                  icon: Zap,
+                  disabled: autoSearching,
+                  onSelect: handleAutoSearchClick,
+                } as const,
+              ]
+            : []),
+          ...(canInteractiveSearch
+            ? [
+                {
+                  kind: "action",
+                  id: "interactive-search",
+                  label: t("label.interactiveSearch"),
+                  icon: Search,
+                  onSelect: handleOpenEpisodeSearch,
+                } as const,
+              ]
+            : []),
+        ],
+        select: onToggleSelected
+          ? [
+              selectMenuEntry(t, selected, selectionPending, () =>
+                onToggleSelected(episode.id),
+              ),
+            ]
+          : [],
+      }),
+  });
+
   const panelContent = isPanelOpen ? (
     <EpisodePanelContent
       activeTab={activeTab}
@@ -410,7 +489,13 @@ export const EpisodeRow = React.memo(function EpisodeRow({
         data-episode-id={episode.id}
         className="@container rounded-lg border border-border bg-card/50 p-3"
       >
-        <div className="flex items-start gap-3">
+        <div
+          data-series-menu-item={registerItemMenu ? menuItemKey : undefined}
+          className={cn(
+            "flex items-start gap-3",
+            registerItemMenu && ITEM_MENU_HOLD_CLASS,
+          )}
+        >
           {selectionCheckbox ? (
             <div className={cn("mt-1 shrink-0", cardDimClass)}>
               {selectionCheckbox}
@@ -522,7 +607,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
                   <span>{t("label.search")}</span>
                 </TextActionButton>
               ) : null}
-              {onRunEpisodeSearch && onQueueFromEpisodeSearch ? (
+              {canInteractiveSearch ? (
                 <TextActionButton
                   id={seriesOverviewEpisodeInteractiveSearchId(
                     facet,
@@ -567,7 +652,11 @@ export const EpisodeRow = React.memo(function EpisodeRow({
         )}
         data-episode-id={episode.id}
         data-ui="episode-row"
-        className="cv-auto-row-sm"
+        data-series-menu-item={registerItemMenu ? menuItemKey : undefined}
+        className={cn(
+          "cv-auto-row-sm",
+          registerItemMenu && ITEM_MENU_HOLD_CLASS,
+        )}
       >
         {selectionCheckbox ? (
           <TableCell
@@ -687,7 +776,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
                 )}
               </EpisodeTableActionButton>
             ) : null}
-            {onRunEpisodeSearch && onQueueFromEpisodeSearch ? (
+            {canInteractiveSearch ? (
               <EpisodeTableActionButton
                 id={seriesOverviewEpisodeInteractiveSearchId(
                   facet,

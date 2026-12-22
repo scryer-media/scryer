@@ -1,6 +1,9 @@
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
 import * as React from "react";
-import { Search, X } from "lucide-react";
+import {
+  Search,
+  Eraser,
+} from "lucide-react";
 import { useClient } from "urql";
 
 import { TitlePosterSlot } from "@/components/title-poster-slot";
@@ -300,7 +303,7 @@ export function TitleAutocompletePicker({
                 className="inline-flex h-7 w-8 items-center justify-center border-l border-accent-foreground/15 text-accent-foreground/80 transition-colors hover:bg-accent-foreground/10 hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label={t("label.clear")}
               >
-                <X className="h-4 w-4" />
+                <Eraser className="h-4 w-4" />
               </button>
             </ActionTooltip>
           </div>

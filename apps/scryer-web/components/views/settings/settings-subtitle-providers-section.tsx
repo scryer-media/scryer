@@ -35,6 +35,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { useItemMenu } from "@/components/ui/item-menu";
+import {
+  RECORD_MENU_CLASS,
+  recordMenuItem,
+  useRecordMenuGesture,
+} from "@/components/views/settings/record-menu";
+import { cn } from "@/lib/utils";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
   ConfigFieldDef,
@@ -370,6 +377,9 @@ function DynamicSubtitleConfigField({
   );
 }
 
+const providerRecordId = (provider: SubtitleProviderConfigRecord) =>
+  provider.id;
+
 export function SettingsSubtitleProvidersSection({
   editingProviderId,
   providerDraft,
@@ -504,6 +514,44 @@ export function SettingsSubtitleProvidersSection({
     [setProviderDraft],
   );
 
+  const itemMenu = useItemMenu();
+  const menuGesture = useRecordMenuGesture({
+    menu: itemMenu,
+    records: providerConfigs,
+    recordId: providerRecordId,
+    contents: (provider) => ({
+      name: provider.name,
+      entries: [
+        {
+          kind: "action",
+          id: "edit",
+          label: t("label.edit"),
+          icon: Edit,
+          disabled: mutatingProviderId !== null,
+          onSelect: () => editProvider(provider),
+        },
+        {
+          kind: "action",
+          id: "toggle",
+          label: t(provider.isEnabled ? "label.disable" : "label.enable"),
+          icon: provider.isEnabled ? Power : PowerOff,
+          disabled: mutatingProviderId !== null,
+          onSelect: () => void toggleProviderEnabled(provider),
+        },
+        { kind: "separator" },
+        {
+          kind: "action",
+          id: "delete",
+          label: t("label.delete"),
+          icon: Trash2,
+          tone: "danger",
+          disabled: mutatingProviderId !== null,
+          onSelect: () => void deleteProvider(provider),
+        },
+      ],
+    }),
+  });
+
   return (
     <div id="settings-subtitle-providers-section" className="space-y-4">
       <Panel
@@ -528,7 +576,12 @@ export function SettingsSubtitleProvidersSection({
         flush
       >
         <div className="overflow-hidden">
-          <Table overflow="clip" layout="fixed" density="dense">
+          <Table
+            overflow="clip"
+            layout="fixed"
+            density="dense"
+            {...menuGesture}
+          >
             <TableHeader>
               <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
                 <TableHead
@@ -574,7 +627,11 @@ export function SettingsSubtitleProvidersSection({
                       "settings-subtitle-provider-row",
                       provider.name,
                     )}
-                    className="border-[var(--scry-border3)] hover:bg-[var(--scry-rowHover)]"
+                    {...recordMenuItem(provider.id)}
+                    className={cn(
+                      "border-[var(--scry-border3)] hover:bg-[var(--scry-rowHover)]",
+                      RECORD_MENU_CLASS,
+                    )}
                   >
                     <TableCell className="truncate font-medium text-[var(--scry-ink2)]">
                       {provider.name}
@@ -860,6 +917,7 @@ export function SettingsSubtitleProvidersSection({
           </form>
         </>
       ) : null}
+      {itemMenu.element}
     </div>
   );
 }

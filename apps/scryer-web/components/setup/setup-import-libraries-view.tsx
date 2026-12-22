@@ -13,9 +13,9 @@ import {
   FolderSymlink,
   Library,
   Plus,
-  RotateCw,
   Trash2,
   TriangleAlert,
+  RotateCcw,
 } from "lucide-react";
 
 import { AddNewButton } from "@/components/common/add-new-button";
@@ -421,7 +421,7 @@ export default function SetupImportLibrariesView({
                 onClick={() => void loadPreview()}
                 tone="accent"
                 size="sm"
-                leadingIcon={<RotateCw size={14} />}
+                leadingIcon={<RotateCcw size={14} />}
               >
                 {t("setup.retry")}
               </TextActionButton>
