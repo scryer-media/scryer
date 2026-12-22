@@ -3,7 +3,7 @@
 //! connected worker that reads discs. Scryer never makes, fetches or shares
 //! a key file otherwise, and never logs or returns its bytes.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -304,25 +304,33 @@ fn sweep_key_folder_blocking(dir: &Path, recorded: &BTreeSet<String>) -> KeyFold
 }
 
 /// The finished key files in `dir` whose id is not among the recorded ones,
-/// by id and at most [`MAX_UNRECORDED_LISTED`].
+/// in the order of their ids: the first [`MAX_UNRECORDED_LISTED`].
 fn unrecorded_key_files_blocking(
     dir: &Path,
     recorded: &BTreeSet<String>,
 ) -> Result<Vec<UnrecordedKeyFile>, scryer_disk::DiskError> {
-    let mut found = Vec::new();
+    let mut found: BTreeMap<String, Option<u64>> = BTreeMap::new();
     each_key_folder_file_blocking(dir, |name, entry| {
-        if found.len() < MAX_UNRECORDED_LISTED
-            && let Some(id) = built_key_file_id(name)
-            && !recorded.contains(id)
+        let Some(id) = built_key_file_id(name).filter(|id| !recorded.contains(*id)) else {
+            return;
+        };
+        let full = found.len() >= MAX_UNRECORDED_LISTED;
+        if full
+            && found
+                .last_key_value()
+                .is_some_and(|(last, _)| id > last.as_str())
         {
-            found.push(UnrecordedKeyFile {
-                id: id.to_owned(),
-                size_bytes: entry.len().ok(),
-            });
+            return;
+        }
+        found.insert(id.to_owned(), entry.len().ok());
+        if full {
+            found.pop_last();
         }
     })?;
-    found.sort_by(|a, b| a.id.cmp(&b.id));
-    Ok(found)
+    Ok(found
+        .into_iter()
+        .map(|(id, size_bytes)| UnrecordedKeyFile { id, size_bytes })
+        .collect())
 }
 
 /// Remove the finished key file `id` that no record names. False when the
@@ -891,6 +899,25 @@ mod tests {
             assert_eq!(std::fs::read(dir.join(stray)).unwrap(), b"kept", "{stray}");
         }
         assert_eq!(std::fs::read(&sibling).unwrap(), b"kept");
+    }
+
+    #[test]
+    fn the_first_unrecorded_key_files_by_id_are_listed_whatever_order_the_folder_has() {
+        let root = tempfile::tempdir().unwrap();
+        let ids: Vec<String> = (0..MAX_UNRECORDED_LISTED + 40)
+            .map(|at| format!("{:032x}", at + 1))
+            .collect();
+        // Written last to first: no order a folder lists in is by chance
+        // the one of the ids alone.
+        for id in ids.iter().rev() {
+            std::fs::write(key_path(root.path(), id), b"synthetic").unwrap();
+        }
+        let listed: Vec<String> = unrecorded_key_files_blocking(root.path(), &BTreeSet::new())
+            .unwrap()
+            .into_iter()
+            .map(|file| file.id)
+            .collect();
+        assert_eq!(listed, ids[..MAX_UNRECORDED_LISTED]);
     }
 
     #[cfg(unix)]

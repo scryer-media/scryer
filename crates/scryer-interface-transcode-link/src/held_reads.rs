@@ -14,6 +14,8 @@
 //! with nothing left to send ends without reaching a worker, by what was
 //! said of its files when they were read ([`crate::read_record`]). If
 //! nothing was said of one of them, the worker is given the run to say it.
+//! A read that waits for its worker or its disc ends the same way, without
+//! either ([`LinkJobs::settled_read`]).
 //!
 //! The form of a run in chunks is noted in the read's folder before the run
 //! is given, so a restarted Scryer goes on with it. A run whose form cannot
@@ -24,7 +26,7 @@
 //! neither waits for what the other holds. The list of released reads is
 //! locked before the jobs and the connections, never after them.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -33,7 +35,8 @@ use chrono::Utc;
 use scryer_application::AppResult;
 use scryer_application::optical::refusal::PassReason;
 use scryer_application::transcoding::jobs::{
-    OpticalReadFile, OpticalReadKept, OpticalReadStart, TranscodePiece, TranscodeRunAnswer,
+    OpticalReadFile, OpticalReadKept, OpticalReadStart, SettledOpticalRead, TranscodePiece,
+    TranscodeRunAnswer,
 };
 use scryer_transcode_link::accept::{ChunkLease, UploadLease};
 use scryer_transcode_link::checkin::Optical;
@@ -465,12 +468,7 @@ impl LinkJobs {
         );
         let looked = Self::blocking_within(&self.finishes, move || {
             let (accepted, unread) = store.accepted_blocking(&at, &sizes, || on.still())?;
-            let whole = !sizes.is_empty() && accepted.len() == sizes.len();
-            let report = if whole {
-                at.record_blocking()?.report(&accepted)
-            } else {
-                None
-            };
+            let report = whole_report_blocking(&at, &sizes, &accepted)?;
             Ok((accepted, unread, report))
         })
         .await;
@@ -482,13 +480,7 @@ impl LinkJobs {
                 if let Some((file, error)) = unread.first() {
                     warn!(job_id = %start.job_id, files = unread.len(), file, reason = error.code(), detail = error.detail(), "could not read what is held of a disc read");
                 }
-                let pieces: Vec<TranscodePiece> = accepted
-                    .iter()
-                    .filter_map(|(&index, &hash)| {
-                        let file = start.files.get(usize::try_from(index).ok()?)?;
-                        Some(held_piece(held, start.run, index, file.length, hash))
-                    })
-                    .collect();
+                let pieces = held_pieces(held, start, &accepted);
                 if !pieces.is_empty() {
                     match sink.record_pieces(worker_id, &start.job_id, pieces).await {
                         Ok(true) => {}
@@ -790,6 +782,76 @@ impl LinkJobs {
         }
     }
 
+    /// How run `start` ends with no worker: every file of the read is held,
+    /// and each was given its last word when it was read. `None` when a
+    /// worker must send or say something. What an earlier run of the read
+    /// still leases ends first, so none of its files changes after.
+    pub async fn settled_read(&self, start: &OpticalReadStart) -> Option<SettledOpticalRead> {
+        let held = self.kept_read(start)?;
+        let mut looked = self.whole_read(&held, start).await?;
+        let leased: Vec<(String, String)> = {
+            let inner = self.lock();
+            let given = inner
+                .jobs
+                .get(&start.job_id)
+                .and_then(|served| served.drive.as_ref())
+                .is_some_and(|given| given.run >= start.run);
+            if given {
+                // The run went to its worker meanwhile.
+                return None;
+            }
+            inner
+                .jobs
+                .iter()
+                .filter(|(job, served)| {
+                    **job == start.job_id
+                        || matches!(&served.form, Some(ReadForm::Chunks(other))
+                            if other.read == held.read && other.import == held.import)
+                })
+                .map(|(job, served)| (served.worker.clone(), job.clone()))
+                .collect()
+        };
+        if !leased.is_empty() {
+            for (worker, job) in leased {
+                self.stop(&worker, &job);
+            }
+            looked = self.whole_read(&held, start).await?;
+        }
+        let (pieces, report) = looked;
+        info!(job_id = %start.job_id, run = start.run, unreadable = report.unreadable.len(), "every file of a disc read is held; its worker is not asked");
+        Some(SettledOpticalRead {
+            pieces,
+            reason: PassReason::of(report.end),
+            report: optical_read_report(&report, &start.files),
+            end: pass_end(report),
+        })
+    }
+
+    /// Every file of the read as pieces of run `start`, and what was said of
+    /// them; `None` unless all are held and have their last word.
+    async fn whole_read(
+        &self,
+        held: &HeldRead,
+        start: &OpticalReadStart,
+    ) -> Option<(Vec<TranscodePiece>, PassReport)> {
+        let (store, at, sizes) = (self.store.clone(), held.clone(), sizes_of(&start.files));
+        let looked = Self::blocking_within(&self.finishes, move || {
+            let (accepted, _) = store.accepted_blocking(&at, &sizes, || Ok(()))?;
+            let report = whole_report_blocking(&at, &sizes, &accepted)?;
+            Ok(report.map(|report| (accepted, report)))
+        })
+        .await;
+        match looked {
+            Ok(whole) => {
+                whole.map(|(accepted, report)| (held_pieces(held, start, &accepted), report))
+            }
+            Err(error) => {
+                warn!(job_id = %start.job_id, reason = error.code(), detail = error.detail(), "could not read what is held of a disc read");
+                None
+            }
+        }
+    }
+
     /// The import is over: what it still leases ends, writers are waited
     /// for, and its reads are released on the workers that keep them, now or
     /// when they next connect. Nothing is deleted here: the import cleanup
@@ -923,6 +985,34 @@ fn leased_reads(inner: &Mutex<Inner>) -> HashSet<ReadId> {
 
 fn sizes_of(files: &[OpticalReadFile]) -> Vec<u64> {
     files.iter().map(|file| file.length).collect()
+}
+
+/// What was said of the read's files when all of them, of `sizes`, are
+/// `accepted` and have their last word; `None` otherwise.
+fn whole_report_blocking(
+    held: &HeldRead,
+    sizes: &[u64],
+    accepted: &BTreeMap<u32, Hash>,
+) -> Result<Option<PassReport>, LinkError> {
+    if sizes.is_empty() || accepted.len() != sizes.len() {
+        return Ok(None);
+    }
+    Ok(held.record_blocking()?.report(accepted))
+}
+
+/// The accepted files as pieces of run `start`.
+fn held_pieces(
+    held: &HeldRead,
+    start: &OpticalReadStart,
+    accepted: &BTreeMap<u32, Hash>,
+) -> Vec<TranscodePiece> {
+    accepted
+        .iter()
+        .filter_map(|(&index, &hash)| {
+            let file = start.files.get(usize::try_from(index).ok()?)?;
+            Some(held_piece(held, start.run, index, file.length, hash))
+        })
+        .collect()
 }
 
 /// An accepted file as the piece of run `run`. Its chunks were each checked

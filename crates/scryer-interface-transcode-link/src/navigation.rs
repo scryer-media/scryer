@@ -422,10 +422,17 @@ impl LinkJobs {
         let mut inner = self.lock();
         let nav = inner.navigation.get_mut(upload.job()).ok_or_else(unknown)?;
         match frame {
-            Ok(frame) => self.leases.commit(sealed, || {
+            // Nothing but a move in memory, so the runtime does not wait.
+            Ok(frame) => match self.leases.commit(sealed, || {
                 nav.committed = Some(frame);
                 Ok(KEEP_FROM)
-            }),
+            })? {
+                Commit::Stands(keep_from) => Ok(keep_from),
+                Commit::LeaseEnded(_) => {
+                    nav.committed = None;
+                    Err(unknown())
+                }
+            },
             Err(error) => {
                 if let Some(answer) = nav.answer.take() {
                     let _ = answer.send(Err(refused_frame(error.kind())));

@@ -475,6 +475,16 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         0
     }
 
+    /// How run `start` of a read ends without its worker, when every file of
+    /// it is held and has its last word; `None` when the worker is needed.
+    async fn settled_optical_read(
+        &self,
+        start: &crate::transcoding::jobs::OpticalReadStart,
+    ) -> Option<crate::transcoding::jobs::SettledOpticalRead> {
+        let _ = start;
+        None
+    }
+
     /// The import is finished, cancelled or expired: nothing more is
     /// received for its reads, and the workers are told to drop what they
     /// kept of them. Called before the import's scratch folder is removed;

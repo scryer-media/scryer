@@ -47,7 +47,7 @@ use std::time::{Duration, Instant};
 use scryer_application::disk::{
     Access, Disk, DiskError, IfPresent, Open, Parents, PathReading, ReadAt, Remove,
 };
-use scryer_application::optical::folder::{import_folder, optical_root};
+use scryer_application::optical::folder::{READS_FOLDER, import_folder, optical_root};
 use scryer_transcode_link::accept::{ChunkWrite, HeldFile};
 use scryer_transcode_link::chunks::{ChunkMap, Hash, ReadId, chunk_hash, chunk_span};
 use scryer_transcode_link::{ErrorKind, LinkError};
@@ -55,8 +55,6 @@ use tokio::sync::{Mutex as AsyncMutex, OwnedMutexGuard};
 
 use crate::read_record::ReadRecord;
 
-/// The folder of an import's reads, in the import's own folder.
-const READS_FOLDER: &str = "reads";
 /// What the read's workers said of its accepted files.
 const REPORTS_FILE: &str = "reports";
 /// The run last given that sends its files in chunks.

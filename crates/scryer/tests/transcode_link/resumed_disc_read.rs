@@ -250,11 +250,9 @@ impl Import {
         }
     }
 
-    /// Start the whole disc's read, or start it again, and take the run its
-    /// worker is given.
-    async fn start(&mut self) -> Run {
-        let queued = self
-            .ctx
+    /// Start the whole disc's read, or start it again; its job.
+    async fn queue(&self) -> String {
+        self.ctx
             .app
             .start_optical_import(
                 &self.admin,
@@ -267,7 +265,31 @@ impl Import {
                 },
             )
             .await
-            .expect("the read starts");
+            .expect("the read starts")
+    }
+
+    /// Wait until the import's read is at `phase`.
+    async fn until(&self, phase: OpticalReadPhase) -> OpticalImport {
+        wait_until("the read's phase", || async {
+            self.row().await.read_phase == phase
+        })
+        .await;
+        self.row().await
+    }
+
+    /// The worker goes away and does not come back.
+    async fn worker_leaves(&self) {
+        self.worker.driver.abort();
+        wait_until("the worker to leave", || async {
+            let worker = self.row().await.worker_id;
+            !listed(&self.ctx, &self.admin, &worker).await.connected
+        })
+        .await;
+    }
+
+    /// [`Self::queue`], and take the run its worker is given.
+    async fn start(&mut self) -> Run {
+        let queued = self.queue().await;
         loop {
             match self.control.next().await {
                 Push::Job { job, .. } => assert_eq!(job, queued),
@@ -417,10 +439,7 @@ impl Import {
             .await,
             (204, None)
         );
-        wait_until("the read ended", || async {
-            self.row().await.read_phase == phase
-        })
-        .await;
+        self.until(phase).await;
         // The drive takes its next job once the worker says it let go of
         // this one.
         self.beats += 1;
@@ -533,6 +552,179 @@ async fn the_damage_a_failed_run_told_is_the_imports_after_the_run_that_went_on(
     let damage = FileDamage { bytes: Some(2048) };
     read_in_two_runs(&mut import, Some(damage)).await;
     assert_eq!(import.unreadable().await, ["BDMV/STREAM/00001.m2ts"]);
+    import.assert_delivered();
+    import.wire.stop().await;
+}
+
+const ALL_SENT: KeptUse = KeptUse {
+    files: 0,
+    damaged: 0,
+    chunks_sent: 4,
+    chunks_held: 0,
+};
+
+/// A run that delivers both files and then ends as `end`, having said
+/// `words` of them, with the import's read then at `phase`.
+async fn deliver_all(
+    import: &mut Import,
+    end: PassEnd,
+    words: impl FnOnce(&Run) -> Vec<AcceptedFile>,
+    phase: OpticalReadPhase,
+) -> Run {
+    let run = import.start().await;
+    for index in 0..run.files.len() {
+        import.deliver(&run, index).await;
+    }
+    let words = words(&run);
+    import.end(&run, end, words, ALL_SENT, phase).await;
+    run
+}
+
+fn damaged() -> Option<FileDamage> {
+    Some(FileDamage { bytes: Some(2048) })
+}
+
+/// Scryer has every file and the last word on each, and the worker is away:
+/// the read started again ends by what was said of the files.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_read_with_every_file_held_ends_without_its_worker() {
+    let mut import = Import::inspected().await;
+    let words = |run: &Run| {
+        vec![
+            run.said(0, damaged()),
+            AcceptedFile {
+                hashes_unverified: true,
+                ..run.said(1, None)
+            },
+        ]
+    };
+    let first = deliver_all(
+        &mut import,
+        PassEnd::PassUploadFailed,
+        words,
+        OpticalReadPhase::Failed,
+    )
+    .await;
+    import.worker_leaves().await;
+
+    let job = import.queue().await;
+    assert_ne!(job, first.job);
+    let ready = import.until(OpticalReadPhase::Ready).await;
+    assert_eq!(ready.read_job_id, Some(job));
+    assert_eq!(ready.attention_code, None);
+    assert!(ready.hashes_unverified);
+    assert_eq!(ready.reserved_bytes, 0);
+    assert_eq!(import.unreadable().await, ["BDMV/STREAM/00001.m2ts"]);
+    import.assert_delivered();
+    import.wire.stop().await;
+}
+
+/// The disc left after the last file: nothing is read from it any more, so
+/// the read does not wait for it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_read_with_every_file_held_does_not_wait_for_its_disc() {
+    let mut import = Import::inspected().await;
+    deliver_all(
+        &mut import,
+        PassEnd::PassDiscRemoved,
+        |run| vec![run.said(0, damaged()), run.said(1, None)],
+        OpticalReadPhase::Ready,
+    )
+    .await;
+    assert_eq!(import.unreadable().await, ["BDMV/STREAM/00001.m2ts"]);
+    import.assert_delivered();
+    import.wire.stop().await;
+}
+
+/// The damage of the earlier read is not the later one's, which read the
+/// bytes the earlier could not.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_clean_read_again_leaves_no_damage_of_the_read_before() {
+    let mut import = Import::inspected().await;
+    let mut first = import.start().await;
+    first.files[0].1[0] ^= 0xff;
+    for index in 0..2 {
+        import.deliver(&first, index).await;
+    }
+    let words = vec![first.said(0, damaged()), first.said(1, None)];
+    import
+        .end(
+            &first,
+            PassEnd::PassDone,
+            words,
+            ALL_SENT,
+            OpticalReadPhase::Ready,
+        )
+        .await;
+    assert_eq!(import.unreadable().await, ["BDMV/STREAM/00001.m2ts"]);
+    deliver_all(
+        &mut import,
+        PassEnd::PassDone,
+        |run| vec![run.said(0, None), run.said(1, None)],
+        OpticalReadPhase::Ready,
+    )
+    .await;
+    assert!(import.unreadable().await.is_empty());
+    import.assert_delivered();
+    import.wire.stop().await;
+}
+
+/// Every file is held, but the reader had not finished with one: its worker
+/// is asked. One that lost what it had noted of the file cannot say, and the
+/// read stands only once a run says it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_held_file_without_a_last_word_is_the_workers_to_speak_of() {
+    let mut import = Import::inspected().await;
+    let provisional = |run: &Run| {
+        vec![
+            run.said(0, None),
+            AcceptedFile {
+                provisional: true,
+                ..run.said(1, None)
+            },
+        ]
+    };
+    deliver_all(
+        &mut import,
+        PassEnd::PassUploadFailed,
+        provisional,
+        OpticalReadPhase::Failed,
+    )
+    .await;
+
+    let held = KeptUse {
+        files: 2,
+        damaged: 0,
+        chunks_sent: 0,
+        chunks_held: 4,
+    };
+    let lost = import.start().await;
+    for index in 0..2 {
+        assert_eq!(import.deliver(&lost, index).await, [0_u32; 0]);
+    }
+    let words = vec![lost.said(0, None)];
+    import
+        .end(
+            &lost,
+            PassEnd::PassDone,
+            words,
+            held,
+            OpticalReadPhase::Failed,
+        )
+        .await;
+
+    let last = import.start().await;
+    let words = vec![last.said(1, damaged())];
+    import
+        .end(
+            &last,
+            PassEnd::PassDone,
+            words,
+            held,
+            OpticalReadPhase::Ready,
+        )
+        .await;
+    assert_eq!(import.unreadable().await, ["BDMV/STREAM/00002.m2ts"]);
     import.assert_delivered();
     import.wire.stop().await;
 }

@@ -232,6 +232,33 @@ async fn a_withdrawn_file_is_wanted_again() {
     assert!(accepted_path(&read).exists());
 }
 
+/// What is held is counted anew once a file was withdrawn: chunks of it may
+/// still be there, and none of it counts as received that is not.
+#[tokio::test]
+async fn what_is_held_is_counted_again_when_a_file_is_withdrawn() {
+    let read = kept_read().await;
+    let size = read.clip.len() as u64;
+    accept_kept(&read, 1).await;
+    read.f.link.optical_held.store(size, Ordering::SeqCst);
+    lose_run_to_absence(&read.f, &read.worker).await;
+    read.settled().await;
+    read.f.pass().await;
+    let held = async || {
+        let job = read.f.job("read-job").await;
+        (job.run, job.optical.expect("a disc read").held_bytes)
+    };
+    assert_eq!(held().await, (2, size));
+    accept_kept(&read, 2).await;
+    read.f.link.optical_held.store(3, Ordering::SeqCst);
+    read.f
+        .app
+        .withdraw_transcode_piece(&read.worker, "read-job", 2, 0)
+        .await
+        .expect("withdrawn");
+    read.settled().await;
+    assert_eq!(held().await, (2, 3));
+}
+
 /// Scryer stopped while the files went into the disc folder: the next start
 /// finishes that, and gives the read to no worker.
 #[tokio::test]

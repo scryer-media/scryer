@@ -280,6 +280,8 @@ pub struct TranscodeQueue {
     /// Cancelled when the dispatcher stops: what [`Self::optical_tasks`]
     /// waits for ends then.
     optical_stop: CancellationToken,
+    /// Counts of what is held of disc reads, going on beside the queue.
+    optical_counts: optical_read::OpticalCounts,
     /// Each user's comparison of a profile's encode with its source.
     pub(crate) compares: crate::transcoding::compare::Comparisons,
     /// Each user's test of Expert arguments that has not ended.
@@ -3067,6 +3069,7 @@ impl AppUseCase {
             self.spawn_transcode_assembly(job_id);
         }
         self.resume_optical_placements(state);
+        self.count_waiting_optical_reads(state);
         Ok(())
     }
 
@@ -5102,7 +5105,12 @@ impl AppUseCase {
         if let Some(read) = job.optical.as_mut() {
             read.held_bytes = read.held_bytes.saturating_sub(piece.size);
         }
-        self.store_transcode_pieces(&mut state, job).await
+        self.store_transcode_pieces(&mut state, job).await?;
+        // Chunks of the file may still be held: the disk says how much.
+        if let Some(job) = state.jobs.get(job_id) {
+            self.count_optical_held(job);
+        }
+        Ok(())
     }
 
     /// Store `job`, whose accepted pieces changed.
