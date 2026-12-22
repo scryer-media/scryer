@@ -6,7 +6,9 @@ use scryer_application::optical::OpticalReaderKind;
 use scryer_application::optical::refusal as optical;
 use scryer_application::transcoding::jobs::OpticalReadFile;
 use scryer_transcode_command::PassKind;
-use scryer_transcode_link::checkin::{Drive, DriveState, OPTICAL_CONTRACT, Optical};
+use scryer_transcode_link::checkin::{
+    Drive, DriveState, OPTICAL_CONTRACT, Optical, Reader, ReaderMissing,
+};
 use scryer_transcode_link::messages::validate_push;
 use std::time::Duration;
 
@@ -903,4 +905,93 @@ async fn an_upload_that_could_not_be_renamed_is_renamed_when_its_finish_is_sent_
     assert_eq!(files_in(piece.parent().unwrap()), [piece.clone()]);
     assert_eq!(drives.sink.pieces.lock().unwrap().len(), 1);
     assert_eq!(checks.chunks(), chunks, "it was verified once");
+}
+
+/// Lease a title read of titles of at most `caps` bytes to the worker.
+fn lease_titles(drives: &Drives, worker: &str, job: &str, caps: &[usize]) {
+    use scryer_transcode_command::{PassKind, TitleRead, TitleRequest, TitleSource};
+    let lengths: Vec<Vec<u8>> = caps.iter().map(|&cap| vec![0; cap]).collect();
+    let start = read_start(job, 1, &lengths);
+    drives.jobs.grant_drive(worker, &start);
+    let mut spec = crate::convert::disc_read_spec(&start);
+    spec.kind = PassKind::DiscTitleRead;
+    spec.disc_read = None;
+    spec.title_read = Some(TitleRead {
+        titles: caps
+            .iter()
+            .zip(1..)
+            .map(|(&cap, number)| TitleRequest {
+                source: TitleSource::Playlist { number },
+                clips: vec![number],
+                max_bytes: cap as u64,
+            })
+            .collect(),
+    });
+    let mut optical = optical_inventory();
+    optical.readers = vec![Reader {
+        kind: scryer_transcode_command::ReaderKind::MakeMkv,
+        version: None,
+        ready: true,
+        missing: ReaderMissing::None,
+        registration: None,
+        title_read: true,
+    }];
+    assert!(
+        drives
+            .jobs
+            .leases()
+            .allow_title_pass(worker, job, 1, &spec, &optical)
+    );
+}
+
+#[tokio::test]
+async fn a_disc_title_is_held_to_its_cap_and_its_digest() {
+    let drives = Drives::new("disc-title", 1);
+    let worker = worker(0);
+    let titles = stream_files(9, &[2 * BLOCK + 5, BLOCK, BLOCK + 1]);
+    // The first two are under their caps, the third is past its own.
+    lease_titles(
+        &drives,
+        &worker,
+        "read-titles",
+        &[3 * BLOCK, 2 * BLOCK, BLOCK],
+    );
+    let send = |index: u32, bytes: Vec<u8>| {
+        let upload = drives.upload_lease(&worker, "read-titles", Target::Title { run: 1, index });
+        let (jobs, sink, worker) = (&drives.jobs, &drives.sink, &worker);
+        async move {
+            let data = Bytes::from(bytes);
+            let crc = crc64(&data);
+            jobs.upload_block(sink, worker, &upload, 0, data, Some(crc))
+                .await
+                .map(|()| upload)
+                .map_err(|refusal| refusal.error)
+        }
+    };
+    let folder = drives.folder.0.join("scratch").join("read-titles");
+
+    let upload = send(0, titles[0].clone()).await.unwrap();
+    bounded(drives.finish(&worker, &upload, &titles[0], digest(&titles[0])))
+        .await
+        .unwrap();
+    let piece = folder.join("r1-t0.mkv");
+    assert_eq!(std::fs::read(&piece).unwrap(), titles[0]);
+    let taken = drives.sink.pieces.lock().unwrap().clone();
+    assert_eq!(taken.len(), 1);
+    assert_eq!(
+        (taken[0].run, taken[0].item, taken[0].segment, taken[0].size),
+        (1, Some(0), Some(0), titles[0].len() as u64)
+    );
+    assert_eq!(Path::new(&taken[0].path), piece);
+
+    // Bytes that match their checksum and not their digest are refused.
+    let upload = send(1, titles[1].clone()).await.unwrap();
+    let refused = bounded(drives.finish(&worker, &upload, &titles[1], digest(&titles[0])))
+        .await
+        .unwrap_err();
+    assert_eq!(refused.kind(), ErrorKind::UploadMismatch);
+
+    let refused = send(2, titles[2].clone()).await.unwrap_err();
+    assert_eq!(refused.kind(), ErrorKind::UploadQuota);
+    assert_eq!(drives.sink.pieces.lock().unwrap().len(), 1);
 }

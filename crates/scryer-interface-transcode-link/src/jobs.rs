@@ -369,8 +369,24 @@ impl Wanted {
     }
 }
 
-/// Read the persisted bytes once. Disc files carry a digest in addition
-/// to the transport checksum. `chunk` runs before each chunk is read, and
+/// The place an upload has in the list its pass was given: a disc file's or a
+/// disc title's. Such an upload carries a BLAKE3 digest beside its transport
+/// checksum, and its size is held to what the list allows by its lease.
+fn listed_index(target: Target) -> Option<u32> {
+    match target {
+        Target::Disc { index, .. } | Target::Title { index, .. } => Some(index),
+        Target::Video { .. }
+        | Target::Side { .. }
+        | Target::CompareSource { .. }
+        | Target::CompareEncode { .. }
+        | Target::Navigation { .. }
+        | Target::Still { .. }
+        | Target::Clip { .. } => None,
+    }
+}
+
+/// Read the persisted bytes once. Disc files and titles carry a digest in
+/// addition to the transport checksum. `chunk` runs before each chunk is read, and
 /// its error ends the check.
 fn verify_upload(
     check: &Part,
@@ -385,7 +401,7 @@ fn verify_upload(
         .file
         .set_len(size)
         .map_err(|error| io_error("size an upload file", &error))?;
-    let mut digest = matches!(target, Target::Disc { .. }).then(blake3::Hasher::new);
+    let mut digest = listed_index(target).map(|_| blake3::Hasher::new());
     let mut crc = Crc64::default();
     let mut buf = vec![0u8; CHECK_CHUNK];
     let mut at = 0u64;
@@ -420,7 +436,7 @@ fn verify_upload(
     {
         return Err(LinkError::new(
             ErrorKind::UploadMismatch,
-            "the disc file does not match its BLAKE3 digest",
+            "the upload does not match its BLAKE3 digest",
         ));
     }
     chunk()?;
@@ -1901,14 +1917,12 @@ impl LinkJobs {
         });
         let piece = TranscodePiece {
             run: target.run(),
-            // A disc file's piece is named by its place in the read's list.
-            item: match target {
-                Target::Disc { index, .. } => Some(index),
-                _ => None,
-            },
+            // The piece of a disc file or title is named by its place in the
+            // read's list.
+            item: listed_index(target),
             segment: match target {
-                Target::Video { index, .. } | Target::Disc { index, .. } => Some(index),
-                _ => None,
+                Target::Video { index, .. } => Some(index),
+                _ => listed_index(target),
             },
             path: piece_path.to_string_lossy().into_owned(),
             size: finish.size,
