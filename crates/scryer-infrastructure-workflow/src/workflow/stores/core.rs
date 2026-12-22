@@ -1229,7 +1229,8 @@ const ACTIVE_IMPORT_INSERT_ATTEMPTS: usize = 3;
 /// grabs under one download id, so the active import found by it can belong
 /// to another download. The canonical id tells them apart. An import of
 /// another download that is over is settled here, with its payload kept, and
-/// makes room; any other one refuses the request until it finishes.
+/// makes room, unless a worker still runs it; any other one refuses the request
+/// until it finishes.
 async fn reuse_active_import_tx(
     tx: &mut SqlTx<'_>,
     source_client_id: Option<&str>,
@@ -1252,63 +1253,86 @@ async fn reuse_active_import_tx(
             return Ok(Some(active.id));
         }
     };
-    let is_over = active.status == ImportStatus::Pending
-        && match DownloadId::parse(other_download) {
-            Some(other_download) => download_is_over_tx(tx, &other_download).await?,
-            None => false,
-        };
-    if !is_over {
+    let settled = match DownloadId::parse(other_download) {
+        Some(other_download) => {
+            download_is_over_tx(tx, &other_download).await?
+                && settle_import_of_ended_download_tx(tx, &active.id, now).await?
+        }
+        None => false,
+    };
+    if !settled {
         return Err(AppError::validation_refused(
             scryer_application::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
             "another download of the same client job is still being imported",
         ));
     }
-    settle_import_of_ended_download_tx(tx, &active.id, now).await?;
     Ok(None)
 }
 
-/// End a pending import whose download is over, the way expiry ends one. Its
-/// payload, with the marks a cleanup of its own download reads, is untouched.
+/// The import `{}` when nothing works on it: it waits, or it ran and was cut
+/// off, having written nothing since `{}` with no import retry (`{}`) being
+/// recovered for its download.
+const IDLE_ACTIVE_IMPORT_FILTER: &str = "id = {} AND (status = 'pending'
+     OR (status IN ('running', 'processing') AND updated_at < {}
+         AND NOT EXISTS (SELECT 1 FROM download_identity_states st
+             WHERE st.canonical_download_id = imports.canonical_download_id
+               AND st.reason = {})))";
+
+/// End an import whose download is over and which nothing works on, the way
+/// expiry ends one. Its payload, with the marks a cleanup of its own download
+/// reads, is untouched. False when a worker may still run it.
 async fn settle_import_of_ended_download_tx(
     tx: &mut SqlTx<'_>,
     id: &str,
     now: DateTime<Utc>,
-) -> AppResult<()> {
-    let record = SqlRuntime::fetch_optional(
+) -> AppResult<bool> {
+    let cut_off =
+        now - chrono::Duration::seconds(scryer_application::IMPORT_STALE_RECOVERY_SECONDS);
+    let filter_args = || {
+        [
+            SqlArg::Text(id.to_string()),
+            SqlArg::Timestamp(cut_off),
+            SqlArg::Text(scryer_application::IMPORT_RETRY_TRACKED_STATE_REASON.into()),
+        ]
+    };
+    let Some(record) = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
-        &format!("SELECT {IMPORT_COLUMNS} FROM imports WHERE id = {{}}"),
-        &[SqlArg::Text(id.to_string())],
+        &format!("SELECT {IMPORT_COLUMNS} FROM imports WHERE {IDLE_ACTIVE_IMPORT_FILTER}"),
+        &filter_args(),
     )
     .await?
     .map(|row| import_record_from_row(&row))
     .transpose()?
-    .ok_or_else(|| AppError::Repository("failed to reload durable import".into()))?;
+    else {
+        return Ok(false);
+    };
     let result_json = scryer_application::untracked_import_result_json(&record, now)
         .map_err(|error| AppError::Repository(error.to_string()))?;
     let result_arg = json_arg_for_tx(tx, Some(&result_json))?;
-    SqlRuntime::execute(
+    let mut args = vec![
+        SqlArg::Text(ImportStatus::Failed.as_str().into()),
+        result_arg,
+        SqlArg::Timestamp(now),
+        SqlArg::Timestamp(now),
+    ];
+    args.extend(filter_args());
+    let written = SqlRuntime::execute(
         SqlExec::Tx(tx),
-        "UPDATE imports
-         SET status = {}, result_json = {}, import_transfer_phase = NULL,
-             finished_at = {}, updated_at = {}
-         WHERE id = {} AND status = {}",
-        &[
-            SqlArg::Text(ImportStatus::Failed.as_str().into()),
-            result_arg,
-            SqlArg::Timestamp(now),
-            SqlArg::Timestamp(now),
-            SqlArg::Text(id.to_string()),
-            SqlArg::Text(ImportStatus::Pending.as_str().into()),
-        ],
+        &format!(
+            "UPDATE imports
+             SET status = {{}}, result_json = {{}}, import_transfer_phase = NULL,
+                 finished_at = {{}}, updated_at = {{}}
+             WHERE {IDLE_ACTIVE_IMPORT_FILTER}"
+        ),
+        &args,
     )
     .await?;
-    Ok(())
+    Ok(written > 0)
 }
 
 /// An active import found by its download id.
 struct ActiveImport {
     id: String,
-    status: ImportStatus,
     canonical_download_id: Option<String>,
 }
 
@@ -1331,7 +1355,7 @@ async fn find_active_import_by_download_id_tx(
         ""
     };
     let sql = format!(
-        "SELECT id, status, canonical_download_id
+        "SELECT id, canonical_download_id
          FROM imports
          WHERE status IN ('pending', 'running', 'processing')
            AND COALESCE(source_client_id, '') = {{}}
@@ -1353,11 +1377,8 @@ async fn find_active_import_by_download_id_tx(
     else {
         return Ok(None);
     };
-    let status = row.text("status")?;
     Ok(Some(ActiveImport {
         id: row.text("id")?,
-        status: ImportStatus::parse(&status)
-            .ok_or_else(|| AppError::Repository(format!("unknown import status {status:?}")))?,
         canonical_download_id: row.opt_text("canonical_download_id")?,
     }))
 }

@@ -156,6 +156,19 @@ impl Fixture {
             .unwrap();
     }
 
+    /// The import as a restart leaves one that ran: no worker, and nothing
+    /// written since.
+    async fn left_running(&self, import: &str, status: ImportStatus) {
+        self.store
+            .update_import_status(import, status, None)
+            .await
+            .unwrap();
+        self.run(&format!(
+            "UPDATE imports SET updated_at = '2026-01-01T00:00:00+00:00' WHERE id = '{import}'"
+        ))
+        .await;
+    }
+
     async fn cleanup_due(&self, download: DownloadId, job: &str) {
         self.run(&format!(
             "INSERT INTO download_cleanup
@@ -533,6 +546,88 @@ async fn cleanup_reads_of_a_client_job_use_its_indexes() {
         assert!(
             !plan.iter().any(|line| line.starts_with("SCAN")),
             "{plan:?}"
+        );
+    }
+}
+
+/// An import a restart cut off has no worker left to end it. Once it is past
+/// the age a running import may stay silent and its download is over, a grab of
+/// the same client job settles it.
+#[tokio::test]
+async fn a_second_grab_replaces_an_import_left_running_by_a_restart() {
+    for status in [ImportStatus::Running, ImportStatus::Processing] {
+        let fixture = Fixture::new().await;
+        let first_import = fixture.queue("title-a", Some(fixture.first)).await.unwrap();
+        fixture.left_running(&first_import, status).await;
+
+        // Its download may still finish it.
+        fixture.assert_second_is_refused("not over").await;
+        assert_eq!(fixture.record(&first_import).await.status, status);
+
+        fixture.track_first_as("ignored").await;
+        let second_import = fixture
+            .queue("title-b", Some(fixture.second))
+            .await
+            .expect(status.as_str());
+        assert_ne!(second_import, first_import);
+        assert_eq!(
+            fixture.canonical(&second_import).await,
+            Some(fixture.second)
+        );
+        let settled = fixture.record(&first_import).await;
+        assert_eq!(settled.status, ImportStatus::Failed);
+        let result: ImportResult =
+            serde_json::from_str(settled.result_json.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            result.reason_code.as_deref(),
+            Some(ImportExpiryReason::DownloadNoLongerTracked.as_str())
+        );
+    }
+}
+
+/// An import retry that is still being recovered owns its import, however old.
+#[tokio::test]
+async fn a_second_grab_waits_for_an_import_whose_retry_is_being_recovered() {
+    let fixture = Fixture::new().await;
+    let first_import = fixture.queue("title-a", Some(fixture.first)).await.unwrap();
+    fixture
+        .left_running(&first_import, ImportStatus::Processing)
+        .await;
+    fixture.track_first_as("ignored").await;
+    fixture
+        .run(&format!(
+            "UPDATE download_identity_states SET reason = '{}'",
+            scryer_application::IMPORT_RETRY_TRACKED_STATE_REASON
+        ))
+        .await;
+
+    fixture.assert_second_is_refused("retry recovery").await;
+    assert_eq!(
+        fixture.record(&first_import).await.status,
+        ImportStatus::Processing
+    );
+}
+
+/// The same download takes its own cut-off import up again, over or not.
+#[tokio::test]
+async fn a_download_reuses_its_own_import_left_running_by_a_restart() {
+    for over in [false, true] {
+        let fixture = Fixture::new().await;
+        let import = fixture.queue("title-a", Some(fixture.first)).await.unwrap();
+        fixture
+            .left_running(&import, ImportStatus::Processing)
+            .await;
+        if over {
+            fixture.track_first_as("ignored").await;
+        }
+
+        assert_eq!(
+            fixture.queue("title-a", Some(fixture.first)).await.unwrap(),
+            import
+        );
+        assert_eq!(
+            fixture.record(&import).await.status,
+            ImportStatus::Processing
         );
     }
 }
