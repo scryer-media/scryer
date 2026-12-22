@@ -9,6 +9,7 @@ use scryer_application::{
     NullStagedNzbStore, PluginFailureReason, RateLimitCooldownAction, ResolvedDownloadArtifact,
     StagedNzbStore, plugin_codes,
 };
+use scryer_codec::json::{JsonError, JsonErrorKind};
 use scryer_domain::{
     ClientJobProtocol, CompletedDownload, DownloadClientConfig, DownloadQueueItem,
     DownloadQueueState, PostedFileName,
@@ -346,6 +347,8 @@ struct WeaverRefusal {
 #[derive(Debug)]
 enum WeaverRequestError {
     Refused(WeaverRefusal),
+    /// The answer is not JSON, or not of the shape asked for.
+    Unreadable(JsonError),
     Failed(AppError),
 }
 
@@ -363,6 +366,9 @@ impl std::fmt::Display for WeaverRequestError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Refused(refusal) => write!(f, "weaver GraphQL error: {}", refusal.message),
+            Self::Unreadable(error) => {
+                write!(f, "weaver returned non-json response: {error}")
+            }
             Self::Failed(error) => write!(f, "{error}"),
         }
     }
@@ -397,6 +403,9 @@ impl From<WeaverRequestError> for AppError {
                     }
                     (None, WeaverErrorCode::Other) => AppError::Repository(message),
                 }
+            }
+            unreadable @ WeaverRequestError::Unreadable(_) => {
+                AppError::Repository(unreadable.to_string())
             }
             WeaverRequestError::Failed(error) => error,
         }
@@ -742,13 +751,22 @@ enum HistoryItemSlot {
 
 impl<'de> Deserialize<'de> for HistoryItemSlot {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        match Option::<WeaverQueueItem>::deserialize(deserializer) {
-            Ok(None) => Ok(Self::Absent),
-            Ok(Some(item)) => Ok(Self::Item(Box::new(item))),
-            Err(error) => Err(serde::de::Error::custom(format_args!(
-                "invalid weaver historyItem response: {error}"
-            ))),
+        Ok(
+            match Option::<WeaverQueueItem>::deserialize(deserializer)? {
+                None => Self::Absent,
+                Some(item) => Self::Item(Box::new(item)),
+            },
+        )
+    }
+}
+
+/// Names the `historyItem` answer in the error for one of the wrong shape.
+fn history_item_error(error: WeaverRequestError) -> AppError {
+    match error {
+        WeaverRequestError::Unreadable(error) if error.kind() == JsonErrorKind::Data => {
+            AppError::Repository(format!("invalid weaver historyItem response: {error}"))
         }
+        other => other.into(),
     }
 }
 
@@ -1390,9 +1408,8 @@ impl WeaverDownloadClient {
             return Err(weaver_http_failure(status, body).into());
         }
 
-        let json: GraphqlResponse<T> = scryer_codec::json::from_str(body).map_err(|err| {
-            AppError::Repository(format!("weaver returned non-json response: {err}"))
-        })?;
+        let json: GraphqlResponse<T> =
+            scryer_codec::json::from_str(body).map_err(WeaverRequestError::Unreadable)?;
 
         if let Some(errors) = json.errors
             && let Some(first) = errors.into_iter().next()
@@ -1879,8 +1896,13 @@ impl WeaverDownloadClient {
         id: i32,
     ) -> AppResult<Option<WeaverQueueItem>> {
         let data = self
-            .graphql_request::<HistoryItemPayload>(document, json!({ "id": id }))
-            .await?;
+            .graphql_request_typed::<HistoryItemPayload>(
+                self.read_policy("weaver_graphql_request"),
+                document,
+                json!({ "id": id }),
+            )
+            .await
+            .map_err(history_item_error)?;
         match data.history_item {
             HistoryItemSlot::Item(item) => Ok(Some(*item)),
             HistoryItemSlot::Absent => Ok(None),
@@ -4910,6 +4932,34 @@ mod tests {
                 "{code}"
             );
         }
+    }
+
+    #[test]
+    fn an_unreadable_history_item_names_the_field_and_the_lookup() {
+        let refused = |body: &str| {
+            let error = super::WeaverDownloadClient::parse_graphql_response_typed::<
+                super::HistoryItemPayload,
+            >(reqwest::StatusCode::OK, body)
+            .unwrap_err();
+            super::history_item_error(error).to_string()
+        };
+        let text = refused(r#"{"data":{"historyItem":{"id":"synthetic-secret"}}}"#);
+        assert!(
+            text.contains(
+                "invalid weaver historyItem response: JSON does not match the expected shape"
+            ),
+            "{text}"
+        );
+        assert!(
+            text.ends_with(": found a string, expected an integer"),
+            "{text}"
+        );
+        assert!(!text.contains("synthetic-secret"), "{text}");
+        let text = refused("<html>");
+        assert!(
+            text.contains("weaver returned non-json response: "),
+            "{text}"
+        );
     }
 
     #[test]
