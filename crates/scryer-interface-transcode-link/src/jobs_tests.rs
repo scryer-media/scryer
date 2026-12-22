@@ -274,6 +274,7 @@ fn report(end: PassEnd) -> PassReport {
         hashes_unverified: false,
         carried: None,
         fields: None,
+        read_cause: None,
     }
 }
 
