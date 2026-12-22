@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::{
     AppError, AppResult, CatalogDiscoveryCandidatesRecord, CatalogDiscoverySectionCandidatesRecord,
-    DiscoveryCanonicalTagFilterOption, DiscoveryContextIncrementalCommit,
+    ContentRating, DiscoveryCanonicalTagFilterOption, DiscoveryContextIncrementalCommit,
     DiscoveryContextSnapshotCommit, DiscoveryExternalIdRecord, DiscoveryFacetRecord,
     DiscoveryHomeCandidate, DiscoveryHomeFilterOptions, DiscoveryHomeFilters,
     DiscoveryHomeSectionCandidatesRecord, DiscoveryItemLibraryProvenanceRecord,
@@ -16,7 +16,7 @@ use scryer_application::{
 };
 use scryer_infrastructure_sql::json::{decode_compressed_json, encode_compressed_json};
 use serde_json::Value as JsonValue;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Instant;
 use tracing::debug;
 
@@ -34,7 +34,7 @@ use crate::queries::sql_runtime::{
 };
 use crate::storage::sql::json::opt_json_text;
 use scryer_infrastructure_library::media::title_content_ratings::{
-    load_content_ratings, replace_content_ratings_tx,
+    changed_content_ratings, load_content_ratings, write_content_ratings_tx,
 };
 use scryer_infrastructure_library::media::titles::store::TitleCatalogSqlDialect;
 
@@ -518,12 +518,16 @@ impl DiscoveryRepository for DiscoveryStore {
         // retryable `Fn` closure does a cheap refcount bump instead of a whole-snapshot
         // deep clone on every attempt.
         let commit = std::sync::Arc::new(commit.clone());
+        let content_ratings =
+            changed_discovery_content_ratings(&datastore, &commit.items, &commit.run.language)
+                .await?;
         SqlRuntime::run_in_transaction(
             &self.datastore,
             "commit_discovery_context_snapshot",
             move |tx| {
                 let datastore = datastore.clone();
                 let commit = std::sync::Arc::clone(&commit);
+                let content_ratings = std::sync::Arc::clone(&content_ratings);
                 Box::pin(async move {
                     upsert_sync_run_tx(tx, &datastore, &commit.run).await?;
                     upsert_sync_state_tx(tx, &commit.state).await?;
@@ -539,6 +543,7 @@ impl DiscoveryRepository for DiscoveryStore {
                     for item in &commit.items {
                         insert_item_tx(tx, &datastore, item, &commit.run.language).await?;
                     }
+                    write_discovery_content_ratings_tx(tx, &content_ratings).await?;
                     insert_item_rank_blobs_tx(tx, &commit.items).await?;
                     delete_stale_discovery_title_children_tx(
                         tx,
@@ -583,12 +588,16 @@ impl DiscoveryRepository for DiscoveryStore {
         let datastore = self.datastore.clone();
         // Arc-share the payload across SQLite busy-retries.
         let commit = std::sync::Arc::new(commit.clone());
+        let content_ratings =
+            changed_discovery_content_ratings(&datastore, &commit.items, &commit.run.language)
+                .await?;
         SqlRuntime::run_in_transaction(
             &self.datastore,
             "commit_discovery_context_incremental",
             move |tx| {
                 let datastore = datastore.clone();
                 let commit = std::sync::Arc::clone(&commit);
+                let content_ratings = std::sync::Arc::clone(&content_ratings);
                 Box::pin(async move {
                     upsert_sync_run_tx(tx, &datastore, &commit.run).await?;
                     upsert_sync_state_tx(tx, &commit.state).await?;
@@ -606,6 +615,7 @@ impl DiscoveryRepository for DiscoveryStore {
                     for item in &commit.items {
                         insert_item_tx(tx, &datastore, item, &commit.run.language).await?;
                     }
+                    write_discovery_content_ratings_tx(tx, &content_ratings).await?;
                     insert_item_rank_blobs_tx(tx, &commit.items).await?;
                     delete_stale_discovery_title_children_tx(
                         tx,
@@ -638,9 +648,13 @@ impl DiscoveryRepository for DiscoveryStore {
         let datastore = self.datastore.clone();
         // Arc-share the payload across SQLite busy-retries.
         let commit = std::sync::Arc::new(commit.clone());
+        let content_ratings =
+            changed_discovery_content_ratings(&datastore, &commit.items, &commit.run.language)
+                .await?;
         SqlRuntime::run_in_transaction(&self.datastore, "commit_discovery_public_feed", move |tx| {
             let datastore = datastore.clone();
             let commit = std::sync::Arc::clone(&commit);
+            let content_ratings = std::sync::Arc::clone(&content_ratings);
             Box::pin(async move {
                 upsert_sync_run_tx(tx, &datastore, &commit.run)
                     .await
@@ -726,6 +740,7 @@ impl DiscoveryRepository for DiscoveryStore {
                             );
                         })?;
                 }
+                write_discovery_content_ratings_tx(tx, &content_ratings).await?;
                 insert_item_rank_blobs_tx(tx, &commit.items)
                     .await
                     .inspect_err(|error| {
@@ -1025,7 +1040,10 @@ impl DiscoveryRepository for DiscoveryStore {
             .unwrap_or_else(|| "eng".to_string());
         let run_id = run_id.to_string();
         let items = items.to_vec();
+        let content_ratings =
+            changed_discovery_content_ratings(&datastore, &items, &language).await?;
         SqlRuntime::run_in_transaction(&self.datastore, "replace_discovery_items", move |tx| {
+            let content_ratings = std::sync::Arc::clone(&content_ratings);
             let datastore = datastore.clone();
             let language = language.clone();
             let run_id = run_id.clone();
@@ -1036,6 +1054,7 @@ impl DiscoveryRepository for DiscoveryStore {
                 for item in &items {
                     insert_item_tx(tx, &datastore, item, &language).await?;
                 }
+                write_discovery_content_ratings_tx(tx, &content_ratings).await?;
                 insert_item_rank_blobs_tx(tx, &items).await?;
                 Ok(())
             })
@@ -1563,6 +1582,8 @@ impl DiscoveryRepository for DiscoveryStore {
             .cloned()
             .collect::<Vec<_>>();
         enrich_recommendation_items_from_normalized(&datastore, &language, &mut items).await?;
+        let content_ratings =
+            changed_discovery_content_ratings(&datastore, &items, &language).await?;
         let items = std::sync::Arc::new(items);
         let card_payloads = std::sync::Arc::new(
             encode_title_recommendation_cards(std::sync::Arc::clone(&items)).await?,
@@ -1575,6 +1596,7 @@ impl DiscoveryRepository for DiscoveryStore {
                 let language = language.clone();
                 let items = std::sync::Arc::clone(&items);
                 let card_payloads = std::sync::Arc::clone(&card_payloads);
+                let content_ratings = std::sync::Arc::clone(&content_ratings);
                 Box::pin(async move {
                     // Only the cards this title referenced a moment ago can be
                     // orphaned by this refresh: nothing else loses a reference
@@ -1620,6 +1642,15 @@ impl DiscoveryRepository for DiscoveryStore {
                         )
                         .await?;
                     }
+                    // A recommendation without a discovery title of its own
+                    // keeps its ratings in the card alone.
+                    let content_ratings = content_ratings
+                        .iter()
+                        .filter(|(id, _)| existing_discovery_title_ids.contains(id))
+                        .map(|(id, ratings)| (id.clone(), ratings.as_slice()))
+                        .collect::<Vec<_>>();
+                    write_content_ratings_tx(tx, &DISCOVERY_CONTENT_RATINGS, &content_ratings)
+                        .await?;
                     let deleted_card_ids =
                         delete_orphan_title_recommendation_cards_for_ids_tx(tx, &previous_card_ids)
                             .await?;
@@ -6369,6 +6400,54 @@ fn insert_into_prefix(table: &str, columns: &[&str]) -> String {
     format!("INSERT INTO {table} ({})", columns.join(", "))
 }
 
+/// Content ratings to store, per discovery title.
+type ContentRatingChanges = Vec<(String, Vec<ContentRating>)>;
+
+/// The discovery titles of `items` whose stored content ratings differ from
+/// the item's, read before the transaction that stores them opens. The last
+/// item of a title decides, as it does for the title row.
+async fn changed_discovery_content_ratings(
+    datastore: &StoreDatastore,
+    items: &[DiscoveryItemRecord],
+    language: &str,
+) -> AppResult<std::sync::Arc<ContentRatingChanges>> {
+    let language = normalize_discovery_language(language);
+    let wanted = items
+        .iter()
+        .map(|item| {
+            (
+                discovery_title_id_for(&discovery_title_target_key_norm(item), &language),
+                item.content_ratings.as_slice(),
+            )
+        })
+        .collect::<BTreeMap<_, _>>();
+    let changed =
+        changed_content_ratings(datastore.read_exec(), &DISCOVERY_CONTENT_RATINGS, &wanted).await?;
+    Ok(std::sync::Arc::new(
+        changed
+            .into_iter()
+            .map(|(discovery_title_id, ratings)| (discovery_title_id, ratings.to_vec()))
+            .collect(),
+    ))
+}
+
+/// Stores what [`changed_discovery_content_ratings`] found. The title rows
+/// have to be written first.
+async fn write_discovery_content_ratings_tx(
+    tx: &mut SqlTx<'_>,
+    changed: &[(String, Vec<ContentRating>)],
+) -> AppResult<()> {
+    write_content_ratings_tx(tx, &DISCOVERY_CONTENT_RATINGS, changed)
+        .await
+        .inspect_err(|error| {
+            tracing::warn!(
+                title_count = changed.len(),
+                error = %error,
+                "failed to persist discovery content ratings"
+            );
+        })
+}
+
 async fn upsert_discovery_title_tx(
     tx: &mut SqlTx<'_>,
     item: &DiscoveryItemRecord,
@@ -6385,20 +6464,6 @@ async fn upsert_discovery_title_tx(
         .inspect_err(|error| {
             log_discovery_item_persistence_failure("upsert_discovery_title", item, error);
         })?;
-    replace_content_ratings_tx(
-        tx,
-        &DISCOVERY_CONTENT_RATINGS,
-        &discovery_title_id,
-        &item.content_ratings,
-    )
-    .await
-    .inspect_err(|error| {
-        log_discovery_item_persistence_failure(
-            "replace_discovery_title_content_ratings",
-            item,
-            error,
-        );
-    })?;
     if replace_canonical_tags {
         replace_discovery_title_metadata_tags_tx(tx, &discovery_title_id, &item.canonical_tags)
             .await
@@ -8069,6 +8134,136 @@ mod tests {
         assert_eq!(
             stored_content_classification(&services.pool, "tmdb:movie:604").await,
             (0, vec![], vec![])
+        );
+
+        let _ = std::fs::remove_file(db);
+    }
+
+    /// The rows of either content rating table written since the last call, as
+    /// `(operation, title, country)`.
+    async fn drain_rating_writes(pool: &sqlx::SqlitePool) -> Vec<(String, String, String)> {
+        let writes = sqlx::query_as(
+            "SELECT w.operation, t.target_key_norm, w.country
+               FROM content_rating_writes w
+               JOIN discovery_titles t ON t.id = w.discovery_title_id
+              ORDER BY w.rowid",
+        )
+        .fetch_all(pool)
+        .await
+        .expect("recorded writes should load");
+        sqlx::query("DELETE FROM content_rating_writes")
+            .execute(pool)
+            .await
+            .expect("recorded writes should clear");
+        writes
+    }
+
+    #[tokio::test]
+    async fn a_refresh_writes_content_ratings_only_for_titles_whose_ratings_changed() {
+        let db = std::env::temp_dir().join(format!(
+            "scryer_discovery_content_rating_writes_{}.db",
+            Utc::now().timestamp_micros()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("sqlite services should initialize");
+        let store = DiscoveryStore::new(services.datastore());
+        let now = Utc::now();
+        let run_id = "run-content-rating-writes";
+        store
+            .upsert_discovery_sync_run(&discovery_prune_run(
+                run_id,
+                "context_snapshot",
+                "complete",
+                now,
+            ))
+            .await
+            .expect("run should upsert");
+        sqlx::raw_sql(
+            "CREATE TABLE content_rating_writes (operation TEXT, discovery_title_id TEXT, country TEXT);
+             CREATE TRIGGER rating_insert AFTER INSERT ON discovery_title_content_ratings BEGIN
+                 INSERT INTO content_rating_writes VALUES ('insert rating', NEW.discovery_title_id, NEW.country);
+             END;
+             CREATE TRIGGER rating_update AFTER UPDATE ON discovery_title_content_ratings BEGIN
+                 INSERT INTO content_rating_writes VALUES ('update rating', NEW.discovery_title_id, NEW.country);
+             END;
+             CREATE TRIGGER rating_delete AFTER DELETE ON discovery_title_content_ratings BEGIN
+                 INSERT INTO content_rating_writes VALUES ('delete rating', OLD.discovery_title_id, OLD.country);
+             END;
+             CREATE TRIGGER certification_insert AFTER INSERT ON discovery_title_content_certifications BEGIN
+                 INSERT INTO content_rating_writes VALUES ('insert certification', NEW.discovery_title_id, NEW.country);
+             END;",
+        )
+        .execute(&services.pool)
+        .await
+        .expect("write recorder should install");
+
+        let rating = |country: &str, value: &str, age: i32| DiscoveryContentRating {
+            country: country.to_string(),
+            certifications: vec![DiscoveryContentCertification {
+                value: value.to_string(),
+                source: "tmdb".to_string(),
+                release_type: Some(3),
+            }],
+            age_rating: Some(age),
+            age_rating_source: None,
+        };
+        let mut first = discovery_prune_item(run_id, now);
+        first.content_ratings = vec![rating("US", "R", 17)];
+        let mut second = discovery_prune_item(run_id, now);
+        second.id = "item-second".to_string();
+        second.target_key = "tmdb:movie:605".to_string();
+        second.content_ratings = vec![rating("GB", "15", 15)];
+        let mut items = vec![first, second];
+        let write = |operation: &str, target_key: &str, country: &str| {
+            (
+                operation.to_string(),
+                target_key.to_string(),
+                country.to_string(),
+            )
+        };
+
+        store
+            .replace_discovery_items(run_id, &items)
+            .await
+            .expect("items should store");
+        assert_eq!(drain_rating_writes(&services.pool).await.len(), 4);
+
+        items[0].overview = Some("Another overview".to_string());
+        store
+            .replace_discovery_items(run_id, &items)
+            .await
+            .expect("unchanged ratings should refresh");
+        assert_eq!(drain_rating_writes(&services.pool).await, vec![]);
+
+        items[1].content_ratings = vec![rating("GB", "18", 18)];
+        store
+            .replace_discovery_items(run_id, &items)
+            .await
+            .expect("a changed rating should refresh");
+        assert_eq!(
+            drain_rating_writes(&services.pool).await,
+            vec![
+                write("delete rating", "tmdb:movie:605", "GB"),
+                write("insert rating", "tmdb:movie:605", "GB"),
+                write("insert certification", "tmdb:movie:605", "GB"),
+            ]
+        );
+        assert_eq!(
+            stored_content_classification(&services.pool, "tmdb:movie:604").await,
+            (
+                0,
+                vec![("US".to_string(), Some(17))],
+                vec![("US".to_string(), "R".to_string(), Some(3))]
+            )
+        );
+        assert_eq!(
+            stored_content_classification(&services.pool, "tmdb:movie:605").await,
+            (
+                0,
+                vec![("GB".to_string(), Some(18))],
+                vec![("GB".to_string(), "18".to_string(), Some(3))]
+            )
         );
 
         let _ = std::fs::remove_file(db);

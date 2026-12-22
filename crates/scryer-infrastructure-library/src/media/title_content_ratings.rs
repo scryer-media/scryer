@@ -20,7 +20,9 @@ pub async fn replace_title_content_ratings_tx(
     title_id: &str,
     ratings: &[ContentRating],
 ) -> AppResult<()> {
-    replace_content_ratings_tx(tx, &TITLE_CONTENT_RATINGS, title_id, ratings).await?;
+    let wanted = BTreeMap::from([(title_id.to_string(), ratings)]);
+    let changed = changed_content_ratings(SqlExec::Tx(tx), &TITLE_CONTENT_RATINGS, &wanted).await?;
+    write_content_ratings_tx(tx, &TITLE_CONTENT_RATINGS, &changed).await?;
     tx.execute(
         "UPDATE titles SET content_ratings_stored_at = {} WHERE id = {}",
         &[
@@ -35,7 +37,7 @@ pub async fn replace_title_content_ratings_tx(
 /// Remove a title's content ratings and mark them not stored, so they read as
 /// unknown until the title is hydrated again.
 pub async fn clear_title_content_ratings_tx(tx: &mut SqlTx<'_>, title_id: &str) -> AppResult<()> {
-    delete_content_ratings_tx(tx, &TITLE_CONTENT_RATINGS, title_id).await?;
+    delete_content_ratings_tx(tx, &TITLE_CONTENT_RATINGS, &[title_id.to_string()]).await?;
     tx.execute(
         "UPDATE titles SET content_ratings_stored_at = NULL WHERE id = {}",
         &[SqlArg::Text(title_id.to_string())],
@@ -44,39 +46,63 @@ pub async fn clear_title_content_ratings_tx(tx: &mut SqlTx<'_>, title_id: &str) 
     Ok(())
 }
 
-/// Make `ratings` the stored content ratings of `owner_id`, in their order.
-/// Ratings that are already stored so are left alone.
-pub async fn replace_content_ratings_tx(
+/// The owners in `wanted` whose stored content ratings are not already the
+/// wanted ones, each with those. For a batch, read this before the write
+/// transaction opens: an owner that is written meanwhile is only corrected by
+/// the next refresh, as with any two writers.
+pub async fn changed_content_ratings<'a>(
+    exec: SqlExec<'_, '_>,
+    tables: &ContentRatingTables,
+    wanted: &BTreeMap<String, &'a [ContentRating]>,
+) -> AppResult<Vec<(String, &'a [ContentRating])>> {
+    let owner_ids = wanted.keys().cloned().collect::<Vec<_>>();
+    let stored = load_content_ratings(exec, tables, &owner_ids).await?;
+    Ok(wanted
+        .iter()
+        .filter(|(owner_id, ratings)| {
+            stored.get(*owner_id).map_or(&[][..], Vec::as_slice) != **ratings
+        })
+        .map(|(owner_id, ratings)| (owner_id.clone(), *ratings))
+        .collect())
+}
+
+/// Make each owner's ratings in `changed` its stored content ratings, in
+/// their order. An owner is listed once.
+pub async fn write_content_ratings_tx<R: AsRef<[ContentRating]>>(
     tx: &mut SqlTx<'_>,
     tables: &ContentRatingTables,
-    owner_id: &str,
-    ratings: &[ContentRating],
+    changed: &[(String, R)],
 ) -> AppResult<()> {
-    let stored = load_content_ratings(SqlExec::Tx(tx), tables, &[owner_id.to_string()]).await?;
-    if stored.get(owner_id).map_or(&[][..], Vec::as_slice) == ratings {
+    if changed.is_empty() {
         return Ok(());
     }
-    delete_content_ratings_tx(tx, tables, owner_id).await?;
-    let mut rating_rows = Vec::with_capacity(ratings.len());
+    let owner_ids = changed
+        .iter()
+        .map(|(owner_id, _)| owner_id.clone())
+        .collect::<Vec<_>>();
+    delete_content_ratings_tx(tx, tables, &owner_ids).await?;
+    let mut rating_rows = Vec::new();
     let mut certification_rows = Vec::new();
-    for (sort_index, rating) in ratings.iter().enumerate() {
-        rating_rows.push(vec![
-            SqlArg::Text(owner_id.to_string()),
-            SqlArg::I32(sort_index as i32),
-            SqlArg::Text(rating.country.clone()),
-            SqlArg::OptI32(rating.age_rating),
-            SqlArg::OptText(rating.age_rating_source.clone()),
-        ]);
-        for (position, certification) in rating.certifications.iter().enumerate() {
-            certification_rows.push(vec![
-                SqlArg::Text(owner_id.to_string()),
+    for (owner_id, ratings) in changed {
+        for (sort_index, rating) in ratings.as_ref().iter().enumerate() {
+            rating_rows.push(vec![
+                SqlArg::Text(owner_id.clone()),
                 SqlArg::I32(sort_index as i32),
-                SqlArg::I32(position as i32),
                 SqlArg::Text(rating.country.clone()),
-                SqlArg::Text(certification.value.clone()),
-                SqlArg::Text(certification.source.clone()),
-                SqlArg::OptI32(certification.release_type),
+                SqlArg::OptI32(rating.age_rating),
+                SqlArg::OptText(rating.age_rating_source.clone()),
             ]);
+            for (position, certification) in rating.certifications.iter().enumerate() {
+                certification_rows.push(vec![
+                    SqlArg::Text(owner_id.clone()),
+                    SqlArg::I32(sort_index as i32),
+                    SqlArg::I32(position as i32),
+                    SqlArg::Text(rating.country.clone()),
+                    SqlArg::Text(certification.value.clone()),
+                    SqlArg::Text(certification.source.clone()),
+                    SqlArg::OptI32(certification.release_type),
+                ]);
+            }
         }
     }
     let ContentRatingTables {
@@ -116,16 +142,24 @@ pub async fn replace_content_ratings_tx(
 async fn delete_content_ratings_tx(
     tx: &mut SqlTx<'_>,
     tables: &ContentRatingTables,
-    owner_id: &str,
+    owner_ids: &[String],
 ) -> AppResult<()> {
-    tx.execute(
-        &format!(
-            "DELETE FROM {} WHERE {} = {{}}",
-            tables.ratings, tables.owner_column
-        ),
-        &[SqlArg::Text(owner_id.to_string())],
-    )
-    .await?;
+    let max_binds = max_binds(&SqlExec::Tx(tx));
+    let (owner_ids, per_statement) =
+        id_list_statements(owner_ids, 1, 0, max_binds, CONTENT_RATING_OWNER_CHUNK);
+    for chunk in owner_ids.chunks(per_statement) {
+        let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+        tx.execute(
+            &format!(
+                "DELETE FROM {} WHERE {} IN ({})",
+                tables.ratings,
+                tables.owner_column,
+                id_placeholders(chunk.len())
+            ),
+            &args,
+        )
+        .await?;
+    }
     Ok(())
 }
 
