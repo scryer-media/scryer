@@ -726,3 +726,73 @@ async fn a_settled_import_keeps_what_became_of_it() {
         assert_eq!(payload["title_id"], "title-b", "{flag}");
     }
 }
+
+/// A waiting import without an id becomes the import of the download that
+/// takes it up, title included. A request without an id changes nothing on an
+/// import that has one.
+#[tokio::test]
+async fn an_import_without_an_id_takes_the_request_that_names_its_download() {
+    let fixture = Fixture::new().await;
+    let import = fixture.queue("title-a", None).await.unwrap();
+    fixture
+        .run(&format!(
+            "UPDATE imports SET payload_json = '{}' WHERE id = '{import}'",
+            serde_json::json!({
+                "title_id": "title-a",
+                LIBRARY_HOLDS_PAYLOAD_KEY: true,
+                "archive_processing_pending": true,
+            })
+        ))
+        .await;
+
+    let taken = fixture
+        .store
+        .queue_import_request_with_identity_for_download(
+            ClientJobLocator::new(Some("client-1"), "qbittorrent", JOB),
+            ImportType::SeriesDownload.as_str().to_string(),
+            r#"{"title_id":"title-b"}"#.to_string(),
+            Some(DownloadSubmissionIdentity {
+                download_id: Some(JOB.to_string()),
+            }),
+            Some(&fixture.second),
+        )
+        .await
+        .unwrap();
+    assert_eq!(taken, import);
+
+    for title in ["title-b", "title-a"] {
+        if title == "title-a" {
+            assert_eq!(fixture.queue(title, None).await.unwrap(), import);
+        }
+        let record = fixture.record(&import).await;
+        let payload: JsonValue = serde_json::from_str(&record.payload_json).unwrap();
+        assert_eq!(payload["title_id"], "title-b", "{title}");
+        assert_eq!(payload[LIBRARY_HOLDS_PAYLOAD_KEY], true, "{title}");
+        assert!(fixture.sources(fixture.second, JOB).await.unwrap().held);
+        assert_eq!(record.import_type, ImportType::SeriesDownload, "{title}");
+        assert_eq!(fixture.canonical(&import).await, Some(fixture.second));
+    }
+}
+
+/// An import that runs keeps the request it was started with.
+#[tokio::test]
+async fn a_running_import_without_an_id_keeps_its_request() {
+    let fixture = Fixture::new().await;
+    let import = fixture.queue("title-a", None).await.unwrap();
+    fixture
+        .store
+        .update_import_status(&import, ImportStatus::Processing, None)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        fixture
+            .queue("title-b", Some(fixture.second))
+            .await
+            .unwrap(),
+        import
+    );
+    let payload: JsonValue =
+        serde_json::from_str(&fixture.record(&import).await.payload_json).unwrap();
+    assert_eq!(payload["title_id"], "title-a");
+}
