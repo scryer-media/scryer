@@ -483,9 +483,9 @@ pub fn standard_config_fields(default_base_url: Option<&str>) -> Vec<ConfigField
             role: None,
             host_binding: None,
             options: vec![],
-            help_text: Some(
-                "Minimum delay between upstream request starts; defaults to 2000 ms.".to_string(),
-            ),
+            help_text: Some(format!(
+                "Minimum delay between upstream request starts; defaults to {DEFAULT_REQUEST_INTERVAL_MS} ms."
+            )),
             advanced: true,
             ..Default::default()
         },
@@ -7856,6 +7856,10 @@ mod tests {
         assert_eq!(fields[3].key, "additional_params");
         assert_eq!(fields[4].key, "request_interval_ms");
         assert_eq!(fields[4].default_value.as_deref(), Some("500"));
+        assert_eq!(
+            fields[4].help_text.as_deref(),
+            Some("Minimum delay between upstream request starts; defaults to 500 ms.")
+        );
 
         // Connecting needs a URL and a key; the rest is tuning and sits behind
         // the advanced disclosure. Shared with Torznab, which uses these fields
