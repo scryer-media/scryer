@@ -754,6 +754,7 @@ pub(super) fn compose_discovery_watchlist(
             total_count,
             items: offered,
             label_key: None,
+            seed: None,
         });
     }
     composition

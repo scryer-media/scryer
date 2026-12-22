@@ -1,0 +1,255 @@
+//! "Because you watched": what the titles the signed-in viewer finished most
+//! recently lead to.
+//!
+//! The rail is the viewer's own. Its seeds are the viewer's own plays, read
+//! from the stored watch signals, and only titles this discovery context was
+//! built from, in libraries the viewer may read, can become one. Its cards are
+//! the recommendations the context already stores for that title. Nothing is
+//! asked of the metadata gateway, and no watch data is ever sent to it.
+
+use super::*;
+use crate::ports::DiscoverySectionSeed;
+
+const DISCOVERY_WATCHED_SECTION_ID_PREFIX: &str = "because_you_watched_";
+const DISCOVERY_WATCHED_SECTION_TYPE: &str = "BECAUSE_YOU_WATCHED";
+
+/// Rails one home may hold, each for a different watched title.
+const DISCOVERY_WATCHED_RAIL_MAX: usize = 2;
+/// Recently watched titles looked through for ones that can fill a rail.
+const DISCOVERY_WATCHED_SEED_LOOKBACK: usize = 30;
+/// A title last played longer ago than this no longer names a rail.
+const DISCOVERY_WATCHED_SEED_MAX_AGE_DAYS: i64 = 90;
+
+/// One rail of the personalized shelf that is composed from the context pool.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum DiscoveryPersonalizedRail {
+    /// The generic rail: anything no more specific rail claimed.
+    ForYou,
+    /// Named after a genre or theme the library leans towards.
+    Label(DiscoveryRailLabelFamily),
+    /// Named after one title the viewer watched.
+    Watched { title_id: String },
+}
+
+impl DiscoveryPersonalizedRail {
+    /// The watched rail a section id names, if it has a watched rail's form.
+    pub(super) fn watched_from_section_id(section_id: &str) -> Option<Self> {
+        section_id
+            .strip_prefix(DISCOVERY_WATCHED_SECTION_ID_PREFIX)
+            .filter(|title_id| !title_id.is_empty())
+            .map(|title_id| Self::Watched {
+                title_id: title_id.to_string(),
+            })
+    }
+
+    pub(super) fn medium_policy(&self) -> DiscoveryRailMediumPolicy {
+        match self {
+            Self::ForYou | Self::Label(_) => DiscoveryRailMediumPolicy::ShareCapped,
+            Self::Watched { .. } => DiscoveryRailMediumPolicy::AdmittedOnly,
+        }
+    }
+
+    /// What a log line may call this rail. A watched rail's section id names
+    /// a title the viewer watched, so only its type is ever logged.
+    pub(super) fn log_name<'a>(&self, section_id: &'a str) -> &'a str {
+        match self {
+            Self::ForYou | Self::Label(_) => section_id,
+            Self::Watched { .. } => DISCOVERY_WATCHED_SECTION_TYPE,
+        }
+    }
+}
+
+/// How a rail treats a medium the library holds little of. Every rail leaves
+/// out a medium the library holds none of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum DiscoveryRailMediumPolicy {
+    /// Each medium keeps to its share of the rail's slots.
+    ShareCapped,
+    /// No share applies: the title the rail is named after already says which
+    /// medium the viewer is after.
+    AdmittedOnly,
+}
+
+/// A title the viewer watched that the current context can recommend from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct DiscoveryWatchedSeed {
+    pub(super) title_id: String,
+    pub(super) title: String,
+    pub(super) facet: MediaFacet,
+    /// The keys the context submitted the title under.
+    pub(super) subject_keys: HashSet<String>,
+}
+
+impl DiscoveryWatchedSeed {
+    pub(super) fn matches(&self, item: &DiscoveryItemRecord) -> bool {
+        item.matched_subject_keys
+            .iter()
+            .any(|key| self.subject_keys.contains(key))
+    }
+
+    fn section_id(&self) -> String {
+        format!("{DISCOVERY_WATCHED_SECTION_ID_PREFIX}{}", self.title_id)
+    }
+
+    fn compose(
+        &self,
+        items: &[DiscoveryItemRecord],
+        context: &DiscoveryRailContext<'_>,
+        emitted_item_keys: &mut HashSet<String>,
+    ) -> Option<DiscoverySectionResult> {
+        let members = items
+            .iter()
+            .filter(|item| self.matches(item))
+            .cloned()
+            .collect();
+        let mut section = compose_personalized_section(
+            self.section_id(),
+            DISCOVERY_WATCHED_SECTION_TYPE.to_string(),
+            format!("Because you watched {}", self.title),
+            members,
+            &DiscoveryPersonalizedRail::Watched {
+                title_id: self.title_id.clone(),
+            },
+            context,
+            emitted_item_keys,
+        )?;
+        section.seed = Some(DiscoverySectionSeed {
+            title_id: self.title_id.clone(),
+            title: self.title.clone(),
+            facet: self.facet.clone(),
+        });
+        Some(section)
+    }
+}
+
+/// The watched rails of a home, latest play first. A seed whose titles do not
+/// fill a rail claims nothing and the next one is tried.
+pub(super) fn watched_section_results(
+    items: &[DiscoveryItemRecord],
+    seeds: &[DiscoveryWatchedSeed],
+    context: &DiscoveryRailContext<'_>,
+    emitted_item_keys: &mut HashSet<String>,
+) -> Vec<DiscoverySectionResult> {
+    let mut sections = Vec::new();
+    for seed in seeds {
+        if sections.len() >= DISCOVERY_WATCHED_RAIL_MAX {
+            break;
+        }
+        sections.extend(seed.compose(items, context, emitted_item_keys));
+    }
+    sections
+}
+
+/// The shelf a watched rail's own page is read from: the home's watched rails
+/// or, once newer plays have pushed this seed off the home, its rail alone, so
+/// a page opened before the last play still lists what it did.
+pub(super) fn watched_section_page_shelf(
+    seed: &DiscoveryWatchedSeed,
+    items: &[DiscoveryItemRecord],
+    seeds: &[DiscoveryWatchedSeed],
+    context: &DiscoveryRailContext<'_>,
+    claimed_item_keys: &HashSet<String>,
+) -> Vec<DiscoverySectionResult> {
+    let shelf = watched_section_results(items, seeds, context, &mut claimed_item_keys.clone());
+    let section_id = seed.section_id();
+    if shelf.iter().any(|section| section.section_id == section_id) {
+        return shelf;
+    }
+    seed.compose(items, context, &mut claimed_item_keys.clone())
+        .into_iter()
+        .collect()
+}
+
+/// The seeds among `played` (latest first): titles the context submitted from
+/// a library the viewer may read, with a name, in a facet that is switched on.
+pub(super) fn watched_seeds_from_plays(
+    played: Vec<crate::ports::RecentlyPlayedTitle>,
+    submitted_subjects: &[DiscoverySubmittedSubjectRecord],
+    disabled_facets: &[MediaFacet],
+) -> Vec<DiscoveryWatchedSeed> {
+    let mut subjects_by_title_id = HashMap::<&str, Vec<&DiscoverySubmittedSubjectRecord>>::new();
+    for subject in submitted_subjects {
+        if let Some(title_id) = subject.title_id.as_deref() {
+            subjects_by_title_id
+                .entry(title_id)
+                .or_default()
+                .push(subject);
+        }
+    }
+    played
+        .into_iter()
+        .filter_map(|play| {
+            let subjects = subjects_by_title_id.get(play.title_id.as_str())?;
+            let title = subjects.iter().find_map(|subject| {
+                subject
+                    .display_title
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|title| !title.is_empty())
+            })?;
+            let facet = subjects
+                .iter()
+                .find_map(|subject| MediaFacet::parse(subject.library_facet.as_deref()?))
+                .filter(|facet| !disabled_facets.contains(facet))?;
+            Some(DiscoveryWatchedSeed {
+                title: title.to_string(),
+                facet,
+                subject_keys: subjects
+                    .iter()
+                    .map(|subject| subject.subject_key.clone())
+                    .collect(),
+                title_id: play.title_id,
+            })
+        })
+        .collect()
+}
+
+impl AppUseCase {
+    /// The titles `actor` watched lately that the context can recommend from,
+    /// latest play first. `submitted_subjects` must already be limited to the
+    /// libraries the viewer may read.
+    ///
+    /// The rail is optional, so an unreadable watch history leaves it out and
+    /// never fails the page around it.
+    pub(super) async fn discovery_watched_seeds(
+        &self,
+        actor: &User,
+        submitted_subjects: &[DiscoverySubmittedSubjectRecord],
+        now: DateTime<Utc>,
+    ) -> AppResult<Vec<DiscoveryWatchedSeed>> {
+        let Some(since) =
+            now.checked_sub_signed(chrono::Duration::days(DISCOVERY_WATCHED_SEED_MAX_AGE_DAYS))
+        else {
+            return Ok(Vec::new());
+        };
+        if submitted_subjects.is_empty() {
+            return Ok(Vec::new());
+        }
+        let played = match self
+            .services
+            .integrations
+            .media_server_signals
+            .recently_played_titles(&actor.id, since, DISCOVERY_WATCHED_SEED_LOOKBACK)
+            .await
+        {
+            Ok(played) => played,
+            Err(error) => {
+                warn!(%error, "watch history unreadable, discovery leaves out its watched rails");
+                return Ok(Vec::new());
+            }
+        };
+        if played.is_empty() {
+            return Ok(Vec::new());
+        }
+        let disabled_facets = self.disabled_facets().await?;
+        Ok(watched_seeds_from_plays(
+            played,
+            submitted_subjects,
+            &disabled_facets,
+        ))
+    }
+}
+
+#[cfg(test)]
+#[path = "watched_tests.rs"]
+mod tests;

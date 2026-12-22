@@ -47,6 +47,7 @@ pub(super) fn section_items_record_to_result(
         total_count: record.total_count,
         items: record.items,
         label_key: None,
+        seed: None,
     })
 }
 
@@ -668,6 +669,7 @@ pub(super) fn personalized_section_results(
     );
     personalized_section_results_in_context(
         visible_items,
+        &[],
         library_profile,
         &context,
         claimed_item_keys,
@@ -691,6 +693,7 @@ pub(super) fn discovery_home_visible_items(
 /// shelf composes; no personalized rail repeats them.
 pub(super) fn personalized_section_results_in_context(
     visible_items: Vec<DiscoveryItemRecord>,
+    watched_seeds: &[DiscoveryWatchedSeed],
     library_profile: &DiscoveryLibraryAffinityProfile,
     context: &DiscoveryRailContext<'_>,
     claimed_item_keys: &HashSet<String>,
@@ -700,6 +703,16 @@ pub(super) fn personalized_section_results_in_context(
     // count as emitted before the first rail composes, so no reason rail and
     // not FOR_YOU can show them again.
     let mut emitted_item_keys = claimed_item_keys.clone();
+
+    // One title the viewer watched is a more specific reason than any theme,
+    // and direct evidence however small the library, so these rails compose
+    // first and outside the label budget.
+    sections.extend(watched_section_results(
+        &visible_items,
+        watched_seeds,
+        context,
+        &mut emitted_item_keys,
+    ));
 
     // A library too small to have said anything gets the one honest rail.
     // Composing a "Because you like crime" out of four titles is the failure
@@ -743,6 +756,7 @@ pub(super) fn personalized_section_results_in_context(
         "FOR_YOU".to_string(),
         "For You".to_string(),
         visible_items,
+        &DiscoveryPersonalizedRail::ForYou,
         context,
         &mut emitted_item_keys,
     ));
@@ -872,6 +886,7 @@ pub(super) fn compose_personalized_section(
     section_type: String,
     title: String,
     items: Vec<DiscoveryItemRecord>,
+    rail: &DiscoveryPersonalizedRail,
     context: &DiscoveryRailContext<'_>,
     emitted_item_keys: &mut HashSet<String>,
 ) -> Option<DiscoverySectionResult> {
@@ -879,7 +894,8 @@ pub(super) fn compose_personalized_section(
     let eligible = eligible_discovery_rail_items(items, context, emitted_item_keys, &mut stats);
 
     let total_count = eligible.len() as i64;
-    let (first_window, _) = take_discovery_rail_window(eligible, context, Some(&mut stats));
+    let (first_window, _) =
+        take_discovery_rail_window(eligible, context, rail.medium_policy(), Some(&mut stats));
     let rail_len = first_window.len();
     let mut emitted = Vec::with_capacity(rail_len);
     for (key, item) in first_window {
@@ -888,7 +904,7 @@ pub(super) fn compose_personalized_section(
         emitted.push(item);
     }
 
-    log_discovery_rail_stats(&section_id, &section_type, &stats, context);
+    log_discovery_rail_stats(rail.log_name(&section_id), &section_type, &stats, context);
 
     // Never pad. A rail ships with whatever passed, and if that is too little to
     // be a rail it does not ship at all — an eight-item floor, or the caller's
@@ -908,6 +924,7 @@ pub(super) fn compose_personalized_section(
         total_count,
         items: emitted,
         label_key: None,
+        seed: None,
     })
 }
 
@@ -956,13 +973,14 @@ fn eligible_discovery_rail_items(
 pub(super) fn compose_discovery_browse_items(
     items: Vec<DiscoveryItemRecord>,
     context: &DiscoveryRailContext<'_>,
+    medium_policy: DiscoveryRailMediumPolicy,
     claimed_item_keys: &HashSet<String>,
 ) -> Vec<DiscoveryItemRecord> {
     let mut stats = DiscoveryRailStats::default();
     let mut pending = eligible_discovery_rail_items(items, context, claimed_item_keys, &mut stats);
     let mut emitted = Vec::with_capacity(pending.len());
     while !pending.is_empty() {
-        let (window, rest) = take_discovery_rail_window(pending, context, None);
+        let (window, rest) = take_discovery_rail_window(pending, context, medium_policy, None);
         if window.is_empty() {
             break;
         }
@@ -973,17 +991,22 @@ pub(super) fn compose_discovery_browse_items(
 }
 
 /// One rail window: up to `context.limit` items in order, each medium held to
-/// its slot cap. Items the window could not take keep their order and are
-/// returned for the next window.
+/// its slot cap where `medium_policy` sets one. Items the window could not take
+/// keep their order and are returned for the next window.
 #[allow(clippy::type_complexity)]
 fn take_discovery_rail_window(
     eligible: Vec<(String, DiscoveryItemRecord)>,
     context: &DiscoveryRailContext<'_>,
+    medium_policy: DiscoveryRailMediumPolicy,
     mut stats: Option<&mut DiscoveryRailStats>,
 ) -> (
     Vec<(String, DiscoveryItemRecord)>,
     Vec<(String, DiscoveryItemRecord)>,
 ) {
+    let share_capped = match medium_policy {
+        DiscoveryRailMediumPolicy::ShareCapped => context.settings.medium_affinity_gate,
+        DiscoveryRailMediumPolicy::AdmittedOnly => false,
+    };
     let mut taken_per_medium = DiscoveryLibraryMediumMix::default();
     let mut window = Vec::new();
     let mut deferred = Vec::new();
@@ -993,7 +1016,7 @@ fn take_discovery_rail_window(
             continue;
         }
         let medium = discovery_item_medium(&item);
-        if context.settings.medium_affinity_gate
+        if share_capped
             && taken_per_medium.count(medium) >= context.medium_mix.slot_cap(medium, context.limit)
         {
             // Refill rather than truncate: the rail keeps looking down the list
@@ -1257,6 +1280,7 @@ pub(super) fn label_affinity_sections(
             section_type.to_string(),
             rail_label.title.to_string(),
             section_items,
+            &DiscoveryPersonalizedRail::Label(family),
             context,
             emitted_item_keys,
         ) {

@@ -306,7 +306,7 @@ pub use ports::{
     DiscoveryNumberField, DiscoveryPendingContextChangeRecord, DiscoveryPruneReport,
     DiscoveryPublicFeedCommit, DiscoveryRankComponentRecord, DiscoveryRepository,
     DiscoverySectionItemsQuery, DiscoverySectionItemsRecord, DiscoverySectionRecord,
-    DiscoverySectionResult, DiscoverySectionSort, DiscoverySourceTagRecord,
+    DiscoverySectionResult, DiscoverySectionSeed, DiscoverySectionSort, DiscoverySourceTagRecord,
     DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord, DiscoverySyncStateRecord,
     DiscoverySyncStatus, DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition,
     DiscoveryValueField, EpisodeImageUrlUpdate, EpisodeLayoutWrite, EpisodeWrite, FilmFileLink,

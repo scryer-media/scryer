@@ -277,6 +277,76 @@ fn discovery_projected_context_preserves_identity_provenance_and_medium_mix() {
     );
 }
 
+/// The setup wizard and the discovery setting both say watch data is not sent
+/// to the gateway. A library title is sent as ids, a kind and a facet, so a new
+/// field here means that text has to be checked before it ships.
+#[test]
+fn a_discovery_subject_sends_ids_kind_and_facet_and_no_watch_data() {
+    let mut title = test_title(
+        "watched-title",
+        "Watched Example",
+        MediaFacet::Anime,
+        vec![
+            ("tvdb", "123"),
+            ("tmdb_tv", "456"),
+            ("mal", "7"),
+            ("anidb", "8"),
+        ],
+    );
+    title.tags = vec!["watched".to_string(), "favorite".to_string()];
+    let context = build_discovery_library_context(&[title], DiscoveryContextDefaults::default());
+    let mut subject = context.subjects[0].subject.clone();
+    // Built without a key of its own; set so that every field is serialized.
+    subject.key = Some("tvdb:series:123".to_string());
+
+    // Names every field, so one left out of the JSON when empty still stops
+    // this test from compiling.
+    let DiscoverySubjectInput {
+        key: _,
+        tvdb_id: _,
+        tmdb_id: _,
+        mal_id: _,
+        anidb_id: _,
+        kind: _,
+        facet: _,
+        external_ids: _,
+    } = &subject;
+
+    let sent = serde_json::to_value(&subject).expect("subject serializes");
+    let field_names = |value: &JsonValue| {
+        value
+            .as_object()
+            .expect("a JSON object")
+            .keys()
+            .cloned()
+            .collect::<BTreeSet<_>>()
+    };
+    let names = |expected: &[&str]| {
+        expected
+            .iter()
+            .map(|name| name.to_string())
+            .collect::<BTreeSet<_>>()
+    };
+    assert_eq!(
+        field_names(&sent),
+        names(&[
+            "key",
+            "tvdbId",
+            "tmdbId",
+            "malId",
+            "anidbId",
+            "kind",
+            "facet",
+            "externalIds",
+        ])
+    );
+    let external_ids = sent["externalIds"].as_array().expect("external ids");
+    assert!(!external_ids.is_empty());
+    for external_id in external_ids {
+        assert_eq!(field_names(external_id), names(&["source", "value"]));
+    }
+}
+
 #[test]
 fn discovery_context_only_builds_subjects_with_smg_supported_ids() {
     let mut imdb_only = test_title(
@@ -407,6 +477,7 @@ fn discovery_home_public_sections_filter_owned_catalog_titles() {
             total_count: 3,
             items: vec![owned_item, visible_item, refill_item],
             label_key: None,
+            seed: None,
         }],
         &owned_visibility,
         &visibility,
@@ -1045,7 +1116,11 @@ fn personalized_sections_dedupe_derived_items_and_require_subject_match() {
     }
 }
 
-fn affinity_test_item(id: &str, content_type: &str, facet_terms: &[&str]) -> DiscoveryItemRecord {
+pub(super) fn affinity_test_item(
+    id: &str,
+    content_type: &str,
+    facet_terms: &[&str],
+) -> DiscoveryItemRecord {
     let target_kind = if content_type == "movie" {
         "movie"
     } else {
@@ -1098,7 +1173,7 @@ fn affinity_section_titles(section: &DiscoverySectionResult) -> Vec<&str> {
 /// open the full ladder. Fixtures say this explicitly rather than inheriting a
 /// default mix of all zeros, which the medium law would (correctly) read as a
 /// library that has rejected everything.
-fn affinity_profile(
+pub(super) fn affinity_profile(
     genre_labels: &[&str],
     theme_labels: &[&str],
     mix: DiscoveryLibraryMediumMix,
@@ -1112,7 +1187,11 @@ fn affinity_profile(
     }
 }
 
-fn library_mix(live_action: usize, animation: usize, anime: usize) -> DiscoveryLibraryMediumMix {
+pub(super) fn library_mix(
+    live_action: usize,
+    animation: usize,
+    anime: usize,
+) -> DiscoveryLibraryMediumMix {
     DiscoveryLibraryMediumMix {
         live_action,
         animation,
@@ -1651,7 +1730,11 @@ fn medium_item(id: &str, medium: DiscoveryMedium) -> DiscoveryItemRecord {
     }
 }
 
-fn medium_items(prefix: &str, medium: DiscoveryMedium, count: usize) -> Vec<DiscoveryItemRecord> {
+pub(super) fn medium_items(
+    prefix: &str,
+    medium: DiscoveryMedium,
+    count: usize,
+) -> Vec<DiscoveryItemRecord> {
     Vec::from_fn(count, |index| {
         let mut item = medium_item(&format!("{prefix}-{index}"), medium);
         item.display_title = format!("{prefix} {index}");
@@ -2697,6 +2780,7 @@ fn test_discovery_section(
         total_count: items.len() as i64,
         items,
         label_key: None,
+        seed: None,
     }
 }
 
@@ -3737,6 +3821,7 @@ fn discovery_home_composition_timing() {
             );
             let sections = personalized_section_results_in_context(
                 visible_items,
+                &[],
                 &profile,
                 &context,
                 &HashSet::new(),
@@ -3857,6 +3942,7 @@ fn rendered_test_section(
         total_count: items.len() as i64,
         items,
         label_key: None,
+        seed: None,
     }
 }
 

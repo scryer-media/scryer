@@ -883,6 +883,18 @@ pub struct DiscoverySectionResult {
     /// after, in its canonical hyphenated form (`coming-of-age`); `None` for
     /// every other section. Clients translate it and fall back to `title`.
     pub label_key: Option<String>,
+    /// The watched title a "because you watched" section is named after;
+    /// `None` for every other section. Clients name the rail from it and fall
+    /// back to `title`.
+    pub seed: Option<DiscoverySectionSeed>,
+}
+
+/// The library title a personalized section was built from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiscoverySectionSeed {
+    pub title_id: String,
+    pub title: String,
+    pub facet: scryer_domain::MediaFacet,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

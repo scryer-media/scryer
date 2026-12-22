@@ -44,6 +44,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use tokio::sync::{Mutex, Notify};
 
+mod watched_rails;
+
 fn canonical_genre_tags(labels: &[&str]) -> Vec<CanonicalMediaTag> {
     labels
         .iter()

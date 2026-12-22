@@ -249,6 +249,7 @@ mod neighbors;
 mod rail_labels;
 mod records;
 mod section;
+mod watched;
 mod watchlist;
 pub(crate) use watchlist::discovery_watchlist_source_matches;
 
@@ -262,6 +263,7 @@ use records::*;
 pub(crate) use section::DiscoverySectionCache;
 #[cfg(test)]
 use section::*;
+use watched::*;
 use watchlist::*;
 
 pub(crate) use affinity_cache::DiscoveryAffinityCache;
@@ -809,8 +811,12 @@ impl AppUseCase {
                 &visible_items,
                 limit,
             );
+            let watched_seeds = self
+                .discovery_watched_seeds(actor, &home_submitted_subjects, Utc::now())
+                .await?;
             personalized_sections = personalized_section_results_in_context(
                 visible_items,
+                &watched_seeds,
                 &library_profile,
                 &rail_context,
                 &watchlist.claimed_item_keys,

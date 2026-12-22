@@ -4,9 +4,9 @@
 //! and the pages after it continue the same list without repeating a title
 //! the dashboard already showed above the rail:
 //!
-//! - "because you like" and For You rails rebuild the personalized shelf from
-//!   the home's own candidate pool, then continue the target rail's eligible
-//!   list over a deeper pool. Earlier rails keep the titles they claimed.
+//! - "because you like", "because you watched" and For You rails rebuild the
+//!   personalized shelf from the home's own candidate pool, then continue the
+//!   target rail's eligible list over a deeper pool. Earlier rails keep the titles they claimed.
 //! - "Browse by" sections list every pool title carrying one allowlisted
 //!   genre or theme.
 //! - Top Rated, Complete the Collection and public sections compose the home,
@@ -28,8 +28,10 @@ use std::time::{Duration, Instant};
 
 const DISCOVERY_TOP_RATED_SECTION_ID: &str = "top_rated";
 const DISCOVERY_COMPLETE_COLLECTION_SECTION_ID: &str = "complete_the_collection";
-const DISCOVERY_LABEL_RAIL_SECTION_PREFIXES: &[&str] =
-    &["because_you_like_tag_", "because_you_like_genre_"];
+const DISCOVERY_LABEL_RAIL_SECTION_PREFIXES: &[(&str, DiscoveryRailLabelFamily)] = &[
+    ("because_you_like_tag_", DiscoveryRailLabelFamily::Theme),
+    ("because_you_like_genre_", DiscoveryRailLabelFamily::Genre),
+];
 const DISCOVERY_BROWSE_GENRE_SECTION_PREFIX: &str = "browse_genre";
 const DISCOVERY_BROWSE_THEME_SECTION_PREFIX: &str = "browse_theme";
 const DISCOVERY_BROWSE_GENRE_SECTION_TYPE: &str = "BROWSE_GENRE";
@@ -42,6 +44,7 @@ const DISCOVERY_BROWSE_THEME_SECTION_TYPE: &str = "BROWSE_THEME";
 /// Personalized shelf section types, in reading order.
 pub(super) const DISCOVERY_PERSONALIZED_SHELF_ORDER: &[&str] = &[
     "FROM_YOUR_WATCHLIST",
+    "BECAUSE_YOU_WATCHED",
     "BECAUSE_YOU_LIKE_TAG",
     "BECAUSE_YOU_LIKE_GENRE",
     "TOP_MOVIES_THIS_WEEK",
@@ -52,9 +55,10 @@ pub(super) const DISCOVERY_PERSONALIZED_SHELF_ORDER: &[&str] = &[
 ];
 /// Personalized types shown only when no library-based rail is.
 pub(super) const DISCOVERY_GENERIC_FOR_YOU_FALLBACK_TYPES: &[&str] = &["FOR_YOU"];
-/// Personalized types that say nothing about the library, so they never stand
-/// in for the library context the generic fallback waits on.
-pub(super) const DISCOVERY_NON_LIBRARY_PERSONALIZED_TYPES: &[&str] = &["FROM_YOUR_WATCHLIST"];
+/// Personalized types that say nothing about the library as a whole, so they
+/// never stand in for the library context the generic fallback waits on.
+pub(super) const DISCOVERY_NON_LIBRARY_PERSONALIZED_TYPES: &[&str] =
+    &["FROM_YOUR_WATCHLIST", "BECAUSE_YOU_WATCHED"];
 /// Public types pinned between the personalized shelf and the world shelf.
 pub(super) const DISCOVERY_PUBLIC_PROMOTION_TYPES: &[&str] =
     &["NEW_ON_STREAMING", "NEW_ON_PHYSICAL"];
@@ -104,7 +108,7 @@ const DISCOVERY_SECTION_CACHE_TTL: Duration = Duration::from_mins(5);
 #[derive(Debug)]
 pub(super) enum DiscoverySectionTarget {
     Watchlist,
-    PersonalizedRail,
+    PersonalizedRail(DiscoveryPersonalizedRail),
     Browse(&'static DiscoveryRailLabel),
     TopRated,
     CompleteCollection,
@@ -115,12 +119,17 @@ pub(super) fn discovery_section_target(section_id: &str) -> DiscoverySectionTarg
     if section_id == DISCOVERY_WATCHLIST_SECTION_ID {
         return DiscoverySectionTarget::Watchlist;
     }
-    if section_id == DISCOVERY_FOR_YOU_SECTION_ID
-        || DISCOVERY_LABEL_RAIL_SECTION_PREFIXES
-            .iter()
-            .any(|prefix| section_id.starts_with(prefix))
+    if section_id == DISCOVERY_FOR_YOU_SECTION_ID {
+        return DiscoverySectionTarget::PersonalizedRail(DiscoveryPersonalizedRail::ForYou);
+    }
+    if let Some((_, family)) = DISCOVERY_LABEL_RAIL_SECTION_PREFIXES
+        .iter()
+        .find(|(prefix, _)| section_id.starts_with(*prefix))
     {
-        return DiscoverySectionTarget::PersonalizedRail;
+        return DiscoverySectionTarget::PersonalizedRail(DiscoveryPersonalizedRail::Label(*family));
+    }
+    if let Some(rail) = DiscoveryPersonalizedRail::watched_from_section_id(section_id) {
+        return DiscoverySectionTarget::PersonalizedRail(rail);
     }
     if section_id == DISCOVERY_TOP_RATED_SECTION_ID {
         return DiscoverySectionTarget::TopRated;
@@ -589,6 +598,8 @@ pub(super) fn continue_discovery_rendered_window(
 /// windows.
 pub(super) fn continue_discovery_personalized_rail(
     section_id: &str,
+    rail: &DiscoveryPersonalizedRail,
+    watched_seeds: &[DiscoveryWatchedSeed],
     shelf: Vec<DiscoverySectionResult>,
     listable: Vec<DiscoveryItemRecord>,
     context: &DiscoveryRailContext<'_>,
@@ -607,14 +618,9 @@ pub(super) fn continue_discovery_personalized_rail(
         );
     }
     let mut section = shelf.into_iter().nth(position)?;
-    let family = match discovery_section_type_key(&section).as_str() {
-        "BECAUSE_YOU_LIKE_TAG" => Some(DiscoveryRailLabelFamily::Theme),
-        "BECAUSE_YOU_LIKE_GENRE" => Some(DiscoveryRailLabelFamily::Genre),
-        _ => None,
-    };
-    let members = match family {
-        Some(family) => {
-            let entry = discovery_rail_label(family, section.label_key.as_deref()?)?;
+    let members = match rail {
+        DiscoveryPersonalizedRail::Label(family) => {
+            let entry = discovery_rail_label(*family, section.label_key.as_deref()?)?;
             listable
                 .into_iter()
                 .filter(|item| {
@@ -628,11 +634,23 @@ pub(super) fn continue_discovery_personalized_rail(
                 })
                 .collect()
         }
-        None => listable,
+        DiscoveryPersonalizedRail::Watched { title_id } => {
+            let seed = watched_seeds
+                .iter()
+                .find(|seed| seed.title_id == *title_id)?;
+            listable
+                .into_iter()
+                .filter(|item| seed.matches(item))
+                .collect()
+        }
+        DiscoveryPersonalizedRail::ForYou => listable,
     };
-    section
-        .items
-        .extend(compose_discovery_browse_items(members, context, &claimed));
+    section.items.extend(compose_discovery_browse_items(
+        members,
+        context,
+        rail.medium_policy(),
+        &claimed,
+    ));
     section.total_count = section.items.len() as i64;
     Some(section)
 }
@@ -1034,6 +1052,7 @@ impl AppUseCase {
                 total_count: page.total_count,
                 items: page.items.clone(),
                 label_key: browse_entry.map(|entry| entry.key.to_string()),
+                seed: None,
             };
             return Ok(DiscoveryItemsResult {
                 items: page.items,
@@ -1257,7 +1276,7 @@ impl AppUseCase {
             DiscoverySectionTarget::Browse(_) => {
                 unreachable!("browse sections are paged directly by discovery_section_items")
             }
-            DiscoverySectionTarget::PersonalizedRail => {
+            DiscoverySectionTarget::PersonalizedRail(rail) => {
                 let Some(context_run_id) = context_run_id else {
                     return Ok(DiscoverySectionMembers::default());
                 };
@@ -1295,6 +1314,9 @@ impl AppUseCase {
                     )
                     .await?;
                 resolve_discovery_matched_subjects(&mut items, &submitted_subjects)?;
+                let watched_seeds = self
+                    .discovery_watched_seeds(actor, &submitted_subjects, chrono::Utc::now())
+                    .await?;
                 let rail_settings = self.discovery_rail_composition_settings().await;
                 let library_profile = self
                     .discovery_library_affinity_profile(
@@ -1342,14 +1364,36 @@ impl AppUseCase {
                     .await?;
                 pending_requests = watchlist.pending_requests;
                 let watchlist_claims = watchlist.claimed_item_keys;
-                let shelf = personalized_section_results_in_context(
-                    home_visible_items,
-                    &library_profile,
-                    &context,
-                    &watchlist_claims,
-                );
+                let shelf = match &rail {
+                    // A title id is honoured only as one of this viewer's own
+                    // seeds, so any other id lists nothing.
+                    DiscoveryPersonalizedRail::Watched { title_id } => watched_seeds
+                        .iter()
+                        .find(|seed| seed.title_id == *title_id)
+                        .map(|seed| {
+                            watched_section_page_shelf(
+                                seed,
+                                &home_visible_items,
+                                &watched_seeds,
+                                &context,
+                                &watchlist_claims,
+                            )
+                        })
+                        .unwrap_or_default(),
+                    DiscoveryPersonalizedRail::ForYou | DiscoveryPersonalizedRail::Label(_) => {
+                        personalized_section_results_in_context(
+                            home_visible_items,
+                            &watched_seeds,
+                            &library_profile,
+                            &context,
+                            &watchlist_claims,
+                        )
+                    }
+                };
                 continue_discovery_personalized_rail(
                     section_id,
+                    &rail,
+                    &watched_seeds,
                     shelf,
                     listable_items,
                     &context,
@@ -1414,6 +1458,7 @@ impl AppUseCase {
                     total_count: items.len() as i64,
                     items,
                     label_key: None,
+                    seed: None,
                 });
                 continue_discovery_rendered_window(window, full)
             }
@@ -1639,6 +1684,7 @@ impl AppUseCase {
             total_count: header.total_count,
             items,
             label_key: header.label_key.clone(),
+            seed: header.seed.clone(),
         };
         if candidates.is_empty() {
             return Ok(page);
@@ -1692,6 +1738,7 @@ mod cache_tests {
                 total_count: 0,
                 items: Vec::new(),
                 label_key: None,
+                seed: None,
             },
             members: Vec::new(),
         })
@@ -1761,6 +1808,7 @@ mod cache_tests {
                 total_count: 9,
                 items: vec![item, loose],
                 label_key: None,
+                seed: None,
             }),
             candidates_by_id: HashMap::from([("item-1".to_string(), candidate)]),
             pending_requests: None,
