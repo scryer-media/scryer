@@ -15,7 +15,8 @@ use serde::de::Unexpected;
 /// What was wrong at the position of a [`JsonError`](super::JsonError).
 ///
 /// Holds nothing from the input. The text it can hold is `&'static str` that
-/// the target type itself declares: its field names and accepted names.
+/// the target type itself declares: its field names, accepted names and
+/// fixed reasons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum JsonCause {
     /// A `:` was expected after an object key.
@@ -80,8 +81,11 @@ pub enum JsonCause {
     },
     /// An array or object with the wrong number of items.
     WrongLength { found: usize },
-    /// The type refused a value for a reason of its own.
+    /// The type refused a value for a reason of its own, which is not kept.
     Refused,
+    /// The type refused a value and gave a fixed reason through
+    /// [`refuse`](super::refuse).
+    RefusedBecause(&'static str),
 }
 
 /// The name of a field as its type declares it.
@@ -326,6 +330,7 @@ impl fmt::Display for JsonCause {
             Self::NestedTooDeep => "nested too deeply",
             Self::NoMatchingVariant => "the value has none of the accepted shapes",
             Self::Refused => "the value was refused by its type",
+            Self::RefusedBecause(reason) => reason,
             Self::MissingField(name) => return write!(f, "missing field `{}`", name.as_str()),
             Self::RepeatedField(name) => return write!(f, "repeated field `{}`", name.as_str()),
             Self::UnknownField { accepted } => {

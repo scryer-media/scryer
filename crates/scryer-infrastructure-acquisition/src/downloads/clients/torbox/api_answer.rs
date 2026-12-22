@@ -10,10 +10,11 @@
 
 use std::fmt;
 
-use serde::de::{Deserialize, Deserializer, Error as _, IgnoredAny, MapAccess, SeqAccess, Visitor};
+use serde::de::{Deserialize, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 
 use super::{TorboxFile, TorboxItem, TorboxPlan, TorboxUser};
 use scryer_codec::json::lenient::{OwnedScalar, Scalar, Str, drain_map, drain_seq};
+use scryer_codec::json::refuse;
 
 /// A number, or a string holding one; a fractional value truncates.
 pub(super) fn scalar_i64(value: &Scalar<'_>) -> Option<i64> {
@@ -91,13 +92,19 @@ pub(super) enum Fault {
     BadFile,
 }
 
-impl fmt::Display for Fault {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
+impl Fault {
+    fn reason(self) -> &'static str {
+        match self {
             Self::NotAnObject => "the value is not an object",
             Self::NoId => "the id is not a number",
             Self::BadFile => "a file of the item could not be read",
-        })
+        }
+    }
+}
+
+impl fmt::Display for Fault {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.reason())
     }
 }
 
@@ -434,7 +441,7 @@ impl<'de> Deserialize<'de> for TorboxItem {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         ItemEntry::deserialize(deserializer)?
             .into_result()
-            .map_err(D::Error::custom)
+            .map_err(|fault| refuse(fault.reason()))
     }
 }
 
@@ -442,7 +449,7 @@ impl<'de> Deserialize<'de> for TorboxFile {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         FileEntry::deserialize(deserializer)?
             .0
-            .map_err(D::Error::custom)
+            .map_err(|fault| refuse(fault.reason()))
     }
 }
 
@@ -784,6 +791,34 @@ mod tests {
                 fault: Fault::NotAnObject
             }
         ));
+    }
+
+    #[test]
+    fn a_refused_item_says_which_part_could_not_be_read() {
+        use scryer_codec::json::{JsonCause, from_str};
+
+        for (body, reason) in [
+            (r#""text""#, "the value is not an object"),
+            (r#"{"name":"Example.One"}"#, "the id is not a number"),
+            (
+                r#"{"id":8,"files":[{"name":"no id"}]}"#,
+                "a file of the item could not be read",
+            ),
+        ] {
+            let error = from_str::<TorboxItem>(body).map(|_| ()).unwrap_err();
+            assert_eq!(
+                error.cause(),
+                Some(&JsonCause::RefusedBecause(reason)),
+                "{body}"
+            );
+        }
+        let error = from_str::<TorboxFile>(r#"{"name":"a.mkv"}"#)
+            .map(|_| ())
+            .unwrap_err();
+        assert_eq!(
+            error.cause(),
+            Some(&JsonCause::RefusedBecause("the id is not a number"))
+        );
     }
 
     #[test]

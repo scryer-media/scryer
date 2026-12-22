@@ -28,6 +28,53 @@ const REFUSED: &str = "refused by the target type";
 /// nothing but that kind.
 const NO_MATCHING_VARIANT: &str = "data did not match any variant of untagged enum ";
 
+thread_local! {
+    /// The reason [`refuse`] is handing to the error it is building. Set only
+    /// while that one call runs.
+    static REASON: Cell<Option<&'static str>> = const { Cell::new(None) };
+}
+
+/// The error for a value its type does not accept, with `reason` kept for
+/// [`JsonError::cause`](super::JsonError::cause) as
+/// [`JsonCause::RefusedBecause`].
+///
+/// For a `Deserialize` impl or visitor that checks what it read:
+///
+/// ```
+/// # use serde::Deserialize;
+/// struct Even(u32);
+///
+/// impl<'de> Deserialize<'de> for Even {
+///     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+///         let value = u32::deserialize(deserializer)?;
+///         if value % 2 == 1 {
+///             return Err(scryer_codec::json::refuse("expected an even number"));
+///         }
+///         Ok(Self(value))
+///     }
+/// }
+///
+/// let error = scryer_codec::json::from_str::<Even>("3").map(|_| ()).unwrap_err();
+/// assert_eq!(
+///     error.to_string(),
+///     "JSON does not match the expected shape: expected an even number"
+/// );
+/// ```
+///
+/// `reason` is `&'static str` so that no refused value can be in it. An error
+/// built with `Error::custom` keeps no text at all. Under a deserializer that
+/// is not the codec's, this is `E::custom(reason)`.
+#[cold]
+pub fn refuse<E: de::Error>(reason: &'static str) -> E {
+    // `E` is the caller's, so the reason cannot be passed to it as a type of
+    // the codec's. It is left where `Fault::custom`, called on this thread
+    // before this returns, picks it up.
+    REASON.set(Some(reason));
+    let error = E::custom(reason);
+    REASON.set(None);
+    error
+}
+
 /// The error guarded target types see: what they raised, the parser's own
 /// error, or both once a parser has placed what they raised.
 pub(crate) struct Fault<E>(Box<Raised<E>>);
@@ -98,6 +145,9 @@ impl<E> StdError for Fault<E> {}
 impl<E: de::Error> de::Error for Fault<E> {
     #[cold]
     fn custom<T: fmt::Display>(message: T) -> Self {
+        if let Some(reason) = REASON.take() {
+            return Self::raised(JsonCause::RefusedBecause(reason));
+        }
         Self::raised(if starts_with(&message, NO_MATCHING_VARIANT) {
             JsonCause::NoMatchingVariant
         } else {

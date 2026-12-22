@@ -552,3 +552,105 @@ fn a_long_list_of_accepted_names_is_cut_short() {
         "unknown field"
     );
 }
+
+/// Refuses odd numbers, and says why without the number.
+#[derive(Debug)]
+struct Even;
+
+impl<'de> Deserialize<'de> for Even {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        if u32::deserialize(deserializer)? % 2 == 1 {
+            return Err(json::refuse("expected an even number"));
+        }
+        Ok(Self)
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+#[allow(dead_code)]
+enum EvenOrText {
+    Even(Even),
+    Text(String),
+}
+
+#[derive(Debug, Deserialize)]
+#[allow(dead_code)]
+struct Nested {
+    rows: Vec<Row>,
+}
+
+#[derive(Debug, Deserialize)]
+#[allow(dead_code)]
+struct Row {
+    #[serde(flatten)]
+    counts: std::collections::BTreeMap<String, Option<Even>>,
+}
+
+#[test]
+fn a_types_fixed_reason_is_kept_at_any_depth() {
+    let reason = Some(JsonCause::RefusedBecause("expected an even number"));
+    assert_eq!(causes::<Even>("3"), [reason, reason]);
+    assert_eq!(causes::<Vec<Even>>("[2,3]"), [reason, reason]);
+    assert_eq!(
+        causes::<Nested>(r#"{"rows":[{"a":2},{"a":null,"b":3}]}"#),
+        [reason, reason]
+    );
+    let mut streamed = array_items::<Even>(b"[2,3]", Limits::DEFAULT).unwrap();
+    assert!(streamed.next().unwrap().is_ok());
+    let error = streamed.next().unwrap().unwrap_err();
+    assert_eq!(error.cause(), reason.as_ref());
+    assert_eq!(
+        json::from_str::<Vec<Even>>("[2,3]")
+            .unwrap_err()
+            .to_string(),
+        "JSON does not match the expected shape at line 1 column 5: expected an even number"
+    );
+}
+
+/// A reason belongs to the error it was given for. An untagged type drops
+/// that error and raises its own; a later plain refusal has no reason.
+#[test]
+fn a_dropped_reason_is_not_given_to_a_later_error() {
+    assert_eq!(
+        causes::<EvenOrText>("3"),
+        [
+            Some(JsonCause::NoMatchingVariant),
+            Some(JsonCause::NoMatchingVariant)
+        ]
+    );
+    assert_eq!(
+        causes::<Checked>(r#""a""#),
+        [Some(JsonCause::Refused), Some(JsonCause::Refused)]
+    );
+}
+
+/// A decode inside a decode reports its own reason, and the outer one keeps
+/// what its own type says.
+#[test]
+fn a_nested_decode_keeps_its_reason_to_itself() {
+    #[derive(Debug)]
+    struct Wrapped;
+    impl<'de> Deserialize<'de> for Wrapped {
+        fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            let inner = String::deserialize(deserializer)?;
+            let error = json::from_str::<Even>(&inner).unwrap_err();
+            assert_eq!(
+                error.cause(),
+                Some(&JsonCause::RefusedBecause("expected an even number"))
+            );
+            Err(json::refuse("unreadable inner document"))
+        }
+    }
+    let reason = Some(JsonCause::RefusedBecause("unreadable inner document"));
+    assert_eq!(causes::<Wrapped>(r#""3""#), [reason, reason]);
+}
+
+/// Outside the codec the reason is an ordinary message.
+#[test]
+fn a_reason_reaches_another_deserializer_as_its_message() {
+    let error =
+        Even::deserialize(serde::de::value::U32Deserializer::<serde::de::value::Error>::new(3))
+            .unwrap_err();
+    assert_eq!(error.to_string(), "expected an even number");
+}
