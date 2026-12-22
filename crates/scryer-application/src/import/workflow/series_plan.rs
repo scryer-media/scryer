@@ -2021,16 +2021,23 @@ mod series_plan_tests {
     fn issue_624_only_the_whole_name_without_its_apostrophe_matches() {
         let mut title = scene_pack_title();
         title.name = "Lantern's Keeper".into();
-        for member in [
-            "Lanterns.Keeper.2.S01E03.1080p.WEB-DL-GRP.mkv",
-            "Lanterns.Keepers.S01E03.1080p.WEB-DL-GRP.mkv",
-            "Lantern.Keeper.S01E03.1080p.WEB-DL-GRP.mkv",
-            "Copper.Lanterns.Keeper.S01E03.1080p.WEB-DL-GRP.mkv",
-            "Lanterns.Keeper.Harbor.S01E03.1080p.WEB-DL-GRP.mkv",
-            "Copper Lanterns Keeper/Season 01/S01E03.mkv",
+        // An unrelated search alias changes none of them.
+        for tags in [
+            vec![],
+            vec!["scryer:search-aliases:Harbor Watch".to_string()],
         ] {
-            let draft = member_draft(&title, member);
-            assert!(is_title_mismatch(&draft), "{member}: {draft:?}");
+            title.tags = tags;
+            for member in [
+                "Lanterns.Keeper.2.S01E03.1080p.WEB-DL-GRP.mkv",
+                "Lanterns.Keepers.S01E03.1080p.WEB-DL-GRP.mkv",
+                "Lantern.Keeper.S01E03.1080p.WEB-DL-GRP.mkv",
+                "Copper.Lanterns.Keeper.S01E03.1080p.WEB-DL-GRP.mkv",
+                "Lanterns.Keeper.Harbor.S01E03.1080p.WEB-DL-GRP.mkv",
+                "Copper Lanterns Keeper/Season 01/S01E03.mkv",
+            ] {
+                let draft = member_draft(&title, member);
+                assert!(is_title_mismatch(&draft), "{member}: {draft:?}");
+            }
         }
         // A name whose apostrophe is a quote around a word has no other
         // spelling.
