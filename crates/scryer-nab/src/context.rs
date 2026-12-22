@@ -66,7 +66,9 @@ pub enum ReadStop {
 /// Why the host has no outcome for a read it was asked to run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReadFailure {
-    /// The read panicked.
+    /// The read panicked. Only a build that unwinds reports this; Scryer's
+    /// release builds abort the process on a panic, once the panic hook has
+    /// logged it.
     Panicked,
     /// The host dropped the read before it ran, as it does when it shuts
     /// down.

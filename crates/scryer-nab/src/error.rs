@@ -83,7 +83,8 @@ pub enum NabError {
     /// The operation's deadline passed while an answer was being read.
     ReadTimedOut,
     /// Reading an answer panicked: a fault in this engine, not in the
-    /// service or the caller.
+    /// service or the caller. Unwinding builds only: see
+    /// [`ReadFailure::Panicked`].
     ReadPanicked,
 }
 
