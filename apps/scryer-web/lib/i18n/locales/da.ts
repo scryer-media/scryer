@@ -17202,6 +17202,30 @@ const da: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV kontakter sin udgiver over netværket, når det kører, og Scryer kan ikke slå det fra.",
+  "optical.copy.heading": "Hvad der skal kopieres fra en disk",
+  "optical.copy.settingHelp":
+    "Bruges, medmindre en import vælger noget andet. En disk, der ikke kan læses titel for titel, kopieres helt.",
+  "optical.copy.wholeDisc": "Hele disken",
+  "optical.copy.wholeDiscHelp":
+    "Kopierer alt på disken. Du kan vælge titler, mens den læses, og senere uden disken.",
+  "optical.copy.selectedTitles": "Kun de titler, jeg vælger (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Til Blu-ray og UHD. Du vælger titlerne før læsningen. Diskmenuen, billeder og klip kræver hele disken, og en titel, der tilføjes senere, kræver disken igen.",
+  "optical.copy.choose":
+    "Vælg, hvad der skal kopieres fra denne disk, og start derefter læsningen.",
+  "optical.copy.chosenBanner":
+    "Kun de titler, du har valgt, læses. Det kræver disken igen at tilføje en titel senere.",
+  "optical.copy.scan": "Vis titler",
+  "optical.copy.scanIntro":
+    "MakeMKV viser først de titler, det kan læse fra denne disk. Det åbner disken og tager cirka et minut.",
+  "optical.copy.scanning": "MakeMKV finder diskens titler…",
+  "optical.copy.scanFailed": "Titlerne kunne ikke vises: {{reason}}",
+  "optical.copy.notOffered": "Titler, der ikke kan læses for sig",
+  "optical.copy.notOfferedHelp":
+    "Kopiér hele disken for at importere dem, for eksempel afsnit, som MakeMKV kun tilbyder som én lang titel.",
+  "optical.copy.noneOffered":
+    "Ingen af diskens titler kan læses for sig. Vælg hele disken for at importere dem.",
+  "optical.copy.readTitles": "Læs valgte titler",
   "optical.reader.ready": "{{reader}} klar",
   "optical.reader.missingExecutable": "{{reader}}: ikke installeret",
   "optical.reader.missingKeys": "{{reader}}: nøglefil mangler",
@@ -17311,6 +17335,33 @@ const da: LocaleDictionary = {
     "MakeMKV tilbyder ikke denne titel for sig. Kopiér hele disken for at importere den.",
   "optical.refusal.titleTooLarge":
     "Denne titel blev større end den plads, der var afsat til den, så den blev ikke sendt. Læs den igen.",
+  "optical.refusal.titlesModeUnavailable":
+    "Workerens MakeMKV kan ikke læse enkelte titler. Kopiér hele disken i stedet.",
+  "optical.refusal.titleScanRequired":
+    "Få først MakeMKV til at vise diskens titler.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV var for længe om at vise diskens titler. Prøv igen, eller kopiér hele disken.",
+  "optical.refusal.titleNotOffered":
+    "En valgt titel kan ikke læses for sig. Vælg andre, eller kopiér hele disken.",
+  "optical.refusal.titleNotListed": "MakeMKV viser ikke denne titel.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV tilbyder kun dette som en del af en længere titel.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV viser mere end én titel, der kan være denne.",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKV's udgave af denne titel afspiller andre videofiler.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV oplyser for lidt om denne titel til at læse den for sig.",
+  "optical.refusal.titlePartOfClip":
+    "Denne titel afspiller kun en del af en videofil, som MakeMKV ikke kan læse for sig.",
+  "optical.refusal.titleReadError":
+    "Disken kunne ikke læses for denne titel. Rengør disken, og læs den igen.",
+  "optical.refusal.titleHashMismatch":
+    "Denne titel nåede ikke frem, som workeren læste den. Læs den igen.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV kunne ikke lave en fil af denne titel. Læs den igen, eller kopiér hele disken.",
+  "optical.refusal.titleNotRead":
+    "Denne titel blev ikke læst. Sæt disken i igen, og læs den på ny.",
   "optical.read.stoppedTitle": "Læsningen stoppede før slutningen",
   "optical.read.stoppedUnknown":
     "Læsningen stoppede af en grund, Scryer ikke kunne angive.",

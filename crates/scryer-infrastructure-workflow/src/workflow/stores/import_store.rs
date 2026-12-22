@@ -141,8 +141,25 @@ impl ImportRepository for ImportStore {
         running: &std::collections::HashSet<String>,
         code: &str,
         at: chrono::DateTime<chrono::Utc>,
-    ) -> AppResult<Vec<String>> {
+    ) -> AppResult<Vec<scryer_domain::EndedOpticalNavigation>> {
         optical_import::end_stale_navigation(&self.datastore, worker_id, running, code, at).await
+    }
+
+    async fn start_optical_title_scan(
+        &self,
+        id: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<scryer_domain::OpticalTitleScanStart> {
+        optical_import::start_title_scan(&self.datastore, id, at).await
+    }
+
+    async fn finish_optical_title_scan(
+        &self,
+        id: &str,
+        failed: Option<&str>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::finish_title_scan(&self.datastore, id, failed, at).await
     }
 
     async fn queue_optical_read(
@@ -280,7 +297,9 @@ impl ImportRepository for ImportStore {
         optical_key_files::delete(&self.datastore, id).await
     }
 
-    async fn ready_optical_imports(&self) -> AppResult<Vec<(String, Option<String>)>> {
+    async fn ready_optical_imports(
+        &self,
+    ) -> AppResult<Vec<(String, Option<String>, scryer_domain::OpticalCopyMode)>> {
         optical_import::ready(&self.datastore).await
     }
 

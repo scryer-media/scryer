@@ -16945,6 +16945,30 @@ const tr: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV çalışırken ağ üzerinden üreticisiyle iletişim kurar ve Scryer bunu kapatamaz.",
+  "optical.copy.heading": "Diskten ne kopyalansın",
+  "optical.copy.settingHelp":
+    "Bir içe aktarma başka bir seçim yapmadıkça kullanılır. Başlık başlık okunamayan disk bütünüyle kopyalanır.",
+  "optical.copy.wholeDisc": "Diskin tamamı",
+  "optical.copy.wholeDiscHelp":
+    "Diskteki her şeyi kopyalar. Başlıkları disk okunurken ve daha sonra disk olmadan seçebilirsiniz.",
+  "optical.copy.selectedTitles": "Yalnızca seçtiğim başlıklar (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Blu-ray ve UHD içindir. Başlıkları okumadan önce seçersiniz. Disk menüsü, görüntüler ve klipler diskin tamamını gerektirir; sonradan başlık eklemek için disk yeniden gerekir.",
+  "optical.copy.choose":
+    "Bu diskten ne kopyalanacağını seçin, ardından okumayı başlatın.",
+  "optical.copy.chosenBanner":
+    "Yalnızca seçtiğiniz başlıklar okunur. Sonradan başka bir başlık eklemek için disk yeniden gerekir.",
+  "optical.copy.scan": "Başlıkları listele",
+  "optical.copy.scanIntro":
+    "MakeMKV önce bu diskten okuyabildiği başlıkları listeler. Bunun için diski açar ve bu yaklaşık bir dakika sürer.",
+  "optical.copy.scanning": "MakeMKV diskin başlıklarını listeliyor…",
+  "optical.copy.scanFailed": "Başlıklar listelenemedi: {{reason}}",
+  "optical.copy.notOffered": "Tek başına okunamayan başlıklar",
+  "optical.copy.notOfferedHelp":
+    "Bunları içe aktarmak için diskin tamamını kopyalayın; örneğin MakeMKV'nin yalnızca tek bir uzun başlık olarak sunduğu bölümler.",
+  "optical.copy.noneOffered":
+    "Bu diskin hiçbir başlığı tek başına okunamıyor. İçe aktarmak için diskin tamamını seçin.",
+  "optical.copy.readTitles": "Seçilen başlıkları oku",
   "optical.reader.ready": "{{reader}} hazır",
   "optical.reader.missingExecutable": "{{reader}}: yüklü değil",
   "optical.reader.missingKeys": "{{reader}}: anahtar dosyası eksik",
@@ -17054,6 +17078,33 @@ const tr: LocaleDictionary = {
     "MakeMKV bu başlığı tek başına sunmuyor. İçe aktarmak için diskin tamamını kopyalayın.",
   "optical.refusal.titleTooLarge":
     "Bu başlık kendisi için ayrılan alandan büyük çıktı, bu yüzden gönderilmedi. Yeniden okuyun.",
+  "optical.refusal.titlesModeUnavailable":
+    "Çalışandaki MakeMKV tek tek başlıkları okuyamıyor. Bunun yerine diskin tamamını kopyalayın.",
+  "optical.refusal.titleScanRequired":
+    "Önce diskin başlıklarını MakeMKV ile listeleyin.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV'nin diskin başlıklarını listelemesi çok uzun sürdü. Yeniden deneyin ya da diskin tamamını kopyalayın.",
+  "optical.refusal.titleNotOffered":
+    "Seçilen bir başlık tek başına okunamıyor. Başkalarını seçin ya da diskin tamamını kopyalayın.",
+  "optical.refusal.titleNotListed": "MakeMKV bu başlığı listelemiyor.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV bunu yalnızca daha uzun bir başlığın parçası olarak sunuyor.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV bu başlık olabilecek birden fazla başlık listeliyor.",
+  "optical.refusal.titleClipsDiffer":
+    "Bu başlığın MakeMKV'deki sürümü farklı video dosyaları oynatıyor.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV bu başlık hakkında tek başına okunamayacak kadar az bilgi veriyor.",
+  "optical.refusal.titlePartOfClip":
+    "Bu başlık bir video dosyasının yalnızca bir bölümünü oynatıyor; MakeMKV bunu tek başına okuyamaz.",
+  "optical.refusal.titleReadError":
+    "Disk bu başlık için okunamadı. Diski temizleyin ve yeniden okuyun.",
+  "optical.refusal.titleHashMismatch":
+    "Bu başlık çalışanın okuduğu gibi ulaşmadı. Yeniden okuyun.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV bu başlıktan bir dosya oluşturamadı. Yeniden okuyun ya da diskin tamamını kopyalayın.",
+  "optical.refusal.titleNotRead":
+    "Bu başlık okunmadı. Diski yeniden takın ve tekrar okuyun.",
   "optical.read.stoppedTitle": "Okuma sona ermeden durdu",
   "optical.read.stoppedUnknown":
     "Okuma, Scryer'ın belirleyemediği bir nedenle durdu.",

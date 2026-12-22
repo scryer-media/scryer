@@ -1,4 +1,5 @@
-//! Direct navigation requests live only for the owning control stream.
+//! Direct requests of a drive, a disc's navigation data and the list of
+//! titles MakeMKV finds on it, live only for the owning control stream.
 //! Frames never become scratch pieces or enter the encoder queue.
 
 use super::*;
@@ -6,11 +7,54 @@ use scryer_application::optical::refusal as optical;
 use scryer_transcode_command::{PassKind, PassSpec};
 use scryer_transcode_link::api::MAX_NAVIGATION_BYTES;
 use scryer_transcode_link::checkin::DriveState;
-use scryer_transcode_link::messages::DriveSource;
+use scryer_transcode_link::messages::{DriveSource, PassReport};
+use scryer_transcode_link::titles::TitleScan;
 use tokio::sync::oneshot;
 
 const RUN: u32 = 0;
-type Answer = Result<Vec<u8>, &'static str>;
+type Answer<T> = Result<T, &'static str>;
+
+/// What a direct request asks of the disc in a drive.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Wanted {
+    /// The navigation data, uploaded as one frame.
+    Frame,
+    /// The titles MakeMKV finds on the disc of this fingerprint, which the
+    /// pass's report carries.
+    Titles([u8; 32]),
+}
+
+impl Wanted {
+    fn pass(self) -> PassKind {
+        match self {
+            Self::Frame => PassKind::DiscNavigation,
+            Self::Titles(_) => PassKind::DiscTitleScan,
+        }
+    }
+
+    /// The bytes the pass may upload.
+    fn budget(self) -> u64 {
+        match self {
+            Self::Frame => MAX_NAVIGATION_BYTES,
+            Self::Titles(_) => 0,
+        }
+    }
+
+    /// The disc the worker must find in the drive; `None` for the request
+    /// that first tells which disc it is.
+    fn fingerprint(self) -> Option<[u8; 32]> {
+        match self {
+            Self::Frame => None,
+            Self::Titles(fingerprint) => Some(fingerprint),
+        }
+    }
+}
+
+/// The answer to a [`Wanted`] request.
+enum Reply {
+    Frame(Vec<u8>),
+    Titles(TitleScan),
+}
 
 pub(super) struct Navigation {
     worker: String,
@@ -18,7 +62,8 @@ pub(super) struct Navigation {
     connection: ConnectionId,
     bytes: Arc<Mutex<Vec<u8>>>,
     committed: Option<Vec<u8>>,
-    answer: Option<oneshot::Sender<Answer>>,
+    wanted: Wanted,
+    answer: Option<oneshot::Sender<Answer<Reply>>>,
 }
 
 // Reserve the cancellation slot before either push, including for the
@@ -75,28 +120,22 @@ pub(super) fn write_block(
     Ok(())
 }
 
-fn pass(job: &str) -> Push {
-    Push::Pass {
-        job: job.to_owned(),
-        run: RUN,
-        spec: Box::new(PassSpec {
-            kind: PassKind::DiscNavigation,
-            source: None,
-            video: None,
-            tracks: vec![],
-            attachments: false,
-            covers: false,
-            threads: None,
-            audio_arguments: vec![],
-            length_us: None,
-            compare: None,
-            disc_read: None,
-            stills: None,
-            preview_clip: None,
-            title_read: None,
-        }),
-        keep_from: None,
-        mapped: None,
+fn pass_spec(wanted: Wanted) -> PassSpec {
+    PassSpec {
+        kind: wanted.pass(),
+        source: None,
+        video: None,
+        tracks: vec![],
+        attachments: false,
+        covers: false,
+        threads: None,
+        audio_arguments: vec![],
+        length_us: None,
+        compare: None,
+        disc_read: None,
+        stills: None,
+        preview_clip: None,
+        title_read: None,
     }
 }
 
@@ -107,7 +146,49 @@ impl LinkJobs {
         job: &str,
         drive_id: &str,
         generation: u64,
-    ) -> Answer {
+    ) -> Answer<Vec<u8>> {
+        match self
+            .ask_drive(worker, job, drive_id, generation, Wanted::Frame)
+            .await?
+        {
+            Reply::Frame(frame) => Ok(frame),
+            Reply::Titles(_) => Err(optical::READ_INCOMPLETE),
+        }
+    }
+
+    /// The titles MakeMKV finds on the disc in a drive, for reading some of
+    /// them alone. Refused when the worker cannot read titles.
+    pub async fn optical_title_scan(
+        &self,
+        worker: &str,
+        job: &str,
+        drive_id: &str,
+        generation: u64,
+        fingerprint: [u8; 32],
+    ) -> Answer<TitleScan> {
+        match self
+            .ask_drive(
+                worker,
+                job,
+                drive_id,
+                generation,
+                Wanted::Titles(fingerprint),
+            )
+            .await?
+        {
+            Reply::Titles(scan) => Ok(scan),
+            Reply::Frame(_) => Err(optical::READ_INCOMPLETE),
+        }
+    }
+
+    async fn ask_drive(
+        &self,
+        worker: &str,
+        job: &str,
+        drive_id: &str,
+        generation: u64,
+        wanted: Wanted,
+    ) -> Answer<Reply> {
         let (answer, waiting) = oneshot::channel();
         let (control, cancel) = self
             .registry
@@ -161,12 +242,21 @@ impl LinkJobs {
                         job: job.to_owned(),
                         handle: String::new(),
                         size: 0,
-                        output_budget: MAX_NAVIGATION_BYTES,
+                        output_budget: wanted.budget(),
                     },
                 );
-                if !self.leases.allow_navigation(worker, job, RUN, inventory) {
+                let spec = pass_spec(wanted);
+                let refused = match wanted {
+                    Wanted::Frame => (!self.leases.allow_navigation(worker, job, RUN, inventory))
+                        .then_some(optical::DRIVE_NOT_FOUND),
+                    Wanted::Titles(_) => (!self
+                        .leases
+                        .allow_title_pass(worker, job, RUN, &spec, inventory))
+                    .then_some(optical::ReadReason::TitlesModeUnavailable.code()),
+                };
+                if let Some(refused) = refused {
                     self.leases.end(worker, job);
-                    return Err(optical::DRIVE_NOT_FOUND);
+                    return Err(refused);
                 }
                 inner.navigation.insert(
                     job.to_owned(),
@@ -176,6 +266,7 @@ impl LinkJobs {
                         connection: conn.id,
                         bytes: Arc::default(),
                         committed: None,
+                        wanted,
                         answer: Some(answer),
                     },
                 );
@@ -189,10 +280,17 @@ impl LinkJobs {
                     drive: Some(DriveSource {
                         drive: drive_id.to_owned(),
                         generation,
-                        fingerprint: None,
+                        fingerprint: wanted.fingerprint(),
                     }),
                 };
-                for (slot, push) in slots.zip([grant, pass(job)]) {
+                let pass = Push::Pass {
+                    job: job.to_owned(),
+                    run: RUN,
+                    spec: Box::new(spec),
+                    keep_from: None,
+                    mapped: None,
+                };
+                for (slot, push) in slots.zip([grant, pass]) {
                     slot.send(push);
                 }
                 Ok((conn.control.clone(), cancel))
@@ -313,7 +411,7 @@ impl LinkJobs {
         }
     }
 
-    pub(super) fn navigation_report(&self, worker: &str, job: &str, end: PassEnd) -> bool {
+    pub(super) fn navigation_report(&self, worker: &str, job: &str, report: &PassReport) -> bool {
         // Its caller may give the drive its next job once it has the answer.
         let drive = self
             .lock()
@@ -332,9 +430,17 @@ impl LinkJobs {
         if nav.worker == worker
             && let Some(answer) = nav.answer.take()
         {
-            let result = match optical::pass_reason(end) {
+            let result = match optical::pass_reason(report.end) {
                 Some(reason) => Err(reason),
-                None => nav.committed.take().ok_or(optical::READ_INCOMPLETE),
+                None => match nav.wanted {
+                    Wanted::Frame => nav.committed.take().map(Reply::Frame),
+                    Wanted::Titles(_) => report
+                        .title_scan
+                        .clone()
+                        .filter(|scan| scan.validate().is_ok())
+                        .map(Reply::Titles),
+                }
+                .ok_or(optical::READ_INCOMPLETE),
             };
             let _ = answer.send(result);
         }

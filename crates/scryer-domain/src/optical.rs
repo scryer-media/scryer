@@ -52,6 +52,26 @@ optical_codes!(OpticalReadPhase {
     Failed => "failed",
 });
 
+optical_codes!(OpticalCopyMode {
+    WholeDisc => "whole_disc",
+    SelectedTitles => "selected_titles",
+});
+
+impl OpticalCopyMode {
+    /// The mode a stored setting names; anything else is the default, the
+    /// whole disc.
+    pub fn of_setting(value: Option<&str>) -> Self {
+        value.and_then(Self::parse).unwrap_or(Self::WholeDisc)
+    }
+}
+
+optical_codes!(OpticalTitleScan {
+    None => "none",
+    Scanning => "scanning",
+    Ready => "ready",
+    Failed => "failed",
+});
+
 optical_codes!(OpticalDiscEject {
     Ejected => "ejected",
     Failed => "failed",
@@ -166,6 +186,13 @@ pub struct OpticalImport {
     pub library_id: Option<String>,
     /// The quality profile the read was started with.
     pub quality_profile_id: Option<String>,
+    /// What the last read copied, or the read being started copies.
+    pub copy_mode: OpticalCopyMode,
+    /// Whether MakeMKV's own titles of the disc are known, which a read of
+    /// chosen titles needs. While `Scanning` the import is `Navigating`.
+    pub title_scan: OpticalTitleScan,
+    /// Why the title scan failed; `None` unless it did.
+    pub title_scan_code: Option<String>,
     /// The facts beside `attention_code`, as a JSON object of fact name to
     /// a string or a list of strings.
     pub attention_facts_json: Option<String>,
@@ -211,6 +238,13 @@ impl OpticalReaderTried {
 }
 
 impl OpticalImport {
+    /// Whether the whole disc was read into the import's folder: its menu
+    /// and its titles' pictures can be shown from it. A read of chosen
+    /// titles leaves only their files.
+    pub fn disc_is_here(&self) -> bool {
+        self.read_phase == OpticalReadPhase::Ready && self.copy_mode == OpticalCopyMode::WholeDisc
+    }
+
     /// Whether the import still needs its disc: a read that ended with
     /// every file lets it go, once no title waits for the operator to accept
     /// what could not be read or to read the disc again.
@@ -270,6 +304,9 @@ impl OpticalImport {
             title_id: None,
             library_id: None,
             quality_profile_id: None,
+            copy_mode: OpticalCopyMode::WholeDisc,
+            title_scan: OpticalTitleScan::None,
+            title_scan_code: None,
             attention_facts_json: None,
             disc_eject: None,
             disc_eject_code: None,
@@ -339,11 +376,32 @@ pub struct OpticalReadReservation {
     pub library_id: String,
     /// The quality profile the read is started with.
     pub quality_profile_id: String,
+    /// Whether the read copies the whole disc or chosen titles.
+    pub copy_mode: OpticalCopyMode,
     /// Bytes the read needs on Scryer's scratch volume.
     pub required_bytes: u64,
     /// Bytes free on that volume now.
     pub free_bytes: u64,
     pub at: DateTime<Utc>,
+}
+
+/// How starting a scan of MakeMKV's titles ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpticalTitleScanStart {
+    Started,
+    /// The import is not open, or a read of it is queued, running or done.
+    NotReady,
+    /// Another inspection or read holds the drive.
+    DriveBusy,
+}
+
+/// A navigation no task runs any more, as it was ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EndedOpticalNavigation {
+    pub id: String,
+    /// Only a scan of MakeMKV's titles ended: the import stays open, with
+    /// its disc inspected and its folder needed.
+    pub still_open: bool,
 }
 
 /// How queueing a read ended.
@@ -360,6 +418,51 @@ pub enum OpticalReadQueued {
         required: u64,
         available: u64,
     },
+}
+
+optical_codes!(OpticalTitleReason {
+    NotMapped => "OPTICAL_TITLE_NOT_MAPPED",
+    NotListed => "OPTICAL_TITLE_NOT_LISTED",
+    ClipNotOffered => "OPTICAL_TITLE_CLIP_NOT_OFFERED",
+    ListedMoreThanOnce => "OPTICAL_TITLE_LISTED_MORE_THAN_ONCE",
+    ClipsDiffer => "OPTICAL_TITLE_CLIPS_DIFFER",
+    ClipsUnknown => "OPTICAL_TITLE_CLIPS_UNKNOWN",
+    OutputUnnamed => "OPTICAL_TITLE_OUTPUT_UNNAMED",
+    PartOfClip => "OPTICAL_TITLE_PART_OF_CLIP",
+    TooLarge => "OPTICAL_TITLE_TOO_LARGE",
+    ReadError => "OPTICAL_TITLE_READ_ERROR",
+    HashMismatch => "OPTICAL_TITLE_HASH_MISMATCH",
+    Failed => "OPTICAL_TITLE_READ_FAILED",
+    Skipped => "OPTICAL_TITLE_READ_SKIPPED",
+    NotRead => "OPTICAL_TITLE_NOT_READ",
+});
+
+impl OpticalTitleReason {
+    /// Every reason a disc's title cannot be, or was not, read alone.
+    pub const ALL: [Self; 14] = [
+        Self::NotMapped,
+        Self::NotListed,
+        Self::ClipNotOffered,
+        Self::ListedMoreThanOnce,
+        Self::ClipsDiffer,
+        Self::ClipsUnknown,
+        Self::OutputUnnamed,
+        Self::PartOfClip,
+        Self::TooLarge,
+        Self::ReadError,
+        Self::HashMismatch,
+        Self::Failed,
+        Self::Skipped,
+        Self::NotRead,
+    ];
+}
+
+/// How one title of a read of chosen titles ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpticalTitleRead {
+    pub disc_title_id: String,
+    /// Why its file did not arrive; `None` when it did.
+    pub reason: Option<OpticalTitleReason>,
 }
 
 /// What a worker said of a disc read's pass: the reader whose files it
@@ -379,6 +482,9 @@ pub struct OpticalReadReport {
     /// What ended a pass no reader took part in; a reader's own cause is
     /// with it in `tried`.
     pub cause: Option<crate::OpticalReadCause>,
+    /// Each title of a read of chosen titles with its end; empty for a read
+    /// of the whole disc.
+    pub titles: Vec<OpticalTitleRead>,
 }
 
 /// A stream file a disc read delivered full length with bytes its reader

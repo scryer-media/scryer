@@ -59,6 +59,11 @@ pub struct DiscRemux {
     /// are named by the ids ffmpeg's program stream reader gives them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dvd: Option<DvdPicture>,
+    /// Whether the title came from the disc as one file, made by MakeMKV,
+    /// instead of being copied item by item. The file is the import's own,
+    /// in the import's folder: the job never removes it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub delivered: bool,
 }
 
 /// A DVD title's picture size and subpicture palette, which its VobSub

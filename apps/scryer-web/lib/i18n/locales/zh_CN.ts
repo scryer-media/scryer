@@ -15481,6 +15481,29 @@ const zh_CN: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV 运行时会通过网络联系其开发商，Scryer 无法关闭此行为。",
+  "optical.copy.heading": "从光盘复制的内容",
+  "optical.copy.settingHelp":
+    "除非导入时另行选择，否则使用此项。无法按标题读取的光盘会整张复制。",
+  "optical.copy.wholeDisc": "整张光盘",
+  "optical.copy.wholeDiscHelp":
+    "复制光盘上的全部内容。可以在读取时选择标题，之后没有光盘也可以选择。",
+  "optical.copy.selectedTitles": "仅我选择的标题 (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "适用于 Blu-ray 和 UHD。需在读取前选择标题。光盘菜单、画面和片段需要整张光盘，之后添加标题需要再次放入光盘。",
+  "optical.copy.choose": "选择要从此光盘复制的内容，然后开始读取。",
+  "optical.copy.chosenBanner":
+    "仅读取您选择的标题。之后添加其他标题需要再次放入光盘。",
+  "optical.copy.scan": "列出标题",
+  "optical.copy.scanIntro":
+    "MakeMKV 会先列出它能从此光盘读取的标题。这需要打开光盘，大约耗时一分钟。",
+  "optical.copy.scanning": "MakeMKV 正在列出光盘的标题…",
+  "optical.copy.scanFailed": "无法列出标题：{{reason}}",
+  "optical.copy.notOffered": "无法单独读取的标题",
+  "optical.copy.notOfferedHelp":
+    "要导入这些标题，请复制整张光盘，例如 MakeMKV 仅作为一个长标题提供的剧集。",
+  "optical.copy.noneOffered":
+    "此光盘没有可单独读取的标题。请选择整张光盘以导入它们。",
+  "optical.copy.readTitles": "读取所选标题",
   "optical.reader.ready": "{{reader}} 就绪",
   "optical.reader.missingExecutable": "{{reader}}：未安装",
   "optical.reader.missingKeys": "{{reader}}：缺少密钥文件",
@@ -15584,6 +15607,31 @@ const zh_CN: LocaleDictionary = {
     "MakeMKV 不单独提供此标题。请复制整张光盘以导入它。",
   "optical.refusal.titleTooLarge":
     "此标题超出了为其预留的空间，因此未发送。请重新读取。",
+  "optical.refusal.titlesModeUnavailable":
+    "工作节点的 MakeMKV 无法读取单个标题。请改为复制整张光盘。",
+  "optical.refusal.titleScanRequired": "请先用 MakeMKV 列出光盘的标题。",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV 列出光盘标题耗时过长。请重试，或复制整张光盘。",
+  "optical.refusal.titleNotOffered":
+    "所选标题中有无法单独读取的标题。请选择其他标题，或复制整张光盘。",
+  "optical.refusal.titleNotListed": "MakeMKV 未列出此标题。",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV 仅将其作为更长标题的一部分提供。",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV 列出了多个可能是此标题的标题。",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKV 中的此标题播放的是其他视频文件。",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV 提供的此标题信息过少，无法单独读取。",
+  "optical.refusal.titlePartOfClip":
+    "此标题仅播放视频文件的一部分，MakeMKV 无法单独读取该部分。",
+  "optical.refusal.titleReadError":
+    "无法为此标题读取光盘。请清洁光盘，然后重新读取。",
+  "optical.refusal.titleHashMismatch":
+    "收到的此标题与工作节点读取的不一致。请重新读取。",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV 无法为此标题生成文件。请重新读取，或复制整张光盘。",
+  "optical.refusal.titleNotRead": "此标题未读取。请重新放入光盘并再次读取。",
   "optical.read.stoppedTitle": "读取在结束前停止了",
   "optical.read.stoppedUnknown": "读取因 Scryer 无法确定的原因停止。",
   "optical.read.nothingLost":

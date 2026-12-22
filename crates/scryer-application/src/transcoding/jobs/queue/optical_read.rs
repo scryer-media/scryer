@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 
 use scryer_domain::{
     OpticalImportState, OpticalReadChange, OpticalReadPhase, OpticalReadReport, OpticalReaderKind,
-    OpticalReaderProgress, OpticalReaderTried, OpticalUnreadableFile,
+    OpticalReaderProgress, OpticalReaderTried, OpticalTitleReason, OpticalUnreadableFile,
 };
 use scryer_transcode_link::checkin::DriveState;
 
@@ -605,6 +605,11 @@ impl AppUseCase {
             if detail.is_some() {
                 report.to_mut().detail = detail.clone();
             }
+            // A read of chosen titles names no stream file: what it could
+            // not vouch for is each title it delivered.
+            if reads_titles(&job) {
+                report.to_mut().unreadable.clear();
+            }
             self.services
                 .workflow
                 .imports
@@ -630,6 +635,18 @@ impl AppUseCase {
             self.requeue_optical_read(state, &job_id, false).await?;
             return Ok(drop);
         }
+        if reads_titles(&job)
+            && let Some(titles) = titles_of_run(&job, said.as_ref().map(|said| said.report))
+            && !matches!(
+                reason,
+                Some(PassReason::DiscRemoved | PassReason::DiscChanged)
+            )
+        {
+            // Each title stands alone: those that arrived are the import's,
+            // whatever ended the others.
+            self.promote_optical_titles(state, job, titles).await?;
+            return Ok(drop);
+        }
         match (end.outcome, reason) {
             // A read that delivered every file, some with bytes its reader
             // could not read, stands: its files are the import's, and the
@@ -637,7 +654,10 @@ impl AppUseCase {
             // queued, the others proceed.
             // One that delivered less, as when the drive lost its disc
             // before the first file, could not read the disc.
-            (_, Some(PassReason::DiscUnreadable)) if !every_file_accepted(&job) => {
+            // One of chosen titles that got here delivered none.
+            (_, Some(PassReason::DiscUnreadable))
+                if reads_titles(&job) || !every_file_accepted(&job) =>
+            {
                 warn_read_failed(&job, worker_id, end, PassReason::DiscUnreadable, &detail);
                 self.finish_optical_read(
                     state,
@@ -649,7 +669,9 @@ impl AppUseCase {
                 .await?;
                 Ok(drop)
             }
-            (TranscodePassOutcome::Done, None) | (_, Some(PassReason::DiscUnreadable)) => {
+            (TranscodePassOutcome::Done, None) | (_, Some(PassReason::DiscUnreadable))
+                if !reads_titles(&job) =>
+            {
                 self.promote_optical_read(state, job).await?;
                 Ok(drop)
             }
@@ -1034,6 +1056,63 @@ impl AppUseCase {
             .await
     }
 
+    /// Move the titles that arrived into the import's folder, note why each
+    /// other did not, and end the job placed.
+    async fn promote_optical_titles(
+        &self,
+        state: &mut QueueState,
+        mut job: TranscodeJob,
+        titles: TitlesOfRun,
+    ) -> AppResult<()> {
+        let job_id = job.id.clone();
+        let scratch = self.transcode_scratch().map(Path::to_path_buf);
+        let (Some(scratch), Some(optical_import_id)) =
+            (scratch, job.subject.optical_import_id().map(str::to_string))
+        else {
+            return self
+                .end_optical_read(state, &job_id, optical_refusal::READ_INCOMPLETE)
+                .await;
+        };
+        let sizes: HashMap<String, u64> = titles
+            .arrived
+            .iter()
+            .map(|(_, title)| (title.disc_title_id.clone(), title.size))
+            .collect();
+        info!(job_id = %job_id, arrived = titles.arrived.len(), missing = titles.missing.len(), "a read of chosen titles ended");
+        let kept = tokio::task::spawn_blocking(move || {
+            let outside = titles
+                .arrived
+                .iter()
+                .any(|(from, _)| !inside_transcode_scratch(&scratch, from));
+            if outside {
+                return Err(optical_refusal::READ_INCOMPLETE);
+            }
+            crate::optical::chosen_titles::keep_titles_blocking(
+                &scratch,
+                &optical_import_id,
+                titles.arrived,
+                titles.missing,
+            )
+        })
+        .await
+        .unwrap_or(Err(optical_refusal::READ_INCOMPLETE));
+        if let Err(reason) = kept {
+            warn!(job_id = %job_id, reason, "could not move a read's titles into the import's folder");
+            return self.end_optical_read(state, &job_id, reason).await;
+        }
+        // The files are the import's now, and each as long as it arrived.
+        let run = job.run;
+        job.ledger.pieces.retain(|piece| piece.run != run);
+        if let Some(read) = job.optical.as_mut() {
+            for file in &mut read.files {
+                file.length = sizes.get(&file.path).copied().unwrap_or(0);
+            }
+        }
+        self.store_transcode_job(state, job).await?;
+        self.finish_optical_read(state, &job_id, TranscodeJobState::Placed, None, None)
+            .await
+    }
+
     /// End a read failed with `reason`. The import stays open, so it can be
     /// read again; its space reservation ends.
     pub(super) async fn end_optical_read(
@@ -1122,9 +1201,11 @@ impl AppUseCase {
             let (app, id) = (self.clone(), id.to_string());
             let (menu_app, menu_id) = (app.clone(), id.clone());
             let read = job.optical.clone();
-            self.transcode_queue().spawn_optical(async move {
-                menu_app.draw_optical_menu_after_read(&menu_id).await;
-            });
+            if !reads_titles(job) {
+                self.transcode_queue().spawn_optical(async move {
+                    menu_app.draw_optical_menu_after_read(&menu_id).await;
+                });
+            }
             self.transcode_queue()
                 .spawn_optical_until(|stop| async move {
                     // The titles are checked against what the read could not
@@ -1314,6 +1395,67 @@ fn piece_of_each<'a>(
                 .filter(|piece| piece.size == file.length)
         })
         .collect()
+}
+
+/// Whether the job reads chosen titles of its disc alone.
+fn reads_titles(job: &TranscodeJob) -> bool {
+    job.optical.as_ref().is_some_and(OpticalRead::reads_titles)
+}
+
+/// What a run of chosen titles delivered.
+#[derive(Debug, PartialEq, Eq)]
+struct TitlesOfRun {
+    /// Each title's upload, with the title.
+    arrived: Vec<(PathBuf, crate::optical::chosen_titles::ArrivedTitle)>,
+    /// Each other title, with why it did not arrive.
+    missing: Vec<(String, OpticalTitleReason)>,
+}
+
+/// The titles of the job's current run, by whether their file was accepted
+/// and its worker calls it done; `None` when none was.
+fn titles_of_run(job: &TranscodeJob, report: Option<&OpticalReadReport>) -> Option<TitlesOfRun> {
+    let read = job.optical.as_ref()?;
+    let pieces: HashMap<u32, &TranscodePiece> = job
+        .ledger
+        .pieces
+        .iter()
+        .filter(|piece| piece.run == job.run)
+        .filter_map(|piece| Some((piece.item?, piece)))
+        .collect();
+    let said: HashMap<&str, Option<OpticalTitleReason>> = report
+        .map(|report| report.titles.as_slice())
+        .unwrap_or_default()
+        .iter()
+        .map(|title| (title.disc_title_id.as_str(), title.reason))
+        .collect();
+    let mut titles = TitlesOfRun {
+        arrived: Vec::new(),
+        missing: Vec::new(),
+    };
+    for (index, file) in read.files.iter().enumerate() {
+        let ended = said.get(file.path.as_str()).copied();
+        let piece = u32::try_from(index)
+            .ok()
+            .and_then(|index| pieces.get(&index))
+            .filter(|piece| piece.size <= file.length)
+            .and_then(|piece| Some((piece, piece.blake3.clone()?)));
+        match (ended, piece) {
+            // A title the worker named no end for is not known whole.
+            (Some(None), Some((piece, blake3))) => titles.arrived.push((
+                PathBuf::from(&piece.path),
+                crate::optical::chosen_titles::ArrivedTitle {
+                    disc_title_id: file.path.clone(),
+                    size: piece.size,
+                    blake3,
+                },
+            )),
+            (Some(Some(reason)), _) => titles.missing.push((file.path.clone(), reason)),
+            (Some(None) | None, _) => titles
+                .missing
+                .push((file.path.clone(), OpticalTitleReason::NotRead)),
+        }
+    }
+    (!titles.arrived.is_empty()).then_some(titles)
 }
 
 /// Whether Scryer accepted every file of the read's current run.

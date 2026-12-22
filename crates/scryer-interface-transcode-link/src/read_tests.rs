@@ -63,6 +63,7 @@ fn read_start(job: &str, run: u32, files: &[Vec<u8>]) -> OpticalReadStart {
                 length: bytes.len() as u64,
             })
             .collect(),
+        titles: Vec::new(),
     }
 }
 
@@ -644,4 +645,135 @@ async fn five_drive_workers_read_at_once_and_one_failing_leaves_the_others() {
     }
     let recorded = drives.sink.piece_jobs.lock().unwrap().len();
     assert_eq!(recorded, 5 * 2 - 1);
+}
+
+/// A read of chosen titles asks for those alone, keeps each MKV under its
+/// digest and tells the import how each title ended.
+#[tokio::test]
+async fn a_read_of_chosen_titles_keeps_each_mkv_and_reports_each_title() {
+    use scryer_application::optical::OpticalTitleReason;
+    use scryer_transcode_command::{TitleRequest, TitleSource};
+    use scryer_transcode_link::checkin::{Reader, ReaderMissing};
+    use scryer_transcode_link::titles::{TitleOutcome, TitleResult, TitleUnmapped};
+    let mut drives = Drives::new("title-read", 1);
+    let worker = worker(0);
+    let request = |number: u32| TitleRequest {
+        source: TitleSource::Playlist { number },
+        clips: vec![number],
+        max_bytes: 4 * BLOCK as u64,
+    };
+    let names = ["00001", "00002", "00003"];
+    let start = OpticalReadStart {
+        readers: vec![OpticalReaderKind::MakeMkv],
+        files: names
+            .iter()
+            .map(|name| OpticalReadFile {
+                path: (*name).to_string(),
+                length: 4 * BLOCK as u64,
+            })
+            .collect(),
+        titles: vec![request(1), request(2), request(3)],
+        ..read_start("read-titles", 1, &[])
+    };
+    // The worker reads no titles, so nothing is sent.
+    assert!(!drives.jobs.start_optical_read(&worker, &start));
+    assert!(drives.pushes[0].try_recv().is_err());
+    let mut inventory = optical_inventory();
+    inventory.readers.push(Reader {
+        kind: scryer_transcode_command::ReaderKind::MakeMkv,
+        version: None,
+        ready: true,
+        missing: ReaderMissing::None,
+        registration: None,
+        title_read: true,
+    });
+    drives.registry.note_optical(1, false, Some(inventory));
+    assert!(drives.jobs.start_optical_read(&worker, &start));
+    assert!(matches!(
+        drives.pushes[0].try_recv(),
+        Ok(Push::Job { drive: Some(drive), .. })
+            if drive.fingerprint == Some(FINGERPRINT)
+    ));
+    match drives.pushes[0].try_recv().expect("the pass") {
+        Push::Pass { spec, .. } => {
+            assert_eq!(spec.kind, PassKind::DiscTitleRead);
+            assert!(spec.validate().is_ok());
+            assert!(spec.disc_read.is_none());
+            assert_eq!(spec.title_read.expect("titles").titles, start.titles);
+        }
+        other => panic!("not a pass: {other:?}"),
+    }
+
+    let mkv = pattern(2 * BLOCK + 3);
+    // A title that fails its digest is refused; one that has it is kept.
+    for (index, hash) in [(2, [0; 32]), (0, digest(&mkv))] {
+        let target = Target::Title { run: 1, index };
+        let upload = drives.upload_lease(&worker, "read-titles", target);
+        for (at, data) in mkv.chunks(BLOCK).enumerate() {
+            bounded(drives.jobs.upload_block(
+                &drives.sink,
+                &worker,
+                &upload,
+                (at * BLOCK) as u64,
+                Bytes::copy_from_slice(data),
+                Some(crc64(data)),
+            ))
+            .await
+            .map_err(|refusal| refusal.error)
+            .unwrap();
+        }
+        let ended = bounded(drives.finish(&worker, &upload, &mkv, hash)).await;
+        assert_eq!(
+            ended.err().map(|error| error.kind()),
+            (index == 2).then_some(ErrorKind::UploadMismatch)
+        );
+    }
+    let pieces = drives.sink.pieces.lock().unwrap().clone();
+    assert_eq!(pieces.len(), 1);
+    assert_eq!((pieces[0].run, pieces[0].item), (1, Some(0)));
+    assert_eq!(
+        pieces[0].blake3.as_deref(),
+        Some(blake3::hash(&mkv).to_hex().as_str())
+    );
+    assert_eq!(std::fs::read(&pieces[0].path).unwrap(), mkv);
+
+    let ended = |index, outcome, unmapped| TitleResult {
+        index,
+        outcome,
+        unmapped,
+        bytes: (outcome == TitleOutcome::Done).then_some(mkv.len() as u64),
+        makemkv_title: None,
+        cause: None,
+    };
+    let mut end = report(PassEnd::PassDiscUnreadable);
+    end.titles = vec![
+        ended(0, TitleOutcome::Done, None),
+        ended(
+            1,
+            TitleOutcome::NotMapped,
+            Some(TitleUnmapped::ClipNotOffered),
+        ),
+        ended(2, TitleOutcome::ReadError, None),
+    ];
+    bounded(drives.jobs.report(
+        &drives.sink,
+        &worker,
+        &drives.pass_lease(&worker, "read-titles", 1),
+        end,
+    ))
+    .await
+    .unwrap();
+    let reports = drives.sink.read_reports.lock().unwrap().clone();
+    assert_eq!(
+        reports[0]
+            .titles
+            .iter()
+            .map(|title| (title.disc_title_id.as_str(), title.reason))
+            .collect::<Vec<_>>(),
+        [
+            ("00001", None),
+            ("00002", Some(OpticalTitleReason::ClipNotOffered)),
+            ("00003", Some(OpticalTitleReason::ReadError)),
+        ]
+    );
 }

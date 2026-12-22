@@ -17216,6 +17216,30 @@ const sr: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV се током рада повезује преко мреже са својим произвођачем, и Scryer то не може да искључи.",
+  "optical.copy.heading": "Шта копирати са диска",
+  "optical.copy.settingHelp":
+    "Користи се осим ако увоз не изабере другачије. Диск који не може да се чита по насловима копира се цео.",
+  "optical.copy.wholeDisc": "Цео диск",
+  "optical.copy.wholeDiscHelp":
+    "Копира све што је на диску. Наслове можете изабрати током читања, а и касније, без диска.",
+  "optical.copy.selectedTitles": "Само наслови које изаберем (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "За Blu-ray и UHD. Наслове бирате пре читања. Мени диска, слике и исечци захтевају цео диск, а за касније додавање наслова диск је поново потребан.",
+  "optical.copy.choose":
+    "Изаберите шта да се копира са овог диска, па покрените читање.",
+  "optical.copy.chosenBanner":
+    "Читају се само наслови које сте изабрали. За касније додавање другог наслова диск је поново потребан.",
+  "optical.copy.scan": "Прикажи наслове",
+  "optical.copy.scanIntro":
+    "MakeMKV прво приказује наслове које може да прочита са овог диска. При томе отвара диск, што траје око минут.",
+  "optical.copy.scanning": "MakeMKV прави списак наслова на диску…",
+  "optical.copy.scanFailed": "Наслови нису могли да се прикажу: {{reason}}",
+  "optical.copy.notOffered": "Наслови који не могу да се прочитају засебно",
+  "optical.copy.notOfferedHelp":
+    "Копирајте цео диск да бисте их увезли, на пример епизоде које MakeMKV нуди само као један дуг наслов.",
+  "optical.copy.noneOffered":
+    "Ниједан наслов са овог диска не може да се прочита засебно. Изаберите цео диск да бисте их увезли.",
+  "optical.copy.readTitles": "Прочитај изабране наслове",
   "optical.reader.ready": "{{reader}} спреман",
   "optical.reader.missingExecutable": "{{reader}}: није инсталиран",
   "optical.reader.missingKeys": "{{reader}}: недостаје датотека кључева",
@@ -17324,6 +17348,33 @@ const sr: LocaleDictionary = {
     "MakeMKV не нуди овај наслов засебно. Копирајте цео диск да бисте га увезли.",
   "optical.refusal.titleTooLarge":
     "Овај наслов је испао већи од простора који је за њега одвојен, па није послат. Прочитајте га поново.",
+  "optical.refusal.titlesModeUnavailable":
+    "MakeMKV на раднику не може да чита појединачне наслове. Уместо тога копирајте цео диск.",
+  "optical.refusal.titleScanRequired":
+    "Прво прикажите наслове диска помоћу програма MakeMKV.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV је предуго правио списак наслова на диску. Покушајте поново или копирајте цео диск.",
+  "optical.refusal.titleNotOffered":
+    "Изабрани наслов не може да се прочита засебно. Изаберите друге или копирајте цео диск.",
+  "optical.refusal.titleNotListed": "MakeMKV не приказује овај наслов.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV ово нуди само као део дужег наслова.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV приказује више наслова који би могли бити овај.",
+  "optical.refusal.titleClipsDiffer":
+    "Верзија овог наслова у програму MakeMKV пушта друге видео датотеке.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV даје премало података о овом наслову да би се прочитао засебно.",
+  "optical.refusal.titlePartOfClip":
+    "Овај наслов пушта само део видео датотеке, који MakeMKV не може да прочита засебно.",
+  "optical.refusal.titleReadError":
+    "Диск није могао да се прочита за овај наслов. Очистите диск, па га прочитајте поново.",
+  "optical.refusal.titleHashMismatch":
+    "Овај наслов није стигао онакав какав га је радник прочитао. Прочитајте га поново.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV није могао да направи датотеку од овог наслова. Прочитајте га поново или копирајте цео диск.",
+  "optical.refusal.titleNotRead":
+    "Овај наслов није прочитан. Вратите диск и прочитајте га поново.",
   "optical.read.stoppedTitle": "Читање је стало пре краја",
   "optical.read.stoppedUnknown":
     "Читање је стало из разлога који Scryer није могао да утврди.",

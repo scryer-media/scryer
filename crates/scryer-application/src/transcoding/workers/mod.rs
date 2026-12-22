@@ -393,6 +393,21 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         Err(crate::optical::refusal::WORKER_DISCONNECTED)
     }
 
+    /// Ask for the titles MakeMKV finds on the disc of `fingerprint`, on
+    /// this connection only. Dropping the future cancels the scan on the
+    /// worker.
+    async fn optical_title_scan(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        drive_id: &str,
+        generation: u64,
+        fingerprint: [u8; 32],
+    ) -> Result<scryer_transcode_link::titles::TitleScan, &'static str> {
+        let _ = (worker_id, job_id, drive_id, generation, fingerprint);
+        Err(crate::optical::refusal::WORKER_DISCONNECTED)
+    }
+
     /// Ask the worker to eject the disc of `generation` from its drive
     /// `drive_id`, on its latest connection only, and wait for its outcome:
     /// `Ok` when the tray opened, else why it did not, as the worker said or

@@ -181,6 +181,19 @@ pub(crate) struct DiscImportJob {
     /// copy of any title is refused while another has not ended. A disc
     /// read from a drive copies each chosen title by its own job.
     pub(crate) sole_copy: bool,
+    /// The title's file, when the disc's read made it already: nothing is
+    /// copied then, and the job goes on from it as from a copy it made.
+    /// [`AppUseCase::go_on_with_delivered_titles`] starts it.
+    pub(crate) delivered: Option<DeliveredTitle>,
+}
+
+/// A disc title's whole file in an optical import's folder.
+#[derive(Clone, Debug)]
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+pub(crate) struct DeliveredTitle {
+    pub(crate) path: String,
+    pub(crate) size: u64,
+    pub(crate) blake3: String,
 }
 
 /// Who or what queues a job, and the original-file choice it carries.
@@ -1521,6 +1534,13 @@ fn dvd_title_pieces(job: &TranscodeJob, items: usize) -> Option<Vec<PathBuf>> {
 }
 
 /// Whether the job is a disc job copying its title.
+/// Whether the job's output is a title its disc's read made: a file of the
+/// optical import's folder, which goes with that folder and never with the
+/// job.
+fn output_is_the_imports(job: &TranscodeJob) -> bool {
+    in_remux_stage(job) && job.disc.as_ref().is_some_and(|disc| disc.delivered)
+}
+
 fn in_remux_stage(job: &TranscodeJob) -> bool {
     job.disc
         .as_ref()
@@ -2150,9 +2170,17 @@ impl AppUseCase {
             }
         }
         let sole_copy = import.sole_copy;
+        let delivered = import.delivered;
+        let copies = delivered.is_none();
         let mut disc = import.disc;
         let recorded = tokio::task::spawn_blocking(move || {
-            let result = disc.record_clips_blocking(&crate::disk::Disk::process());
+            // A title made by the read plays from its own file: no clip of
+            // the disc is read for it.
+            let result = if copies {
+                disc.record_clips_blocking(&crate::disk::Disk::process())
+            } else {
+                Ok(())
+            };
             (disc, result)
         })
         .await
@@ -2180,7 +2208,11 @@ impl AppUseCase {
             profile_id: profile.id.clone(),
             profile_revision: profile.revision,
             executor: TranscodeExecutorKind::RemoteWorker,
-            state: TranscodeJobState::Queued,
+            state: if delivered.is_some() {
+                TranscodeJobState::Assembling
+            } else {
+                TranscodeJobState::Queued
+            },
             worker_id: None,
             run: 0,
             failed_runs: 0,
@@ -2188,12 +2220,14 @@ impl AppUseCase {
             plan,
             ledger: TranscodeLedger::default(),
             source_path: disc.root.clone(),
-            source_size: disc.total_bytes(),
+            source_size: delivered
+                .as_ref()
+                .map_or_else(|| disc.total_bytes(), |title| title.size),
             disc: Some(disc),
             optical: None,
-            output_path: None,
-            output_size: None,
-            output_blake3: None,
+            output_path: delivered.as_ref().map(|title| title.path.clone()),
+            output_size: delivered.as_ref().map(|title| title.size),
+            output_blake3: delivered.map(|title| title.blake3),
             reason: None,
             reason_facts: Vec::new(),
             detail: None,
@@ -2242,6 +2276,16 @@ impl AppUseCase {
         queue.note_waiting_changed();
         queue.ring();
         Ok(job)
+    }
+
+    /// Take up the jobs `ids`, queued for titles their disc's read made: a
+    /// profile that only copies has each placed as it is, any other has it
+    /// transcoded.
+    #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+    pub(crate) fn go_on_with_delivered_titles<'a>(&self, ids: impl IntoIterator<Item = &'a str>) {
+        for id in ids {
+            self.spawn_transcode_assembly(id.to_string());
+        }
     }
 
     /// The disc folder and title the open disc job of `import_id` copies,
@@ -3515,7 +3559,8 @@ impl AppUseCase {
         self.discard_pieces(&mut job, None);
         let job_id = job.id.clone();
         let id = || job_id.clone();
-        if let Some(output) = job.output_path.take() {
+        let imports_own = output_is_the_imports(&job);
+        if let Some(output) = job.output_path.take().filter(|_| !imports_own) {
             self.tidy_scratch(Tidy::File {
                 job_id: id(),
                 path: output,
@@ -6801,7 +6846,8 @@ impl AppUseCase {
         match result {
             Ok(facts) => {
                 let id = || job_id.to_string();
-                if let Some(output) = job.output_path.take() {
+                let imports_own = output_is_the_imports(&job);
+                if let Some(output) = job.output_path.take().filter(|_| !imports_own) {
                     self.tidy_scratch(Tidy::File {
                         job_id: id(),
                         path: output,

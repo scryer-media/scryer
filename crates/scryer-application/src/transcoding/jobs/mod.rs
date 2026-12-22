@@ -48,13 +48,13 @@ pub(crate) use place::transcode_destination;
 pub(crate) use place::{PlacedTranscode, PlacementFailure, place_transcode_output};
 pub(crate) use place::{PlacementRequest, placement_error_may_pass};
 pub use plan::{TranscodePass, TranscodePlan};
-#[cfg_attr(not(feature = "runtime-media-analysis"), allow(unused_imports))]
-pub(crate) use queue::DiscImportJob;
 #[cfg(test)]
 pub(crate) use queue::ProofGate;
 pub(crate) use queue::TranscodeJobOrigin;
 pub(crate) use queue::executor_ref;
 pub(crate) use queue::scratch_free_bytes;
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(unused_imports))]
+pub(crate) use queue::{DeliveredTitle, DiscImportJob};
 #[cfg(test)]
 pub(crate) use queue::{LOST_RUN_LIMIT, SCRYER_DEATHS_ALLOWED};
 pub use queue::{
@@ -195,6 +195,10 @@ pub struct TranscodePiece {
     /// piece.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub item: Option<u32>,
+    /// The BLAKE3 of a chosen disc title's MKV in hex, as the worker sent
+    /// and Scryer checked it; `None` for every other piece.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blake3: Option<String>,
 }
 
 /// Where a pass read its source.
@@ -459,8 +463,15 @@ pub struct OpticalRead {
     pub fingerprint: String,
     /// The readers to try, in order.
     pub readers: Vec<scryer_domain::OpticalReaderKind>,
-    /// The disc's stream files, in the order the read uploads them.
+    /// The files the read uploads, in their order: the disc's stream files,
+    /// or one for each of `titles`.
     pub files: Vec<OpticalReadFile>,
+    /// What MakeMKV is asked for when only chosen titles are read, one for
+    /// each of `files`, whose path is then the disc title's id and whose
+    /// length is the most its MKV may hold. Empty when the read takes the
+    /// whole disc.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub titles: Vec<scryer_transcode_command::TitleRequest>,
     /// Set while the read waits for its disc: a run stopped because the
     /// disc left the drive or another took its place. No run starts until
     /// the disc in the drive is found to be the read's own.
@@ -521,7 +532,8 @@ impl DiscHoldCause {
     }
 }
 
-/// One stream file a read uploads.
+/// One file a read uploads: a stream file by its path on the disc, or a
+/// chosen title's MKV by the title's id.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpticalReadFile {
     pub path: String,
@@ -539,10 +551,13 @@ pub struct OpticalReadStart {
     pub fingerprint: [u8; 32],
     pub readers: Vec<scryer_domain::OpticalReaderKind>,
     pub files: Vec<OpticalReadFile>,
+    /// As the read's own `titles`.
+    pub titles: Vec<scryer_transcode_command::TitleRequest>,
 }
 
 impl OpticalReadStart {
-    /// Bytes the run uploads: every stream file once.
+    /// The most bytes the run uploads: every stream file once, or every
+    /// title at its largest.
     pub fn total_bytes(&self) -> u64 {
         self.files.iter().map(|file| file.length).sum()
     }
@@ -571,6 +586,7 @@ impl OpticalRead {
             fingerprint,
             readers: self.readers.clone(),
             files: self.files.clone(),
+            titles: self.titles.clone(),
         })
     }
 
@@ -616,12 +632,50 @@ impl OpticalRead {
             fingerprint,
             readers,
             files,
+            titles: Vec::new(),
             disc_hold: None,
             disc_returns: 0,
             refused_runs: 0,
             read_generation: None,
             resource,
         }
+    }
+
+    /// The same read, of chosen titles alone: each its id, what MakeMKV is
+    /// asked for and, with that, the most its MKV may hold.
+    pub fn of_titles(
+        worker_id: String,
+        drive_id: String,
+        fingerprint: String,
+        titles: Vec<(String, scryer_transcode_command::TitleRequest)>,
+    ) -> Self {
+        let (files, titles) = titles
+            .into_iter()
+            .map(|(id, request)| {
+                (
+                    OpticalReadFile {
+                        path: id,
+                        length: request.max_bytes,
+                    },
+                    request,
+                )
+            })
+            .unzip();
+        Self {
+            titles,
+            ..Self::new(
+                worker_id,
+                drive_id,
+                fingerprint,
+                vec![scryer_domain::OpticalReaderKind::MakeMkv],
+                files,
+            )
+        }
+    }
+
+    /// Whether only chosen titles of the disc are read.
+    pub fn reads_titles(&self) -> bool {
+        !self.titles.is_empty()
     }
 
     /// Decode a stored read; the resource is derived from its drive.
@@ -635,7 +689,8 @@ impl OpticalRead {
         &self.resource
     }
 
-    /// Bytes every stream file holds together.
+    /// Bytes every stream file holds together, or the most the chosen
+    /// titles may.
     pub fn total_bytes(&self) -> u64 {
         self.files.iter().map(|file| file.length).sum()
     }

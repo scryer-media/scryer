@@ -21,7 +21,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use scryer_disk::{Access, Disk, Remove, Replace};
-use scryer_domain::OpticalReadPhase;
 use scryer_transcode_command as command;
 use scryer_transcode_link::api::Target;
 use serde::{Deserialize, Serialize};
@@ -1101,10 +1100,10 @@ fn preview_refusal(code: &'static str) -> AppError {
 /// before the read ends.
 pub(crate) fn ensure_import_open(row: &scryer_domain::OpticalImport) -> AppResult<()> {
     super::menu::ensure_not_ended(row)?;
-    if row.read_phase != OpticalReadPhase::Ready {
+    if !row.disc_is_here() {
         return Err(AppError::validation_refused(
             refusal::IMPORT_NOT_READY,
-            "The disc's files have not all arrived yet.",
+            "The disc's files are not all here.",
         ));
     }
     Ok(())

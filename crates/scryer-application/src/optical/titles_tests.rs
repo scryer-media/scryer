@@ -234,13 +234,17 @@ async fn a_film_selection_naming_a_title_the_reader_cannot_describe_is_refused()
     let row = import_of(&harness, &film.id);
     let error = harness
         .app
-        .check_optical_selection(&row, &[selected("00001", &[]), selected("00003", &[])])
+        .check_optical_selection(
+            &row,
+            &film.id,
+            &[selected("00001", &[]), selected("00003", &[])],
+        )
         .await
         .unwrap_err();
     assert_held_title_refused(error);
     harness
         .app
-        .check_optical_selection(&row, &[selected("00001", &[])])
+        .check_optical_selection(&row, &film.id, &[selected("00001", &[])])
         .await
         .unwrap();
 }
@@ -288,6 +292,7 @@ async fn a_series_selection_naming_a_title_the_reader_cannot_describe_is_refused
         .app
         .check_optical_selection(
             &row,
+            &show.id,
             &[
                 selected("00001", &[episodes[0].as_str()]),
                 selected("00003", &[episodes[1].as_str()]),
@@ -298,7 +303,11 @@ async fn a_series_selection_naming_a_title_the_reader_cannot_describe_is_refused
     assert_held_title_refused(error);
     harness
         .app
-        .check_optical_selection(&row, &[selected("00001", &[episodes[0].as_str()])])
+        .check_optical_selection(
+            &row,
+            &show.id,
+            &[selected("00001", &[episodes[0].as_str()])],
+        )
         .await
         .unwrap();
 }

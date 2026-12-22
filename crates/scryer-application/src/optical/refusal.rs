@@ -207,6 +207,10 @@ pub const ALL: &[&str] = &[
     ReadReason::NotAcceptable.code(),
     ReadReason::AnotherDisc.code(),
     ReadReason::WorkerBusy.code(),
+    ReadReason::TitlesModeUnavailable.code(),
+    ReadReason::TitleScanRequired.code(),
+    ReadReason::TitleScanTimedOut.code(),
+    ReadReason::TitleNotOffered.code(),
     PassReason::UploadFailed.code(),
     PassReason::ReaderStalled.code(),
     PassReason::WorkerFailed.code(),
@@ -242,10 +246,28 @@ pub enum ReadReason {
     /// The worker stayed connected but kept refusing the read, or a
     /// preview, as busy with another job, more often than Scryer asks.
     WorkerBusy,
+    /// The drive's worker has no MakeMKV that reads chosen titles alone.
+    TitlesModeUnavailable,
+    /// MakeMKV has not listed the disc's titles yet, which a read of chosen
+    /// titles needs.
+    TitleScanRequired,
+    /// Listing the disc's titles took longer than Scryer waits.
+    TitleScanTimedOut,
+    /// MakeMKV cannot deliver a title that was chosen for a read of chosen
+    /// titles.
+    TitleNotOffered,
 }
 
 impl ReadReason {
-    pub const ALL: [Self; 3] = [Self::NotAcceptable, Self::AnotherDisc, Self::WorkerBusy];
+    pub const ALL: [Self; 7] = [
+        Self::NotAcceptable,
+        Self::AnotherDisc,
+        Self::WorkerBusy,
+        Self::TitlesModeUnavailable,
+        Self::TitleScanRequired,
+        Self::TitleScanTimedOut,
+        Self::TitleNotOffered,
+    ];
 
     /// The refusal code.
     pub const fn code(self) -> &'static str {
@@ -253,6 +275,10 @@ impl ReadReason {
             Self::NotAcceptable => "OPTICAL_READ_NOT_ACCEPTABLE",
             Self::AnotherDisc => "OPTICAL_ANOTHER_DISC_IN_DRIVE",
             Self::WorkerBusy => "OPTICAL_WORKER_BUSY",
+            Self::TitlesModeUnavailable => "OPTICAL_TITLES_MODE_UNAVAILABLE",
+            Self::TitleScanRequired => "OPTICAL_TITLE_SCAN_REQUIRED",
+            Self::TitleScanTimedOut => "OPTICAL_TITLE_SCAN_TIMED_OUT",
+            Self::TitleNotOffered => "OPTICAL_TITLE_NOT_OFFERED",
         }
     }
 

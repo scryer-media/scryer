@@ -17298,6 +17298,32 @@ const nl: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV neemt tijdens het draaien via het netwerk contact op met de leverancier, en Scryer kan dat niet uitschakelen.",
+  "optical.copy.heading": "Wat van een schijf wordt gekopieerd",
+  "optical.copy.settingHelp":
+    "Wordt gebruikt tenzij een import iets anders kiest. Een schijf die niet per titel kan worden gelezen, wordt helemaal gekopieerd.",
+  "optical.copy.wholeDisc": "De hele schijf",
+  "optical.copy.wholeDiscHelp":
+    "Kopieert alles op de schijf. Je kunt de titels kiezen terwijl de schijf wordt gelezen, en later zonder de schijf.",
+  "optical.copy.selectedTitles": "Alleen de titels die ik kies (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Voor Blu-ray en UHD. Je kiest de titels vóór het lezen. Het schijfmenu, beelden en clips hebben de hele schijf nodig, en om later een titel toe te voegen is de schijf opnieuw nodig.",
+  "optical.copy.choose":
+    "Kies wat van deze schijf wordt gekopieerd en start daarna het lezen.",
+  "optical.copy.chosenBanner":
+    "Alleen de titels die je hebt gekozen, worden gelezen. Om later nog een titel toe te voegen is de schijf opnieuw nodig.",
+  "optical.copy.scan": "Titels weergeven",
+  "optical.copy.scanIntro":
+    "MakeMKV geeft eerst de titels weer die het van deze schijf kan lezen. Daarvoor wordt de schijf geopend, wat ongeveer een minuut duurt.",
+  "optical.copy.scanning": "MakeMKV zoekt de titels van de schijf op…",
+  "optical.copy.scanFailed":
+    "De titels konden niet worden weergegeven: {{reason}}",
+  "optical.copy.notOffered":
+    "Titels die niet afzonderlijk kunnen worden gelezen",
+  "optical.copy.notOfferedHelp":
+    "Kopieer de hele schijf om deze te importeren, bijvoorbeeld afleveringen die MakeMKV alleen als één lange titel aanbiedt.",
+  "optical.copy.noneOffered":
+    "Geen van de titels op deze schijf kan afzonderlijk worden gelezen. Kies de hele schijf om ze te importeren.",
+  "optical.copy.readTitles": "Gekozen titels lezen",
   "optical.reader.ready": "{{reader}} gereed",
   "optical.reader.missingExecutable": "{{reader}}: niet geïnstalleerd",
   "optical.reader.missingKeys": "{{reader}}: sleutelbestand ontbreekt",
@@ -17406,6 +17432,33 @@ const nl: LocaleDictionary = {
     "MakeMKV biedt deze titel niet afzonderlijk aan. Kopieer de hele schijf om hem te importeren.",
   "optical.refusal.titleTooLarge":
     "Deze titel werd groter dan de ruimte die ervoor was gereserveerd en is dus niet verzonden. Lees hem opnieuw.",
+  "optical.refusal.titlesModeUnavailable":
+    "MakeMKV op de worker kan geen losse titels lezen. Kopieer in plaats daarvan de hele schijf.",
+  "optical.refusal.titleScanRequired":
+    "Laat MakeMKV eerst de titels van de schijf weergeven.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV deed er te lang over om de titels van de schijf weer te geven. Probeer het opnieuw of kopieer de hele schijf.",
+  "optical.refusal.titleNotOffered":
+    "Een gekozen titel kan niet afzonderlijk worden gelezen. Kies andere of kopieer de hele schijf.",
+  "optical.refusal.titleNotListed": "MakeMKV geeft deze titel niet weer.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV biedt dit alleen aan als deel van een langere titel.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV geeft meer dan één titel weer die deze kan zijn.",
+  "optical.refusal.titleClipsDiffer":
+    "De versie van deze titel in MakeMKV speelt andere videobestanden af.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV geeft te weinig over deze titel op om hem afzonderlijk te lezen.",
+  "optical.refusal.titlePartOfClip":
+    "Deze titel speelt maar een deel van een videobestand af, dat MakeMKV niet afzonderlijk kan lezen.",
+  "optical.refusal.titleReadError":
+    "De schijf kon voor deze titel niet worden gelezen. Maak de schijf schoon en lees hem opnieuw.",
+  "optical.refusal.titleHashMismatch":
+    "Deze titel kwam niet aan zoals de worker hem las. Lees hem opnieuw.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV kon van deze titel geen bestand maken. Lees hem opnieuw of kopieer de hele schijf.",
+  "optical.refusal.titleNotRead":
+    "Deze titel is niet gelezen. Plaats de schijf terug en lees hem opnieuw.",
   "optical.read.stoppedTitle": "Het lezen stopte voor het einde",
   "optical.read.stoppedUnknown":
     "Het lezen stopte om een reden die Scryer niet kon benoemen.",

@@ -281,14 +281,20 @@ pub fn log_batch(admitted: Admitted) -> WorkerLogBatch {
 pub use scryer_application::transcoding::jobs::pass_spec::pass_spec;
 
 /// The pass of a disc read's run: its readers in order and its stream
-/// files, in the order their uploads are numbered.
+/// files, or the chosen titles alone, in the order their uploads are
+/// numbered.
 pub fn disc_read_spec(
     start: &scryer_application::transcoding::jobs::OpticalReadStart,
 ) -> scryer_transcode_command::PassSpec {
     use scryer_application::optical::OpticalReaderKind;
-    use scryer_transcode_command::{DiscFile, DiscRead, PassKind, PassSpec, ReaderKind};
+    use scryer_transcode_command::{DiscFile, DiscRead, PassKind, PassSpec, ReaderKind, TitleRead};
+    let titles = !start.titles.is_empty();
     PassSpec {
-        kind: PassKind::DiscRead,
+        kind: if titles {
+            PassKind::DiscTitleRead
+        } else {
+            PassKind::DiscRead
+        },
         source: None,
         video: None,
         tracks: vec![],
@@ -298,7 +304,7 @@ pub fn disc_read_spec(
         audio_arguments: vec![],
         length_us: None,
         compare: None,
-        disc_read: Some(DiscRead {
+        disc_read: (!titles).then(|| DiscRead {
             readers: start
                 .readers
                 .iter()
@@ -318,8 +324,30 @@ pub fn disc_read_spec(
         }),
         stills: None,
         preview_clip: None,
-        title_read: None,
+        title_read: titles.then(|| TitleRead {
+            titles: start.titles.clone(),
+        }),
     }
+}
+
+/// How a title of a title read ended, `None` when its file arrived.
+pub(crate) fn title_reason(
+    result: &scryer_transcode_link::titles::TitleResult,
+) -> Option<scryer_application::optical::OpticalTitleReason> {
+    use scryer_application::optical::OpticalTitleReason as Reason;
+    use scryer_transcode_link::titles::TitleOutcome;
+    Some(match result.outcome {
+        TitleOutcome::Done => return None,
+        TitleOutcome::NotMapped => result.unmapped.map_or(
+            Reason::NotMapped,
+            scryer_application::optical::unmapped_reason,
+        ),
+        TitleOutcome::TooLarge => Reason::TooLarge,
+        TitleOutcome::ReadError => Reason::ReadError,
+        TitleOutcome::HashMismatch => Reason::HashMismatch,
+        TitleOutcome::Failed | TitleOutcome::Unknown => Reason::Failed,
+        TitleOutcome::Skipped => Reason::Skipped,
+    })
 }
 
 /// Where a worker's ffmpeg came from, as the application names it.

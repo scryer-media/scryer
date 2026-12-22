@@ -1934,6 +1934,7 @@ async fn a_lost_run_that_kept_new_segments_starts_the_count_over() {
                     size: 15,
                     crc: None,
                     item: None,
+                    blake3: None,
                 },
             )
             .await
@@ -2009,6 +2010,7 @@ async fn a_job_whose_worker_stays_away_goes_to_another_and_the_old_one_is_droppe
                     size: 15,
                     crc: None,
                     item: None,
+                    blake3: None,
                 },
             )
             .await
@@ -2696,6 +2698,7 @@ async fn a_finished_run_waits_with_its_pieces_for_a_join() {
                         size: 15,
                         crc: Some(7),
                         item: None,
+                        blake3: None,
                     },
                 )
                 .await
@@ -3078,6 +3081,7 @@ async fn jobs_whose_sources_scryer_moved_together_follow_in_one_write() {
             size: 15,
             crc: Some(7),
             item: None,
+            blake3: None,
         });
     w.f.jobs.inner.update(&running, None).await.expect("stored");
     // A new process holds the queue, so the joining job is in it.
@@ -3356,6 +3360,7 @@ async fn a_join_waits_for_scratch_space_instead_of_failing() {
                     size: 15,
                     crc: Some(7),
                     item: None,
+                    blake3: None,
                 },
             )
             .await
@@ -3405,6 +3410,7 @@ async fn keeping_a_piece_writes_only_the_ledger_once() {
         size: 15,
         crc: None,
         item: None,
+        blake3: None,
     };
 
     let writes = f.jobs.writes();
@@ -3475,6 +3481,7 @@ async fn joins_waiting_for_scratch_share_one_recheck_that_writes_nothing() {
                         size: 15,
                         crc: None,
                         item: None,
+                        blake3: None,
                     },
                 )
                 .await
@@ -3603,6 +3610,7 @@ async fn freed_room_for_one_join_lets_one_waiting_join_through() {
                         size: 15,
                         crc: None,
                         item: None,
+                        blake3: None,
                     },
                 )
                 .await
@@ -3728,6 +3736,7 @@ async fn a_cancel_does_not_interrupt_a_placement_that_has_begun() {
                     size: 15,
                     crc: Some(7),
                     item: None,
+                    blake3: None,
                 },
             )
             .await
@@ -3920,6 +3929,7 @@ async fn a_running_job_s_room_counts_against_other_starts_and_not_its_own_upload
                 size: 1_000,
                 crc: None,
                 item: None,
+                blake3: None,
             },
         )
         .await
@@ -3971,6 +3981,7 @@ async fn removals_from_scratch_do_not_hold_the_queue() {
                 size: 5,
                 crc: None,
                 item: None,
+                blake3: None,
             },
         )
         .await
@@ -4912,6 +4923,7 @@ async fn job_with_pieces(f: &Fixture, scratch: &std::path::Path) -> (TranscodeJo
                     size: 15,
                     crc: Some(7),
                     item: None,
+                    blake3: None,
                 },
             )
             .await
@@ -5458,6 +5470,7 @@ fn synthetic_disc(
         appended: 0,
         dolby_vision_layer: None,
         dvd: None,
+        delivered: false,
     }
 }
 
@@ -5605,6 +5618,7 @@ async fn disc_fixture_using(
                 facet: None,
                 disc,
                 sole_copy: true,
+                delivered: None,
             },
             &profile,
             crate::transcoding::jobs::TranscodeJobOrigin {
@@ -5668,6 +5682,7 @@ impl DiscFixture {
                     size: 15,
                     crc: None,
                     item: None,
+                    blake3: None,
                 },
             )
             .await
@@ -8019,6 +8034,7 @@ async fn paused_with_pieces(
                         size: 17,
                         crc: Some(7),
                         item: None,
+                        blake3: None,
                     },
                 )
                 .await
@@ -8371,6 +8387,25 @@ async fn queue_disc_read_into(
     import: &str,
     file: crate::transcoding::jobs::OpticalReadFile,
 ) -> String {
+    queue_disc_read_as(f, reports, import, |worker| {
+        crate::transcoding::jobs::OpticalRead::new(
+            worker,
+            "drive-1".into(),
+            fingerprint,
+            readers,
+            vec![file],
+        )
+    })
+    .await
+}
+
+/// [`queue_disc_read_into`] of what `read` makes for the worker.
+async fn queue_disc_read_as(
+    f: &Fixture,
+    reports: Vec<scryer_transcode_link::checkin::Reader>,
+    import: &str,
+    read: impl FnOnce(String) -> crate::transcoding::jobs::OpticalRead,
+) -> String {
     use scryer_transcode_link::checkin::{Drive, DriveState, OPTICAL_CONTRACT, Optical};
     let worker = f.worker("Drive", software_worker()).await;
     f.link
@@ -8413,13 +8448,7 @@ async fn queue_disc_read_into(
         plan: crate::transcoding::jobs::TranscodePlan::optical_read(),
         ledger: Default::default(),
         disc: None,
-        optical: Some(crate::transcoding::jobs::OpticalRead::new(
-            worker.clone(),
-            "drive-1".into(),
-            fingerprint,
-            readers,
-            vec![file],
-        )),
+        optical: Some(read(worker.clone())),
         source_path: String::new(),
         source_size: 0,
         output_path: None,
@@ -8532,6 +8561,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
                         size: 6144,
                         crc: None,
                         item: None,
+                        blake3: None,
                     },
                 )
                 .await
@@ -8564,6 +8594,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
                     hashes_unverified: false,
                     detail: None,
                     cause: None,
+                    titles: Vec::new(),
                 },
             )
             .await
@@ -8806,6 +8837,7 @@ async fn a_running_titles_progress_is_read_from_its_job() {
                     size: 2048,
                     crc: None,
                     item: None,
+                    blake3: None,
                 },
             )
             .await
@@ -8844,6 +8876,7 @@ async fn an_imports_copy_jobs_are_cancelled_in_one_write() {
                     facet: None,
                     disc,
                     sole_copy: false,
+                    delivered: None,
                 },
                 &profile,
                 crate::transcoding::jobs::TranscodeJobOrigin {
@@ -8922,6 +8955,7 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
                     hashes_unverified: true,
                     detail: None,
                     cause: None,
+                    titles: Vec::new(),
                 },
             )
             .await
@@ -10182,6 +10216,7 @@ async fn end_read_with_disc_gone(
                     size: 6144,
                     crc: None,
                     item: None,
+                    blake3: None,
                 },
             )
             .await
@@ -10206,6 +10241,7 @@ async fn end_read_with_disc_gone(
                 hashes_unverified: false,
                 detail: None,
                 cause: None,
+                titles: Vec::new(),
             },
         )
         .await
@@ -10652,6 +10688,7 @@ async fn a_read_with_reader_progress_and_no_received_bytes_reports_that_progress
                     size: 6144,
                     crc: None,
                     item: None,
+                    blake3: None,
                 },
             )
             .await
@@ -10671,6 +10708,7 @@ async fn a_read_with_reader_progress_and_no_received_bytes_reports_that_progress
                 hashes_unverified: false,
                 detail: None,
                 cause: None,
+                titles: Vec::new(),
             },
         )
         .await
@@ -10773,6 +10811,7 @@ impl RunningRead {
                         size: self.clip.len() as u64,
                         crc: None,
                         item: Some(0),
+                        blake3: None,
                     },
                 )
                 .await
@@ -11465,4 +11504,280 @@ async fn an_accepted_title_is_copied_and_the_other_stays_held() {
         .expect("read")
         .expect("the title's copy is queued");
     assert_eq!(f.job(&copy).await.state, TranscodeJobState::Queued);
+}
+
+/// A read of the titles 00001 and 00002 alone, running for the confirmed
+/// import that chose them, whose disc is nowhere in the scratch.
+#[cfg(feature = "runtime-media-analysis")]
+async fn running_titles_read() -> RunningRead {
+    use scryer_domain::{OpticalCopyMode, OpticalReadPhase, OpticalReaderKind};
+    use scryer_transcode_command::{TitleRequest, TitleSource};
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    set_eject_after_read(&mut f, true).await;
+    seed_read_disc(
+        &f,
+        &imports,
+        scratch.path(),
+        RUNNING_READ,
+        OpticalReaderKind::MakeMkv,
+        &["00001", "00002"],
+    )
+    .await;
+    // The disc itself is never read.
+    let stream = crate::optical::folder::import_folder(scratch.path(), RUNNING_READ)
+        .expect("the folder")
+        .join(crate::optical::folder::TREE_FOLDER)
+        .join("BDMV/STREAM/00001.m2ts");
+    std::fs::remove_file(stream).expect("no stream file");
+    {
+        let mut rows = imports.optical_rows.lock().await;
+        let row = rows.last_mut().expect("the import");
+        row.read_phase = OpticalReadPhase::Queued;
+        row.copy_mode = OpticalCopyMode::SelectedTitles;
+        row.read_job_id = Some("read-job".into());
+        row.reader_kind = None;
+    }
+    let request = |number: u32, clips: &[u32]| TitleRequest {
+        source: TitleSource::Playlist { number },
+        clips: clips.to_vec(),
+        max_bytes: 1 << 20,
+    };
+    let titles = vec![
+        ("00001".to_string(), request(1, &[1])),
+        ("00002".to_string(), request(2, &[1, 1])),
+    ];
+    let worker = queue_disc_read_as(&f, vec![], RUNNING_READ, |worker| {
+        crate::transcoding::jobs::OpticalRead::of_titles(
+            worker,
+            "drive-1".into(),
+            "ab".repeat(32),
+            titles,
+        )
+    })
+    .await;
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+    RunningRead {
+        f,
+        imports,
+        scratch,
+        worker,
+        clip: b"synthetic title".to_vec(),
+    }
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+impl RunningRead {
+    /// Accept the title at `item` as an MKV of its own.
+    async fn accept_title(&self, item: u32) {
+        let from = self.scratch.path().join(format!("r1-title-{item}.mkv"));
+        std::fs::write(&from, &self.clip).expect("the piece");
+        assert!(
+            self.f
+                .app
+                .record_transcode_piece(
+                    &self.worker,
+                    "read-job",
+                    TranscodePiece {
+                        run: 1,
+                        segment: Some(item),
+                        path: from.to_string_lossy().into_owned(),
+                        size: self.clip.len() as u64,
+                        crc: None,
+                        item: Some(item),
+                        blake3: Some(blake3::hash(&self.clip).to_hex().to_string()),
+                    },
+                )
+                .await
+                .expect("recorded")
+        );
+    }
+
+    fn titles_report(
+        &self,
+        ends: &[(&str, Option<scryer_domain::OpticalTitleReason>)],
+    ) -> scryer_domain::OpticalReadReport {
+        scryer_domain::OpticalReadReport {
+            reader: Some(scryer_domain::OpticalReaderKind::MakeMkv),
+            titles: ends
+                .iter()
+                .map(|(id, reason)| scryer_domain::OpticalTitleRead {
+                    disc_title_id: (*id).into(),
+                    reason: *reason,
+                })
+                .collect(),
+            ..Default::default()
+        }
+    }
+}
+
+/// Each title of a read of chosen titles stands alone: the one that
+/// arrived is kept in the import's folder and waits for the operator, as
+/// after any MakeMKV read, and the other is held with why it did not.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_read_of_chosen_titles_keeps_each_that_arrived_and_says_why_another_did_not() {
+    use crate::optical::{chosen_titles, refusal::DISC_UNREADABLE, refusal::PassReason};
+    use scryer_domain::{DiscImportTitleState::Held, OpticalReadPhase, OpticalTitleReason};
+    let read = running_titles_read().await;
+    let neighbour = read.scratch.path().join("r1-another.mkv");
+    std::fs::write(&neighbour, b"neighbour").expect("a neighbour");
+    read.accept_title(0).await;
+    let report = read.titles_report(&[
+        ("00001", None),
+        ("00002", Some(OpticalTitleReason::ReadError)),
+    ]);
+    read.end(
+        TranscodePassOutcome::Failed,
+        "PASS_DISC_UNREADABLE",
+        Some(PassReason::DiscUnreadable),
+        report,
+    )
+    .await;
+
+    let job = read.f.job("read-job").await;
+    assert_eq!(job.state, TranscodeJobState::Placed);
+    assert_eq!(
+        last_read_change(&read.imports).await.0,
+        OpticalReadPhase::Ready
+    );
+    let kept = chosen_titles::title_path(read.scratch.path(), RUNNING_READ, "00001").unwrap();
+    assert_eq!(std::fs::read(kept).expect("the title"), read.clip);
+    assert_eq!(std::fs::read(&neighbour).unwrap(), b"neighbour");
+    let holds: Vec<_> = disc_title_holds(&read.imports, &format!("import-{RUNNING_READ}"))
+        .await
+        .into_iter()
+        .map(|(id, state, reason, _, _)| (id, state, reason))
+        .collect();
+    assert_eq!(
+        holds,
+        [
+            ("00001".into(), Held, Some(DISC_UNREADABLE.to_string())),
+            (
+                "00002".into(),
+                Held,
+                Some(OpticalTitleReason::ReadError.as_str().to_string())
+            ),
+        ]
+    );
+}
+
+/// A read of chosen titles that delivered none fails with its own reason,
+/// and a title whose file arrived but whose end the worker did not name is
+/// none.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_read_of_chosen_titles_that_delivered_none_fails() {
+    use crate::optical::refusal::{self, PassReason};
+    use scryer_domain::{OpticalReadPhase, OpticalTitleReason};
+    let read = running_titles_read().await;
+    read.accept_title(0).await;
+    let report = read.titles_report(&[("00002", Some(OpticalTitleReason::Failed))]);
+    read.end(
+        TranscodePassOutcome::Failed,
+        "PASS_DISC_UNREADABLE",
+        Some(PassReason::DiscUnreadable),
+        report,
+    )
+    .await;
+    assert_eq!(
+        last_read_change(&read.imports).await,
+        (
+            OpticalReadPhase::Failed,
+            Some(refusal::DISC_UNREADABLE.into()),
+            true
+        )
+    );
+    assert_eq!(read.ejected(), 0);
+}
+
+/// Accepting a title that arrived as its own file goes straight on from
+/// it: no worker copies anything of the disc, and a profile that encodes
+/// has the MKV as its source. The file stays in the import's folder when
+/// that job ends, for a retry.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn an_accepted_chosen_title_is_transcoded_from_its_own_file() {
+    use crate::optical::{chosen_titles, refusal::PassReason};
+    use crate::transcoding::jobs::disc::DiscStage;
+    let mut read = running_titles_read().await;
+    read.f.app.services.library.media_analyzer = Arc::new(DiscTitleAnalyzer);
+    read.f.app.services.config.transcode_scratch_floor = 0;
+    read.f
+        .app
+        .services
+        .catalog
+        .titles
+        .create(catalog_title(
+            "title-synthetic",
+            scryer_domain::MediaFacet::Movie,
+            &[],
+        ))
+        .await
+        .expect("title stored");
+    let profile = read
+        .f
+        .profile("Archive", TranscodeHardware::PreferGpu)
+        .await;
+    read.f
+        .app
+        .services
+        .config
+        .transcode_profiles
+        .set_quality_profile_transcoding(crate::transcode_profiles::QualityProfileTranscoding {
+            quality_profile_id: "profile".into(),
+            transcode_profile_id: profile,
+            original: crate::transcode_profiles::TranscodeOriginal::Keep,
+        })
+        .await
+        .expect("stored");
+    read.accept_title(0).await;
+    let report = read.titles_report(&[("00001", None)]);
+    read.end(
+        TranscodePassOutcome::Failed,
+        "PASS_DISC_UNREADABLE",
+        Some(PassReason::DiscUnreadable),
+        report,
+    )
+    .await;
+
+    read.f
+        .app
+        .accept_optical_read(&read.f.admin, RUNNING_READ, Some("00001"))
+        .await
+        .expect("accepted");
+    let import = format!("import-{RUNNING_READ}");
+    let id = read
+        .f
+        .app
+        .open_disc_import_title_job(&import, "00001")
+        .await
+        .expect("read")
+        .expect("the title's job");
+    let job = wait_for("the title to go on to its encode", || async {
+        let job = read.f.job(&id).await;
+        job.disc
+            .as_ref()
+            .is_some_and(|disc| disc.stage == DiscStage::Encode)
+            .then_some(job)
+    })
+    .await;
+    let kept = chosen_titles::title_path(read.scratch.path(), RUNNING_READ, "00001").unwrap();
+    assert_eq!(job.source_path, kept.to_string_lossy());
+    assert_eq!(job.source_size, read.clip.len() as u64);
+    assert_eq!(job.state, TranscodeJobState::Queued);
+
+    read.f
+        .app
+        .cancel_transcode_job_now(&id)
+        .await
+        .expect("cancelled");
+    scratch_tidied(&read.f.app).await;
+    assert_eq!(std::fs::read(&kept).expect("the title"), read.clip);
 }

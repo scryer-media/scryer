@@ -347,6 +347,7 @@ impl AppUseCase {
         first: Option<usize>,
         after: Option<&str>,
         ids: Option<&[String]>,
+        title_id: Option<&str>,
     ) -> AppResult<OpticalDiscTitlePage> {
         if ids.is_some_and(|ids| ids.len() > MAX_OPTICAL_DISC_TITLES_PAGE) {
             return Err(AppError::validation_refused(
@@ -354,7 +355,13 @@ impl AppUseCase {
                 "Too many disc titles are asked for at once.",
             ));
         }
-        let row = self.optical_import(actor, import_id).await?;
+        let mut row = self.optical_import(actor, import_id).await?;
+        if row.title_id.is_none()
+            && let Some(title_id) = title_id
+        {
+            self.require_library_of(actor, title_id).await?;
+            row.title_id = Some(title_id.to_owned());
+        }
         let listed = self.optical_listed_titles(&row, ids).await?;
         let start = match after {
             None => 0,
@@ -464,7 +471,9 @@ impl AppUseCase {
             .ok_or_else(not_ready)?
             .to_path_buf();
         let id = row.id.clone();
-        let read = row.read_phase == OpticalReadPhase::Ready;
+        // A read of chosen titles leaves no disc folder: its disc is known
+        // from the stored navigation throughout.
+        let read = row.disc_is_here();
         tokio::task::spawn_blocking(move || {
             if read {
                 super::titles::probe_tree_blocking(&scratch, &id)
@@ -542,6 +551,12 @@ impl AppUseCase {
                     .active_streams
                     .close_import(import_id)
                     .await;
+            }
+            // A scan of the disc's titles frees its drive now.
+            if let Some(scan) =
+                super::records::lock(&self.runtime.imports.optical_title_scans).get(id)
+            {
+                scan.cancel();
             }
             if let Some(job_id) = row.read_job_id.as_deref() {
                 self.cancel_transcode_job_now(job_id).await?;

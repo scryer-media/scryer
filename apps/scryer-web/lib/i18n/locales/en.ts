@@ -16891,6 +16891,30 @@ const en: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV contacts its vendor over the network when it runs, and Scryer cannot turn that off.",
+  "optical.copy.heading": "What to copy from a disc",
+  "optical.copy.settingHelp":
+    "Used unless an import chooses otherwise. A disc that cannot be read by title is copied whole.",
+  "optical.copy.wholeDisc": "The whole disc",
+  "optical.copy.wholeDiscHelp":
+    "Copies everything on the disc. You can choose its titles while it is read, and later without the disc.",
+  "optical.copy.selectedTitles": "Only the titles I choose (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "For Blu-ray and UHD. You choose the titles before the read. The disc menu, pictures and clips need the whole disc, and adding a title later needs the disc again.",
+  "optical.copy.choose":
+    "Choose what to copy from this disc, then start the read.",
+  "optical.copy.chosenBanner":
+    "Only the titles you chose are read. Adding another title later needs the disc again.",
+  "optical.copy.scan": "List titles",
+  "optical.copy.scanIntro":
+    "MakeMKV first lists the titles it can read from this disc. That opens the disc and takes about a minute.",
+  "optical.copy.scanning": "MakeMKV is listing the disc's titles…",
+  "optical.copy.scanFailed": "The titles could not be listed: {{reason}}",
+  "optical.copy.notOffered": "Titles that cannot be read on their own",
+  "optical.copy.notOfferedHelp":
+    "Copy the whole disc to import these, such as episodes MakeMKV offers only as one long title.",
+  "optical.copy.noneOffered":
+    "None of this disc's titles can be read on its own. Choose the whole disc to import them.",
+  "optical.copy.readTitles": "Read chosen titles",
   "optical.reader.ready": "{{reader}} ready",
   "optical.reader.missingExecutable": "{{reader}}: not installed",
   "optical.reader.missingKeys": "{{reader}}: key file missing",
@@ -16999,6 +17023,33 @@ const en: LocaleDictionary = {
     "MakeMKV does not offer this title on its own. Copy the whole disc to import it.",
   "optical.refusal.titleTooLarge":
     "This title came out larger than the space set aside for it, so it was not sent. Read it again.",
+  "optical.refusal.titlesModeUnavailable":
+    "The worker's MakeMKV cannot read single titles. Copy the whole disc instead.",
+  "optical.refusal.titleScanRequired":
+    "List the disc's titles with MakeMKV first.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV took too long to list the disc's titles. Try again, or copy the whole disc.",
+  "optical.refusal.titleNotOffered":
+    "A chosen title cannot be read on its own. Choose others, or copy the whole disc.",
+  "optical.refusal.titleNotListed": "MakeMKV does not list this title.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV offers this only as part of a longer title.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV lists more than one title that could be this one.",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKV's version of this title plays different video files.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV says too little about this title to read it on its own.",
+  "optical.refusal.titlePartOfClip":
+    "This title plays only part of a video file, which MakeMKV cannot read on its own.",
+  "optical.refusal.titleReadError":
+    "The disc could not be read for this title. Clean the disc, then read it again.",
+  "optical.refusal.titleHashMismatch":
+    "This title did not arrive as the worker read it. Read it again.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV could not make a file of this title. Read it again, or copy the whole disc.",
+  "optical.refusal.titleNotRead":
+    "This title was not read. Put the disc back in and read it again.",
   "optical.read.stoppedTitle": "The read stopped before the end",
   "optical.read.stoppedUnknown":
     "The read stopped for a reason Scryer could not name.",

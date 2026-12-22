@@ -3,6 +3,43 @@ export type OpticalSettings = {
   enabled: boolean;
   autoFallback: boolean;
   ejectAfterRead: boolean;
+  /** What a disc read copies unless its start says otherwise. */
+  copyMode: OpticalCopyMode;
+};
+
+/** What a disc read copies. */
+export type OpticalCopyMode = "WHOLE_DISC" | "SELECTED_TITLES";
+
+/** How an import's disc can be read, and how it is unless said otherwise. */
+export type OpticalCopyChoices = {
+  default: OpticalCopyMode;
+  available: OpticalCopyMode[];
+};
+
+/** Where MakeMKV's scan of a disc for its titles stands. */
+export type OpticalTitleScan = "NONE" | "SCANNING" | "READY" | "FAILED";
+
+/** Why a disc title cannot be, or was not, read alone. */
+export type OpticalTitleReason =
+  | "OPTICAL_TITLE_NOT_MAPPED"
+  | "OPTICAL_TITLE_NOT_LISTED"
+  | "OPTICAL_TITLE_CLIP_NOT_OFFERED"
+  | "OPTICAL_TITLE_LISTED_MORE_THAN_ONCE"
+  | "OPTICAL_TITLE_CLIPS_DIFFER"
+  | "OPTICAL_TITLE_CLIPS_UNKNOWN"
+  | "OPTICAL_TITLE_OUTPUT_UNNAMED"
+  | "OPTICAL_TITLE_PART_OF_CLIP"
+  | "OPTICAL_TITLE_TOO_LARGE"
+  | "OPTICAL_TITLE_READ_ERROR"
+  | "OPTICAL_TITLE_HASH_MISMATCH"
+  | "OPTICAL_TITLE_READ_FAILED"
+  | "OPTICAL_TITLE_READ_SKIPPED"
+  | "OPTICAL_TITLE_NOT_READ";
+
+/** A title of the disc MakeMKV cannot deliver alone. */
+export type OpticalTitleNotOffered = {
+  discTitleId: string;
+  reason: OpticalTitleReason;
 };
 
 export type OpticalDriveState =
@@ -30,7 +67,8 @@ export type OpticalDrive = {
 const SETTINGS_FIELDS = `
     enabled
     autoFallback
-    ejectAfterRead`;
+    ejectAfterRead
+    copyMode`;
 
 export const opticalSettingsQuery = `query OpticalSettings {
   opticalSettings {${SETTINGS_FIELDS}
@@ -69,8 +107,24 @@ export const inspectOpticalDiscMutation = `mutation InspectOpticalDisc($driveId:
 }`;
 
 // The quality profile is the one the title resolves to on the server.
-export const startOpticalImportMutation = `mutation StartOpticalImport($importId: ID!, $titleId: ID!) {
-  startOpticalImport(importId: $importId, titleId: $titleId)
+export const startOpticalImportMutation = `mutation StartOpticalImport($importId: ID!, $titleId: ID!, $copyMode: OpticalCopyMode, $titles: [OpticalSelectedTitleInput!]) {
+  startOpticalImport(importId: $importId, titleId: $titleId, copyMode: $copyMode, titles: $titles)
+}`;
+
+export const opticalCopyChoicesQuery = `query OpticalCopyChoices($importId: ID!) {
+  opticalCopyChoices(importId: $importId) { default available }
+}`;
+
+// MakeMKV opens the disc and lists its titles; `titleScan` says how far.
+export const scanOpticalTitlesMutation = `mutation ScanOpticalTitles($importId: ID!) {
+  scanOpticalTitles(importId: $importId) {
+    id
+    titleScan
+  }
+}`;
+
+export const opticalTitlesNotOfferedQuery = `query OpticalTitlesNotOffered($importId: ID!) {
+  opticalTitlesNotOffered(importId: $importId) { discTitleId reason }
 }`;
 
 export const selectOpticalReaderMutation = `mutation SelectOpticalReader($importId: ID!, $reader: OpticalReaderKind) {
@@ -222,6 +276,11 @@ export type OpticalImport = {
   /** Bytes the worker's reader has read and will read; null when unknown. */
   readerReadBytes: number | string | null;
   readerTotalBytes: number | string | null;
+  /** What the last read copied, or the next one would. */
+  copyMode: OpticalCopyMode;
+  titleScan: OpticalTitleScan;
+  /** Why the scan failed, as an `OPTICAL_*` code; null otherwise. */
+  titleScanCode: string | null;
   titleId: string | null;
   /** The library title's name; null until the read starts. */
   titleName: string | null;
@@ -258,6 +317,9 @@ const IMPORT_FIELDS = `
     receivedBytes
     readerReadBytes
     readerTotalBytes
+    copyMode
+    titleScan
+    titleScanCode
     titleId
     titleName
     titleFacet
@@ -297,8 +359,8 @@ export const opticalImportQuery = `query OpticalImport($id: ID!) {
   }
 }`;
 
-export const opticalDiscTitlesQuery = `query OpticalDiscTitles($importId: ID!, $first: Int, $after: String, $ids: [String!]) {
-  opticalDiscTitles(importId: $importId, first: $first, after: $after, ids: $ids) {
+export const opticalDiscTitlesQuery = `query OpticalDiscTitles($importId: ID!, $first: Int, $after: String, $ids: [String!], $titleId: ID) {
+  opticalDiscTitles(importId: $importId, first: $first, after: $after, ids: $ids, titleId: $titleId) {
     holdReasonCode
     automaticTitleId
     titleCount
@@ -323,8 +385,8 @@ export const opticalDiscTitlesQuery = `query OpticalDiscTitles($importId: ID!, $
   }
 }`;
 
-export const opticalEpisodeSuggestionsQuery = `query OpticalEpisodeSuggestions($importId: ID!, $first: Int, $after: String) {
-  opticalEpisodeSuggestions(importId: $importId, first: $first, after: $after) {
+export const opticalEpisodeSuggestionsQuery = `query OpticalEpisodeSuggestions($importId: ID!, $first: Int, $after: String, $titleId: ID) {
+  opticalEpisodeSuggestions(importId: $importId, first: $first, after: $after, titleId: $titleId) {
     status
     suggestions { titleId episodeId }
     endCursor

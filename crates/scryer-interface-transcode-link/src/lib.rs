@@ -270,6 +270,19 @@ impl TranscodeWorkerConnections for TranscodeLink {
             .await
     }
 
+    async fn optical_title_scan(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        drive_id: &str,
+        generation: u64,
+        fingerprint: [u8; 32],
+    ) -> Result<scryer_transcode_link::titles::TitleScan, &'static str> {
+        self.jobs
+            .optical_title_scan(worker_id, job_id, drive_id, generation, fingerprint)
+            .await
+    }
+
     async fn eject_optical_disc(
         &self,
         worker_id: &str,

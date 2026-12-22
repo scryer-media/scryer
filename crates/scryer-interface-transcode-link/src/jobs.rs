@@ -37,7 +37,8 @@ use scryer_application::disk::{Disk, Open, Parents, ReadAt, Remove};
 use scryer_application::optical::OpticalPreviewStart;
 use scryer_application::optical::previews::{PREVIEW_RESOURCE, PREVIEW_RUN, is_preview_job};
 use scryer_application::optical::{
-    OpticalReadReport, OpticalReaderKind, OpticalReaderTried, OpticalUnreadableFile,
+    OpticalReadReport, OpticalReaderKind, OpticalReaderTried, OpticalTitleRead,
+    OpticalUnreadableFile,
 };
 use scryer_application::transcoding::compare::{COMPARE_RUN, CompareHalf, CompareStart};
 use scryer_application::transcoding::jobs::plan::{FieldTreatment, FoundFields};
@@ -256,8 +257,8 @@ struct Part {
     file: Arc<File>,
 }
 
-/// Read the persisted bytes once. Disc files carry a digest in addition
-/// to the transport checksum.
+/// Read the persisted bytes once. Disc files and a disc's titles carry a
+/// digest in addition to the transport checksum.
 fn verify_upload(check: &Part, target: Target, finish: &UploadFinish) -> Result<(), LinkError> {
     let size = finish.size;
     let expected = finish.crc;
@@ -265,7 +266,8 @@ fn verify_upload(check: &Part, target: Target, finish: &UploadFinish) -> Result<
         .file
         .set_len(size)
         .map_err(|error| io_error("size an upload file", &error))?;
-    let mut digest = matches!(target, Target::Disc { .. }).then(blake3::Hasher::new);
+    let mut digest =
+        matches!(target, Target::Disc { .. } | Target::Title { .. }).then(blake3::Hasher::new);
     let mut crc = Crc64::default();
     let mut buf = vec![0u8; CHECK_CHUNK];
     let mut at = 0u64;
@@ -586,6 +588,17 @@ fn optical_read_report(
         // The queue bounds and adds it, with the pass's end.
         detail: None,
         cause: cause(&report.read_cause),
+        titles: report
+            .titles
+            .iter()
+            .filter_map(|title| {
+                let file = files.get(usize::try_from(title.index).ok()?)?;
+                Some(OpticalTitleRead {
+                    disc_title_id: file.path.clone(),
+                    reason: convert::title_reason(title),
+                })
+            })
+            .collect(),
     }
 }
 
@@ -1120,13 +1133,14 @@ impl LinkJobs {
         else {
             return false;
         };
-        self.leases.allow_disc_read(
-            worker_id,
-            &start.job_id,
-            start.run,
-            &convert::disc_read_spec(start),
-            &optical,
-        )
+        let spec = convert::disc_read_spec(start);
+        if start.titles.is_empty() {
+            self.leases
+                .allow_disc_read(worker_id, &start.job_id, start.run, &spec, &optical)
+        } else {
+            self.leases
+                .allow_title_pass(worker_id, &start.job_id, start.run, &spec, &optical)
+        }
     }
 
     /// Give the drive's worker a run of a disc read: the job, then its
@@ -1596,6 +1610,10 @@ impl LinkJobs {
         let part = self.part(sink, worker_id, upload).await?;
         let size = finish.size;
         let expected = finish.crc;
+        let title_digest = matches!(target, Target::Title { .. })
+            .then_some(finish.blake3)
+            .flatten()
+            .map(|digest| blake3::Hash::from_bytes(digest).to_hex().to_string());
         let check = part.clone();
         self.blocking(move || verify_upload(&check, target, &finish))
             .await?;
@@ -1633,18 +1651,22 @@ impl LinkJobs {
         .await?;
         let piece = TranscodePiece {
             run: target.run(),
-            // A disc file's piece is named by its place in the read's list.
+            // The piece of a disc file, or of a chosen title, is named by its
+            // place in the read's list.
             item: match target {
-                Target::Disc { index, .. } => Some(index),
+                Target::Disc { index, .. } | Target::Title { index, .. } => Some(index),
                 _ => None,
             },
             segment: match target {
-                Target::Video { index, .. } | Target::Disc { index, .. } => Some(index),
+                Target::Video { index, .. }
+                | Target::Disc { index, .. }
+                | Target::Title { index, .. } => Some(index),
                 _ => None,
             },
             path: piece_path.to_string_lossy().into_owned(),
             size,
             crc: Some(expected),
+            blake3: title_digest,
         };
         {
             let mut inner = self.lock();
@@ -1723,7 +1745,7 @@ impl LinkJobs {
         if !self.leases.current(pass) {
             return Err(unknown());
         }
-        if self.navigation_report(worker_id, pass.job(), report.end) {
+        if self.navigation_report(worker_id, pass.job(), &report) {
             return Ok(());
         }
         let not_held = report.end == PassEnd::PassNotHeld;

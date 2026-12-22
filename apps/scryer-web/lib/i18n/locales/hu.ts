@@ -17243,6 +17243,30 @@ const hu: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "A MakeMKV futás közben a hálózaton keresztül kapcsolatba lép a gyártójával, és ezt a Scryer nem tudja kikapcsolni.",
+  "optical.copy.heading": "Mit másoljon a lemezről",
+  "optical.copy.settingHelp":
+    "Akkor érvényes, ha az importálásnál mást nem választ. A címenként nem olvasható lemezt a Scryer egészben másolja.",
+  "optical.copy.wholeDisc": "A teljes lemez",
+  "optical.copy.wholeDiscHelp":
+    "A lemez teljes tartalmát átmásolja. A címeket olvasás közben és később, a lemez nélkül is kiválaszthatja.",
+  "optical.copy.selectedTitles": "Csak az általam választott címek (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Blu-ray és UHD lemezekhez. A címeket az olvasás előtt választja ki. A lemezmenühöz, a képekhez és a részletekhez a teljes lemez kell, egy cím későbbi hozzáadásához pedig újra szükség van a lemezre.",
+  "optical.copy.choose":
+    "Válassza ki, mit másoljon erről a lemezről, majd indítsa el az olvasást.",
+  "optical.copy.chosenBanner":
+    "Csak a kiválasztott címek beolvasása történik meg. Másik cím későbbi hozzáadásához újra szükség van a lemezre.",
+  "optical.copy.scan": "Címek listázása",
+  "optical.copy.scanIntro":
+    "A MakeMKV először felsorolja a lemezről beolvasható címeket. Ehhez megnyitja a lemezt, ami nagyjából egy percig tart.",
+  "optical.copy.scanning": "A MakeMKV a lemez címeit listázza…",
+  "optical.copy.scanFailed": "A címeket nem sikerült listázni: {{reason}}",
+  "optical.copy.notOffered": "Önállóan nem olvasható címek",
+  "optical.copy.notOfferedHelp":
+    "Az importálásukhoz másolja át az egész lemezt, például ha a MakeMKV az epizódokat csak egyetlen hosszú címként kínálja.",
+  "optical.copy.noneOffered":
+    "A lemez egyetlen címe sem olvasható önállóan. Az importálásukhoz válassza a teljes lemezt.",
+  "optical.copy.readTitles": "Kiválasztott címek beolvasása",
   "optical.reader.ready": "{{reader}} kész",
   "optical.reader.missingExecutable": "{{reader}}: nincs telepítve",
   "optical.reader.missingKeys": "{{reader}}: hiányzik a kulcsfájl",
@@ -17352,6 +17376,33 @@ const hu: LocaleDictionary = {
     "A MakeMKV ezt a címet nem kínálja önállóan. Az importálásához másolja át az egész lemezt.",
   "optical.refusal.titleTooLarge":
     "Ez a cím nagyobb lett a számára fenntartott helynél, ezért nem lett elküldve. Olvassa be újra.",
+  "optical.refusal.titlesModeUnavailable":
+    "A feldolgozón lévő MakeMKV nem tud egyes címeket beolvasni. Másolja át inkább az egész lemezt.",
+  "optical.refusal.titleScanRequired":
+    "Előbb listáztassa a lemez címeit a MakeMKV-val.",
+  "optical.refusal.titleScanTimedOut":
+    "A MakeMKV túl sokáig listázta a lemez címeit. Próbálja újra, vagy másolja át az egész lemezt.",
+  "optical.refusal.titleNotOffered":
+    "Az egyik kiválasztott cím nem olvasható önállóan. Válasszon másikat, vagy másolja át az egész lemezt.",
+  "optical.refusal.titleNotListed": "A MakeMKV nem sorolja fel ezt a címet.",
+  "optical.refusal.titleClipNotOffered":
+    "A MakeMKV ezt csak egy hosszabb cím részeként kínálja.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "A MakeMKV több olyan címet is felsorol, amely ez lehet.",
+  "optical.refusal.titleClipsDiffer":
+    "A cím MakeMKV szerinti változata más videofájlokat játszik le.",
+  "optical.refusal.titleUndescribed":
+    "A MakeMKV túl keveset közöl erről a címről ahhoz, hogy önállóan be lehessen olvasni.",
+  "optical.refusal.titlePartOfClip":
+    "Ez a cím egy videofájlnak csak egy részét játssza le, amelyet a MakeMKV önállóan nem tud beolvasni.",
+  "optical.refusal.titleReadError":
+    "A lemezt ennél a címnél nem sikerült beolvasni. Tisztítsa meg a lemezt, majd olvassa be újra.",
+  "optical.refusal.titleHashMismatch":
+    "Ez a cím nem úgy érkezett meg, ahogy a feldolgozó beolvasta. Olvassa be újra.",
+  "optical.refusal.titleReadFailed":
+    "A MakeMKV nem tudott fájlt készíteni ebből a címből. Olvassa be újra, vagy másolja át az egész lemezt.",
+  "optical.refusal.titleNotRead":
+    "Ezt a címet a rendszer nem olvasta be. Helyezze vissza a lemezt, és olvassa be újra.",
   "optical.read.stoppedTitle": "Az olvasás a vége előtt leállt",
   "optical.read.stoppedUnknown":
     "Az olvasás olyan okból állt le, amelyet a Scryer nem tudott megnevezni.",

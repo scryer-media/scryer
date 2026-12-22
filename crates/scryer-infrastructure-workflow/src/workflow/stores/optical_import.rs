@@ -2,10 +2,11 @@
 //! supports the advisory availability check and arbitrates concurrent claims.
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
-    MAX_OPTICAL_IMPORTS_PAGE, MAX_OPTICAL_SELECTION_BYTES, OpticalDiscEject, OpticalDiscType,
-    OpticalEjectCode, OpticalImport, OpticalImportListing, OpticalImportState, OpticalReadChange,
-    OpticalReadPhase, OpticalReadQueued, OpticalReadReport, OpticalReadReservation,
-    OpticalReaderKind, OpticalReaderProgress, OpticalSelectionPhase, optical_copy_expires_at,
+    EndedOpticalNavigation, MAX_OPTICAL_IMPORTS_PAGE, MAX_OPTICAL_SELECTION_BYTES, OpticalCopyMode,
+    OpticalDiscEject, OpticalDiscType, OpticalEjectCode, OpticalImport, OpticalImportListing,
+    OpticalImportState, OpticalReadChange, OpticalReadPhase, OpticalReadQueued, OpticalReadReport,
+    OpticalReadReservation, OpticalReaderKind, OpticalReaderProgress, OpticalSelectionPhase,
+    OpticalTitleReason, OpticalTitleScan, OpticalTitleScanStart, optical_copy_expires_at,
 };
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
@@ -35,7 +36,8 @@ const COLUMNS: &str = "id, import_id, created_by, worker_id, drive_id,
     selection_phase, attention_code, reader_kind, reader_choice, readers_tried_json, hashes_unverified, total_bytes,
     reserved_bytes, received_bytes, reader_read_bytes, reader_total_bytes, expires_at, title_id, library_id, quality_profile_id,
     attention_facts_json, disc_eject, disc_eject_code, read_detail,
-    read_cause_json, created_at, updated_at";
+    read_cause_json, copy_mode, title_scan, title_scan_code, created_at,
+    updated_at";
 
 /// [`unreadable_waits`] as the column the row is read with.
 fn unreadable_pending() -> String {
@@ -63,8 +65,8 @@ fn may_be_read() -> String {
 /// Whether the read of `optical_imports o` left files it could not read
 /// whole (any file, for a reader that cannot tell which) and a title that
 /// may play one waits for the operator: before the titles are confirmed any
-/// may, and after that one held for such files or not yet checked against
-/// them. Both reads are by primary key, and only for a ready import.
+/// may, and after that one held for such files, one held because a read of
+/// chosen titles did not deliver it, or one not yet checked. Both reads are by primary key, and only for a ready import.
 fn unreadable_waits() -> String {
     format!(
         "(o.state = 'open' AND o.read_phase = 'ready'
@@ -73,12 +75,24 @@ fn unreadable_waits() -> String {
             AND (o.selection_phase <> '{confirmed}' OR EXISTS (
                 SELECT 1 FROM disc_import_titles d WHERE d.import_id = o.import_id
                   AND ((d.state = 'pending' AND NOT d.unreadable_accepted)
-                    OR (d.state = 'held' AND d.reason_code = '{unreadable}'
-                        AND d.reason_facts_json IS NOT NULL)))))",
+                    OR (d.state = 'held' AND (
+                        (d.reason_code = '{unreadable}' AND d.reason_facts_json IS NOT NULL)
+                        OR d.reason_code IN ({not_read})))))))",
         make_mkv = OpticalReaderKind::MakeMkv.as_str(),
         confirmed = OpticalSelectionPhase::Confirmed.as_str(),
         unreadable = scryer_application::optical::refusal::DISC_UNREADABLE,
+        not_read = not_read_codes(),
     )
+}
+
+/// The reasons a title is held with because its own read did not deliver
+/// it, as SQL text literals: codes of a closed enum, never input.
+fn not_read_codes() -> String {
+    OpticalTitleReason::ALL
+        .iter()
+        .map(|reason| format!("'{}'", reason.as_str()))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// [`COLUMNS`] of `optical_imports o`, with the library title's name and
@@ -131,8 +145,9 @@ const NAVIGATING_OF_WORKER: &str = "SELECT id FROM optical_imports
 const END_CHUNK: usize = 500;
 
 /// End the navigations no task of this process still runs: on `worker`'s
-/// drives, or on every drive when `worker` is `None`. They fail with `code`.
-/// Returns the ids that were ended. Reads once, and writes only when one
+/// drives, or on every drive when `worker` is `None`. They fail with `code`;
+/// one that only scanned MakeMKV's titles stays open with its scan failed.
+/// Returns those that were ended. Reads once, and writes only when one
 /// is found.
 pub(super) async fn end_stale_navigation(
     db: &StoreDatastore,
@@ -140,7 +155,7 @@ pub(super) async fn end_stale_navigation(
     running: &std::collections::HashSet<String>,
     code: &str,
     at: chrono::DateTime<chrono::Utc>,
-) -> AppResult<Vec<String>> {
+) -> AppResult<Vec<EndedOpticalNavigation>> {
     let rows = match worker {
         Some(worker) => {
             SqlRuntime::fetch_all(
@@ -159,7 +174,7 @@ pub(super) async fn end_stale_navigation(
         .collect::<AppResult<Vec<String>>>()?;
     stale.sort();
     if stale.is_empty() {
-        return Ok(stale);
+        return Ok(Vec::new());
     }
     let code = code.to_owned();
     SqlRuntime::run_in_transaction(db, "end_stale_optical_navigation", move |tx| {
@@ -171,18 +186,33 @@ pub(super) async fn end_stale_navigation(
                 let marks = vec!["{}"; chunk.len()].join(", ");
                 let sql = format!(
                     "UPDATE optical_imports
-                     SET state = 'failed', read_phase = 'navigation_failed',
-                         attention_code = {{}}, updated_at = {{}}
+                     SET state = CASE WHEN title_scan = 'scanning' THEN state ELSE 'failed' END,
+                         read_phase = CASE WHEN title_scan = 'scanning' THEN 'none'
+                             ELSE 'navigation_failed' END,
+                         attention_code = CASE WHEN title_scan = 'scanning' THEN NULL
+                             ELSE {{}} END,
+                         title_scan_code = CASE WHEN title_scan = 'scanning' THEN {{}}
+                             ELSE title_scan_code END,
+                         title_scan = CASE WHEN title_scan = 'scanning' THEN 'failed'
+                             ELSE title_scan END,
+                         updated_at = {{}}
                      WHERE id IN ({marks}) AND state = 'open' AND read_phase = 'navigating'
-                     RETURNING id"
+                     RETURNING id, state"
                 );
-                let mut args = vec![SqlArg::Text(code.clone()), SqlArg::Timestamp(at)];
+                let mut args = vec![
+                    SqlArg::Text(code.clone()),
+                    SqlArg::Text(code.clone()),
+                    SqlArg::Timestamp(at),
+                ];
                 args.extend(chunk.iter().cloned().map(SqlArg::Text));
                 for row in SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await? {
-                    ended.push(row.text("id")?);
+                    ended.push(EndedOpticalNavigation {
+                        id: row.text("id")?,
+                        still_open: row.text("state")? == OpticalImportState::Open.as_str(),
+                    });
                 }
             }
-            ended.sort();
+            ended.sort_by(|a, b| a.id.cmp(&b.id));
             Ok(ended)
         })
     })
@@ -199,18 +229,121 @@ fn read_target_sql() -> String {
 }
 
 /// Let go of the titles held for files the import's earlier read could not
-/// read whole: the read that starts decides about them anew.
-const RELEASE_UNREADABLE_HELD: &str = "UPDATE disc_import_titles
-    SET state = 'pending', job_id = NULL, reason_code = NULL, reason_facts_json = NULL,
-        updated_at = {}
-    WHERE import_id = {} AND state = 'held' AND reason_code = {}
-      AND reason_facts_json IS NOT NULL";
+/// read whole, or that it did not deliver: the read that starts decides
+/// about them anew.
+fn release_unreadable_held() -> String {
+    format!(
+        "UPDATE disc_import_titles
+            SET state = 'pending', job_id = NULL, reason_code = NULL, reason_facts_json = NULL,
+                updated_at = {{}}
+            WHERE import_id = {{}} AND state = 'held'
+              AND ((reason_code = {{}} AND reason_facts_json IS NOT NULL)
+                OR reason_code IN ({}))",
+        not_read_codes()
+    )
+}
 
 const BUSY_OTHER: &str = "SELECT id FROM optical_imports
     WHERE worker_id = {} AND drive_id = {}
       AND state = 'open' AND read_phase IN ('navigating', 'queued', 'reading')
       AND id <> {}
     LIMIT 1";
+
+/// Take the drive again to scan MakeMKV's titles of an inspected disc whose
+/// read has not started, or failed.
+const START_TITLE_SCAN: &str = "UPDATE optical_imports
+    SET read_phase = 'navigating', title_scan = 'scanning', title_scan_code = NULL,
+        attention_code = NULL, attention_facts_json = NULL, expires_at = {}, updated_at = {}
+    WHERE id = {} AND state = 'open' AND read_phase IN ('none', 'failed')";
+
+const TITLE_SCAN_TARGET: &str = "SELECT worker_id, drive_id FROM optical_imports
+    WHERE id = {} AND state = 'open' AND read_phase IN ('none', 'failed')";
+
+const FINISH_TITLE_SCAN: &str = "UPDATE optical_imports
+    SET read_phase = 'none', title_scan = {}, title_scan_code = {}, expires_at = {},
+        updated_at = {}
+    WHERE id = {} AND state = 'open' AND read_phase = 'navigating' AND title_scan = 'scanning'";
+
+/// Check the drive and take it for a scan, in one transaction.
+pub(super) async fn start_title_scan(
+    db: &StoreDatastore,
+    id: &str,
+    at: chrono::DateTime<chrono::Utc>,
+) -> AppResult<OpticalTitleScanStart> {
+    let id = SqlArg::Text(id.to_owned());
+    SqlRuntime::run_in_transaction(db, "start_optical_title_scan", move |tx| {
+        let id = id.clone();
+        Box::pin(async move {
+            let Some(target) = SqlRuntime::fetch_optional(
+                SqlExec::Tx(tx),
+                TITLE_SCAN_TARGET,
+                std::slice::from_ref(&id),
+            )
+            .await?
+            else {
+                return Ok(OpticalTitleScanStart::NotReady);
+            };
+            let busy = SqlRuntime::fetch_optional(
+                SqlExec::Tx(tx),
+                BUSY_OTHER,
+                &[
+                    SqlArg::Text(target.text("worker_id")?),
+                    SqlArg::Text(target.text("drive_id")?),
+                    id.clone(),
+                ],
+            )
+            .await?;
+            if busy.is_some() {
+                return Ok(OpticalTitleScanStart::DriveBusy);
+            }
+            let started = SqlRuntime::execute(
+                SqlExec::Tx(tx),
+                START_TITLE_SCAN,
+                &[
+                    SqlArg::Timestamp(optical_copy_expires_at(at)),
+                    SqlArg::Timestamp(at),
+                    id,
+                ],
+            )
+            .await?;
+            Ok(if started == 1 {
+                OpticalTitleScanStart::Started
+            } else {
+                OpticalTitleScanStart::NotReady
+            })
+        })
+    })
+    .await
+}
+
+/// Let go of the drive a scan held: its titles are known, or `failed` says
+/// why not. Returns whether the scan was still the import's.
+pub(super) async fn finish_title_scan(
+    db: &StoreDatastore,
+    id: &str,
+    failed: Option<&str>,
+    at: chrono::DateTime<chrono::Utc>,
+) -> AppResult<bool> {
+    let scan = if failed.is_some() {
+        OpticalTitleScan::Failed
+    } else {
+        OpticalTitleScan::Ready
+    };
+    let changed = SqlRuntime::execute_write(
+        db,
+        "finish_optical_title_scan",
+        FINISH_TITLE_SCAN,
+        vec![
+            SqlArg::Text(scan.as_str().into()),
+            SqlArg::OptText(failed.map(str::to_owned)),
+            SqlArg::Timestamp(optical_copy_expires_at(at)),
+            SqlArg::Timestamp(at),
+            SqlArg::Text(id.to_owned()),
+        ],
+    )
+    .await?;
+    Ok(changed == 1)
+}
 
 /// What every open read still holds of its reservation.
 const RESERVED: &str = "SELECT CAST(COALESCE(SUM(
@@ -226,7 +359,8 @@ const QUEUE: &str = "UPDATE optical_imports
         reader_read_bytes = NULL, reader_total_bytes = NULL, read_detail = NULL,
         read_cause_json = NULL,
         attention_code = NULL, attention_facts_json = NULL, attempt = 0,
-        title_id = {}, library_id = {}, quality_profile_id = {}, expires_at = {}, updated_at = {}
+        title_id = {}, library_id = {}, quality_profile_id = {}, copy_mode = {},
+        expires_at = {}, updated_at = {}
     WHERE id = {} AND state = 'open' AND read_phase IN ('none', 'failed', 'ready')";
 
 const CHANGE: &str = "UPDATE optical_imports
@@ -259,7 +393,7 @@ const LAPSED: &str = concat!(
     ORDER BY expires_at, id LIMIT 500"
 );
 
-const READY: &str = "SELECT id, read_job_id FROM optical_imports
+const READY: &str = "SELECT id, read_job_id, copy_mode FROM optical_imports
     WHERE state = 'open' AND read_phase = 'ready'";
 
 fn byte_arg(bytes: u64) -> AppResult<SqlArg> {
@@ -330,6 +464,7 @@ pub(super) async fn queue_read(
                     SqlArg::Text(reservation.title_id.clone()),
                     SqlArg::Text(reservation.library_id.clone()),
                     SqlArg::Text(reservation.quality_profile_id.clone()),
+                    SqlArg::Text(reservation.copy_mode.as_str().into()),
                     SqlArg::Timestamp(optical_copy_expires_at(reservation.at)),
                     SqlArg::Timestamp(reservation.at),
                     id,
@@ -342,7 +477,7 @@ pub(super) async fn queue_read(
             if let Some(import_id) = target.opt_text("import_id")? {
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
-                    RELEASE_UNREADABLE_HELD,
+                    &release_unreadable_held(),
                     &[
                         SqlArg::Timestamp(reservation.at),
                         SqlArg::Text(import_id),
@@ -661,13 +796,22 @@ pub(super) async fn fail_reads_without_job(
     Ok(failed)
 }
 
-pub(super) async fn ready(db: &StoreDatastore) -> AppResult<Vec<(String, Option<String>)>> {
+pub(super) async fn ready(
+    db: &StoreDatastore,
+) -> AppResult<Vec<(String, Option<String>, OpticalCopyMode)>> {
     let mut ready = SqlRuntime::fetch_all(db.read_exec(), READY, &[])
         .await?
         .into_iter()
-        .map(|row| Ok((row.text("id")?, row.opt_text("read_job_id")?)))
+        .map(|row| {
+            Ok((
+                row.text("id")?,
+                row.opt_text("read_job_id")?,
+                OpticalCopyMode::parse(&row.text("copy_mode")?)
+                    .ok_or_else(|| invalid("copy mode"))?,
+            ))
+        })
         .collect::<AppResult<Vec<_>>>()?;
-    ready.sort();
+    ready.sort_by(|a, b| a.0.cmp(&b.0));
     Ok(ready)
 }
 
@@ -1059,6 +1203,11 @@ fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
         library_id: row.opt_text("library_id")?,
         quality_profile_id: row.opt_text("quality_profile_id")?,
         attention_facts_json: row.opt_text("attention_facts_json")?,
+        copy_mode: OpticalCopyMode::parse(&row.text("copy_mode")?)
+            .ok_or_else(|| invalid("copy mode"))?,
+        title_scan: OpticalTitleScan::parse(&row.text("title_scan")?)
+            .ok_or_else(|| invalid("title scan"))?,
+        title_scan_code: row.opt_text("title_scan_code")?,
         disc_eject: row
             .opt_text("disc_eject")?
             .map(|v| OpticalDiscEject::parse(&v).ok_or_else(|| invalid("disc eject")))
@@ -1112,6 +1261,7 @@ mod tests {
             SQLITE_UNREADABLE,
             SQLITE_ACCEPTED_BY,
             SQLITE_READ_DETAIL,
+            SQLITE_COPY_MODE,
         ] {
             sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
                 .execute(pool)
@@ -1131,6 +1281,10 @@ mod tests {
         )
     }
 
+    const SQLITE_COPY_MODE: &str =
+        include_str!("../../../../scryer/src/db/migrations/0410_optical_copy_mode.sql");
+    const POSTGRES_COPY_MODE: &str =
+        include_str!("../../../../scryer/src/db/postgres/migrations/0410_optical_copy_mode.sql");
     const SQLITE_HASHES: &str =
         include_str!("../../../../scryer/src/db/migrations/0401_optical_hashes_unverified.sql");
     const POSTGRES_HASHES: &str = include_str!(
@@ -1182,6 +1336,10 @@ mod tests {
                 .replace("detail text", "detail TEXT")
                 .replace("json text", "json TEXT"),
             SQLITE_READ_DETAIL
+        );
+        assert_eq!(
+            POSTGRES_COPY_MODE.replace(" text", " TEXT"),
+            SQLITE_COPY_MODE
         );
         assert_eq!(POSTGRES_DISC_EJECT, SQLITE_DISC_EJECT);
         assert_eq!(
@@ -1460,6 +1618,7 @@ mod tests {
                 title_id: "title".into(),
                 library_id: "library".into(),
                 quality_profile_id: "profile".into(),
+                copy_mode: OpticalCopyMode::WholeDisc,
                 required_bytes: 1,
                 free_bytes: 100,
                 at: now,
@@ -1559,6 +1718,7 @@ mod tests {
                     },
                 ],
                 hashes_unverified: true,
+                titles: Vec::new(),
                 detail: Some("MakeMKV ended PASS_READER_FAILED: 2 of 3 listed files not as listed".into()),
                 cause: Some(scryer_domain::OpticalReadCause {
                     file: Some("BDMV/STREAM/00001.m2ts".into()),
@@ -1741,6 +1901,7 @@ mod tests {
                 title_id: "title".into(),
                 library_id: "library".into(),
                 quality_profile_id: "profile".into(),
+                copy_mode: OpticalCopyMode::WholeDisc,
                 required_bytes: required,
                 free_bytes: free,
                 at: now,
@@ -1852,7 +2013,11 @@ mod tests {
             );
             assert_eq!(
                 store.ready_optical_imports().await.unwrap(),
-                [("first".to_string(), Some("job-first".to_string()))]
+                [(
+                    "first".to_string(),
+                    Some("job-first".to_string()),
+                    OpticalCopyMode::WholeDisc
+                )]
             );
 
             let code = scryer_application::optical::refusal::COPY_EXPIRED;
@@ -1930,6 +2095,7 @@ mod tests {
                     title_id: format!("title-{id}"),
                     library_id: library.into(),
                     quality_profile_id: format!("profile-{id}"),
+                    copy_mode: OpticalCopyMode::WholeDisc,
                     required_bytes: 1,
                     free_bytes: 100,
                     at: base,
@@ -2152,7 +2318,13 @@ mod tests {
                 .end_stale_optical_navigation(Some("worker"), &running, code, later)
                 .await
                 .unwrap();
-            assert_eq!(ended, ["a-stale"]);
+            assert_eq!(
+                ended,
+                [EndedOpticalNavigation {
+                    id: "a-stale".into(),
+                    still_open: false
+                }]
+            );
             let stale = store.optical_import("a-stale").await.unwrap().unwrap();
             assert_eq!(stale.state, OpticalImportState::Failed);
             assert_eq!(stale.read_phase, OpticalReadPhase::NavigationFailed);
@@ -2177,7 +2349,133 @@ mod tests {
                 .end_stale_optical_navigation(None, &Default::default(), code, later)
                 .await
                 .unwrap();
+            let ended: Vec<_> = ended.into_iter().map(|each| each.id).collect();
             assert_eq!(ended, ["b-running", "c-elsewhere"]);
+        })
+        .await
+        .expect("bounded optical import fixture");
+    }
+
+    #[tokio::test]
+    async fn a_title_scan_takes_the_drive_and_leaves_the_import_open_however_it_ends() {
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let pool = SqlitePoolOptions::new()
+                .max_connections(1)
+                .connect("sqlite::memory:")
+                .await
+                .unwrap();
+            sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)")
+                .execute(&pool)
+                .await
+                .unwrap();
+            create_sqlite(&pool).await;
+            sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
+            sqlx::query("CREATE TABLE quality_profiles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)").execute(&pool).await.unwrap();
+            let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
+            let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
+            let navigating = |id: &str| {
+                OpticalImport::navigating(
+                    id.into(),
+                    "operator".into(),
+                    "worker".into(),
+                    "one".into(),
+                    now,
+                )
+            };
+            let mut first = navigating("first");
+            assert!(store.create_optical_import(&first).await.unwrap());
+            // Its disc is not inspected yet.
+            assert_eq!(
+                store.start_optical_title_scan("first", now).await.unwrap(),
+                OpticalTitleScanStart::NotReady
+            );
+            first.read_phase = OpticalReadPhase::None;
+            assert!(store.finish_optical_navigation(&first).await.unwrap());
+
+            // Another inspection holds the drive.
+            let mut second = navigating("second");
+            assert!(store.create_optical_import(&second).await.unwrap());
+            assert_eq!(
+                store.start_optical_title_scan("first", now).await.unwrap(),
+                OpticalTitleScanStart::DriveBusy
+            );
+            second.read_phase = OpticalReadPhase::None;
+            assert!(store.finish_optical_navigation(&second).await.unwrap());
+
+            // A scan holds the drive, and runs once.
+            assert_eq!(
+                store.start_optical_title_scan("first", now).await.unwrap(),
+                OpticalTitleScanStart::Started
+            );
+            assert!(store.optical_drive_busy("worker", "one").await.unwrap());
+            for id in ["first", "second"] {
+                assert_ne!(
+                    store.start_optical_title_scan(id, now).await.unwrap(),
+                    OpticalTitleScanStart::Started
+                );
+            }
+            let row = store.optical_import("first").await.unwrap().unwrap();
+            assert_eq!(row.read_phase, OpticalReadPhase::Navigating);
+            assert_eq!(row.title_scan, OpticalTitleScan::Scanning);
+
+            // Failed: the import stays open and says why; it can scan again.
+            let code = scryer_application::optical::refusal::WORKER_DISCONNECTED;
+            assert!(
+                store
+                    .finish_optical_title_scan("first", Some(code), now)
+                    .await
+                    .unwrap()
+            );
+            let row = store.optical_import("first").await.unwrap().unwrap();
+            assert_eq!(row.state, OpticalImportState::Open);
+            assert_eq!(row.read_phase, OpticalReadPhase::None);
+            assert_eq!(row.title_scan, OpticalTitleScan::Failed);
+            assert_eq!(row.title_scan_code.as_deref(), Some(code));
+            assert_eq!(row.attention_code, None);
+            assert!(!store.optical_drive_busy("worker", "one").await.unwrap());
+            // Late: the scan is no longer the import's.
+            assert!(
+                !store
+                    .finish_optical_title_scan("first", None, now)
+                    .await
+                    .unwrap()
+            );
+
+            // One nothing runs any more ends the same way, its folder kept.
+            assert_eq!(
+                store.start_optical_title_scan("first", now).await.unwrap(),
+                OpticalTitleScanStart::Started
+            );
+            let ended = store
+                .end_stale_optical_navigation(Some("worker"), &Default::default(), code, now)
+                .await
+                .unwrap();
+            assert_eq!(
+                ended,
+                [EndedOpticalNavigation {
+                    id: "first".into(),
+                    still_open: true
+                }]
+            );
+            let row = store.optical_import("first").await.unwrap().unwrap();
+            assert_eq!(row.state, OpticalImportState::Open);
+            assert_eq!(row.read_phase, OpticalReadPhase::None);
+            assert_eq!(row.title_scan, OpticalTitleScan::Failed);
+            assert_eq!(row.title_scan_code.as_deref(), Some(code));
+
+            assert_eq!(
+                store.start_optical_title_scan("first", now).await.unwrap(),
+                OpticalTitleScanStart::Started
+            );
+            assert!(
+                store
+                    .finish_optical_title_scan("first", None, now)
+                    .await
+                    .unwrap()
+            );
+            let row = store.optical_import("first").await.unwrap().unwrap();
+            assert_eq!(row.title_scan, OpticalTitleScan::Ready);
+            assert_eq!(row.title_scan_code, None);
         })
         .await
         .expect("bounded optical import fixture");

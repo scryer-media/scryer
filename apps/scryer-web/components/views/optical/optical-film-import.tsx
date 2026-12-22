@@ -76,12 +76,15 @@ export function OpticalReadBanner({
   presentation,
   progress,
   needsTitle = false,
+  message = null,
 }: {
   id: string;
   presentation: OpticalImportPresentation;
   progress: OpticalReadProgress | null;
   /** No library title is chosen yet, so nothing can be chosen from the disc. */
   needsTitle?: boolean;
+  /** What is said until the disc is read, instead of the usual sentence. */
+  message?: string | null;
 }) {
   const t = useTranslate();
   const attention = opticalAttentionMessage(presentation.attentionCode, t);
@@ -112,9 +115,12 @@ export function OpticalReadBanner({
         <p className="text-[var(--scry-ink2)]">
           {readDone
             ? t("optical.film.readDone")
-            : needsTitle
-              ? t("optical.film.inspectingNoTitle")
-              : t("optical.film.readBanner")}
+            : (message ??
+              t(
+                needsTitle
+                  ? "optical.film.inspectingNoTitle"
+                  : "optical.film.readBanner",
+              ))}
         </p>
       )}
       {progress ? <OpticalReadProgressBar progress={progress} /> : null}

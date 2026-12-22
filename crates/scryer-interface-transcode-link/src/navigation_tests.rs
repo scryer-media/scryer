@@ -158,6 +158,91 @@ async fn a_drive_takes_its_next_job_only_after_a_status_without_the_last() {
     let _next = start(&f.jobs, &mut f.pushes);
 }
 
+/// A scan of MakeMKV's titles names the disc it is for, uploads nothing and
+/// answers with the list its report carries; a worker that reads no titles
+/// is not asked.
+#[tokio::test]
+async fn a_title_scan_answers_with_the_reports_list_for_the_disc_it_names() {
+    use scryer_transcode_link::checkin::{Reader, ReaderMissing};
+    use scryer_transcode_link::titles::{ScannedSource, ScannedTitle, TitleScan};
+    const DISC: [u8; 32] = [9; 32];
+    let mut f = Fixture::new("title-scan", 16);
+    ready(&f.jobs, 1, 5);
+    assert_eq!(
+        bounded(f.jobs.optical_title_scan(WORKER, JOB, "drive", 5, DISC)).await,
+        Err(optical::ReadReason::TitlesModeUnavailable.code())
+    );
+    assert!(f.jobs.leased_jobs(WORKER).is_empty());
+
+    let scan = TitleScan {
+        count: 1,
+        titles: vec![ScannedTitle {
+            index: 0,
+            source: ScannedSource::Playlist {
+                number: 1,
+                part: None,
+            },
+            clips: Some(vec![1]),
+            duration_ms: None,
+            chapters: None,
+            bytes: Some(1_000),
+            named: true,
+        }],
+    };
+    for (list, wanted) in [
+        (Some(scan.clone()), Ok(scan)),
+        (None, Err(optical::READ_INCOMPLETE)),
+    ] {
+        f.jobs.registry.note_held_jobs(1, &Default::default());
+        f.jobs.registry.note_optical(
+            1,
+            false,
+            Some(Optical {
+                contract: OPTICAL_CONTRACT,
+                readers: vec![Reader {
+                    kind: scryer_transcode_command::ReaderKind::MakeMkv,
+                    version: None,
+                    ready: true,
+                    missing: ReaderMissing::None,
+                    registration: None,
+                    title_read: true,
+                }],
+                drives: vec![Drive {
+                    id: "drive".into(),
+                    generation: 5,
+                    label: None,
+                    formats: vec![],
+                    state: DriveState::Ready,
+                }],
+            }),
+        );
+        while f.pushes.try_recv().is_ok() {}
+        let mut reply = Box::pin(f.jobs.optical_title_scan(WORKER, JOB, "drive", 5, DISC));
+        assert!(
+            reply
+                .as_mut()
+                .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+                .is_pending()
+        );
+        assert!(matches!(
+            f.pushes.try_recv(),
+            Ok(Push::Job { drive: Some(d), .. })
+                if d.generation == 5 && d.fingerprint == Some(DISC)
+        ));
+        assert!(matches!(
+            f.pushes.try_recv(),
+            Ok(Push::Pass { spec, .. })
+                if spec.kind == PassKind::DiscTitleScan && spec.validate().is_ok()
+        ));
+        let mut end = report(PassEnd::PassDone);
+        end.title_scan = list;
+        bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), end))
+            .await
+            .unwrap();
+        assert_eq!(bounded(reply).await, wanted);
+    }
+}
+
 #[tokio::test]
 async fn navigation_bad_crc_and_missing_finish_never_publish() {
     let mut f = Fixture::new("navigation-crc", 16);

@@ -17243,6 +17243,31 @@ const uk: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV під час роботи зв'язується зі своїм розробником через мережу, і Scryer не може це вимкнути.",
+  "optical.copy.heading": "Що копіювати з диска",
+  "optical.copy.settingHelp":
+    "Використовується, якщо для імпорту не вибрано інше. Диск, який не можна прочитати за заголовками, копіюється повністю.",
+  "optical.copy.wholeDisc": "Увесь диск",
+  "optical.copy.wholeDiscHelp":
+    "Копіює весь вміст диска. Заголовки можна вибрати під час читання та пізніше, вже без диска.",
+  "optical.copy.selectedTitles": "Лише вибрані мною заголовки (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Для Blu-ray і UHD. Заголовки вибираються до читання. Для меню диска, кадрів і фрагментів потрібен увесь диск, а щоб додати заголовок пізніше, диск знадобиться знову.",
+  "optical.copy.choose":
+    "Виберіть, що скопіювати з цього диска, а потім почніть читання.",
+  "optical.copy.chosenBanner":
+    "Читаються лише вибрані заголовки. Щоб додати ще один заголовок пізніше, диск знадобиться знову.",
+  "optical.copy.scan": "Показати заголовки",
+  "optical.copy.scanIntro":
+    "Спочатку MakeMKV складе список заголовків, які може прочитати з цього диска. Для цього він відкриє диск; це триває близько хвилини.",
+  "optical.copy.scanning": "MakeMKV складає список заголовків диска…",
+  "optical.copy.scanFailed":
+    "Не вдалося отримати список заголовків: {{reason}}",
+  "optical.copy.notOffered": "Заголовки, які не можна прочитати окремо",
+  "optical.copy.notOfferedHelp":
+    "Щоб імпортувати їх, скопіюйте весь диск. Наприклад, це епізоди, які MakeMKV пропонує лише одним довгим заголовком.",
+  "optical.copy.noneOffered":
+    "Жоден заголовок цього диска не можна прочитати окремо. Щоб імпортувати їх, виберіть увесь диск.",
+  "optical.copy.readTitles": "Прочитати вибрані заголовки",
   "optical.reader.ready": "{{reader}} готовий",
   "optical.reader.missingExecutable": "{{reader}}: не встановлено",
   "optical.reader.missingKeys": "{{reader}}: немає файлу ключів",
@@ -17352,6 +17377,33 @@ const uk: LocaleDictionary = {
     "MakeMKV не пропонує цей заголовок окремо. Щоб імпортувати його, скопіюйте весь диск.",
   "optical.refusal.titleTooLarge":
     "Цей заголовок виявився більшим за відведене для нього місце, тому його не надіслано. Прочитайте його ще раз.",
+  "optical.refusal.titlesModeUnavailable":
+    "MakeMKV на обробнику не може читати окремі заголовки. Натомість скопіюйте весь диск.",
+  "optical.refusal.titleScanRequired":
+    "Спочатку отримайте список заголовків диска за допомогою MakeMKV.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV занадто довго складав список заголовків диска. Спробуйте ще раз або скопіюйте весь диск.",
+  "optical.refusal.titleNotOffered":
+    "Вибраний заголовок не можна прочитати окремо. Виберіть інші або скопіюйте весь диск.",
+  "optical.refusal.titleNotListed": "MakeMKV не показує цей заголовок.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV пропонує це лише як частину довшого заголовка.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV показує кілька заголовків, які можуть бути цим.",
+  "optical.refusal.titleClipsDiffer":
+    "Версія цього заголовка в MakeMKV відтворює інші відеофайли.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV повідомляє про цей заголовок замало, щоб прочитати його окремо.",
+  "optical.refusal.titlePartOfClip":
+    "Цей заголовок відтворює лише частину відеофайлу, яку MakeMKV не може прочитати окремо.",
+  "optical.refusal.titleReadError":
+    "Не вдалося прочитати диск для цього заголовка. Очистьте диск і прочитайте його ще раз.",
+  "optical.refusal.titleHashMismatch":
+    "Цей заголовок надійшов не таким, яким його прочитав обробник. Прочитайте його ще раз.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV не зміг створити файл із цього заголовка. Прочитайте його ще раз або скопіюйте весь диск.",
+  "optical.refusal.titleNotRead":
+    "Цей заголовок не було прочитано. Вставте диск знову й прочитайте його ще раз.",
   "optical.read.stoppedTitle": "Читання зупинилося до кінця",
   "optical.read.stoppedUnknown":
     "Читання зупинилося з причини, яку Scryer не зміг визначити.",

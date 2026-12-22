@@ -10,10 +10,8 @@ use tracing::{debug, warn};
 use super::{folder, refusal};
 use crate::{AppResult, AppUseCase, User};
 
-pub(crate) fn lock(
-    set: &std::sync::Mutex<HashSet<String>>,
-) -> std::sync::MutexGuard<'_, HashSet<String>> {
-    set.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+pub(crate) fn lock<T>(held: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    held.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// The optical import changes one subscriber may see, from its permissions
@@ -125,9 +123,14 @@ impl AppUseCase {
             .await;
         match ended {
             Ok(ended) => {
-                for id in ended {
+                for ended in ended {
+                    let id = ended.id;
                     debug!(optical_import_id = %id, reason = refusal::WORKER_DISCONNECTED, "ended an optical inspection no worker connection runs");
-                    self.remove_optical_folder(&id).await;
+                    // One that only lost the scan of its titles keeps what
+                    // its inspection stored.
+                    if !ended.still_open {
+                        self.remove_optical_folder(&id).await;
+                    }
                     self.announce_optical_import(&id).await;
                 }
             }
@@ -225,8 +228,14 @@ impl AppUseCase {
             tokio::task::spawn_blocking(move || {
                 ready
                     .into_iter()
-                    .filter(|(id, _)| {
-                        !folder::tree_holds_streams_blocking(&scratch, id).unwrap_or(false)
+                    .filter(|(id, _, mode)| match mode {
+                        scryer_domain::OpticalCopyMode::WholeDisc => {
+                            !folder::tree_holds_streams_blocking(&scratch, id).unwrap_or(false)
+                        }
+                        scryer_domain::OpticalCopyMode::SelectedTitles => {
+                            super::chosen_titles::titles_read_blocking(&scratch, id)
+                                .map_or(true, |read| read.arrived.is_empty())
+                        }
                     })
                     .collect::<Vec<_>>()
             })
@@ -235,7 +244,7 @@ impl AppUseCase {
         let Ok(lost) = checked else {
             return;
         };
-        for (id, job_id) in lost {
+        for (id, job_id, _) in lost {
             let change = scryer_domain::OpticalReadChange {
                 id: id.clone(),
                 job_id: job_id.unwrap_or_default(),

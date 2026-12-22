@@ -13,7 +13,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use scryer_domain::OpticalReadPhase;
 use serde::{Deserialize, Serialize};
 
 use super::menu_targets::ResolvedMenuTarget;
@@ -762,7 +761,7 @@ impl AppUseCase {
         let row = self.optical_import_under_lock(&first.id).await?;
         ensure_not_ended(&row)?;
         let id = row.id.clone();
-        if row.read_phase != OpticalReadPhase::Ready {
+        if !row.disc_is_here() {
             return tokio::task::spawn_blocking(move || {
                 let menu = menu_before_read_blocking(&previews, &scratch, &id);
                 drop(folder_lock);
@@ -842,7 +841,7 @@ impl AppUseCase {
         if is_ended(row.state) {
             return Err(refusal::IMPORT_ENDED);
         }
-        if row.read_phase != OpticalReadPhase::Ready {
+        if !row.disc_is_here() {
             return Err(refusal::IMPORT_NOT_READY);
         }
         let drawing = previews.drawing.clone().lock_owned().await;

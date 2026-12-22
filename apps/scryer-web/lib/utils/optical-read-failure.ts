@@ -3,7 +3,19 @@ import type {
   OpticalImportTitle,
   OpticalReaderKind,
 } from "../graphql/optical.ts";
+import { isOpticalTitleReason } from "./optical-copy-mode.ts";
 import { opticalTitleUnreadableFiles } from "./optical-import-titles.ts";
+
+/** Whether a title is held because its own read did not deliver it. */
+export function opticalTitleNotDelivered(
+  title: Pick<OpticalImportTitle, "state" | "reasonCode">,
+): boolean {
+  return (
+    title.state === "HELD" &&
+    title.reasonCode !== null &&
+    isOpticalTitleReason(title.reasonCode)
+  );
+}
 
 /** A choice in the reader picker: null reads in the default order. */
 export type OpticalReaderOption = {
@@ -19,16 +31,23 @@ type ReadRow = Pick<OpticalImport, "state" | "readPhase" | "discType"> & {
   >[];
 };
 
-/** Whether the reader of the next read can be named: one could be started. */
+/**
+ * Whether the reader of the next read can be named: one could be started,
+ * and it copies the whole disc. Only MakeMKV reads chosen titles.
+ */
 export function opticalReaderChoosable(
-  row: Pick<OpticalImport, "state" | "readPhase" | "discRelease">,
+  row: Pick<
+    OpticalImport,
+    "state" | "readPhase" | "discRelease" | "copyMode" | "titleId"
+  >,
   titles: readonly OpticalReadTitle[] = [],
 ): boolean {
   return (
     row.state === "OPEN" &&
+    (row.titleId === null || row.copyMode === "WHOLE_DISC") &&
     (row.readPhase === "NONE" ||
       row.readPhase === "FAILED" ||
-      waitsForUnreadableFiles(row, titles))
+      waitsForTheDisc(row, titles))
   );
 }
 
@@ -39,23 +58,29 @@ type OpticalReadTitle = Pick<
 
 /**
  * Whether a finished read can be started again: a title is held for files
- * it could not read whole, and no title is being copied from it.
+ * it could not read whole or was not delivered by it, and no title is being
+ * copied from it.
  */
-function waitsForUnreadableFiles(
+function waitsForTheDisc(
   row: Pick<OpticalImport, "readPhase" | "discRelease">,
   titles: readonly OpticalReadTitle[],
 ): boolean {
   return (
     row.readPhase === "READY" &&
     row.discRelease === "NEEDED" &&
-    titles.some((title) => opticalTitleUnreadableFiles(title) !== null) &&
+    titles.some(
+      (title) =>
+        opticalTitleUnreadableFiles(title) !== null ||
+        opticalTitleNotDelivered(title),
+    ) &&
     !titles.some((title) => title.state === "RUNNING")
   );
 }
 
 /**
  * Whether the disc can be read again for the title it was read for: its
- * read failed, or left files it could not read whole that a title waits for.
+ * read failed, or left a title waiting for files it could not read whole or
+ * for its own read.
  */
 export function opticalCanReadAgain(
   row: Pick<OpticalImport, "state" | "readPhase" | "titleId" | "discRelease">,
@@ -64,7 +89,7 @@ export function opticalCanReadAgain(
   return (
     row.state === "OPEN" &&
     row.titleId !== null &&
-    (row.readPhase === "FAILED" || waitsForUnreadableFiles(row, titles))
+    (row.readPhase === "FAILED" || waitsForTheDisc(row, titles))
   );
 }
 

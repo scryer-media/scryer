@@ -17174,6 +17174,30 @@ const fi: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV ottaa ajettaessa yhteyden valmistajaansa verkon kautta, eikä Scryer voi estää sitä.",
+  "optical.copy.heading": "Mitä levyltä kopioidaan",
+  "optical.copy.settingHelp":
+    "Käytetään, ellei tuonnissa valita toisin. Levy, jota ei voi lukea nimikkeittäin, kopioidaan kokonaan.",
+  "optical.copy.wholeDisc": "Koko levy",
+  "optical.copy.wholeDiscHelp":
+    "Kopioi kaiken levyllä olevan. Voit valita nimikkeet lukemisen aikana ja myöhemmin ilman levyä.",
+  "optical.copy.selectedTitles": "Vain valitsemani nimikkeet (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Blu-ray- ja UHD-levyille. Valitset nimikkeet ennen lukemista. Levyn valikko, kuvat ja näytteet vaativat koko levyn, ja nimikkeen lisääminen myöhemmin vaatii levyn uudelleen.",
+  "optical.copy.choose":
+    "Valitse, mitä tältä levyltä kopioidaan, ja aloita sitten lukeminen.",
+  "optical.copy.chosenBanner":
+    "Vain valitsemasi nimikkeet luetaan. Toisen nimikkeen lisääminen myöhemmin vaatii levyn uudelleen.",
+  "optical.copy.scan": "Luettele nimikkeet",
+  "optical.copy.scanIntro":
+    "MakeMKV luettelee ensin nimikkeet, jotka se voi lukea tältä levyltä. Se avaa levyn ja kestää noin minuutin.",
+  "optical.copy.scanning": "MakeMKV luetteloi levyn nimikkeitä…",
+  "optical.copy.scanFailed": "Nimikkeitä ei voitu luetella: {{reason}}",
+  "optical.copy.notOffered": "Nimikkeet, joita ei voi lukea erikseen",
+  "optical.copy.notOfferedHelp":
+    "Tuo nämä kopioimalla koko levy, esimerkiksi jaksot, jotka MakeMKV tarjoaa vain yhtenä pitkänä nimikkeenä.",
+  "optical.copy.noneOffered":
+    "Mitään tämän levyn nimikettä ei voi lukea erikseen. Tuo ne valitsemalla koko levy.",
+  "optical.copy.readTitles": "Lue valitut nimikkeet",
   "optical.reader.ready": "{{reader}} valmis",
   "optical.reader.missingExecutable": "{{reader}}: ei asennettu",
   "optical.reader.missingKeys": "{{reader}}: avaintiedosto puuttuu",
@@ -17282,6 +17306,33 @@ const fi: LocaleDictionary = {
     "MakeMKV ei tarjoa tätä nimikettä erikseen. Tuo se kopioimalla koko levy.",
   "optical.refusal.titleTooLarge":
     "Tästä nimikkeestä tuli suurempi kuin sille varattu tila, joten sitä ei lähetetty. Lue se uudelleen.",
+  "optical.refusal.titlesModeUnavailable":
+    "Työntekijän MakeMKV ei voi lukea yksittäisiä nimikkeitä. Kopioi sen sijaan koko levy.",
+  "optical.refusal.titleScanRequired":
+    "Luettele ensin levyn nimikkeet MakeMKV:llä.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV:ltä kesti liian kauan luetella levyn nimikkeet. Yritä uudelleen tai kopioi koko levy.",
+  "optical.refusal.titleNotOffered":
+    "Valittua nimikettä ei voi lukea erikseen. Valitse muita tai kopioi koko levy.",
+  "optical.refusal.titleNotListed": "MakeMKV ei luettele tätä nimikettä.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV tarjoaa tämän vain osana pidempää nimikettä.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV luettelee useamman nimikkeen, joka voisi olla tämä.",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKV:n versio tästä nimikkeestä toistaa eri videotiedostot.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV kertoo tästä nimikkeestä liian vähän, jotta sen voisi lukea erikseen.",
+  "optical.refusal.titlePartOfClip":
+    "Tämä nimike toistaa vain osan videotiedostosta, eikä MakeMKV voi lukea sitä erikseen.",
+  "optical.refusal.titleReadError":
+    "Levyä ei voitu lukea tämän nimikkeen osalta. Puhdista levy ja lue se uudelleen.",
+  "optical.refusal.titleHashMismatch":
+    "Tämä nimike ei saapunut sellaisena kuin työntekijä sen luki. Lue se uudelleen.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV ei voinut luoda tiedostoa tästä nimikkeestä. Lue se uudelleen tai kopioi koko levy.",
+  "optical.refusal.titleNotRead":
+    "Tätä nimikettä ei luettu. Aseta levy takaisin ja lue se uudelleen.",
   "optical.read.stoppedTitle": "Luku pysähtyi ennen loppua",
   "optical.read.stoppedUnknown":
     "Luku pysähtyi syystä, jota Scryer ei pystynyt nimeämään.",

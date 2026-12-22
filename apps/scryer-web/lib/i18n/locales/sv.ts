@@ -17250,6 +17250,30 @@ const sv: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV kontaktar sin leverantör över nätverket när det körs, och Scryer kan inte stänga av det.",
+  "optical.copy.heading": "Vad som ska kopieras från en skiva",
+  "optical.copy.settingHelp":
+    "Används om inte en import väljer annat. En skiva som inte kan läsas titel för titel kopieras i sin helhet.",
+  "optical.copy.wholeDisc": "Hela skivan",
+  "optical.copy.wholeDiscHelp":
+    "Kopierar allt på skivan. Du kan välja titlar medan den läses, och senare utan skivan.",
+  "optical.copy.selectedTitles": "Bara titlarna jag väljer (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "För Blu-ray och UHD. Du väljer titlarna före läsningen. Skivmenyn, bilder och klipp kräver hela skivan, och att lägga till en titel senare kräver skivan igen.",
+  "optical.copy.choose":
+    "Välj vad som ska kopieras från den här skivan och starta sedan läsningen.",
+  "optical.copy.chosenBanner":
+    "Bara titlarna du valde läses. Att lägga till en annan titel senare kräver skivan igen.",
+  "optical.copy.scan": "Lista titlar",
+  "optical.copy.scanIntro":
+    "MakeMKV listar först de titlar det kan läsa från den här skivan. Då öppnas skivan, vilket tar ungefär en minut.",
+  "optical.copy.scanning": "MakeMKV listar skivans titlar…",
+  "optical.copy.scanFailed": "Titlarna kunde inte listas: {{reason}}",
+  "optical.copy.notOffered": "Titlar som inte kan läsas för sig",
+  "optical.copy.notOfferedHelp":
+    "Kopiera hela skivan för att importera dem, till exempel avsnitt som MakeMKV bara erbjuder som en enda lång titel.",
+  "optical.copy.noneOffered":
+    "Ingen av skivans titlar kan läsas för sig. Välj hela skivan för att importera dem.",
+  "optical.copy.readTitles": "Läs valda titlar",
   "optical.reader.ready": "{{reader}} redo",
   "optical.reader.missingExecutable": "{{reader}}: inte installerad",
   "optical.reader.missingKeys": "{{reader}}: nyckelfil saknas",
@@ -17359,6 +17383,33 @@ const sv: LocaleDictionary = {
     "MakeMKV erbjuder inte den här titeln för sig. Kopiera hela skivan för att importera den.",
   "optical.refusal.titleTooLarge":
     "Den här titeln blev större än utrymmet som avsatts för den, så den skickades inte. Läs den igen.",
+  "optical.refusal.titlesModeUnavailable":
+    "Arbetarens MakeMKV kan inte läsa enskilda titlar. Kopiera hela skivan i stället.",
+  "optical.refusal.titleScanRequired":
+    "Lista först skivans titlar med MakeMKV.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV tog för lång tid på sig att lista skivans titlar. Försök igen eller kopiera hela skivan.",
+  "optical.refusal.titleNotOffered":
+    "En vald titel kan inte läsas för sig. Välj andra eller kopiera hela skivan.",
+  "optical.refusal.titleNotListed": "MakeMKV listar inte den här titeln.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV erbjuder detta bara som en del av en längre titel.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV listar mer än en titel som kan vara den här.",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKV:s version av den här titeln spelar upp andra videofiler.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV uppger för lite om den här titeln för att läsa den för sig.",
+  "optical.refusal.titlePartOfClip":
+    "Den här titeln spelar bara upp en del av en videofil, som MakeMKV inte kan läsa för sig.",
+  "optical.refusal.titleReadError":
+    "Skivan kunde inte läsas för den här titeln. Rengör skivan och läs den igen.",
+  "optical.refusal.titleHashMismatch":
+    "Den här titeln kom inte fram så som arbetaren läste den. Läs den igen.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV kunde inte skapa en fil av den här titeln. Läs den igen eller kopiera hela skivan.",
+  "optical.refusal.titleNotRead":
+    "Den här titeln lästes inte. Sätt in skivan igen och läs den på nytt.",
   "optical.read.stoppedTitle": "Läsningen stannade före slutet",
   "optical.read.stoppedUnknown":
     "Läsningen stannade av ett skäl som Scryer inte kunde ange.",

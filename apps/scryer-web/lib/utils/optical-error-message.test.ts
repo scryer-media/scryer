@@ -76,7 +76,8 @@ const SAVED = {
   enabled: true,
   autoFallback: true,
   ejectAfterRead: false,
-};
+  copyMode: "WHOLE_DISC",
+} as const;
 
 test("each optical setting counts as an edit and saves as edited", () => {
   assert.equal(opticalSettingsDirty(SAVED, { ...SAVED }), false);
@@ -85,6 +86,9 @@ test("each optical setting counts as an edit and saves as edited", () => {
     assert.equal(opticalSettingsDirty(SAVED, edited), true, key);
     assert.deepEqual(opticalSettingsInput(edited), edited);
   }
+  const copies = { ...SAVED, copyMode: "SELECTED_TITLES" } as const;
+  assert.equal(opticalSettingsDirty(SAVED, copies), true);
+  assert.deepEqual(opticalSettingsInput(copies), copies);
 });
 
 test("every reason the optical application names is translated", () => {

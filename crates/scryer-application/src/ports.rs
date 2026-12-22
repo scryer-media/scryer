@@ -10515,14 +10515,42 @@ pub trait ImportRepository: Send + Sync {
 
     /// End the navigations that no task of this process still runs, on
     /// `worker_id`'s drives or on every drive, failing them with `code`.
-    /// Returns the ids that were ended.
+    /// One that only scanned MakeMKV's titles stays open, its scan failed.
+    /// Returns those that were ended.
     async fn end_stale_optical_navigation(
         &self,
         _worker_id: Option<&str>,
         _running: &std::collections::HashSet<String>,
         _code: &str,
         _at: chrono::DateTime<chrono::Utc>,
-    ) -> AppResult<Vec<String>> {
+    ) -> AppResult<Vec<scryer_domain::EndedOpticalNavigation>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Take the drive of the open import `id` to scan MakeMKV's titles of
+    /// its disc, while no read of it is queued, running or done: the import
+    /// is `navigating` until the scan ends.
+    async fn start_optical_title_scan(
+        &self,
+        _id: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<scryer_domain::OpticalTitleScanStart> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// End the scan of the import `id`, its titles known or `failed` with a
+    /// code, and let its drive go. Returns whether the scan was still the
+    /// import's: not once it was cancelled or ended as stale.
+    async fn finish_optical_title_scan(
+        &self,
+        _id: &str,
+        _failed: Option<&str>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
         Err(AppError::Repository(
             "optical inspections are unavailable".into(),
         ))
@@ -10887,7 +10915,9 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
-    async fn ready_optical_imports(&self) -> AppResult<Vec<(String, Option<String>)>> {
+    async fn ready_optical_imports(
+        &self,
+    ) -> AppResult<Vec<(String, Option<String>, scryer_domain::OpticalCopyMode)>> {
         Err(AppError::Repository(
             "optical inspections are unavailable".into(),
         ))

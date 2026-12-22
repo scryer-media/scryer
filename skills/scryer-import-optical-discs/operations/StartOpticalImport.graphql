@@ -1,6 +1,9 @@
 # Queue the read of an inspected disc for a library title. Needs the
-# operator's yes. Variables: {"importId": "...", "titleId": "..."}; add
+# operator's yes. Variables for a whole disc: {"importId": "...",
+# "titleId": "...", "copyMode": "WHOLE_DISC"}. For the chosen titles alone:
+# "copyMode": "SELECTED_TITLES" and
+# "titles": [{"discTitleId": "...", "episodeIds": []}]. Add
 # "qualityProfileId" only to copy with another profile than the title's own.
-mutation StartOpticalImport($importId: ID!, $titleId: ID!, $qualityProfileId: ID) {
-  startOpticalImport(importId: $importId, titleId: $titleId, qualityProfileId: $qualityProfileId)
+mutation StartOpticalImport($importId: ID!, $titleId: ID!, $qualityProfileId: ID, $copyMode: OpticalCopyMode, $titles: [OpticalSelectedTitleInput!]) {
+  startOpticalImport(importId: $importId, titleId: $titleId, qualityProfileId: $qualityProfileId, copyMode: $copyMode, titles: $titles)
 }

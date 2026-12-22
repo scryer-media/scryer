@@ -1,6 +1,7 @@
 //! Optical import policy and navigation inspection.
 
 mod access;
+pub mod chosen_titles;
 #[cfg(feature = "runtime-media-analysis")]
 mod episodes;
 pub mod folder;
@@ -34,6 +35,7 @@ pub use access::{
     OpticalWorkerReading, OpticalWorkerView, disc_title_reason_facts, optical_attention_facts,
     optical_readers_tried,
 };
+pub use chosen_titles::{OpticalCopyChoices, unmapped_reason};
 pub use keys::{OpticalKeyFileView, valid_key_file_name};
 pub use menu::{
     OpticalDiscMenu, OpticalMenuBackground, OpticalMenuButton, OpticalMenuButtonRef,
@@ -46,11 +48,13 @@ pub use previews::{
     OpticalPreview, OpticalPreviewFile, OpticalPreviewRequest, OpticalPreviewStart,
     OpticalPreviewState, is_preview_job,
 };
+pub use read::OpticalReadChoice;
 pub use read_cause::read_cause;
 pub use records::OpticalImportChangeFilter;
 pub use scryer_domain::{
-    OpticalEjectCode, OpticalReadCause, OpticalReadCauseKind, OpticalReadReport, OpticalReaderKind,
-    OpticalReaderTried, OpticalUnreadableFile,
+    OpticalCopyMode, OpticalEjectCode, OpticalReadCause, OpticalReadCauseKind, OpticalReadReport,
+    OpticalReaderKind, OpticalReaderTried, OpticalTitleRead, OpticalTitleReason, OpticalTitleScan,
+    OpticalUnreadableFile,
 };
 pub use suggestions::{
     OpticalEpisodeSuggestion, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionStatus,

@@ -16999,6 +16999,30 @@ const cs: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV se při spuštění spojí po síti se svým výrobcem a Scryer to nemůže vypnout.",
+  "optical.copy.heading": "Co z disku kopírovat",
+  "optical.copy.settingHelp":
+    "Použije se, pokud import neurčí jinak. Disk, který nelze číst po titulech, se zkopíruje celý.",
+  "optical.copy.wholeDisc": "Celý disk",
+  "optical.copy.wholeDiscHelp":
+    "Zkopíruje vše, co na disku je. Tituly můžete vybírat během čtení i později bez disku.",
+  "optical.copy.selectedTitles": "Jen tituly, které vyberu (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Pro Blu-ray a UHD. Tituly vyberete před čtením. Nabídka disku, snímky a ukázky vyžadují celý disk a pro pozdější přidání titulu je disk potřeba znovu.",
+  "optical.copy.choose":
+    "Vyberte, co z tohoto disku kopírovat, a pak spusťte čtení.",
+  "optical.copy.chosenBanner":
+    "Čtou se jen tituly, které jste vybrali. Pro pozdější přidání dalšího titulu bude disk potřeba znovu.",
+  "optical.copy.scan": "Vypsat tituly",
+  "optical.copy.scanIntro":
+    "MakeMKV nejprve vypíše tituly, které z tohoto disku umí přečíst. Otevře přitom disk a trvá to asi minutu.",
+  "optical.copy.scanning": "MakeMKV vypisuje tituly disku…",
+  "optical.copy.scanFailed": "Tituly se nepodařilo vypsat: {{reason}}",
+  "optical.copy.notOffered": "Tituly, které nelze přečíst samostatně",
+  "optical.copy.notOfferedHelp":
+    "Chcete-li je importovat, zkopírujte celý disk. Týká se to třeba epizod, které MakeMKV nabízí jen jako jeden dlouhý titul.",
+  "optical.copy.noneOffered":
+    "Žádný titul tohoto disku nelze přečíst samostatně. Chcete-li je importovat, zvolte celý disk.",
+  "optical.copy.readTitles": "Přečíst vybrané tituly",
   "optical.reader.ready": "{{reader}} připraven",
   "optical.reader.missingExecutable": "{{reader}}: není nainstalován",
   "optical.reader.missingKeys": "{{reader}}: chybí soubor s klíči",
@@ -17107,6 +17131,33 @@ const cs: LocaleDictionary = {
     "MakeMKV tento titul samostatně nenabízí. Chcete-li ho importovat, zkopírujte celý disk.",
   "optical.refusal.titleTooLarge":
     "Tento titul vyšel větší než místo, které pro něj bylo vyhrazeno, takže nebyl odeslán. Přečtěte ho znovu.",
+  "optical.refusal.titlesModeUnavailable":
+    "MakeMKV na workeru neumí číst jednotlivé tituly. Zkopírujte místo toho celý disk.",
+  "optical.refusal.titleScanRequired":
+    "Nejprve nechte MakeMKV vypsat tituly disku.",
+  "optical.refusal.titleScanTimedOut":
+    "Vypisování titulů disku trvalo MakeMKV příliš dlouho. Zkuste to znovu, nebo zkopírujte celý disk.",
+  "optical.refusal.titleNotOffered":
+    "Vybraný titul nelze přečíst samostatně. Vyberte jiné, nebo zkopírujte celý disk.",
+  "optical.refusal.titleNotListed": "MakeMKV tento titul neuvádí.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV to nabízí jen jako součást delšího titulu.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV uvádí více titulů, které by mohly být tímto.",
+  "optical.refusal.titleClipsDiffer":
+    "Verze tohoto titulu v MakeMKV přehrává jiné videosoubory.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV o tomto titulu uvádí příliš málo, než aby ho šlo přečíst samostatně.",
+  "optical.refusal.titlePartOfClip":
+    "Tento titul přehrává jen část videosouboru, kterou MakeMKV samostatně přečíst neumí.",
+  "optical.refusal.titleReadError":
+    "Disk se pro tento titul nepodařilo přečíst. Očistěte disk a přečtěte ho znovu.",
+  "optical.refusal.titleHashMismatch":
+    "Tento titul nedorazil tak, jak ho worker přečetl. Přečtěte ho znovu.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV z tohoto titulu nedokázal vytvořit soubor. Přečtěte ho znovu, nebo zkopírujte celý disk.",
+  "optical.refusal.titleNotRead":
+    "Tento titul nebyl přečten. Vložte disk zpět a přečtěte ho znovu.",
   "optical.read.stoppedTitle": "Čtení se zastavilo před koncem",
   "optical.read.stoppedUnknown":
     "Čtení se zastavilo z důvodu, který Scryer nedokázal určit.",

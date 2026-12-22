@@ -16801,6 +16801,30 @@ const ko: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV는 실행될 때 네트워크를 통해 제작사에 연결하며, Scryer는 이를 끌 수 없습니다.",
+  "optical.copy.heading": "디스크에서 복사할 항목",
+  "optical.copy.settingHelp":
+    "가져오기에서 다르게 선택하지 않으면 사용됩니다. 타이틀별로 읽을 수 없는 디스크는 전체를 복사합니다.",
+  "optical.copy.wholeDisc": "디스크 전체",
+  "optical.copy.wholeDiscHelp":
+    "디스크의 모든 내용을 복사합니다. 읽는 동안은 물론 나중에 디스크 없이도 타이틀을 선택할 수 있습니다.",
+  "optical.copy.selectedTitles": "선택한 타이틀만(MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Blu-ray 및 UHD용입니다. 읽기 전에 타이틀을 선택합니다. 디스크 메뉴, 이미지, 클립에는 디스크 전체가 필요하며, 나중에 타이틀을 추가하려면 디스크가 다시 필요합니다.",
+  "optical.copy.choose":
+    "이 디스크에서 복사할 항목을 선택한 다음 읽기를 시작하세요.",
+  "optical.copy.chosenBanner":
+    "선택한 타이틀만 읽습니다. 나중에 다른 타이틀을 추가하려면 디스크가 다시 필요합니다.",
+  "optical.copy.scan": "타이틀 목록 가져오기",
+  "optical.copy.scanIntro":
+    "먼저 MakeMKV가 이 디스크에서 읽을 수 있는 타이틀을 나열합니다. 디스크를 열어야 하므로 1분 정도 걸립니다.",
+  "optical.copy.scanning": "MakeMKV가 디스크의 타이틀을 나열하는 중…",
+  "optical.copy.scanFailed": "타이틀을 나열하지 못했습니다: {{reason}}",
+  "optical.copy.notOffered": "단독으로 읽을 수 없는 타이틀",
+  "optical.copy.notOfferedHelp":
+    "이 타이틀을 가져오려면 디스크 전체를 복사하세요. MakeMKV가 하나의 긴 타이틀로만 제공하는 에피소드 등이 해당됩니다.",
+  "optical.copy.noneOffered":
+    "이 디스크에는 단독으로 읽을 수 있는 타이틀이 없습니다. 가져오려면 디스크 전체를 선택하세요.",
+  "optical.copy.readTitles": "선택한 타이틀 읽기",
   "optical.reader.ready": "{{reader}} 준비됨",
   "optical.reader.missingExecutable": "{{reader}}: 설치되지 않음",
   "optical.reader.missingKeys": "{{reader}}: 키 파일 없음",
@@ -16910,6 +16934,33 @@ const ko: LocaleDictionary = {
     "MakeMKV가 이 타이틀을 단독으로 제공하지 않습니다. 가져오려면 디스크 전체를 복사하세요.",
   "optical.refusal.titleTooLarge":
     "이 타이틀이 확보해 둔 공간보다 커서 전송되지 않았습니다. 다시 읽으세요.",
+  "optical.refusal.titlesModeUnavailable":
+    "워커의 MakeMKV는 개별 타이틀을 읽을 수 없습니다. 대신 디스크 전체를 복사하세요.",
+  "optical.refusal.titleScanRequired":
+    "먼저 MakeMKV로 디스크의 타이틀을 나열하세요.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV가 디스크의 타이틀을 나열하는 데 너무 오래 걸렸습니다. 다시 시도하거나 디스크 전체를 복사하세요.",
+  "optical.refusal.titleNotOffered":
+    "선택한 타이틀 중 단독으로 읽을 수 없는 것이 있습니다. 다른 타이틀을 선택하거나 디스크 전체를 복사하세요.",
+  "optical.refusal.titleNotListed": "MakeMKV 목록에 이 타이틀이 없습니다.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV는 이것을 더 긴 타이틀의 일부로만 제공합니다.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV 목록에 이 타이틀일 수 있는 항목이 둘 이상 있습니다.",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKV의 이 타이틀은 다른 비디오 파일을 재생합니다.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV가 이 타이틀에 대해 제공하는 정보가 너무 적어 단독으로 읽을 수 없습니다.",
+  "optical.refusal.titlePartOfClip":
+    "이 타이틀은 비디오 파일의 일부만 재생하며, MakeMKV는 그 부분만 읽을 수 없습니다.",
+  "optical.refusal.titleReadError":
+    "이 타이틀을 디스크에서 읽지 못했습니다. 디스크를 닦은 다음 다시 읽으세요.",
+  "optical.refusal.titleHashMismatch":
+    "이 타이틀이 워커가 읽은 그대로 도착하지 않았습니다. 다시 읽으세요.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV가 이 타이틀로 파일을 만들지 못했습니다. 다시 읽거나 디스크 전체를 복사하세요.",
+  "optical.refusal.titleNotRead":
+    "이 타이틀을 읽지 않았습니다. 디스크를 다시 넣고 다시 읽으세요.",
   "optical.read.stoppedTitle": "읽기가 끝나기 전에 멈췄습니다",
   "optical.read.stoppedUnknown":
     "Scryer가 알 수 없는 이유로 읽기가 멈췄습니다.",

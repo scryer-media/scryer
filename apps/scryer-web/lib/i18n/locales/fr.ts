@@ -17580,6 +17580,31 @@ const fr: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV contacte son éditeur par le réseau lorsqu'il s'exécute, et Scryer ne peut pas le désactiver.",
+  "optical.copy.heading": "Ce qu'il faut copier d'un disque",
+  "optical.copy.settingHelp":
+    "Utilisé sauf si une importation en décide autrement. Un disque qui ne peut pas être lu titre par titre est copié en entier.",
+  "optical.copy.wholeDisc": "Le disque entier",
+  "optical.copy.wholeDiscHelp":
+    "Copie tout le contenu du disque. Vous pouvez choisir ses titres pendant la lecture, et plus tard sans le disque.",
+  "optical.copy.selectedTitles":
+    "Seulement les titres que je choisis (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Pour les Blu-ray et UHD. Vous choisissez les titres avant la lecture. Le menu du disque, les images et les extraits nécessitent le disque entier, et ajouter un titre plus tard nécessite de nouveau le disque.",
+  "optical.copy.choose":
+    "Choisissez ce qu'il faut copier de ce disque, puis lancez la lecture.",
+  "optical.copy.chosenBanner":
+    "Seuls les titres que vous avez choisis sont lus. Ajouter un autre titre plus tard nécessite de nouveau le disque.",
+  "optical.copy.scan": "Lister les titres",
+  "optical.copy.scanIntro":
+    "MakeMKV liste d'abord les titres qu'il peut lire sur ce disque. Il ouvre pour cela le disque, ce qui prend environ une minute.",
+  "optical.copy.scanning": "MakeMKV liste les titres du disque…",
+  "optical.copy.scanFailed": "Impossible de lister les titres : {{reason}}",
+  "optical.copy.notOffered": "Titres qui ne peuvent pas être lus séparément",
+  "optical.copy.notOfferedHelp":
+    "Copiez le disque entier pour les importer, par exemple des épisodes que MakeMKV ne propose que comme un seul long titre.",
+  "optical.copy.noneOffered":
+    "Aucun titre de ce disque ne peut être lu séparément. Choisissez le disque entier pour les importer.",
+  "optical.copy.readTitles": "Lire les titres choisis",
   "optical.reader.ready": "{{reader}} prêt",
   "optical.reader.missingExecutable": "{{reader}} : non installé",
   "optical.reader.missingKeys": "{{reader}} : fichier de clés manquant",
@@ -17689,6 +17714,33 @@ const fr: LocaleDictionary = {
     "MakeMKV ne propose pas ce titre séparément. Copiez le disque entier pour l'importer.",
   "optical.refusal.titleTooLarge":
     "Ce titre est plus volumineux que l'espace qui lui était réservé, il n'a donc pas été envoyé. Relisez-le.",
+  "optical.refusal.titlesModeUnavailable":
+    "Le MakeMKV du worker ne peut pas lire des titres isolés. Copiez plutôt le disque entier.",
+  "optical.refusal.titleScanRequired":
+    "Listez d'abord les titres du disque avec MakeMKV.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV a mis trop de temps à lister les titres du disque. Réessayez ou copiez le disque entier.",
+  "optical.refusal.titleNotOffered":
+    "Un titre choisi ne peut pas être lu séparément. Choisissez-en d'autres ou copiez le disque entier.",
+  "optical.refusal.titleNotListed": "MakeMKV ne liste pas ce titre.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV ne propose cela que dans un titre plus long.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV liste plusieurs titres qui pourraient être celui-ci.",
+  "optical.refusal.titleClipsDiffer":
+    "La version de ce titre dans MakeMKV lit d'autres fichiers vidéo.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV en dit trop peu sur ce titre pour le lire séparément.",
+  "optical.refusal.titlePartOfClip":
+    "Ce titre ne lit qu'une partie d'un fichier vidéo, que MakeMKV ne peut pas lire séparément.",
+  "optical.refusal.titleReadError":
+    "Le disque n'a pas pu être lu pour ce titre. Nettoyez le disque, puis relisez-le.",
+  "optical.refusal.titleHashMismatch":
+    "Ce titre n'est pas arrivé tel que le worker l'a lu. Relisez-le.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV n'a pas pu créer de fichier à partir de ce titre. Relisez-le ou copiez le disque entier.",
+  "optical.refusal.titleNotRead":
+    "Ce titre n'a pas été lu. Remettez le disque et relisez-le.",
   "optical.read.stoppedTitle": "La lecture s'est arrêtée avant la fin",
   "optical.read.stoppedUnknown":
     "La lecture s'est arrêtée pour une raison que Scryer n'a pas pu identifier.",

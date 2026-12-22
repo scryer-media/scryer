@@ -1,7 +1,8 @@
 # The disc's titles to choose from, one page at a time; with ids, only those.
-# Variables: {"importId": "...", "first": 50, "after": null, "ids": null}
-query OpticalDiscTitles($importId: ID!, $first: Int, $after: String, $ids: [String!]) {
-  opticalDiscTitles(importId: $importId, first: $first, after: $after, ids: $ids) {
+# Variables: {"importId": "...", "first": 50, "after": null, "ids": null}; before the
+# read, add "titleId" to list them as for that library title.
+query OpticalDiscTitles($importId: ID!, $first: Int, $after: String, $ids: [String!], $titleId: ID) {
+  opticalDiscTitles(importId: $importId, first: $first, after: $after, ids: $ids, titleId: $titleId) {
     holdReasonCode
     automaticTitleId
     titleCount

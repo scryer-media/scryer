@@ -720,6 +720,103 @@ pub(crate) fn remux(
         appended: 0,
         dolby_vision_layer,
         dvd: None,
+        delivered: false,
+    })
+}
+
+/// The packet id Blu-ray gives a Dolby Vision enhancement layer.
+const DOLBY_VISION_LAYER_PID: u16 = 0x1015;
+
+/// The title `disc_title_id` as one file the disc's read already made of
+/// it: what the disc says of its tracks and play items, for the file's name
+/// and its plan. No clip is read by it, so a layout [`remux`] cannot copy
+/// holds nothing here. A title with a Dolby Vision enhancement layer is
+/// known to have one even when the disc is unclear about which stream it is.
+pub(crate) fn delivered_title(
+    disc: &DiscMetadata,
+    disc_title_id: &str,
+    root: String,
+) -> Result<crate::transcoding::jobs::disc::DiscRemux, DiscHold> {
+    use crate::transcoding::jobs::disc::{
+        self, DiscItem, DiscRemux, DiscStage, DiscTrack, DiscTrackKind, RemuxTrack,
+    };
+    let Some(film) = disc.titles.iter().find(|title| title.id == disc_title_id) else {
+        return Err(DiscHold::new(
+            crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
+        )
+        .fact(reason::DISC_TITLE_FACT, json!(disc_title_id)));
+    };
+    let kinds = [
+        DiscTrackKind::Video,
+        DiscTrackKind::Audio,
+        DiscTrackKind::Subtitle,
+    ];
+    let table = film
+        .play_items
+        .first()
+        .and_then(|item| item.stream_table)
+        .and_then(|index| film.stream_tables.get(index as usize));
+    let streams: Vec<(DiscTrackKind, &DiscTableStream)> = table
+        .map(|table| {
+            lists(table)
+                .into_iter()
+                .zip(kinds)
+                .flat_map(|((_, list), kind)| list.iter().map(move |stream| (kind, stream)))
+                .collect()
+        })
+        .unwrap_or_default();
+    let tracks = streams
+        .iter()
+        .filter_map(|(kind, stream)| {
+            Some(DiscTrack {
+                kind: *kind,
+                pid: stream.pid?,
+                coding_type: stream.coding_type,
+                codec_id: disc::matroska_codec_id(stream.coding_type)?.to_owned(),
+                language: stream.language.clone(),
+            })
+        })
+        .collect();
+    let item_tracks: Vec<RemuxTrack> = streams
+        .iter()
+        .filter_map(|(_, stream)| {
+            let stream_id = u32::from(stream.pid?);
+            Some(match stream.coding_type {
+                disc::CODING_LPCM => RemuxTrack::Lpcm { stream_id },
+                disc::CODING_TRUEHD => RemuxTrack::Truehd { stream_id },
+                _ => RemuxTrack::Copy { stream_id },
+            })
+        })
+        .collect();
+    let items: Vec<DiscItem> = film
+        .segments
+        .iter()
+        .zip(&film.play_items)
+        .map(|(segment, play)| DiscItem {
+            clip_path: segment.path.clone(),
+            offset: play.byte_offset.unwrap_or(0),
+            length: play.byte_length.unwrap_or(0),
+            continued: Vec::new(),
+            in_45k: play.in_time_45k,
+            out_45k: play.out_time_45k,
+            connection: play.connection_condition,
+            tracks: item_tracks.clone(),
+            carried: None,
+        })
+        .collect();
+    Ok(DiscRemux {
+        root,
+        title_id: film.id.clone(),
+        tracks,
+        appended: u32::try_from(items.len()).unwrap_or(u32::MAX),
+        items,
+        chapters: Vec::new(),
+        forced_subtitle: None,
+        stage: DiscStage::Remux,
+        clip_records: Default::default(),
+        dolby_vision_layer: dolby_vision_layer(disc, film).unwrap_or(Some(DOLBY_VISION_LAYER_PID)),
+        dvd: None,
+        delivered: true,
     })
 }
 
@@ -1060,7 +1157,7 @@ fn clips(title: &DiscTitle) -> impl Iterator<Item = &str> {
 }
 
 /// The number in a clip's file name: `10` for `BDMV/STREAM/00010.M2TS`.
-fn clip_number(path: &str) -> Option<u32> {
+pub(crate) fn clip_number(path: &str) -> Option<u32> {
     let name = path.rsplit('/').next()?;
     name.split('.').next()?.parse().ok()
 }
@@ -1382,6 +1479,7 @@ fn dvd_remux(
         appended: 0,
         dolby_vision_layer: None,
         dvd: Some(dvd),
+        delivered: false,
     })
 }
 

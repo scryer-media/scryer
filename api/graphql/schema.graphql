@@ -26282,6 +26282,22 @@ type MutationRoot {
 		driveId: ID!
 	): ID!
 	"""
+	Have MakeMKV list the titles of an inspected disc, which a read of
+	`SELECTED_TITLES` needs first. It opens the disc, which takes about a
+	minute, and MakeMKV contacts its vendor over the network. Returns at
+	once; `titleScan` tells when it ended and `opticalImportChanged`
+	names the import then. A scan already running is left to run.
+	Refused as `startOpticalImport` refuses that mode, with
+	`OPTICAL_IMPORT_NOT_READY` while the disc is read, and with
+	`OPTICAL_DRIVE_BUSY` while something else holds the drive.
+	"""
+	scanOpticalTitles(
+		"""
+		The optical import.
+		"""
+		importId: ID!
+	): OpticalImport!
+	"""
 	Queue the read of an inspected disc for a library title and return
 	the read job's id. Scryer's share of the space is reserved first. A
 	start while the read is queued or running returns that read's job.
@@ -26290,6 +26306,16 @@ type MutationRoot {
 	`requiredBytes` and `availableBytes` beside it, and a quality
 	profile with no transcode policy is refused with
 	`OPTICAL_NO_TRANSCODE_POLICY`.
+	
+	A read of `SELECTED_TITLES` needs the disc scanned first
+	(`scanOpticalTitles`, else `OPTICAL_TITLE_SCAN_REQUIRED`) and
+	confirms `titles` with its start, with the refusals of
+	`confirmOpticalImport`; `OPTICAL_TITLE_NOT_OFFERED` names in
+	`titleIds` the titles MakeMKV cannot deliver. It is refused with
+	`OPTICAL_READER_UNSUITED` for a DVD, and with
+	`OPTICAL_TITLES_MODE_UNAVAILABLE`,
+	`OPTICAL_READER_REGISTRATION_REQUIRED` or
+	`OPTICAL_WORKER_DISCONNECTED` when the drive's worker cannot do it.
 	"""
 	startOpticalImport(
 		"""
@@ -26303,7 +26329,15 @@ type MutationRoot {
 		"""
 		The quality profile whose transcode policy copies the chosen titles. Absent: the profile the title resolves to, its own or the one it inherits.
 		"""
-		qualityProfileId: ID
+		qualityProfileId: ID,
+		"""
+		What the read copies. Absent: as the optical settings say, or the whole disc where the disc or its worker does not allow reading titles alone.
+		"""
+		copyMode: OpticalCopyMode,
+		"""
+		The titles a read of `SELECTED_TITLES` reads, each once. Absent: those already chosen that still need the disc. None for a whole disc.
+		"""
+		titles: [OpticalSelectedTitleInput!]
 	): ID!
 	"""
 	Confirm which titles of an import's disc go into the library, and
@@ -27467,6 +27501,37 @@ input OpticalClipPreviewInput {
 }
 
 """
+How an import's disc can be read.
+"""
+type OpticalCopyChoices {
+	"""
+	What a read copies when its start names no mode.
+	"""
+	default: OpticalCopyMode!
+	"""
+	The modes a start may name now. `SELECTED_TITLES` is missing for a
+	DVD, and without a connected worker whose MakeMKV is registered and
+	reads titles.
+	"""
+	available: [OpticalCopyMode!]!
+}
+
+"""
+What a disc's read copies.
+"""
+enum OpticalCopyMode {
+	"""
+	The whole disc, decrypted; titles are copied from it after the read.
+	"""
+	WHOLE_DISC
+	"""
+	Only the titles chosen before the read, each remuxed by MakeMKV.
+	Not for a DVD.
+	"""
+	SELECTED_TITLES
+}
+
+"""
 A disc format a drive reads.
 """
 enum OpticalDiscFormat {
@@ -27862,6 +27927,20 @@ type OpticalImport {
 	`discRelease` is `EJECT_FAILED`.
 	"""
 	discEjectCode: OpticalEjectCode
+	"""
+	What the last started read copies; the whole disc before one started.
+	"""
+	copyMode: OpticalCopyMode!
+	"""
+	Where MakeMKV's scan of the disc for its titles stands, which a read
+	of chosen titles needs first.
+	"""
+	titleScan: OpticalTitleScan!
+	"""
+	Why that scan failed, as an `OPTICAL_*` code; null unless
+	`titleScan` is `FAILED`.
+	"""
+	titleScanCode: String
 	"""
 	The disc's size in bytes; 0 while it is unknown.
 	"""
@@ -28866,6 +28945,25 @@ type OpticalSettings {
 	Whether the tray opens once a read ends well.
 	"""
 	ejectAfterRead: Boolean!
+	"""
+	What a disc read copies unless its start says otherwise; the whole
+	disc by default.
+	"""
+	copyMode: OpticalCopyMode!
+}
+
+"""
+A title of a disc MakeMKV cannot deliver alone.
+"""
+type OpticalTitleNotOffered {
+	"""
+	The disc title, as `opticalDiscTitles` names it.
+	"""
+	discTitleId: ID!
+	"""
+	Why MakeMKV cannot deliver it.
+	"""
+	reason: OpticalTitleReason!
 }
 
 """
@@ -28876,6 +28974,91 @@ input OpticalTitlePreviewInput {
 	The disc title, as `opticalDiscTitles` names it.
 	"""
 	titleId: String!
+}
+
+"""
+Why a title of a disc cannot be, or was not, read alone. Each value is
+the title reason of the same name.
+"""
+enum OpticalTitleReason {
+	"""
+	MakeMKV has no title that matches it.
+	"""
+	OPTICAL_TITLE_NOT_MAPPED
+	"""
+	MakeMKV does not list its playlist.
+	"""
+	OPTICAL_TITLE_NOT_LISTED
+	"""
+	MakeMKV offers it only as part of a longer title.
+	"""
+	OPTICAL_TITLE_CLIP_NOT_OFFERED
+	"""
+	MakeMKV lists its playlist as more than one title.
+	"""
+	OPTICAL_TITLE_LISTED_MORE_THAN_ONCE
+	"""
+	MakeMKV's title plays other clips.
+	"""
+	OPTICAL_TITLE_CLIPS_DIFFER
+	"""
+	MakeMKV does not say which clips its title plays.
+	"""
+	OPTICAL_TITLE_CLIPS_UNKNOWN
+	"""
+	MakeMKV does not name the file it would write.
+	"""
+	OPTICAL_TITLE_OUTPUT_UNNAMED
+	"""
+	It plays only a part of its clip.
+	"""
+	OPTICAL_TITLE_PART_OF_CLIP
+	"""
+	Its file grew larger than it may.
+	"""
+	OPTICAL_TITLE_TOO_LARGE
+	"""
+	The disc could not be read where it is.
+	"""
+	OPTICAL_TITLE_READ_ERROR
+	"""
+	The disc's hashes do not match where it is.
+	"""
+	OPTICAL_TITLE_HASH_MISMATCH
+	"""
+	MakeMKV did not make its file.
+	"""
+	OPTICAL_TITLE_READ_FAILED
+	"""
+	The read ended before its turn.
+	"""
+	OPTICAL_TITLE_READ_SKIPPED
+	"""
+	No read delivered it yet.
+	"""
+	OPTICAL_TITLE_NOT_READ
+}
+
+"""
+Where MakeMKV's scan of a disc for its titles stands.
+"""
+enum OpticalTitleScan {
+	"""
+	The disc was not scanned.
+	"""
+	NONE
+	"""
+	MakeMKV scans the disc now.
+	"""
+	SCANNING
+	"""
+	The scan ended: `opticalTitlesNotOffered` tells what it found.
+	"""
+	READY
+	"""
+	The scan failed, for the reason in `titleScanCode`.
+	"""
+	FAILED
 }
 
 """
@@ -34297,7 +34480,11 @@ type QueryRoot {
 		"""
 		List only these titles, by id, whatever their length; at most 200. Unsupported titles and ids the disc lacks are left out.
 		"""
-		ids: [String!]
+		ids: [String!],
+		"""
+		List as for this library title until the import has one of its own. Needs `RESOLVE_IMPORTS` in the title's library.
+		"""
+		titleId: ID
 	): OpticalDiscTitleConnection!
 	"""
 	TheDiscDB's episode suggestions for the titles of a series import's
@@ -34318,7 +34505,11 @@ type QueryRoot {
 		"""
 		The `endCursor` of the page before.
 		"""
-		after: String
+		after: String,
+		"""
+		Suggest for this library title until the import has one of its own. Needs `RESOLVE_IMPORTS` in the title's library.
+		"""
+		titleId: ID
 	): OpticalEpisodeSuggestionConnection!
 	"""
 	The titles chosen from an import's disc, with how far each has come;
@@ -34331,6 +34522,27 @@ type QueryRoot {
 		"""
 		importId: ID!
 	): [OpticalImportTitle!]!
+	"""
+	How an import's disc can be read, by its drive's worker as it is
+	now, and how it is unless the start says otherwise.
+	"""
+	opticalCopyChoices(
+		"""
+		The optical import.
+		"""
+		importId: ID!
+	): OpticalCopyChoices!
+	"""
+	The titles of an import's disc MakeMKV cannot deliver alone, each
+	with why, as its scan of the disc says; every other title it can.
+	Null before `scanOpticalTitles` left `titleScan` `READY`.
+	"""
+	opticalTitlesNotOffered(
+		"""
+		The optical import.
+		"""
+		importId: ID!
+	): [OpticalTitleNotOffered!]
 	"""
 	How far each copying title of an import has come, as its copy last
 	reported it; a title not copying now is not listed. Kept in memory,
@@ -49712,6 +49924,10 @@ input UpdateOpticalSettingsInput {
 	Whether the tray opens once a read ends well.
 	"""
 	ejectAfterRead: Boolean!
+	"""
+	What a disc read copies unless its start says otherwise.
+	"""
+	copyMode: OpticalCopyMode!
 }
 
 """

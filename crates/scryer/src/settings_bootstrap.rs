@@ -1663,6 +1663,14 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "false",
             is_sensitive: false,
         },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::settings::COPY_MODE,
+            data_type: "string",
+            default_value_json: "\"whole_disc\"",
+            is_sensitive: false,
+        },
         // Empty: Scryer reads discs on every worker that offers them.
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_TRANSCODING,
@@ -3089,6 +3097,7 @@ mod tests {
             enabled: true,
             auto_fallback: false,
             eject_after_read: true,
+            copy_mode: scryer_application::optical::OpticalCopyMode::SelectedTitles,
         };
         let mut values = changed.setting_values().unwrap();
         values.push((

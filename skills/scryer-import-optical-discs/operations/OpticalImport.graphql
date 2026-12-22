@@ -54,6 +54,9 @@ query OpticalImport($id: ID!) {
     receivedBytes
     readerReadBytes
     readerTotalBytes
+    copyMode
+    titleScan
+    titleScanCode
     titleId
     titleName
     titleFacet

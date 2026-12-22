@@ -17347,6 +17347,30 @@ const pl: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV podczas działania łączy się przez sieć ze swoim producentem i Scryer nie może tego wyłączyć.",
+  "optical.copy.heading": "Co kopiować z płyty",
+  "optical.copy.settingHelp":
+    "Używane, jeśli import nie wybierze inaczej. Płyta, której nie można odczytać tytułami, jest kopiowana w całości.",
+  "optical.copy.wholeDisc": "Cała płyta",
+  "optical.copy.wholeDiscHelp":
+    "Kopiuje całą zawartość płyty. Tytuły można wybrać podczas odczytu, a także później, bez płyty.",
+  "optical.copy.selectedTitles": "Tylko wybrane tytuły (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Dla płyt Blu-ray i UHD. Tytuły wybiera się przed odczytem. Menu płyty, obrazy i klipy wymagają całej płyty, a późniejsze dodanie tytułu wymaga ponownego włożenia płyty.",
+  "optical.copy.choose":
+    "Wybierz, co skopiować z tej płyty, a następnie rozpocznij odczyt.",
+  "optical.copy.chosenBanner":
+    "Odczytywane są tylko wybrane tytuły. Późniejsze dodanie kolejnego tytułu wymaga ponownego włożenia płyty.",
+  "optical.copy.scan": "Wyświetl tytuły",
+  "optical.copy.scanIntro":
+    "MakeMKV najpierw wyświetla tytuły, które może odczytać z tej płyty. Otwiera przy tym płytę, co trwa około minuty.",
+  "optical.copy.scanning": "MakeMKV wczytuje listę tytułów płyty…",
+  "optical.copy.scanFailed": "Nie udało się wyświetlić tytułów: {{reason}}",
+  "optical.copy.notOffered": "Tytuły, których nie można odczytać osobno",
+  "optical.copy.notOfferedHelp":
+    "Aby je zaimportować, skopiuj całą płytę. Dotyczy to na przykład odcinków, które MakeMKV oferuje tylko jako jeden długi tytuł.",
+  "optical.copy.noneOffered":
+    "Żadnego tytułu z tej płyty nie można odczytać osobno. Wybierz całą płytę, aby je zaimportować.",
+  "optical.copy.readTitles": "Odczytaj wybrane tytuły",
   "optical.reader.ready": "{{reader}} gotowy",
   "optical.reader.missingExecutable": "{{reader}}: nie zainstalowano",
   "optical.reader.missingKeys": "{{reader}}: brak pliku kluczy",
@@ -17455,6 +17479,33 @@ const pl: LocaleDictionary = {
     "MakeMKV nie oferuje tego tytułu osobno. Skopiuj całą płytę, aby go zaimportować.",
   "optical.refusal.titleTooLarge":
     "Ten tytuł okazał się większy niż zarezerwowane dla niego miejsce, więc nie został przesłany. Odczytaj go ponownie.",
+  "optical.refusal.titlesModeUnavailable":
+    "MakeMKV w procesie roboczym nie może odczytywać pojedynczych tytułów. Zamiast tego skopiuj całą płytę.",
+  "optical.refusal.titleScanRequired":
+    "Najpierw wyświetl tytuły płyty za pomocą MakeMKV.",
+  "optical.refusal.titleScanTimedOut":
+    "Wyświetlanie tytułów płyty przez MakeMKV trwało zbyt długo. Spróbuj ponownie lub skopiuj całą płytę.",
+  "optical.refusal.titleNotOffered":
+    "Wybranego tytułu nie można odczytać osobno. Wybierz inne lub skopiuj całą płytę.",
+  "optical.refusal.titleNotListed": "MakeMKV nie wyświetla tego tytułu.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV oferuje to tylko jako część dłuższego tytułu.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV wyświetla więcej niż jeden tytuł, który może być tym.",
+  "optical.refusal.titleClipsDiffer":
+    "Wersja tego tytułu w MakeMKV odtwarza inne pliki wideo.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV podaje zbyt mało informacji o tym tytule, aby odczytać go osobno.",
+  "optical.refusal.titlePartOfClip":
+    "Ten tytuł odtwarza tylko część pliku wideo, której MakeMKV nie może odczytać osobno.",
+  "optical.refusal.titleReadError":
+    "Nie udało się odczytać płyty dla tego tytułu. Wyczyść płytę i odczytaj ją ponownie.",
+  "optical.refusal.titleHashMismatch":
+    "Ten tytuł nie dotarł w postaci odczytanej przez proces roboczy. Odczytaj go ponownie.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV nie mógł utworzyć pliku z tego tytułu. Odczytaj go ponownie lub skopiuj całą płytę.",
+  "optical.refusal.titleNotRead":
+    "Ten tytuł nie został odczytany. Włóż płytę ponownie i odczytaj go jeszcze raz.",
   "optical.read.stoppedTitle": "Odczyt zatrzymał się przed końcem",
   "optical.read.stoppedUnknown":
     "Odczyt zatrzymał się z powodu, którego Scryer nie potrafił określić.",

@@ -17455,6 +17455,31 @@ const de: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV kontaktiert beim Ausführen seinen Hersteller über das Netzwerk, und Scryer kann das nicht abschalten.",
+  "optical.copy.heading": "Was von einer Disc kopiert wird",
+  "optical.copy.settingHelp":
+    "Gilt, sofern ein Import nichts anderes wählt. Eine Disc, die nicht titelweise gelesen werden kann, wird ganz kopiert.",
+  "optical.copy.wholeDisc": "Die ganze Disc",
+  "optical.copy.wholeDiscHelp":
+    "Kopiert alles auf der Disc. Titel können während des Lesens und später ohne die Disc gewählt werden.",
+  "optical.copy.selectedTitles": "Nur die von mir gewählten Titel (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Für Blu-ray und UHD. Die Titel werden vor dem Lesen gewählt. Disc-Menü, Bilder und Clips erfordern die ganze Disc, und für einen später hinzugefügten Titel wird die Disc erneut benötigt.",
+  "optical.copy.choose":
+    "Wählen Sie, was von dieser Disc kopiert wird, und starten Sie dann das Lesen.",
+  "optical.copy.chosenBanner":
+    "Nur die gewählten Titel werden gelesen. Für einen später hinzugefügten Titel wird die Disc erneut benötigt.",
+  "optical.copy.scan": "Titel auflisten",
+  "optical.copy.scanIntro":
+    "MakeMKV listet zuerst die Titel auf, die es von dieser Disc lesen kann. Dabei wird die Disc geöffnet, was etwa eine Minute dauert.",
+  "optical.copy.scanning": "MakeMKV listet die Titel der Disc auf…",
+  "optical.copy.scanFailed":
+    "Die Titel konnten nicht aufgelistet werden: {{reason}}",
+  "optical.copy.notOffered": "Titel, die nicht einzeln gelesen werden können",
+  "optical.copy.notOfferedHelp":
+    "Kopieren Sie die ganze Disc, um diese zu importieren, etwa Episoden, die MakeMKV nur als einen langen Titel anbietet.",
+  "optical.copy.noneOffered":
+    "Keiner der Titel dieser Disc kann einzeln gelesen werden. Wählen Sie die ganze Disc, um sie zu importieren.",
+  "optical.copy.readTitles": "Gewählte Titel lesen",
   "optical.reader.ready": "{{reader}} bereit",
   "optical.reader.missingExecutable": "{{reader}}: nicht installiert",
   "optical.reader.missingKeys": "{{reader}}: Schlüsseldatei fehlt",
@@ -17565,6 +17590,33 @@ const de: LocaleDictionary = {
     "MakeMKV bietet diesen Titel nicht einzeln an. Kopieren Sie die ganze Disc, um ihn zu importieren.",
   "optical.refusal.titleTooLarge":
     "Dieser Titel wurde größer als der dafür reservierte Platz und wurde daher nicht übertragen. Lesen Sie ihn erneut.",
+  "optical.refusal.titlesModeUnavailable":
+    "MakeMKV auf dem Worker kann keine einzelnen Titel lesen. Kopieren Sie stattdessen die ganze Disc.",
+  "optical.refusal.titleScanRequired":
+    "Lassen Sie zuerst MakeMKV die Titel der Disc auflisten.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV hat zu lange gebraucht, um die Titel der Disc aufzulisten. Versuchen Sie es erneut oder kopieren Sie die ganze Disc.",
+  "optical.refusal.titleNotOffered":
+    "Ein gewählter Titel kann nicht einzeln gelesen werden. Wählen Sie andere oder kopieren Sie die ganze Disc.",
+  "optical.refusal.titleNotListed": "MakeMKV führt diesen Titel nicht auf.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV bietet dies nur als Teil eines längeren Titels an.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV führt mehrere Titel auf, die dieser sein könnten.",
+  "optical.refusal.titleClipsDiffer":
+    "Die Version dieses Titels in MakeMKV spielt andere Videodateien ab.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV gibt zu wenig über diesen Titel an, um ihn einzeln zu lesen.",
+  "optical.refusal.titlePartOfClip":
+    "Dieser Titel spielt nur einen Teil einer Videodatei ab, den MakeMKV nicht einzeln lesen kann.",
+  "optical.refusal.titleReadError":
+    "Die Disc konnte für diesen Titel nicht gelesen werden. Reinigen Sie die Disc und lesen Sie sie erneut.",
+  "optical.refusal.titleHashMismatch":
+    "Dieser Titel kam nicht so an, wie der Worker ihn gelesen hat. Lesen Sie ihn erneut.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV konnte aus diesem Titel keine Datei erstellen. Lesen Sie ihn erneut oder kopieren Sie die ganze Disc.",
+  "optical.refusal.titleNotRead":
+    "Dieser Titel wurde nicht gelesen. Legen Sie die Disc wieder ein und lesen Sie ihn erneut.",
   "optical.read.stoppedTitle": "Das Lesen hat vor dem Ende aufgehört",
   "optical.read.stoppedUnknown":
     "Das Lesen hat aus einem Grund aufgehört, den Scryer nicht benennen konnte.",

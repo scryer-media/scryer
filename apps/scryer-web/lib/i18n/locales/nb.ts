@@ -17229,6 +17229,30 @@ const nb: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV kontakter leverandøren sin over nettverket når det kjører, og Scryer kan ikke slå det av.",
+  "optical.copy.heading": "Hva som skal kopieres fra en plate",
+  "optical.copy.settingHelp":
+    "Brukes med mindre en import velger noe annet. En plate som ikke kan leses tittel for tittel, kopieres i sin helhet.",
+  "optical.copy.wholeDisc": "Hele platen",
+  "optical.copy.wholeDiscHelp":
+    "Kopierer alt på platen. Du kan velge titler mens den leses, og senere uten platen.",
+  "optical.copy.selectedTitles": "Bare titlene jeg velger (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "For Blu-ray og UHD. Du velger titlene før lesingen. Platemenyen, bilder og klipp krever hele platen, og en tittel som legges til senere, krever platen på nytt.",
+  "optical.copy.choose":
+    "Velg hva som skal kopieres fra denne platen, og start deretter lesingen.",
+  "optical.copy.chosenBanner":
+    "Bare titlene du valgte, leses. Å legge til en annen tittel senere krever platen på nytt.",
+  "optical.copy.scan": "Vis titler",
+  "optical.copy.scanIntro":
+    "MakeMKV viser først titlene det kan lese fra denne platen. Det åpner platen og tar omtrent ett minutt.",
+  "optical.copy.scanning": "MakeMKV finner titlene på platen…",
+  "optical.copy.scanFailed": "Titlene kunne ikke vises: {{reason}}",
+  "optical.copy.notOffered": "Titler som ikke kan leses for seg selv",
+  "optical.copy.notOfferedHelp":
+    "Kopier hele platen for å importere disse, for eksempel episoder MakeMKV bare tilbyr som én lang tittel.",
+  "optical.copy.noneOffered":
+    "Ingen av titlene på denne platen kan leses for seg selv. Velg hele platen for å importere dem.",
+  "optical.copy.readTitles": "Les valgte titler",
   "optical.reader.ready": "{{reader}} klar",
   "optical.reader.missingExecutable": "{{reader}}: ikke installert",
   "optical.reader.missingKeys": "{{reader}}: nøkkelfil mangler",
@@ -17338,6 +17362,33 @@ const nb: LocaleDictionary = {
     "MakeMKV tilbyr ikke denne tittelen for seg selv. Kopier hele platen for å importere den.",
   "optical.refusal.titleTooLarge":
     "Denne tittelen ble større enn plassen som var satt av til den, så den ble ikke sendt. Les den på nytt.",
+  "optical.refusal.titlesModeUnavailable":
+    "MakeMKV på arbeideren kan ikke lese enkelttitler. Kopier hele platen i stedet.",
+  "optical.refusal.titleScanRequired":
+    "La først MakeMKV vise titlene på platen.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV brukte for lang tid på å vise titlene på platen. Prøv igjen, eller kopier hele platen.",
+  "optical.refusal.titleNotOffered":
+    "En valgt tittel kan ikke leses for seg selv. Velg andre, eller kopier hele platen.",
+  "optical.refusal.titleNotListed": "MakeMKV viser ikke denne tittelen.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV tilbyr dette bare som del av en lengre tittel.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV viser mer enn én tittel som kan være denne.",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKVs versjon av denne tittelen spiller av andre videofiler.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV oppgir for lite om denne tittelen til å lese den for seg selv.",
+  "optical.refusal.titlePartOfClip":
+    "Denne tittelen spiller bare av en del av en videofil, som MakeMKV ikke kan lese for seg selv.",
+  "optical.refusal.titleReadError":
+    "Platen kunne ikke leses for denne tittelen. Rengjør platen, og les den på nytt.",
+  "optical.refusal.titleHashMismatch":
+    "Denne tittelen kom ikke frem slik arbeideren leste den. Les den på nytt.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV kunne ikke lage en fil av denne tittelen. Les den på nytt, eller kopier hele platen.",
+  "optical.refusal.titleNotRead":
+    "Denne tittelen ble ikke lest. Sett inn platen igjen, og les den på nytt.",
   "optical.read.stoppedTitle": "Lesingen stoppet før slutten",
   "optical.read.stoppedUnknown":
     "Lesingen stoppet av en grunn Scryer ikke kunne angi.",

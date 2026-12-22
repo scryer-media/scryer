@@ -17547,6 +17547,30 @@ const ro: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV contactează producătorul prin rețea când rulează, iar Scryer nu poate dezactiva acest lucru.",
+  "optical.copy.heading": "Ce se copiază de pe un disc",
+  "optical.copy.settingHelp":
+    "Se folosește dacă un import nu alege altfel. Un disc care nu poate fi citit pe titluri este copiat în întregime.",
+  "optical.copy.wholeDisc": "Întregul disc",
+  "optical.copy.wholeDiscHelp":
+    "Copiază tot ce se află pe disc. Puteți alege titlurile în timpul citirii și mai târziu, fără disc.",
+  "optical.copy.selectedTitles": "Doar titlurile pe care le aleg (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Pentru Blu-ray și UHD. Alegeți titlurile înainte de citire. Meniul discului, imaginile și clipurile au nevoie de întregul disc, iar adăugarea ulterioară a unui titlu necesită din nou discul.",
+  "optical.copy.choose":
+    "Alegeți ce se copiază de pe acest disc, apoi porniți citirea.",
+  "optical.copy.chosenBanner":
+    "Se citesc doar titlurile pe care le-ați ales. Adăugarea ulterioară a altui titlu necesită din nou discul.",
+  "optical.copy.scan": "Listează titlurile",
+  "optical.copy.scanIntro":
+    "MakeMKV listează mai întâi titlurile pe care le poate citi de pe acest disc. Pentru aceasta deschide discul, ceea ce durează aproximativ un minut.",
+  "optical.copy.scanning": "MakeMKV listează titlurile discului…",
+  "optical.copy.scanFailed": "Titlurile nu au putut fi listate: {{reason}}",
+  "optical.copy.notOffered": "Titluri care nu pot fi citite separat",
+  "optical.copy.notOfferedHelp":
+    "Copiați întregul disc pentru a le importa, de exemplu episoade pe care MakeMKV le oferă doar ca un singur titlu lung.",
+  "optical.copy.noneOffered":
+    "Niciun titlu de pe acest disc nu poate fi citit separat. Alegeți întregul disc pentru a le importa.",
+  "optical.copy.readTitles": "Citește titlurile alese",
   "optical.reader.ready": "{{reader}} pregătit",
   "optical.reader.missingExecutable": "{{reader}}: nu este instalat",
   "optical.reader.missingKeys": "{{reader}}: lipsește fișierul de chei",
@@ -17655,6 +17679,33 @@ const ro: LocaleDictionary = {
     "MakeMKV nu oferă acest titlu separat. Copiați întregul disc pentru a-l importa.",
   "optical.refusal.titleTooLarge":
     "Acest titlu a ieșit mai mare decât spațiul rezervat pentru el, așa că nu a fost trimis. Citiți-l din nou.",
+  "optical.refusal.titlesModeUnavailable":
+    "MakeMKV de pe lucrător nu poate citi titluri individuale. Copiați în schimb întregul disc.",
+  "optical.refusal.titleScanRequired":
+    "Listați mai întâi titlurile discului cu MakeMKV.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV a avut nevoie de prea mult timp pentru a lista titlurile discului. Încercați din nou sau copiați întregul disc.",
+  "optical.refusal.titleNotOffered":
+    "Un titlu ales nu poate fi citit separat. Alegeți altele sau copiați întregul disc.",
+  "optical.refusal.titleNotListed": "MakeMKV nu listează acest titlu.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV oferă acest lucru doar ca parte a unui titlu mai lung.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV listează mai multe titluri care ar putea fi acesta.",
+  "optical.refusal.titleClipsDiffer":
+    "Versiunea acestui titlu din MakeMKV redă alte fișiere video.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV oferă prea puține informații despre acest titlu pentru a-l citi separat.",
+  "optical.refusal.titlePartOfClip":
+    "Acest titlu redă doar o parte dintr-un fișier video, pe care MakeMKV nu o poate citi separat.",
+  "optical.refusal.titleReadError":
+    "Discul nu a putut fi citit pentru acest titlu. Curățați discul, apoi citiți-l din nou.",
+  "optical.refusal.titleHashMismatch":
+    "Acest titlu nu a ajuns așa cum l-a citit lucrătorul. Citiți-l din nou.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV nu a putut crea un fișier din acest titlu. Citiți-l din nou sau copiați întregul disc.",
+  "optical.refusal.titleNotRead":
+    "Acest titlu nu a fost citit. Introduceți din nou discul și citiți-l încă o dată.",
   "optical.read.stoppedTitle": "Citirea s-a oprit înainte de final",
   "optical.read.stoppedUnknown":
     "Citirea s-a oprit dintr-un motiv pe care Scryer nu l-a putut identifica.",

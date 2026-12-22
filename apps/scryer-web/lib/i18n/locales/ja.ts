@@ -17215,6 +17215,30 @@ const ja: LocaleDictionary = {
   "optical.reader.makemkv": "MakeMKV",
   "optical.reader.makemkvNetwork":
     "MakeMKV は実行時にネットワーク経由で提供元に接続します。Scryer はこれを無効にできません。",
+  "optical.copy.heading": "ディスクからコピーする内容",
+  "optical.copy.settingHelp":
+    "インポートで別の指定をしない限り使用されます。タイトル単位で読み取れないディスクは全体をコピーします。",
+  "optical.copy.wholeDisc": "ディスク全体",
+  "optical.copy.wholeDiscHelp":
+    "ディスクの内容をすべてコピーします。タイトルは読み取り中にも、後からディスクなしでも選択できます。",
+  "optical.copy.selectedTitles": "選択したタイトルのみ (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Blu-ray と UHD 用です。タイトルは読み取り前に選択します。ディスクメニュー、画像、クリップにはディスク全体が必要で、後からタイトルを追加するにはディスクが再度必要です。",
+  "optical.copy.choose":
+    "このディスクからコピーする内容を選択してから、読み取りを開始してください。",
+  "optical.copy.chosenBanner":
+    "選択したタイトルだけが読み取られます。後から別のタイトルを追加するには、ディスクが再度必要です。",
+  "optical.copy.scan": "タイトルを一覧表示",
+  "optical.copy.scanIntro":
+    "まず MakeMKV が、このディスクから読み取れるタイトルを一覧にします。ディスクを開くため、約 1 分かかります。",
+  "optical.copy.scanning": "MakeMKV がディスクのタイトルを一覧にしています…",
+  "optical.copy.scanFailed": "タイトルを一覧にできませんでした: {{reason}}",
+  "optical.copy.notOffered": "単独では読み取れないタイトル",
+  "optical.copy.notOfferedHelp":
+    "これらをインポートするにはディスク全体をコピーしてください。MakeMKV が 1 つの長いタイトルとしてしか提供しないエピソードなどが該当します。",
+  "optical.copy.noneOffered":
+    "このディスクには単独で読み取れるタイトルがありません。インポートするにはディスク全体を選択してください。",
+  "optical.copy.readTitles": "選択したタイトルを読み取る",
   "optical.reader.ready": "{{reader}} 準備完了",
   "optical.reader.missingExecutable": "{{reader}}: 未インストール",
   "optical.reader.missingKeys": "{{reader}}: キーファイルがありません",
@@ -17324,6 +17348,34 @@ const ja: LocaleDictionary = {
     "MakeMKV はこのタイトルを単独では提供していません。インポートするにはディスク全体をコピーしてください。",
   "optical.refusal.titleTooLarge":
     "このタイトルは確保した容量より大きくなったため、送信されませんでした。もう一度読み取ってください。",
+  "optical.refusal.titlesModeUnavailable":
+    "ワーカーの MakeMKV は個別のタイトルを読み取れません。代わりにディスク全体をコピーしてください。",
+  "optical.refusal.titleScanRequired":
+    "先に MakeMKV でディスクのタイトルを一覧にしてください。",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV によるディスクのタイトル一覧の作成に時間がかかりすぎました。もう一度試すか、ディスク全体をコピーしてください。",
+  "optical.refusal.titleNotOffered":
+    "選択したタイトルに単独で読み取れないものがあります。別のタイトルを選択するか、ディスク全体をコピーしてください。",
+  "optical.refusal.titleNotListed":
+    "MakeMKV の一覧にこのタイトルはありません。",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV では、より長いタイトルの一部としてのみ提供されています。",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV の一覧に、このタイトルに該当しうるものが複数あります。",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKV 側のこのタイトルは、別の動画ファイルを再生します。",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV から得られるこのタイトルの情報が少なすぎるため、単独では読み取れません。",
+  "optical.refusal.titlePartOfClip":
+    "このタイトルは動画ファイルの一部だけを再生するため、MakeMKV では単独で読み取れません。",
+  "optical.refusal.titleReadError":
+    "このタイトルのディスク読み取りに失敗しました。ディスクを清掃してから、もう一度読み取ってください。",
+  "optical.refusal.titleHashMismatch":
+    "このタイトルは、ワーカーが読み取ったとおりに届きませんでした。もう一度読み取ってください。",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV はこのタイトルのファイルを作成できませんでした。もう一度読み取るか、ディスク全体をコピーしてください。",
+  "optical.refusal.titleNotRead":
+    "このタイトルは読み取られていません。ディスクを入れ直して、もう一度読み取ってください。",
   "optical.read.stoppedTitle": "読み取りが最後まで終わる前に止まりました",
   "optical.read.stoppedUnknown":
     "Scryer が特定できない理由で読み取りが止まりました。",
