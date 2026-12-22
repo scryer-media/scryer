@@ -161,13 +161,15 @@ keeps it as it is.
      agrees with that episode's title; a title it cannot place that way
      gets no suggestion, so link it by hand.
      `menuText` is about the menu's text, whatever `status` says: a
-     connected worker reads it after the disc is read and its menu drawn,
+     connected worker reads it once the menu is drawn, which may be before
+     the disc is read (step 7),
      and Scryer matches it with the series' episode titles, and with their
      names in the menu's language when that is not the series' metadata
      language. A button whose text fits no episode title, or two equally
      well, or different episodes in the two languages, suggests nothing.
-     While it is `READING`, or `NOT_READY` after the read, ask again
-     shortly; `UNAVAILABLE` means no connected worker reads menu text,
+     While it is `READING`, or `NOT_READY` once the menu is `AVAILABLE` or
+     the disc is read, ask again shortly; `UNAVAILABLE` means no connected
+     worker reads menu text,
      `NO_MENU` that no menu button plays a title, `FAILED` that the text
      could not be read, `READ` that its suggestions are listed.
      A suggestion is only a suggestion: show it, and link nothing the

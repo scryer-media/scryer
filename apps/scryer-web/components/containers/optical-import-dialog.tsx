@@ -957,11 +957,25 @@ export function OpticalImportDialog({
         });
       });
   }, [client, suggestionsImportId, suggestionsFor, targetId]);
-  // A menu is only drawn, and its text read, for a whole disc.
+  const {
+    menu,
+    drawing: menuBeingDrawn,
+    stopped: menuStopped,
+  } = useOpticalDiscMenu(
+    titlesMode ? null : titlesImportId,
+    titlesFromRead,
+    // Before a read it may be fetched ahead of it.
+    row?.readPhase === "NONE" ? importChanges : arrivals,
+  );
+  // A menu is only drawn, and its text read, for a whole disc; it may be
+  // here before the disc is read.
   const menuTextAwaited =
     suggestionAnswer !== null &&
     suggestionAnswer.importId === suggestionsFor &&
-    menuTextPending(suggestionAnswer.menuText, titlesFromRead && !titlesMode);
+    menuTextPending(
+      suggestionAnswer.menuText,
+      !titlesMode && (titlesFromRead || menu?.status === "AVAILABLE"),
+    );
   const menuTextPolls = useRef(0);
   const askMenuTextAgain = useCallback(async (): Promise<boolean> => {
     if (!suggestionsImportId || !suggestionsFor) return false;
@@ -1091,16 +1105,6 @@ export function OpticalImportDialog({
     [ownSelection, defaultTitleId],
   );
 
-  const {
-    menu,
-    drawing: menuBeingDrawn,
-    stopped: menuStopped,
-  } = useOpticalDiscMenu(
-    titlesMode ? null : titlesImportId,
-    titlesFromRead,
-    // Before a read it may be fetched ahead of it.
-    row?.readPhase === "NONE" ? importChanges : arrivals,
-  );
   const previews = useOpticalPreviews(
     row?.id ?? null,
     noPreviews === null || menu?.status === "AVAILABLE",

@@ -72,14 +72,14 @@ export function suggestedBy(
 
 /**
  * Whether asking again may answer more: a worker reads the menu's text, or
- * the disc is read and its menu is still being drawn. While the disc itself
- * is read there is nothing to ask for.
+ * it soon can, as the menu is here or the disc is read and its menu is still
+ * being drawn. Before either there is nothing to ask for.
  */
 export function menuTextPending(
   menuText: OpticalMenuTextStatus | null,
-  discRead: boolean,
+  menuExpected: boolean,
 ): boolean {
-  return menuText === "READING" || (menuText === "NOT_READY" && discRead);
+  return menuText === "READING" || (menuText === "NOT_READY" && menuExpected);
 }
 
 /**
