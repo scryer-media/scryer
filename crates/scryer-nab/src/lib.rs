@@ -3213,13 +3213,8 @@ async fn polite_http_get_redacting<C: NabContext>(
         if status == 429 {
             let retry_after_seconds = retry_delay_from_headers(ctx, &headers)
                 .map(|delay| i64::try_from(delay.as_secs()).unwrap_or(i64::MAX));
-            let format = if body.trim_start().starts_with('<') {
-                FeedFormat::Xml
-            } else {
-                FeedFormat::Json
-            };
-            let parsed_error =
-                provider_error_of(&body, format).map(|error| (error.code, error.description));
+            let parsed_error = provider_error_of(&body, FeedFormat::detect_markup(&body))
+                .map(|error| (error.code, error.description));
             let quota = parsed_error
                 .as_ref()
                 .is_some_and(|(code, description)| is_quota_error(code, description));
@@ -9229,6 +9224,130 @@ mod tests {
                         assert!(!params.contains_key(absent), "{query}: {params:?}");
                     }
                     assert_eq!(response.results.len(), 1);
+                }
+            }
+
+            /// An automatic episode search with a TVDB id, answered with
+            /// `body` whatever is asked: the outcome, and the mode, id and
+            /// text of every search request sent.
+            fn episode_search_answered(
+                body: &str,
+            ) -> (Result<SearchResponse, Error>, Vec<[Option<String>; 3]>) {
+                install_script();
+                SCRIPT.with(|script| {
+                    script
+                        .borrow_mut()
+                        .pages
+                        .insert(("tvsearch".to_string(), 0), body.to_string())
+                });
+                let request = SearchRequest {
+                    ids: HashMap::from([("tvdb_id".to_string(), "990001".to_string())]),
+                    facet: Some("series".to_string()),
+                    season: Some(1),
+                    episode: Some(5),
+                    ..text_request("Sample Show", PluginSearchOrigin::Automatic, &[], 0)
+                };
+                let outcome = run(&config(10), &request);
+                let requests = sent()
+                    .into_iter()
+                    .map(|params| ["t", "tvdbid", "q"].map(|key| params.get(key).cloned()))
+                    .collect();
+                (outcome, requests)
+            }
+
+            fn by_id() -> [Option<String>; 3] {
+                [Some("tvsearch".into()), Some("990001".into()), None]
+            }
+
+            fn by_name() -> [Option<String>; 3] {
+                [Some("tvsearch".into()), None, Some("Sample Show".into())]
+            }
+
+            #[test]
+            fn a_channel_without_items_falls_back_to_the_name_whatever_its_form() {
+                for (body, kind) in [
+                    (r#"{"channel":{}}"#, None),
+                    (
+                        r#"{"channel":null}"#,
+                        Some(IndexerSearchInvalidResponseKind::InvalidRoot),
+                    ),
+                    (
+                        r#"{"channel":[]}"#,
+                        Some(IndexerSearchInvalidResponseKind::MalformedBody),
+                    ),
+                    (
+                        r#"{"channel":[{"item":[]}]}"#,
+                        Some(IndexerSearchInvalidResponseKind::MalformedBody),
+                    ),
+                    (
+                        r#"{"channel":""}"#,
+                        Some(IndexerSearchInvalidResponseKind::MalformedBody),
+                    ),
+                    (
+                        r#"{"channel":0}"#,
+                        Some(IndexerSearchInvalidResponseKind::MalformedBody),
+                    ),
+                ] {
+                    let (outcome, requests) = episode_search_answered(body);
+                    assert_eq!(requests, [by_id(), by_name()], "{body}");
+                    assert_eq!(invalid_kind(outcome), kind, "{body}");
+                }
+            }
+
+            #[test]
+            fn an_unreadable_document_is_not_followed_by_the_name() {
+                for (body, kind) in [
+                    ("{}", IndexerSearchInvalidResponseKind::InvalidRoot),
+                    (
+                        r#"{"channel":[]"#,
+                        IndexerSearchInvalidResponseKind::MalformedBody,
+                    ),
+                    (
+                        r#"{"channel":{"item":""}}"#,
+                        IndexerSearchInvalidResponseKind::MalformedBody,
+                    ),
+                ] {
+                    let (outcome, requests) = episode_search_answered(body);
+                    assert_eq!(requests, [by_id()], "{body}");
+                    assert_eq!(invalid_kind(outcome), Some(kind), "{body}");
+                }
+            }
+
+            /// The invalid-response kind of a failed search, `None` for one
+            /// that completed.
+            fn invalid_kind(
+                outcome: Result<SearchResponse, Error>,
+            ) -> Option<IndexerSearchInvalidResponseKind> {
+                let error = match outcome {
+                    Ok(_) => return None,
+                    Err(error) => error,
+                };
+                match error
+                    .as_plugin_error()
+                    .and_then(|error| error.details.as_ref())
+                {
+                    Some(PluginErrorDetails::IndexerSearch(
+                        IndexerSearchPluginError::InvalidResponse { kind },
+                    )) => Some(*kind),
+                    other => panic!("expected an invalid response, got {other:?}"),
+                }
+            }
+
+            #[test]
+            fn an_error_behind_a_byte_order_mark_ends_the_search() {
+                for body in [
+                    "\u{feff}<error code=\"100\" description=\"Incorrect user credentials\"/>",
+                    "\u{feff}<?xml version=\"1.0\"?>\n<error code=\"100\" description=\"Incorrect user credentials\"/>",
+                    "\u{feff}{\"error\":{\"@attributes\":{\"code\":\"100\",\"description\":\"Incorrect user credentials\"}}}",
+                ] {
+                    let (outcome, requests) = episode_search_answered(body);
+                    assert_eq!(requests, [by_id()], "{body}");
+                    let error = outcome.expect_err("a provider error");
+                    assert_eq!(
+                        error.as_plugin_error().map(|error| error.code.clone()),
+                        Some(PluginErrorCode::from(Code::InvalidApiKey)),
+                        "{body}"
+                    );
                 }
             }
 

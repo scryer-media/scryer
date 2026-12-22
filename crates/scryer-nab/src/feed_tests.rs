@@ -364,6 +364,48 @@ fn empty_answers_are_told_from_full_ones() {
 }
 
 #[test]
+fn a_channel_that_is_no_object_is_an_empty_unreadable_answer() {
+    for channel in ["[]", "[1]", r#""""#, r#""items""#, "0", "-1", "1.5", "true"] {
+        let parsed = read(&format!(r#"{{"channel":{channel}}}"#));
+        assert!(parsed.looks_empty, "{channel}");
+        let failure = parsed.page.expect_err("no feed");
+        assert_eq!(
+            failure.kind,
+            IndexerSearchInvalidResponseKind::MalformedBody,
+            "{channel}"
+        );
+        assert_eq!(
+            failure.to_string(),
+            "invalid Newznab JSON feed: channel is not an object"
+        );
+    }
+    let null = read(r#"{"channel":null}"#);
+    assert!(null.looks_empty);
+    assert_eq!(
+        null.page.expect_err("no feed").kind,
+        IndexerSearchInvalidResponseKind::InvalidRoot
+    );
+    // Without the key, or cut short, the answer is broken rather than empty.
+    assert!(!read("{}").looks_empty);
+    assert!(!read(r#"{"channel":[]"#).looks_empty);
+}
+
+#[test]
+fn a_byte_order_mark_is_skipped_in_either_format() {
+    for body in [
+        "\u{feff}<rss><channel><item><title>Example.One</title></item></channel></rss>",
+        "\u{feff}<?xml version=\"1.0\"?><rss><channel><item><title>Example.One</title></item></channel></rss>",
+        "\u{feff}{\"channel\":{\"item\":[{\"title\":\"Example.One\"}]}}",
+    ] {
+        let parsed = read(body);
+        assert!(!parsed.looks_empty, "{body}");
+        let page = parsed.page.expect("a complete feed");
+        assert_eq!(page.results.len(), 1, "{body}");
+        assert_eq!(page.results[0].title, "Example.One", "{body}");
+    }
+}
+
+#[test]
 fn invalid_utf8_is_replaced_rather_than_refused() {
     let mut bytes = b"<rss><channel><item><title>Example.".to_vec();
     bytes.push(0xff);
@@ -614,7 +656,7 @@ fn json_duplicate_keys_and_null_values_keep_their_outcomes() {
     ));
     assert!(matches!(
         failure(r#"{"channel":null}"#).detail,
-        FeedFailureDetail::MissingJsonChannel
+        FeedFailureDetail::NullJsonChannel
     ));
     assert_eq!(page(r#"{"channel":{"item":null}}"#).item_count, 0);
 }

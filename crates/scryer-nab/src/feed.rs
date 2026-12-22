@@ -80,6 +80,11 @@ fn probe_after_item<P: ReadProbe>(probe: &P, items_read: usize) -> Result<(), P:
     }
 }
 
+/// `body` past a leading byte order mark, which carries no content.
+fn without_byte_order_mark(body: &str) -> &str {
+    body.trim_start().strip_prefix('\u{feff}').unwrap_or(body)
+}
+
 /// The wire format a body is read as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FeedFormat {
@@ -91,11 +96,21 @@ impl FeedFormat {
     /// XML when the document starts like one of the Newznab XML answers,
     /// JSON otherwise.
     pub(crate) fn detect(body: &str) -> Self {
-        let trimmed = body.trim_start();
+        let trimmed = without_byte_order_mark(body).trim_start();
         if trimmed.starts_with("<?xml")
             || trimmed.starts_with("<rss")
             || trimmed.starts_with("<error")
         {
+            Self::Xml
+        } else {
+            Self::Json
+        }
+    }
+
+    /// XML for any markup at all, JSON otherwise: how a refused request's
+    /// body is searched for the provider's error.
+    pub(crate) fn detect_markup(body: &str) -> Self {
+        if without_byte_order_mark(body).trim_start().starts_with('<') {
             Self::Xml
         } else {
             Self::Json
@@ -167,6 +182,11 @@ pub(crate) enum FeedFailureDetail {
     Xml(XmlError),
     /// The JSON document has no `channel`.
     MissingJsonChannel,
+    /// The JSON document's `channel` is null.
+    NullJsonChannel,
+    /// The JSON document's `channel` is an array, a string or another value
+    /// that holds no items.
+    JsonChannelNotAnObject,
     /// The JSON decoder rejected the document.
     Json(JsonError),
     /// The body is larger than a feed read accepts; nothing of it was read.
@@ -187,14 +207,34 @@ impl fmt::Display for FeedFailureDetail {
                 formatter.write_str("invalid Newznab XML feed: missing rss/channel root")
             }
             Self::Xml(error) => write!(formatter, "invalid Newznab XML feed: {error}"),
-            Self::MissingJsonChannel => {
+            Self::MissingJsonChannel | Self::NullJsonChannel => {
                 formatter.write_str("invalid Newznab JSON feed: missing channel root")
+            }
+            Self::JsonChannelNotAnObject => {
+                formatter.write_str("invalid Newznab JSON feed: channel is not an object")
             }
             Self::Json(error) => write!(formatter, "invalid Newznab JSON feed: {error}"),
             Self::TooLarge { bytes, max_bytes } => write!(
                 formatter,
                 "Newznab response of {bytes} bytes exceeds the {max_bytes}-byte feed limit"
             ),
+        }
+    }
+}
+
+impl FeedFailureDetail {
+    /// Whether a JSON document that failed this way still says it offers no
+    /// releases: it is complete, and its `channel` holds nothing.
+    fn json_offers_nothing(&self) -> bool {
+        match self {
+            Self::NullJsonChannel | Self::JsonChannelNotAnObject => true,
+            Self::IncompatibleFormat
+            | Self::UnexpectedXmlRoot(_)
+            | Self::MissingXmlStructure
+            | Self::Xml(_)
+            | Self::MissingJsonChannel
+            | Self::Json(_)
+            | Self::TooLarge { .. } => false,
         }
     }
 }
@@ -219,7 +259,7 @@ pub(crate) struct ParsedFeed {
     pub(crate) provider_error: Option<ProviderError>,
     pub(crate) page: Result<FeedPage, FeedFailure>,
     /// Whether the answer offers no releases at all: a JSON document whose
-    /// channel has no items, a markup document with no `item` element, or a
+    /// channel has no items or is not an object, a markup document with no `item` element, or a
     /// body that is neither. A search tier with such an answer falls back to
     /// the next one.
     pub(crate) looks_empty: bool,
@@ -287,6 +327,7 @@ fn parse_feed_as_probed<P: ReadProbe>(
     options: FeedOptions<'_>,
     probe: &P,
 ) -> Result<ParsedFeed, P::Stop> {
+    let body = without_byte_order_mark(body);
     let trimmed = body.trim_start();
     let incompatible = trimmed.starts_with("<!DOCTYPE html")
         || trimmed.starts_with("<html")
@@ -314,7 +355,10 @@ fn parse_feed_as_probed<P: ReadProbe>(
         FeedFormat::Json => read_json(body, options, probe)?,
     };
     let looks_empty = if trimmed.starts_with('{') {
-        page.as_ref().is_ok_and(|page| page.item_count == 0)
+        match &page {
+            Ok(page) => page.item_count == 0,
+            Err(detail) => detail.json_offers_nothing(),
+        }
     } else if trimmed.starts_with('<') {
         // Over the whole body, not the elements read before a reader error:
         // a malformed page that holds an item is a failure, never an empty
@@ -350,10 +394,12 @@ fn failure_kind(
         FeedFailureDetail::IncompatibleFormat => {
             IndexerSearchInvalidResponseKind::UnexpectedContentType
         }
-        FeedFailureDetail::UnexpectedXmlRoot(_) | FeedFailureDetail::MissingJsonChannel => {
-            IndexerSearchInvalidResponseKind::InvalidRoot
+        FeedFailureDetail::UnexpectedXmlRoot(_)
+        | FeedFailureDetail::MissingJsonChannel
+        | FeedFailureDetail::NullJsonChannel => IndexerSearchInvalidResponseKind::InvalidRoot,
+        FeedFailureDetail::JsonChannelNotAnObject | FeedFailureDetail::TooLarge { .. } => {
+            IndexerSearchInvalidResponseKind::MalformedBody
         }
-        FeedFailureDetail::TooLarge { .. } => IndexerSearchInvalidResponseKind::MalformedBody,
         FeedFailureDetail::MissingXmlStructure
         | FeedFailureDetail::Xml(_)
         | FeedFailureDetail::Json(_) => {
@@ -1198,10 +1244,17 @@ impl<P: ReadProbe> ItemSink<'_, '_, P> {
 /// Everything the document holds besides its items.
 #[derive(Default)]
 struct JsonEnvelopeParts<'a> {
-    /// `None` when the document has no `channel`, or a null one.
-    channel: Option<JsonChannelParts<'a>>,
+    /// `None` when the document has no `channel`.
+    channel: Option<JsonChannel<'a>>,
     error: Option<JsonAttributesNode<JsonErrorAttrs<'a>>>,
     limits: Option<JsonLimitsNode<'a>>,
+}
+
+/// What the document's `channel` turned out to be.
+enum JsonChannel<'a> {
+    Null,
+    NotAnObject,
+    Object(JsonChannelParts<'a>),
 }
 
 #[derive(Default)]
@@ -1244,7 +1297,7 @@ impl<'de, P: ReadProbe> Visitor<'de> for EnvelopeSeed<'_, '_, P> {
             match &*key {
                 "channel" => {
                     first_time(&mut channel, "channel")?;
-                    parts.channel = map.next_value_seed(ChannelSeed(sink.reborrow()))?;
+                    parts.channel = Some(map.next_value_seed(ChannelSeed(sink.reborrow()))?);
                 }
                 "error" => {
                     first_time(&mut error, "error")?;
@@ -1263,34 +1316,53 @@ impl<'de, P: ReadProbe> Visitor<'de> for EnvelopeSeed<'_, '_, P> {
     }
 }
 
-/// The `channel` value: null, or an object with `item` and `account`.
+/// The `channel` value: an object with `item` and `account`. Null and every
+/// other form are told apart rather than refused, so the document is read to
+/// its end.
 struct ChannelSeed<'p, 'o, P: ReadProbe>(ItemSink<'p, 'o, P>);
 
 impl<'de, P: ReadProbe> de::DeserializeSeed<'de> for ChannelSeed<'_, '_, P> {
-    type Value = Option<JsonChannelParts<'de>>;
+    type Value = JsonChannel<'de>;
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
-        deserializer.deserialize_option(self)
+        deserializer.deserialize_any(self)
     }
 }
 
 impl<'de, P: ReadProbe> Visitor<'de> for ChannelSeed<'_, '_, P> {
-    type Value = Option<JsonChannelParts<'de>>;
+    type Value = JsonChannel<'de>;
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str("a channel object or null")
     }
 
-    fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
-        Ok(None)
-    }
-
     fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
-        Ok(None)
+        Ok(JsonChannel::Null)
     }
 
-    fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
-        deserializer.deserialize_map(self)
+    fn visit_bool<E: de::Error>(self, _value: bool) -> Result<Self::Value, E> {
+        Ok(JsonChannel::NotAnObject)
+    }
+
+    fn visit_i64<E: de::Error>(self, _value: i64) -> Result<Self::Value, E> {
+        Ok(JsonChannel::NotAnObject)
+    }
+
+    fn visit_u64<E: de::Error>(self, _value: u64) -> Result<Self::Value, E> {
+        Ok(JsonChannel::NotAnObject)
+    }
+
+    fn visit_f64<E: de::Error>(self, _value: f64) -> Result<Self::Value, E> {
+        Ok(JsonChannel::NotAnObject)
+    }
+
+    fn visit_str<E: de::Error>(self, _value: &str) -> Result<Self::Value, E> {
+        Ok(JsonChannel::NotAnObject)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        while seq.next_element::<de::IgnoredAny>()?.is_some() {}
+        Ok(JsonChannel::NotAnObject)
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
@@ -1312,7 +1384,7 @@ impl<'de, P: ReadProbe> Visitor<'de> for ChannelSeed<'_, '_, P> {
                 }
             }
         }
-        Ok(Some(parts))
+        Ok(JsonChannel::Object(parts))
     }
 }
 
@@ -1392,21 +1464,28 @@ fn read_json<P: ReadProbe>(
         limits,
     } = parts;
 
+    let (account, unreadable) = match channel {
+        Some(JsonChannel::Object(channel)) => (channel.account, None),
+        Some(JsonChannel::Null) => (None, Some(FeedFailureDetail::NullJsonChannel)),
+        None => (None, Some(FeedFailureDetail::MissingJsonChannel)),
+        // Not a Newznab document at all: nothing else in it is trusted, an
+        // `error` included.
+        Some(JsonChannel::NotAnObject) => {
+            return Ok((None, Err(FeedFailureDetail::JsonChannelNotAnObject)));
+        }
+    };
     let provider_error = match error.and_then(|error| error.attributes) {
         Some(attrs) => Some(ProviderError::from_parts(
             attrs.code.map(Text::into_owned),
             attrs.description.map(Text::into_owned),
         )),
-        None => channel
-            .as_ref()
-            .and_then(|channel| channel.account.as_ref())
-            .and_then(|account| account.attributes.as_ref())
-            .and_then(|attrs| attrs.status.as_deref())
-            .and_then(ProviderError::from_account_status),
+        None => account
+            .and_then(|account| account.attributes)
+            .and_then(|attrs| attrs.status)
+            .and_then(|status| ProviderError::from_account_status(&status)),
     };
-
-    if channel.is_none() {
-        return Ok((provider_error, Err(FeedFailureDetail::MissingJsonChannel)));
+    if let Some(detail) = unreadable {
+        return Ok((provider_error, Err(detail)));
     }
     page.limits = limits
         .map(|node| {
