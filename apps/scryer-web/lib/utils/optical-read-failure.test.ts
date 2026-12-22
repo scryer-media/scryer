@@ -11,6 +11,7 @@ const failed = {
   state: "OPEN",
   readPhase: "FAILED",
   titleId: "title-1",
+  discRelease: "NEEDED",
   discType: "BLU_RAY",
   readersTried: [{ reader: "FREE_MKV", endCode: "OPTICAL_DRIVE_READ_ERROR" }],
 } as const;
@@ -33,6 +34,40 @@ test("the reader is chosen only while no read is queued or running", () => {
     opticalReaderChoosable({ ...failed, readPhase: "READY" }),
     false,
   );
+});
+
+test("a finished read is read again only while a title waits for its unreadable files", () => {
+  const ready = { ...failed, readPhase: "READY" } as const;
+  const held = {
+    state: "HELD",
+    reasonCode: "OPTICAL_DISC_UNREADABLE",
+    reasonFacts: { files: ["BDMV/STREAM/00001.m2ts"] },
+  } as const;
+  const other = { reasonCode: null, reasonFacts: null } as const;
+  const both = (
+    row: Parameters<typeof opticalCanReadAgain>[0],
+    titles: Parameters<typeof opticalCanReadAgain>[1],
+  ) => [opticalCanReadAgain(row, titles), opticalReaderChoosable(row, titles)];
+  assert.deepEqual(both(ready, [held]), [true, true]);
+  assert.deepEqual(both(ready, [held, { ...other, state: "PLACED" }]), [
+    true,
+    true,
+  ]);
+  // A title is being copied from the read.
+  assert.deepEqual(both(ready, [held, { ...other, state: "RUNNING" }]), [
+    false,
+    false,
+  ]);
+  // Held for another reason, or nothing held.
+  assert.deepEqual(both(ready, [{ ...held, reasonFacts: null }]), [
+    false,
+    false,
+  ]);
+  assert.deepEqual(both(ready, []), [false, false]);
+  assert.deepEqual(both({ ...ready, discRelease: "REMOVABLE" }, [held]), [
+    false,
+    false,
+  ]);
 });
 
 test("MakeMKV is offered for a Blu-ray, never for a DVD", () => {

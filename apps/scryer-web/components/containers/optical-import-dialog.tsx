@@ -16,7 +16,10 @@ import {
 } from "@/components/containers/optical-disc-menu";
 import { DiscMenuPanel } from "@/components/views/optical/disc-menu-panel";
 import { OpticalImportTitles } from "@/components/views/optical/optical-import-titles";
-import { OpticalReadFailure } from "@/components/views/optical/optical-read-failure";
+import {
+  OpticalReadAgain,
+  OpticalReadFailure,
+} from "@/components/views/optical/optical-read-failure";
 import {
   OpticalSeriesMapping,
   type OpticalMappingEpisode,
@@ -961,6 +964,7 @@ export function OpticalImportDialog({
   // A failed read shows what happened and how to read again in place of
   // the read banner.
   const readFailed = row?.readPhase === "FAILED" && row.state === "OPEN";
+  const canReadAgain = row !== null && opticalCanReadAgain(row, importTitles);
   const discRelease = row ? opticalDiscReleaseMessage(row, t) : null;
   // An import opened without a library title asks for one here; its read
   // starts for that title once the disc is inspected.
@@ -976,6 +980,8 @@ export function OpticalImportDialog({
     setReadingAgain(true);
     try {
       await startRead(row.id, row.titleId);
+      // The titles held for the read before wait for the new one.
+      await readImportTitles();
     } finally {
       setReadingAgain(false);
     }
@@ -1146,8 +1152,8 @@ export function OpticalImportDialog({
                 <OpticalReadFailure
                   id="optical-import-read-failure"
                   row={row}
-                  canReadAgain={opticalCanReadAgain(row)}
-                  canChooseReader={opticalReaderChoosable(row)}
+                  canReadAgain={canReadAgain}
+                  canChooseReader={opticalReaderChoosable(row, importTitles)}
                   reading={readingAgain}
                   choosing={choosingReader}
                   onReadAgain={() => void readAgain()}
@@ -1190,6 +1196,25 @@ export function OpticalImportDialog({
                 accepting={accepting}
                 onAccept={(discTitleId) => void acceptRead(discTitleId)}
               />
+              {/* A finished read whose titles wait for files it could not
+                  read whole: read again, or accept it above. */}
+              {canReadAgain && !readFailed ? (
+                <section
+                  id="optical-import-read-again"
+                  className="space-y-3 rounded-md border border-[var(--scry-border3)] p-3 text-sm"
+                >
+                  <OpticalReadAgain
+                    id="optical-import-read-again"
+                    row={row}
+                    canReadAgain={canReadAgain}
+                    canChooseReader={opticalReaderChoosable(row, importTitles)}
+                    reading={readingAgain}
+                    choosing={choosingReader}
+                    onReadAgain={() => void readAgain()}
+                    onChooseReader={(reader) => void chooseReader(reader)}
+                  />
+                </section>
+              ) : null}
               {folder && mapsEpisodes && row.state === "OPEN" ? (
                 <OpticalSeriesMapping
                   id="optical-import-mapping"

@@ -242,15 +242,23 @@ impl AppUseCase {
                 "No chosen title ended without its file.",
             ));
         }
-        // The record runs again while a title does.
-        imports
-            .update_import_status(&import_id, ImportStatus::Running, None)
-            .await?;
-        self.refresh_import_record_queue_snapshot(&import_id).await;
+        self.optical_import_record_runs_again(&import_id).await?;
         self.announce_optical_import(&row.id).await;
         self.queue_optical_titles_if_ready(&row.id).await;
         self.eject_disc_once_settled(&row);
         self.optical_import(actor, id).await
+    }
+
+    /// An import's record runs again while its disc is read again or a
+    /// title of it is copied again.
+    pub(super) async fn optical_import_record_runs_again(&self, import_id: &str) -> AppResult<()> {
+        self.services
+            .workflow
+            .imports
+            .update_import_status(import_id, ImportStatus::Running, None)
+            .await?;
+        self.refresh_import_record_queue_snapshot(import_id).await;
+        Ok(())
     }
 
     /// Accept the read of the disc `id` for the title `disc_title_id`, or
@@ -286,10 +294,7 @@ impl AppUseCase {
                 "No chosen title is held for a file the disc's read could not read whole.",
             ));
         }
-        imports
-            .update_import_status(&import_id, ImportStatus::Running, None)
-            .await?;
-        self.refresh_import_record_queue_snapshot(&import_id).await;
+        self.optical_import_record_runs_again(&import_id).await?;
         self.announce_optical_import(&row.id).await;
         self.queue_optical_titles_if_ready(&row.id).await;
         self.eject_disc_once_settled(&row);

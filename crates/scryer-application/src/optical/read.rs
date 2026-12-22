@@ -109,7 +109,7 @@ impl AppUseCase {
                 }
                 return Err(not_ready());
             }
-            OpticalReadPhase::None | OpticalReadPhase::Failed => {}
+            _ if may_read(&row, title_id) => {}
             _ => return Err(not_ready()),
         }
         self.ensure_optical_worker_enabled(&row.worker_id).await?;
@@ -270,7 +270,7 @@ impl AppUseCase {
         // Under the import's lock until the job is queued: a cancel comes
         // before the read is reserved, or after its job is queued, and so
         // ends it.
-        let _titles = self
+        let titles_lock = self
             .runtime
             .imports
             .optical_import_locks
@@ -306,19 +306,35 @@ impl AppUseCase {
             .link_optical_import_record(&row, &title, quality_profile_id, &scratch)
             .await
         {
-            Ok(_) => self.queue_optical_read_job(job).await.map(drop),
+            Ok(import_id) => {
+                let runs = if row.read_phase == OpticalReadPhase::Ready {
+                    self.optical_import_record_runs_again(&import_id).await
+                } else {
+                    Ok(())
+                };
+                match runs {
+                    Ok(()) => self.queue_optical_read_job(job).await.map(drop),
+                    Err(error) => Err(error),
+                }
+            }
             Err(error) => Err(error),
         };
         if let Err(error) = queued {
-            // The read never queued: its import waits for a start again.
+            // The read never queued: its import waits for a start again, or
+            // is as its earlier read left it.
+            let read_before = row.read_phase == OpticalReadPhase::Ready;
             let change = scryer_domain::OpticalReadChange {
                 id: row.id.clone(),
                 job_id: job_id.clone(),
                 state: OpticalImportState::Open,
-                read_phase: OpticalReadPhase::None,
+                read_phase: if read_before {
+                    OpticalReadPhase::Ready
+                } else {
+                    OpticalReadPhase::None
+                },
                 attention_code: None,
                 attempt: 0,
-                received_bytes: 0,
+                received_bytes: if read_before { row.received_bytes } else { 0 },
                 reader_progress: None,
                 release_reservation: true,
                 at: Utc::now(),
@@ -334,6 +350,11 @@ impl AppUseCase {
                 tracing::warn!(optical_import_id = %row.id, error = %rollback, "could not let go of a read that never queued");
             }
             self.announce_optical_import(&row.id).await;
+            if read_before {
+                // The titles it released are held again.
+                drop(titles_lock);
+                self.queue_optical_titles_if_ready(&row.id).await;
+            }
             return Err(error);
         }
         Ok(job_id)
@@ -362,7 +383,7 @@ impl AppUseCase {
 impl AppUseCase {
     /// Name the reader the open import `id`'s reads use from now on, alone
     /// and without fallback, or go back to the default order with `None`.
-    /// Only while no read is queued or running (`OPTICAL_IMPORT_NOT_READY`
+    /// Only while a read could be started (`OPTICAL_IMPORT_NOT_READY`
     /// otherwise). Refuses MakeMKV for a DVD with `OPTICAL_READER_UNSUITED`,
     /// and when the import's worker reports its registration missing with
     /// `OPTICAL_READER_REGISTRATION_REQUIRED`.
@@ -379,10 +400,7 @@ impl AppUseCase {
                 "The optical import has already ended.",
             ));
         }
-        if !matches!(
-            row.read_phase,
-            OpticalReadPhase::None | OpticalReadPhase::Failed
-        ) {
+        if !may_choose_reader(&row) {
             return Err(not_ready());
         }
         if reader == Some(OpticalReaderKind::MakeMkv) {
@@ -427,6 +445,29 @@ impl AppUseCase {
             .any(|reader| {
                 reader.kind == ReaderKind::MakeMkv && reader.missing == ReaderMissing::Registration
             })
+    }
+}
+
+/// Whether the disc of `row` may be read for the library title `title_id`:
+/// it was not read yet or its read failed, or its read left files it could
+/// not read whole that a title waits for, for the same library title. The
+/// store refuses the last while a title is being copied.
+fn may_read(row: &OpticalImport, title_id: &str) -> bool {
+    match row.read_phase {
+        OpticalReadPhase::None | OpticalReadPhase::Failed => true,
+        OpticalReadPhase::Ready => {
+            row.unreadable_pending && row.title_id.as_deref() == Some(title_id)
+        }
+        _ => false,
+    }
+}
+
+/// Whether the reader of the next read of `row` may be named.
+fn may_choose_reader(row: &OpticalImport) -> bool {
+    match row.read_phase {
+        OpticalReadPhase::None | OpticalReadPhase::Failed => true,
+        OpticalReadPhase::Ready => row.unreadable_pending,
+        _ => false,
     }
 }
 
@@ -485,4 +526,41 @@ fn short(code: &'static str, required: u64, available: u64) -> AppError {
             RefusalFact::new(AVAILABLE_BYTES_FACT, available.to_string()),
         ],
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A disc is read again from its finished read only for the library
+    /// title it was read for, and only while a title waits for files that
+    /// read could not read whole.
+    #[test]
+    fn a_read_disc_is_read_again_only_for_its_unreadable_files() {
+        let mut row = OpticalImport::navigating(
+            "disc".into(),
+            "operator".into(),
+            "worker".into(),
+            "drive".into(),
+            Utc::now(),
+        );
+        row.title_id = Some("title".into());
+        for (phase, pending, may) in [
+            (OpticalReadPhase::Navigating, false, false),
+            (OpticalReadPhase::None, false, true),
+            (OpticalReadPhase::Queued, false, false),
+            (OpticalReadPhase::Reading, false, false),
+            (OpticalReadPhase::HeldForDisc, false, false),
+            (OpticalReadPhase::Failed, false, true),
+            (OpticalReadPhase::Ready, false, false),
+            (OpticalReadPhase::Ready, true, true),
+        ] {
+            row.read_phase = phase;
+            row.unreadable_pending = pending;
+            assert_eq!(may_read(&row, "title"), may, "{phase:?} {pending}");
+            assert_eq!(may_choose_reader(&row), may, "{phase:?} {pending}");
+        }
+        // Its confirmed titles hold that library title's episodes.
+        assert!(!may_read(&row, "other"));
+    }
 }

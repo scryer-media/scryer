@@ -2581,7 +2581,7 @@ impl ImportRepository for TrackingImportRepo {
                 && row.state == OpticalImportState::Open
                 && matches!(
                     row.read_phase,
-                    OpticalReadPhase::None | OpticalReadPhase::Failed
+                    OpticalReadPhase::None | OpticalReadPhase::Failed | OpticalReadPhase::Ready
                 )
         }) else {
             return Ok(false);

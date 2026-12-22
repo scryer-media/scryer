@@ -174,7 +174,10 @@ turns on the fallback to it, or asks about it.
    `files` fact in `reasonFacts` plays files the read could not read whole
    (after a MakeMKV read, every title is held so, since MakeMKV cannot tell
    which bytes it missed). Show the files and ask: the operator can clean
-   the disc and read it again, or accept the read as it is with
+   the disc and read it again (`StartOpticalImport.graphql` with the same
+   import and library title, once no title is `RUNNING`; the choices are
+   kept, and `SelectOpticalReader.graphql` may name another reader first),
+   or accept the read as it is with
    `AcceptOpticalRead.graphql` (`discTitleId: null` for all of them). Trying
    such a title again holds it again; accepting releases it to be copied.
 

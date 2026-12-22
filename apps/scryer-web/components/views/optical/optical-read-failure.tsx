@@ -55,7 +55,6 @@ export function OpticalReadFailure({
   const what =
     opticalAttentionMessage(row.attentionCode, t) ??
     t("optical.read.stoppedUnknown");
-  const options = opticalReaderOptions(row);
   return (
     <section
       id={id}
@@ -102,6 +101,49 @@ export function OpticalReadFailure({
           </ul>
         </div>
       ) : null}
+      <OpticalReadAgain
+        id={id}
+        row={row}
+        canReadAgain={canReadAgain}
+        canChooseReader={canChooseReader}
+        reading={reading}
+        choosing={choosing}
+        onReadAgain={onReadAgain}
+        onChooseReader={onChooseReader}
+      />
+    </section>
+  );
+}
+
+/** The reader for the next read, and reading the disc again. */
+export function OpticalReadAgain({
+  id,
+  row,
+  canReadAgain,
+  canChooseReader,
+  reading,
+  choosing,
+  onReadAgain,
+  onChooseReader,
+}: {
+  id: string;
+  row: Pick<
+    OpticalImport,
+    "state" | "readPhase" | "discType" | "readersTried" | "readerChoice"
+  >;
+  canReadAgain: boolean;
+  canChooseReader: boolean;
+  /** A read again is being asked for. */
+  reading: boolean;
+  /** A reader choice is being saved. */
+  choosing: boolean;
+  onReadAgain: () => void;
+  onChooseReader: (reader: OpticalReaderKind | null) => void;
+}) {
+  const t = useTranslate();
+  const options = opticalReaderOptions(row);
+  return (
+    <>
       {canChooseReader ? (
         <fieldset className="space-y-2">
           <legend className="mb-1 text-xs font-medium text-muted-foreground">
@@ -175,6 +217,6 @@ export function OpticalReadFailure({
           </Button>
         </div>
       ) : null}
-    </section>
+    </>
   );
 }
