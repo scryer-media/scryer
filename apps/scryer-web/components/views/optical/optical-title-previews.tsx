@@ -120,12 +120,14 @@ function StillSheet({
 }) {
   const file = useOpticalFileUrl(path);
   useGoneReport(file, onGone);
-  return file.state === "ready" ? (
+  const [undrawable, setUndrawable] = useState<string | null>(null);
+  return file.state === "ready" && file.url !== undrawable ? (
     <img
       src={file.url}
       alt={label}
       className="h-auto max-w-none shrink-0 rounded-sm"
       draggable={false}
+      onError={() => setUndrawable(file.url)}
     />
   ) : (
     <div

@@ -119,24 +119,32 @@ function MenuImage({
   crop,
   className,
   onGone,
+  onUndrawable,
 }: {
   path: string;
   crop: MenuRectPercent | null;
   className?: string;
   /** The route says the file is no longer kept. */
   onGone?: () => void;
+  /** The file came, but the browser cannot draw it. */
+  onUndrawable?: () => void;
 }) {
   const file = useOpticalFileUrl(path);
+  const [undrawable, setUndrawable] = useState<string | null>(null);
   const gone = file.state === "failed" && opticalFileGone(file.reason);
   useEffect(() => {
     if (gone) onGone?.();
   }, [gone, onGone]);
-  if (file.state !== "ready") return null;
+  if (file.state !== "ready" || file.url === undrawable) return null;
   return (
     <img
       src={file.url}
       alt=""
       draggable={false}
+      onError={() => {
+        setUndrawable(file.url);
+        onUndrawable?.();
+      }}
       className={cn(
         "pointer-events-none absolute object-fill",
         !crop && "inset-0 h-full w-full",
@@ -200,7 +208,7 @@ export function MenuButtonThumbnail({
  */
 export function DiscMenuPageView({
   page,
-  backgroundPath,
+  backgroundPath: backgroundFile,
   onBackgroundGone,
   idPrefix,
   choices,
@@ -226,6 +234,10 @@ export function DiscMenuPageView({
   onChoose: (button: MenuButton) => void;
 }) {
   const t = useTranslate();
+  // A background the browser cannot draw is none: the page is shown from its
+  // buttons' pictures, as before the background came.
+  const [undrawable, setUndrawable] = useState<string | null>(null);
+  const backgroundPath = backgroundFile === undrawable ? null : backgroundFile;
   const normalComposite = menuPicture(page.composites, "NORMAL");
   const badges = badge
     ? page.buttons.flatMap((button, index) => {
@@ -244,6 +256,7 @@ export function DiscMenuPageView({
           path={backgroundPath}
           crop={null}
           onGone={onBackgroundGone}
+          onUndrawable={() => setUndrawable(backgroundPath)}
         />
       ) : null}
       {!backgroundPath && normalComposite ? (
