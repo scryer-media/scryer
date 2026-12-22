@@ -98,7 +98,7 @@ pub(crate) enum PluginRuntimeBacking {
     Indexer,
     /// `scryer:subtitle/subtitle-provider@1.0.0`.
     Subtitle,
-    /// `scryer:download-client/download-client@1.0.0`.
+    /// `scryer:download-client/download-client@1.1.0` (and its 1.0 predecessor).
     DownloadClient,
     /// `scryer:notification/notification@1.0.0`.
     Notification,

@@ -2717,7 +2717,7 @@ impl DownloadClient for ArtifactDownloadClient {
 
 fn nzb_artifact(marker: &str) -> ResolvedDownloadArtifact {
     ResolvedDownloadArtifact::Nzb {
-        bytes: format!("<nzb>{marker}</nzb>").into_bytes(),
+        bytes: format!("<nzb>{marker}</nzb>").into(),
         password_candidates: Default::default(),
         file_name: None,
         content_type: None,
@@ -2861,7 +2861,7 @@ async fn one_release_downloads_its_own_file_and_records_a_grab() {
         .expect("single release download");
     assert_eq!(bundle.file_name, "Paperman.2012.1080p.WEB-DL.nzb");
     assert_eq!(bundle.content_type, "application/x-nzb");
-    assert_eq!(bundle.bytes, b"<nzb>one</nzb>");
+    assert_eq!(bundle.bytes.as_ref(), b"<nzb>one</nzb>");
 
     assert_eq!(
         grabbed_release_titles(&app).await,
@@ -2923,7 +2923,7 @@ async fn browser_download_rejects_an_oversized_aggregate_without_grab_history() 
             (
                 url.clone(),
                 ResolvedDownloadArtifact::Nzb {
-                    bytes: vec![b'x'; 24 * 1024 * 1024],
+                    bytes: vec![b'x'; 24 * 1024 * 1024].into(),
                     password_candidates: Default::default(),
                     file_name: None,
                     content_type: None,
@@ -2970,7 +2970,7 @@ async fn several_releases_download_as_one_tar_gz_and_record_a_grab_each() {
     );
     assert_eq!(bundle.content_type, "application/gzip");
 
-    let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(bundle.bytes.as_slice()));
+    let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(bundle.bytes.as_ref()));
     let mut members = Vec::new();
     for entry in archive.entries().expect("archive entries") {
         let mut entry = entry.expect("archive entry");

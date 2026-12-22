@@ -18,8 +18,8 @@ use quick_xml::Reader;
 use quick_xml::events::Event;
 use scryer_application::disk::{Disk, Open, Remove};
 use scryer_application::{
-    AppError, AppResult, DownloadClientAddRequest, ResolvedDownloadArtifact, StagedNzbRef,
-    StagedNzbStore, enforce_nzb_category_gate,
+    AppError, AppResult, ArtifactBytes, DownloadClientAddRequest, ResolvedDownloadArtifact,
+    StagedNzbRef, StagedNzbStore, enforce_nzb_category_gate,
 };
 use scryer_domain::MediaFacet;
 use serde_json::{Value, json};
@@ -444,16 +444,16 @@ fn is_nzb_root_name(name: &str) -> bool {
 }
 
 struct MpscChunkReader {
-    receiver: tokio::sync::mpsc::Receiver<Vec<u8>>,
-    current: Cursor<Vec<u8>>,
+    receiver: tokio::sync::mpsc::Receiver<ArtifactBytes>,
+    current: Cursor<ArtifactBytes>,
     closed: bool,
 }
 
 impl MpscChunkReader {
-    fn new(receiver: tokio::sync::mpsc::Receiver<Vec<u8>>) -> Self {
+    fn new(receiver: tokio::sync::mpsc::Receiver<ArtifactBytes>) -> Self {
         Self {
             receiver,
-            current: Cursor::new(Vec::new()),
+            current: Cursor::new(ArtifactBytes::new()),
             closed: false,
         }
     }
@@ -622,7 +622,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
     reason = "streamed NZB validation: the NZB flows through the staging channel and is never held whole in memory"
 )]
 fn stream_validate_and_compress_nzb(
-    receiver: tokio::sync::mpsc::Receiver<Vec<u8>>,
+    receiver: tokio::sync::mpsc::Receiver<ArtifactBytes>,
     output_path: &Path,
 ) -> AppResult<()> {
     let source = MpscChunkReader::new(receiver);
@@ -691,7 +691,7 @@ pub async fn stage_nzb_from_bytes(
     title_id: Option<&str>,
     expected_facet: Option<&MediaFacet>,
     cancellation: &tokio_util::sync::CancellationToken,
-    bytes: Vec<u8>,
+    bytes: ArtifactBytes,
 ) -> AppResult<StagedNzbLease> {
     if cancellation.is_cancelled() {
         return Err(AppError::TemporaryUnavailable {
@@ -734,7 +734,7 @@ pub async fn stage_nzb_from_bytes(
     let partial_path = pending.partial_path.clone();
     let raw_size_bytes = bytes.len() as u64;
     let stage_result = async {
-        let (validator_tx, validator_rx) = tokio::sync::mpsc::channel::<Vec<u8>>(1);
+        let (validator_tx, validator_rx) = tokio::sync::mpsc::channel::<ArtifactBytes>(1);
         let validator_path = partial_path.clone();
         let validator_task = tokio::task::spawn_blocking(move || {
             stream_validate_and_compress_nzb(validator_rx, &validator_path)
@@ -788,7 +788,7 @@ pub async fn resolve_staged_nzb_for_request(
     }
 
     let Some(ResolvedDownloadArtifact::Nzb { bytes, .. }) =
-        request.resolved_download_artifact.clone()
+        request.resolved_download_artifact.as_ref()
     else {
         return Err(AppError::DownloadSubmitUnavailable(
             "The indexer did not stage this NZB before it reached a download client.".into(),
@@ -806,7 +806,7 @@ pub async fn resolve_staged_nzb_for_request(
         Some(&request.title.id),
         request.search_facet.as_ref().or(Some(&request.title.facet)),
         &tokio_util::sync::CancellationToken::new(),
-        bytes,
+        bytes.clone(),
     )
     .await?;
     staged.self_staged = true;
@@ -869,7 +869,9 @@ mod tests {
         let partial_path = pending.partial_path.clone();
         let raw_nzb = load_real_nzb_fixture_bytes();
         let raw_size_bytes = raw_nzb.len() as u64;
-        let (tx, rx) = tokio::sync::mpsc::channel::<Vec<u8>>(2);
+        use scryer_application::ArtifactBytes;
+
+        let (tx, rx) = tokio::sync::mpsc::channel::<ArtifactBytes>(2);
         let validator = tokio::task::spawn_blocking(move || {
             stream_validate_and_compress_nzb(rx, &partial_path)
         });
@@ -880,7 +882,7 @@ mod tests {
         while offset < raw_nzb.len() {
             let chunk_size = chunk_sizes[chunk_index % chunk_sizes.len()];
             let end = (offset + chunk_size).min(raw_nzb.len());
-            tx.send(raw_nzb[offset..end].to_vec())
+            tx.send(ArtifactBytes::copy_from_slice(&raw_nzb[offset..end]))
                 .await
                 .expect("fixture stream receiver should stay alive");
             offset = end;

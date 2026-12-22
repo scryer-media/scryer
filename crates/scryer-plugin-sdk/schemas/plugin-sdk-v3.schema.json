@@ -1652,6 +1652,11 @@
               "type": "null"
             }
           ]
+        },
+        "host_held_payload": {
+          "description": "The client takes torrent and NZB bytes from the host instead of from\nthe add request. Such an add arrives with\n`PluginDownloadSource.torrent_bytes_base64` and `nzb_bytes_base64`\nabsent, and the bytes are reached through the\n`scryer:download-client/payload@1.1.0` import.\n\nRequires the `scryer:download-client/download-client@1.1.0` world and an\nSDK of at least 3.24.0 on both sides. Added in SDK 3.24.0.",
+          "type": "boolean",
+          "default": false
         }
       }
     },
@@ -1862,7 +1867,8 @@
             "force_start": false,
             "per_download_directory": false,
             "host_fs_required": false,
-            "test_connection": false
+            "test_connection": false,
+            "host_held_payload": false
           }
         }
       },
@@ -3789,6 +3795,7 @@
           ]
         },
         "torrent_bytes_base64": {
+          "description": "The torrent file. Absent, with `kind` still `TorrentBytes`, for a client\nthat declares [`DownloadClientCapabilities::host_held_payload`].",
           "type": [
             "string",
             "null"
@@ -3813,6 +3820,7 @@
           ]
         },
         "nzb_bytes_base64": {
+          "description": "The NZB file. Absent, with `kind` still `Nzb`, for a client that declares\n[`DownloadClientCapabilities::host_held_payload`].",
           "type": [
             "string",
             "null"

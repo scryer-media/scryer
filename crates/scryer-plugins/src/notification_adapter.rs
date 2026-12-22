@@ -78,7 +78,7 @@ impl WasmNotificationClient {
         let _guard = self.invocation_lock.lock().await;
         let response = process_notification_component(
             &self.spec,
-            &PluginCommandRequest::new(PluginCommand::Notification(command)),
+            PluginCommandRequest::new(PluginCommand::Notification(command)),
             NotificationComponentInvocation {
                 plugin_id: &self.descriptor.id,
                 plugin_version: &self.descriptor.version,

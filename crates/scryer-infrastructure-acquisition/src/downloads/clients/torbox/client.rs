@@ -2350,7 +2350,7 @@ async fn submission_source(request: &DownloadClientAddRequest) -> AppResult<Subm
                     .clone()
                     .filter(|name| !name.trim().is_empty())
                     .unwrap_or_else(|| "release.torrent".to_string()),
-                bytes: bytes.clone(),
+                bytes: bytes.to_vec(),
             },
         }),
         Some(ResolvedDownloadArtifact::Nzb {
@@ -2364,7 +2364,7 @@ async fn submission_source(request: &DownloadClientAddRequest) -> AppResult<Subm
             let head = &bytes[..bytes.len().min(scryer_application::NZB_HEAD_PROBE_BYTES)];
             scryer_application::enforce_nzb_category_gate(head, &facet)?;
             Ok(SubmissionSource::Usenet {
-                bytes: bytes.clone(),
+                bytes: bytes.to_vec(),
                 file_name: nzb_file_name(file_name.as_deref()),
             })
         }

@@ -841,7 +841,7 @@ async fn nzb_source(request: &DownloadClientAddRequest) -> AppResult<NzbSource> 
             .unwrap_or_else(|| request.title.facet.clone());
         let head = &bytes[..bytes.len().min(scryer_application::NZB_HEAD_PROBE_BYTES)];
         scryer_application::enforce_nzb_category_gate(head, &facet)?;
-        return Ok(NzbSource::Bytes(bytes.clone()));
+        return Ok(NzbSource::Bytes(bytes.to_vec()));
     }
     let kind = request
         .source_kind

@@ -37,6 +37,7 @@ pub(crate) use discovery::{
 mod download_client_config;
 mod download_client_path_mappings;
 mod download_identity;
+mod download_submit_refusal;
 pub mod http_release_refusal;
 pub mod indexer_clients;
 pub mod initial_auth;
@@ -159,6 +160,7 @@ pub mod persisted_records;
 pub mod plugin_failure;
 pub(crate) mod present_or_null;
 pub mod reference_bundle;
+pub use download_submit_refusal::DownloadSubmitRefusal;
 pub use indexer_search_failure::IndexerSearchFailureReason;
 pub use plugin_failure::{PluginFailure, PluginFailureReason, plugin_codes};
 mod plugins;
@@ -501,7 +503,7 @@ pub use catalog::workflow::{
 pub use contracts::{
     AcquisitionScopeCoordinates, AcquisitionScopeKey, AcquisitionScopeStatesQuery,
     AcquisitionScopeStatusTally, ActivityWindowCounts, ArrFileEvidence, ArrFileOrigin,
-    ArrFileReleaseType, ArrReleaseRevision, AudioStreamDetail, BlocklistMatch,
+    ArrFileReleaseType, ArrReleaseRevision, ArtifactBytes, AudioStreamDetail, BlocklistMatch,
     CanonicalDownloadIdentityDisposition, ClaimedMediaFile, ClientJobLocator, CollectionUpdate,
     ConfirmMediaIssue, DashboardActivityStats, DeleteExecutionConfirmation,
     DownloadClientAddRequest, DownloadClientBindingRecord, DownloadClientConfigUpdate,
@@ -1663,6 +1665,8 @@ impl AppError {
             // A capped indexer says nothing about the download client, so the
             // refusal keeps its own code.
             _ if self.is_indexer_monthly_limit_refusal() => self,
+            // Asking the same client again gives the same answer.
+            _ if DownloadSubmitRefusal::of(&self).is_some() => self,
             _ => Self::DownloadSubmitUnavailable(self.to_string()),
         }
     }

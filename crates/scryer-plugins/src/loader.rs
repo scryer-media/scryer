@@ -254,7 +254,7 @@ impl PluginLoadSource {
 
 enum LoadedPluginBacking {
     /// A component artifact: installed, catalog or uploaded.
-    Owned(Vec<u8>),
+    Owned(Arc<Vec<u8>>),
     /// A built-in indexer the native engine runs. It has no component.
     Builtin(crate::builtins::BuiltinIndexer),
 }
@@ -272,7 +272,7 @@ pub(crate) struct LoadedPlugin {
 impl LoadedPlugin {
     pub(crate) fn from_owned(descriptor: PluginDescriptor, wasm_bytes: Vec<u8>) -> Self {
         Self {
-            wasm: LoadedPluginBacking::Owned(wasm_bytes),
+            wasm: LoadedPluginBacking::Owned(Arc::new(wasm_bytes)),
             installation_id: None,
             descriptor,
             settings: Default::default(),
@@ -330,9 +330,9 @@ impl LoadedPlugin {
     }
 
     /// The component artifact. A built-in runs natively and has none.
-    pub(crate) fn materialize_wasm(&self) -> Result<Vec<u8>, String> {
+    pub(crate) fn materialize_wasm(&self) -> Result<Arc<Vec<u8>>, String> {
         match &self.wasm {
-            LoadedPluginBacking::Owned(wasm_bytes) => Ok(wasm_bytes.clone()),
+            LoadedPluginBacking::Owned(wasm_bytes) => Ok(Arc::clone(wasm_bytes)),
             LoadedPluginBacking::Builtin(_) => {
                 Err("a built-in indexer runs natively and has no component artifact".to_string())
             }
@@ -1631,11 +1631,6 @@ impl WasmDownloadClientPluginProvider {
             }
         };
 
-        let computed_base_url = compute_base_url_from_config_json(&config.config_json);
-        let egress_policy = operator_egress_policy_for_descriptor(
-            computed_base_url.as_deref(),
-            Some(&config.config_json),
-        );
         let backing = match PluginRuntimeBacking::for_artifact(&loaded.descriptor, &wasm_bytes) {
             Ok(backing) => backing,
             Err(error) => {
@@ -1657,17 +1652,8 @@ impl WasmDownloadClientPluginProvider {
             return None;
         }
 
-        let mut command_config = std::collections::BTreeMap::new();
-        if let Some(base_url) = &computed_base_url {
-            command_config.insert("base_url".to_string(), base_url.to_string());
-        }
-        let folders = match parse_config_json_entries(&config.config_json) {
-            Ok(map) => {
-                let folders =
-                    crate::download_client_adapter::client_folder_grants(&loaded.descriptor, &map);
-                command_config.extend(map);
-                folders
-            }
+        let saved = match parse_config_json(&config.config_json) {
+            Ok(saved) => saved,
             Err(error) => {
                 warn!(
                     client = config.name.as_str(),
@@ -1677,11 +1663,22 @@ impl WasmDownloadClientPluginProvider {
                 return None;
             }
         };
+        let computed_base_url = compute_base_url(&saved);
+        let saved = config_entries(saved);
+        let egress_policy =
+            operator_egress_policy_for_descriptor(computed_base_url.as_deref(), saved.values());
         let allowed_hosts = allowed_hosts_for_descriptor(
             &loaded.descriptor,
             computed_base_url.as_deref(),
-            Some(&config.config_json),
+            saved.values(),
         );
+        let folders =
+            crate::download_client_adapter::client_folder_grants(&loaded.descriptor, &saved);
+        let mut command_config = std::collections::BTreeMap::new();
+        if let Some(base_url) = computed_base_url {
+            command_config.insert("base_url".to_string(), base_url);
+        }
+        command_config.extend(saved);
         loaded.bind_settings(&mut command_config);
         let command_host = crate::wasmtime_host::command_host::CommandHost::for_download_client(
             loaded.descriptor.id.clone(),
@@ -3572,31 +3569,33 @@ fn load_single_plugin(wasm_path: &Path) -> Result<(PluginDescriptor, Vec<u8>), S
 }
 
 pub(crate) fn parse_config_json_entries(json_str: &str) -> Result<HashMap<String, String>, String> {
-    let parsed: serde_json::Value =
-        scryer_codec::json::from_str(json_str).map_err(|error| error.to_string())?;
-    let object = parsed
-        .as_object()
-        .ok_or_else(|| "config_json must be a JSON object".to_string())?;
-
-    let mut entries = HashMap::with_capacity(object.len());
-    for (key, value) in object {
-        if value.is_null() {
-            continue;
-        }
-
-        let normalized = match value {
-            serde_json::Value::String(value) => value.trim().to_string(),
-            other => other.to_string(),
-        };
-        entries.insert(key.clone(), normalized);
-    }
-
-    Ok(entries)
+    parse_config_json(json_str).map(config_entries)
 }
 
-/// Compute a base URL from host/port/use_ssl/url_base in config_json.
-fn compute_base_url_from_config_json(json_str: &str) -> Option<String> {
-    let parsed: serde_json::Value = scryer_codec::json::from_str(json_str).ok()?;
+/// A saved configuration as its JSON object. The settings are the operator's
+/// own, so a value may be any JSON.
+fn parse_config_json(json_str: &str) -> Result<serde_json::Map<String, serde_json::Value>, String> {
+    match scryer_codec::json::from_str(json_str).map_err(|error| error.to_string())? {
+        serde_json::Value::Object(object) => Ok(object),
+        _ => Err("config_json must be a JSON object".to_string()),
+    }
+}
+
+/// Each setting as the text a plugin reads. A `null` setting is not set.
+fn config_entries(config: serde_json::Map<String, serde_json::Value>) -> HashMap<String, String> {
+    config
+        .into_iter()
+        .filter_map(|(key, value)| match value {
+            serde_json::Value::Null => None,
+            serde_json::Value::String(value) => Some((key, value.trim().to_string())),
+            other => Some((key, other.to_string())),
+        })
+        .collect()
+}
+
+/// Compute a base URL from host/port/use_ssl/url_base in a saved
+/// configuration.
+fn compute_base_url(parsed: &serde_json::Map<String, serde_json::Value>) -> Option<String> {
     let host = parsed
         .get("host")
         .and_then(|v| v.as_str())
@@ -3638,13 +3637,13 @@ fn compute_base_url_from_config_json(json_str: &str) -> Option<String> {
 /// The allowed hosts are derived from:
 /// 1. The plugin's `allowed_hosts` descriptor field (static declarations).
 /// 2. The hostname from `base_url` (indexer plugins).
-/// 3. Hostnames from `config_json` values that parse as URLs (notification plugins).
+/// 3. Hostnames from `config_values` that parse as URLs (notification plugins).
 ///
 /// If the resulting set is empty, no hosts are allowed (plugin has no network access).
-pub(crate) fn allowed_hosts_for_descriptor(
+pub(crate) fn allowed_hosts_for_descriptor<'a>(
     descriptor: &PluginDescriptor,
     base_url: Option<&str>,
-    config_json: Option<&str>,
+    config_values: impl IntoIterator<Item = &'a String>,
 ) -> Vec<String> {
     let mut hosts: Vec<String> = descriptor.allowed_hosts().to_vec();
 
@@ -3655,16 +3654,12 @@ pub(crate) fn allowed_hosts_for_descriptor(
         hosts.push(host);
     }
 
-    // Add hostnames from config_json values that parse as URLs (notification plugins)
-    if let Some(json_str) = config_json
-        && let Ok(map) = parse_config_json_entries(json_str)
-    {
-        for value in map.values() {
-            if let Some(host) = host_from_url(value) {
-                hosts.push(host);
-            }
-        }
-    }
+    // Add hostnames from saved settings that parse as URLs (notification plugins)
+    hosts.extend(
+        config_values
+            .into_iter()
+            .filter_map(|value| host_from_url(value)),
+    );
 
     hosts
 }
@@ -3672,21 +3667,19 @@ pub(crate) fn allowed_hosts_for_descriptor(
 /// Build the operator egress authority for a plugin instance.
 ///
 /// Mirrors [`allowed_hosts_for_descriptor`]: the origins come from the
-/// configured `base_url` plus every `config_json` value that parses as an
+/// configured `base_url` plus every saved setting that parses as an
 /// absolute HTTP URL. Those are addresses the operator typed, so they may
 /// resolve into link-local space (a rootless container's host bridge); anything
 /// the plugin chooses on its own stays under the default egress guard.
-pub(crate) fn operator_egress_policy_for_descriptor(
-    base_url: Option<&str>,
-    config_json: Option<&str>,
+pub(crate) fn operator_egress_policy_for_descriptor<'a>(
+    base_url: Option<&'a str>,
+    config_values: impl IntoIterator<Item = &'a String>,
 ) -> scryer_outbound_http::PluginEgressPolicy {
-    let mut urls: Vec<String> = base_url.map(str::to_string).into_iter().collect();
-    if let Some(json_str) = config_json
-        && let Ok(map) = parse_config_json_entries(json_str)
-    {
-        urls.extend(map.into_values());
-    }
-    scryer_outbound_http::PluginEgressPolicy::for_operator_configured_urls(urls)
+    scryer_outbound_http::PluginEgressPolicy::for_operator_configured_urls(
+        base_url
+            .into_iter()
+            .chain(config_values.into_iter().map(String::as_str)),
+    )
 }
 
 fn host_from_url(url: &str) -> Option<String> {
@@ -4061,13 +4054,6 @@ impl WasmNotificationPluginProvider {
         // (through the `CommandHost`) and the adapter's per-send cleanup, and
         // because it is an `Arc` clone over shared state, both see the same
         // resolved permission set and the same socket handle table.
-        let allowed_hosts =
-            allowed_hosts_for_descriptor(&loaded.descriptor, None, Some(&config.config_json));
-        let egress_policy = operator_egress_policy_for_descriptor(None, Some(&config.config_json));
-        let timeout = crate::notification_adapter::NOTIFICATION_PLUGIN_TIMEOUT;
-        let socket_host = socket_host_for_notification(loaded, &config.config_json);
-        let process_host = process_host_for_notification(loaded, &config.config_json);
-
         let mut channel_config = std::collections::BTreeMap::new();
         match parse_config_json_entries(&config.config_json) {
             Ok(map) => channel_config.extend(map),
@@ -4079,6 +4065,12 @@ impl WasmNotificationPluginProvider {
                 );
             }
         }
+        let allowed_hosts =
+            allowed_hosts_for_descriptor(&loaded.descriptor, None, channel_config.values());
+        let egress_policy = operator_egress_policy_for_descriptor(None, channel_config.values());
+        let timeout = crate::notification_adapter::NOTIFICATION_PLUGIN_TIMEOUT;
+        let socket_host = socket_host_for_notification(loaded, &config.config_json);
+        let process_host = process_host_for_notification(loaded, &config.config_json);
 
         loaded.bind_settings(&mut channel_config);
         let command_host = crate::wasmtime_host::command_host::CommandHost::for_notification(
@@ -4095,7 +4087,7 @@ impl WasmNotificationPluginProvider {
 
         Some(Arc::new(WasmNotificationClient::new_component(
             PluginInstanceSpec {
-                wasm: Arc::new(wasm_bytes),
+                wasm: wasm_bytes,
                 // This family has never been granted filesystem authority.
                 preopens: Vec::new(),
                 timeout,
@@ -4475,7 +4467,7 @@ mod tests {
         let installed = LoadedPlugin::from_owned(builtin_descriptor(NEWZNAB), wasm.clone())
             .with_load_source(PluginLoadSource::External { first_party: true });
         assert_eq!(installed.native_indexer(), None);
-        assert_eq!(installed.materialize_wasm().unwrap(), wasm);
+        assert_eq!(*installed.materialize_wasm().unwrap(), wasm);
         // Owned bytes keep the component path whatever their load source.
         let owned_builtin = LoadedPlugin::from_owned(builtin_descriptor(NEWZNAB), wasm)
             .with_load_source(PluginLoadSource::Builtin);

@@ -406,7 +406,7 @@ fn nzb_request(release: &str, password: Option<&str>) -> DownloadClientAddReques
     request.download_id = Some(scryer_domain::download_identity::DownloadId::new());
     request.resolved_download_artifact = Some(ResolvedDownloadArtifact::Nzb {
         password_candidates: Default::default(),
-        bytes: NZB.to_vec(),
+        bytes: NZB.to_vec().into(),
         file_name: Some("synthetic.nzb".to_string()),
         content_type: None,
     });
@@ -3071,7 +3071,7 @@ fn synthetic_torrent() -> (Vec<u8>, String) {
 fn torrent_file_request(release: &str, bytes: Vec<u8>) -> DownloadClientAddRequest {
     let mut request = magnet_request(release);
     request.resolved_download_artifact = Some(ResolvedDownloadArtifact::TorrentFile {
-        bytes,
+        bytes: bytes.into(),
         file_name: Some("synthetic.torrent".into()),
         info_hash_hint: None,
         content_type: None,

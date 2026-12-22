@@ -30,7 +30,11 @@ pub struct WasmArchiveExtractorClient {
 }
 
 impl WasmArchiveExtractorClient {
-    pub fn new(wasm_bytes: Vec<u8>, descriptor: PluginDescriptor) -> AppResult<Self> {
+    pub fn new(
+        wasm_bytes: impl Into<Arc<Vec<u8>>>,
+        descriptor: PluginDescriptor,
+    ) -> AppResult<Self> {
+        let wasm_bytes = wasm_bytes.into();
         // Classify from the artifact, not the descriptor: a descriptor alone
         // cannot tell a component from the removed core-module build, and the
         // upgrade diagnostic belongs here rather than at first extraction. An
@@ -39,7 +43,7 @@ impl WasmArchiveExtractorClient {
         PluginRuntimeBacking::for_artifact(&descriptor, &wasm_bytes)
             .map_err(AppError::Repository)?;
         Ok(Self {
-            wasm_bytes: Arc::new(wasm_bytes),
+            wasm_bytes,
             enforced_limits: descriptor
                 .archive_extractor()
                 .is_some_and(|provider| provider.capabilities.enforced_limits),
@@ -110,7 +114,7 @@ impl WasmArchiveExtractorClient {
             request: &prepared.request,
             limits: self.enforced_limits.then_some(limits),
         };
-        let input = scryer_codec::json::to_string(&envelope).map_err(|error| {
+        let input = scryer_codec::json::to_vec(&envelope).map_err(|error| {
             AppError::Repository(format!(
                 "failed to serialize archive process request: {error}"
             ))

@@ -530,6 +530,7 @@ impl ComponentHost {
         let _guard = ActiveRequestGuard {
             actor: &self.inner.active,
         };
+        let request = OutgoingRequest::from(request);
 
         if !self.request_host_allowed(&request.url) {
             let mut capture = self
@@ -694,7 +695,7 @@ impl ComponentHost {
     async fn send_transport_proxied_request(
         &self,
         policy: &ProxyPolicy,
-        request: &HttpRequest,
+        request: &OutgoingRequest,
         extra_ca_bundle_pem: &str,
     ) -> Result<ComponentHttpResult, TransportError> {
         if !policy.config.is_enabled {
@@ -754,7 +755,7 @@ impl ComponentHost {
         &self,
         client: &reqwest::Client,
         url: &reqwest::Url,
-        request: &HttpRequest,
+        request: &OutgoingRequest,
         extra_headers: &[(String, String)],
     ) -> Result<ComponentHttpResult, TransportError> {
         self.send_direct_request_via(client, url, request, extra_headers, None)
@@ -768,7 +769,7 @@ impl ComponentHost {
         &self,
         client: &reqwest::Client,
         url: &reqwest::Url,
-        request: &HttpRequest,
+        request: &OutgoingRequest,
         extra_headers: &[(String, String)],
         transport_proxy_config: Option<&scryer_domain::ProxyConfig>,
     ) -> Result<ComponentHttpResult, TransportError> {
@@ -852,7 +853,7 @@ impl ComponentHost {
         &self,
         target_client: &reqwest::Client,
         target_url: &reqwest::Url,
-        request: &HttpRequest,
+        request: &OutgoingRequest,
         policy: &ProxyPolicy,
         solver_route: Option<&scryer_domain::ProxyConfig>,
         extra_ca_bundle_pem: &str,
@@ -953,7 +954,7 @@ impl ComponentHost {
             return Err(TransportError::Transport);
         }
         let (_, _, _, solver_body) = self.read_raw_response(response).await?;
-        let solution = match solver::parse_solver_solution(&solver_body) {
+        let mut solution = match solver::parse_solver_solution(&solver_body) {
             Ok(solution) => solution,
             Err(error) => {
                 let message = error.message(provider);
@@ -976,7 +977,7 @@ impl ComponentHost {
             });
         }
         let headers = solver::safe_solution_response_headers(solution.headers.as_ref());
-        let body = Bytes::from(solution.response.clone().unwrap_or_default());
+        let body = Bytes::from(solution.response.take().unwrap_or_default());
         if body.len() > self.inner.max_response_bytes {
             return Err(TransportError::ResponseTooLarge);
         }
@@ -1249,7 +1250,7 @@ impl ComponentHost {
         let Ok(mut state) = self.inner.state.lock() else {
             return false;
         };
-        if state.values.get(&key).cloned() != expected {
+        if state.values.get(&key) != expected.as_ref() {
             return false;
         }
         let old = state
@@ -1475,6 +1476,26 @@ fn native_transport_error(error: TransportError) -> scryer_nab::TransportError {
     }
 }
 
+/// One guest request on its way out. Every attempt it takes, redirect or
+/// replay, sends the one body the guest handed over.
+struct OutgoingRequest {
+    method: String,
+    url: String,
+    headers: Vec<Header>,
+    body: Bytes,
+}
+
+impl From<HttpRequest> for OutgoingRequest {
+    fn from(request: HttpRequest) -> Self {
+        Self {
+            method: request.method,
+            url: request.url,
+            headers: request.headers,
+            body: request.body.into(),
+        }
+    }
+}
+
 /// One answered attempt. The body is the buffer it was read into, shared with
 /// the captured response, so a caller that keeps it shared holds no copy.
 #[derive(Debug)]
@@ -1547,7 +1568,7 @@ fn component_header_map(headers: &[Header]) -> BTreeMap<String, String> {
 }
 
 fn component_merged_cookie(
-    request: &HttpRequest,
+    request: &OutgoingRequest,
     extra_headers: &[(String, String)],
 ) -> Option<String> {
     let solved_cookie = extra_headers
@@ -2166,7 +2187,7 @@ mod tests {
             host.send_direct_request(
                 &scryer_outbound_http::no_redirect_reqwest_client(),
                 &url,
-                &request,
+                &request.into(),
                 &[],
             ),
         )
@@ -2322,7 +2343,7 @@ mod tests {
             host.send_direct_request(
                 &scryer_outbound_http::no_redirect_reqwest_client(),
                 &url,
-                &request,
+                &request.into(),
                 &[],
             )
             .await
@@ -2356,7 +2377,7 @@ mod tests {
         host.send_direct_request(
             &scryer_outbound_http::no_redirect_reqwest_client(),
             &url,
-            &request,
+            &request.into(),
             &[],
         )
         .await

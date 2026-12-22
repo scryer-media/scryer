@@ -3317,7 +3317,7 @@ mod tests {
             staged_nzb: None,
             resolved_download_artifact: Some(ResolvedDownloadArtifact::Nzb {
                 password_candidates: Default::default(),
-                bytes: b"<nzb></nzb>".to_vec(),
+                bytes: b"<nzb></nzb>".to_vec().into(),
                 file_name: Some("Test Release.nzb".to_string()),
                 content_type: Some("application/x-nzb".to_string()),
             }),

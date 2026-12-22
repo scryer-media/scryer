@@ -7,9 +7,17 @@
 //! WASI authority.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+use bytes::Bytes;
+
+use super::host_call_wire::{
+    EncodeReplyError, ExtractedFile, GuestArchiveRequest, GuestCall, GuestHttpRequest,
+    GuestHttpResponse, HostReply, decode_call, encode_reply, encoded_request_size,
+    encoded_response_size,
+};
+use crate::http_body::HttpBody;
 use crate::plugin_http_host::{
     HostHttpError, HostHttpErrorKind, PluginHttpHost, PluginHttpRequest,
 };
@@ -18,9 +26,8 @@ use crate::socket_host::{SocketCallError, SocketHost, socket_plugin_error};
 use scryer_application::disk::{Access, Disk, EntryKind, Open, Parents, PathReading, Replace};
 use scryer_application::{AppError, ArchiveExtractorPluginProvider};
 use scryer_plugin_sdk::host::{
-    PluginArchiveExtractRequest, PluginArchiveExtractResponse, PluginArchiveExtractedFile,
-    PluginConfigGetResponse, PluginHostRequest, PluginHostResponse, PluginHttpResponse,
-    PluginStateGetResponse, PluginStateMutationResponse,
+    PluginConfigGetResponse, PluginHostRequest, PluginHostResponse, PluginStateGetResponse,
+    PluginStateMutationResponse,
 };
 use scryer_plugin_sdk::{
     ArchivePluginFormat, ArchivePluginOperation, ArchivePluginProcessRequest, ArchivePluginStatus,
@@ -60,6 +67,26 @@ pub(crate) struct CommandHost {
     services: Option<Arc<CommandHostServices>>,
     read_only_config: Option<Arc<BTreeMap<String, String>>>,
     request_deadline: Option<Instant>,
+    size_refusal: Option<RequestSizeRefusal>,
+}
+
+/// A guest request the host did not send because of its size.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct RefusedRequestSize {
+    pub(crate) request_bytes: u64,
+    pub(crate) limit_bytes: u64,
+}
+
+/// Where a host notes that it refused a guest's request for its size, so the
+/// caller learns it from the host and not from what the guest made of it. It
+/// keeps the first refusal of the invocation it is made for.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct RequestSizeRefusal(Arc<OnceLock<RefusedRequestSize>>);
+
+impl RequestSizeRefusal {
+    pub(crate) fn refused(&self) -> Option<RefusedRequestSize> {
+        self.0.get().copied()
+    }
 }
 
 struct CommandHostServices {
@@ -97,6 +124,7 @@ impl CommandHost {
             services: None,
             read_only_config: None,
             request_deadline: None,
+            size_refusal: None,
         }
     }
 
@@ -144,6 +172,7 @@ impl CommandHost {
                 processes: None,
             })),
             request_deadline: None,
+            size_refusal: None,
         }
     }
 
@@ -194,6 +223,7 @@ impl CommandHost {
                 processes: None,
             })),
             request_deadline: None,
+            size_refusal: None,
         }
     }
 
@@ -247,6 +277,7 @@ impl CommandHost {
                 processes: Some(process_host),
             })),
             request_deadline: None,
+            size_refusal: None,
         }
     }
 
@@ -258,6 +289,27 @@ impl CommandHost {
             services: self.services.clone(),
             read_only_config: self.read_only_config.clone(),
             request_deadline: Some(now.checked_add(timeout).unwrap_or(now)),
+            size_refusal: self.size_refusal.clone(),
+        }
+    }
+
+    /// Clone this host and have it note a request it refuses for its size.
+    pub(crate) fn noting_size_refusal(&self, refusal: &RequestSizeRefusal) -> Self {
+        Self {
+            size_refusal: Some(refusal.clone()),
+            ..self.clone()
+        }
+    }
+
+    /// The guest asked for a request of `request_bytes`, and the host sends at
+    /// most [`MAX_HOST_REQUEST_BYTES`].
+    pub(crate) fn note_request_too_large(&self, request_bytes: usize) {
+        if let Some(refusal) = &self.size_refusal {
+            // A later refusal of the same invocation adds nothing.
+            let _ = refusal.0.set(RefusedRequestSize {
+                request_bytes: request_bytes as u64,
+                limit_bytes: MAX_HOST_REQUEST_BYTES as u64,
+            });
         }
     }
 
@@ -278,26 +330,50 @@ impl CommandHost {
     /// guest returns `list<u8>` by value, so `scryer:host/services@1.0.0`'s
     /// `host-call` binds straight to this — there is no response-handle
     /// bookkeeping left, because the raw pointer ABI that needed it is gone.
-    pub(crate) fn call_bytes(&self, encoded_request: &[u8]) -> Result<Vec<u8>, CommandHostError> {
+    ///
+    /// A payload in the request stays in the buffer the guest call arrived in,
+    /// and the response is encoded once at its exact size.
+    pub(crate) fn call_bytes(&self, encoded_request: Vec<u8>) -> Result<Vec<u8>, CommandHostError> {
         if encoded_request.len() > MAX_HOST_REQUEST_BYTES {
+            self.note_request_too_large(encoded_request.len());
             return Err(CommandHostError::InvalidRequest(format!(
                 "encoded host request exceeds {MAX_HOST_REQUEST_BYTES} bytes"
             )));
         }
-        let request: PluginHostRequest =
-            postcard::from_bytes(encoded_request).map_err(|error| {
-                CommandHostError::InvalidRequest(format!("invalid postcard host request: {error}"))
-            })?;
-        let response = self.service_request(request);
-        let encoded = postcard::to_allocvec(&response).map_err(|error| {
-            CommandHostError::Failed(format!("failed to encode host response: {error}"))
+        let call = decode_call(&Bytes::from(encoded_request)).map_err(|error| {
+            CommandHostError::InvalidRequest(format!("invalid postcard host request: {error}"))
         })?;
-        if encoded.len() > MAX_RESPONSE_BYTES {
-            return Err(CommandHostError::Failed(format!(
+        let reply = match call {
+            GuestCall::Http(request) => HostReply::Http(self.http_answer(request)),
+            GuestCall::ArchiveExtract(request) => {
+                HostReply::ArchiveExtract(self.archive_answer(request))
+            }
+            GuestCall::Plain(request) => HostReply::Plain(self.service_request(request)),
+        };
+        encode_reply(&reply, MAX_RESPONSE_BYTES).map_err(|error| match error {
+            EncodeReplyError::TooLarge => CommandHostError::Failed(format!(
                 "encoded host response exceeds {MAX_RESPONSE_BYTES} bytes"
-            )));
+            )),
+            EncodeReplyError::Encoding(error) => {
+                CommandHostError::Failed(format!("failed to encode host response: {error}"))
+            }
+        })
+    }
+
+    fn http_answer(&self, request: GuestHttpRequest) -> PluginResult<GuestHttpResponse> {
+        if self.services.is_none() {
+            return unsupported();
         }
-        Ok(encoded)
+        self.http_request(request)
+            .map_or_else(http_service_error, PluginResult::Ok)
+    }
+
+    fn archive_answer(&self, request: GuestArchiveRequest) -> PluginResult<Vec<ExtractedFile>> {
+        let Some(services) = &self.services else {
+            return unsupported();
+        };
+        extract_archive(services, request)
+            .map_or_else(ArchiveExtractFailure::into_plugin_result, PluginResult::Ok)
     }
 
     /// Service one decoded host request against this host's configured services.
@@ -355,17 +431,15 @@ impl CommandHost {
                     PluginResult::Ok(PluginStateMutationResponse { changed })
                 }))
             }
-            PluginHostRequest::Http(request) => PluginHostResponse::Http(
-                self.http_request(request)
-                    .map_or_else(http_service_error, PluginResult::Ok),
-            ),
+            // Both carry a payload, so `decode_call` hands them to their own
+            // answers and neither reaches this match.
+            PluginHostRequest::Http(_) => PluginHostResponse::Http(unsupported()),
+            PluginHostRequest::ArchiveExtract(_) => {
+                PluginHostResponse::ArchiveExtract(unsupported())
+            }
             PluginHostRequest::ReservedHttpBatch(_) => {
                 PluginHostResponse::ReservedHttpBatch(unsupported())
             }
-            PluginHostRequest::ArchiveExtract(request) => PluginHostResponse::ArchiveExtract(
-                extract_archive(services, request)
-                    .map_or_else(ArchiveExtractFailure::into_plugin_result, PluginResult::Ok),
-            ),
             // The socket family. Each arm hands the request straight to the
             // `SocketHost` typed entry points, so the permission check, the
             // handle table, the 64 KiB per-call read/write bounds and the 2 MiB
@@ -401,54 +475,62 @@ impl CommandHost {
         }
     }
 
-    /// The typed and encoded guest doors share this policy and transport path.
-    pub(crate) fn http_request(
-        &self,
-        request: scryer_plugin_sdk::host::PluginHttpRequest,
-    ) -> Result<PluginHttpResponse, HostHttpError> {
-        let services = self.services.as_ref().ok_or_else(|| {
+    fn http_services(&self) -> Result<&CommandHostServices, HostHttpError> {
+        self.services.as_deref().ok_or_else(|| {
             HostHttpError::new(
                 HostHttpErrorKind::ForbiddenOrigin,
                 "HTTP service is unavailable",
             )
+        })
+    }
+
+    /// The typed and encoded guest doors share this policy and transport path.
+    pub(crate) fn http_request(
+        &self,
+        request: GuestHttpRequest,
+    ) -> Result<GuestHttpResponse, HostHttpError> {
+        self.http_services()?;
+        let encoded_size = encoded_request_size(&request).map_err(|error| {
+            HostHttpError::new(HostHttpErrorKind::InvalidRequest, error.to_string())
         })?;
-        if request.body.len() > MAX_HOST_REQUEST_BYTES {
-            return Err(HostHttpError::new(
-                HostHttpErrorKind::InvalidRequest,
-                "HTTP request exceeds the host request envelope limit",
-            ));
-        }
-        let encoded_size =
-            postcard::experimental::serialized_size(&PluginHostRequest::Http(request.clone()))
-                .map_err(|error| {
-                    HostHttpError::new(HostHttpErrorKind::InvalidRequest, error.to_string())
-                })?;
         if encoded_size > MAX_HOST_REQUEST_BYTES {
+            self.note_request_too_large(encoded_size);
             return Err(HostHttpError::new(
-                HostHttpErrorKind::InvalidRequest,
+                HostHttpErrorKind::RequestTooLarge,
                 "HTTP request exceeds the host request envelope limit",
             ));
         }
-        let timeout = self
-            .remaining_http_timeout(services.timeout)
-            .map_err(|message| HostHttpError::new(HostHttpErrorKind::Timeout, message))?;
-        let body = services.http.request(
-            &services.plugin_id,
+        self.send_http(
             PluginHttpRequest {
                 url: request.url,
                 method: request.method,
                 headers: request.headers,
             },
-            (!request.body.is_empty()).then_some(request.body),
-            timeout,
-        )?;
+            (!request.body.is_empty()).then_some(request.body.into()),
+        )
+    }
+
+    /// Send one request, under this host's policy and what is left of the
+    /// invocation's time. The caller has bounded what the guest supplied.
+    pub(crate) fn send_http(
+        &self,
+        request: PluginHttpRequest,
+        body: Option<HttpBody>,
+    ) -> Result<GuestHttpResponse, HostHttpError> {
+        let services = self.http_services()?;
+        let timeout = self
+            .remaining_http_timeout(services.timeout)
+            .map_err(|message| HostHttpError::new(HostHttpErrorKind::Timeout, message))?;
+        let body = services
+            .http
+            .request(&services.plugin_id, request, body, timeout)?;
         if body.len() > MAX_RESPONSE_BYTES {
             return Err(HostHttpError::new(
                 HostHttpErrorKind::ResponseTooLarge,
                 "HTTP response exceeds the host response envelope limit",
             ));
         }
-        let response = PluginHttpResponse {
+        let response = GuestHttpResponse {
             status: services.http.status_code(&services.plugin_id)?,
             headers: services
                 .http
@@ -456,10 +538,8 @@ impl CommandHost {
                 .unwrap_or_default(),
             body,
         };
-        let encoded_size = postcard::experimental::serialized_size(&PluginHostResponse::Http(
-            PluginResult::Ok(response.clone()),
-        ))
-        .map_err(|error| HostHttpError::new(HostHttpErrorKind::Transport, error.to_string()))?;
+        let encoded_size = encoded_response_size(&response)
+            .map_err(|error| HostHttpError::new(HostHttpErrorKind::Transport, error.to_string()))?;
         if encoded_size > MAX_RESPONSE_BYTES {
             return Err(HostHttpError::new(
                 HostHttpErrorKind::ResponseTooLarge,
@@ -729,8 +809,8 @@ fn staged_archive_name(filename: Option<&str>, format: ArchivePluginFormat) -> S
 
 fn extract_archive(
     services: &CommandHostServices,
-    request: PluginArchiveExtractRequest,
-) -> Result<PluginArchiveExtractResponse, ArchiveExtractFailure> {
+    request: GuestArchiveRequest,
+) -> Result<Vec<ExtractedFile>, ArchiveExtractFailure> {
     if request.content.len() > MAX_ARCHIVE_ARTIFACT_BYTES {
         return Err(ArchiveExtractFailure::permanent(format!(
             "archive artifact exceeds {MAX_ARCHIVE_ARTIFACT_BYTES} bytes"
@@ -786,6 +866,8 @@ fn extract_archive(
             error.words()
         ))
     })?;
+    // The extractor reads the staged file, so the call's own bytes can go.
+    drop(request.content);
     let output_dir = workspace.path().join(STAGED_ARCHIVE_OUTPUT_DIR);
     disk.create_dir_blocking(&output_dir, Parents::Create)
         .map_err(|error| {
@@ -868,7 +950,7 @@ fn read_without_following(path: &std::path::Path) -> std::io::Result<Vec<u8>> {
 /// symlinks outright rather than following them out of the workspace.
 fn collect_extracted_files(
     output_dir: &std::path::Path,
-) -> Result<PluginArchiveExtractResponse, ArchiveExtractFailure> {
+) -> Result<Vec<ExtractedFile>, ArchiveExtractFailure> {
     let mut files = Vec::new();
     let mut total_bytes = 0usize;
     let mut pending = vec![(output_dir.to_path_buf(), String::new())];
@@ -944,7 +1026,7 @@ fn collect_extracted_files(
                     "archive expands beyond {MAX_ARCHIVE_RESPONSE_BYTES} bytes"
                 )));
             }
-            files.push(PluginArchiveExtractedFile {
+            files.push(ExtractedFile {
                 relative_path,
                 content,
             });
@@ -952,7 +1034,7 @@ fn collect_extracted_files(
     }
 
     files.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
-    Ok(PluginArchiveExtractResponse { files })
+    Ok(files)
 }
 
 fn unsupported_response(request: PluginHostRequest) -> PluginHostResponse {
@@ -978,7 +1060,16 @@ fn unsupported_response(request: PluginHostRequest) -> PluginHostResponse {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use scryer_plugin_sdk::host::PluginArchiveExtractRequest;
     use std::assert_matches;
+
+    /// One call the way a guest makes it: SDK bytes in, SDK bytes out.
+    fn serve(host: &CommandHost, request: PluginHostRequest) -> PluginHostResponse {
+        let reply = host
+            .call_bytes(postcard::to_allocvec(&request).expect("the call encodes"))
+            .expect("the call is served");
+        postcard::from_bytes(&reply).expect("the reply decodes")
+    }
 
     #[test]
     fn blocking_http_quota_reason_survives_the_plugin_host_abi() {
@@ -1035,17 +1126,20 @@ mod tests {
         });
         let response: PluginHostResponse = postcard::from_bytes(
             &host
-                .call_bytes(&postcard::to_allocvec(&request).unwrap())
+                .call_bytes(postcard::to_allocvec(&request).unwrap())
                 .unwrap(),
         )
         .unwrap();
         assert_matches!(
             response, PluginHostResponse::ConfigGet(PluginResult::Ok(value)) if value.value.as_deref() == Some("fixture-value")
         );
-        let response = host.service_request(PluginHostRequest::StateSet(PluginStateSetRequest {
-            key: "synthetic".into(),
-            value: b"fixture".to_vec(),
-        }));
+        let response = serve(
+            &host,
+            PluginHostRequest::StateSet(PluginStateSetRequest {
+                key: "synthetic".into(),
+                value: b"fixture".to_vec(),
+            }),
+        );
         assert_matches!(
             response, PluginHostResponse::StateSet(PluginResult::Err(error)) if error.code == PluginErrorCode::Unsupported
         );
@@ -1077,7 +1171,6 @@ mod tests {
             panic!("collecting the extraction output must succeed");
         };
         let names = response
-            .files
             .iter()
             .map(|file| file.relative_path.as_str())
             .collect::<Vec<_>>();
@@ -1087,10 +1180,7 @@ mod tests {
             "only the archive's own file is returned: {names:?}"
         );
         assert!(
-            !response
-                .files
-                .iter()
-                .any(|file| file.content == b"host only"),
+            !response.iter().any(|file| file.content == b"host only"),
             "no host bytes escape through the symlink"
         );
     }
@@ -1174,7 +1264,7 @@ mod tests {
         .expect("pre-release batch request serializes");
         let response: PluginHostResponse = postcard::from_bytes(
             &host
-                .call_bytes(&batch)
+                .call_bytes(batch)
                 .expect("reserved request receives a response"),
         )
         .expect("reserved response decodes");
@@ -1192,7 +1282,7 @@ mod tests {
         .expect("pre-release later request serializes");
         let response: PluginHostResponse = postcard::from_bytes(
             &host
-                .call_bytes(&legacy_later_operation)
+                .call_bytes(legacy_later_operation)
                 .expect("pre-release later request receives a response"),
         )
         .expect("later response decodes");
@@ -1215,7 +1305,7 @@ mod tests {
         ))
         .unwrap();
         let response: PluginHostResponse =
-            postcard::from_bytes(&host.call_bytes(&request).unwrap()).unwrap();
+            postcard::from_bytes(&host.call_bytes(request).unwrap()).unwrap();
         assert_matches!(
             response,
             PluginHostResponse::ConfigGet(PluginResult::Err(PluginError {
@@ -1237,32 +1327,88 @@ mod tests {
             None,
         )
         .for_invocation(Duration::ZERO);
-        let mut request = scryer_plugin_sdk::host::PluginHttpRequest {
+        let mut request = GuestHttpRequest {
             url: "https://allowed.example/path".into(),
             method: Some("GET".into()),
             headers: BTreeMap::new(),
-            body: Vec::new(),
+            body: Bytes::new(),
         };
         assert_eq!(
             host.http_request(request.clone()).unwrap_err().kind,
             HostHttpErrorKind::Timeout
         );
-        request.body = vec![0; MAX_HOST_REQUEST_BYTES + 1];
+        request.body = vec![0; MAX_HOST_REQUEST_BYTES + 1].into();
         assert_eq!(
             host.http_request(request).unwrap_err().kind,
-            HostHttpErrorKind::InvalidRequest
+            HostHttpErrorKind::RequestTooLarge
         );
         assert_matches!(
-            CommandHost::disabled().call_bytes(&[255]),
+            CommandHost::disabled().call_bytes(vec![255]),
             Err(CommandHostError::InvalidRequest(_))
         );
+    }
+
+    /// The largest torrent or NZB a contract 1.0 client can send in one
+    /// request, for each way clients put one in a body. The framing is that of
+    /// a plain add; more fields take their own size off these numbers.
+    #[test]
+    fn the_request_cap_bounds_the_payload_a_1_0_client_can_send() {
+        // (transport, content type, bytes around the payload, base64, largest payload)
+        let transports: [(&str, &str, usize, bool, usize); 3] = [
+            (
+                "multipart",
+                "multipart/form-data; boundary=scryer-boundary",
+                "--scryer-boundary\r\ncontent-disposition: form-data; name=\"torrents\"; \
+                 filename=\"a.torrent\"\r\n\r\n\r\n--scryer-boundary--\r\n"
+                    .len(),
+                false,
+                17_825_564,
+            ),
+            (
+                "base64 in JSON",
+                "application/json",
+                r#"{"method":"torrent-add","arguments":{"metainfo":""}}"#.len(),
+                true,
+                13_369_242,
+            ),
+            (
+                "XML-RPC",
+                "text/xml",
+                "<?xml version=\"1.0\"?><methodCall><methodName>load.raw_start</methodName><params>\
+                 <param><value><string></string></value></param><param><value><base64></base64>\
+                 </value></param></params></methodCall>"
+                    .len(),
+                true,
+                13_369_140,
+            ),
+        ];
+        let host = CommandHost::disabled();
+        for (transport, content_type, framing, base64, largest) in transports {
+            let accepted = |raw: usize| {
+                let carried = if base64 { raw.div_ceil(3) * 4 } else { raw };
+                let request = PluginHostRequest::Http(scryer_plugin_sdk::host::PluginHttpRequest {
+                    url: "http://127.0.0.1:8080/api/v2/torrents/add".into(),
+                    method: Some("POST".into()),
+                    headers: BTreeMap::from([("content-type".into(), content_type.into())]),
+                    body: vec![0; framing + carried],
+                });
+                let encoded = postcard::to_allocvec(&request).expect("the request encodes");
+                match host.call_bytes(encoded) {
+                    Ok(_) => true,
+                    Err(CommandHostError::InvalidRequest(_)) => false,
+                    Err(error) => panic!("{transport}: {error}"),
+                }
+            };
+            assert!(accepted(largest), "{transport}: {largest}");
+            assert!(!accepted(largest + 1), "{transport}: {largest} + 1");
+        }
     }
 
     #[test]
     fn host_rejects_oversized_encoded_request_before_decoding() {
         let request = vec![0; MAX_HOST_REQUEST_BYTES + 1];
         let error = CommandHost::disabled()
-            .call_bytes(&request)
+            .call_bytes(request)
             .expect_err("oversized encoded request must be rejected");
         assert_matches!(error, CommandHostError::InvalidRequest(_));
     }
@@ -1360,10 +1506,9 @@ mod tests {
             ],
             status: ArchivePluginStatus::Ok,
         });
-        let response =
-            tokio::task::spawn_blocking(move || host.service_request(archive_request("zip")))
-                .await
-                .expect("archive host task completes");
+        let response = tokio::task::spawn_blocking(move || serve(&host, archive_request("zip")))
+            .await
+            .expect("archive host task completes");
 
         let PluginHostResponse::ArchiveExtract(PluginResult::Ok(response)) = response else {
             panic!("archive host service did not return a successful typed response");
@@ -1389,14 +1534,15 @@ mod tests {
             status: ArchivePluginStatus::Ok,
         });
         let response = tokio::task::spawn_blocking(move || {
-            host.service_request(PluginHostRequest::ArchiveExtract(
-                PluginArchiveExtractRequest {
+            serve(
+                &host,
+                PluginHostRequest::ArchiveExtract(PluginArchiveExtractRequest {
                     content: vec![0; MAX_ARCHIVE_ARTIFACT_BYTES + 1],
                     format: "zip".to_string(),
                     filename: None,
                     password: None,
-                },
-            ))
+                }),
+            )
         })
         .await
         .expect("archive host task completes");
@@ -1419,10 +1565,9 @@ mod tests {
             outputs: Vec::new(),
             status: ArchivePluginStatus::Ok,
         });
-        let response =
-            tokio::task::spawn_blocking(move || host.service_request(archive_request("rar")))
-                .await
-                .expect("archive host task completes");
+        let response = tokio::task::spawn_blocking(move || serve(&host, archive_request("rar")))
+            .await
+            .expect("archive host task completes");
 
         let PluginHostResponse::ArchiveExtract(PluginResult::Err(error)) = response else {
             panic!("an unhandled format must fail");
@@ -1437,10 +1582,9 @@ mod tests {
             outputs: Vec::new(),
             status: ArchivePluginStatus::PasswordRequired,
         });
-        let response =
-            tokio::task::spawn_blocking(move || host.service_request(archive_request("zip")))
-                .await
-                .expect("archive host task completes");
+        let response = tokio::task::spawn_blocking(move || serve(&host, archive_request("zip")))
+            .await
+            .expect("archive host task completes");
 
         let PluginHostResponse::ArchiveExtract(PluginResult::Err(error)) = response else {
             panic!("a password-required archive must fail");
@@ -1465,7 +1609,7 @@ mod tests {
             None,
         );
         let PluginHostResponse::ArchiveExtract(PluginResult::Err(error)) =
-            host.service_request(archive_request("zip"))
+            serve(&host, archive_request("zip"))
         else {
             panic!("a host with no extractor installed must fail");
         };
@@ -1474,7 +1618,7 @@ mod tests {
 
     #[test]
     fn disabled_host_rejects_archive_extraction() {
-        let response = CommandHost::disabled().service_request(archive_request("xz"));
+        let response = serve(&CommandHost::disabled(), archive_request("xz"));
 
         assert_matches!(
             response,
@@ -1494,7 +1638,7 @@ mod tests {
     // handle table.
     // ------------------------------------------------------------------
 
-    use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
+    use scryer_codec::base64::STANDARD as BASE64;
 
     use crate::process_host::ProcessHost;
     use crate::socket_host::SocketHost;
@@ -1601,37 +1745,40 @@ mod tests {
         let host = notification_host(&descriptor, None);
 
         let PluginHostResponse::SocketOpen(PluginResult::Ok(opened)) =
-            host.service_request(open_request(port))
+            serve(&host, open_request(port))
         else {
             panic!("a granted socket must open");
         };
 
-        let PluginHostResponse::SocketWrite(PluginResult::Ok(written)) =
-            host.service_request(PluginHostRequest::SocketWrite(SocketWriteRequest {
+        let PluginHostResponse::SocketWrite(PluginResult::Ok(written)) = serve(
+            &host,
+            PluginHostRequest::SocketWrite(SocketWriteRequest {
                 handle: opened.handle,
                 data_base64: BASE64.encode(SOCKET_PROBE),
-            }))
-        else {
+            }),
+        ) else {
             panic!("an open socket must accept a bounded write");
         };
         assert_eq!(written.bytes_written, SOCKET_PROBE.len());
 
-        let PluginHostResponse::SocketRead(PluginResult::Ok(read)) =
-            host.service_request(PluginHostRequest::SocketRead(SocketReadRequest {
+        let PluginHostResponse::SocketRead(PluginResult::Ok(read)) = serve(
+            &host,
+            PluginHostRequest::SocketRead(SocketReadRequest {
                 handle: opened.handle,
                 max_bytes: 64,
-            }))
-        else {
+            }),
+        ) else {
             panic!("an open socket must read the listener reply back");
         };
         assert_eq!(read.data_base64, BASE64.encode(SOCKET_REPLY));
         assert!(!read.eof);
 
-        let PluginHostResponse::SocketClose(PluginResult::Ok(closed)) =
-            host.service_request(PluginHostRequest::SocketClose(SocketCloseRequest {
+        let PluginHostResponse::SocketClose(PluginResult::Ok(closed)) = serve(
+            &host,
+            PluginHostRequest::SocketClose(SocketCloseRequest {
                 handle: opened.handle,
-            }))
-        else {
+            }),
+        ) else {
             panic!("an open socket must close");
         };
         assert!(closed.closed);
@@ -1675,7 +1822,7 @@ mod tests {
         };
 
         let PluginHostResponse::SocketOpen(PluginResult::Err(error)) =
-            host.service_request(open_request(25))
+            serve(&host, open_request(25))
         else {
             panic!("an ungranted socket must be denied");
         };
@@ -1729,7 +1876,7 @@ mod tests {
             }),
             PluginHostRequest::SocketClose(SocketCloseRequest { handle: 1 }),
         ] {
-            let code = match host.service_request(request) {
+            let code = match serve(&host, request) {
                 PluginHostResponse::SocketOpen(PluginResult::Err(error))
                 | PluginHostResponse::SocketRead(PluginResult::Err(error))
                 | PluginHostResponse::SocketWrite(PluginResult::Err(error))
@@ -1746,21 +1893,24 @@ mod tests {
         let host = CommandHost::disabled();
 
         assert_matches!(
-            host.service_request(open_request(25)),
+            serve(&host, open_request(25)),
             PluginHostResponse::SocketOpen(PluginResult::Err(PluginError {
                 code: PluginErrorCode::Unsupported,
                 ..
             }))
         );
         assert_matches!(
-            host.service_request(PluginHostRequest::ProcessExec(PluginProcessExecRequest {
-                command: "/bin/echo".to_string(),
-                args: Vec::new(),
-                env: BTreeMap::new(),
-                cwd: None,
-                stdin: Vec::new(),
-                timeout_ms: None,
-            })),
+            serve(
+                &host,
+                PluginHostRequest::ProcessExec(PluginProcessExecRequest {
+                    command: "/bin/echo".to_string(),
+                    args: Vec::new(),
+                    env: BTreeMap::new(),
+                    cwd: None,
+                    stdin: Vec::new(),
+                    timeout_ms: None,
+                })
+            ),
             PluginHostResponse::ProcessExec(PluginResult::Err(PluginError {
                 code: PluginErrorCode::Unsupported,
                 ..
@@ -1778,11 +1928,12 @@ mod tests {
         let host = notification_host(&descriptor, None);
 
         let PluginHostResponse::SocketOpen(PluginResult::Ok(opened)) =
-            host.service_request(open_request(port))
+            serve(&host, open_request(port))
         else {
             panic!("a granted socket must open");
         };
-        let PluginHostResponse::SocketStartTls(PluginResult::Err(error)) = host.service_request(
+        let PluginHostResponse::SocketStartTls(PluginResult::Err(error)) = serve(
+            &host,
             PluginHostRequest::SocketStartTls(scryer_plugin_sdk::SocketStartTlsRequest {
                 handle: opened.handle,
                 host: "127.0.0.1".to_string(),
@@ -1808,8 +1959,9 @@ mod tests {
         let test_name =
             "wasmtime_host::command_host::tests::the_process_arm_runs_an_allowlisted_command";
 
-        let PluginHostResponse::ProcessExec(PluginResult::Ok(response)) =
-            host.service_request(PluginHostRequest::ProcessExec(PluginProcessExecRequest {
+        let PluginHostResponse::ProcessExec(PluginResult::Ok(response)) = serve(
+            &host,
+            PluginHostRequest::ProcessExec(PluginProcessExecRequest {
                 command: command.to_string(),
                 args: vec![
                     "--list".to_string(),
@@ -1820,8 +1972,8 @@ mod tests {
                 cwd: None,
                 stdin: Vec::new(),
                 timeout_ms: Some(5_000),
-            }))
-        else {
+            }),
+        ) else {
             panic!("an allowlisted command must run");
         };
         assert_eq!(response.exit_code, 0);
@@ -1838,16 +1990,17 @@ mod tests {
         let descriptor = notification_descriptor(Vec::new(), true);
         let host = notification_host(&descriptor, Some(r#"{"path":"/bin/echo"}"#));
 
-        let PluginHostResponse::ProcessExec(PluginResult::Err(error)) =
-            host.service_request(PluginHostRequest::ProcessExec(PluginProcessExecRequest {
+        let PluginHostResponse::ProcessExec(PluginResult::Err(error)) = serve(
+            &host,
+            PluginHostRequest::ProcessExec(PluginProcessExecRequest {
                 command: "/bin/sh".to_string(),
                 args: vec!["-c".to_string(), "echo pwned".to_string()],
                 env: BTreeMap::new(),
                 cwd: None,
                 stdin: Vec::new(),
                 timeout_ms: Some(5_000),
-            }))
-        else {
+            }),
+        ) else {
             panic!("a command outside the allowlist must be denied");
         };
         assert_eq!(error.code, PluginErrorCode::Permanent);
@@ -1870,16 +2023,17 @@ mod tests {
         let descriptor = notification_descriptor(Vec::new(), false);
         let host = notification_host(&descriptor, Some(r#"{"path":"/bin/echo"}"#));
 
-        let PluginHostResponse::ProcessExec(PluginResult::Err(error)) =
-            host.service_request(PluginHostRequest::ProcessExec(PluginProcessExecRequest {
+        let PluginHostResponse::ProcessExec(PluginResult::Err(error)) = serve(
+            &host,
+            PluginHostRequest::ProcessExec(PluginProcessExecRequest {
                 command: "/bin/echo".to_string(),
                 args: Vec::new(),
                 env: BTreeMap::new(),
                 cwd: None,
                 stdin: Vec::new(),
                 timeout_ms: Some(5_000),
-            }))
-        else {
+            }),
+        ) else {
             panic!("an empty allowlist must deny");
         };
         assert_eq!(error.code, PluginErrorCode::Permanent);
@@ -1895,21 +2049,25 @@ mod tests {
         let host = notification_host(&descriptor, None);
 
         let PluginHostResponse::SocketOpen(PluginResult::Ok(opened)) =
-            host.service_request(open_request(port))
+            serve(&host, open_request(port))
         else {
             panic!("a granted socket must open");
         };
-        host.service_request(PluginHostRequest::SocketWrite(SocketWriteRequest {
-            handle: opened.handle,
-            data_base64: BASE64.encode(SOCKET_PROBE),
-        }));
-        let PluginHostResponse::SocketRead(PluginResult::Ok(read)) =
-            host.service_request(PluginHostRequest::SocketRead(SocketReadRequest {
+        serve(
+            &host,
+            PluginHostRequest::SocketWrite(SocketWriteRequest {
+                handle: opened.handle,
+                data_base64: BASE64.encode(SOCKET_PROBE),
+            }),
+        );
+        let PluginHostResponse::SocketRead(PluginResult::Ok(read)) = serve(
+            &host,
+            PluginHostRequest::SocketRead(SocketReadRequest {
                 handle: opened.handle,
                 // Far beyond the socket host's 64 KiB per-call cap.
                 max_bytes: MAX_HOST_REQUEST_BYTES,
-            }))
-        else {
+            }),
+        ) else {
             panic!("an oversized max_bytes must be clamped, not refused");
         };
         assert_eq!(

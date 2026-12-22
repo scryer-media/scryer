@@ -6,6 +6,8 @@ pub mod builtins;
 mod download_client_adapter;
 mod embedded_descriptor;
 mod guest_path;
+mod http_body;
+mod indexer_actions;
 mod indexer_adapter;
 mod list_adapter;
 mod loader;

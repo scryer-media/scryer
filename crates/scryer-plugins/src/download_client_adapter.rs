@@ -1,17 +1,19 @@
 use std::{
     collections::HashMap,
+    io::Read,
     sync::{Arc, Mutex},
 };
 
 use async_trait::async_trait;
-use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use chrono::{DateTime, Utc};
+use scryer_application::disk::{Disk, Open};
 use scryer_application::{
-    AppError, AppResult, ClientJobLocator, DownloadClient, DownloadClientAddRequest,
+    AppError, AppResult, ArtifactBytes, ClientJobLocator, DownloadClient, DownloadClientAddRequest,
     DownloadClientFeedbackScope, DownloadClientMarkImportedRequest, DownloadClientObservation,
-    DownloadClientStatus, DownloadGrabResult, DownloadSourceKind, ResolvedDownloadArtifact,
-    StagedNzbRef, plugin_codes,
+    DownloadClientStatus, DownloadGrabResult, DownloadSourceKind, DownloadSubmitRefusal,
+    ResolvedDownloadArtifact, StagedNzbRef, plugin_codes,
 };
+use scryer_codec::base64::STANDARD as BASE64;
 use scryer_domain::{
     CompletedDownload, DownloadQueueItem, DownloadQueueState, DownloadSeedingSnapshot,
 };
@@ -37,7 +39,7 @@ use crate::types::{
     PluginDownloadListRecentCompletedRequest, PluginDownloadRelease, PluginDownloadRouting,
     PluginDownloadSource, PluginDownloadTitle, PluginTorrentOptions, PluginTorrentQueuePlacement,
 };
-use crate::wasmtime_host::command_host::CommandHost;
+use crate::wasmtime_host::command_host::{CommandHost, RequestSizeRefusal};
 use crate::wasmtime_host::{
     DownloadClientComponentInvocation, SCRATCH_GUEST_PATH, client_folder_unreachable,
     process_download_client_component,
@@ -52,7 +54,7 @@ pub(crate) const DOWNLOAD_CLIENT_PLUGIN_TIMEOUT: std::time::Duration =
 /// The legacy reactor is instantiated once and re-entered under a mutex. The
 /// other two arms carry *identical* state — the artifact bytes and the
 /// client-scoped [`CommandHost`] — because the wasip1 command ABI and the
-/// `scryer:download-client/download-client@1.0.0` component world differ only
+/// `scryer:download-client/download-client` component worlds differ only
 /// in transport: the same `PluginCommandRequest` envelope, the same host
 /// services, the same folders from the client's settings. Everything a client
 /// observes across invocations, the [`CommandHost`] state map included, is
@@ -129,7 +131,8 @@ impl SeedingObservationCache {
     }
 }
 
-/// State for one `scryer:download-client/download-client@1.0.0` client.
+/// State for one `scryer:download-client/download-client` client, of either
+/// contract version.
 struct ComponentDownloadClient {
     wasm: Arc<Vec<u8>>,
     command_host: CommandHost,
@@ -138,9 +141,13 @@ struct ComponentDownloadClient {
 }
 
 impl ComponentDownloadClient {
-    fn new(wasm: Vec<u8>, command_host: CommandHost, folders: Vec<ClientFolderGrant>) -> Arc<Self> {
+    fn new(
+        wasm: Arc<Vec<u8>>,
+        command_host: CommandHost,
+        folders: Vec<ClientFolderGrant>,
+    ) -> Arc<Self> {
         Arc::new(Self {
-            wasm: Arc::new(wasm),
+            wasm,
             command_host,
             folders,
             invocation_lock: tokio::sync::Mutex::new(()),
@@ -311,9 +318,9 @@ fn read_only_folder_inside_writable(setting: &str, folder: &str) -> AppError {
 }
 
 impl WasmDownloadClient {
-    /// A `scryer:download-client/download-client@1.0.0` component client.
+    /// A `scryer:download-client/download-client` component client.
     pub fn new_component(
-        wasm: Vec<u8>,
+        wasm: impl Into<Arc<Vec<u8>>>,
         descriptor: PluginDescriptor,
         client_id: String,
         client_name: String,
@@ -321,7 +328,7 @@ impl WasmDownloadClient {
         folders: Vec<ClientFolderGrant>,
     ) -> Self {
         Self {
-            runtime: ComponentDownloadClient::new(wasm, command_host, folders),
+            runtime: ComponentDownloadClient::new(wasm.into(), command_host, folders),
             descriptor,
             client_name,
             client_id,
@@ -433,6 +440,19 @@ impl WasmDownloadClient {
         command: PluginDownloadClientCommand,
         operation: &'static str,
     ) -> AppResult<PluginDownloadClientCommandResult> {
+        self.invoke_on(&self.runtime.command_host, command, operation, None)
+            .await
+    }
+
+    /// Run one command against `command_host`, this client's own or a clone of
+    /// it. `payload` is what the host holds for the command.
+    async fn invoke_on(
+        &self,
+        command_host: &CommandHost,
+        command: PluginDownloadClientCommand,
+        operation: &'static str,
+        payload: Option<ArtifactBytes>,
+    ) -> AppResult<PluginDownloadClientCommandResult> {
         let client = &self.runtime;
         // One invocation at a time: the component is instance-per-request, but
         // the client's `CommandHost` state map — where it keeps the session
@@ -446,12 +466,13 @@ impl WasmDownloadClient {
             preopens,
             timeout: DOWNLOAD_CLIENT_PLUGIN_TIMEOUT,
             memory_max_bytes: None,
-            command_host: client.command_host.clone(),
+            command_host: command_host.clone(),
         };
         let request = PluginCommandRequest::new(PluginCommand::DownloadClient(command));
         let response = process_download_client_component(
             &spec,
-            &request,
+            request,
+            payload,
             DownloadClientComponentInvocation {
                 plugin_id: &self.descriptor.id,
                 plugin_version: &self.descriptor.version,
@@ -608,15 +629,62 @@ fn parse_timestamp(raw: Option<String>) -> Option<DateTime<Utc>> {
         })
 }
 
+/// Where a plugin finds the torrent or NZB of an add.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AddBytesPlacement {
+    /// In the request, as base64.
+    InRequest,
+    /// On the host, for a plugin that declares `host_held_payload`.
+    Held,
+}
+
+/// The torrent or NZB of an add, in the one form its plugin takes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum AddBytes {
+    TorrentBase64(String),
+    NzbBase64(String),
+    HeldTorrent(ArtifactBytes),
+    HeldNzb(ArtifactBytes),
+}
+
+impl AddBytes {
+    fn torrent(bytes: &ArtifactBytes, placement: AddBytesPlacement) -> Self {
+        match placement {
+            AddBytesPlacement::InRequest => Self::TorrentBase64(BASE64.encode(bytes)),
+            AddBytesPlacement::Held => Self::HeldTorrent(bytes.clone()),
+        }
+    }
+
+    fn nzb(bytes: &ArtifactBytes, placement: AddBytesPlacement) -> Self {
+        match placement {
+            AddBytesPlacement::InRequest => Self::NzbBase64(BASE64.encode(bytes)),
+            AddBytesPlacement::Held => Self::HeldNzb(bytes.clone()),
+        }
+    }
+
+    fn input_kind(&self) -> DownloadInputKind {
+        match self {
+            Self::TorrentBase64(_) | Self::HeldTorrent(_) => DownloadInputKind::TorrentBytes,
+            Self::NzbBase64(_) | Self::HeldNzb(_) => DownloadInputKind::Nzb,
+        }
+    }
+
+    fn held(&self) -> Option<ArtifactBytes> {
+        match self {
+            Self::HeldTorrent(bytes) | Self::HeldNzb(bytes) => Some(bytes.clone()),
+            Self::TorrentBase64(_) | Self::NzbBase64(_) => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct ResolvedTorrentSource {
     download_url: Option<String>,
     magnet_uri: Option<String>,
-    torrent_bytes_base64: Option<String>,
+    bytes: Option<AddBytes>,
     torrent_url: Option<String>,
     torrent_file_name: Option<String>,
     torrent_content_type: Option<String>,
-    nzb_bytes_base64: Option<String>,
     nzb_file_name: Option<String>,
     nzb_content_type: Option<String>,
 }
@@ -1092,40 +1160,125 @@ fn derive_nzb_file_name(request: &DownloadClientAddRequest) -> Option<String> {
     })
 }
 
-async fn load_staged_nzb_payload(staged_nzb: &StagedNzbRef) -> AppResult<String> {
-    let compressed = scryer_application::disk::Disk::process()
-        .read(&staged_nzb.compressed_path)
+/// The most a staged NZB may inflate to when its record carries no size: what
+/// staging itself accepts for one NZB.
+const UNSIZED_STAGED_NZB_MAX_BYTES: u64 = 32 * 1024 * 1024;
+
+/// The staged NZB, in the form the plugin takes.
+async fn load_staged_nzb(
+    staged_nzb: &StagedNzbRef,
+    placement: AddBytesPlacement,
+) -> AppResult<AddBytes> {
+    let file = Disk::process()
+        .open(&staged_nzb.compressed_path, Open::read())
         .await
         .map_err(|error| {
             AppError::Repository(format!("failed to open staged nzb artifact: {error}"))
-        })?;
-    let bytes = zstd::stream::decode_all(compressed.as_slice()).map_err(|error| {
+        })?
+        .into_std()
+        .await;
+    let staged_nzb = staged_nzb.clone();
+    tokio::task::spawn_blocking(move || read_staged_nzb(file, &staged_nzb, placement))
+        .await
+        .map_err(|error| {
+            AppError::Repository(format!("staged nzb decompression did not finish: {error}"))
+        })?
+}
+
+/// Inflate a staged NZB straight into the form the plugin takes. The
+/// compressed file is never held whole, nor is the plain NZB beside its base64.
+fn read_staged_nzb(
+    compressed: impl Read,
+    staged_nzb: &StagedNzbRef,
+    placement: AddBytesPlacement,
+) -> AppResult<AddBytes> {
+    // Room for the recorded size, which is a real file's; never for more than
+    // staging accepts, whatever the record says.
+    let reserved =
+        usize::try_from(staged_nzb.raw_size_bytes.min(UNSIZED_STAGED_NZB_MAX_BYTES)).unwrap_or(0);
+    match placement {
+        AddBytesPlacement::InRequest => {
+            let mut encoded = String::with_capacity(BASE64.encoded_len(reserved).unwrap_or(0));
+            inflate_staged_nzb(compressed, staged_nzb, |piece| {
+                BASE64.encode_onto(piece, &mut encoded);
+            })?;
+            Ok(AddBytes::NzbBase64(encoded))
+        }
+        AddBytesPlacement::Held => {
+            let mut plain = Vec::with_capacity(reserved);
+            inflate_staged_nzb(compressed, staged_nzb, |piece| {
+                plain.extend_from_slice(piece);
+            })?;
+            Ok(AddBytes::HeldNzb(plain.into()))
+        }
+    }
+}
+
+/// Hand `take` the staged NZB piece by piece. Every piece but the last is a
+/// multiple of three bytes long, so each can be encoded on its own. Inflating
+/// stops one byte past the size staging recorded.
+fn inflate_staged_nzb(
+    compressed: impl Read,
+    staged_nzb: &StagedNzbRef,
+    mut take: impl FnMut(&[u8]),
+) -> AppResult<()> {
+    const PIECE_BYTES: usize = 48 * 1024;
+
+    let decompression_failed = |error: std::io::Error| {
         AppError::Repository(format!(
             "failed to decompress staged nzb artifact {}: {error}",
             staged_nzb.compressed_path.display()
         ))
-    })?;
-    if staged_nzb.raw_size_bytes > 0 && bytes.len() as u64 != staged_nzb.raw_size_bytes {
+    };
+    let recorded = (staged_nzb.raw_size_bytes > 0).then_some(staged_nzb.raw_size_bytes);
+    let limit = recorded.unwrap_or(UNSIZED_STAGED_NZB_MAX_BYTES);
+    let mut inflated = zstd::stream::read::Decoder::new(compressed)
+        .map_err(decompression_failed)?
+        .take(limit.saturating_add(1));
+
+    let mut piece = Vec::with_capacity(PIECE_BYTES);
+    let mut total = 0u64;
+    loop {
+        piece.clear();
+        let read = inflated
+            .by_ref()
+            .take(PIECE_BYTES as u64)
+            .read_to_end(&mut piece)
+            .map_err(decompression_failed)?;
+        if read == 0 {
+            break;
+        }
+        total = total.saturating_add(read as u64);
+        if total > limit {
+            return Err(AppError::Repository(format!(
+                "staged nzb artifact {} decompresses to more than {limit} bytes",
+                staged_nzb.id
+            )));
+        }
+        take(&piece);
+    }
+    if let Some(expected) = recorded
+        && total != expected
+    {
         return Err(AppError::Repository(format!(
-            "staged nzb artifact {} decompressed to {} bytes, expected {}",
-            staged_nzb.id,
-            bytes.len(),
-            staged_nzb.raw_size_bytes
+            "staged nzb artifact {} decompressed to {total} bytes, expected {expected}",
+            staged_nzb.id
         )));
     }
-    Ok(BASE64.encode(bytes))
+    Ok(())
 }
 
 fn select_plugin_input_kind(
     source_kind: DownloadSourceKind,
     resolved: &ResolvedTorrentSource,
 ) -> DownloadInputKind {
-    if resolved.nzb_bytes_base64.is_some() {
+    let carried = resolved.bytes.as_ref().map(AddBytes::input_kind);
+    if carried == Some(DownloadInputKind::Nzb) {
         DownloadInputKind::Nzb
     } else if resolved.magnet_uri.is_some() {
         DownloadInputKind::MagnetUri
-    } else if resolved.torrent_bytes_base64.is_some() {
-        DownloadInputKind::TorrentBytes
+    } else if let Some(kind) = carried {
+        kind
     } else if resolved.torrent_url.is_some() {
         DownloadInputKind::TorrentUrl
     } else {
@@ -1133,57 +1286,99 @@ fn select_plugin_input_kind(
     }
 }
 
+fn resolved_artifact_kind(artifact: &ResolvedDownloadArtifact) -> DownloadSourceKind {
+    match artifact {
+        ResolvedDownloadArtifact::Nzb { .. } => DownloadSourceKind::NzbFile,
+        ResolvedDownloadArtifact::Magnet { .. } => DownloadSourceKind::MagnetUri,
+        ResolvedDownloadArtifact::TorrentFile { .. } => DownloadSourceKind::TorrentFile,
+    }
+}
+
 fn resolved_artifact_source(
     artifact: &ResolvedDownloadArtifact,
-) -> (DownloadSourceKind, ResolvedTorrentSource) {
+    placement: AddBytesPlacement,
+) -> ResolvedTorrentSource {
     match artifact {
         ResolvedDownloadArtifact::Nzb {
             bytes,
             file_name,
             content_type,
             ..
-        } => (
-            DownloadSourceKind::NzbFile,
-            ResolvedTorrentSource {
-                download_url: None,
-                nzb_bytes_base64: Some(BASE64.encode(bytes)),
-                nzb_file_name: file_name.clone(),
-                nzb_content_type: content_type
-                    .clone()
-                    .or_else(|| Some("application/x-nzb".to_string())),
-                ..ResolvedTorrentSource::default()
-            },
-        ),
+        } => ResolvedTorrentSource {
+            bytes: Some(AddBytes::nzb(bytes, placement)),
+            nzb_file_name: file_name.clone(),
+            nzb_content_type: content_type
+                .clone()
+                .or_else(|| Some("application/x-nzb".to_string())),
+            ..ResolvedTorrentSource::default()
+        },
         ResolvedDownloadArtifact::Magnet {
             uri,
             info_hash_hint: _,
-        } => (
-            DownloadSourceKind::MagnetUri,
-            ResolvedTorrentSource {
-                download_url: None,
-                magnet_uri: Some(uri.clone()),
-                ..ResolvedTorrentSource::default()
-            },
-        ),
+        } => ResolvedTorrentSource {
+            magnet_uri: Some(uri.clone()),
+            ..ResolvedTorrentSource::default()
+        },
         ResolvedDownloadArtifact::TorrentFile {
             bytes,
             file_name,
             content_type,
             info_hash_hint: _,
-        } => (
-            DownloadSourceKind::TorrentFile,
-            ResolvedTorrentSource {
-                download_url: None,
-                torrent_url: None,
-                torrent_bytes_base64: Some(BASE64.encode(bytes)),
-                torrent_file_name: file_name.clone(),
-                torrent_content_type: content_type
-                    .clone()
-                    .or_else(|| Some("application/x-bittorrent".to_string())),
-                ..ResolvedTorrentSource::default()
-            },
-        ),
+        } => ResolvedTorrentSource {
+            bytes: Some(AddBytes::torrent(bytes, placement)),
+            torrent_file_name: file_name.clone(),
+            torrent_content_type: content_type
+                .clone()
+                .or_else(|| Some("application/x-bittorrent".to_string())),
+            ..ResolvedTorrentSource::default()
+        },
     }
+}
+
+/// What the plugin is handed for this grab. The payload is taken once, and
+/// a staged NZB stands in for resolved NZB bytes rather than joining them.
+async fn plugin_add_source(
+    request: &DownloadClientAddRequest,
+    placement: AddBytesPlacement,
+) -> AppResult<(DownloadSourceKind, ResolvedTorrentSource)> {
+    let source_hint = request.source_hint.as_deref();
+    let artifact = request.resolved_download_artifact.as_ref();
+    let source_kind = artifact
+        .map(resolved_artifact_kind)
+        .or(request.source_kind)
+        .or_else(|| DownloadSourceKind::infer_from_hint(source_hint))
+        .unwrap_or(DownloadSourceKind::TorrentFile);
+    let staged_nzb = request.staged_nzb.as_ref().filter(|_| {
+        matches!(
+            source_kind,
+            DownloadSourceKind::NzbFile | DownloadSourceKind::NzbUrl
+        )
+    });
+
+    let mut source = match (staged_nzb, artifact) {
+        (None, Some(artifact)) => resolved_artifact_source(artifact, placement),
+        (Some(_), Some(_)) => ResolvedTorrentSource::default(),
+        // Nothing was resolved: the client is told where the release is.
+        (_, None) => ResolvedTorrentSource {
+            download_url: request.source_hint.clone(),
+            torrent_url: request.source_hint.clone().filter(|url| {
+                matches!(source_kind, DownloadSourceKind::TorrentFile)
+                    && (url.starts_with("http://") || url.starts_with("https://"))
+            }),
+            ..ResolvedTorrentSource::default()
+        },
+    };
+    if let Some(staged_nzb) = staged_nzb {
+        source.bytes = Some(load_staged_nzb(staged_nzb, placement).await?);
+        source.nzb_file_name = derive_nzb_file_name(request);
+        source.nzb_content_type = Some("application/x-nzb".to_string());
+    }
+    if source.magnet_uri.is_none() {
+        source.magnet_uri = source_hint
+            .filter(|hint| hint.starts_with("magnet:"))
+            .map(str::to_string);
+    }
+    Ok((source_kind, source))
 }
 
 fn build_plugin_add_request(
@@ -1197,19 +1392,19 @@ fn build_plugin_add_request(
         info_hash_v2: request.info_hash_hint.clone(),
         ..PluginDownloadRelease::default()
     });
+    let kind = select_plugin_input_kind(source_kind, &resolved);
+    let carries_torrent =
+        resolved.bytes.as_ref().map(AddBytes::input_kind) == Some(DownloadInputKind::TorrentBytes);
     let source_preference = [
         (resolved.magnet_uri.is_some(), DownloadInputKind::MagnetUri),
-        (
-            resolved.torrent_bytes_base64.is_some(),
-            DownloadInputKind::TorrentBytes,
-        ),
+        (carries_torrent, DownloadInputKind::TorrentBytes),
         (
             resolved.torrent_url.is_some(),
             DownloadInputKind::TorrentUrl,
         ),
         (
             matches!(source_kind, DownloadSourceKind::TorrentFile)
-                && (resolved.torrent_bytes_base64.is_some()
+                && (carries_torrent
                     || resolved.torrent_url.is_some()
                     || resolved.download_url.is_some()),
             DownloadInputKind::TorrentFile,
@@ -1219,19 +1414,25 @@ fn build_plugin_add_request(
     .filter_map(|(enabled, kind)| enabled.then_some(kind))
     .collect::<Vec<_>>();
     let isolation = build_isolation_entries(request.category.as_deref());
+    // Bytes held on the host are named by `kind` alone.
+    let (torrent_bytes_base64, nzb_bytes_base64) = match resolved.bytes {
+        Some(AddBytes::TorrentBase64(encoded)) => (Some(encoded), None),
+        Some(AddBytes::NzbBase64(encoded)) => (None, Some(encoded)),
+        Some(AddBytes::HeldTorrent(_) | AddBytes::HeldNzb(_)) | None => (None, None),
+    };
 
     PluginDownloadClientAddRequest {
         source: PluginDownloadSource {
-            kind: select_plugin_input_kind(source_kind, &resolved),
+            kind,
             download_url: resolved.download_url,
             magnet_uri: resolved.magnet_uri,
-            torrent_bytes_base64: resolved.torrent_bytes_base64,
+            torrent_bytes_base64,
             torrent_url: resolved.torrent_url,
             torrent_file_name: resolved
                 .torrent_file_name
                 .or_else(|| derive_torrent_file_name(request)),
             torrent_content_type: resolved.torrent_content_type,
-            nzb_bytes_base64: resolved.nzb_bytes_base64,
+            nzb_bytes_base64,
             nzb_file_name: resolved.nzb_file_name,
             nzb_content_type: resolved.nzb_content_type,
             source_title: request.source_title_without_password(),
@@ -1341,99 +1542,54 @@ impl DownloadClient for WasmDownloadClient {
         &self,
         request: &DownloadClientAddRequest,
     ) -> AppResult<DownloadGrabResult> {
-        let source_hint = request.source_hint.clone();
-        let source_kind = request
-            .source_kind
-            .or_else(|| DownloadSourceKind::infer_from_hint(source_hint.as_deref()))
-            .unwrap_or(DownloadSourceKind::TorrentFile);
-        let resolved_artifact = request
-            .resolved_download_artifact
-            .as_ref()
-            .map(resolved_artifact_source);
-        let source_kind = resolved_artifact
-            .as_ref()
-            .map(|(source_kind, _)| *source_kind)
-            .unwrap_or(source_kind);
-
-        // When the source is a .torrent HTTP URL and we have no info_hash_hint,
-        // pre-fetch the torrent file so the plugin can compute the hash directly.
-        // Some trackers redirect .torrent URLs to magnet URIs — detect that and
-        // switch to the magnet path.
-        let torrent_bytes_base64 = resolved_artifact
-            .as_ref()
-            .and_then(|(_, resolved)| resolved.torrent_bytes_base64.clone());
-        let resolved_magnet_uri: Option<String> = resolved_artifact
-            .as_ref()
-            .and_then(|(_, resolved)| resolved.magnet_uri.clone());
-        let resolved_download_url = resolved_artifact
-            .is_none()
-            .then(|| source_hint.clone())
-            .flatten();
-        let torrent_url = if resolved_artifact.is_none() {
-            source_hint.clone().filter(|url| {
-                matches!(source_kind, DownloadSourceKind::TorrentFile)
-                    && (url.starts_with("http://") || url.starts_with("https://"))
-            })
+        let holds_payload = self
+            .descriptor
+            .download_client()
+            .is_some_and(|provider| provider.capabilities.host_held_payload);
+        let placement = if holds_payload {
+            AddBytesPlacement::Held
         } else {
-            None
+            AddBytesPlacement::InRequest
         };
-        let torrent_content_type = resolved_artifact
-            .as_ref()
-            .and_then(|(_, resolved)| resolved.torrent_content_type.clone());
-        let torrent_file_name = resolved_artifact
-            .as_ref()
-            .and_then(|(_, resolved)| resolved.torrent_file_name.clone());
-        let mut nzb_bytes_base64 = resolved_artifact
-            .as_ref()
-            .and_then(|(_, resolved)| resolved.nzb_bytes_base64.clone());
-        let mut nzb_file_name = resolved_artifact
-            .as_ref()
-            .and_then(|(_, resolved)| resolved.nzb_file_name.clone());
-        let mut nzb_content_type = resolved_artifact
-            .as_ref()
-            .and_then(|(_, resolved)| resolved.nzb_content_type.clone());
-        if matches!(
-            source_kind,
-            DownloadSourceKind::NzbFile | DownloadSourceKind::NzbUrl
-        ) && let Some(staged_nzb) = request.staged_nzb.as_ref()
-        {
-            nzb_bytes_base64 = Some(load_staged_nzb_payload(staged_nzb).await?);
-            nzb_file_name = derive_nzb_file_name(request);
-            nzb_content_type = Some("application/x-nzb".to_string());
-        }
+        let (source_kind, source) = plugin_add_source(request, placement).await?;
+        let payload = source.bytes.as_ref().and_then(AddBytes::held);
+        let plugin_request = build_plugin_add_request(request, source_kind, source);
 
-        let magnet_uri = resolved_magnet_uri.or_else(|| {
-            source_hint
-                .as_ref()
-                .filter(|v| v.starts_with("magnet:"))
-                .cloned()
-        });
-
-        let plugin_request = build_plugin_add_request(
-            request,
-            source_kind,
-            ResolvedTorrentSource {
-                download_url: resolved_download_url,
-                magnet_uri,
-                torrent_bytes_base64,
-                torrent_url,
-                torrent_file_name,
-                torrent_content_type,
-                nzb_bytes_base64,
-                nzb_file_name,
-                nzb_content_type,
-            },
-        );
-
-        let result = self
-            .invoke_command(PluginDownloadClientCommand::Add(plugin_request), "add")
-            .await?;
-        let PluginDownloadClientCommandResult::Add(result) = result else {
-            return Err(AppError::Repository(
-                "download-client command returned the wrong result for add".to_string(),
-            ));
-        };
-        let response = decode_download_add_result(result, "download add")?;
+        let size_refusal = RequestSizeRefusal::default();
+        let command_host = self.runtime.command_host.noting_size_refusal(&size_refusal);
+        let added = self
+            .invoke_on(
+                &command_host,
+                PluginDownloadClientCommand::Add(plugin_request),
+                "add",
+                payload,
+            )
+            .await
+            .and_then(|result| match result {
+                PluginDownloadClientCommandResult::Add(result) => {
+                    decode_download_add_result(result, "download add")
+                }
+                _ => Err(AppError::Repository(
+                    "download-client command returned the wrong result for add".to_string(),
+                )),
+            });
+        // The host refused the request itself, so the add failed for its size
+        // whatever the plugin calls it.
+        let response = added.map_err(|error| match size_refusal.refused() {
+            Some(refused) => {
+                tracing::debug!(
+                    client_id = %self.client_id,
+                    error = %error,
+                    "download client add failed after its request was refused for its size"
+                );
+                DownloadSubmitRefusal::payload_too_large_for_client(
+                    &self.client_name,
+                    refused.request_bytes,
+                    refused.limit_bytes,
+                )
+            }
+            None => error,
+        })?;
         Ok(map_add_response_to_grab_result(
             response,
             request,
@@ -1940,6 +2096,10 @@ impl DownloadClient for WasmDownloadClient {
 }
 
 #[cfg(test)]
+#[path = "download_client_payload_tests.rs"]
+mod payload_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use chrono::Utc;
@@ -2269,7 +2429,7 @@ mod tests {
         assert_eq!(history[0].seeding, None);
     }
 
-    fn sample_request() -> DownloadClientAddRequest {
+    pub(super) fn sample_request() -> DownloadClientAddRequest {
         DownloadClientAddRequest {
             http: None,
             search_facet: None,
@@ -2390,11 +2550,10 @@ mod tests {
             ResolvedTorrentSource {
                 download_url: request.source_hint.clone(),
                 magnet_uri: None,
-                torrent_bytes_base64: Some("dG9ycmVudA==".to_string()),
+                bytes: Some(AddBytes::TorrentBase64("dG9ycmVudA==".to_string())),
                 torrent_url: request.source_hint.clone(),
                 torrent_file_name: Some("Example.Release.torrent".to_string()),
                 torrent_content_type: Some("application/x-bittorrent".to_string()),
-                nzb_bytes_base64: None,
                 nzb_file_name: None,
                 nzb_content_type: None,
             },
@@ -2662,11 +2821,10 @@ mod tests {
                 magnet_uri: Some(
                     "magnet:?xt=urn:btih:abcdef0123456789abcdef0123456789abcdef01".to_string(),
                 ),
-                torrent_bytes_base64: None,
+                bytes: None,
                 torrent_url: None,
                 torrent_file_name: None,
                 torrent_content_type: None,
-                nzb_bytes_base64: None,
                 nzb_file_name: None,
                 nzb_content_type: None,
             },
@@ -2699,11 +2857,10 @@ mod tests {
                 magnet_uri: Some(
                     "magnet:?xt=urn:btih:abcdef0123456789abcdef0123456789abcdef01".to_string(),
                 ),
-                torrent_bytes_base64: None,
+                bytes: None,
                 torrent_url: None,
                 torrent_file_name: None,
                 torrent_content_type: None,
-                nzb_bytes_base64: None,
                 nzb_file_name: None,
                 nzb_content_type: None,
             },
@@ -2728,11 +2885,10 @@ mod tests {
             ResolvedTorrentSource {
                 download_url: request.source_hint.clone(),
                 magnet_uri: None,
-                torrent_bytes_base64: None,
+                bytes: None,
                 torrent_url: None,
                 torrent_file_name: None,
                 torrent_content_type: None,
-                nzb_bytes_base64: None,
                 nzb_file_name: None,
                 nzb_content_type: None,
             },
@@ -2760,11 +2916,10 @@ mod tests {
             ResolvedTorrentSource {
                 download_url: request.source_hint.clone(),
                 magnet_uri: None,
-                torrent_bytes_base64: None,
+                bytes: Some(AddBytes::NzbBase64("bmti".to_string())),
                 torrent_url: None,
                 torrent_file_name: None,
                 torrent_content_type: None,
-                nzb_bytes_base64: Some("bmti".to_string()),
                 nzb_file_name: Some("Example.Release.nzb".to_string()),
                 nzb_content_type: Some("application/x-nzb".to_string()),
             },
@@ -2843,11 +2998,10 @@ mod tests {
             ResolvedTorrentSource {
                 download_url: request.source_hint.clone(),
                 magnet_uri: None,
-                torrent_bytes_base64: None,
+                bytes: None,
                 torrent_url: None,
                 torrent_file_name: None,
                 torrent_content_type: None,
-                nzb_bytes_base64: None,
                 nzb_file_name: None,
                 nzb_content_type: None,
             },
@@ -3439,7 +3593,7 @@ mod component_routing_tests {
         FIXTURE_STATE_VALUE, fixture_component,
     };
 
-    fn descriptor() -> PluginDescriptor {
+    pub(super) fn descriptor() -> PluginDescriptor {
         PluginDescriptor {
             settings: Vec::new(),
             id: "fixture-download-client".to_string(),
