@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use reqwest::header::RETRY_AFTER;
 use reqwest::{RequestBuilder, StatusCode, multipart};
-use scryer_application::{AppError, PluginFailureReason, torbox_refusal};
+use scryer_application::{AppError, ArtifactBytes, PluginFailureReason, torbox_refusal};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -587,7 +587,10 @@ pub struct TorboxCreated {
 /// Where a torrent create's payload comes from.
 #[derive(Clone)]
 pub enum TorboxTorrentSource {
-    File { file_name: String, bytes: Vec<u8> },
+    File {
+        file_name: String,
+        bytes: ArtifactBytes,
+    },
     Magnet(String),
 }
 
@@ -640,7 +643,7 @@ pub struct TorboxTorrentCreate {
 pub enum TorboxUsenetSource {
     File {
         file_name: String,
-        bytes: Vec<u8>,
+        bytes: ArtifactBytes,
     },
     /// A link TorBox fetches the NZB from. Indexer links carry API keys.
     Link(String),
@@ -1353,11 +1356,12 @@ impl TorboxApi {
 
 fn file_part(
     operation: TorboxOperation,
-    bytes: Vec<u8>,
+    bytes: ArtifactBytes,
     file_name: String,
     mime: &str,
 ) -> Result<multipart::Part, TorboxError> {
-    multipart::Part::bytes(bytes)
+    let length = bytes.len() as u64;
+    multipart::Part::stream_with_length(bytes, length)
         .file_name(file_name)
         .mime_str(mime)
         .map_err(|error| TorboxError::Transport {
