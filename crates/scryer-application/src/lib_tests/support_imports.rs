@@ -2582,9 +2582,9 @@ impl ImportRepository for TrackingImportRepo {
                         && match title.state {
                             DiscImportTitleState::Pending => !title.unreadable_accepted,
                             DiscImportTitleState::Held => {
-                                title.reason_code.as_deref()
-                                    == Some(crate::optical::refusal::DISC_UNREADABLE)
-                                    && title.reason_facts_json.is_some()
+                                title.reason_code.as_deref().is_some_and(|code| {
+                                    crate::optical::refusal::FILE_HOLD_CODES.contains(&code)
+                                }) && title.reason_facts_json.is_some()
                             }
                             _ => false,
                         }
@@ -2712,7 +2712,10 @@ impl ImportRepository for TrackingImportRepo {
                 && row.state == OpticalImportState::Open
                 && matches!(
                     row.read_phase,
-                    OpticalReadPhase::None | OpticalReadPhase::Failed | OpticalReadPhase::Ready
+                    OpticalReadPhase::None
+                        | OpticalReadPhase::Failed
+                        | OpticalReadPhase::Paused
+                        | OpticalReadPhase::Ready
                 )
         }) else {
             return Ok(false);
@@ -2754,7 +2757,11 @@ impl ImportRepository for TrackingImportRepo {
         let Some(row) = rows.iter_mut().find(|row| {
             row.id == id
                 && row.state == scryer_domain::OpticalImportState::Open
-                && row.read_phase == scryer_domain::OpticalReadPhase::Failed
+                && matches!(
+                    row.read_phase,
+                    scryer_domain::OpticalReadPhase::Failed
+                        | scryer_domain::OpticalReadPhase::Paused
+                )
                 && row.read_job_id.as_deref() == Some(job_id)
                 && row.received_bytes < held_bytes
         }) else {
@@ -2780,10 +2787,13 @@ impl ImportRepository for TrackingImportRepo {
             row.attempt = change.attempt;
             row.received_bytes = change.received_bytes;
             row.reader_progress = change.reader_progress;
+            row.attempts = change.attempts;
             row.earlier_read_kept = false;
             if matches!(
                 change.read_phase,
-                scryer_domain::OpticalReadPhase::Failed | scryer_domain::OpticalReadPhase::None
+                scryer_domain::OpticalReadPhase::Failed
+                    | scryer_domain::OpticalReadPhase::Paused
+                    | scryer_domain::OpticalReadPhase::None
             ) && let Some((job, mode)) = self.earlier_reads.lock().await.remove(&row.id)
             {
                 row.read_phase = scryer_domain::OpticalReadPhase::Ready;
@@ -2858,7 +2868,10 @@ impl ImportRepository for TrackingImportRepo {
             if title.import_id == import_id
                 && disc_title_id.is_none_or(|id| id == title.disc_title_id)
                 && title.state == scryer_domain::DiscImportTitleState::Held
-                && title.reason_code.as_deref() == Some(crate::optical::refusal::DISC_UNREADABLE)
+                && title
+                    .reason_code
+                    .as_deref()
+                    .is_some_and(|code| crate::optical::refusal::FILE_HOLD_CODES.contains(&code))
                 && title.reason_facts_json.is_some()
             {
                 title.state = scryer_domain::DiscImportTitleState::Pending;
@@ -2896,7 +2909,10 @@ impl ImportRepository for TrackingImportRepo {
         Ok(true)
     }
 
-    async fn optical_unreadable_files(&self, optical_id: &str) -> AppResult<Vec<String>> {
+    async fn optical_unreadable_files(
+        &self,
+        optical_id: &str,
+    ) -> AppResult<Vec<scryer_domain::OpticalUnreadableFile>> {
         let job = self
             .optical_rows
             .lock()
@@ -2905,20 +2921,14 @@ impl ImportRepository for TrackingImportRepo {
             .find(|row| row.id == optical_id)
             .and_then(|row| row.read_job_id.clone());
         let reports = self.read_reports.lock().await;
-        let mut paths: Vec<String> = reports
+        let mut files = reports
             .iter()
             .rev()
             .find(|(job_id, _)| Some(job_id) == job.as_ref())
-            .map(|(_, report)| {
-                report
-                    .unreadable
-                    .iter()
-                    .map(|file| file.path.clone())
-                    .collect()
-            })
+            .map(|(_, report)| report.unreadable.clone())
             .unwrap_or_default();
-        paths.sort();
-        Ok(paths)
+        files.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok(files)
     }
 }
 

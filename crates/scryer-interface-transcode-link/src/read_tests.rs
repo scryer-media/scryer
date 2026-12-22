@@ -462,10 +462,12 @@ fn a_read_report_names_its_unreadable_files_by_path_and_says_the_hashes_went_unc
             OpticalUnreadableFile {
                 path: "BDMV/STREAM/00801.m2ts".into(),
                 bytes: Some(4096),
+                reads_disagree: false,
             },
             OpticalUnreadableFile {
                 path: "BDMV/STREAM/00800.m2ts".into(),
                 bytes: None,
+                reads_disagree: false,
             },
         ]
     );

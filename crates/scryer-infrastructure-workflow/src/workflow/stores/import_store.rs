@@ -424,7 +424,10 @@ impl ImportRepository for ImportStore {
         optical_import::note_disc_eject(&self.datastore, id, eject, code, at).await
     }
 
-    async fn optical_unreadable_files(&self, optical_id: &str) -> AppResult<Vec<String>> {
+    async fn optical_unreadable_files(
+        &self,
+        optical_id: &str,
+    ) -> AppResult<Vec<scryer_domain::OpticalUnreadableFile>> {
         optical_import::unreadable_files(&self.datastore, optical_id).await
     }
 

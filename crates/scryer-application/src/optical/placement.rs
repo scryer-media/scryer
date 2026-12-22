@@ -591,7 +591,8 @@ impl AppUseCase {
         // A title that plays a file the read could not read whole is held,
         // with the files named, until the operator accepts the read for it;
         // the other titles proceed. After a read by MakeMKV, which cannot
-        // tell which bytes it missed, every title is held so.
+        // tell which bytes it missed, every title is held so. One that plays
+        // a file two attempts at the read differ on is held for that.
         let every = row.copy_mode == OpticalCopyMode::SelectedTitles
             || row.reader_kind == Some(scryer_domain::OpticalReaderKind::MakeMkv);
         let unreadable = super::titles::UnreadableFiles::new(
@@ -609,7 +610,8 @@ impl AppUseCase {
                 if files.is_empty() {
                     return Some(title);
                 }
-                unreadable_held.push((title, files));
+                let (reason, files) = unreadable.hold_for(files);
+                unreadable_held.push((title, reason, files));
                 None
             })
             .collect();
@@ -873,24 +875,25 @@ impl AppUseCase {
         }
     }
 
-    /// Hold each pending title with `OPTICAL_DISC_UNREADABLE` and the
-    /// unreadable files it plays as its `files` fact, in one write.
+    /// Hold each pending title with its reason, one of
+    /// [`refusal::FILE_HOLD_CODES`], and the files it plays that are the
+    /// cause as its `files` fact, in one write.
     #[cfg(feature = "runtime-media-analysis")]
     async fn hold_unreadable_optical_titles(
         &self,
         import_id: &str,
-        titles: &[(DiscImportTitle, Vec<String>)],
+        titles: &[(DiscImportTitle, &'static str, Vec<String>)],
     ) {
         let at = Utc::now();
         let changes: Vec<DiscImportTitleChange> = titles
             .iter()
-            .map(|(title, files)| DiscImportTitleChange {
+            .map(|(title, reason, files)| DiscImportTitleChange {
                 import_id: import_id.to_string(),
                 disc_title_id: title.disc_title_id.clone(),
                 from: vec![DiscImportTitleState::Pending],
                 state: DiscImportTitleState::Held,
                 job_id: None,
-                reason_code: Some(refusal::DISC_UNREADABLE.to_string()),
+                reason_code: Some((*reason).to_string()),
                 reason_facts_json: Some(
                     serde_json::json!({ refusal::FILES_FACT: files }).to_string(),
                 ),

@@ -2246,10 +2246,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalTitlePreviewAvailability: 1459. What a DVD's navigation warns
     // of adds MediaDvdNavigationWarningValue: 1460. A transcode worker's
     // schedule adds TranscodeWorkerSchedule, TranscodeWorkerScheduleInput and
-    // TranscodeWorkerScheduleModeValue: 1463.
+    // TranscodeWorkerScheduleModeValue: 1463. A disc read tried again adds
+    // OpticalReadAttempts and OpticalReadFailure: 1465.
     assert_eq!(
         public_types.len(),
-        1463,
+        1465,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2447,7 +2448,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalTitlePreviewAvailability: 759->760.
     // TranscodeWorkerSchedule: 760->761.
     assert!(public_type_names.contains(&"TranscodeWorkerSchedule"));
-    assert_eq!(kind_count("OBJECT"), 761);
+    // OpticalReadAttempts: 761->762.
+    assert!(public_type_names.contains(&"OpticalReadAttempts"));
+    assert_eq!(kind_count("OBJECT"), 762);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2604,7 +2607,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TranscodeWorkerScheduleModeValue: 355->356.
     assert!(public_type_names.contains(&"MediaDvdNavigationWarningValue"));
     assert!(public_type_names.contains(&"TranscodeWorkerScheduleModeValue"));
-    assert_eq!(kind_count("ENUM"), 356);
+    // OpticalReadFailure: 356->357.
+    assert!(public_type_names.contains(&"OpticalReadFailure"));
+    assert_eq!(kind_count("ENUM"), 357);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

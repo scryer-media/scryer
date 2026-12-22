@@ -24,6 +24,9 @@ use scryer_transcode_link::messages::{CacheFacts, PassEnd, PassReport, ReaderAtt
 const HEADER: &str = "scryer disc read reports 1";
 /// A field with nothing in it.
 const NONE: &str = "-";
+/// The last field of a file two reads of the disc got different bytes of;
+/// any other file has no such field.
+const DISAGREE: &str = "disagree";
 
 /// What was said of a file.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -107,7 +110,7 @@ impl FileReport {
             .map(|(reader, end)| format!("{}:{}", reader_code(*reader), end.code()))
             .collect();
         format!(
-            "{} {} {} {} {} {} {}\n",
+            "{} {} {} {} {} {} {}{}\n",
             said.index,
             hash_header_value(&said.blake3),
             reader_code(said.reader),
@@ -127,13 +130,18 @@ impl FileReport {
             } else {
                 tried.join(",")
             },
+            if said.reads_disagree {
+                format!(" {DISAGREE}")
+            } else {
+                String::new()
+            },
         )
     }
 
     fn decode(line: &str) -> Option<(u32, Self)> {
         let mut fields = line.split(' ');
         let mut field = || fields.next();
-        let said = AcceptedFile {
+        let mut said = AcceptedFile {
             index: field()?.parse().ok()?,
             blake3: parse_hash_header(field()?.as_bytes())?,
             reader: reader_of(field()?),
@@ -148,6 +156,7 @@ impl FileReport {
                 "final" => false,
                 _ => return None,
             },
+            reads_disagree: false,
         };
         let tried = match field()? {
             NONE => Vec::new(),
@@ -158,6 +167,11 @@ impl FileReport {
                     Some((reader_of(reader), end_of(end)))
                 })
                 .collect::<Option<_>>()?,
+        };
+        said.reads_disagree = match field() {
+            None => false,
+            Some(DISAGREE) => true,
+            Some(_) => return None,
         };
         field()
             .is_none()
@@ -241,10 +255,10 @@ impl ReadRecord {
     }
 
     /// Note what `report` says of the `accepted` files, and add to it what
-    /// was said of them before. `unread` are files whose state could not be
-    /// read: what is said of them stands for the bytes it names. A run that
-    /// says it is done while a file, one that could not be read among them,
-    /// has no last word is incomplete. Returns whether the record changed.
+    /// was said of them before; it then names every one of them. `unread`
+    /// are files whose state could not be read: what is said of them stands
+    /// for the bytes it names. A run that says it is done while a file, one
+    /// that could not be read among them, has no last word is incomplete. Returns whether the record changed.
     ///
     /// A worker that names the files Scryer accepted vouches for those only.
     /// An older one names none: its run vouches for every file when it ended
@@ -312,6 +326,7 @@ impl ReadRecord {
                         .unwrap_or(ReaderKind::Unknown),
                     unreadable: listed,
                     hashes_unverified: report.hashes_unverified,
+                    reads_disagree: false,
                     provisional: names || (!every && before.is_some_and(|b| b.said.provisional)),
                 }),
             };
@@ -327,6 +342,7 @@ impl ReadRecord {
             .into_iter()
             .map(|(index, bytes)| Unreadable { index, bytes })
             .collect();
+        report.accepted = files.values().map(|file| file.said).collect();
         report.hashes_unverified |= files.values().any(|file| file.said.hashes_unverified);
         report.reader = report.reader.or_else(|| {
             files
@@ -382,7 +398,16 @@ mod tests {
         let mut first = said(PassEnd::PassDiscUnreadable, &[(1, Some(4096)), (2, None)]);
         let before = first.clone();
         assert!(record.settle(&mut first, &files, &[]));
-        assert_eq!(first, before);
+        // It names what it said of each file, and is otherwise as it came.
+        let named: Vec<_> = first.accepted.iter().map(|file| file.index).collect();
+        assert_eq!(named, [0, 1, 2]);
+        assert_eq!(
+            PassReport {
+                accepted: Vec::new(),
+                ..first.clone()
+            },
+            before
+        );
         let kept = ReadRecord::decode(&record.encode()).unwrap();
         assert_eq!(kept, record);
         let again = kept.report(&files).unwrap();
@@ -449,6 +474,7 @@ mod tests {
             unreadable: None,
             hashes_unverified: false,
             provisional: false,
+            reads_disagree: false,
         }
     }
 

@@ -2,12 +2,15 @@
 //! read queue, with a synthetic worker at the other end of the wire.
 
 use super::*;
-use scryer_application::ImportRepository;
 use scryer_application::optical::folder::{TREE_FOLDER, import_folder, store_navigation_blocking};
 use scryer_application::optical::settings::OpticalSettings;
 use scryer_application::optical::{OpticalCopyMode, OpticalReadChoice};
 use scryer_application::transcode_profiles::TranscodeOriginal;
-use scryer_domain::{OpticalDiscType, OpticalImport, OpticalReadPhase};
+use scryer_application::{AppError, AppResult, ImportRepository};
+use scryer_domain::{
+    AppPermissionMask, OpticalDiscType, OpticalImport, OpticalReadAttempts, OpticalReadChange,
+    OpticalReadFailure, OpticalReadPhase, OpticalUnreadableFile,
+};
 use scryer_infrastructure_workflow::workflow::stores::ImportStore;
 use scryer_interface_transcode_link::command::ReaderKind;
 use scryer_transcode_link::checkin::{
@@ -252,11 +255,18 @@ impl Import {
 
     /// Start the whole disc's read, or start it again; its job.
     async fn queue(&self) -> String {
+        self.queue_as(&self.admin, IMPORT)
+            .await
+            .expect("the read starts")
+    }
+
+    /// Start the whole disc's read of `import` as `actor`.
+    async fn queue_as(&self, actor: &scryer_domain::User, import: &str) -> AppResult<String> {
         self.ctx
             .app
             .start_optical_import(
-                &self.admin,
-                IMPORT,
+                actor,
+                import,
                 &self.title,
                 Some(&self.quality_profile),
                 OpticalReadChoice {
@@ -265,7 +275,6 @@ impl Import {
                 },
             )
             .await
-            .expect("the read starts")
     }
 
     /// Wait until the import's read is at `phase`.
@@ -455,11 +464,16 @@ impl Import {
             .expect("the import")
     }
 
-    async fn unreadable(&self) -> Vec<String> {
+    async fn unreadable_files(&self) -> Vec<OpticalUnreadableFile> {
         self.imports
             .optical_unreadable_files(IMPORT)
             .await
             .expect("read")
+    }
+
+    async fn unreadable(&self) -> Vec<String> {
+        let files = self.unreadable_files().await;
+        files.into_iter().map(|file| file.path).collect()
     }
 
     /// Every file of the disc is in the import's folder as it was sent.
@@ -491,6 +505,7 @@ impl Run {
             unreadable,
             hashes_unverified: false,
             provisional: false,
+            reads_disagree: false,
         }
     }
 }
@@ -725,6 +740,216 @@ async fn a_held_file_without_a_last_word_is_the_workers_to_speak_of() {
         )
         .await;
     assert_eq!(import.unreadable().await, ["BDMV/STREAM/00002.m2ts"]);
+    import.assert_delivered();
+    import.wire.stop().await;
+}
+
+/// A run that delivers the first file and ends as its reader could not go
+/// on, with the import's read then waiting to try again.
+async fn fail_after_the_first_file(import: &mut Import) -> (Run, OpticalImport) {
+    let run = import.start().await;
+    import.deliver(&run, 0).await;
+    let words = vec![run.said(0, None)];
+    import
+        .end(
+            &run,
+            PassEnd::PassReaderReadError,
+            words,
+            KeptUse::default(),
+            OpticalReadPhase::Queued,
+        )
+        .await;
+    wait_until("the next attempt to wait", || async {
+        import.row().await.attempts.retry_at.is_some()
+    })
+    .await;
+    let waiting = import.row().await;
+    (run, waiting)
+}
+
+/// A reader that fails mid-disc does not end the read: it waits for its next
+/// attempt with the file that came. Taken off the queue and started again,
+/// it is a new set of attempts that is not sent the file again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_disc_read_its_reader_failed_waits_for_its_next_attempt() {
+    let mut import = Import::inspected().await;
+    let (first, waiting) = fail_after_the_first_file(&mut import).await;
+    assert_eq!(waiting.read_job_id.as_deref(), Some(first.job.as_str()));
+    assert_eq!(waiting.attention_code, None);
+    assert!(waiting.attempts.retry_at.is_some());
+    assert_eq!(
+        waiting.attempts,
+        OpticalReadAttempts {
+            attempt: 2,
+            finished_files: 1,
+            total_files: 2,
+            last_failure: Some(OpticalReadFailure::ReadError),
+            retry_at: waiting.attempts.retry_at,
+        }
+    );
+    assert_eq!(waiting.received_bytes, first.files[0].1.len() as u64);
+
+    import
+        .ctx
+        .app
+        .cancel_transcode_job(&import.admin, &first.job)
+        .await
+        .expect("taken off the queue");
+    import.until(OpticalReadPhase::None).await;
+    let second = import.start().await;
+    assert_ne!(second.job, first.job);
+    let running = import.until(OpticalReadPhase::Reading).await;
+    assert_eq!(running.attempts.attempt, 1, "a new set");
+    assert_eq!(running.attempts.last_failure, None);
+    assert_eq!(running.attempts.finished_files, 1);
+    assert_eq!(import.deliver(&second, 0).await, [0_u32; 0]);
+    assert_eq!(import.deliver(&second, 1).await, [0, 1, 2]);
+    let words = vec![second.said(0, None), second.said(1, None)];
+    let kept = KeptUse {
+        files: 1,
+        damaged: 0,
+        chunks_sent: 3,
+        chunks_held: 1,
+    };
+    import
+        .end(
+            &second,
+            PassEnd::PassDone,
+            words,
+            kept,
+            OpticalReadPhase::Ready,
+        )
+        .await;
+    assert!(import.unreadable().await.is_empty());
+    import.assert_delivered();
+    import.wire.stop().await;
+}
+
+/// A paused read is started again only by someone who may import into the
+/// title's library, and only the import they name; its new set of attempts
+/// goes on from what the last one left.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_paused_disc_read_is_started_again_by_who_may() {
+    let mut import = Import::inspected().await;
+    let first = import.start().await;
+    import.deliver(&first, 0).await;
+    let words = vec![first.said(0, None)];
+    let failed = import
+        .end(
+            &first,
+            PassEnd::PassUploadFailed,
+            words,
+            KeptUse::default(),
+            OpticalReadPhase::Failed,
+        )
+        .await;
+    let spent = OpticalReadAttempts {
+        attempt: scryer_domain::MOST_OPTICAL_READ_ATTEMPTS,
+        last_failure: Some(OpticalReadFailure::Stalled),
+        ..failed.attempts
+    };
+    let pause = OpticalReadChange {
+        id: IMPORT.into(),
+        job_id: first.job.clone(),
+        state: failed.state,
+        read_phase: OpticalReadPhase::Paused,
+        attention_code: Some("OPTICAL_READER_STALLED".into()),
+        attempt: failed.attempt,
+        received_bytes: failed.received_bytes,
+        reader_progress: failed.reader_progress,
+        attempts: spent,
+        release_reservation: true,
+        at: chrono::Utc::now(),
+    };
+    assert!(
+        import
+            .imports
+            .change_optical_read(&pause)
+            .await
+            .expect("paused")
+    );
+
+    let other = import
+        .ctx
+        .app
+        .create_user(
+            &import.admin,
+            "no-imports".into(),
+            "synthetic-pass1".into(),
+            AppPermissionMask::NONE,
+            Vec::new(),
+        )
+        .await
+        .expect("a user");
+    let refused = import.queue_as(&other, IMPORT).await;
+    assert!(
+        matches!(
+            refused,
+            Err(AppError::UnauthorizedReason { .. } | AppError::Unauthorized(_))
+        ),
+        "{refused:?}"
+    );
+    let refused = import.ctx.app.cancel_optical_import(&other, IMPORT).await;
+    assert!(refused.is_err(), "nor cancelled by them");
+    let unknown = import
+        .queue_as(&import.admin, "00000000-0000-4000-8000-000000000000")
+        .await;
+    assert!(
+        matches!(
+            unknown,
+            Err(AppError::NotFoundReason { reason, .. }) if reason == "OPTICAL_IMPORT_NOT_FOUND"
+        ),
+        "another import"
+    );
+    let paused = import.row().await;
+    assert_eq!(paused.read_phase, OpticalReadPhase::Paused);
+    assert_eq!(paused.attempts, spent);
+
+    let second = import.start().await;
+    let running = import.until(OpticalReadPhase::Reading).await;
+    assert_eq!(running.attention_code, None);
+    assert_eq!(running.attempts.attempt, 1);
+    assert_eq!(running.attempts.last_failure, None);
+    assert_eq!(import.deliver(&second, 0).await, [0_u32; 0]);
+    import
+        .ctx
+        .app
+        .cancel_optical_import(&import.admin, IMPORT)
+        .await
+        .expect("cancelled");
+    import.wire.stop().await;
+}
+
+/// Two attempts read a file to different bytes: the read stands, and the
+/// file is told apart from one with bytes that could not be read.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_file_two_attempts_disagree_on_is_the_imports_to_hold_for() {
+    let mut import = Import::inspected().await;
+    let words = |run: &Run| {
+        vec![
+            AcceptedFile {
+                unreadable: Some(FileDamage { bytes: None }),
+                reads_disagree: true,
+                ..run.said(0, None)
+            },
+            run.said(1, None),
+        ]
+    };
+    deliver_all(
+        &mut import,
+        PassEnd::PassDiscUnreadable,
+        words,
+        OpticalReadPhase::Ready,
+    )
+    .await;
+    assert_eq!(
+        import.unreadable_files().await,
+        [OpticalUnreadableFile {
+            path: "BDMV/STREAM/00001.m2ts".into(),
+            bytes: None,
+            reads_disagree: true,
+        }]
+    );
     import.assert_delivered();
     import.wire.stop().await;
 }

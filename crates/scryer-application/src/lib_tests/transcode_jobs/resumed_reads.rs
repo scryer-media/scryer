@@ -9,14 +9,14 @@ use scryer_domain::{OpticalReadPhase, OpticalReadReport, OpticalReaderKind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
-const KEPT: Option<OpticalReadKept> = Some(OpticalReadKept {
+pub(super) const KEPT: Option<OpticalReadKept> = Some(OpticalReadKept {
     files: 1,
     damaged: 0,
     chunks_sent: 1,
     chunks_held: 0,
 });
 
-async fn kept_read() -> RunningRead {
+pub(super) async fn kept_read() -> RunningRead {
     let read = running_read(OpticalReaderKind::MakeMkv).await;
     *read.f.link.scratch.lock().unwrap() = Some(read.scratch.path().to_path_buf());
     read
@@ -31,7 +31,7 @@ fn accepted_path(read: &RunningRead) -> PathBuf {
 
 /// Accept the read's one file for `run`, as the link keeps it for the
 /// import, beside a piece of the run alone.
-async fn accept_kept(read: &RunningRead, run: u32) {
+pub(super) async fn accept_kept(read: &RunningRead, run: u32) {
     let done = accepted_path(read);
     std::fs::create_dir_all(done.parent().unwrap()).unwrap();
     std::fs::write(&done, &read.clip).unwrap();
@@ -73,7 +73,7 @@ async fn only_the_kept_file_stays(read: &RunningRead, run: u32) {
     assert!(!own_piece(read, run).exists());
 }
 
-async fn end(
+pub(super) async fn end(
     read: &RunningRead,
     run: u32,
     reason: Option<PassReason>,
@@ -101,7 +101,7 @@ async fn end(
     read.settled().await;
 }
 
-async fn row(read: &RunningRead) -> scryer_domain::OpticalImport {
+pub(super) async fn row(read: &RunningRead) -> scryer_domain::OpticalImport {
     read.imports.optical_rows.lock().await[0].clone()
 }
 
@@ -454,7 +454,7 @@ async fn an_import_cancelled_while_its_files_move_stays_gone() {
     assert!(!read.f.job("read-job").await.state.is_open());
 }
 
-async fn kept_titles_read() -> RunningRead {
+pub(super) async fn kept_titles_read() -> RunningRead {
     let read = running_titles_read().await;
     *read.f.link.scratch.lock().unwrap() = Some(read.scratch.path().to_path_buf());
     read
@@ -465,7 +465,7 @@ fn title_bytes(item: u32) -> String {
 }
 
 /// Accept the title at `item` for `run`, as the link keeps it.
-async fn accept_kept_title(read: &RunningRead, run: u32, item: u32) -> PathBuf {
+pub(super) async fn accept_kept_title(read: &RunningRead, run: u32, item: u32) -> PathBuf {
     let bytes = title_bytes(item);
     let done = accepted_path(read).with_file_name(format!("{item}.done"));
     std::fs::create_dir_all(done.parent().unwrap()).unwrap();

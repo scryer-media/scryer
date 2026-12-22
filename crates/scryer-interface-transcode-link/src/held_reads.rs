@@ -38,8 +38,8 @@ use chrono::Utc;
 use scryer_application::AppResult;
 use scryer_application::optical::refusal::PassReason;
 use scryer_application::transcoding::jobs::{
-    OpticalReadFile, OpticalReadKept, OpticalReadStart, SettledOpticalRead, TranscodePiece,
-    TranscodeRunAnswer,
+    OpticalReadFile, OpticalReadHeld, OpticalReadKept, OpticalReadStart, SettledOpticalRead,
+    TranscodePiece, TranscodeRunAnswer,
 };
 use scryer_transcode_link::accept::{ChunkLease, UploadLease};
 use scryer_transcode_link::checkin::Optical;
@@ -769,20 +769,20 @@ impl LinkJobs {
         Ok(())
     }
 
-    /// Bytes already held of the read `start` is a run of.
-    pub async fn held_bytes(&self, start: &OpticalReadStart) -> u64 {
+    /// What is already held of the read `start` is a run of.
+    pub async fn held_of(&self, start: &OpticalReadStart) -> OpticalReadHeld {
         let Some(held) = self.kept_read(start) else {
-            return 0;
+            return OpticalReadHeld::default();
         };
         let wanted = Wanted::of(start);
         match self
-            .blocking(move || chunk_store::held_bytes_blocking(&held, &wanted.lengths))
+            .blocking(move || chunk_store::held_blocking(&held, &wanted.lengths))
             .await
         {
-            Ok(bytes) => bytes,
+            Ok(held) => held,
             Err(error) => {
                 warn!(job_id = %start.job_id, reason = error.code(), detail = error.detail(), "could not read what is held of a disc read");
-                0
+                OpticalReadHeld::default()
             }
         }
     }

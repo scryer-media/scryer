@@ -11011,7 +11011,10 @@ pub trait ImportRepository: Send + Sync {
 
     /// The paths of the stream files the last read of the optical import
     /// `optical_id` delivered with bytes it could not read, in path order.
-    async fn optical_unreadable_files(&self, _optical_id: &str) -> AppResult<Vec<String>> {
+    async fn optical_unreadable_files(
+        &self,
+        _optical_id: &str,
+    ) -> AppResult<Vec<scryer_domain::OpticalUnreadableFile>> {
         Err(AppError::Repository(
             "optical inspections are unavailable".into(),
         ))

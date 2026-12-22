@@ -382,20 +382,31 @@ impl DiscFolder for ArrivingDisc<'_> {
 }
 
 /// The stream files a read delivered with bytes its reader could not read,
-/// by their path in the navigation listing, matched to the titles that
-/// play them as [`title_bytes`] matches a title's clips: without regard to
-/// ASCII case. Built once per queueing; one entry per unreadable file.
+/// or that two attempts at it differ on, by their path in the navigation
+/// listing, matched to the titles that play them as [`title_bytes`] matches
+/// a title's clips: without regard to ASCII case. Built once per queueing; one entry per unreadable file.
 pub struct UnreadableFiles {
     by_upper: HashMap<String, String>,
+    /// Those of them, in upper case, two attempts got different bytes of.
+    differing: std::collections::HashSet<String>,
     /// Every stream file the disc lists, by its name in upper case, so a
     /// title's file is named as the disc names it.
     listed: HashMap<String, String>,
 }
 
 impl UnreadableFiles {
-    /// The files `paths` the read could not read whole, among the disc's
-    /// stream files `listed`.
-    pub fn new(paths: Vec<String>, listed: impl IntoIterator<Item = String>) -> Self {
+    /// The `files` the read could not vouch for, among the disc's stream
+    /// files `listed`.
+    pub fn new(
+        files: Vec<scryer_domain::OpticalUnreadableFile>,
+        listed: impl IntoIterator<Item = String>,
+    ) -> Self {
+        let differing = files
+            .iter()
+            .filter(|file| file.reads_disagree)
+            .map(|file| file.path.to_ascii_uppercase())
+            .collect();
+        let paths = files.into_iter().map(|file| file.path).collect();
         let by_upper = |paths: Vec<String>| {
             paths
                 .into_iter()
@@ -404,7 +415,24 @@ impl UnreadableFiles {
         };
         Self {
             by_upper: by_upper(paths),
+            differing,
             listed: by_upper(listed.into_iter().collect()),
+        }
+    }
+
+    /// Why a title that plays `files` is held, as [`Self::played_by`] named
+    /// them, and which of them for: those two attempts differ on where there
+    /// are any, as reading the disc again already found them unsure.
+    pub fn hold_for(&self, files: Vec<String>) -> (&'static str, Vec<String>) {
+        let differing: Vec<String> = files
+            .iter()
+            .filter(|file| self.differing.contains(&file.to_ascii_uppercase()))
+            .cloned()
+            .collect();
+        if differing.is_empty() {
+            (refusal::DISC_UNREADABLE, files)
+        } else {
+            (refusal::ReadReason::ReadsDisagree.code(), differing)
         }
     }
 

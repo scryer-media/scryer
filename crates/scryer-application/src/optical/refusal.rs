@@ -1,4 +1,5 @@
 //! Stable reasons for optical import refusals.
+use scryer_domain::OpticalReadFailure;
 use scryer_transcode_link::messages::PassEnd;
 
 /// Optical imports are disabled.
@@ -211,6 +212,7 @@ pub const ALL: &[&str] = &[
     ReadReason::TitleScanRequired.code(),
     ReadReason::TitleScanTimedOut.code(),
     ReadReason::TitleNotOffered.code(),
+    ReadReason::ReadsDisagree.code(),
     PassReason::UploadFailed.code(),
     PassReason::ReaderStalled.code(),
     PassReason::WorkerFailed.code(),
@@ -234,6 +236,11 @@ pub const ALL: &[&str] = &[
     PREVIEW_TICKET_EXPIRED,
     PreviewReason::CannotBeRemade.code(),
 ];
+
+/// The codes a title is held with for the files it plays, named in
+/// [`FILES_FACT`]: its read could not read them whole, or two attempts
+/// differ on them. The operator may accept the read for such a title.
+pub const FILE_HOLD_CODES: [&str; 2] = [DISC_UNREADABLE, ReadReason::ReadsDisagree.code()];
 
 /// Why a kept preview that browsers cannot draw is not made again. Its wire
 /// form is the refusal code; [`PreviewReason::code`] and
@@ -284,10 +291,13 @@ pub enum ReadReason {
     /// MakeMKV cannot deliver a title that was chosen for a read of chosen
     /// titles.
     TitleNotOffered,
+    /// A chosen title plays a file two attempts at the read got different
+    /// bytes of; it is held until the operator accepts the read for it.
+    ReadsDisagree,
 }
 
 impl ReadReason {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::NotAcceptable,
         Self::AnotherDisc,
         Self::WorkerBusy,
@@ -295,6 +305,7 @@ impl ReadReason {
         Self::TitleScanRequired,
         Self::TitleScanTimedOut,
         Self::TitleNotOffered,
+        Self::ReadsDisagree,
     ];
 
     /// The refusal code.
@@ -307,6 +318,7 @@ impl ReadReason {
             Self::TitleScanRequired => "OPTICAL_TITLE_SCAN_REQUIRED",
             Self::TitleScanTimedOut => "OPTICAL_TITLE_SCAN_TIMED_OUT",
             Self::TitleNotOffered => "OPTICAL_TITLE_NOT_OFFERED",
+            Self::ReadsDisagree => "OPTICAL_READS_DISAGREE",
         }
     }
 
@@ -502,6 +514,39 @@ impl PassReason {
             | PassEnd::PassFieldScanTimedOut
             | PassEnd::Unknown => Self::ReadIncomplete,
         })
+    }
+
+    /// The failure of an attempt that ended this way before every file was
+    /// delivered, when reading the disc again may mend it; `None` for an end
+    /// another attempt would only repeat, that needs the operator, or that
+    /// has its own way on: the disc's return, or a run that starts by itself
+    /// after a lost worker. No such end spends one of the read's attempts.
+    pub fn failed_attempt(self) -> Option<OpticalReadFailure> {
+        match self {
+            Self::DiscUnreadable => Some(OpticalReadFailure::DiscUnreadable),
+            Self::DriveReadError => Some(OpticalReadFailure::ReadError),
+            Self::ReadHashMismatch => Some(OpticalReadFailure::HashMismatch),
+            Self::ReaderStalled => Some(OpticalReadFailure::Stalled),
+            Self::ReaderFailed => Some(OpticalReadFailure::ReaderFailed),
+            Self::DiscRemoved
+            | Self::DiscChanged
+            | Self::NavigationTooLarge
+            | Self::ReaderUnavailable
+            | Self::ReaderKeysMissing
+            | Self::ReaderRegistrationRequired
+            | Self::ReaderCannotOpen
+            | Self::ReaderAuthRefused
+            | Self::ReaderDriveUnresolved
+            | Self::TitleNotMapped
+            | Self::TitleTooLarge
+            | Self::WorkerDisconnected
+            | Self::WorkerBusy
+            | Self::WorkerScratchInsufficient
+            | Self::UploadFailed
+            | Self::WorkerFailed
+            | Self::WorkerRefused
+            | Self::ReadIncomplete => None,
+        }
     }
 
     /// Whether the next reader of a read's list may try the same disc after

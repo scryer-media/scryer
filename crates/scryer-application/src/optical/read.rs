@@ -183,13 +183,14 @@ impl AppUseCase {
             .start("", &row.id, 1, 0, now)
             .filter(|start| start.keep.is_some())
         {
-            read.held_bytes = self
+            let held = self
                 .services
                 .config
                 .transcode_worker_connections
-                .held_optical_bytes(&start)
-                .await
-                .min(total);
+                .held_optical_read(&start)
+                .await;
+            read.held_bytes = held.bytes.min(total);
+            read.held_files = held.files;
         }
         let held = read.held_bytes;
         if held < total {
@@ -675,11 +676,16 @@ impl AppUseCase {
 /// store refuses the last while a title is being copied.
 fn may_read(row: &OpticalImport, title_id: &str) -> bool {
     match row.read_phase {
-        OpticalReadPhase::None | OpticalReadPhase::Failed => true,
+        OpticalReadPhase::None | OpticalReadPhase::Failed | OpticalReadPhase::Paused => true,
         OpticalReadPhase::Ready => {
             row.unreadable_pending && row.title_id.as_deref() == Some(title_id)
         }
-        _ => false,
+        OpticalReadPhase::Navigating
+        | OpticalReadPhase::NavigationFailed
+        | OpticalReadPhase::Queued
+        | OpticalReadPhase::Reading
+        | OpticalReadPhase::HeldForDisc
+        | OpticalReadPhase::WaitingForWorker => false,
     }
 }
 
@@ -689,7 +695,7 @@ fn needs_the_disc(title: &DiscImportTitle) -> bool {
     match title.state {
         DiscImportTitleState::Pending => true,
         DiscImportTitleState::Held => title.reason_code.as_deref().is_some_and(|code| {
-            code == refusal::DISC_UNREADABLE || OpticalTitleReason::parse(code).is_some()
+            refusal::FILE_HOLD_CODES.contains(&code) || OpticalTitleReason::parse(code).is_some()
         }),
         DiscImportTitleState::Running
         | DiscImportTitleState::Placed
@@ -701,9 +707,14 @@ fn needs_the_disc(title: &DiscImportTitle) -> bool {
 /// Whether the reader of the next read of `row` may be named.
 fn may_choose_reader(row: &OpticalImport) -> bool {
     match row.read_phase {
-        OpticalReadPhase::None | OpticalReadPhase::Failed => true,
+        OpticalReadPhase::None | OpticalReadPhase::Failed | OpticalReadPhase::Paused => true,
         OpticalReadPhase::Ready => row.unreadable_pending,
-        _ => false,
+        OpticalReadPhase::Navigating
+        | OpticalReadPhase::NavigationFailed
+        | OpticalReadPhase::Queued
+        | OpticalReadPhase::Reading
+        | OpticalReadPhase::HeldForDisc
+        | OpticalReadPhase::WaitingForWorker => false,
     }
 }
 
@@ -788,6 +799,7 @@ mod tests {
             (OpticalReadPhase::Reading, false, false),
             (OpticalReadPhase::HeldForDisc, false, false),
             (OpticalReadPhase::Failed, false, true),
+            (OpticalReadPhase::Paused, false, true),
             (OpticalReadPhase::Ready, false, false),
             (OpticalReadPhase::Ready, true, true),
         ] {

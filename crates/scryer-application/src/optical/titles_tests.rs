@@ -420,7 +420,12 @@ fn a_title_is_named_with_the_unreadable_files_it_plays_and_no_others() {
     // The listing names the file in its own case; the title matches it
     // without regard to case.
     let listed = || ["BDMV/STREAM/00001.M2TS", "BDMV/STREAM/00002.M2TS"].map(String::from);
-    let unreadable = UnreadableFiles::new(vec!["BDMV/STREAM/00002.M2TS".into()], listed());
+    let file = |name: &str, reads_disagree| scryer_domain::OpticalUnreadableFile {
+        path: format!("BDMV/STREAM/{name}.M2TS"),
+        bytes: None,
+        reads_disagree,
+    };
+    let unreadable = UnreadableFiles::new(vec![file("00002", false)], listed());
     assert_eq!(
         unreadable.played_by(&disc, "00800", false),
         ["BDMV/STREAM/00002.M2TS"]
@@ -436,6 +441,23 @@ fn a_title_is_named_with_the_unreadable_files_it_plays_and_no_others() {
     assert_eq!(
         UnreadableFiles::new(Vec::new(), listed()).played_by(&disc, "00801", true),
         ["BDMV/STREAM/00003.m2ts"]
+    );
+    // A title is held for the files two attempts differ on where it plays
+    // one, and names those alone.
+    let both = UnreadableFiles::new(vec![file("00001", true), file("00002", false)], listed());
+    assert_eq!(
+        both.hold_for(both.played_by(&disc, "00800", false)),
+        (
+            "OPTICAL_READS_DISAGREE",
+            vec!["BDMV/STREAM/00001.M2TS".to_string()]
+        )
+    );
+    assert_eq!(
+        unreadable.hold_for(unreadable.played_by(&disc, "00800", false)),
+        (
+            refusal::DISC_UNREADABLE,
+            vec!["BDMV/STREAM/00002.M2TS".to_string()]
+        )
     );
 }
 

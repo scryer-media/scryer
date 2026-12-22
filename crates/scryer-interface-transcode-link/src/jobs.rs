@@ -1053,6 +1053,10 @@ fn optical_read_report(
                     Some(OpticalUnreadableFile {
                         path: read.path.clone(),
                         bytes: file.bytes,
+                        reads_disagree: report
+                            .accepted
+                            .iter()
+                            .any(|said| said.index == file.index && said.reads_disagree),
                     })
                 })
                 .collect::<Option<Vec<_>>>()

@@ -113,6 +113,10 @@ fn an_import_says_why_no_title_of_it_can_be_previewed() {
             OpticalPreviewAvailability::ReadFailed,
         ),
         (
+            OpticalReadPhase::Paused,
+            OpticalPreviewAvailability::ReadFailed,
+        ),
+        (
             OpticalReadPhase::Queued,
             OpticalPreviewAvailability::NotCopiedYet,
         ),

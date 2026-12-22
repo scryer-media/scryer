@@ -353,11 +353,11 @@ impl TranscodeWorkerConnections for TranscodeLink {
         self.jobs.start_optical_read(worker_id, start)
     }
 
-    async fn held_optical_bytes(
+    async fn held_optical_read(
         &self,
         start: &scryer_application::transcoding::jobs::OpticalReadStart,
-    ) -> u64 {
-        self.jobs.held_bytes(start).await
+    ) -> scryer_application::transcoding::jobs::OpticalReadHeld {
+        self.jobs.held_of(start).await
     }
 
     async fn settled_optical_read(

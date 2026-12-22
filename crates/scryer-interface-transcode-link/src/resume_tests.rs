@@ -399,7 +399,7 @@ async fn a_run_after_a_failed_pass_is_sent_only_the_missing_chunks() {
     let first = kept_by(IMPORT, read_start("read-a", 1, &files));
     core.start(&worker(0), &first).await;
     take_resumed(&mut first_pushes, &first);
-    assert_eq!(core.jobs.held_bytes(&first).await, 0);
+    assert_eq!(core.jobs.held_of(&first).await.bytes, 0);
 
     bounded(async {
         core.send_chunk(&worker(0), &first, 0, &files[0], 0)
@@ -413,7 +413,7 @@ async fn a_run_after_a_failed_pass_is_sent_only_the_missing_chunks() {
             .await;
     })
     .await;
-    assert_eq!(core.jobs.held_bytes(&first).await, 100 + CHUNK);
+    assert_eq!(core.jobs.held_of(&first).await.bytes, 100 + CHUNK);
     core.jobs.end(&worker(0), "read-a");
 
     // The next run is another worker's: what is held is Scryer's.
@@ -530,7 +530,7 @@ async fn a_writer_stalled_past_its_lease_cannot_change_an_accepted_file() {
         std::fs::read(core.accepted(IMPORT, &second, 0)).unwrap(),
         files[0]
     );
-    assert_eq!(core.jobs.held_bytes(&second).await, size);
+    assert_eq!(core.jobs.held_of(&second).await.bytes, size);
 }
 
 #[tokio::test]
@@ -972,6 +972,7 @@ fn good(index: u32, bytes: &[u8]) -> AcceptedFile {
         unreadable: None,
         hashes_unverified: false,
         provisional: false,
+        reads_disagree: false,
     }
 }
 
@@ -1040,6 +1041,37 @@ async fn a_failed_runs_word_on_its_files_is_the_last_only_when_final_for_all() {
         assert_eq!(told.0, damage, "{name}");
         assert_eq!(told.1, Some(PassReason::DiscUnreadable.code()), "{name}");
     }
+}
+
+#[tokio::test]
+async fn a_file_two_reads_disagree_on_stays_so_after_a_restart() {
+    let files = stream_files(35, &[40, 50]);
+    let mut core = Keeping::new("resume-said-disagree");
+    let (_, mut pushes) = core.connect(0, true);
+    let first = kept_by(IMPORT, read_start("read-ak", 1, &files));
+    core.start(&worker(0), &first).await;
+    take_resumed(&mut pushes, &first);
+    bounded(core.deliver(&worker(0), &first, &files)).await;
+    let differs = AcceptedFile {
+        unreadable: Some(FileDamage { bytes: None }),
+        reads_disagree: true,
+        ..good(1, &files[1])
+    };
+    let said = [good(0, &files[0]), differs];
+    bounded(core.end_pass(&worker(0), &first, cut_short(&said))).await;
+    let told = core.ended().0;
+    assert_eq!(told.len(), 1);
+    assert!(told[0].reads_disagree);
+    assert_eq!(told[0].bytes, None);
+    core.end(&worker(0), &first).await;
+
+    core.restart();
+    let (_, _pushes) = core.connect(0, true);
+    let second = next_run(&first);
+    let held = core.jobs.held_of(&second).await;
+    assert_eq!((held.bytes, held.files), (90, 2));
+    core.start(&worker(0), &second).await;
+    assert_eq!(core.ended().0, told);
 }
 
 #[tokio::test]
@@ -1580,7 +1612,7 @@ async fn a_read_of_chosen_titles_goes_on_from_what_arrived() {
     let mut pushes = connect_titles(&mut core, 0);
     let second = titles_start("read-titles", 2, 2);
     assert_eq!(
-        core.jobs.held_bytes(&second).await,
+        core.jobs.held_of(&second).await.bytes,
         (titles[0].len() + MIB4) as u64
     );
     assert!(core.jobs.settled_read(&second).await.is_none());

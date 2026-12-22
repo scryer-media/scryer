@@ -11,10 +11,10 @@ use scryer_application::optical::{
 };
 use scryer_application::{RefusalFact, RefusalFactValue};
 use scryer_domain::{
-    DiscImportTitle, DiscImportTitleState, MediaFacet, OpticalCopyMode, OpticalDiscRelease,
-    OpticalDiscType, OpticalEjectCode, OpticalImport, OpticalImportState, OpticalReadPhase,
-    OpticalReaderKind, OpticalReaderPhase, OpticalSelectionPhase, OpticalTitleReason,
-    OpticalTitleScan,
+    DiscImportTitle, DiscImportTitleState, MOST_OPTICAL_READ_ATTEMPTS, MediaFacet, OpticalCopyMode,
+    OpticalDiscRelease, OpticalDiscType, OpticalEjectCode, OpticalImport, OpticalImportState,
+    OpticalReadAttempts, OpticalReadFailure, OpticalReadPhase, OpticalReaderKind,
+    OpticalReaderPhase, OpticalSelectionPhase, OpticalTitleReason, OpticalTitleScan,
 };
 use scryer_interface_media::types::{Long, ManualImportDiscFolderTitlePayload, MediaFacetValue};
 
@@ -177,6 +177,10 @@ pub enum OpticalReadPhaseValue {
     Ready,
     /// The read failed.
     Failed,
+    /// Every attempt of the read failed on its reader, and the read waits
+    /// for someone: `startOpticalImport` gives it a new set of attempts and
+    /// `cancelOpticalImport` ends it. The files it finished are kept.
+    Paused,
 }
 
 impl From<OpticalReadPhase> for OpticalReadPhaseValue {
@@ -191,7 +195,76 @@ impl From<OpticalReadPhase> for OpticalReadPhaseValue {
             OpticalReadPhase::WaitingForWorker => Self::WaitingForWorker,
             OpticalReadPhase::Ready => Self::Ready,
             OpticalReadPhase::Failed => Self::Failed,
+            OpticalReadPhase::Paused => Self::Paused,
         }
+    }
+}
+
+/// How an attempt at reading a disc failed, where another may do better.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalReadFailure")]
+pub enum OpticalReadFailureValue {
+    /// Files of the disc could not be read whole.
+    #[graphql(name = "OPTICAL_DISC_UNREADABLE")]
+    DiscUnreadable,
+    /// The drive reported an error reading the disc.
+    #[graphql(name = "OPTICAL_DRIVE_READ_ERROR")]
+    ReadError,
+    /// What was read does not match the disc's own hashes.
+    #[graphql(name = "OPTICAL_READ_HASH_MISMATCH")]
+    HashMismatch,
+    /// The reader stopped making progress.
+    #[graphql(name = "OPTICAL_READER_STALLED")]
+    Stalled,
+    /// The reader failed or crashed.
+    #[graphql(name = "OPTICAL_READER_FAILED")]
+    ReaderFailed,
+}
+
+impl From<OpticalReadFailure> for OpticalReadFailureValue {
+    fn from(value: OpticalReadFailure) -> Self {
+        match value {
+            OpticalReadFailure::DiscUnreadable => Self::DiscUnreadable,
+            OpticalReadFailure::ReadError => Self::ReadError,
+            OpticalReadFailure::HashMismatch => Self::HashMismatch,
+            OpticalReadFailure::Stalled => Self::Stalled,
+            OpticalReadFailure::ReaderFailed => Self::ReaderFailed,
+        }
+    }
+}
+
+/// How far a read has come over its attempts. A failed attempt leaves the
+/// files it finished to the next one, which sends only the others.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalReadAttempts")]
+pub struct OpticalReadAttemptsPayload {
+    /// The attempt under way, waiting or last ended, counted from 1.
+    attempt: i32,
+    /// The most attempts a read gets before it pauses.
+    most_attempts: i32,
+    /// Files, or chosen titles, Scryer holds whole of the read.
+    finished_files: i32,
+    /// Of how many the read is for; 0 while that is unknown.
+    total_files: i32,
+    /// How the last attempt that failed ended; null when none did.
+    last_failure: Option<OpticalReadFailureValue>,
+    /// When the next attempt starts at the earliest; null unless the read
+    /// waits to be tried again.
+    retry_at: Option<DateTime<Utc>>,
+}
+
+impl OpticalReadAttemptsPayload {
+    /// `None` for an import no read was started for.
+    fn of(attempts: OpticalReadAttempts) -> Option<Self> {
+        let count = |value: u32| i32::try_from(value).unwrap_or(i32::MAX);
+        (attempts.attempt > 0).then(|| Self {
+            attempt: count(attempts.attempt),
+            most_attempts: count(MOST_OPTICAL_READ_ATTEMPTS),
+            finished_files: count(attempts.finished_files),
+            total_files: count(attempts.total_files),
+            last_failure: attempts.last_failure.map(Into::into),
+            retry_at: attempts.retry_at,
+        })
     }
 }
 
@@ -476,6 +549,8 @@ pub struct OpticalImportPayload {
     selection_phase: OpticalSelectionPhaseValue,
     /// How many times the read was started.
     attempt: i32,
+    /// How far the read came over its attempts; null before one is started.
+    read_attempts: Option<OpticalReadAttemptsPayload>,
     /// Why the import needs attention, as an `OPTICAL_*` code; null when it
     /// needs none.
     attention_code: Option<String>,
@@ -606,6 +681,7 @@ impl OpticalImportPayload {
             read_phase: row.read_phase.into(),
             selection_phase: row.selection_phase.into(),
             attempt: i32::try_from(row.attempt).unwrap_or(i32::MAX),
+            read_attempts: OpticalReadAttemptsPayload::of(row.attempts),
             attention_code: row.attention_code,
             attention_facts,
             reader_kind: row.reader_kind.map(Into::into),
@@ -838,7 +914,8 @@ pub struct OpticalImportTitlePayload {
     /// The facts beside `reasonCode`, as an object of fact name to a
     /// string or a list of strings; null when there are none. With
     /// `OPTICAL_DISC_UNREADABLE`, `files` names the disc's stream files the
-    /// title plays that its read could not read whole. With
+    /// title plays that its read could not read whole; with
+    /// `OPTICAL_READS_DISAGREE`, those two attempts got different bytes for. With
     /// `IMPORT_DISC_NAVIGATION_INCOMPLETE`, it names the file or folder
     /// missing from what was read, where one is known.
     reason_facts: Option<Json<serde_json::Value>>,

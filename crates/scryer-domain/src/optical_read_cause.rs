@@ -12,6 +12,10 @@ pub enum OpticalReadCauseKind {
     NavigationFailed,
     /// The worker's scratch folder is short of room: `expected_bytes` needed, `actual_bytes` free.
     ScratchRoom,
+    /// The worker's scratch folder is short of room to read the disc again
+    /// beside what is kept of an earlier attempt: `expected_bytes` needed,
+    /// `actual_bytes` free.
+    RereadRoom,
     /// The reader's scratch folder could not be cleared or made.
     ScratchFolder,
     /// The reader cannot be used for this disc and was not started.
@@ -65,6 +69,8 @@ pub enum OpticalReadCauseKind {
     KeptInUse,
     /// Everything was sent, `count` files with damage.
     Damaged,
+    /// Two reads of `count` of `of` files got different bytes from the disc.
+    ReadsDisagree,
     /// The drive's disc is no longer the one being read.
     DiscNotHeld,
     /// `count` of `of` requested titles were not sent.
@@ -85,10 +91,11 @@ pub enum OpticalReadCauseKind {
 
 impl OpticalReadCauseKind {
     /// Every one, `Unknown` last.
-    pub const ALL: [Self; 37] = [
+    pub const ALL: [Self; 39] = [
         Self::DriveCheckFailed,
         Self::NavigationFailed,
         Self::ScratchRoom,
+        Self::RereadRoom,
         Self::ScratchFolder,
         Self::ReaderNotStarted,
         Self::ReaderOutputOverlong,
@@ -115,6 +122,7 @@ impl OpticalReadCauseKind {
         Self::FileKept,
         Self::KeptInUse,
         Self::Damaged,
+        Self::ReadsDisagree,
         Self::DiscNotHeld,
         Self::TitleNotSent,
         Self::TitleNotMapped,
@@ -131,6 +139,7 @@ impl OpticalReadCauseKind {
             Self::DriveCheckFailed => "READ_DRIVE_CHECK_FAILED",
             Self::NavigationFailed => "READ_NAVIGATION_FAILED",
             Self::ScratchRoom => "READ_SCRATCH_ROOM",
+            Self::RereadRoom => "READ_REREAD_ROOM",
             Self::ScratchFolder => "READ_SCRATCH_FOLDER",
             Self::ReaderNotStarted => "READ_READER_NOT_STARTED",
             Self::ReaderOutputOverlong => "READ_READER_OUTPUT_OVERLONG",
@@ -157,6 +166,7 @@ impl OpticalReadCauseKind {
             Self::FileKept => "READ_FILE_KEPT",
             Self::KeptInUse => "READ_KEPT_IN_USE",
             Self::Damaged => "READ_DAMAGED",
+            Self::ReadsDisagree => "READ_READS_DISAGREE",
             Self::DiscNotHeld => "READ_DISC_NOT_HELD",
             Self::TitleNotSent => "READ_TITLE_NOT_SENT",
             Self::TitleNotMapped => "READ_TITLE_NOT_MAPPED",
