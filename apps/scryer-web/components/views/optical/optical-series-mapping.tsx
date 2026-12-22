@@ -888,7 +888,8 @@ export function OpticalSeriesMapping({
       id={id}
       className={cn(
         "grid gap-4",
-        showMenu && "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]",
+        // The table takes the width it needs; the menu gets the rest.
+        showMenu && "lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]",
       )}
     >
       {showMenu ? (

@@ -1245,7 +1245,7 @@ export function OpticalImportDialog({
           // A series maps titles beside the disc menu, which needs the room.
           // It grows and shrinks at its foot, so the menu stays where the
           // operator is clicking.
-          mapsEpisodes && "top-4 translate-y-0 lg:max-w-6xl",
+          mapsEpisodes && "top-4 translate-y-0 lg:max-w-7xl",
         )}
         aria-describedby={undefined}
       >
