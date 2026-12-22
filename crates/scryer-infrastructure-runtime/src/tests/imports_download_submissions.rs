@@ -636,10 +636,17 @@ async fn download_submission_signature_lookup_matches_scope() {
 }
 
 /// One client job was grabbed twice, and the file it left on disk is the first
-/// grab's library file. The first import is settled by the second one's and
-/// then deleted by retention; the second grab's cleanup still holds the data.
+/// grab's library file. The first import is settled by the second one's, or
+/// had finished before it, and is then deleted by retention; the second grab's
+/// cleanup still holds the data.
 #[tokio::test]
-async fn retention_of_a_settled_import_leaves_the_client_jobs_data_held() {
+async fn retention_of_the_first_import_leaves_the_client_jobs_data_held() {
+    for finished in [false, true] {
+        assert_retention_leaves_the_job_held(finished).await;
+    }
+}
+
+async fn assert_retention_leaves_the_job_held(finished: bool) {
     use scryer_domain::download_identity::DownloadId;
     let services = SqliteServices::new(":memory:")
         .await
@@ -679,6 +686,10 @@ async fn retention_of_a_settled_import_leaves_the_client_jobs_data_held() {
             .await
             .expect("mark the first import")
     );
+    imports
+        .keep_disc_download(&first_import)
+        .await
+        .expect("the first import copies a disc");
     sqlx::query(
         "INSERT INTO download_identity_states
              (id, identity_key, canonical_download_id, tracked_state, created_at, updated_at)
@@ -688,6 +699,12 @@ async fn retention_of_a_settled_import_leaves_the_client_jobs_data_held() {
     .execute(services.pool())
     .await
     .expect("the first download is over");
+    if finished {
+        imports
+            .update_import_status(&first_import, scryer_domain::ImportStatus::Completed, None)
+            .await
+            .expect("finish the first import");
+    }
     let second_import = queue(&second).await;
     assert_ne!(second_import, first_import);
 
@@ -711,5 +728,6 @@ async fn retention_of_a_settled_import_leaves_the_client_jobs_data_held() {
         .download_import_sources(Some(&second), &job)
         .await
         .expect("cleanup read");
-    assert!(sources.library_holds_payload);
+    assert!(sources.library_holds_payload, "finished: {finished}");
+    assert!(sources.held, "finished: {finished}");
 }

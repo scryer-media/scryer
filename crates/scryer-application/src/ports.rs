@@ -10426,10 +10426,30 @@ pub const DISC_DOWNLOAD_KEPT_PAYLOAD_KEY: &str = "disc_download_kept";
 /// copy of the import drops it, which holds the download again.
 pub const DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY: &str = "disc_download_released";
 
-/// Whether an import payload holds a disc download against every cleanup.
+/// Import payload key set when the client job's data is kept because another
+/// import of the job keeps a disc download. It holds the download as
+/// [`DISC_DOWNLOAD_KEPT_PAYLOAD_KEY`] does and outlives the import it came
+/// from, but does not make this import a disc import. Nothing clears it.
+pub const CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY: &str = "client_job_keeps_disc_download";
+
+/// Whether an import payload holds a disc download against every cleanup:
+/// for the import's own disc copy, or for another import of the client job.
+/// Every decision to keep or remove a download asks this one.
 pub fn disc_download_held(payload: &serde_json::Value) -> bool {
+    own_disc_download_held(payload) || client_job_keeps_disc(payload)
+}
+
+/// Whether the import is a disc import that still holds its download for its
+/// own copy. Says nothing about whether the download may be removed; that is
+/// [`disc_download_held`].
+pub fn own_disc_download_held(payload: &serde_json::Value) -> bool {
     payload[DISC_DOWNLOAD_KEPT_PAYLOAD_KEY].as_bool() == Some(true)
         && payload[DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY].as_bool() != Some(true)
+}
+
+/// Whether the import carries [`CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY`].
+pub fn client_job_keeps_disc(payload: &serde_json::Value) -> bool {
+    payload[CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY].as_bool() == Some(true)
 }
 
 /// Import payload key set when the download's file turned out to be the

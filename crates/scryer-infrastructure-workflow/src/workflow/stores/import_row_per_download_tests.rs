@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use scryer_application::{
-    DISC_DOWNLOAD_KEPT_PAYLOAD_KEY, DownloadCleanupClaim, DownloadImportSources,
-    DownloadSubmissionRepository, ImportExpiryReason, ImportRepository,
+    CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY, DISC_DOWNLOAD_KEPT_PAYLOAD_KEY, DownloadCleanupClaim,
+    DownloadImportSources, DownloadSubmissionRepository, ImportExpiryReason, ImportRepository,
     LIBRARY_FILE_UNSETTLED_PAYLOAD_KEY, LIBRARY_HOLDS_PAYLOAD_KEY, UnsettledLibraryFile,
 };
 use scryer_domain::ImportResult;
@@ -97,17 +97,54 @@ impl Fixture {
     }
 
     async fn queue(&self, title: &str, download: Option<DownloadId>) -> AppResult<String> {
+        self.queue_payload(
+            ImportType::MovieDownload,
+            &format!(r#"{{"title_id":"{title}"}}"#),
+            Some(JOB),
+            download,
+        )
+        .await
+    }
+
+    async fn queue_payload(
+        &self,
+        import_type: ImportType,
+        payload: &str,
+        client_download_id: Option<&str>,
+        download: Option<DownloadId>,
+    ) -> AppResult<String> {
         self.store
             .queue_import_request_with_identity_for_download(
                 ClientJobLocator::new(Some("client-1"), "qbittorrent", JOB),
-                ImportType::MovieDownload.as_str().to_string(),
-                format!(r#"{{"title_id":"{title}"}}"#),
-                Some(DownloadSubmissionIdentity {
-                    download_id: Some(JOB.to_string()),
+                import_type.as_str().to_string(),
+                payload.to_string(),
+                client_download_id.map(|id| DownloadSubmissionIdentity {
+                    download_id: Some(id.to_string()),
                 }),
                 download.as_ref(),
             )
             .await
+    }
+
+    async fn set_payload(&self, import: &str, payload: &JsonValue) {
+        self.run(&format!(
+            "UPDATE imports SET payload_json = '{payload}' WHERE id = '{import}'"
+        ))
+        .await;
+    }
+
+    async fn payload(&self, import: &str) -> JsonValue {
+        serde_json::from_str(&self.record(import).await.payload_json).unwrap()
+    }
+
+    async fn another_download(&self) -> DownloadId {
+        let id = DownloadId::new();
+        self.run(&format!(
+            "INSERT INTO downloads (id, origin, created_at)
+             VALUES ('{id}', 'scryer_submission', '2026-01-01T00:00:00Z')"
+        ))
+        .await;
+        id
     }
 
     async fn record(&self, id: &str) -> ImportRecord {
@@ -509,9 +546,9 @@ async fn an_unreadable_import_of_the_client_job_releases_nothing() {
     );
 }
 
-/// The reads a cleanup makes of the import history search it by index.
+/// The reads of a client job's import history search it by index.
 #[tokio::test]
-async fn cleanup_reads_of_a_client_job_use_its_indexes() {
+async fn reads_of_a_client_job_use_its_indexes() {
     let fixture = Fixture::new().await;
     for (sql, indexes) in [
         (
@@ -524,6 +561,10 @@ async fn cleanup_reads_of_a_client_job_use_its_indexes() {
                 "idx_imports_source_identity",
                 "idx_imports_canonical_download_id",
             ],
+        ),
+        (
+            FINISHED_IMPORTS_OF_OTHER_DOWNLOADS_SQL,
+            vec!["idx_imports_source_identity"],
         ),
         (
             CLEANUP_CLAIM_IMPORTS_SQL,
@@ -669,6 +710,9 @@ async fn a_settled_import_hands_its_file_marks_to_the_next_one() {
     let payload: JsonValue =
         serde_json::from_str(&fixture.record(&second_import).await.payload_json).unwrap();
     assert_eq!(payload["title_id"], "title-b");
+    // The settled import was the disc import; this one is not.
+    assert_eq!(payload[CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY], true);
+    assert!(payload[DISC_DOWNLOAD_KEPT_PAYLOAD_KEY].is_null());
 
     // The settled record is gone, as after its retention.
     fixture
@@ -818,5 +862,307 @@ async fn an_untrimmed_download_id_lands_on_the_active_import() {
     let import = queue(format!(" {JOB} ")).await.unwrap();
     for download_id in [format!(" {JOB} "), JOB.to_string()] {
         assert_eq!(queue(download_id).await.unwrap(), import);
+    }
+}
+
+fn unsettled_file(name: &str) -> UnsettledLibraryFile {
+    UnsettledLibraryFile {
+        source_path: format!("/downloads/example/{name}.mkv"),
+        library_path: format!("/library/{name}.mkv"),
+    }
+}
+
+/// An import of the first download that ended before the second one is queued
+/// hands its marks on, however it ended.
+#[tokio::test]
+async fn a_finished_import_hands_its_file_marks_to_the_next_download() {
+    let marks = serde_json::json!({
+        "title_id": "title-a",
+        LIBRARY_HOLDS_PAYLOAD_KEY: true,
+        LIBRARY_FILE_UNSETTLED_PAYLOAD_KEY: [unsettled_file("title-a")],
+        DISC_DOWNLOAD_KEPT_PAYLOAD_KEY: true,
+        "archive_processing_pending": true,
+    });
+    for status in [
+        ImportStatus::Completed,
+        ImportStatus::Failed,
+        ImportStatus::Skipped,
+    ] {
+        let case = status.as_str();
+        let fixture = Fixture::new().await;
+        let first_import = fixture.queue("title-a", Some(fixture.first)).await.unwrap();
+        fixture.set_payload(&first_import, &marks).await;
+        fixture
+            .store
+            .update_import_status(&first_import, status, None)
+            .await
+            .unwrap();
+
+        let second_import = fixture
+            .queue("title-b", Some(fixture.second))
+            .await
+            .expect(case);
+        let expected = serde_json::json!({
+            "title_id": "title-b",
+            LIBRARY_HOLDS_PAYLOAD_KEY: true,
+            LIBRARY_FILE_UNSETTLED_PAYLOAD_KEY: [unsettled_file("title-a")],
+            CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY: true,
+        });
+        assert_eq!(fixture.payload(&second_import).await, expected, "{case}");
+
+        // Queued again it lands on its own import, which stays as it is.
+        let before = fixture.record(&second_import).await.payload_json;
+        assert_eq!(
+            fixture
+                .queue("title-b", Some(fixture.second))
+                .await
+                .unwrap(),
+            second_import,
+            "{case}"
+        );
+        assert_eq!(
+            fixture.record(&second_import).await.payload_json,
+            before,
+            "{case}"
+        );
+
+        // The first import still reads as it did, and once it is gone the
+        // second download's cleanup keeps the disc download.
+        assert_eq!(fixture.payload(&first_import).await, marks, "{case}");
+        fixture
+            .run(&format!("DELETE FROM imports WHERE id = '{first_import}'"))
+            .await;
+        fixture.finish(&second_import).await;
+        fixture.cleanup_due(fixture.second, JOB).await;
+        assert!(
+            !matches!(
+                fixture.claim(fixture.second).await,
+                DownloadCleanupClaim::Claimed(_)
+            ),
+            "{case}"
+        );
+    }
+}
+
+/// That another import of the job keeps a disc download travels on from import
+/// to import, each time after the one before is gone, and always holds the
+/// job. A payload that does not read hands on the same mark. A request that
+/// lands on its own import again keeps it, and an import that then copies a
+/// disc itself gets its own mark beside it.
+#[tokio::test]
+async fn a_disc_download_kept_by_another_import_holds_the_job_for_every_later_one() {
+    for first_payload in [
+        serde_json::json!({ DISC_DOWNLOAD_KEPT_PAYLOAD_KEY: true }).to_string(),
+        "not json".to_string(),
+    ] {
+        let fixture = Fixture::new().await;
+        let mut previous = fixture.queue("title-a", Some(fixture.first)).await.unwrap();
+        fixture
+            .run(&format!(
+                "UPDATE imports SET payload_json = '{first_payload}' WHERE id = '{previous}'"
+            ))
+            .await;
+        fixture.finish(&previous).await;
+
+        let last = fixture.another_download().await;
+        for download in [fixture.second, last] {
+            let import = fixture.queue("title-b", Some(download)).await.unwrap();
+            fixture
+                .run(&format!("DELETE FROM imports WHERE id = '{previous}'"))
+                .await;
+            assert_eq!(
+                fixture.payload(&import).await,
+                serde_json::json!({
+                    "title_id": "title-b",
+                    CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY: true,
+                }),
+                "{first_payload}"
+            );
+            assert!(fixture.sources(download, JOB).await.unwrap().held);
+            fixture.finish(&import).await;
+            previous = import;
+        }
+        fixture.cleanup_due(last, JOB).await;
+        assert!(!matches!(
+            fixture.claim(last).await,
+            DownloadCleanupClaim::Claimed(_)
+        ));
+
+        // Its own disc copy adds its own mark, and letting that one go leaves
+        // the other import's hold.
+        let own = |payload: JsonValue| payload[DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true;
+        assert!(!own(fixture.payload(&previous).await));
+        assert!(
+            !fixture
+                .store
+                .release_disc_download(&previous)
+                .await
+                .unwrap()
+        );
+        fixture.run("DELETE FROM download_cleanup").await;
+        fixture.store.keep_disc_download(&previous).await.unwrap();
+        assert!(own(fixture.payload(&previous).await));
+        assert!(
+            fixture
+                .store
+                .release_disc_download(&previous)
+                .await
+                .unwrap()
+        );
+        assert!(fixture.sources(last, JOB).await.unwrap().held);
+    }
+}
+
+/// Queued again without a client download id, an import replaces itself: a
+/// disc import stays one, and a mark from another import stays that.
+#[tokio::test]
+async fn an_import_queued_again_keeps_each_disc_mark_as_it_is() {
+    for key in [
+        DISC_DOWNLOAD_KEPT_PAYLOAD_KEY,
+        CLIENT_JOB_KEEPS_DISC_PAYLOAD_KEY,
+    ] {
+        let fixture = Fixture::new().await;
+        let queue = async || {
+            fixture
+                .queue_payload(
+                    ImportType::MovieDownload,
+                    r#"{"title_id":"title-a"}"#,
+                    None,
+                    Some(fixture.first),
+                )
+                .await
+                .unwrap()
+        };
+        let import = queue().await;
+        fixture
+            .set_payload(&import, &serde_json::json!({ key: true }))
+            .await;
+        fixture.finish(&import).await;
+        assert_eq!(queue().await, import);
+        assert_eq!(
+            fixture.payload(&import).await,
+            serde_json::json!({ "title_id": "title-a", key: true })
+        );
+    }
+}
+
+/// Each file the job's imports left to settle is carried once, however many
+/// of them name it.
+#[tokio::test]
+async fn marks_of_several_finished_imports_add_up_once() {
+    let fixture = Fixture::new().await;
+    let mut downloads = vec![fixture.first];
+    downloads.push(fixture.another_download().await);
+    downloads.push(fixture.another_download().await);
+    for (download, files) in downloads.iter().zip([
+        vec![unsettled_file("one")],
+        vec![unsettled_file("one"), unsettled_file("two")],
+        vec![unsettled_file("two")],
+    ]) {
+        let import = fixture.queue("title-a", Some(*download)).await.unwrap();
+        fixture
+            .set_payload(
+                &import,
+                &serde_json::json!({ LIBRARY_FILE_UNSETTLED_PAYLOAD_KEY: files }),
+            )
+            .await;
+        fixture.finish(&import).await;
+    }
+
+    let second_import = fixture
+        .queue("title-b", Some(fixture.second))
+        .await
+        .unwrap();
+    let mut files = UnsettledLibraryFile::from_payload(&fixture.payload(&second_import).await);
+    files.sort_by(|left, right| left.source_path.cmp(&right.source_path));
+    assert_eq!(files, [unsettled_file("one"), unsettled_file("two")]);
+}
+
+/// The request is stored exactly as it came when the job's other imports left
+/// no mark, when the only marks are another job's or the download's own, and
+/// when a disc download was already let go.
+#[tokio::test]
+async fn a_request_with_nothing_to_carry_is_stored_as_it_came() {
+    let held = serde_json::json!({ LIBRARY_HOLDS_PAYLOAD_KEY: true });
+    let released = serde_json::json!({
+        DISC_DOWNLOAD_KEPT_PAYLOAD_KEY: true,
+        scryer_application::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY: true,
+    });
+    for case in ["no import", "no marks", "other job", "own", "released"] {
+        let fixture = Fixture::new().await;
+        if case != "no import" {
+            let owner = if case == "own" {
+                fixture.second
+            } else {
+                fixture.first
+            };
+            let import = fixture.queue("title-a", Some(owner)).await.unwrap();
+            match case {
+                "released" => fixture.set_payload(&import, &released).await,
+                "no marks" => {}
+                _ => fixture.set_payload(&import, &held).await,
+            }
+            fixture.finish(&import).await;
+            if case == "other job" {
+                fixture
+                    .run(&format!(
+                        "UPDATE imports SET source_ref = 'another-job' WHERE id = '{import}'"
+                    ))
+                    .await;
+            }
+        }
+
+        // Spacing a rewrite would lose.
+        let request = r#"{ "title_id" : "title-b" }"#;
+        let import = fixture
+            .queue_payload(
+                ImportType::MovieDownload,
+                request,
+                Some(JOB),
+                Some(fixture.second),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            fixture.record(&import).await.payload_json,
+            request,
+            "{case}"
+        );
+    }
+}
+
+/// Without a client download id an automatic request carries the marks too,
+/// and a manual pick still takes nothing from the job's other imports.
+#[tokio::test]
+async fn a_request_without_a_client_download_id_carries_marks_unless_it_is_a_pick() {
+    for (import_type, carried) in [
+        (ImportType::SeriesDownload, true),
+        (ImportType::ManualImport, false),
+    ] {
+        let fixture = Fixture::new().await;
+        let first_import = fixture.queue("title-a", Some(fixture.first)).await.unwrap();
+        fixture
+            .set_payload(
+                &first_import,
+                &serde_json::json!({ LIBRARY_HOLDS_PAYLOAD_KEY: true }),
+            )
+            .await;
+        fixture.finish(&first_import).await;
+
+        let import = fixture
+            .queue_payload(
+                import_type,
+                r#"{"title_id":"title-b"}"#,
+                None,
+                Some(fixture.second),
+            )
+            .await
+            .unwrap();
+        assert_ne!(import, first_import);
+        assert_eq!(
+            fixture.payload(&import).await[LIBRARY_HOLDS_PAYLOAD_KEY] == true,
+            carried,
+            "{import_type:?}"
+        );
     }
 }
