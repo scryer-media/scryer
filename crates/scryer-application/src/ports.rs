@@ -8705,8 +8705,32 @@ pub struct DownloadPasswordRetryObservation {
     pub confirmed: bool,
 }
 
+/// How long a download had been observed without progress, and where it
+/// stood, when that was last written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DownloadStallRecord {
+    pub stalled_seconds: i64,
+    pub bytes_done: i64,
+}
+
 #[async_trait]
 pub trait DownloadSubmissionRepository: Send + Sync {
+    /// The stall records of these submissions; one without a record is absent.
+    async fn list_download_stall_records(
+        &self,
+        _download_ids: &[DownloadId],
+    ) -> AppResult<std::collections::HashMap<DownloadId, DownloadStallRecord>> {
+        Ok(std::collections::HashMap::new())
+    }
+
+    /// Store or clear each submission's stall record, all in one transaction.
+    async fn save_download_stall_records(
+        &self,
+        _records: &[(DownloadId, Option<DownloadStallRecord>)],
+    ) -> AppResult<()> {
+        Ok(())
+    }
+
     async fn claim_password_retry(
         &self,
         _claim: &DownloadPasswordRetryClaim,

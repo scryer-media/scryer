@@ -170,8 +170,8 @@ pub use ports::{
     IndexerSearchNumberingContext, TitleOptionsPatch,
 };
 pub use ports::{
-    ClientPresenceScopeUpdate, ClientPresenceTransition, IMPORT_BLOCKED_SUBMISSIONS_PER_PASS,
-    ImportBlockedSubmission,
+    ClientPresenceScopeUpdate, ClientPresenceTransition, DownloadStallRecord,
+    IMPORT_BLOCKED_SUBMISSIONS_PER_PASS, ImportBlockedSubmission,
 };
 pub use ports::{
     DOWNLOAD_PASSWORD_AMBIGUOUS_REASON, DOWNLOAD_PASSWORD_REQUIRED_REASON,
