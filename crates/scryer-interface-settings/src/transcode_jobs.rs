@@ -273,9 +273,10 @@ pub struct WaitingTranscodeJobPayload {
     /// The facts behind `reason`, such as `retryAt`; empty when it has
     /// none.
     reason_facts: Vec<TranscodeJobFactPayload>,
-    /// Stable code, prefixed `TRANSCODE_JOB_WAITING_FOR_`: what a queued
-    /// job waits for, as the dispatcher last found it; null before it has
-    /// looked.
+    /// Stable code, prefixed `TRANSCODE_JOB_WAITING_`, such as
+    /// `TRANSCODE_JOB_WAITING_FOR_WORKER` or
+    /// `TRANSCODE_JOB_WAITING_TO_PLAN`: what a queued job waits for, as the
+    /// dispatcher last found it; null before it has looked.
     waiting_for: Option<String>,
     /// The user who queued the job; null for a job a rule queued.
     queued_by: Option<ID>,

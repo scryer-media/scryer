@@ -7717,11 +7717,18 @@ const ro: LocaleDictionary = {
   "transcoding.job.reason.sourceAnalysisFailed":
     "Analiza acestui fișier provine dintr-o versiune mai veche, iar reanalizarea a eșuat: fișierul este deteriorat, se termină prea devreme sau nu are video.",
   "transcoding.job.reason.waitingForSource":
-    "Se așteaptă citirea fișierului sursă. Sarcina nu are nicio problemă; pornește imediat ce fișierul poate fi citit.",
+    "Se așteaptă citirea fișierului sursă. Sarcina pornește imediat ce fișierul poate fi citit.",
   "transcoding.job.reason.waitingToPlan":
     "Scryer nu a putut pregăti această sarcină. Ea rămâne în coadă.",
-  "transcoding.job.sourceCause.missing":
-    "Fișierul nu se află la calea lui. Este posibil ca partajarea să nu fie montată.",
+  "transcoding.job.sourceFolderAway":
+    "Conținutul folderului său de bibliotecă nu poate fi listat. Este posibil ca partajarea să nu fie montată.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Dacă fișierul tot nu poate fi citit până la {{time}}, sarcina se încheie.",
+  "transcoding.job.reason.queueFromTitle":
+    "Puneți din nou fișierul în coadă din titlul lui.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Alte fișiere sunt încă în curs de citire, așa că acesta nu a fost încercat.",
+  "transcoding.job.sourceCause.missing": "Fișierul nu se află la calea lui.",
   "transcoding.job.sourceCause.unreachable":
     "Discul sau partajarea nu răspunde.",
   "transcoding.job.sourceCause.timedOut":

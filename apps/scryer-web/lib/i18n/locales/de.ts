@@ -7916,11 +7916,19 @@ const de: LocaleDictionary = {
   "transcoding.job.reason.sourceAnalysisFailed":
     "Die Analyse dieser Datei stammt aus einer älteren Version, und eine neue Analyse ist fehlgeschlagen: Die Datei ist beschädigt, endet vorzeitig oder enthält kein Video.",
   "transcoding.job.reason.waitingForSource":
-    "Wartet darauf, die Quelldatei zu lesen. Mit dem Auftrag ist alles in Ordnung; er startet, sobald die Datei lesbar ist.",
+    "Wartet darauf, die Quelldatei zu lesen. Der Auftrag startet, sobald die Datei lesbar ist.",
   "transcoding.job.reason.waitingToPlan":
     "Scryer konnte diesen Auftrag nicht vorbereiten. Er bleibt in der Warteschlange.",
+  "transcoding.job.sourceFolderAway":
+    "Der Inhalt ihres Bibliotheksordners lässt sich nicht auflisten. Möglicherweise ist ihre Freigabe nicht eingebunden.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Ist die Datei bis {{time}} immer noch nicht lesbar, endet der Auftrag.",
+  "transcoding.job.reason.queueFromTitle":
+    "Reihen Sie die Datei über ihren Titel erneut ein.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Andere Dateien werden noch gelesen, daher wurde diese nicht versucht.",
   "transcoding.job.sourceCause.missing":
-    "Die Datei liegt nicht unter ihrem Pfad. Möglicherweise ist ihre Freigabe nicht eingebunden.",
+    "Die Datei liegt nicht unter ihrem Pfad.",
   "transcoding.job.sourceCause.unreachable":
     "Der Datenträger oder die Freigabe antwortet nicht.",
   "transcoding.job.sourceCause.timedOut":

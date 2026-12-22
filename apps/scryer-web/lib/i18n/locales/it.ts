@@ -7922,11 +7922,19 @@ const it: LocaleDictionary = {
   "transcoding.job.reason.sourceAnalysisFailed":
     "L'analisi di questo file proviene da una versione precedente e la nuova analisi non è riuscita: il file è danneggiato, termina in anticipo o non contiene video.",
   "transcoding.job.reason.waitingForSource":
-    "In attesa di leggere il file di origine. Il lavoro non ha problemi; parte appena il file può essere letto.",
+    "In attesa di leggere il file di origine. Il lavoro parte appena il file può essere letto.",
   "transcoding.job.reason.waitingToPlan":
     "Scryer non è riuscito a preparare questo lavoro. Resta in coda.",
+  "transcoding.job.sourceFolderAway":
+    "Il contenuto della sua cartella della libreria non può essere elencato. La sua condivisione potrebbe non essere montata.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Se il file non può ancora essere letto entro le {{time}}, il lavoro termina.",
+  "transcoding.job.reason.queueFromTitle":
+    "Rimetti il file in coda dal suo titolo.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Altri file sono ancora in lettura, quindi questo non è stato provato.",
   "transcoding.job.sourceCause.missing":
-    "Il file non si trova nel suo percorso. La sua condivisione potrebbe non essere montata.",
+    "Il file non si trova nel suo percorso.",
   "transcoding.job.sourceCause.unreachable":
     "Il disco o la condivisione non risponde.",
   "transcoding.job.sourceCause.timedOut":

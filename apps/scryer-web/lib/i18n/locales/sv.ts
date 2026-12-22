@@ -7571,11 +7571,17 @@ const sv: LocaleDictionary = {
   "transcoding.job.reason.sourceAnalysisFailed":
     "Filens analys kommer från en äldre version, och en ny analys misslyckades: filen är skadad, slutar för tidigt eller saknar video.",
   "transcoding.job.reason.waitingForSource":
-    "Väntar på att läsa källfilen. Det är inget fel på jobbet; det startar så snart filen kan läsas.",
+    "Väntar på att läsa källfilen. Jobbet startar så snart filen kan läsas.",
   "transcoding.job.reason.waitingToPlan":
     "Scryer kunde inte förbereda jobbet. Det ligger kvar i kön.",
-  "transcoding.job.sourceCause.missing":
-    "Filen finns inte på sin sökväg. Dess utdelning kanske inte är monterad.",
+  "transcoding.job.sourceFolderAway":
+    "Innehållet i dess biblioteksmapp kan inte listas. Dess utdelning kanske inte är monterad.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Om filen fortfarande inte kan läsas senast {{time}} avslutas jobbet.",
+  "transcoding.job.reason.queueFromTitle": "Köa filen igen från dess titel.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Andra filer läses fortfarande, så den här provades inte.",
+  "transcoding.job.sourceCause.missing": "Filen finns inte på sin sökväg.",
   "transcoding.job.sourceCause.unreachable":
     "Disken eller utdelningen svarar inte.",
   "transcoding.job.sourceCause.timedOut":

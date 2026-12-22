@@ -7699,11 +7699,18 @@ const ko: LocaleDictionary = {
   "transcoding.job.reason.sourceAnalysisFailed":
     "이 파일의 분석 결과는 이전 릴리스의 것이며 다시 분석하지 못했습니다. 파일이 손상되었거나 중간에 끝나거나 비디오가 없습니다.",
   "transcoding.job.reason.waitingForSource":
-    "원본 파일을 읽을 수 있을 때까지 기다리는 중입니다. 작업에는 문제가 없으며 파일을 읽을 수 있게 되면 시작합니다.",
+    "원본 파일을 읽을 수 있을 때까지 기다리는 중입니다. 파일을 읽을 수 있게 되면 작업이 시작됩니다.",
   "transcoding.job.reason.waitingToPlan":
     "Scryer가 이 작업을 준비하지 못했습니다. 작업은 대기열에 남아 있습니다.",
-  "transcoding.job.sourceCause.missing":
-    "파일이 해당 경로에 없습니다. 공유가 마운트되지 않았을 수 있습니다.",
+  "transcoding.job.sourceFolderAway":
+    "라이브러리 폴더의 내용을 나열할 수 없습니다. 공유가 마운트되지 않았을 수 있습니다.",
+  "transcoding.job.reason.sourceGiveUp":
+    "{{time}}까지 파일을 읽을 수 없으면 작업이 종료됩니다.",
+  "transcoding.job.reason.queueFromTitle":
+    "타이틀에서 파일을 다시 대기열에 추가하세요.",
+  "transcoding.job.sourceCause.readersBusy":
+    "다른 파일을 아직 읽는 중이어서 이 파일은 시도하지 않았습니다.",
+  "transcoding.job.sourceCause.missing": "파일이 해당 경로에 없습니다.",
   "transcoding.job.sourceCause.unreachable":
     "디스크 또는 공유가 응답하지 않습니다.",
   "transcoding.job.sourceCause.timedOut":

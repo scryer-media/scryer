@@ -7861,11 +7861,18 @@ const ja: LocaleDictionary = {
   "transcoding.job.reason.sourceAnalysisFailed":
     "このファイルの解析結果は古いリリースのもので、再解析に失敗しました。ファイルが破損しているか、途中で終わっているか、映像がありません。",
   "transcoding.job.reason.waitingForSource":
-    "ソースファイルの読み取りを待っています。ジョブに問題はなく、ファイルを読み取れるようになると開始します。",
+    "ソースファイルの読み取りを待っています。ファイルを読み取れるようになるとジョブが開始します。",
   "transcoding.job.reason.waitingToPlan":
     "Scryer はこのジョブを準備できませんでした。ジョブはキューに残ります。",
-  "transcoding.job.sourceCause.missing":
-    "ファイルがパスにありません。共有がマウントされていない可能性があります。",
+  "transcoding.job.sourceFolderAway":
+    "ライブラリフォルダーの内容を一覧できません。共有がマウントされていない可能性があります。",
+  "transcoding.job.reason.sourceGiveUp":
+    "{{time}} までにファイルを読み取れない場合、ジョブは終了します。",
+  "transcoding.job.reason.queueFromTitle":
+    "タイトルからファイルをもう一度キューに追加してください。",
+  "transcoding.job.sourceCause.readersBusy":
+    "ほかのファイルをまだ読み取り中のため、このファイルの読み取りは試行されませんでした。",
+  "transcoding.job.sourceCause.missing": "ファイルがパスにありません。",
   "transcoding.job.sourceCause.unreachable":
     "ディスクまたは共有が応答しません。",
   "transcoding.job.sourceCause.timedOut":

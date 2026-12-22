@@ -7544,11 +7544,18 @@ const fi: LocaleDictionary = {
   "transcoding.job.reason.sourceAnalysisFailed":
     "Tämän tiedoston analyysi on vanhemmasta versiosta, ja uusi analyysi epäonnistui: tiedosto on vioittunut, päättyy liian aikaisin tai siinä ei ole videota.",
   "transcoding.job.reason.waitingForSource":
-    "Odotetaan lähdetiedoston lukemista. Tehtävässä ei ole vikaa; se alkaa, kun tiedosto voidaan lukea.",
+    "Odotetaan lähdetiedoston lukemista. Tehtävä alkaa, kun tiedosto voidaan lukea.",
   "transcoding.job.reason.waitingToPlan":
     "Scryer ei voinut valmistella tätä tehtävää. Se pysyy jonossa.",
-  "transcoding.job.sourceCause.missing":
-    "Tiedosto ei ole polussaan. Sen verkkojakoa ei ehkä ole liitetty.",
+  "transcoding.job.sourceFolderAway":
+    "Sen kirjastokansion sisältöä ei voida luetella. Sen verkkojakoa ei ehkä ole liitetty.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Jos tiedostoa ei vieläkään voida lukea viimeistään {{time}}, tehtävä päättyy.",
+  "transcoding.job.reason.queueFromTitle":
+    "Lisää tiedosto uudelleen jonoon sen nimikkeestä.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Muita tiedostoja luetaan vielä, joten tätä ei yritetty lukea.",
+  "transcoding.job.sourceCause.missing": "Tiedosto ei ole polussaan.",
   "transcoding.job.sourceCause.unreachable": "Levy tai verkkojako ei vastaa.",
   "transcoding.job.sourceCause.timedOut":
     "Tiedoston lukeminen kesti liian kauan.",

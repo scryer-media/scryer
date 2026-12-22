@@ -1238,6 +1238,9 @@ impl From<&TitleMediaFile> for MediaFileCutoffSummary {
 pub struct TitleMediaFile {
     pub analysis_details: scryer_media_types::AnalysisDetails,
     pub analysis_attempt: Option<scryer_media_types::AnalysisAttempt>,
+    /// Whether that attempt was at the file as it is recorded now, and not
+    /// at bytes since replaced.
+    pub analysis_attempt_of_this_source: bool,
     pub id: String,
     pub title_id: String,
     pub episode_id: Option<String>,

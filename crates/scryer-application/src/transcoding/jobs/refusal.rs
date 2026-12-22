@@ -5,6 +5,88 @@
 //! in its own language instead of showing or matching the sentence. A name
 //! states the condition, never the wording, and is API once released.
 
+/// What a queued job waits for before its plan is made from its source.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlanWait {
+    /// Its source cannot be read; `sourceCause` says why when the job was
+    /// tried, and it is tried again by `retryAt`.
+    ForSource,
+    /// Scryer failed to make its plan; it tries again by `retryAt`.
+    ToPlan,
+}
+
+impl PlanWait {
+    pub const ALL: [Self; 2] = [Self::ForSource, Self::ToPlan];
+
+    /// The wait's stable code.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::ForSource => "TRANSCODE_JOB_WAITING_FOR_SOURCE",
+            Self::ToPlan => "TRANSCODE_JOB_WAITING_TO_PLAN",
+        }
+    }
+
+    /// The wait `code` names; `None` for any other reason.
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|wait| wait.code() == code)
+    }
+}
+
+/// Why no plan can be made from a job's source.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SourceRefusal {
+    /// The media file's analysis was from an older revision, and analyzing
+    /// it again gave no complete analysis: it is damaged, ends early or has
+    /// no video.
+    AnalysisFailed,
+    /// The media file could not be read; `sourceCause` says why.
+    Unreadable,
+}
+
+impl SourceRefusal {
+    pub const ALL: [Self; 2] = [Self::AnalysisFailed, Self::Unreadable];
+
+    /// The refusal's stable code.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::AnalysisFailed => "TRANSCODE_JOB_SOURCE_ANALYSIS_FAILED",
+            Self::Unreadable => SOURCE_UNREADABLE,
+        }
+    }
+
+    /// The refusal `code` names; `None` for any other reason.
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|refusal| refusal.code() == code)
+    }
+}
+
+/// Whether the library folder of a source that could not be read is there:
+/// the value of [`SOURCE_FOLDER_FACT`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SourceFolder {
+    /// It is gone, empty as an unmounted folder is, or does not answer.
+    Away,
+    /// It lists its entries.
+    Present,
+}
+
+impl SourceFolder {
+    pub const ALL: [Self; 2] = [Self::Away, Self::Present];
+
+    /// The value's stable code.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Away => "AWAY",
+            Self::Present => "PRESENT",
+        }
+    }
+
+    /// The value `code` names.
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|folder| folder.code() == code)
+    }
+}
+
 /// No transcode job has the given id.
 pub const NOT_FOUND: &str = "TRANSCODE_JOB_NOT_FOUND";
 /// No media file has the given id.
@@ -17,15 +99,6 @@ pub const ALREADY_QUEUED: &str = "TRANSCODE_JOB_ALREADY_QUEUED";
 pub const QUEUE_FULL: &str = "TRANSCODE_JOB_QUEUE_FULL";
 /// The media file has not been analyzed, so its streams are not known.
 pub const SOURCE_NOT_ANALYZED: &str = "TRANSCODE_JOB_SOURCE_NOT_ANALYZED";
-/// The media file's analysis was from an older revision, and analyzing it
-/// again gave no complete analysis: it is damaged, ends early or has no
-/// video.
-pub const SOURCE_ANALYSIS_FAILED: &str = "TRANSCODE_JOB_SOURCE_ANALYSIS_FAILED";
-/// The queued job's source could not be read when its plan was to be made;
-/// `sourceCause` says why, and it is tried again by `retryAt`.
-pub const WAITING_FOR_SOURCE: &str = "TRANSCODE_JOB_WAITING_FOR_SOURCE";
-/// Scryer failed to make the queued job's plan; it tries again by `retryAt`.
-pub const WAITING_TO_PLAN: &str = "TRANSCODE_JOB_WAITING_TO_PLAN";
 /// The media file's container is not one a transcode reads.
 pub const SOURCE_FORMAT_UNSUPPORTED: &str = "TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED";
 /// The profile is a Remux profile, which applies to Blu-ray discs only, so
@@ -302,9 +375,9 @@ pub const ALL: &[&str] = &[
     ALREADY_QUEUED,
     QUEUE_FULL,
     SOURCE_NOT_ANALYZED,
-    SOURCE_ANALYSIS_FAILED,
-    WAITING_FOR_SOURCE,
-    WAITING_TO_PLAN,
+    SourceRefusal::AnalysisFailed.code(),
+    PlanWait::ForSource.code(),
+    PlanWait::ToPlan.code(),
     SOURCE_FORMAT_UNSUPPORTED,
     NOTHING_TO_CHANGE,
     ATTACHMENTS_WITHOUT_SIDE_TRACK,
@@ -451,6 +524,12 @@ pub const PLACEMENT_ATTEMPTS_FACT: &str = "placementAttempts";
 pub const SOURCE_CAUSE_FACT: &str = "sourceCause";
 /// How many times a queued job's plan could not be made.
 pub const SOURCE_ATTEMPTS_FACT: &str = "sourceAttempts";
+/// Whether the library folder of a source that could not be read is there:
+/// a [`SourceFolder`] code.
+pub const SOURCE_FOLDER_FACT: &str = "sourceFolder";
+/// When a job whose source stays unreadable in a folder that is there ends,
+/// RFC 3339 in UTC.
+pub const SOURCE_GIVE_UP_AT_FACT: &str = "sourceGiveUpAt";
 
 /// The import check's code for a rejected output.
 /// With [`DESTINATION_TAKEN`]: the library path another file holds.
@@ -550,6 +629,8 @@ pub const ALL_FACTS: &[&str] = &[
     PLACEMENT_ATTEMPTS_FACT,
     SOURCE_CAUSE_FACT,
     SOURCE_ATTEMPTS_FACT,
+    SOURCE_FOLDER_FACT,
+    SOURCE_GIVE_UP_AT_FACT,
     IMPORT_REASON_FACT,
     DESTINATION_FACT,
     PLACED_MEDIA_FILE_FACT,
@@ -592,6 +673,35 @@ mod tests {
             );
             assert!(unique.insert(reason), "{reason} is listed twice");
         }
+    }
+
+    #[test]
+    fn plan_waits_and_source_refusals_come_back_from_their_codes() {
+        for wait in PlanWait::ALL {
+            assert_eq!(PlanWait::from_code(wait.code()), Some(wait));
+            assert_eq!(SourceRefusal::from_code(wait.code()), None);
+            assert!(ALL.contains(&wait.code()));
+        }
+        for refusal in SourceRefusal::ALL {
+            assert_eq!(SourceRefusal::from_code(refusal.code()), Some(refusal));
+            assert_eq!(PlanWait::from_code(refusal.code()), None);
+            assert!(ALL.contains(&refusal.code()));
+        }
+        for folder in SourceFolder::ALL {
+            assert_eq!(SourceFolder::from_code(folder.code()), Some(folder));
+        }
+        assert_eq!(PlanWait::from_code("SOMETHING_NEWER"), None);
+        assert_eq!(SourceRefusal::from_code("SOMETHING_NEWER"), None);
+        // Released names.
+        assert_eq!(
+            PlanWait::ForSource.code(),
+            "TRANSCODE_JOB_WAITING_FOR_SOURCE"
+        );
+        assert_eq!(PlanWait::ToPlan.code(), "TRANSCODE_JOB_WAITING_TO_PLAN");
+        assert_eq!(
+            SourceRefusal::AnalysisFailed.code(),
+            "TRANSCODE_JOB_SOURCE_ANALYSIS_FAILED"
+        );
     }
 
     #[test]

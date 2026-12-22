@@ -800,8 +800,8 @@ pub use escalation_backoff::DownloadClientStatus as DownloadClientBackoffStatus;
 pub use null_repositories::{NullMediaServerSignalRepository, NullMediaServerSignalSource};
 pub use ports::{
     ARCHIVE_HOLD_REASON_PAYLOAD_KEY, ARCHIVE_HOLD_RELEASED_PAYLOAD_KEY,
-    AcquisitionScopeStateRepository, AcquisitionStateRepository, ArchiveExtractorClient,
-    ArchiveExtractorPluginProvider, ArchiveExtractorSelection,
+    AcquisitionScopeStateRepository, AcquisitionStateRepository, AnalysisStart,
+    ArchiveExtractorClient, ArchiveExtractorPluginProvider, ArchiveExtractorSelection,
     BackgroundIndexerSearchStrategyState, BlocklistRepository,
     BuiltinDownloadClientConnectionTester, DISC_DOWNLOAD_KEPT_PAYLOAD_KEY,
     DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY, DatastoreInfo, DelayProfileRepository, DiscDbLookup,

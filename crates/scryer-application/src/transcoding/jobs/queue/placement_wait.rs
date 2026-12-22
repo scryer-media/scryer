@@ -10,14 +10,7 @@
 //! waiting for scratch space, which runs only while something waits. A
 //! recheck reads the free space of each volume a placement waits for room
 //! on, and nothing else; a placement still short writes nothing.
-//!
-//! A queued job whose source cannot be read just now, or whose plan Scryer
-//! failed to make, waits the same way: its failed attempts are counted with
-//! it, the wait doubles, and the same task rings the dispatcher when it is
-//! over. While a library root is unavailable, the other jobs with sources
-//! under it wait with the job that found it so, unread and unwritten.
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration as StdDuration;
 
@@ -28,9 +21,7 @@ use super::super::place::{PlacementFailure, PlacementRetry};
 use super::super::{TranscodeJob, TranscodeJobState, refusal};
 use super::{QueueState, SCRATCH_SPACE_READ_TIMEOUT, bounded_detail};
 use crate::stored_paths::stored_path_to_path_buf;
-use crate::{
-    AppError, AppResult, AppUseCase, MediaSourceUnreadable, MediaSourceUnreadableCause, RefusalFact,
-};
+use crate::{AppResult, AppUseCase, RefusalFact};
 
 /// The wait after a placement's first failed attempt. Each further attempt
 /// doubles it.
@@ -43,39 +34,6 @@ pub(crate) const PLACEMENT_RETRY_MAX: StdDuration = StdDuration::from_secs(60 * 
 pub(super) struct PlacementWait {
     pub(super) due: tokio::time::Instant,
     pub(super) room: Option<WantedRoom>,
-}
-
-/// A queued job whose plan waits to be made again.
-pub(super) struct SourceWait {
-    due: tokio::time::Instant,
-    /// What the job waits for, as a reason code.
-    waiting_for: &'static str,
-}
-
-/// A library root that was unavailable when a job's source was read.
-pub(super) struct RootWait {
-    /// When a job under it is tried again; `None` once that is over and no
-    /// try has succeeded yet.
-    due: Option<tokio::time::Instant>,
-    attempts: u32,
-}
-
-/// The queued jobs a pass leaves alone for now.
-pub(super) struct SourceHolds {
-    jobs: HashMap<String, &'static str>,
-    roots: Vec<PathBuf>,
-}
-
-impl SourceHolds {
-    /// What `job` waits for before its source is read again, if it does.
-    pub(super) fn reason_for(&self, job: &TranscodeJob) -> Option<&'static str> {
-        self.jobs.get(&job.id).copied().or_else(|| {
-            (!self.roots.is_empty())
-                .then(|| stored_path_to_path_buf(&job.source_path))
-                .filter(|source| self.roots.iter().any(|root| source.starts_with(root)))
-                .map(|_| refusal::WAITING_FOR_SOURCE)
-        })
-    }
 }
 
 /// A library folder and the bytes wanted free on its volume.
@@ -107,14 +65,6 @@ pub(crate) fn is_placement_wait(reason: Option<&str>) -> bool {
     )
 }
 
-/// Whether `reason` says a queued job's plan waits to be made.
-pub(super) fn is_source_wait(reason: Option<&str>) -> bool {
-    matches!(
-        reason,
-        Some(refusal::WAITING_FOR_SOURCE | refusal::WAITING_TO_PLAN)
-    )
-}
-
 /// How many times the job was tried and failed for a reason that may pass,
 /// as its fact `key` counts them.
 fn attempts_of(job: &TranscodeJob, key: &str) -> u32 {
@@ -130,7 +80,7 @@ fn attempts_of(job: &TranscodeJob, key: &str) -> u32 {
 
 /// The wait before the next attempt after `attempts` failed ones, from
 /// `first`: doubled each time, never longer than [`PLACEMENT_RETRY_MAX`].
-fn retry_after(first: StdDuration, attempts: u32) -> StdDuration {
+pub(super) fn retry_after(first: StdDuration, attempts: u32) -> StdDuration {
     let doublings = attempts.saturating_sub(1).min(16);
     first
         .saturating_mul(1u32 << doublings)
@@ -191,7 +141,7 @@ impl AppUseCase {
 
     /// The first wait of a placement, or of a source, before it is tried
     /// again.
-    fn placement_retry_first(&self) -> StdDuration {
+    pub(super) fn placement_retry_first(&self) -> StdDuration {
         #[cfg(test)]
         if let Some(first) = *self
             .transcode_queue()
@@ -326,7 +276,7 @@ impl AppUseCase {
     }
 
     /// Record a wait and start the recheck task when none runs.
-    fn hold_wait(&self, record: impl FnOnce(&mut super::ScratchWaits)) {
+    pub(super) fn hold_wait(&self, record: impl FnOnce(&mut super::ScratchWaits)) {
         let queue = self.transcode_queue();
         let start = {
             let mut waits = queue.scratch_waits();
@@ -343,137 +293,6 @@ impl AppUseCase {
             let app = self.clone();
             tokio::spawn(async move { app.recheck_transcode_scratch_waits().await });
         }
-    }
-
-    /// The library root holding `job`'s source, when the read that failed
-    /// with `cause` failed because that root is unavailable: gone, empty as
-    /// an unmounted folder is, or not answering. One bounded look at the
-    /// root, taken only after such a read.
-    pub(super) async fn unavailable_source_root(
-        &self,
-        job: &TranscodeJob,
-        cause: MediaSourceUnreadableCause,
-    ) -> Option<PathBuf> {
-        match cause {
-            MediaSourceUnreadableCause::Changed | MediaSourceUnreadableCause::PermissionDenied => {
-                return None;
-            }
-            MediaSourceUnreadableCause::Missing
-            | MediaSourceUnreadableCause::Unreachable
-            | MediaSourceUnreadableCause::TimedOut
-            | MediaSourceUnreadableCause::Io => {}
-        }
-        let roots: Vec<PathBuf> = match self.all_library_root_folders().await {
-            Ok(roots) => roots
-                .iter()
-                .map(|root| stored_path_to_path_buf(&root.path))
-                .collect(),
-            Err(error) => {
-                warn!(job_id = %job.id, error = %error, "could not read the library folders of a transcode's source");
-                return None;
-            }
-        };
-        let root = crate::fs_safety::most_specific_containing_root(
-            &stored_path_to_path_buf(&job.source_path),
-            &roots,
-        )?;
-        let available = matches!(
-            crate::disk::Disk::process().has_entries(root.clone()).await,
-            Ok(true)
-        );
-        (!available).then_some(root)
-    }
-
-    /// Keep a queued job whose source could not be read, and try it again
-    /// later: one write of what it waits for. With `root` unavailable, no
-    /// other job under it is read before then.
-    pub(super) async fn wait_for_source(
-        &self,
-        state: &mut QueueState,
-        job: TranscodeJob,
-        unreadable: &MediaSourceUnreadable,
-        root: Option<PathBuf>,
-    ) {
-        warn!(job_id = %job.id, cause = unreadable.cause.code(), error = %unreadable.message, "a queued transcode's source could not be read; the job is tried again later");
-        self.wait_to_try_again(
-            state,
-            job,
-            refusal::WAITING_FOR_SOURCE,
-            vec![unreadable.fact()],
-            root,
-        )
-        .await;
-    }
-
-    /// Keep a queued job whose plan Scryer failed to make, and try it again
-    /// later.
-    pub(super) async fn wait_to_plan(
-        &self,
-        state: &mut QueueState,
-        job: TranscodeJob,
-        error: &AppError,
-    ) {
-        warn!(job_id = %job.id, error = %error, "could not plan a queued transcode; the job is tried again later");
-        self.wait_to_try_again(state, job, refusal::WAITING_TO_PLAN, Vec::new(), None)
-            .await;
-    }
-
-    async fn wait_to_try_again(
-        &self,
-        state: &mut QueueState,
-        mut job: TranscodeJob,
-        waiting_for: &'static str,
-        mut facts: Vec<RefusalFact>,
-        root: Option<PathBuf>,
-    ) {
-        let queue = self.transcode_queue();
-        let tried_root = root.as_ref().map_or(0, |root| {
-            queue
-                .scratch_waits()
-                .source_roots
-                .get(root)
-                .map_or(0, |wait| wait.attempts)
-        });
-        let attempts = attempts_of(&job, refusal::SOURCE_ATTEMPTS_FACT)
-            .max(tried_root)
-            .saturating_add(1);
-        let after = retry_after(self.placement_retry_first(), attempts);
-        let due = tokio::time::Instant::now() + after;
-        let job_id = job.id.clone();
-        self.hold_wait(|waits| {
-            waits
-                .sources
-                .insert(job_id.clone(), SourceWait { due, waiting_for });
-            if let Some(root) = root {
-                waits.source_roots.insert(
-                    root,
-                    RootWait {
-                        due: Some(due),
-                        attempts,
-                    },
-                );
-            }
-        });
-        let retry_at = Utc::now() + chrono::Duration::from_std(after).unwrap_or_default();
-        facts.push(RefusalFact::new(
-            refusal::RETRY_AT_FACT,
-            retry_at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
-        ));
-        facts.push(RefusalFact::new(
-            refusal::SOURCE_ATTEMPTS_FACT,
-            attempts.to_string(),
-        ));
-        job.reason = Some(waiting_for.to_string());
-        job.reason_facts = facts;
-        job.detail = None;
-        // The wait stands in memory when it cannot be stored: after a
-        // restart the job is tried at once either way.
-        if let Err(error) = self.store_transcode_job(state, job).await {
-            warn!(job_id = %job_id, error = %error, "could not store what a queued transcode waits for");
-        }
-        self.note_transcode_waiting(state, &job_id, waiting_for)
-            .await;
-        queue.note_waiting_changed();
     }
 
     /// Of the waiting placements, the ones to try now, taken out of the
@@ -528,69 +347,7 @@ impl AppUseCase {
     }
 }
 
-impl super::ScratchWaits {
-    /// End the waits for sources that are over at `now`; whether any was.
-    pub(super) fn end_due_sources(&mut self, now: tokio::time::Instant) -> bool {
-        let before = self.sources.len();
-        self.sources.retain(|_, wait| wait.due > now);
-        let mut ended = self.sources.len() < before;
-        for wait in self.source_roots.values_mut() {
-            if wait.due.is_some_and(|due| due <= now) {
-                wait.due = None;
-                ended = true;
-            }
-        }
-        ended
-    }
-
-    /// Whether a job or a library root waits for its next try.
-    pub(super) fn sources_wait(&self) -> bool {
-        !self.sources.is_empty() || self.source_roots.values().any(|wait| wait.due.is_some())
-    }
-}
-
 impl super::TranscodeQueue {
-    /// The jobs and library roots that wait before a source is read again.
-    pub(super) fn source_holds(&self) -> SourceHolds {
-        let waits = self.scratch_waits();
-        SourceHolds {
-            jobs: waits
-                .sources
-                .iter()
-                .map(|(id, wait)| (id.clone(), wait.waiting_for))
-                .collect(),
-            roots: waits
-                .source_roots
-                .iter()
-                .filter(|(_, wait)| wait.due.is_some())
-                .map(|(root, _)| root.clone())
-                .collect(),
-        }
-    }
-
-    /// Forget the wait of `job` and of the library root its source is
-    /// under: the source was read, or someone asked for the job now.
-    pub(super) fn end_source_wait(&self, job: &TranscodeJob) {
-        let mut waits = self.scratch_waits();
-        waits.sources.remove(&job.id);
-        if !waits.source_roots.is_empty() {
-            let source = stored_path_to_path_buf(&job.source_path);
-            waits
-                .source_roots
-                .retain(|root, _| !source.starts_with(root));
-        }
-    }
-
-    /// End every wait for a source now, as if its time had come.
-    #[cfg(test)]
-    pub(crate) fn end_source_waits_now(&self) {
-        let mut waits = self.scratch_waits();
-        waits.sources.clear();
-        for wait in waits.source_roots.values_mut() {
-            wait.due = None;
-        }
-    }
-
     /// Report `free` bytes free on every library volume from now on,
     /// without reading it.
     #[cfg(all(test, unix))]

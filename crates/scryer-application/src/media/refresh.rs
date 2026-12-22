@@ -9,20 +9,33 @@ pub(crate) enum AnalysisRefreshFailure {
     Rejected,
     /// The file was not read to an answer, which says nothing about it.
     NotRead,
+    /// Written by releases up to 0.24.0 for every failure, a share that was
+    /// away included, so it says nothing about the file either. No longer
+    /// written.
+    Undetermined,
 }
 
 impl AnalysisRefreshFailure {
+    const ALL: [Self; 3] = [Self::Rejected, Self::NotRead, Self::Undetermined];
+
     fn code(self) -> &'static str {
         match self {
-            Self::Rejected => "refresh_failed",
+            Self::Rejected => "refresh_rejected",
             Self::NotRead => "refresh_not_read",
+            Self::Undetermined => "refresh_failed",
         }
     }
 
     fn from_code(code: &str) -> Option<Self> {
-        [Self::Rejected, Self::NotRead]
-            .into_iter()
-            .find(|failure| failure.code() == code)
+        Self::ALL.into_iter().find(|failure| failure.code() == code)
+    }
+
+    /// Whether the attempt read the file.
+    fn was_read(self) -> bool {
+        match self {
+            Self::Rejected => true,
+            Self::NotRead | Self::Undetermined => false,
+        }
     }
 }
 
@@ -30,22 +43,26 @@ impl AnalysisRefreshFailure {
 /// same revision.
 const FAILED_ATTEMPT_STANDS: chrono::Duration = chrono::Duration::hours(24);
 
-/// Whether a recent attempt read `file` for the current revision and got no
-/// analysis from it, so that another read now would end the same. An
-/// attempt that could not read the file does not count.
+/// Whether a recent attempt read `file` as it now stands for the current
+/// revision and got no complete analysis from it, so that another read now
+/// would end the same. An attempt at other bytes, or one not known to have
+/// read the file, does not count.
 pub(crate) fn recently_failed_analysis(
     file: &crate::TitleMediaFile,
     now: chrono::DateTime<chrono::Utc>,
 ) -> bool {
     file.analysis_attempt.as_ref().is_some_and(|attempt| {
         !attempt.succeeded
+            && file.analysis_attempt_of_this_source
             && attempt.revision == scryer_media_types::ANALYSIS_REVISION
             && chrono::DateTime::parse_from_rfc3339(&attempt.attempted_at)
                 .is_ok_and(|at| now.signed_duration_since(at) < FAILED_ATTEMPT_STANDS)
-            && !attempt.report.warnings.iter().any(|warning| {
-                AnalysisRefreshFailure::from_code(&warning.code)
-                    == Some(AnalysisRefreshFailure::NotRead)
-            })
+            && attempt
+                .report
+                .warnings
+                .iter()
+                .filter_map(|warning| AnalysisRefreshFailure::from_code(&warning.code))
+                .all(AnalysisRefreshFailure::was_read)
     })
 }
 

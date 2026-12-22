@@ -833,12 +833,24 @@ export function jobRunOutcomeText(
 ): string | null {
   const key = jobRunOutcomeKey(run.outcomeReason);
   if (key === null || run.outcomeReason === null) return null;
-  return (
+  const text =
     (Object.hasOwn(TRANSCODE_JOB_REASON_KEYS, run.outcomeReason)
       ? transcodeReasonText(run.outcomeReason, run.outcomeFacts, t, formatTime)
-      : null) ?? t(key)
-  );
+      : null) ?? t(key);
+  return QUEUED_AGAIN_FROM_TITLE.has(run.outcomeReason)
+    ? `${text} ${t("transcoding.job.reason.queueFromTitle")}`
+    : text;
 }
+
+/**
+ * The reasons that end a waiting transcode over its source file. The server
+ * retries failed and cancelled jobs only, so such a file is queued again from
+ * its title.
+ */
+const QUEUED_AGAIN_FROM_TITLE: ReadonlySet<string> = new Set([
+  "TRANSCODE_JOB_SOURCE_ANALYSIS_FAILED",
+  "TRANSCODE_JOB_SOURCE_UNREADABLE",
+]);
 
 /**
  * Whether a failed row offers Retry: a transcode run that failed or was

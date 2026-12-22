@@ -492,13 +492,30 @@ test("a held or waiting transcode job is said from its code and facts", () => {
       "TRANSCODE_JOB_WAITING_FOR_SOURCE",
       [
         { key: "sourceCause", value: "DISK_PATH_MISSING" },
+        { key: "sourceFolder", value: "AWAY" },
         { key: "retryAt", value: "2026-12-15T20:00:00Z" },
         { key: "sourceAttempts", value: "2" },
       ],
       t,
       at,
     ),
-    "Waiting to read the source file. Nothing is wrong with the job; it starts once the file can be read. The file is not at its path. Its share may not be mounted. Scryer tries again by <2026-12-15T20:00:00Z>. Attempts so far: 2.",
+    "Waiting to read the source file. The job starts once the file can be read. The file is not at its path. Its library folder cannot be listed. Its share may not be mounted. Scryer tries again by <2026-12-15T20:00:00Z>. Attempts so far: 2.",
+  );
+  // With its folder there, the file itself is missing, and the wait ends.
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_WAITING_FOR_SOURCE",
+      [
+        { key: "sourceCause", value: "DISK_PATH_MISSING" },
+        { key: "sourceFolder", value: "PRESENT" },
+        { key: "sourceGiveUpAt", value: "2026-12-16T20:00:00Z" },
+        { key: "retryAt", value: "2026-12-15T20:00:00Z" },
+        { key: "sourceAttempts", value: "2" },
+      ],
+      t,
+      at,
+    ),
+    "Waiting to read the source file. The job starts once the file can be read. The file is not at its path. Scryer tries again by <2026-12-15T20:00:00Z>. If the file still cannot be read by <2026-12-16T20:00:00Z>, the job ends. Attempts so far: 2.",
   );
   // The jobs behind the one that found the share away carry no facts.
   assert.equal(
@@ -513,6 +530,18 @@ test("a held or waiting transcode job is said from its code and facts", () => {
       at,
     ),
     "The source file could not be read. Reading the file took too long.",
+  );
+  assert.equal(
+    transcodeJobReasonMessage(
+      "TRANSCODE_JOB_SOURCE_UNREADABLE",
+      [
+        { key: "sourceCause", value: "MEDIA_READERS_BUSY" },
+        { key: "sourceFolder", value: "AWAY" },
+      ],
+      t,
+      at,
+    ),
+    "The source file could not be read. Other files are still being read, so this one was not tried. Its library folder cannot be listed. Its share may not be mounted.",
   );
   assert.equal(
     transcodeJobReasonMessage("TRANSCODE_JOB_SOURCE_UNREADABLE", [], t, at),

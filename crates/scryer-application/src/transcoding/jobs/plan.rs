@@ -1423,9 +1423,8 @@ pub(crate) fn analysis_outdated(file: &crate::TitleMediaFile) -> bool {
 }
 
 /// Refuses what no read of `file` can change, from what is stored alone: a
-/// stream pointer, which holds an address and no media, settings of
-/// `profile` a transcode does not carry out, and an outdated analysis that a
-/// recent read could not renew.
+/// stream pointer, which holds an address and no media, and settings of
+/// `profile` a transcode does not carry out.
 pub(crate) fn refuse_whatever_is_read(
     profile: &TranscodeProfile,
     file: &crate::TitleMediaFile,
@@ -1451,15 +1450,26 @@ pub(crate) fn refuse_whatever_is_read(
             return Err(unsupported(field));
         }
     }
+    Ok(())
+}
+
+/// Refuses a file queued with others whose outdated analysis a recent read
+/// of the same bytes could not renew: another read would end the same.
+pub(crate) fn refuse_once_read_in_vain(file: &crate::TitleMediaFile) -> AppResult<()> {
     if analysis_outdated(file)
         && crate::media::refresh::recently_failed_analysis(file, chrono::Utc::now())
     {
-        return Err(AppError::validation_refused(
-            refusal::SOURCE_ANALYSIS_FAILED,
-            "The media file was analyzed again and gave no complete analysis.",
-        ));
+        return Err(source_analysis_failed());
     }
     Ok(())
+}
+
+/// The refusal of a source that was read and gave no complete analysis.
+pub(crate) fn source_analysis_failed() -> AppError {
+    AppError::validation_refused(
+        refusal::SourceRefusal::AnalysisFailed.code(),
+        "The media file was analyzed again and gave no complete analysis.",
+    )
 }
 
 /// The analysis of the file a stored file was made from, as its source
@@ -1532,13 +1542,15 @@ pub fn compose_expert(
 /// and the plan's [`TranscodePlan::scan_pending`] names it. What an outdated
 /// analysis refuses is not held against the file: the job is queued with a
 /// plan that writes nothing yet ([`TranscodePlan::is_unread`]). Only what no
-/// read can change is refused here ([`refuse_whatever_is_read`]).
+/// read can change is refused here ([`refuse_whatever_is_read`],
+/// [`refuse_once_read_in_vain`]).
 pub fn compose_scan_later(
     profile: &TranscodeProfile,
     file: &crate::TitleMediaFile,
     keep_languages: &[String],
 ) -> AppResult<TranscodePlan> {
     refuse_whatever_is_read(profile, file)?;
+    refuse_once_read_in_vain(file)?;
     let source = stored_source(file);
     match compose_scanned(
         profile,

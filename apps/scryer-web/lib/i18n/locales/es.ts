@@ -7946,11 +7946,18 @@ const es: LocaleDictionary = {
   "transcoding.job.reason.sourceAnalysisFailed":
     "El análisis de este archivo es de una versión anterior y volver a analizarlo falló: el archivo está dañado, termina antes de tiempo o no tiene vídeo.",
   "transcoding.job.reason.waitingForSource":
-    "A la espera de leer el archivo de origen. El trabajo no tiene ningún problema; empieza en cuanto se pueda leer el archivo.",
+    "A la espera de leer el archivo de origen. El trabajo empieza en cuanto se pueda leer el archivo.",
   "transcoding.job.reason.waitingToPlan":
     "Scryer no pudo preparar este trabajo. Sigue en la cola.",
-  "transcoding.job.sourceCause.missing":
-    "El archivo no está en su ruta. Puede que su recurso compartido no esté montado.",
+  "transcoding.job.sourceFolderAway":
+    "No se puede ver el contenido de su carpeta de biblioteca. Puede que su recurso compartido no esté montado.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Si el archivo sigue sin poder leerse a las {{time}}, el trabajo termina.",
+  "transcoding.job.reason.queueFromTitle":
+    "Vuelve a poner el archivo en cola desde su título.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Todavía se están leyendo otros archivos, así que este no se intentó leer.",
+  "transcoding.job.sourceCause.missing": "El archivo no está en su ruta.",
   "transcoding.job.sourceCause.unreachable":
     "El disco o el recurso compartido no responde.",
   "transcoding.job.sourceCause.timedOut":

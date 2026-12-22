@@ -7790,11 +7790,18 @@ const nl: LocaleDictionary = {
   "transcoding.job.reason.sourceAnalysisFailed":
     "De analyse van dit bestand komt uit een oudere versie en opnieuw analyseren is mislukt: het bestand is beschadigd, eindigt te vroeg of bevat geen video.",
   "transcoding.job.reason.waitingForSource":
-    "Wacht op het lezen van het bronbestand. Er is niets mis met de taak; die start zodra het bestand kan worden gelezen.",
+    "Wacht op het lezen van het bronbestand. De taak start zodra het bestand kan worden gelezen.",
   "transcoding.job.reason.waitingToPlan":
     "Scryer kon deze taak niet voorbereiden. De taak blijft in de wachtrij.",
-  "transcoding.job.sourceCause.missing":
-    "Het bestand staat niet op zijn pad. De share is mogelijk niet aangekoppeld.",
+  "transcoding.job.sourceFolderAway":
+    "De inhoud van de bibliotheekmap kan niet worden weergegeven. De share is mogelijk niet aangekoppeld.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Als het bestand om {{time}} nog steeds niet kan worden gelezen, eindigt de taak.",
+  "transcoding.job.reason.queueFromTitle":
+    "Zet het bestand opnieuw in de wachtrij vanaf de titel.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Er worden nog andere bestanden gelezen, dus dit bestand is niet geprobeerd.",
+  "transcoding.job.sourceCause.missing": "Het bestand staat niet op zijn pad.",
   "transcoding.job.sourceCause.unreachable":
     "De schijf of share reageert niet.",
   "transcoding.job.sourceCause.timedOut":

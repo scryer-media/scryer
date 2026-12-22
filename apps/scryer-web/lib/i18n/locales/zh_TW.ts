@@ -4396,11 +4396,18 @@ const zh_TW: LocaleDictionary = {
   "transcoding.job.reason.sourceAnalysisFailed":
     "該檔案的分析來自舊版本，重新分析失敗：檔案已損毀、提前結束或沒有視訊。",
   "transcoding.job.reason.waitingForSource":
-    "正在等待讀取來源檔案。工作本身沒有問題，檔案可讀取後就會開始。",
+    "正在等待讀取來源檔案。檔案可讀取後，工作就會開始。",
   "transcoding.job.reason.waitingToPlan":
     "Scryer 無法準備此工作。工作仍在佇列中。",
-  "transcoding.job.sourceCause.missing":
-    "檔案不在其路徑上，其共用資料夾可能未掛載。",
+  "transcoding.job.sourceFolderAway":
+    "無法列出其媒體庫資料夾的內容。其共用資料夾可能未掛載。",
+  "transcoding.job.reason.sourceGiveUp":
+    "如果到 {{time}} 仍無法讀取檔案，工作就會結束。",
+  "transcoding.job.reason.queueFromTitle":
+    "請從該檔案的作品頁面重新將其加入佇列。",
+  "transcoding.job.sourceCause.readersBusy":
+    "其他檔案仍在讀取，因此未嘗試讀取此檔案。",
+  "transcoding.job.sourceCause.missing": "檔案不在其路徑上。",
   "transcoding.job.sourceCause.unreachable": "磁碟或共用資料夾沒有回應。",
   "transcoding.job.sourceCause.timedOut": "讀取檔案花費的時間過長。",
   "transcoding.job.sourceCause.permissionDenied":

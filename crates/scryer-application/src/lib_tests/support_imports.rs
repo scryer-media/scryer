@@ -439,6 +439,7 @@ fn mock_media_file(id: String, input: &InsertMediaFileInput) -> TitleMediaFile {
     TitleMediaFile {
         analysis_details: Default::default(),
         analysis_attempt: None,
+        analysis_attempt_of_this_source: false,
         id,
         title_id: input.title_id.clone(),
         episode_id: None,
@@ -1189,6 +1190,7 @@ impl MediaFileRepository for MockMediaFileRepo {
             report: analysis.details.report.clone(),
             disc: None,
         });
+        entry.analysis_attempt_of_this_source = true;
         drop(rows);
         self.analysis_attempts
             .lock()

@@ -7436,11 +7436,18 @@ const tr: LocaleDictionary = {
   "transcoding.job.reason.sourceAnalysisFailed":
     "Bu dosyanın analizi eski bir sürümden ve yeniden analiz başarısız oldu: dosya bozuk, erken bitiyor veya video içermiyor.",
   "transcoding.job.reason.waitingForSource":
-    "Kaynak dosyanın okunması bekleniyor. İşte bir sorun yok; dosya okunabildiğinde başlar.",
+    "Kaynak dosyanın okunması bekleniyor. İş, dosya okunabildiğinde başlar.",
   "transcoding.job.reason.waitingToPlan":
     "Scryer bu işi hazırlayamadı. İş kuyrukta kalıyor.",
-  "transcoding.job.sourceCause.missing":
-    "Dosya kendi yolunda değil. Paylaşımı bağlanmamış olabilir.",
+  "transcoding.job.sourceFolderAway":
+    "Kitaplık klasörünün içeriği listelenemiyor. Paylaşımı bağlanmamış olabilir.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Dosya {{time}} itibarıyla hâlâ okunamıyorsa iş sona erer.",
+  "transcoding.job.reason.queueFromTitle":
+    "Dosyayı kendi başlığından yeniden kuyruğa ekleyin.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Başka dosyalar hâlâ okunuyor, bu yüzden bu dosya denenmedi.",
+  "transcoding.job.sourceCause.missing": "Dosya kendi yolunda değil.",
   "transcoding.job.sourceCause.unreachable":
     "Disk veya paylaşım yanıt vermiyor.",
   "transcoding.job.sourceCause.timedOut": "Dosyanın okunması çok uzun sürdü.",

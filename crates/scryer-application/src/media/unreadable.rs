@@ -21,9 +21,21 @@ pub enum MediaSourceUnreadableCause {
     Io,
     /// The file changed while it was read.
     Changed,
+    /// No reader was free in time, so the file was not tried.
+    ReadersBusy,
 }
 
 impl MediaSourceUnreadableCause {
+    pub const ALL: [Self; 7] = [
+        Self::Missing,
+        Self::Unreachable,
+        Self::TimedOut,
+        Self::PermissionDenied,
+        Self::Io,
+        Self::Changed,
+        Self::ReadersBusy,
+    ];
+
     /// The cause's stable code.
     pub fn code(self) -> &'static str {
         match self {
@@ -33,19 +45,23 @@ impl MediaSourceUnreadableCause {
             Self::PermissionDenied => disk_reasons::DISK_PERMISSION_DENIED,
             Self::Io => media_reasons::PROBE_IO_FAILED,
             Self::Changed => media_reasons::SOURCE_CHANGED_DURING_INSPECTION,
+            Self::ReadersBusy => "MEDIA_READERS_BUSY",
         }
+    }
+
+    /// The cause `code` names; `None` for a code that is none of these.
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|cause| cause.code() == code)
     }
 
     /// Why `reading` offers no file to read.
     fn of_reading(reading: PathReading) -> Self {
         match reading {
             PathReading::Missing { .. } => Self::Missing,
-            PathReading::Unreachable { cause, .. } => match cause {
-                disk_reasons::DISK_PATH_MISSING => Self::Missing,
-                disk_reasons::DISK_TIMED_OUT => Self::TimedOut,
-                disk_reasons::DISK_PERMISSION_DENIED => Self::PermissionDenied,
-                _ => Self::Unreachable,
-            },
+            // The disk service gives its cause as a code only.
+            PathReading::Unreachable { cause, .. } => {
+                Self::from_code(cause).unwrap_or(Self::Unreachable)
+            }
             PathReading::Known { .. } | PathReading::NotObserved => Self::Unreachable,
         }
     }
@@ -100,7 +116,8 @@ impl MediaSourceUnreadable {
             | MediaSourceUnreadableCause::Unreachable
             | MediaSourceUnreadableCause::TimedOut
             | MediaSourceUnreadableCause::PermissionDenied
-            | MediaSourceUnreadableCause::Io => AppError::Repository(self.message),
+            | MediaSourceUnreadableCause::Io
+            | MediaSourceUnreadableCause::ReadersBusy => AppError::Repository(self.message),
         }
     }
 
@@ -167,6 +184,19 @@ impl From<MediaSourceUnreadable> for CatalogProbeError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cause_comes_back_from_its_code() {
+        let mut codes = std::collections::BTreeSet::new();
+        for cause in MediaSourceUnreadableCause::ALL {
+            assert_eq!(
+                MediaSourceUnreadableCause::from_code(cause.code()),
+                Some(cause)
+            );
+            assert!(codes.insert(cause.code()));
+        }
+        assert_eq!(MediaSourceUnreadableCause::from_code("NEWER_CODE"), None);
+    }
 
     #[test]
     fn a_readings_cause_is_kept() {

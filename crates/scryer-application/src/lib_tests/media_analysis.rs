@@ -167,7 +167,7 @@ async fn deferred_analysis_failures_preserve_successful_metadata_and_reject_stal
                 assert_eq!(
                     attempt.details.report.warnings[0].code,
                     if invalid {
-                        "refresh_failed"
+                        "refresh_rejected"
                     } else {
                         "refresh_not_read"
                     }

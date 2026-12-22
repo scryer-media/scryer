@@ -7570,11 +7570,18 @@ const nb: LocaleDictionary = {
   "transcoding.job.reason.sourceAnalysisFailed":
     "Analysen av denne filen er fra en eldre utgave, og en ny analyse mislyktes: Filen er skadet, slutter for tidlig eller har ingen video.",
   "transcoding.job.reason.waitingForSource":
-    "Venter på å lese kildefilen. Det er ikke noe galt med jobben; den starter når filen kan leses.",
+    "Venter på å lese kildefilen. Jobben starter når filen kan leses.",
   "transcoding.job.reason.waitingToPlan":
     "Scryer kunne ikke klargjøre denne jobben. Den blir i køen.",
-  "transcoding.job.sourceCause.missing":
-    "Filen finnes ikke på banen sin. Nettverksressursen er kanskje ikke montert.",
+  "transcoding.job.sourceFolderAway":
+    "Innholdet i bibliotekmappen kan ikke listes. Nettverksressursen er kanskje ikke montert.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Hvis filen fortsatt ikke kan leses innen {{time}}, avsluttes jobben.",
+  "transcoding.job.reason.queueFromTitle":
+    "Legg filen i kø på nytt fra tittelen.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Andre filer leses fortsatt, så denne ble ikke forsøkt.",
+  "transcoding.job.sourceCause.missing": "Filen finnes ikke på banen sin.",
   "transcoding.job.sourceCause.unreachable":
     "Disken eller nettverksressursen svarer ikke.",
   "transcoding.job.sourceCause.timedOut": "Det tok for lang tid å lese filen.",

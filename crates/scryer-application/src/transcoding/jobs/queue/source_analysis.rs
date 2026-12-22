@@ -10,7 +10,7 @@
 //! What the read says decides what happens. A file that gives no analysis is
 //! refused, and the attempt kept with it, so it is not read again for the
 //! same answer. A file that could not be read just now says nothing: its job
-//! waits and is tried again ([`super::placement_wait`]).
+//! waits and is tried again ([`super::source_wait`]).
 //!
 //! The new plan uses the profile as it was when the job was queued, which
 //! the job keeps, and the title's languages to keep as they are when the
@@ -20,7 +20,9 @@ use std::time::Duration as StdDuration;
 
 use tracing::{info, warn};
 
-use super::super::{TranscodeJob, TranscodeJobState, TranscodeSubject, plan, refusal};
+use super::super::refusal::{self, SourceRefusal};
+use super::super::{TranscodeJob, TranscodeJobState, TranscodeSubject, plan};
+use super::source_wait::SourceRoot;
 use crate::media::refresh::{AnalysisRefreshFailure, recently_failed_analysis};
 use crate::transcode_profiles::TranscodeProfile;
 use crate::{
@@ -59,7 +61,7 @@ enum SourceNotPlannable {
 impl SourceNotPlannable {
     fn refused(self) -> AppError {
         match self {
-            Self::NoVideo | Self::Invalid | Self::Inconclusive => analysis_failed(),
+            Self::NoVideo | Self::Invalid | Self::Inconclusive => plan::source_analysis_failed(),
             Self::Disc => AppError::validation_refused(
                 refusal::SOURCE_FORMAT_UNSUPPORTED,
                 "The media file is a disc, which is not transcoded as a file.",
@@ -68,11 +70,16 @@ impl SourceNotPlannable {
     }
 }
 
-fn analysis_failed() -> AppError {
-    AppError::validation_refused(
-        refusal::SOURCE_ANALYSIS_FAILED,
-        "The media file was analyzed again and gave no complete analysis.",
-    )
+/// Who a plan is made for, which decides what an earlier attempt to analyze
+/// its source is worth.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PlanFor {
+    /// Someone who asked for this file and waits: it is read, whatever an
+    /// earlier attempt found.
+    Request,
+    /// A job queued with others: a recent attempt that read these bytes and
+    /// got no analysis answers for them.
+    QueuedJob,
 }
 
 /// What analyzing a source again gave.
@@ -86,9 +93,16 @@ enum SourceReanalysis {
     Failed(AppError),
 }
 
-/// What planning from a current analysis gave, when nothing refused it.
+/// What planning from a current analysis gave, unless what is stored alone
+/// refused it.
 enum CurrentPlan {
-    Planned(Box<TitleMediaFile>, Box<plan::TranscodePlan>),
+    Planned {
+        file: Box<TitleMediaFile>,
+        plan: Box<plan::TranscodePlan>,
+        source_read: bool,
+    },
+    /// Refused by what a read of the source gave.
+    RefusedOnceRead(AppError),
     UnreadableNow(MediaSourceUnreadable),
     Failed(AppError),
 }
@@ -105,13 +119,13 @@ pub(super) enum SettledPlan {
 
 /// Why a queued job's plan is not made yet.
 enum PlanDelay {
-    Source(MediaSourceUnreadable),
+    Source(MediaSourceUnreadable, SourceRoot),
     Failed(AppError),
 }
 
 impl AppUseCase {
     /// [`MediaAnalyzer::analyze_file`](crate::MediaAnalyzer::analyze_file)
-    /// for a transcode's file, for at most `limit`.
+    /// for a file a transcode wrote to Scryer's scratch, for at most `limit`.
     pub(super) async fn analyze_transcode_file(
         &self,
         path: std::path::PathBuf,
@@ -129,24 +143,29 @@ impl AppUseCase {
 
     /// The plan `compose` makes for `file` with `profile`, for someone who
     /// waits for it: [`Self::plan_from_source`], with a source that cannot
-    /// be read just now refused as such ([`refusal::SOURCE_UNREADABLE`]).
+    /// be read just now refused as such ([`SourceRefusal::Unreadable`]).
     pub(in crate::transcoding) async fn plan_from_current_analysis(
         &self,
         file: TitleMediaFile,
         profile: &TranscodeProfile,
         compose: impl Fn(&TitleMediaFile) -> AppResult<plan::TranscodePlan> + Send + Sync,
     ) -> AppResult<(TitleMediaFile, plan::TranscodePlan)> {
+        let source = file.file_path.clone();
         match self
-            .plan_from_source(file, profile, REQUESTED_ANALYSIS_LIMIT, compose)
+            .plan_from_source(file, profile, PlanFor::Request, compose)
             .await?
         {
-            CurrentPlan::Planned(file, plan) => Ok((*file, *plan)),
+            CurrentPlan::Planned { file, plan, .. } => Ok((*file, *plan)),
+            CurrentPlan::RefusedOnceRead(error) => Err(error),
             CurrentPlan::UnreadableNow(unreadable) => {
+                let root = self.source_root(&source, unreadable.cause).await;
                 warn!(cause = unreadable.cause.code(), error = %unreadable.message, "a transcode's source could not be read");
                 Err(AppError::validation_refused_with_facts(
-                    refusal::SOURCE_UNREADABLE,
+                    SourceRefusal::Unreadable.code(),
                     "The media file could not be read just now.",
-                    vec![unreadable.fact()],
+                    std::iter::once(unreadable.fact())
+                        .chain(root.fact())
+                        .collect(),
                 ))
             }
             CurrentPlan::Failed(error) => Err(error),
@@ -162,17 +181,32 @@ impl AppUseCase {
         &self,
         file: TitleMediaFile,
         profile: &TranscodeProfile,
-        limit: StdDuration,
+        plan_for: PlanFor,
         compose: impl Fn(&TitleMediaFile) -> AppResult<plan::TranscodePlan> + Send + Sync,
     ) -> AppResult<CurrentPlan> {
         plan::refuse_whatever_is_read(profile, &file)?;
+        let limit = match plan_for {
+            PlanFor::Request => REQUESTED_ANALYSIS_LIMIT,
+            PlanFor::QueuedJob => {
+                plan::refuse_once_read_in_vain(&file)?;
+                QUEUED_ANALYSIS_LIMIT
+            }
+        };
         if !plan::analysis_outdated(&file) {
             match compose(&file) {
-                Ok(plan) => return Ok(CurrentPlan::Planned(Box::new(file), Box::new(plan))),
+                Ok(plan) => {
+                    return Ok(CurrentPlan::Planned {
+                        file: Box::new(file),
+                        plan: Box::new(plan),
+                        source_read: false,
+                    });
+                }
                 Err(error) if error.validation_reason() == Some(refusal::SOURCE_SCAN_UNKNOWN) => {
                     // A read that gave no analysis since then gives no
                     // picture scan either.
-                    if recently_failed_analysis(&file, chrono::Utc::now()) {
+                    if plan_for == PlanFor::QueuedJob
+                        && recently_failed_analysis(&file, chrono::Utc::now())
+                    {
                         return Err(error);
                     }
                 }
@@ -180,11 +214,15 @@ impl AppUseCase {
             }
         }
         match self.analyze_transcode_source_again(&file, limit).await? {
-            SourceReanalysis::Renewed(file) => {
-                let plan = compose(&file)?;
-                Ok(CurrentPlan::Planned(file, Box::new(plan)))
-            }
-            SourceReanalysis::CannotPlan(why) => Err(why.refused()),
+            SourceReanalysis::Renewed(file) => Ok(match compose(&file) {
+                Ok(plan) => CurrentPlan::Planned {
+                    file,
+                    plan: Box::new(plan),
+                    source_read: true,
+                },
+                Err(error) => CurrentPlan::RefusedOnceRead(error),
+            }),
+            SourceReanalysis::CannotPlan(why) => Ok(CurrentPlan::RefusedOnceRead(why.refused())),
             SourceReanalysis::UnreadableNow(unreadable) => {
                 Ok(CurrentPlan::UnreadableNow(unreadable))
             }
@@ -203,7 +241,7 @@ impl AppUseCase {
     ) -> AppResult<SourceReanalysis> {
         let files = &self.services.library.media_files;
         let path = crate::stored_paths::stored_path_to_path_buf(&file.file_path);
-        let analysis = match self.analyze_transcode_file(path, limit).await {
+        let analysis = match self.analyze_transcode_source(path, limit).await {
             Ok(MediaAnalysisOutcome::Valid(analysis)) => analysis,
             Ok(MediaAnalysisOutcome::Inconclusive(analysis)) => {
                 info!(media_file_id = %file.id, "a transcode's source gave an incomplete analysis");
@@ -275,19 +313,33 @@ impl AppUseCase {
         }) else {
             return SettledPlan::NotToStart;
         };
-        let (planned, root) = match self.renewed_transcode_plan(&job).await {
-            Ok(CurrentPlan::Planned(_, plan)) => (Ok(plan), None),
-            Ok(CurrentPlan::UnreadableNow(unreadable)) => {
-                let root = self.unavailable_source_root(&job, unreadable.cause).await;
-                (Err(PlanDelay::Source(unreadable)), root)
+        let mut read = false;
+        let refused = match self.renewed_transcode_plan(&job).await {
+            Ok(CurrentPlan::Planned {
+                plan, source_read, ..
+            }) => {
+                read = source_read;
+                Ok(Ok(plan))
             }
-            Ok(CurrentPlan::Failed(error)) => (Err(PlanDelay::Failed(error)), None),
+            Ok(CurrentPlan::RefusedOnceRead(error)) => {
+                read = true;
+                Err(error)
+            }
+            Ok(CurrentPlan::UnreadableNow(unreadable)) => {
+                let root = self.source_root(&job.source_path, unreadable.cause).await;
+                Ok(Err(PlanDelay::Source(unreadable, root)))
+            }
+            Ok(CurrentPlan::Failed(error)) => Ok(Err(PlanDelay::Failed(error))),
+            Err(error) => Err(error),
+        };
+        let planned = match refused {
+            Ok(planned) => planned,
             Err(error) => match error.validation_reason() {
                 Some(reason) => {
-                    self.refuse_unplanned_job(&job, reason, error).await;
+                    self.refuse_unplanned_job(&job, reason, error, read).await;
                     return SettledPlan::NotToStart;
                 }
-                None => (Err(PlanDelay::Failed(error)), None),
+                None => Err(PlanDelay::Failed(error)),
             },
         };
         let mut state = queue.state.lock().await;
@@ -296,9 +348,10 @@ impl AppUseCase {
         };
         let delay = match planned {
             Ok(plan) => {
-                queue.end_source_wait(&current);
+                end_wait(&queue, &current, read);
                 current.plan = *plan;
-                if super::placement_wait::is_source_wait(current.reason.as_deref()) {
+                current.ledger.plan_delay = None;
+                if super::source_wait::is_source_wait(current.reason.as_deref()) {
                     current.reason = None;
                     current.reason_facts.clear();
                     current.detail = None;
@@ -311,7 +364,7 @@ impl AppUseCase {
             Err(delay) => delay,
         };
         match delay {
-            PlanDelay::Source(unreadable) => {
+            PlanDelay::Source(unreadable, root) => {
                 self.wait_for_source(&mut state, current, &unreadable, root)
                     .await;
             }
@@ -352,35 +405,46 @@ impl AppUseCase {
             Vec::new()
         };
         let planned = self
-            .plan_from_source(file, &profile, QUEUED_ANALYSIS_LIMIT, |file| {
+            .plan_from_source(file, &profile, PlanFor::QueuedJob, |file| {
                 plan::compose_file(&profile, file, &keep_languages)
             })
             .await?;
         Ok(match planned {
-            CurrentPlan::Planned(file, plan) => CurrentPlan::Planned(
+            CurrentPlan::Planned {
                 file,
-                Box::new(plan::TranscodePlan {
+                plan,
+                source_read,
+            } => CurrentPlan::Planned {
+                file,
+                source_read,
+                plan: Box::new(plan::TranscodePlan {
                     content: job.plan.content.clone(),
                     // Settled whatever wrote the analysis: a disc's is taken
                     // as it is.
                     analysis_revision: scryer_media_types::ANALYSIS_REVISION,
                     ..*plan
                 }),
-            ),
+            },
             other => other,
         })
     }
 
     /// Refuse a job no plan can be made for. When the end cannot be stored
     /// the job waits and is tried again.
-    async fn refuse_unplanned_job(&self, job: &TranscodeJob, reason: &'static str, why: AppError) {
+    async fn refuse_unplanned_job(
+        &self,
+        job: &TranscodeJob,
+        reason: &'static str,
+        why: AppError,
+        source_read: bool,
+    ) {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         let Some(current) = unchanged_since(&state, job) else {
             return;
         };
         info!(job_id = %job.id, reason, "a queued transcode job cannot be planned from a current analysis of its source; it is held for review");
-        queue.end_source_wait(&current);
+        end_wait(&queue, &current, source_read);
         let ended = self
             .end_transcode_job_quietly(
                 &mut state,
@@ -395,6 +459,16 @@ impl AppUseCase {
         if let Err(error) = ended {
             self.wait_to_plan(&mut state, current, &error).await;
         }
+    }
+}
+
+/// End the wait of `job`, and when its source was read, which shows its
+/// library root is there, the wait of that root.
+fn end_wait(queue: &super::TranscodeQueue, job: &TranscodeJob, source_read: bool) {
+    if source_read {
+        queue.end_source_wait(job);
+    } else {
+        queue.end_job_source_wait(job);
     }
 }
 

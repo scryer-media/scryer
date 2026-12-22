@@ -1305,6 +1305,7 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
         path.to_path_buf(),
         disc_selection.cloned().unwrap_or_default(),
         crate::media::metrics::ProbeOperation::Import,
+        None,
     )
     .await
     {

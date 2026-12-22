@@ -7974,11 +7974,19 @@ const fr: LocaleDictionary = {
   "transcoding.job.reason.sourceAnalysisFailed":
     "L'analyse de ce fichier date d'une version antérieure, et la nouvelle analyse a échoué : le fichier est endommagé, se termine trop tôt ou ne contient pas de vidéo.",
   "transcoding.job.reason.waitingForSource":
-    "En attente de lecture du fichier source. La tâche n'a aucun problème ; elle démarre dès que le fichier peut être lu.",
+    "En attente de lecture du fichier source. La tâche démarre dès que le fichier peut être lu.",
   "transcoding.job.reason.waitingToPlan":
     "Scryer n'a pas pu préparer cette tâche. Elle reste en file d'attente.",
+  "transcoding.job.sourceFolderAway":
+    "Le contenu de son dossier de bibliothèque ne peut pas être listé. Son partage n'est peut-être pas monté.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Si le fichier ne peut toujours pas être lu à {{time}}, la tâche prend fin.",
+  "transcoding.job.reason.queueFromTitle":
+    "Remettez le fichier en file d'attente depuis son titre.",
+  "transcoding.job.sourceCause.readersBusy":
+    "D'autres fichiers sont encore en cours de lecture ; celui-ci n'a donc pas été essayé.",
   "transcoding.job.sourceCause.missing":
-    "Le fichier n'est pas à son emplacement. Son partage n'est peut-être pas monté.",
+    "Le fichier n'est pas à son emplacement.",
   "transcoding.job.sourceCause.unreachable":
     "Le disque ou le partage ne répond pas.",
   "transcoding.job.sourceCause.timedOut":

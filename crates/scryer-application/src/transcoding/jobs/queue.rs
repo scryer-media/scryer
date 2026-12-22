@@ -41,6 +41,7 @@ mod retry;
 mod run_losses;
 mod source_analysis;
 mod source_reads;
+mod source_wait;
 #[cfg(test)]
 pub(crate) use run_losses::{LOST_RUN_LIMIT, SCRYER_DEATHS_ALLOWED};
 mod scratch_start;
@@ -333,10 +334,10 @@ struct ScratchWaits {
     /// Placements that wait to be tried again, by job.
     placements: HashMap<String, placement_wait::PlacementWait>,
     /// Queued jobs whose sources wait to be read again, by job.
-    sources: HashMap<String, placement_wait::SourceWait>,
-    /// The library roots found unavailable when a source was read, until one
-    /// under them is read again: at most one entry a root.
-    source_roots: HashMap<PathBuf, placement_wait::RootWait>,
+    sources: HashMap<String, source_wait::SourceWait>,
+    /// The library roots found away when a source was read, until they list
+    /// their entries again: at most one entry a root.
+    source_roots: HashMap<PathBuf, source_wait::RootWait>,
     #[cfg(test)]
     waiters_started: u64,
     #[cfg(test)]
@@ -3463,8 +3464,10 @@ impl AppUseCase {
         }
         job.state = TranscodeJobState::Queued;
         job.reason = None;
-        // Resumed by hand: its source is tried now, whatever wait it had.
-        self.transcode_queue().end_source_wait(&job);
+        // Resumed by hand: its source is tried now, whatever wait it had,
+        // and its failed tries are counted from here.
+        self.transcode_queue().try_source_now(&job);
+        job.ledger.plan_delay = None;
         self.store_transcode_job(state, job).await?;
         Ok(true)
     }
@@ -3794,6 +3797,7 @@ impl AppUseCase {
         let holds = queue.source_holds();
         let being_read = queue.sources_being_read();
         let worker_idle = eligible.iter().any(|view| !busy.contains(&view.worker.id));
+        let free_readers = queue.free_source_readers();
         let mut reads = source_reads::WantedReads::default();
         let mut waiting_before = false;
         let mut index = 0;
@@ -3827,12 +3831,13 @@ impl AppUseCase {
                 self.recheck_dispatch_later(&job_id);
                 continue;
             }
-            // A job whose source could not be read, or whose library root is
-            // away, waits its time; the jobs behind it go on.
+            // A job whose source could not be read waits its time, and any
+            // job whose library root is away waits for the root; the jobs
+            // behind it go on.
             let provisional = source_analysis::plan_is_provisional(job);
-            if provisional && let Some(waiting_for) = holds.reason_for(job) {
+            if let Some(waiting_for) = holds.reason_for(job) {
                 waits_for_time = true;
-                self.note_transcode_waiting(&mut state, &job_id, waiting_for)
+                self.note_transcode_waiting(&mut state, &job_id, waiting_for.code())
                     .await;
                 continue;
             }
@@ -3950,8 +3955,19 @@ impl AppUseCase {
                 // of the few jobs read at once.
                 waits_for_time = true;
                 let reading = being_read.contains(&job_id);
+                if !reading && free_readers == 0 {
+                    // Every reader hangs in a read; the first to end rings.
+                    self.note_transcode_waiting(
+                        &mut state,
+                        &job_id,
+                        refusal::PlanWait::ForSource.code(),
+                    )
+                    .await;
+                    waiting_before = true;
+                    continue;
+                }
                 if let Some((worker_id, _)) = chosen
-                    && (reading || reads.kept_workers < source_reads::MAX_SOURCE_READS)
+                    && (reading || reads.kept_workers < free_readers)
                 {
                     busy.insert(worker_id.to_string());
                     reads.kept_workers += 1;
@@ -3970,11 +3986,7 @@ impl AppUseCase {
                 } else if worker_idle && reads.unplaceable.is_none() {
                     // No worker meets the outdated plan's needs; the renewed
                     // one may have others.
-                    if queue.may_read_unplaceable() {
-                        reads.unplaceable = Some(job_id.clone());
-                    } else {
-                        self.recheck_dispatch_later(&job_id);
-                    }
+                    reads.unplaceable = Some(job_id.clone());
                 }
             } else if let Some((worker_id, encoder)) = chosen {
                 let worker_id = worker_id.to_string();
@@ -4071,6 +4083,15 @@ impl AppUseCase {
             waiting_before = true;
             self.note_transcode_waiting(&mut state, &job_id, waiting_for)
                 .await;
+        }
+        // The jobs no worker can run are read one after the other while no
+        // other job wants a reader, and one a recheck otherwise.
+        reads.contended = reads.kept_workers > 0 || !reads.next.is_empty();
+        if reads.contended
+            && !queue.may_read_unplaceable()
+            && let Some(job_id) = reads.unplaceable.take()
+        {
+            self.recheck_dispatch_later(&job_id);
         }
         self.read_transcode_sources(reads);
         inputs.version = state.version;
@@ -5253,6 +5274,7 @@ impl AppUseCase {
                 () = queue.scratch_recheck.notified() => {}
             }
             let placements = self.due_transcode_placements().await;
+            let sources = self.recheck_source_waits().await;
             let (due, starts, done) = {
                 let mut waits = queue.scratch_waits();
                 #[cfg(test)]
@@ -5260,7 +5282,6 @@ impl AppUseCase {
                     waits.rounds += 1;
                 }
                 let due = std::mem::take(&mut waits.jobs);
-                let sources = waits.end_due_sources(tokio::time::Instant::now());
                 let starts = !std::mem::take(&mut waits.starts).is_empty() || sources;
                 let done = due.is_empty()
                     && !waits.sources_wait()

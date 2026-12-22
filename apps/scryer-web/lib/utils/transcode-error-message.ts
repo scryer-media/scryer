@@ -744,6 +744,7 @@ const SOURCE_CAUSE_KEYS: Readonly<Record<string, string>> = {
   DISK_TIMED_OUT: "transcoding.job.sourceCause.timedOut",
   DISK_PERMISSION_DENIED: "transcoding.job.sourceCause.permissionDenied",
   MEDIA_PROBE_IO_FAILED: "transcoding.job.sourceCause.io",
+  MEDIA_READERS_BUSY: "transcoding.job.sourceCause.readersBusy",
   MEDIA_SOURCE_CHANGED_DURING_INSPECTION:
     "error.reason.MEDIA_SOURCE_CHANGED_DURING_INSPECTION",
 };
@@ -1046,9 +1047,15 @@ export function transcodeJobReasonMessage(
     }
     case "TRANSCODE_JOB_SOURCE_UNREADABLE": {
       const cause = fact("sourceCause");
-      return Object.hasOwn(SOURCE_CAUSE_KEYS, cause)
-        ? `${t("transcoding.job.reason.sourceUnreadable")} ${t(SOURCE_CAUSE_KEYS[cause])}`
-        : null;
+      if (!Object.hasOwn(SOURCE_CAUSE_KEYS, cause)) return null;
+      const parts = [
+        t("transcoding.job.reason.sourceUnreadable"),
+        t(SOURCE_CAUSE_KEYS[cause]),
+      ];
+      if (fact("sourceFolder") === "AWAY") {
+        parts.push(t("transcoding.job.sourceFolderAway"));
+      }
+      return parts.join(" ");
     }
     case "TRANSCODE_JOB_WAITING_FOR_SOURCE":
     case "TRANSCODE_JOB_WAITING_TO_PLAN": {
@@ -1065,10 +1072,21 @@ export function transcodeJobReasonMessage(
       if (Object.hasOwn(SOURCE_CAUSE_KEYS, cause)) {
         parts.push(t(SOURCE_CAUSE_KEYS[cause]));
       }
+      if (fact("sourceFolder") === "AWAY") {
+        parts.push(t("transcoding.job.sourceFolderAway"));
+      }
       if (retryAt !== "") {
         parts.push(
           t("transcoding.job.reason.placementRetryAt", {
             time: formatTime(retryAt),
+          }),
+        );
+      }
+      const giveUpAt = fact("sourceGiveUpAt");
+      if (giveUpAt !== "") {
+        parts.push(
+          t("transcoding.job.reason.sourceGiveUp", {
+            time: formatTime(giveUpAt),
           }),
         );
       }

@@ -4924,7 +4924,7 @@ fn media_file_select_columns(dialect: SqlDialect, episode_expr: &str, role_expr:
             mf.duration_seconds, mf.num_chapters, mf.container_format,
             (SELECT mfa.analysis FROM media_file_analyses mfa WHERE mfa.media_file_id = mf.id)
                 AS analysis,
-            mf.analysis_attempt_revision, mf.analysis_attempted_at, mf.analysis_attempt_status, mf.analysis_attempt_json,
+            mf.analysis_attempt_revision, mf.analysis_attempted_at, mf.analysis_attempt_status, mf.analysis_attempt_json, mf.analysis_attempt_source,
             mf.has_multiaudio,
             mf.scene_name, mf.release_group, mf.source_type, mf.resolution,
             mf.video_codec_parsed, mf.audio_codec_parsed, mf.audio_channels_parsed,
@@ -5662,8 +5662,23 @@ fn title_media_file_columns(
     row: &SqlRow,
     analysis_attempt: Option<scryer_media_types::AnalysisAttempt>,
 ) -> AppResult<TitleMediaFile> {
+    let size_bytes = row.i64("size_bytes")?;
+    let source_signature_scheme = row.opt_text("source_signature_scheme")?;
+    let source_signature_value = row.opt_text("source_signature_value")?;
+    // As `record_media_analysis_attempt` writes it.
+    let analysis_attempt_of_this_source =
+        row.opt_text("analysis_attempt_source")?
+            .is_some_and(|source| {
+                source
+                    == format!(
+                        "{size_bytes}:{}:{}",
+                        source_signature_scheme.as_deref().unwrap_or_default(),
+                        source_signature_value.as_deref().unwrap_or_default()
+                    )
+            });
     Ok(TitleMediaFile {
         analysis_attempt,
+        analysis_attempt_of_this_source,
         id: row.text("id")?,
         title_id: row.text("title_id")?,
         episode_id: row.opt_text("episode_id")?,
@@ -5673,7 +5688,7 @@ fn title_media_file_columns(
             "media_files.series_movie_link_ids_json",
         ),
         file_path: row.text("file_path")?,
-        size_bytes: row.i64("size_bytes")?,
+        size_bytes,
         announced_size_bytes: row.opt_i64("announced_size_bytes")?,
         role: row
             .opt_text("role")?
@@ -5681,8 +5696,8 @@ fn title_media_file_columns(
             .map(scryer_application::MediaFileRole::from_label)
             .unwrap_or_default(),
         profile_slot: ProfileSlot::from_stored(row.text("profile_slot")?),
-        source_signature_scheme: row.opt_text("source_signature_scheme")?,
-        source_signature_value: row.opt_text("source_signature_value")?,
+        source_signature_scheme,
+        source_signature_value,
         content_hashes: row_to_persisted_content_hashes(row)?,
         quality_label: row.opt_text("quality_id")?,
         scan_status: row.text("scan_status")?,
@@ -8236,6 +8251,8 @@ mod tests {
                 .await
                 .unwrap()
         );
+        let attempted = files.get_media_file_by_id(&id).await.unwrap().unwrap();
+        assert!(attempted.analysis_attempt_of_this_source);
         files
             .update_media_file_source_signature(
                 &id,
@@ -8245,6 +8262,12 @@ mod tests {
             )
             .await
             .unwrap();
+        let replaced = files.get_media_file_by_id(&id).await.unwrap().unwrap();
+        assert!(replaced.analysis_attempt.is_some());
+        assert!(
+            !replaced.analysis_attempt_of_this_source,
+            "the attempt was at the bytes since replaced"
+        );
         assert!(
             !files
                 .record_media_analysis_attempt(&selected, &failed)

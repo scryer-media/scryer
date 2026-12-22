@@ -7924,11 +7924,18 @@ const pt_BR: LocaleDictionary = {
   "transcoding.job.reason.sourceAnalysisFailed":
     "A análise deste arquivo é de uma versão anterior e a nova análise falhou: o arquivo está danificado, termina antes do fim ou não tem vídeo.",
   "transcoding.job.reason.waitingForSource":
-    "Aguardando a leitura do arquivo de origem. Não há nada de errado com a tarefa; ela começa assim que o arquivo puder ser lido.",
+    "Aguardando a leitura do arquivo de origem. A tarefa começa assim que o arquivo puder ser lido.",
   "transcoding.job.reason.waitingToPlan":
     "O Scryer não conseguiu preparar esta tarefa. Ela continua na fila.",
-  "transcoding.job.sourceCause.missing":
-    "O arquivo não está em seu caminho. O compartilhamento pode não estar montado.",
+  "transcoding.job.sourceFolderAway":
+    "Não é possível listar o conteúdo da pasta da biblioteca. O compartilhamento pode não estar montado.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Se o arquivo ainda não puder ser lido até {{time}}, a tarefa termina.",
+  "transcoding.job.reason.queueFromTitle":
+    "Coloque o arquivo na fila de novo a partir do título.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Outros arquivos ainda estão sendo lidos, por isso este não foi tentado.",
+  "transcoding.job.sourceCause.missing": "O arquivo não está em seu caminho.",
   "transcoding.job.sourceCause.unreachable":
     "O disco ou o compartilhamento não responde.",
   "transcoding.job.sourceCause.timedOut":
