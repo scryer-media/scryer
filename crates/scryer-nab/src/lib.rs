@@ -3107,10 +3107,7 @@ async fn polite_http_get_redacting<C: NabContext>(
             return Err(Error::Cancelled);
         }
         cooldown.wait(ctx).await.map_err(deadline_deferred_error)?;
-        start_gate
-            .acquire(ctx)
-            .await
-            .map_err(deadline_deferred_error)?;
+        start_gate.acquire(ctx).await?;
 
         let budget_snapshot = record_hit_budget_use(ctx, behavior)?;
         if let Some(snapshot) = budget_snapshot {
@@ -3375,7 +3372,7 @@ pub fn reserve_hit_budget_uses<C: NabContext>(
     let Some(budget) = &behavior.hit_budget else {
         return Ok(None);
     };
-    loop {
+    for _ in 0..gates::MAX_CAS_ATTEMPTS {
         let expected = ctx.state_get(&budget.var_key);
         let stored = expected
             .as_deref()
@@ -3403,6 +3400,7 @@ pub fn reserve_hit_budget_uses<C: NabContext>(
             return Ok(Some(snapshot));
         }
     }
+    Err(Error::State(StateError::HitBudgetWriteRefused))
 }
 
 pub fn hit_budget_retry_after_seconds<C: NabContext>(

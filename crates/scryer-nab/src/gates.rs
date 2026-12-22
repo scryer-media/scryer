@@ -10,7 +10,7 @@ use scryer_plugin_sdk::{
 };
 
 use crate::context::NabContext;
-use crate::error::{NabError, plugin_error};
+use crate::error::{NabError, StateError, plugin_error};
 
 /// A required wait that cannot complete before the operation deadline.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,8 +82,14 @@ impl StartRateGate {
 
     /// Wait until this request may begin: one interval after the previous
     /// start recorded for this indexer, or at once when none is recorded.
-    pub async fn acquire<C: NabContext>(&self, ctx: &C) -> Result<(), DeadlineExceeded> {
-        loop {
+    ///
+    /// Fails when the operation's deadline does not allow the wait, or when
+    /// the host refuses to record the start [`MAX_CAS_ATTEMPTS`] times in a
+    /// row. A start lost to another request ends in a wait, which begins the
+    /// count again.
+    pub async fn acquire<C: NabContext>(&self, ctx: &C) -> Result<(), NabError> {
+        let mut refused_writes = 0;
+        while refused_writes < MAX_CAS_ATTEMPTS {
             let expected = ctx.state_get(&self.state_key);
             let previous = stored_instant(expected.as_deref());
             let now = ctx.monotonic_now_ms();
@@ -91,7 +97,10 @@ impl StartRateGate {
             // first start must not be derived by subtracting from `now`.
             let eligible_at = previous.map_or(now, |start| start.saturating_add(self.interval_ms));
             if eligible_at > now {
-                sleep_until_deadline(ctx, eligible_at.saturating_sub(now)).await?;
+                sleep_until_deadline(ctx, eligible_at.saturating_sub(now))
+                    .await
+                    .map_err(deadline_deferred_error)?;
+                refused_writes = 0;
                 continue;
             }
             if ctx.state_cas(
@@ -101,7 +110,9 @@ impl StartRateGate {
             ) {
                 return Ok(());
             }
+            refused_writes += 1;
         }
+        Err(NabError::State(StateError::RequestStartWriteRefused))
     }
 }
 
@@ -151,7 +162,8 @@ impl CooldownGate {
     }
 }
 
-/// Lost compare-and-swap races tolerated before a state update gives up.
+/// Refused compare-and-swap writes, lost races included, tolerated before a
+/// state update gives up.
 pub(crate) const MAX_CAS_ATTEMPTS: usize = 64;
 
 #[cfg(test)]
@@ -166,6 +178,7 @@ mod tests {
 
     use super::*;
     use crate::context::{InvalidProviderProfile, LogLevel, TransportError};
+    use crate::{NewznabHitBudget, NewznabHttpBehavior, reserve_hit_budget_uses};
 
     const INTERVAL_MS: u64 = 2_000;
 
@@ -174,6 +187,9 @@ mod tests {
         now_ms: Cell<u64>,
         deadline_ms: u64,
         state: RefCell<HashMap<String, Vec<u8>>>,
+        /// State writes still to be refused, whatever they expect.
+        refusals_left: Cell<usize>,
+        writes_tried: Cell<usize>,
     }
 
     impl PacedHost {
@@ -182,6 +198,15 @@ mod tests {
                 now_ms: Cell::new(now_ms),
                 deadline_ms: u64::MAX,
                 state: RefCell::default(),
+                refusals_left: Cell::new(0),
+                writes_tried: Cell::new(0),
+            }
+        }
+
+        fn refusing(writes: usize) -> Self {
+            Self {
+                refusals_left: Cell::new(writes),
+                ..Self::at(0)
             }
         }
     }
@@ -230,6 +255,11 @@ mod tests {
             expected: Option<&[u8]>,
             replacement: Option<&[u8]>,
         ) -> bool {
+            self.writes_tried.set(self.writes_tried.get() + 1);
+            if self.refusals_left.get() > 0 {
+                self.refusals_left.set(self.refusals_left.get() - 1);
+                return false;
+            }
             let mut state = self.state.borrow_mut();
             if state.get(key).map(Vec::as_slice) != expected {
                 return false;
@@ -245,7 +275,7 @@ mod tests {
     }
 
     /// Acquire one start and say when it was granted.
-    fn acquire(host: &PacedHost) -> Result<u64, DeadlineExceeded> {
+    fn acquire(host: &PacedHost) -> Result<u64, NabError> {
         let gate = StartRateGate::new("start", 1, INTERVAL_MS);
         let mut acquired = std::pin::pin!(gate.acquire(host));
         match acquired
@@ -260,7 +290,7 @@ mod tests {
     #[test]
     fn a_first_request_starts_at_once_whatever_the_clock_reads() {
         for now_ms in [0, 1_000, INTERVAL_MS, 5_000] {
-            assert_eq!(acquire(&PacedHost::at(now_ms)), Ok(now_ms));
+            assert_eq!(acquire(&PacedHost::at(now_ms)).unwrap(), now_ms);
         }
     }
 
@@ -268,13 +298,13 @@ mod tests {
     fn a_later_request_starts_one_interval_after_the_previous_start() {
         for first_ms in [0, 1_000, 5_000] {
             let host = PacedHost::at(first_ms);
-            assert_eq!(acquire(&host), Ok(first_ms));
+            assert_eq!(acquire(&host).unwrap(), first_ms);
             host.now_ms.set(first_ms + 300);
-            assert_eq!(acquire(&host), Ok(first_ms + INTERVAL_MS));
+            assert_eq!(acquire(&host).unwrap(), first_ms + INTERVAL_MS);
             // Longer than the interval since the last start: no wait.
             let idle_ms = first_ms + 3 * INTERVAL_MS;
             host.now_ms.set(idle_ms);
-            assert_eq!(acquire(&host), Ok(idle_ms));
+            assert_eq!(acquire(&host).unwrap(), idle_ms);
         }
     }
 
@@ -284,14 +314,51 @@ mod tests {
             deadline_ms: 1_500,
             ..PacedHost::at(0)
         };
-        assert_eq!(acquire(&host), Ok(0));
+        assert_eq!(acquire(&host).unwrap(), 0);
         host.now_ms.set(500);
-        assert_eq!(
-            acquire(&host),
-            Err(DeadlineExceeded {
-                retry_after_ms: 1_500
-            })
-        );
+        let refused = acquire(&host).unwrap_err();
+        let refused = refused.as_plugin_error().expect("a classified refusal");
+        assert_eq!(refused.code, PluginErrorCode::UpstreamUnavailable);
+        assert_eq!(refused.retry_after_seconds, Some(2));
         assert_eq!(host.now_ms.get(), 500);
+    }
+
+    #[test]
+    fn a_start_the_host_will_not_store_ends_in_a_typed_error() {
+        let host = PacedHost::refusing(usize::MAX);
+        let error = acquire(&host).unwrap_err();
+        assert!(
+            matches!(error, NabError::State(StateError::RequestStartWriteRefused)),
+            "{error}"
+        );
+        assert_eq!(host.writes_tried.get(), MAX_CAS_ATTEMPTS);
+
+        let host = PacedHost::refusing(MAX_CAS_ATTEMPTS - 1);
+        assert_eq!(acquire(&host).unwrap(), 0);
+    }
+
+    #[test]
+    fn a_hit_the_host_will_not_store_ends_in_a_typed_error() {
+        let behavior = NewznabHttpBehavior {
+            hit_budget: Some(NewznabHitBudget {
+                var_key: "budget".to_string(),
+                hourly_limit: 10,
+                daily_limit: 20,
+            }),
+            ..NewznabHttpBehavior::default()
+        };
+        let host = PacedHost::refusing(usize::MAX);
+        let error = reserve_hit_budget_uses(&host, &behavior, 1).unwrap_err();
+        assert!(
+            matches!(error, NabError::State(StateError::HitBudgetWriteRefused)),
+            "{error}"
+        );
+        assert_eq!(host.writes_tried.get(), MAX_CAS_ATTEMPTS);
+
+        let host = PacedHost::refusing(MAX_CAS_ATTEMPTS - 1);
+        let counted = reserve_hit_budget_uses(&host, &behavior, 1)
+            .unwrap()
+            .expect("a budget is configured");
+        assert_eq!((counted.hourly_count, counted.daily_count), (1, 1));
     }
 }
