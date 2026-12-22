@@ -17411,7 +17411,12 @@ const pt_BR: LocaleDictionary = {
   "optical.discImport.titlePlaceholder": "Pesquisar na biblioteca",
   "optical.discImport.readDisc": "Ler disco",
   "optical.menu.pending":
-    "O menu do disco é exibido depois que o disco é lido.",
+    "O menu do disco é exibido assim que os arquivos dele são copiados do disco.",
+  "optical.menu.fetchingAhead": "Obtendo o menu do disco…",
+  "optical.menu.aheadNoRegistration":
+    "O menu é exibido durante a cópia. Ele pode chegar antes da cópia quando o MakeMKV do worker está registrado.",
+  "optical.menu.aheadLibraryMissing":
+    "O menu é exibido durante a cópia: a biblioteca do MakeMKV não está instalada no worker.",
   "optical.menu.drawing": "Desenhando o menu do disco…",
   "optical.menu.restNotDrawn":
     "O restante do menu não pôde ser desenhado a tempo.",

@@ -17186,7 +17186,13 @@ const fi: LocaleDictionary = {
     "Valitse kirjaston nimike, johon tämä levy tuodaan.",
   "optical.discImport.titlePlaceholder": "Hae kirjastosta",
   "optical.discImport.readDisc": "Lue levy",
-  "optical.menu.pending": "Levyn valikko näytetään, kun levy on luettu.",
+  "optical.menu.pending":
+    "Levyn valikko näytetään heti, kun sen tiedostot on kopioitu levyltä.",
+  "optical.menu.fetchingAhead": "Haetaan valikkoa levyltä…",
+  "optical.menu.aheadNoRegistration":
+    "Valikko näytetään kopioinnin aikana. Se voi tulla ennen kopiointia, kun workerin MakeMKV on rekisteröity.",
+  "optical.menu.aheadLibraryMissing":
+    "Valikko näytetään kopioinnin aikana: MakeMKV:n kirjastoa ei ole asennettu workerille.",
   "optical.menu.drawing": "Levyn valikkoa piirretään…",
   "optical.menu.restNotDrawn": "Valikon loppua ei saatu piirrettyä ajoissa.",
   "optical.menu.language": "Valikon kieli: {{language}}",

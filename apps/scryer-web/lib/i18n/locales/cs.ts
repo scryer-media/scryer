@@ -17012,7 +17012,13 @@ const cs: LocaleDictionary = {
     "Vyberte titul knihovny, do kterého se má tento disk importovat.",
   "optical.discImport.titlePlaceholder": "Hledat v knihovně",
   "optical.discImport.readDisc": "Načíst disk",
-  "optical.menu.pending": "Nabídka disku se zobrazí po načtení disku.",
+  "optical.menu.pending":
+    "Nabídka disku se zobrazí, jakmile se z disku zkopírují její soubory.",
+  "optical.menu.fetchingAhead": "Načítá se nabídka z disku…",
+  "optical.menu.aheadNoRegistration":
+    "Nabídka se zobrazí během kopírování. Před kopírováním může přijít, když je MakeMKV na workeru registrován.",
+  "optical.menu.aheadLibraryMissing":
+    "Nabídka se zobrazí během kopírování: na workeru není nainstalována knihovna MakeMKV.",
   "optical.menu.drawing": "Kreslí se nabídka disku…",
   "optical.menu.restNotDrawn": "Zbytek nabídky se nepodařilo včas vykreslit.",
   "optical.menu.language": "Jazyk nabídky: {{language}}",

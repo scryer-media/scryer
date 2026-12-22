@@ -30,6 +30,7 @@ import {
   menuPageByNumber,
   menuPicture,
   menuRectPercent,
+  menuWaitKey,
 } from "@/lib/utils/optical-menu";
 
 /** A disc title the form offers, as the panel names it to the operator. */
@@ -397,7 +398,7 @@ export function DiscMenuNotice({
   drawing = false,
   stopped = null,
 }: {
-  menu: Pick<DiscMenu, "status"> | null;
+  menu: Pick<DiscMenu, "status" | "fetchingAhead" | "aheadFetch"> | null;
   /** The menu is being drawn: the wait is not a failure. */
   drawing?: boolean;
   /** The menu's last read was refused. */
@@ -427,7 +428,7 @@ export function DiscMenuNotice({
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <LoadingMark className="h-4 w-4" />
-        {t("optical.menu.pending")}
+        {t(menuWaitKey(menu))}
       </div>
     );
   }

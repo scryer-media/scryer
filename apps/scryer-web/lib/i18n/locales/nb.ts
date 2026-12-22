@@ -17241,7 +17241,13 @@ const nb: LocaleDictionary = {
     "Velg tittelen i biblioteket som platen skal importeres til.",
   "optical.discImport.titlePlaceholder": "Søk i biblioteket",
   "optical.discImport.readDisc": "Les plate",
-  "optical.menu.pending": "Platens meny vises når platen er lest.",
+  "optical.menu.pending":
+    "Platens meny vises så snart filene dens er kopiert fra platen.",
+  "optical.menu.fetchingAhead": "Henter menyen fra platen…",
+  "optical.menu.aheadNoRegistration":
+    "Menyen vises under kopieringen. Den kan komme før kopieringen når MakeMKV på workeren er registrert.",
+  "optical.menu.aheadLibraryMissing":
+    "Menyen vises under kopieringen: MakeMKV-biblioteket er ikke installert på workeren.",
   "optical.menu.drawing": "Diskmenyen tegnes…",
   "optical.menu.restNotDrawn": "Resten av menyen kunne ikke tegnes i tide.",
   "optical.menu.language": "Menyspråk: {{language}}",

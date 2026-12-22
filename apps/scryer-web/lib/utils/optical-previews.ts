@@ -111,6 +111,21 @@ export function backgroundPreview<P extends OpticalPreviewView>(
   );
 }
 
+/** The server ends a background this way when its menu is drawn again. */
+const MENU_REPLACED = "OPTICAL_IMPORT_NOT_READY";
+
+/** Whether a page still wants its background asked for. */
+export function backgroundWanted(
+  previews: readonly OpticalPreviewView[],
+  page: number,
+): boolean {
+  const made = backgroundPreview(previews, page);
+  return (
+    made === null ||
+    (made.state === "FAILED" && made.reasonCode === MENU_REPLACED)
+  );
+}
+
 /** The import's latest preview of `kind` for a disc title. */
 export function titlePreview<P extends OpticalPreviewView>(
   previews: readonly P[],

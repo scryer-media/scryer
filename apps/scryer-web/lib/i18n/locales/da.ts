@@ -17213,7 +17213,13 @@ const da: LocaleDictionary = {
     "Vælg den titel i biblioteket, disken skal importeres til.",
   "optical.discImport.titlePlaceholder": "Søg i dit bibliotek",
   "optical.discImport.readDisc": "Læs disk",
-  "optical.menu.pending": "Diskens menu vises, når disken er læst.",
+  "optical.menu.pending":
+    "Diskens menu vises, så snart dens filer er kopieret fra disken.",
+  "optical.menu.fetchingAhead": "Henter menuen fra disken…",
+  "optical.menu.aheadNoRegistration":
+    "Menuen vises under kopieringen. Den kan komme før kopieringen, når workerens MakeMKV er registreret.",
+  "optical.menu.aheadLibraryMissing":
+    "Menuen vises under kopieringen: MakeMKV's bibliotek er ikke installeret på workeren.",
   "optical.menu.drawing": "Diskmenuen tegnes…",
   "optical.menu.restNotDrawn": "Resten af menuen kunne ikke tegnes i tide.",
   "optical.menu.language": "Menusprog: {{language}}",

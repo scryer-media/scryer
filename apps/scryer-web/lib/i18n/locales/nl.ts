@@ -17310,7 +17310,12 @@ const nl: LocaleDictionary = {
   "optical.discImport.titlePlaceholder": "Zoeken in je bibliotheek",
   "optical.discImport.readDisc": "Schijf lezen",
   "optical.menu.pending":
-    "Het menu van de schijf wordt getoond zodra de schijf is gelezen.",
+    "Het menu van de schijf wordt getoond zodra de bestanden ervan van de schijf zijn gekopieerd.",
+  "optical.menu.fetchingAhead": "Het menu wordt van de schijf opgehaald…",
+  "optical.menu.aheadNoRegistration":
+    "Het menu wordt tijdens het kopiëren getoond. Het kan al vóór het kopiëren komen als MakeMKV op de worker is geregistreerd.",
+  "optical.menu.aheadLibraryMissing":
+    "Het menu wordt tijdens het kopiëren getoond: de bibliotheek van MakeMKV is niet op de worker geïnstalleerd.",
   "optical.menu.drawing": "Het schijfmenu wordt getekend…",
   "optical.menu.restNotDrawn":
     "De rest van het menu kon niet op tijd worden getekend.",

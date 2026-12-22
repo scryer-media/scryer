@@ -16903,7 +16903,12 @@ const en: LocaleDictionary = {
   "optical.discImport.titlePlaceholder": "Search your library",
   "optical.discImport.readDisc": "Read disc",
   "optical.menu.pending":
-    "The disc's menu is shown once the disc has been read.",
+    "The disc's menu is shown as soon as its files have been copied from the disc.",
+  "optical.menu.fetchingAhead": "Getting the disc's menu from the disc…",
+  "optical.menu.aheadNoRegistration":
+    "The menu is shown during the copy. It can come before the copy when the worker's MakeMKV is registered.",
+  "optical.menu.aheadLibraryMissing":
+    "The menu is shown during the copy: MakeMKV's library is not installed on the worker.",
   "optical.menu.drawing": "Drawing the disc's menu…",
   "optical.menu.restNotDrawn":
     "The rest of the menu could not be drawn in time.",

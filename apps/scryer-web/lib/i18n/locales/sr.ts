@@ -17230,7 +17230,13 @@ const sr: LocaleDictionary = {
     "Изаберите наслов из библиотеке у који се увози овај диск.",
   "optical.discImport.titlePlaceholder": "Претражите библиотеку",
   "optical.discImport.readDisc": "Прочитај диск",
-  "optical.menu.pending": "Мени диска се приказује када се диск прочита.",
+  "optical.menu.pending":
+    "Мени диска се приказује чим се његове датотеке ископирају са диска.",
+  "optical.menu.fetchingAhead": "Преузима се мени са диска…",
+  "optical.menu.aheadNoRegistration":
+    "Мени се приказује током копирања. Може стићи пре копирања када је MakeMKV на воркеру регистрован.",
+  "optical.menu.aheadLibraryMissing":
+    "Мени се приказује током копирања: библиотека MakeMKV није инсталирана на воркеру.",
   "optical.menu.drawing": "Мени диска се црта…",
   "optical.menu.restNotDrawn":
     "Остатак менија није могао да се исцрта на време.",

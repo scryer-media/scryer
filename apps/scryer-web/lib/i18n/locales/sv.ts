@@ -17261,7 +17261,13 @@ const sv: LocaleDictionary = {
     "Välj titeln i biblioteket som skivan ska importeras till.",
   "optical.discImport.titlePlaceholder": "Sök i biblioteket",
   "optical.discImport.readDisc": "Läs skiva",
-  "optical.menu.pending": "Skivans meny visas när skivan har lästs.",
+  "optical.menu.pending":
+    "Skivans meny visas så snart dess filer har kopierats från skivan.",
+  "optical.menu.fetchingAhead": "Hämtar menyn från skivan…",
+  "optical.menu.aheadNoRegistration":
+    "Menyn visas under kopieringen. Den kan komma före kopieringen när MakeMKV på workern är registrerat.",
+  "optical.menu.aheadLibraryMissing":
+    "Menyn visas under kopieringen: MakeMKV:s bibliotek är inte installerat på workern.",
   "optical.menu.drawing": "Skivmenyn ritas…",
   "optical.menu.restNotDrawn": "Resten av menyn kunde inte ritas i tid.",
   "optical.menu.language": "Menyspråk: {{language}}",

@@ -550,6 +550,9 @@ export const opticalDiscMenuQuery = `query OpticalDiscMenu($importId: ID!) {
       }
     }
     language
+    origin
+    fetchingAhead
+    aheadFetch
   }
 }`;
 

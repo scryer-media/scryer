@@ -17255,7 +17255,13 @@ const uk: LocaleDictionary = {
     "Виберіть заголовок бібліотеки, до якого імпортувати цей диск.",
   "optical.discImport.titlePlaceholder": "Пошук у бібліотеці",
   "optical.discImport.readDisc": "Прочитати диск",
-  "optical.menu.pending": "Меню диска з’явиться після читання диска.",
+  "optical.menu.pending":
+    "Меню диска з’явиться, щойно його файли буде скопійовано з диска.",
+  "optical.menu.fetchingAhead": "Отримання меню з диска…",
+  "optical.menu.aheadNoRegistration":
+    "Меню з’явиться під час копіювання. Воно може надійти до копіювання, якщо MakeMKV на воркері зареєстровано.",
+  "optical.menu.aheadLibraryMissing":
+    "Меню з’явиться під час копіювання: бібліотеку MakeMKV не встановлено на воркері.",
   "optical.menu.drawing": "Меню диска малюється…",
   "optical.menu.restNotDrawn": "Решту меню не вдалося вчасно намалювати.",
   "optical.menu.language": "Мова меню: {{language}}",

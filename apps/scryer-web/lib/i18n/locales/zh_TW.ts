@@ -15539,7 +15539,12 @@ const zh_TW: LocaleDictionary = {
   "optical.discImport.chooseTitle": "選擇要將此光碟匯入的媒體庫標題。",
   "optical.discImport.titlePlaceholder": "搜尋媒體庫",
   "optical.discImport.readDisc": "讀取光碟",
-  "optical.menu.pending": "光碟讀取完成後將顯示光碟選單。",
+  "optical.menu.pending": "選單檔案從光碟複製完成後，將立即顯示光碟選單。",
+  "optical.menu.fetchingAhead": "正在從光碟取得選單…",
+  "optical.menu.aheadNoRegistration":
+    "選單會在複製期間顯示。如果工作節點上的 MakeMKV 已註冊，選單可在複製之前顯示。",
+  "optical.menu.aheadLibraryMissing":
+    "選單會在複製期間顯示：工作節點上未安裝 MakeMKV 的函式庫。",
   "optical.menu.drawing": "正在繪製光碟選單…",
   "optical.menu.restNotDrawn": "選單的其餘部分未能及時繪製。",
   "optical.menu.language": "選單語言：{{language}}",

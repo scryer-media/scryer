@@ -17360,7 +17360,13 @@ const pl: LocaleDictionary = {
     "Wybierz tytuł z biblioteki, do którego zostanie zaimportowana ta płyta.",
   "optical.discImport.titlePlaceholder": "Szukaj w bibliotece",
   "optical.discImport.readDisc": "Odczytaj płytę",
-  "optical.menu.pending": "Menu płyty zostanie pokazane po odczytaniu płyty.",
+  "optical.menu.pending":
+    "Menu płyty zostanie pokazane, gdy tylko jego pliki zostaną skopiowane z płyty.",
+  "optical.menu.fetchingAhead": "Pobieranie menu z płyty…",
+  "optical.menu.aheadNoRegistration":
+    "Menu zostanie pokazane podczas kopiowania. Może pojawić się przed kopiowaniem, gdy MakeMKV na workerze jest zarejestrowany.",
+  "optical.menu.aheadLibraryMissing":
+    "Menu zostanie pokazane podczas kopiowania: biblioteka MakeMKV nie jest zainstalowana na workerze.",
   "optical.menu.drawing": "Rysowanie menu płyty…",
   "optical.menu.restNotDrawn": "Reszty menu nie udało się narysować na czas.",
   "optical.menu.language": "Język menu: {{language}}",
