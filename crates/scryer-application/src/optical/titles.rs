@@ -57,9 +57,7 @@ pub(super) fn with_stored_navigation_blocking<T>(
 
 /// The disc as its assembled folder `tree/` describes it, stream files read.
 pub fn probe_tree_blocking(scratch: &Path, id: &str) -> Result<DiscMetadata, &'static str> {
-    let tree = folder::import_folder(scratch, id)
-        .ok_or(refusal::READ_INCOMPLETE)?
-        .join(folder::TREE_FOLDER);
+    let tree = folder::tree_folder(scratch, id).ok_or(refusal::READ_INCOMPLETE)?;
     crate::media::disc_folder::probe_blocking(&tree, Default::default())
         .disc
         .ok_or(refusal::READ_INCOMPLETE)

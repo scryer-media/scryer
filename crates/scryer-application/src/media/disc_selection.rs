@@ -94,16 +94,29 @@ pub(crate) struct DiscHold {
 }
 
 impl DiscHold {
-    fn new(reason: &'static str) -> Self {
+    pub(crate) fn new(reason: &'static str) -> Self {
         Self {
             reason,
             facts: Vec::new(),
         }
     }
 
-    fn fact(mut self, key: &'static str, value: Value) -> Self {
+    pub(crate) fn fact(mut self, key: &'static str, value: Value) -> Self {
         self.facts.push((key, value));
         self
+    }
+
+    /// The facts as the JSON object stored beside the reason; `None` when
+    /// there are none.
+    pub(crate) fn facts_json(&self) -> Option<String> {
+        (!self.facts.is_empty()).then(|| {
+            let object: serde_json::Map<String, Value> = self
+                .facts
+                .iter()
+                .map(|(key, value)| ((*key).to_owned(), value.clone()))
+                .collect();
+            Value::Object(object).to_string()
+        })
     }
 }
 

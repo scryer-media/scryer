@@ -33528,7 +33528,6 @@ async fn seed_optical_series_import(
         title_id: fixture.title.id.clone(),
         facet: "series".into(),
         quality_profile_id: "profile".into(),
-        folder_root: "/srv/fixture/tree".into(),
         disc_type: "blu_ray".into(),
     };
     let now = Utc::now();
@@ -33643,12 +33642,15 @@ async fn optical_title_states(
 async fn a_read_series_disc_places_each_title_as_its_assigned_episodes() {
     use scryer_domain::DiscImportTitleState;
     let media_files = Arc::new(MockMediaFileRepo::default());
-    let (fixture, _submissions) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
-        series_root_at_library_dir: true,
-        media_files: media_files.clone(),
-        ..Default::default()
-    })
-    .await;
+    let (mut fixture, _submissions) =
+        build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+            series_root_at_library_dir: true,
+            media_files: media_files.clone(),
+            ..Default::default()
+        })
+        .await;
+    let transcode_scratch = tempfile::tempdir().expect("transcode scratch");
+    fixture.app.services.config.transcode_scratch = Some(transcode_scratch.path().to_path_buf());
     let app = &fixture.app;
     let season = app
         .services
@@ -33681,7 +33683,8 @@ async fn a_read_series_disc_places_each_title_as_its_assigned_episodes() {
     }
     let ids: Vec<String> = episodes.iter().map(|episode| episode.id.clone()).collect();
 
-    const OPTICAL: &str = "optical-series";
+    // Optical import ids are UUIDs; the folder is named by one.
+    const OPTICAL: &str = "1c0d5f63-8e2b-4a4f-8b7c-3d9e6f2a5b81";
     const IMPORT: &str = "import-optical-series";
     seed_optical_series_import(
         &fixture,
@@ -33780,12 +33783,15 @@ async fn a_read_series_disc_places_each_title_as_its_assigned_episodes() {
 async fn a_series_disc_title_replaces_an_episodes_file_as_a_manual_import_does() {
     use scryer_domain::DiscImportTitleState;
     let media_files = Arc::new(MockMediaFileRepo::default());
-    let (fixture, _submissions) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
-        series_root_at_library_dir: true,
-        media_files: media_files.clone(),
-        ..Default::default()
-    })
-    .await;
+    let (mut fixture, _submissions) =
+        build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+            series_root_at_library_dir: true,
+            media_files: media_files.clone(),
+            ..Default::default()
+        })
+        .await;
+    let transcode_scratch = tempfile::tempdir().expect("transcode scratch");
+    fixture.app.services.config.transcode_scratch = Some(transcode_scratch.path().to_path_buf());
     let episode = vec![fixture.episode.id.clone()];
     let scratch = tempfile::tempdir().expect("scratch");
     let placed = |import: &'static str, bytes: &'static [u8]| {
@@ -33793,7 +33799,7 @@ async fn a_series_disc_title_replaces_an_episodes_file_as_a_manual_import_does()
         let scratch = scratch.path().to_path_buf();
         let episode = episode.clone();
         async move {
-            let optical = format!("optical-{import}");
+            let optical = scryer_domain::Id::new().0;
             let import = format!("import-{import}");
             seed_optical_series_import(fixture, &optical, &import, &[("00801", &episode)]).await;
             let placed = place_optical_title(
