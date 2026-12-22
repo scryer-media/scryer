@@ -1,5 +1,6 @@
 use super::*;
 use crate::plugins::plugins::VerifiedRulePack;
+use crate::rules::refusal::RuleRefusal;
 use scryer_domain::{AppPermission, Id, MediaFacet, RulePackInstallation, RulePackMember, RuleSet};
 use scryer_rules::validation::{retired_release_input_fields, validate_user_rule};
 use std::collections::{BTreeMap, BTreeSet};
@@ -276,6 +277,7 @@ impl AppUseCase {
         enabled_template_ids: &[String],
         priorities: &[(String, i32)],
         tag_filters: &[(String, Vec<String>)],
+        facet_scopes: &[(String, Vec<MediaFacet>)],
         auto_update: bool,
         expected_revision: i64,
     ) -> AppResult<RulePackInstallation> {
@@ -320,6 +322,13 @@ impl AppUseCase {
                 "duplicate rule pack tag filter template ID".to_string(),
             ));
         }
+        let facet_scope_by_template: BTreeMap<_, _> = facet_scopes
+            .iter()
+            .map(|(template_id, facets)| (template_id.clone(), normalized_facet_scope(facets)))
+            .collect();
+        if facet_scope_by_template.len() != facet_scopes.len() {
+            return Err(RuleRefusal::PackFacetScopeTemplateDuplicated.into_app_error());
+        }
         let active: BTreeSet<_> = installation
             .members
             .iter()
@@ -331,6 +340,9 @@ impl AppUseCase {
                 .keys()
                 .any(|id| !active.contains(id.as_str()))
             || tag_filter_by_template
+                .keys()
+                .any(|id| !active.contains(id.as_str()))
+            || facet_scope_by_template
                 .keys()
                 .any(|id| !active.contains(id.as_str()))
         {
@@ -369,15 +381,30 @@ impl AppUseCase {
                 .get(&member.template_id)
                 .cloned()
                 .unwrap_or_else(|| rule.managed_tag_filter.clone());
+            let next_facet_scope = facet_scope_by_template
+                .get(&member.template_id)
+                .cloned()
+                .unwrap_or_else(|| rule.facet_scope.clone());
+            // A facet a pack update stopped declaring may stay in a saved
+            // scope, but it cannot be added to one.
+            if !rule.applied_facets.is_empty()
+                && next_facet_scope.iter().any(|facet| {
+                    !rule.applied_facets.contains(facet) && !rule.facet_scope.contains(facet)
+                })
+            {
+                return Err(RuleRefusal::PackFacetScopeOutsideDeclared.into_app_error());
+            }
             if rule.enabled == next_enabled
                 && rule.priority == next_priority
                 && rule.managed_tag_filter == next_tag_filter
+                && rule.facet_scope == next_facet_scope
             {
                 continue;
             }
             rule.enabled = next_enabled;
             rule.priority = next_priority;
             rule.managed_tag_filter = next_tag_filter;
+            rule.facet_scope = next_facet_scope;
             rule.updated_at = Utc::now();
             changed.push(rule);
         }
@@ -484,6 +511,7 @@ impl AppUseCase {
             is_managed: false,
             managed_key: None,
             managed_tag_filter: original.managed_tag_filter.clone(),
+            facet_scope: Vec::new(),
         };
         let mut disabled_original = original;
         disabled_original.enabled = false;
@@ -817,6 +845,7 @@ fn legacy_locale_template_id(managed_key: Option<&str>) -> Option<&'static str> 
 fn preserve_adopted_metadata(adopted: &mut RuleSet, legacy: &RuleSet) {
     adopted.created_at = legacy.created_at;
     adopted.managed_tag_filter = legacy.managed_tag_filter.clone();
+    adopted.facet_scope = legacy.facet_scope.clone();
     if legacy.is_managed {
         adopted.is_managed = true;
         adopted.applied_facets = legacy.applied_facets.clone();
@@ -834,6 +863,14 @@ fn normalized_tag_filter(tags: &[String]) -> Option<Vec<String>> {
         .filter(|tag| !tag.is_empty() && seen.insert(tag.clone()))
         .collect::<Vec<_>>();
     (!tags.is_empty()).then_some(tags)
+}
+
+/// The stored form of a facet scope: each facet once, in a fixed order.
+fn normalized_facet_scope(facets: &[MediaFacet]) -> Vec<MediaFacet> {
+    [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+        .into_iter()
+        .filter(|facet| facets.contains(facet))
+        .collect()
 }
 
 fn retired_rules(existing: &[RuleSet]) -> AppResult<Vec<RuleSet>> {
@@ -987,6 +1024,7 @@ fn prepare_pack_rules(
             is_managed: false,
             managed_key: None,
             managed_tag_filter: None,
+            facet_scope: Vec::new(),
         });
         members.push(RulePackMember {
             template_id: template.id.clone(),
@@ -1086,6 +1124,7 @@ mod builtin_trash_tests {
             is_managed: true,
             managed_key: Some("trash-guides:locale:german".to_string()),
             managed_tag_filter: Some(vec!["locale:german".to_string()]),
+            facet_scope: Vec::new(),
         };
         let pack = super::super::builtin_trash::verified_pack().expect("bundled pack parses");
         let AdoptedLocaleMembers {

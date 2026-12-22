@@ -290,6 +290,14 @@ fn from_tracked_rule_pack(
                             .map(|facet| facet.as_str().to_string())
                             .collect()
                     }),
+                    facet_scope: rule_set.map_or_default(|rule_set| {
+                        rule_set
+                            .facet_scope
+                            .iter()
+                            .cloned()
+                            .map(MediaFacetValue::from_domain)
+                            .collect()
+                    }),
                     managed_tag_filter: rule_set
                         .and_then(|rule_set| rule_set.managed_tag_filter.clone()),
                     tag_filter_supported: rule_set.is_some_and(|rule_set| {
@@ -2597,7 +2605,18 @@ impl CatalogQueries {
             .preview_delete_episode_files(&actor, &title_id, &episode_ids)
             .await
             .map_err(to_gql_error)?;
-        Ok(from_delete_episode_files_preview(preview))
+        let stop_monitoring_default = if ctx.look_ahead().field("stopMonitoringDefault").exists() {
+            app.stop_monitoring_default_for_titles(&actor, &[title_id])
+                .await
+                .map_err(to_gql_error)?
+        } else {
+            // Not selected, so this value is never served.
+            Default::default()
+        };
+        Ok(from_delete_episode_files_preview(
+            preview,
+            stop_monitoring_default,
+        ))
     }
 
     /// List a page of the media files of a library facet, or of one title, across the libraries visible to the caller.
@@ -2748,7 +2767,26 @@ impl CatalogQueries {
             .preview_delete_media_files(&actor, &file_ids)
             .await
             .map_err(to_gql_error)?;
-        Ok(scryer_interface_media::mappers::from_delete_media_files_preview(preview))
+        let stop_monitoring_default = if ctx.look_ahead().field("stopMonitoringDefault").exists() {
+            let title_ids = preview
+                .items
+                .iter()
+                .filter(|item| item.exclusion.is_none())
+                .filter_map(|item| item.title_id.clone())
+                .collect::<Vec<_>>();
+            app.stop_monitoring_default_for_titles(&actor, &title_ids)
+                .await
+                .map_err(to_gql_error)?
+        } else {
+            // Not selected, so this value is never served.
+            Default::default()
+        };
+        Ok(
+            scryer_interface_media::mappers::from_delete_media_files_preview(
+                preview,
+                stop_monitoring_default,
+            ),
+        )
     }
 
     /// Preview deleting one media file without changing files.
@@ -2773,7 +2811,16 @@ impl CatalogQueries {
             )
             .await
             .map_err(to_gql_error)?;
-        Ok(from_delete_preview(preview))
+        let mut payload = from_delete_preview(preview);
+        if ctx.look_ahead().field("stopMonitoringDefault").exists() {
+            payload.stop_monitoring_default = Some(
+                app.stop_monitoring_default_for_media_file(&actor, &file_id)
+                    .await
+                    .map_err(to_gql_error)?
+                    .into(),
+            );
+        }
+        Ok(payload)
     }
 
     /// Preview what approving a bad-file report's delete-and-search would

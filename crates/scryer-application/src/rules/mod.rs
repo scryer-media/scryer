@@ -7,6 +7,7 @@ pub(crate) mod metrics;
 pub mod preview;
 #[cfg(test)]
 mod preview_tests;
+pub mod refusal;
 pub(crate) mod tracked_packs;
 pub(crate) mod user_rule_input;
 #[path = "rules.rs"]

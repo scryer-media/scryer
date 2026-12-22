@@ -864,6 +864,16 @@ async fn upgrade_replaces_old_file_with_new() {
     assert_eq!(files.len(), 1);
     assert_eq!(files[0].id, outcome.new_file_id);
     assert_eq!(files[0].acquisition_score, Some(650));
+    let after = ctx
+        .titles
+        .get_by_id("title-1")
+        .await
+        .expect("read title")
+        .expect("title stays");
+    assert_eq!(
+        after.monitored, title.monitored,
+        "replacing a file never changes monitoring"
+    );
 
     // Activity event should be recorded
     let events = app

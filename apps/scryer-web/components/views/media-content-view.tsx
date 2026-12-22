@@ -33,6 +33,7 @@ import { GraphStar } from "@/components/common/graph-star";
 import {
   ANIME_MONITOR_SPECIALS_KEY,
   SERIES_MONITOR_SPECIALS_KEY,
+  AFTER_FILE_DELETE_KEY,
 } from "@/lib/constants/settings";
 import { deriveInteractiveSearchPresentation } from "@/lib/utils/interactive-search-presentation";
 import {
@@ -132,7 +133,7 @@ import type {
   InteractiveSearchIndexerProgress,
   InteractiveSearchProgress,
 } from "@/lib/graphql/release-search";
-import type { ImportMode } from "@/lib/types/settings";
+import type { AfterFileDelete, ImportMode } from "@/lib/types/settings";
 import type { ExternalSubtitleRecord } from "@/lib/types/subtitles";
 import type { ViewCategoryId } from "./media-content/indexer-category-picker";
 import { MediaLibrarySettingsPanel } from "./media-content/media-library-settings-panel";
@@ -2057,6 +2058,10 @@ export function MediaContentView({
     setPlexmatchWriteOnImport: React.Dispatch<
       React.SetStateAction<Record<ViewCategoryId, string>>
     >;
+    afterFileDelete: Record<ViewCategoryId, AfterFileDelete>;
+    setAfterFileDelete: React.Dispatch<
+      React.SetStateAction<Record<ViewCategoryId, AfterFileDelete>>
+    >;
     importMode: Record<ViewCategoryId, ImportMode>;
     setImportMode: React.Dispatch<
       React.SetStateAction<Record<ViewCategoryId, ImportMode>>
@@ -2387,6 +2392,8 @@ export function MediaContentView({
     setNfoWriteOnImport,
     plexmatchWriteOnImport,
     setPlexmatchWriteOnImport,
+    afterFileDelete,
+    setAfterFileDelete,
     importMode,
     setImportMode,
     setPermissionsLinux,
@@ -3371,6 +3378,17 @@ export function MediaContentView({
     [activeQualityScopeId, setPlexmatchWriteOnImport, saveSetting],
   );
 
+  const handleAfterFileDeleteChange = React.useCallback(
+    (value: AfterFileDelete) => {
+      setAfterFileDelete((previous) => ({
+        ...previous,
+        [activeQualityScopeId]: value,
+      }));
+      saveSetting("system", activeQualityScopeId, AFTER_FILE_DELETE_KEY, value);
+    },
+    [activeQualityScopeId, saveSetting, setAfterFileDelete],
+  );
+
   const handleImportModeChange = React.useCallback(
     (value: ImportMode) => {
       setImportMode((previous) => ({
@@ -4144,6 +4162,8 @@ export function MediaContentView({
               handleNfoWriteChange={handleNfoWriteChange}
               plexmatchWriteOnImport={plexmatchWriteOnImport}
               handlePlexmatchWriteChange={handlePlexmatchWriteChange}
+              afterFileDelete={afterFileDelete}
+              handleAfterFileDeleteChange={handleAfterFileDeleteChange}
               importMode={importMode}
               handleImportModeChange={handleImportModeChange}
               localPathStyle={localPathStyle}

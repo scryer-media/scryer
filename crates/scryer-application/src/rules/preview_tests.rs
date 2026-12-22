@@ -235,6 +235,7 @@ async fn preview_ordinary_copy_uses_create_metadata_instead_of_custom_source_met
         is_managed: false,
         managed_key: None,
         managed_tag_filter: None,
+        facet_scope: Vec::new(),
     };
     repo.create_rule_set(&source)
         .await
@@ -526,6 +527,44 @@ async fn preview_rejects_non_customizable_tracked_rule_copy_without_disabling_so
     copied.copy_disables_source = true;
     assert!(app.test_rule_set(&user, copied).await.is_err());
     assert_eq!(repo.rules_snapshot().await, before);
+}
+
+#[tokio::test]
+async fn preview_of_a_saved_rule_honors_the_facets_it_is_narrowed_to() {
+    let (app, user, repo) = preview_app();
+    let title = movie(&app, &user).await;
+    let saved = app
+        .create_rule_set(
+            &user,
+            "Narrowed rule".into(),
+            String::new(),
+            "score_entry[\"narrowed\"] := 31".into(),
+            Vec::new(),
+            0,
+            Some(true),
+        )
+        .await
+        .unwrap();
+    for (scope, applies) in [
+        (vec![MediaFacet::Movie], true),
+        (vec![MediaFacet::Anime], false),
+    ] {
+        let mut narrowed = saved.clone();
+        narrowed.facet_scope = scope;
+        repo.update_rule_set(&narrowed).await.unwrap();
+        app.rebuild_user_rules_engine().await.unwrap();
+        let mut request = request(title.id.clone(), "unused");
+        request.draft = None;
+        request.test_rule_set_id = Some(saved.id.clone());
+        let result = app.test_rule_set(&user, request).await.unwrap();
+        let rule = result
+            .rule_sets
+            .iter()
+            .find(|rule| rule.rule_set_id.as_deref() == Some(&saved.id))
+            .unwrap();
+        assert_eq!(rule.score, if applies { 31 } else { 0 });
+        assert_eq!(result.draft_contribution.applies, applies);
+    }
 }
 
 #[tokio::test]

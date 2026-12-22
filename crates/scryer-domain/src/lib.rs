@@ -4490,6 +4490,36 @@ impl ImportMode {
     }
 }
 
+/// What deleting a library file does to the monitoring of what it belonged to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AfterFileDelete {
+    /// Stop monitoring an episode or film once its files are gone.
+    #[default]
+    StopMonitoring,
+    /// Leave monitoring as it is.
+    KeepMonitoring,
+}
+
+impl AfterFileDelete {
+    /// The value stored for the setting.
+    pub fn as_stored(self) -> &'static str {
+        match self {
+            Self::StopMonitoring => "stop_monitoring",
+            Self::KeepMonitoring => "keep_monitoring",
+        }
+    }
+
+    /// The choice a stored value names; `None` for one this version does not
+    /// know.
+    pub fn from_stored(value: &str) -> Option<Self> {
+        match value {
+            "stop_monitoring" => Some(Self::StopMonitoring),
+            "keep_monitoring" => Some(Self::KeepMonitoring),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ImportStrategy {
@@ -7367,6 +7397,11 @@ pub struct RuleSet {
     pub disabled_reason_code: Option<String>,
     /// Facets this rule applies to. Empty = all facets.
     pub applied_facets: Vec<MediaFacet>,
+    /// Facets the operator narrowed an installed pack's rule to. Empty = not
+    /// narrowed. It never widens `applied_facets`; read both through
+    /// [`RuleSet::facet_reach`].
+    #[serde(default)]
+    pub facet_scope: Vec<MediaFacet>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub is_managed: bool,
@@ -7375,6 +7410,56 @@ pub struct RuleSet {
     /// applies wherever its facts match; tags restrict it to titles carrying
     /// one of them. Only meaningful for managed rows.
     pub managed_tag_filter: Option<Vec<String>>,
+}
+
+/// The facets a rule is evaluated for once its declared facets and the
+/// operator's narrowing are combined.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RuleFacetReach {
+    /// Neither side names a facet, so the rule applies to every one.
+    Every,
+    /// The rule applies to these facets only. Never empty.
+    Only(Vec<MediaFacet>),
+    /// The narrowing and the declared facets have nothing in common, which a
+    /// pack update can cause. The rule applies nowhere rather than widening.
+    Nowhere,
+}
+
+impl RuleFacetReach {
+    /// Combine a rule's declared facets with the operator's narrowing. An
+    /// empty side does not restrict the other.
+    pub fn of(declared: &[MediaFacet], scope: &[MediaFacet]) -> Self {
+        match (declared, scope) {
+            ([], []) => Self::Every,
+            (facets, []) | ([], facets) => Self::Only(facets.to_vec()),
+            (declared, scope) => {
+                let shared = declared
+                    .iter()
+                    .filter(|facet| scope.contains(facet))
+                    .cloned()
+                    .collect::<Vec<_>>();
+                if shared.is_empty() {
+                    Self::Nowhere
+                } else {
+                    Self::Only(shared)
+                }
+            }
+        }
+    }
+
+    pub fn covers(&self, facet: &MediaFacet) -> bool {
+        match self {
+            Self::Every => true,
+            Self::Only(facets) => facets.contains(facet),
+            Self::Nowhere => false,
+        }
+    }
+}
+
+impl RuleSet {
+    pub fn facet_reach(&self) -> RuleFacetReach {
+        RuleFacetReach::of(&self.applied_facets, &self.facet_scope)
+    }
 }
 
 /// A rule pack installed from a tracked source.

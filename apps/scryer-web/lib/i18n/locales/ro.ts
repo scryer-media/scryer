@@ -3558,6 +3558,10 @@ const ro: LocaleDictionary = {
     "Acest pachet de reguli este deja instalat.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Tipul media al pachetului de reguli nu este valid.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "O regulă poate fi limitată doar la tipurile media acoperite de pachetul ei.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Tipurile media ale unei reguli au fost setate de două ori în aceeași modificare.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Instalarea pachetului de reguli a intrat în conflict cu o altă modificare.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3619,6 +3623,8 @@ const ro: LocaleDictionary = {
   "error.reason.RULE_VERSION_INVALID":
     "Versiunea nu este o versiune semantică validă.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Voturile nu pot fi negative.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Info hash-ul trebuie să aibă 40 de cifre hexazecimale sau 32 de caractere base32.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Programul scriptului nu este valid.",
   "error.reason.STANDBY_NOT_FOUND": "Acest candidat salvat nu mai există.",
@@ -8387,6 +8393,12 @@ const ro: LocaleDictionary = {
   "settings.rulePackInstalling": "Se instalează…",
   "settings.rulePackTagFilter": "Filtru de etichete",
   "settings.rulePackTagFilterAll": "Toate titlurile",
+  "settings.rulePackFacetScopeAll": "Aplică întregul pachet la",
+  "settings.rulePackFacetScopeLast":
+    "O regulă trebuie să păstreze cel puțin un tip media. Pentru a o opri complet, dezactivați-o.",
+  "settings.rulePackFacetScopeNowhere":
+    "Această regulă nu se aplică la nimic: pachetul nu mai acoperă tipurile media la care este limitată. Selectați unul pentru a o folosi din nou.",
+  "settings.rulePackFacetScopeRule": "Tipuri media pentru {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Nu sunt disponibile pachete de reguli ale comunității. Reîmprospătați registrul de pluginuri pentru a verifica pachete noi.",
   "settings.arrImportAction": "Importă din Arr",
@@ -8658,6 +8670,8 @@ const ro: LocaleDictionary = {
     "Voturi pozitive la indexator. Un fapt al listării indexatorului, fixat la preluarea lansării; null când indexatorul nu a raportat voturi și null pentru fișierele scanate, adoptate sau importate înainte de păstrarea instantaneelor de listare",
   "settings.refReleaseThumbsDown":
     "Voturi negative la indexator. Un fapt al listării indexatorului, fixat la preluarea lansării; null când indexatorul nu a raportat voturi și null pentru fișierele scanate, adoptate sau importate înainte de păstrarea instantaneelor de listare",
+  "settings.refReleaseInfoHash":
+    "Info hash BitTorrent v1 al torrentului listat, ca 40 de cifre hexazecimale minuscule. Null pentru Usenet, pentru torrentele exclusiv v2 și când indexatorul nu a raportat niciunul",
   "settings.refReleaseExtra":
     "Atribute de listare specifice indexatorului (valori simple și liste de valori), citibile ca input.release.extra.<key>. Fapte ale listării indexatorului, fixate la preluarea lansării; un obiect gol pentru fișierele scanate, adoptate sau importate înainte de păstrarea instantaneelor de listare, așa că orice căutare input.release.extra.<key> este nedefinită (nu null), iar o comparație precum == null nu se potrivește",
   "settings.refReleaseProtocol":
@@ -8686,6 +8700,7 @@ const ro: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z sau Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Voturi pozitive",
   "settings.ruleTestListingThumbsDown": "Voturi negative",
+  "settings.ruleTestListingInfoHash": "Info hash",
   "settings.ruleTestListingPasswordProtected": "Protejat prin parolă",
   "settings.ruleTestListingUnknown": "Necunoscut",
   "settings.ruleTestListingYes": "Da",
@@ -8697,6 +8712,8 @@ const ro: LocaleDictionary = {
     "„Publicat la” trebuie să fie o dată (2024-01-31), o oră RFC 3339 cu secunde și fus orar (2024-01-31T12:00:00Z) sau o dată RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Voturile trebuie să fie numere întregi, zero sau mai mari.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Info hash-ul trebuie să aibă 40 de cifre hexazecimale sau 32 de caractere base32.",
   "settings.ruleTestListingExtraInvalid":
     "Atributele suplimentare trebuie să fie un obiect JSON.",
   "settings.ruleTestResultRelease": "Lansare punctată",
@@ -9935,6 +9952,9 @@ const ro: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Monitorizează filmele filler",
   "settings.monitorFillerMoviesDescription":
     "Include în coada de descărcare filmele clasificate ca filler",
+  "settings.afterFileDelete": "După ștergerea unui fișier",
+  "settings.afterFileDeleteStopMonitoring": "Oprește monitorizarea",
+  "settings.afterFileDeleteKeepMonitoring": "Continuă monitorizarea",
   "settings.importModeLabel": "Mod de import",
   "settings.importModeDescription":
     "Alegeți dacă Scryer păstrează fișierul din partea de descărcare sau îl elimină după un import verificat în bibliotecă.",

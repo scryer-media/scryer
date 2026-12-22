@@ -146,8 +146,13 @@ pub struct TrackedRulePackMemberPayload {
     pub name: Option<String>,
     /// Local rule description, or null when the retained rule no longer exists.
     pub description: Option<String>,
-    /// Local facet scope; empty when the retained rule no longer exists.
+    /// Facets the pack's rule declares; empty when it declares every facet or
+    /// the retained rule no longer exists.
     pub applied_facets: Vec<String>,
+    /// Facets the rule is narrowed to, or empty when it applies to every facet
+    /// it declares. The rule applies nowhere when the narrowing and the
+    /// declared facets have nothing in common.
+    pub facet_scope: Vec<MediaFacetValue>,
     /// Tags the rule is narrowed to, or null when it applies wherever its
     /// facts match or the retained rule no longer exists.
     pub managed_tag_filter: Option<Vec<String>>,
@@ -197,6 +202,16 @@ pub struct TrackedRulePackTagFilterInput {
     /// Tags the rule is narrowed to. An empty list clears the filter so the
     /// rule applies wherever its facts match.
     pub tags: Vec<String>,
+}
+
+#[derive(InputObject, Clone)]
+/// Facet scope to retain for one tracked source template.
+pub struct TrackedRulePackFacetScopeInput {
+    /// Stable template ID from the source pack.
+    pub template_id: String,
+    /// Facets the rule is narrowed to, out of those it declares. An empty list
+    /// clears the scope so the rule applies to every facet it declares.
+    pub facets: Vec<MediaFacetValue>,
 }
 
 #[derive(SimpleObject, Clone)]

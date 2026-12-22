@@ -3570,6 +3570,10 @@ const el: LocaleDictionary = {
     "Αυτό το πακέτο κανόνων είναι ήδη εγκατεστημένο.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Ο τύπος πολυμέσων του πακέτου κανόνων δεν είναι έγκυρος.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Ένας κανόνας μπορεί να περιοριστεί μόνο σε τύπους πολυμέσων που καλύπτει το πακέτο του.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Οι τύποι πολυμέσων ενός κανόνα ορίστηκαν δύο φορές στην ίδια αλλαγή.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Η εγκατάσταση του πακέτου κανόνων συγκρούστηκε με άλλη αλλαγή.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3634,6 +3638,8 @@ const el: LocaleDictionary = {
     "Η έκδοση δεν είναι έγκυρη σημασιολογική έκδοση.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Οι ψήφοι δεν μπορούν να είναι αρνητικοί.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Το info hash πρέπει να έχει 40 δεκαεξαδικά ψηφία ή 32 χαρακτήρες base32.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Το χρονοδιάγραμμα του σεναρίου δεν είναι έγκυρο.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -8406,6 +8412,12 @@ const el: LocaleDictionary = {
   "settings.rulePackInstalling": "Εγκατάσταση…",
   "settings.rulePackTagFilter": "Φίλτρο ετικετών",
   "settings.rulePackTagFilterAll": "Όλοι οι τίτλοι",
+  "settings.rulePackFacetScopeAll": "Εφαρμογή όλου του πακέτου σε",
+  "settings.rulePackFacetScopeLast":
+    "Ένας κανόνας πρέπει να διατηρεί τουλάχιστον έναν τύπο πολυμέσων. Για να σταματήσει εντελώς, απενεργοποιήστε τον.",
+  "settings.rulePackFacetScopeNowhere":
+    "Αυτός ο κανόνας δεν εφαρμόζεται πουθενά: το πακέτο δεν καλύπτει πλέον τους τύπους πολυμέσων στους οποίους περιορίζεται. Επιλέξτε έναν για να τον χρησιμοποιήσετε ξανά.",
+  "settings.rulePackFacetScopeRule": "Τύποι πολυμέσων για {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Δεν υπάρχουν διαθέσιμα πακέτα κανόνων της κοινότητας. Ανανεώστε το μητρώο πρόσθετων για να ελέγξετε για νέα πακέτα.",
   "settings.arrImportAction": "Εισαγωγή από Arr",
@@ -8678,6 +8690,8 @@ const el: LocaleDictionary = {
     "Θετικές ψήφοι του indexer. Στοιχείο καταχώρισης indexer παγωμένο τη στιγμή της λήψης της κυκλοφορίας· null όταν ο indexer δεν ανέφερε ψήφους, και null για αρχεία που σαρώθηκαν, υιοθετήθηκαν ή εισήχθησαν πριν αρχίσουν να διατηρούνται στιγμιότυπα καταχωρίσεων",
   "settings.refReleaseThumbsDown":
     "Αρνητικές ψήφοι του indexer. Στοιχείο καταχώρισης indexer παγωμένο τη στιγμή της λήψης της κυκλοφορίας· null όταν ο indexer δεν ανέφερε ψήφους, και null για αρχεία που σαρώθηκαν, υιοθετήθηκαν ή εισήχθησαν πριν αρχίσουν να διατηρούνται στιγμιότυπα καταχωρίσεων",
+  "settings.refReleaseInfoHash":
+    "Info hash BitTorrent v1 του torrent της καταχώρισης, ως 40 πεζά δεκαεξαδικά ψηφία. Null για Usenet, για torrent μόνο v2 και όταν ο indexer δεν ανέφερε κανένα",
   "settings.refReleaseExtra":
     "Χαρακτηριστικά καταχώρισης ειδικά για τον indexer (απλές τιμές και λίστες τιμών), αναγνώσιμα ως input.release.extra.<key>. Στοιχεία καταχώρισης indexer παγωμένα τη στιγμή της λήψης της κυκλοφορίας· κενό αντικείμενο για αρχεία που σαρώθηκαν, υιοθετήθηκαν ή εισήχθησαν πριν αρχίσουν να διατηρούνται στιγμιότυπα καταχωρίσεων, οπότε κάθε αναζήτηση input.release.extra.<key> είναι undefined (όχι null) και μια σύγκριση όπως == null δεν ταιριάζει",
   "settings.refReleaseProtocol":
@@ -8706,6 +8720,7 @@ const el: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z ή Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Θετικές ψήφοι",
   "settings.ruleTestListingThumbsDown": "Αρνητικές ψήφοι",
+  "settings.ruleTestListingInfoHash": "Info hash",
   "settings.ruleTestListingPasswordProtected": "Προστασία με κωδικό πρόσβασης",
   "settings.ruleTestListingUnknown": "Άγνωστο",
   "settings.ruleTestListingYes": "Ναι",
@@ -8717,6 +8732,8 @@ const el: LocaleDictionary = {
     "Το πεδίο Χρόνος δημοσίευσης πρέπει να είναι ημερομηνία (2024-01-31), ώρα RFC 3339 με δευτερόλεπτα και ζώνη (2024-01-31T12:00:00Z) ή ημερομηνία RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Οι ψήφοι πρέπει να είναι ακέραιοι αριθμοί μηδέν ή μεγαλύτεροι.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Το info hash πρέπει να έχει 40 δεκαεξαδικά ψηφία ή 32 χαρακτήρες base32.",
   "settings.ruleTestListingExtraInvalid":
     "Τα επιπλέον χαρακτηριστικά πρέπει να είναι αντικείμενο JSON.",
   "settings.ruleTestResultRelease": "Βαθμολογημένη κυκλοφορία",
@@ -9956,6 +9973,9 @@ const el: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Παρακολούθηση ταινιών filler",
   "settings.monitorFillerMoviesDescription":
     "Συμπερίληψη ταινιών που χαρακτηρίζονται filler στην ουρά λήψεων",
+  "settings.afterFileDelete": "Μετά τη διαγραφή αρχείου",
+  "settings.afterFileDeleteStopMonitoring": "Διακοπή παρακολούθησης",
+  "settings.afterFileDeleteKeepMonitoring": "Συνέχιση παρακολούθησης",
   "settings.importModeLabel": "Λειτουργία εισαγωγής",
   "settings.importModeDescription":
     "Επιλέξτε αν το Scryer διατηρεί το αρχείο στην πλευρά της λήψης ή το αφαιρεί μετά από επαληθευμένη εισαγωγή στη βιβλιοθήκη.",

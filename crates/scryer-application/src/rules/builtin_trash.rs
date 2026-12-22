@@ -181,6 +181,7 @@ pub(crate) fn baseline_rule_sets() -> Vec<RuleSet> {
                 is_managed: false,
                 managed_key: None,
                 managed_tag_filter: None,
+                facet_scope: Vec::new(),
             }
         })
         .collect()

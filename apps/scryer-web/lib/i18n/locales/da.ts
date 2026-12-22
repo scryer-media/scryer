@@ -3512,6 +3512,10 @@ const da: LocaleDictionary = {
   "error.reason.RULE_PACK_ALREADY_INSTALLED":
     "Denne regelpakke er allerede installeret.",
   "error.reason.RULE_PACK_FACET_INVALID": "Regelpakkens facet er ugyldig.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "En regel kan kun begrænses til medietyper, som dens pakke dækker.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Medietyperne for én regel blev angivet to gange i samme ændring.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Installationen af regelpakken kom i konflikt med en anden ændring.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3572,6 +3576,8 @@ const da: LocaleDictionary = {
   "error.reason.RULE_VERSION_INVALID":
     "Versionen er ikke en gyldig semantisk version.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Stemmer kan ikke være negative.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Infohash skal være 40 hexcifre eller 32 base32-tegn.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "Scriptets tidsplan er ugyldig.",
   "error.reason.STANDBY_NOT_FOUND": "Denne gemte kandidat findes ikke længere.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -8233,6 +8239,12 @@ const da: LocaleDictionary = {
   "settings.rulePackInstalling": "Installerer…",
   "settings.rulePackTagFilter": "Mærkefilter",
   "settings.rulePackTagFilterAll": "Alle titler",
+  "settings.rulePackFacetScopeAll": "Anvend hele pakken på",
+  "settings.rulePackFacetScopeLast":
+    "En regel skal beholde mindst én medietype. Slå reglen fra for at stoppe den helt.",
+  "settings.rulePackFacetScopeNowhere":
+    "Denne regel gælder ikke for noget: pakken dækker ikke længere de medietyper, den er begrænset til. Vælg en for at bruge den igen.",
+  "settings.rulePackFacetScopeRule": "Medietyper for {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Ingen regelpakker fra fællesskabet tilgængelige. Opdater pluginregistret for at se efter nye pakker.",
   "settings.arrImportAction": "Importer fra Arr",
@@ -8501,6 +8513,8 @@ const da: LocaleDictionary = {
     "Indekserens tommel op-stemmer. Et faktum fra indekserens opslag, fastfrosset da udgivelsen blev hentet; null, når indekseren ikke rapporterede stemmer, og null for filer, der blev scannet ind, overtaget eller importeret, før øjebliksbilleder af opslag blev gemt",
   "settings.refReleaseThumbsDown":
     "Indekserens tommel ned-stemmer. Et faktum fra indekserens opslag, fastfrosset da udgivelsen blev hentet; null, når indekseren ikke rapporterede stemmer, og null for filer, der blev scannet ind, overtaget eller importeret, før øjebliksbilleder af opslag blev gemt",
+  "settings.refReleaseInfoHash":
+    "BitTorrent v1-infohash for den viste torrent som 40 små hexcifre. Null for Usenet, for torrents kun med v2, og når indekseren ikke oplyste nogen",
   "settings.refReleaseExtra":
     "Indekserspecifikke opslagsattributter (enkeltværdier og lister af værdier), der kan læses som input.release.extra.<key>. Fakta fra indekserens opslag, fastfrosset da udgivelsen blev hentet; et tomt objekt for filer, der blev scannet ind, overtaget eller importeret, før øjebliksbilleder af opslag blev gemt, så hvert opslag i input.release.extra.<key> er undefined (ikke null), og en sammenligning som == null matcher ikke",
   "settings.refReleaseProtocol":
@@ -8527,6 +8541,7 @@ const da: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z eller Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Tommel op",
   "settings.ruleTestListingThumbsDown": "Tommel ned",
+  "settings.ruleTestListingInfoHash": "Infohash",
   "settings.ruleTestListingPasswordProtected": "Adgangskodebeskyttet",
   "settings.ruleTestListingUnknown": "Ukendt",
   "settings.ruleTestListingYes": "Ja",
@@ -8538,6 +8553,8 @@ const da: LocaleDictionary = {
     "»Udgivet« skal være en dato (2024-01-31), et RFC 3339-tidspunkt med sekunder og zone (2024-01-31T12:00:00Z) eller en RFC 2822-dato (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Stemmer skal være hele tal på nul eller derover.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Infohash skal være 40 hexcifre eller 32 base32-tegn.",
   "settings.ruleTestListingExtraInvalid":
     "Ekstra attributter skal være et JSON-objekt.",
   "settings.ruleTestResultRelease": "Vurderet udgivelse",
@@ -9752,6 +9769,9 @@ const da: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Overvåg fyldfilm",
   "settings.monitorFillerMoviesDescription":
     "Medtag film, der er klassificeret som fyld, i downloadkøen",
+  "settings.afterFileDelete": "Efter sletning af en fil",
+  "settings.afterFileDeleteStopMonitoring": "Stop overvågning",
+  "settings.afterFileDeleteKeepMonitoring": "Fortsæt overvågning",
   "settings.importModeLabel": "Importtilstand",
   "settings.importModeDescription":
     "Vælg, om Scryer bevarer filen på downloadsiden eller fjerner den efter en verificeret import til biblioteket.",

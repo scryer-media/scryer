@@ -3546,6 +3546,10 @@ const pl: LocaleDictionary = {
     "Ten pakiet reguł jest już zainstalowany.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Typ mediów pakietu reguł jest nieprawidłowy.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Regułę można ograniczyć tylko do typów mediów obsługiwanych przez jej pakiet.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Typy mediów jednej reguły ustawiono dwukrotnie w tej samej zmianie.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Instalacja pakietu reguł kolidowała z inną zmianą.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3607,6 +3611,8 @@ const pl: LocaleDictionary = {
     "Wersja nie jest prawidłową wersją semantyczną.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Liczba głosów nie może być ujemna.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Info hash musi mieć 40 cyfr szesnastkowych lub 32 znaki base32.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Harmonogram skryptu jest nieprawidłowy.",
   "error.reason.STANDBY_NOT_FOUND": "Ten zapisany kandydat już nie istnieje.",
@@ -8312,6 +8318,12 @@ const pl: LocaleDictionary = {
   "settings.rulePackInstalling": "Instalowanie…",
   "settings.rulePackTagFilter": "Filtr tagów",
   "settings.rulePackTagFilterAll": "Wszystkie tytuły",
+  "settings.rulePackFacetScopeAll": "Zastosuj cały pakiet do",
+  "settings.rulePackFacetScopeLast":
+    "Reguła musi zachować co najmniej jeden typ mediów. Aby całkowicie zatrzymać regułę, wyłącz ją.",
+  "settings.rulePackFacetScopeNowhere":
+    "Ta reguła niczego nie obejmuje: pakiet nie obsługuje już typów mediów, do których jest ograniczona. Wybierz jeden, aby znów jej używać.",
+  "settings.rulePackFacetScopeRule": "Typy mediów dla {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Brak dostępnych pakietów reguł społeczności. Odśwież rejestr wtyczek, aby sprawdzić nowe pakiety.",
   "settings.arrImportAction": "Importuj z Arr",
@@ -8580,6 +8592,8 @@ const pl: LocaleDictionary = {
     "Głosy na tak w indekserze. Fakt z wpisu indeksera utrwalony w chwili pobrania wydania; null, gdy indekser nie podał głosów, oraz null dla plików zeskanowanych, przejętych lub zaimportowanych, zanim zaczęto przechowywać migawki wpisów",
   "settings.refReleaseThumbsDown":
     "Głosy na nie w indekserze. Fakt z wpisu indeksera utrwalony w chwili pobrania wydania; null, gdy indekser nie podał głosów, oraz null dla plików zeskanowanych, przejętych lub zaimportowanych, zanim zaczęto przechowywać migawki wpisów",
+  "settings.refReleaseInfoHash":
+    "Info hash BitTorrent v1 torrenta z wpisu, jako 40 małych cyfr szesnastkowych. Null dla Usenetu, dla torrentów wyłącznie v2 oraz gdy indekser go nie podał",
   "settings.refReleaseExtra":
     "Atrybuty wpisu właściwe dla indeksera (pojedyncze wartości i listy wartości), dostępne jako input.release.extra.<key>. Fakty z wpisu indeksera utrwalone w chwili pobrania wydania; pusty obiekt dla plików zeskanowanych, przejętych lub zaimportowanych, zanim zaczęto przechowywać migawki wpisów, więc każde odwołanie input.release.extra.<key> jest undefined (nie null), a porównanie typu == null nie zostanie spełnione",
   "settings.refReleaseProtocol":
@@ -8607,6 +8621,7 @@ const pl: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z lub Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Głosy na tak",
   "settings.ruleTestListingThumbsDown": "Głosy na nie",
+  "settings.ruleTestListingInfoHash": "Info hash",
   "settings.ruleTestListingPasswordProtected": "Chronione hasłem",
   "settings.ruleTestListingUnknown": "Nieznane",
   "settings.ruleTestListingYes": "Tak",
@@ -8618,6 +8633,8 @@ const pl: LocaleDictionary = {
     "Data publikacji musi być datą (2024-01-31), czasem RFC 3339 z sekundami i strefą (2024-01-31T12:00:00Z) lub datą RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Głosy muszą być liczbami całkowitymi równymi zero lub większymi.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Info hash musi mieć 40 cyfr szesnastkowych lub 32 znaki base32.",
   "settings.ruleTestListingExtraInvalid":
     "Dodatkowe atrybuty muszą być obiektem JSON.",
   "settings.ruleTestResultRelease": "Oceniane wydanie",
@@ -9844,6 +9861,9 @@ const pl: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Monitoruj filmy wypełniające",
   "settings.monitorFillerMoviesDescription":
     "Uwzględniaj filmy sklasyfikowane jako wypełniacze w kolejce pobierania",
+  "settings.afterFileDelete": "Po usunięciu pliku",
+  "settings.afterFileDeleteStopMonitoring": "Przestań monitorować",
+  "settings.afterFileDeleteKeepMonitoring": "Monitoruj dalej",
   "settings.importModeLabel": "Tryb importu",
   "settings.importModeDescription":
     "Wybierz, czy Scryer zachowuje plik po stronie pobierania, czy usuwa go po zweryfikowanym imporcie do biblioteki.",

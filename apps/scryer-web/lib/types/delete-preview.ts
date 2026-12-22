@@ -14,7 +14,36 @@ export type DeletePreview = {
   linkedFilm?: LinkedFilmPreview | null;
   /** Whether the file's recycle bin is on; selected only by the single-file delete preview. */
   recycleBinEnabled?: boolean | null;
+  /** Selected only by the single-file delete preview. */
+  stopMonitoringDefault?: StopMonitoringDefault | null;
 };
+
+/**
+ * What a delete does to monitoring when the request does not say, from the
+ * settings of every library that holds the files.
+ */
+export type StopMonitoringDefault = "STOP" | "KEEP" | "MIXED";
+
+const STOP_MONITORING_DEFAULT_STATE = {
+  STOP: true,
+  KEEP: false,
+  MIXED: "indeterminate",
+} as const satisfies Record<StopMonitoringDefault, boolean | "indeterminate">;
+
+/** The checkbox state: the user's own choice, else what the settings do. */
+export function stopMonitoringCheckedState(
+  settingsDefault: StopMonitoringDefault,
+  choice: boolean | null,
+): boolean | "indeterminate" {
+  return choice ?? STOP_MONITORING_DEFAULT_STATE[settingsDefault];
+}
+
+/** An untouched checkbox sends nothing, so each library's setting applies. */
+export function stopMonitoringInput(choice: boolean | null): {
+  stopMonitoring?: boolean;
+} {
+  return choice === null ? {} : { stopMonitoring: choice };
+}
 
 /** What a single media-file delete does with the file on disk. */
 export type MediaFileDisposal = "PERMANENT" | "RECYCLE";
@@ -188,4 +217,5 @@ export type DeleteEpisodeFilesPreview = {
   items: DeleteEpisodeFilePreviewResult[];
   fileCount: number;
   failedCount: number;
+  stopMonitoringDefault: StopMonitoringDefault;
 };

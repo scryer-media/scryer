@@ -51,15 +51,15 @@ export type LibraryFileColumn =
  */
 const COLUMN_WIDTH = {
   select: { min: 40, max: 48 },
-  title: { min: 104, max: Infinity },
-  episode: { min: 92, max: 220 },
-  version: { min: 88, max: 116 },
-  quality: { min: 104, max: 170 },
+  title: { min: 100, max: Infinity },
+  episode: { min: 88, max: 220 },
+  version: { min: 84, max: 116 },
+  quality: { min: 98, max: 170 },
   releaseGroup: { min: 96, max: 170 },
   video: { min: 104, max: 220 },
   audio: { min: 92, max: 130 },
   languages: { min: 100, max: 180 },
-  size: { min: 84, max: 104 },
+  size: { min: 80, max: 104 },
   added: { min: 100, max: 120 },
   menu: { min: 48, max: 56 },
 } satisfies Record<LibraryFileColumn, { min: number; max: number }>;
@@ -72,28 +72,46 @@ type ColumnContext = {
   hasEpisodes: boolean;
   /** Whether the rows have checkboxes. */
   selectable: boolean;
+  /** Whether the viewer may see which group released any of the files. */
+  showReleaseGroup: boolean;
 };
 
-/** The columns the table shows, in order. */
+/**
+ * The columns the table shows, in order. The last two stay at the right edge
+ * while a table wider than its frame scrolls.
+ */
 export function shownLibraryFileColumns(
-  { hasEpisodes, selectable }: ColumnContext,
+  { hasEpisodes, selectable, showReleaseGroup }: ColumnContext,
   hidden: ReadonlySet<OptionalLibraryFileColumn>,
 ): LibraryFileColumn[] {
   const columns: LibraryFileColumn[] = [];
   if (selectable) columns.push("select");
   columns.push("title");
   if (hasEpisodes) columns.push("episode");
-  columns.push("version", "quality", "releaseGroup");
+  columns.push("version", "quality");
+  if (showReleaseGroup) columns.push("releaseGroup");
   if (!hidden.has("video")) columns.push("video");
   if (!hidden.has("audio")) columns.push("audio");
-  columns.push("languages", "size");
+  columns.push("languages");
   if (!hidden.has("added")) columns.push("added");
-  columns.push("menu");
+  columns.push("size", "menu");
   return columns;
 }
 
 function minimumWidth(columns: readonly LibraryFileColumn[]): number {
   return columns.reduce((sum, column) => sum + COLUMN_WIDTH[column].min, 0);
+}
+
+/** Whether a table this wide holds the columns that always show. */
+export function libraryFilesTableFits(
+  tableWidth: number,
+  context: ColumnContext,
+): boolean {
+  return (
+    minimumWidth(
+      shownLibraryFileColumns(context, new Set(OPTIONAL_LIBRARY_FILE_COLUMNS)),
+    ) <= tableWidth
+  );
 }
 
 /** The columns to hide in a table of this width unless the viewer chose. */

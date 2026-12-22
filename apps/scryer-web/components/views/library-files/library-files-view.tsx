@@ -1,5 +1,5 @@
 import * as React from "react";
-import { HardDrive, Trash2, X } from "lucide-react";
+import { ArrowUpRight, HardDrive, Trash2, X } from "lucide-react";
 
 import { PageHeader } from "@/components/common/page-header";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,7 @@ import { cn } from "@/lib/utils";
 import { toggleEveryFile, totalFileSize } from "@/lib/utils/library-files";
 import {
   defaultHiddenLibraryFileColumns,
+  libraryFilesTableFits,
   hiddenLibraryFileColumns,
 } from "@/lib/utils/library-files-columns";
 import {
@@ -71,6 +72,8 @@ type LibraryFilesViewProps = {
   canDeleteFiles: boolean;
   canDeleteFile: (file: LibraryMediaFile) => boolean;
   canViewPath: (file: LibraryMediaFile) => boolean;
+  /** Whether the viewer may see release groups in any library shown here. */
+  canViewReleaseGroup: boolean;
   selectedIds: ReadonlySet<string>;
   onSelectedIdsChange: (ids: ReadonlySet<string>) => void;
   /** Deletes one file, from its own menu. */
@@ -96,6 +99,7 @@ export function LibraryFilesView({
   canDeleteFiles,
   canDeleteFile,
   canViewPath,
+  canViewReleaseGroup,
   selectedIds,
   onSelectedIdsChange,
   onDeleteFile,
@@ -112,13 +116,21 @@ export function LibraryFilesView({
   const [widthRef, measuredWidth] = useMeasuredElementWidth<HTMLDivElement>();
   // Less the borders of the table's frame, and the pixel rounding may add.
   const tableWidth = Math.max(0, (measuredWidth ?? 0) - 3);
+  const columnContext = {
+    hasEpisodes: facet.hasEpisodes,
+    selectable: canDeleteFiles,
+    showReleaseGroup: canViewReleaseGroup,
+  };
   const hiddenColumns = hiddenLibraryFileColumns(
     columnChoices,
-    defaultHiddenLibraryFileColumns(tableWidth, {
-      hasEpisodes: facet.hasEpisodes,
-      selectable: canDeleteFiles,
-    }),
+    defaultHiddenLibraryFileColumns(tableWidth, columnContext),
   );
+  // Cards also where the table's fixed columns would not fit, such as beside
+  // the sidebar on a narrow window. Until the width is known, the table.
+  const showCards =
+    isMobile ||
+    (measuredWidth !== null &&
+      !libraryFilesTableFits(tableWidth, columnContext));
   const itemMenu = useItemMenu();
   const files = page?.items ?? NO_FILES;
   const loading = page === null && error === null;
@@ -142,6 +154,7 @@ export function LibraryFilesView({
         kind: "action",
         id: "open-title",
         label: t("libraryFiles.openTitle"),
+        icon: ArrowUpRight,
         onSelect: () => onOpenTitle(file),
       },
     ];
@@ -219,10 +232,12 @@ export function LibraryFilesView({
             description={
               page ? (
                 <span id="library-files-totals" className="tabular-nums">
-                  {t("pendingImports.conflict.filesBytes", {
-                    count: page.totalCount,
-                    bytes: formatMediaFileSize(page.totalSizeBytes),
-                  })}
+                  {page.totalCount === 0
+                    ? t("settings.recycleBinFileCountOther", { count: 0 })
+                    : t("pendingImports.conflict.filesBytes", {
+                        count: page.totalCount,
+                        bytes: formatMediaFileSize(page.totalSizeBytes),
+                      })}
                 </span>
               ) : (
                 "\u00a0"
@@ -238,7 +253,7 @@ export function LibraryFilesView({
                 search={state.search}
                 onSearchChange={changeSearch}
               />
-              {isMobile ? null : (
+              {showCards ? null : (
                 <LibraryFilesColumnsButton
                   hiddenColumns={hiddenColumns}
                   onColumnVisibleChange={setColumnVisible}
@@ -251,6 +266,7 @@ export function LibraryFilesView({
               options={options}
               libraries={libraries}
               hasEpisodes={facet.hasEpisodes}
+              showReleaseGroup={canViewReleaseGroup}
               titleName={titleName}
               seasons={seasons}
             />
@@ -339,11 +355,12 @@ export function LibraryFilesView({
             </div>
           ) : (
             <div className={cn(TABLE_FRAME_CLASS, "overflow-hidden")}>
-              {isMobile ? (
+              {showCards ? (
                 <LibraryFilesCards {...list} />
               ) : (
                 <LibraryFilesTable
                   {...list}
+                  showReleaseGroup={canViewReleaseGroup}
                   hiddenColumns={hiddenColumns}
                   width={tableWidth}
                   sort={state.sort}

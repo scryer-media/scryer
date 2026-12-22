@@ -514,6 +514,7 @@ async fn single_file_delete_by_a_person_ignores_an_overlapping_title_folder() {
                     preview_fingerprint: preview.fingerprint,
                     typed_confirmation: None,
                 }),
+                None,
             )
             .await
             .unwrap_or_else(|error| panic!("{other:?}: {error}"));
@@ -558,6 +559,7 @@ async fn episode_file_delete_by_a_person_ignores_an_overlapping_title_folder() {
                     preview_fingerprint: preview.preview.fingerprint.clone(),
                     typed_confirmation: None,
                 }),
+                None,
             )
             .await
             .unwrap();
@@ -865,7 +867,7 @@ async fn preview_delete_episode_files_rejects_an_empty_selection() {
 
     let error = fixture
         .app
-        .start_delete_episode_files_job(&fixture.admin, &fixture.title_id, &[], false, None)
+        .start_delete_episode_files_job(&fixture.admin, &fixture.title_id, &[], false, None, None)
         .await
         .expect_err("empty selection must be rejected before a run is created");
     assert_matches!(
@@ -925,6 +927,7 @@ async fn delete_episode_files_rejects_a_stale_aggregate_fingerprint() {
                 preview_fingerprint: "not-the-current-fingerprint".to_string(),
                 typed_confirmation: None,
             }),
+            None,
         )
         .await
         .expect_err("stale fingerprint must be rejected");
@@ -954,6 +957,7 @@ async fn delete_episode_files_requires_confirmation_for_disk_deletes() {
             &fixture.title_id,
             &["episode-1".to_string()],
             true,
+            None,
             None,
         )
         .await
@@ -1015,6 +1019,7 @@ async fn delete_episode_files_rejects_a_busy_media_file_guard() {
                 preview_fingerprint: preview.preview.fingerprint.clone(),
                 typed_confirmation: None,
             }),
+            None,
         )
         .await
         .expect_err("a busy media file must abort the whole batch");
@@ -1073,6 +1078,7 @@ async fn delete_episode_files_removes_selected_files_from_disk_and_catalog() {
                 preview_fingerprint: preview.preview.fingerprint.clone(),
                 typed_confirmation: None,
             }),
+            None,
         )
         .await
         .expect("start episode file deletion job");
@@ -1184,6 +1190,7 @@ async fn delete_episode_files_unmonitors_deleted_episodes_and_their_drained_seas
                 preview_fingerprint: preview.preview.fingerprint.clone(),
                 typed_confirmation: None,
             }),
+            None,
         )
         .await
         .expect("start episode file deletion job");
@@ -1269,6 +1276,7 @@ async fn delete_episode_files_covers_every_episode_of_a_shared_file() {
                 preview_fingerprint: preview.preview.fingerprint.clone(),
                 typed_confirmation: None,
             }),
+            None,
         )
         .await
         .expect("start episode file deletion job");
@@ -1317,6 +1325,7 @@ async fn delete_episode_files_keeps_a_partly_deleted_season_monitored() {
                 preview_fingerprint: preview.preview.fingerprint.clone(),
                 typed_confirmation: None,
             }),
+            None,
         )
         .await
         .expect("start episode file deletion job");
@@ -1386,6 +1395,7 @@ async fn delete_episode_files_records_per_file_failures_and_keeps_going() {
                 preview_fingerprint: preview.preview.fingerprint.clone(),
                 typed_confirmation: None,
             }),
+            None,
         )
         .await
         .expect("a file whose preview failed is still accepted into the run");
@@ -2737,8 +2747,10 @@ impl EpisodeDeleteFixture {
                     preview_fingerprint: preview.fingerprint,
                     typed_confirmation: None,
                 }),
+                None,
             )
             .await
+            .map(|_| ())
     }
 
     /// Each remaining row's role, keyed by file id and episode id.
@@ -3372,6 +3384,7 @@ impl EpisodeDeleteFixture {
                     preview_fingerprint: preview.preview.fingerprint.clone(),
                     typed_confirmation: None,
                 }),
+                None,
             )
             .await
             .expect("start bulk episode delete");
@@ -3636,3 +3649,6 @@ async fn housekeeping_orphan_cleanup_leaves_two_remaining_additional_files_addit
 /// Deletes of an explicit choice of files, over the fixture above.
 #[path = "media_files_bulk_delete.rs"]
 mod media_files_bulk_delete;
+
+#[path = "after_file_delete.rs"]
+mod after_file_delete;

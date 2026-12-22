@@ -2322,6 +2322,7 @@ async fn deleting_a_video_removes_its_matched_subs_folder_subtitles_and_nothing_
             preview_fingerprint: preview.fingerprint,
             typed_confirmation: None,
         }),
+        None,
     )
     .await
     .expect("delete the video");
@@ -2383,7 +2384,7 @@ async fn a_refused_video_delete_leaves_its_subs_folder_subtitles() {
         refusal.validation_reason(),
         Some(crate::error_reasons::library::RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER)
     );
-    app.delete_media_file(&fixture.execution.user, &media_file_id, true, None)
+    app.delete_media_file(&fixture.execution.user, &media_file_id, true, None, None)
         .await
         .expect_err("the delete is refused");
     assert_eq!(std::fs::read(&video_path).expect("video"), b"video");

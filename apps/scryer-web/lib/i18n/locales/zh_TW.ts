@@ -733,6 +733,7 @@ const zh_TW: LocaleDictionary = {
   "pendingImports.conflict.leftoverFiles": "剩餘檔案",
   "pendingImports.conflict.renamedFiles": "已重新命名 {{count}} 個",
   "pendingImports.conflict.filesBytes": "{{count}} 個檔案 · {{bytes}}",
+  "pendingImports.conflict.filesBytes.one": "{{count}} 個檔案 · {{bytes}}",
   "pendingImports.conflict.apply": "套用解決方式",
   "pendingImports.conflict.permanentTitle": "要永久刪除檔案嗎？",
   "pendingImports.conflict.permanentDescription":
@@ -4991,6 +4992,12 @@ const zh_TW: LocaleDictionary = {
   "settings.rulePackInstalling": "正在安裝…",
   "settings.rulePackTagFilter": "標籤過濾器",
   "settings.rulePackTagFilterAll": "所有條目",
+  "settings.rulePackFacetScopeAll": "整個規則包適用於",
+  "settings.rulePackFacetScopeLast":
+    "規則必須至少保留一種媒體類型。若要完全停用規則，請將其關閉。",
+  "settings.rulePackFacetScopeNowhere":
+    "此規則不適用於任何內容：規則包不再涵蓋它所限定的媒體類型。請選擇一種以重新使用它。",
+  "settings.rulePackFacetScopeRule": "{{name}} 的媒體類型",
   "settings.ruleLibraryCommunityEmpty":
     "沒有可用的社群規則包。重新整理外掛登入檔以檢查新包。",
   "settings.arrImportAction": "從 Arr 匯入",
@@ -5222,6 +5229,8 @@ const zh_TW: LocaleDictionary = {
   "settings.refReleaseAgeDays": "發行版本發布至今的天數",
   "settings.refReleaseThumbsUp": "索引器好評 / 贊同票數",
   "settings.refReleaseThumbsDown": "索引器差評 / 反對票數",
+  "settings.refReleaseInfoHash":
+    "所列種子的 BitTorrent v1 資訊雜湊，為 40 位小寫十六進位數字。Usenet、僅 v2 的種子以及索引器未回報時為 null",
   "settings.refReleaseExtra":
     "外掛程式提供的中繼資料物件，可透過 input.release.extra.<key> 讀取",
   "settings.refReleaseProtocol":
@@ -5247,6 +5256,7 @@ const zh_TW: LocaleDictionary = {
     "2024-01-31、2024-01-31T12:00:00Z 或 Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "讚",
   "settings.ruleTestListingThumbsDown": "倒讚",
+  "settings.ruleTestListingInfoHash": "資訊雜湊",
   "settings.ruleTestListingPasswordProtected": "受密碼保護",
   "settings.ruleTestListingUnknown": "不明",
   "settings.ruleTestListingYes": "是",
@@ -5256,6 +5266,8 @@ const zh_TW: LocaleDictionary = {
   "settings.ruleTestListingPublishedAtInvalid":
     "發布時間必須是日期（2024-01-31）、含秒數與時區的 RFC 3339 時間（2024-01-31T12:00:00Z），或 RFC 2822 日期（Wed, 31 Jan 2024 12:00:00 +0000）。",
   "settings.ruleTestListingVotesInvalid": "票數必須是零或以上的整數。",
+  "settings.ruleTestListingInfoHashInvalid":
+    "資訊雜湊必須是 40 位十六進位數字或 32 個 base32 字元。",
   "settings.ruleTestListingExtraInvalid": "額外屬性必須是 JSON 物件。",
   "settings.ruleTestResultRelease": "已評分的發行",
   "settings.ruleTestResultListingUnknown":
@@ -6078,6 +6090,9 @@ const zh_TW: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "監控填充電影",
   "settings.monitorFillerMoviesDescription":
     "將分類為填充內容的電影包含在下載佇列中",
+  "settings.afterFileDelete": "刪除檔案後",
+  "settings.afterFileDeleteStopMonitoring": "停止監控",
+  "settings.afterFileDeleteKeepMonitoring": "繼續監控",
   "settings.importModeLabel": "匯入模式",
   "settings.importModeDescription":
     "選擇 Scryer 在完成驗證的媒體庫匯入後，是保留下載端的檔案還是將其移除。",
@@ -8838,6 +8853,10 @@ const zh_TW: LocaleDictionary = {
     "只有一個已啟用的規則可以使用互斥群組。",
   "error.reason.RULE_PACK_ALREADY_INSTALLED": "此規則包已安裝。",
   "error.reason.RULE_PACK_FACET_INVALID": "規則包的媒體類型無效。",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "規則只能限定於其規則包涵蓋的媒體類型。",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "同一次變更中對一條規則的媒體類型設定了兩次。",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "規則包的安裝與另一項變更衝突。",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -8889,6 +8908,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.RULE_VALIDATION_FAILED": "規則驗證失敗。",
   "error.reason.RULE_VERSION_INVALID": "此版本不是有效的語意化版本。",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "票數不能為負數。",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "資訊雜湊必須是 40 位十六進位數字或 32 個 base32 字元。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "指令碼排程無效。",
   "settings.requestRulesDefault":
     "沒有啟用任何規則時，擁有自動核准權限的成員所提出的請求會被核准，其他請求則等待審查。",

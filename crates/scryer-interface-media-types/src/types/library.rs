@@ -1,11 +1,12 @@
 use super::{
-    DownloadClientRoutingEntryInput, DownloadClientRoutingEntryPayload, DownloadSourceKindValue,
-    FillerPolicyValue, ImportDecisionValue, ImportModeValue, ImportSkipReasonValue,
-    ImportStatusValue, ImportTypeValue, IndexerRoutingEntryInput, IndexerRoutingEntryPayload,
-    JobRunPayload, LibraryNumberingValue, Long, ManualImportCandidateMappingInput, MediaFacetValue,
-    MediaFileDeletionExclusionValue, MonitorSelectionInput, MonitorTypeValue,
-    PendingImportStatusValue, RecapPolicyValue, ReleaseNumberingValue, RenameCollisionPolicyValue,
-    RenameMissingMetadataPolicyValue, ScoringPersonaValue,
+    AfterFileDeleteValue, DownloadClientRoutingEntryInput, DownloadClientRoutingEntryPayload,
+    DownloadSourceKindValue, FillerPolicyValue, ImportDecisionValue, ImportModeValue,
+    ImportSkipReasonValue, ImportStatusValue, ImportTypeValue, IndexerRoutingEntryInput,
+    IndexerRoutingEntryPayload, JobRunPayload, LibraryNumberingValue, Long,
+    ManualImportCandidateMappingInput, MediaFacetValue, MediaFileDeletionExclusionValue,
+    MonitorSelectionInput, MonitorTypeValue, PendingImportStatusValue, RecapPolicyValue,
+    ReleaseNumberingValue, RenameCollisionPolicyValue, RenameMissingMetadataPolicyValue,
+    ScoringPersonaValue, StopMonitoringDefaultValue,
 };
 use async_graphql::{Enum, ID, InputObject, MaybeUndefined, OneofObject, SimpleObject};
 use chrono::{DateTime, Utc};
@@ -115,6 +116,10 @@ pub struct LibrarySettingsPayload {
     pub import_mode_override: Option<ImportModeValue>,
     /// Effective import mode.
     pub import_mode: ImportModeValue,
+    /// Library override for what deleting a file does to monitoring; null means inherit.
+    pub after_file_delete_override: Option<AfterFileDeleteValue>,
+    /// Effective choice of what deleting a file does to monitoring.
+    pub after_file_delete: AfterFileDeleteValue,
     /// Library override for Linux permission updates; null means inherit.
     pub set_permissions_linux_override: Option<bool>,
     /// Effective Linux permission-update setting.
@@ -866,6 +871,10 @@ pub struct DeletePreviewPayload {
     /// delete may choose `RECYCLE`. Set only by `deleteMediaFilePreview` and
     /// `deleteMediaFilesPreview`; null for every other preview.
     pub recycle_bin_enabled: Option<bool>,
+    /// What the delete does to monitoring when `stopMonitoring` is omitted, from
+    /// the `afterFileDelete` setting of the file's library. Set only by
+    /// `deleteMediaFilePreview`; null for every other preview.
+    pub stop_monitoring_default: Option<StopMonitoringDefaultValue>,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -1010,6 +1019,9 @@ pub struct DeleteEpisodeFilesPreviewPayload {
     pub file_count: i32,
     /// Number of media files that failed preview generation.
     pub failed_count: i32,
+    /// What the delete does to monitoring when `stopMonitoring` is omitted, from
+    /// the `afterFileDelete` setting of the libraries that hold the files.
+    pub stop_monitoring_default: StopMonitoringDefaultValue,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1049,6 +1061,9 @@ pub struct DeleteMediaFilesPreviewPayload {
     pub file_count: i32,
     /// Number of chosen media files the delete leaves alone.
     pub failed_count: i32,
+    /// What the delete does to monitoring when `stopMonitoring` is omitted, from
+    /// the `afterFileDelete` setting of the libraries that hold the files.
+    pub stop_monitoring_default: StopMonitoringDefaultValue,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1552,6 +1567,10 @@ pub struct DeleteMediaFilesInput {
     pub typed_confirmation: Option<String>,
     /// What a delete from disk does with the files. Omitted means `PERMANENT`.
     pub disposal: Option<MediaFileDisposalValue>,
+    /// Whether to stop monitoring what the files belonged to: true stops, false
+    /// keeps, omitted or null follows each library's `afterFileDelete` setting.
+    /// Applies to files removed from disk.
+    pub stop_monitoring: Option<bool>,
 }
 
 #[derive(InputObject)]
@@ -1567,6 +1586,10 @@ pub struct DeleteEpisodeFilesInput {
     pub preview_fingerprint: Option<String>,
     /// Required typed confirmation for large destructive deletions.
     pub typed_confirmation: Option<String>,
+    /// Whether to stop monitoring what the files belonged to: true stops, false
+    /// keeps, omitted or null follows each library's `afterFileDelete` setting.
+    /// Applies to files removed from disk.
+    pub stop_monitoring: Option<bool>,
 }
 
 #[derive(InputObject)]
@@ -1813,6 +1836,8 @@ pub struct LibrarySettingsInput {
     pub plexmatch_write_on_import: Option<bool>,
     /// Import mode used for library files.
     pub import_mode: Option<ImportModeValue>,
+    /// What deleting a library file does to monitoring; null means inherit.
+    pub after_file_delete: Option<AfterFileDeleteValue>,
     /// Whether Linux ownership and mode changes are applied.
     pub set_permissions_linux: Option<bool>,
     /// File chmod mode in numeric or accepted symbolic notation.
@@ -1867,6 +1892,10 @@ pub struct DeleteMediaFileInput {
     pub linked_film_others: Option<Vec<LinkedFilmOtherInput>>,
     /// What a delete from disk does with the file. Omitted means `PERMANENT`.
     pub disposal: Option<MediaFileDisposalValue>,
+    /// Whether to stop monitoring what the file belonged to: true stops, false
+    /// keeps, omitted or null follows each library's `afterFileDelete` setting.
+    /// Applies to files removed from disk.
+    pub stop_monitoring: Option<bool>,
 }
 
 #[derive(InputObject)]

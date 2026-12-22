@@ -116,6 +116,49 @@ test("search hook only requests media settings for catalog-settings administrato
   }
 });
 
+test("a viewer who may not read quality profiles is not refused them", async () => {
+  for (const [permissions, expected] of [
+    [["VIEW"], 0],
+    [["VIEW", "REQUEST"], 1],
+  ] as const) {
+    let queries = 0;
+    const { useGlobalSearch: renderSearch } = loadGlobalSearch({
+      react: {
+        useState: (initial: unknown) => [
+          typeof initial === "function" ? initial() : initial,
+          () => {},
+        ],
+        useRef: (current: unknown) => ({ current }),
+        useEffect: () => {},
+        useMemo: (compute: () => unknown) => compute(),
+        useCallback: (callback: unknown) => callback,
+      },
+      urql: {
+        useClient: () => ({
+          query: () => {
+            queries += 1;
+            return { toPromise: async () => ({ data: {} }) };
+          },
+        }),
+      },
+    });
+    const search = renderSearch({
+      authenticatedUser: {
+        id: "viewer",
+        username: "viewer",
+        appPermissions: [],
+        libraryPermissions: [
+          { libraryId: "library-a", permissions: [...permissions] },
+        ],
+      },
+      queueFacet: "SERIES",
+      uiLanguage: "eng",
+    });
+    await search.ensureCatalogConfigReady("SERIES");
+    assert.equal(queries, expected, permissions.join());
+  }
+});
+
 const RATING_KEYS = ["normalized", "score", "source", "url", "value", "votes"];
 
 test("interactive search preserves gateway relevance over popularity in every facet", async () => {

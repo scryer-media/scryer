@@ -3026,6 +3026,10 @@ const es: LocaleDictionary = {
     "Este paquete de reglas ya está instalado.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "El tipo del paquete de reglas no es válido.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Una regla solo puede limitarse a los tipos de contenido que cubre su paquete.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Los tipos de contenido de una regla se definieron dos veces en el mismo cambio.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "La instalación del paquete de reglas entró en conflicto con otro cambio.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3089,6 +3093,8 @@ const es: LocaleDictionary = {
     "La versión no es una versión semántica válida.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Los votos no pueden ser negativos.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "El info hash debe tener 40 dígitos hexadecimales o 32 caracteres base32.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "La programación del script no es válida.",
   "error.reason.STANDBY_NOT_FOUND": "Este candidato guardado ya no existe.",
@@ -3615,6 +3621,7 @@ const es: LocaleDictionary = {
   "pendingImports.conflict.leftoverFiles": "Archivos restantes",
   "pendingImports.conflict.renamedFiles": "{{count}} renombrados",
   "pendingImports.conflict.filesBytes": "{{count}} archivos · {{bytes}}",
+  "pendingImports.conflict.filesBytes.one": "{{count}} archivo · {{bytes}}",
   "pendingImports.conflict.apply": "Aplicar resolución",
   "pendingImports.conflict.permanentTitle":
     "¿Eliminar los archivos de forma permanente?",
@@ -8620,6 +8627,12 @@ const es: LocaleDictionary = {
   "settings.rulePackInstalling": "Instalando…",
   "settings.rulePackTagFilter": "Filtro de etiquetas",
   "settings.rulePackTagFilterAll": "Todos los títulos",
+  "settings.rulePackFacetScopeAll": "Aplicar todo el paquete a",
+  "settings.rulePackFacetScopeLast":
+    "Una regla debe conservar al menos un tipo de contenido. Para detenerla por completo, desactívala.",
+  "settings.rulePackFacetScopeNowhere":
+    "Esta regla no se aplica a nada: el paquete ya no cubre los tipos de contenido a los que está limitada. Selecciona uno para volver a usarla.",
+  "settings.rulePackFacetScopeRule": "Tipos de contenido de {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "No hay paquetes de reglas comunitarias disponibles. Actualice el registro de complementos para buscar nuevos paquetes.",
   "settings.arrImportAction": "Importar desde Arr",
@@ -8894,6 +8907,8 @@ const es: LocaleDictionary = {
     "Votos positivos del indexador. Es un dato del listado del indexador fijado cuando se capturó el lanzamiento; null cuando el indexador no informó de votos, y null para archivos escaneados, adoptados o importados antes de que se guardaran instantáneas de listados",
   "settings.refReleaseThumbsDown":
     "Votos negativos del indexador. Es un dato del listado del indexador fijado cuando se capturó el lanzamiento; null cuando el indexador no informó de votos, y null para archivos escaneados, adoptados o importados antes de que se guardaran instantáneas de listados",
+  "settings.refReleaseInfoHash":
+    "Info hash de BitTorrent v1 del torrent listado, en 40 dígitos hexadecimales en minúscula. Nulo para Usenet, para torrents solo v2 y cuando el indexador no informó ninguno",
   "settings.refReleaseExtra":
     "Atributos del listado específicos del indexador (valores simples y listas de valores), legibles como input.release.extra.<key>. Son datos del listado del indexador fijados cuando se capturó el lanzamiento; un objeto vacío para archivos escaneados, adoptados o importados antes de que se guardaran instantáneas de listados, así que toda consulta input.release.extra.<key> es undefined (no null) y una comparación como == null no coincide",
   "settings.refReleaseProtocol":
@@ -8922,6 +8937,7 @@ const es: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z o Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Votos positivos",
   "settings.ruleTestListingThumbsDown": "Votos negativos",
+  "settings.ruleTestListingInfoHash": "Info hash",
   "settings.ruleTestListingPasswordProtected": "Protegido con contraseña",
   "settings.ruleTestListingUnknown": "Desconocido",
   "settings.ruleTestListingYes": "Sí",
@@ -8933,6 +8949,8 @@ const es: LocaleDictionary = {
     "Publicado el debe ser una fecha (2024-01-31), una hora RFC 3339 con segundos y zona (2024-01-31T12:00:00Z) o una fecha RFC 2822 (Wed, 31 Jan 2024 12:00:00 +0000).",
   "settings.ruleTestListingVotesInvalid":
     "Los votos deben ser números enteros iguales o mayores que cero.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "El info hash debe tener 40 dígitos hexadecimales o 32 caracteres base32.",
   "settings.ruleTestListingExtraInvalid":
     "Los atributos adicionales deben ser un objeto JSON.",
   "settings.ruleTestResultRelease": "Lanzamiento puntuado",
@@ -9810,6 +9828,9 @@ const es: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Monitorear películas de relleno",
   "settings.monitorFillerMoviesDescription":
     "Incluir películas clasificadas como de relleno en la cola de descargas",
+  "settings.afterFileDelete": "Después de eliminar un archivo",
+  "settings.afterFileDeleteStopMonitoring": "Dejar de monitorizar",
+  "settings.afterFileDeleteKeepMonitoring": "Seguir monitorizando",
   "settings.importModeLabel": "Modo de importación",
   "settings.importModeDescription":
     "Elige si Scryer conserva el archivo del lado de la descarga o lo quita tras una importación verificada a la biblioteca.",

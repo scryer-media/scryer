@@ -79,6 +79,7 @@ const hu: LocaleDictionary = {
   "pendingImports.conflict.leftoverFiles": "Fennmaradó fájlok",
   "pendingImports.conflict.renamedFiles": "{{count}} átnevezve",
   "pendingImports.conflict.filesBytes": "{{count}} fájl · {{bytes}}",
+  "pendingImports.conflict.filesBytes.one": "{{count}} fájl · {{bytes}}",
   "pendingImports.conflict.apply": "Feloldás alkalmazása",
   "pendingImports.conflict.permanentTitle": "Véglegesen törli a fájlokat?",
   "pendingImports.conflict.permanentDescription":
@@ -3526,6 +3527,10 @@ const hu: LocaleDictionary = {
     "Ez a szabálycsomag már telepítve van.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "A szabálycsomag médiatípusa érvénytelen.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Egy szabály csak olyan médiatípusokra korlátozható, amelyeket a csomagja lefed.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Egy szabály médiatípusai kétszer lettek megadva ugyanabban a módosításban.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "A szabálycsomag telepítése ütközött egy másik módosítással.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3587,6 +3592,8 @@ const hu: LocaleDictionary = {
     "A verzió nem érvényes szemantikus verzió.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "A szavazatok száma nem lehet negatív.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Az info hash 40 hexadecimális számjegyből vagy 32 base32 karakterből kell álljon.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "A szkript ütemezése érvénytelen.",
   "error.reason.STANDBY_NOT_FOUND": "Ez a mentett jelölt már nem létezik.",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -8268,6 +8275,12 @@ const hu: LocaleDictionary = {
   "settings.rulePackInstalling": "Telepítés…",
   "settings.rulePackTagFilter": "Címkeszűrő",
   "settings.rulePackTagFilterAll": "Minden cím",
+  "settings.rulePackFacetScopeAll": "A teljes csomag alkalmazása erre",
+  "settings.rulePackFacetScopeLast":
+    "Egy szabálynak legalább egy médiatípust meg kell tartania. A teljes leállításához kapcsolja ki a szabályt.",
+  "settings.rulePackFacetScopeNowhere":
+    "Ez a szabály semmire sem vonatkozik: a csomag már nem fedi le azokat a médiatípusokat, amelyekre korlátozva van. Válasszon egyet az ismételt használatához.",
+  "settings.rulePackFacetScopeRule": "Médiatípusok: {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Nincs elérhető közösségi szabálycsomag. Az új csomagok kereséséhez frissítse a bővítmény-nyilvántartást.",
   "settings.arrImportAction": "Importálás Arr-ból",
@@ -8534,6 +8547,8 @@ const hu: LocaleDictionary = {
     "Az indexelő pozitív szavazatai. A letöltés indításakor rögzített indexelőlista-adat; null, ha az indexelő nem jelentett szavazatokat, és null azoknál a fájloknál, amelyeket a listapillanatképek megőrzése előtt vizsgáltak át, vettek át vagy importáltak",
   "settings.refReleaseThumbsDown":
     "Az indexelő negatív szavazatai. A letöltés indításakor rögzített indexelőlista-adat; null, ha az indexelő nem jelentett szavazatokat, és null azoknál a fájloknál, amelyeket a listapillanatképek megőrzése előtt vizsgáltak át, vettek át vagy importáltak",
+  "settings.refReleaseInfoHash":
+    "A listázott torrent BitTorrent v1 info hash értéke 40 kisbetűs hexadecimális számjegyként. Null Usenet esetén, csak v2-es torrenteknél, és ha az indexelő nem adott meg ilyet",
   "settings.refReleaseExtra":
     "Indexelőspecifikus listaattribútumok (egyszerű értékek és értéklisták), input.release.extra.<key> formában olvashatók. A letöltés indításakor rögzített indexelőlista-adatok; üres objektum azoknál a fájloknál, amelyeket a listapillanatképek megőrzése előtt vizsgáltak át, vettek át vagy importáltak, így minden input.release.extra.<key> lekérdezés undefined (nem null), és egy olyan összehasonlítás, mint az == null, nem illeszkedik",
   "settings.refReleaseProtocol":
@@ -8562,6 +8577,7 @@ const hu: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z vagy Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Pozitív szavazatok",
   "settings.ruleTestListingThumbsDown": "Negatív szavazatok",
+  "settings.ruleTestListingInfoHash": "Info hash",
   "settings.ruleTestListingPasswordProtected": "Jelszóval védett",
   "settings.ruleTestListingUnknown": "Ismeretlen",
   "settings.ruleTestListingYes": "Igen",
@@ -8573,6 +8589,8 @@ const hu: LocaleDictionary = {
     "A közzététel idejének dátumnak (2024-01-31), másodperccel és zónával megadott RFC 3339 időnek (2024-01-31T12:00:00Z) vagy RFC 2822 dátumnak (Wed, 31 Jan 2024 12:00:00 +0000) kell lennie.",
   "settings.ruleTestListingVotesInvalid":
     "A szavazatoknak nulla vagy annál nagyobb egész számoknak kell lenniük.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Az info hash 40 hexadecimális számjegyből vagy 32 base32 karakterből kell álljon.",
   "settings.ruleTestListingExtraInvalid":
     "A további attribútumoknak JSON-objektumnak kell lenniük.",
   "settings.ruleTestResultRelease": "Pontozott kiadás",
@@ -9781,6 +9799,9 @@ const hu: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Töltelékfilmek figyelése",
   "settings.monitorFillerMoviesDescription":
     "A töltelékként besorolt filmek felvétele a letöltési sorba",
+  "settings.afterFileDelete": "Fájl törlése után",
+  "settings.afterFileDeleteStopMonitoring": "Figyelés leállítása",
+  "settings.afterFileDeleteKeepMonitoring": "Figyelés folytatása",
   "settings.importModeLabel": "Importálási mód",
   "settings.importModeDescription":
     "Válassza ki, hogy a Scryer megőrizze-e a letöltési oldalon lévő fájlt, vagy eltávolítsa egy ellenőrzött könyvtári importálás után.",

@@ -527,6 +527,7 @@ async fn a_ledger_claim_scores_with_the_listing_its_grab_froze() {
         captured_at: chrono::DateTime::parse_from_rfc3339("2026-09-07T00:00:00Z")
             .unwrap()
             .with_timezone(&Utc),
+        info_hash: None,
     };
     let grabbed_release = |listing: Option<String>| {
         serde_json::json!({

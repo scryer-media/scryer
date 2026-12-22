@@ -13,6 +13,7 @@ pub(crate) struct ReleaseRuntimeInfo<'a> {
     pub is_password_protected: Option<bool>,
     pub extra: Option<&'a BTreeMap<String, serde_json::Value>>,
     pub indexer_languages: Option<&'a [String]>,
+    pub info_hash: Option<&'a str>,
 }
 
 impl<'a> ReleaseRuntimeInfo<'a> {
@@ -35,6 +36,7 @@ impl<'a> ReleaseRuntimeInfo<'a> {
             indexer_languages: snapshot
                 .map(|snapshot| snapshot.indexer_languages.as_slice())
                 .filter(|languages| !languages.is_empty()),
+            info_hash: snapshot.and_then(|snapshot| snapshot.info_hash.as_deref()),
         }
     }
 }
@@ -190,6 +192,7 @@ pub(crate) fn build_rule_input(
             age_days: release_runtime.age_days,
             thumbs_up: release_runtime.thumbs_up,
             thumbs_down: release_runtime.thumbs_down,
+            info_hash: release_runtime.info_hash.map(str::to_owned),
             extra: release_runtime.extra.map_or_default(|extra| {
                 extra
                     .iter()
@@ -551,6 +554,7 @@ mod tests {
                     is_password_protected: None,
                     extra: None,
                     indexer_languages: None,
+                    info_hash: None,
                 },
                 RuleContextInfo {
                     title_id: None,
@@ -658,6 +662,7 @@ mod tests {
                 is_password_protected: None,
                 extra: None,
                 indexer_languages: None,
+                info_hash: None,
             },
             RuleContextInfo {
                 title_id: Some("title-1"),
@@ -715,6 +720,7 @@ mod tests {
                 is_password_protected: None,
                 extra: None,
                 indexer_languages: Some(&["English".to_string(), "French".to_string()]),
+                info_hash: None,
             },
             RuleContextInfo {
                 title_id: None,
@@ -764,6 +770,7 @@ mod tests {
                 is_password_protected: None,
                 extra: None,
                 indexer_languages: Some(&["French".to_string()]),
+                info_hash: None,
             },
             RuleContextInfo {
                 title_id: None,
@@ -812,6 +819,7 @@ mod tests {
                     "Filipino".to_string(),
                     "English, Middle (1100-1500)".to_string(),
                 ]),
+                info_hash: None,
             },
             RuleContextInfo {
                 title_id: None,
@@ -857,6 +865,7 @@ mod tests {
                     "english".to_string(),
                     "German".to_string(),
                 ]),
+                info_hash: None,
             },
             RuleContextInfo {
                 title_id: None,
@@ -899,6 +908,7 @@ mod tests {
                 is_password_protected: None,
                 extra: None,
                 indexer_languages: None,
+                info_hash: None,
             },
             RuleContextInfo {
                 title_id: None,
@@ -942,6 +952,7 @@ mod tests {
                 is_password_protected: None,
                 extra: None,
                 indexer_languages: None,
+                info_hash: None,
             },
             RuleContextInfo {
                 title_id: Some("series-1"),
@@ -988,6 +999,7 @@ mod tests {
                 is_password_protected: None,
                 extra: None,
                 indexer_languages: None,
+                info_hash: None,
             },
             RuleContextInfo {
                 title_id: None,
@@ -1093,6 +1105,7 @@ mod tests {
                 is_password_protected: None,
                 extra: None,
                 indexer_languages: None,
+                info_hash: None,
             },
             RuleContextInfo {
                 title_id: Some("title-1"),

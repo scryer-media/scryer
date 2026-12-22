@@ -5,12 +5,21 @@ import {
   defaultHiddenLibraryFileColumns,
   hiddenLibraryFileColumns,
   libraryFileColumnWidths,
+  libraryFilesTableFits,
   parseLibraryFileColumnChoices,
   shownLibraryFileColumns,
 } from "./library-files-columns.ts";
 
-const SERIES = { hasEpisodes: true, selectable: true };
-const MOVIES = { hasEpisodes: false, selectable: true };
+const SERIES = {
+  hasEpisodes: true,
+  selectable: true,
+  showReleaseGroup: true,
+};
+const MOVIES = {
+  hasEpisodes: false,
+  selectable: true,
+  showReleaseGroup: true,
+};
 
 function totalWidth(columns: { width: number }[]): number {
   return columns.reduce((sum, { width }) => sum + width, 0);
@@ -33,16 +42,16 @@ test("the default table fits from 860px up, and keeps Video there", () => {
 
 test("Audio and Added show by default only where they leave the title room", () => {
   const withoutBoth = ["audio", "added"];
-  assert.deepEqual(defaultHiddenLibraryFileColumns(1167, SERIES), withoutBoth);
-  assert.deepEqual(defaultHiddenLibraryFileColumns(1168, SERIES), []);
-  assert.deepEqual(defaultHiddenLibraryFileColumns(1075, MOVIES), withoutBoth);
-  assert.deepEqual(defaultHiddenLibraryFileColumns(1076, MOVIES), []);
+  assert.deepEqual(defaultHiddenLibraryFileColumns(1149, SERIES), withoutBoth);
+  assert.deepEqual(defaultHiddenLibraryFileColumns(1150, SERIES), []);
+  assert.deepEqual(defaultHiddenLibraryFileColumns(1061, MOVIES), withoutBoth);
+  assert.deepEqual(defaultHiddenLibraryFileColumns(1062, MOVIES), []);
 });
 
 test("a narrower table hides Video by default too", () => {
   const all = ["video", "audio", "added"];
-  assert.deepEqual(defaultHiddenLibraryFileColumns(859, SERIES), all);
-  assert.deepEqual(defaultHiddenLibraryFileColumns(767, MOVIES), all);
+  assert.deepEqual(defaultHiddenLibraryFileColumns(837, SERIES), all);
+  assert.deepEqual(defaultHiddenLibraryFileColumns(749, MOVIES), all);
 });
 
 test("a column the viewer chose wins over the width's default", () => {
@@ -60,8 +69,26 @@ test("a column the viewer chose wins over the width's default", () => {
 test("columns that cannot fit keep their width, so the table scrolls", () => {
   const columns = shownLibraryFileColumns(SERIES, new Set());
   const widths = libraryFileColumnWidths(columns, 860);
-  assert.equal(totalWidth(widths), 1052);
-  assert.equal(widths.find(({ column }) => column === "title")?.width, 104);
+  assert.equal(totalWidth(widths), 1030);
+  assert.equal(widths.find(({ column }) => column === "title")?.width, 100);
+});
+
+test("Size and the row menu come last, whatever else shows", () => {
+  for (const hidden of [new Set<never>(), new Set(["added"] as const)]) {
+    for (const context of [SERIES, MOVIES]) {
+      assert.deepEqual(shownLibraryFileColumns(context, hidden).slice(-2), [
+        "size",
+        "menu",
+      ]);
+    }
+  }
+});
+
+test("a viewer who may not see release groups has no column for them", () => {
+  const viewer = { ...SERIES, selectable: false, showReleaseGroup: false };
+  const columns = shownLibraryFileColumns(viewer, new Set());
+  assert.equal(columns.includes("releaseGroup"), false);
+  assert.equal(totalWidth(libraryFileColumnWidths(columns, 1200)), 1200);
 });
 
 test("stored column choices keep only what is one", () => {
@@ -73,4 +100,11 @@ test("stored column choices keep only what is one", () => {
   assert.deepEqual(parseLibraryFileColumnChoices("null"), {});
   assert.deepEqual(parseLibraryFileColumnChoices("{"), {});
   assert.deepEqual(parseLibraryFileColumnChoices(null), {});
+});
+
+test("the table fits where its fixed columns do", () => {
+  assert.equal(libraryFilesTableFits(734, SERIES), true);
+  assert.equal(libraryFilesTableFits(733, SERIES), false);
+  assert.equal(libraryFilesTableFits(646, MOVIES), true);
+  assert.equal(libraryFilesTableFits(645, MOVIES), false);
 });

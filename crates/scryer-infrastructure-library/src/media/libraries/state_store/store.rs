@@ -1697,6 +1697,22 @@ impl AcquisitionScopeStateRepository for WantedStore {
         Ok(())
     }
 
+    async fn delete_acquisition_scope_states_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<()> {
+        delete_for_column_ids_shared(
+            &self.datastore,
+            "delete_acquisition_scope_states_for_titles",
+            "wanted_items",
+            "title_id",
+            title_ids,
+            ID_LIST_CHUNK,
+        )
+        .await?;
+        Ok(())
+    }
+
     async fn delete_acquisition_scope_states_for_collection(
         &self,
         collection_id: &str,
@@ -1729,6 +1745,22 @@ impl AcquisitionScopeStateRepository for WantedStore {
             "delete_acquisition_scope_states_for_series_movie_link",
             "DELETE FROM wanted_items WHERE series_movie_link_id = {}",
             vec![SqlArg::Text(series_movie_link_id.to_string())],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn delete_acquisition_scope_states_for_series_movie_links(
+        &self,
+        series_movie_link_ids: &[String],
+    ) -> AppResult<()> {
+        delete_for_column_ids_shared(
+            &self.datastore,
+            "delete_acquisition_scope_states_for_series_movie_links",
+            "wanted_items",
+            "series_movie_link_id",
+            series_movie_link_ids,
+            ID_LIST_CHUNK,
         )
         .await?;
         Ok(())

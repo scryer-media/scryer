@@ -3030,6 +3030,10 @@ const de: LocaleDictionary = {
     "Dieses Regelpaket ist bereits installiert.",
   "error.reason.RULE_PACK_FACET_INVALID":
     "Die Facette des Regelpakets ist ungültig.",
+  "error.reason.RULE_PACK_FACET_SCOPE_OUTSIDE_DECLARED":
+    "Eine Regel kann nur auf Medientypen beschränkt werden, die ihr Paket abdeckt.",
+  "error.reason.RULE_PACK_FACET_SCOPE_TEMPLATE_ID_DUPLICATED":
+    "Die Medientypen einer Regel wurden in derselben Änderung zweimal festgelegt.",
   "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
     "Die Installation des Regelpakets kollidierte mit einer anderen Änderung.",
   "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
@@ -3091,6 +3095,8 @@ const de: LocaleDictionary = {
     "Die Version ist keine gültige semantische Version.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Stimmen dürfen nicht negativ sein.",
+  "error.reason.RULE_TEST_INFO_HASH_INVALID":
+    "Der Info-Hash muss aus 40 Hexadezimalziffern oder 32 Base32-Zeichen bestehen.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Der Zeitplan des Skripts ist ungültig.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -3617,6 +3623,7 @@ const de: LocaleDictionary = {
   "pendingImports.conflict.leftoverFiles": "Verbleibende Dateien",
   "pendingImports.conflict.renamedFiles": "{{count}} umbenannt",
   "pendingImports.conflict.filesBytes": "{{count}} Dateien · {{bytes}}",
+  "pendingImports.conflict.filesBytes.one": "{{count}} Datei · {{bytes}}",
   "pendingImports.conflict.apply": "Lösung anwenden",
   "pendingImports.conflict.permanentTitle": "Dateien endgültig löschen?",
   "pendingImports.conflict.permanentDescription":
@@ -8593,6 +8600,12 @@ const de: LocaleDictionary = {
   "settings.rulePackInstalling": "Wird installiert…",
   "settings.rulePackTagFilter": "Tag-Filter",
   "settings.rulePackTagFilterAll": "Alle Titel",
+  "settings.rulePackFacetScopeAll": "Gesamtes Paket anwenden auf",
+  "settings.rulePackFacetScopeLast":
+    "Eine Regel muss mindestens einen Medientyp behalten. Um eine Regel ganz zu stoppen, schalten Sie sie aus.",
+  "settings.rulePackFacetScopeNowhere":
+    "Diese Regel gilt für nichts: Das Paket deckt die Medientypen, auf die sie beschränkt ist, nicht mehr ab. Wählen Sie einen aus, um sie wieder zu verwenden.",
+  "settings.rulePackFacetScopeRule": "Medientypen für {{name}}",
   "settings.ruleLibraryCommunityEmpty":
     "Keine Community-Regelpakete verfügbar. Aktualisieren Sie die Plugin-Registrierung, um nach neuen Paketen zu suchen.",
   "settings.arrImportAction": "Aus Arr importieren",
@@ -8867,6 +8880,8 @@ const de: LocaleDictionary = {
     "Positive Indexer-Stimmen. Ein Fakt des Indexer-Eintrags, beim Grab eingefroren; null, wenn der Indexer keine Stimmen gemeldet hat, und null für Dateien, die eingescannt, übernommen oder importiert wurden, bevor Eintrags-Snapshots gespeichert wurden",
   "settings.refReleaseThumbsDown":
     "Negative Indexer-Stimmen. Ein Fakt des Indexer-Eintrags, beim Grab eingefroren; null, wenn der Indexer keine Stimmen gemeldet hat, und null für Dateien, die eingescannt, übernommen oder importiert wurden, bevor Eintrags-Snapshots gespeichert wurden",
+  "settings.refReleaseInfoHash":
+    "BitTorrent-v1-Info-Hash des gelisteten Torrents als 40 kleingeschriebene Hexadezimalziffern. Null bei Usenet, bei reinen v2-Torrents und wenn der Indexer keinen angegeben hat",
   "settings.refReleaseExtra":
     "Indexer-spezifische Eintragsattribute (einfache Werte und Wertlisten), lesbar als input.release.extra.<key>. Fakten des Indexer-Eintrags, beim Grab eingefroren; ein leeres Objekt für Dateien, die eingescannt, übernommen oder importiert wurden, bevor Eintrags-Snapshots gespeichert wurden, sodass jeder Zugriff auf input.release.extra.<key> undefined (nicht null) ist und ein Vergleich wie == null nicht zutrifft",
   "settings.refReleaseProtocol":
@@ -8895,6 +8910,7 @@ const de: LocaleDictionary = {
     "2024-01-31, 2024-01-31T12:00:00Z oder Wed, 31 Jan 2024 12:00:00 +0000",
   "settings.ruleTestListingThumbsUp": "Daumen hoch",
   "settings.ruleTestListingThumbsDown": "Daumen runter",
+  "settings.ruleTestListingInfoHash": "Info-Hash",
   "settings.ruleTestListingPasswordProtected": "Passwortgeschützt",
   "settings.ruleTestListingUnknown": "Unbekannt",
   "settings.ruleTestListingYes": "Ja",
@@ -8906,6 +8922,8 @@ const de: LocaleDictionary = {
     "„Veröffentlicht am“ muss ein Datum (2024-01-31), eine RFC-3339-Zeit mit Sekunden und Zone (2024-01-31T12:00:00Z) oder ein RFC-2822-Datum (Wed, 31 Jan 2024 12:00:00 +0000) sein.",
   "settings.ruleTestListingVotesInvalid":
     "Stimmen müssen ganze Zahlen ab null sein.",
+  "settings.ruleTestListingInfoHashInvalid":
+    "Der Info-Hash muss aus 40 Hexadezimalziffern oder 32 Base32-Zeichen bestehen.",
   "settings.ruleTestListingExtraInvalid":
     "Zusätzliche Attribute müssen ein JSON-Objekt sein.",
   "settings.ruleTestResultRelease": "Bewertetes Release",
@@ -9765,6 +9783,9 @@ const de: LocaleDictionary = {
   "settings.monitorFillerMoviesLabel": "Überwachen Sie Füllfilme",
   "settings.monitorFillerMoviesDescription":
     "Als Füllmaterial eingestufte Filme in die Download-Warteschlange aufnehmen",
+  "settings.afterFileDelete": "Nach dem Löschen einer Datei",
+  "settings.afterFileDeleteStopMonitoring": "Nicht mehr überwachen",
+  "settings.afterFileDeleteKeepMonitoring": "Weiter überwachen",
   "settings.importModeLabel": "Importmodus",
   "settings.importModeDescription":
     "Wähle, ob Scryer die Datei auf der Download-Seite behält oder sie nach einem geprüften Bibliotheksimport entfernt.",

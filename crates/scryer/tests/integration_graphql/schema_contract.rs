@@ -2154,6 +2154,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // InteractiveReleaseSearchProfileResultsPayload: 1391.
     // The media file page and the delete of chosen files add seven objects,
     // two inputs and three enums: 1403.
+    // What a file delete does to monitoring adds two enums: 1405.
     for name in [
         "LibraryMediaFileConnectionPayload",
         "LibraryMediaFileRowPayload",
@@ -2167,16 +2168,18 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "MediaFileRoleValue",
         "LibraryMediaFileSortValue",
         "MediaFileDeletionExclusionValue",
+        "AfterFileDeleteValue",
+        "StopMonitoringDefaultValue",
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
     // A discovery item's top reason and rank components add
     // DiscoveryRankComponentPayload, DiscoveryRankComponentKindValue,
-    // DiscoveryRankComponentSourceValue and DiscoveryTopReasonValue: 1407.
-    // Typed anime settings add AnimeMediaTypeValue and AnimeStatusValue: 1409.
+    // DiscoveryRankComponentSourceValue and DiscoveryTopReasonValue: 1409.
+    // Typed anime settings add AnimeMediaTypeValue and AnimeStatusValue: 1411.
     assert_eq!(
         public_types.len(),
-        1409,
+        1411,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2485,12 +2488,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // MediaFileDisposalValue: 322->323.
     // The media file page's role and sort, and why a file is left out of a
     // delete: 323->326.
+    // What a file delete does to monitoring: 326->328.
     // DiscoveryRankComponentKindValue, DiscoveryRankComponentSourceValue and
-    // DiscoveryTopReasonValue: 326->329.
+    // DiscoveryTopReasonValue: 328->331.
     assert!(public_type_names.contains(&"DiscoveryTopReasonValue"));
-    // AnimeMediaTypeValue and AnimeStatusValue: 329->331.
+    // AnimeMediaTypeValue and AnimeStatusValue: 331->333.
     assert!(public_type_names.contains(&"AnimeStatusValue"));
-    assert_eq!(kind_count("ENUM"), 331);
+    assert_eq!(kind_count("ENUM"), 333);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
@@ -5264,7 +5268,8 @@ async fn graphql_introspection_media_file_delete_uses_payload_result() {
             "typedConfirmation",
             "linkedFilmChoice",
             "linkedFilmOthers",
-            "disposal"
+            "disposal",
+            "stopMonitoring"
         ]
     );
 

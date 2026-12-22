@@ -628,6 +628,21 @@ export type TotpEnrollmentComplete = {
 
 export type ImportMode = "HARDLINK_OR_COPY" | "MOVE";
 
+/** What deleting a media file does to the monitoring of what it held. */
+export const AFTER_FILE_DELETE_VALUES = [
+  "STOP_MONITORING",
+  "KEEP_MONITORING",
+] as const;
+export type AfterFileDelete = (typeof AFTER_FILE_DELETE_VALUES)[number];
+export const AFTER_FILE_DELETE_LABEL_KEYS = {
+  STOP_MONITORING: "settings.afterFileDeleteStopMonitoring",
+  KEEP_MONITORING: "settings.afterFileDeleteKeepMonitoring",
+} as const satisfies Record<AfterFileDelete, string>;
+
+export function isAfterFileDelete(value: string): value is AfterFileDelete {
+  return AFTER_FILE_DELETE_VALUES.some((candidate) => candidate === value);
+}
+
 export type AudioLanguagePreferences = {
   preferredAudioLanguages: string[];
   optionalAudioLanguages: string[];
@@ -658,6 +673,7 @@ export type MediaSettings = {
   nfoWriteOnImport: boolean;
   plexmatchWriteOnImport: boolean | null;
   importMode: ImportMode;
+  afterFileDelete: AfterFileDelete;
   setPermissionsLinux: boolean;
   fileChmod: string | null;
   folderChmod: string | null;

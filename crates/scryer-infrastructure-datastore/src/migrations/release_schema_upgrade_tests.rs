@@ -5,8 +5,10 @@ use sqlx::sqlite::SqlitePoolOptions;
 
 /// The last migration of 0.24.0.
 const RELEASE_0_24_0: i64 = 385;
+/// The migration that added the facets a rule pack's rule is limited to.
+const RULE_FACET_SCOPE: i64 = 400;
 /// The last migration before titles' tags leave their JSON column.
-const BEFORE_TITLE_ROWS: i64 = 397;
+const BEFORE_TITLE_ROWS: i64 = 402;
 
 async fn pool_at(through: Option<i64>) -> SqlitePool {
     let pool = SqlitePoolOptions::new()
@@ -103,6 +105,11 @@ async fn assert_upgraded(through: i64) {
 #[tokio::test]
 async fn an_upgrade_from_0_24_0_ends_at_a_new_installs_schema() {
     assert_upgraded(RELEASE_0_24_0).await;
+}
+
+#[tokio::test]
+async fn an_upgrade_from_rule_facet_scope_ends_at_a_new_installs_schema() {
+    assert_upgraded(RULE_FACET_SCOPE).await;
 }
 
 #[tokio::test]

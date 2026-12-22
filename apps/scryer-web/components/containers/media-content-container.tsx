@@ -1758,6 +1758,8 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     setNfoWriteOnImport,
     plexmatchWriteOnImport,
     setPlexmatchWriteOnImport,
+    afterFileDelete,
+    setAfterFileDelete,
     importMode,
     setImportMode,
     setPermissionsLinux,
@@ -1776,6 +1778,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
   } = useMediaSettings({
     activeQualityScopeId,
     view,
+    canReadSettings: canManageLibrarySettings,
   });
 
   const contentSettingsLabel =
@@ -5748,6 +5751,8 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           setNfoWriteOnImport,
           plexmatchWriteOnImport,
           setPlexmatchWriteOnImport,
+          afterFileDelete,
+          setAfterFileDelete,
           importMode,
           setImportMode,
           setPermissionsLinux,

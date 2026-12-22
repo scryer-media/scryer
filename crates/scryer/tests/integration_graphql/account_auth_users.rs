@@ -3,7 +3,7 @@ use scryer_application::{JobKey, JobRunStatus, UserRepository};
 use std::sync::Arc;
 use tokio::time::{Duration, timeout};
 
-async fn wait_for_interactive_job(
+pub(super) async fn wait_for_interactive_job(
     ctx: &TestContext,
     actor: &User,
     job_key: JobKey,
@@ -3058,6 +3058,7 @@ async fn delete_media_file_honors_custom_library_permissions_after_library_refac
               deleteMediaFilePreview(fileId: "{file_id}") {{
                 fingerprint
                 requiresTypedConfirmation
+                stopMonitoringDefault
               }}
             }}
             "#
@@ -3068,6 +3069,7 @@ async fn delete_media_file_honors_custom_library_permissions_after_library_refac
     assert_no_errors(&preview_body);
     let preview = &preview_body["data"]["deleteMediaFilePreview"];
     assert_eq!(preview["requiresTypedConfirmation"], json!(false));
+    assert_eq!(preview["stopMonitoringDefault"], "STOP");
     let fingerprint = preview["fingerprint"]
         .as_str()
         .expect("preview fingerprint should be present");
@@ -3145,6 +3147,15 @@ async fn delete_media_file_honors_custom_library_permissions_after_library_refac
             .expect("lookup deleted media file")
             .is_none(),
         "delete should remove the media file row"
+    );
+    assert!(
+        !ctx.titles
+            .get_by_id(&title.id)
+            .await
+            .expect("read the title")
+            .expect("the title stays")
+            .monitored,
+        "deleting a film's only file stops monitoring it by default"
     );
     assert!(
         ctx.shows

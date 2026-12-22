@@ -2997,7 +2997,7 @@ pub(crate) mod tests {
         .await
         .expect("facet learning table should be created");
         sqlx::query(include_str!(
-            "../../../scryer/src/db/migrations/0410_indexer_facet_learning_titles.sql"
+            "../../../scryer/src/db/migrations/0411_indexer_facet_learning_titles.sql"
         ))
         .execute(&pool)
         .await

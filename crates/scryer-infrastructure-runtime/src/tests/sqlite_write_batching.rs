@@ -149,7 +149,7 @@ async fn sqlite_connections_use_normal_sync_and_the_decided_cache() {
         .await
         .expect("pragma should read");
     let decided = scryer_infrastructure_datastore::sqlite::services::sqlite_cache_size_kib();
-    assert!(decided == 2048 || decided == 4096, "{decided}");
+    assert_eq!(decided, 2048);
     assert_eq!(cache_size, -decided);
 }
 

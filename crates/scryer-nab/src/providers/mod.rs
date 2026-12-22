@@ -25,8 +25,9 @@ pub enum NabProvider {
 }
 
 /// The engine's version. The built-in indexer descriptors carry it as their
-/// plugin version, so a built-in's version moves only with the engine.
-pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
+/// plugin version, so a built-in's version moves only with the engine. It is
+/// not the crate's version, which follows the application's.
+pub const ENGINE_VERSION: &str = "3.2.3";
 
 impl NabProvider {
     /// Every built-in provider, in the order the host registers them.

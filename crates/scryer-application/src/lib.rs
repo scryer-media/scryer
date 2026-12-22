@@ -652,6 +652,7 @@ pub use request_rules::{
     FALLBACK_REPORT_CONFLICT, MEDIA_ISSUE_DECISION_REQUEST_ID_PREFIX, ReportArbitration,
     ReportVerdict, RequestRuleKind, RequestRuleReportSample, arbitrate_report,
 };
+pub use rules::refusal as rule_refusal;
 pub use security::backup::{AutoBackupRunOutcome, start_background_auto_backup_scheduler};
 pub use security::backup_bundle::{
     BACKUP_RESTORE_HYDRATION_DERIVED_TABLES, BACKUP_TABLE_CATALOG, BLOB_MARKER_BASE64,
@@ -685,11 +686,11 @@ pub use settings::settings::{
     MovieAvailabilityOverrides, MovieAvailabilitySettings, PluginAutoUpdateSettings,
     PublicUrlChangePreview, PublicUrlSettings, QualityProfileSelection, QualityProfileSettings,
     RequestQualityProfileSettings, SaveQualityProfileSettings, SecuritySettings, ServiceSettings,
-    Subsystem, SubtitleSettings, UpdateAutoBackupSettings, UpdateBackupSettings,
-    UpdateFacetScoringPersonaSelection, UpdateGeneralSettings, UpdateMediaSettings,
-    UpdatePluginAutoUpdateSettings, UpdateQualityProfileSelection, UpdateScriptInterpreterSettings,
-    UpdateSecuritySettings, UpdateServiceSettings, UpdateSubtitleSettings,
-    validated_title_audio_overrides, validated_title_audio_patch,
+    StopMonitoringDefault, Subsystem, SubtitleSettings, UpdateAutoBackupSettings,
+    UpdateBackupSettings, UpdateFacetScoringPersonaSelection, UpdateGeneralSettings,
+    UpdateMediaSettings, UpdatePluginAutoUpdateSettings, UpdateQualityProfileSelection,
+    UpdateScriptInterpreterSettings, UpdateSecuritySettings, UpdateServiceSettings,
+    UpdateSubtitleSettings, validated_title_audio_overrides, validated_title_audio_patch,
 };
 pub use subtitles::orchestration::{
     DownloadSubtitleForMediaFileRequest, SubtitleFileSearchTrigger, SubtitleSearchOutcome,
@@ -937,16 +938,17 @@ pub use services::{
     ExternalImportMonitorWarmupStatus, ExternalImportProwlarrWarmupResult, ProviderCatalogFamily,
 };
 pub use settings::keys::{
-    ANIME_FILLER_POLICY_KEY, ANIME_INTER_SEASON_MOVIES_KEY, ANIME_MONITOR_FILLER_MOVIES_KEY,
-    ANIME_MONITOR_SPECIALS_KEY, ANIME_PATH_KEY, ANIME_RECAP_POLICY_KEY, ANIME_ROOT_FOLDERS_KEY,
-    API_EXPLORER_ENABLED_KEY, API_KEYS_RESTRICT_TO_SYSTEM_SETTINGS_USERS_KEY,
-    AUDIO_PERSONA_MIGRATION_SENTINEL_KEY, AUTO_BACKUP_DAILY_TIME_LOCAL_KEY,
-    AUTO_BACKUP_DISABLED_MISSING_KEY_NOTICE_KEY, AUTO_BACKUP_ENABLED_KEY, AUTO_BACKUP_KEY_KEY,
-    AUTO_BACKUP_POST_UPGRADE_PENDING_VERSION_KEY, BACKUP_PATH_KEY, CHOWN_GROUP_KEY,
-    DEFAULT_ANIME_LIBRARY_PATH, DEFAULT_AUTO_BACKUP_DAILY_TIME_LOCAL, DEFAULT_FILLER_POLICY,
-    DEFAULT_FOLDER_TEMPLATE_ANIME, DEFAULT_FOLDER_TEMPLATE_MOVIE, DEFAULT_FOLDER_TEMPLATE_SERIES,
-    DEFAULT_IMAGE_CACHE_MAX_SIZE_MB, DEFAULT_MONITOR_TYPE_KEY, DEFAULT_MOVIE_LIBRARY_PATH,
-    DEFAULT_RECAP_POLICY, DEFAULT_RENAME_COLLISION_POLICY, DEFAULT_RENAME_MISSING_METADATA_POLICY,
+    AFTER_FILE_DELETE_KEY, ANIME_FILLER_POLICY_KEY, ANIME_INTER_SEASON_MOVIES_KEY,
+    ANIME_MONITOR_FILLER_MOVIES_KEY, ANIME_MONITOR_SPECIALS_KEY, ANIME_PATH_KEY,
+    ANIME_RECAP_POLICY_KEY, ANIME_ROOT_FOLDERS_KEY, API_EXPLORER_ENABLED_KEY,
+    API_KEYS_RESTRICT_TO_SYSTEM_SETTINGS_USERS_KEY, AUDIO_PERSONA_MIGRATION_SENTINEL_KEY,
+    AUTO_BACKUP_DAILY_TIME_LOCAL_KEY, AUTO_BACKUP_DISABLED_MISSING_KEY_NOTICE_KEY,
+    AUTO_BACKUP_ENABLED_KEY, AUTO_BACKUP_KEY_KEY, AUTO_BACKUP_POST_UPGRADE_PENDING_VERSION_KEY,
+    BACKUP_PATH_KEY, CHOWN_GROUP_KEY, DEFAULT_ANIME_LIBRARY_PATH,
+    DEFAULT_AUTO_BACKUP_DAILY_TIME_LOCAL, DEFAULT_FILLER_POLICY, DEFAULT_FOLDER_TEMPLATE_ANIME,
+    DEFAULT_FOLDER_TEMPLATE_MOVIE, DEFAULT_FOLDER_TEMPLATE_SERIES, DEFAULT_IMAGE_CACHE_MAX_SIZE_MB,
+    DEFAULT_MONITOR_TYPE_KEY, DEFAULT_MOVIE_LIBRARY_PATH, DEFAULT_RECAP_POLICY,
+    DEFAULT_RENAME_COLLISION_POLICY, DEFAULT_RENAME_MISSING_METADATA_POLICY,
     DEFAULT_RENAME_TEMPLATE_ANIME, DEFAULT_RENAME_TEMPLATE_MOVIE, DEFAULT_RENAME_TEMPLATE_SERIES,
     DEFAULT_SEASON_FOLDER_TEMPLATE, DEFAULT_SEEDING_PROFILE_SETTING_KEY,
     DEFAULT_SERIES_LIBRARY_PATH, DEFAULT_SPECIALS_FOLDER_TEMPLATE, DEFAULT_TITLE_TAGS_KEY,

@@ -778,6 +778,21 @@ fn import_mode_as_str_and_setting_parse() {
 }
 
 #[test]
+fn after_file_delete_round_trips_and_stops_by_default() {
+    for choice in [
+        AfterFileDelete::StopMonitoring,
+        AfterFileDelete::KeepMonitoring,
+    ] {
+        assert_eq!(
+            AfterFileDelete::from_stored(choice.as_stored()),
+            Some(choice)
+        );
+    }
+    assert_eq!(AfterFileDelete::from_stored("forget_it"), None);
+    assert_eq!(AfterFileDelete::default(), AfterFileDelete::StopMonitoring);
+}
+
+#[test]
 fn seeding_profile_enums_round_trip() {
     assert_eq!(SeasonPackSeedMode::Inherit.as_str(), "inherit");
     assert_eq!(SeasonPackSeedMode::Override.as_str(), "override");

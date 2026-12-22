@@ -72,6 +72,7 @@ import {
   selectBackdropVariantUrl,
   selectPosterVariantUrl,
 } from "@/lib/utils/poster-images";
+import { RangeSlider } from "@/components/ui/range-slider";
 import { cn } from "@/lib/utils";
 import { IncludeExcludeField } from "@/components/common/filter-builder";
 import { DiscoveryConditionSections } from "@/components/views/discovery-condition-sections";
@@ -209,11 +210,6 @@ function discoveryFacetIcon(
 ): LucideIcon | null {
   return facet ? (facetById(facet)?.icon ?? null) : null;
 }
-
-const FILTER_RANGE_CLASS_NAME =
-  "h-1.5 w-full appearance-none rounded-full bg-transparent accent-[var(--scry-accent)] [&::-moz-range-progress]:h-1.5 [&::-moz-range-progress]:rounded-full [&::-moz-range-progress]:bg-transparent [&::-moz-range-thumb]:h-[15px] [&::-moz-range-thumb]:w-[15px] [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:shadow-[0_1px_5px_rgba(0,0,0,0.5)] [&::-moz-range-track]:h-1.5 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-transparent [&::-webkit-slider-runnable-track]:h-1.5 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-thumb]:mt-[-4.5px] [&::-webkit-slider-thumb]:h-[15px] [&::-webkit-slider-thumb]:w-[15px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-[0_1px_5px_rgba(0,0,0,0.5)]";
-const FILTER_RANGE_THUMB_POINTER_CLASS_NAME =
-  "pointer-events-none [&::-moz-range-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:pointer-events-auto";
 
 function defaultMaximumDiscoveryYear() {
   return new Date().getFullYear() + 3;
@@ -1219,11 +1215,6 @@ function DiscoveryFilters({
   const { genres, themes, studioSlugs: studioSlugOptions } = filterOptions;
   const minimumYearBound = DEFAULT_MINIMUM_YEAR;
   const maximumYearBound = defaultMaximumDiscoveryYear();
-  const yearSpan = Math.max(1, maximumYearBound - minimumYearBound);
-  const minimumYearPercent =
-    ((minimumYear - minimumYearBound) / yearSpan) * 100;
-  const maximumYearPercent =
-    ((maximumYear - minimumYearBound) / yearSpan) * 100;
 
   return (
     <aside
@@ -1376,50 +1367,24 @@ function DiscoveryFilters({
           {minimumYear} - {maximumYear}
         </span>
       </div>
-      <div className="relative mb-6 h-5">
-        <div className="absolute left-0 right-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--scry-border2)]" />
-        <div
-          className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r from-[var(--scry-accent)] to-[var(--scry-accent-ring)]"
-          style={{
-            left: `${minimumYearPercent}%`,
-            right: `${100 - maximumYearPercent}%`,
-          }}
-        />
-        <input
-          type="range"
-          min={minimumYearBound}
-          max={maximumYearBound}
-          value={minimumYear}
-          aria-label={t("discovery.releaseYear")}
-          onChange={(event) =>
-            onMinimumYearChange(
-              Math.min(Number(event.target.value), maximumYear),
-            )
-          }
-          className={cn(
-            "absolute left-0 right-0 top-1/2 -translate-y-1/2 bg-transparent",
-            FILTER_RANGE_CLASS_NAME,
-            FILTER_RANGE_THUMB_POINTER_CLASS_NAME,
-          )}
-        />
-        <input
-          type="range"
-          min={minimumYearBound}
-          max={maximumYearBound}
-          value={maximumYear}
-          aria-label={t("discovery.releaseYear")}
-          onChange={(event) =>
-            onMaximumYearChange(
-              Math.max(Number(event.target.value), minimumYear),
-            )
-          }
-          className={cn(
-            "absolute left-0 right-0 top-1/2 -translate-y-1/2 bg-transparent",
-            FILTER_RANGE_CLASS_NAME,
-            FILTER_RANGE_THUMB_POINTER_CLASS_NAME,
-          )}
-        />
-      </div>
+      <RangeSlider
+        className="mb-6"
+        min={minimumYearBound}
+        max={maximumYearBound}
+        value={[minimumYear, maximumYear]}
+        onValueChange={([low, high]) => {
+          if (low !== minimumYear) onMinimumYearChange(low);
+          if (high !== maximumYear) onMaximumYearChange(high);
+        }}
+        lowThumb={{
+          id: "discovery-filters-minimum-year",
+          ariaLabel: t("title.catalogFilters.minimumYear"),
+        }}
+        highThumb={{
+          id: "discovery-filters-maximum-year",
+          ariaLabel: t("title.catalogFilters.maximumYear"),
+        }}
+      />
       <DiscoveryConditionSections
         state={filterState}
         optionsInput={filterOptionsInput}

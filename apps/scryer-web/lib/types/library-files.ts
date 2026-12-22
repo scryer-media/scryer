@@ -1,4 +1,7 @@
-import type { DeletePreview } from "@/lib/types/delete-preview";
+import type {
+  DeletePreview,
+  StopMonitoringDefault,
+} from "@/lib/types/delete-preview";
 import type { Facet } from "@/lib/types/titles";
 
 /** The columns the server sorts the Files page by. */
@@ -68,6 +71,7 @@ export type LibraryMediaFileFilterOptions = {
 /** The title the Files page is narrowed to, with what its season filter needs. */
 export type LibraryFilesTitle = {
   id: string;
+  libraryId: string;
   name: string;
   year: number | null;
   collections: { collectionIndex: string }[];
@@ -96,6 +100,7 @@ export type DeleteMediaFilesPreview = {
   items: DeleteMediaFilePreviewItem[];
   fileCount: number;
   failedCount: number;
+  stopMonitoringDefault: StopMonitoringDefault;
 };
 
 export type ExcludedMediaFile = {

@@ -3839,6 +3839,7 @@ impl SingleFileDeleteFixture {
                 confirmation,
                 None,
                 disposal,
+                None,
             )
             .await?;
         Ok(wait_for_terminal_job(
@@ -4101,6 +4102,7 @@ async fn bulk_recycle_moves_only_the_chosen_files_and_restore_brings_each_back()
                 typed_confirmation: None,
             }),
             scryer_application::MediaFileDisposal::Recycle,
+            None,
         )
         .await
         .expect("bulk recycle accepted");
@@ -4323,6 +4325,7 @@ async fn assert_outside_title_folder_refused(
                 },
                 None,
                 disposal,
+                None,
             )
             .await
             .expect_err("the delete is refused");
@@ -4391,6 +4394,15 @@ async fn file_only_delete_with_the_bin_on_recycles_only_the_media_file() {
         "the media file left the library"
     );
     assert!(!fixture.row_exists(&ctx).await, "the media row is removed");
+    assert!(
+        !ctx.titles
+            .get_by_id(&fixture.title_id)
+            .await
+            .expect("read title")
+            .expect("title stays")
+            .monitored,
+        "a file-only delete follows the setting, which stops monitoring by default"
+    );
     assert_untouched_file(&fixture.nfo_path, b"<movie/>");
     assert_untouched_file(&subtitle, &subtitle_bytes);
     fixture.assert_neighbours_untouched();

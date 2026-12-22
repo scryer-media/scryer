@@ -1,7 +1,9 @@
 //! The media file page and the delete of chosen files as an API caller reads
 //! them: names, permission and redaction.
 
+use super::account_auth_users::wait_for_interactive_job;
 use super::*;
+use scryer_application::{JobKey, JobRunStatus};
 
 const OTHER_LIBRARY: &str = "movies-other-library";
 
@@ -273,4 +275,190 @@ async fn graphql_delete_of_chosen_files_names_what_it_leaves_out() {
             .expect("load the hidden file")
             .is_some()
     );
+}
+
+/// The bulk preview says what the files' libraries do to monitoring, and a
+/// delete takes the request's own choice over them.
+#[tokio::test]
+async fn graphql_bulk_delete_names_and_takes_the_monitoring_choice() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    seed_library_settings_definitions(&ctx).await;
+    // A delete refuses symlinked ancestors, and macOS links its temp folder.
+    let base = std::fs::canonicalize(std::env::temp_dir()).expect("temp dir");
+    let mut files = Vec::new();
+    let admin = ctx
+        .app
+        .find_or_create_default_user()
+        .await
+        .expect("default user");
+    for name in ["Emberfall", "Cinderwake"] {
+        let root = tempfile::tempdir_in(&base).expect("library root");
+        let library = ctx
+            .app
+            .create_library(
+                &admin,
+                MediaFacet::Movie,
+                format!("{name} films"),
+                vec![LibraryRootDraft {
+                    id: None,
+                    path: root.path().to_string_lossy().into_owned(),
+                    is_default: true,
+                }],
+                None,
+            )
+            .await
+            .expect("create the library");
+        let mut title =
+            create_catalog_title(&ctx, name, MediaFacet::Movie, vec![], vec![], true).await;
+        sqlx::query("UPDATE titles SET library_id = ? WHERE id = ?")
+            .bind(&library.id)
+            .bind(&title.id)
+            .execute(ctx.db.pool())
+            .await
+            .expect("move the film to its library");
+        title.library_id = library.id;
+        let folder = root.path().join(name);
+        std::fs::create_dir_all(&folder).expect("create the title folder");
+        set_title_folder_path(&ctx, &title.id, &folder).await;
+        let path = folder.join(format!("{name}.mkv"));
+        std::fs::write(&path, b"synthetic").expect("write the file");
+        let file_id = ctx
+            .media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: path.to_string_lossy().into_owned(),
+                size_bytes: 9,
+                ..Default::default()
+            })
+            .await
+            .expect("insert media file");
+        files.push((root, title, path, file_id));
+    }
+    let (_, film, film_path, film_file) = &files[0];
+    let (_, _, _, other_file) = &files[1];
+
+    let preview = |file_ids: Vec<String>| {
+        let ctx = &ctx;
+        async move {
+            let body = gql(
+                ctx,
+                "query($ids: [ID!]!) {
+                    deleteMediaFilesPreview(input: { fileIds: $ids }) {
+                        stopMonitoringDefault
+                        preview { fingerprint }
+                        items { exclusionReason }
+                    }
+                }",
+                json!({ "ids": file_ids }),
+            )
+            .await;
+            assert_no_errors(&body);
+            body["data"]["deleteMediaFilesPreview"].clone()
+        }
+    };
+    let both = vec![film_file.clone(), other_file.clone()];
+    let answered = preview(both.clone()).await;
+    assert_eq!(answered["stopMonitoringDefault"], "STOP", "{answered}");
+    let saved = gql(
+        &ctx,
+        "mutation($input: UpdateLibraryInput!) { updateLibrary(input: $input) { id } }",
+        json!({"input": {
+            "libraryId": film.library_id,
+            "settings": { "afterFileDelete": "KEEP_MONITORING" }
+        }}),
+    )
+    .await;
+    assert_no_errors(&saved);
+    for (file_ids, expected) in [
+        (vec![other_file.clone()], "STOP"),
+        (both, "MIXED"),
+        (vec![film_file.clone()], "KEEP"),
+    ] {
+        let answered = preview(file_ids).await;
+        assert_eq!(answered["stopMonitoringDefault"], expected, "{answered}");
+    }
+
+    let confirmed = preview(vec![film_file.clone()]).await;
+    let deleted = gql(
+        &ctx,
+        "mutation($input: DeleteMediaFilesInput!) {
+            deleteMediaFiles(input: $input) { acceptedFileIds jobRun { id } }
+        }",
+        json!({"input": {
+            "fileIds": [film_file],
+            "deleteFromDisk": true,
+            "previewFingerprint": confirmed["preview"]["fingerprint"],
+            "stopMonitoring": true
+        }}),
+    )
+    .await;
+    assert_no_errors(&deleted);
+    let run_id = deleted["data"]["deleteMediaFiles"]["jobRun"]["id"]
+        .as_str()
+        .expect("run id");
+    let run = wait_for_interactive_job(&ctx, &admin, JobKey::MediaFileDeletion, run_id).await;
+    assert_eq!(run.status, JobRunStatus::Completed, "{run:?}");
+    assert!(!film_path.exists());
+    assert!(
+        !ctx.titles
+            .get_by_id(&film.id)
+            .await
+            .expect("read the film")
+            .expect("the film stays")
+            .monitored,
+        "the request's choice beats the library's"
+    );
+}
+
+/// One library's override, what applies there, and what clearing it returns
+/// to.
+#[tokio::test]
+async fn graphql_library_after_file_delete_overrides_the_facet() {
+    let ctx = TestContext::new().await;
+    let (library, _, _) = seed(&ctx).await;
+    seed_library_settings_definitions(&ctx).await;
+    let facet = gql(
+        &ctx,
+        "mutation { updateMediaSettings(input: { scope: MOVIE, afterFileDelete: KEEP_MONITORING }) {
+            afterFileDelete
+        } }",
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&facet);
+    assert_eq!(
+        facet["data"]["updateMediaSettings"]["afterFileDelete"],
+        "KEEP_MONITORING"
+    );
+    for (settings, over, applies) in [
+        (json!({}), Value::Null, "KEEP_MONITORING"),
+        (
+            json!({ "afterFileDelete": "STOP_MONITORING" }),
+            json!("STOP_MONITORING"),
+            "STOP_MONITORING",
+        ),
+        (json!({}), Value::Null, "KEEP_MONITORING"),
+    ] {
+        let saved = gql(
+            &ctx,
+            "mutation($input: UpdateLibraryInput!) { updateLibrary(input: $input) { id } }",
+            json!({"input": { "libraryId": library, "settings": settings }}),
+        )
+        .await;
+        assert_no_errors(&saved);
+        let read = gql(
+            &ctx,
+            "query($id: ID!) { librarySettings(libraryId: $id) {
+                afterFileDeleteOverride afterFileDelete
+            } }",
+            json!({ "id": library }),
+        )
+        .await;
+        assert_no_errors(&read);
+        assert_eq!(
+            read["data"]["librarySettings"],
+            json!({ "afterFileDeleteOverride": over, "afterFileDelete": applies })
+        );
+    }
 }
