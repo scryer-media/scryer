@@ -84,6 +84,7 @@ import {
   metadataResultExternalIds,
   type KindedExternalIdInput,
 } from "@/lib/utils/metadata-result-external-ids";
+import { PAGE_GUTTER_CLASS } from "@/lib/utils/panel-styles";
 import { LoadingMark } from "@/components/common/loading-mark";
 
 type PendingImportsContainerProps = {
@@ -1674,7 +1675,7 @@ export const PendingImportsContainer = React.memo(
         <div className="min-h-0 flex-1 bg-transparent">
           <div
             {...menuGesture}
-            className="mx-auto w-full max-w-[1180px] space-y-5 px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-12"
+            className={`mx-auto w-full max-w-[1180px] space-y-5 md:pb-12 ${PAGE_GUTTER_CLASS}`}
           >
             <div className="flex flex-wrap items-end gap-4">
               <div className="min-w-0 flex-1">

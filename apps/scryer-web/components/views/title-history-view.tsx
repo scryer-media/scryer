@@ -16,6 +16,7 @@ import type {
 } from "@/lib/types";
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
+import { PAGE_GUTTER_CLASS } from "@/lib/utils/panel-styles";
 import { HistoryEventTypeMultiSelect } from "@/components/common/history-event-type-multi-select";
 import { HistoryEventIcon } from "@/components/common/history-event-icon";
 import { getTitleHistoryFilterLabel } from "@/components/common/title-history-event-meta";
@@ -82,7 +83,9 @@ export function TitleHistoryView({
 
   return (
     <div className="min-w-0 flex-1 overflow-y-auto bg-transparent">
-      <div className="mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col gap-3 px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
+      <div
+        className={`mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col gap-3 md:pb-[60px] ${PAGE_GUTTER_CLASS}`}
+      >
         <PageHeader
           className="mb-0"
           trail={[t("nav.group.automation")]}

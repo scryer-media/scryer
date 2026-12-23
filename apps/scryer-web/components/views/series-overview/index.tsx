@@ -1472,7 +1472,7 @@ function SeriesOverviewViewImpl({
           data-full-bleed={fullBleedHero || undefined}
           className={
             fullBleedHero
-              ? "relative -mx-4 -mt-4 overflow-hidden rounded-none border-0 p-0 sm:-mx-5 sm:-mt-5"
+              ? "relative -mx-4 max-sm:-mx-2 -mt-4 overflow-hidden rounded-none border-0 p-0 sm:-mx-5 sm:-mt-5"
               : "relative overflow-hidden p-0"
           }
           style={{

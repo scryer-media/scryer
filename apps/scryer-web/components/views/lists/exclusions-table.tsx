@@ -143,7 +143,7 @@ export function ExclusionsTable({
       <form
         id="list-exclusion-add"
         onSubmit={(event) => void submit(event)}
-        className="space-y-3 rounded-[12px] border border-[var(--scry-border3)] bg-[var(--scry-surf)] p-4"
+        className="space-y-3 rounded-[12px] border border-[var(--scry-border3)] bg-[var(--scry-surf)] p-4 max-sm:p-3"
       >
         <h2 className="text-[13px] font-semibold text-[var(--scry-ink2)]">
           {t("lists.exclusions.addHeading")}

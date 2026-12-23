@@ -1928,7 +1928,7 @@ export function SettingsQualityProfilesSection({
                 </p>
               ) : null}
 
-              <div className="-mx-4 -mb-4 border-t border-[var(--scry-border3)] bg-[var(--scry-inset)] px-4 py-3 sm:-mx-5 sm:-mb-5 sm:px-5">
+              <div className="-mx-[var(--panel-gutter)] -mb-[var(--panel-gutter)] border-t border-[var(--scry-border3)] bg-[var(--scry-inset)] px-[var(--panel-gutter)] py-3">
                 <div className="flex justify-end gap-2">
                   <Button
                     id="settings-quality-profile-cancel"

@@ -21,6 +21,7 @@ import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { buildViewPath } from "@/lib/utils/routing";
+import { PAGE_GUTTER_CLASS } from "@/lib/utils/panel-styles";
 
 export type FacetSettingsSectionId =
   "library" | "general" | "quality" | "renaming" | "routing";
@@ -243,7 +244,9 @@ export function FacetSettingsSection({
             >
               <div
                 className={cn(
-                  "mx-auto w-full px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]",
+                  "mx-auto w-full",
+                  PAGE_GUTTER_CLASS,
+                  "md:pb-[60px]",
                   contentWidth === "reference"
                     ? "max-w-[1780px]"
                     : contentWidth === "full"

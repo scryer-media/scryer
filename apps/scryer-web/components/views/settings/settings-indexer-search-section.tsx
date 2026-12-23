@@ -385,7 +385,7 @@ function QueryCard({
         });
 
   return (
-    <div className="mb-3.5 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surf)] p-4">
+    <div className="mb-3.5 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surf)] p-4 max-sm:p-3">
       <div className="flex flex-wrap items-center gap-2.5">
         <div
           data-slot="input-group"

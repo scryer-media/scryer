@@ -562,7 +562,7 @@ export function AddToCatalogDialog({
       >
         <CatalogActionDialogSummary result={result} facet={facet} mode="add" />
 
-        <div className="space-y-6 p-5 sm:p-7">
+        <div className="space-y-6 p-4 sm:p-7">
           <SameFilmNotice
             places={trackingSeriesMoviePlaces}
             sentence={t("title.sameFilmBeforeAdd", {

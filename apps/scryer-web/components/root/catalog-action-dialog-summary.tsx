@@ -246,7 +246,7 @@ export function CatalogActionDialogSummary({
   ].filter((source): source is string => Boolean(source?.trim()));
 
   return (
-    <DialogHeader className="relative isolate overflow-hidden rounded-t-lg border-b border-border/70 p-5 text-left sm:p-7">
+    <DialogHeader className="relative isolate overflow-hidden rounded-t-lg border-b border-border/70 p-4 text-left sm:p-7">
       {backgroundUrl ? (
         <>
           <img

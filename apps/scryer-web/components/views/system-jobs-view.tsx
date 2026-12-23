@@ -103,7 +103,7 @@ import {
 import { SystemServicesCard } from "@/components/views/system-services-card";
 import { defaultLibraryIdForFacet } from "@/lib/utils/library-scan-sessions";
 import { cn } from "@/lib/utils";
-import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
+import { PANEL_BODY_CLASS, PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 const JOBS_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 
@@ -1263,7 +1263,11 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
             key={instanceKey}
             id={cardId()}
             {...recordMenuItem(instanceKey)}
-            className={cn(RECORD_MENU_CLASS, PANEL_INSET_CLASS, "p-4")}
+            className={cn(
+              RECORD_MENU_CLASS,
+              PANEL_INSET_CLASS,
+              "p-4 max-sm:p-3",
+            )}
           >
             <div
               className="cursor-pointer space-y-3"
@@ -1308,8 +1312,8 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                 </span>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="space-y-1">
+              <div className="grid gap-3 max-sm:grid-cols-2 sm:grid-cols-3">
+                <div className="space-y-1 max-sm:col-span-2">
                   <p
                     className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${JOBS_MUTED_TEXT_CLASS}`}
                   >
@@ -1385,7 +1389,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
       <div
         key={instanceKey}
         {...recordMenuItem(instanceKey)}
-        className={cn(RECORD_MENU_CLASS, PANEL_INSET_CLASS, "p-4")}
+        className={cn(RECORD_MENU_CLASS, PANEL_INSET_CLASS, "p-4 max-sm:p-3")}
       >
         <div
           className="cursor-pointer space-y-3"
@@ -1423,8 +1427,8 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
             </span>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="space-y-1">
+          <div className="grid gap-3 max-sm:grid-cols-2 sm:grid-cols-3">
+            <div className="space-y-1 max-sm:col-span-2">
               <p
                 className={`text-[11px] font-semibold uppercase tracking-[0.12em] ${JOBS_MUTED_TEXT_CLASS}`}
               >
@@ -1534,7 +1538,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
             </p>
           ) : (
             <>
-              <div className="space-y-3 p-4 sm:p-5 md:hidden">
+              <div className={`space-y-3 ${PANEL_BODY_CLASS} md:hidden`}>
                 {renderCustomMobileCards()}
               </div>
               <div className="hidden overflow-x-auto md:block">
@@ -1577,7 +1581,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
         </Panel>
 
         <Panel title={t("jobs.builtin.title")} flush>
-          <div className="p-4 sm:p-5 md:p-0">
+          <div className={`${PANEL_BODY_CLASS} md:p-0`}>
             <div className="space-y-3 md:hidden">
               <div className="flex flex-wrap gap-2">
                 {(

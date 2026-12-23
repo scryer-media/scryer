@@ -94,7 +94,7 @@ import {
 } from "@/lib/utils/activity-utils";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { importTitleHref } from "@/lib/utils/import-row";
-import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import { PAGE_GUTTER_CLASS, TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 /**
  * Seeding rows are already imported, so only a handful stay on screen; the rest
@@ -1670,7 +1670,9 @@ export function ActivityView({
         }}
       />
       <div className="min-w-0 flex-1 overflow-y-auto bg-transparent">
-        <div className="mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
+        <div
+          className={`mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col md:pb-[60px] ${PAGE_GUTTER_CLASS}`}
+        >
           <PageHeader
             className="mb-3"
             trail={[t("nav.group.automation")]}

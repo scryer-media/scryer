@@ -100,7 +100,7 @@ import type {
 } from "@/lib/types";
 import type { UiDateTimeFormat } from "@/lib/types/settings";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
-import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import { PAGE_GUTTER_CLASS, TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 import { cn } from "@/lib/utils";
 
 /** The search button also carries the item's id, so the row is named too. */
@@ -686,7 +686,9 @@ export function WantedView({
     <div className="md:flex md:h-full md:min-h-0 md:flex-row">
       {itemMenu.element}
       <main className="min-w-0 flex-1 overflow-y-auto bg-transparent">
-        <div className="mx-auto flex min-h-full w-full max-w-none flex-col px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
+        <div
+          className={`mx-auto flex min-h-full w-full max-w-none flex-col md:pb-[60px] ${PAGE_GUTTER_CLASS}`}
+        >
           <PageHeader
             className="mb-3"
             trail={[t("nav.group.automation")]}

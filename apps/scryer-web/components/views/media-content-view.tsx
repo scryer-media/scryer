@@ -1514,9 +1514,9 @@ function TitleContextPanel({
     >
       <div
         data-slot="title-context-scroll"
-        className="relative min-h-0 flex-1 overflow-visible p-4 pb-[max(5rem,calc(1rem+env(safe-area-inset-bottom)))] min-[1024px]:overflow-y-auto sm:p-5 sm:pb-5"
+        className="relative min-h-0 flex-1 overflow-visible p-4 max-sm:px-2 pb-[max(5rem,calc(1rem+env(safe-area-inset-bottom)))] min-[1024px]:overflow-y-auto sm:p-5 sm:pb-5"
       >
-        <div className="-mx-4 -mt-4 sm:-mx-5 sm:-mt-5">
+        <div className="-mx-4 -mt-4 max-sm:-mx-2 sm:-mx-5 sm:-mt-5">
           <TitleWorkspaceHero
             backgroundUrl={backgroundUrl}
             closeLabel={t("label.clear")}
@@ -4717,7 +4717,7 @@ export function MediaContentView({
                   >
                     <div
                       data-slot="title-context-scroll"
-                      className="relative min-h-0 flex-1 overflow-y-auto p-4 pb-[max(5rem,calc(1rem+env(safe-area-inset-bottom)))] sm:p-5 sm:pb-5"
+                      className="relative min-h-0 flex-1 overflow-y-auto p-4 max-sm:px-2 pb-[max(5rem,calc(1rem+env(safe-area-inset-bottom)))] sm:p-5 sm:pb-5"
                     >
                       <SeriesOverviewContainer
                         titleId={seriesSidePanelTitleId}

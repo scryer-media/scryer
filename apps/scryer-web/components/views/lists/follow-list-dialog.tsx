@@ -359,7 +359,7 @@ function FollowListDialogBody({
       id={`${ID}-dialog`}
       className="gap-0 p-0 sm:max-h-[90dvh] sm:max-w-3xl"
     >
-      <DialogHeader className="border-b border-[var(--scry-border3)] p-5 sm:p-6">
+      <DialogHeader className="border-b border-[var(--scry-border3)] p-4 sm:p-6">
         <div className="flex items-center gap-3">
           <ProviderTile provider={manifest} />
           <div className="min-w-0">
@@ -375,7 +375,7 @@ function FollowListDialogBody({
         </div>
       </DialogHeader>
 
-      <div className="space-y-6 p-5 sm:p-6">
+      <div className="space-y-6 p-4 sm:p-6">
         {source && !source.fixedParams && paramDefinitions.length > 0 ? (
           <LabeledFieldset label={t("lists.follow.sourceHeading")}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -738,7 +738,7 @@ function FollowListDialogBody({
         ) : null}
       </div>
 
-      <DialogFooter className="border-t border-[var(--scry-border3)] p-5 sm:p-6">
+      <DialogFooter className="border-t border-[var(--scry-border3)] p-4 sm:p-6">
         <Button
           id={`${ID}-cancel`}
           type="button"

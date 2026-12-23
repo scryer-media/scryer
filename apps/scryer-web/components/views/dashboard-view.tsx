@@ -258,7 +258,7 @@ export function DashboardView({
   );
 
   return (
-    <div className="flex w-full flex-col gap-3 px-5 pb-10 pt-4">
+    <div className="flex w-full flex-col gap-3 px-5 pb-10 pt-4 max-sm:px-2 max-sm:pt-3">
       <DashboardHeader
         username={overview?.username ?? null}
         requestCount={overview?.pendingRequestCount ?? 0}

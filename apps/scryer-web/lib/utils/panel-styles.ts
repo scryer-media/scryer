@@ -1,14 +1,28 @@
+/**
+ * The space between a page's content and the edge of the screen. Phones keep
+ * it narrow, because panels bring padding of their own.
+ */
+export const PAGE_GUTTER_CLASS =
+  "px-4 py-5 max-sm:px-2 max-sm:pt-3 sm:px-6 md:px-[30px] md:py-[26px]";
 /** A page section: a bordered surface with a header strip and a body. */
 export const PANEL_CLASS =
   "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
 export const PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
+  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3 max-sm:px-3 max-sm:py-2.5";
 export const PANEL_TITLE_CLASS =
   "text-[15px] font-semibold text-[var(--scry-ink2)]";
-export const PANEL_BODY_CLASS = "p-4 sm:p-5";
+/** `--panel-gutter` tells a boxed group how far the panel's edge is. */
+export const PANEL_BODY_CLASS =
+  "panel-body p-[var(--panel-gutter)] [--panel-gutter:0.75rem] sm:[--panel-gutter:1.25rem]";
+/**
+ * On phones a boxed group in a panel body runs edge to edge as a band, so the
+ * box and the panel do not each take their own margin off the content.
+ */
+export const PANEL_BAND_CLASS =
+  "max-sm:[.panel-body>&:first-child]:-mt-[var(--panel-gutter)] max-sm:[.panel-body>&:last-child]:-mb-[var(--panel-gutter)] max-sm:[.panel-body>&:first-child]:border-t-0 max-sm:[.panel-body>&:last-child]:border-b-0 max-sm:mx-[calc(var(--panel-gutter,0px)*-1)] max-sm:w-auto max-sm:*:[--panel-gutter:0px] max-sm:in-[.panel-body]:rounded-none max-sm:in-[.panel-body]:border-x-0";
 /**
  * A flush body's table lines its outer columns up with the header's 16px
- * inset. Card-style rows on narrow screens (cells with a data-label) keep
+ * inset (12px on phones). Card-style rows on narrow screens (cells with a data-label) keep
  * their own padding.
  */
 export const PANEL_FLUSH_BODY_CLASS = [
@@ -18,10 +32,11 @@ export const PANEL_FLUSH_BODY_CLASS = [
   "min-[1280px]:[&_[data-slot=table-cell]:last-child]:pe-4",
   "max-[1279px]:[&_[data-slot=table-cell]:not([data-label]):first-child]:ps-4",
   "max-[1279px]:[&_[data-slot=table-cell]:not([data-label]):last-child]:pe-4",
+  "max-sm:[&_[data-slot=table-head]:first-child]:ps-3",
+  "max-sm:[&_[data-slot=table-cell]:not([data-label]):first-child]:ps-3",
 ].join(" ");
 /** A boxed group inside a panel body. */
-export const PANEL_INSET_CLASS =
-  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
+export const PANEL_INSET_CLASS = `rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] ${PANEL_BAND_CLASS}`;
 /**
  * The tinted square behind a page's or a panel's icon: the accent fading into
  * the palette's second accent. Callers add the size and corner radius.
@@ -29,8 +44,7 @@ export const PANEL_INSET_CLASS =
 export const PANEL_ICON_TILE_CLASS =
   "shrink-0 items-center justify-center border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.35),color-mix(in_srgb,var(--scry-accent2)_22%,transparent)),linear-gradient(var(--palette-page),var(--palette-page))] text-[var(--scry-accent-text)]";
 /** The frame around a data table, wherever the table stands. */
-export const TABLE_FRAME_CLASS =
-  "rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]";
+export const TABLE_FRAME_CLASS = `rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] ${PANEL_BAND_CLASS}`;
 /**
  * Below `sm` a table drops its header row and each row becomes a block of
  * lines, every cell showing its column's name (its data-label) beside the

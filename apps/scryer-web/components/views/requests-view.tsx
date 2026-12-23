@@ -173,6 +173,7 @@ import { normalizeTitleExternalRating } from "@/lib/utils/title-ratings";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { HelpLabel, InfoHelp } from "@/components/common/info-help";
 import { useFacets } from "@/lib/facets/use-facets";
+import { PAGE_GUTTER_CLASS } from "@/lib/utils/panel-styles";
 
 type QualityProfileOption = {
   id: string;
@@ -1668,7 +1669,9 @@ export function RequestsView({
       className="scry-scroll flex min-h-0 flex-1 overflow-y-auto bg-transparent [scrollbar-gutter:stable]"
     >
       {itemMenu.element}
-      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 py-5 pb-[calc(env(safe-area-inset-bottom)+5rem)] sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
+      <div
+        className={`mx-auto flex w-full max-w-[1240px] flex-col gap-4 pb-[calc(env(safe-area-inset-bottom)+5rem)] md:pb-[60px] ${PAGE_GUTTER_CLASS}`}
+      >
         <PageHeader
           className="mb-2"
           trail={[t("nav.group.discover")]}

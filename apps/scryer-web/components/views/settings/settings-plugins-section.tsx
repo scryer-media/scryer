@@ -940,13 +940,13 @@ export function SettingsPluginsSection({
     <div className="flex min-h-10 items-center justify-end sm:min-w-[29rem]">
       {/* Equal columns: every action takes the width of the widest, so the
           update count badge does not make Update All the odd one out. */}
-      <div className="grid w-full grid-cols-1 gap-2 sm:w-auto sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
+      <div className="flex flex-wrap justify-end gap-2 sm:grid sm:auto-cols-fr sm:grid-flow-col">
         {upgradeCount > 0 || upgradingAll ? (
           <TextActionButton
             id="settings-plugins-upgrade-all"
             tone="upgrade"
             size="sm"
-            className="w-full"
+            className="sm:w-full"
             disabled={upgradingAll || remoteActionsBlocked.upgrade}
             onClick={onUpgradeAllPlugins}
             leadingIcon={
@@ -974,7 +974,7 @@ export function SettingsPluginsSection({
           id="settings-plugins-manual-toggle"
           variant="outline"
           size="sm"
-          className="h-9 w-full"
+          className="h-9 sm:w-full"
           onClick={onToggleManualInstall}
         >
           {t("settings.pluginInstallManually")}
@@ -983,7 +983,7 @@ export function SettingsPluginsSection({
           id="settings-plugins-refresh"
           variant="outline"
           size="sm"
-          className="h-9 w-full"
+          className="h-9 sm:w-full"
           disabled={refreshing}
           onClick={onRefreshRegistry}
         >

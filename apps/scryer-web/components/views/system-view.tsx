@@ -863,7 +863,7 @@ export function SystemView({
       >
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <div className={`${PANEL_INSET_CLASS} min-h-[138px] p-4`}>
+            <div className={`${PANEL_INSET_CLASS} sm:min-h-[138px] p-4`}>
               <div className="mb-3 flex items-center gap-2">
                 <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
                   {statusReady ? (
@@ -889,7 +889,7 @@ export function SystemView({
               </div>
             </div>
 
-            <div className={`${PANEL_INSET_CLASS} min-h-[138px] p-4`}>
+            <div className={`${PANEL_INSET_CLASS} sm:min-h-[138px] p-4`}>
               <div className="mb-3 flex items-center gap-2">
                 <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
                   <Film className="h-4 w-4" />
@@ -913,7 +913,7 @@ export function SystemView({
               </p>
             </div>
 
-            <div className={`${PANEL_INSET_CLASS} min-h-[138px] p-4`}>
+            <div className={`${PANEL_INSET_CLASS} sm:min-h-[138px] p-4`}>
               <div className="mb-3 flex items-center gap-2">
                 <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
                   <Users className="h-4 w-4" />
@@ -933,7 +933,7 @@ export function SystemView({
             </div>
 
             <div
-              className={`${PANEL_INSET_CLASS} min-h-[231px] p-4 sm:col-span-2 xl:col-span-3`}
+              className={`${PANEL_INSET_CLASS} sm:min-h-[231px] p-4 sm:col-span-2 xl:col-span-3`}
             >
               <div className="mb-3 flex items-center gap-2">
                 <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
@@ -977,7 +977,7 @@ export function SystemView({
             </div>
           </div>
 
-          <div className={`${PANEL_INSET_CLASS} min-h-[380px] p-4`}>
+          <div className={`${PANEL_INSET_CLASS} sm:min-h-[380px] p-4`}>
             <p className="mb-3 font-semibold text-[var(--scry-ink2)]">
               {t("system.facetLabel")}
             </p>
@@ -996,7 +996,7 @@ export function SystemView({
                 </div>
               ))}
             </div>
-            <div className="mt-4 min-h-[116px]">
+            <div className="mt-4 sm:min-h-[116px]">
               {recentEventPreview.length > 0 ? (
                 <>
                   <p
@@ -1039,7 +1039,7 @@ export function SystemView({
             {[0, 1, 2].map((item) => (
               <div
                 key={item}
-                className={`${PANEL_INSET_CLASS} min-h-[142px] p-4 opacity-70`}
+                className={`${PANEL_INSET_CLASS} sm:min-h-[142px] p-4 opacity-70`}
               >
                 <div className="h-4 w-2/3 rounded bg-[var(--scry-border3)]" />
                 <div className="mt-3 h-3 w-1/2 rounded bg-[var(--scry-border3)]" />
@@ -1172,7 +1172,7 @@ export function SystemView({
           </div>
         ) : (
           <div
-            className={`${PANEL_INSET_CLASS} min-h-[142px] p-4 ${SYSTEM_MUTED_TEXT_CLASS}`}
+            className={`${PANEL_INSET_CLASS} sm:min-h-[142px] p-4 ${SYSTEM_MUTED_TEXT_CLASS}`}
           >
             {t("uiText.noIndexerActivityInTheLast24Hours")}
           </div>

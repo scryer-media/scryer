@@ -2042,7 +2042,7 @@ export function DiscoveryView({
       {itemMenu.element}
       <main
         {...menuGesture}
-        className="min-w-0 flex-1 overflow-y-auto px-7 py-6 pb-16 max-sm:px-4"
+        className="min-w-0 flex-1 overflow-y-auto px-7 py-6 pb-16 max-sm:px-2 max-sm:pt-3"
       >
         <div
           className={cn(
