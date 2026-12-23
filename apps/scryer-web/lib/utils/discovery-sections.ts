@@ -108,6 +108,21 @@ export function sectionIsPublicPromotion(section: { sectionType: string }) {
   return PUBLIC_PROMOTION_SECTION_TYPE_SET.has(discoverySectionType(section));
 }
 
+// Rails of titles that are not out yet. They render after every other rail.
+export const UPCOMING_DISCOVERY_SECTION_TYPES = [
+  "UPCOMING_MOVIES",
+  "UPCOMING_SERIES",
+  "UPCOMING_NEXT_SEASON",
+  "UPCOMING_YOU_MAY_LIKE",
+] as const;
+const UPCOMING_DISCOVERY_SECTION_TYPE_SET = new Set<string>(
+  UPCOMING_DISCOVERY_SECTION_TYPES,
+);
+
+export function discoverySectionIsUpcoming(section: { sectionType: string }) {
+  return UPCOMING_DISCOVERY_SECTION_TYPE_SET.has(discoverySectionType(section));
+}
+
 // The rail we prefer to seed the hero side-rail from, by explicit type rather
 // than by sniffing raw gateway titles.
 export const HERO_RAIL_PREFERRED_SECTION_TYPE = "POPULAR_RIGHT_NOW";

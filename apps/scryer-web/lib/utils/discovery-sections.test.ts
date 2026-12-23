@@ -3,6 +3,8 @@ import test from "node:test";
 
 import {
   FROM_YOUR_WATCHLIST_SECTION_TYPE,
+  UPCOMING_DISCOVERY_SECTION_TYPES,
+  discoverySectionIsUpcoming,
   orderDiscoveryHomeSections,
   type OrderableDiscoveryItem,
   type OrderableDiscoverySection,
@@ -516,4 +518,26 @@ test("a hero sourced from TRENDING_NOW stays visible in the rendered rails", () 
     ],
   });
   assert.ok(itemKeys(ordered).includes("MOVIE:hero-title"));
+});
+
+test("a rail is upcoming by its type, never by its title or id", () => {
+  for (const sectionType of UPCOMING_DISCOVERY_SECTION_TYPES) {
+    assert.equal(discoverySectionIsUpcoming({ sectionType }), true);
+  }
+  assert.equal(
+    discoverySectionIsUpcoming({ sectionType: " upcoming_movies " }),
+    true,
+  );
+  for (const sectionType of [
+    "MOST_ANTICIPATED_ANIME",
+    "TRENDING_NOW",
+    "SOMETHING_NEWER",
+  ]) {
+    const named = {
+      ...section(sectionType),
+      sectionId: "upcoming-future",
+      title: "Upcoming in the Future",
+    };
+    assert.equal(discoverySectionIsUpcoming(named), false, sectionType);
+  }
 });
