@@ -30,7 +30,7 @@ runtime-plugin-trust = [
 ]
 
 [dependencies]
-application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.5" }
+application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.6" }
 # `application-updater` always builds the Sigstore verifier; `runtime-plugin-trust`
 # adds the plugin paths that use it.
 artifact-trust = { git = "https://github.com/scryer-media/artifact-trust.git", tag = "v0.1.4", default-features = false }
@@ -104,7 +104,7 @@ libc = "0.2"
 windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp"] }
 
 [dev-dependencies]
-application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.5", features = ["test-seams"] }
+application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.6", features = ["test-seams"] }
 tokio = { workspace = true, features = ["test-util"] }
 tempfile = "3"
 wiremock = { workspace = true }

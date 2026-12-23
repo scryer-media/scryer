@@ -181,8 +181,8 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "application-updater"
-version = "0.1.5"
-source = "git+https://github.com/scryer-media/application-updater.git?tag=v0.1.5#0a12ae4933f51e6d03f4278af76b6a4ce48194e2"
+version = "0.1.6"
+source = "git+https://github.com/scryer-media/application-updater.git?tag=v0.1.6#24609eb1bb7fbea33c2e224cb088ca3dafce8608"
 dependencies = [
  "artifact-trust",
  "blake3",
