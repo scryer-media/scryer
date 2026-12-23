@@ -3813,7 +3813,7 @@ export function MediaContentView({
         }}
         size="sm"
         aria-label={t("title.viewModeToggle")}
-        className="h-[2.8125rem] w-auto shrink-0 justify-center gap-[0.1875rem] rounded-[11px] border !border-[rgba(var(--scry-accent-rgb),0.55)] bg-[var(--scry-inset)] p-[0.28125rem] shadow-none"
+        className="h-[2.8125rem] w-auto shrink-0 justify-center gap-[0.1875rem] pointer-coarse:gap-0 rounded-[11px] border !border-[rgba(var(--scry-accent-rgb),0.55)] bg-[var(--scry-inset)] p-[0.28125rem] shadow-none"
       >
         <ToggleGroupItem
           id={titleOverviewViewModeId(view, "compact")}
@@ -3822,7 +3822,7 @@ export function MediaContentView({
           size="sm"
           aria-label={t("title.viewModeCompact")}
           title={t("title.viewModeCompact")}
-          className="h-9 w-9 px-0"
+          className="touch-target h-9 w-9 px-0 [--touch-spread:0px] pointer-coarse:w-10"
         >
           <TableIcon className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>
@@ -3833,7 +3833,7 @@ export function MediaContentView({
           size="sm"
           aria-label={t("title.viewModePosterTable")}
           title={t("title.viewModePosterTable")}
-          className="h-9 w-9 px-0"
+          className="touch-target h-9 w-9 px-0 [--touch-spread:0px] pointer-coarse:w-10"
         >
           <LayoutList className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>
@@ -3844,7 +3844,7 @@ export function MediaContentView({
           size="sm"
           aria-label={t("title.viewModePoster")}
           title={t("title.viewModePoster")}
-          className="h-9 w-9 px-0"
+          className="touch-target h-9 w-9 px-0 [--touch-spread:0px] pointer-coarse:w-10"
         >
           <LayoutGrid className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>
@@ -3855,7 +3855,7 @@ export function MediaContentView({
           size="sm"
           aria-label={t("title.viewModeGraph")}
           title={t("title.viewModeGraph")}
-          className="h-9 w-9 px-0"
+          className="touch-target h-9 w-9 px-0 [--touch-spread:0px] pointer-coarse:w-10"
         >
           <GraphStar className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>

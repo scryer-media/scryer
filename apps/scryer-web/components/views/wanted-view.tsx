@@ -527,7 +527,7 @@ function StandbyChip({
   return (
     <button
       type="button"
-      className="rounded border border-[rgba(var(--scry-accent-rgb),0.35)] bg-[rgba(var(--scry-accent-rgb),0.12)] px-2 py-0.5 text-xs font-medium text-[var(--scry-accent-text)] hover:bg-[rgba(var(--scry-accent-rgb),0.2)]"
+      className="touch-target rounded border border-[rgba(var(--scry-accent-rgb),0.35)] bg-[rgba(var(--scry-accent-rgb),0.12)] px-2 py-0.5 text-xs font-medium text-[var(--scry-accent-text)] hover:bg-[rgba(var(--scry-accent-rgb),0.2)]"
       title={tooltip}
       aria-label={tooltip}
       aria-expanded={expanded}
@@ -993,7 +993,7 @@ function WantedItemsCard({
                           </p>
                         ) : null}
                       </button>
-                      <div className="mt-2 flex flex-wrap gap-2">
+                      <div className="mt-2 flex flex-wrap gap-2 pointer-coarse:mt-3 pointer-coarse:gap-y-6">
                         {statusBadge(item.status, t)}
                         <WantedProgress item={item} />
                         <NoStandbyCandidates item={item} />
@@ -1011,7 +1011,7 @@ function WantedItemsCard({
                     </div>
                     <button
                       type="button"
-                      className="touch-target p-0.5 text-muted-foreground hover:text-foreground"
+                      className="touch-target [--touch-spread:10px] p-0.5 text-muted-foreground hover:text-foreground"
                       onClick={() =>
                         void loadItemDetails(item.id, item.standbyCount)
                       }
@@ -1309,7 +1309,7 @@ function WantedItemsCard({
                             </div>
                           ) : null}
                         </button>
-                        <div className="mt-1">
+                        <div className="mt-1 pointer-coarse:mt-3">
                           <StandbyChip
                             item={item}
                             expanded={expandedItemId === item.id}
@@ -1364,7 +1364,7 @@ function WantedItemsCard({
                         {item.indexersCovered}/{item.indexersRouted}
                       </TableCodeCell>
                       <TableActionsCell className="min-w-[120px]">
-                        <div className="flex flex-wrap justify-center gap-1">
+                        <div className="flex flex-wrap justify-center gap-1 pointer-coarse:gap-4">
                           {isHeldOnAvailability(
                             item.movieAvailability,
                           ) ? null : (
@@ -1787,7 +1787,7 @@ function PendingReleasesCard({
                       <div className="flex items-start gap-2">
                         <button
                           type="button"
-                          className="touch-target mt-0.5 p-0.5 text-muted-foreground hover:text-foreground"
+                          className="touch-target [--touch-spread:10px] mt-0.5 p-0.5 text-muted-foreground hover:text-foreground"
                           onClick={() => togglePendingExpanded(item.id)}
                         >
                           {expanded ? (

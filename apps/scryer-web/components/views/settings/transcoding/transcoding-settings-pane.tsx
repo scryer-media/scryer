@@ -379,7 +379,7 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
                     <Input
                       id={selectorId(idPrefix, "start")}
                       type="time"
-                      className="h-8 w-32"
+                      className="h-8 pointer-coarse:h-10 w-32"
                       aria-label={t("transcoding.settings.windowStartFor", {
                         number: index + 1,
                       })}
@@ -400,7 +400,7 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
                     <Input
                       id={selectorId(idPrefix, "end")}
                       type="time"
-                      className="h-8 w-32"
+                      className="h-8 pointer-coarse:h-10 w-32"
                       aria-label={t("transcoding.settings.windowEndFor", {
                         number: index + 1,
                       })}

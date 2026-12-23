@@ -135,13 +135,13 @@ function EndpointField({
         value={value}
         size={value.length + 2}
         onFocus={(event) => event.currentTarget.select()}
-        className="h-9 w-auto min-w-0 max-w-full rounded-r-none font-[family-name:var(--font-code)] text-sm text-[var(--scry-ink2)]"
+        className="h-9 pointer-coarse:h-10 w-auto min-w-0 max-w-full rounded-r-none font-[family-name:var(--font-code)] text-sm text-[var(--scry-ink2)]"
       />
       <IconButton
         id={`${id}-copy`}
         label={copied ? t("label.copied") : t("label.copy")}
         tone={copied ? "enabled" : "neutral"}
-        className="-ml-px h-9 shrink-0 rounded-l-none"
+        className="-ml-px h-9 [--touch-spread:0px] pointer-coarse:size-10 shrink-0 rounded-l-none"
         onClick={onCopy}
       >
         {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
@@ -846,7 +846,7 @@ export function SettingsIndexerClientsContainer() {
                               size={revealed.apiKey.length + 2}
                               autoComplete="off"
                               onFocus={(event) => event.currentTarget.select()}
-                              className="h-9 w-auto max-w-full rounded-r-none font-[family-name:var(--font-code)] text-sm text-[var(--scry-ink2)]"
+                              className="h-9 pointer-coarse:h-10 w-auto max-w-full rounded-r-none font-[family-name:var(--font-code)] text-sm text-[var(--scry-ink2)]"
                             />
                             <IconButton
                               id="indexer-client-revealed-copy"
@@ -856,7 +856,7 @@ export function SettingsIndexerClientsContainer() {
                                   : t("label.copy")
                               }
                               tone={revealedCopied ? "enabled" : "neutral"}
-                              className="-ml-px h-9 shrink-0 rounded-l-none"
+                              className="-ml-px h-9 [--touch-spread:0px] pointer-coarse:size-10 shrink-0 rounded-l-none"
                               onClick={() => void copyRevealed()}
                             >
                               {revealedCopied ? (

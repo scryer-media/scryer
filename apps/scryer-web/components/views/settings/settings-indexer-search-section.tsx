@@ -311,7 +311,7 @@ function AdvancedField({
       </label>
       <div
         data-slot="input-group"
-        className="flex h-[38px] items-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-well px-3"
+        className="flex h-[38px] pointer-coarse:h-[42px] items-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-well px-3"
       >
         <Input
           id={id}
@@ -321,7 +321,7 @@ function AdvancedField({
           {...bounds}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="h-auto w-full border-0 bg-transparent p-0 text-[13px] tabular-nums shadow-none focus-visible:ring-0"
+          className="h-auto pointer-coarse:h-full w-full border-0 bg-transparent p-0 text-[13px] tabular-nums shadow-none focus-visible:ring-0"
         />
         {unitKey ? (
           <span className="shrink-0 text-[11px] text-[var(--scry-faint3)]">
@@ -403,7 +403,7 @@ function QueryCard({
                 onSearch();
               }
             }}
-            className="h-auto w-full border-0 bg-transparent p-0 text-[14.5px] text-[var(--scry-ink2)] shadow-none focus-visible:ring-0"
+            className="h-auto pointer-coarse:h-full w-full border-0 bg-transparent p-0 text-[14.5px] text-[var(--scry-ink2)] shadow-none focus-visible:ring-0"
           />
           {query ? (
             <IconButton
@@ -441,7 +441,7 @@ function QueryCard({
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2 pointer-coarse:gap-y-3">
         <MultiSelectDropdown
           id="indexer-search-scope-indexers"
           size="compact"

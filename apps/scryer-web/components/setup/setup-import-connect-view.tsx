@@ -69,7 +69,7 @@ const FIELD_LABEL_STYLE: CSSProperties = {
 };
 
 const MONO_INPUT_CLASS =
-  "h-[38px] rounded-md font-[family-name:var(--font-code)] text-[12.5px] text-[var(--scry-ink2)]";
+  "h-[38px] pointer-coarse:h-10 rounded-md font-[family-name:var(--font-code)] text-[12.5px] text-[var(--scry-ink2)]";
 
 export function SetupImportConnectView({
   wizard,
@@ -258,7 +258,7 @@ function InstanceCard({
       }}
     >
       {/* Top row: status dot + name (+ rename) + remove. */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 pointer-coarse:gap-5">
         <span
           aria-hidden
           style={{
@@ -282,7 +282,7 @@ function InstanceCard({
                 e.currentTarget.blur();
               }
             }}
-            className="h-7 flex-1 rounded-md text-[13.5px] font-semibold text-[var(--scry-ink2)]"
+            className="h-7 pointer-coarse:h-10 flex-1 rounded-md text-[13.5px] font-semibold text-[var(--scry-ink2)]"
             style={{
               border: "1px solid var(--scry-accent)",
               background: "var(--scry-chip)",
@@ -342,7 +342,7 @@ function InstanceCard({
 
       {/* API Key field. */}
       <div>
-        <div className="mb-[5px] flex items-center justify-between gap-3">
+        <div className="mb-[5px] flex items-center justify-between gap-3 pointer-coarse:mt-4 pointer-coarse:mb-3">
           <label style={{ ...FIELD_LABEL_STYLE, marginBottom: 0 }}>
             {t("apiExplorer.apiKey")}
           </label>

@@ -824,7 +824,7 @@ export function ManualImportDialog({
                       spellCheck={false}
                       aria-label={t("queue.manualImportSelectMatchingLabel")}
                       placeholder={t("queue.manualImportSelectMatchingLabel")}
-                      className="h-8 min-w-0 max-sm:flex-1 sm:w-56"
+                      className="h-8 pointer-coarse:h-10 min-w-0 max-sm:flex-1 sm:w-56"
                       value={rowFilterText}
                       onChange={(event) => setRowFilterText(event.target.value)}
                     />

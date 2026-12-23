@@ -29,6 +29,7 @@ import {
   canCompleteInitialAuthentication,
 } from "@/lib/utils/initial-authentication";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { SetupIntroLoading, useSetupIntroTarget } from "./setup-intro";
 import { SetupRestoreView } from "./setup-restore-view";
@@ -545,12 +546,12 @@ function AuthenticationChoice({
           </div>
         )}
         {mode === "NO_AUTHENTICATION" && (
-          <label className="flex gap-3">
-            <input
-              type="checkbox"
+          <label className="flex items-start gap-3 pointer-coarse:py-2">
+            <Checkbox
               id="initial-authentication-acknowledge"
+              className="mt-0.5"
               checked={acknowledged}
-              onChange={(e) => setAcknowledged(e.target.checked)}
+              onCheckedChange={(checked) => setAcknowledged(checked === true)}
             />
             <span>{t("initialAuth.acknowledge")}</span>
           </label>

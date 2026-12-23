@@ -1015,7 +1015,7 @@ export function SettingsSubtitlesContainer({
           title={
             <button
               type="button"
-              className="flex items-center gap-2 text-left"
+              className="touch-target flex items-center gap-2 text-left"
               onClick={() => setSubtitlesExpanded((current) => !current)}
               aria-expanded={subtitlesExpanded}
             >

@@ -56,7 +56,7 @@ export function Panel({
             ) : null}
           </div>
           {actions != null ? (
-            <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
+            <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2 pointer-coarse:gap-y-3">
               {actions}
             </div>
           ) : null}
