@@ -17013,6 +17013,7 @@ const cs: LocaleDictionary = {
   "tvApp.tomorrow": "Zítra",
   "tvApp.calendarEmpty": "V příštích dvou týdnech nic není",
   "tvApp.calendarEmptyNote": "Epizody a filmy s datem se tu objeví, jakmile se přiblíží.",
+  "tvApp.storageEmpty": "Zatím žádné složky knihovny.",
   "networkShares.title": "Síťové sdílené složky",
   "networkShares.help": "Scryer se ke sdílené složce na NAS nebo jiném počítači připojuje sám. Po přidání použijte složky pod její cestou pro knihovny a stahování.",
   "networkShares.empty": "Zatím žádné síťové sdílené složky.",

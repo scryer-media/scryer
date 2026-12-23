@@ -17564,6 +17564,7 @@ const fr: LocaleDictionary = {
   "tvApp.tomorrow": "Demain",
   "tvApp.calendarEmpty": "Rien dans les deux prochaines semaines",
   "tvApp.calendarEmptyNote": "Les épisodes et les films datés s’affichent ici à l’approche de leur sortie.",
+  "tvApp.storageEmpty": "Aucun dossier de bibliothèque pour l’instant.",
   "networkShares.title": "Partages réseau",
   "networkShares.help": "Scryer se connecte lui-même à un partage sur un NAS ou un autre ordinateur. Une fois ajouté, utilisez des dossiers sous son chemin pour les bibliothèques et les téléchargements.",
   "networkShares.empty": "Aucun partage réseau pour le moment.",

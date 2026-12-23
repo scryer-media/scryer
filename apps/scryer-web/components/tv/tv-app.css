@@ -983,3 +983,61 @@
   object-fit: cover;
   object-position: center 22%;
 }
+
+/* ── Settings ─────────────────────────────────────────────── */
+.tva-set {
+  margin: 0 -14px;
+  padding: 0 14px 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 44px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.tva-set-actions {
+  flex-shrink: 0;
+}
+
+.tva-set-block {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex-shrink: 0;
+}
+
+.tva-set-block h2 {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--tvs-hi);
+}
+
+.tva-set-failed {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.tva-stage .tva-set-row {
+  gap: 30px;
+  scroll-margin-top: 74px;
+  scroll-margin-bottom: 40px;
+}
+
+.tva-set-row svg {
+  flex-shrink: 0;
+  color: var(--tvs-mute);
+}
+
+.tva-set-row:focus svg {
+  color: rgba(7, 13, 28, 0.72);
+}
+
+.tva-set-row.is-warn b {
+  background: var(--tvs-warn);
+}
+
+.tva-set-row.is-bad b {
+  background: var(--tvs-bad);
+}

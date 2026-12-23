@@ -15534,6 +15534,7 @@ const zh_CN: LocaleDictionary = {
   "tvApp.tomorrow": "明天",
   "tvApp.calendarEmpty": "未来两周没有内容",
   "tvApp.calendarEmptyNote": "有日期的剧集和电影临近时会显示在这里。",
+  "tvApp.storageEmpty": "还没有媒体库文件夹。",
   "networkShares.title": "网络共享",
   "networkShares.help": "Scryer 会自行连接到 NAS 或其他计算机上的共享。添加后，可将其路径下的文件夹用于媒体库和下载。",
   "networkShares.empty": "尚无网络共享。",

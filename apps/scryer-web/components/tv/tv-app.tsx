@@ -28,12 +28,14 @@ import {
 } from "@/lib/utils/tv-app";
 import { TV_CALENDAR_PATH } from "@/lib/utils/tv-calendar";
 import { TV_SEARCH_PATH } from "@/lib/utils/tv-search";
+import { TV_SETTINGS_PATH } from "@/lib/utils/tv-settings";
 
 import { TvActivity } from "./tv-activity";
 import { TvCalendar } from "./tv-calendar";
 import { TvHome } from "./tv-home";
 import { TvLibrary } from "./tv-library";
 import { TvSearch } from "./tv-search";
+import { TvSettings } from "./tv-settings";
 import { TvToastProvider, type TvToast } from "./tv-parts";
 import { TvShareSetup } from "./tv-share-setup";
 import { TvTitleScreen } from "./tv-title";
@@ -228,6 +230,8 @@ export function TvApp({
                 />
               ) : route.kind === "activity" ? (
                 <TvActivity />
+              ) : route.kind === "settings" ? (
+                <TvSettings user={user} onOpenFullApp={openFullApp} />
               ) : route.kind === "calendar" ? (
                 <TvCalendar language={language} />
               ) : route.kind === "search" ? (
@@ -293,8 +297,8 @@ export function TvApp({
               <RailItem
                 icon={SlidersHorizontal}
                 name={t("nav.settings")}
-                current={false}
-                onClick={openFullApp}
+                current={route.kind === "settings"}
+                onClick={() => navigate(TV_SETTINGS_PATH)}
               />
             </nav>
             {toast ? (

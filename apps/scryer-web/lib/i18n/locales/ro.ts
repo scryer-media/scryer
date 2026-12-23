@@ -17542,6 +17542,7 @@ const ro: LocaleDictionary = {
   "tvApp.tomorrow": "Mâine",
   "tvApp.calendarEmpty": "Nimic în următoarele două săptămâni",
   "tvApp.calendarEmptyNote": "Episoadele și filmele cu o dată apar aici pe măsură ce se apropie.",
+  "tvApp.storageEmpty": "Încă nu există foldere de bibliotecă.",
   "networkShares.title": "Partajări de rețea",
   "networkShares.help": "Scryer se conectează singur la o partajare de pe un NAS sau de pe alt computer. După adăugare, folosiți dosare de sub calea ei pentru biblioteci și descărcări.",
   "networkShares.empty": "Nicio partajare de rețea încă.",

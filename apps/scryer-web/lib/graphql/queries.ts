@@ -7625,3 +7625,18 @@ export const tvCalendarQuery = `query TvCalendar($startDate: Date!, $endDate: Da
     }
   }
 }`;
+
+/** The TV settings screen's heading. */
+export const tvSettingsQuery = `query TvSettings {
+  scryerVersion
+}`;
+
+/** The folders a TV lists under Storage: where, whose, and how full. */
+export const tvStorageQuery = `query TvStorage {
+  storageRoots {
+    path
+    libraryName
+    usedBytes
+    totalBytes
+  }
+}`;

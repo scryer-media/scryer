@@ -17444,6 +17444,7 @@ const de: LocaleDictionary = {
   "tvApp.tomorrow": "Morgen",
   "tvApp.calendarEmpty": "Nichts in den nächsten zwei Wochen",
   "tvApp.calendarEmptyNote": "Episoden und Filme mit einem Datum erscheinen hier, sobald sie anstehen.",
+  "tvApp.storageEmpty": "Noch keine Bibliotheksordner.",
   "networkShares.title": "Netzwerkfreigaben",
   "networkShares.help": "Scryer verbindet sich selbst mit einer Freigabe auf einem NAS oder einem anderen Computer. Nach dem Hinzufügen können Ordner unter ihrem Pfad für Bibliotheken und Downloads verwendet werden.",
   "networkShares.empty": "Noch keine Netzwerkfreigaben.",

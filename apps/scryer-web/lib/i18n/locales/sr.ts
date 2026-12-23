@@ -17225,6 +17225,7 @@ const sr: LocaleDictionary = {
   "tvApp.tomorrow": "Сутра",
   "tvApp.calendarEmpty": "Ништа у наредне две недеље",
   "tvApp.calendarEmptyNote": "Епизоде и филмови са датумом појављују се овде како се приближавају.",
+  "tvApp.storageEmpty": "Још нема фасцикли библиотеке.",
   "networkShares.title": "Мрежна дељења",
   "networkShares.help": "Scryer се сам повезује са дељењем на NAS-у или другом рачунару. Након додавања користите фасцикле испод његове путање за библиотеке и преузимања.",
   "networkShares.empty": "Још нема мрежних дељења.",

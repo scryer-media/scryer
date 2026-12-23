@@ -17496,6 +17496,7 @@ const es: LocaleDictionary = {
   "tvApp.tomorrow": "Mañana",
   "tvApp.calendarEmpty": "Nada en las próximas dos semanas",
   "tvApp.calendarEmptyNote": "Los episodios y las películas con fecha aparecen aquí a medida que se acercan.",
+  "tvApp.storageEmpty": "Aún no hay carpetas de biblioteca.",
   "networkShares.title": "Recursos compartidos de red",
   "networkShares.help": "Scryer se conecta por sí mismo a un recurso compartido de un NAS u otro equipo. Tras añadirlo, usa carpetas bajo su ruta para bibliotecas y descargas.",
   "networkShares.empty": "Aún no hay recursos compartidos de red.",

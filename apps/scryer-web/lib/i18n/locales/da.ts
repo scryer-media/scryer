@@ -17203,6 +17203,7 @@ const da: LocaleDictionary = {
   "tvApp.tomorrow": "I morgen",
   "tvApp.calendarEmpty": "Intet i de næste to uger",
   "tvApp.calendarEmptyNote": "Afsnit og film med en dato vises her, når de nærmer sig.",
+  "tvApp.storageEmpty": "Ingen biblioteksmapper endnu.",
   "networkShares.title": "Netværksshares",
   "networkShares.help": "Scryer opretter selv forbindelse til et share på en NAS eller en anden computer. Når det er tilføjet, kan du bruge mapper under dets sti til biblioteker og downloads.",
   "networkShares.empty": "Ingen netværksshares endnu.",

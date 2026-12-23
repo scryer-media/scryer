@@ -17399,6 +17399,7 @@ const pt_BR: LocaleDictionary = {
   "tvApp.tomorrow": "Amanhã",
   "tvApp.calendarEmpty": "Nada nas próximas duas semanas",
   "tvApp.calendarEmptyNote": "Episódios e filmes com data aparecem aqui conforme se aproximam.",
+  "tvApp.storageEmpty": "Ainda não há pastas de biblioteca.",
   "networkShares.title": "Compartilhamentos de rede",
   "networkShares.help": "O Scryer se conecta por conta própria a um compartilhamento em um NAS ou outro computador. Depois de adicionar, use pastas sob o caminho dele para bibliotecas e downloads.",
   "networkShares.empty": "Ainda não há compartilhamentos de rede.",

@@ -17382,6 +17382,7 @@ const ru: LocaleDictionary = {
   "tvApp.tomorrow": "Завтра",
   "tvApp.calendarEmpty": "В ближайшие две недели ничего нет",
   "tvApp.calendarEmptyNote": "Эпизоды и фильмы с датой появляются здесь по мере приближения.",
+  "tvApp.storageEmpty": "Папок библиотеки пока нет.",
   "networkShares.title": "Сетевые папки",
   "networkShares.help": "Scryer сам подключается к сетевой папке на NAS или другом компьютере. После добавления используйте папки внутри её пути для библиотек и загрузок.",
   "networkShares.empty": "Сетевых папок пока нет.",

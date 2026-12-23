@@ -17234,6 +17234,7 @@ const nb: LocaleDictionary = {
   "tvApp.tomorrow": "I morgen",
   "tvApp.calendarEmpty": "Ingenting de neste to ukene",
   "tvApp.calendarEmptyNote": "Episoder og filmer med en dato vises her når de nærmer seg.",
+  "tvApp.storageEmpty": "Ingen bibliotekmapper ennå.",
   "networkShares.title": "Nettverksressurser",
   "networkShares.help": "Scryer kobler selv til en delt ressurs på en NAS eller en annen datamaskin. Når den er lagt til, kan du bruke mapper under banen dens til biblioteker og nedlastinger.",
   "networkShares.empty": "Ingen nettverksressurser ennå.",

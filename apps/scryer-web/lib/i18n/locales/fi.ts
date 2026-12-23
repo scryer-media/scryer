@@ -17177,6 +17177,7 @@ const fi: LocaleDictionary = {
   "tvApp.tomorrow": "Huomenna",
   "tvApp.calendarEmpty": "Ei mitään seuraavan kahden viikon aikana",
   "tvApp.calendarEmptyNote": "Jaksot ja elokuvat, joilla on päivämäärä, näkyvät täällä ajankohdan lähestyessä.",
+  "tvApp.storageEmpty": "Ei vielä kirjastokansioita.",
   "networkShares.title": "Verkkojaot",
   "networkShares.help": "Scryer yhdistää itse NAS-laitteen tai toisen tietokoneen jakoon. Lisäämisen jälkeen voit käyttää sen polun alla olevia kansioita kirjastoille ja latauksille.",
   "networkShares.empty": "Ei vielä verkkojakoja.",

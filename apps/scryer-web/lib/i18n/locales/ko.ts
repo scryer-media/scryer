@@ -16805,6 +16805,7 @@ const ko: LocaleDictionary = {
   "tvApp.tomorrow": "내일",
   "tvApp.calendarEmpty": "앞으로 2주 동안 예정된 항목이 없습니다",
   "tvApp.calendarEmptyNote": "날짜가 정해진 에피소드와 영화가 다가오면 여기에 표시됩니다.",
+  "tvApp.storageEmpty": "아직 라이브러리 폴더가 없습니다.",
   "networkShares.title": "네트워크 공유",
   "networkShares.help": "Scryer가 NAS나 다른 컴퓨터의 공유에 직접 연결합니다. 추가한 뒤에는 해당 경로 아래의 폴더를 라이브러리와 다운로드에 사용할 수 있습니다.",
   "networkShares.empty": "아직 네트워크 공유가 없습니다.",
