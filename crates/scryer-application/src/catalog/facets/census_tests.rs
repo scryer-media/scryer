@@ -55,7 +55,6 @@ const BASELINE: &[(&str, usize)] = &[
     ("scryer-interface-media", 12),
     ("scryer-interface-media-types", 1),
     ("scryer-interface-metadata", 2),
-    ("scryer-interface-query", 1),
     ("scryer-nab", 15),
     ("scryer-plugins", 5),
 ];

@@ -2167,7 +2167,7 @@ impl CatalogQueries {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let facet = input.facet.into_domain();
-        if facet == scryer_domain::MediaFacet::Movie {
+        if !scryer_application::facet_definition(&facet).has_episodes {
             return Err(to_gql_error(AppError::validation_refused(
                 scryer_interface_core::refusal::INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED,
                 "libraryNumbering is only valid for series and anime titles",
