@@ -82,7 +82,7 @@ export function QuickHighlightColorPicker() {
             aria-pressed={selectedColor === preset.value}
             disabled={disabled}
             onClick={() => void select(preset.value)}
-            className="relative size-8 shrink-0 rounded-[9px] outline-none transition hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-wait disabled:opacity-60"
+            className="touch-target relative size-8 shrink-0 rounded-[9px] outline-none transition hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-wait disabled:opacity-60"
             style={{ backgroundColor: preset.value }}
           >
             {selectedColor === preset.value && (

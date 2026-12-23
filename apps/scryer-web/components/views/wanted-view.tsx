@@ -1007,7 +1007,7 @@ function WantedItemsCard({
                     </div>
                     <button
                       type="button"
-                      className="p-0.5 text-muted-foreground hover:text-foreground"
+                      className="touch-target p-0.5 text-muted-foreground hover:text-foreground"
                       onClick={() =>
                         void loadItemDetails(item.id, item.standbyCount)
                       }
@@ -1161,7 +1161,7 @@ function WantedItemsCard({
                                   <div className="mt-3 border-t border-border pt-3">
                                     <button
                                       type="button"
-                                      className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                                      className="touch-target inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                                       onClick={() =>
                                         toggleDecisionScoring(d.id)
                                       }
@@ -1271,7 +1271,7 @@ function WantedItemsCard({
                     >
                       <TableCell className="text-center">
                         <button
-                          className="p-0.5 text-muted-foreground hover:text-foreground"
+                          className="touch-target p-0.5 text-muted-foreground hover:text-foreground"
                           onClick={() =>
                             void loadItemDetails(item.id, item.standbyCount)
                           }
@@ -1474,7 +1474,7 @@ function WantedItemsCard({
                                           {hasScoringBreakdown ? (
                                             <button
                                               type="button"
-                                              className="p-0.5 text-muted-foreground hover:text-foreground"
+                                              className="touch-target p-0.5 text-muted-foreground hover:text-foreground"
                                               onClick={() =>
                                                 toggleDecisionScoring(d.id)
                                               }
@@ -1784,7 +1784,7 @@ function PendingReleasesCard({
                       <div className="flex items-start gap-2">
                         <button
                           type="button"
-                          className="mt-0.5 p-0.5 text-muted-foreground hover:text-foreground"
+                          className="touch-target mt-0.5 p-0.5 text-muted-foreground hover:text-foreground"
                           onClick={() => togglePendingExpanded(item.id)}
                         >
                           {expanded ? (
@@ -1983,7 +1983,7 @@ function PendingReleasesCard({
                                 "expand",
                                 item.id,
                               )}
-                              className="p-0.5 text-muted-foreground hover:text-foreground"
+                              className="touch-target p-0.5 text-muted-foreground hover:text-foreground"
                               onClick={() => togglePendingExpanded(item.id)}
                             >
                               {expanded ? (

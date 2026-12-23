@@ -494,7 +494,7 @@ function DecisionVotes({
         <button
           type="button"
           onClick={onExpand}
-          className="text-xs text-[var(--scry-accent-text)] underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none"
+          className="touch-target text-xs text-[var(--scry-accent-text)] underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none"
         >
           {t("settings.requestDecisionOtherRules", { count: rest.length })}
         </button>

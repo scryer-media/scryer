@@ -2256,6 +2256,65 @@ body {
   }
 }
 
+/* On touch, a small control answers taps over at least 44px of height, and of
+   width where it stands alone. The control itself keeps its size: an unseen
+   box around it takes the taps. Beside other controls the box grows by at most
+   6px a side, about half the usual gap, so it does not cover its neighbour.
+   In the base layer, so a control placed with `absolute` stays where it is. */
+@layer base {
+  @media (pointer: coarse) {
+    :is(
+      [data-slot="button"],
+      [data-slot="add-new-button"],
+      [data-slot="checkbox"],
+      [data-slot="switch"],
+      [data-slot="select-trigger"],
+      [data-slot="popover-trigger"],
+      [data-slot="dropdown-menu-trigger"],
+      [data-slot="table-disclosure-button"],
+      [data-slot="filter-tab"],
+      [data-slot="dialog-close"],
+      [data-slot="sheet-close"],
+      .touch-target
+    ) {
+      position: relative;
+      --touch-spread: 6px;
+    }
+    [data-slot="popover-trigger"] {
+      --touch-spread: 4px;
+    }
+    :is([data-slot="checkbox"], [data-slot="switch"]),
+    :is(
+      [data-slot="button"],
+      [data-slot="popover-trigger"],
+      [data-slot="dialog-close"],
+      [data-slot="sheet-close"],
+      .touch-target
+    ):only-child {
+      --touch-spread: 13px;
+    }
+    :is(
+      [data-slot="button"],
+      [data-slot="add-new-button"],
+      [data-slot="checkbox"],
+      [data-slot="switch"],
+      [data-slot="select-trigger"],
+      [data-slot="popover-trigger"],
+      [data-slot="dropdown-menu-trigger"],
+      [data-slot="table-disclosure-button"],
+      [data-slot="filter-tab"],
+      [data-slot="dialog-close"],
+      [data-slot="sheet-close"],
+      .touch-target
+    )::after {
+      content: "";
+      position: absolute;
+      inset-block: clamp(-10px, (100% - 44px) / 2, 0px);
+      inset-inline: clamp(-1 * var(--touch-spread), (100% - 44px) / 2, 0px);
+    }
+  }
+}
+
 /* A row dragged by a PointerReorderHandle grabs anywhere but its controls. */
 [data-reorder-grab] {
   cursor: grab;

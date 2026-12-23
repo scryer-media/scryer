@@ -693,7 +693,7 @@ export function ActivityView({
           ) : (
             <button
               type="button"
-              className="inline-flex w-full items-center gap-1 text-left font-medium text-foreground transition-colors hover:text-foreground/80"
+              className="touch-target inline-flex w-full items-center gap-1 text-left font-medium text-foreground transition-colors hover:text-foreground/80"
               onClick={() => handleSort(key)}
             >
               <span>{label}</span>

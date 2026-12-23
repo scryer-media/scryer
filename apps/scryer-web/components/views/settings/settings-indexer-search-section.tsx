@@ -729,7 +729,7 @@ function HealthLine({
           id="indexer-search-retry-failed"
           type="button"
           onClick={onRetryFailed}
-          className="flex items-center gap-1.5 whitespace-nowrap text-[11.5px] font-semibold text-[var(--scry-accent-text)] hover:underline"
+          className="touch-target flex items-center gap-1.5 whitespace-nowrap text-[11.5px] font-semibold text-[var(--scry-accent-text)] hover:underline"
         >
           <RotateCcw className="h-3 w-3" />
           {t("indexerSearch.health.retryFailed")}
@@ -1110,7 +1110,7 @@ function ReleaseRow({
             <button
               type="button"
               onClick={() => onToggleExpanded(release)}
-              className="min-w-0 whitespace-normal [overflow-wrap:anywhere] text-left text-[13.5px] font-semibold text-[var(--scry-ink3)] hover:underline"
+              className="touch-target min-w-0 whitespace-normal [overflow-wrap:anywhere] text-left text-[13.5px] font-semibold text-[var(--scry-ink3)] hover:underline"
             >
               {release.title}
             </button>

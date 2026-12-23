@@ -524,7 +524,7 @@ export const TitleTable = React.memo(function TitleTable({
         <button
           type="button"
           className={cn(
-            "inline-flex w-full items-center gap-1 text-left text-[11px] font-bold uppercase tracking-[0.05em] text-[var(--scry-faint2)] transition-colors hover:text-[var(--scry-muted2)]",
+            "touch-target inline-flex w-full items-center gap-1 text-left text-[11px] font-bold uppercase tracking-[0.05em] text-[var(--scry-faint2)] transition-colors hover:text-[var(--scry-muted2)]",
             buttonClassName,
           )}
           onClick={() => handleSort(key)}

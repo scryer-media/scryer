@@ -555,7 +555,7 @@ function SearchResultRow({
                   expanded ? t("nzb.hideScoringLog") : t("nzb.showScoringLog")
                 }
                 className={cn(
-                  "text-[14px] font-bold tabular-nums underline-offset-2 hover:underline",
+                  "touch-target text-[14px] font-bold tabular-nums underline-offset-2 hover:underline",
                   scoreClassName,
                 )}
               >
@@ -687,7 +687,7 @@ function SearchResultRow({
                         ? t("nzb.hideScoringLog")
                         : t("nzb.showScoringLog")
                     }
-                    className="inline-flex items-center gap-1"
+                    className="touch-target inline-flex items-center gap-1"
                   >
                     {t("nzb.score")}
                     <span
@@ -887,7 +887,7 @@ function SearchResultRow({
             hasLog ? (
               <button
                 type="button"
-                className={`text-sm font-[family-name:var(--font-code)] underline-offset-2 hover:underline ${scoreToneClassName(decision.releaseScore)}`}
+                className={`touch-target text-sm font-[family-name:var(--font-code)] underline-offset-2 hover:underline ${scoreToneClassName(decision.releaseScore)}`}
                 data-ui="score-log-toggle"
                 onClick={() => setExpanded((prev) => !prev)}
                 aria-label={
@@ -1268,7 +1268,7 @@ function SearchResultBucketsContent({
                   <th className="px-2 py-3 text-center text-base font-bold text-foreground">
                     <button
                       type="button"
-                      className="inline-flex w-full items-center justify-center gap-1"
+                      className="touch-target inline-flex w-full items-center justify-center gap-1"
                       onClick={() => handleSort("score")}
                     >
                       {t("nzb.score")} {renderSortIcon("score")}
@@ -1277,7 +1277,7 @@ function SearchResultBucketsContent({
                   <th className="px-2 py-3 text-center text-base font-bold text-foreground">
                     <button
                       type="button"
-                      className="inline-flex w-full items-center justify-center gap-1"
+                      className="touch-target inline-flex w-full items-center justify-center gap-1"
                       onClick={() => handleSort("size")}
                     >
                       {t("nzb.size")} {renderSortIcon("size")}

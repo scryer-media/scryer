@@ -1,12 +1,7 @@
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
 import { Panel } from "@/components/common/panel";
 import * as React from "react";
-import {
-  ChevronDown,
-  ChevronUp,
-  TextSearch,
-  RefreshCw,
-} from "lucide-react";
+import { ChevronDown, ChevronUp, TextSearch, RefreshCw } from "lucide-react";
 import { useClient } from "urql";
 
 import { Button } from "@/components/ui/button";
@@ -268,7 +263,7 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
                       <TableCell className="text-center">
                         <button
                           type="button"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-muted3)] transition hover:border-[var(--scry-bhover2)] hover:text-[var(--scry-ink2)]"
+                          className="touch-target inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-muted3)] transition hover:border-[var(--scry-bhover2)] hover:text-[var(--scry-ink2)]"
                           onClick={() => toggleExpanded(event.eventId)}
                           aria-label={
                             isExpanded

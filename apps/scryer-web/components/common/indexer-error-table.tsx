@@ -352,7 +352,7 @@ export function IndexerErrorTable({
                   <TableCell className="text-center">
                     <button
                       type="button"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border/60 bg-card/80 text-muted-foreground transition hover:text-foreground"
+                      className="touch-target inline-flex h-8 w-8 items-center justify-center rounded-md border border-border/60 bg-card/80 text-muted-foreground transition hover:text-foreground"
                       onClick={() => toggleExpanded(item.id)}
                       aria-expanded={expanded}
                       aria-controls={selectorId(

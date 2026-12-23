@@ -1677,7 +1677,7 @@ function ProviderStatus({
       return (
         <button
           type="button"
-          className="flex items-center gap-1 text-left text-[11px] text-[var(--scry-danger-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="touch-target flex items-center gap-1 text-left text-[11px] text-[var(--scry-danger-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           title={lastError ?? t("indexerErrors.history")}
           onClick={onOpenErrorHistory}
         >

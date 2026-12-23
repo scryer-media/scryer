@@ -507,7 +507,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
             disabled={!onSetEpisodeMonitored || episodeToggling}
             aria-label={t("title.episodeMonitored")}
             className={cn(
-              "mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded transition-colors",
+              "touch-target mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded transition-colors",
               cardDimClass,
               episodeToggling && "opacity-50",
               episode.monitored
@@ -677,7 +677,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
               disabled={episodeToggling}
               aria-label={t("title.episodeMonitored")}
               className={cn(
-                "inline-flex size-6 translate-x-2 items-center justify-center rounded transition-colors",
+                "touch-target inline-flex size-6 translate-x-2 items-center justify-center rounded transition-colors",
                 episodeToggling && "opacity-50",
                 episode.monitored
                   ? "text-[var(--scry-success-text-soft)]"

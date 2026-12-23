@@ -693,7 +693,7 @@ function SeasonSectionImpl({
               disabled={!onSetCollectionMonitored || seasonToggling}
               aria-label={t("title.seasonMonitored")}
               className={cn(
-                "inline-flex size-6 shrink-0 items-center justify-center rounded transition-colors",
+                "touch-target inline-flex size-6 shrink-0 items-center justify-center rounded transition-colors",
                 seasonToggling && "opacity-50",
                 seasonCheckedState === true
                   ? "text-[var(--scry-success-text-soft)]"

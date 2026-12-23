@@ -396,7 +396,7 @@ export function CatalogFiltersPanel({
             <button
               type="button"
               onClick={onCollapse}
-              className="flex size-7 shrink-0 items-center justify-center rounded-[7px] border border-[var(--scry-baccent)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)] transition hover:bg-[var(--scry-hover)]"
+              className="touch-target flex size-7 shrink-0 items-center justify-center rounded-[7px] border border-[var(--scry-baccent)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)] transition hover:bg-[var(--scry-hover)]"
               aria-label={t("label.close")}
               title={t("label.close")}
             >
@@ -495,7 +495,7 @@ export function CatalogFiltersPanel({
               onClick={onRetryOptions}
               aria-label={t("title.catalogFilters.retry")}
               title={t("title.catalogFilters.retry")}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--scry-danger-text)] transition hover:bg-[rgba(255,255,255,0.08)]"
+              className="touch-target flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--scry-danger-text)] transition hover:bg-[rgba(255,255,255,0.08)]"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             </button>

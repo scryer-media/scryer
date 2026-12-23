@@ -578,7 +578,7 @@ export function SettingsProfileSection({
                   disabled={savingHighlightColor !== null || appearanceSaving}
                   onClick={() => onSelectHighlightColor(preset.value)}
                   className={cn(
-                    "relative size-8 shrink-0 rounded-[9px] border-0 outline-none transition",
+                    "touch-target relative size-8 shrink-0 rounded-[9px] border-0 outline-none transition",
                     "focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--scry-card2)]",
                     "disabled:cursor-not-allowed",
                     selected
@@ -1610,7 +1610,7 @@ function ProfileFacetVisibility({
           {t("profile.facetVisibilityDescription")}
         </p>
       </div>
-      <div className="flex flex-col items-end gap-2">
+      <div className="flex flex-col items-end gap-2 max-sm:gap-5">
         {FACET_REGISTRY.map((facet) => {
           const disabledByInstance = instanceDisabled.has(facet.id);
           const visible = !hidden.has(facet.id) && !disabledByInstance;

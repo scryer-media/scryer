@@ -919,7 +919,7 @@ function TitleRow({
                 aria-label={t("move.transferFilesForTitle", {
                   title: row.name,
                 })}
-                className="shrink-0 rounded p-1 hover:bg-muted"
+                className="touch-target shrink-0 rounded p-1 hover:bg-muted"
                 aria-expanded={expanded}
                 id={`location-operation-title-toggle-${row.titleId}`}
                 aria-controls={`transfer-detail-${row.titleId}`}

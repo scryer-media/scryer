@@ -800,7 +800,7 @@ function RenameTokenReferenceList({
                     <button
                       type="button"
                       aria-label={applicabilityLabels[scope]}
-                      className="inline-flex size-7 items-center justify-center rounded-full border border-border bg-background/70 text-muted-foreground transition-colors hover:border-[var(--scry-accent)] hover:bg-accent hover:text-foreground"
+                      className="touch-target inline-flex size-7 items-center justify-center rounded-full border border-border bg-background/70 text-muted-foreground transition-colors hover:border-[var(--scry-accent)] hover:bg-accent hover:text-foreground"
                       onClick={() => applicabilityActions[scope](item.token)}
                     >
                       <Icon className="size-3.5" aria-hidden="true" />

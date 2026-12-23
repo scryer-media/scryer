@@ -45,7 +45,7 @@ export function PageFilterBuilder({
           title={compact ? label : undefined}
           data-testid="page-filter-builder"
           className={cn(
-            "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] font-medium text-[var(--scry-body)] transition hover:border-[rgba(var(--scry-accent-rgb),0.48)]",
+            "touch-target inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] font-medium text-[var(--scry-body)] transition hover:border-[rgba(var(--scry-accent-rgb),0.48)]",
             className,
           )}
         >
@@ -70,7 +70,7 @@ export function PageFilterBuilder({
           <button
             type="button"
             onClick={onClear}
-            className="text-xs font-semibold text-[var(--scry-accent-ring)] hover:underline"
+            className="touch-target text-xs font-semibold text-[var(--scry-accent-ring)] hover:underline"
           >
             {t("pageFilters.clearAll")}
           </button>

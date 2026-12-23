@@ -323,7 +323,7 @@ export function AddTitleForm({
                             onClick={() =>
                               onOpenOverview(overviewTargetView, item)
                             }
-                            className="block text-left text-sm font-medium text-foreground hover:underline"
+                            className="touch-target block text-left text-sm font-medium text-foreground hover:underline"
                           >
                             {item.name}
                           </button>
@@ -390,7 +390,7 @@ export function AddTitleForm({
                             onClick={() =>
                               onOpenOverview(overviewTargetView, item)
                             }
-                            className="hover:text-foreground hover:underline"
+                            className="touch-target hover:text-foreground hover:underline"
                           >
                             {item.name}
                           </button>

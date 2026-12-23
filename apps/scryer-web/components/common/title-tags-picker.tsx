@@ -203,7 +203,7 @@ export function TitleTagsPicker({
               title={t("title.tagsRemove", { label })}
               onClick={() => removeLabel(label)}
               disabled={disabled}
-              className="rounded-[5px] p-0.5 transition hover:bg-[rgba(var(--scry-accent-rgb),0.28)] disabled:opacity-50"
+              className="touch-target rounded-[5px] p-0.5 transition hover:bg-[rgba(var(--scry-accent-rgb),0.28)] disabled:opacity-50"
             >
               <X className="h-3 w-3" aria-hidden="true" />
             </button>

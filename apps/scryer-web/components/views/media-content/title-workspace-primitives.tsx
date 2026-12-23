@@ -56,7 +56,7 @@ export function TitleWorkspaceHero({
             <button
               type="button"
               aria-label={closeLabel}
-              className="flex size-8 items-center justify-center rounded-[9px] border border-[var(--scry-border2)] bg-background/90 text-foreground backdrop-blur-md transition hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="touch-target flex size-8 items-center justify-center rounded-[9px] border border-[var(--scry-border2)] bg-background/90 text-foreground backdrop-blur-md transition hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               onClick={onClose}
             >
               <X className="h-4 w-4" />
@@ -204,7 +204,7 @@ export function TitleWorkspaceHeaderLink({
   return (
     <button
       type="button"
-      className="inline-flex h-7 items-center gap-1 rounded-[7px] px-1.5 text-[12px] font-semibold text-[var(--scry-accent-ring)] transition hover:bg-[rgba(var(--scry-accent-rgb),0.12)] hover:text-[var(--scry-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
+      className="touch-target inline-flex h-7 items-center gap-1 rounded-[7px] px-1.5 text-[12px] font-semibold text-[var(--scry-accent-ring)] transition hover:bg-[rgba(var(--scry-accent-rgb),0.12)] hover:text-[var(--scry-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
       onClick={onClick}
     >
       <span>{label}</span>

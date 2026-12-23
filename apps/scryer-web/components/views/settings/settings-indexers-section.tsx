@@ -601,7 +601,7 @@ function IndexerStatusCell({
       return (
         <button
           type="button"
-          className="text-left text-[var(--scry-danger-text-soft)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="touch-target text-left text-[var(--scry-danger-text-soft)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           title={
             indexer.lastErrorMessage
               ? `${indexer.lastErrorMessage}\n${indexer.lastErrorAt}`
@@ -1775,7 +1775,7 @@ export function SettingsIndexersSection({
                             <div className="flex items-center gap-1">
                               <button
                                 type="button"
-                                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                className="touch-target inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                                 aria-label={t("settings.indexerRoutingScope", {
                                   scope: indexer.name,
                                 })}

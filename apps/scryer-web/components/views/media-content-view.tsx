@@ -750,7 +750,7 @@ function TitleContextForYouPanel({
             type="button"
             aria-expanded={!collapsed}
             onClick={onToggleCollapsed}
-            className="-m-1 flex items-center gap-3 rounded-[12px] p-1 text-left transition-colors hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
+            className="touch-target -m-1 flex items-center gap-3 rounded-[12px] p-1 text-left transition-colors hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
           >
             {heading}
             <ChevronDown

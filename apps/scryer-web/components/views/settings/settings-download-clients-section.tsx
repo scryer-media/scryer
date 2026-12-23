@@ -977,7 +977,7 @@ export function SettingsDownloadClientsSection({
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
-                            className="inline-flex h-9 w-9 shrink-0 sm:h-6 sm:w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                            className="touch-target inline-flex h-9 w-9 shrink-0 sm:h-6 sm:w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                             aria-label={t(
                               "settings.downloadClientRoutingScope",
                               {

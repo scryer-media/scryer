@@ -764,7 +764,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
       >
         <button
           type="button"
-          className="inline-flex w-full items-center gap-1 text-left font-semibold text-[var(--scry-muted2)] transition-colors hover:text-[var(--scry-ink2)]"
+          className="touch-target inline-flex w-full items-center gap-1 text-left font-semibold text-[var(--scry-muted2)] transition-colors hover:text-[var(--scry-ink2)]"
           onClick={() => handleSort(key)}
         >
           <span>{label}</span>
@@ -1469,7 +1469,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-[var(--scry-border3)] pt-3">
           <button
             type="button"
-            className={`text-xs font-medium underline-offset-4 hover:text-[var(--scry-ink2)] hover:underline ${JOBS_MUTED_TEXT_CLASS}`}
+            className={`touch-target text-xs font-medium underline-offset-4 hover:text-[var(--scry-ink2)] hover:underline ${JOBS_MUTED_TEXT_CLASS}`}
             onClick={() => onSelectJob(jobTargetOf(job))}
           >
             {t("jobs.recentRuns")}

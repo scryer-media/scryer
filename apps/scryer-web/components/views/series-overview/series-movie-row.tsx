@@ -405,7 +405,7 @@ export function SeriesMovieTimelineSection(
             disabled={!onSetSeriesMovieMonitored || seriesMovieToggling}
             aria-label={t("title.seriesMovieMonitored")}
             className={cn(
-              "inline-flex size-6 shrink-0 items-center justify-center rounded transition-colors",
+              "touch-target inline-flex size-6 shrink-0 items-center justify-center rounded transition-colors",
               seriesMovieToggling && "opacity-50",
               link.monitored
                 ? "text-[var(--scry-success-text-soft)]"

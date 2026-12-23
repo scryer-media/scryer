@@ -222,7 +222,7 @@ export function ListTable({
                     <button
                       id={`list-open-${subscription.id}`}
                       type="button"
-                      className="block max-w-full truncate text-left text-[14px] font-semibold text-[var(--scry-ink)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
+                      className="touch-target block max-w-full truncate text-left text-[14px] font-semibold text-[var(--scry-ink)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
                       onClick={(event) => {
                         event.stopPropagation();
                         onOpen(subscription);

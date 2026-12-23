@@ -151,7 +151,7 @@ export function SetupPersonaView({
                           onClick={() =>
                             onFacetPrefsChange(facet, { ...prefs, persona })
                           }
-                          className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
+                          className={`touch-target inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
                             prefs.persona === persona
                               ? "border-primary bg-primary text-primary-foreground"
                               : "border-border bg-background text-foreground hover:bg-muted"
