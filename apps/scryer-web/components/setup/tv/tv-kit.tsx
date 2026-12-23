@@ -71,7 +71,13 @@ export function useRemoteFocus(stage: React.RefObject<HTMLElement | null>) {
         return;
       }
       event.preventDefault();
-      const items = focusables(root);
+      // A menu down the side is entered sideways only: running off the top
+      // or bottom of a screen stays on the screen.
+      const sideways = direction === "left" || direction === "right";
+      const items = focusables(root).filter(
+        (item) =>
+          sideways || item === active || !item.closest("[data-tvf-edge]"),
+      );
       const from = items.indexOf(document.activeElement as HTMLElement);
       if (from < 0) {
         focusFirst(root);

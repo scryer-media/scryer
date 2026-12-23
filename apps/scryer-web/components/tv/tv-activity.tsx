@@ -43,6 +43,9 @@ const VARIABLES = {
   filters: TV_ACTIVITY_FILTERS,
 };
 
+/** The row the remote was on, so coming back from a title returns to it. */
+let keptRow: string | null = null;
+
 /** The downloads in hand, newest work first, refreshed while on screen. */
 export function TvActivity() {
   const t = useTranslate();
@@ -71,6 +74,10 @@ export function TvActivity() {
   const waiting = !result.data && result.fetching;
   const failed = !result.data && result.error != null;
   const count = page?.items.length ?? 0;
+  const landing =
+    keptRow !== null && page?.items.some((item) => item.id === keptRow)
+      ? keptRow
+      : (page?.items[0]?.id ?? null);
   useLanding(waiting ? "activity-loading" : `activity:${count > 0}`);
 
   if (failed) {
@@ -99,7 +106,7 @@ export function TvActivity() {
         />
       ) : (
         <div className="tva-act-list" data-tvf-scroll="">
-          {page?.items.map((item, index) => {
+          {page?.items.map((item) => {
             const state = tvDownloadState(item.displayState);
             const tone = state ? tvDownloadTone(state) : "idle";
             const facet = item.facet ? facetById(item.facet) : undefined;
@@ -114,8 +121,11 @@ export function TvActivity() {
             return (
               <Choice
                 key={item.id}
-                first={index === 0}
+                first={item.id === landing}
                 className={`tva-act is-${tone}`}
+                onFocus={() => {
+                  keptRow = item.id;
+                }}
                 unavailable={!opens}
                 onClick={
                   opens

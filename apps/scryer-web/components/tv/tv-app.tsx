@@ -251,6 +251,7 @@ export function TvApp({
             <nav
               ref={rail}
               className="tva-rail"
+              data-tvf-edge=""
               aria-label={t("tvApp.rail")}
               onKeyDown={onRailKey}
               onFocus={onRailFocus}
