@@ -43,8 +43,6 @@ const BASELINE: &[(&str, usize)] = &[
     ("scryer-application/lifecycle_rules", 35),
     ("scryer-application/lists", 20),
     ("scryer-application/media", 4),
-    ("scryer-application/media_issues", 3),
-    ("scryer-application/media_requests", 7),
     ("scryer-application/media_server_signals", 2),
     ("scryer-application/media_servers", 2),
     ("scryer-application/normalize", 2),

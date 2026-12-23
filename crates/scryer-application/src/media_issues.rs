@@ -3,9 +3,9 @@
 //! title's blocklist. Reports are kept as audit records.
 
 use scryer_domain::{
-    BlocklistContentIdentity, Library, LibraryPermission, MediaFacet, MediaIssue,
-    MediaIssueEventData, MediaIssueExecutionStatus, MediaIssueReason, MediaIssueRemediation,
-    MediaIssueStatus, MediaIssueUnmarkRoute, MediaRequest, MediaRequestStatus, Title, User,
+    BlocklistContentIdentity, Library, LibraryPermission, MediaIssue, MediaIssueEventData,
+    MediaIssueExecutionStatus, MediaIssueReason, MediaIssueRemediation, MediaIssueStatus,
+    MediaIssueUnmarkRoute, MediaRequest, MediaRequestStatus, Title, User,
 };
 use scryer_rules::request::Observation;
 
@@ -404,7 +404,7 @@ pub(crate) async fn reporter_requested_affected_media(
             Observation::known(false)
         };
     }
-    if title.facet == MediaFacet::Movie {
+    if !crate::facet_definition(&title.facet).has_episodes {
         return Observation::known(true);
     }
     if affected_episode_ids.is_empty() && series_movie_link_ids.is_empty() {
@@ -1796,7 +1796,8 @@ impl AppUseCase {
                 &issue.title_id,
             ))
             .await?;
-        let wanted_episode_ids = if title.facet == MediaFacet::Movie {
+        let has_episodes = crate::facet_definition(&title.facet).has_episodes;
+        let wanted_episode_ids = if !has_episodes {
             std::collections::HashSet::new()
         } else {
             self.services
@@ -1812,7 +1813,7 @@ impl AppUseCase {
         let mut saw_searching = false;
         let mut saw_queued = false;
         for scope in &scope_states {
-            let affected = if title.facet == MediaFacet::Movie {
+            let affected = if !has_episodes {
                 scope.title_id == issue.title_id
                     && scope.episode_id.is_none()
                     && scope.series_movie_link_id.is_none()
