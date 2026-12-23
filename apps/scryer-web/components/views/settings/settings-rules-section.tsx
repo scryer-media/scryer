@@ -184,7 +184,7 @@ function RefFieldTable({ section }: { section: RefSectionDef }) {
         </span>
       </h4>
       <div className="overflow-x-auto">
-        <Table>
+        <Table stacked>
           <TableHeader>
             <TableRow>
               <TableHead className="w-[220px]">
@@ -204,7 +204,7 @@ function RefFieldTable({ section }: { section: RefSectionDef }) {
                     {section.path}.{f.field}
                   </code>
                 </TableCell>
-                <TableCell>
+                <TableCell data-label={t("settings.refColType")}>
                   <code
                     data-code-font
                     className="rounded bg-muted px-1 py-0.5 text-xs text-muted-foreground"
@@ -212,7 +212,10 @@ function RefFieldTable({ section }: { section: RefSectionDef }) {
                     {f.type}
                   </code>
                 </TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell
+                  data-label={t("settings.refColDescription")}
+                  className="text-muted-foreground"
+                >
                   {t(f.descKey)}
                 </TableCell>
               </TableRow>
@@ -302,7 +305,7 @@ function RulesContextReference() {
             {t("settings.refBuiltinsIntro")}
           </p>
           <div className="overflow-x-auto">
-            <Table>
+            <Table stacked>
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-[280px]">
@@ -321,7 +324,7 @@ function RulesContextReference() {
                       scryer.block_score()
                     </code>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.refColReturns")}>
                     <code
                       data-code-font
                       className="rounded bg-muted px-1 py-0.5 text-xs text-muted-foreground"
@@ -329,7 +332,10 @@ function RulesContextReference() {
                       number
                     </code>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell
+                    data-label={t("settings.refColDescription")}
+                    className="text-muted-foreground"
+                  >
                     {t("settings.refFnBlockScore")}
                   </TableCell>
                 </TableRow>
@@ -339,7 +345,7 @@ function RulesContextReference() {
                       scryer.size_gib(bytes)
                     </code>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.refColReturns")}>
                     <code
                       data-code-font
                       className="rounded bg-muted px-1 py-0.5 text-xs text-muted-foreground"
@@ -347,7 +353,10 @@ function RulesContextReference() {
                       float
                     </code>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell
+                    data-label={t("settings.refColDescription")}
+                    className="text-muted-foreground"
+                  >
                     {t("settings.refFnSizeGib")}
                   </TableCell>
                 </TableRow>
@@ -357,7 +366,7 @@ function RulesContextReference() {
                       scryer.lang_matches(code, pattern)
                     </code>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.refColReturns")}>
                     <code
                       data-code-font
                       className="rounded bg-muted px-1 py-0.5 text-xs text-muted-foreground"
@@ -365,7 +374,10 @@ function RulesContextReference() {
                       bool
                     </code>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell
+                    data-label={t("settings.refColDescription")}
+                    className="text-muted-foreground"
+                  >
                     {t("settings.refFnLangMatches")}
                   </TableCell>
                 </TableRow>
@@ -375,7 +387,7 @@ function RulesContextReference() {
                       scryer.normalize_source(raw)
                     </code>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.refColReturns")}>
                     <code
                       data-code-font
                       className="rounded bg-muted px-1 py-0.5 text-xs text-muted-foreground"
@@ -383,7 +395,10 @@ function RulesContextReference() {
                       string
                     </code>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell
+                    data-label={t("settings.refColDescription")}
+                    className="text-muted-foreground"
+                  >
                     {t("settings.refFnNormalizeSource")}
                   </TableCell>
                 </TableRow>
@@ -393,7 +408,7 @@ function RulesContextReference() {
                       scryer.normalize_codec(raw)
                     </code>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.refColReturns")}>
                     <code
                       data-code-font
                       className="rounded bg-muted px-1 py-0.5 text-xs text-muted-foreground"
@@ -401,7 +416,10 @@ function RulesContextReference() {
                       string
                     </code>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell
+                    data-label={t("settings.refColDescription")}
+                    className="text-muted-foreground"
+                  >
                     {t("settings.refFnNormalizeCodec")}
                   </TableCell>
                 </TableRow>
@@ -903,7 +921,7 @@ export function SettingsRulesSection({
               flush
             >
               <div className="overflow-x-auto">
-                <Table {...menuGesture}>
+                <Table stacked {...menuGesture}>
                   <TableHeader>
                     <TableRow>
                       {(
@@ -966,16 +984,22 @@ export function SettingsRulesSection({
                             <ManagedBadge managedKey={record.managedKey} />
                           ) : null}
                         </TableCell>
-                        <TableCell className="max-w-[200px] truncate text-muted-foreground">
+                        <TableCell
+                          data-label={t("settings.ruleDescription")}
+                          className="max-w-[200px] truncate text-muted-foreground"
+                        >
                           {record.description || "—"}
                         </TableCell>
-                        <TableCell>
+                        <TableCell data-label={t("settings.ruleAppliedFacets")}>
                           <FacetTags
                             values={record.appliedFacets}
                             emptyLabel={t("uiAttr.Global")}
                           />
                         </TableCell>
-                        <TableCell className="text-center">
+                        <TableCell
+                          data-label={t("label.enabled")}
+                          className="text-center"
+                        >
                           <RenderBooleanIcon
                             value={record.enabled}
                             label={`${t("label.enabled")}: ${record.name}`}

@@ -388,7 +388,7 @@ function TranscodeCapabilitiesDialog<Result>({
           title={t("transcoding.capabilities.videoEncoders")}
           table
         >
-          <Table>
+          <Table stacked>
             <TableHeader>
               <SectionTableHeadRow>
                 <SectionTableHead>{t("label.name")}</SectionTableHead>
@@ -423,6 +423,7 @@ function TranscodeCapabilitiesDialog<Result>({
                       {encoder.name}
                     </TableCell>
                     <TableCell
+                      data-label={t("label.type")}
                       className={cn(
                         "align-top",
                         encoder.hardware
@@ -434,16 +435,28 @@ function TranscodeCapabilitiesDialog<Result>({
                         ? hardwareLabel
                         : t("transcoding.capabilities.software")}
                     </TableCell>
-                    <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                    <TableCell
+                      data-label={t("transcoding.capabilities.bitDepths")}
+                      className={cn("align-top", LIST_CELL_CLASS)}
+                    >
                       {list(encoder.bitDepths.map(String))}
                     </TableCell>
-                    <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                    <TableCell
+                      data-label={t("transcoding.capabilities.pixelFormats")}
+                      className={cn("align-top", LIST_CELL_CLASS)}
+                    >
                       {list(encoder.pixelFormats)}
                     </TableCell>
-                    <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                    <TableCell
+                      data-label={t("transcoding.capabilities.profiles")}
+                      className={cn("align-top", LIST_CELL_CLASS)}
+                    >
                       {list(encoder.profiles)}
                     </TableCell>
-                    <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                    <TableCell
+                      data-label={t("transcoding.capabilities.hardwareDevices")}
+                      className={cn("align-top", LIST_CELL_CLASS)}
+                    >
                       {list(encoder.hardwareDevices)}
                     </TableCell>
                   </TableRow>
@@ -458,7 +471,7 @@ function TranscodeCapabilitiesDialog<Result>({
           title={t("transcoding.capabilities.gpus")}
           table
         >
-          <Table>
+          <Table stacked>
             <TableHeader>
               <SectionTableHeadRow>
                 <SectionTableHead>{t("label.name")}</SectionTableHead>
@@ -502,16 +515,32 @@ function TranscodeCapabilitiesDialog<Result>({
                           ) : null}
                         </span>
                       </TableCell>
-                      <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                      <TableCell
+                        data-label={t("transcoding.capabilities.driver")}
+                        className={cn("align-top", LIST_CELL_CLASS)}
+                      >
                         {device.driver}
                       </TableCell>
-                      <TableCell className="whitespace-normal align-top text-sm text-[var(--scry-ink2)]">
+                      <TableCell
+                        data-label={t("transcoding.capabilities.families")}
+                        className="whitespace-normal align-top text-sm text-[var(--scry-ink2)]"
+                      >
                         {list(device.families.map(family))}
                       </TableCell>
-                      <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                      <TableCell
+                        data-label={t(
+                          "transcoding.capabilities.encodersPassed",
+                        )}
+                        className={cn("align-top", LIST_CELL_CLASS)}
+                      >
                         {list(device.encoders)}
                       </TableCell>
-                      <TableCell className={cn("align-top", LIST_CELL_CLASS)}>
+                      <TableCell
+                        data-label={t(
+                          "transcoding.capabilities.decodersPassed",
+                        )}
+                        className={cn("align-top", LIST_CELL_CLASS)}
+                      >
                         {list(device.decoders)}
                       </TableCell>
                     </TableRow>
@@ -527,7 +556,7 @@ function TranscodeCapabilitiesDialog<Result>({
           title={t("transcoding.capabilities.probes")}
           table
         >
-          <Table>
+          <Table stacked>
             <TableHeader>
               <SectionTableHeadRow>
                 <SectionTableHead>{t("label.status")}</SectionTableHead>
@@ -571,15 +600,24 @@ function TranscodeCapabilitiesDialog<Result>({
                         </span>
                       ) : null}
                     </TableCell>
-                    <TableCell className="align-top text-muted-foreground">
+                    <TableCell
+                      data-label={t("label.type")}
+                      className="align-top text-muted-foreground"
+                    >
                       {probe.kind === "UNKNOWN"
                         ? t("label.unknown")
                         : t(`transcoding.capabilities.probeKind.${probe.kind}`)}
                     </TableCell>
-                    <TableCell className="align-top font-mono text-[var(--scry-ink2)]">
+                    <TableCell
+                      data-label={t("label.name")}
+                      className="align-top font-mono text-[var(--scry-ink2)]"
+                    >
                       {probe.name}
                     </TableCell>
-                    <TableCell className="whitespace-normal align-top text-muted-foreground">
+                    <TableCell
+                      data-label={t("transcoding.capabilities.families")}
+                      className="whitespace-normal align-top text-muted-foreground"
+                    >
                       {[family(probe.family), probe.device]
                         .filter(Boolean)
                         .join(" · ")}

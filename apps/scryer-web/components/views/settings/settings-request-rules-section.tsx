@@ -253,7 +253,7 @@ function RefFieldTable({ section }: { section: RefSectionDef }) {
         </span>
       </h4>
       <div className="overflow-x-auto">
-        <Table>
+        <Table stacked>
           <TableHeader>
             <TableRow>
               <TableHead className="w-[260px]">
@@ -273,7 +273,7 @@ function RefFieldTable({ section }: { section: RefSectionDef }) {
                     {section.path}.{field.field}
                   </code>
                 </TableCell>
-                <TableCell>
+                <TableCell data-label={t("settings.refColType")}>
                   <code
                     data-code-font
                     className="rounded bg-muted px-1 py-0.5 text-xs text-muted-foreground"
@@ -281,7 +281,10 @@ function RefFieldTable({ section }: { section: RefSectionDef }) {
                     {field.type}
                   </code>
                 </TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell
+                  data-label={t("settings.refColDescription")}
+                  className="text-muted-foreground"
+                >
                   {t(field.descKey)}
                 </TableCell>
               </TableRow>
@@ -540,7 +543,7 @@ function DecisionRow({
       data-request-decision-outcome={decision.effectiveOutcome}
       className="[&>td]:align-middle"
     >
-      <TableCell className="w-[1%] pr-0">
+      <TableCell stack="lead" className="w-[1%] pr-0">
         {discloses ? (
           <TableDisclosureButton
             id={`${rowId}-toggle`}
@@ -555,7 +558,7 @@ function DecisionRow({
           fallback: decision.evaluatedAt,
         })}
       </TableCell>
-      <TableCell>
+      <TableCell data-label={t("settings.requestDecisionsColOutcome")}>
         <div className="space-y-1">
           <OutcomeBadge outcome={decision.effectiveOutcome} />
           {decision.policyOutcome !== decision.effectiveOutcome ? (
@@ -567,14 +570,17 @@ function DecisionRow({
           ) : null}
         </div>
       </TableCell>
-      <TableCell>
+      <TableCell data-label={t("settings.requestDecisionsColVotes")}>
         <DecisionVotes
           decision={decision}
           expanded={expanded}
           onExpand={onToggle}
         />
       </TableCell>
-      <TableCell className="text-muted-foreground">
+      <TableCell
+        data-label={t("settings.requestDecisionsColReasons")}
+        className="text-muted-foreground"
+      >
         <div className="space-y-1">
           {decision.reasons.length > 0 ? (
             <div className="flex flex-wrap gap-1">
@@ -1074,7 +1080,11 @@ function RequestDecisionsPanel({
           {t("settings.requestDecisionsEmpty")}
         </PaneEmpty>
       ) : (
-        <Table id="settings-request-decisions" wrapperClassName={TABLE_SHELL}>
+        <Table
+          stacked
+          id="settings-request-decisions"
+          wrapperClassName={TABLE_SHELL}
+        >
           <TableHeader>
             <TableRow>
               <TableHead className="w-[1%]" />
@@ -1337,7 +1347,7 @@ export function SettingsRequestRulesSection({
           flush
         >
           <div className="overflow-x-auto">
-            <Table {...menuGesture}>
+            <Table stacked {...menuGesture}>
               <TableHeader>
                 <TableRow>
                   {(
@@ -1394,10 +1404,16 @@ export function SettingsRequestRulesSection({
                           {record.name}
                         </span>
                       </TableCell>
-                      <TableCell className="max-w-[220px] truncate text-muted-foreground">
+                      <TableCell
+                        data-label={t("settings.ruleDescription")}
+                        className="max-w-[220px] truncate text-muted-foreground"
+                      >
                         {record.description || "—"}
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("label.enabled")}
+                        className="text-center"
+                      >
                         <Checkbox
                           id={settingsRequestRuleEnabledId(record.id)}
                           size="large"
@@ -1409,10 +1425,16 @@ export function SettingsRequestRulesSection({
                           }
                         />
                       </TableCell>
-                      <TableCell className="max-w-[220px] truncate text-muted-foreground">
+                      <TableCell
+                        data-label={t("settings.requestRuleLibraries")}
+                        className="max-w-[220px] truncate text-muted-foreground"
+                      >
                         {libraryNames}
                       </TableCell>
-                      <TableCell className="max-w-[320px]">
+                      <TableCell
+                        data-label={t("settings.requestDeclaredActionsTitle")}
+                        className="max-w-[320px]"
+                      >
                         {record.declaredActions ? (
                           <RequestDeclaredActionsSummary
                             declared={record.declaredActions}

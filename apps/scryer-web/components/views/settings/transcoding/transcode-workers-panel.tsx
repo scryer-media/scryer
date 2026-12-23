@@ -505,7 +505,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
           />
         }
       >
-        <Table id="settings-transcoding-workers-table" {...menuGesture}>
+        <Table stacked id="settings-transcoding-workers-table" {...menuGesture}>
           <TableHeader>
             <SectionTableHeadRow>
               <SectionTableHead className="w-10" />
@@ -586,7 +586,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                       {...recordMenuItem(worker.id)}
                       className={cn(SECTION_TABLE_ROW_CLASS, RECORD_MENU_CLASS)}
                     >
-                      <TableCell>
+                      <TableCell stack="lead">
                         <button
                           id={selectorId(idPrefix, "toggle")}
                           type="button"
@@ -609,7 +609,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                       <TableCell className="font-medium text-[var(--scry-ink2)]">
                         {worker.name}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("label.status")}>
                         <div
                           id={selectorId(idPrefix, "status")}
                           className="space-y-1"
@@ -652,7 +652,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                           ) : null}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("label.version")}>
                         {worker.workerVersion ? (
                           <div className="space-y-1">
                             <div>{worker.workerVersion}</div>
@@ -672,7 +672,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                           <span className="text-muted-foreground">—</span>
                         )}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("transcoding.workers.ffmpeg")}>
                         {worker.ffmpegRelease ? (
                           worker.ffmpegRelease
                         ) : worker.checkIn && !worker.checkIn.ffmpegFound ? (

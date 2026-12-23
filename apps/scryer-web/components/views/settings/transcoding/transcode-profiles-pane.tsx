@@ -330,7 +330,11 @@ export function TranscodeProfilesPane({
           )
         }
       >
-        <Table id="settings-transcoding-profiles-table" {...menuGesture}>
+        <Table
+          stacked
+          id="settings-transcoding-profiles-table"
+          {...menuGesture}
+        >
           <TableHeader>
             <SectionTableHeadRow>
               <SectionTableHead>{t("label.name")}</SectionTableHead>
@@ -382,21 +386,33 @@ export function TranscodeProfilesPane({
                     <TableCell className="font-medium text-[var(--scry-ink2)]">
                       {profile.name}
                     </TableCell>
-                    <TableCell id={selectorId(idPrefix, "kind")}>
+                    <TableCell
+                      data-label={t("transcoding.field.output")}
+                      id={selectorId(idPrefix, "kind")}
+                    >
                       {t(`transcoding.profile.kind.${profile.kind}`)}
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label={t("transcoding.field.level")}>
                       {profile.level
                         ? t(`transcoding.level.${profile.level}`)
                         : null}
                     </TableCell>
-                    <TableCell className="whitespace-normal">
+                    <TableCell
+                      data-label={t("transcoding.profile.video")}
+                      className="whitespace-normal"
+                    >
                       {transcodeVideoSummary(profile, t)}
                     </TableCell>
-                    <TableCell className="whitespace-normal">
+                    <TableCell
+                      data-label={t("transcoding.profile.audio")}
+                      className="whitespace-normal"
+                    >
                       {transcodeAudioSummary(profile, t)}
                     </TableCell>
-                    <TableCell className="whitespace-normal">
+                    <TableCell
+                      data-label={t("transcoding.profile.usedBy")}
+                      className="whitespace-normal"
+                    >
                       <UsedBy usedBy={profile.usedBy} />
                     </TableCell>
                     <TableCell className="text-right">

@@ -1206,7 +1206,7 @@ export function SettingsBackupsContainer() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <Table {...menuGesture}>
+              <Table stacked {...menuGesture}>
                 <TableHeader>
                   <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
                     <TableCheckboxHead>
@@ -1302,7 +1302,10 @@ export function SettingsBackupsContainer() {
                             }
                           />
                         </TableCheckboxCell>
-                        <TableCell className="align-top">
+                        <TableCell
+                          data-label={t("uiText.bundle")}
+                          className="align-top"
+                        >
                           <div className="space-y-1">
                             <div
                               id={selectorId(
@@ -1339,11 +1342,14 @@ export function SettingsBackupsContainer() {
                           </div>
                         </TableCell>
                         <TableCell
+                          data-label={t(
+                            "settings.externalAccountInviteCreatedAt",
+                          )}
                           className={`whitespace-nowrap ${BACKUPS_MUTED_TEXT_CLASS}`}
                         >
                           {formatDateTime(backup.createdAt, dateTimeFormat)}
                         </TableCell>
-                        <TableCell>
+                        <TableCell data-label={t("label.status")}>
                           <BackupStatusBadge
                             id={selectorId(
                               "settings-backup-status",
@@ -1356,6 +1362,7 @@ export function SettingsBackupsContainer() {
                           />
                         </TableCell>
                         <TableCell
+                          data-label={t("title.table.size")}
                           className={`align-middle font-[family-name:var(--font-code)] text-xs ${BACKUPS_MUTED_TEXT_CLASS}`}
                         >
                           {formatBytes(backup.sizeBytes)}

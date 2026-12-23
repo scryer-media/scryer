@@ -222,7 +222,7 @@ function RefFieldTable({ section }: { section: RefSectionDef }) {
         </span>
       </h4>
       <div className="overflow-x-auto">
-        <Table>
+        <Table stacked>
           <TableHeader>
             <TableRow>
               <TableHead className="w-[260px]">
@@ -242,7 +242,7 @@ function RefFieldTable({ section }: { section: RefSectionDef }) {
                     {section.path}.{field.field}
                   </code>
                 </TableCell>
-                <TableCell>
+                <TableCell data-label={t("settings.refColType")}>
                   <code
                     data-code-font
                     className="rounded bg-muted px-1 py-0.5 text-xs text-muted-foreground"
@@ -250,7 +250,10 @@ function RefFieldTable({ section }: { section: RefSectionDef }) {
                     {field.type}
                   </code>
                 </TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell
+                  data-label={t("settings.refColDescription")}
+                  className="text-muted-foreground"
+                >
                   {t(field.descKey)}
                 </TableCell>
               </TableRow>
@@ -306,7 +309,7 @@ function LifecycleContextReference() {
               })}
             />
           </h4>
-          <Table id="settings-lifecycle-rules-reference-actions">
+          <Table stacked id="settings-lifecycle-rules-reference-actions">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-[260px]">
@@ -332,7 +335,10 @@ function LifecycleContextReference() {
                         {ruleOutputSyntax(descriptor)}
                       </code>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell
+                      data-label={t("settings.refColDescription")}
+                      className="text-muted-foreground"
+                    >
                       {ruleOutputHeadLabel(t, descriptors, descriptor.id)}
                       {help ? (
                         <span className="block text-xs">{help}</span>
@@ -634,7 +640,7 @@ function LifecyclePreviewPanel({
               })}
             </p>
             <div className="overflow-x-auto">
-              <Table id="settings-lifecycle-preview-results">
+              <Table stacked id="settings-lifecycle-preview-results">
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("label.title")}</TableHead>
@@ -671,7 +677,9 @@ function LifecyclePreviewPanel({
                           })}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell
+                        data-label={t("settings.lifecyclePreviewColOutcome")}
+                      >
                         <PreviewOutcomeCell title={title} />
                         {title.excluded && (
                           <div>
@@ -696,7 +704,7 @@ function LifecyclePreviewPanel({
                           </div>
                         )}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("settings.lifecycleRuleAction")}>
                         {title.actions ? (
                           <LifecycleDecidedActionsSummary
                             actions={title.actions}
@@ -709,7 +717,10 @@ function LifecyclePreviewPanel({
                           <span className="text-muted-foreground">—</span>
                         )}
                       </TableCell>
-                      <TableCell className="text-muted-foreground">
+                      <TableCell
+                        data-label={t("settings.lifecyclePreviewColReasons")}
+                        className="text-muted-foreground"
+                      >
                         {title.error ? (
                           <span className="text-[var(--scry-danger-text)]">
                             {lifecyclePreviewErrorText(title, t)}
@@ -1025,7 +1036,7 @@ export function SettingsLifecycleRulesSection({
           flush
         >
           <div className="overflow-x-auto">
-            <Table className="min-w-[min(900px,100%)]" {...menuGesture}>
+            <Table stacked className="min-w-[min(900px,100%)]" {...menuGesture}>
               <TableHeader>
                 <TableRow>
                   {(
@@ -1114,13 +1125,22 @@ export function SettingsLifecycleRulesSection({
                           </p>
                         ) : null}
                       </TableCell>
-                      <TableCell className="max-w-[200px] truncate text-muted-foreground">
+                      <TableCell
+                        data-label={t("settings.ruleDescription")}
+                        className="max-w-[200px] truncate text-muted-foreground"
+                      >
                         {record.description || "—"}
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("settings.lifecycleRuleGraceDays")}
+                        className="text-center"
+                      >
                         {record.graceDays}
                       </TableCell>
-                      <TableCell className="min-w-[10rem] text-muted-foreground">
+                      <TableCell
+                        data-label={t("jobs.column.schedule")}
+                        className="min-w-[10rem] text-muted-foreground"
+                      >
                         <LifecycleRuleScheduleSummary
                           record={record}
                           idPrefix={selectorId(
@@ -1129,7 +1149,7 @@ export function SettingsLifecycleRulesSection({
                           )}
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("settings.lifecycleRuleState")}>
                         <div className="space-y-1">
                           <SingleSelectField
                             id={selectorId(

@@ -452,7 +452,7 @@ export function SettingsMediaServersSection({
         flush
       >
         <div className="overflow-x-auto">
-          <Table id="settings-media-servers-table" {...menuGesture}>
+          <Table stacked id="settings-media-servers-table" {...menuGesture}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("label.name")}</TableHead>
@@ -479,22 +479,28 @@ export function SettingsMediaServersSection({
                   <TableCell className="font-medium">
                     {connection.displayName}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.provider")}>
                     <span className="flex items-center gap-2">
                       <MediaServerProviderLogo provider={connection.provider} />
                       {providerLabel(connection.provider)}
                     </span>
                   </TableCell>
-                  <TableCell className="max-w-72 truncate">
+                  <TableCell
+                    data-label={t("settings.baseUrl")}
+                    className="max-w-72 truncate"
+                  >
                     {connection.baseUrl || "-"}
                   </TableCell>
-                  <TableCell className="text-center">
+                  <TableCell
+                    data-label={t("label.enabled")}
+                    className="text-center"
+                  >
                     <RenderBooleanIcon
                       value={connection.enabled}
                       label={`${t("label.enabled")}: ${connection.displayName}`}
                     />
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.capabilities")}>
                     <div className="flex flex-wrap gap-1.5">
                       {capabilityBadges(
                         connection,
@@ -510,7 +516,7 @@ export function SettingsMediaServersSection({
                       ))}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.credentials")}>
                     {connection.provider === "PLEX" ? (
                       connection.machineIdPresent ? (
                         <span className="inline-flex items-center gap-1 text-[var(--scry-success-text)]">
@@ -564,6 +570,7 @@ export function SettingsMediaServersSection({
                     )}
                   </TableCell>
                   <TableCell
+                    data-label={t("settings.watchHistory")}
                     id={selectorId(
                       "settings-media-server-watch-history",
                       connection.id,

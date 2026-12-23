@@ -721,6 +721,7 @@ export function SettingsNotificationsSection({
       >
         <div className="overflow-x-auto">
           <Table
+            stacked
             id="settings-notification-channels-table"
             {...targetMenuGesture}
           >
@@ -782,7 +783,9 @@ export function SettingsNotificationsSection({
                         </div>
                       ) : null}
                     </TableCell>
-                    <TableCell>
+                    <TableCell
+                      data-label={t("settings.notificationProviderType")}
+                    >
                       <PluginVisualLabel
                         providerType={target.providerType}
                         pluginType={
@@ -793,7 +796,10 @@ export function SettingsNotificationsSection({
                         label={providerLabel}
                       />
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell
+                      data-label={t("label.enabled")}
+                      className="text-center"
+                    >
                       {channel?.blockedReason ? (
                         // Still switched on, still configured, not running: a
                         // checkmark here would claim the opposite.
@@ -1131,6 +1137,7 @@ export function SettingsNotificationsSection({
       >
         <div className="overflow-x-auto">
           <Table
+            stacked
             id="settings-notification-subscriptions-table"
             {...subscriptionMenuGesture}
           >
@@ -1188,14 +1195,14 @@ export function SettingsNotificationsSection({
                       )}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.notificationChannel")}>
                     {notificationTargetName(
                       notificationTargets,
                       sub.targetKind,
                       sub.targetId,
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.notificationScope")}>
                     {(() => {
                       const scopeIdLabel = notificationScopeIdLabel(
                         sub.scope,
@@ -1234,7 +1241,10 @@ export function SettingsNotificationsSection({
                       );
                     })()}
                   </TableCell>
-                  <TableCell className="text-center">
+                  <TableCell
+                    data-label={t("label.enabled")}
+                    className="text-center"
+                  >
                     <RenderBooleanIcon
                       value={sub.isEnabled}
                       label={`${t("label.enabled")}: ${subscriptionEventsLabel(sub)}`}

@@ -886,7 +886,11 @@ export function SettingsQualityProfilesSection({
           flush
         >
           <div className="overflow-x-auto">
-            <Table id="settings-quality-profiles-table" {...menuGesture}>
+            <Table
+              stacked
+              id="settings-quality-profiles-table"
+              {...menuGesture}
+            >
               <TableHeader>
                 <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
                   <TableHead
@@ -954,7 +958,7 @@ export function SettingsQualityProfilesSection({
                       <TableCell className="font-medium text-[var(--scry-ink2)]">
                         {profile.name}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("qualityProfile.qualityTiers")}>
                         <div className="flex flex-wrap gap-1">
                           {(() => {
                             const criteria = getQualityProfileCriteria(
@@ -983,7 +987,9 @@ export function SettingsQualityProfilesSection({
                           })()}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell
+                        data-label={t("qualityProfile.archivalQuality")}
+                      >
                         {(() => {
                           const criteria = getQualityProfileCriteria(
                             profile.id,
@@ -998,7 +1004,10 @@ export function SettingsQualityProfilesSection({
                           );
                         })()}
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("qualityProfile.allowBdDisk")}
+                        className="text-center"
+                      >
                         <RenderBooleanIcon
                           value={
                             getQualityProfileBoolean(
@@ -1010,7 +1019,10 @@ export function SettingsQualityProfilesSection({
                           label={t("qualityProfile.allowBdDisk")}
                         />
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("qualityProfile.allowHdr")}
+                        className="text-center"
+                      >
                         <RenderBooleanIcon
                           value={
                             getQualityProfileBoolean(
@@ -1022,7 +1034,10 @@ export function SettingsQualityProfilesSection({
                           label={t("qualityProfile.detectedHdrAllowed")}
                         />
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("qualityProfile.allowDv")}
+                        className="text-center"
+                      >
                         <RenderBooleanIcon
                           value={
                             getQualityProfileBoolean(

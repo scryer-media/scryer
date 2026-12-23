@@ -32,6 +32,8 @@ export const PANEL_FLUSH_BODY_CLASS = [
   "min-[1280px]:[&_[data-slot=table-cell]:last-child]:pe-4",
   "max-[1279px]:[&_[data-slot=table-cell]:not([data-label]):first-child]:ps-4",
   "max-[1279px]:[&_[data-slot=table-cell]:not([data-label]):last-child]:pe-4",
+  "sm:[&_[data-stacked]_[data-slot=table-cell]:first-child]:ps-4",
+  "sm:[&_[data-stacked]_[data-slot=table-cell]:last-child]:pe-4",
   "max-sm:[&_[data-slot=table-head]:first-child]:ps-3",
   "max-sm:[&_[data-slot=table-cell]:not([data-label]):first-child]:ps-3",
 ].join(" ");
@@ -50,18 +52,21 @@ export const TABLE_FRAME_CLASS = `rounded-[14px] border border-[var(--scry-borde
  * lines, every cell showing its column's name (its data-label) beside the
  * value.
  */
-export const STACKED_TABLE_CLASS = "max-sm:block";
+export const STACKED_TABLE_CLASS = "max-sm:block max-sm:min-w-0";
 export const STACKED_HEADER_CLASS = "max-sm:hidden";
 export const STACKED_BODY_CLASS = "max-sm:block";
 export const STACKED_ROW_CLASS = "max-sm:block max-sm:py-2";
 export const STACKED_CELL_CLASS =
-  "max-sm:[overflow-wrap:anywhere] max-sm:grid max-sm:w-full max-sm:grid-cols-[7rem_minmax(0,1fr)] max-sm:justify-items-start max-sm:gap-x-3 max-sm:py-1 max-sm:text-left max-sm:before:font-medium max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)] max-sm:[&>*]:col-start-2";
-export const STACKED_NAME_CELL_CLASS = `${STACKED_CELL_CLASS} [overflow-wrap:anywhere] sm:min-w-32`;
+  "max-sm:[overflow-wrap:anywhere] max-sm:grid max-sm:w-full max-sm:max-w-none max-sm:whitespace-normal max-sm:grid-cols-[7rem_minmax(0,1fr)] max-sm:justify-items-start max-sm:gap-x-3 max-sm:py-1 max-sm:text-left max-sm:before:font-medium max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)] max-sm:[&>*]:col-start-2 max-sm:[&>*]:max-w-full";
 /** A stacked cell whose controls need the whole line: the name sits above. */
 export const STACKED_WIDE_CELL_CLASS =
-  "max-sm:[overflow-wrap:anywhere] max-sm:grid max-sm:w-full max-sm:grid-cols-1 max-sm:gap-1.5 max-sm:py-1 max-sm:text-left max-sm:before:font-medium max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]";
+  "max-sm:[overflow-wrap:anywhere] max-sm:grid max-sm:w-full max-sm:max-w-none max-sm:whitespace-normal max-sm:grid-cols-1 max-sm:gap-1.5 max-sm:py-1 max-sm:text-left max-sm:before:font-medium max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]";
 /** A cell that spans every column: a message, or a row's expanded detail. */
-export const STACKED_SPAN_CELL_CLASS = "max-sm:block max-sm:w-full";
+export const STACKED_SPAN_CELL_CLASS =
+  "max-sm:flow-root max-sm:w-auto max-sm:max-w-none max-sm:whitespace-normal max-sm:py-1 max-sm:text-left max-sm:[&>div]:justify-start";
+/** A small control ahead of the record's name, on the name's line. */
+export const STACKED_LEAD_CELL_CLASS =
+  "max-sm:float-left max-sm:block max-sm:me-2 max-sm:w-auto max-sm:py-1 max-sm:pe-0";
 /**
  * The most height a centered dialog takes: the visible viewport less a 1rem
  * margin at each end, clear of the notch and the home indicator. Both insets

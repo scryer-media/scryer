@@ -320,7 +320,7 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
 
       <WeekChart windows={windows} format={dateTimeFormat} />
 
-      <Table id="settings-transcoding-windows">
+      <Table stacked id="settings-transcoding-windows">
         <TableHeader>
           <SectionTableHeadRow>
             <SectionTableHead className="h-9">
@@ -372,7 +372,10 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
                       onChange={(days) => updateWindow(index, { days })}
                     />
                   </TableCell>
-                  <TableCell className="py-1.5">
+                  <TableCell
+                    data-label={t("transcoding.settings.windowStart")}
+                    className="py-1.5"
+                  >
                     <Input
                       id={selectorId(idPrefix, "start")}
                       type="time"
@@ -390,7 +393,10 @@ export function TranscodingSettingsPane({ canManage }: { canManage: boolean }) {
                       }}
                     />
                   </TableCell>
-                  <TableCell className="py-1.5">
+                  <TableCell
+                    data-label={t("transcoding.settings.windowEnd")}
+                    className="py-1.5"
+                  >
                     <Input
                       id={selectorId(idPrefix, "end")}
                       type="time"

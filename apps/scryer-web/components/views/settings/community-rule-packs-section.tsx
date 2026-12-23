@@ -149,6 +149,7 @@ export function CommunityRulePacksSection({
       </div>
       <div className={`overflow-x-auto ${TABLE_FRAME_CLASS}`}>
         <Table
+          stacked
           layout="fixed"
           className="min-w-[860px]"
           aria-label={t("settings.communityRulePacks")}
@@ -250,7 +251,7 @@ function CommunityPackRow({
         )}
         onClick={() => onExpandedChange(!expanded)}
       >
-        <TableCell>
+        <TableCell stack="lead">
           <TableDisclosureButton
             id={`${rowId}-toggle`}
             expanded={expanded}
@@ -278,10 +279,16 @@ function CommunityPackRow({
             </span>
           ) : null}
         </TableCell>
-        <TableCell className="truncate text-muted-foreground">
+        <TableCell
+          data-label={t("settings.rulePackAuthor")}
+          className="truncate text-muted-foreground"
+        >
           {pack.author || "—"}
         </TableCell>
-        <TableCell className="tabular-nums text-muted-foreground">
+        <TableCell
+          data-label={t("label.version")}
+          className="tabular-nums text-muted-foreground"
+        >
           {pack.version}
         </TableCell>
       </TableRow>

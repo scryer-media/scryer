@@ -669,7 +669,11 @@ export function TranscodeSshHostsPane({
           )
         }
       >
-        <Table id="settings-transcoding-ssh-hosts-table" {...menuGesture}>
+        <Table
+          stacked
+          id="settings-transcoding-ssh-hosts-table"
+          {...menuGesture}
+        >
           <TableHeader>
             <SectionTableHeadRow>
               <SectionTableHead className="w-10" />
@@ -737,7 +741,7 @@ export function TranscodeSshHostsPane({
                       {...recordMenuItem(host.id)}
                       className={cn(SECTION_TABLE_ROW_CLASS, RECORD_MENU_CLASS)}
                     >
-                      <TableCell>
+                      <TableCell stack="lead">
                         <button
                           id={selectorId(idPrefix, "toggle")}
                           type="button"
@@ -757,7 +761,10 @@ export function TranscodeSshHostsPane({
                           />
                         </button>
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("label.enabled")}
+                        className="text-center"
+                      >
                         <Checkbox
                           id={selectorId(idPrefix, "enabled")}
                           size="large"
@@ -775,6 +782,7 @@ export function TranscodeSshHostsPane({
                         {host.name}
                       </TableCell>
                       <TableCell
+                        data-label={t("transcoding.sshHosts.proxy")}
                         id={selectorId(idPrefix, "proxy")}
                         className={
                           host.proxyName === null
@@ -787,10 +795,13 @@ export function TranscodeSshHostsPane({
                         {host.proxyName ??
                           t("transcoding.sshHosts.proxyRemoved")}
                       </TableCell>
-                      <TableCell className="break-all font-mono text-xs text-[var(--scry-ink2)]">
+                      <TableCell
+                        data-label={t("transcoding.sshHosts.workerPath")}
+                        className="break-all font-mono text-xs text-[var(--scry-ink2)]"
+                      >
                         {host.workerPath}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("label.status")}>
                         <p
                           id={selectorId(idPrefix, "status")}
                           data-code={host.workerExitReason ?? undefined}

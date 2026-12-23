@@ -342,7 +342,7 @@ export function SettingsProxiesSection({
           flush
         >
           <div className="overflow-x-auto">
-            <Table id="settings-indexer-proxies-table" {...menuGesture}>
+            <Table stacked id="settings-indexer-proxies-table" {...menuGesture}>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("label.name")}</TableHead>
@@ -391,10 +391,13 @@ export function SettingsProxiesSection({
                         <TableCell className="font-medium">
                           {proxy.name}
                         </TableCell>
-                        <TableCell>
+                        <TableCell data-label={t("settings.provider")}>
                           {formatProxyProvider(proxy.providerType)}
                         </TableCell>
-                        <TableCell className="max-w-[280px] truncate">
+                        <TableCell
+                          data-label={t("settings.baseUrl")}
+                          className="max-w-[280px] truncate"
+                        >
                           {proxy.baseUrl}
                           {proxy.hasCredentials ? (
                             <span className="ml-2 text-xs text-muted-foreground">
@@ -407,16 +410,19 @@ export function SettingsProxiesSection({
                             </span>
                           ) : null}
                         </TableCell>
-                        <TableCell className="text-center">
+                        <TableCell
+                          data-label={t("label.enabled")}
+                          className="text-center"
+                        >
                           <RenderBooleanIcon
                             value={proxy.isEnabled}
                             label={`${t("label.enabled")}: ${proxy.name}`}
                           />
                         </TableCell>
-                        <TableCell>
+                        <TableCell data-label={t("settings.proxyHealth")}>
                           {formatProxyHealth(proxy.lastHealthStatus)}
                         </TableCell>
-                        <TableCell>
+                        <TableCell data-label={t("settings.proxyLastError")}>
                           {/* The operator's own date format rather than an
                               English relative phrase, so the column reads the
                               same in every locale. */}
