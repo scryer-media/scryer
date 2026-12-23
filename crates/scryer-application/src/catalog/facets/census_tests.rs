@@ -78,7 +78,7 @@ const BASELINE: &[(&str, usize)] = &[
     ("scryer-interface-media", 12),
     ("scryer-interface-media-types", 1),
     ("scryer-interface-metadata", 2),
-    ("scryer-nab", 15),
+    ("scryer-nab", 11),
 ];
 
 /// Source that may name facets directly, and why. With a header, only the

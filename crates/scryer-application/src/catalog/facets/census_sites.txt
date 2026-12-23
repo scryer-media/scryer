@@ -404,17 +404,13 @@ scryer-interface/src/mutation/titles.rs: facet == MediaFacet :: Movie
 scryer-interface/src/mutation/titles.rs: facet == MediaFacet :: Movie
 scryer-interface/src/mutation/titles.rs: facet == MediaFacet :: Movie
 scryer-interface/src/mutation/titles.rs: facet == MediaFacet :: Movie
+scryer-nab/src/context.rs: match facet { "anime" }
+scryer-nab/src/context.rs: match facet { "movie" }
+scryer-nab/src/context.rs: match facet { "series" }
 scryer-nab/src/lib.rs: match determine_search_type ( hints . categories , hints . facet , hints . category , hints . imdb_id , hints . tvdb_id , hints . tvrage_id , hints . tvmaze_id , ) . as_str ( ) { "movie" }
 scryer-nab/src/lib.rs: match search_type { "movie" }
 scryer-nab/src/lib.rs: matches ! ( category_hint . map ( str :: trim ) , Some ( "movie" ) )
 scryer-nab/src/lib.rs: matches ! ( category_hint . map ( str :: trim ) , Some ( "series" | "anime" ) )
-scryer-nab/src/lib.rs: matches ! ( facet_hint . map ( str :: trim ) , Some ( "anime" ) )
-scryer-nab/src/lib.rs: matches ! ( facet_hint . map ( str :: trim ) , Some ( "movie" ) )
-scryer-nab/src/lib.rs: matches ! ( facet_hint . map ( str :: trim ) , Some ( "series" | "anime" ) )
-scryer-nab/src/lib.rs: matches ! ( hints . facet . map ( str :: trim ) , Some ( "movie" ) )
-scryer-nab/src/lib.rs: matches ! ( hints . facet . map ( str :: trim ) , Some ( "series" ) )
-scryer-nab/src/lib.rs: matches ! ( req . facet . as_deref ( ) , Some ( "movie" ) )
-scryer-nab/src/lib.rs: matches ! ( req . facet . as_deref ( ) , Some ( "series" | "anime" ) )
 scryer-nab/src/lib.rs: search_type == "movie"
 scryer-nab/src/lib.rs: search_type == "movie"
 scryer-nab/src/lib.rs: search_type == "movie"
