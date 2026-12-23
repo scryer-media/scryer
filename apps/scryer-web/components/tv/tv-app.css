@@ -842,8 +842,8 @@
     0 8px 20px rgba(0, 0, 0, 0.5);
 }
 
-.tva-act:focus .tva-act-sub,
-.tva-act:focus .tva-act-state {
+.tva-act:focus:not([aria-disabled="true"]) .tva-act-sub,
+.tva-act:focus:not([aria-disabled="true"]) .tva-act-state {
   color: rgba(7, 13, 28, 0.72);
 }
 
@@ -1030,7 +1030,7 @@
   color: var(--tvs-mute);
 }
 
-.tva-set-row:focus svg {
+.tva-set-row:focus:not([aria-disabled="true"]) svg {
   color: rgba(7, 13, 28, 0.72);
 }
 
@@ -1040,4 +1040,14 @@
 
 .tva-set-row.is-bad b {
   background: var(--tvs-bad);
+}
+
+/* ── A season's episodes ──────────────────────────────────── */
+.tva-season-list {
+  margin-top: 26px;
+  padding-top: 14px;
+}
+
+.tva-season-list .tva-actions {
+  margin-top: 0;
 }

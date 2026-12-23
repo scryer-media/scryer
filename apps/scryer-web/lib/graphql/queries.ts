@@ -7640,3 +7640,20 @@ export const tvStorageQuery = `query TvStorage {
     totalBytes
   }
 }`;
+
+/** A season's episodes on the TV: the row, and whether the file is here. */
+export const tvSeasonQuery = `query TvSeason($id: ID!) {
+  collectionById(id: $id) {
+    id
+    episodes {
+      id
+      episodeNumber
+      title
+      airDate
+      imageUrl
+      mediaAvailability {
+        state
+      }
+    }
+  }
+}`;

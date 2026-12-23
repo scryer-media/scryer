@@ -1,5 +1,6 @@
 import * as React from "react";
 import { ArrowUp, Eye, EyeOff, Play, Search } from "lucide-react";
+import { useLocation, useNavigate } from "react-router";
 import { useClient, useQuery } from "urql";
 
 import { Choice, TvButton, useLanding } from "@/components/setup/tv/tv-kit";
@@ -24,6 +25,7 @@ import {
 } from "@/lib/utils/tv-app";
 
 import { Backdrop, Meta, ScreenState, useTvToast } from "./tv-parts";
+import { TvSeasonScreen } from "./tv-season";
 
 type TvMediaFile = {
   id: string;
@@ -69,6 +71,9 @@ export type TvTitle = {
 };
 
 export type TvTitleData = { title?: TvTitle | null };
+
+/** The season last opened, so coming back to its show lands on its card. */
+let keptSeason: { titleId: string; seasonId: string } | null = null;
 
 function Spec({ name, value }: { name: string; value: string | null }) {
   if (!value) return null;
@@ -154,6 +159,12 @@ export function TvTitleScreen({
   const t = useTranslate();
   const client = useClient();
   const toast = useTvToast();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const seasonId =
+    typeof location.state?.tvSeason === "string"
+      ? location.state.tvSeason
+      : null;
   const [result, reload] = useQuery<TvTitleData>({
     query: tvTitleQuery,
     variables: {
@@ -166,7 +177,7 @@ export function TvTitleScreen({
   const [busy, setBusy] = React.useState(false);
   const title = result.data?.title ?? null;
   const settled = !result.fetching || title != null;
-  useLanding(`${id}:${settled}`);
+  useLanding(`${id}:${seasonId ?? ""}:${settled}`);
 
   if (!settled) return null;
   if (result.error && !title) {
@@ -253,6 +264,25 @@ export function TvTitleScreen({
         year: "numeric",
       }).format(added);
   const watch = title.playbackLinks;
+  const openSeason = seasons.find((season) => season.id === seasonId);
+  if (openSeason) {
+    return (
+      <TvSeasonScreen
+        key={openSeason.id}
+        titleName={title.name}
+        season={openSeason}
+        language={language}
+        canSearch={canManage}
+        busy={busy}
+        onSearch={() => void search(openSeason)}
+      />
+    );
+  }
+  // Back from a season, the remote returns to that season's card.
+  const backTo =
+    keptSeason?.titleId === title.id
+      ? (seasons.find((season) => season.id === keptSeason?.seasonId) ?? null)
+      : null;
 
   return (
     <>
@@ -283,7 +313,7 @@ export function TvTitleScreen({
               <TvButton
                 key={link.connectionId}
                 icon={Play}
-                first={index === 0}
+                first={index === 0 && !backTo}
                 onClick={() => window.location.assign(link.href)}
               >
                 {t("tvApp.watchIn", { server: link.displayName })}
@@ -293,7 +323,7 @@ export function TvTitleScreen({
               <>
                 <TvButton
                   icon={hasFile ? ArrowUp : Search}
-                  first={watch.length === 0}
+                  first={watch.length === 0 && !backTo}
                   unavailable={busy}
                   onClick={() => void search(null)}
                 >
@@ -330,9 +360,6 @@ export function TvTitleScreen({
                   })}
                 </span>
               ) : null}
-              {canManage ? (
-                <span className="tva-row-end">{t("tvApp.seasonHint")}</span>
-              ) : null}
             </div>
             <div className="tva-strip" data-tvf-scroll="">
               {seasons.map((season) => {
@@ -345,10 +372,18 @@ export function TvTitleScreen({
                     key={season.id}
                     className={`tva-season${full ? " is-full" : ""}`}
                     first={
-                      !canManage && watch.length === 0 && season === seasons[0]
+                      backTo
+                        ? season === backTo
+                        : !canManage &&
+                          watch.length === 0 &&
+                          season === seasons[0]
                     }
-                    unavailable={!canManage || number == null || busy}
-                    onClick={() => void search(season)}
+                    onClick={() => {
+                      keptSeason = { titleId: title.id, seasonId: season.id };
+                      navigate(location.pathname, {
+                        state: { tvSeason: season.id },
+                      });
+                    }}
                   >
                     <span className="tva-season-name">
                       {number != null
