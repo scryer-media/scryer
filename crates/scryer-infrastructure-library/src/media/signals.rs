@@ -75,13 +75,15 @@ const VIEWER_FAVORITE_ROWS: i64 = 200;
 
 /// The titles one user marked as a favourite, played or not. The user's few
 /// roster rows lead into the favourites by the prefix of their primary key, so
-/// only that user's own accounts are read.
+/// only that user's own accounts are read. The join is written as a cross join
+/// because SQLite keeps that table order; left to choose, it walks every
+/// account's favourites in title order to serve the sort.
 const VIEWER_FAVORITE_TITLES_SQL: &str = "SELECT DISTINCT favorite.scryer_title_id
        FROM media_server_signal_roster roster
-       JOIN media_server_audience_favorites favorite
-         ON favorite.connection_id = roster.connection_id
-        AND favorite.external_account_id = roster.external_user_id
+       CROSS JOIN media_server_audience_favorites favorite
       WHERE roster.scryer_user_id = {}
+        AND favorite.connection_id = roster.connection_id
+        AND favorite.external_account_id = roster.external_user_id
         AND favorite.scryer_title_id IS NOT NULL
       ORDER BY favorite.scryer_title_id
       LIMIT {}";
