@@ -32360,7 +32360,7 @@ type QueryRoot {
 		"""
 		Titles to return; defaults to 50 and is clamped to 1 through 200.
 		"""
-		limit: Int
+		limit: Int,
 		"""
 		Titles to skip; omitted or negative starts at the newest.
 		"""
