@@ -10,10 +10,9 @@ import {
 import { useLocation } from "react-router";
 import { useClient } from "urql";
 import {
-  AddToCatalogDialog,
-  EMPTY_SEARCH_RESULT,
-} from "@/components/root/add-to-catalog-dialog";
-import { RequestMediaDialog } from "@/components/root/request-media-dialog";
+  CatalogAddDialog,
+  CatalogRequestDialog,
+} from "@/components/root/catalog-action-dialogs";
 import {
   DiscoveryView,
   type DiscoverySectionGridModel,
@@ -37,6 +36,7 @@ import {
 import type { LocaleCode } from "@/lib/i18n";
 import { discoveryItemDisplayTitle } from "@/lib/utils/discovery-display";
 import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
+import type { CatalogDialogTarget } from "@/lib/utils/catalog-dialog-target";
 import { externalIdsFromDiscoverySignals } from "@/lib/utils/discovery-actions";
 import {
   appendDiscoverySectionPage,
@@ -156,14 +156,10 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
     catalogConfigFailed,
     catalogConfigLoaded,
     catalogConfigLoading,
-    catalogQualityProfileOptions,
     ensureCatalogConfigReady,
     librariesByFacet,
     requestMetadataSearchResult,
     requestableLibrariesByFacet,
-    resolveDefaultQualityProfileIdForFacet,
-    rootFoldersByFacet,
-    catalogAddDefaults,
   } = useSearchContext();
   const { ids: visibleFacetIds } = useFacets();
   const itemFacet = useDiscoveryItemFacet();
@@ -220,9 +216,10 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
     });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selectedItem, setSelectedItem] = useState<DiscoveryItem | null>(null);
-  const [addDialogOpen, setAddDialogOpen] = useState(false);
-  const [requestDialogOpen, setRequestDialogOpen] = useState(false);
+  const [addDialogTarget, setAddDialogTarget] =
+    useState<CatalogDialogTarget | null>(null);
+  const [requestDialogTarget, setRequestDialogTarget] =
+    useState<CatalogDialogTarget | null>(null);
   const refreshRequestIdRef = useRef(0);
   const filterOptionsRequestIdRef = useRef(0);
   const mountedRef = useRef(true);
@@ -263,9 +260,8 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
       themes: [],
       studioSlugs: [],
     });
-    setSelectedItem(null);
-    setAddDialogOpen(false);
-    setRequestDialogOpen(false);
+    setAddDialogTarget(null);
+    setRequestDialogTarget(null);
   }, [authorizationSignature]);
 
   useEffect(() => {
@@ -692,13 +688,6 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
     userId,
   ]);
 
-  const selectedFacet = selectedItem
-    ? (itemFacet(selectedItem) ?? "MOVIE")
-    : "MOVIE";
-  const selectedResult = selectedItem
-    ? metadataResultForDiscoveryItem(selectedItem)
-    : EMPTY_SEARCH_RESULT;
-
   const handleAction = useCallback(
     async (item: DiscoveryHomeCard) => {
       const actionAuthorizationSignature = authorizationSignature;
@@ -761,11 +750,14 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
         if (!canManageDetailFacet && !canRequestDetailFacet) {
           throw new Error(t("status.permissionDenied"));
         }
-        setSelectedItem(detail);
+        const target: CatalogDialogTarget = {
+          result: metadataResultForDiscoveryItem(detail),
+          facet: detailFacet,
+        };
         if (canManageDetailFacet) {
-          setAddDialogOpen(true);
+          setAddDialogTarget(target);
         } else {
-          setRequestDialogOpen(true);
+          setRequestDialogTarget(target);
         }
       } catch (caught) {
         setGlobalStatus(
@@ -786,20 +778,6 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
     ],
   );
 
-  const handleAddDialogOpenChange = useCallback((open: boolean) => {
-    setAddDialogOpen(open);
-    if (!open) {
-      setSelectedItem(null);
-    }
-  }, []);
-
-  const handleRequestDialogOpenChange = useCallback((open: boolean) => {
-    setRequestDialogOpen(open);
-    if (!open) {
-      setSelectedItem(null);
-    }
-  }, []);
-
   return (
     <>
       <DiscoveryView
@@ -819,19 +797,10 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
         onAction={handleAction}
       />
       {canManageTitle && manageableFacets.length > 0 ? (
-        <AddToCatalogDialog
-          open={addDialogOpen}
-          onOpenChange={handleAddDialogOpenChange}
-          result={selectedResult}
-          facet={selectedFacet}
-          catalogQualityProfileOptions={catalogQualityProfileOptions}
+        <CatalogAddDialog
+          target={addDialogTarget}
           catalogConfigLoading={catalogConfigLoading}
-          defaultQualityProfileId={resolveDefaultQualityProfileIdForFacet(
-            selectedFacet,
-          )}
-          manageableLibraries={librariesByFacet[selectedFacet] ?? []}
-          rootFolderOptions={rootFoldersByFacet[selectedFacet] ?? []}
-          monitorSpecialsByFacet={catalogAddDefaults.monitorSpecials}
+          onClose={() => setAddDialogTarget(null)}
           onAdd={(result, facet, options) =>
             // The rails reload on the catalog-titles event, same as an add made
             // from global search.
@@ -840,15 +809,9 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
         />
       ) : null}
       {canRequestMedia && requestableFacets.length > 0 ? (
-        <RequestMediaDialog
-          open={requestDialogOpen}
-          onOpenChange={handleRequestDialogOpenChange}
-          result={selectedResult}
-          facet={selectedFacet}
-          requestableLibraries={
-            requestableLibrariesByFacet[selectedFacet] ?? []
-          }
-          qualityProfileOptions={catalogQualityProfileOptions}
+        <CatalogRequestDialog
+          target={requestDialogTarget}
+          onClose={() => setRequestDialogTarget(null)}
           onRequest={async (result, facet, options) => {
             const accepted = await requestMetadataSearchResult(
               result,

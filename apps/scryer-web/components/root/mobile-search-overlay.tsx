@@ -67,10 +67,10 @@ import { overviewTitlePath } from "@/lib/utils/routing";
 import { TourSearchInvitation } from "@/components/tours/tour-search-invitation";
 import { globalSearchMetadataResultId, selectorId } from "@/lib/utils/dom-ids";
 import {
-  AddToCatalogDialog,
-  EMPTY_SEARCH_RESULT,
-} from "@/components/root/add-to-catalog-dialog";
-import { RequestMediaDialog } from "@/components/root/request-media-dialog";
+  CatalogAddDialog,
+  CatalogRequestDialog,
+} from "@/components/root/catalog-action-dialogs";
+import type { CatalogDialogTarget } from "@/lib/utils/catalog-dialog-target";
 
 type MobileSearchOverlayProps = {
   canViewCatalog: boolean;
@@ -131,16 +131,10 @@ export function MobileSearchOverlay({
   >([]);
   // `libraries` narrows the dialog to the libraries that may take the title;
   // absent, the dialog offers every library of the facet the viewer may use.
-  const [addDialogTarget, setAddDialogTarget] = React.useState<{
-    result: MetadataTvdbSearchItem;
-    facet: Facet;
-    libraries?: LibraryRecord[];
-  } | null>(null);
-  const [requestDialogTarget, setRequestDialogTarget] = React.useState<{
-    result: MetadataTvdbSearchItem;
-    facet: Facet;
-    libraries?: LibraryRecord[];
-  } | null>(null);
+  const [addDialogTarget, setAddDialogTarget] =
+    React.useState<CatalogDialogTarget | null>(null);
+  const [requestDialogTarget, setRequestDialogTarget] =
+    React.useState<CatalogDialogTarget | null>(null);
   const closingAfterSuccessfulActionRef = React.useRef(false);
   const setMobileSearchInputRef = React.useCallback(
     (node: HTMLInputElement | null) => {
@@ -404,14 +398,12 @@ export function MobileSearchOverlay({
     catalogConfigLoading,
     ensureCatalogConfigReady,
     isCatalogConfigReady,
-    resolveDefaultQualityProfileIdForFacet,
     addMetadataSearchResultToCatalog,
     requestMetadataSearchResult,
     isMetadataSearchResultInCatalog,
     catalogQualityProfileOptions,
     librariesByFacet,
     rootFoldersByFacet,
-    catalogAddDefaults,
     requestableLibrariesByFacet,
     setGlobalSearch,
     clearGlobalSearch,
@@ -634,23 +626,27 @@ export function MobileSearchOverlay({
       const selectedLibrary = librariesByFacet[facet].find(
         (library) => library.id === options.libraryId,
       );
+      const view = viewFromFacet(facet);
       return addMetadataSearchResultToCatalog(result, facet, options, {
         onViewInCatalog: (titleId) => {
           resetGlobalSearch();
           onClose();
-          onOpenOverview?.(viewFromFacet(facet), {
-            id: titleId,
-            slug: result.slug ?? null,
-            libraryId: selectedLibrary?.id ?? options.libraryId ?? null,
-            librarySlug: selectedLibrary?.slug ?? null,
-          });
+          if (view)
+            onOpenOverview?.(view, {
+              id: titleId,
+              slug: result.slug ?? null,
+              libraryId: selectedLibrary?.id ?? options.libraryId ?? null,
+              librarySlug: selectedLibrary?.slug ?? null,
+            });
         },
         titlePath: (titleId) =>
-          overviewTitlePath(viewFromFacet(facet), {
-            id: titleId,
-            slug: result.slug ?? null,
-            librarySlug: selectedLibrary?.slug ?? null,
-          }),
+          view
+            ? overviewTitlePath(view, {
+                id: titleId,
+                slug: result.slug ?? null,
+                librarySlug: selectedLibrary?.slug ?? null,
+              })
+            : null,
       });
     },
     [
@@ -690,34 +686,22 @@ export function MobileSearchOverlay({
     window.requestAnimationFrame(() => inputRef.current?.focus());
   }, [inputRef]);
 
-  const handleAddDialogOpenChange = React.useCallback(
-    (open: boolean) => {
-      if (open) {
-        return;
-      }
-      setAddDialogTarget(null);
-      // Adding no longer closes the overlay, so the caret always goes back to
-      // the search box ready for the next title.
-      restoreMobileSearchInputFocus();
-    },
-    [restoreMobileSearchInputFocus],
-  );
+  const handleAddDialogClose = React.useCallback(() => {
+    setAddDialogTarget(null);
+    // Adding no longer closes the overlay, so the caret always goes back to
+    // the search box ready for the next title.
+    restoreMobileSearchInputFocus();
+  }, [restoreMobileSearchInputFocus]);
 
-  const handleRequestDialogOpenChange = React.useCallback(
-    (open: boolean) => {
-      if (open) {
-        return;
-      }
-      setRequestDialogTarget(null);
-      if (closingAfterSuccessfulActionRef.current) {
-        closingAfterSuccessfulActionRef.current = false;
-        onClose();
-        return;
-      }
-      restoreMobileSearchInputFocus();
-    },
-    [onClose, restoreMobileSearchInputFocus],
-  );
+  const handleRequestDialogClose = React.useCallback(() => {
+    setRequestDialogTarget(null);
+    if (closingAfterSuccessfulActionRef.current) {
+      closingAfterSuccessfulActionRef.current = false;
+      onClose();
+      return;
+    }
+    restoreMobileSearchInputFocus();
+  }, [onClose, restoreMobileSearchInputFocus]);
 
   const handleRouteCommandSelect = React.useCallback(
     (item: RouteCommandItem) => {
@@ -813,13 +797,15 @@ export function MobileSearchOverlay({
             presentation.members.find(
               (candidate) => candidate.id === library.titleId,
             ) ?? title;
+          const view = viewFromFacet(facet);
           resetGlobalSearch();
-          onOpenOverview?.(viewFromFacet(facet), {
-            id: member.id,
-            slug: member.slug ?? null,
-            libraryId: member.libraryId,
-            librarySlug: member.librarySlug ?? null,
-          });
+          if (view)
+            onOpenOverview?.(view, {
+              id: member.id,
+              slug: member.slug ?? null,
+              libraryId: member.libraryId,
+              librarySlug: member.librarySlug ?? null,
+            });
         },
       };
     },
@@ -1331,40 +1317,15 @@ export function MobileSearchOverlay({
           )}
         </div>
       </div>
-      <AddToCatalogDialog
-        open={addDialogTarget !== null}
-        onOpenChange={handleAddDialogOpenChange}
-        result={addDialogTarget?.result ?? EMPTY_SEARCH_RESULT}
-        facet={addDialogTarget?.facet ?? "SERIES"}
-        catalogQualityProfileOptions={catalogQualityProfileOptions}
-        catalogConfigLoading={
-          Boolean(addDialogTarget) &&
-          catalogConfigLoading &&
-          !isAddDialogConfigReady
-        }
-        defaultQualityProfileId={resolveDefaultQualityProfileIdForFacet(
-          addDialogTarget?.facet ?? "SERIES",
-        )}
-        manageableLibraries={
-          addDialogTarget?.libraries ??
-          librariesByFacet[addDialogTarget?.facet ?? "SERIES"]
-        }
-        rootFolderOptions={
-          rootFoldersByFacet[addDialogTarget?.facet ?? "SERIES"]
-        }
+      <CatalogAddDialog
+        target={addDialogTarget}
+        catalogConfigLoading={catalogConfigLoading && !isAddDialogConfigReady}
+        onClose={handleAddDialogClose}
         onAdd={handleAddDialogSubmit}
-        monitorSpecialsByFacet={catalogAddDefaults.monitorSpecials}
       />
-      <RequestMediaDialog
-        open={requestDialogTarget !== null}
-        onOpenChange={handleRequestDialogOpenChange}
-        result={requestDialogTarget?.result ?? EMPTY_SEARCH_RESULT}
-        facet={requestDialogTarget?.facet ?? "SERIES"}
-        requestableLibraries={
-          requestDialogTarget?.libraries ??
-          requestableLibrariesByFacet[requestDialogTarget?.facet ?? "SERIES"]
-        }
-        qualityProfileOptions={catalogQualityProfileOptions}
+      <CatalogRequestDialog
+        target={requestDialogTarget}
+        onClose={handleRequestDialogClose}
         onRequest={handleRequestDialogSubmit}
       />
       {itemMenu.element}
