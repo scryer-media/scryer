@@ -72,7 +72,7 @@ async fn create_script_with_type(
         description: String::new(),
         script_type,
         script_content: content.to_string(),
-        applied_facets: vec![facet_str.to_string()],
+        applied_facets: scryer_domain::StoredFacets::read([facet_str]),
         execution_mode: scryer_domain::ExecutionMode::Blocking,
         timeout_secs,
         priority: 0,
@@ -647,7 +647,7 @@ async fn script_configuration_changes_are_audited_without_script_content() {
         description: String::new(),
         script_type: ScriptType::Inline,
         script_content: secret_content.to_string(),
-        applied_facets: vec!["movie".to_string()],
+        applied_facets: scryer_domain::StoredFacets::read(["movie"]),
         execution_mode: scryer_domain::ExecutionMode::Blocking,
         timeout_secs: 300,
         priority: 0,
@@ -1009,7 +1009,7 @@ fn scheduled_script(id: &str, schedule: scryer_domain::ScriptSchedule) -> PostPr
         description: String::new(),
         script_type: ScriptType::Inline,
         script_content: "echo scheduled-fixture".to_string(),
-        applied_facets: vec![],
+        applied_facets: scryer_domain::StoredFacets::default(),
         execution_mode: scryer_domain::ExecutionMode::Blocking,
         timeout_secs: 60,
         priority: 0,
@@ -1622,5 +1622,5 @@ async fn an_unknown_script_facet_is_refused_with_its_reason() {
         .list_post_processing_scripts(&admin())
         .await
         .expect("list scripts");
-    assert_eq!(stored[0].applied_facets, ["movie"]);
+    assert_eq!(stored[0].applied_facets.to_strings(), ["movie"]);
 }

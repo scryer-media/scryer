@@ -539,7 +539,7 @@ pub fn from_pp_script(s: scryer_domain::PostProcessingScript) -> PostProcessingS
         description: s.description,
         script_type: s.script_type.as_str().to_string(),
         script_content: s.script_content,
-        applied_facets: s.applied_facets,
+        applied_facets: s.applied_facets.to_strings(),
         execution_mode: s.execution_mode.into(),
         timeout_secs: s.timeout_secs as i32,
         priority: s.priority,

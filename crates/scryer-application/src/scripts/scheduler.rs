@@ -729,7 +729,7 @@ mod tests {
             description: String::new(),
             script_type: ScriptType::Inline,
             script_content: "echo fixture".to_string(),
-            applied_facets: vec![],
+            applied_facets: Default::default(),
             execution_mode: ExecutionMode::Blocking,
             timeout_secs: 60,
             priority: 0,

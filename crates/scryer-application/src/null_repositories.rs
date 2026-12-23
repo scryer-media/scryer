@@ -2687,7 +2687,7 @@ impl PostProcessingScriptRepository for NullPostProcessingScriptRepository {
     }
     async fn list_enabled_for_facet(
         &self,
-        _facet: &str,
+        _facet: &scryer_domain::MediaFacet,
     ) -> AppResult<Vec<scryer_domain::PostProcessingScript>> {
         Ok(vec![])
     }

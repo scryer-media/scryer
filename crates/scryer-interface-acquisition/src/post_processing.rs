@@ -3,7 +3,7 @@ use chrono::Utc;
 use scryer_application::{AppError, UpdateScriptInterpreterSettings};
 use scryer_domain::{
     AppPermission, ExecutionMode, Id, PostProcessingScript, ScriptLanguage, ScriptSchedule,
-    ScriptTrigger, ScriptType,
+    ScriptTrigger, ScriptType, StoredFacets,
 };
 use std::path::Path;
 
@@ -93,7 +93,7 @@ impl PostProcessingMutations {
             description: input.description.unwrap_or_default(),
             script_type,
             script_content,
-            applied_facets: input.applied_facets.unwrap_or_default(),
+            applied_facets: StoredFacets::read(input.applied_facets.unwrap_or_default()),
             execution_mode,
             timeout_secs: input.timeout_secs.map(|v| v as i64).unwrap_or(300),
             priority: input.priority.unwrap_or(0),
@@ -163,7 +163,7 @@ impl PostProcessingMutations {
             script.script_content = script_content;
         }
         if let Some(applied_facets) = input.applied_facets {
-            script.applied_facets = applied_facets;
+            script.applied_facets = StoredFacets::read(applied_facets);
         }
         if let Some(execution_mode) = next_execution_mode {
             script.execution_mode = execution_mode;

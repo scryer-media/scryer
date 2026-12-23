@@ -10356,7 +10356,8 @@ pub struct PostProcessingScript {
     pub description: String,
     pub script_type: ScriptType,
     pub script_content: String,
-    pub applied_facets: Vec<String>,
+    /// Empty applies to every facet.
+    pub applied_facets: StoredFacets,
     pub execution_mode: ExecutionMode,
     pub timeout_secs: i64,
     pub priority: i32,

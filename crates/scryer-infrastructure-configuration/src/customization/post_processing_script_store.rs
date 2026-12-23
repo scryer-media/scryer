@@ -2,7 +2,8 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{AppError, AppResult, PostProcessingScriptRepository};
 use scryer_domain::{
-    PostProcessingScript, PostProcessingScriptRun, ScriptLanguage, ScriptSchedule, ScriptTrigger,
+    MediaFacet, PostProcessingScript, PostProcessingScriptRun, ScriptLanguage, ScriptSchedule,
+    ScriptTrigger, StoredFacets,
 };
 use scryer_infrastructure_sql::script_output::{
     decode_script_output_tail, encode_script_output_tail,
@@ -108,7 +109,10 @@ impl PostProcessingScriptRepository for PostProcessingScriptStore {
         .await
     }
 
-    async fn list_enabled_for_facet(&self, facet: &str) -> AppResult<Vec<PostProcessingScript>> {
+    async fn list_enabled_for_facet(
+        &self,
+        facet: &MediaFacet,
+    ) -> AppResult<Vec<PostProcessingScript>> {
         let sql = format!(
             "SELECT {POST_PROCESSING_SCRIPT_COLUMNS}
                FROM post_processing_scripts
@@ -127,13 +131,7 @@ impl PostProcessingScriptRepository for PostProcessingScriptStore {
         .await?;
         Ok(scripts
             .into_iter()
-            .filter(|script| {
-                script.applied_facets.is_empty()
-                    || script
-                        .applied_facets
-                        .iter()
-                        .any(|candidate| candidate == facet)
-            })
+            .filter(|script| script.applied_facets.is_empty_or_names(facet))
             .collect())
     }
 
@@ -517,10 +515,12 @@ fn row_to_run(row: &SqlRow) -> AppResult<PostProcessingScriptRun> {
 }
 
 /// A facet list that cannot be read is an error: an empty one means every
-/// facet, so reading it as empty would run the script for all of them.
-fn applied_facets(row: &SqlRow) -> AppResult<Vec<String>> {
+/// facet, so reading it as empty would run the script for all of them. A script
+/// runs for a facet stored in its canonical spelling only.
+fn applied_facets(row: &SqlRow) -> AppResult<StoredFacets> {
     let raw = json_text_or(row, "applied_facets", "[]")?;
-    scryer_codec::json::from_str(&raw)
+    scryer_codec::json::from_str::<Vec<String>>(&raw)
+        .map(StoredFacets::read_exact)
         .map_err(|error| AppError::Repository(format!("invalid script facets: {error}")))
 }
 
@@ -596,7 +596,7 @@ mod tests {
             description: String::new(),
             script_type: ScriptType::Inline,
             script_content: "echo fixture".to_string(),
-            applied_facets: vec![],
+            applied_facets: StoredFacets::default(),
             execution_mode: ExecutionMode::Blocking,
             timeout_secs: 60,
             priority: 0,
@@ -700,7 +700,10 @@ mod tests {
         disabled.enabled = false;
         store.create_script(disabled).await.expect("create");
 
-        let for_facet = store.list_enabled_for_facet("movie").await.expect("facet");
+        let for_facet = store
+            .list_enabled_for_facet(&MediaFacet::Movie)
+            .await
+            .expect("facet");
         assert_eq!(
             for_facet.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
             vec!["import"]
@@ -745,15 +748,52 @@ mod tests {
                 .expect("fixture facets are written");
         }
 
-        for (facet, expected) in [("movie", vec!["every", "known"]), ("anime", vec!["every"])] {
-            let scripts = store.list_enabled_for_facet(facet).await.expect("facet");
+        for (facet, expected) in [
+            (MediaFacet::Movie, vec!["every", "known"]),
+            (MediaFacet::Anime, vec!["every"]),
+        ] {
+            let scripts = store.list_enabled_for_facet(&facet).await.expect("facet");
             let ids = scripts.iter().map(|s| s.id.as_str()).collect::<Vec<_>>();
-            assert_eq!(ids, expected, "{facet}");
+            assert_eq!(ids, expected, "{facet:?}");
         }
         assert!(matches!(
             store.get_script("broken").await,
             Err(AppError::Repository(_))
         ));
+    }
+
+    #[tokio::test]
+    async fn stored_facets_are_written_back_as_they_were_read() {
+        let (store, pool) = store().await;
+        store
+            .create_script(script("only", ScriptTrigger::PostImport))
+            .await
+            .expect("create");
+        for stored in [
+            r#"[]"#,
+            r#"["anime","movie"]"#,
+            r#"["unknown","movie"]"#,
+            r#"["Movie"]"#,
+        ] {
+            sqlx::query("UPDATE post_processing_scripts SET applied_facets = ?")
+                .bind(stored)
+                .execute(&pool)
+                .await
+                .expect("fixture facets are written");
+            let read = store.get_script("only").await.unwrap().unwrap();
+            assert_eq!(
+                read.applied_facets.names(&MediaFacet::Movie),
+                stored.contains("\"movie\""),
+                "{stored}"
+            );
+            store.update_script(read).await.expect("update");
+            let kept: String =
+                sqlx::query_scalar("SELECT applied_facets FROM post_processing_scripts")
+                    .fetch_one(&pool)
+                    .await
+                    .expect("row reads");
+            assert_eq!(kept, stored);
+        }
     }
 
     #[tokio::test]

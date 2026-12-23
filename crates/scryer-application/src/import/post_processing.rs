@@ -11,7 +11,7 @@ use scryer_domain::{
     DomainExternalIds, ExecutionMode, Id, MediaFacet, NewDomainEvent,
     PostProcessingCompletedEventData, PostProcessingResult, PostProcessingScript,
     PostProcessingScriptRun, ScriptRunStatus, ScriptSchedule, ScriptTrigger, ScriptType,
-    TitleContextSnapshot, User,
+    StoredFacets, TitleContextSnapshot, User,
 };
 use serde_json::json;
 use std::path::{Path, PathBuf};
@@ -57,17 +57,16 @@ impl ScriptRefusal {
 /// the script would never run for it. One the script already holds may stay, so
 /// it does not block an unrelated edit.
 fn submitted_script_facets(
-    submitted: Vec<String>,
-    stored: &[String],
-) -> crate::AppResult<Vec<String>> {
-    submitted
-        .into_iter()
-        .map(|value| match MediaFacet::parse(&value) {
-            Some(facet) => Ok(facet.as_str().to_string()),
-            None if stored.contains(&value) => Ok(value),
-            None => Err(ScriptRefusal::FacetInvalid.into_app_error()),
-        })
-        .collect()
+    submitted: StoredFacets,
+    stored: &StoredFacets,
+) -> crate::AppResult<StoredFacets> {
+    let refused = submitted
+        .iter()
+        .any(|entry| entry.known().is_none() && !stored.iter().any(|held| held == entry));
+    if refused {
+        return Err(ScriptRefusal::FacetInvalid.into_app_error());
+    }
+    Ok(submitted)
 }
 
 /// Context passed from the import pipeline into post-processing.
@@ -220,7 +219,8 @@ impl AppUseCase {
         self.require_script_trigger_permission(actor, script.trigger)
             .await?;
         let mut script = normalize_script_trigger(script)?;
-        script.applied_facets = submitted_script_facets(script.applied_facets, &[])?;
+        script.applied_facets =
+            submitted_script_facets(script.applied_facets, &StoredFacets::default())?;
         let created = self
             .services
             .customization
@@ -430,7 +430,7 @@ pub async fn run_post_processing(ctx: PostProcessingContext) -> crate::AppResult
         .services
         .customization
         .pp_scripts
-        .list_enabled_for_facet(facet_str)
+        .list_enabled_for_facet(&ctx.facet)
         .await?;
 
     if scripts.is_empty() {
@@ -784,19 +784,28 @@ mod tests {
 
     #[test]
     fn a_script_takes_known_facets_and_keeps_an_unknown_one_it_already_holds() {
-        let list = |values: &[&str]| values.iter().map(|v| v.to_string()).collect::<Vec<_>>();
+        let list = |values: &[&str]| StoredFacets::read(values.iter().copied());
+        let none = StoredFacets::default();
         assert_eq!(
-            submitted_script_facets(list(&["Movie", "anime"]), &[]).unwrap(),
+            submitted_script_facets(list(&["Movie", "anime"]), &none)
+                .unwrap()
+                .to_strings(),
             ["movie", "anime"]
         );
-        assert!(submitted_script_facets(vec![], &[]).unwrap().is_empty());
+        assert!(
+            submitted_script_facets(list(&[]), &none)
+                .unwrap()
+                .is_empty()
+        );
 
-        let error = submitted_script_facets(list(&["movie", "unknown"]), &[]).unwrap_err();
+        let error = submitted_script_facets(list(&["movie", "unknown"]), &none).unwrap_err();
         assert_eq!(error.reason(), Some("SCRIPTS_FACET_INVALID"));
 
         let stored = list(&["unknown"]);
         assert_eq!(
-            submitted_script_facets(list(&["unknown", "movie"]), &stored).unwrap(),
+            submitted_script_facets(list(&["unknown", "movie"]), &stored)
+                .unwrap()
+                .to_strings(),
             ["unknown", "movie"]
         );
         assert!(submitted_script_facets(list(&["other"]), &stored).is_err());
