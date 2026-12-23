@@ -1612,7 +1612,7 @@ export function RequestsView({
             {formatUiDateTime(request.updatedAt, dateTimeFormat)}
           </RequestQueueFact>
           {requestedMonitorType ? (
-            <div className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 sm:col-span-2 xl:col-span-4">
+            <div className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 col-span-2 xl:col-span-4">
               <div className="mb-1 flex items-center gap-1.5 text-[var(--scry-faint)]">
                 <CircleCheck className="h-3.5 w-3.5" />
                 {t("requests.requestedMonitorType")}
@@ -1635,7 +1635,7 @@ export function RequestsView({
           {requestedRequiredAudio || requestedPreferredAudio ? (
             <div
               id={mediaRequestAudioLanguagesId(request.id)}
-              className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 sm:col-span-2 xl:col-span-4"
+              className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 col-span-2 xl:col-span-4"
             >
               <div className="mb-1 flex items-center gap-1.5 text-[var(--scry-faint)]">
                 <Languages className="h-3.5 w-3.5" />
