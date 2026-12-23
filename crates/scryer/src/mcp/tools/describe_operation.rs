@@ -256,7 +256,7 @@ async fn describe_field(context: &ToolContext, field: &str) -> CallToolResult {
         .operations()
         .iter()
         .filter(|operation| {
-            operation.kind == root.kind && operation.root_fields.iter().any(|f| *f == root.name)
+            operation.kind == root.kind && operation.root_fields.contains(&root.name)
         })
         .map(|operation| json!([operation.name, operation.skills.first()]))
         .collect::<Vec<_>>();

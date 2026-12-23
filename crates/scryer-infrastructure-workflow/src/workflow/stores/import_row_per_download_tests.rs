@@ -575,7 +575,7 @@ async fn a_second_grab_replaces_an_import_left_running_by_a_restart() {
         let second_import = fixture
             .queue("title-b", Some(fixture.second))
             .await
-            .expect(status.as_str());
+            .unwrap_or_else(|error| panic!("{}: {error:?}", status.as_str()));
         assert_ne!(second_import, first_import);
         assert_eq!(
             fixture.canonical(&second_import).await,

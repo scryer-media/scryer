@@ -528,8 +528,7 @@ async fn a_dropped_link_resumes_a_disc_file_where_it_stopped() {
     // A block that already arrived is refused with where to go on from.
     let behind = bounded(drives.send(&worker, &start, 0, bytes, half - BLOCK, half))
         .await
-        .err()
-        .expect("a block below the received bytes is refused");
+        .expect_err("a block below the received bytes is refused");
     assert_eq!(behind.error.kind(), ErrorKind::UploadOffset);
     assert_eq!(behind.received, Some(half as u64));
     let upload = bounded(drives.send(&worker, &start, 0, bytes, half, bytes.len()))
@@ -889,7 +888,7 @@ async fn a_finish_sent_again_is_busy_while_checked_and_then_answered_as_taken() 
         .unwrap()
         .map(|entry| entry.unwrap().path())
         .collect();
-    assert_eq!(left, [piece.clone()]);
+    assert_eq!(left, std::slice::from_ref(&piece));
     let pieces = drives.sink.pieces.lock().unwrap();
     assert_eq!(pieces.len(), 2);
     assert!(
@@ -1081,7 +1080,10 @@ async fn an_upload_that_could_not_be_renamed_is_renamed_when_its_finish_is_sent_
         .await
         .unwrap();
     assert_eq!(std::fs::read(&piece).unwrap(), *bytes);
-    assert_eq!(files_in(piece.parent().unwrap()), [piece.clone()]);
+    assert_eq!(
+        files_in(piece.parent().unwrap()),
+        std::slice::from_ref(&piece)
+    );
     assert_eq!(drives.sink.pieces.lock().unwrap().len(), 1);
     assert_eq!(checks.chunks(), chunks, "it was verified once");
 }
@@ -1217,7 +1219,7 @@ async fn a_check_left_running_by_a_worker_that_never_returns_stops_when_its_job_
         }
     })
     .await;
-    assert_eq!(files_in(&folder), [neighbour.clone()]);
+    assert_eq!(files_in(&folder), std::slice::from_ref(&neighbour));
     assert_eq!(std::fs::read(&neighbour).unwrap(), b"keep");
     assert!(drives.sink.pieces.lock().unwrap().is_empty());
 }

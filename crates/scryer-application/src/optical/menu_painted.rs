@@ -294,8 +294,8 @@ pub(super) fn shows_no_words(width: u16, rgba: &[u8]) -> bool {
     let width = usize::from(width).max(1);
     let (mut left, mut right, mut top, mut bottom) = (usize::MAX, 0, usize::MAX, 0);
     let mut seen = 0_usize;
-    let mut colour: Option<&[u8]> = None;
-    for (at, pixel) in rgba.chunks_exact(4).enumerate() {
+    let mut colour: Option<&[u8; 4]> = None;
+    for (at, pixel) in rgba.as_chunks::<4>().0.iter().enumerate() {
         // Hardly there: the edge of a shape, or a highlight left clear.
         if pixel[3] < 32 {
             continue;

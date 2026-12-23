@@ -878,7 +878,7 @@ async fn a_report_of_kept_files_is_read_with_its_causes() {
             "upload":{"stage":"UPLOAD_ASK","kind":"UPLOAD_SOURCE_DAMAGED"}},"#;
     let whole =
         PassReport::decode(&[&added[..], &plain[1..]].concat()).expect("a report of kept files");
-    let cause = whole.read_cause.clone().unwrap();
+    let cause = whole.read_cause.unwrap();
     assert_eq!(cause.kind, ReadCauseKind::KeptInUse);
     let upload = cause.upload.unwrap();
     assert_eq!(

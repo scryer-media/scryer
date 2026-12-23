@@ -1252,6 +1252,10 @@ enum ActiveImportSlot {
 /// another download that is over is settled here, with its payload kept, and
 /// makes room, unless a worker still runs it; any other one refuses the request
 /// until it finishes.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one transaction step weighs the whole import request against the active import it lands on"
+)]
 async fn reuse_active_import_tx(
     tx: &mut SqlTx<'_>,
     source_client_id: Option<&str>,

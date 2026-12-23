@@ -566,7 +566,7 @@ impl AppUseCase {
                     (OpticalCopyMode::WholeDisc, OpticalDiscPlace::Scryer) => {
                         let mut disc = super::titles::probe_tree_blocking(&scratch, &id)?;
                         add_named_pieces(&mut disc, ids());
-                        ReadDisc::Whole(disc)
+                        ReadDisc::Whole(Box::new(disc))
                     }
                     (OpticalCopyMode::WholeDisc, OpticalDiscPlace::Worker) => {
                         ReadDisc::Kept(super::held_copy::read_blocking(&scratch, &id)?)
@@ -1054,7 +1054,7 @@ impl AppUseCase {
 #[cfg(feature = "runtime-media-analysis")]
 enum ReadDisc {
     /// The whole disc, as its folder now lists it.
-    Whole(scryer_media_types::DiscMetadata),
+    Whole(Box<scryer_media_types::DiscMetadata>),
     /// The whole disc, on the worker that read it.
     Kept(scryer_domain::OpticalHeldCopy),
     /// The chosen titles' own files.

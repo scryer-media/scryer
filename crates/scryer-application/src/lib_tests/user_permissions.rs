@@ -1037,7 +1037,7 @@ async fn permission_changes_close_the_users_live_connections() {
     app.set_user_app_permissions(&actor, &user.id, AppPermissionMask::MANAGE_LISTS)
         .await
         .expect("change app permissions");
-    assert_eq!(*revoker.0.lock().unwrap(), [user.id.clone()]);
+    assert_eq!(*revoker.0.lock().unwrap(), std::slice::from_ref(&user.id));
 
     app.set_user_login_enabled(&actor, &user.id, false, false)
         .await

@@ -1012,7 +1012,7 @@ pub(super) async fn start_disc_import(
                         },
                         &policy.transcode_profile_id,
                         crate::transcoding::jobs::TranscodeJobOrigin {
-                            queued_by: crate::WorkOwner::of(&actor).user_id().map(str::to_string),
+                            queued_by: crate::WorkOwner::of(actor).user_id().map(str::to_string),
                             original: Some(policy.original),
                             trigger: crate::JobTriggerSource::QualityProfile,
                             trigger_ref_id: Some(quality_profile_id.to_string()),

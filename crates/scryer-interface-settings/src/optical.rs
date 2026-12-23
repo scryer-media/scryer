@@ -505,6 +505,10 @@ impl From<OpticalDrive> for OpticalDrivePayload {
 #[derive(Default)]
 pub struct OpticalQueries;
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument of a GraphQL field is a parameter of its resolver"
+)]
 #[Object]
 impl OpticalQueries {
     /// The optical import settings. Needs the system settings permission.
@@ -873,6 +877,10 @@ impl OpticalQueries {
 #[derive(Default)]
 pub struct OpticalMutations;
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each argument of a GraphQL field is a parameter of its resolver"
+)]
 #[Object]
 impl OpticalMutations {
     /// Save the optical import settings. Needs the system settings

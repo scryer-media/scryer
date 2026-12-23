@@ -17,6 +17,8 @@ use tokio::sync::oneshot;
 
 const RUN: u32 = 0;
 type Answer<T> = Result<T, DriveRequestError>;
+/// The navigation frame as it arrives, shared with the uploads writing it.
+type NavigationBytes = Arc<Mutex<Vec<u8>>>;
 
 /// What a direct request asks of the disc in a drive.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -104,7 +106,7 @@ pub(super) struct Navigation {
     worker: String,
     drive: String,
     connection: ConnectionId,
-    bytes: Arc<Mutex<Vec<u8>>>,
+    bytes: NavigationBytes,
     committed: Option<Vec<u8>>,
     wanted: Wanted,
     answer: Option<oneshot::Sender<Answer<Reply>>>,
@@ -429,7 +431,7 @@ impl LinkJobs {
         &self,
         worker: &str,
         job: &str,
-    ) -> Result<(Arc<Mutex<Vec<u8>>>, u64), LinkError> {
+    ) -> Result<(NavigationBytes, u64), LinkError> {
         self.lock()
             .navigation
             .get(job)

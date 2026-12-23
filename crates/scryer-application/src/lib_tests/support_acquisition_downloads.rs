@@ -430,6 +430,11 @@ pub(super) async fn title_blocklist_entries(
 }
 
 pub(super) type NotifyHandshake = (Arc<Notify>, Arc<Notify>);
+/// One download's stall record as written; `None` clears it.
+pub(super) type StallWrite = (
+    scryer_domain::download_identity::DownloadId,
+    Option<crate::DownloadStallRecord>,
+);
 pub(super) type EnrichmentCall = (&'static str, Vec<ClientJobLocator>);
 
 #[derive(Default, Clone)]
@@ -438,14 +443,7 @@ pub(super) struct TrackingDownloadSubmissionRepo {
         Mutex<HashMap<scryer_domain::download_identity::DownloadId, crate::DownloadStallRecord>>,
     >,
     /// Every write of stall records, in order.
-    pub(super) stall_writes: Arc<
-        Mutex<
-            Vec<(
-                scryer_domain::download_identity::DownloadId,
-                Option<crate::DownloadStallRecord>,
-            )>,
-        >,
-    >,
+    pub(super) stall_writes: Arc<Mutex<Vec<StallWrite>>>,
     /// The title and facet each download's cleanup was given, in order.
     pub(super) cleanup_attributions: Arc<Mutex<Vec<(String, String, String)>>>,
     /// Refuse to give a download's cleanup its title.

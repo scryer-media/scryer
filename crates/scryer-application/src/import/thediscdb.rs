@@ -191,7 +191,7 @@ fn disc_title_of<'a>(
     let head = disc
         .titles
         .iter()
-        .find(|each| each.id == playlist || each.aliases.iter().any(|alias| *alias == playlist))?;
+        .find(|each| each.id == playlist || each.aliases.contains(&playlist))?;
     let members = disc.titles.iter().filter(|each| {
         each.id == head.id
             || each

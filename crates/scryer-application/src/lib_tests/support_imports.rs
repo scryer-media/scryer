@@ -1671,6 +1671,20 @@ impl crate::ImportArtifactRepository for RecordingImportArtifactRepo {
     }
 }
 
+/// An import's earlier read: its job, what it copied and where the disc is.
+pub(super) type EarlierRead = (
+    String,
+    scryer_domain::OpticalCopyMode,
+    scryer_domain::OpticalPlace,
+);
+/// A disc eject as kept: the import, what became of the disc and why an eject
+/// failed.
+pub(super) type DiscEject = (
+    String,
+    scryer_domain::OpticalDiscEject,
+    Option<scryer_domain::OpticalEjectCode>,
+);
+
 #[derive(Default, Clone)]
 pub(super) struct TrackingImportRepo {
     pub(super) retry_claims: Arc<Mutex<HashMap<String, crate::ImportRetryClaim>>>,
@@ -1703,31 +1717,12 @@ pub(super) struct TrackingImportRepo {
     pub(super) optical_rows: Arc<Mutex<Vec<scryer_domain::OpticalImport>>>,
     /// The earlier read each import being read again goes back to: the
     /// import, that read's job, what it copied and where the disc is.
-    pub(super) earlier_reads: Arc<
-        Mutex<
-            HashMap<
-                String,
-                (
-                    String,
-                    scryer_domain::OpticalCopyMode,
-                    scryer_domain::OpticalPlace,
-                ),
-            >,
-        >,
-    >,
+    pub(super) earlier_reads: Arc<Mutex<HashMap<String, EarlierRead>>>,
     /// Each read report kept, with its read job.
     pub(super) read_reports: Arc<Mutex<Vec<(String, scryer_domain::OpticalReadReport)>>>,
     /// Each disc eject kept: the import, what became of the disc, and why
     /// an eject failed.
-    pub(super) disc_ejects: Arc<
-        Mutex<
-            Vec<(
-                String,
-                scryer_domain::OpticalDiscEject,
-                Option<scryer_domain::OpticalEjectCode>,
-            )>,
-        >,
-    >,
+    pub(super) disc_ejects: Arc<Mutex<Vec<DiscEject>>>,
     /// The imports whose download the store reports as no longer tracked.
     pub(super) untracked: Arc<Mutex<HashSet<String>>>,
     /// The downloads the store reads as over: ignored, removed or superseded.

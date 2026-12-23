@@ -5888,9 +5888,9 @@ async fn a_dvd_title_keeps_each_items_piece_and_appends_them_together() {
         vec![0x1e0, 0x80, 0xbd],
         vec![0x1e0, 0x80, 0x20],
     ];
-    for item in 0..2 {
+    for (item, carried) in carried.iter().enumerate().take(2) {
         pieces.push(
-            d.copy_item_carrying(&d.f.app, item, Some(carried[item].clone()))
+            d.copy_item_carrying(&d.f.app, item, Some(carried.clone()))
                 .await,
         );
         let job = wait_for("the piece to be kept", || async {
@@ -8772,7 +8772,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
         (TranscodeJobState::Failed, Some(refusal::READER_CANNOT_OPEN))
     );
     f.pass().await;
-    assert_eq!(started_readers(&f), [both.clone()]);
+    assert_eq!(started_readers(&f), std::slice::from_ref(&both));
 
     // The drive refused MakeMKV's authentication after a file was
     // accepted: FreeMKV, after it in the list, runs next with key files.
@@ -12271,7 +12271,8 @@ async fn a_read_discs_titles_are_copied_from_the_current_scratch_not_a_recorded_
 #[tokio::test]
 async fn a_read_discs_titles_are_copied_whatever_the_case_of_its_names() {
     use scryer_domain::DiscImportTitleState::Running;
-    let spellings: [(&str, fn(&str) -> String); 3] = [
+    type Spelling = fn(&str) -> String;
+    let spellings: [(&str, Spelling); 3] = [
         ("8e3a5c6b-0f71-4dce-a509-4c1b6f3d7ea5", str::to_uppercase),
         ("8e3a5c6b-0f71-4dce-a509-4c1b6f3d7ea6", str::to_lowercase),
         ("8e3a5c6b-0f71-4dce-a509-4c1b6f3d7ea7", |path| {

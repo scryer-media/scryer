@@ -224,6 +224,9 @@ pub fn is_navigation_job(job_id: &str) -> bool {
         .is_some_and(|rest| uuid::Uuid::try_parse(rest).is_ok())
 }
 
+#[cfg(feature = "runtime-media-analysis")]
+pub use navigation::{NavigationProbe, probe_navigation_blocking};
+
 #[cfg(test)]
 mod tests {
     #[tokio::test]
@@ -265,6 +268,3 @@ mod tests {
         assert!(!super::is_navigation_job(&uuid::Uuid::new_v4().to_string()));
     }
 }
-
-#[cfg(feature = "runtime-media-analysis")]
-pub use navigation::{NavigationProbe, probe_navigation_blocking};

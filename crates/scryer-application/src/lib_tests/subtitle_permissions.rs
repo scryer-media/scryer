@@ -311,13 +311,18 @@ impl crate::SubtitleProviderConfigRepository for StubSubtitleProviderConfigRepo 
     }
 }
 
+/// The season and episode a search asked for.
+type EpisodeSearch = (Option<i32>, Option<i32>);
+/// Where a generate call's stream was staged, and its bytes.
+type StagedStream = (std::path::PathBuf, Vec<u8>);
+
 /// What the stub provider answers, and a record of what it was asked.
 #[derive(Clone, Default)]
 struct StubSearchControl {
     /// `(title, language)` of every search, in order.
     searches: Arc<std::sync::Mutex<Vec<(String, String)>>>,
     /// `(season, episode)` of every search, in order.
-    episodes: Arc<std::sync::Mutex<Vec<(Option<i32>, Option<i32>)>>>,
+    episodes: Arc<std::sync::Mutex<Vec<EpisodeSearch>>>,
     /// When set, only these languages have a subtitle; the default finds every
     /// language.
     found_languages: Arc<std::sync::Mutex<Option<HashSet<String>>>>,
@@ -339,7 +344,7 @@ struct StubSearchControl {
     /// When set, a cleanup plugin is installed that answers these bytes.
     cleanup_output: Arc<std::sync::Mutex<Option<Vec<u8>>>>,
     /// The staged stream of every generate call, and where it was staged.
-    generated_from: Arc<std::sync::Mutex<Vec<(std::path::PathBuf, Vec<u8>)>>>,
+    generated_from: Arc<std::sync::Mutex<Vec<StagedStream>>>,
     /// The content of every cleanup call.
     cleaned: Arc<std::sync::Mutex<Vec<Vec<u8>>>>,
     /// When set, every generate call waits for a permit of this gate.
@@ -356,7 +361,7 @@ impl StubSearchControl {
         self.searches.lock().unwrap().clone()
     }
 
-    fn episodes(&self) -> Vec<(Option<i32>, Option<i32>)> {
+    fn episodes(&self) -> Vec<EpisodeSearch> {
         self.episodes.lock().unwrap().clone()
     }
 
@@ -2052,7 +2057,7 @@ async fn subtitle_batch_rechecks_revoked_permissions_after_waiting_for_a_file() 
             permissions: *permissions,
         })
         .collect();
-    set_test_library_grants(&app, &actor.id, grants)
+    set_test_library_grants(app, &actor.id, grants)
         .await
         .unwrap();
     let guard = app
@@ -2074,7 +2079,7 @@ async fn subtitle_batch_rechecks_revoked_permissions_after_waiting_for_a_file() 
             .len(),
         1
     );
-    set_test_library_grants(&app, &actor.id, vec![])
+    set_test_library_grants(app, &actor.id, vec![])
         .await
         .unwrap();
     drop(guard);
@@ -3618,7 +3623,7 @@ async fn the_automatic_search_reads_only_the_stored_rows() {
     app.services
         .workflow
         .subtitle_wanted
-        .apply_subtitle_missing_changes(&[], &[fixture.movie_media_file_id.clone()])
+        .apply_subtitle_missing_changes(&[], std::slice::from_ref(&fixture.movie_media_file_id))
         .await
         .unwrap();
 
@@ -3720,7 +3725,7 @@ async fn a_backoff_with_nanoseconds_is_written_once() {
     app.services
         .workflow
         .subtitle_downloads
-        .apply_search_backoffs(&file.id, &[backoff.clone()], &[])
+        .apply_search_backoffs(&file.id, std::slice::from_ref(&backoff), &[])
         .await
         .unwrap();
 

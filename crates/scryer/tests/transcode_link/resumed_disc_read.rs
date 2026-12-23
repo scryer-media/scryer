@@ -60,7 +60,7 @@ fn playlist(cuts: &[(&str, u32, u32)]) -> Vec<u8> {
     let mut table = vec![0_u8; 14];
     table[2] = 1;
     table.extend([3, 1, 0x10, 0x11, 2, 0x1b, 0x61]);
-    for item in items.chunks_exact(34) {
+    for item in items.as_chunks::<34>().0 {
         let body = &item[2..];
         bytes.extend(((body.len() + 2 + table.len()) as u16).to_be_bytes());
         bytes.extend_from_slice(body);

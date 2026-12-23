@@ -30,6 +30,13 @@ const REPLY_WRITE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(
 /// What the end of the wrapper's input asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum InputEnd {
+    #[cfg_attr(
+        all(unix, not(test)),
+        expect(
+            dead_code,
+            reason = "only a Windows server is stopped by the end of its input"
+        )
+    )]
     ShutsDown,
     #[cfg_attr(
         windows,

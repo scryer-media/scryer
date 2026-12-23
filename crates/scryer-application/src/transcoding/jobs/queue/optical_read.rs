@@ -1925,6 +1925,10 @@ impl AppUseCase {
         Ok(())
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one write records everything a read's change says of its import"
+    )]
     async fn change_optical_import_read(
         &self,
         job: &TranscodeJob,

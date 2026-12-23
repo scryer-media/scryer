@@ -5675,6 +5675,10 @@ impl AppUseCase {
     /// report sent again, or of an earlier run, changes nothing. `kept` is
     /// what a worker that went on from an earlier run says of it; a kept
     /// read's run without it had every file held and reached no worker.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a worker's report of an ended disc read names its run, how it ended and what it kept"
+    )]
     pub async fn optical_read_pass_ended(
         &self,
         worker_id: &str,

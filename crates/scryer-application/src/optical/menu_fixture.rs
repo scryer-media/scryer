@@ -286,7 +286,7 @@ fn dvd_navigation(buttons: &[(u16, u8)]) -> Vec<u8> {
         (pci[0x61], pci[0x6e], pci[0x71]) = (1, 0x10, buttons.len() as u8);
         pci[0x76..0x7e].copy_from_slice(&[0x32, 0x10, 0xfe, 0xdc, 0x76, 0x54, 0xba, 0x98]);
     }
-    for ((x, chapter), button) in buttons.iter().zip(pci[0x8e..].chunks_exact_mut(18)) {
+    for ((x, chapter), button) in buttons.iter().zip(pci[0x8e..].as_chunks_mut::<18>().0) {
         let (right, bottom) = (x + 3, 1_u16);
         button[..6].copy_from_slice(&[
             1 << 6 | (x >> 4) as u8,

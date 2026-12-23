@@ -186,7 +186,7 @@ pub fn titles_bytes(disc: &DiscMetadata, listing: &Listing, selected: &[String])
     }
     disc.titles
         .iter()
-        .filter(|title| selected.iter().any(|id| *id == title.id))
+        .filter(|title| selected.contains(&title.id))
         .map(|title| title_bytes_in(title, &files))
         .fold(0_u64, u64::saturating_add)
 }
@@ -256,7 +256,7 @@ pub fn stale_titles(
     let titles = |disc: &DiscMetadata| -> BTreeMap<String, NavigationFacts> {
         disc.titles
             .iter()
-            .filter(|title| confirmed.iter().any(|id| *id == title.id))
+            .filter(|title| confirmed.contains(&title.id))
             .map(|title| (title.id.clone(), navigation_facts(disc, title)))
             .collect()
     };

@@ -598,9 +598,12 @@ pub(super) async fn queue_read(
         let received = received.clone();
         Box::pin(async move {
             let id = SqlArg::Text(reservation.id.clone());
-            let Some(target) =
-                SqlRuntime::fetch_optional(SqlExec::Tx(tx), &read_target_sql(), &[id.clone()])
-                    .await?
+            let Some(target) = SqlRuntime::fetch_optional(
+                SqlExec::Tx(tx),
+                &read_target_sql(),
+                std::slice::from_ref(&id),
+            )
+            .await?
             else {
                 return Ok(OpticalReadQueued::NotReady);
             };
@@ -617,11 +620,12 @@ pub(super) async fn queue_read(
             if busy.is_some() {
                 return Ok(OpticalReadQueued::DriveBusy);
             }
-            let held = SqlRuntime::fetch_optional(SqlExec::Tx(tx), RESERVED, &[id.clone()])
-                .await?
-                .map(|row| row.i64("held"))
-                .transpose()?
-                .unwrap_or(0);
+            let held =
+                SqlRuntime::fetch_optional(SqlExec::Tx(tx), RESERVED, std::slice::from_ref(&id))
+                    .await?
+                    .map(|row| row.i64("held"))
+                    .transpose()?
+                    .unwrap_or(0);
             let available = reservation
                 .free_bytes
                 .saturating_sub(u64::try_from(held).unwrap_or(0));
@@ -1349,7 +1353,7 @@ pub(super) async fn summary(db: &StoreDatastore, id: &str) -> AppResult<Option<O
     );
     SqlRuntime::fetch_optional(db.read_exec(), &sql, &[SqlArg::Text(id.into())])
         .await?
-        .map(|row| decode_titled(row))
+        .map(decode_titled)
         .transpose()
 }
 

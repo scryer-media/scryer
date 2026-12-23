@@ -798,7 +798,7 @@ impl LocalWorkerRunner {
             })?;
         let floor = app.services.config.transcode_scratch_floor;
         let mut args = worker_args(&core, &scratch, &wanted.ffmpeg, floor);
-        append_optical_args(&mut args, &wanted);
+        append_optical_args(&mut args, wanted);
         let worker = spawn_worker(&wanted.executable, &args).map_err(|error| {
             crate::AppError::Repository(format!(
                 "could not start the local transcode worker: {error}"

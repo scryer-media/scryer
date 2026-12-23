@@ -300,6 +300,10 @@ pub async fn sync_subtitle_with_plugin_sync(
 /// Works out the sync of `subtitle_path`, whose bytes the caller already
 /// read as `subtitle_content`, against `targets` without writing anything:
 /// the result, and the re-timed subtitle when the engine made one.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a sync preview takes the video, the subtitle already read, the sync plugin and the targets in one call"
+)]
 pub async fn preview_subtitle_sync(
     video_path: &Path,
     subtitle_path: &Path,
@@ -1289,17 +1293,18 @@ mod tests {
         .await
         .unwrap();
 
-        let jobs = client.jobs.lock().unwrap();
-        let reference = jobs[0].reference_subtitle.as_ref().expect("reference sent");
-        assert_eq!(reference.format, "srt");
-        assert_eq!(
-            reference.content,
-            b"1\n00:00:03,000 --> 00:00:04,000\nembedded line\n\n".to_vec()
-        );
-        assert_eq!(jobs[0].audio_language, None);
+        {
+            let jobs = client.jobs.lock().unwrap();
+            let reference = jobs[0].reference_subtitle.as_ref().expect("reference sent");
+            assert_eq!(reference.format, "srt");
+            assert_eq!(
+                reference.content,
+                b"1\n00:00:03,000 --> 00:00:04,000\nembedded line\n\n".to_vec()
+            );
+            assert_eq!(jobs[0].audio_language, None);
+        }
 
         // An image track gives no reference, and the sync still runs.
-        drop(jobs);
         preview_subtitle_sync(
             &video_path,
             &subtitle_path,

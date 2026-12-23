@@ -597,6 +597,7 @@ async fn record_completed_download_import(
     imports
 }
 
+#[cfg(unix)]
 fn client_job_of(tracked: &TrackedDownload) -> ClientJobLocator {
     ClientJobLocator::new(
         Some(&tracked.client_id),

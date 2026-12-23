@@ -140,6 +140,10 @@ struct DecodedSubtitleText {
     nul_byte_count: usize,
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "subtitle probing combines the file, its filename hints, link policy and cache state in one step"
+)]
 pub(crate) async fn resolve_external_subtitle(
     media_file_id: &str,
     subtitle_path: &Path,

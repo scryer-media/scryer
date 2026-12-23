@@ -15,7 +15,6 @@ struct OcrFixture {
     base: SubtitleFixture,
     wanted: Arc<InMemorySubtitleWantedRepository>,
     movie_title_id: String,
-    series_title_id: String,
 }
 
 /// A Matroska file with one PGS track and one empty segment in it.
@@ -111,12 +110,10 @@ async fn seed_ocr_with(
         .await
         .expect("work out the list");
     let movie_title_id = title_of(&base, &base.movie_media_file_id).await;
-    let series_title_id = title_of(&base, &base.series_media_file_id).await;
     OcrFixture {
         base,
         wanted,
         movie_title_id,
-        series_title_id,
     }
 }
 
@@ -166,7 +163,7 @@ impl OcrFixture {
             files: Default::default(),
         };
         self.app()
-            .recompute_subtitle_missing_from(&[self.movie_title_id.clone()], &origin)
+            .recompute_subtitle_missing_from(std::slice::from_ref(&self.movie_title_id), &origin)
             .await
             .expect("recompute after import");
     }
