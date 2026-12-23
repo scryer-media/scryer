@@ -28,8 +28,8 @@ use scryer_domain::{
     indexer_rate_limit_domain_key,
 };
 use scryer_outbound_http::{
-    DestinationKey, OutboundHttpClient, OutboundHttpError, RateLimitRegistry, RequestPolicy,
-    indexer_reqwest_client,
+    DestinationKey, OutboundHttpClient, OutboundHttpError, ProwlarrRefusal, RateLimitRegistry,
+    RequestPolicy, indexer_reqwest_client, prowlarr_refusal_reason,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -82,6 +82,12 @@ impl ProwlarrApiGeneration {
     const fn indexer_path(self) -> &'static str {
         match self {
             Self::ApiV1 => "/api/v1/indexer",
+        }
+    }
+
+    const fn indexer_status_path(self) -> &'static str {
+        match self {
+            Self::ApiV1 => "/api/v1/indexerstatus",
         }
     }
 
@@ -735,7 +741,7 @@ impl ProwlarrErrorCapture {
         operation: IndexerErrorOperation,
         response: reqwest::Response,
         tally: Option<&IndexerRequestTally>,
-    ) {
+    ) -> Option<&'static str> {
         match captured_response(response).await {
             Ok(response) => {
                 // A 429 that the transport will retry is still one request the
@@ -744,13 +750,16 @@ impl ProwlarrErrorCapture {
                 if let Some(tally) = tally {
                     tally.note_response(&response);
                 }
-                self.record(operation, response).await
+                let reason = prowlarr_refusal_reason(&String::from_utf8_lossy(&response.body));
+                self.record(operation, response).await;
+                reason
             }
             Err(error) => {
                 if let Some(tally) = tally {
                     tally.note_result(IndexerRequestResult::NoResponse);
                 }
-                warn!(error = %error, "failed to read Prowlarr rate-limit response")
+                warn!(error = %error, "failed to read Prowlarr rate-limit response");
+                None
             }
         }
     }
@@ -952,6 +961,40 @@ impl ProwlarrManagementClient {
             .resolve_api(IndexerErrorOperation::ConnectionTest)
             .await?
             .status)
+    }
+
+    /// The child keys of the indexers Prowlarr has disabled itself right now.
+    /// A row whose `disabledTill` has passed is not disabled; one with no
+    /// readable `disabledTill` is taken as disabled, so its wait stands.
+    pub(crate) async fn fetch_disabled_child_keys(&self) -> AppResult<HashSet<String>> {
+        #[derive(serde::Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct IndexerStatus {
+            indexer_id: i64,
+            #[serde(default)]
+            disabled_till: Option<String>,
+        }
+
+        let rows = self
+            .get_decoded(
+                self.current_generation().indexer_status_path(),
+                IndexerErrorOperation::ManagementSync,
+                |body| serde_json::from_slice::<Vec<IndexerStatus>>(body),
+            )
+            .await?;
+        let now = chrono::Utc::now();
+        Ok(rows
+            .iter()
+            .filter(|row| {
+                row.disabled_till.as_deref().is_none_or(|till| {
+                    match chrono::DateTime::parse_from_rfc3339(till) {
+                        Ok(till) => till > now,
+                        Err(_) => true,
+                    }
+                })
+            })
+            .map(|row| row.indexer_id.to_string())
+            .collect())
     }
 
     /// The generation requests are labelled and shaped with: the resolved one
@@ -1176,6 +1219,9 @@ impl ProwlarrManagementClient {
         // infer how many requests Prowlarr makes internally from this response.
         let tally = Arc::new(self.tally(IndexerErrorOperation::CapsRefresh));
         let observer_tally = Arc::clone(&tally);
+        let refusal = Arc::new(ProwlarrRefusal::default());
+        let observer_refusal = Arc::clone(&refusal);
+        let child_url = reqwest::Url::parse(&url).ok();
         let response = self
             .outbound_http
             .send_with_rate_limit_and_async_dispatch_observer(
@@ -1183,7 +1229,8 @@ impl ProwlarrManagementClient {
                 // length fails fast here instead of holding the sync lock while
                 // it runs out.
                 self.child_request_policy(&request_path, &child_key)
-                    .with_max_inline_cooldown_wait(Duration::ZERO),
+                    .with_max_inline_cooldown_wait(Duration::ZERO)
+                    .with_prowlarr_refusal(refusal),
                 || {
                     self.outbound_http
                         .client()
@@ -1194,14 +1241,20 @@ impl ProwlarrManagementClient {
                 move |response| {
                     let error_capture = error_capture.clone();
                     let observer_tally = Arc::clone(&observer_tally);
+                    let observer_refusal = Arc::clone(&observer_refusal);
+                    // A redirect target's words are not Prowlarr's.
+                    let from_prowlarr = child_url
+                        .as_ref()
+                        .is_some_and(|url| url.origin() == response.url().origin());
                     async move {
-                        error_capture
+                        let reason = error_capture
                             .observe_rate_limited_response(
                                 IndexerErrorOperation::CapsRefresh,
                                 response,
                                 Some(observer_tally.as_ref()),
                             )
                             .await;
+                        observer_refusal.note(reason.filter(|_| from_prowlarr));
                     }
                 },
                 |actual_url| {
@@ -3890,6 +3943,97 @@ mod tests {
                 .iter()
                 .all(|child| child.caps_snapshot_json.is_none())
         );
+    }
+
+    const DISABLED_BODY: &str =
+        "HTTP 429: Indexer is disabled till 1/1/2099 due to recent failures.";
+
+    fn cooldown_reason(client: &ProwlarrManagementClient, key: &DestinationKey) -> Option<String> {
+        client
+            .outbound_http
+            .registry()
+            .destination_cooldown_reason(key)
+            .map(|(reason, _)| reason)
+    }
+
+    #[tokio::test]
+    async fn a_child_caps_fetch_refused_as_disabled_records_the_reason_with_its_wait() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/7/api"))
+            .and(query_param("t", "caps"))
+            .respond_with(
+                ResponseTemplate::new(429)
+                    .insert_header("Retry-After", "3600")
+                    .set_body_string(DISABLED_BODY),
+            )
+            .mount(&server)
+            .await;
+        let mut config = test_indexer_config(&server.uri());
+        config.id = format!("caps-disabled-{}", server.address().port());
+        let client = ProwlarrManagementClient::new(&config);
+
+        assert!(
+            client
+                .fetch_child_caps_snapshot(client.config().unwrap(), 7)
+                .await
+                .is_err()
+        );
+
+        let key = DestinationKey::from(indexer_rate_limit_domain_key(&config.id, Some("7")));
+        assert!(
+            client
+                .outbound_http
+                .registry()
+                .active_destination_cooldown(&key)
+                .is_some()
+        );
+        assert_eq!(
+            cooldown_reason(&client, &key).as_deref(),
+            Some(scryer_outbound_http::INDEXER_PROWLARR_DISABLED)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_child_caps_refusal_from_another_host_records_no_reason() {
+        let elsewhere = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(
+                ResponseTemplate::new(429)
+                    .insert_header("Retry-After", "3600")
+                    .set_body_string(DISABLED_BODY),
+            )
+            .mount(&elsewhere)
+            .await;
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/7/api"))
+            .respond_with(
+                ResponseTemplate::new(302)
+                    .insert_header("Location", format!("{}/other", elsewhere.uri())),
+            )
+            .mount(&server)
+            .await;
+        let mut config = test_indexer_config(&server.uri());
+        config.id = format!("caps-redirect-{}", server.address().port());
+        let client = ProwlarrManagementClient::new(&config);
+
+        assert!(
+            client
+                .fetch_child_caps_snapshot(client.config().unwrap(), 7)
+                .await
+                .is_err()
+        );
+
+        let key = DestinationKey::from(indexer_rate_limit_domain_key(&config.id, Some("7")));
+        assert!(
+            client
+                .outbound_http
+                .registry()
+                .active_destination_cooldown(&key)
+                .is_some()
+        );
+        assert_eq!(cooldown_reason(&client, &key), None);
     }
 
     #[tokio::test]

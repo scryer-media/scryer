@@ -128,6 +128,8 @@ struct ComponentHostInner {
     endpoint_resolution: bool,
     egress_policy: scryer_outbound_http::PluginEgressPolicy,
     proxy_policy: Option<ProxyPolicy>,
+    /// Set for a Prowlarr child indexer, see [`ComponentHost::keep_prowlarr_refusal`].
+    destination_cooldown_key: Option<scryer_outbound_http::DestinationKey>,
     timeout: Duration,
     max_response_bytes: usize,
     /// Per-Store linear-memory cap (see `DEFAULT_INDEXER_MEMORY_CAP_BYTES`).
@@ -251,6 +253,7 @@ impl ComponentHost {
                 endpoint_resolution: false,
                 egress_policy,
                 proxy_policy,
+                destination_cooldown_key: None,
                 timeout,
                 max_response_bytes: max_http_response_bytes
                     .and_then(|value| usize::try_from(value).ok())
@@ -269,6 +272,47 @@ impl ComponentHost {
                 request_clients: scryer_outbound_http::PinnedPluginHttpClientCache::default(),
             }),
         })
+    }
+
+    pub(crate) fn with_destination_cooldown_key(mut self, key: Option<String>) -> Self {
+        Arc::get_mut(&mut self.inner)
+            .expect("the cooldown key is set before the host is shared")
+            .destination_cooldown_key = key.map(scryer_outbound_http::DestinationKey::from);
+        self
+    }
+
+    /// Prowlarr's refusal of an indexer it has disabled is kept as a cooldown
+    /// with its reason, so both waits can be lifted once Prowlarr has the
+    /// indexer working again. Every other answer is left to the search client.
+    async fn keep_prowlarr_refusal(&self, response: &HttpResponse) {
+        let Some(destination) = self.inner.destination_cooldown_key.as_ref() else {
+            return;
+        };
+        if response.status != 429 {
+            return;
+        }
+        let registry = scryer_outbound_http::RateLimitRegistry::indexers();
+        let Some(reason) =
+            scryer_outbound_http::prowlarr_refusal_reason(&String::from_utf8_lossy(&response.body))
+        else {
+            // Not Prowlarr's refusal of a disabled indexer: a limit's wait
+            // carries no reason, so a lift never ends it.
+            registry.annotate_destination_cooldown(destination, response.status, None);
+            return;
+        };
+        let retry_after = response
+            .headers
+            .iter()
+            .find(|header| header.name.eq_ignore_ascii_case("retry-after"))
+            .and_then(|header| scryer_outbound_http::parse_retry_after(&header.value));
+        // Without a usable `Retry-After` the registry picks the wait.
+        let (delay, source) = retry_after.unwrap_or((
+            std::time::Duration::ZERO,
+            scryer_outbound_http::RetryAfterSource::FallbackBackoff,
+        ));
+        registry
+            .record_destination_refusal(destination, delay, source, Some(reason))
+            .await;
     }
 
     /// A disposable resolver gets configuration but no network or writable state.
@@ -782,6 +826,9 @@ impl ComponentHost {
             },
         };
         let result = self.read_response(response).await;
+        if let Ok(result) = &result {
+            self.keep_prowlarr_refusal(&result.response).await;
+        }
         if let Some(tally) = tally.as_ref() {
             match &result {
                 Ok(result) => tally.note_response(&result.captured_response),
@@ -1963,6 +2010,87 @@ mod tests {
         );
         host.finish_indexer_error_capture(true);
         assert_eq!(recorder.0.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn only_a_disabled_prowlarr_refusal_leaves_a_cooldown_with_its_reason() {
+        use wiremock::matchers::path;
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let server = MockServer::start().await;
+        for (route, words) in [
+            (
+                "/disabled",
+                "Indexer is disabled till 1/1/2099 due to recent failures.",
+            ),
+            (
+                "/limit",
+                "User configurable Indexer Query Limit of 10 reached.",
+            ),
+        ] {
+            Mock::given(path(route))
+                .respond_with(
+                    ResponseTemplate::new(429)
+                        .insert_header("retry-after", "3600")
+                        .set_body_string(format!(r#"<error code="429" description="{words}" />"#)),
+                )
+                .mount(&server)
+                .await;
+        }
+        let registry = scryer_outbound_http::RateLimitRegistry::indexers();
+        for (route, kept) in [("/disabled", true), ("/limit", false)] {
+            let key = format!("component-refusal{route}:{}", server.address().port());
+            let host = strategy_test_host(None).with_destination_cooldown_key(Some(key.clone()));
+            let url = reqwest::Url::parse(&format!("{}{route}", server.uri())).unwrap();
+            let request = HttpRequest {
+                method: "GET".into(),
+                url: url.to_string(),
+                headers: Vec::new(),
+                body: Vec::new(),
+            };
+            host.send_direct_request(
+                &scryer_outbound_http::no_redirect_reqwest_client(),
+                &url,
+                &request,
+                &[],
+            )
+            .await
+            .expect("the refusal is still answered");
+
+            let destination = scryer_outbound_http::DestinationKey::from(key);
+            assert_eq!(
+                registry.destination_cooldown_reason(&destination).is_some(),
+                kept,
+                "{route}"
+            );
+            assert_eq!(
+                registry.active_destination_cooldown(&destination).is_some(),
+                kept,
+                "{route}"
+            );
+        }
+
+        // A limit after the disabled refusal, on the same indexer.
+        let key = format!("component-refusal/disabled:{}", server.address().port());
+        let host = strategy_test_host(None).with_destination_cooldown_key(Some(key.clone()));
+        let url = reqwest::Url::parse(&format!("{}/limit", server.uri())).unwrap();
+        let request = HttpRequest {
+            method: "GET".into(),
+            url: url.to_string(),
+            headers: Vec::new(),
+            body: Vec::new(),
+        };
+        host.send_direct_request(
+            &scryer_outbound_http::no_redirect_reqwest_client(),
+            &url,
+            &request,
+            &[],
+        )
+        .await
+        .expect("the refusal is still answered");
+        let destination = scryer_outbound_http::DestinationKey::from(key);
+        assert!(registry.destination_cooldown_reason(&destination).is_none());
+        assert!(registry.active_destination_cooldown(&destination).is_some());
     }
 
     fn strategy_test_host(provider_profile: Option<Vec<u8>>) -> ComponentHost {
