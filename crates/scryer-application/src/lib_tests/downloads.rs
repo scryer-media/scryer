@@ -6825,6 +6825,104 @@ async fn episode_rename_preview_includes_additional_files() {
     assert_eq!(targets.len(), 2, "{preview:?}");
 }
 
+/// Only a movie's folder move is held back by an additional file it would
+/// leave behind: its preview blocks the move, and applying a plan made before
+/// the additional file appeared is refused.
+#[tokio::test]
+async fn only_a_movie_folder_move_is_blocked_by_an_additional_file_left_behind() {
+    let blocked = crate::error_reasons::library::RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED;
+    let mut at_plan = Vec::new();
+    let mut at_preflight = Vec::new();
+    for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        let (fixture, _) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+            facet: facet.clone(),
+            ..Default::default()
+        })
+        .await;
+        let (app, title) = (&fixture.app, &fixture.title);
+        let media_files = &app.services.library.media_files;
+        let add_file = async |folder: &str, name: &str, role: crate::MediaFileRole| {
+            let path = fixture.library_dir.path().join(folder).join(name);
+            std::fs::create_dir_all(path.parent().unwrap()).expect("create folder");
+            std::fs::write(&path, b"synthetic video").expect("write video");
+            let id = media_files
+                .insert_media_file(&crate::InsertMediaFileInput {
+                    title_id: title.id.clone(),
+                    file_path: crate::stored_paths::path_to_stored_string(&path),
+                    size_bytes: 15,
+                    role,
+                    ..Default::default()
+                })
+                .await
+                .expect("insert file");
+            if facet != MediaFacet::Movie {
+                media_files
+                    .link_file_to_episode(&id, &fixture.episode.id)
+                    .await
+                    .expect("link file");
+                if role.is_primary() {
+                    media_files
+                        .set_media_file_roles_for_episode(&title.id, &fixture.episode.id, &id, &[])
+                        .await
+                        .expect("select primary file");
+                }
+            } else if role.is_primary() {
+                // A movie's plan follows the path its collection records.
+                app.update_collection(
+                    &fixture.user,
+                    fixture.episode.collection_id.clone().expect("collection"),
+                    None,
+                    None,
+                    None,
+                    Some(crate::stored_paths::path_to_stored_string(&path)),
+                    None,
+                    None,
+                    None,
+                )
+                .await
+                .expect("record the movie's path");
+            }
+        };
+
+        add_file(
+            "Old Folder",
+            "Original.S01E01.1080p.mkv",
+            crate::MediaFileRole::Primary,
+        )
+        .await;
+        let earlier = app
+            .preview_rename_for_title(&fixture.user, &title.id, facet.clone())
+            .await
+            .expect("preview before the additional file");
+        assert!(
+            earlier
+                .items
+                .iter()
+                .any(|item| item.write_action == crate::RenameWriteAction::Move),
+            "{facet:?}: {earlier:?}"
+        );
+
+        add_file(
+            "Elsewhere",
+            "Extra.S01E01.720p.mkv",
+            crate::MediaFileRole::Additional,
+        )
+        .await;
+        let preview = app
+            .preview_rename_for_title(&fixture.user, &title.id, facet.clone())
+            .await
+            .expect("preview with the additional file");
+        at_plan.push(preview.items.iter().any(|item| item.reason_code == blocked));
+        at_preflight.push(
+            app.apply_rename_plan(&fixture.user, earlier)
+                .await
+                .is_err_and(|error| error.validation_reason() == Some(blocked)),
+        );
+    }
+    assert_eq!(at_plan, [true, false, false]);
+    assert_eq!(at_preflight, [true, false, false]);
+}
+
 /// Sparse stand-in episode file, sized like a real episode.
 ///
 /// It used to be 51 MiB, one megabyte over the import sample threshold — the
