@@ -8370,6 +8370,12 @@ const ja: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "診断を準備しています…",
   "system.diagnosticsBundle.helper":
     "ログ、メトリクス、設定の概要をメンテナー向けに1つのファイルにまとめます。バンドルは可能な限りサニタイズされており、Discord のチケットでは安全に共有できますが、GitHub の Issue や Discord の公開チャンネルでの共有はおすすめしません。",
+  "system.logLevel.all": "すべてのレベル",
+  "system.logLevel.warn": "警告",
+  "system.logLevel.info": "情報",
+  "system.logLevel.debug": "デバッグ",
+  "system.logLevel.trace": "トレース",
+  "system.copyEventJson": "イベントの JSON をコピー",
   "system.diagnosticsBundle.failed":
     "診断バンドルをダウンロードできませんでした。",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -12227,6 +12233,12 @@ const ja: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "確認待ちに送付",
   "requests.decisionOutcomeDeny": "ルールにより拒否",
   "requests.denyReason": "拒否の理由: {{reasons}}",
+  "requests.heldReason.titleDetails": "タイトルの詳細を取得できません",
+  "requests.heldReason.notCollected": "このタイトルではまだ収集されていません",
+  "requests.heldReason.libraryRecords": "ライブラリの記録を取得できません",
+  "requests.heldReason.watchlist": "ウォッチリストが最新ではありません",
+  "requests.heldReason.lists": "リストを取得できません",
+  "requests.heldReason.storage": "空き容量が不明です",
   "requests.policyTagsLabel": "付けられるタグ",
   "requests.voteApprove": "承認",
   "requests.voteDeny": "拒否",
@@ -14708,6 +14720,7 @@ const ja: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "字幕の管理",
   "permissions.selectAll": "すべて選択",
   "permissions.unselectAll": "すべて選択解除",
+  "permissions.includedBy": "「{{permission}}」に含まれます",
   "permissions.facet.MOVIE": "映画",
   "permissions.facet.SERIES": "シリーズ",
   "permissions.facet.ANIME": "アニメ",

@@ -8082,6 +8082,12 @@ const sr: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Припрема дијагностике…",
   "system.diagnosticsBundle.helper":
     "Дневници, метрике и сажетак подешавања у једној датотеци за одржаваоца. Пакет се чисти колико је могуће и безбедно га је поделити у Discord тикету, али се не препоручује дељење у GitHub пријавама или јавним Discord каналима.",
+  "system.logLevel.all": "Сви нивои",
+  "system.logLevel.warn": "Упозорење",
+  "system.logLevel.info": "Информације",
+  "system.logLevel.debug": "Отклањање грешака",
+  "system.logLevel.trace": "Праћење",
+  "system.copyEventJson": "Копирај JSON догађаја",
   "system.diagnosticsBundle.failed":
     "Дијагностички пакет није могао да се преузме.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -12559,6 +12565,12 @@ const sr: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Послато на преглед",
   "requests.decisionOutcomeDeny": "Одбијено правилом",
   "requests.denyReason": "Одбијено јер: {{reasons}}",
+  "requests.heldReason.titleDetails": "детаљи наслова нису доступни",
+  "requests.heldReason.notCollected": "још није прикупљено за овај наслов",
+  "requests.heldReason.libraryRecords": "подаци библиотеке нису доступни",
+  "requests.heldReason.watchlist": "листа за гледање није ажурна",
+  "requests.heldReason.lists": "листе нису доступне",
+  "requests.heldReason.storage": "слободан простор је непознат",
   "requests.policyTagsLabel": "Било би означено",
   "requests.voteApprove": "одобри",
   "requests.voteDeny": "одбиј",
@@ -15130,6 +15142,7 @@ const sr: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Управљање титловима",
   "permissions.selectAll": "Изабери све",
   "permissions.unselectAll": "Поништи избор свега",
+  "permissions.includedBy": "Обухваћено дозволом: {{permission}}",
   "permissions.facet.MOVIE": "Филм",
   "permissions.facet.SERIES": "Серија",
   "permissions.facet.ANIME": "Аниме",

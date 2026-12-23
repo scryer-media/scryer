@@ -8235,6 +8235,12 @@ const ro: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Se pregătește diagnosticarea…",
   "system.diagnosticsBundle.helper":
     "Jurnale, metrici și un rezumat al setărilor într-un singur fișier pentru dezvoltator. Pachetul este curățat de date sensibile în măsura posibilului și poate fi partajat într-un tichet Discord, dar nu este recomandat să îl partajați în issue-uri GitHub sau în canale Discord publice.",
+  "system.logLevel.all": "Toate nivelurile",
+  "system.logLevel.warn": "Avertisment",
+  "system.logLevel.info": "Informații",
+  "system.logLevel.debug": "Depanare",
+  "system.logLevel.trace": "Urmărire",
+  "system.copyEventJson": "Copiază JSON-ul evenimentului",
   "system.diagnosticsBundle.failed":
     "Pachetul de diagnosticare nu a putut fi descărcat.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -12815,6 +12821,13 @@ const ro: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Trimisă la revizuire",
   "requests.decisionOutcomeDeny": "Respinsă de regulă",
   "requests.denyReason": "Respinsă pentru că: {{reasons}}",
+  "requests.heldReason.titleDetails": "detaliile titlului nu sunt disponibile",
+  "requests.heldReason.notCollected": "încă necolectat pentru acest titlu",
+  "requests.heldReason.libraryRecords":
+    "datele bibliotecii nu sunt disponibile",
+  "requests.heldReason.watchlist": "lista de vizionare nu este actualizată",
+  "requests.heldReason.lists": "listele nu sunt disponibile",
+  "requests.heldReason.storage": "spațiul liber este necunoscut",
   "requests.policyTagsLabel": "Ar fi etichetată",
   "requests.voteApprove": "aprobare",
   "requests.voteDeny": "respingere",
@@ -15413,6 +15426,7 @@ const ro: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Gestionarea subtitrărilor",
   "permissions.selectAll": "Selectează tot",
   "permissions.unselectAll": "Deselectează tot",
+  "permissions.includedBy": "Inclus în: {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Serial",
   "permissions.facet.ANIME": "Anime",

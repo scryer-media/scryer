@@ -1,4 +1,5 @@
 import type * as React from "react";
+import type { Translate } from "@/components/root/types";
 import { useTranslate } from "@/lib/context/translate-context";
 import { ChevronDown } from "lucide-react";
 
@@ -138,12 +139,13 @@ function changedPermissionValue(previous: string[], next: string[]) {
   );
 }
 
-function shadowTitle(source: string | null): string | undefined {
-  return source ? `Included by ${source}` : undefined;
-}
-
-function selectedCountLabel(count: number) {
-  return count === 1 ? "1 selected" : `${count} selected`;
+function shadowTitle(
+  source: LibraryPermission | null,
+  t: Translate,
+): string | undefined {
+  return source
+    ? t("permissions.includedBy", { permission: permissionLabel(source, t) })
+    : undefined;
 }
 
 function PermissionDropdownTrigger({
@@ -159,6 +161,7 @@ function PermissionDropdownTrigger({
   disabled?: boolean;
   readOnly?: boolean;
 }) {
+  const t = useTranslate();
   return (
     <button
       type="button"
@@ -180,7 +183,9 @@ function PermissionDropdownTrigger({
           count === 0 && "text-[var(--scry-faint)]",
         )}
       >
-        {count === 0 ? label : `${label}: ${selectedCountLabel(count)}`}
+        {count === 0
+          ? label
+          : `${label}: ${t("title.catalogFilters.selectedCount", { count })}`}
       </span>
       <ChevronDown className="h-4 w-4 shrink-0 text-[var(--scry-faint)]" />
     </button>
@@ -369,7 +374,7 @@ function FacetPermissionDropdown({
                             ? `${idPrefix}-${facet.toLowerCase()}-${library.id}-${permissionIdToken(permission.value)}`
                             : undefined,
                           disabled: shadowSource !== null,
-                          title: shadowTitle(shadowSource),
+                          title: shadowTitle(shadowSource, t),
                         };
                       }),
                     },
@@ -503,7 +508,7 @@ export function AllLibrariesPermissionDropdown({
                     ? `${idPrefix}-all-libraries-${permissionIdToken(permission.value)}`
                     : undefined,
                   disabled: shadowSource !== null,
-                  title: shadowTitle(shadowSource),
+                  title: shadowTitle(shadowSource, t),
                 };
               }),
             },

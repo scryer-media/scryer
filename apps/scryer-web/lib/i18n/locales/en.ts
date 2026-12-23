@@ -7940,6 +7940,12 @@ const en: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Preparing diagnostics…",
   "system.diagnosticsBundle.helper":
     "Logs, metrics and a settings summary in one file for the maintainer. The bundle is sanitized on a best-effort basis and is safe to share in a Discord ticket, but sharing it in GitHub issues or public Discord channels is not recommended.",
+  "system.logLevel.all": "All levels",
+  "system.logLevel.warn": "Warn",
+  "system.logLevel.info": "Info",
+  "system.logLevel.debug": "Debug",
+  "system.logLevel.trace": "Trace",
+  "system.copyEventJson": "Copy event JSON",
   "system.diagnosticsBundle.failed":
     "Could not download the diagnostics bundle.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -12337,6 +12343,12 @@ const en: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Sent for review",
   "requests.decisionOutcomeDeny": "Denied by rule",
   "requests.denyReason": "Denied because: {{reasons}}",
+  "requests.heldReason.titleDetails": "title details unavailable",
+  "requests.heldReason.notCollected": "not collected yet for this title",
+  "requests.heldReason.libraryRecords": "library records unavailable",
+  "requests.heldReason.watchlist": "watchlist not up to date",
+  "requests.heldReason.lists": "lists unavailable",
+  "requests.heldReason.storage": "free space unknown",
   "requests.policyTagsLabel": "Would be tagged",
   "requests.voteApprove": "approve",
   "requests.voteDeny": "deny",
@@ -14811,6 +14823,7 @@ const en: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Manage Subtitles",
   "permissions.selectAll": "Select all",
   "permissions.unselectAll": "Unselect all",
+  "permissions.includedBy": "Included by {{permission}}",
   "permissions.facet.MOVIE": "Movie",
   "permissions.facet.SERIES": "Series",
   "permissions.facet.ANIME": "Anime",

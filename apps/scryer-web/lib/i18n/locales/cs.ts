@@ -5174,6 +5174,12 @@ const cs: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Připravuje se diagnostika…",
   "system.diagnosticsBundle.helper":
     "Protokoly, metriky a přehled nastavení v jednom souboru pro správce projektu. Balíček je podle možností očištěn a lze jej bezpečně sdílet v tiketu na Discordu, sdílení v issues na GitHubu nebo ve veřejných kanálech Discordu se však nedoporučuje.",
+  "system.logLevel.all": "Všechny úrovně",
+  "system.logLevel.warn": "Varování",
+  "system.logLevel.info": "Informace",
+  "system.logLevel.debug": "Ladění",
+  "system.logLevel.trace": "Trasování",
+  "system.copyEventJson": "Kopírovat JSON události",
   "system.diagnosticsBundle.failed":
     "Diagnostický balíček se nepodařilo stáhnout.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -9851,6 +9857,13 @@ const cs: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Odesláno k posouzení",
   "requests.decisionOutcomeDeny": "Zamítnuto pravidlem",
   "requests.denyReason": "Zamítnuto, protože: {{reasons}}",
+  "requests.heldReason.titleDetails": "podrobnosti titulu nejsou dostupné",
+  "requests.heldReason.notCollected":
+    "údaje pro tento titul ještě nebyly načteny",
+  "requests.heldReason.libraryRecords": "záznamy knihovny nejsou dostupné",
+  "requests.heldReason.watchlist": "seznam ke zhlédnutí není aktuální",
+  "requests.heldReason.lists": "seznamy nejsou dostupné",
+  "requests.heldReason.storage": "volné místo není známo",
   "requests.policyTagsLabel": "Bude označeno štítky",
   "requests.voteApprove": "schválit",
   "requests.voteDeny": "zamítnout",
@@ -14121,6 +14134,7 @@ const cs: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Spravovat titulky",
   "permissions.selectAll": "Vybrat vše",
   "permissions.unselectAll": "Zrušit výběr",
+  "permissions.includedBy": "Zahrnuto v oprávnění {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Seriál",
   "permissions.facet.ANIME": "Anime",

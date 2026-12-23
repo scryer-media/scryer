@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/select";
 import type { OverviewTitleTarget, ViewId } from "@/components/root/types";
 import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
-import type { TitleRecord } from "@/lib/types";
+import type { Facet, TitleRecord } from "@/lib/types";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
 import { TitlePosterSlot } from "@/components/title-poster-slot";
 import {
@@ -25,9 +25,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { FacetGate } from "@/lib/facets/use-facets";
+import { sectionLabelForFacet } from "@/lib/facets/helpers";
+import { facetById } from "@/lib/facets/registry";
+import { ForEachFacet } from "@/lib/facets/use-facets";
 
-type Facet = "MOVIE" | "SERIES" | "ANIME";
 type TvdbSearchItem = MetadataTvdbSearchItem;
 
 type AddTitleFormProps = {
@@ -59,6 +60,11 @@ type AddTitleFormProps = {
   ) => void;
   queueExisting: (title: TitleRecord) => Promise<void> | void;
 };
+
+/** The overview page of a title's facet; null for one the app does not know. */
+function facetOverviewView(facet: string): ViewId | null {
+  return (facetById(facet)?.viewId as ViewId | undefined) ?? null;
+}
 
 export function AddTitleForm({
   titleNameForQueue,
@@ -93,7 +99,8 @@ export function AddTitleForm({
 
   const handleQueueFacetChange = React.useCallback(
     (value: string) => {
-      setQueueFacet(value as Facet);
+      const facet = facetById(value)?.id;
+      if (facet) setQueueFacet(facet);
     },
     [setQueueFacet],
   );
@@ -133,21 +140,13 @@ export function AddTitleForm({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <FacetGate facet="MOVIE">
-                    <SelectItem value="MOVIE">
-                      {t("search.facetMovie")}
-                    </SelectItem>
-                  </FacetGate>
-                  <FacetGate facet="SERIES">
-                    <SelectItem value="SERIES">
-                      {t("search.facetSeries")}
-                    </SelectItem>
-                  </FacetGate>
-                  <FacetGate facet="ANIME">
-                    <SelectItem value="ANIME">
-                      {t("search.facetAnime")}
-                    </SelectItem>
-                  </FacetGate>
+                  <ForEachFacet>
+                    {(facet) => (
+                      <SelectItem key={facet.id} value={facet.id}>
+                        {t(facet.searchLabelKey)}
+                      </SelectItem>
+                    )}
+                  </ForEachFacet>
                 </SelectContent>
               </Select>
             </label>
@@ -305,14 +304,7 @@ export function AddTitleForm({
           {isMobile ? (
             <div className="space-y-2">
               {monitoredTitles.map((item) => {
-                const overviewTargetView =
-                  item.facet === "MOVIE"
-                    ? "movies"
-                    : item.facet === "SERIES"
-                      ? "series"
-                      : item.facet === "ANIME"
-                        ? "anime"
-                        : null;
+                const overviewTargetView = facetOverviewView(item.facet);
                 return (
                   <div
                     key={item.id}
@@ -337,7 +329,7 @@ export function AddTitleForm({
                         )}
                         <div className="mt-1 flex flex-wrap gap-2 text-xs text-muted-foreground">
                           <span className="rounded bg-muted px-2 py-0.5 capitalize">
-                            {item.facet}
+                            {sectionLabelForFacet(t, item.facet)}
                           </span>
                           <span className="rounded bg-muted px-2 py-0.5">
                             {item.monitored ? t("label.yes") : t("label.no")}
@@ -376,14 +368,7 @@ export function AddTitleForm({
               </TableHeader>
               <TableBody>
                 {monitoredTitles.map((item) => {
-                  const overviewTargetView =
-                    item.facet === "MOVIE"
-                      ? "movies"
-                      : item.facet === "SERIES"
-                        ? "series"
-                        : item.facet === "ANIME"
-                          ? "anime"
-                          : null;
+                  const overviewTargetView = facetOverviewView(item.facet);
                   return (
                     <TableRow key={item.id}>
                       <TableCell>
@@ -401,7 +386,9 @@ export function AddTitleForm({
                           item.name
                         )}
                       </TableCell>
-                      <TableCell>{item.facet}</TableCell>
+                      <TableCell>
+                        {sectionLabelForFacet(t, item.facet)}
+                      </TableCell>
                       <TableCell>
                         {item.monitored ? t("label.yes") : t("label.no")}
                       </TableCell>

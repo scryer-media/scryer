@@ -8163,6 +8163,12 @@ const pl: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Przygotowywanie diagnostyki…",
   "system.diagnosticsBundle.helper":
     "Dzienniki, metryki i podsumowanie ustawień w jednym pliku dla opiekuna projektu. Pakiet jest oczyszczany w miarę możliwości i można go bezpiecznie udostępnić w zgłoszeniu na Discordzie, ale nie zaleca się udostępniania go w zgłoszeniach GitHub ani na publicznych kanałach Discorda.",
+  "system.logLevel.all": "Wszystkie poziomy",
+  "system.logLevel.warn": "Ostrzeżenie",
+  "system.logLevel.info": "Informacje",
+  "system.logLevel.debug": "Debugowanie",
+  "system.logLevel.trace": "Śledzenie",
+  "system.copyEventJson": "Kopiuj JSON zdarzenia",
   "system.diagnosticsBundle.failed":
     "Nie udało się pobrać pakietu diagnostycznego.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -12688,6 +12694,12 @@ const pl: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Wysłane do przeglądu",
   "requests.decisionOutcomeDeny": "Odrzucone przez regułę",
   "requests.denyReason": "Odrzucono, ponieważ: {{reasons}}",
+  "requests.heldReason.titleDetails": "szczegóły tytułu są niedostępne",
+  "requests.heldReason.notCollected": "jeszcze nie zebrano dla tego tytułu",
+  "requests.heldReason.libraryRecords": "dane biblioteki są niedostępne",
+  "requests.heldReason.watchlist": "lista do obejrzenia jest nieaktualna",
+  "requests.heldReason.lists": "listy są niedostępne",
+  "requests.heldReason.storage": "ilość wolnego miejsca jest nieznana",
   "requests.policyTagsLabel": "Otrzymałby tagi",
   "requests.voteApprove": "zatwierdź",
   "requests.voteDeny": "odrzuć",
@@ -15241,6 +15253,7 @@ const pl: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Zarządzanie napisami",
   "permissions.selectAll": "Zaznacz wszystkie",
   "permissions.unselectAll": "Odznacz wszystkie",
+  "permissions.includedBy": "Zawarte w uprawnieniu: {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Serial",
   "permissions.facet.ANIME": "Anime",

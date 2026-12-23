@@ -2715,6 +2715,12 @@ const ru: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Подготовка диагностики…",
   "system.diagnosticsBundle.helper":
     "Журналы, метрики и сводка настроек в одном файле для разработчика. Пакет очищается по мере возможности, и его можно безопасно отправить в тикете Discord, но публиковать его в issues на GitHub или в публичных каналах Discord не рекомендуется.",
+  "system.logLevel.all": "Все уровни",
+  "system.logLevel.warn": "Предупреждение",
+  "system.logLevel.info": "Информация",
+  "system.logLevel.debug": "Отладка",
+  "system.logLevel.trace": "Трассировка",
+  "system.copyEventJson": "Копировать JSON события",
   "system.diagnosticsBundle.failed":
     "Не удалось скачать диагностический пакет.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -5977,6 +5983,12 @@ const ru: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Отправлено на рассмотрение",
   "requests.decisionOutcomeDeny": "Отклонено правилом",
   "requests.denyReason": "Отклонено, потому что: {{reasons}}",
+  "requests.heldReason.titleDetails": "сведения о материале недоступны",
+  "requests.heldReason.notCollected": "ещё не собрано для этого материала",
+  "requests.heldReason.libraryRecords": "данные библиотеки недоступны",
+  "requests.heldReason.watchlist": "список «Буду смотреть» не обновлён",
+  "requests.heldReason.lists": "списки недоступны",
+  "requests.heldReason.storage": "объём свободного места неизвестен",
   "requests.policyTagsLabel": "Будут метки",
   "requests.voteApprove": "одобрить",
   "requests.voteDeny": "отклонить",
@@ -14576,6 +14588,7 @@ const ru: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Управление субтитрами",
   "permissions.selectAll": "Выбрать всё",
   "permissions.unselectAll": "Снять всё",
+  "permissions.includedBy": "Входит в право «{{permission}}»",
   "permissions.facet.MOVIE": "Фильмы",
   "permissions.facet.SERIES": "Сериалы",
   "permissions.facet.ANIME": "Аниме",

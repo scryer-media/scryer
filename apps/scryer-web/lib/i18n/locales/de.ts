@@ -8441,6 +8441,12 @@ const de: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Diagnose wird vorbereitet…",
   "system.diagnosticsBundle.helper":
     "Protokolle, Metriken und eine Einstellungsübersicht in einer Datei für den Maintainer. Das Paket wird nach bestem Bemühen bereinigt und kann sicher in einem Discord-Ticket geteilt werden; in GitHub-Issues oder öffentlichen Discord-Kanälen wird das Teilen jedoch nicht empfohlen.",
+  "system.logLevel.all": "Alle Stufen",
+  "system.logLevel.warn": "Warnung",
+  "system.logLevel.info": "Info",
+  "system.logLevel.debug": "Debug",
+  "system.logLevel.trace": "Trace",
+  "system.copyEventJson": "Ereignis-JSON kopieren",
   "system.diagnosticsBundle.failed":
     "Das Diagnosepaket konnte nicht heruntergeladen werden.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -12371,6 +12377,12 @@ const de: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Zur Prüfung geschickt",
   "requests.decisionOutcomeDeny": "Durch Regel abgelehnt",
   "requests.denyReason": "Abgelehnt, weil: {{reasons}}",
+  "requests.heldReason.titleDetails": "Titeldetails nicht verfügbar",
+  "requests.heldReason.notCollected": "für diesen Titel noch nicht erfasst",
+  "requests.heldReason.libraryRecords": "Bibliotheksdaten nicht verfügbar",
+  "requests.heldReason.watchlist": "Merkliste nicht aktuell",
+  "requests.heldReason.lists": "Listen nicht verfügbar",
+  "requests.heldReason.storage": "freier Speicherplatz unbekannt",
   "requests.policyTagsLabel": "Würde Tags erhalten",
   "requests.voteApprove": "genehmigen",
   "requests.voteDeny": "ablehnen",
@@ -14913,6 +14925,7 @@ const de: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Untertitel verwalten",
   "permissions.selectAll": "Alle auswählen",
   "permissions.unselectAll": "Alle abwählen",
+  "permissions.includedBy": "Enthalten in: {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Serie",
   "permissions.facet.ANIME": "Anime",

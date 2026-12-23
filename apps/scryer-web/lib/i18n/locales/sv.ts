@@ -8096,6 +8096,12 @@ const sv: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Förbereder diagnostik…",
   "system.diagnosticsBundle.helper":
     "Loggar, mätvärden och en sammanfattning av inställningarna i en fil för utvecklaren. Paketet rensas så gott det går och är säkert att dela i ett Discord-ärende, men att dela det i GitHub-ärenden eller offentliga Discord-kanaler rekommenderas inte.",
+  "system.logLevel.all": "Alla nivåer",
+  "system.logLevel.warn": "Varning",
+  "system.logLevel.info": "Information",
+  "system.logLevel.debug": "Felsökning",
+  "system.logLevel.trace": "Spårning",
+  "system.copyEventJson": "Kopiera händelsens JSON",
   "system.diagnosticsBundle.failed":
     "Det gick inte att ladda ner diagnostikpaketet.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -12607,6 +12613,13 @@ const sv: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Skickad för granskning",
   "requests.decisionOutcomeDeny": "Nekad av regel",
   "requests.denyReason": "Nekad på grund av: {{reasons}}",
+  "requests.heldReason.titleDetails": "titelns uppgifter är inte tillgängliga",
+  "requests.heldReason.notCollected": "ännu inte hämtat för den här titeln",
+  "requests.heldReason.libraryRecords":
+    "bibliotekets uppgifter är inte tillgängliga",
+  "requests.heldReason.watchlist": "bevakningslistan är inte uppdaterad",
+  "requests.heldReason.lists": "listorna är inte tillgängliga",
+  "requests.heldReason.storage": "ledigt utrymme är okänt",
   "requests.policyTagsLabel": "Skulle taggas",
   "requests.voteApprove": "godkänn",
   "requests.voteDeny": "neka",
@@ -15162,6 +15175,7 @@ const sv: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Hantera undertexter",
   "permissions.selectAll": "Markera alla",
   "permissions.unselectAll": "Avmarkera alla",
+  "permissions.includedBy": "Ingår i {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Serie",
   "permissions.facet.ANIME": "Anime",

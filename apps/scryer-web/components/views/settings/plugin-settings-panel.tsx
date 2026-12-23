@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { useMutation, useQuery } from "urql";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -6,7 +6,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useTranslate } from "@/lib/context/translate-context";
 import { fieldConditionHolds } from "@/lib/utils/provider-config-fields";
-import type { FieldCondition } from "@/lib/types/indexers";
+import {
+  readPluginSettings,
+  type PluginSettingCondition,
+  type WirePluginSetting,
+} from "@/lib/utils/plugin-settings";
 
 const settingsQuery = `query InstalledPluginSettings($pluginId: ID!) {
   installedPluginSettings(pluginId: $pluginId)
@@ -15,29 +19,7 @@ const settingsMutation = `mutation UpdateInstalledPluginSettings($pluginId: ID!,
   updateInstalledPluginSettings(pluginId: $pluginId, changes: $changes)
 }`;
 
-type SettingCondition = { key: string; op: string; values?: string[] };
-type PluginSetting = {
-  definition: {
-    key: string;
-    label: string;
-    field_type: string;
-    required: boolean;
-    default_value?: string;
-    visible_when?: SettingCondition;
-    required_when?: SettingCondition;
-    help_text?: string;
-    options?: { value: string; label: string }[];
-  };
-  sensitive: boolean;
-  isSet: boolean;
-  hasDefault: boolean;
-  visible: boolean;
-  required: boolean;
-  visibleWhenReset: boolean;
-  requiredWhenReset: boolean;
-  value: string | null;
-};
-type PluginSettings = { pluginId: string; fields: PluginSetting[] };
+type PluginSettings = { pluginId: string; fields: WirePluginSetting[] };
 
 export function PluginSettingsPanel({ pluginId }: { pluginId: string }) {
   const t = useTranslate();
@@ -52,7 +34,11 @@ export function PluginSettingsPanel({ pluginId }: { pluginId: string }) {
   const [changes, setChanges] = useState<Record<string, string | null>>({});
   const [revealed, setRevealed] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fields = result.data?.installedPluginSettings.fields ?? [];
+  const settings = result.data?.installedPluginSettings;
+  const fields = useMemo(
+    () => readPluginSettings(settings?.fields ?? []),
+    [settings],
+  );
   if (result.error)
     return (
       <div role="alert" className="mt-2 text-sm text-destructive">
@@ -117,7 +103,7 @@ export function PluginSettingsPanel({ pluginId }: { pluginId: string }) {
             requiredWhenReset,
           }) => {
             const condition = (
-              rule: SettingCondition | undefined,
+              rule: PluginSettingCondition | null,
               saved: boolean,
               reset: boolean,
             ) => {
@@ -132,40 +118,25 @@ export function PluginSettingsPanel({ pluginId }: { pluginId: string }) {
                 referenced.hasDefault
               )
                 return reset;
-              const op = (
-                {
-                  eq: "EQ",
-                  ne: "NE",
-                  in: "IN",
-                  not_in: "NOT_IN",
-                  non_empty: "NON_EMPTY",
-                } as const
-              )[rule.op as "eq" | "ne" | "in" | "not_in" | "non_empty"];
+              const { op } = rule;
               if (!op) return false;
               const values = {
                 [rule.key]:
                   changes[rule.key] ??
-                  referenced?.definition.default_value ??
+                  referenced?.definition.defaultValue ??
                   "",
               };
-              return fieldConditionHolds(
-                {
-                  ...rule,
-                  op,
-                  values: rule.values ?? [],
-                } satisfies FieldCondition,
-                values,
-              );
+              return fieldConditionHolds({ ...rule, op }, values);
             };
             const shown = condition(
-              definition.visible_when,
+              definition.visibleWhen,
               visible,
               visibleWhenReset,
             );
             if (!shown) return null;
             const requiredNow =
               definition.required ||
-              condition(definition.required_when, required, requiredWhenReset);
+              condition(definition.requiredWhen, required, requiredWhenReset);
             const id = `plugin-setting-${pluginId}-${definition.key}`;
             const edited = Object.hasOwn(changes, definition.key);
             const current = edited
@@ -181,7 +152,7 @@ export function PluginSettingsPanel({ pluginId }: { pluginId: string }) {
                   {label}
                   {requiredNow ? " *" : ""}
                 </Label>
-                {definition.field_type === "multiline" ? (
+                {definition.fieldType === "MULTILINE" ? (
                   <textarea
                     id={id}
                     value={current}
@@ -199,7 +170,7 @@ export function PluginSettingsPanel({ pluginId }: { pluginId: string }) {
                       update(definition.key, event.target.value)
                     }
                   />
-                ) : definition.options?.length ? (
+                ) : definition.options.length > 0 ? (
                   <select
                     id={id}
                     value={current}
@@ -215,7 +186,7 @@ export function PluginSettingsPanel({ pluginId }: { pluginId: string }) {
                       </option>
                     ))}
                   </select>
-                ) : definition.field_type === "bool" ? (
+                ) : definition.fieldType === "BOOL" ? (
                   <Checkbox
                     id={id}
                     checked={current === "true"}
@@ -232,7 +203,7 @@ export function PluginSettingsPanel({ pluginId }: { pluginId: string }) {
                     type={
                       sensitive && !revealed
                         ? "password"
-                        : definition.field_type === "number"
+                        : definition.fieldType === "NUMBER"
                           ? "number"
                           : "text"
                     }
@@ -250,7 +221,7 @@ export function PluginSettingsPanel({ pluginId }: { pluginId: string }) {
                 <p className="text-xs text-muted-foreground">
                   {definition.key === "additional_passwords"
                     ? t("settings.additionalArchivePasswordsHelp")
-                    : definition.help_text}
+                    : definition.helpText}
                 </p>
                 {(!requiredNow || hasDefault) && (
                   <Button

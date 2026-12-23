@@ -64,6 +64,7 @@ import {
   discoveryBrowseLabelTitle,
   discoveryRailLabelTitle,
   discoverySectionIsBrowse,
+  discoverySectionIsUpcoming,
   discoverySectionType,
   orderDiscoveryHomeSectionsDetailed,
   sectionIsPublicPromotion,
@@ -333,10 +334,6 @@ function normalizedPublicHomeSections(
   });
 }
 
-function normalizedSectionText(section: DiscoveryHomeSection) {
-  return `${section.sectionId} ${section.sectionType} ${section.title} ${section.surface}`.toLowerCase();
-}
-
 // sectionType -> i18n key. Preferred over SMG's raw section.title so product can
 // re-word a rail purely in locale files. Unmapped types fall back to the raw title.
 // This is also how provider names are kept off the dashboard: EVERGREEN_POPULAR
@@ -432,11 +429,6 @@ function orderedHomeSections(
     personalizedSections: home.personalizedSections,
     completeCollection: home.completeCollection,
   });
-}
-
-function sectionIsUpcoming(section: DiscoveryHomeSection) {
-  const haystack = normalizedSectionText(section);
-  return haystack.includes("upcoming") || haystack.includes("future");
 }
 
 function uniqueDiscoveryItems(items: DiscoveryHomeCard[]) {
@@ -1821,11 +1813,12 @@ export function DiscoveryView({
     [heroItem, heroRailSection, sections],
   );
   const primaryRailSections = React.useMemo(
-    () => railSections.filter((section) => !sectionIsUpcoming(section)),
+    () =>
+      railSections.filter((section) => !discoverySectionIsUpcoming(section)),
     [railSections],
   );
   const upcomingRailSections = React.useMemo(
-    () => railSections.filter(sectionIsUpcoming),
+    () => railSections.filter(discoverySectionIsUpcoming),
     [railSections],
   );
   const hasRenderableContent =

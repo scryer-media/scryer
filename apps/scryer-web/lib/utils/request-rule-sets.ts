@@ -392,6 +392,14 @@ export function updateRequestRuleMetadataInput(
 
 // ── Labels and tones ─────────────────────────────────────────────────────
 
+/** A wire value's i18n key, or null for a value this build does not know. */
+function labelKeyOf<T extends string>(
+  keys: Record<T, string>,
+  value: string,
+): string | null {
+  return Object.hasOwn(keys, value) ? keys[value as T] : null;
+}
+
 const DECISION_OUTCOME_LABEL_KEYS: Record<RequestDecisionOutcome, string> = {
   AUTO_APPROVE: "requests.decisionOutcomeAutoApprove",
   MANUAL_REVIEW: "requests.decisionOutcomeManualReview",
@@ -399,7 +407,16 @@ const DECISION_OUTCOME_LABEL_KEYS: Record<RequestDecisionOutcome, string> = {
 };
 
 export function requestDecisionOutcomeLabelKey(outcome: string): string | null {
-  return DECISION_OUTCOME_LABEL_KEYS[outcome as RequestDecisionOutcome] ?? null;
+  return labelKeyOf(DECISION_OUTCOME_LABEL_KEYS, outcome);
+}
+
+/** An outcome in words; one this build does not know is shown as sent. */
+export function requestDecisionOutcomeText(
+  outcome: string,
+  t: (key: string) => string,
+): string {
+  const key = requestDecisionOutcomeLabelKey(outcome);
+  return key ? t(key) : outcome;
 }
 
 export function requestDecisionOutcomeBadgeTone(
@@ -428,7 +445,7 @@ export function requestVoteLabelKey(vote: string | null): string | null {
   if (!vote) {
     return "requests.voteNone";
   }
-  return VOTE_LABEL_KEYS[vote as RequestVote] ?? null;
+  return labelKeyOf(VOTE_LABEL_KEYS, vote);
 }
 
 export function requestVoteBadgeTone(
@@ -479,7 +496,19 @@ export function partitionRequestVotes<
 /// Fallback reasons the arbitration records when no rule decided outright.
 /// Anything this build does not know renders as the raw code, which is more
 /// useful than hiding it.
-const FALLBACK_REASON_LABEL_KEYS: Record<string, string> = {
+export const REQUEST_FALLBACK_REASONS = [
+  "rule_manual",
+  "held",
+  "error",
+  "no_rule_matched",
+  "library_permission",
+  "shaping_conflict",
+  "shaping_invalid",
+  "report_conflict",
+] as const;
+export type RequestFallbackReason = (typeof REQUEST_FALLBACK_REASONS)[number];
+
+const FALLBACK_REASON_LABEL_KEYS: Record<RequestFallbackReason, string> = {
   rule_manual: "requests.fallbackRuleManual",
   held: "requests.fallbackHeld",
   error: "requests.fallbackError",
@@ -491,7 +520,66 @@ const FALLBACK_REASON_LABEL_KEYS: Record<string, string> = {
 };
 
 export function requestFallbackReasonLabelKey(reason: string): string | null {
-  return FALLBACK_REASON_LABEL_KEYS[reason] ?? null;
+  return labelKeyOf(FALLBACK_REASON_LABEL_KEYS, reason);
+}
+
+/// Why a fact a rule reads was unknown, so the rule held the request for a
+/// person. These are Scryer's own codes and arrive in the same reasons list as
+/// the codes a rule's author wrote; the author's codes have no translation and
+/// are shown as written.
+export const REQUEST_HELD_REASONS = [
+  "metadata_unavailable",
+  "not_yet_collected",
+  "catalog_unavailable",
+  "requester_titles_unavailable",
+  "request_history_unavailable",
+  "lifecycle_claims_unavailable",
+  "quality_profile_unavailable",
+  "watchlist_not_synced",
+  "watchlist_stale",
+  "list_store_unreadable",
+  "list_exclusions_unavailable",
+  "storage_root_unavailable",
+  "storage_not_sampled",
+  "storage_sample_stale",
+  "storage_capacity_unavailable",
+] as const;
+export type RequestHeldReason = (typeof REQUEST_HELD_REASONS)[number];
+
+const HELD_REASON_LABEL_KEYS: Record<RequestHeldReason, string> = {
+  metadata_unavailable: "requests.heldReason.titleDetails",
+  not_yet_collected: "requests.heldReason.notCollected",
+  catalog_unavailable: "requests.heldReason.libraryRecords",
+  requester_titles_unavailable: "requests.heldReason.libraryRecords",
+  request_history_unavailable: "requests.heldReason.libraryRecords",
+  lifecycle_claims_unavailable: "requests.heldReason.libraryRecords",
+  quality_profile_unavailable: "requests.heldReason.libraryRecords",
+  watchlist_not_synced: "requests.heldReason.watchlist",
+  watchlist_stale: "requests.heldReason.watchlist",
+  list_store_unreadable: "requests.heldReason.lists",
+  list_exclusions_unavailable: "requests.heldReason.lists",
+  storage_root_unavailable: "requests.heldReason.storage",
+  storage_not_sampled: "requests.heldReason.storage",
+  storage_sample_stale: "requests.heldReason.storage",
+  storage_capacity_unavailable: "requests.heldReason.storage",
+};
+
+/// The i18n key of a reason Scryer recorded itself; null for a code a rule's
+/// author wrote.
+export function requestHeldReasonLabelKey(code: string): string | null {
+  return labelKeyOf(HELD_REASON_LABEL_KEYS, code);
+}
+
+/// A decision's reasons as one line, each distinct text once.
+export function requestReasonsText(
+  reasons: readonly { code: string }[],
+  t: (key: string) => string,
+): string {
+  const texts = reasons.map(({ code }) => {
+    const key = requestHeldReasonLabelKey(code);
+    return key ? t(key) : code;
+  });
+  return [...new Set(texts)].join(", ");
 }
 
 /// Whether a fallback reason tells the requester something they can act on. A
@@ -512,7 +600,7 @@ const CLAIM_STATE_LABEL_KEYS: Record<LifecycleClaimState, string> = {
 };
 
 export function titleClaimStateLabelKey(state: string): string | null {
-  return CLAIM_STATE_LABEL_KEYS[state as LifecycleClaimState] ?? null;
+  return labelKeyOf(CLAIM_STATE_LABEL_KEYS, state);
 }
 
 export function titleClaimStateBadgeTone(

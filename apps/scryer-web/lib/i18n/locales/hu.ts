@@ -8118,6 +8118,12 @@ const hu: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Diagnosztika előkészítése…",
   "system.diagnosticsBundle.helper":
     "Naplók, mérőszámok és a beállítások összefoglalója egy fájlban a karbantartónak. A Scryer a csomagot a lehetőségekhez mérten megtisztítja, így biztonságosan megosztható egy Discord-jegyben, de GitHub-issue-ban vagy nyilvános Discord-csatornán való megosztása nem ajánlott.",
+  "system.logLevel.all": "Minden szint",
+  "system.logLevel.warn": "Figyelmeztetés",
+  "system.logLevel.info": "Információ",
+  "system.logLevel.debug": "Hibakeresés",
+  "system.logLevel.trace": "Nyomkövetés",
+  "system.copyEventJson": "Esemény JSON másolása",
   "system.diagnosticsBundle.failed":
     "Nem sikerült letölteni a diagnosztikai csomagot.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -12590,6 +12596,12 @@ const hu: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Felülvizsgálatra küldve",
   "requests.decisionOutcomeDeny": "Szabály utasította el",
   "requests.denyReason": "Elutasítás oka: {{reasons}}",
+  "requests.heldReason.titleDetails": "a cím adatai nem érhetők el",
+  "requests.heldReason.notCollected": "ehhez a címhez még nincs begyűjtve",
+  "requests.heldReason.libraryRecords": "a könyvtár adatai nem érhetők el",
+  "requests.heldReason.watchlist": "a megtekintendők listája nem naprakész",
+  "requests.heldReason.lists": "a listák nem érhetők el",
+  "requests.heldReason.storage": "a szabad hely ismeretlen",
   "requests.policyTagsLabel": "Ezeket a címkéket kapná",
   "requests.voteApprove": "jóváhagyás",
   "requests.voteDeny": "elutasítás",
@@ -15122,6 +15134,7 @@ const hu: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Feliratok kezelése",
   "permissions.selectAll": "Összes kijelölése",
   "permissions.unselectAll": "Kijelölés megszüntetése",
+  "permissions.includedBy": "Tartalmazza: {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Sorozat",
   "permissions.facet.ANIME": "Anime",

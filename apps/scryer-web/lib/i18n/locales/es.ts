@@ -8466,6 +8466,12 @@ const es: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Preparando el diagnóstico…",
   "system.diagnosticsBundle.helper":
     "Registros, métricas y un resumen de la configuración en un solo archivo para el mantenedor. El paquete se depura en la medida de lo posible y se puede compartir con seguridad en un ticket de Discord, pero no se recomienda compartirlo en issues de GitHub ni en canales públicos de Discord.",
+  "system.logLevel.all": "Todos los niveles",
+  "system.logLevel.warn": "Advertencia",
+  "system.logLevel.info": "Información",
+  "system.logLevel.debug": "Depuración",
+  "system.logLevel.trace": "Traza",
+  "system.copyEventJson": "Copiar el JSON del evento",
   "system.diagnosticsBundle.failed":
     "No se pudo descargar el paquete de diagnóstico.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -12425,6 +12431,15 @@ const es: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Enviada a revisión",
   "requests.decisionOutcomeDeny": "Denegada por regla",
   "requests.denyReason": "Denegada porque: {{reasons}}",
+  "requests.heldReason.titleDetails":
+    "los detalles del título no están disponibles",
+  "requests.heldReason.notCollected":
+    "aún no se ha recopilado para este título",
+  "requests.heldReason.libraryRecords":
+    "los registros de la biblioteca no están disponibles",
+  "requests.heldReason.watchlist": "la lista para ver no está actualizada",
+  "requests.heldReason.lists": "las listas no están disponibles",
+  "requests.heldReason.storage": "se desconoce el espacio libre",
   "requests.policyTagsLabel": "Se etiquetaría",
   "requests.voteApprove": "aprobar",
   "requests.voteDeny": "denegar",
@@ -14969,6 +14984,7 @@ const es: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Gestionar subtítulos",
   "permissions.selectAll": "Seleccionar todo",
   "permissions.unselectAll": "Deseleccionar todo",
+  "permissions.includedBy": "Incluido en: {{permission}}",
   "permissions.facet.MOVIE": "Película",
   "permissions.facet.SERIES": "Serie",
   "permissions.facet.ANIME": "Anime",

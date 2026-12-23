@@ -46,9 +46,13 @@ import { downloadDiagnosticsBundle } from "@/lib/utils/diagnostics-bundle-downlo
 import { diagnosticsBundleErrorMessage } from "@/lib/utils/diagnostics-bundle-error";
 import { systemLogsDiagnosticsBundleId } from "@/lib/utils/dom-ids";
 import {
+  SERVICE_LOG_LEVELS,
+  SERVICE_LOG_LEVEL_LABEL_KEYS,
   parseServiceLogLine,
   prettyServiceLogLine,
+  serviceLogLevel,
   type ParsedServiceLogLine,
+  type ServiceLogLevel,
 } from "@/lib/utils/service-log-lines";
 import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
@@ -110,13 +114,18 @@ const DATA_SOURCES: DataSource[] = [
 const SYSTEM_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 const ignoreReadOnlyCodeChange = () => {};
 
-function detectLogLevel(line: string): string {
+type LogLevelFilter = "all" | ServiceLogLevel;
+
+const LOG_LEVEL_FILTERS: readonly LogLevelFilter[] = [
+  "all",
+  ...SERVICE_LOG_LEVELS,
+];
+
+function detectLogLevel(line: string): ServiceLogLevel {
   const match = String(line ?? "").match(
     /\b(ERROR|WARN|WARNING|INFO|DEBUG|TRACE)\b/i,
   );
-  if (!match) return "info";
-  if (match[1].toLowerCase() === "warning") return "warn";
-  return match[1].toLowerCase();
+  return serviceLogLevel(match?.[1]) ?? "info";
 }
 
 function quotaBadgeClass(current: number | null, max: number | null): string {
@@ -128,7 +137,7 @@ function quotaBadgeClass(current: number | null, max: number | null): string {
   return "text-[var(--scry-success-text-soft)]";
 }
 
-const LOG_LEVEL_COLORS: Record<string, string> = {
+const LOG_LEVEL_COLORS: Record<ServiceLogLevel, string> = {
   error: "text-red-600 dark:text-red-400",
   warn: "text-amber-600 dark:text-amber-300",
   info: "text-sky-600 dark:text-sky-300",
@@ -145,7 +154,7 @@ const UUID_RE =
 
 type ParsedLine = {
   timestamp: string;
-  level: string;
+  level: ServiceLogLevel;
   target: string;
   message: string;
   kvPairs: { key: string; value: string; start: number; end: number }[];
@@ -155,7 +164,7 @@ type RawLogLineEntry = {
   id: number;
   raw: string;
   lower: string;
-  level: string;
+  level: ServiceLogLevel;
   parsed?: ParsedLine | null;
   structured?: ParsedServiceLogLine | null;
 };
@@ -164,7 +173,7 @@ type LogLineEntry = {
   id: number;
   raw: string;
   lower: string;
-  level: string;
+  level: ServiceLogLevel;
   parsed: ParsedLine | null;
   structured: ParsedServiceLogLine | null;
 };
@@ -178,7 +187,8 @@ type LogViewerSnapshot = {
 
 function parseLine(raw: string): ParsedLine | null {
   const m = TRACING_LINE_RE.exec(raw);
-  if (!m) return null;
+  const level = serviceLogLevel(m?.[2]);
+  if (!m || !level) return null;
 
   const body = m[4];
   const kvPairs: ParsedLine["kvPairs"] = [];
@@ -193,7 +203,7 @@ function parseLine(raw: string): ParsedLine | null {
     });
   }
 
-  return { timestamp: m[1], level: m[2], target: m[3], message: body, kvPairs };
+  return { timestamp: m[1], level, target: m[3], message: body, kvPairs };
 }
 
 function buildRawLogLineEntry(id: number, raw: string): RawLogLineEntry {
@@ -244,9 +254,7 @@ function humanLogText(value: string): React.ReactNode {
 
 function HighlightedLine({ entry }: { entry: LogLineEntry }) {
   if (entry.structured) {
-    const levelColor =
-      LOG_LEVEL_COLORS[entry.structured.level] ??
-      "text-zinc-700 dark:text-zinc-300";
+    const levelColor = LOG_LEVEL_COLORS[entry.structured.level];
     return (
       <span style={{ fontFamily: CODE_FONT }}>
         <span className="text-zinc-500 dark:text-zinc-500">
@@ -277,9 +285,7 @@ function HighlightedLine({ entry }: { entry: LogLineEntry }) {
     );
   }
 
-  const lvl = parsed.level.toLowerCase();
-  const levelColor =
-    LOG_LEVEL_COLORS[lvl] ?? "text-zinc-700 dark:text-zinc-300";
+  const levelColor = LOG_LEVEL_COLORS[parsed.level];
 
   const fragments: React.ReactNode[] = [];
   let cursor = 0;
@@ -313,7 +319,9 @@ function HighlightedLine({ entry }: { entry: LogLineEntry }) {
       <span className="text-zinc-500 dark:text-zinc-500">
         {parsed.timestamp}
       </span>{" "}
-      <span className={levelColor}>{parsed.level.padStart(5)}</span>{" "}
+      <span className={levelColor}>
+        {parsed.level.toUpperCase().padStart(5)}
+      </span>{" "}
       <span className="text-zinc-600 dark:text-zinc-400">{parsed.target}</span>
       <span className="text-zinc-500 dark:text-zinc-500">:</span> {fragments}
     </span>
@@ -335,7 +343,7 @@ const EMPTY_LOG_SNAPSHOT: LogViewerSnapshot = {
 function buildLogViewerSnapshot(
   source: RawLogLineEntry[],
   query: string,
-  level: string,
+  level: LogLevelFilter,
   paused: boolean,
 ): LogViewerSnapshot {
   const normalizedQuery = query.trim().toLowerCase();
@@ -425,7 +433,7 @@ function LogViewer() {
   const client = useClient();
   const isMobile = useIsMobile();
   const [search, setSearch] = useState("");
-  const [level, setLevel] = useState("all");
+  const [level, setLevel] = useState<LogLevelFilter>("all");
   const [paused, setPaused] = useState(false);
   const [snapshot, setSnapshot] =
     useState<LogViewerSnapshot>(EMPTY_LOG_SNAPSHOT);
@@ -668,17 +676,17 @@ function LogViewer() {
             label={t("uiAttr.Level")}
             labelClassName={`text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}
             value={level}
-            onValueChange={setLevel}
+            onValueChange={(value) => setLevel(serviceLogLevel(value) ?? "all")}
             size="compact"
             chrome="toolbar"
-            options={[
-              { value: "all", label: "All levels" },
-              { value: "error", label: "Error" },
-              { value: "warn", label: "Warn" },
-              { value: "info", label: "Info" },
-              { value: "debug", label: "Debug" },
-              { value: "trace", label: "Trace" },
-            ]}
+            options={LOG_LEVEL_FILTERS.map((value) => ({
+              value,
+              label: t(
+                value === "all"
+                  ? "system.logLevel.all"
+                  : SERVICE_LOG_LEVEL_LABEL_KEYS[value],
+              ),
+            }))}
           />
         </div>
         <div className="space-y-1">
@@ -708,7 +716,7 @@ function LogViewer() {
             ) : (
               <Pause className="h-3.5 w-3.5" />
             )}
-            {paused ? "Resume" : "Pause"}
+            {t(paused ? "activity.jobs.resume" : "activity.jobs.pause")}
           </Button>
           <Button
             size="sm"
@@ -809,7 +817,7 @@ function LogViewer() {
                   readOnly
                   language="json"
                   copyable
-                  copyLabel="Copy event JSON"
+                  copyLabel={t("system.copyEventJson")}
                   height={isMobile ? "45vh" : "min(55vh, 640px)"}
                 />
               ) : (

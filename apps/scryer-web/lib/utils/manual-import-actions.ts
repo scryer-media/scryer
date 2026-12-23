@@ -5,6 +5,11 @@ export type DirectMovieManualImportCandidate = {
   sizeBytes?: number | null;
 };
 
+/** Whether a file name is a disc image's. */
+export function isDiscImageFileName(fileName: string): boolean {
+  return fileName.toLowerCase().endsWith(".iso");
+}
+
 export function compareManualImportSeasonLabels(
   left: string,
   right: string,
@@ -95,7 +100,6 @@ export function manualImportSelectionNeedsDialog(
   files: ReadonlyArray<{ fileName: string; discFolder?: unknown }>,
 ): boolean {
   return files.some(
-    (file) =>
-      file.fileName.toLowerCase().endsWith(".iso") || file.discFolder != null,
+    (file) => isDiscImageFileName(file.fileName) || file.discFolder != null,
   );
 }

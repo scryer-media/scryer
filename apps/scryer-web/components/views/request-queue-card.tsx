@@ -107,7 +107,10 @@ export function RequestQueueStatus({
   id?: string;
 }) {
   const t = useTranslate();
-  const presentation = statusPresentation[status];
+  // A newer server can send a status this build lacks: it shows as sent.
+  const presentation = Object.hasOwn(statusPresentation, status)
+    ? statusPresentation[status]
+    : null;
   const { Icon, tone } = presentation ?? statusPresentation.CANCELED;
   return (
     <span

@@ -65,10 +65,6 @@ import {
   type EpisodeTargetPickerLabels,
 } from "@/components/common/episode-target-picker";
 import {
-  EPISODE_TARGET_PREFIX,
-  SERIES_MOVIE_TARGET_PREFIX,
-  UNASSIGNED_TARGET,
-  episodeTargetIds,
   episodeTargetLabel,
   episodeTargetValue,
   groupEpisodesBySeason,
@@ -76,6 +72,16 @@ import {
   seriesMovieTargetLabel,
   seriesMovieTargetValue,
 } from "@/lib/utils/episode-target";
+import {
+  DISC_IMPORT_TARGET,
+  MOVIE_IMPORT_TARGET,
+  UNASSIGNED_IMPORT_TARGET,
+  episodesImportTarget,
+  manualImportTargetFromValue,
+  manualImportTargetValue,
+  sameManualImportTarget,
+  type ManualImportTarget,
+} from "@/lib/utils/manual-import-target";
 import { manualImportVerdictsQuery } from "@/lib/graphql/queries";
 import {
   MANUAL_IMPORT_VERDICT_TONES,
@@ -86,6 +92,7 @@ import {
   type ManualImportVerdict,
   type ManualImportVerdictEstimate,
 } from "@/lib/utils/manual-import-verdict";
+import { isDiscImageFileName } from "@/lib/utils/manual-import-actions";
 import { buildViewPath } from "@/lib/utils/routing";
 import { formatByteCount } from "@/lib/utils/byte-size";
 import { useNavigate } from "react-router";
@@ -189,13 +196,11 @@ type ManualImportFileMapping = {
 // A disc image, or the clip that stands for a Blu-ray folder: its target is
 // a disc selection, never the shared movie or episode target.
 function isDiscRow(file: FilePreview): boolean {
-  return (
-    file.fileName.toLowerCase().endsWith(".iso") || file.discFolder != null
-  );
+  return isDiscImageFileName(file.fileName) || file.discFolder != null;
 }
 
 // The target a file's preview suggests, or "unassigned" when it suggests none.
-function suggestedTargetValue(file: FilePreview): string {
+function suggestedTarget(file: FilePreview): ManualImportTarget {
   if (isDiscRow(file)) return UNASSIGNED;
   const suggestedEpisodeIds =
     file.suggestedEpisodeIds.length > 0
@@ -204,9 +209,12 @@ function suggestedTargetValue(file: FilePreview): string {
         ? [file.suggestedEpisodeId]
         : [];
   if (suggestedEpisodeIds.length > 0)
-    return episodeTargetValue(suggestedEpisodeIds);
+    return episodesImportTarget(suggestedEpisodeIds);
   if (file.suggestedSeriesMovieLinkId) {
-    return seriesMovieTargetValue(file.suggestedSeriesMovieLinkId);
+    return {
+      kind: "seriesMovie",
+      seriesMovieLinkId: file.suggestedSeriesMovieLinkId,
+    };
   }
   return UNASSIGNED;
 }
@@ -218,7 +226,7 @@ const MOBILE_ROW_CLASS =
   "data-[state=selected]:bg-[var(--scry-rowHover)] max-sm:grid max-sm:grid-cols-[1.25rem_auto_minmax(0,1fr)] max-sm:items-center max-sm:gap-x-2.5 max-sm:gap-y-2 max-sm:py-3";
 const MOBILE_BAR_BUTTON_CLASS = "max-sm:grow max-sm:px-2 max-sm:text-xs";
 
-const UNASSIGNED = UNASSIGNED_TARGET;
+const UNASSIGNED = UNASSIGNED_IMPORT_TARGET;
 
 function manualImportTargetLabels(t: Translate): EpisodeTargetPickerLabels {
   return {
@@ -305,7 +313,9 @@ export function ManualImportDialog({
   const [seriesMovies, setSeriesMovies] = React.useState<
     AvailableSeriesMovie[]
   >([]);
-  const [mappings, setMappings] = React.useState<Record<string, string>>({});
+  const [mappings, setMappings] = React.useState<
+    Record<string, ManualImportTarget>
+  >({});
   // A file's quality profile, as a select value; absent keeps the download's.
   const [profileChoices, setProfileChoices] = React.useState<
     Record<string, string>
@@ -464,9 +474,9 @@ export function ManualImportDialog({
           setSeriesMovies(preview.availableSeriesMovies ?? []);
           setArchiveExtractionNeeded(Boolean(preview.archiveExtractionNeeded));
           // Initialize mappings from suggested matches
-          const initial: Record<string, string> = {};
+          const initial: Record<string, ManualImportTarget> = {};
           for (const file of preview.files) {
-            initial[file.candidateId] = suggestedTargetValue(file);
+            initial[file.candidateId] = suggestedTarget(file);
           }
           setMappings(initial);
           setDiscSelections({});
@@ -528,7 +538,7 @@ export function ManualImportDialog({
   );
   const targetLabels = React.useMemo(() => {
     const labels = new Map<string, string>([
-      [UNASSIGNED, t("mediaInfo.discSkip")],
+      [manualImportTargetValue(UNASSIGNED), t("mediaInfo.discSkip")],
     ]);
     seriesMovies.forEach((movie) => {
       labels.set(
@@ -545,15 +555,20 @@ export function ManualImportDialog({
     return labels;
   }, [episodes, seriesMovies, t]);
   const handleMappingChange = React.useCallback(
-    (candidateId: string, value: string) => {
+    (candidateId: string, target: ManualImportTarget) => {
       setMappings((previous) => {
-        if (previous[candidateId] === value) {
+        if (sameManualImportTarget(previous[candidateId], target)) {
           return previous;
         }
-        return { ...previous, [candidateId]: value };
+        return { ...previous, [candidateId]: target };
       });
     },
     [],
+  );
+  const handleTargetValueChange = React.useCallback(
+    (candidateId: string, value: string) =>
+      handleMappingChange(candidateId, manualImportTargetFromValue(value)),
+    [handleMappingChange],
   );
   const handleDiscSelectionChange = React.useCallback(
     (candidateId: string, selection: ManualDiscSelection | null) => {
@@ -563,7 +578,10 @@ export function ManualImportDialog({
         else delete next[candidateId];
         return next;
       });
-      handleMappingChange(candidateId, selection ? "__disc__" : UNASSIGNED);
+      handleMappingChange(
+        candidateId,
+        selection ? DISC_IMPORT_TARGET : UNASSIGNED,
+      );
     },
     [handleMappingChange],
   );
@@ -578,14 +596,20 @@ export function ManualImportDialog({
         previous,
         rowsForBulkAction(files, selectedRows),
         (file) =>
-          discSelections[file.candidateId] ? null : suggestedTargetValue(file),
+          discSelections[file.candidateId] ? null : suggestedTarget(file),
+        sameManualImportTarget,
       ),
     );
   }, [discSelections, files, selectedRows]);
 
   const skipSelectedRows = React.useCallback(() => {
     const rows = rowsForBulkAction(files, selectedRows);
-    const skipped = afterSkippingRows(mappings, rows, UNASSIGNED);
+    const skipped = afterSkippingRows(
+      mappings,
+      rows,
+      UNASSIGNED,
+      sameManualImportTarget,
+    );
     setMappings(skipped.mappings);
     setDiscSelections((previous) => {
       if (!rows.some((row) => previous[row.candidateId])) return previous;
@@ -599,12 +623,14 @@ export function ManualImportDialog({
   // A disc's target comes from its own disc selection, so the shared target
   // leaves disc rows as they are.
   const assignTargetToSelectedRows = React.useCallback(
-    (target: string) => {
+    (value: string) => {
+      const target = manualImportTargetFromValue(value);
       setMappings((previous) =>
         withRowTargets(
           previous,
           rowsForBulkAction(files, selectedRows),
           (file) => (isDiscRow(file) ? null : target),
+          sameManualImportTarget,
         ),
       );
     },
@@ -618,7 +644,13 @@ export function ManualImportDialog({
   // With rows selected, only the selected rows that have a target are queued;
   // with none selected, every row that has a target is.
   const queuedMappings = React.useMemo(
-    () => mappingsToQueue(mappings, selectedRows, UNASSIGNED),
+    () =>
+      mappingsToQueue(
+        mappings,
+        selectedRows,
+        UNASSIGNED,
+        sameManualImportTarget,
+      ),
     [mappings, selectedRows],
   );
   const assignedCount = queuedMappings.length;
@@ -631,34 +663,34 @@ export function ManualImportDialog({
         const profile = choice
           ? { qualityProfileKey: qualityProfileKeyFromSelectValue(choice) }
           : {};
-        if (target === "__disc__" && discSelections[candidateId]) {
-          return [
-            {
-              candidateId,
-              discSelection: discSelections[candidateId],
-              ...profile,
-            },
-          ];
+        switch (target.kind) {
+          case "unassigned":
+            return [];
+          case "movie":
+            return [{ candidateId, ...profile }];
+          case "disc":
+            return discSelections[candidateId]
+              ? [
+                  {
+                    candidateId,
+                    discSelection: discSelections[candidateId],
+                    ...profile,
+                  },
+                ]
+              : [];
+          case "episodes":
+            return target.episodeIds.length > 0
+              ? [{ candidateId, episodeIds: target.episodeIds, ...profile }]
+              : [];
+          case "seriesMovie":
+            return [
+              {
+                candidateId,
+                seriesMovieLinkId: target.seriesMovieLinkId,
+                ...profile,
+              },
+            ];
         }
-        if (target === "__movie__") return [{ candidateId, ...profile }];
-        if (target.startsWith(EPISODE_TARGET_PREFIX)) {
-          const episodeIds = episodeTargetIds(target);
-          return episodeIds.length > 0
-            ? [{ candidateId, episodeIds, ...profile }]
-            : [];
-        }
-        if (target.startsWith(SERIES_MOVIE_TARGET_PREFIX)) {
-          return [
-            {
-              candidateId,
-              seriesMovieLinkId: target.slice(
-                SERIES_MOVIE_TARGET_PREFIX.length,
-              ),
-              ...profile,
-            },
-          ];
-        }
-        return [];
       },
     );
 
@@ -680,7 +712,7 @@ export function ManualImportDialog({
       onImportQueued?.();
       onOpenChange(false);
     } catch (err: unknown) {
-      setImportError(err, "Import failed");
+      setImportError(err, t("error.fallback.importFailed"));
     } finally {
       setImporting(false);
     }
@@ -870,7 +902,11 @@ export function ManualImportDialog({
                             <option value="" disabled>
                               {t("queue.manualImportAssignSelected")}
                             </option>
-                            <option value="__movie__">
+                            <option
+                              value={manualImportTargetValue(
+                                MOVIE_IMPORT_TARGET,
+                              )}
+                            >
                               {t("mediaInfo.discImportMovie")}
                             </option>
                           </select>
@@ -1012,7 +1048,7 @@ export function ManualImportDialog({
                                 )
                               }
                             />
-                          ) : file.fileName.toLowerCase().endsWith(".iso") ? (
+                          ) : isDiscImageFileName(file.fileName) ? (
                             <ManualDiscSelectionControl
                               disc={file.videoFacts?.disc ?? null}
                               report={file.videoFacts?.report}
@@ -1033,30 +1069,40 @@ export function ManualImportDialog({
                             <select
                               aria-label={file.fileName}
                               className="rounded border bg-background p-2 text-sm max-sm:w-full"
-                              value={mappings[file.candidateId] ?? UNASSIGNED}
+                              value={manualImportTargetValue(
+                                mappings[file.candidateId] ?? UNASSIGNED,
+                              )}
                               onChange={(event) =>
-                                handleMappingChange(
+                                handleTargetValueChange(
                                   file.candidateId,
                                   event.target.value,
                                 )
                               }
                             >
-                              <option value={UNASSIGNED}>
+                              <option
+                                value={manualImportTargetValue(UNASSIGNED)}
+                              >
                                 {t("mediaInfo.discSkip")}
                               </option>
-                              <option value="__movie__">
+                              <option
+                                value={manualImportTargetValue(
+                                  MOVIE_IMPORT_TARGET,
+                                )}
+                              >
                                 {t("mediaInfo.discImportMovie")}
                               </option>
                             </select>
                           ) : (
                             <ManualImportTargetSelect
                               candidateId={file.candidateId}
-                              value={mappings[file.candidateId] ?? UNASSIGNED}
+                              value={manualImportTargetValue(
+                                mappings[file.candidateId] ?? UNASSIGNED,
+                              )}
                               groupedEpisodes={groupedEpisodes}
                               seriesMovies={seriesMovies}
                               targetLabels={targetLabels}
                               labels={pickerLabels}
-                              onChange={handleMappingChange}
+                              onChange={handleTargetValueChange}
                             />
                           )}
                           {profileOptions.length > 0 ? (

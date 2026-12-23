@@ -8504,6 +8504,12 @@ const fr: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Préparation du diagnostic…",
   "system.diagnosticsBundle.helper":
     "Journaux, métriques et un résumé des paramètres dans un seul fichier pour le mainteneur. Le paquet est nettoyé au mieux et peut être partagé sans risque dans un ticket Discord, mais il est déconseillé de le partager dans des issues GitHub ou des salons Discord publics.",
+  "system.logLevel.all": "Tous les niveaux",
+  "system.logLevel.warn": "Avertissement",
+  "system.logLevel.info": "Informations",
+  "system.logLevel.debug": "Débogage",
+  "system.logLevel.trace": "Trace",
+  "system.copyEventJson": "Copier le JSON de l'événement",
   "system.diagnosticsBundle.failed":
     "Impossible de télécharger le paquet de diagnostic.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -12467,6 +12473,13 @@ const fr: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Envoyée en examen",
   "requests.decisionOutcomeDeny": "Refusée par une règle",
   "requests.denyReason": "Refusée pour le motif suivant : {{reasons}}",
+  "requests.heldReason.titleDetails": "détails du titre indisponibles",
+  "requests.heldReason.notCollected": "pas encore collecté pour ce titre",
+  "requests.heldReason.libraryRecords":
+    "données de la bibliothèque indisponibles",
+  "requests.heldReason.watchlist": "liste à regarder pas à jour",
+  "requests.heldReason.lists": "listes indisponibles",
+  "requests.heldReason.storage": "espace libre inconnu",
   "requests.policyTagsLabel": "Recevrait les étiquettes",
   "requests.voteApprove": "approuver",
   "requests.voteDeny": "refuser",
@@ -15026,6 +15039,7 @@ const fr: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Gérer les sous-titres",
   "permissions.selectAll": "Tout sélectionner",
   "permissions.unselectAll": "Tout désélectionner",
+  "permissions.includedBy": "Inclus dans : {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Série",
   "permissions.facet.ANIME": "Anime",

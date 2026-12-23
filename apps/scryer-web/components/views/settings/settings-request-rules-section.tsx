@@ -96,6 +96,7 @@ import {
   REQUEST_LEASE_DAYS_MAX,
   requestDecisionOutcomeBadgeTone,
   requestDecisionOutcomeLabelKey,
+  requestDecisionOutcomeText,
   requestFallbackReasonLabelKey,
   isPersonTargetingRefusal,
   requestRuleReadsRequester,
@@ -564,7 +565,7 @@ function DecisionRow({
           {decision.policyOutcome !== decision.effectiveOutcome ? (
             <p className="text-xs text-muted-foreground">
               {t("settings.requestDecisionsPolicySaid", {
-                outcome: decision.policyOutcome,
+                outcome: requestDecisionOutcomeText(decision.policyOutcome, t),
               })}
             </p>
           ) : null}

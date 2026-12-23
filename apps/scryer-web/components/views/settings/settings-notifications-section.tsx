@@ -224,9 +224,13 @@ function DynamicConfigField({
   onChange: (key: string, value: string) => void;
   localPathStyle: LocalPathStyle | undefined;
 }) {
+  const t = useTranslate();
   const fieldId = selectorId("settings-notification-field", field.key);
   const help = field.helpText ? (
-    <InfoHelp text={field.helpText} ariaLabel={`About ${field.label}`} />
+    <InfoHelp
+      text={field.helpText}
+      ariaLabel={t("providerConfig.about", { label: field.label })}
+    />
   ) : null;
   const requiredMarker = field.required ? (
     <span aria-hidden="true" className="text-destructive">

@@ -8091,6 +8091,12 @@ const uk: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Підготовка діагностики…",
   "system.diagnosticsBundle.helper":
     "Журнали, метрики й зведення налаштувань в одному файлі для супровідника. Пакет по змозі очищується від чутливих даних, і ним безпечно ділитися в тікеті Discord, але не рекомендується викладати його в GitHub issues чи публічних каналах Discord.",
+  "system.logLevel.all": "Усі рівні",
+  "system.logLevel.warn": "Попередження",
+  "system.logLevel.info": "Інформація",
+  "system.logLevel.debug": "Налагодження",
+  "system.logLevel.trace": "Трасування",
+  "system.copyEventJson": "Копіювати JSON події",
   "system.diagnosticsBundle.failed":
     "Не вдалося завантажити діагностичний пакет.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -12595,6 +12601,12 @@ const uk: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Надіслано на перегляд",
   "requests.decisionOutcomeDeny": "Відхилено правилом",
   "requests.denyReason": "Відхилено, бо: {{reasons}}",
+  "requests.heldReason.titleDetails": "відомості про тайтл недоступні",
+  "requests.heldReason.notCollected": "ще не зібрано для цього тайтлу",
+  "requests.heldReason.libraryRecords": "дані бібліотеки недоступні",
+  "requests.heldReason.watchlist": "список перегляду не оновлено",
+  "requests.heldReason.lists": "списки недоступні",
+  "requests.heldReason.storage": "обсяг вільного місця невідомий",
   "requests.policyTagsLabel": "Було б додано мітки",
   "requests.voteApprove": "схвалити",
   "requests.voteDeny": "відхилити",
@@ -15149,6 +15161,7 @@ const uk: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Керування субтитрами",
   "permissions.selectAll": "Вибрати все",
   "permissions.unselectAll": "Зняти весь вибір",
+  "permissions.includedBy": "Входить до дозволу «{{permission}}»",
   "permissions.facet.MOVIE": "Фільм",
   "permissions.facet.SERIES": "Серіал",
   "permissions.facet.ANIME": "Аніме",

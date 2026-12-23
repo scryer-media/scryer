@@ -8439,6 +8439,12 @@ const pt_BR: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Preparando o diagnóstico…",
   "system.diagnosticsBundle.helper":
     "Logs, métricas e um resumo das configurações em um único arquivo para o mantenedor. O pacote é higienizado na medida do possível e pode ser compartilhado com segurança em um ticket do Discord, mas não é recomendado compartilhá-lo em issues do GitHub ou em canais públicos do Discord.",
+  "system.logLevel.all": "Todos os níveis",
+  "system.logLevel.warn": "Aviso",
+  "system.logLevel.info": "Informações",
+  "system.logLevel.debug": "Depuração",
+  "system.logLevel.trace": "Rastreamento",
+  "system.copyEventJson": "Copiar JSON do evento",
   "system.diagnosticsBundle.failed":
     "Não foi possível baixar o pacote de diagnóstico.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -12345,6 +12351,12 @@ const pt_BR: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Enviada para revisão",
   "requests.decisionOutcomeDeny": "Negada por regra",
   "requests.denyReason": "Negada porque: {{reasons}}",
+  "requests.heldReason.titleDetails": "detalhes do título indisponíveis",
+  "requests.heldReason.notCollected": "ainda não coletado para este título",
+  "requests.heldReason.libraryRecords": "registros da biblioteca indisponíveis",
+  "requests.heldReason.watchlist": "lista para assistir desatualizada",
+  "requests.heldReason.lists": "listas indisponíveis",
+  "requests.heldReason.storage": "espaço livre desconhecido",
   "requests.policyTagsLabel": "Receberia as tags",
   "requests.voteApprove": "aprovar",
   "requests.voteDeny": "negar",
@@ -14878,6 +14890,7 @@ const pt_BR: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Gerenciar legendas",
   "permissions.selectAll": "Selecionar tudo",
   "permissions.unselectAll": "Desmarcar tudo",
+  "permissions.includedBy": "Incluída em: {{permission}}",
   "permissions.facet.MOVIE": "Filme",
   "permissions.facet.SERIES": "Série",
   "permissions.facet.ANIME": "Anime",

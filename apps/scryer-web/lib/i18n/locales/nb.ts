@@ -8090,6 +8090,12 @@ const nb: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Klargjør diagnostikk…",
   "system.diagnosticsBundle.helper":
     "Logger, måledata og et sammendrag av innstillingene i én fil til vedlikeholderen. Pakken renses etter beste evne og er trygg å dele i en Discord-sak, men det anbefales ikke å dele den i GitHub-saker eller offentlige Discord-kanaler.",
+  "system.logLevel.all": "Alle nivåer",
+  "system.logLevel.warn": "Advarsel",
+  "system.logLevel.info": "Info",
+  "system.logLevel.debug": "Feilsøking",
+  "system.logLevel.trace": "Sporing",
+  "system.copyEventJson": "Kopier hendelsens JSON",
   "system.diagnosticsBundle.failed": "Kunne ikke laste ned diagnosepakken.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
     "Logg på igjen for å laste ned diagnostikk.",
@@ -12590,6 +12596,14 @@ const nb: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Sendt til gjennomgang",
   "requests.decisionOutcomeDeny": "Avslått av regel",
   "requests.denyReason": "Avslått fordi: {{reasons}}",
+  "requests.heldReason.titleDetails":
+    "tittelens detaljer er ikke tilgjengelige",
+  "requests.heldReason.notCollected": "ikke hentet for denne tittelen ennå",
+  "requests.heldReason.libraryRecords":
+    "bibliotekets oppføringer er ikke tilgjengelige",
+  "requests.heldReason.watchlist": "ønskelisten er ikke oppdatert",
+  "requests.heldReason.lists": "listene er ikke tilgjengelige",
+  "requests.heldReason.storage": "ledig plass er ukjent",
   "requests.policyTagsLabel": "Ville fått etikettene",
   "requests.voteApprove": "godkjenn",
   "requests.voteDeny": "avslå",
@@ -15131,6 +15145,7 @@ const nb: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Administrer undertekster",
   "permissions.selectAll": "Velg alle",
   "permissions.unselectAll": "Fjern alle valg",
+  "permissions.includedBy": "Inngår i {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Serie",
   "permissions.facet.ANIME": "Anime",

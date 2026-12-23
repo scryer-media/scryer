@@ -1718,7 +1718,12 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                       {t("jobs.schedule")}
                     </p>
                     <p className="mt-1 text-sm text-[var(--scry-ink2)]">
-                      {selectedJob.schedule.description}
+                      {selectedCustomScript
+                        ? describeCustomSchedule(
+                            selectedCustomScript,
+                            selectedJob,
+                          )
+                        : jobScheduleDescription(selectedJob, t)}
                     </p>
                     <p className={`mt-1 text-xs ${JOBS_MUTED_TEXT_CLASS}`}>
                       {t("jobs.nextRunPrefix", {

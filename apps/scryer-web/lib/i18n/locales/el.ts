@@ -8253,6 +8253,12 @@ const el: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Προετοιμασία διαγνωστικών…",
   "system.diagnosticsBundle.helper":
     "Αρχεία καταγραφής, μετρήσεις και σύνοψη ρυθμίσεων σε ένα αρχείο για τον συντηρητή. Το πακέτο καθαρίζεται από ευαίσθητα στοιχεία στο μέτρο του δυνατού και είναι ασφαλές να κοινοποιηθεί σε ticket του Discord, αλλά δεν συνιστάται η κοινοποίησή του σε issues του GitHub ή σε δημόσια κανάλια του Discord.",
+  "system.logLevel.all": "Όλα τα επίπεδα",
+  "system.logLevel.warn": "Προειδοποίηση",
+  "system.logLevel.info": "Πληροφορίες",
+  "system.logLevel.debug": "Αποσφαλμάτωση",
+  "system.logLevel.trace": "Ίχνος",
+  "system.copyEventJson": "Αντιγραφή JSON συμβάντος",
   "system.diagnosticsBundle.failed":
     "Δεν ήταν δυνατή η λήψη του πακέτου διαγνωστικών.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -12849,6 +12855,16 @@ const el: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Στάλθηκε για έλεγχο",
   "requests.decisionOutcomeDeny": "Απορρίφθηκε από κανόνα",
   "requests.denyReason": "Απορρίφθηκε επειδή: {{reasons}}",
+  "requests.heldReason.titleDetails":
+    "τα στοιχεία του τίτλου δεν είναι διαθέσιμα",
+  "requests.heldReason.notCollected":
+    "δεν έχει συλλεχθεί ακόμη για αυτόν τον τίτλο",
+  "requests.heldReason.libraryRecords":
+    "οι εγγραφές της βιβλιοθήκης δεν είναι διαθέσιμες",
+  "requests.heldReason.watchlist":
+    "η λίστα παρακολούθησης δεν είναι ενημερωμένη",
+  "requests.heldReason.lists": "οι λίστες δεν είναι διαθέσιμες",
+  "requests.heldReason.storage": "ο ελεύθερος χώρος είναι άγνωστος",
   "requests.policyTagsLabel": "Ετικέτες που θα εφαρμόζονταν",
   "requests.voteApprove": "έγκριση",
   "requests.voteDeny": "απόρριψη",
@@ -15437,6 +15453,7 @@ const el: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Διαχείριση υποτίτλων",
   "permissions.selectAll": "Επιλογή όλων",
   "permissions.unselectAll": "Αποεπιλογή όλων",
+  "permissions.includedBy": "Περιλαμβάνεται στο: {{permission}}",
   "permissions.facet.MOVIE": "Ταινία",
   "permissions.facet.SERIES": "Σειρά",
   "permissions.facet.ANIME": "Anime",

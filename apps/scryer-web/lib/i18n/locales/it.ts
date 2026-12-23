@@ -8443,6 +8443,12 @@ const it: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Preparazione della diagnostica…",
   "system.diagnosticsBundle.helper":
     "Log, metriche e un riepilogo delle impostazioni in un unico file per il manutentore. Il pacchetto viene ripulito al meglio delle possibilità e si può condividere in sicurezza in un ticket Discord, ma è sconsigliato condividerlo nelle issue di GitHub o nei canali Discord pubblici.",
+  "system.logLevel.all": "Tutti i livelli",
+  "system.logLevel.warn": "Avviso",
+  "system.logLevel.info": "Informazioni",
+  "system.logLevel.debug": "Debug",
+  "system.logLevel.trace": "Traccia",
+  "system.copyEventJson": "Copia JSON dell'evento",
   "system.diagnosticsBundle.failed":
     "Impossibile scaricare il pacchetto diagnostico.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -12371,6 +12377,12 @@ const it: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Inviata in revisione",
   "requests.decisionOutcomeDeny": "Rifiutata da una regola",
   "requests.denyReason": "Rifiutata perché: {{reasons}}",
+  "requests.heldReason.titleDetails": "dettagli del titolo non disponibili",
+  "requests.heldReason.notCollected": "non ancora raccolto per questo titolo",
+  "requests.heldReason.libraryRecords": "dati della libreria non disponibili",
+  "requests.heldReason.watchlist": "lista da guardare non aggiornata",
+  "requests.heldReason.lists": "liste non disponibili",
+  "requests.heldReason.storage": "spazio libero sconosciuto",
   "requests.policyTagsLabel": "Riceverebbe i tag",
   "requests.voteApprove": "approva",
   "requests.voteDeny": "rifiuta",
@@ -14909,6 +14921,7 @@ const it: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Gestire i sottotitoli",
   "permissions.selectAll": "Seleziona tutto",
   "permissions.unselectAll": "Deseleziona tutto",
+  "permissions.includedBy": "Incluso in: {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Serie",
   "permissions.facet.ANIME": "Anime",
