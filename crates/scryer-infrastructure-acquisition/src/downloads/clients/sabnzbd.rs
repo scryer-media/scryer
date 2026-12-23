@@ -2350,7 +2350,7 @@ fn sabnzbd_queue_status_is_download_phase(status: SabJobStatus) -> bool {
     }
 }
 
-fn sabnzbd_postprocessing_stage(status: &str) -> Option<String> {
+fn sabnzbd_postprocessing_stage(status: &str) -> Option<SabAttention> {
     use SabJobStatus as S;
     let stage = match SabJobStatus::from_wire(status) {
         S::Verifying | S::QuickCheck => SabAttention::Verifying,
@@ -2372,7 +2372,7 @@ fn sabnzbd_postprocessing_stage(status: &str) -> Option<String> {
         | S::Missing
         | S::Unrecognized => return None,
     };
-    Some(stage.wire().to_string())
+    Some(stage)
 }
 
 fn sabnzbd_history_state(
@@ -2518,14 +2518,17 @@ fn queue_item_from_sab_slot(slot: &SabSlotElement, paused: bool) -> Option<Downl
     };
 
     let attention_required = is_encrypted;
-    let attention_reason = if is_encrypted {
-        Some(SabAttention::Encrypted.wire().to_string())
+    let attention = if is_encrypted {
+        Some(SabAttention::Encrypted)
     } else {
         pp_status
     };
+    let attention_reason = attention.map(|attention| attention.wire().to_string());
+    let post_processing_stage = attention.and_then(SabAttention::queue_stage);
     let category = extract_sabnzbd_category(slot);
 
     Some(DownloadQueueItem {
+        post_processing_stage,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -2596,6 +2599,7 @@ fn history_queue_item_from_sab_slot(slot: &SabSlotElement) -> Option<DownloadQue
     let (state, attention_reason) = sabnzbd_history_state(status, fail_message)?;
     let category = extract_sabnzbd_category(slot);
     Some(DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,

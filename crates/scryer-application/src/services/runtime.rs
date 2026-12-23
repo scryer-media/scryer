@@ -457,6 +457,7 @@ impl DownloadQueueSnapshotCache {
         let crate::integration::workflow::ImportRecordResultOverlay {
             reason_code,
             declared_extent,
+            skip_reason,
             ..
         } = overlay;
         let mut pending = self.pending.lock().await;
@@ -482,7 +483,7 @@ impl DownloadQueueSnapshotCache {
         };
 
         if item.attention_reason_code.as_deref().is_some_and(|code| {
-            code.starts_with("IMPORT_")
+            crate::import::attention_code::is_import_attention_code(code)
                 || code == crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED
         }) {
             item.attention_reason = None;
@@ -496,9 +497,13 @@ impl DownloadQueueSnapshotCache {
         if error_message.is_some() {
             item.attention_reason = error_message;
             item.attention_reason_code = Some(reason_code.unwrap_or_else(|| {
-                error_code
-                    .map(|code| format!("IMPORT_{}", code.as_str().to_ascii_uppercase()))
-                    .unwrap_or_else(|| "IMPORT_FAILED".to_string())
+                use crate::import::attention_code::{
+                    ImportResultAttentionCode, import_result_attention_code,
+                };
+                import_result_attention_code(error_code, skip_reason.as_ref())
+                    .unwrap_or(ImportResultAttentionCode::Failed)
+                    .as_str()
+                    .to_string()
             }));
             item.attention_declared_extent = declared_extent;
         }
@@ -719,6 +724,7 @@ mod download_queue_snapshot_cache_tests {
     fn item(index: usize) -> DownloadQueueItem {
         let id = format!("item-{index}");
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,

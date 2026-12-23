@@ -852,11 +852,7 @@ fn a_dvd_order_disc_lands_through_the_bridge_where_the_names_corroborate_it() {
 #[test]
 fn a_bridge_the_titles_numbering_setting_refuses_is_not_read() {
     let mut title = series_title(MediaFacet::Series);
-    title.tags = vec![format!(
-        "{}{}",
-        scryer_domain::RELEASE_NUMBERING_TAG_PREFIX,
-        scryer_domain::ReleaseNumbering::Official.as_str()
-    )];
+    title.options.release_numbering = Some(scryer_domain::ReleaseNumbering::Official);
     let found = [record_episode("00001", 1, 1, Some("Second Light"))];
     // Read only literally, S1E1 is "First Light", which the name disagrees with.
     assert!(place_on_episodes(&found, &title, &dvd_season(), Some(&dvd_bridge())).is_empty());

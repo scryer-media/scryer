@@ -137,10 +137,6 @@ export function normalizePostProcessingScript(
     trigger: record.trigger === "SCHEDULE" ? "SCHEDULE" : "POST_IMPORT",
     schedule: normalizeScriptSchedule(record.schedule),
     runOnStartup: record.runOnStartup === true,
-    scheduleDescription:
-      typeof record.scheduleDescription === "string"
-        ? record.scheduleDescription
-        : null,
     createdAt: typeof record.createdAt === "string" ? record.createdAt : "",
     updatedAt: typeof record.updatedAt === "string" ? record.updatedAt : "",
   };

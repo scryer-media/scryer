@@ -2670,6 +2670,7 @@ async fn graphql_download_import_exposes_background_import_blocked_state_from_ca
     let source_dir = tempfile::tempdir().expect("source tempdir");
     std::fs::write(source_dir.path().join("fixture.mkv"), b"video").expect("write fixture video");
     let item = DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -3863,6 +3864,7 @@ async fn drive_unlinked_completed_grab(with_identity: bool, staged: u8) -> Optio
     let source_dir = tempfile::tempdir().expect("source tempdir");
     std::fs::write(source_dir.path().join("fixture.mkv"), b"video").expect("write fixture video");
     let item = DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,

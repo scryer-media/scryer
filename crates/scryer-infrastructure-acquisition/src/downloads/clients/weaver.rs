@@ -2332,6 +2332,7 @@ pub fn weaver_item_to_queue_item(job: &WeaverQueueItem) -> DownloadQueueItem {
     // Calculate remaining seconds from progress and download speed.
     // We don't have per-job speed, so leave it as None.
     DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         attention_reason_code,

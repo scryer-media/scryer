@@ -66,11 +66,10 @@ fn the_web_knows_every_reason_the_server_lists() {
 /// An import result with no reason of its own is sent as its error code.
 #[test]
 fn the_web_knows_every_import_result_code() {
-    let mut codes: BTreeSet<String> = scryer_domain::ImportErrorCode::ALL
+    let mut codes: BTreeSet<String> = crate::import::attention_code::ImportResultAttentionCode::ALL
         .into_iter()
-        .map(|code| format!("IMPORT_{}", code.as_str().to_ascii_uppercase()))
+        .map(|code| code.as_str().to_string())
         .collect();
-    codes.insert("IMPORT_FAILED".to_string());
     codes.extend(
         crate::ImportExpiryReason::ALL
             .iter()

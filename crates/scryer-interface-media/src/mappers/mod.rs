@@ -756,6 +756,7 @@ mod tests {
 
     fn torrent_queue_item() -> scryer_domain::DownloadQueueItem {
         scryer_domain::DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,

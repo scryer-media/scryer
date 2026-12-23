@@ -1,4 +1,3 @@
-import { requestedMinAvailability } from "@/lib/utils/queue-availability";
 import { formatBytes } from "@/lib/utils/activity-utils";
 import { hasGraphQlErrorReason } from "@/lib/graphql/error-message";
 import { titleDeleteErrorMessage } from "@/lib/utils/title-delete-error-message";
@@ -21,7 +20,6 @@ import {
 import { RequestMediaDialog } from "@/components/root/request-media-dialog";
 import {
   addListExclusionMutation,
-  addTitleMutation,
   buildSetTitleMonitoredBatchMutation,
   buildUpdateTitleBatchMutation,
   updateTitleMutation,
@@ -72,7 +70,6 @@ import {
   applyRefreshedCatalogTitle,
   buildActiveCatalogListFilters,
   mergePreferLoadedImageFields,
-  upsertCatalogTitleRecord,
 } from "@/lib/utils/catalog-title-merge";
 import { selectedOverviewUsesMovieRecord } from "@/lib/utils/selected-overview-policy";
 import {
@@ -147,7 +144,6 @@ import { useIndexerRouting } from "@/lib/hooks/use-indexer-routing";
 import { useCatalogViewPreferences } from "@/lib/hooks/use-catalog-view-preferences";
 import { useMediaSettings } from "@/lib/hooks/use-media-settings";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
-import { useQueueFormState } from "@/lib/hooks/use-queue-form-state";
 import { useTitleListReactiveRefresh } from "@/lib/hooks/use-title-list-reactive-refresh";
 import { useTitleManagementState } from "@/lib/hooks/use-title-management-state";
 import { fetchTitleMoreLikeThis } from "@/lib/title-overview-loader";
@@ -186,7 +182,6 @@ import { LinkedFilmChoiceRadios } from "@/components/common/linked-film-delete-c
 import { DeletePreviewSummary } from "@/components/common/delete-preview-summary";
 import { BulkRenamePreviewSummary } from "@/components/common/bulk-rename-preview-summary";
 import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
-import { metadataResultExternalIds } from "@/lib/utils/metadata-result-external-ids";
 import {
   ERROR_REASON_KEYS,
   userFacingGraphQlErrorMessage,
@@ -676,15 +671,11 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     catalogQualityProfileOptions,
     ensureCatalogConfigReady,
     librariesByFacet,
-    queueFacet,
     requestableLibrariesByFacet,
     requestMetadataSearchResult,
     resolveDefaultQualityProfileIdForFacet,
     rootFoldersByFacet,
     catalogAddDefaults,
-    runTvdbSearch,
-    setQueueFacet,
-    tvdbCandidates,
   } = searchState;
   const setGlobalStatus = useGlobalStatus();
   const t = useTranslate();
@@ -1312,17 +1303,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
   }, []);
 
   const {
-    titleNameForQueue,
-    setTitleNameForQueue,
-    monitoredForQueue,
-    setMonitoredForQueue,
-    seasonFoldersForQueue,
-    setSeasonFoldersForQueue,
-    minAvailabilityForQueue,
-    setMinAvailabilityForQueue,
-  } = useQueueFormState();
-
-  const {
     monitoredTitles,
     setMonitoredTitles,
     titleLoading,
@@ -1343,25 +1323,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     selectedOverviewPrimaryMovieFileUpdatingId,
     setSelectedOverviewPrimaryMovieFileUpdatingId,
   ] = React.useState<string | null>(null);
-  const mergeTitleContextTitles = React.useCallback(
-    (incomingTitles: TitleRecord[]) => {
-      const activeFacetTitles = incomingTitles.filter(
-        (title) =>
-          title.facet === activeFacet &&
-          !pendingDeletedTitleIdsRef.current.has(title.id),
-      );
-      if (activeFacetTitles.length === 0) {
-        return;
-      }
-      setTitleContextTitles((current) =>
-        appendCatalogTitlesPreservingImages(
-          current.filter((title) => title.facet === activeFacet),
-          activeFacetTitles,
-        ),
-      );
-    },
-    [activeFacet],
-  );
   const libraryScanInProgress = isLibraryScanTargetBusy(
     libraryScanUiStateByLibraryId,
     effectiveLibraryScanTargetId,
@@ -3668,116 +3629,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     titleCatalogProjection,
   ]);
 
-  const onAddSubmit = React.useCallback(
-    async (event: React.FormEvent<HTMLFormElement>) => {
-      event.preventDefault();
-      if (!titleNameForQueue.trim()) {
-        setGlobalStatus(t("status.titleRequired"));
-        return;
-      }
-      if (!queueFacet) {
-        setGlobalStatus(t("status.facetRequired"));
-        return;
-      }
-
-      await runTvdbSearch(titleNameForQueue.trim());
-    },
-    [queueFacet, runTvdbSearch, setGlobalStatus, titleNameForQueue, t],
-  );
-
-  const addTvdbToCatalog = React.useCallback(
-    async (candidate: MetadataTvdbSearchItem) => {
-      const name = candidate.name.trim();
-      if (!name) {
-        setGlobalStatus(t("status.titleRequired"));
-        return;
-      }
-
-      const tvdbId = String(candidate.tvdbId).trim();
-      const imdbId = candidate.imdbId?.trim();
-      // Kinded like every other add flow, so a series' TMDB id is stored as
-      // `tmdb:series` and never mistaken for a movie's.
-      const externalIds = metadataResultExternalIds(candidate, queueFacet);
-
-      const monitorType = monitoredForQueue ? "ALL_EPISODES" : "NONE";
-      try {
-        const { data, error } = await client
-          .mutation(addTitleMutation, {
-            input: {
-              name,
-              facet: queueFacet,
-              monitored: monitoredForQueue,
-              tags: [],
-              options: {
-                monitorType,
-                ...(queueFacet === "MOVIE"
-                  ? {}
-                  : { useSeasonFolders: seasonFoldersForQueue }),
-              },
-              externalIds,
-              smgId: candidate.smgId ?? undefined,
-              tvdbId: tvdbId || undefined,
-              tmdbId: candidate.tmdbId ?? undefined,
-              imdbId: imdbId || undefined,
-              ...(queueFacet === "MOVIE"
-                ? {
-                    minAvailability: requestedMinAvailability(
-                      minAvailabilityForQueue,
-                    ),
-                  }
-                : {}),
-            },
-          })
-          .toPromise();
-        if (error) throw error;
-        setTitleNameForQueue(data.addTitle.title.name);
-        setGlobalStatus(
-          t(
-            monitoredForQueue
-              ? "status.catalogAddSuccessAutoSearch"
-              : "status.catalogAddSuccess",
-            { name: data.addTitle.title.name },
-          ),
-          { level: "SUCCESS" },
-        );
-        if (shouldLoadCatalogTitles && data?.addTitle?.title) {
-          mergeTitleContextTitles([data.addTitle.title as TitleRecord]);
-          setMonitoredTitles((current) => {
-            const title = data.addTitle.title as TitleRecord;
-            const next = upsertCatalogTitleRecord(
-              current,
-              title,
-              activeCatalogListFiltersRef.current,
-            );
-            if (next !== current) {
-              setTitleStatus(t("title.statusTemplate", { count: next.length }));
-            }
-            return next;
-          });
-        }
-      } catch (error) {
-        setGlobalStatus(
-          userFacingGraphQlErrorMessage(error, t("status.queueFailed"), t),
-          { level: "ERROR" },
-        );
-      }
-    },
-    [
-      minAvailabilityForQueue,
-      monitoredForQueue,
-      queueFacet,
-      client,
-      mergeTitleContextTitles,
-      shouldLoadCatalogTitles,
-      setMonitoredTitles,
-      setGlobalStatus,
-      setTitleStatus,
-      t,
-      seasonFoldersForQueue,
-      setTitleNameForQueue,
-    ],
-  );
-
   const queueExisting = React.useCallback(
     async (title: TitleRecord) => {
       try {
@@ -5772,19 +5623,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           saveCategoryQualityProfileOverride,
           updateCategoryMediaProfileSettings,
           mediaSettingsSaving,
-          titleNameForQueue,
-          setTitleNameForQueue,
-          queueFacet,
-          setQueueFacet,
-          addTvdbCandidateToCatalog: addTvdbToCatalog,
-          monitoredForQueue,
-          setMonitoredForQueue,
-          seasonFoldersForQueue,
-          setSeasonFoldersForQueue,
-          minAvailabilityForQueue,
-          setMinAvailabilityForQueue,
-          tvdbCandidates,
-          onAddSubmit,
           titleFilter,
           setTitleFilter,
           refreshTitles,

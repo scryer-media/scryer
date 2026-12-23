@@ -94,7 +94,6 @@ export type PostProcessingScript = {
   trigger: ScriptTriggerValue;
   schedule: ScriptSchedule | null;
   runOnStartup: boolean;
-  scheduleDescription: string | null;
   createdAt: string;
   updatedAt: string;
 };

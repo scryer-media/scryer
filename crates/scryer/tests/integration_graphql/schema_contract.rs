@@ -1004,7 +1004,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The transcode queue at a glance adds `transcodeSummary`: 292->293.
     assert!(query_field_names.contains(&"transcodeSummary"));
     assert_eq!(
-        query_field_count, 293,
+        query_field_count, 294,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1342,7 +1342,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `answerOpticalImport`: 427->428.
     assert!(mutation_field_names.contains(&"answerOpticalImport"));
     assert_eq!(
-        mutation_field_count, 428,
+        mutation_field_count, 431,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title

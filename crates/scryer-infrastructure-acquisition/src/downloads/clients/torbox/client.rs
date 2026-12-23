@@ -2608,6 +2608,7 @@ fn remote_queue_item(
         .map(|progress| (progress * 100.0).floor().clamp(0.0, 99.0) as u8)
         .unwrap_or(0);
     DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: Some(job_protocol(record.kind)),

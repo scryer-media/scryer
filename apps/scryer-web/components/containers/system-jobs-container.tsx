@@ -183,7 +183,7 @@ function customJobDefinition(
     waitReason: null,
     schedule: {
       kind: "MANUAL",
-      description: script.scheduleDescription ?? "",
+      description: "",
       intervalSeconds: null,
       initialDelaySeconds: null,
       basis: null,

@@ -1055,6 +1055,7 @@ fn nzbget_queue_from_groups(body: &str) -> AppResult<QueueListing> {
 
             Some((
                 DownloadQueueItem {
+                    post_processing_stage: attention_stage.and_then(wire::PpStage::queue_stage),
                     supports_pause: true,
                     supports_resume: true,
                     client_job_protocol: None,
@@ -1275,9 +1276,11 @@ fn merge_nzbget_postqueue(body: &str, queue: &mut QueueListing) {
             }
             if state == DownloadQueueState::Downloading && pp_stage.is_some() {
                 existing.attention_reason = pp_stage.map(|stage| stage.wire().to_string());
+                existing.post_processing_stage = pp_stage.and_then(wire::PpStage::queue_stage);
                 *existing_stage = pp_stage;
             } else if existing_stage.is_some() {
                 existing.attention_reason = None;
+                existing.post_processing_stage = None;
                 *existing_stage = None;
             }
             existing.is_scryer_origin = existing.is_scryer_origin || scryer_parameters.is_scryer;
@@ -1287,6 +1290,7 @@ fn merge_nzbget_postqueue(body: &str, queue: &mut QueueListing) {
         let attention_stage = pp_stage.filter(|_| state == DownloadQueueState::Downloading);
         stages.push(attention_stage);
         items.push(DownloadQueueItem {
+            post_processing_stage: attention_stage.and_then(wire::PpStage::queue_stage),
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -1436,6 +1440,7 @@ fn history_queue_item_from_nzbget_entry(entry: &Entry<'_>) -> Option<DownloadQue
     let scryer_parameters = extract_nzbget_parameters(entry);
 
     Some(DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -3623,6 +3628,7 @@ mod tests {
         };
 
         let matching = DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -3670,12 +3676,14 @@ mod tests {
             attention_declared_extent: None,
         };
         let wrong_release = DownloadQueueItem {
+            post_processing_stage: None,
             attention_reason_code: None,
             title_name: "Bluey.S02.720p.WEB-DL.AV1.AAC2.0-NTb".to_string(),
             download_client_item_id: "43".to_string(),
             ..matching.clone()
         };
         let wrong_title = DownloadQueueItem {
+            post_processing_stage: None,
             attention_reason_code: None,
             title_id: Some("title-2".to_string()),
             download_client_item_id: "44".to_string(),

@@ -137,7 +137,7 @@ fn base_download_queue_display_state(item: &DownloadQueueItem) -> DownloadDispla
     match item.state {
         DownloadQueueState::Queued => DownloadDisplayState::Queued,
         DownloadQueueState::Downloading => {
-            if is_post_processing_reason(item.attention_reason.as_deref()) {
+            if item.post_processing_stage.is_some() {
                 DownloadDisplayState::PostProcessing
             } else {
                 DownloadDisplayState::Downloading

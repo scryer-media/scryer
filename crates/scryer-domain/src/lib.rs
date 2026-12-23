@@ -3871,6 +3871,22 @@ impl DownloadQueueItem {
     }
 }
 
+/// A stage of a download client's own post-processing that has no queue state
+/// of its own, so the job still counts as downloading while it runs.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum DownloadPostProcessingStage {
+    /// Waiting for the client's post-processing to start.
+    Queued,
+    Verifying,
+    Repairing,
+    Renaming,
+    Unpacking,
+    Moving,
+    /// Running the client's own post-processing script.
+    ExecutingScript,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct DownloadQueueItem {
     pub id: String,
@@ -3962,6 +3978,11 @@ pub struct DownloadQueueItem {
     /// for every other client.
     #[serde(default)]
     pub client_job_protocol: Option<ClientJobProtocol>,
+    /// The post-processing stage the client reports for a job it still lists
+    /// as downloading. `None` when it reports none, and for every client that
+    /// gives such a stage a queue state instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub post_processing_stage: Option<DownloadPostProcessingStage>,
     /// Whether the client can pause this item, as it stands. Each client
     /// answers for its own items; the queue offers Pause only when this
     /// holds and the item is downloading or queued.

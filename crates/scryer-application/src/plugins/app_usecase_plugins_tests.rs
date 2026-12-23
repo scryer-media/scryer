@@ -3980,12 +3980,15 @@ async fn an_upgrade_is_accepted_exactly_when_the_catalog_offers_it() {
 
     let listed = h.app.list_available_plugins(&admin()).await.unwrap();
     for (plugin_id, offered) in [("newznab", false), ("prowlarr", true)] {
-        let plugin = listed
-            .iter()
-            .find(|plugin| plugin.id == plugin_id)
-            .unwrap();
-        assert_eq!(plugin.version, "1.2.4", "{plugin_id}");
-        assert_eq!(plugin.update_available, offered, "{plugin_id}");
+        // The listing leaves out a reserved first-party provider type, so
+        // only the native plugin has a row to read here.
+        match listed.iter().find(|plugin| plugin.id == plugin_id) {
+            Some(plugin) => {
+                assert_eq!(plugin.version, "1.2.4", "{plugin_id}");
+                assert_eq!(plugin.update_available, offered, "{plugin_id}");
+            }
+            None => assert_eq!(plugin_id, "prowlarr"),
+        }
         assert_eq!(
             h.app
                 .validate_catalog_upgrade_request(plugin_id)

@@ -137,6 +137,19 @@ pub(super) enum SabAttention {
 }
 
 impl SabAttention {
+    /// The post-processing stage a queue row shows for this, if it is one.
+    pub(super) fn queue_stage(self) -> Option<scryer_domain::DownloadPostProcessingStage> {
+        use scryer_domain::DownloadPostProcessingStage as Stage;
+        match self {
+            Self::Encrypted => None,
+            Self::Verifying => Some(Stage::Verifying),
+            Self::Repairing => Some(Stage::Repairing),
+            Self::Unpacking => Some(Stage::Unpacking),
+            Self::Moving => Some(Stage::Moving),
+            Self::ExecutingScript => Some(Stage::ExecutingScript),
+        }
+    }
+
     pub(super) fn wire(self) -> &'static str {
         match self {
             Self::Encrypted => "ENCRYPTED",

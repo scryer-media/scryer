@@ -55,6 +55,25 @@ wire_enum!(
 );
 
 impl PpStage {
+    /// The stage a queue row shows for a job NZBGet still lists as
+    /// downloading. Loading PAR files, a finished job and queue scripts show
+    /// none.
+    pub(super) fn queue_stage(self) -> Option<scryer_domain::DownloadPostProcessingStage> {
+        use scryer_domain::DownloadPostProcessingStage as Stage;
+        match self {
+            Self::PpQueued => Some(Stage::Queued),
+            Self::VerifyingSources | Self::VerifyingRepaired => Some(Stage::Verifying),
+            Self::Repairing => Some(Stage::Repairing),
+            Self::Renaming | Self::PostUnpackRenaming | Self::PostDownloadRenaming => {
+                Some(Stage::Renaming)
+            }
+            Self::Unpacking => Some(Stage::Unpacking),
+            Self::Moving => Some(Stage::Moving),
+            Self::ExecutingScript => Some(Stage::ExecutingScript),
+            Self::LoadingPars | Self::PpFinished | Self::QsExecuting | Self::QsQueued => None,
+        }
+    }
+
     /// Whether NZBGet's post-processing pause holds this stage. PAR work and
     /// post scripts obey it, and a queued job does not start its next stage;
     /// running unpack, move and rename, and queue scripts, do not.

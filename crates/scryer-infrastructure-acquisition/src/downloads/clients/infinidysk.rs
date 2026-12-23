@@ -1218,6 +1218,7 @@ fn queue_item_from_slot(slot: &Value, globally_paused: bool) -> Option<DownloadQ
         .and_then(Value::as_str)
         .and_then(time_left_seconds);
     Some(DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -1308,6 +1309,7 @@ fn history_item_from_slot(slot: &Value) -> Option<DownloadQueueItem> {
     // InfiniDysk's `completed` is the job's creation time.
     let created = extract_i64_value(slot.get("completed"));
     Some(DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: false,
         supports_resume: false,
         client_job_protocol: None,
