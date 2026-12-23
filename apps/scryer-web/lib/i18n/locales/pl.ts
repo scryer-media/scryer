@@ -7024,6 +7024,8 @@ const pl: LocaleDictionary = {
   "label.copy": "Kopiuj",
   "label.copied": "Skopiowano",
   "pwa.offline": "Jesteś offline. Niektóre funkcje mogą być niedostępne.",
+  "pwa.updateAvailable": "Nowa wersja Scryer jest gotowa. Załaduj stronę ponownie, aby z niej korzystać.",
+  "pwa.reload": "Załaduj ponownie",
   "pwa.installApp": "Zainstaluj Scryer",
   "pwa.iosInstallHint":
     "Stuknij przycisk udostępniania i wybierz „Do ekranu początkowego”, aby zainstalować.",

@@ -119,6 +119,7 @@ function LifecycleUpcomingSettingsDialog({
               {t("dashboard.lifecycleUpcomingName")}
             </Label>
             <Input
+              enterKeyHint="done"
               id={selectorId(idPrefix, "name")}
               value={name}
               maxLength={LIFECYCLE_UPCOMING_NAME_MAX_LENGTH}

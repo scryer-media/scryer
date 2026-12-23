@@ -3792,6 +3792,8 @@ const cs: LocaleDictionary = {
   "label.copied": "Zkopírováno",
   "label.dismiss": "Zavřít",
   "pwa.offline": "Jste offline. Některé funkce nemusí být dostupné.",
+  "pwa.updateAvailable": "Je připravena nová verze Scryer. Pro použití stránku načtěte znovu.",
+  "pwa.reload": "Načíst znovu",
   "pwa.installApp": "Nainstalovat Scryer",
   "pwa.iosInstallHint":
     "Klepněte na tlačítko sdílení a vyberte „Přidat na plochu“ pro instalaci.",

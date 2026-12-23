@@ -6592,6 +6592,8 @@ const nl: LocaleDictionary = {
   "label.dismiss": "Negeren",
   "pwa.offline":
     "Je bent offline. Sommige functies zijn misschien niet beschikbaar.",
+  "pwa.updateAvailable": "Er staat een nieuwe versie van Scryer klaar. Laad de pagina opnieuw om die te gebruiken.",
+  "pwa.reload": "Opnieuw laden",
   "pwa.installApp": "Scryer installeren",
   "pwa.iosInstallHint":
     'Tik op de deelknop en kies "Zet op beginscherm" om te installeren.',

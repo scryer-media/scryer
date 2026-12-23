@@ -6848,6 +6848,8 @@ const en: LocaleDictionary = {
   "label.copy": "Copy",
   "label.copied": "Copied",
   "pwa.offline": "You're offline. Some features may be unavailable.",
+  "pwa.updateAvailable": "A new version of Scryer is ready. Reload to use it.",
+  "pwa.reload": "Reload",
   "pwa.installApp": "Install Scryer",
   "pwa.iosInstallHint":
     'Tap the share button and select "Add to Home Screen" to install.',

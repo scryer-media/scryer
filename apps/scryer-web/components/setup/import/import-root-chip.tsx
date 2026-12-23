@@ -219,6 +219,8 @@ export function ImportRootChip({
                   textDecoration: "line-through",
                   textDecorationColor: "var(--scry-faint4)",
                   whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
                 }}
               >
                 {root.arrRootPath}
@@ -233,6 +235,8 @@ export function ImportRootChip({
                   fontSize: 13,
                   color: "var(--scry-accent-text)",
                   whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
                 }}
               >
                 {effective}
@@ -245,6 +249,8 @@ export function ImportRootChip({
                 fontSize: 13,
                 color: "var(--scry-ink2)",
                 whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
               }}
             >
               {effective}
@@ -258,6 +264,7 @@ export function ImportRootChip({
         <button
           type="button"
           title={t("setup.remap")}
+          className="touch-target"
           onClick={onRemap}
           style={{
             display: "inline-flex",
@@ -315,6 +322,7 @@ function ManualPathRegion({
       <button
         type="button"
         onClick={onBrowse}
+        className="touch-target"
         aria-label={t("setup.manualRootPathAria")}
         aria-invalid={invalid || undefined}
         title={value || t("setup.chooseFolder")}

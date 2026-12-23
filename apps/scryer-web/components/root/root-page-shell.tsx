@@ -49,6 +49,7 @@ import {
   useInstanceFeatures,
   useInstanceFeaturesLoaded,
 } from "@/lib/context/instance-features-context";
+import { AppUpdatePrompt } from "@/components/root/app-update-prompt";
 import { RootHeader } from "@/components/root/root-header";
 import { buildRouteCommands } from "@/components/root/route-commands";
 import { JobRunProvider } from "@/components/root/job-run-provider";
@@ -1901,6 +1902,7 @@ function AuthenticatedHomePage({
             {serviceRestarting && <BackendRestartOverlay />}
             <Suspense fallback={<ViewLoadingFallback />}>
               <LibraryScanProgressProvider>
+                <AppUpdatePrompt />
                 {/* Every signed-in user receives job events: the server sends
                     a system manager every run and anyone else only the runs
                     they started and may still see. */}

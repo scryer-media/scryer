@@ -7097,6 +7097,8 @@ const ro: LocaleDictionary = {
   "label.copy": "Copiază",
   "label.copied": "Copiat",
   "pwa.offline": "Sunteți offline. Unele funcții pot fi indisponibile.",
+  "pwa.updateAvailable": "O nouă versiune Scryer este gata. Reîncărcați pagina pentru a o folosi.",
+  "pwa.reload": "Reîncarcă",
   "pwa.installApp": "Instalează Scryer",
   "pwa.iosInstallHint":
     "Atingeți butonul de partajare și selectați „Adaugă pe ecranul principal” pentru a instala.",

@@ -6940,6 +6940,8 @@ const nb: LocaleDictionary = {
   "label.copy": "Kopier",
   "label.copied": "Kopiert",
   "pwa.offline": "Du er frakoblet. Noen funksjoner kan være utilgjengelige.",
+  "pwa.updateAvailable": "En ny versjon av Scryer er klar. Last inn siden på nytt for å bruke den.",
+  "pwa.reload": "Last inn på nytt",
   "pwa.installApp": "Installer Scryer",
   "pwa.iosInstallHint":
     "Trykk på deleknappen og velg «Legg til på Hjem-skjerm» for å installere.",

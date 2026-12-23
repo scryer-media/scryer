@@ -833,13 +833,20 @@ function FilePath({ id, path }: { id?: string; path: string }) {
         >
           <span
             aria-hidden="true"
-            className="min-w-0 truncate"
+            className="min-w-0 truncate no-hover:hidden"
             style={{ direction: "rtl", textAlign: "left" }}
           >
             {parts.directory}
           </span>
-          <span aria-hidden="true" className="max-w-full shrink-0 truncate">
+          <span
+            aria-hidden="true"
+            className="max-w-full shrink-0 truncate no-hover:hidden"
+          >
             {parts.filename}
+          </span>
+          {/* No tooltip opens on touch, so the whole path is shown there. */}
+          <span aria-hidden="true" className="hidden break-all no-hover:inline">
+            {path}
           </span>
         </span>
       </TooltipTrigger>
@@ -906,7 +913,6 @@ function TitleRow({
       active = false;
     };
   }, [client, expanded, operationId, row.titleId, row.state, showsDetail, t]);
-  const path = row.currentFile ? splitTransferPath(row.currentFile) : null;
   const recording = row.recording ?? 0;
   return (
     <React.Fragment>
@@ -987,36 +993,7 @@ function TitleRow({
           data-label={t("move.transferColumnCurrentFile")}
           className="min-w-0"
         >
-          {path && row.currentFile ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span
-                  tabIndex={0}
-                  aria-label={row.currentFile}
-                  className="flex min-w-0 font-[family-name:var(--font-code)]"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="min-w-0 truncate"
-                    style={{ direction: "rtl", textAlign: "left" }}
-                  >
-                    {path.directory}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="max-w-full shrink-0 truncate"
-                  >
-                    {path.filename}
-                  </span>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent className="max-w-xl break-all">
-                {row.currentFile}
-              </TooltipContent>
-            </Tooltip>
-          ) : (
-            "—"
-          )}
+          {row.currentFile ? <FilePath path={row.currentFile} /> : "—"}
         </TableCell>
         <TableCell
           data-label={t("move.transferColumnProgress")}

@@ -818,6 +818,10 @@ export function ManualImportDialog({
                   >
                     <Input
                       id="activity-manual-import-select-matching-text"
+                      enterKeyHint="done"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
                       aria-label={t("queue.manualImportSelectMatchingLabel")}
                       placeholder={t("queue.manualImportSelectMatchingLabel")}
                       className="h-8 min-w-0 max-sm:flex-1 sm:w-56"

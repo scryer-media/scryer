@@ -1,3 +1,4 @@
+import { Hint } from "@/components/common/hint";
 import * as React from "react";
 import {
   ArrowUp,
@@ -156,9 +157,9 @@ const CLIENT_TYPE_COLUMN = "hidden @min-[480px]:table-cell";
  * opaque background is what the rows scroll under.
  */
 const TABLE_HEAD_CLASS =
-  "sticky top-0 z-10 h-8 bg-card px-3 text-[10px] uppercase";
+  "sticky top-0 z-10 h-8 bg-card px-3 text-[10px] max-sm:text-xs uppercase";
 const TABLE_HEAD_RIGHT_CLASS =
-  "sticky top-0 z-10 h-8 bg-card px-3 text-right text-[10px] uppercase";
+  "sticky top-0 z-10 h-8 bg-card px-3 text-right text-[10px] max-sm:text-xs uppercase";
 
 /**
  * Everything the grid's panels read and act on. The container owns the data;
@@ -436,7 +437,7 @@ function PluginUpdateStrip({
             key={update.id}
             data-dashboard-plugin-id={update.id}
             className={cn(
-              "flex min-w-0 items-center gap-1.5 rounded-md border border-[var(--scry-warning-border)] px-2 py-0.5 text-[11px]",
+              "flex min-w-0 items-center gap-1.5 rounded-md border border-[var(--scry-warning-border)] px-2 py-0.5 text-[11px] max-sm:text-xs",
               ITEM_MENU_HOLD_CLASS,
             )}
           >
@@ -456,7 +457,7 @@ function PluginUpdateStrip({
             {update.breaking ? (
               <Badge
                 tone="negative"
-                className="px-1 py-0 text-[10px] uppercase"
+                className="px-1 py-0 text-[10px] max-sm:text-xs uppercase"
               >
                 {t("dashboard.pluginBreaking")}
               </Badge>
@@ -486,7 +487,7 @@ function PluginUpdateStrip({
         </Button>
         <Link
           to={buildViewPath("settings", "plugins")}
-          className="whitespace-nowrap text-[11px] font-medium text-[var(--scry-warning-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] focus-visible:ring-offset-0"
+          className="whitespace-nowrap text-[11px] max-sm:text-xs font-medium text-[var(--scry-warning-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] focus-visible:ring-offset-0"
         >
           {t("dashboard.pluginManage")}
         </Link>
@@ -632,8 +633,8 @@ function StatTile({
   const t = useTranslate();
 
   return (
-    <Card className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
-      <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-[var(--scry-muted2)]">
+    <Card className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 max-sm:gap-x-3">
+      <span className="shrink-0 text-[10px] max-sm:text-xs font-semibold uppercase tracking-wide text-[var(--scry-muted2)]">
         {label}
       </span>
       {metrics.map((metric) => {
@@ -660,24 +661,31 @@ function StatTile({
             </span>
             {/* `shrink-0` is load-bearing: without it these labels collapse to
                 zero width and the tile reads as bare numbers. */}
-            <span className="shrink-0 text-[11px] text-[var(--scry-muted)]">
+            {/* A phone has room for three facets by icon only; words would push
+                the last one out of the tile. */}
+            <span
+              className={cn(
+                "shrink-0 text-[11px] max-sm:text-xs text-[var(--scry-muted)]",
+                facet && "max-sm:sr-only",
+              )}
+            >
               {metric.label}
             </span>
           </span>
         );
       })}
       {typeof delta === "number" && delta !== 0 ? (
-        <span
-          title={t("dashboard.deltaHint")}
+        <Hint
+          hint={t("dashboard.deltaHint")}
           className={cn(
-            "ml-auto shrink-0 whitespace-nowrap text-[11px] font-semibold tabular-nums",
+            "ml-auto shrink-0 whitespace-nowrap text-[11px] max-sm:text-xs font-semibold tabular-nums",
             delta > 0
               ? "text-[var(--scry-success-text)]"
               : "text-[var(--scry-danger-text)]",
           )}
         >
           {delta > 0 ? `+${delta}` : delta}
-        </span>
+        </Hint>
       ) : null}
     </Card>
   );
@@ -771,7 +779,7 @@ export function RequestsPanel({
                   facet={request.facet}
                 />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[12px] font-medium text-[var(--scry-ink2)]">
+                  <span className="truncate text-[12px] font-medium max-sm:text-[13px] text-[var(--scry-ink2)]">
                     {request.title}
                     {request.year ? (
                       <span className="ml-1 text-[var(--scry-muted2)]">
@@ -782,7 +790,7 @@ export function RequestsPanel({
                   {tier === "compact" ? null : (
                     <span className="flex min-w-0 items-center gap-1.5">
                       {tier === "expanded" && request.requesters.length > 1 ? (
-                        <span className="truncate text-[11px] text-[var(--scry-muted2)]">
+                        <span className="truncate text-[11px] max-sm:text-xs text-[var(--scry-muted2)]">
                           {t("dashboard.requestedBy", {
                             names: request.requesters
                               .map((entry) => entry.username)
@@ -797,7 +805,7 @@ export function RequestsPanel({
                             imageClassName="h-3.5 w-3.5 rounded-full object-cover"
                             fallbackClassName="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-muted text-[8px] text-muted-foreground"
                           />
-                          <span className="truncate text-[11px] text-[var(--scry-muted2)]">
+                          <span className="truncate text-[11px] max-sm:text-xs text-[var(--scry-muted2)]">
                             {requester.username}
                           </span>
                         </span>
@@ -1046,18 +1054,18 @@ function ImportActivityRow({
       />
       <span className="flex min-w-0 flex-1 flex-col">
         <span
-          className="truncate text-[12px] font-medium text-[var(--scry-ink2)]"
+          className="truncate text-[12px] font-medium max-sm:text-[13px] text-[var(--scry-ink2)]"
           title={presentation.releaseTitle || presentation.displayTitle}
         >
           {presentation.displayTitle}
         </span>
-        <span className="flex items-center gap-1.5 text-[11px]">
-          <span
+        <span className="flex items-center gap-1.5 text-[11px] max-sm:text-xs">
+          <Hint
             className={stateClass}
-            title={presentation.failureReason || undefined}
+            hint={presentation.failureReason || undefined}
           >
             {presentation.statusLabel}
-          </span>
+          </Hint>
           {tier === "compact" ? null : (
             <span className="text-[var(--scry-muted2)] tabular-nums">
               {formatBytes(item.sizeBytes)}
@@ -1258,19 +1266,19 @@ export function RecentlyImportedPanel({
                   )}
                   <span className="flex min-w-0 flex-1 flex-col">
                     <Link
-                      className="truncate text-[12px] font-medium text-[var(--scry-ink2)] hover:underline"
+                      className="truncate text-[12px] font-medium max-sm:text-[13px] text-[var(--scry-ink2)] hover:underline"
                       to={`${buildOverviewDetailPath(facet === "MOVIE" ? "movies" : facet === "ANIME" ? "anime" : "series", null, null)}?id=${encodeURIComponent(item.titleId)}${item.episode ? `&episodeId=${encodeURIComponent(item.episode.id)}` : ""}`}
                     >
                       {item.titleName ?? item.titleId}
                     </Link>
                     {item.episode ? (
-                      <span className="truncate text-[11px]">
+                      <span className="truncate text-[11px] max-sm:text-xs">
                         {`S${item.episode.seasonNumber ?? "?"}E${item.episode.episodeNumber ?? "?"}`}{" "}
                         {episodeTitleOrTba(item.episode.title, t)}
                       </span>
                     ) : null}
                     {tier === "compact" ? null : (
-                      <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-[var(--scry-muted2)]">
+                      <span className="flex min-w-0 items-center gap-1.5 text-[11px] max-sm:text-xs text-[var(--scry-muted2)]">
                         {facet ? <FacetChip facet={facet} /> : null}
                         {item.quality ? (
                           <span className="truncate">{item.quality}</span>
@@ -1281,7 +1289,7 @@ export function RecentlyImportedPanel({
                       </span>
                     )}
                     {tier === "expanded" && item.episode?.overview ? (
-                      <span className="line-clamp-2 text-[11px] text-[var(--scry-muted)]">
+                      <span className="line-clamp-2 text-[11px] max-sm:text-xs text-[var(--scry-muted)]">
                         {item.episode.overview}
                       </span>
                     ) : null}
@@ -1289,13 +1297,13 @@ export function RecentlyImportedPanel({
                   {item.kind === "UPGRADE" ? (
                     <Badge
                       tone="info"
-                      className="shrink-0 px-1 py-0 text-[10px]"
+                      className="shrink-0 px-1 py-0 text-[10px] max-sm:text-xs"
                     >
                       <ArrowUp className="h-2.5 w-2.5" aria-hidden="true" />
                       {t("dashboard.upgradeBadge")}
                     </Badge>
                   ) : (
-                    <Badge className="shrink-0 px-1 py-0 text-[10px]">
+                    <Badge className="shrink-0 px-1 py-0 text-[10px] max-sm:text-xs">
                       {t(
                         item.kind === "NEW_IMPORT"
                           ? "dashboard.newImportBadge"
@@ -1500,7 +1508,7 @@ export function IndexersPanel({
                   </TableCell>
                   <TableCell
                     className={cn(
-                      "px-3 py-[7px] text-[11px] text-[var(--scry-muted)]",
+                      "px-3 py-[7px] text-[11px] max-sm:text-xs text-[var(--scry-muted)]",
                       INDEXER_TYPE_COLUMN,
                     )}
                   >
@@ -1589,12 +1597,12 @@ function QuotaBar({
 
   if (percent === null) {
     return (
-      <span
+      <Hint
         className="text-[12px] text-[var(--scry-muted2)]"
-        title={t("dashboard.unmetered")}
+        hint={t("dashboard.unmetered")}
       >
         ∞
-      </span>
+      </Hint>
     );
   }
 
@@ -1610,13 +1618,13 @@ function QuotaBar({
           style={{ width: `${percent}%`, background: tone.solid }}
         />
       </span>
-      <span
-        className="text-[11px] tabular-nums"
+      <Hint
+        className="text-[11px] max-sm:text-xs tabular-nums"
         style={{ color: tone.text }}
-        title={`${current}/${max}`}
+        hint={`${current}/${max}`}
       >
         {Math.round(percent)}%
-      </span>
+      </Hint>
     </span>
   );
 }
@@ -1640,7 +1648,7 @@ function ProviderStatus({
 
   if (!isEnabled) {
     return (
-      <span className="text-[11px] text-[var(--scry-muted2)]">
+      <span className="text-[11px] max-sm:text-xs text-[var(--scry-muted2)]">
         {t("label.disabled")}
       </span>
     );
@@ -1650,9 +1658,9 @@ function ProviderStatus({
   // asked for the pause and it lifts without anyone doing anything.
   if (isProviderCoolingDown(rateLimitedUntil)) {
     return (
-      <span
-        className="flex items-center gap-1 text-[11px] text-[var(--scry-muted)]"
-        title={t("settings.indexerCoolingDownHelp")}
+      <Hint
+        className="flex items-center gap-1 text-[11px] max-sm:text-xs text-[var(--scry-muted)]"
+        hint={t("settings.indexerCoolingDownHelp")}
       >
         <Hourglass className="h-3 w-3 shrink-0" aria-hidden="true" />
         <span className="truncate">
@@ -1660,7 +1668,7 @@ function ProviderStatus({
             time: formatCompactCountdown(rateLimitedUntil) ?? "",
           })}
         </span>
-      </span>
+      </Hint>
     );
   }
 
@@ -1677,7 +1685,7 @@ function ProviderStatus({
       return (
         <button
           type="button"
-          className="touch-target flex items-center gap-1 text-left text-[11px] text-[var(--scry-danger-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="touch-target flex items-center gap-1 text-left text-[11px] max-sm:text-xs text-[var(--scry-danger-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           title={lastError ?? t("indexerErrors.history")}
           onClick={onOpenErrorHistory}
         >
@@ -1686,17 +1694,17 @@ function ProviderStatus({
       );
     }
     return (
-      <span
-        className="flex items-center gap-1 text-[11px] text-[var(--scry-danger-text)]"
-        title={lastError ?? t("dashboard.statusError")}
+      <Hint
+        className="flex items-center gap-1 text-[11px] max-sm:text-xs text-[var(--scry-danger-text)]"
+        hint={lastError ?? t("dashboard.statusError")}
       >
         {contents}
-      </span>
+      </Hint>
     );
   }
 
   return (
-    <span className="text-[11px] text-[var(--scry-success-text)]">
+    <span className="text-[11px] max-sm:text-xs text-[var(--scry-success-text)]">
       {t("dashboard.statusOk")}
     </span>
   );
@@ -1819,7 +1827,7 @@ export function DownloadClientsPanel({
                   </TableCell>
                   <TableCell
                     className={cn(
-                      "px-3 py-[7px] text-[11px] text-[var(--scry-muted)]",
+                      "px-3 py-[7px] text-[11px] max-sm:text-xs text-[var(--scry-muted)]",
                       CLIENT_TYPE_COLUMN,
                     )}
                   >
@@ -1911,7 +1919,7 @@ export function StoragePanel({
               key={group.libraryId}
               className="flex min-w-0 flex-col gap-1.5"
             >
-              <h3 className="flex min-w-0 items-baseline gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--scry-muted2)]">
+              <h3 className="flex min-w-0 items-baseline gap-1.5 text-[10px] max-sm:text-xs font-semibold uppercase tracking-wide text-[var(--scry-muted2)]">
                 <span className="min-w-0 truncate">{group.libraryName}</span>
                 <StorageLibrarySize root={group.roots[0]} />
               </h3>
@@ -2013,27 +2021,26 @@ function StorageRootTile({
 
   return (
     <div className="flex min-w-0 flex-[1_1_196px] items-center gap-2 rounded-lg border border-border px-2 py-1.5">
-      <span className="flex shrink-0" title={ringHint}>
+      <Hint className="flex shrink-0" hint={ringHint}>
         <StorageUsageRing
           percent={percent}
           folderPercent={folderPercent}
           folderColor={folderColor}
         />
-      </span>
+      </Hint>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span
-            className="min-w-0 flex-1 truncate font-[family-name:var(--font-code)] text-[11px] text-[var(--scry-ink2)]"
-            title={root.path}
+          <Hint
+            className="min-w-0 flex-1 truncate font-[family-name:var(--font-code)] text-[11px] max-sm:text-xs text-[var(--scry-ink2)]"
+            hint={root.path}
           >
             {root.path}
-          </span>
+          </Hint>
           {caveat ? (
-            <span
+            <Hint
               className="shrink-0"
-              role="img"
               aria-label={caveat}
-              title={caveat}
+              hint={caveat}
               data-testid="storage-capacity-caveat"
             >
               <TriangleAlert
@@ -2041,10 +2048,13 @@ function StorageRootTile({
                 style={{ color: "var(--scry-warning-text)" }}
                 aria-hidden="true"
               />
-            </span>
+            </Hint>
           ) : null}
           {tagTone && tagKey ? (
-            <Badge tone={tagTone} className="shrink-0 px-1 py-0 text-[9px]">
+            <Badge
+              tone={tagTone}
+              className="shrink-0 px-1 py-0 text-[9px] max-sm:text-xs"
+            >
               {t(tagKey)}
             </Badge>
           ) : null}
@@ -2058,7 +2068,7 @@ function StorageRootTile({
           </span>
         </div>
         {compact ? null : (
-          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[10px] text-[var(--scry-muted2)]">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[10px] max-sm:text-xs text-[var(--scry-muted2)]">
             <span className="flex shrink-0 items-center gap-1">
               {Icon ? (
                 <Icon
@@ -2170,10 +2180,10 @@ function QueueRow({
   return (
     <li className="flex min-w-0 flex-col gap-1 border-b border-border px-3 py-[7px] last:border-b-0">
       <div className="flex min-w-0 items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-[var(--scry-ink2)]">
+        <span className="min-w-0 flex-1 truncate text-[12px] font-medium max-sm:text-[13px] text-[var(--scry-ink2)]">
           {presentation.displayTitle}
         </span>
-        <span className="shrink-0 text-[11px] text-[var(--scry-muted)]">
+        <span className="shrink-0 text-[11px] max-sm:text-xs text-[var(--scry-muted)]">
           {presentation.statusLabel}
         </span>
       </div>
@@ -2186,7 +2196,7 @@ function QueueRow({
             compact
             hideLabel
           />
-          <div className="flex min-w-0 items-center gap-2 text-[10px] text-[var(--scry-muted2)]">
+          <div className="flex min-w-0 items-center gap-2 text-[10px] max-sm:text-xs text-[var(--scry-muted2)]">
             {tier === "expanded" ? (
               <span className="min-w-0 truncate">{item.clientName}</span>
             ) : null}
@@ -2214,7 +2224,7 @@ function FacetChip({ facet }: { facet: Facet }) {
 
   return (
     <span
-      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1 py-px text-[10px]"
+      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1 py-px text-[10px] max-sm:text-xs"
       style={facetPillStyle(facet)}
     >
       <Icon className="h-2.5 w-2.5" aria-hidden="true" />
@@ -2227,7 +2237,7 @@ function AgeLabel({ isoDate }: { isoDate: string | null }) {
   const age = formatCompactAge(isoDate);
   return (
     <span
-      className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-[var(--scry-muted2)]"
+      className="shrink-0 whitespace-nowrap text-[11px] max-sm:text-xs tabular-nums text-[var(--scry-muted2)]"
       title={isoDate ?? undefined}
     >
       {age ?? "—"}

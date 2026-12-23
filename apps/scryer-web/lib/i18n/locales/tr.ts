@@ -6836,6 +6836,8 @@ const tr: LocaleDictionary = {
   "label.copy": "Kopyala",
   "label.copied": "Kopyalandı",
   "pwa.offline": "Çevrimdışısınız. Bazı özellikler kullanılamayabilir.",
+  "pwa.updateAvailable": "Scryer'ın yeni bir sürümü hazır. Kullanmak için sayfayı yeniden yükleyin.",
+  "pwa.reload": "Yeniden yükle",
   "pwa.installApp": "Scryer'ı yükle",
   "pwa.iosInstallHint":
     "Yüklemek için paylaş düğmesine dokunup “Ana Ekrana Ekle” seçeneğini seçin.",

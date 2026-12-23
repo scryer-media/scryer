@@ -239,6 +239,7 @@ function ActionButtons({
     <div className="flex flex-wrap gap-2">
       <Button
         size="sm"
+        className="max-sm:h-10 max-sm:flex-1"
         disabled={autoSearching || interactiveSearching || bulkSearching}
         onClick={() => void triggerAutoSearch(item)}
       >
@@ -252,6 +253,7 @@ function ActionButtons({
       <Button
         size="sm"
         variant="outline"
+        className="max-sm:h-10 max-sm:flex-1"
         disabled={autoSearching || interactiveSearching || bulkSearching}
         onClick={() => void triggerInteractiveSearch(item)}
       >
@@ -308,7 +310,7 @@ export function CutoffUnmetHeaderActions({
           <Button
             size="sm"
             variant="destructive"
-            className="w-full sm:w-auto"
+            className="w-full max-sm:h-10 sm:w-auto"
             onClick={() => void cancelBulkSearch()}
           >
             {t("label.cancel")}
@@ -317,7 +319,7 @@ export function CutoffUnmetHeaderActions({
       ) : (
         <Button
           size="sm"
-          className="w-full sm:w-auto"
+          className="w-full max-sm:h-10 sm:w-auto"
           onClick={triggerBulkSearch}
           disabled={items.length === 0 || loading || searchJobStarting}
         >
@@ -622,7 +624,7 @@ export function CutoffUnmetView({
         {total > limit && (
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <Button
-              className="w-full sm:w-auto"
+              className="w-full max-sm:h-10 sm:w-auto"
               size="sm"
               variant="outline"
               disabled={!hasPrev}
@@ -630,11 +632,11 @@ export function CutoffUnmetView({
             >
               {t("wanted.prev")}
             </Button>
-            <span className="text-sm text-muted-foreground">
+            <span className="text-sm max-sm:text-center text-muted-foreground">
               {offset + 1}–{Math.min(offset + limit, total)} / {total}
             </span>
             <Button
-              className="w-full sm:w-auto"
+              className="w-full max-sm:h-10 sm:w-auto"
               size="sm"
               variant="outline"
               disabled={!hasNext}

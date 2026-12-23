@@ -6977,6 +6977,8 @@ const hu: LocaleDictionary = {
   "label.copied": "Másolva",
   "pwa.offline":
     "Nincs internetkapcsolat. Egyes funkciók esetleg nem érhetők el.",
+  "pwa.updateAvailable": "Elkészült a Scryer új verziója. A használatához töltse újra az oldalt.",
+  "pwa.reload": "Újratöltés",
   "pwa.installApp": "A Scryer telepítése",
   "pwa.iosInstallHint":
     "A telepítéshez koppintson a megosztás gombra, és válassza a „Főképernyőhöz adás” lehetőséget.",

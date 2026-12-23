@@ -6630,6 +6630,8 @@ const ko: LocaleDictionary = {
   "label.copied": "복사됨",
   "label.dismiss": "닫기",
   "pwa.offline": "오프라인 상태입니다. 일부 기능을 사용할 수 없습니다.",
+  "pwa.updateAvailable": "Scryer의 새 버전이 준비되었습니다. 페이지를 다시 불러오면 적용됩니다.",
+  "pwa.reload": "다시 불러오기",
   "pwa.installApp": "Scryer 설치",
   "pwa.iosInstallHint":
     '공유 버튼을 누르고 "홈 화면에 추가"를 선택하여 설치하세요.',

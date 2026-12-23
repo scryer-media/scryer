@@ -277,7 +277,7 @@ export function FolderBrowserDialog({
                 type="button"
                 onClick={() => navigateTo("/")}
                 className={cn(
-                  "shrink-0 rounded-[8px] border px-2 py-1 font-[family-name:var(--font-code)] transition-colors",
+                  "touch-target shrink-0 rounded-[8px] border px-2 py-1 font-[family-name:var(--font-code)] transition-colors",
                   pathSegments.length === 0
                     ? "border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.14)] text-[var(--scry-accent-text)]"
                     : "border-transparent text-[var(--scry-muted3)] hover:border-[var(--scry-border3)] hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]",
@@ -298,7 +298,7 @@ export function FolderBrowserDialog({
                       type="button"
                       onClick={() => navigateTo(segPath)}
                       className={cn(
-                        "max-w-[14rem] shrink-0 truncate rounded-[8px] border px-2 py-1 font-[family-name:var(--font-code)] transition-colors",
+                        "max-w-[14rem] shrink-0 truncate rounded-[8px] max-sm:py-2 border px-2 py-1 font-[family-name:var(--font-code)] transition-colors",
                         isLast
                           ? "border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.14)] font-medium text-[var(--scry-accent-text)]"
                           : "border-transparent text-[var(--scry-muted3)] hover:border-[var(--scry-border3)] hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]",
@@ -314,6 +314,10 @@ export function FolderBrowserDialog({
             <div className="mt-2 flex min-w-0 max-w-full gap-2">
               <Input
                 id="folder-browser-path-input"
+                enterKeyHint="go"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={currentPath}
                 onChange={(e) => {
                   closeNewFolder();
@@ -364,6 +368,7 @@ export function FolderBrowserDialog({
                 <div className="flex min-w-0 max-w-full gap-2">
                   <Input
                     id="folder-browser-new-folder-name"
+                    enterKeyHint="done"
                     autoFocus={focusesFieldOnOpen()}
                     ignorePasswordManagers
                     autoComplete="off"

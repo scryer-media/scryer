@@ -1,3 +1,4 @@
+import { Hint } from "@/components/common/hint";
 import * as React from "react";
 import { useClient } from "urql";
 import { Link, useNavigate } from "react-router";
@@ -430,6 +431,10 @@ export function SubtitleMissingView({
               {t("subtitleMissing.searchAll")}
             </Button>
           </div>
+          {/* No tooltip opens on touch, so the button's help is shown there. */}
+          <p className="hidden w-full text-xs text-[var(--scry-muted)] no-hover:block">
+            {t("subtitleMissing.searchAllHint")}
+          </p>
         </div>
 
         {items.length === 0 && !loading ? (
@@ -516,9 +521,9 @@ export function SubtitleMissingView({
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
                         {item.ocrState ? (
-                          <span
+                          <Hint
                             className="mb-1 inline-block rounded bg-[var(--scry-inset)] px-1.5 py-0.5 font-medium"
-                            title={
+                            hint={
                               item.ocrState === "FAILED" &&
                               item.ocrFailureReason &&
                               Object.hasOwn(
@@ -534,7 +539,7 @@ export function SubtitleMissingView({
                             }
                           >
                             {t(OCR_STATE_KEYS[item.ocrState])}
-                          </span>
+                          </Hint>
                         ) : null}
                         {/* A file waiting for OCR is not searched. */}
                         {item.ocrState === "IMMEDIATE" ||
