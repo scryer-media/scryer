@@ -1226,6 +1226,58 @@ async fn graphql_hidden_facets_persist_until_changed_and_one_facet_stays_visible
     );
 }
 
+#[tokio::test]
+async fn graphql_hide_watched_is_on_until_its_user_turns_it_off() {
+    let ctx = TestContext::new().await;
+    let user = create_ui_settings_test_user(&ctx, "ui_hide_watched").await;
+    let other = create_ui_settings_test_user(&ctx, "ui_hide_watched_other").await;
+    let save = |hide: &str| {
+        format!(
+            r#"
+            mutation SetMyUiSettings {{
+              setMyUiSettings(input: {{
+                theme: DARK
+                highContrastMode: false
+                reduceMotion: false
+                hideSponsorButton: false
+                density: COMFORTABLE
+                sidebarMode: EXPANDED
+                defaultLandingView: MOVIES
+                {hide}
+              }}) {{ discoveryHideWatched }}
+            }}
+            "#
+        )
+    };
+    let read = "query MyUiSettings { myUiSettings { discoveryHideWatched } }";
+
+    let first = schema_exec(&ctx, read, Some(user.clone())).await;
+    assert_no_errors(&first);
+    assert_eq!(
+        first["data"]["myUiSettings"]["discoveryHideWatched"],
+        json!(true)
+    );
+    // A save that leaves the field out keeps what is saved.
+    for (input, saved) in [
+        ("", true),
+        ("discoveryHideWatched: false", false),
+        ("", false),
+    ] {
+        let answer = schema_exec(&ctx, &save(input), Some(user.clone())).await;
+        assert_no_errors(&answer);
+        assert_eq!(
+            answer["data"]["setMyUiSettings"]["discoveryHideWatched"],
+            json!(saved),
+            "{input}"
+        );
+    }
+    let theirs = schema_exec(&ctx, read, Some(other)).await;
+    assert_eq!(
+        theirs["data"]["myUiSettings"]["discoveryHideWatched"],
+        json!(true)
+    );
+}
+
 const SAVED_FILTER_SELECTION: &str = "id scope name conditions view defaultFor";
 
 async fn create_saved_filter(ctx: &TestContext, user: &User, input: Value) -> Value {

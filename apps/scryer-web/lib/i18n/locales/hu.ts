@@ -5321,12 +5321,14 @@ const hu: LocaleDictionary = {
   "discovery.studio": "Stúdió",
   "discovery.section.newOnStreaming": "Új a streamingen",
   "discovery.section.newOnPhysical": "Új Blu-rayen",
-  "discovery.section.allTimeFavorites": "Minden idők kedvencei",
+  "discovery.section.streamingFavorites": "Kedvencek a streamingen",
   "discovery.section.rightNow": "Épp most",
   "discovery.section.fromYourTaste": "Az Ön ízlése szerint",
+  "discovery.section.becauseYouWatched": "Mert megnézte ezt: {{title}}",
   "discovery.section.fromYourWatchlist": "A megtekintendők listájáról",
   "discovery.section.almostComplete": "Majdnem teljes",
   "discovery.section.nextAnimeSeason": "Következő animeszezon",
+  "discovery.section.mostAnticipatedAnime": "Legjobban várt animék",
   "discovery.section.popularInAnime": "Népszerű animék",
   "discovery.section.thisSeasonInAnime": "Az idei szezon animéi",
   "discovery.section.comingSoonMovies": "Hamarosan: filmek",
@@ -5348,6 +5350,24 @@ const hu: LocaleDictionary = {
   "discovery.topReason.curated": "Válogatott lista",
   "discovery.hiddenTitles": "Rejtett címek",
   "discovery.showHidden": "Rejtettek megjelenítése",
+  "discovery.dismissedToast": "A(z) „{{name}}” címet többé nem ajánljuk.",
+  "discovery.undo": "Visszavonás",
+  "discovery.dismissFailed": "A címet nem sikerült elrejteni.",
+  "discovery.restore": "Visszaállítás",
+  "discovery.restoreTitle": "{{name}} visszaállítása",
+  "discovery.restoreAll": "Összes visszaállítása",
+  "discovery.restoreFailed": "A címet nem sikerült visszahozni.",
+  "discovery.hiddenTitlesDescription":
+    "Címek, amelyek nem érdeklik. A visszaállított cím újra ajánlható.",
+  "discovery.hiddenTitlesEmpty": "Nincs elrejtett cím.",
+  "discovery.hiddenTitlesFailed": "A rejtett címeket nem sikerült betölteni.",
+  "discovery.hideWatched": "A már megnézettek elrejtése",
+  "discovery.hideWatchedHelp":
+    "A társított médiaszerveren végignézett filmek kimaradnak a személyes ajánlásokból.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Ez a cím már nincs a Felfedezésben.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Túl sok cím egyszerre. Próbálja kevesebbel.",
   "discovery.updatePending": "Frissítés függőben",
   "discovery.updatePendingHint":
     "Az új könyvtári változások a következő szinkronizálás után jelennek meg.",
@@ -6636,7 +6656,7 @@ const hu: LocaleDictionary = {
     "A kísérleti funkciók bármikor, előzetes értesítés nélkül változhatnak. Igyekszünk megőrizni a kompatibilitást a korábbi változásokkal, de ezt nem tudjuk garantálni.",
   "settings.personalizedDiscoveryLabel": "Személyre szabott felfedezés",
   "settings.personalizedDiscoveryHelp":
-    "A könyvtára összefoglalóját elküldi a metaadat-átjárónak, hogy a Felfedezés a meglévő tartalmai alapján ajánlhasson címeket. Kapcsolja ki, ha a Felfedezés csak nyilvános hírfolyamokat használjon.",
+    "A könyvtára összefoglalóját elküldi a metaadat-átjárónak, hogy a Felfedezés a meglévő tartalmai alapján ajánlhasson címeket. A megtekintési adatok NEM kerülnek el az átjáróhoz: amit Ön és a felhasználói néznek, az a saját kiszolgálóján marad. Kapcsolja ki, ha a Felfedezés csak nyilvános hírfolyamokat használjon.",
   "settings.hiddenSubsystemsLabel": "Funkciók",
   "settings.hiddenSubsystemsHelp":
     "Kapcsolj ki egy funkciót, amelyet itt senki sem használ, és mindenkinél eltűnik a menükből és a keresésből. Ez csak a megjelenítést változtatja meg: ami már be van állítva, tovább működik, és semmi sem törlődik.",
@@ -10587,7 +10607,7 @@ const hu: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Csak a könyvtáraiban lévő címek metaadat-azonosítóit (TMDB, TVDB, AniDB és hasonlók) küldi el a Scryer metaadat-átjárójának, hogy a Felfedezés a meglévőkhöz hasonló címeket ajánlhasson.",
   "setup.privacyDiscoveryIsNot":
-    "Az adatok feldolgozása névtelenül történik, és nem tárolódnak. Az átjáró csak addig őrzi őket, amíg elkészíti az ajánlásait, utána törli őket. Soha nem tartalmaznak személyazonosításra alkalmas adatot.",
+    "A megtekintési adatok NEM kerülnek el az átjáróhoz: amit Ön és a felhasználói néznek, az a saját kiszolgálóján marad. A könyvtár adatainak feldolgozása névtelenül történik, és nem tárolódnak. Az átjáró csak addig őrzi őket, amíg elkészíti az ajánlásait, utána törli őket. Soha nem tartalmaznak személyazonosításra alkalmas adatot.",
   "setup.privacySrrdbIs":
     "Ha egy SABnzbd- vagy NZBGet-letöltés fájlnevei álcázottak, a Scryer minden videofájl ellenőrzőösszegét és méretét elküldi az srrdb.com-nak, hogy megtalálja a valódi nevét.",
   "setup.privacySrrdbIsNot":

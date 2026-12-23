@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  BECAUSE_YOU_WATCHED_SECTION_TYPE,
   FROM_YOUR_WATCHLIST_SECTION_TYPE,
   UPCOMING_DISCOVERY_SECTION_TYPES,
   discoverySectionIsUpcoming,
+  discoveryWatchedRailTitle,
   orderDiscoveryHomeSections,
+  sectionsWithShownSeeds,
   type OrderableDiscoveryItem,
   type OrderableDiscoverySection,
 } from "./discovery-sections.ts";
@@ -106,7 +109,6 @@ test("world shelf renders in a fixed order regardless of feed order", () => {
       "ANIME_THIS_WEEK",
       "ANIME_SEASON_STANDOUTS",
       "MOST_ANTICIPATED_ANIME",
-      "UPCOMING_NEXT_SEASON",
       "CURATED",
     ],
   );
@@ -261,6 +263,107 @@ test("the watchlist rail is not library context, so FOR_YOU still falls back", (
       ],
     }),
     [FROM_YOUR_WATCHLIST_SECTION_TYPE, "FOR_YOU"],
+  );
+});
+
+test("watched rails follow the watchlist and lead every theme rail", () => {
+  assert.deepEqual(
+    orderedTypes({
+      personalizedSections: [
+        section("BECAUSE_YOU_LIKE_TAG"),
+        { ...section(BECAUSE_YOU_WATCHED_SECTION_TYPE), sectionId: "newer" },
+        {
+          ...section(BECAUSE_YOU_WATCHED_SECTION_TYPE, [item("older-only")]),
+          sectionId: "older",
+        },
+        section(FROM_YOUR_WATCHLIST_SECTION_TYPE),
+      ],
+    }),
+    [
+      FROM_YOUR_WATCHLIST_SECTION_TYPE,
+      BECAUSE_YOU_WATCHED_SECTION_TYPE,
+      BECAUSE_YOU_WATCHED_SECTION_TYPE,
+      "BECAUSE_YOU_LIKE_TAG",
+    ],
+  );
+});
+
+test("a watched rail is not library context, so FOR_YOU still falls back", () => {
+  assert.deepEqual(
+    orderedTypes({
+      personalizedSections: [
+        section("FOR_YOU"),
+        section(BECAUSE_YOU_WATCHED_SECTION_TYPE),
+      ],
+    }),
+    [BECAUSE_YOU_WATCHED_SECTION_TYPE, "FOR_YOU"],
+  );
+});
+
+test("a rail named after a title of a hidden facet is left out", () => {
+  const anime = {
+    ...section(BECAUSE_YOU_WATCHED_SECTION_TYPE),
+    seed: { title: "Example Anime", facet: "ANIME" as const },
+  };
+  const movie = {
+    ...section(BECAUSE_YOU_WATCHED_SECTION_TYPE),
+    seed: { title: "Example Movie", facet: "MOVIE" as const },
+  };
+  const theme = { ...section("BECAUSE_YOU_LIKE_TAG"), seed: null };
+  assert.deepEqual(
+    sectionsWithShownSeeds([anime, movie, theme], new Set(["ANIME" as const])),
+    [movie, theme],
+  );
+  assert.deepEqual(sectionsWithShownSeeds([anime, movie, theme], new Set()), [
+    anime,
+    movie,
+    theme,
+  ]);
+});
+
+test("a watched rail's title comes from its seed, else from the server", () => {
+  const seed = { title: " Example Movie ", facet: "MOVIE" as const };
+  const translate = (key: string, values?: Record<string, string>) =>
+    `${key}|${values?.title}`;
+  assert.equal(
+    discoveryWatchedRailTitle(
+      { sectionType: BECAUSE_YOU_WATCHED_SECTION_TYPE, seed },
+      translate,
+    ),
+    "discovery.section.becauseYouWatched|Example Movie",
+  );
+  for (const [entry, t] of [
+    [{ sectionType: BECAUSE_YOU_WATCHED_SECTION_TYPE }, translate],
+    [{ sectionType: BECAUSE_YOU_WATCHED_SECTION_TYPE, seed: null }, translate],
+    [{ sectionType: "FOR_YOU", seed }, translate],
+    // A locale that does not hold the key yet answers with the key itself.
+    [
+      { sectionType: BECAUSE_YOU_WATCHED_SECTION_TYPE, seed },
+      (key: string) => key,
+    ],
+  ] as const) {
+    assert.equal(discoveryWatchedRailTitle(entry, t), null);
+  }
+});
+
+test("only a section's type makes it upcoming, never a title it is named after", () => {
+  for (const sectionType of [
+    "UPCOMING_MOVIES",
+    "UPCOMING_SERIES",
+    "UPCOMING_NEXT_SEASON",
+  ]) {
+    assert.equal(discoverySectionIsUpcoming({ sectionType }), true);
+  }
+  const watched = {
+    ...section(BECAUSE_YOU_WATCHED_SECTION_TYPE),
+    sectionId: "because_you_watched_future",
+    title: "Because you watched Future Harbor",
+    seed: { title: "Future Harbor", facet: "MOVIE" as const },
+  };
+  assert.equal(discoverySectionIsUpcoming(watched), false);
+  assert.equal(
+    discoverySectionIsUpcoming({ sectionType: "MOST_ANTICIPATED_ANIME" }),
+    false,
   );
 });
 
@@ -507,9 +610,7 @@ test("cross-rail dedupe: first reading-order occurrence wins across shelves", ()
 });
 
 test("a hero sourced from TRENDING_NOW stays visible in the rendered rails", () => {
-  // The server picks the hero from the global top public item, which is almost
-  // always a TRENDING_NOW member. If that rail stopped rendering, the view's
-  // hero-visibility check would blank the hero and leave a headless dashboard.
+  // Folding a rail into another never loses a title, the hero's included.
   const heroItem = item("hero-title");
   const ordered = order({
     publicSections: [
@@ -540,4 +641,64 @@ test("a rail is upcoming by its type, never by its title or id", () => {
     };
     assert.equal(discoverySectionIsUpcoming(named), false, sectionType);
   }
+});
+
+test("a home the server already filled renders exactly as it arrived", () => {
+  const filled = [
+    section("NEW_ON_STREAMING", [item("s1"), item("s2"), item("s3")]),
+    section("POPULAR_RIGHT_NOW", [item("r1"), item("r2"), item("r3")]),
+    section("POPULAR_MOVIES", [item("m1"), item("m2"), item("m3")]),
+    section("ANIME_THIS_WEEK", [
+      item("a1", "ANIME"),
+      item("a2", "ANIME"),
+      item("a3", "ANIME"),
+    ]),
+    section("SOME_BRAND_NEW_SMG_RAIL", [item("n1"), item("n2"), item("n3")]),
+    section("CURATED", [item("c1"), item("c2"), item("c3")]),
+  ];
+  const personalizedSections = [
+    section("BECAUSE_YOU_LIKE_TAG", [item("t1"), item("t2")]),
+  ];
+  assert.deepEqual(order({ publicSections: filled, personalizedSections }), [
+    ...personalizedSections,
+    ...filled,
+  ]);
+});
+
+test("the next-season anime rail folds into the most anticipated one", () => {
+  const ordered = order({
+    publicSections: [
+      section("UPCOMING_NEXT_SEASON", [
+        item("shared", "ANIME"),
+        item("next-1", "ANIME"),
+      ]),
+      section("MOST_ANTICIPATED_ANIME", [
+        item("wanted-1", "ANIME"),
+        item("shared", "ANIME"),
+      ]),
+    ],
+  });
+  assert.deepEqual(
+    ordered.map((entry) => entry.sectionType),
+    ["MOST_ANTICIPATED_ANIME"],
+  );
+  assert.deepEqual(itemKeys(ordered), [
+    "ANIME:wanted-1",
+    "ANIME:shared",
+    "ANIME:next-1",
+  ]);
+  assert.equal(ordered[0]!.totalCount, 3);
+});
+
+test("the next-season anime rail keeps its name and place when it arrives alone", () => {
+  assert.deepEqual(
+    orderedTypes({
+      publicSections: [
+        section("CURATED"),
+        section("UPCOMING_NEXT_SEASON"),
+        section("ANIME_SEASON_STANDOUTS"),
+      ],
+    }),
+    ["ANIME_SEASON_STANDOUTS", "UPCOMING_NEXT_SEASON", "CURATED"],
+  );
 });

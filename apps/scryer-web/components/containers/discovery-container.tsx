@@ -14,19 +14,23 @@ import {
   EMPTY_SEARCH_RESULT,
 } from "@/components/root/add-to-catalog-dialog";
 import { RequestMediaDialog } from "@/components/root/request-media-dialog";
+import { DiscoveryHiddenTitlesDialog } from "@/components/views/discovery-hidden-titles-dialog";
 import {
   DiscoveryView,
   type DiscoverySectionGridModel,
+  type FeaturedDetail,
 } from "@/components/views/discovery-view";
 import {
   discoveryHomeCardsQuery,
   discoveryHomeFilterOptionsQuery,
   discoveryItemDetailQuery,
+  discoveryItemHeroQuery,
   discoverySectionPageQuery,
 } from "@/lib/graphql/queries";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import { CATALOG_TITLES_REFRESH_EVENT } from "@/lib/events/catalog-titles";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
+import { useDiscoveryDismissals } from "@/lib/hooks/use-discovery-dismissals";
 import { useSearchContext } from "@/lib/context/search-context";
 import { useDiscoveryItemFacet, useFacets } from "@/lib/facets/use-facets";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -38,6 +42,10 @@ import type { LocaleCode } from "@/lib/i18n";
 import { discoveryItemDisplayTitle } from "@/lib/utils/discovery-display";
 import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
 import { externalIdsFromDiscoverySignals } from "@/lib/utils/discovery-actions";
+import {
+  discoverySectionKeepsHiddenTitles,
+  discoveryTitleIsHidden,
+} from "@/lib/utils/discovery-dismissals";
 import {
   appendDiscoverySectionPage,
   discoveryBrowseSectionId,
@@ -54,6 +62,8 @@ import {
 } from "@/lib/utils/browser-cache";
 import {
   discoveryHomeCacheKey,
+  discoveryHomeWithoutHiddenTitles,
+  dropHiddenTitlesFromCachedHome,
   readCachedDiscoveryHome,
   writeCachedDiscoveryHome,
 } from "@/lib/utils/discovery-home-cache";
@@ -80,13 +90,14 @@ type DiscoveryContainerProps = {
   canRequestMedia: boolean;
 };
 
-const DISCOVERY_HOME_LIMIT_PER_SECTION = 18;
+const DISCOVERY_HOME_LIMIT_PER_SECTION = 24;
 
 const DISCOVERY_HOME_INPUT: DiscoveryHomeInput = {
   includePublic: true,
   includePersonalized: true,
   includeUnresolved: true,
   limitPerSection: DISCOVERY_HOME_LIMIT_PER_SECTION,
+  applyMyHiddenFacets: true,
 };
 
 /** The scope filter options, and the value lists, are read in. */
@@ -167,6 +178,10 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
   } = useSearchContext();
   const { ids: visibleFacetIds } = useFacets();
   const itemFacet = useDiscoveryItemFacet();
+  const { dismissals, hiddenKeys, dismissItem } =
+    useDiscoveryDismissals(userId);
+  const [hiddenTitlesOpen, setHiddenTitlesOpen] = useState(false);
+  const restoredTitlesRef = useRef(false);
   const manageableFacets = useMemo(
     () =>
       visibleFacetIds.filter(
@@ -251,6 +266,8 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
     null,
   );
   const sectionInFlightRef = useRef<string | null>(null);
+  // Whether the open grid shows titles the viewer dismissed.
+  const sectionKeepsHiddenTitlesRef = useRef(false);
   // The query whose last page request failed; automatic paging stops there
   // until "load more" retries it.
   const [sectionFailedKey, setSectionFailedKey] = useState<string | null>(null);
@@ -282,9 +299,16 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
     };
   }, []);
 
+  // The server applies these saved choices itself, so a change to one asks for
+  // a new home and grid.
+  const viewerChoicesKey = JSON.stringify([
+    visibleFacetIds,
+    uiSettings.discoveryHideWatched,
+  ]);
   const homeInput = useMemo<DiscoveryHomeInput>(
     () => ({ ...DISCOVERY_HOME_INPUT, filters }),
-    [filters],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new input object is what reloads the home
+    [filters, viewerChoicesKey],
   );
 
   const refreshHome = useCallback(async () => {
@@ -314,6 +338,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
       userId,
       uiLanguage,
       authorizationSignature,
+      viewerChoicesKey,
       filters,
     );
     const store = cacheKey ? browserCacheStore() : null;
@@ -355,7 +380,8 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
             void writeCachedDiscoveryHome(
               store,
               cacheKey,
-              loaded,
+              loaded &&
+                discoveryHomeWithoutHiddenTitles(loaded, dismissals.hidden()),
               browserCacheZstdCodec,
             );
           }, 0);
@@ -376,7 +402,47 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
         setLoading(false);
       }
     }
-  }, [authorizationSignature, filters, homeInput, uiLanguage, userId]);
+  }, [
+    authorizationSignature,
+    dismissals,
+    filters,
+    homeInput,
+    uiLanguage,
+    userId,
+    viewerChoicesKey,
+  ]);
+
+  // Once the server has a dismissal, the kept home forgets the title too, so
+  // the next visit does not draw it before the server answers.
+  useEffect(() => {
+    if (hiddenKeys.size === 0) return;
+    const store = browserCacheStore();
+    const cacheKey = discoveryHomeCacheKey(
+      userId,
+      uiLanguage,
+      authorizationSignature,
+      viewerChoicesKey,
+      {},
+    );
+    if (!store || !cacheKey) return;
+    void dismissals
+      .settled()
+      .then(() =>
+        dropHiddenTitlesFromCachedHome(
+          store,
+          cacheKey,
+          dismissals.hidden(),
+          browserCacheZstdCodec,
+        ),
+      );
+  }, [
+    authorizationSignature,
+    dismissals,
+    hiddenKeys,
+    uiLanguage,
+    userId,
+    viewerChoicesKey,
+  ]);
 
   const refresh = useCallback(async () => {
     // Before the opening restore settles, the first load is still to come.
@@ -415,6 +481,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
           userId ?? null,
           uiLanguage,
           authorizationSignature,
+          viewerChoicesKey,
           sectionReload,
         ])}`;
   const sectionQueryKeyRef = useRef(sectionQueryKey);
@@ -427,8 +494,20 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
       return;
     }
     const queryKey = sectionQueryKey;
+    // The offset below counts what the server left out, so it has to have
+    // answered every dismissal first.
+    await dismissals.settled();
+    if (!mountedRef.current || sectionQueryKeyRef.current !== queryKey) {
+      return;
+    }
     const state = discoverySectionPagingFor(sectionPagingRef.current, queryKey);
-    const next = nextDiscoverySectionPage(state);
+    const hidden = dismissals.hidden();
+    const dismissed = sectionKeepsHiddenTitlesRef.current
+      ? 0
+      : state.items.filter((item) =>
+          discoveryTitleIsHidden(hidden, item.targetKey),
+        ).length;
+    const next = nextDiscoverySectionPage(state, undefined, dismissed);
     if (!next) {
       return;
     }
@@ -448,6 +527,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
               sectionId,
               sectionRailLimit: DISCOVERY_HOME_LIMIT_PER_SECTION,
               includeUnresolved: DISCOVERY_HOME_INPUT.includeUnresolved,
+              applyMyHiddenFacets: DISCOVERY_HOME_INPUT.applyMyHiddenFacets,
               includeOwned: !hideOwned,
               hideRequested,
               homeFilters: filters,
@@ -476,6 +556,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
           items: pageSection?.items ?? [],
           totalCount: payload?.totalCount ?? 0,
           generationIds: pageSection?.generationIds ?? [],
+          dismissed,
         },
       );
       sectionPagingRef.current = appended;
@@ -486,6 +567,8 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
         return;
       }
       if (pageSection) {
+        sectionKeepsHiddenTitlesRef.current =
+          discoverySectionKeepsHiddenTitles(pageSection);
         setSectionIdentity({
           sectionId,
           section: { ...pageSection, items: [] },
@@ -513,6 +596,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
       }
     }
   }, [
+    dismissals,
     effectiveSectionSort,
     filters,
     hideOwned,
@@ -543,12 +627,18 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
       change: Partial<
         Pick<
           typeof uiSettings,
-          "discoveryGridHideOwned" | "discoveryGridHideRequested"
+          | "discoveryGridHideOwned"
+          | "discoveryGridHideRequested"
+          | "discoveryHideWatched"
         >
       >,
     ) => {
       const previous = uiSettings;
-      setUiSettings({ ...uiSettings, ...change });
+      // The server reads this one itself, so the page may only reload for it
+      // once it is saved.
+      if (change.discoveryHideWatched === undefined) {
+        setUiSettings({ ...uiSettings, ...change });
+      }
       try {
         const result = await saveUiSettings((latest) => ({
           ...uiSettingsInputFromSettings(latest),
@@ -588,6 +678,16 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
   const handleHideRequestedChange = useCallback(
     (discoveryGridHideRequested: boolean) =>
       void saveGridPreference({ discoveryGridHideRequested }),
+    [saveGridPreference],
+  );
+  const [savingHideWatched, setSavingHideWatched] = useState(false);
+  const handleHideWatchedChange = useCallback(
+    (discoveryHideWatched: boolean) => {
+      setSavingHideWatched(true);
+      void saveGridPreference({ discoveryHideWatched }).finally(() =>
+        setSavingHideWatched(false),
+      );
+    },
     [saveGridPreference],
   );
   const handleLoadMore = useCallback(() => {
@@ -786,6 +886,66 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
     ],
   );
 
+  const loadFeatured = useCallback(
+    async (item: DiscoveryHomeCard): Promise<FeaturedDetail | null> => {
+      // The panel draws from the card alone when the rest cannot be read.
+      const { data } = await client
+        .query(discoveryItemHeroQuery, {
+          input: { targetKey: item.targetKey, includeUnresolved: true },
+        })
+        .toPromise();
+      const detail = data?.discoveryItemDetail as
+        | Pick<
+            DiscoveryItem,
+            | "backgroundUrl"
+            | "overview"
+            | "rating"
+            | "ratingSources"
+            | "externalRatings"
+            | "canonicalTags"
+            | "matchedSubjectCount"
+          >
+        | null
+        | undefined;
+      if (!detail) return null;
+      return {
+        backgroundUrl: detail.backgroundUrl,
+        overview: detail.overview,
+        rating: detail.rating,
+        ratingSources: detail.ratingSources ?? [],
+        externalRatings: detail.externalRatings ?? [],
+        genreTags: (detail.canonicalTags ?? []).filter(
+          (tag) => tag.category.toLowerCase() === "genre",
+        ),
+        matchedSubjectCount: detail.matchedSubjectCount,
+      };
+    },
+    [client],
+  );
+
+  const handleHiddenTitlesOpenChange = useCallback(
+    (open: boolean) => {
+      setHiddenTitlesOpen(open);
+      // Restored titles are suggested again from the next load on.
+      if (!open && restoredTitlesRef.current) {
+        restoredTitlesRef.current = false;
+        void refresh();
+      }
+    },
+    [refresh],
+  );
+  const restoreHiddenTitle = useCallback(
+    async (targetKey: string) => {
+      await dismissals.restore(targetKey);
+      restoredTitlesRef.current = true;
+    },
+    [dismissals],
+  );
+  const restoreAllHiddenTitles = useCallback(async () => {
+    await dismissals.restoreAll();
+    restoredTitlesRef.current = true;
+  }, [dismissals]);
+
   const handleAddDialogOpenChange = useCallback((open: boolean) => {
     setAddDialogOpen(open);
     if (!open) {
@@ -817,6 +977,19 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
         onFiltersSettled={handleFiltersSettled}
         onRefresh={refresh}
         onAction={handleAction}
+        hiddenKeys={hiddenKeys}
+        onDismissItem={dismissItem}
+        onShowHidden={() => setHiddenTitlesOpen(true)}
+        hideWatched={uiSettings.discoveryHideWatched}
+        hideWatchedDisabled={!uiSettingsLoaded || savingHideWatched}
+        onHideWatchedChange={handleHideWatchedChange}
+        onLoadFeatured={loadFeatured}
+      />
+      <DiscoveryHiddenTitlesDialog
+        open={hiddenTitlesOpen}
+        onOpenChange={handleHiddenTitlesOpenChange}
+        onRestore={restoreHiddenTitle}
+        onRestoreAll={restoreAllHiddenTitles}
       />
       {canManageTitle && manageableFacets.length > 0 ? (
         <AddToCatalogDialog

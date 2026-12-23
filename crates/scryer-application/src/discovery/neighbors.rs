@@ -135,7 +135,11 @@ impl AppUseCase {
         }
 
         let cached = self.discovery_neighbor_items(&target_key, subject).await?;
+        // The cached answer is every viewer's; what this one dismissed is left
+        // out here, before the limit.
+        let exclusions = self.discovery_viewer_exclusions(actor).await?;
         let mut items = cached.items;
+        items.retain(|neighbor| !exclusions.item_is_dismissed(&neighbor.item));
         items.truncate(requested_limit);
         let readable_library_ids = self
             .authorized_library_ids(actor, None, LibraryPermission::View)

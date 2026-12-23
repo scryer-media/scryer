@@ -109,6 +109,10 @@ export const DISCOVERY_SECTION_FIELDS = `
     sectionType
     title
     labelKey
+    seed {
+      title
+      facet
+    }
     surface
     totalCount
     items {
@@ -120,6 +124,10 @@ const DISCOVERY_HOME_SECTION_FIELDS = `
     sectionType
     title
     labelKey
+    seed {
+      title
+      facet
+    }
     surface
     totalCount
     items {
@@ -195,6 +203,48 @@ ${DISCOVERY_HOME_SECTION_FIELDS}
 export const discoveryItemDetailQuery = `query DiscoveryItemDetail($input: DiscoveryItemDetailInput!) {
   discoveryItemDetail(input: $input) {
 ${DISCOVERY_ITEM_DETAIL_FIELDS}
+  }
+}`;
+
+/** What the featured panel shows beyond a card, for a card that takes it over. */
+export const discoveryItemHeroQuery = `query DiscoveryItemHero($input: DiscoveryItemDetailInput!) {
+  discoveryItemDetail(input: $input) {
+    targetKey
+    backgroundUrl
+    overview
+    rating
+    ratingSources
+    externalRatings {
+      source
+      value
+      score
+      normalized
+      votes
+      url
+    }
+    canonicalTags {
+      key
+      category
+      name
+      confidence
+      sources
+      sourceTagKeys
+      isAdult
+      isSpoiler
+    }
+    matchedSubjectCount
+  }
+}`;
+
+export const myDismissedDiscoveryItemsQuery = `query MyDismissedDiscoveryItems($limit: Int, $offset: Int) {
+  myDismissedDiscoveryItems(limit: $limit, offset: $offset) {
+    totalCount
+    items {
+      targetKey
+      facet
+      displayTitle
+      year
+    }
   }
 }`;
 
@@ -3896,6 +3946,7 @@ export const myUiSettingsQuery = `query MyUiSettings {
     hideSponsorButton
     discoveryGridHideOwned
     discoveryGridHideRequested
+    discoveryHideWatched
     density
     sidebarMode
     defaultLandingView

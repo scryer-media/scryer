@@ -4952,12 +4952,14 @@ const nl: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nieuw op streaming",
   "discovery.section.newOnPhysical": "Nieuw op Blu-ray",
-  "discovery.section.allTimeFavorites": "All-time favorieten",
+  "discovery.section.streamingFavorites": "Streamingfavorieten",
   "discovery.section.rightNow": "Nu populair",
   "discovery.section.fromYourTaste": "Op basis van jouw smaak",
+  "discovery.section.becauseYouWatched": "Omdat je {{title}} hebt bekeken",
   "discovery.section.fromYourWatchlist": "Uit je kijklijst",
   "discovery.section.almostComplete": "Bijna compleet",
   "discovery.section.nextAnimeSeason": "Volgend anime-seizoen",
+  "discovery.section.mostAnticipatedAnime": "Meest verwachte anime",
   "discovery.section.popularInAnime": "Populair in anime",
   "discovery.section.thisSeasonInAnime": "Dit seizoen in anime",
   "discovery.section.comingSoonMovies": "Binnenkort: films",
@@ -4979,6 +4981,25 @@ const nl: LocaleDictionary = {
   "discovery.topReason.curated": "Samengestelde lijst",
   "discovery.hiddenTitles": "Verborgen titels",
   "discovery.showHidden": "Verborgen tonen",
+  "discovery.dismissedToast": "‘{{name}}’ wordt je niet meer voorgesteld.",
+  "discovery.undo": "Ongedaan maken",
+  "discovery.dismissFailed": "De titel kon niet worden verborgen.",
+  "discovery.restore": "Herstellen",
+  "discovery.restoreTitle": "{{name}} herstellen",
+  "discovery.restoreAll": "Alles herstellen",
+  "discovery.restoreFailed": "De titel kon niet worden teruggehaald.",
+  "discovery.hiddenTitlesDescription":
+    "Titels waarin je geen interesse hebt. Een herstelde titel kan weer worden voorgesteld.",
+  "discovery.hiddenTitlesEmpty": "Je hebt geen titels verborgen.",
+  "discovery.hiddenTitlesFailed":
+    "Je verborgen titels konden niet worden geladen.",
+  "discovery.hideWatched": "Verbergen wat ik heb gezien",
+  "discovery.hideWatchedHelp":
+    "Films die je op een gekoppelde mediaserver hebt uitgekeken, worden weggelaten uit je persoonlijke suggesties.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Deze titel staat niet meer in Ontdekken.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Te veel titels tegelijk. Probeer er minder.",
   "discovery.updatePending": "Update in behandeling",
   "discovery.updatePendingHint":
     "Nieuwe bibliotheekwijzigingen verschijnen na de volgende sync.",
@@ -6318,7 +6339,7 @@ const nl: LocaleDictionary = {
     "Experimentele functies kunnen op elk moment zonder aankondiging veranderen. We doen ons best om compatibel te blijven met eerdere wijzigingen, maar kunnen dat niet garanderen.",
   "settings.personalizedDiscoveryLabel": "Gepersonaliseerd ontdekken",
   "settings.personalizedDiscoveryHelp":
-    "Stuurt een samenvatting van je bibliotheek naar de metadatagateway, zodat Ontdekken titels kan aanbevelen op basis van wat je hebt. Schakel uit om Ontdekken te beperken tot openbare feeds.",
+    "Stuurt een samenvatting van je bibliotheek naar de metadatagateway, zodat Ontdekken titels kan aanbevelen op basis van wat je hebt. Kijkgegevens worden NIET naar de gateway gestuurd: wat jij en je gebruikers kijken, blijft op je eigen server. Schakel uit om Ontdekken te beperken tot openbare feeds.",
   "settings.hiddenSubsystemsLabel": "Functies",
   "settings.hiddenSubsystemsHelp":
     "Schakel een functie uit die niemand hier gebruikt om die voor iedereen uit de menu's en de zoekfunctie te halen. Dit verandert alleen wat wordt getoond: alles wat al is ingesteld blijft werken en er wordt niets verwijderd.",
@@ -10468,7 +10489,7 @@ const nl: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Stuurt alleen metadata-ID's (TMDB, TVDB, AniDB en vergelijkbare) van de titels in je bibliotheken naar de metadatagateway van Scryer, zodat Ontdekken titels kan aanbevelen die lijken op wat je hebt.",
   "setup.privacyDiscoveryIsNot":
-    "De gegevens worden anoniem verwerkt en niet bewaard. De gateway houdt ze alleen vast terwijl hij je aanbevelingen maakt en verwijdert ze daarna. Ze bevatten nooit persoonlijk identificeerbare informatie.",
+    "Kijkgegevens worden NIET naar de gateway gestuurd: wat jij en je gebruikers kijken, blijft op je eigen server. De bibliotheekgegevens worden anoniem verwerkt en niet bewaard. De gateway houdt ze alleen vast terwijl hij je aanbevelingen maakt en verwijdert ze daarna. Ze bevatten nooit persoonlijk identificeerbare informatie.",
   "setup.privacySrrdbIs":
     "Als een download uit SABnzbd of NZBGet versluierde bestandsnamen heeft, stuurt Scryer de controlesom en grootte van elk videobestand naar srrdb.com om de echte naam te vinden.",
   "setup.privacySrrdbIsNot":

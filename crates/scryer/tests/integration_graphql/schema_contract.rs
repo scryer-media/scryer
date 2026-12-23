@@ -2157,6 +2157,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // What a file delete does to monitoring adds two enums: 1405.
     // An installed rule pack rule's media types add
     // TrackedRulePackFacetScopeInput: 1406.
+    // The title a discovery section is named after adds
+    // DiscoverySectionSeedPayload: 1407.
     for name in [
         "LibraryMediaFileConnectionPayload",
         "LibraryMediaFileRowPayload",
@@ -2184,9 +2186,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Typed request reasons add RequestReasonKindValue, RequestHoldReasonValue
     // and RequestFallbackValue: 1419.
     // ReleaseDecisionCodeValue: 1420.
+    // Discovery dismissals and section seeds, counted from the schema file: 1426.
     assert_eq!(
         public_types.len(),
-        1420,
+        1426,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2358,10 +2361,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The media file page and the chosen files delete: 729->736.
     // DiscoveryRankComponentPayload: 736->737.
     assert!(public_type_names.contains(&"DiscoveryRankComponentPayload"));
+    // The title a discovery section is named after: 736->737.
     // JobScheduleWindowPayload and JobHostClockPayload: 737->739.
     assert!(public_type_names.contains(&"JobScheduleWindowPayload"));
     assert!(public_type_names.contains(&"JobHostClockPayload"));
-    assert_eq!(kind_count("OBJECT"), 739);
+    // Discovery dismissals and section seeds, counted from the schema file:
+    // 739->744.
+    assert_eq!(kind_count("OBJECT"), 744);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2411,7 +2417,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The chosen files delete and its preview: 327->329.
     // TrackedRulePackFacetScopeInput: 329->330.
     assert!(public_type_names.contains(&"TrackedRulePackFacetScopeInput"));
-    assert_eq!(kind_count("INPUT_OBJECT"), 330);
+    // One discovery input, counted from the schema file: 330->331.
+    assert_eq!(kind_count("INPUT_OBJECT"), 331);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule

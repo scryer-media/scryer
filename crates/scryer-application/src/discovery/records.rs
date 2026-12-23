@@ -117,7 +117,7 @@ pub(super) fn discovery_item_record(
         rank_score: Some(item.rank_score),
         recommendation_score: item.recommendation_score,
         base_rank: item.base_rank,
-        matched_subject_keys: item.matched_subject_keys.clone(),
+        matched_subjects: discovery_matched_subjects(item),
         matched_subject_titles: item.matched_subject_titles.clone(),
         matched_subject_count: item.matched_subject_count,
         library_provenance,
@@ -135,6 +135,28 @@ pub(super) fn discovery_item_record(
         created_at: now,
         updated_at: now,
     })
+}
+
+/// The titles that led to `item`, each with how close the item is to it. A
+/// closeness list that does not line up with the keys is ignored whole, and a
+/// value outside 0 to 1 counts as not measured.
+pub(super) fn discovery_matched_subjects(item: &DiscoveryTitle) -> Vec<DiscoveryMatchedSubject> {
+    let closeness = item
+        .matched_subject_closeness
+        .as_deref()
+        .filter(|values| values.len() == item.matched_subject_keys.len())
+        .unwrap_or_default();
+    item.matched_subject_keys
+        .iter()
+        .enumerate()
+        .map(|(index, key)| DiscoveryMatchedSubject {
+            key: key.clone(),
+            closeness: closeness
+                .get(index)
+                .copied()
+                .filter(|value| (0.0..=1.0).contains(value)),
+        })
+        .collect()
 }
 
 pub(crate) fn title_more_like_this_item_records(
@@ -174,7 +196,7 @@ pub(crate) fn title_more_like_this_item_records(
             now,
         )?;
         record.base_generation_id = None;
-        record.matched_subject_keys.clear();
+        record.matched_subjects.clear();
         record.matched_subject_titles.clear();
         record.matched_subject_count = 0;
         record.library_provenance.clear();

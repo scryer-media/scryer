@@ -5208,12 +5208,14 @@ const tr: LocaleDictionary = {
   "discovery.studio": "Stüdyo",
   "discovery.section.newOnStreaming": "Yayın platformlarında yeni",
   "discovery.section.newOnPhysical": "Blu-ray'de yeni",
-  "discovery.section.allTimeFavorites": "Tüm zamanların favorileri",
+  "discovery.section.streamingFavorites": "Yayın platformlarının favorileri",
   "discovery.section.rightNow": "Şu anda",
   "discovery.section.fromYourTaste": "Zevkinize göre",
+  "discovery.section.becauseYouWatched": "{{title}} yapımını izlediğiniz için",
   "discovery.section.fromYourWatchlist": "İzleme listenizden",
   "discovery.section.almostComplete": "Neredeyse tamam",
   "discovery.section.nextAnimeSeason": "Sonraki anime sezonu",
+  "discovery.section.mostAnticipatedAnime": "En çok beklenen animeler",
   "discovery.section.popularInAnime": "Animede popüler",
   "discovery.section.thisSeasonInAnime": "Bu sezon animede",
   "discovery.section.comingSoonMovies": "Yakında: Filmler",
@@ -5235,6 +5237,23 @@ const tr: LocaleDictionary = {
   "discovery.topReason.curated": "Seçilmiş liste",
   "discovery.hiddenTitles": "Gizlenen yapımlar",
   "discovery.showHidden": "Gizlenenleri göster",
+  "discovery.dismissedToast": "“{{name}}” artık size önerilmeyecek.",
+  "discovery.undo": "Geri al",
+  "discovery.dismissFailed": "Yapım gizlenemedi.",
+  "discovery.restore": "Geri yükle",
+  "discovery.restoreTitle": "{{name}} yapımını geri yükle",
+  "discovery.restoreAll": "Tümünü geri yükle",
+  "discovery.restoreFailed": "Yapım geri getirilemedi.",
+  "discovery.hiddenTitlesDescription":
+    "İlgilenmediğiniz yapımlar. Geri yüklediğiniz yapım yeniden önerilebilir.",
+  "discovery.hiddenTitlesEmpty": "Gizlediğiniz yapım yok.",
+  "discovery.hiddenTitlesFailed": "Gizlenen yapımlar yüklenemedi.",
+  "discovery.hideWatched": "İzlediklerimi gizle",
+  "discovery.hideWatchedHelp":
+    "Bağlı bir medya sunucusunda bitirdiğiniz filmler kişisel önerilerinize alınmaz.",
+  "discovery.refusal.dismissalTargetUnknown": "Bu yapım artık Keşif'te yok.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Tek seferde çok fazla yapım. Daha azını deneyin.",
   "discovery.updatePending": "Güncelleme bekliyor",
   "discovery.updatePendingHint":
     "Yeni kitaplık değişiklikleri sonraki eşitlemeden sonra görünecek.",
@@ -6499,7 +6518,7 @@ const tr: LocaleDictionary = {
     "Deneysel özellikler herhangi bir zamanda haber verilmeden değişebilir. Önceki değişikliklerle uyumluluğu korumak için elimizden geleni yaparız, ancak bunu garanti edemeyiz.",
   "settings.personalizedDiscoveryLabel": "Kişiselleştirilmiş keşif",
   "settings.personalizedDiscoveryHelp":
-    "Keşif'in sahip olduklarınıza göre yapım önerebilmesi için kitaplığınızın bir özetini üst veri ağ geçidine gönderir. Keşif'i yalnızca genel akışlarla sınırlı tutmak için kapatın.",
+    "Keşif'in sahip olduklarınıza göre yapım önerebilmesi için kitaplığınızın bir özetini üst veri ağ geçidine gönderir. İzleme verileri ağ geçidine GÖNDERİLMEZ: sizin ve kullanıcılarınızın izledikleri sunucunuzda kalır. Keşif'i yalnızca genel akışlarla sınırlı tutmak için kapatın.",
   "settings.hiddenSubsystemsLabel": "Özellikler",
   "settings.hiddenSubsystemsHelp":
     "Burada kimsenin kullanmadığı bir özelliği kapatarak herkes için menülerden ve aramadan kaldırın. Bu yalnızca gösterileni değiştirir: zaten ayarlanmış olan her şey çalışmaya devam eder ve hiçbir şey silinmez.",
@@ -10387,7 +10406,7 @@ const tr: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Keşif'in sahip olduklarınıza benzer yapımlar önerebilmesi için Scryer üst veri ağ geçidine yalnızca kitaplıklarınızdaki yapımların üst veri kimliklerini (TMDB, TVDB, AniDB ve benzerleri) gönderir.",
   "setup.privacyDiscoveryIsNot":
-    "Veriler anonim olarak işlenir ve saklanmaz. Ağ geçidi verileri yalnızca önerilerinizi hazırlarken tutar, ardından siler. Veriler hiçbir zaman kişisel olarak tanımlayıcı bilgi içermez.",
+    "İzleme verileri ağ geçidine GÖNDERİLMEZ: sizin ve kullanıcılarınızın izledikleri sunucunuzda kalır. Kitaplık verileri anonim olarak işlenir ve saklanmaz. Ağ geçidi verileri yalnızca önerilerinizi hazırlarken tutar, ardından siler. Veriler hiçbir zaman kişisel olarak tanımlayıcı bilgi içermez.",
   "setup.privacySrrdbIs":
     "SABnzbd veya NZBGet'ten gelen bir indirmenin dosya adları gizlenmişse Scryer, gerçek adını bulmak için her video dosyasının sağlama toplamını ve boyutunu srrdb.com'a gönderir.",
   "setup.privacySrrdbIsNot":

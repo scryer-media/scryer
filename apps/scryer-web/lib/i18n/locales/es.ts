@@ -5062,7 +5062,7 @@ const es: LocaleDictionary = {
   "discovery.studio": "Estudio",
   "discovery.section.newOnStreaming": "Nuevo en streaming",
   "discovery.section.newOnPhysical": "Nuevo en Blu-ray",
-  "discovery.section.allTimeFavorites": "Favoritos de siempre",
+  "discovery.section.streamingFavorites": "Favoritos en streaming",
   "discovery.section.rightNow": "Ahora mismo",
   "discovery.section.fromYourTaste": "Según tus gustos",
   "settings.profile": "Perfil",
@@ -6480,7 +6480,7 @@ const es: LocaleDictionary = {
     "Muestra funciones que aún se están terminando para todos en esta instancia: mover títulos entre bibliotecas y raíces, y las reglas de ciclo de vida.",
   "settings.personalizedDiscoveryLabel": "Descubrimiento personalizado",
   "settings.personalizedDiscoveryHelp":
-    "Envía un resumen de tu biblioteca a la pasarela de metadatos para que Descubrimiento pueda recomendar títulos según lo que tienes. Desactívalo para limitar Descubrimiento a los feeds públicos.",
+    "Envía un resumen de tu biblioteca a la pasarela de metadatos para que Descubrimiento pueda recomendar títulos según lo que tienes. Los datos de visionado NO se envían a la pasarela: lo que ves tú y lo que ven tus usuarios se queda en tu servidor. Desactívalo para limitar Descubrimiento a los feeds públicos.",
   "settings.hiddenSubsystemsLabel": "Funciones",
   "settings.hiddenSubsystemsHelp":
     "Desactiva una función que nadie usa aquí para quitarla de los menús y de la búsqueda para todos. Solo cambia lo que se muestra: lo que ya esté configurado sigue funcionando y no se elimina nada.",
@@ -6569,9 +6569,11 @@ const es: LocaleDictionary = {
   "discovery.section.loadMore": "Cargar más",
   "discovery.section.preferenceSaveFailed":
     "No se pudo guardar la preferencia de cuadrícula.",
+  "discovery.section.becauseYouWatched": "Porque viste {{title}}",
   "discovery.section.fromYourWatchlist": "De tu lista para ver",
   "discovery.section.almostComplete": "Casi completo",
   "discovery.section.nextAnimeSeason": "Próxima temporada de anime",
+  "discovery.section.mostAnticipatedAnime": "Anime más esperado",
   "discovery.section.popularInAnime": "Populares en anime",
   "discovery.section.thisSeasonInAnime": "Esta temporada en anime",
   "discovery.section.comingSoonMovies": "Próximamente: películas",
@@ -6593,6 +6595,24 @@ const es: LocaleDictionary = {
   "discovery.topReason.curated": "Lista seleccionada",
   "discovery.hiddenTitles": "Títulos ocultos",
   "discovery.showHidden": "Mostrar ocultos",
+  "discovery.dismissedToast": "No se te volverá a sugerir «{{name}}».",
+  "discovery.undo": "Deshacer",
+  "discovery.dismissFailed": "No se pudo ocultar el título.",
+  "discovery.restore": "Restaurar",
+  "discovery.restoreTitle": "Restaurar {{name}}",
+  "discovery.restoreAll": "Restaurar todo",
+  "discovery.restoreFailed": "No se pudo recuperar el título.",
+  "discovery.hiddenTitlesDescription":
+    "Títulos que no te interesan. Si restauras uno, se te podrá volver a sugerir.",
+  "discovery.hiddenTitlesEmpty": "No has ocultado ningún título.",
+  "discovery.hiddenTitlesFailed": "No se pudieron cargar tus títulos ocultos.",
+  "discovery.hideWatched": "Ocultar lo que ya he visto",
+  "discovery.hideWatchedHelp":
+    "Las películas que terminaste en un servidor multimedia vinculado no aparecen en tus sugerencias personales.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Este título ya no está en Descubrir.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Demasiados títulos a la vez. Prueba con menos.",
   "discovery.updatePending": "Actualización pendiente",
   "discovery.updatePendingHint":
     "Los nuevos cambios de la biblioteca aparecerán tras la próxima sincronización.",
@@ -10578,7 +10598,7 @@ const es: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Solo envía identificadores de metadatos (TMDB, TVDB, AniDB y similares) de los títulos de tus bibliotecas a la pasarela de metadatos de Scryer, para que Descubrimiento pueda recomendar títulos parecidos a los que tienes.",
   "setup.privacyDiscoveryIsNot":
-    "Los datos se procesan de forma anónima y no se guardan. La pasarela los conserva solo mientras prepara tus recomendaciones y después los borra. Nunca incluyen información de identificación personal.",
+    "Los datos de visionado NO se envían a la pasarela: lo que ves tú y lo que ven tus usuarios se queda en tu servidor. Los datos de la biblioteca se procesan de forma anónima y no se guardan. La pasarela los conserva solo mientras prepara tus recomendaciones y después los borra. Nunca incluyen información de identificación personal.",
   "setup.privacySrrdbIs":
     "Cuando una descarga de SABnzbd o NZBGet tiene nombres de archivo ofuscados, Scryer envía la suma de comprobación y el tamaño de cada archivo de vídeo a srrdb.com para encontrar su nombre real.",
   "setup.privacySrrdbIsNot":

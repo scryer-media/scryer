@@ -48,6 +48,9 @@ use crate::media_server_signals::mapping::{
     ScryerLibraryPaths, TitleExternalIdIndex, is_foreign_item, resolve_subject_with_episode_ids,
 };
 use crate::media_server_signals::reasons;
+use crate::media_server_signals::watched_identities::{
+    WATCHED_IDENTITY_RETENTION_DAYS, watched_identities,
+};
 use crate::ports::{
     AudiencePlay, MediaServerSignalReader, ProviderPlayedItem, SignalReadFailure, SignalRosterLink,
     TitleExternalIdLookup,
@@ -395,7 +398,28 @@ impl AppUseCase {
             .await;
         }
 
+        self.prune_watched_identities(Utc::now()).await;
+
         Ok(report)
+    }
+
+    /// Remove watched identities no sweep has seen within the retention.
+    /// Only discovery reads them, so a failure is logged and never the job's.
+    async fn prune_watched_identities(&self, now: chrono::DateTime<Utc>) {
+        let Some(unseen_since) =
+            now.checked_sub_signed(chrono::Duration::days(WATCHED_IDENTITY_RETENTION_DAYS))
+        else {
+            return;
+        };
+        if let Err(error) = self
+            .services
+            .integrations
+            .media_server_signals
+            .prune_watched_identities(unseen_since)
+            .await
+        {
+            warn!(error = %error, "could not remove expired watched identities");
+        }
     }
 
     /// Sweep one enabled connection. Never returns an error: everything that
@@ -910,6 +934,29 @@ impl AppUseCase {
             )
             .await
             .map_err(|error| store_failure("could not store signals", error))?;
+
+        // Discovery's record of what was finished. The watch gate never reads
+        // it, so failing to store it does not make the read incomplete; the
+        // next sweep writes whatever this one could not.
+        if let Err(error) = self
+            .services
+            .integrations
+            .media_server_signals
+            .merge_watched_identities(
+                &connection.id,
+                external_user_id,
+                scryer_user_id,
+                &watched_identities(&items),
+                observed_at,
+            )
+            .await
+        {
+            warn!(
+                connection_id = connection.id.as_str(),
+                error = %error,
+                "could not store watched identities; discovery may suggest titles already watched"
+            );
+        }
 
         Ok(ParticipantOutcome {
             written,

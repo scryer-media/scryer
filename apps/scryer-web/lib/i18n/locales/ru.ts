@@ -451,12 +451,14 @@ const ru: LocaleDictionary = {
   "discovery.studio": "Студия",
   "discovery.section.newOnStreaming": "Новинки стриминговых сервисов",
   "discovery.section.newOnPhysical": "Новинки на Blu-ray",
-  "discovery.section.allTimeFavorites": "Любимые за всё время",
+  "discovery.section.streamingFavorites": "Любимое на стриминговых сервисах",
   "discovery.section.rightNow": "Прямо сейчас",
   "discovery.section.fromYourTaste": "На основе ваших предпочтений",
+  "discovery.section.becauseYouWatched": "Потому что вы посмотрели «{{title}}»",
   "discovery.section.fromYourWatchlist": "Из вашего списка «Буду смотреть»",
   "discovery.section.almostComplete": "Почти завершено",
   "discovery.section.nextAnimeSeason": "Следующий сезон аниме",
+  "discovery.section.mostAnticipatedAnime": "Самые ожидаемые аниме",
   "discovery.section.popularInAnime": "Популярное в аниме",
   "discovery.section.thisSeasonInAnime": "Аниме текущего сезона",
   "discovery.section.comingSoonMovies": "Скоро выйдут: фильмы",
@@ -478,6 +480,24 @@ const ru: LocaleDictionary = {
   "discovery.topReason.curated": "Подборка",
   "discovery.hiddenTitles": "Скрытые произведения",
   "discovery.showHidden": "Показать скрытые",
+  "discovery.dismissedToast": "«{{name}}» больше не будет вам предлагаться.",
+  "discovery.undo": "Отменить",
+  "discovery.dismissFailed": "Не удалось скрыть произведение.",
+  "discovery.restore": "Восстановить",
+  "discovery.restoreTitle": "Восстановить: {{name}}",
+  "discovery.restoreAll": "Восстановить все",
+  "discovery.restoreFailed": "Не удалось вернуть произведение.",
+  "discovery.hiddenTitlesDescription":
+    "Произведения, которые вас не интересуют. Восстановленное произведение снова может быть предложено.",
+  "discovery.hiddenTitlesEmpty": "Вы не скрыли ни одного произведения.",
+  "discovery.hiddenTitlesFailed": "Не удалось загрузить скрытые произведения.",
+  "discovery.hideWatched": "Скрывать просмотренное",
+  "discovery.hideWatchedHelp":
+    "Фильмы, досмотренные на связанном медиасервере, не попадают в ваши личные рекомендации.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Этого произведения больше нет в рекомендациях.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Слишком много произведений сразу. Попробуйте меньше.",
   "discovery.updatePending": "Ожидается обновление",
   "discovery.updatePendingHint":
     "Изменения в библиотеке появятся после следующей синхронизации.",
@@ -1407,7 +1427,7 @@ const ru: LocaleDictionary = {
     "Показывает функции, которые ещё дорабатываются для всех на этом экземпляре: перемещение тайтлов между библиотеками и корневыми каталогами, а также правила жизненного цикла.",
   "settings.personalizedDiscoveryLabel": "Персонализированные рекомендации",
   "settings.personalizedDiscoveryHelp":
-    "Отправляет сводку вашей библиотеки в шлюз метаданных, чтобы рекомендации могли предлагать тайтлы на основе того, что у вас есть. Отключите, чтобы ограничить рекомендации только публичными лентами.",
+    "Отправляет сводку вашей библиотеки в шлюз метаданных, чтобы рекомендации могли предлагать тайтлы на основе того, что у вас есть. Данные о просмотрах НЕ отправляются в шлюз: то, что смотрите вы и ваши пользователи, остаётся на вашем сервере. Отключите, чтобы ограничить рекомендации только публичными лентами.",
   "settings.hiddenSubsystemsLabel": "Функции",
   "settings.hiddenSubsystemsHelp":
     "Отключите функцию, которой здесь никто не пользуется, и она исчезнет из меню и поиска у всех. Меняется только то, что показывается: всё уже настроенное продолжает работать, и ничего не удаляется.",
@@ -4331,7 +4351,7 @@ const ru: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Отправляет в шлюз метаданных Scryer только идентификаторы метаданных (TMDB, TVDB, AniDB и подобные) тайтлов из ваших библиотек, чтобы рекомендации могли предлагать тайтлы, похожие на те, что у вас есть.",
   "setup.privacyDiscoveryIsNot":
-    "Данные обрабатываются анонимно и не сохраняются. Шлюз хранит их только пока составляет ваши рекомендации, а затем удаляет. Они никогда не содержат персональных данных, позволяющих установить личность.",
+    "Данные о просмотрах НЕ отправляются в шлюз: то, что смотрите вы и ваши пользователи, остаётся на вашем сервере. Данные библиотеки обрабатываются анонимно и не сохраняются. Шлюз хранит их только пока составляет ваши рекомендации, а затем удаляет. Они никогда не содержат персональных данных, позволяющих установить личность.",
   "setup.privacySrrdbIs":
     "Если у загрузки из SABnzbd или NZBGet запутанные имена файлов, Scryer отправляет контрольную сумму и размер каждого видеофайла на srrdb.com, чтобы узнать его настоящее имя.",
   "setup.privacySrrdbIsNot":

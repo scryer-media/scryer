@@ -682,7 +682,7 @@ fn cached_neighbor_item(
         "chart_signals": [],
         "provider_signals": [],
         "rank_components": [],
-        "matched_subject_keys": [],
+        "matched_subjects": [],
         "matched_subject_titles": [],
         "matched_subject_count": 0,
         "library_provenance": [],

@@ -5047,7 +5047,7 @@ const ja: LocaleDictionary = {
   "discovery.studio": "スタジオ",
   "discovery.section.newOnStreaming": "配信開始",
   "discovery.section.newOnPhysical": "Blu-ray 新作",
-  "discovery.section.allTimeFavorites": "不朽の人気作",
+  "discovery.section.streamingFavorites": "配信の人気作",
   "discovery.section.rightNow": "いま話題",
   "discovery.section.fromYourTaste": "あなたの好みから",
   "settings.profile": "プロファイル",
@@ -6426,7 +6426,7 @@ const ja: LocaleDictionary = {
     "このインスタンスの全員に向けてまだ仕上げ中の機能を表示します。ライブラリやルート間でのタイトルの移動と、ライフサイクルルールです。",
   "settings.personalizedDiscoveryLabel": "パーソナライズされたディスカバリー",
   "settings.personalizedDiscoveryHelp":
-    "ライブラリの概要をメタデータゲートウェイに送信し、所有している作品に基づいてディスカバリーがタイトルを推薦できるようにします。オフにすると、ディスカバリーは公開フィードのみを使用します。",
+    "ライブラリの概要をメタデータゲートウェイに送信し、所有している作品に基づいてディスカバリーがタイトルを推薦できるようにします。視聴データがゲートウェイに送信されることは一切ありません。あなたとユーザーが視聴した内容は、あなたのサーバーに残ります。オフにすると、ディスカバリーは公開フィードのみを使用します。",
   "settings.hiddenSubsystemsLabel": "機能",
   "settings.hiddenSubsystemsHelp":
     "ここで誰も使わない機能をオフにすると、全員のメニューと検索から消えます。変わるのは表示だけです。設定済みのものは動き続け、何も削除されません。",
@@ -6516,9 +6516,11 @@ const ja: LocaleDictionary = {
   "discovery.section.loadMore": "さらに読み込む",
   "discovery.section.preferenceSaveFailed":
     "グリッドの設定を保存できませんでした。",
+  "discovery.section.becauseYouWatched": "「{{title}}」を視聴したあなたへ",
   "discovery.section.fromYourWatchlist": "ウォッチリストから",
   "discovery.section.almostComplete": "あと少しでコンプリート",
   "discovery.section.nextAnimeSeason": "次のアニメシーズン",
+  "discovery.section.mostAnticipatedAnime": "期待のアニメ",
   "discovery.section.popularInAnime": "人気のアニメ",
   "discovery.section.thisSeasonInAnime": "今期のアニメ",
   "discovery.section.comingSoonMovies": "近日公開: 映画",
@@ -6540,6 +6542,24 @@ const ja: LocaleDictionary = {
   "discovery.topReason.curated": "厳選リスト",
   "discovery.hiddenTitles": "非表示のタイトル",
   "discovery.showHidden": "非表示を表示",
+  "discovery.dismissedToast": "「{{name}}」は今後おすすめされません。",
+  "discovery.undo": "元に戻す",
+  "discovery.dismissFailed": "タイトルを非表示にできませんでした。",
+  "discovery.restore": "復元",
+  "discovery.restoreTitle": "{{name}} を復元",
+  "discovery.restoreAll": "すべて復元",
+  "discovery.restoreFailed": "タイトルを元に戻せませんでした。",
+  "discovery.hiddenTitlesDescription":
+    "興味なしにしたタイトルです。復元すると、またおすすめに表示されるようになります。",
+  "discovery.hiddenTitlesEmpty": "非表示にしたタイトルはありません。",
+  "discovery.hiddenTitlesFailed": "非表示のタイトルを読み込めませんでした。",
+  "discovery.hideWatched": "視聴済みを非表示",
+  "discovery.hideWatchedHelp":
+    "リンクしたメディアサーバーで見終えた映画を、あなたへのおすすめから除きます。",
+  "discovery.refusal.dismissalTargetUnknown":
+    "このタイトルはディスカバリーにありません。",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "一度に指定したタイトルが多すぎます。数を減らしてください。",
   "discovery.updatePending": "更新待ち",
   "discovery.updatePendingHint":
     "ライブラリの新しい変更は次回の同期後に表示されます。",
@@ -10425,7 +10445,7 @@ const ja: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "ライブラリ内のタイトルのメタデータ ID（TMDB、TVDB、AniDB など）のみを Scryer のメタデータゲートウェイに送信し、ディスカバリーが所有作品に似たタイトルを推薦できるようにします。",
   "setup.privacyDiscoveryIsNot":
-    "データは匿名で処理され、保存されません。ゲートウェイは推薦を作成する間だけデータを保持し、その後削除します。個人を特定できる情報は一切含まれません。",
+    "視聴データがゲートウェイに送信されることは一切ありません。あなたとユーザーが視聴した内容は、あなたのサーバーに残ります。ライブラリのデータは匿名で処理され、保存されません。ゲートウェイは推薦を作成する間だけデータを保持し、その後削除します。個人を特定できる情報は一切含まれません。",
   "setup.privacySrrdbIs":
     "SABnzbd または NZBGet のダウンロードのファイル名が難読化されている場合、Scryer は各動画ファイルのチェックサムとサイズを srrdb.com に送信して本来の名前を調べます。",
   "setup.privacySrrdbIsNot":

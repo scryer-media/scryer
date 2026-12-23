@@ -417,7 +417,7 @@ pub(super) fn catalog_public_section_label(
         // Scryer is an unbiased entry point, so no rail may pitch a provider.
         // The gateway's own title for this section is being renamed in parallel;
         // this override exists so the provider name cannot resurrect here.
-        Some("All-Time Favorites".to_string())
+        Some("Streaming Favorites".to_string())
     } else {
         section
             .title
@@ -559,7 +559,7 @@ pub(super) fn catalog_personalized_groups(
     if groups.len() < max_groups {
         let mut section_items = items
             .iter()
-            .filter(|item| discovery_item_has_collection_signal(item))
+            .filter(|item| discovery_item_shares_collection(item, &HashMap::new()))
             .cloned()
             .collect::<Vec<_>>();
         dedupe_and_sort_discovery_items(&mut section_items);
@@ -980,10 +980,13 @@ pub(super) fn slugify_discovery_section_part(value: &str) -> String {
     }
 }
 
+/// The films that share a collection with a library title.
 pub(super) fn complete_collection_section(
     items: &[DiscoveryItemRecord],
+    candidates_by_id: &HashMap<String, DiscoveryHomeCandidate>,
     include_unresolved: bool,
     limit: usize,
+    viewer: &DiscoveryViewerTaste,
 ) -> Option<DiscoverySectionResult> {
     let mut items = items
         .iter()
@@ -991,11 +994,17 @@ pub(super) fn complete_collection_section(
             discovery_item_media_kind(item) == Some("movie")
                 && !item.owned_in_input
                 && (include_unresolved || item.resolved)
-                && discovery_item_has_collection_signal(item)
+                && discovery_item_shares_collection(item, candidates_by_id)
         })
         .cloned()
         .collect::<Vec<_>>();
     dedupe_and_sort_discovery_items(&mut items);
+    // Stable, so titles nothing watched leads to keep the order they had.
+    items.sort_by(|left, right| {
+        viewer
+            .watched_strength(right)
+            .total_cmp(&viewer.watched_strength(left))
+    });
     section_result(
         "complete_the_collection".to_string(),
         "COMPLETE_THE_COLLECTION".to_string(),
@@ -1004,27 +1013,6 @@ pub(super) fn complete_collection_section(
         items,
         limit,
     )
-}
-
-pub(super) fn discovery_item_has_collection_signal(item: &DiscoveryItemRecord) -> bool {
-    if item.tmdb_collection_id.is_some()
-        || item
-            .tmdb_collection_name
-            .as_deref()
-            .is_some_and(|name| !name.trim().is_empty())
-    {
-        return true;
-    }
-
-    item.relation_types
-        .iter()
-        .chain(item.relation_subtypes.iter())
-        .any(|value| {
-            let value = value.trim().to_ascii_lowercase();
-            value == "tmdb.collection"
-                || value.contains("collection")
-                || value.contains("franchise")
-        })
 }
 
 pub(super) fn section_result(
@@ -1048,6 +1036,7 @@ pub(super) fn section_result(
         total_count,
         items,
         label_key: None,
+        seed: None,
     })
 }
 
@@ -1096,11 +1085,11 @@ pub(super) fn resolve_discovery_matched_subjects(
 
     for item in items {
         let titles = item
-            .matched_subject_keys
+            .matched_subjects
             .iter()
-            .flat_map(|key| {
+            .flat_map(|subject| {
                 titles_by_subject_key
-                    .get(key.as_str())
+                    .get(subject.key.as_str())
                     .cloned()
                     .unwrap_or_default()
             })

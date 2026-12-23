@@ -345,8 +345,6 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
-        with:
-          submodules: true
 
       - uses: ./.github/actions/download-trust-root
         if: steps.scope.outputs.run == 'true'
@@ -536,8 +534,6 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
-        with:
-          submodules: true
       - uses: ./.github/actions/download-trust-root
         if: steps.scope.outputs.run == 'true'
         with:
@@ -658,8 +654,6 @@ jobs:
       SCRYER_WASMTIME_TEST_CACHE_ROOT: /home/runner/.cache/scryer-wasmtime-test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          submodules: true
 
       - uses: ./.github/actions/download-trust-root
         with:
@@ -1140,8 +1134,6 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
-        with:
-          submodules: true
 
       - uses: ./.github/actions/download-trust-root
         if: steps.scope.outputs.run == 'true'
@@ -1471,8 +1463,6 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
-        with:
-          submodules: true
 
       - uses: ./.github/actions/download-trust-root
         if: steps.scope.outputs.run == 'true'
@@ -1907,8 +1897,6 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
-        with:
-          submodules: true
 
       - uses: ./.github/actions/download-trust-root
         if: steps.scope.outputs.run == 'true'

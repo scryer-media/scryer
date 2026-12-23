@@ -3112,7 +3112,7 @@ mod tests {
                 json!({ "requests": batch_requests, "kind": "movie", "language": "eng", "createMissing": false })
             }
             "discover_public_feed" => {
-                json!({ "input": { "region": "US", "language": "eng", "sectionTypes": [], "limitPerSection": 25, "includeUnresolved": false, "fullSections": true } })
+                json!({ "input": { "region": "US", "language": "eng", "sectionTypes": [], "limitPerSection": 100, "includeUnresolved": false, "fullSections": true } })
             }
             "title_recommendations" => {
                 json!({ "subject": { "key": "tvdb:series:1", "kind": "series" }, "query": "Fixture", "limit": 25, "language": "eng", "includeUnresolved": false })
@@ -4684,6 +4684,106 @@ mod tests {
         );
     }
 
+    fn one_added_subject_input() -> DiscoveryContextChangesInput {
+        DiscoveryContextChangesInput {
+            context_subject_keys: vec!["tvdb:series:1".to_string()],
+            changed_subjects: vec![DiscoveryContextChangedSubjectInput {
+                subject: DiscoverySubjectInput {
+                    key: Some("tvdb:series:1".to_string()),
+                    ..Default::default()
+                },
+                change_type: DiscoveryContextChangeType::Added,
+                previous_subject: None,
+            }],
+            previous_context_fingerprint: Some("previous".to_string()),
+            region: "US".to_string(),
+            language: "eng".to_string(),
+            max_items: 50,
+            include_owned: true,
+            include_unresolved: false,
+            context_fingerprint: Some("current".to_string()),
+            medium_mix: DiscoveryContextMediumMixInput {
+                live_action: 1,
+                animation: 0,
+                anime: 0,
+            },
+        }
+    }
+
+    #[tokio::test]
+    async fn a_changes_answer_decodes_how_close_each_match_is() {
+        let gateway_item = |closeness: Option<serde_json::Value>| {
+            let mut item = serde_json::to_value(scryer_application::DiscoveryTitle {
+                target_key: "tmdb:movie:1".to_string(),
+                target_kind: "movie".to_string(),
+                matched_subject_keys: vec![
+                    "tvdb:series:1".to_string(),
+                    "tvdb:series:2".to_string(),
+                ],
+                ..Default::default()
+            })
+            .expect("a discovery title serializes");
+            let fields = item.as_object_mut().expect("a title is an object");
+            match closeness {
+                Some(closeness) => {
+                    fields.insert("matched_subject_closeness".to_string(), closeness);
+                }
+                None => {
+                    fields.remove("matched_subject_closeness");
+                }
+            }
+            item
+        };
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .and(body_string_contains(
+                "\"operationName\":\"DiscoveryContextChanges\"",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "data": {
+                    "discoveryContextChanges": {
+                        "status": "COMPLETE",
+                        "retry_after_seconds": 5,
+                        "generated_at": "2026-06-25T00:00:00Z",
+                        "context_fingerprint": "current",
+                        "previous_context_fingerprint": "previous",
+                        "discovery_index_watermark": "test",
+                        "context_subject_count": 1,
+                        "changed_subject_count": 1,
+                        "resolved_changed_subject_keys": ["tvdb:series:1"],
+                        "removed_subject_keys": [],
+                        "affected_target_keys": [],
+                        "items": [
+                            gateway_item(Some(json!([0.75, 1]))),
+                            gateway_item(Some(serde_json::Value::Null)),
+                            gateway_item(None),
+                            gateway_item(Some(json!([0.5]))),
+                        ]
+                    }
+                }
+            })))
+            .mount(&server)
+            .await;
+        let client = unsigned_gateway_client(format!("{}/graphql", server.uri()));
+
+        let answer = client
+            .discovery_context_changes(&one_added_subject_input())
+            .await
+            .expect("the answer should decode");
+
+        // A list that does not line up decodes as sent: it is ignored where
+        // values are paired with their keys.
+        assert_eq!(
+            answer
+                .items
+                .into_iter()
+                .map(|item| item.matched_subject_closeness)
+                .collect::<Vec<_>>(),
+            [Some(vec![0.75, 1.0]), None, None, Some(vec![0.5])]
+        );
+    }
+
     #[tokio::test]
     async fn discovery_context_changes_uses_post_apq_and_serializes_change_type() {
         let server = MockServer::start().await;
@@ -4720,29 +4820,7 @@ mod tests {
         let client = unsigned_gateway_client(format!("{}/graphql", server.uri()));
 
         let data = client
-            .discovery_context_changes(&DiscoveryContextChangesInput {
-                context_subject_keys: vec!["tvdb:series:1".to_string()],
-                changed_subjects: vec![DiscoveryContextChangedSubjectInput {
-                    subject: DiscoverySubjectInput {
-                        key: Some("tvdb:series:1".to_string()),
-                        ..Default::default()
-                    },
-                    change_type: DiscoveryContextChangeType::Added,
-                    previous_subject: None,
-                }],
-                previous_context_fingerprint: Some("previous".to_string()),
-                region: "US".to_string(),
-                language: "eng".to_string(),
-                max_items: 50,
-                include_owned: true,
-                include_unresolved: false,
-                context_fingerprint: Some("current".to_string()),
-                medium_mix: DiscoveryContextMediumMixInput {
-                    live_action: 1,
-                    animation: 0,
-                    anime: 0,
-                },
-            })
+            .discovery_context_changes(&one_added_subject_input())
             .await
             .expect("incremental discovery reload should succeed through APQ POST");
 
@@ -5177,6 +5255,26 @@ mod tests {
             graphql_docs::TITLES_QUERY,
         ] {
             assert!(!query.contains("rail_label_eligible"));
+        }
+    }
+
+    /// Only a title the library context led to has a closeness to it. The
+    /// gateway has no such field on its other discovery titles and would
+    /// reject a document that selects it there.
+    #[test]
+    fn only_the_context_documents_ask_how_close_a_match_is() {
+        for query in [
+            graphql_docs::DISCOVERY_CONTEXT_SNAPSHOT_PAGE_QUERY,
+            graphql_docs::DISCOVERY_CONTEXT_CHANGES_QUERY,
+        ] {
+            assert!(query.contains("matched_subject_keys"));
+            assert!(query.contains("matched_subject_closeness"));
+        }
+        for query in [
+            graphql_docs::DISCOVER_PUBLIC_FEED_QUERY,
+            graphql_docs::TITLE_RECOMMENDATIONS_QUERY,
+        ] {
+            assert!(!query.contains("matched_subject_closeness"));
         }
     }
 
