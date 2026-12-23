@@ -891,8 +891,8 @@ pub(crate) async fn same_path_upgrade_guard_media_file_ids_locked(
     app: &AppUseCase,
 ) -> AppResult<HashSet<String>> {
     let mut protected = HashSet::new();
-    for root in app.all_library_root_folders().await? {
-        let root_path = stored_path_to_path_buf(&root.path);
+    for root in app.all_library_root_paths().await? {
+        let root_path = stored_path_to_path_buf(&root);
         let guard_dir = same_path_upgrade_guard_dir(&root_path);
         let entries = match Disk::process().list(&guard_dir).await {
             Ok(entries) => entries,

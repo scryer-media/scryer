@@ -327,7 +327,8 @@ pub use ports::{
     SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, SubtitleSyncAlignment,
     SubtitleSyncClient, SubtitleSyncJob, SubtitleSyncRewrite, TitleArtworkUrlUpdate,
     TitleDeletePreviewInfo, TitleExternalIdLookup, TitleExternalIdLookupMatch,
-    TitleExternalIdPresence, TitleExternalIdPresenceLookup, UserUiSettingsRepository,
+    TitleExternalIdPresence, TitleExternalIdPresenceLookup, UnreadableLibrary,
+    UserUiSettingsRepository,
 };
 pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;

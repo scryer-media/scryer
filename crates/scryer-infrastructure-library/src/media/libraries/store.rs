@@ -1,6 +1,8 @@
 use async_trait::async_trait;
 use chrono::Utc;
-use scryer_application::{AppError, AppResult, LibraryRepository, LibraryRootDraft};
+use scryer_application::{
+    AppError, AppResult, LibraryRepository, LibraryRootDraft, UnreadableLibrary,
+};
 use scryer_domain::{
     Library, LibraryRoot, MediaFacet, allocate_root_folder_id, default_library_id_for_facet,
     normalize_library_root_path,
@@ -124,6 +126,33 @@ impl LibraryRepository for LibraryStore {
         get_library_by_id(self.datastore.read_exec(), id).await
     }
 
+    async fn list_unreadable(&self) -> AppResult<Vec<UnreadableLibrary>> {
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT libraries.id, libraries.name, library_roots.path AS root_path
+               FROM libraries
+               LEFT JOIN library_roots ON library_roots.library_id = libraries.id
+              WHERE LOWER(libraries.facet) NOT IN ('anime', 'movie', 'series')
+              ORDER BY libraries.id ASC, library_roots.path ASC",
+            &[],
+        )
+        .await?;
+        let mut libraries = Vec::<UnreadableLibrary>::new();
+        for row in &rows {
+            let id = row.text("id")?;
+            let root_path = row.opt_text("root_path")?;
+            match libraries.last_mut() {
+                Some(library) if library.id == id => library.root_paths.extend(root_path),
+                _ => libraries.push(UnreadableLibrary {
+                    id,
+                    name: row.text("name")?,
+                    root_paths: root_path.into_iter().collect(),
+                }),
+            }
+        }
+        Ok(libraries)
+    }
+
     async fn default_for_facet(&self, facet: MediaFacet) -> AppResult<Option<Library>> {
         let expected_id = default_library_id_for_facet(&facet);
         self.get_by_id(&expected_id).await
@@ -160,9 +189,9 @@ impl LibraryRepository for LibraryStore {
             let roots = roots.clone();
             Box::pin(async move {
                 update_library_tx(tx, &library_id, name, slug, roots).await?;
-                load_library_tx(tx, &library_id).await?.ok_or_else(|| {
-                    AppError::Repository("updated library was not found".to_string())
-                })
+                load_library_tx(tx, &library_id)
+                    .await?
+                    .ok_or_else(|| library_not_found(&library_id))
             })
         })
         .await
@@ -182,9 +211,9 @@ impl LibraryRepository for LibraryStore {
             let path = path.clone();
             Box::pin(async move {
                 let library_id = set_root_path_tx(tx, &root_id, path).await?;
-                load_library_tx(tx, &library_id).await?.ok_or_else(|| {
-                    AppError::Repository("library of the relocated root was not found".to_string())
-                })
+                load_library_tx(tx, &library_id)
+                    .await?
+                    .ok_or_else(|| library_not_found(&library_id))
             })
         })
         .await
@@ -224,7 +253,8 @@ impl LibraryRepository for LibraryStore {
     async fn root_title_counts(&self) -> AppResult<HashMap<String, i64>> {
         // One grouped read for every root. A title belongs to the root it
         // names only within its own library; a row without a library falls
-        // back to its facet's default library, as in the removal guard.
+        // back to its facet's default library, as in the removal guard. One
+        // whose facet cannot be read either counts on the root it names.
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             "SELECT library_roots.id AS root_id, COUNT(titles.id) AS title_count
@@ -233,11 +263,11 @@ impl LibraryRepository for LibraryStore {
                  ON titles.root_folder_id = library_roots.id
                 AND COALESCE(
                         titles.library_id,
-                        CASE titles.facet
+                        CASE LOWER(titles.facet)
                             WHEN 'movie' THEN 'movie_default_library'
                             WHEN 'series' THEN 'series_default_library'
                             WHEN 'anime' THEN 'anime_default_library'
-                            ELSE 'movie_default_library'
+                            ELSE library_roots.library_id
                         END
                     ) = library_roots.library_id
               GROUP BY library_roots.id",
@@ -572,14 +602,18 @@ async fn reject_referenced_root_removals_tx(
               WHERE root_folder_id = {}
                 AND COALESCE(
                         library_id,
-                        CASE facet
+                        CASE LOWER(facet)
                             WHEN 'movie' THEN 'movie_default_library'
                             WHEN 'series' THEN 'series_default_library'
                             WHEN 'anime' THEN 'anime_default_library'
-                            ELSE 'movie_default_library'
+                            ELSE {}
                         END
                     ) = {}",
-            &[SqlArg::Text(root_id), SqlArg::Text(library_id.to_string())],
+            &[
+                SqlArg::Text(root_id),
+                SqlArg::Text(library_id.to_string()),
+                SqlArg::Text(library_id.to_string()),
+            ],
         )
         .await?
         .map(|row| row.i64("referenced_count"))
@@ -630,15 +664,21 @@ async fn insert_library_roots_tx(
     Ok(())
 }
 
+/// The libraries of rows ordered by library, each with its roots. A library
+/// whose stored facet this build cannot read is left out with its roots;
+/// [`LibraryRepository::list_unreadable`] names them.
 fn rows_to_libraries(rows: &[SqlRow]) -> AppResult<Vec<Library>> {
     let mut libraries = Vec::<Library>::new();
     for row in rows {
+        let Ok(facet) = MediaFacet::from_stored(&row.text("facet")?) else {
+            continue;
+        };
         let library_id = row.text("id")?;
         if libraries
             .last()
             .is_none_or(|library| library.id != library_id)
         {
-            libraries.push(row_to_library(row, library_id.clone())?);
+            libraries.push(row_to_library(row, library_id, facet)?);
         }
         if row.opt_text("root_id")?.is_some()
             && let Some(library) = libraries.last_mut()
@@ -649,8 +689,7 @@ fn rows_to_libraries(rows: &[SqlRow]) -> AppResult<Vec<Library>> {
     Ok(libraries)
 }
 
-fn row_to_library(row: &SqlRow, id: String) -> AppResult<Library> {
-    let facet = MediaFacet::parse(&row.text("facet")?).unwrap_or_default();
+fn row_to_library(row: &SqlRow, id: String, facet: MediaFacet) -> AppResult<Library> {
     Ok(Library {
         id,
         facet,
@@ -661,6 +700,15 @@ fn row_to_library(row: &SqlRow, id: String) -> AppResult<Library> {
         created_at: row.timestamp("created_at")?,
         updated_at: row.timestamp("updated_at")?,
     })
+}
+
+/// A write loads the library it changed, so an unreadable one is refused here
+/// and the transaction rolls back.
+fn library_not_found(library_id: &str) -> AppError {
+    AppError::not_found_reason(
+        crate::error_reasons::MEDIA_LIBRARY_NOT_FOUND,
+        format!("library {library_id}"),
+    )
 }
 
 fn row_to_root(row: &SqlRow) -> AppResult<LibraryRoot> {
@@ -1169,6 +1217,141 @@ mod tests {
         assert_eq!(counts.get(&counted_root), Some(&2));
         assert_eq!(counts.get(&other_root), Some(&1));
         assert_eq!(counts.get(&default_root), Some(&1));
+    }
+
+    async fn make_library_unreadable(pool: &sqlx::SqlitePool, id: &str) {
+        sqlx::query("UPDATE libraries SET facet = 'synthetic-facet' WHERE id = ?1")
+            .bind(id)
+            .execute(pool)
+            .await
+            .expect("facet should update");
+    }
+
+    #[tokio::test]
+    async fn a_library_with_an_unreadable_facet_is_left_out_with_its_roots() {
+        let store = test_store().await;
+        let pool = store_pool(&store);
+        create_movie_library(&store, "ashen-library").await;
+        create_movie_library(&store, "kept-library").await;
+        make_library_unreadable(&pool, "ashen-library").await;
+
+        for listed in [
+            store.list(None).await.expect("list"),
+            store.list(Some(MediaFacet::Movie)).await.expect("list"),
+        ] {
+            assert!(listed.iter().any(|library| library.id == "kept-library"));
+            assert!(listed.iter().all(|library| library.id != "ashen-library"));
+            assert!(
+                listed
+                    .iter()
+                    .flat_map(|library| &library.roots)
+                    .all(|root| root.path != "/mnt/ashen-library"),
+                "its root is not given to a neighbour"
+            );
+        }
+        assert!(
+            store
+                .get_by_id("ashen-library")
+                .await
+                .expect("lookup")
+                .is_none()
+        );
+        assert_eq!(
+            store.list_unreadable().await.expect("unreadable"),
+            vec![UnreadableLibrary {
+                id: "ashen-library".to_string(),
+                name: "ashen-library".to_string(),
+                root_paths: vec!["/mnt/ashen-library".to_string()],
+            }]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_library_with_an_unreadable_facet_is_not_found_for_edits() {
+        let store = test_store().await;
+        let pool = store_pool(&store);
+        create_movie_library(&store, "ashen-library").await;
+        let root_id = store
+            .get_by_id("ashen-library")
+            .await
+            .expect("lookup")
+            .expect("library exists")
+            .roots[0]
+            .id
+            .clone();
+        make_library_unreadable(&pool, "ashen-library").await;
+
+        assert_matches!(
+            store
+                .update(
+                    "ashen-library",
+                    "renamed".to_string(),
+                    "renamed".to_string(),
+                    vec![draft("/mnt/elsewhere", true)],
+                )
+                .await,
+            Err(AppError::NotFound(_) | AppError::NotFoundReason { .. })
+        );
+        assert_matches!(
+            store.set_root_path(&root_id, "/mnt/elsewhere").await,
+            Err(AppError::NotFound(_) | AppError::NotFoundReason { .. })
+        );
+        let stored: Vec<(String, String)> = sqlx::query_as(
+            "SELECT libraries.name, library_roots.path
+               FROM libraries JOIN library_roots ON library_roots.library_id = libraries.id
+              WHERE libraries.id = 'ashen-library'",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("stored library");
+        assert_eq!(
+            stored,
+            [(
+                "ashen-library".to_string(),
+                "/mnt/ashen-library".to_string()
+            )],
+            "a refused edit changes nothing"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_title_still_holds_the_root_it_names() {
+        let store = test_store().await;
+        let pool = store_pool(&store);
+        create_movie_library(&store, "held-library").await;
+        let library = store
+            .get_by_id("held-library")
+            .await
+            .expect("lookup")
+            .expect("library exists");
+        let root = library.roots[0].clone();
+        sqlx::query(
+            "INSERT INTO titles (id, library_id, root_folder_id, name, facet, created_at)
+             VALUES ('emberfall', NULL, ?1, 'Emberfall', 'synthetic-facet', ?2)",
+        )
+        .bind(&root.id)
+        .bind(Utc::now().to_rfc3339())
+        .execute(&pool)
+        .await
+        .expect("title should insert");
+
+        assert_eq!(
+            store
+                .root_title_counts()
+                .await
+                .expect("root title counts read")
+                .get(&root.id),
+            Some(&1)
+        );
+        store
+            .update(
+                "held-library",
+                library.name,
+                library.slug,
+                vec![draft("/mnt/replacement", true)],
+            )
+            .await
+            .expect_err("a root a title still names cannot be removed");
     }
 
     /// US4.2, FR-021/FR-078: a root change writes the new path onto the row the

@@ -2458,12 +2458,7 @@ impl AppUseCase {
             .await?;
         let depth = self.resolve_verification_depth().await;
         let probe = SystemVolumeProbe;
-        let all_root_paths = self
-            .all_library_root_folders()
-            .await?
-            .into_iter()
-            .map(|root| root.path)
-            .collect::<Vec<_>>();
+        let all_root_paths = self.all_library_root_paths().await?;
 
         // The destination titles a merge lands in: their folder and root place
         // the merged files, and their names feed the folder naming.

@@ -212,13 +212,31 @@ pub struct TitleArtworkUrlUpdate {
     pub artworks: Option<Vec<crate::TitleArtworkListing>>,
 }
 
+/// Whose folder a path is: a title's identity and recorded folder. Reads that
+/// return it list every title, one whose facet cannot be read included, so its
+/// folder stays protected.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TitleDeletePreviewInfo {
     pub title_id: String,
+    /// Empty for a title that records no library and whose facet, which would
+    /// name a default one, cannot be read.
     pub library_id: String,
     pub title_name: String,
-    pub facet: MediaFacet,
+    /// No workflow may act on a title whose facet cannot be read.
+    pub facet: Result<MediaFacet, scryer_domain::UnreadableFacet>,
     pub folder_path: Option<String>,
+}
+
+impl From<Title> for TitleDeletePreviewInfo {
+    fn from(title: Title) -> Self {
+        Self {
+            title_id: title.id,
+            library_id: title.library_id,
+            title_name: title.name,
+            facet: Ok(title.facet),
+            folder_path: title.folder_path,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1822,6 +1840,8 @@ pub struct TitleCounts {
     pub movie: usize,
     pub series: usize,
     pub anime: usize,
+    /// Stored titles whose facet this build cannot read. In no other count.
+    pub unreadable: usize,
 }
 
 /// One projected name, as the relaxed spelling lane compares it.
@@ -2501,7 +2521,7 @@ pub trait TitleRepository: Send + Sync {
         library_id: &str,
         exclude_title_id: &str,
         match_candidates: &[String],
-    ) -> AppResult<Vec<Title>> {
+    ) -> AppResult<Vec<TitleDeletePreviewInfo>> {
         let _ = match_candidates;
         let library_ids = [library_id.to_string()];
         Ok(self
@@ -2514,20 +2534,16 @@ pub trait TitleRepository: Send + Sync {
             .await?
             .into_iter()
             .filter(|title| title.id != exclude_title_id)
+            .map(TitleDeletePreviewInfo::from)
             .collect())
     }
+    /// Every title, one whose facet cannot be read included.
     async fn list_delete_preview_info(&self) -> AppResult<Vec<TitleDeletePreviewInfo>> {
         Ok(self
             .list_without_external_ids(None, None)
             .await?
             .into_iter()
-            .map(|title| TitleDeletePreviewInfo {
-                title_id: title.id,
-                library_id: title.library_id,
-                title_name: title.name,
-                facet: title.facet,
-                folder_path: title.folder_path,
-            })
+            .map(TitleDeletePreviewInfo::from)
             .collect())
     }
     /// Every title that records a folder, as `(title id, folder)`, in the
@@ -4026,9 +4042,25 @@ fn normalize_catalog_status(value: &str) -> String {
     }
 }
 
+/// A stored library whose facet this build cannot read. No workflow runs for
+/// it, but its roots still hold the operator's files.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnreadableLibrary {
+    pub id: String,
+    pub name: String,
+    pub root_paths: Vec<String>,
+}
+
 #[async_trait]
 pub trait LibraryRepository: Send + Sync {
+    /// Leaves out a library whose facet cannot be read; see
+    /// [`Self::list_unreadable`].
     async fn list(&self, facet: Option<MediaFacet>) -> AppResult<Vec<Library>>;
+    /// The libraries [`Self::list`] leaves out because their stored facet
+    /// cannot be read, for the checks that keep every library root protected.
+    async fn list_unreadable(&self) -> AppResult<Vec<UnreadableLibrary>> {
+        Ok(Vec::new())
+    }
     async fn get_by_id(&self, id: &str) -> AppResult<Option<Library>>;
     async fn default_for_facet(&self, facet: MediaFacet) -> AppResult<Option<Library>>;
     async fn create(&self, library: Library, roots: Vec<LibraryRootDraft>) -> AppResult<Library>;

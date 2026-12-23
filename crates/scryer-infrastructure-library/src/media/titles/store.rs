@@ -519,6 +519,44 @@ impl TitleStore {
         Ok(titles)
     }
 
+    /// One page of titles after an id. A row can be read and then dropped: its
+    /// facet cannot be read, it has no library and its facet's default falls
+    /// outside `library_ids`, or its stored facet decodes to an excluded one.
+    /// That would leave a short page, which callers take for the end of the
+    /// catalog, so read on until the page is full or the catalog ends.
+    async fn title_page_after_id(
+        &self,
+        after_id: Option<String>,
+        library_ids: &[String],
+        excluded_facets: &[MediaFacet],
+        limit: usize,
+    ) -> AppResult<Vec<Title>> {
+        let mut selected = Vec::new();
+        let mut cursor = after_id;
+        loop {
+            let (sql, args) = build_title_page_after_id_sql(
+                cursor.as_deref(),
+                library_ids,
+                excluded_facets,
+                limit,
+            );
+            let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
+            let titles = decode_runtime_title_rows(&rows, PersistedTitleReadMode::Canonical, true)?;
+            selected.extend(titles.into_iter().filter(|title| {
+                (library_ids.is_empty() || library_ids.contains(&title.library_id))
+                    && !excluded_facets.contains(&title.facet)
+            }));
+            // The last row read, not the last title kept: a page of rows that
+            // are all dropped still moves on.
+            cursor = rows.last().map(|row| row.text("id")).transpose()?;
+            if rows.len() < limit || selected.len() >= limit {
+                break;
+            }
+        }
+        selected.truncate(limit);
+        Ok(selected)
+    }
+
     async fn get_by_id_internal(
         &self,
         id: &str,
@@ -1092,15 +1130,15 @@ impl TitleRepository for TitleStore {
             .await?;
         Ok(identities
             .into_iter()
-            .map(
-                |(id, (facet, language, country))| scryer_application::DiscoveryAffinityTitle {
+            .filter_map(|(id, (facet, language, country))| {
+                Some(scryer_application::DiscoveryAffinityTitle {
+                    facet: MediaFacet::from_stored(&facet).ok()?,
                     canonical_tags: tags.remove(&id).unwrap_or_default(),
                     id,
-                    facet: parse_facet(&facet),
                     language,
                     country,
-                },
-            )
+                })
+            })
             .collect())
     }
 
@@ -1124,8 +1162,13 @@ impl TitleRepository for TitleStore {
         )
         .await?;
         rows.iter()
-            .map(|row| {
-                let facet = parse_facet(&row.text("facet")?);
+            .filter_map(|row| {
+                readable_facet(row)
+                    .transpose()
+                    .map(|facet| facet.map(|facet| (row, facet)))
+            })
+            .map(|entry| {
+                let (row, facet) = entry?;
                 Ok(scryer_application::DiscoveryContextTitle {
                     id: row.text("id")?,
                     library_id: row
@@ -1150,14 +1193,17 @@ impl TitleRepository for TitleStore {
         let mut counts = scryer_application::TitleCounts::default();
         for row in rows {
             let total = row.i64("total")? as usize;
+            match MediaFacet::from_stored(&row.text("facet")?) {
+                Ok(MediaFacet::Movie) => counts.movie += total,
+                Ok(MediaFacet::Series) => counts.series += total,
+                Ok(MediaFacet::Anime) => counts.anime += total,
+                Err(scryer_domain::UnreadableFacet) => {
+                    counts.unreadable += total;
+                    continue;
+                }
+            }
             counts.total += total;
             counts.monitored += row.i64("monitored")? as usize;
-            match row.text("facet")?.as_str() {
-                "movie" => counts.movie += total,
-                "series" => counts.series += total,
-                "anime" => counts.anime += total,
-                _ => {}
-            }
         }
         Ok(counts)
     }
@@ -1189,14 +1235,14 @@ impl TitleRepository for TitleStore {
         library_id: &str,
         exclude_title_id: &str,
         match_candidates: &[String],
-    ) -> AppResult<Vec<Title>> {
+    ) -> AppResult<Vec<TitleDeletePreviewInfo>> {
         if match_candidates.is_empty() {
             return Ok(Vec::new());
         }
         let (predicate, candidate_args) =
             folder_path_owner_predicate(match_candidates, cfg!(windows));
         let sql = format!(
-            "SELECT {TITLE_COLUMNS} FROM titles \
+            "SELECT id, library_id, name, facet, folder_path FROM titles \
              WHERE library_id = {{}} AND id <> {{}} AND {predicate} \
              ORDER BY LOWER(name), id"
         );
@@ -1207,7 +1253,7 @@ impl TitleRepository for TitleStore {
         args.extend(candidate_args);
 
         let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
-        decode_runtime_title_rows(&rows, PersistedTitleReadMode::Presentation, false)
+        rows.iter().map(delete_preview_info_from_row).collect()
     }
 
     /// One scalar, in SQL. The port's default reads every title row in the
@@ -1542,7 +1588,7 @@ impl TitleRepository for TitleStore {
             let base_path = normalized_base_path();
             let mut titles = rows
                 .iter()
-                .map(|row| {
+                .filter_map(|row| {
                     title_from_projection_row(
                         &SelectedTitleRow {
                             row,
@@ -1553,6 +1599,7 @@ impl TitleRepository for TitleStore {
                         false,
                         &base_path,
                     )
+                    .transpose()
                 })
                 .collect::<AppResult<Vec<_>>>()?;
             if projection.include_canonical_tags {
@@ -1579,20 +1626,7 @@ impl TitleRepository for TitleStore {
         )
         .await?;
 
-        rows.into_iter()
-            .map(|row| {
-                let facet = parse_facet(&row.text("facet")?);
-                Ok(TitleDeletePreviewInfo {
-                    title_id: row.text("id")?,
-                    library_id: row
-                        .opt_text("library_id")?
-                        .unwrap_or_else(|| scryer_domain::default_library_id_for_facet(&facet)),
-                    title_name: row.text("name")?,
-                    facet,
-                    folder_path: row.opt_text("folder_path")?,
-                })
-            })
-            .collect()
+        rows.iter().map(delete_preview_info_from_row).collect()
     }
 
     async fn list_page_after_id(
@@ -1603,9 +1637,7 @@ impl TitleRepository for TitleStore {
         if limit == 0 {
             return Ok(Vec::new());
         }
-        let (sql, args) = build_title_page_after_id_sql(after_id.as_deref(), &[], &[], limit);
-        let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
-        decode_runtime_title_rows(&rows, PersistedTitleReadMode::Canonical, true)
+        self.title_page_after_id(after_id, &[], &[], limit).await
     }
 
     async fn list_page_after_id_in_libraries(
@@ -1621,33 +1653,8 @@ impl TitleRepository for TitleStore {
         if library_ids.is_empty() && excluded_facets.is_empty() {
             return self.list_page_after_id(after_id, limit).await;
         }
-        // Rows with no library decode to a facet default that may fall outside
-        // `library_ids`, and a stored facet the statement keeps can still
-        // decode to an excluded one; dropping those can leave a short page,
-        // so read on until the page is full or the catalog ends.
-        let mut selected = Vec::new();
-        let mut cursor = after_id;
-        loop {
-            let (sql, args) = build_title_page_after_id_sql(
-                cursor.as_deref(),
-                library_ids,
-                excluded_facets,
-                limit,
-            );
-            let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
-            let read = rows.len();
-            let titles = decode_runtime_title_rows(&rows, PersistedTitleReadMode::Canonical, true)?;
-            cursor = titles.last().map(|title| title.id.clone());
-            selected.extend(titles.into_iter().filter(|title| {
-                (library_ids.is_empty() || library_ids.contains(&title.library_id))
-                    && !excluded_facets.contains(&title.facet)
-            }));
-            if read < limit || selected.len() >= limit {
-                break;
-            }
-        }
-        selected.truncate(limit);
-        Ok(selected)
+        self.title_page_after_id(after_id, library_ids, excluded_facets, limit)
+            .await
     }
 
     async fn update_title_artwork_urls(&self, updates: &[TitleArtworkUrlUpdate]) -> AppResult<u64> {
@@ -2049,7 +2056,7 @@ impl TitleRepository for TitleStore {
         let base_path = normalized_base_path();
         let mut items = rows
             .iter()
-            .map(|row| {
+            .filter_map(|row| {
                 title_from_projection_row(
                     &SelectedTitleRow {
                         row,
@@ -2060,6 +2067,7 @@ impl TitleRepository for TitleStore {
                     projection.include_external_ids,
                     &base_path,
                 )
+                .transpose()
             })
             .collect::<AppResult<Vec<_>>>()?;
         if projection.row.tags {
@@ -2242,20 +2250,22 @@ impl TitleRepository for TitleStore {
 
         let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
         let base_path = normalized_base_path();
-        let mut matches = rows
-            .iter()
-            .map(|row| {
-                Ok(TitleExternalIdLookupMatch {
-                    lookup_index: row.i64("lookup_index")? as usize,
-                    title: title_from_projection_row(
-                        row,
-                        PersistedTitleReadMode::Presentation,
-                        true,
-                        &base_path,
-                    )?,
-                })
-            })
-            .collect::<AppResult<Vec<_>>>()?;
+        let mut matches = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let Some(title) = title_from_projection_row(
+                row,
+                PersistedTitleReadMode::Presentation,
+                true,
+                &base_path,
+            )?
+            else {
+                continue;
+            };
+            matches.push(TitleExternalIdLookupMatch {
+                lookup_index: row.i64("lookup_index")? as usize,
+                title,
+            });
+        }
         let title_ids = matches
             .iter()
             .map(|matched| matched.title.id.clone())
@@ -2352,16 +2362,16 @@ impl TitleRepository for TitleStore {
         .await?;
         // Same library and facet values the full title decode yields: a NULL
         // library falls back to the facet's default library.
-        let mut scopes = rows
-            .iter()
-            .map(|row| {
-                let facet = parse_facet(&row.text("facet")?);
-                let library_id = row
-                    .opt_text("library_id")?
-                    .unwrap_or_else(|| scryer_domain::default_library_id_for_facet(&facet));
-                Ok((library_id, facet.as_str().to_string()))
-            })
-            .collect::<AppResult<Vec<_>>>()?;
+        let mut scopes = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let Some(facet) = readable_facet(row)? else {
+                continue;
+            };
+            let library_id = row
+                .opt_text("library_id")?
+                .unwrap_or_else(|| scryer_domain::default_library_id_for_facet(&facet));
+            scopes.push((library_id, facet.as_str().to_string()));
+        }
         scopes.sort();
         scopes.dedup();
         Ok(scopes)
@@ -2923,7 +2933,7 @@ impl TitleRepository for TitleStore {
             let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
             let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
             for row in &rows {
-                titles.push(title_from_projection_row(
+                titles.extend(title_from_projection_row(
                     &SelectedTitleRow {
                         row,
                         projection,
@@ -2961,14 +2971,11 @@ impl TitleRepository for TitleStore {
                 format!("SELECT id, library_id, facet FROM titles WHERE id IN ({placeholders})");
             let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
             for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
-                // A NULL library falls back to the facet's default, as the
-                // full title decode does.
-                let library_id = match row.opt_text("library_id")? {
-                    Some(library_id) => library_id,
-                    None => scryer_domain::default_library_id_for_facet(&parse_facet(
-                        &row.text("facet")?,
-                    )),
-                };
+                // A title whose facet cannot be read still exists, and callers
+                // take an absent id for a deleted title, so it stays listed.
+                let facet = MediaFacet::from_stored(&row.text("facet")?);
+                let library_id =
+                    stored_title_library_id(row.opt_text("library_id")?, facet.as_ref().ok());
                 pairs.push((row.text("id")?, library_id));
             }
         }
@@ -3084,10 +3091,13 @@ impl TitleRepository for TitleStore {
             );
             let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
             for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                let Some(facet) = readable_facet(&row)? else {
+                    continue;
+                };
                 signals.push(
                     scryer_application::transcoding::content::TitleContentSignals {
                         title_id: row.text("id")?,
-                        facet: parse_facet(&row.text("facet")?),
+                        facet,
                         tags: decode_title_json_or_default(&row, "tags")?,
                         external_ids: decode_title_json_or_default(&row, "external_ids")?,
                         genre_tags: Vec::new(),
@@ -3197,6 +3207,7 @@ impl TitleRepository for TitleStore {
                      WHERE LOWER(source) = LOWER({{}})
                        AND external_id = {{}}
               )
+                AND {READABLE_FACET_SQL}
               ORDER BY id
               LIMIT 1"
         );
@@ -3699,7 +3710,8 @@ impl TitleRepository for TitleStore {
             "SELECT {TITLE_COLUMNS}, metadata_hydration_attempt_count
                FROM titles
               WHERE metadata_hydration_next_attempt_at IS NOT NULL
-                AND metadata_hydration_next_attempt_at <= {{}}"
+                AND metadata_hydration_next_attempt_at <= {{}}
+                AND {READABLE_FACET_SQL}"
         );
         let mut args = vec![SqlArg::Timestamp(Utc::now())];
         if !excluded_facets.is_empty() {
@@ -3717,23 +3729,22 @@ impl TitleRepository for TitleStore {
         args.push(SqlArg::I64(limit as i64));
 
         let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
-        rows.into_iter()
-            .map(|row| {
-                Ok(PendingTitleHydration {
-                    title: decode_optional_runtime_title_row(
-                        Some(&row),
-                        PersistedTitleReadMode::Canonical,
-                        true,
-                    )?
-                    .ok_or_else(|| {
-                        AppError::Repository(
-                            "title hydration query returned an empty row projection".to_string(),
-                        )
-                    })?,
-                    attempt_count: row.i64("metadata_hydration_attempt_count")?,
-                })
-            })
-            .collect()
+        let mut pending = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let Some(title) = decode_optional_runtime_title_row(
+                Some(row),
+                PersistedTitleReadMode::Canonical,
+                true,
+            )?
+            else {
+                continue;
+            };
+            pending.push(PendingTitleHydration {
+                title,
+                attempt_count: row.i64("metadata_hydration_attempt_count")?,
+            });
+        }
+        Ok(pending)
     }
 
     async fn list_movie_titles_missing_smg_id_after_id(
@@ -3777,21 +3788,7 @@ impl TitleRepository for TitleStore {
             ],
         )
         .await?;
-        rows.iter()
-            .map(|row| {
-                decode_optional_runtime_title_row(
-                    Some(row),
-                    PersistedTitleReadMode::Canonical,
-                    true,
-                )?
-                .ok_or_else(|| {
-                    AppError::Repository(
-                        "movie SMG identity backfill query returned an empty row projection"
-                            .to_string(),
-                    )
-                })
-            })
-            .collect()
+        decode_runtime_title_rows(&rows, PersistedTitleReadMode::Canonical, true)
     }
 
     async fn record_movie_smg_identity_backfill_unresolved(&self, title_id: &str) -> AppResult<()> {
@@ -3829,11 +3826,12 @@ impl TitleRepository for TitleStore {
             return Ok(Vec::new());
         }
 
-        let mut sql = String::from(
+        let mut sql = format!(
             "SELECT id
                FROM titles
               WHERE metadata_hydration_next_attempt_at IS NOT NULL
-                AND metadata_hydration_next_attempt_at <= {}",
+                AND metadata_hydration_next_attempt_at <= {{}}
+                AND {READABLE_FACET_SQL}"
         );
         let mut args = vec![SqlArg::Timestamp(Utc::now())];
         if let Some(facet) = facet {
@@ -4875,11 +4873,14 @@ fn catalog_owned_title_records_from_rows(
 ) -> AppResult<Vec<CatalogOwnedTitleRecord>> {
     let mut titles = Vec::<CatalogOwnedTitleRecord>::new();
     for row in rows {
+        let Some(facet) = readable_facet(&row)? else {
+            continue;
+        };
         let title_id = row.text("title_id")?;
         if titles.last().is_none_or(|title| title.id != title_id) {
             titles.push(CatalogOwnedTitleRecord {
                 id: title_id.clone(),
-                facet: parse_facet(&row.text("facet")?),
+                facet,
                 imdb_id: row.opt_text("imdb_id")?,
                 external_ids: Vec::new(),
             });
@@ -5305,7 +5306,9 @@ fn decode_runtime_title_rows(
 ) -> AppResult<Vec<Title>> {
     let base_path = normalized_base_path();
     rows.iter()
-        .map(|row| title_from_projection_row(row, mode, include_external_ids, &base_path))
+        .filter_map(|row| {
+            title_from_projection_row(row, mode, include_external_ids, &base_path).transpose()
+        })
         .collect()
 }
 
@@ -5317,18 +5320,23 @@ fn decode_optional_runtime_title_row(
     let base_path = normalized_base_path();
     row.map(|row| title_from_projection_row(row, mode, include_external_ids, &base_path))
         .transpose()
+        .map(Option::flatten)
 }
 
+/// `None` for a row whose stored facet this build cannot read: no title can be
+/// made of it, so lists leave it out and single reads answer not found.
 fn title_from_projection_row<R>(
     row: &R,
     mode: PersistedTitleReadMode,
     include_external_ids: bool,
     base_path: &str,
-) -> AppResult<Title>
+) -> AppResult<Option<Title>>
 where
     R: TitleProjectionRow,
 {
-    let facet = parse_facet(&row.text("facet")?);
+    let Ok(facet) = MediaFacet::from_stored(&row.text("facet")?) else {
+        return Ok(None);
+    };
     let title = Title {
         id: row.text("id")?,
         library_id: row
@@ -5393,7 +5401,7 @@ where
     let poster_local_path = row.opt_text("poster_local_path")?;
     let background_local_path = row.opt_text("background_local_path")?;
 
-    Ok(finalize_persisted_title(
+    Ok(Some(finalize_persisted_title(
         title,
         PersistedTitleDecodeOptions {
             mode,
@@ -5402,7 +5410,7 @@ where
             poster_local_path: poster_local_path.as_deref(),
             background_local_path: background_local_path.as_deref(),
         },
-    ))
+    )))
 }
 
 /// A title's own settings from its columns and list views. A stored code
@@ -5444,8 +5452,48 @@ fn decode_title_options<R: TitleProjectionRow>(row: &R) -> AppResult<scryer_doma
     })
 }
 
-fn parse_facet(raw: &str) -> MediaFacet {
-    MediaFacet::parse(raw).unwrap_or_default()
+/// A `titles` row whose stored facet this build can read. For a statement that
+/// has already narrowed its rows and pages, limits or returns bare ids.
+const READABLE_FACET_SQL: &str = "LOWER(facet) IN ('anime', 'movie', 'series')";
+
+/// The same condition for the catalog's page and counts, which can cover the
+/// whole table: the few unreadable rows are found once, by the gaps between
+/// the known facets in the facet index, so the count of a library still reads
+/// only its own index.
+const CATALOG_READABLE_FACET_SQL: &str = "titles.id NOT IN (SELECT unreadable.id FROM titles unreadable \
+     WHERE (unreadable.facet < 'anime' \
+        OR (unreadable.facet > 'anime' AND unreadable.facet < 'movie') \
+        OR (unreadable.facet > 'movie' AND unreadable.facet < 'series') \
+        OR unreadable.facet > 'series') \
+       AND LOWER(unreadable.facet) NOT IN ('anime', 'movie', 'series'))";
+
+/// The row's facet, or `None` when this build cannot read it.
+fn readable_facet(row: &SqlRow) -> AppResult<Option<MediaFacet>> {
+    Ok(MediaFacet::from_stored(&row.text("facet")?).ok())
+}
+
+/// The library a stored title belongs to. A row without one falls back to its
+/// facet's default library; when the facet cannot be read either, the title
+/// belongs to no library this build knows, which the empty id says.
+fn stored_title_library_id(library_id: Option<String>, facet: Option<&MediaFacet>) -> String {
+    library_id.unwrap_or_else(|| {
+        facet
+            .map(scryer_domain::default_library_id_for_facet)
+            .unwrap_or_default()
+    })
+}
+
+/// Keeps a row whose facet cannot be read: these reads decide whose folder a
+/// path is, and a title left out would leave its folder unprotected.
+fn delete_preview_info_from_row(row: &SqlRow) -> AppResult<TitleDeletePreviewInfo> {
+    let facet = MediaFacet::from_stored(&row.text("facet")?);
+    Ok(TitleDeletePreviewInfo {
+        title_id: row.text("id")?,
+        library_id: stored_title_library_id(row.opt_text("library_id")?, facet.as_ref().ok()),
+        title_name: row.text("name")?,
+        facet,
+        folder_path: row.opt_text("folder_path")?,
+    })
 }
 
 fn apply_title_metadata_update(title: &mut Title, metadata: TitleMetadataUpdate) -> AppResult<()> {
@@ -6252,6 +6300,8 @@ fn build_title_catalog_options_scope_sql(
     if let Some(facet) = facet {
         clauses.push("titles.facet = {}".to_string());
         args.push(SqlArg::Text(facet.as_str().to_string()));
+    } else {
+        clauses.push(CATALOG_READABLE_FACET_SQL.to_string());
     }
     if !root_folder_ids.is_empty() {
         let root_placeholders = std::iter::repeat_n("{}", root_folder_ids.len())
@@ -6488,6 +6538,8 @@ fn build_title_catalog_where_sql_scoped(
     if let Some(facet) = facet {
         clauses.push("facet = {}".to_string());
         args.push(SqlArg::Text(facet.as_str().to_string()));
+    } else {
+        clauses.push(CATALOG_READABLE_FACET_SQL.to_string());
     }
 
     if let Some(query) = query {
@@ -7620,7 +7672,12 @@ async fn find_existing_title_for_create_tx(
                 .await?;
         match title_ids.as_slice() {
             [] => {}
-            [existing_id] => return load_title_tx(tx, existing_id, true).await,
+            // Refused, never created beside a title that cannot be read.
+            [existing_id] => {
+                return load_title_tx_or_not_found(tx, existing_id, true)
+                    .await
+                    .map(Some);
+            }
             _ => {
                 return Err(AppError::validation_refused(
                     crate::error_reasons::MEDIA_EXTERNAL_ID_AMBIGUOUS,
@@ -8909,6 +8966,8 @@ mod release_day_tests;
 #[cfg(test)]
 mod search_lane_tests;
 #[cfg(test)]
+mod unreadable_facet_tests;
+#[cfg(test)]
 mod wanted_list_tests;
 
 /// One title's SMG artworks and SMG's own pick of each kind.
@@ -9487,7 +9546,7 @@ mod tests {
             .into_iter()
             .map(|(id, facet)| {
                 let canonical_tags = tags.remove(&id).unwrap_or_default();
-                (id, parse_facet(&facet), canonical_tags)
+                (id, MediaFacet::from_stored(&facet).unwrap(), canonical_tags)
             })
             .collect()
     }
@@ -9800,7 +9859,7 @@ mod tests {
             .into_iter()
             .map(|(id, facet)| {
                 let canonical_tags = tags.remove(&id).unwrap_or_default();
-                (id, parse_facet(&facet), canonical_tags)
+                (id, MediaFacet::from_stored(&facet).unwrap(), canonical_tags)
             })
             .collect()
     }

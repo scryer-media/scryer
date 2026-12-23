@@ -1022,8 +1022,9 @@ pub enum RootScopePathVariant {
         /// Every configured root path **outside this library**, canonicalized
         /// the same way, paired with the id of the root that holds it. A root
         /// of this library is never in here: the caller resolved that case to
-        /// [`RootScopePathVariant::FoldInto`] before asking.
-        configured_roots: Vec<(String, PathBuf)>,
+        /// [`RootScopePathVariant::FoldInto`] before asking. The id is `None`
+        /// for a root of a library this version cannot read.
+        configured_roots: Vec<(Option<String>, PathBuf)>,
     },
     /// US5: another configured root of the same library.
     FoldInto {
@@ -1162,10 +1163,16 @@ pub fn check_root_scope_paths(facts: &RootScopePathFacts) -> Result<(), RootScop
     {
         return Err(RootScopeRefusal::new(
             refusal_codes::CHANGE_DESTINATION_IS_CONFIGURED_ROOT,
-            format!(
-                "{} is already configured as root {configured_root_id} of another library",
-                path.display()
-            ),
+            match configured_root_id {
+                Some(root_id) => format!(
+                    "{} is already configured as root {root_id} of another library",
+                    path.display()
+                ),
+                None => format!(
+                    "{} is already configured as a root of another library",
+                    path.display()
+                ),
+            },
         ));
     }
 

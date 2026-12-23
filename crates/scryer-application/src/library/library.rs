@@ -718,6 +718,23 @@ impl AppUseCase {
                 format!("library root '{path}' is already used by {libraries}"),
             ));
         }
+        let current_paths = roots
+            .iter()
+            .map(|root| (normalize_library_root_path(&root.path), root.path.as_str()))
+            .filter(|(normalized, _)| !normalized.is_empty())
+            .collect::<HashMap<_, _>>();
+        for library in self.services.catalog.libraries.list_unreadable().await? {
+            if let Some(path) = library
+                .root_paths
+                .iter()
+                .find_map(|path| current_paths.get(&normalize_library_root_path(path)))
+            {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::library::ROOT_ALREADY_ASSIGNED,
+                    format!("library root '{path}' is already used by {}", library.name),
+                ));
+            }
+        }
         Ok(())
     }
 

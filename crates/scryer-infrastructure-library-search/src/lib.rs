@@ -2078,11 +2078,12 @@ pub async fn rebuild_title_search_projection_on_connection(
     // against or delete: insert straight through.
     let mut after_id = String::new();
     loop {
-        let sources = rebuild_page(&mut *connection, &after_id, false).await?;
-        let Some(last) = sources.last() else {
+        let RebuildPage { last_id, sources } =
+            rebuild_page(&mut *connection, &after_id, false).await?;
+        let Some(last_id) = last_id else {
             break;
         };
-        after_id = last.title_id.clone();
+        after_id = last_id;
         let mut cours = page_bridge_cour_aliases(&mut *connection, &sources).await?;
         let scene_rows =
             page_scene_rows(&mut *connection, &PageDerivation::tvdb_ids(&sources)).await?;
@@ -2133,11 +2134,12 @@ pub async fn rebuild_title_search_projection_on_connection(
     // Pass 2: the titles set aside, each with its derived names.
     let mut after_id = String::new();
     loop {
-        let sources = rebuild_page(&mut *connection, &after_id, true).await?;
-        let Some(last) = sources.last() else {
+        let RebuildPage { last_id, sources } =
+            rebuild_page(&mut *connection, &after_id, true).await?;
+        let Some(last_id) = last_id else {
             break;
         };
-        after_id = last.title_id.clone();
+        after_id = last_id;
         let mut cours = page_bridge_cour_aliases(&mut *connection, &sources).await?;
         let derived = page_derived_names(&mut *connection, &sources, true).await?;
         for (source, names) in sources.iter().zip(derived) {
@@ -2162,13 +2164,22 @@ pub async fn rebuild_title_search_projection_on_connection(
     stamp_collation_version_sqlite(connection).await
 }
 
+/// One page of the rebuild's catalog read.
+struct RebuildPage {
+    /// The last row read, readable or not; `None` past the end of the catalog.
+    /// The next page starts after it.
+    last_id: Option<String>,
+    /// The rows a projection can be made of.
+    sources: Vec<TitleSearchProjectionSource>,
+}
+
 /// One page of the catalog after `after_id`; with `derived_only`, only the
 /// titles the rebuild set derived names aside for.
 async fn rebuild_page(
     connection: &mut sqlx::SqliteConnection,
     after_id: &str,
     derived_only: bool,
-) -> AppResult<Vec<TitleSearchProjectionSource>> {
+) -> AppResult<RebuildPage> {
     let rows = sqlx::query(if derived_only {
         rebuild_title_select!(
             "WHERE id > ? AND id IN (SELECT title_id FROM rebuild_pending_titles)
@@ -2182,7 +2193,17 @@ async fn rebuild_page(
     .fetch_all(&mut *connection)
     .await
     .map_err(|err| AppError::Repository(err.to_string()))?;
-    rows.iter().map(projection_source_from_row).collect()
+    Ok(RebuildPage {
+        last_id: rows
+            .last()
+            .map(|row| row.try_get("id"))
+            .transpose()
+            .map_err(|err| AppError::Repository(err.to_string()))?,
+        sources: rows
+            .iter()
+            .filter_map(|row| projection_source_from_row(row).transpose())
+            .collect::<AppResult<_>>()?,
+    })
 }
 
 /// PostgreSQL half of [`rebuild_page`].
@@ -2190,7 +2211,7 @@ async fn rebuild_page_pg(
     connection: &mut sqlx::PgConnection,
     after_id: &str,
     derived_only: bool,
-) -> AppResult<Vec<TitleSearchProjectionSource>> {
+) -> AppResult<RebuildPage> {
     let rows = sqlx::query(if derived_only {
         rebuild_title_select!(
             "WHERE id > $1 AND id IN (SELECT title_id FROM rebuild_pending_titles)
@@ -2204,7 +2225,17 @@ async fn rebuild_page_pg(
     .fetch_all(&mut *connection)
     .await
     .map_err(|err| AppError::Repository(err.to_string()))?;
-    rows.iter().map(projection_source_from_pg_row).collect()
+    Ok(RebuildPage {
+        last_id: rows
+            .last()
+            .map(|row| row.try_get("id"))
+            .transpose()
+            .map_err(|err| AppError::Repository(err.to_string()))?,
+        sources: rows
+            .iter()
+            .filter_map(|row| projection_source_from_pg_row(row).transpose())
+            .collect::<AppResult<_>>()?,
+    })
 }
 
 /// PostgreSQL half of [`rebuild_title_search_projection_on_connection`].
@@ -2241,11 +2272,12 @@ pub async fn rebuild_title_search_projection_pg_on_connection(
 
     let mut after_id = String::new();
     loop {
-        let sources = rebuild_page_pg(&mut *connection, &after_id, false).await?;
-        let Some(last) = sources.last() else {
+        let RebuildPage { last_id, sources } =
+            rebuild_page_pg(&mut *connection, &after_id, false).await?;
+        let Some(last_id) = last_id else {
             break;
         };
-        after_id = last.title_id.clone();
+        after_id = last_id;
         let mut cours = page_bridge_cour_aliases_pg(&mut *connection, &sources).await?;
         let scene_rows =
             page_scene_rows_pg(&mut *connection, &PageDerivation::tvdb_ids(&sources)).await?;
@@ -2292,11 +2324,12 @@ pub async fn rebuild_title_search_projection_pg_on_connection(
 
     let mut after_id = String::new();
     loop {
-        let sources = rebuild_page_pg(&mut *connection, &after_id, true).await?;
-        let Some(last) = sources.last() else {
+        let RebuildPage { last_id, sources } =
+            rebuild_page_pg(&mut *connection, &after_id, true).await?;
+        let Some(last_id) = last_id else {
             break;
         };
-        after_id = last.title_id.clone();
+        after_id = last_id;
         let mut cours = page_bridge_cour_aliases_pg(&mut *connection, &sources).await?;
         let derived = page_derived_names_pg(&mut *connection, &sources, true).await?;
         for (source, names) in sources.iter().zip(derived) {
@@ -2466,7 +2499,7 @@ pub async fn replace_title_search_projections_tx(
             .map_err(|err| AppError::Repository(err.to_string()))?;
         let sources = rows
             .iter()
-            .map(projection_source_from_row)
+            .filter_map(|row| projection_source_from_row(row).transpose())
             .collect::<AppResult<Vec<_>>>()?;
         let mut cours = page_bridge_cour_aliases(&mut *connection, &sources).await?;
         let derived = page_derived_names(&mut *connection, &sources, false).await?;
@@ -2497,7 +2530,7 @@ pub async fn replace_title_search_projections_pg_tx(
             .map_err(|err| AppError::Repository(err.to_string()))?;
         let sources = rows
             .iter()
-            .map(projection_source_from_pg_row)
+            .filter_map(|row| projection_source_from_pg_row(row).transpose())
             .collect::<AppResult<Vec<_>>>()?;
         let mut cours = page_bridge_cour_aliases_pg(&mut *connection, &sources).await?;
         let derived = page_derived_names_pg(&mut *connection, &sources, false).await?;
@@ -2599,22 +2632,27 @@ fn aliases_with_search_aliases(
     aliases
 }
 
+/// `None` for a title whose stored facet this build cannot read: search never
+/// offers it.
 fn projection_source_from_row(
     row: &sqlx::sqlite::SqliteRow,
-) -> AppResult<TitleSearchProjectionSource> {
+) -> AppResult<Option<TitleSearchProjectionSource>> {
     let facet_raw: String = row
         .try_get("facet")
         .map_err(|err| AppError::Repository(err.to_string()))?;
+    let Ok(facet) = MediaFacet::from_stored(&facet_raw) else {
+        return Ok(None);
+    };
     let aliases_json: String = row.try_get("aliases").unwrap_or_else(|_| "[]".to_string());
     let tagged_aliases_json: String = row
         .try_get("tagged_aliases_json")
         .unwrap_or_else(|_| "[]".to_string());
 
-    Ok(TitleSearchProjectionSource {
+    Ok(Some(TitleSearchProjectionSource {
         title_id: row
             .try_get("id")
             .map_err(|err| AppError::Repository(err.to_string()))?,
-        facet: MediaFacet::parse(&facet_raw).unwrap_or_default(),
+        facet,
         name: row
             .try_get("name")
             .map_err(|err| AppError::Repository(err.to_string()))?,
@@ -2640,7 +2678,7 @@ fn projection_source_from_row(
             )
             .unwrap_or_default(),
         ),
-    })
+    }))
 }
 
 /// PostgreSQL keeps `aliases` and `tagged_aliases_json` as `jsonb`, so they
@@ -2659,18 +2697,22 @@ fn pg_json_column<T: serde::de::DeserializeOwned + Default>(
     .map_err(|err| AppError::Repository(err.to_string()))
 }
 
+/// PostgreSQL half of [`projection_source_from_row`].
 fn projection_source_from_pg_row(
     row: &sqlx::postgres::PgRow,
-) -> AppResult<TitleSearchProjectionSource> {
+) -> AppResult<Option<TitleSearchProjectionSource>> {
     let facet_raw: String = row
         .try_get("facet")
         .map_err(|err| AppError::Repository(err.to_string()))?;
+    let Ok(facet) = MediaFacet::from_stored(&facet_raw) else {
+        return Ok(None);
+    };
 
-    Ok(TitleSearchProjectionSource {
+    Ok(Some(TitleSearchProjectionSource {
         title_id: row
             .try_get("id")
             .map_err(|err| AppError::Repository(err.to_string()))?,
-        facet: MediaFacet::parse(&facet_raw).unwrap_or_default(),
+        facet,
         name: row
             .try_get("name")
             .map_err(|err| AppError::Repository(err.to_string()))?,
@@ -2687,7 +2729,7 @@ fn projection_source_from_pg_row(
             &pg_json_column::<Vec<scryer_domain::ExternalId>>(row, "external_ids")
                 .unwrap_or_default(),
         ),
-    })
+    }))
 }
 
 #[cfg(test)]

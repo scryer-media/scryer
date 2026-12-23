@@ -420,12 +420,7 @@ impl AppUseCase {
         // The folder walks and stats behind each title's facts are the
         // preview's cost; a bounded fan-out overlaps them, and `buffered` hands
         // the drafts back in title order.
-        let all_root_paths = self
-            .all_library_root_folders()
-            .await?
-            .into_iter()
-            .map(|root| root.path)
-            .collect::<Vec<_>>();
+        let all_root_paths = self.all_library_root_paths().await?;
         // The per-title ledger and catalog reads, once for the root's titles in
         // bounded chunks rather than several round trips per title.
         let scope_title_ids: Vec<String> = titles.iter().map(|title| title.id.clone()).collect();
@@ -768,7 +763,16 @@ impl AppUseCase {
                             continue;
                         }
                         configured_roots.push((
-                            root.id,
+                            Some(root.id),
+                            canonical_or_lexical(&stored_path_to_path_buf(path)).await,
+                        ));
+                    }
+                }
+                for path in self.unreadable_library_root_paths().await? {
+                    let path = path.trim();
+                    if !path.is_empty() {
+                        configured_roots.push((
+                            None,
                             canonical_or_lexical(&stored_path_to_path_buf(path)).await,
                         ));
                     }

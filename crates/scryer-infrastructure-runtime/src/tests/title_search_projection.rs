@@ -700,3 +700,42 @@ async fn rebuild_gives_the_same_names_whatever_the_title_order() -> AppResult<()
     assert!(aliases("Quiet Meridian (Revival)").is_empty());
     Ok(())
 }
+
+/// More unreadable titles than one rebuild page holds, sorted first: the
+/// rebuild projects none of them and still reaches the title after them.
+#[tokio::test]
+async fn rebuild_skips_titles_with_an_unreadable_facet_and_reads_on() -> AppResult<()> {
+    let db = std::env::temp_dir().join(format!(
+        "scryer_title_search_unreadable_facet_{}.db",
+        Id::new().0
+    ));
+    let services = SqliteServices::new(db.to_string_lossy()).await?;
+    let catalog = TitleStore::new(services.datastore());
+    let title = multilingual_title("z-readable", "Emberfall", Some("eng"), None, &[], &[]);
+    TitleRepository::create(&catalog, title).await?;
+    sqlx::query(
+        "WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 501)
+         INSERT INTO titles
+             (id, library_id, root_folder_id, name, facet, monitored, created_at)
+         SELECT printf('a-unreadable-%04d', seq.n), readable.library_id,
+                readable.root_folder_id, printf('Cinderwake %d', seq.n),
+                'synthetic-facet', 1, '2026-01-01T00:00:00Z'
+           FROM seq, titles readable
+          WHERE readable.id = 'z-readable'",
+    )
+    .execute(services.pool())
+    .await
+    .map_err(|error| AppError::Repository(error.to_string()))?;
+
+    scryer_infrastructure_library_search::rebuild_title_search_projection(services.pool()).await?;
+
+    let projected: Vec<String> =
+        sqlx::query_scalar("SELECT DISTINCT title_id FROM title_search_terms")
+            .fetch_all(services.pool())
+            .await
+            .map_err(|error| AppError::Repository(error.to_string()))?;
+    services.pool().close().await;
+    let _ = std::fs::remove_file(&db);
+    assert_eq!(projected, ["z-readable"]);
+    Ok(())
+}

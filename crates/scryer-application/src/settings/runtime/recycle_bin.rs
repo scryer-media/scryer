@@ -315,12 +315,12 @@ impl AppUseCase {
         if custom_path.is_none() {
             return Ok(Vec::new());
         }
-        self.all_library_root_folders()
+        self.all_library_root_paths()
             .await
             .map(|roots| {
                 roots
                     .into_iter()
-                    .map(|root| Self::normalize_recycle_config_path(Path::new(root.path.trim())))
+                    .map(|root| Self::normalize_recycle_config_path(Path::new(root.trim())))
                     .filter(|root| !root.is_empty())
                     .collect()
             })
@@ -592,10 +592,10 @@ impl AppUseCase {
         let path = path.filter(|path| *path != stored_path);
         if let Some(Some(path)) = path.as_ref() {
             let configured_roots = self
-                .all_library_root_folders()
+                .all_library_root_paths()
                 .await?
                 .into_iter()
-                .map(|root| Self::normalize_recycle_config_path(Path::new(root.path.trim())))
+                .map(|root| Self::normalize_recycle_config_path(Path::new(root.trim())))
                 .filter(|root| !root.is_empty())
                 .collect::<Vec<_>>();
             if let Some(error) =

@@ -6,6 +6,8 @@ pub(super) struct MockLibraryRepo {
     pub(super) get_by_id_reads: AtomicUsize,
     /// While set, `get_by_id` fails as an unreadable store would.
     pub(super) get_by_id_fails: std::sync::atomic::AtomicBool,
+    /// Stored libraries whose facet cannot be read.
+    pub(super) unreadable: Arc<Mutex<Vec<crate::UnreadableLibrary>>>,
 }
 
 impl MockLibraryRepo {
@@ -14,6 +16,7 @@ impl MockLibraryRepo {
             libraries: Arc::new(Mutex::new(libraries)),
             get_by_id_reads: AtomicUsize::new(0),
             get_by_id_fails: std::sync::atomic::AtomicBool::new(false),
+            unreadable: Arc::default(),
         }
     }
 
@@ -90,6 +93,10 @@ impl LibraryRepository for MockLibraryRepo {
             .filter(|library| facet.as_ref().is_none_or(|facet| &library.facet == facet))
             .cloned()
             .collect())
+    }
+
+    async fn list_unreadable(&self) -> AppResult<Vec<crate::UnreadableLibrary>> {
+        Ok(self.unreadable.lock().await.clone())
     }
 
     async fn get_by_id(&self, id: &str) -> AppResult<Option<Library>> {

@@ -2381,12 +2381,7 @@ impl AppUseCase {
         // its titles.
         let context = rename_overlap::current_rename_overlap_context();
         let recorded = context.recorded_title_folders(self, &preview.facet).await?;
-        let roots = self
-            .all_library_root_folders()
-            .await?
-            .into_iter()
-            .map(|root| root.path)
-            .collect::<Vec<_>>();
+        let roots = self.all_library_root_paths().await?;
         let spellings = context
             .comparison_spellings(&preview.title_folders, &recorded, roots)
             .await;
@@ -2593,12 +2588,7 @@ impl AppUseCase {
         library_id: &str,
         folder_path: &str,
     ) -> AppResult<Option<crate::title_folder_rules::TitleFolderRootViolation>> {
-        let all_roots = self
-            .all_library_root_folders()
-            .await?
-            .into_iter()
-            .map(|root| root.path)
-            .collect::<Vec<_>>();
+        let all_roots = self.all_library_root_paths().await?;
         let mut library_roots = self
             .services
             .catalog
@@ -2720,7 +2710,7 @@ impl AppUseCase {
             warn!(
                 title_id = %title.id,
                 folder_path = %planned.folder_path,
-                owner_title_id = %owner.id,
+                owner_title_id = %owner.title_id,
                 "not repairing the title's folder record: another title owns the planned folder"
             );
             return Ok(());
@@ -2849,7 +2839,7 @@ impl AppUseCase {
                 crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE,
                 format!(
                     "the renamed folder {folder_path} is owned by title {}; the previous folder is kept",
-                    owner.id
+                    owner.title_id
                 ),
             ));
         }
