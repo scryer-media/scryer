@@ -57,7 +57,10 @@ import type {
   TitleHistoryEvent,
   TitleReleaseBlocklistEntry,
 } from "@/components/containers/series-overview-container";
-import type { DownloadQueueItem } from "@/lib/types/download-queue";
+import type {
+  DownloadDisplayState,
+  DownloadQueueItem,
+} from "@/lib/types/download-queue";
 import { TitleHistoryModal } from "@/components/common/title-history-modal";
 import { TitleSearchDownloadClientNotice } from "@/components/common/title-search-download-client-notice";
 import { TitleBlockedReleasesSection } from "@/components/common/title-blocked-releases-section";
@@ -129,25 +132,25 @@ import {
 
 const TIMELINE_MENU_ITEMS = { items: SERIES_MENU_ITEM_SELECTOR };
 
-const EPISODE_QUEUE_PRECEDENCE: Record<string, number> = {
-  downloading: 0,
-  post_processing: 1,
-  queued: 2,
-  paused: 3,
-  import_pending: 4,
-  importing: 5,
-};
+/** The states an episode shows first; every other one ranks after them. */
+const EPISODE_QUEUE_PRECEDENCE: Partial<Record<DownloadDisplayState, number>> =
+  {
+    DOWNLOADING: 0,
+    POST_PROCESSING: 1,
+    QUEUED: 2,
+    PAUSED: 3,
+    IMPORT_PENDING: 4,
+    IMPORTING: 5,
+  };
 
 function compareEpisodeQueueItems(
   left: DownloadQueueItem,
   right: DownloadQueueItem,
 ): number {
   const leftRank =
-    EPISODE_QUEUE_PRECEDENCE[left.displayState.toLowerCase()] ??
-    Number.MAX_SAFE_INTEGER;
+    EPISODE_QUEUE_PRECEDENCE[left.displayState] ?? Number.MAX_SAFE_INTEGER;
   const rightRank =
-    EPISODE_QUEUE_PRECEDENCE[right.displayState.toLowerCase()] ??
-    Number.MAX_SAFE_INTEGER;
+    EPISODE_QUEUE_PRECEDENCE[right.displayState] ?? Number.MAX_SAFE_INTEGER;
   if (leftRank !== rightRank) {
     return leftRank - rightRank;
   }
