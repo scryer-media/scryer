@@ -6018,7 +6018,6 @@ export const POST_PROCESSING_SCRIPT_FIELDS = `
     trigger
     schedule {${SCRIPT_SCHEDULE_FIELDS}    }
     runOnStartup
-    scheduleDescription
     createdAt
     updatedAt
 `;

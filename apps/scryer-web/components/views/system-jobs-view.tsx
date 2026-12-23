@@ -78,7 +78,7 @@ import {
   formatUiTime,
 } from "@/lib/utils/date-format";
 import {
-  describeScriptSchedule,
+  describeSchedule,
   documentUiLanguage,
   isCronDescriptionLocaleLoaded,
   loadCronDescriptionLocale,
@@ -1140,7 +1140,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
               id={nameId("schedule")}
               className={`w-[12rem] max-w-[12rem] ${JOBS_MUTED_TEXT_CLASS}`}
             >
-              {describeCustomSchedule(script, job)}
+              {describeCustomSchedule(script)}
               {renderScheduleError(job)}
             </TableCell>
             <TableCell
@@ -1195,16 +1195,12 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
       },
     );
 
-  const describeCustomSchedule = (
-    script: PostProcessingScript,
-    job: JobTableRow["job"],
-  ) =>
-    describeScriptSchedule(
-      script.schedule,
-      script.scheduleDescription || job.schedule.description,
-      uiLanguage,
-      { use24HourTimeFormat: dateTimeFormat === "ISO24H" ? true : undefined },
-    ) ?? "--";
+  const describeCustomSchedule = (script: PostProcessingScript) =>
+    script.schedule
+      ? describeSchedule(script.schedule, t, uiLanguage, {
+          use24HourTimeFormat: dateTimeFormat === "ISO24H" ? true : undefined,
+        })
+      : "--";
 
   /** An attention line for a stored schedule the server cannot evaluate. */
   const renderScheduleError = (job: JobTableRow["job"]) => {
@@ -1333,7 +1329,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                     {t("jobs.column.schedule")}
                   </p>
                   <p className="text-sm text-[var(--scry-ink2)]">
-                    {describeCustomSchedule(script, job)}
+                    {describeCustomSchedule(script)}
                   </p>
                   {renderScheduleError(job)}
                 </div>
@@ -1723,10 +1719,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                     </p>
                     <p className="mt-1 text-sm text-[var(--scry-ink2)]">
                       {selectedCustomScript
-                        ? describeCustomSchedule(
-                            selectedCustomScript,
-                            selectedJob,
-                          )
+                        ? describeCustomSchedule(selectedCustomScript)
                         : jobScheduleDescription(selectedJob, t)}
                     </p>
                     <p className={`mt-1 text-xs ${JOBS_MUTED_TEXT_CLASS}`}>
