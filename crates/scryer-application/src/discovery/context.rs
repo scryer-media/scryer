@@ -749,7 +749,7 @@ pub(crate) fn public_feed_item_records(
                 &empty_provenance,
                 now,
             )?;
-            record.matched_subject_keys.clear();
+            record.matched_subjects.clear();
             record.matched_subject_titles.clear();
             record.matched_subject_count = 0;
             record.library_provenance.clear();

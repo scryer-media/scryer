@@ -60,8 +60,7 @@ fn rail_and_page(
     let page = compose_discovery_browse_items(
         items.to_vec(),
         &context,
-        DiscoveryPersonalizedRail::ForYou.medium_policy(),
-        DiscoveryPersonalizedRail::ForYou.lead(),
+        DiscoveryRail::ForYou,
         &HashSet::new(),
     );
     (ids(&rail.items), ids(&page))
@@ -187,7 +186,10 @@ fn a_rail_skips_other_versions_of_what_the_library_holds() {
         items.extend(films(prefix, 2, best_score, |item| {
             related_as(item, relation, subtype);
             // Each is found through its own library title.
-            item.matched_subject_keys = vec![format!("tmdb:movie:{}", item.id)];
+            item.matched_subjects = vec![DiscoveryMatchedSubject::unmeasured(format!(
+                "tmdb:movie:{}",
+                item.id
+            ))];
         }));
     }
     let (rail, page) = rail_and_page(&items, 8, DiscoveryRailCompositionSettings::default());

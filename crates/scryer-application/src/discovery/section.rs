@@ -673,9 +673,10 @@ pub(super) fn continue_discovery_personalized_rail(
         );
     }
     let mut section = shelf.into_iter().nth(position)?;
+    let rail = rail.resolve(watched_seeds)?;
     let members = match rail {
-        DiscoveryPersonalizedRail::Label(family) => {
-            let entry = discovery_rail_label(*family, section.label_key.as_deref()?)?;
+        DiscoveryRail::Label(family) => {
+            let entry = discovery_rail_label(family, section.label_key.as_deref()?)?;
             listable
                 .into_iter()
                 .filter(|item| {
@@ -689,20 +690,11 @@ pub(super) fn continue_discovery_personalized_rail(
                 })
                 .collect()
         }
-        DiscoveryPersonalizedRail::Watched { title_id } => {
-            let seed = watched_seeds
-                .iter()
-                .find(|seed| seed.title_id == *title_id)?;
-            seed.members(&listable)
-        }
-        DiscoveryPersonalizedRail::ForYou => listable,
+        DiscoveryRail::Watched(seed) => seed.members(&listable),
+        DiscoveryRail::ForYou => listable,
     };
     section.items.extend(compose_discovery_browse_items(
-        members,
-        context,
-        rail.medium_policy(),
-        rail.lead(),
-        &claimed,
+        members, context, rail, &claimed,
     ));
     section.total_count = section.items.len() as i64;
     Some(section)
@@ -1939,7 +1931,7 @@ mod cache_tests {
         let candidate = DiscoveryHomeCandidate {
             item: candidate_item,
             discovery_title_id: "title-1".to_string(),
-            matched_subject_keys: Vec::new(),
+            matched_subjects: Vec::new(),
             affinity_terms: Vec::new(),
             relation_kinds: Vec::new(),
             relation_subtypes: Vec::new(),

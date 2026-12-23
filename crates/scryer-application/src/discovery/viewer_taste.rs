@@ -139,9 +139,9 @@ impl DiscoveryViewerTaste {
             .into_iter()
             .filter_map(|item| {
                 let matched = item
-                    .matched_subject_keys
+                    .matched_subjects
                     .iter()
-                    .filter_map(|key| watched_by_subject_key.get(key.as_str()))
+                    .filter_map(|subject| watched_by_subject_key.get(subject.key.as_str()))
                     .flatten()
                     .copied()
                     .collect::<BTreeSet<_>>()
@@ -282,9 +282,9 @@ fn continuation_lift(
         .filter(|title| title.was_played)
         .map(|title| {
             let is_only_match = item
-                .matched_subject_keys
+                .matched_subjects
                 .iter()
-                .all(|key| title.subject_keys.contains(key));
+                .all(|subject| title.subject_keys.contains(&subject.key));
             let lift = if is_only_match {
                 DISCOVERY_TASTE_CONTINUES_LIFT
             } else {

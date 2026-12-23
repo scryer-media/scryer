@@ -71,16 +71,14 @@ pub(super) fn discovery_item_franchises<'a>(
             .any(continues),
     };
     if continues_a_match {
-        let subject_keys = match candidate {
-            Some(candidate) if item.matched_subject_keys.is_empty() => {
-                &candidate.matched_subject_keys
-            }
-            _ => &item.matched_subject_keys,
+        let subjects = match candidate {
+            Some(candidate) if item.matched_subjects.is_empty() => &candidate.matched_subjects,
+            _ => &item.matched_subjects,
         };
         franchises.extend(
-            subject_keys
+            subjects
                 .iter()
-                .map(|key| DiscoveryFranchiseKey::Continues(key)),
+                .map(|subject| DiscoveryFranchiseKey::Continues(&subject.key)),
         );
     }
     franchises

@@ -1059,6 +1059,28 @@ pub struct DiscoveryItemLibraryProvenanceRecord {
 
 pub type DiscoveryAffinitySignalRecord = scryer_domain::CanonicalMediaAffinitySignal;
 
+/// A library title that led to a discovery item.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq)]
+pub struct DiscoveryMatchedSubject {
+    /// The key the discovery context submitted the title under.
+    pub key: String,
+    /// How close the item is to this one title, from 0 (unrelated) to 1.
+    /// Comparable between items matched to the same title, though a value from
+    /// an incremental answer can be lower than a full snapshot would give the
+    /// same pair. `None` when the gateway did not measure it.
+    #[serde(default)]
+    pub closeness: Option<f64>,
+}
+
+impl DiscoveryMatchedSubject {
+    pub fn unmeasured(key: impl Into<String>) -> Self {
+        Self {
+            key: key.into(),
+            closeness: None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq)]
 pub struct DiscoveryItemRecord {
     pub id: String,
@@ -1126,7 +1148,9 @@ pub struct DiscoveryItemRecord {
     pub recommendation_score: Option<f64>,
     /// The target's own popularity base rank.
     pub base_rank: Option<f64>,
-    pub matched_subject_keys: Vec<String>,
+    /// Absent on cached payloads written before it replaced a list of keys.
+    #[serde(default)]
+    pub matched_subjects: Vec<DiscoveryMatchedSubject>,
     pub matched_subject_titles: Vec<String>,
     pub matched_subject_count: i32,
     pub library_provenance: Vec<DiscoveryItemLibraryProvenanceRecord>,
@@ -1155,7 +1179,7 @@ pub struct DiscoveryItemRecord {
 pub struct DiscoveryHomeCandidate {
     pub item: DiscoveryItemRecord,
     pub discovery_title_id: String,
-    pub matched_subject_keys: Vec<String>,
+    pub matched_subjects: Vec<DiscoveryMatchedSubject>,
     pub affinity_terms: Vec<String>,
     /// How the gateway related this title to the titles it matched, merged
     /// over all of them: which relation belongs to which title is not known.

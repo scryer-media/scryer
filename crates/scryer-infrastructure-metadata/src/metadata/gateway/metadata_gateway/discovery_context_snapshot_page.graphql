@@ -112,6 +112,7 @@ fragment DiscoveryContextSnapshotTitleFields on DiscoveryContextSnapshotTitle {
   matched_subject_keys
   matched_subject_titles
   matched_subject_count
+  matched_subject_closeness
   tmdb_collection_id
   tmdb_collection_name
   owned_in_input

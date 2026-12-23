@@ -81,7 +81,7 @@ fn a_rail_shows_two_titles_that_continue_the_same_library_title() {
     let continues = |relation: &'static str| {
         move |item: &mut DiscoveryItemRecord| {
             item.relation_types = vec![relation.to_string()];
-            item.matched_subject_keys = vec!["tmdb:movie:1".to_string()];
+            item.matched_subjects = vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:1")];
         }
     };
     let mut items = films("sequel", 3, 100, continues("sequel"));
@@ -99,13 +99,7 @@ fn a_page_lists_a_whole_franchise_and_puts_it_off_while_others_remain() {
     let mut items = films("series", 6, 100, same_collection);
     items.extend(films("other", 10, 50, |_| {}));
     let listed = with_context(&items.clone(), 10, |context, _| {
-        compose_discovery_browse_items(
-            items,
-            context,
-            DiscoveryRailMediumPolicy::ShareCapped,
-            DiscoveryRailLead::MostRelevant,
-            &HashSet::new(),
-        )
+        compose_discovery_browse_items(items, context, DiscoveryRail::ForYou, &HashSet::new())
     })
     .into_iter()
     .map(|item| item.id)
@@ -159,7 +153,7 @@ fn a_lean_card_is_judged_by_its_candidate() {
     let candidate = DiscoveryHomeCandidate {
         item: item.clone(),
         discovery_title_id: "title-1".to_string(),
-        matched_subject_keys: vec!["tmdb:movie:1".to_string()],
+        matched_subjects: vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:1")],
         affinity_terms: Vec::new(),
         relation_kinds: vec![DiscoveryRelationKind::Sequel],
         relation_subtypes: vec![DiscoveryRelationSubtype::from_wire("collection:tmdb:500")],

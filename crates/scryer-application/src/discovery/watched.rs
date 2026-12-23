@@ -46,40 +46,95 @@ impl DiscoveryPersonalizedRail {
             })
     }
 
-    pub(super) fn medium_policy(&self) -> DiscoveryRailMediumPolicy {
+    /// This rail ready to compose, unless it is named after a title that is
+    /// not one of `seeds`.
+    pub(super) fn resolve<'a>(
+        &self,
+        seeds: &'a [DiscoveryWatchedSeed],
+    ) -> Option<DiscoveryRail<'a>> {
+        match self {
+            Self::ForYou => Some(DiscoveryRail::ForYou),
+            Self::Label(family) => Some(DiscoveryRail::Label(*family)),
+            Self::Watched { title_id } => seeds
+                .iter()
+                .find(|seed| seed.title_id == *title_id)
+                .map(DiscoveryRail::Watched),
+        }
+    }
+}
+
+/// A [`DiscoveryPersonalizedRail`] with everything composing it needs. How it
+/// is ordered and capped follows from which rail it is, and from nothing else.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum DiscoveryRail<'a> {
+    ForYou,
+    Label(DiscoveryRailLabelFamily),
+    Watched(&'a DiscoveryWatchedSeed),
+}
+
+impl<'a> DiscoveryRail<'a> {
+    pub(super) fn medium_policy(self) -> DiscoveryRailMediumPolicy {
         match self {
             Self::ForYou | Self::Label(_) => DiscoveryRailMediumPolicy::ShareCapped,
-            Self::Watched { .. } => DiscoveryRailMediumPolicy::AdmittedOnly,
+            Self::Watched(_) => DiscoveryRailMediumPolicy::AdmittedOnly,
         }
     }
 
-    pub(super) fn lead(&self) -> DiscoveryRailLead {
+    pub(super) fn lead(self) -> DiscoveryRailLead<'a> {
         match self {
             Self::ForYou | Self::Label(_) => DiscoveryRailLead::MostRelevant,
-            Self::Watched { .. } => DiscoveryRailLead::FewestMatchedTitles,
+            Self::Watched(seed) => DiscoveryRailLead::ClosestToTitle(seed),
         }
     }
 
     /// What a log line may call this rail. A watched rail's section id names
     /// a title the viewer watched, so only its type is ever logged.
-    pub(super) fn log_name<'a>(&self, section_id: &'a str) -> &'a str {
+    pub(super) fn log_name<'s>(self, section_id: &'s str) -> &'s str {
         match self {
             Self::ForYou | Self::Label(_) => section_id,
-            Self::Watched { .. } => DISCOVERY_WATCHED_SECTION_TYPE,
+            Self::Watched(_) => DISCOVERY_WATCHED_SECTION_TYPE,
         }
     }
 }
 
 /// Which of a rail's items come first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum DiscoveryRailLead {
+pub(super) enum DiscoveryRailLead<'a> {
     /// The most relevant to the library and the viewer.
     MostRelevant,
-    /// The ones the fewest library titles led to, the most relevant first
-    /// among equals. A rail named after one title leads with what that title
-    /// in particular leads to: an item most of the library leads to is merely
-    /// popular and says little about any one of them.
-    FewestMatchedTitles,
+    /// The closest to the title the rail is named after, the most relevant
+    /// first among equals. See [`DiscoveryWatchedSeed::closest_first`].
+    ClosestToTitle(&'a DiscoveryWatchedSeed),
+}
+
+/// Where an item stands in a rail named after one title.
+#[derive(Clone, Copy, Debug)]
+enum DiscoveryTitleProximity {
+    /// How close the gateway measured the item to be to the title.
+    Measured(f64),
+    /// Not measured. An item most of the library leads to is merely popular
+    /// and says little about any one title, so fewer matches stand in for
+    /// closer.
+    Unmeasured { matched_titles: usize },
+}
+
+impl DiscoveryTitleProximity {
+    /// Closest first, everything measured before anything that is not.
+    fn compare_closest_first(self, other: Self) -> Ordering {
+        match (self, other) {
+            (Self::Measured(left), Self::Measured(right)) => right.total_cmp(&left),
+            (Self::Measured(_), Self::Unmeasured { .. }) => Ordering::Less,
+            (Self::Unmeasured { .. }, Self::Measured(_)) => Ordering::Greater,
+            (
+                Self::Unmeasured {
+                    matched_titles: left,
+                },
+                Self::Unmeasured {
+                    matched_titles: right,
+                },
+            ) => left.cmp(&right),
+        }
+    }
 }
 
 /// How a rail treats a medium the library holds little of. Every rail leaves
@@ -105,9 +160,39 @@ pub(super) struct DiscoveryWatchedSeed {
 
 impl DiscoveryWatchedSeed {
     pub(super) fn matches(&self, item: &DiscoveryItemRecord) -> bool {
-        item.matched_subject_keys
+        item.matched_subjects
             .iter()
-            .any(|key| self.subject_keys.contains(key))
+            .any(|subject| self.subject_keys.contains(&subject.key))
+    }
+
+    /// How close `item` is to this title. A title submitted under several keys
+    /// counts by the one the item is closest to.
+    fn proximity(&self, item: &DiscoveryItemRecord) -> DiscoveryTitleProximity {
+        item.matched_subjects
+            .iter()
+            .filter(|subject| self.subject_keys.contains(&subject.key))
+            .filter_map(|subject| subject.closeness)
+            .max_by(f64::total_cmp)
+            .map_or_else(
+                || DiscoveryTitleProximity::Unmeasured {
+                    matched_titles: discovery_item_matched_title_count(item),
+                },
+                DiscoveryTitleProximity::Measured,
+            )
+    }
+
+    /// `items`, each under its identity key, with the closest to this title
+    /// first. Equals keep the order they came in.
+    pub(super) fn closest_first(
+        &self,
+        items: Vec<(String, DiscoveryItemRecord)>,
+    ) -> Vec<(String, DiscoveryItemRecord)> {
+        let mut ranked = items
+            .into_iter()
+            .map(|entry| (self.proximity(&entry.1), entry))
+            .collect::<Vec<_>>();
+        ranked.sort_by(|(left, _), (right, _)| left.compare_closest_first(*right));
+        ranked.into_iter().map(|(_, entry)| entry).collect()
     }
 
     /// The `items` found through this title.
@@ -135,9 +220,7 @@ impl DiscoveryWatchedSeed {
             DISCOVERY_WATCHED_SECTION_TYPE.to_string(),
             format!("Because you watched {}", self.title),
             members,
-            &DiscoveryPersonalizedRail::Watched {
-                title_id: self.title_id.clone(),
-            },
+            DiscoveryRail::Watched(self),
             context,
             emitted_item_keys,
         )?;
@@ -151,10 +234,10 @@ impl DiscoveryWatchedSeed {
 }
 
 /// How many library titles led to `item`.
-pub(super) fn discovery_item_matched_title_count(item: &DiscoveryItemRecord) -> usize {
+fn discovery_item_matched_title_count(item: &DiscoveryItemRecord) -> usize {
     usize::try_from(item.matched_subject_count)
         .unwrap_or(0)
-        .max(item.matched_subject_keys.len())
+        .max(item.matched_subjects.len())
 }
 
 /// The watched rails of a home, latest play first. A seed whose titles do not

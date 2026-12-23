@@ -22,7 +22,8 @@ fn recommended_for(title_id: &str, items: Vec<DiscoveryItemRecord>) -> Vec<Disco
         .into_iter()
         .enumerate()
         .map(|(index, mut item)| {
-            item.matched_subject_keys = vec![subject_key(title_id)];
+            item.matched_subjects =
+                vec![DiscoveryMatchedSubject::unmeasured(subject_key(title_id))];
             item.recommendation_score = Some((count - index) as f64);
             item
         })
@@ -172,7 +173,9 @@ fn two_rails_at_most_latest_play_first_and_never_a_claimed_title() {
     items.extend(movies_for("second", 9));
     items.extend(movies_for("third", 9));
     // Recommended for both: the later play keeps it.
-    items[0].matched_subject_keys.push(subject_key("second"));
+    items[0]
+        .matched_subjects
+        .push(DiscoveryMatchedSubject::unmeasured(subject_key("second")));
     let claimed = HashSet::from(["tmdb:movie:first-1".to_string()]);
     let sections = compose(
         &items,
@@ -435,8 +438,11 @@ fn a_watched_section_id_names_its_title_and_never_reaches_a_log() {
             title_id: "title-1".to_string()
         })
     );
+    let seeds = [seed("title-1")];
     assert_eq!(
         rail.expect("a watched rail")
+            .resolve(&seeds)
+            .expect("a rail for a seed")
             .log_name("because_you_watched_title-1"),
         "BECAUSE_YOU_WATCHED"
     );
@@ -446,4 +452,53 @@ fn a_watched_section_id_names_its_title_and_never_reaches_a_log() {
             None
         );
     }
+}
+
+#[test]
+fn a_title_submitted_under_two_keys_counts_by_the_closest_one() {
+    let seed = DiscoveryWatchedSeed {
+        subject_keys: HashSet::from(["key-a".to_string(), "key-b".to_string()]),
+        ..seed("title")
+    };
+    let item = |id: &str, subjects: &[(&str, Option<f64>)]| {
+        let mut item = affinity_test_item(id, "movie", &[]);
+        item.matched_subjects = subjects
+            .iter()
+            .map(|(key, closeness)| DiscoveryMatchedSubject {
+                key: (*key).to_string(),
+                closeness: *closeness,
+            })
+            .collect();
+        (id.to_string(), item)
+    };
+
+    let ranked = seed.closest_first(vec![
+        item("neither", &[("key-a", None), ("key-b", None)]),
+        item(
+            "both-middling",
+            &[("key-a", Some(0.5)), ("key-b", Some(0.6))],
+        ),
+        item("one-unmeasured", &[("key-a", None), ("key-b", Some(0.7))]),
+        item(
+            "closest-by-second",
+            &[("key-a", Some(0.1)), ("key-b", Some(0.9))],
+        ),
+        item(
+            "closest-by-first",
+            &[("key-a", Some(0.8)), ("key-b", Some(0.2))],
+        ),
+        item("other-title", &[("key-a", Some(0.3)), ("key-c", Some(1.0))]),
+    ]);
+
+    assert_eq!(
+        ranked.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(),
+        [
+            "closest-by-second",
+            "closest-by-first",
+            "one-unmeasured",
+            "both-middling",
+            "other-title",
+            "neither",
+        ]
+    );
 }

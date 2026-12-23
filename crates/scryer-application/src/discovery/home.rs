@@ -79,7 +79,7 @@ pub(super) fn home_candidate_selection_item(
     candidate: &DiscoveryHomeCandidate,
 ) -> DiscoveryItemRecord {
     let mut item = candidate.item.clone();
-    item.matched_subject_keys = candidate.matched_subject_keys.clone();
+    item.matched_subjects = candidate.matched_subjects.clone();
     item.facet_terms = candidate.affinity_terms.clone();
     item
 }
@@ -117,7 +117,8 @@ pub(super) fn discovery_home_subject_keys(result: &DiscoveryHomeResult) -> BTree
                 .iter()
                 .flat_map(|section| section.items.iter()),
         )
-        .flat_map(|item| item.matched_subject_keys.iter().cloned())
+        .flat_map(|item| item.matched_subjects.iter())
+        .map(|subject| subject.key.clone())
         .collect()
 }
 
@@ -250,7 +251,7 @@ pub(super) fn adopt_resolved_matched_subjects(
         .collect::<HashMap<_, _>>();
     for item in items {
         if let Some(resolved) = resolved_by_id.get(item.id.as_str()) {
-            item.matched_subject_keys = resolved.matched_subject_keys.clone();
+            item.matched_subjects = resolved.matched_subjects.clone();
             item.matched_subject_titles = resolved.matched_subject_titles.clone();
             item.matched_subject_count = resolved.matched_subject_count;
         }
@@ -858,7 +859,7 @@ pub(super) fn personalized_section_results_in_context(
         "FOR_YOU".to_string(),
         "For You".to_string(),
         visible_items,
-        &DiscoveryPersonalizedRail::ForYou,
+        DiscoveryRail::ForYou,
         context,
         &mut emitted_item_keys,
     ));
@@ -1020,7 +1021,7 @@ pub(super) fn compose_personalized_section(
     section_type: String,
     title: String,
     items: Vec<DiscoveryItemRecord>,
-    rail: &DiscoveryPersonalizedRail,
+    rail: DiscoveryRail<'_>,
     context: &DiscoveryRailContext<'_>,
     emitted_item_keys: &mut HashSet<String>,
 ) -> Option<DiscoverySectionResult> {
@@ -1074,7 +1075,7 @@ pub(super) fn compose_personalized_section(
 fn eligible_discovery_rail_items(
     items: Vec<DiscoveryItemRecord>,
     context: &DiscoveryRailContext<'_>,
-    lead: DiscoveryRailLead,
+    lead: DiscoveryRailLead<'_>,
     claimed_item_keys: &HashSet<String>,
     stats: &mut DiscoveryRailStats,
 ) -> Vec<(String, DiscoveryItemRecord)> {
@@ -1117,13 +1118,9 @@ fn eligible_discovery_rail_items(
     }
     sort_personalized_discovery_items(&mut eligible, context);
     match lead {
-        DiscoveryRailLead::MostRelevant => {}
-        // Stable, so equals stay in relevance order.
-        DiscoveryRailLead::FewestMatchedTitles => {
-            eligible.sort_by_key(|(_, item)| discovery_item_matched_title_count(item));
-        }
+        DiscoveryRailLead::MostRelevant => eligible,
+        DiscoveryRailLead::ClosestToTitle(seed) => seed.closest_first(eligible),
     }
-    eligible
 }
 
 /// Every eligible item not in `claimed_item_keys`, in rail windows: the
@@ -1133,19 +1130,18 @@ fn eligible_discovery_rail_items(
 pub(super) fn compose_discovery_browse_items(
     items: Vec<DiscoveryItemRecord>,
     context: &DiscoveryRailContext<'_>,
-    medium_policy: DiscoveryRailMediumPolicy,
-    lead: DiscoveryRailLead,
+    rail: DiscoveryRail<'_>,
     claimed_item_keys: &HashSet<String>,
 ) -> Vec<DiscoveryItemRecord> {
     let mut stats = DiscoveryRailStats::default();
     let mut pending =
-        eligible_discovery_rail_items(items, context, lead, claimed_item_keys, &mut stats);
+        eligible_discovery_rail_items(items, context, rail.lead(), claimed_item_keys, &mut stats);
     let mut emitted = Vec::with_capacity(pending.len());
     while !pending.is_empty() {
         let (window, rest) = take_discovery_rail_window(
             pending,
             context,
-            medium_policy,
+            rail.medium_policy(),
             DiscoveryFranchiseCap::WhileOthersRemain,
             None,
         );
@@ -1549,7 +1545,7 @@ pub(super) fn label_affinity_sections(
             section_type.to_string(),
             rail_label.title.to_string(),
             section_items,
-            &DiscoveryPersonalizedRail::Label(family),
+            DiscoveryRail::Label(family),
             context,
             emitted_item_keys,
         ) {

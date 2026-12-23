@@ -72,9 +72,9 @@ fn watched(
 fn card(id: &str, score: f64, matched: &[&str]) -> DiscoveryItemRecord {
     let mut item = affinity_test_item(id, "movie", &["canonical:genre:crime"]);
     item.recommendation_score = Some(score);
-    item.matched_subject_keys = matched
+    item.matched_subjects = matched
         .iter()
-        .map(|title_id| subject_key(title_id))
+        .map(|title_id| DiscoveryMatchedSubject::unmeasured(subject_key(title_id)))
         .collect();
     item.matched_subject_count = matched.len() as i32;
     item
@@ -402,7 +402,7 @@ fn related(item: &DiscoveryItemRecord, relations: &[&str]) -> (String, Discovery
         DiscoveryHomeCandidate {
             item: item.clone(),
             discovery_title_id: item.id.clone(),
-            matched_subject_keys: item.matched_subject_keys.clone(),
+            matched_subjects: item.matched_subjects.clone(),
             affinity_terms: Vec::new(),
             relation_kinds: relations
                 .iter()

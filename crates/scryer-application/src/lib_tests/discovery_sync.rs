@@ -8,8 +8,8 @@ use crate::ports::{
     CatalogDiscoveryCandidatesRecord, CatalogDiscoverySectionCandidatesRecord,
     DiscoveryHomeCandidate, DiscoveryHomeSectionCandidatesRecord,
     DiscoveryItemLibraryProvenanceRecord, DiscoveryItemsPageRecord, DiscoveryItemsStorageQuery,
-    DiscoveryProgrammeType, DiscoveryRelationKind, DiscoveryRelationSubtype, DiscoveryReleaseState,
-    DiscoverySourceTagRecord,
+    DiscoveryMatchedSubject, DiscoveryProgrammeType, DiscoveryRelationKind,
+    DiscoveryRelationSubtype, DiscoveryReleaseState, DiscoverySourceTagRecord,
 };
 use crate::settings::keys::{
     DISCOVERY_PERSONALIZED_ENABLED_KEY, DISCOVERY_REGION_KEY, METADATA_LANGUAGE_KEY,
@@ -144,7 +144,7 @@ fn rail_floor_padding_items(
                 .iter()
                 .map(|theme| format!("canonical:theme:{}", theme.to_ascii_lowercase())),
         );
-        item.matched_subject_keys = vec!["tmdb:movie:603".to_string()];
+        item.matched_subjects = vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:603")];
         item.affinity_signals = themes
             .iter()
             .map(|theme| crate::DiscoveryAffinitySignalRecord {
@@ -497,8 +497,10 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         false,
         true,
     );
-    private_recommendation.matched_subject_keys =
-        vec!["tmdb:movie:603".to_string(), "tmdb:movie:999".to_string()];
+    private_recommendation.matched_subjects = vec![
+        DiscoveryMatchedSubject::unmeasured("tmdb:movie:603"),
+        DiscoveryMatchedSubject::unmeasured("tmdb:movie:999"),
+    ];
     private_recommendation.matched_subject_titles = vec!["SMG should not leak this".to_string()];
     private_recommendation.matched_subject_count = 2;
     private_recommendation.library_provenance = vec![
@@ -513,7 +515,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
             library_id: Some(hidden_movie_library_id.clone()),
         },
     ];
-    let linked_subject_keys = vec!["tmdb:movie:603".to_string()];
+    let linked_subjects = vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:603")];
     let top_context_terms = vec!["weekly".to_string(), "popular".to_string()];
     let mut sci_fi_one = discovery_item_record(
         "context-run",
@@ -528,7 +530,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         false,
         true,
     );
-    sci_fi_one.matched_subject_keys = linked_subject_keys.clone();
+    sci_fi_one.matched_subjects = linked_subjects.clone();
     sci_fi_one.context_terms = top_context_terms.clone();
     let mut sci_fi_two = discovery_item_record(
         "context-run",
@@ -543,7 +545,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         false,
         true,
     );
-    sci_fi_two.matched_subject_keys = linked_subject_keys.clone();
+    sci_fi_two.matched_subjects = linked_subjects.clone();
     sci_fi_two.context_terms = top_context_terms.clone();
     let mut drama_one = discovery_item_record(
         "context-run",
@@ -558,7 +560,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         false,
         true,
     );
-    drama_one.matched_subject_keys = linked_subject_keys.clone();
+    drama_one.matched_subjects = linked_subjects.clone();
     drama_one.context_terms = top_context_terms.clone();
     let mut drama_two = discovery_item_record(
         "context-run",
@@ -573,7 +575,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         false,
         true,
     );
-    drama_two.matched_subject_keys = linked_subject_keys.clone();
+    drama_two.matched_subjects = linked_subjects.clone();
     drama_two.rating = Some(8.7);
     let mut high_rated_sci_fi = discovery_item_record(
         "context-run",
@@ -588,7 +590,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         false,
         true,
     );
-    high_rated_sci_fi.matched_subject_keys = linked_subject_keys.clone();
+    high_rated_sci_fi.matched_subjects = linked_subjects.clone();
     high_rated_sci_fi.rating = Some(9.1);
     let mut horror_item = discovery_item_record(
         "context-run",
@@ -603,7 +605,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         false,
         true,
     );
-    horror_item.matched_subject_keys = linked_subject_keys.clone();
+    horror_item.matched_subjects = linked_subjects.clone();
     let mut isekai_item = discovery_item_record(
         "context-run",
         "context-run",
@@ -617,7 +619,7 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         false,
         true,
     );
-    isekai_item.matched_subject_keys = linked_subject_keys.clone();
+    isekai_item.matched_subjects = linked_subjects.clone();
     isekai_item.affinity_signals = vec![crate::DiscoveryAffinitySignalRecord {
         affinity_key: "affinity:theme:isekai".to_string(),
         category: "theme".to_string(),
@@ -734,7 +736,8 @@ async fn discovery_home_and_items_use_local_rows_and_library_view_rbac() {
         false,
         true,
     );
-    hidden_recommendation.matched_subject_keys = vec!["tmdb:movie:999".to_string()];
+    hidden_recommendation.matched_subjects =
+        vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:999")];
     hidden_recommendation.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
         subject_key: "tmdb:movie:999".to_string(),
         title_id: Some("hidden-title".to_string()),
@@ -1410,7 +1413,7 @@ async fn discovery_home_hydrates_only_selected_cards_from_large_candidate_set() 
         item.background_url = Some(format!(
             "https://example.invalid/candidate-{index}-backdrop.jpg"
         ));
-        item.matched_subject_keys = vec!["tmdb:movie:9000".to_string()];
+        item.matched_subjects = vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:9000")];
         item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
             subject_key: "tmdb:movie:9000".to_string(),
             title_id: Some("selected-hydration-library-title".to_string()),
@@ -1625,7 +1628,7 @@ async fn discovery_home_cards_personalized_hero_keeps_presentation_hydration() {
     );
     item.background_url =
         Some("https://example.invalid/hero-presentation-backdrop.jpg".to_string());
-    item.matched_subject_keys = vec!["tmdb:movie:9100".to_string()];
+    item.matched_subjects = vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:9100")];
     item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
         subject_key: "tmdb:movie:9100".to_string(),
         title_id: Some("hero-presentation-library-title".to_string()),
@@ -3111,7 +3114,8 @@ async fn catalog_discovery_scopes_personalized_rows_to_selected_readable_library
         title_id: Some("title-library-a".to_string()),
         library_id: Some(library_a_id.clone()),
     }];
-    library_a_recommendation.matched_subject_keys = vec!["tmdb:movie:603".to_string()];
+    library_a_recommendation.matched_subjects =
+        vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:603")];
     library_a_recommendation.matched_subject_count = 1;
     let mut library_b_recommendation = discovery_item_record(
         "context-run",
@@ -3131,7 +3135,8 @@ async fn catalog_discovery_scopes_personalized_rows_to_selected_readable_library
         title_id: Some("title-library-b".to_string()),
         library_id: Some(library_b.id.clone()),
     }];
-    library_b_recommendation.matched_subject_keys = vec!["tmdb:movie:604".to_string()];
+    library_b_recommendation.matched_subjects =
+        vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:604")];
     library_b_recommendation.matched_subject_count = 1;
     discovery
         .items
@@ -5287,7 +5292,7 @@ async fn discovery_sync_public_feed_runs_while_scan_and_context_backoff_are_acti
     assert_eq!(commit.sections[0].section_type, "TRENDING_NOW");
     assert_eq!(commit.items.len(), 1);
     assert_eq!(commit.items[0].source_run_kind, "public_feed");
-    assert!(commit.items[0].matched_subject_keys.is_empty());
+    assert!(commit.items[0].matched_subjects.is_empty());
     assert!(commit.items[0].matched_subject_titles.is_empty());
     assert_eq!(commit.items[0].matched_subject_count, 0);
     assert_eq!(
@@ -7920,7 +7925,7 @@ fn recording_home_candidate(item: DiscoveryItemRecord) -> DiscoveryHomeCandidate
         .unwrap_or_default();
     DiscoveryHomeCandidate {
         discovery_title_id: format!("recording:{}", item.id),
-        matched_subject_keys: item.matched_subject_keys.clone(),
+        matched_subjects: item.matched_subjects.clone(),
         affinity_terms: item.facet_terms.clone(),
         relation_kinds: item
             .relation_types
@@ -8392,7 +8397,7 @@ fn discovery_item_record(
         rank_score: Some(rank_score),
         recommendation_score: Some(rank_score),
         base_rank: Some(0.0),
-        matched_subject_keys: Vec::new(),
+        matched_subjects: Vec::new(),
         matched_subject_titles: Vec::new(),
         matched_subject_count: 0,
         library_provenance,
@@ -8608,6 +8613,7 @@ fn test_discovery_title() -> DiscoveryTitle {
         matched_subject_keys: vec!["tmdb:movie:603".to_string()],
         matched_subject_titles: vec!["The Example Movie".to_string()],
         matched_subject_count: 1,
+        matched_subject_closeness: None,
         tmdb_collection_id: None,
         tmdb_collection_name: String::new(),
         owned_in_input: false,
@@ -9610,7 +9616,7 @@ async fn discovery_home_watchlist_claims_its_titles_from_the_library_rails() {
             false,
             true,
         );
-        item.matched_subject_keys = vec!["tmdb:movie:8000".to_string()];
+        item.matched_subjects = vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:8000")];
         item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
             subject_key: "tmdb:movie:8000".to_string(),
             title_id: Some("watchlist-claims-library-title".to_string()),
@@ -9833,7 +9839,7 @@ async fn discovery_section_fixture_with_lists(
             false,
             true,
         );
-        item.matched_subject_keys = vec!["tmdb:movie:9000".to_string()];
+        item.matched_subjects = vec![DiscoveryMatchedSubject::unmeasured("tmdb:movie:9000")];
         item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
             subject_key: "tmdb:movie:9000".to_string(),
             title_id: Some("section-library-title".to_string()),
@@ -9998,7 +10004,7 @@ async fn discovery_browse_includes_public_and_weak_candidates_without_rail_limit
         let mut items = fixture.discovery.items.lock().await;
         for item in items.iter_mut() {
             item.matched_subject_count = 0;
-            item.matched_subject_keys.clear();
+            item.matched_subjects.clear();
             item.rank_score = None;
             item.base_rank = None;
             item.rating = None;

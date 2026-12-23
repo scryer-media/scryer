@@ -2717,16 +2717,75 @@ fn the_medium_mix_is_sent_on_every_submission() {
 }
 
 #[test]
+fn a_matched_title_carries_the_closeness_at_its_position() {
+    let closeness_of = |closeness: Option<Vec<f64>>| {
+        let record = discovery_item_record(
+            "run",
+            "run",
+            "context_snapshot",
+            None,
+            0,
+            &DiscoveryTitle {
+                matched_subject_keys: ["a", "b", "c", "d"].map(str::to_string).to_vec(),
+                matched_subject_closeness: closeness,
+                ..DiscoveryTitle::default()
+            },
+            &HashMap::new(),
+            Utc::now(),
+        )
+        .expect("discovery item record should build");
+        assert_eq!(
+            record
+                .matched_subjects
+                .iter()
+                .map(|subject| subject.key.as_str())
+                .collect::<Vec<_>>(),
+            ["a", "b", "c", "d"],
+            "every matched title is kept whatever its closeness"
+        );
+        record
+            .matched_subjects
+            .into_iter()
+            .map(|subject| subject.closeness)
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(
+        closeness_of(Some(vec![0.0, 0.25, 0.5, 1.0])),
+        [Some(0.0), Some(0.25), Some(0.5), Some(1.0)]
+    );
+    // A value that is no closeness is dropped for its own title only.
+    assert_eq!(
+        closeness_of(Some(vec![-0.1, 0.25, f64::NAN, 1.1])),
+        [None, Some(0.25), None, None]
+    );
+    assert_eq!(
+        closeness_of(Some(vec![f64::INFINITY, 0.25, 0.5, f64::NEG_INFINITY])),
+        [None, Some(0.25), Some(0.5), None]
+    );
+    // Which title a value belongs to is unknown once the lengths differ.
+    for closeness in [
+        None,
+        Some(Vec::new()),
+        Some(vec![0.1, 0.2, 0.3]),
+        Some(vec![0.1, 0.2, 0.3, 0.4, 0.5]),
+    ] {
+        assert_eq!(closeness_of(closeness), [None; 4]);
+    }
+}
+
+#[test]
 fn a_gateway_title_without_relevance_fields_still_deserializes() {
     // `DiscoveryTitle` is shared by every gateway document. Only the context
-    // snapshot and context changes fragments request `recommendation_score`
-    // and `base_rank`; the public feed, More Like This and collection
+    // snapshot and context changes fragments request `recommendation_score`,
+    // `base_rank` and `matched_subject_closeness`; the public feed, More Like This and collection
     // completion documents do not, and a required field there would take
     // those surfaces down with a deserialization error the mocked gateways in
     // this suite never produce.
     let mut value = serde_json::to_value(DiscoveryTitle {
         recommendation_score: Some(0.7),
         base_rank: Some(12.0),
+        matched_subject_closeness: Some(vec![0.5]),
         ..DiscoveryTitle::default()
     })
     .expect("discovery title should serialize");
@@ -2735,11 +2794,13 @@ fn a_gateway_title_without_relevance_fields_still_deserializes() {
         .expect("discovery title should serialize as an object");
     object.remove("recommendation_score");
     object.remove("base_rank");
+    object.remove("matched_subject_closeness");
 
     let title: DiscoveryTitle =
         serde_json::from_value(value).expect("a title without relevance fields must deserialize");
     assert_eq!(title.recommendation_score, None);
     assert_eq!(title.base_rank, None);
+    assert_eq!(title.matched_subject_closeness, None);
 
     // And the context documents, which do request them, carry them through
     // to the record the composer orders by.
@@ -3105,7 +3166,7 @@ pub(super) fn test_discovery_item(
         rank_score: None,
         recommendation_score: None,
         base_rank: None,
-        matched_subject_keys: Vec::new(),
+        matched_subjects: Vec::new(),
         matched_subject_titles: Vec::new(),
         matched_subject_count: 0,
         library_provenance: Vec::new(),

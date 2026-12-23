@@ -180,7 +180,8 @@ async fn add_seed(
         });
     for (index, item) in fixture.discovery.items.lock().await.iter_mut().enumerate() {
         if picks(index) {
-            item.matched_subject_keys.push(subject_key.clone());
+            item.matched_subjects
+                .push(DiscoveryMatchedSubject::unmeasured(subject_key.clone()));
             item.library_provenance
                 .push(DiscoveryItemLibraryProvenanceRecord {
                     subject_key: subject_key.clone(),
@@ -444,8 +445,9 @@ async fn a_watched_rails_page_starts_with_the_home_rail_and_lists_only_its_title
                 .await
                 .iter()
                 .filter(|item| {
-                    item.matched_subject_keys
-                        .contains(&"tmdb:movie:newer".to_string())
+                    item.matched_subjects
+                        .iter()
+                        .any(|subject| subject.key == "tmdb:movie:newer")
                 })
                 .map(|item| item.target_key.clone())
                 .collect::<HashSet<_>>();
@@ -460,10 +462,33 @@ async fn a_watched_rails_page_starts_with_the_home_rail_and_lists_only_its_title
     }
 }
 
-#[tokio::test]
-async fn a_watched_rail_leads_with_what_only_its_title_leads_to() {
-    let (fixture, history) = watched_fixture("watched-rail-closest", 60).await;
-    // The pool's twenty best cards were found through another title as well.
+/// The cards of the watched title's rail, then those of its whole page.
+async fn watched_rail_and_page_keys(
+    fixture: &DiscoverySectionFixture,
+) -> (Vec<String>, Vec<String>) {
+    let home = home_for(fixture, &fixture.viewer).await;
+    let rail_keys = home
+        .personalized_sections
+        .iter()
+        .find(|section| section.section_id == WATCHED_RAIL_ID)
+        .expect("the watched title names a rail")
+        .items
+        .iter()
+        .map(|item| item.target_key.clone())
+        .collect();
+    let (pages, total_count) = discovery_section_pages(fixture, |offset| {
+        discovery_section_items_query(WATCHED_RAIL_ID, 25, offset, 25)
+    })
+    .await;
+    let page_keys = pages.into_iter().flatten().collect::<Vec<_>>();
+    assert_eq!(page_keys.len() as i64, total_count);
+    (rail_keys, page_keys)
+}
+
+/// A pool of sixty cards in relevance order, all found through the watched
+/// title and the twenty best through another title as well.
+async fn shared_pool_fixture(username: &str) -> DiscoverySectionFixture {
+    let (fixture, history) = watched_fixture(username, 60).await;
     add_seed(&fixture, "other", &fixture.movie_library_id, |index| {
         index < 20
     })
@@ -475,29 +500,58 @@ async fn a_watched_rail_leads_with_what_only_its_title_leads_to() {
             chrono::Duration::hours(1),
         )
         .await;
+    fixture
+}
 
-    let home = home_for(&fixture, &fixture.viewer).await;
-    let rail = home
-        .personalized_sections
-        .iter()
-        .find(|section| section.section_id == WATCHED_RAIL_ID)
-        .expect("the watched title names a rail");
-    let rail_keys = rail
-        .items
-        .iter()
-        .map(|item| item.target_key.clone())
-        .collect::<Vec<_>>();
-    assert_eq!(rail_keys, item_keys(20..45));
+/// Records how close the card at `index` is to the title submitted as `key`.
+async fn measure_closeness(
+    fixture: &DiscoverySectionFixture,
+    index: usize,
+    key: &str,
+    closeness: f64,
+) {
+    fixture.discovery.items.lock().await[index]
+        .matched_subjects
+        .iter_mut()
+        .find(|subject| subject.key == key)
+        .expect("the card was found through this title")
+        .closeness = Some(closeness);
+}
 
-    let (pages, total_count) = discovery_section_pages(&fixture, |offset| {
-        discovery_section_items_query(WATCHED_RAIL_ID, 25, offset, 25)
-    })
-    .await;
-    assert_eq!(
-        pages.into_iter().flatten().collect::<Vec<_>>(),
-        item_keys((20..60).chain(0..20))
+#[tokio::test]
+async fn a_watched_rail_leads_with_what_is_closest_to_its_title() {
+    let fixture = shared_pool_fixture("watched-rail-closest").await;
+    for (index, closeness) in [(50, 0.9), (30, 0.6), (10, 0.6), (55, 0.0)] {
+        measure_closeness(&fixture, index, "tmdb:movie:9000", closeness).await;
+    }
+    // Close to another title, which says nothing about this one.
+    measure_closeness(&fixture, 5, "tmdb:movie:other", 0.95).await;
+
+    let (rail_keys, page_keys) = watched_rail_and_page_keys(&fixture).await;
+
+    // Closest first and the more relevant of two equals first. The cards with
+    // no closeness to this title follow, those only it leads to before the
+    // rest.
+    let measured = [50, 10, 30, 55];
+    let expected = item_keys(
+        measured.into_iter().chain(
+            (20..60)
+                .chain(0..20)
+                .filter(|index| !measured.contains(index)),
+        ),
     );
-    assert_eq!(total_count, 60);
+    assert_eq!(rail_keys, expected[..25]);
+    assert_eq!(page_keys, expected);
+}
+
+#[tokio::test]
+async fn a_watched_rail_nothing_was_measured_for_leads_with_what_only_its_title_leads_to() {
+    let fixture = shared_pool_fixture("watched-rail-unmeasured").await;
+
+    let (rail_keys, page_keys) = watched_rail_and_page_keys(&fixture).await;
+
+    assert_eq!(rail_keys, item_keys(20..45));
+    assert_eq!(page_keys, item_keys((20..60).chain(0..20)));
 }
 
 #[tokio::test]

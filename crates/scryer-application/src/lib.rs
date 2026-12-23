@@ -315,7 +315,7 @@ pub use ports::{
     DiscoveryHomeFilterOptions, DiscoveryHomeFilters, DiscoveryHomeQuery, DiscoveryHomeResult,
     DiscoveryHomeSectionCandidatesRecord, DiscoveryItemDetailQuery,
     DiscoveryItemLibraryProvenanceRecord, DiscoveryItemRecord, DiscoveryItemsPageRecord,
-    DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery,
+    DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery, DiscoveryMatchedSubject,
     DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord, DiscoveryNumberCondition,
     DiscoveryNumberField, DiscoveryPendingContextChangeRecord, DiscoveryProgrammeType,
     DiscoveryPruneReport, DiscoveryPublicFeedCommit, DiscoveryRelationKind,

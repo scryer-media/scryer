@@ -14,7 +14,7 @@ use crate::ports::{
     DiscoveryHomeCandidate, DiscoveryHomeFilterOptions, DiscoveryHomeQuery, DiscoveryHomeResult,
     DiscoveryHomeSectionCandidatesRecord, DiscoveryItemDetailQuery,
     DiscoveryItemLibraryProvenanceRecord, DiscoveryItemRecord, DiscoveryItemTargetRecord,
-    DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery,
+    DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery, DiscoveryMatchedSubject,
     DiscoveryPendingContextChangeRecord, DiscoveryProgrammeType, DiscoveryRelationKind,
     DiscoveryRelationSubtype, DiscoveryReleaseState, DiscoverySectionItemsRecord,
     DiscoverySectionRecord, DiscoverySectionResult, DiscoverySourceTagRecord,
@@ -1888,7 +1888,8 @@ impl AppUseCase {
     ) -> AppResult<Vec<DiscoverySubmittedSubjectRecord>> {
         let subject_keys = items
             .into_iter()
-            .flat_map(|item| item.matched_subject_keys.iter().cloned())
+            .flat_map(|item| item.matched_subjects.iter())
+            .map(|subject| subject.key.clone())
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();

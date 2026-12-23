@@ -7,9 +7,9 @@ use scryer_application::{
     DiscoveryHomeCandidate, DiscoveryHomeFilterOptions, DiscoveryHomeFilters,
     DiscoveryHomeSectionCandidatesRecord, DiscoveryItemLibraryProvenanceRecord,
     DiscoveryItemRecord, DiscoveryItemTargetRecord, DiscoveryItemsPageRecord,
-    DiscoveryItemsStorageQuery, DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord,
-    DiscoveryPendingContextChangeRecord, DiscoveryProgrammeType, DiscoveryPruneReport,
-    DiscoveryPublicFeedCommit, DiscoveryRelatedGroup, DiscoveryRelationKind,
+    DiscoveryItemsStorageQuery, DiscoveryMatchedSubject, DiscoveryNeighborCacheRecord,
+    DiscoveryNeighborItemRecord, DiscoveryPendingContextChangeRecord, DiscoveryProgrammeType,
+    DiscoveryPruneReport, DiscoveryPublicFeedCommit, DiscoveryRelatedGroup, DiscoveryRelationKind,
     DiscoveryRelationSubtype, DiscoveryReleaseState, DiscoveryRepository, DiscoverySectionRecord,
     DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord,
     DiscoverySyncStateRecord, DiscoveryTopReason, DiscoveryValueField, LibraryGraphRunRecord,
@@ -17,7 +17,7 @@ use scryer_application::{
 };
 use scryer_infrastructure_sql::json::{decode_compressed_json, encode_compressed_json};
 use serde_json::Value as JsonValue;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::time::Instant;
 use tracing::debug;
 
@@ -594,8 +594,10 @@ impl DiscoveryRepository for DiscoveryStore {
         commit: &DiscoveryContextIncrementalCommit,
     ) -> AppResult<()> {
         let datastore = self.datastore.clone();
+        let mut commit = commit.clone();
+        keep_measured_closeness(&datastore, &commit.run, &mut commit.items).await?;
         // Arc-share the payload across SQLite busy-retries.
-        let commit = std::sync::Arc::new(commit.clone());
+        let commit = std::sync::Arc::new(commit);
         let content_ratings =
             changed_discovery_content_ratings(&datastore, &commit.items, &commit.run.language)
                 .await?;
@@ -2827,7 +2829,7 @@ fn recommendation_item_from_row(row: &SqlRow) -> AppResult<Option<DiscoveryItemR
     item.relation_count = row.opt_i32("relation_count")?;
     item.source_subject_count = row.opt_i32("source_subject_count")?;
     item.matched_subject_count = 0;
-    item.matched_subject_keys.clear();
+    item.matched_subjects.clear();
     item.matched_subject_titles.clear();
     item.library_provenance.clear();
     item.owned_in_input = false;
@@ -4707,7 +4709,7 @@ fn home_candidate_from_row(row: &SqlRow) -> AppResult<DiscoveryHomeCandidate> {
     Ok(DiscoveryHomeCandidate {
         item: item_from_row(row)?,
         discovery_title_id: row.text("discovery_title_id")?,
-        matched_subject_keys: Vec::new(),
+        matched_subjects: Vec::new(),
         affinity_terms: Vec::new(),
         relation_kinds: Vec::new(),
         relation_subtypes: Vec::new(),
@@ -4837,13 +4839,14 @@ async fn hydrate_discovery_home_candidate_selection(
         }
     }
 
-    let matched_rows = fetch_child_rows(
+    let matched_rows = fetch_rows_for_ids(
         datastore,
-        "SELECT item_id, subject_key, sort_index
+        "SELECT item_id, subject_key, closeness
          FROM discovery_item_subject_links
-         WHERE item_id IN ({})
-           AND link_type = 'matched'
+         WHERE link_type = {}
+           AND item_id IN ({ids})
          ORDER BY item_id ASC, sort_index ASC",
+        &[DiscoverySubjectLinkType::Matched.sql_arg()],
         &item_ids,
     )
     .await?;
@@ -4852,11 +4855,12 @@ async fn hydrate_discovery_home_candidate_selection(
         let Some(indexes) = item_indexes.get(&item_id) else {
             continue;
         };
-        let subject_key = row.text("subject_key")?;
+        let subject = DiscoveryMatchedSubject {
+            key: row.text("subject_key")?,
+            closeness: row.opt_f64("closeness")?,
+        };
         for index in indexes {
-            candidates[*index]
-                .matched_subject_keys
-                .push(subject_key.clone());
+            candidates[*index].matched_subjects.push(subject.clone());
         }
     }
     Ok(())
@@ -5720,7 +5724,7 @@ fn item_from_row(row: &SqlRow) -> AppResult<DiscoveryItemRecord> {
         rank_score: row.opt_f64("rank_score")?,
         recommendation_score: row.opt_f64("recommendation_score")?,
         base_rank: row.opt_f64("base_rank")?,
-        matched_subject_keys: Vec::new(),
+        matched_subjects: Vec::new(),
         matched_subject_titles: Vec::new(),
         matched_subject_count: row.i32("matched_subject_count")?,
         library_provenance: Vec::new(),
@@ -6124,6 +6128,40 @@ async fn hydrate_title_external_ids(
     Ok(row_count)
 }
 
+/// How a library title is linked to a discovery item.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DiscoverySubjectLinkType {
+    /// The title led to the item.
+    Matched,
+    /// The title's change made the gateway answer with the item.
+    Change,
+    /// The title left the library and no longer leads to the item.
+    Removed,
+}
+
+impl DiscoverySubjectLinkType {
+    const fn as_stored(self) -> &'static str {
+        match self {
+            Self::Matched => "matched",
+            Self::Change => "change",
+            Self::Removed => "removed",
+        }
+    }
+
+    fn from_stored(value: &str) -> Option<Self> {
+        match value {
+            "matched" => Some(Self::Matched),
+            "change" => Some(Self::Change),
+            "removed" => Some(Self::Removed),
+            _ => None,
+        }
+    }
+
+    fn sql_arg(self) -> SqlArg {
+        SqlArg::Text(self.as_stored().to_string())
+    }
+}
+
 async fn hydrate_item_subject_links(
     datastore: &StoreDatastore,
     items: &mut [DiscoveryItemRecord],
@@ -6132,7 +6170,7 @@ async fn hydrate_item_subject_links(
 ) -> AppResult<usize> {
     let rows = fetch_child_rows(
         datastore,
-        "SELECT item_id, link_type, subject_key, sort_index
+        "SELECT item_id, link_type, subject_key, closeness
          FROM discovery_item_subject_links
          WHERE item_id IN ({})
          ORDER BY item_id ASC, link_type ASC, sort_index ASC",
@@ -6140,19 +6178,37 @@ async fn hydrate_item_subject_links(
     )
     .await?;
     let row_count = rows.len();
+    let mut unknown_link_rows = 0_usize;
     for row in rows {
         let item_id = row.text("item_id")?;
         let Some(index) = item_indexes.get(&item_id).copied() else {
             continue;
         };
-        let link_type = row.text("link_type")?;
+        let Some(link_type) = DiscoverySubjectLinkType::from_stored(&row.text("link_type")?) else {
+            unknown_link_rows += 1;
+            continue;
+        };
         let subject_key = row.text("subject_key")?;
-        match link_type.as_str() {
-            "matched" => items[index].matched_subject_keys.push(subject_key),
-            "change" => items[index].change_subject_keys.push(subject_key),
-            "removed" => items[index].removed_subject_keys.push(subject_key),
-            _ => {}
+        match link_type {
+            DiscoverySubjectLinkType::Matched => {
+                items[index].matched_subjects.push(DiscoveryMatchedSubject {
+                    key: subject_key,
+                    closeness: row.opt_f64("closeness")?,
+                })
+            }
+            DiscoverySubjectLinkType::Change => {
+                items[index].change_subject_keys.push(subject_key);
+            }
+            DiscoverySubjectLinkType::Removed => {
+                items[index].removed_subject_keys.push(subject_key);
+            }
         }
+    }
+    if unknown_link_rows > 0 {
+        tracing::warn!(
+            unknown_link_rows,
+            "skipped discovery subject links of an unknown type"
+        );
     }
     Ok(row_count)
 }
@@ -6194,13 +6250,32 @@ async fn fetch_child_rows(
     sql_template: &str,
     item_ids: &[String],
 ) -> AppResult<Vec<SqlRow>> {
+    fetch_rows_for_ids(
+        datastore,
+        &sql_template.replace("{}", "{ids}"),
+        &[],
+        item_ids,
+    )
+    .await
+}
+
+/// The rows of `sql_template`, whose one `{ids}` stands for the list of
+/// `item_ids` and follows a `{}` for each of `leading_args`.
+async fn fetch_rows_for_ids(
+    datastore: &StoreDatastore,
+    sql_template: &str,
+    leading_args: &[SqlArg],
+    item_ids: &[String],
+) -> AppResult<Vec<SqlRow>> {
     // One statement whenever the ids fit the engine's bind ceiling. Above it
     // the ids are split, so every id's rows still come from one statement in
     // the template's order; callers group rows by id.
     let ceiling = match datastore {
         StoreDatastore::Sqlite { .. } => SQLITE_MAX_BIND_PARAMETERS,
         StoreDatastore::Postgres { .. } => POSTGRES_MAX_BIND_PARAMETERS,
-    };
+    }
+    .saturating_sub(leading_args.len())
+    .max(1);
     let chunks = if item_ids.is_empty() {
         vec![item_ids]
     } else {
@@ -6208,8 +6283,12 @@ async fn fetch_child_rows(
     };
     let mut rows = Vec::new();
     for chunk in chunks {
-        let sql = sql_template.replace("{}", &placeholders(chunk.len()));
-        let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+        let sql = sql_template.replace("{ids}", &placeholders(chunk.len()));
+        let args = leading_args
+            .iter()
+            .cloned()
+            .chain(chunk.iter().cloned().map(SqlArg::Text))
+            .collect::<Vec<_>>();
         rows.extend(SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args).await?);
     }
     Ok(rows)
@@ -6669,6 +6748,87 @@ async fn changed_discovery_content_ratings(
     ))
 }
 
+/// The measured matches of a generation's current items for some titles.
+/// Served by `idx_discovery_items_active_title` and
+/// `idx_discovery_item_subject_links_item`.
+const CURRENT_MEASURED_MATCHES_SQL: &str =
+    "SELECT i.discovery_title_id, links.subject_key, links.closeness
+     FROM discovery_items i
+     JOIN discovery_item_subject_links links ON links.item_id = i.id
+     WHERE links.link_type = {}
+       AND links.closeness IS NOT NULL
+       AND i.base_generation_id = {}
+       AND i.tombstoned_at IS NULL
+       AND i.discovery_title_id IN ({ids})
+     ORDER BY i.updated_at ASC, i.id ASC";
+
+/// Fills in the closeness an incremental answer did not measure from the items
+/// it is about to supersede. The answer alone says which titles matched: a
+/// match it no longer lists is not brought back, and a value it gives stands.
+async fn keep_measured_closeness(
+    datastore: &StoreDatastore,
+    run: &DiscoverySyncRunRecord,
+    items: &mut [DiscoveryItemRecord],
+) -> AppResult<()> {
+    let Some(base_generation_id) = run.base_generation_id.as_deref() else {
+        return Ok(());
+    };
+    let language = normalize_discovery_language(&run.language);
+    let unmeasured = items
+        .iter_mut()
+        .filter(|item| {
+            item.matched_subjects
+                .iter()
+                .any(|subject| subject.closeness.is_none())
+        })
+        .map(|item| {
+            let title_id =
+                discovery_title_id_for(&discovery_title_target_key_norm(item), &language);
+            (title_id, item)
+        })
+        .collect::<Vec<_>>();
+    if unmeasured.is_empty() {
+        return Ok(());
+    }
+    let title_ids = unmeasured
+        .iter()
+        .map(|(title_id, _)| title_id.clone())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let rows = fetch_rows_for_ids(
+        datastore,
+        CURRENT_MEASURED_MATCHES_SQL,
+        &[
+            DiscoverySubjectLinkType::Matched.sql_arg(),
+            SqlArg::Text(base_generation_id.to_string()),
+        ],
+        &title_ids,
+    )
+    .await?;
+    let mut measured = HashMap::<String, HashMap<String, f64>>::new();
+    for row in rows {
+        let Some(closeness) = row.opt_f64("closeness")? else {
+            continue;
+        };
+        measured
+            .entry(row.text("discovery_title_id")?)
+            .or_default()
+            .insert(row.text("subject_key")?, closeness);
+    }
+    for (title_id, item) in unmeasured {
+        let Some(measured) = measured.get(&title_id) else {
+            continue;
+        };
+        for subject in &mut item.matched_subjects {
+            if subject.closeness.is_none() {
+                subject.closeness = measured.get(subject.key.trim()).copied();
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Stores what [`changed_discovery_content_ratings`] found. The title rows
 /// have to be written first.
 async fn write_discovery_content_ratings_tx(
@@ -6819,9 +6979,15 @@ async fn insert_item_children_tx(tx: &mut SqlTx<'_>, item: &DiscoveryItemRecord)
         .await?;
     }
 
-    insert_subject_links_tx(tx, item, "matched", &item.matched_subject_keys).await?;
-    insert_subject_links_tx(tx, item, "change", &item.change_subject_keys).await?;
-    insert_subject_links_tx(tx, item, "removed", &item.removed_subject_keys).await?;
+    SqlRuntime::execute_batch_insert(
+        tx,
+        "INSERT INTO discovery_item_subject_links \
+         (item_id, run_id, link_type, subject_key, sort_index, closeness)",
+        6,
+        subject_link_rows(item),
+        "ON CONFLICT DO NOTHING",
+    )
+    .await?;
 
     let provenance_rows: Vec<Vec<SqlArg>> = item
         .library_provenance
@@ -7590,39 +7756,48 @@ fn rank_blob_write_error(error: RankBlobError) -> AppError {
     AppError::Repository(error.to_string())
 }
 
-async fn insert_subject_links_tx(
-    tx: &mut SqlTx<'_>,
-    item: &DiscoveryItemRecord,
-    link_type: &str,
-    subject_keys: &[String],
-) -> AppResult<()> {
-    // Accumulate one row per non-empty subject key, preserving the
-    // trim/skip-empty rule and the original enumerate index as sort_index,
-    // then batch-insert.
-    let mut rows: Vec<Vec<SqlArg>> = Vec::with_capacity(subject_keys.len());
-    for (index, subject_key) in subject_keys.iter().enumerate() {
-        let subject_key = subject_key.trim();
-        if subject_key.is_empty() {
-            continue;
-        }
-        rows.push(vec![
-            SqlArg::Text(item.id.clone()),
-            SqlArg::Text(item.run_id.clone()),
-            SqlArg::Text(link_type.to_string()),
-            SqlArg::Text(subject_key.to_string()),
-            SqlArg::I32(index as i32),
-        ]);
-    }
-    SqlRuntime::execute_batch_insert(
-        tx,
-        "INSERT INTO discovery_item_subject_links \
-         (item_id, run_id, link_type, subject_key, sort_index)",
-        5,
-        rows,
-        "ON CONFLICT DO NOTHING",
-    )
-    .await?;
-    Ok(())
+/// One row per non-empty subject key of `item`, under its position in its list.
+/// Only a matched subject has a closeness.
+fn subject_link_rows(item: &DiscoveryItemRecord) -> Vec<Vec<SqlArg>> {
+    let matched = item
+        .matched_subjects
+        .iter()
+        .enumerate()
+        .map(|(index, subject)| {
+            (
+                DiscoverySubjectLinkType::Matched,
+                index,
+                subject.key.as_str(),
+                subject.closeness,
+            )
+        });
+    let changed = item
+        .change_subject_keys
+        .iter()
+        .enumerate()
+        .map(|(index, key)| (DiscoverySubjectLinkType::Change, index, key.as_str(), None));
+    let removed = item
+        .removed_subject_keys
+        .iter()
+        .enumerate()
+        .map(|(index, key)| (DiscoverySubjectLinkType::Removed, index, key.as_str(), None));
+    matched
+        .chain(changed)
+        .chain(removed)
+        .filter_map(|(link_type, index, subject_key, closeness)| {
+            let subject_key = subject_key.trim();
+            (!subject_key.is_empty()).then(|| {
+                vec![
+                    SqlArg::Text(item.id.clone()),
+                    SqlArg::Text(item.run_id.clone()),
+                    link_type.sql_arg(),
+                    SqlArg::Text(subject_key.to_string()),
+                    SqlArg::I32(index as i32),
+                    SqlArg::OptF64(closeness),
+                ]
+            })
+        })
+        .collect()
 }
 
 fn library_provenance_row(
@@ -10471,9 +10646,16 @@ mod tests {
                         rank_score: Some(0.42),
                         recommendation_score: None,
                         base_rank: None,
-                        matched_subject_keys: vec![
-                            "tvdb:series:1".to_string(),
-                            "tvdb:series:1".to_string(),
+                        matched_subjects: vec![
+                            DiscoveryMatchedSubject {
+                                key: "tvdb:series:1".to_string(),
+                                closeness: Some(0.8125),
+                            },
+                            DiscoveryMatchedSubject {
+                                key: "tvdb:series:1".to_string(),
+                                closeness: Some(0.25),
+                            },
+                            DiscoveryMatchedSubject::unmeasured("tvdb:series:2"),
                         ],
                         matched_subject_titles: vec!["Example Series".to_string()],
                         matched_subject_count: 1,
@@ -10555,7 +10737,9 @@ mod tests {
                         rank_score: Some(0.1),
                         recommendation_score: None,
                         base_rank: None,
-                        matched_subject_keys: vec!["tvdb:series:1".to_string()],
+                        matched_subjects: vec![DiscoveryMatchedSubject::unmeasured(
+                            "tvdb:series:1",
+                        )],
                         matched_subject_titles: vec!["Example Series".to_string()],
                         matched_subject_count: 1,
                         library_provenance: vec![DiscoveryItemLibraryProvenanceRecord {
@@ -10728,7 +10912,17 @@ mod tests {
             .await
             .expect("component table should rename back");
         }
-        assert_eq!(read_item.matched_subject_keys, vec!["tvdb:series:1"]);
+        assert_eq!(
+            read_item.matched_subjects,
+            vec![
+                DiscoveryMatchedSubject {
+                    key: "tvdb:series:1".to_string(),
+                    closeness: Some(0.8125),
+                },
+                DiscoveryMatchedSubject::unmeasured("tvdb:series:2"),
+            ],
+            "a repeated key keeps its first closeness and an unmeasured one stays unknown"
+        );
         assert_eq!(read_item.change_subject_keys, vec!["tvdb:series:1"]);
         assert_eq!(read_item.library_provenance.len(), 1);
         assert_eq!(
@@ -12868,7 +13062,7 @@ mod tests {
             selected_candidates.push(DiscoveryHomeCandidate {
                 item,
                 discovery_title_id,
-                matched_subject_keys: Vec::new(),
+                matched_subjects: Vec::new(),
                 affinity_terms: Vec::new(),
                 relation_kinds: Vec::new(),
                 relation_subtypes: Vec::new(),
@@ -12901,6 +13095,180 @@ mod tests {
         let _ = std::fs::remove_file(db);
     }
 
+    #[test]
+    fn a_subject_link_type_survives_its_stored_code() {
+        for (link_type, stored) in [
+            (DiscoverySubjectLinkType::Matched, "matched"),
+            (DiscoverySubjectLinkType::Change, "change"),
+            (DiscoverySubjectLinkType::Removed, "removed"),
+        ] {
+            assert_eq!(link_type.as_stored(), stored);
+            assert_eq!(
+                DiscoverySubjectLinkType::from_stored(stored),
+                Some(link_type)
+            );
+        }
+        assert_eq!(DiscoverySubjectLinkType::from_stored("retired"), None);
+    }
+
+    #[tokio::test]
+    async fn an_incremental_answer_keeps_the_closeness_it_did_not_measure() {
+        let db = std::env::temp_dir().join(format!(
+            "scryer_discovery_closeness_{}.db",
+            uuid::Uuid::new_v4()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("sqlite services should initialize");
+        let store = DiscoveryStore::new(services.datastore());
+        let now = Utc::now();
+        let state = DiscoverySyncStateRecord {
+            last_success_generation_id: Some("base".to_string()),
+            updated_at: now,
+            ..DiscoverySyncStateRecord::default()
+        };
+        let subjects = |subjects: &[(&str, Option<f64>)]| {
+            subjects
+                .iter()
+                .map(|(key, closeness)| DiscoveryMatchedSubject {
+                    key: (*key).to_string(),
+                    closeness: *closeness,
+                })
+                .collect::<Vec<_>>()
+        };
+        let item = |run_id: &str, target_key: &str, matched: &[(&str, Option<f64>)]| {
+            let mut item = discovery_prune_item(run_id, now);
+            item.id = format!("{run_id}:{target_key}");
+            item.base_generation_id = Some("base".to_string());
+            item.target_key = target_key.to_string();
+            item.matched_subjects = subjects(matched);
+            item
+        };
+        store
+            .commit_discovery_context_snapshot(&DiscoveryContextSnapshotCommit {
+                state: state.clone(),
+                run: discovery_prune_run("base", "context_snapshot", "complete", now),
+                submitted_subjects: Vec::new(),
+                items: vec![
+                    item(
+                        "base",
+                        "tmdb:movie:604",
+                        &[
+                            ("kept", Some(0.75)),
+                            ("replaced", Some(0.5)),
+                            ("gone", Some(0.9)),
+                            ("never", None),
+                        ],
+                    ),
+                    item("base", "tmdb:movie:605", &[("kept", None)]),
+                ],
+                facets: Vec::new(),
+                clear_pending_through_sequence: None,
+            })
+            .await
+            .expect("snapshot should commit");
+
+        // The second answer supersedes the first, so a kept value has to have
+        // been stored with the first to survive it.
+        for (run_id, replaced) in [("first", Some(0.25)), ("second", None)] {
+            let mut run = discovery_prune_run(run_id, "context_incremental", "complete", now);
+            run.base_generation_id = Some("base".to_string());
+            store
+                .commit_discovery_context_incremental(&DiscoveryContextIncrementalCommit {
+                    state: state.clone(),
+                    run,
+                    items: vec![
+                        item(
+                            run_id,
+                            "tmdb:movie:604",
+                            &[
+                                ("added", None),
+                                ("kept", None),
+                                ("replaced", replaced),
+                                ("never", None),
+                            ],
+                        ),
+                        item(run_id, "tmdb:movie:605", &[("kept", None)]),
+                    ],
+                    tombstone_target_keys: vec![
+                        "tmdb:movie:604".to_string(),
+                        "tmdb:movie:605".to_string(),
+                    ],
+                    clear_pending_through_sequence: None,
+                })
+                .await
+                .expect("incremental answer should commit");
+
+            // A link type this version does not know is left out, not an error.
+            SqlRuntime::execute(
+                store.datastore.read_exec(),
+                "INSERT INTO discovery_item_subject_links
+                     (item_id, run_id, link_type, subject_key, sort_index)
+                 VALUES ({}, {}, 'retired', 'unknown', 0)",
+                &[
+                    SqlArg::Text(format!("{run_id}:tmdb:movie:604")),
+                    SqlArg::Text(run_id.to_string()),
+                ],
+            )
+            .await
+            .expect("a link of an unknown type should insert");
+
+            let stored = store
+                .list_discovery_items_for_generation("base")
+                .await
+                .expect("items should list");
+            let matched = |target_key: &str| {
+                stored
+                    .iter()
+                    .find(|item| item.id == format!("{run_id}:{target_key}"))
+                    .expect("the answer's item should be stored")
+                    .matched_subjects
+                    .clone()
+            };
+            assert_eq!(
+                matched("tmdb:movie:604"),
+                subjects(&[
+                    ("added", None),
+                    ("kept", Some(0.75)),
+                    ("replaced", Some(0.25)),
+                    ("never", None),
+                ]),
+                "{run_id}"
+            );
+            assert_eq!(
+                matched("tmdb:movie:605"),
+                subjects(&[("kept", None)]),
+                "another item's closeness to the same title says nothing about this one"
+            );
+        }
+
+        let plan = SqlRuntime::fetch_all(
+            store.datastore.read_exec(),
+            &format!(
+                "EXPLAIN QUERY PLAN {}",
+                CURRENT_MEASURED_MATCHES_SQL.replace("{ids}", &placeholders(2))
+            ),
+            &[
+                DiscoverySubjectLinkType::Matched.sql_arg(),
+                SqlArg::Text("base".to_string()),
+                SqlArg::Text("title-1".to_string()),
+                SqlArg::Text("title-2".to_string()),
+            ],
+        )
+        .await
+        .expect("query plan")
+        .iter()
+        .map(|row| row.text("detail").expect("plan detail"))
+        .collect::<Vec<_>>();
+        assert!(
+            plan.iter().all(|step| !step.starts_with("SCAN")),
+            "every table is reached through an index: {plan:?}"
+        );
+        drop(store);
+        drop(services);
+        let _ = std::fs::remove_file(db);
+    }
+
     #[tokio::test]
     async fn sqlite_personalized_home_candidates_load_selection_signals() {
         let db = std::env::temp_dir().join(format!(
@@ -12930,6 +13298,14 @@ mod tests {
         item.facet_terms = vec!["canonical:genre:drama".to_string()];
         item.relation_types = vec!["sequel".to_string(), "co_watch".to_string()];
         item.status_tags = vec!["Ended".to_string(), "a new status".to_string()];
+        let matched_subjects = vec![
+            DiscoveryMatchedSubject::unmeasured("tmdb:movie:30"),
+            DiscoveryMatchedSubject {
+                key: "tmdb:movie:20".to_string(),
+                closeness: Some(0.625),
+            },
+        ];
+        item.matched_subjects = matched_subjects.clone();
         item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
             subject_key: "tmdb:movie:10".to_string(),
             title_id: Some("library-title-10".to_string()),
@@ -12960,6 +13336,7 @@ mod tests {
             candidates[0].affinity_terms,
             vec!["canonical:genre:drama".to_string()]
         );
+        assert_eq!(candidates[0].matched_subjects, matched_subjects);
 
         assert_eq!(
             candidates[0].relation_kinds,
@@ -14038,10 +14415,10 @@ mod tests {
                 library_id: Some("readable".into()),
             }];
             if index == 4 || index == 6 {
-                item.matched_subject_keys = vec!["visible".into()];
+                item.matched_subjects = vec![DiscoveryMatchedSubject::unmeasured("visible")];
             }
             if index == 5 {
-                item.matched_subject_keys = vec!["private".into()];
+                item.matched_subjects = vec![DiscoveryMatchedSubject::unmeasured("private")];
                 item.matched_subject_count = 100;
             }
             if index == 2 || index == 3 {
@@ -14211,7 +14588,7 @@ mod tests {
             rank_score: Some(0.1),
             recommendation_score: None,
             base_rank: None,
-            matched_subject_keys: Vec::new(),
+            matched_subjects: Vec::new(),
             matched_subject_titles: Vec::new(),
             matched_subject_count: 0,
             library_provenance: Vec::new(),

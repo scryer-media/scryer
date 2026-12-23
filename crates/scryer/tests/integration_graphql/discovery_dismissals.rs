@@ -131,7 +131,7 @@ fn public_item(target_key: &str, kind: &str, sort_index: i32) -> DiscoveryItemRe
         "chart_signals": [],
         "provider_signals": [],
         "rank_components": [],
-        "matched_subject_keys": [],
+        "matched_subjects": [],
         "matched_subject_titles": [],
         "matched_subject_count": 0,
         "library_provenance": [],

@@ -1085,11 +1085,11 @@ pub(super) fn resolve_discovery_matched_subjects(
 
     for item in items {
         let titles = item
-            .matched_subject_keys
+            .matched_subjects
             .iter()
-            .flat_map(|key| {
+            .flat_map(|subject| {
                 titles_by_subject_key
-                    .get(key.as_str())
+                    .get(subject.key.as_str())
                     .cloned()
                     .unwrap_or_default()
             })

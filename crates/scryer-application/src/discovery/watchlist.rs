@@ -868,7 +868,7 @@ fn discovery_watchlist_row_card(
         rank_score: None,
         recommendation_score: None,
         base_rank: None,
-        matched_subject_keys: Vec::new(),
+        matched_subjects: Vec::new(),
         matched_subject_titles: Vec::new(),
         matched_subject_count: 0,
         library_provenance: Vec::new(),

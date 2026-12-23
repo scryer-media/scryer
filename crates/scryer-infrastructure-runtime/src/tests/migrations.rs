@@ -7348,6 +7348,96 @@ async fn migration_0418_hides_watched_titles_for_saved_preferences_too() {
 }
 
 #[tokio::test]
+async fn migration_0420_leaves_the_closeness_of_stored_matches_unknown() {
+    let directory = tempfile::tempdir().expect("synthetic schema fixture");
+    let services = SqliteServices::new(
+        directory
+            .path()
+            .join("subject-link-closeness-0420.db")
+            .to_string_lossy(),
+    )
+    .await
+    .expect("migrations should apply");
+    let pool = services.pool().clone();
+    let mut conn = pool.acquire().await.expect("closeness connection");
+
+    // Replay the migration over a match stored before it.
+    sqlx::raw_sql(
+        "PRAGMA foreign_keys = OFF;
+         ALTER TABLE discovery_item_subject_links DROP COLUMN closeness;
+         INSERT INTO discovery_item_subject_links
+             (item_id, run_id, link_type, subject_key, sort_index)
+         VALUES ('item-existing', 'run-existing', 'matched', 'tmdb:movie:1', 0);",
+    )
+    .execute(&mut *conn)
+    .await
+    .expect("restore the earlier shape with a stored match");
+    sqlx::raw_sql(include_str!(
+        "../../../scryer/src/db/migrations/0420_discovery_subject_link_closeness.sql"
+    ))
+    .execute(&mut *conn)
+    .await
+    .expect("0420 should apply");
+    sqlx::query(
+        "INSERT INTO discovery_item_subject_links
+             (item_id, run_id, link_type, subject_key, sort_index, closeness)
+         VALUES ('item-existing', 'run-existing', 'matched', 'tmdb:movie:2', 1, 0.75)",
+    )
+    .execute(&mut *conn)
+    .await
+    .expect("a measured match should store");
+
+    let rows: Vec<(String, Option<f64>)> = sqlx::query_as(
+        "SELECT subject_key, closeness FROM discovery_item_subject_links ORDER BY sort_index",
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .expect("read matches");
+    assert_eq!(
+        rows,
+        vec![
+            ("tmdb:movie:1".to_string(), None),
+            ("tmdb:movie:2".to_string(), Some(0.75)),
+        ]
+    );
+}
+
+#[test]
+fn migration_0420_is_registered_for_sqlite_and_postgres() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let repo_root = manifest_dir
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("crate should live under repo/crates");
+    let manifest =
+        std::fs::read_to_string(repo_root.join("crates/scryer/src/db/migration_manifest.toml"))
+            .expect("migration manifest should load");
+    for (file, column_type) in [
+        (
+            "migrations/0420_discovery_subject_link_closeness.sql",
+            "REAL",
+        ),
+        (
+            "postgres/migrations/0420_discovery_subject_link_closeness.sql",
+            "double precision",
+        ),
+    ] {
+        assert!(
+            manifest.contains(&format!("file = \"{file}\"")),
+            "{file} should be registered"
+        );
+        let sql = std::fs::read_to_string(repo_root.join("crates/scryer/src/db").join(file))
+            .unwrap_or_else(|error| panic!("{file} should load: {error}"));
+        assert!(
+            sql.contains(&format!(
+                "ALTER TABLE discovery_item_subject_links ADD COLUMN closeness {column_type};"
+            )),
+            "{file}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn migration_0325_adds_an_empty_signal_roster_beside_existing_signals() {
     let directory = tempfile::tempdir().expect("synthetic schema fixture");
     let services = SqliteServices::new(
