@@ -21,7 +21,7 @@ pub(crate) fn apply_episode_policy_options(
     facet: &MediaFacet,
     options: &mut TitleOptions,
 ) {
-    if *facet == MediaFacet::Movie {
+    if !crate::facet_definition(facet).has_episodes {
         return;
     }
     for filter in filters {
@@ -33,7 +33,7 @@ pub(crate) fn apply_episode_policy_options(
                 options.monitor_specials = Some(*enabled);
             }
             ListFilter::FillerPolicy { facet: scope, skip }
-                if scope == facet && *scope == MediaFacet::Anime =>
+                if scope == facet && crate::facet_definition(scope).has_filler_policies =>
             {
                 options.filler_policy = Some(if *skip {
                     FillerPolicy::SkipFiller
@@ -42,7 +42,7 @@ pub(crate) fn apply_episode_policy_options(
                 });
             }
             ListFilter::RecapPolicy { facet: scope, skip }
-                if scope == facet && *scope == MediaFacet::Anime =>
+                if scope == facet && crate::facet_definition(scope).has_filler_policies =>
             {
                 options.recap_policy = Some(if *skip {
                     RecapPolicy::SkipRecap
@@ -84,7 +84,7 @@ pub(crate) fn route_monitor_type(route: &ListRoute) -> Option<MonitorType> {
 /// carries its own quality profile and monitor type, so these are the options
 /// a request alone would lose.
 pub(crate) fn apply_route_layout_options(route: &ListRoute, options: &mut TitleOptions) {
-    if route.kind == MediaFacet::Movie {
+    if !crate::facet_definition(&route.kind).has_episodes {
         return;
     }
     if let Some(enabled) = route.use_season_folders {
@@ -232,7 +232,7 @@ impl AppUseCase {
         };
         apply_route_layout_options(&route, &mut title.options);
         apply_episode_policy_options(&filters, &route.kind, &mut title.options);
-        if route.kind == MediaFacet::Movie {
+        if crate::facet_definition(&route.kind).has_release_windows {
             title.min_availability = route.min_availability.clone();
         }
         // A root removed from the library since the list was set up falls
@@ -348,5 +348,28 @@ mod episode_policy_tests {
             episode_options(&restored, &MediaFacet::Anime).filler_policy,
             Some(FillerPolicy::DownloadAll)
         );
+    }
+
+    #[test]
+    fn only_routes_of_episodic_facets_set_the_layout_and_numbering() {
+        for (kind, set) in [
+            (MediaFacet::Movie, false),
+            (MediaFacet::Series, true),
+            (MediaFacet::Anime, true),
+        ] {
+            let route: ListRoute = scryer_codec::json::from_str(&format!(
+                r#"{{"kind":"{}","library_id":"fixture","monitor_type":"allEpisodes","use_season_folders":false,"release_numbering":"alternate"}}"#,
+                kind.as_str()
+            ))
+            .unwrap();
+            let mut options = TitleOptions::default();
+            apply_route_layout_options(&route, &mut options);
+            assert_eq!(options.use_season_folders, set.then_some(false), "{kind:?}");
+            assert_eq!(
+                options.release_numbering,
+                set.then_some(ReleaseNumbering::Alternate),
+                "{kind:?}"
+            );
+        }
     }
 }

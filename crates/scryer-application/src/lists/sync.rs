@@ -415,23 +415,13 @@ pub async fn sync_subscription(
                         title: row.display_title,
                         year: row.year,
                         external_ids,
-                        kind_hint: Some(
-                            match if row.series_movie.is_some() {
-                                scryer_domain::MediaFacet::Movie
+                        kind_hint: Some(super::catalog::list_kind_of(
+                            if row.series_movie.is_some() {
+                                &scryer_domain::MediaFacet::Movie
                             } else {
-                                row.kind
-                            } {
-                                scryer_domain::MediaFacet::Movie => {
-                                    scryer_plugin_sdk::ListMediaKind::Movie
-                                }
-                                scryer_domain::MediaFacet::Series => {
-                                    scryer_plugin_sdk::ListMediaKind::Series
-                                }
-                                scryer_domain::MediaFacet::Anime => {
-                                    scryer_plugin_sdk::ListMediaKind::Anime
-                                }
+                                &row.kind
                             },
-                        ),
+                        )),
                         ..Default::default()
                     }
                 })

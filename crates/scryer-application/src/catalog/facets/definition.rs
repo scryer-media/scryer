@@ -11,6 +11,7 @@
 //! nothing and do not grow.
 
 use scryer_domain::MediaFacet;
+use scryer_plugin_sdk::ListMediaKind;
 
 use crate::indexer_category::IndexerCategoryFamily;
 use crate::settings::keys;
@@ -137,6 +138,11 @@ pub struct FacetDefinition {
     pub sample_rule: SampleRule,
     pub metadata_entity: MetadataEntity,
     pub primary_id_source: PrimaryIdSource,
+    /// The kind list plugins file the facet's titles under.
+    pub list_media_kind: ListMediaKind,
+    /// The word the metadata gateway's lists and discovery use for the facet.
+    /// Narrower than [`Self::metadata_entity`]: anime has a word of its own.
+    pub gateway_kind: &'static str,
     /// The other facets a title may become when it moves to their library.
     pub converts_to: &'static [MediaFacet],
     /// The category a download client files the facet's downloads under.
@@ -173,6 +179,8 @@ static MOVIE: FacetDefinition = FacetDefinition {
     sample_rule: SampleRule::Name,
     metadata_entity: MetadataEntity::Movie,
     primary_id_source: PrimaryIdSource::Tmdb,
+    list_media_kind: ListMediaKind::Movie,
+    gateway_kind: "movie",
     converts_to: &[],
     download_category: "movie",
     search_category: "movie",
@@ -208,6 +216,8 @@ static SERIES: FacetDefinition = FacetDefinition {
     sample_rule: SampleRule::NameOrSize,
     metadata_entity: MetadataEntity::Series,
     primary_id_source: PrimaryIdSource::Tvdb,
+    list_media_kind: ListMediaKind::Series,
+    gateway_kind: "series",
     converts_to: &[MediaFacet::Anime],
     download_category: "series",
     search_category: "series",
@@ -243,6 +253,8 @@ static ANIME: FacetDefinition = FacetDefinition {
     sample_rule: SampleRule::NameOrSize,
     metadata_entity: MetadataEntity::Series,
     primary_id_source: PrimaryIdSource::Tvdb,
+    list_media_kind: ListMediaKind::Anime,
+    gateway_kind: "anime",
     converts_to: &[MediaFacet::Series],
     download_category: "anime",
     search_category: "anime",
@@ -346,6 +358,15 @@ mod tests {
             answers(|d| d.primary_id_source.as_str()),
             ["tmdb", "tvdb", "tvdb"]
         );
+        assert_eq!(
+            answers(|d| d.list_media_kind),
+            [
+                ListMediaKind::Movie,
+                ListMediaKind::Series,
+                ListMediaKind::Anime
+            ]
+        );
+        assert_eq!(answers(|d| d.gateway_kind), ["movie", "series", "anime"]);
         assert_eq!(
             answers(|d| d.indexer_category_family),
             [
