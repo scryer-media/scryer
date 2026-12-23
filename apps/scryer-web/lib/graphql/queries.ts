@@ -4697,6 +4697,7 @@ export const wantedItemsQuery = `query WantedItems($wantedKind: WantedKindValue!
       currentScore
       standbyCount
       latestReleaseDecision {
+        decision
         decisionCode
         createdAt
       }
@@ -4731,6 +4732,7 @@ export const releaseDecisionsQuery = `query ReleaseDecisions($wantedItemId: ID!,
         releaseTitle
         releaseUrl
         releaseSizeBytes
+        decision
         decisionCode
         candidateScore
         currentScore
@@ -5800,6 +5802,7 @@ export const pendingReleasesQuery = `query PendingReleases($filter: PendingRelea
       seeders
       addedAt
       delayUntil
+      lastDecision
       lastDecisionCode
       role
       status

@@ -29443,6 +29443,11 @@ type PendingReleasePayload {
 	"""
 	lastDecisionCode: String
 	"""
+	`lastDecisionCode` as a closed set, or null when none was recorded or the
+	code is one this version does not know.
+	"""
+	lastDecision: ReleaseDecisionCodeValue
+	"""
 	Arbitration role independent of the release lifecycle state.
 	"""
 	role: PendingReleaseRoleValue!
@@ -35315,6 +35320,196 @@ enum ReleaseDecidingStepValue {
 }
 
 """
+Why a stored release decision or a held release ended up as it did.
+"""
+enum ReleaseDecisionCodeValue {
+	"""
+	An automatic search would grab the release.
+	"""
+	ELIGIBLE
+	"""
+	Release parse is ambiguous and blocks auto-grab.
+	"""
+	PARSE_AMBIGUOUS
+	"""
+	Release could not be parsed and blocks auto-grab.
+	"""
+	PARSE_UNPARSEABLE
+	"""
+	Numbering bridge cannot determine the episodes covered by this pack.
+	"""
+	NUMBERING_PACK_UNRESOLVED
+	"""
+	Release title does not match the target title.
+	"""
+	TITLE_MISMATCH
+	"""
+	Release numbering does not match the target episode.
+	"""
+	EPISODE_MISMATCH
+	"""
+	Release covers an episode this library is not monitoring.
+	"""
+	EPISODE_NOT_MONITORED
+	"""
+	Episode has not reached its automatic acquisition window.
+	"""
+	EPISODE_AVAILABILITY_BLOCKED
+	"""
+	Acquisition is paused for content covered by this release.
+	"""
+	ACQUISITION_PAUSED
+	"""
+	Acquisition state could not be checked; try again.
+	"""
+	ACQUISITION_STATE_UNAVAILABLE
+	"""
+	Indexer category contradicts the target title.
+	"""
+	CATEGORY_MISMATCH
+	"""
+	Canonical title is ambiguous and no disambiguator was present.
+	"""
+	AMBIGUOUS_IDENTITY
+	"""
+	Quality profile blocked this release.
+	"""
+	QUALITY_BLOCKED
+	"""
+	Release score is negative after scoring penalties (no longer emitted).
+	"""
+	NEGATIVE_SCORE
+	"""
+	Upgrade policy rejected this release.
+	"""
+	UPGRADE_REJECTED
+	"""
+	Existing file already meets the configured cutoff.
+	"""
+	CUTOFF_REACHED
+	"""
+	The existing file is too old to be worth replacing with a PROPER.
+	"""
+	PROPER_FOR_OLD_FILE
+	"""
+	Release is already active or covered in the queue.
+	"""
+	ALREADY_ACTIVE
+	"""
+	A release already downloading for this scope is equal or better.
+	"""
+	QUEUED_BETTER_OR_EQUAL
+	"""
+	A worse release is still downloading for this scope; this one waits until it leaves the queue.
+	"""
+	QUEUED_ITEM_BLOCKS_UPGRADE
+	"""
+	This release is already held for another quality profile of this title.
+	"""
+	HELD_FOR_OTHER_PROFILE
+	"""
+	Release is blocklisted from prior failures.
+	"""
+	DB_BLOCKLISTED
+	"""
+	Release is eligible but held by a delay profile.
+	"""
+	PENDING_DELAY
+	"""
+	Release has not reached the configured usenet minimum age.
+	"""
+	MINIMUM_AGE
+	"""
+	Release age is unavailable for an active age gate.
+	"""
+	RELEASE_AGE_UNKNOWN
+	"""
+	Release protocol is disabled by the delay profile.
+	"""
+	PROTOCOL_DISABLED
+	"""
+	Matching download clients are unavailable.
+	"""
+	DOWNLOAD_CLIENT_UNAVAILABLE
+	"""
+	The indexer no longer serves this release's download.
+	"""
+	DOWNLOAD_SOURCE_GONE
+	"""
+	Repack group does not match the existing file.
+	"""
+	REPACK_GROUP_MISMATCH
+	"""
+	Too few seeders for this indexer's seeding profile.
+	"""
+	MINIMUM_SEEDERS
+	"""
+	Movie has not reached its configured availability.
+	"""
+	MOVIE_AVAILABILITY_BLOCKED
+	"""
+	Series pack does not meet the missing-episode threshold.
+	"""
+	PACK_BELOW_MISSING_THRESHOLD
+	"""
+	Release carries subtitles only and no video.
+	"""
+	SUBTITLES_ONLY
+	"""
+	Release numbering has several equally-good readings for this anime.
+	"""
+	ANIME_NUMBERING_AMBIGUOUS
+	"""
+	Release is a season, pack or multi-episode release, not a movie.
+	"""
+	EPISODIC_RELEASE_FOR_MOVIE
+	"""
+	Release year is more than a year away from the movie's.
+	"""
+	TITLE_YEAR_MISMATCH
+	"""
+	An automatic single-episode search does not take a season or multi-episode pack.
+	"""
+	PACK_FOR_SINGLE_EPISODE
+	"""
+	Recorded by earlier versions: accepted with nothing in the way.
+	"""
+	ACCEPT_INITIAL
+	"""
+	Recorded by earlier versions: accepted as an upgrade.
+	"""
+	ACCEPT_UPGRADE
+	"""
+	Recorded by earlier versions: not enough better than the existing file.
+	"""
+	REJECT_INSUFFICIENT_DELTA
+	"""
+	Recorded by earlier versions: too soon after the last grab.
+	"""
+	REJECT_COOLDOWN
+	"""
+	Recorded by earlier versions: the quality profile does not allow it.
+	"""
+	REJECT_NOT_ALLOWED
+	"""
+	A held release was dropped because nothing wants it any more.
+	"""
+	WANTED_ITEM_MISSING
+	"""
+	A held release was refused when its wait ended.
+	"""
+	PENDING_RELEASE_REJECTED
+	"""
+	A held release failed when its wait ended.
+	"""
+	PENDING_RELEASE_PROCESSING_ERROR
+	"""
+	A held release was dropped because another grab covers it.
+	"""
+	GRABBED_OVERLAP_RETIRED
+}
+
+"""
 A scored release decision associated with a wanted scope.
 """
 type ReleaseDecisionPayload {
@@ -35346,6 +35541,11 @@ type ReleaseDecisionPayload {
 	Machine-readable decision code.
 	"""
 	decisionCode: String!
+	"""
+	`decisionCode` as a closed set, or null for a code this version does not
+	know.
+	"""
+	decision: ReleaseDecisionCodeValue
 	"""
 	Candidate score assigned by the scoring rules.
 	"""

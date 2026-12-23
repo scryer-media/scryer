@@ -2184,9 +2184,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Typed request reasons add RequestReasonKindValue, RequestHoldReasonValue
     // and RequestFallbackValue: 1419.
     // DiscoverySectionKindValue: 1420.
+    // ReleaseDecisionCodeValue: 1421.
     assert_eq!(
         public_types.len(),
-        1420,
+        1421,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2515,7 +2516,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"RequestFallbackValue"));
     // DiscoverySectionKindValue: 338->339.
     assert!(public_type_names.contains(&"DiscoverySectionKindValue"));
-    assert_eq!(kind_count("ENUM"), 339);
+    // ReleaseDecisionCodeValue: 339->340.
+    assert!(public_type_names.contains(&"ReleaseDecisionCodeValue"));
+    assert_eq!(kind_count("ENUM"), 340);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

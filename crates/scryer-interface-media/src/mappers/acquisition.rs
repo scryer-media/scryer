@@ -811,6 +811,7 @@ pub fn from_release_decision_selecting(
             decision.release_url,
         ),
         release_size_bytes: decision.release_size_bytes.map(Long::from),
+        decision: crate::conversions::release_decision_from_recorded(Some(&decision.decision_code)),
         decision_code: decision.decision_code,
         candidate_score: decision.candidate_score,
         current_score: decision.current_score,

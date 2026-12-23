@@ -703,7 +703,8 @@ pub(crate) const LIBRARY_SCAN_EPISODIC_TITLE_ANALYSIS_GROUP_CONCURRENCY: usize =
 pub(crate) const LIBRARY_SCAN_MOVIE_FILE_ANALYSIS_CONCURRENCY_PER_WALK: usize = 1;
 pub(crate) const LIBRARY_SCAN_EPISODIC_FILE_ANALYSIS_CONCURRENCY_PER_WALK: usize = 6;
 pub(crate) const GLOBAL_LIBRARY_SCAN_ANALYSIS_CONCURRENCY: usize = 24;
-pub use acquisition::release_search::release_strategy_kind_for_label;
+pub use acquisition::recorded_decision::RecordedReleaseDecisionCode;
+pub use acquisition::release_search::{ReleaseAutoDecisionCode, release_strategy_kind_for_label};
 pub use helpers::{
     HashDomain, IdentityEncodeError, MAX_USER_TAGS_PER_TITLE, MAX_USER_TITLE_TAG_LEN,
     RESERVED_TITLE_TAG_PREFIX, accepted_inputs_for_client, background_worker_priority,

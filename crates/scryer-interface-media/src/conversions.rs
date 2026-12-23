@@ -102,6 +102,136 @@ pub fn deciding_step_from_recorded(value: Option<&str>) -> Option<ReleaseDecidin
         .map(ReleaseDecidingStepValue::from_application)
 }
 
+impl FromApplication<scryer_application::RecordedReleaseDecisionCode> for ReleaseDecisionCodeValue {
+    fn from_application(value: scryer_application::RecordedReleaseDecisionCode) -> Self {
+        use scryer_application::RecordedReleaseDecisionCode as Recorded;
+        use scryer_application::ReleaseAutoDecisionCode as Auto;
+        match value {
+            Recorded::Auto(code) => match code {
+                Auto::Eligible => Self::Eligible,
+                Auto::ParseAmbiguous => Self::ParseAmbiguous,
+                Auto::ParseUnparseable => Self::ParseUnparseable,
+                Auto::NumberingPackUnresolved => Self::NumberingPackUnresolved,
+                Auto::TitleMismatch => Self::TitleMismatch,
+                Auto::EpisodeMismatch => Self::EpisodeMismatch,
+                Auto::EpisodeNotMonitored => Self::EpisodeNotMonitored,
+                Auto::EpisodeAvailabilityBlocked => Self::EpisodeAvailabilityBlocked,
+                Auto::AcquisitionPaused => Self::AcquisitionPaused,
+                Auto::AcquisitionStateUnavailable => Self::AcquisitionStateUnavailable,
+                Auto::CategoryMismatch => Self::CategoryMismatch,
+                Auto::AmbiguousIdentity => Self::AmbiguousIdentity,
+                Auto::QualityBlocked => Self::QualityBlocked,
+                Auto::NegativeScore => Self::NegativeScore,
+                Auto::UpgradeRejected => Self::UpgradeRejected,
+                Auto::CutoffReached => Self::CutoffReached,
+                Auto::ProperForOldFile => Self::ProperForOldFile,
+                Auto::AlreadyActive => Self::AlreadyActive,
+                Auto::QueuedBetterOrEqual => Self::QueuedBetterOrEqual,
+                Auto::QueuedItemBlocksUpgrade => Self::QueuedItemBlocksUpgrade,
+                Auto::HeldForOtherProfile => Self::HeldForOtherProfile,
+                Auto::DbBlocklisted => Self::DbBlocklisted,
+                Auto::PendingDelay => Self::PendingDelay,
+                Auto::MinimumAge => Self::MinimumAge,
+                Auto::ReleaseAgeUnknown => Self::ReleaseAgeUnknown,
+                Auto::ProtocolDisabled => Self::ProtocolDisabled,
+                Auto::DownloadClientUnavailable => Self::DownloadClientUnavailable,
+                Auto::DownloadSourceGone => Self::DownloadSourceGone,
+                Auto::RepackGroupMismatch => Self::RepackGroupMismatch,
+                Auto::MinimumSeeders => Self::MinimumSeeders,
+                Auto::MovieAvailabilityBlocked => Self::MovieAvailabilityBlocked,
+                Auto::PackBelowMissingThreshold => Self::PackBelowMissingThreshold,
+                Auto::SubtitlesOnly => Self::SubtitlesOnly,
+                Auto::AnimeNumberingAmbiguous => Self::AnimeNumberingAmbiguous,
+                Auto::EpisodicReleaseForMovie => Self::EpisodicReleaseForMovie,
+                Auto::TitleYearMismatch => Self::TitleYearMismatch,
+                Auto::PackForSingleEpisode => Self::PackForSingleEpisode,
+            },
+            Recorded::AcceptInitial => Self::AcceptInitial,
+            Recorded::AcceptUpgrade => Self::AcceptUpgrade,
+            Recorded::RejectInsufficientDelta => Self::RejectInsufficientDelta,
+            Recorded::RejectCooldown => Self::RejectCooldown,
+            Recorded::RejectNotAllowed => Self::RejectNotAllowed,
+            Recorded::WantedItemMissing => Self::WantedItemMissing,
+            Recorded::PendingReleaseRejected => Self::PendingReleaseRejected,
+            Recorded::PendingReleaseProcessingError => Self::PendingReleaseProcessingError,
+            Recorded::GrabbedOverlapRetired => Self::GrabbedOverlapRetired,
+        }
+    }
+}
+
+/// The typed form of a stored decision code, or `None` when there is none or
+/// this build does not know it.
+pub fn release_decision_from_recorded(value: Option<&str>) -> Option<ReleaseDecisionCodeValue> {
+    value
+        .and_then(scryer_application::RecordedReleaseDecisionCode::parse)
+        .map(ReleaseDecisionCodeValue::from_application)
+}
+
+#[cfg(test)]
+mod release_decision_tests {
+    use super::*;
+
+    #[test]
+    fn a_stored_decision_code_is_typed_or_null() {
+        for code in [
+            "eligible",
+            "parse_ambiguous",
+            "parse_unparseable",
+            "numbering_pack_unresolved",
+            "title_mismatch",
+            "episode_mismatch",
+            "episode_not_monitored",
+            "episode_availability_blocked",
+            "acquisition_paused",
+            "acquisition_state_unavailable",
+            "category_mismatch",
+            "ambiguous_identity",
+            "quality_blocked",
+            "negative_score",
+            "upgrade_rejected",
+            "cutoff_reached",
+            "proper_for_old_file",
+            "already_active",
+            "queued_better_or_equal",
+            "queued_item_blocks_upgrade",
+            "held_for_other_profile",
+            "db_blocklisted",
+            "pending_delay",
+            "minimum_age",
+            "release_age_unknown",
+            "protocol_disabled",
+            "download_client_unavailable",
+            "download_source_gone",
+            "repack_group_mismatch",
+            "minimum_seeders",
+            "movie_availability_blocked",
+            "pack_below_missing_threshold",
+            "subtitles_only",
+            "anime_numbering_ambiguous",
+            "episodic_release_for_movie",
+            "title_year_mismatch",
+            "pack_for_single_episode",
+            "accept_initial",
+            "accept_upgrade",
+            "reject_insufficient_delta",
+            "reject_cooldown",
+            "reject_not_allowed",
+            "wanted_item_missing",
+            "pending_release_rejected",
+            "pending_release_processing_error",
+            "grabbed_overlap_retired",
+        ] {
+            let value = release_decision_from_recorded(Some(code)).expect("a known code");
+            assert_eq!(
+                async_graphql::resolver_utils::enum_value(value),
+                async_graphql::Value::Enum(async_graphql::Name::new(code.to_uppercase()))
+            );
+        }
+        assert_eq!(release_decision_from_recorded(Some("accepted")), None);
+        assert_eq!(release_decision_from_recorded(None), None);
+    }
+}
+
 impl IntoApplication<AppDownloadSourceKind> for DownloadSourceKindValue {
     fn into_application(self) -> AppDownloadSourceKind {
         match self {

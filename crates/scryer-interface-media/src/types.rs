@@ -1940,6 +1940,104 @@ pub struct TitleAcquisitionDiagnosticsPayload {
     pub latest_wanted_search_at: Option<DateTime<Utc>>,
 }
 
+/// Why a stored release decision or a held release ended up as it did.
+#[derive(async_graphql::Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum ReleaseDecisionCodeValue {
+    /// An automatic search would grab the release.
+    Eligible,
+    /// Release parse is ambiguous and blocks auto-grab.
+    ParseAmbiguous,
+    /// Release could not be parsed and blocks auto-grab.
+    ParseUnparseable,
+    /// Numbering bridge cannot determine the episodes covered by this pack.
+    NumberingPackUnresolved,
+    /// Release title does not match the target title.
+    TitleMismatch,
+    /// Release numbering does not match the target episode.
+    EpisodeMismatch,
+    /// Release covers an episode this library is not monitoring.
+    EpisodeNotMonitored,
+    /// Episode has not reached its automatic acquisition window.
+    EpisodeAvailabilityBlocked,
+    /// Acquisition is paused for content covered by this release.
+    AcquisitionPaused,
+    /// Acquisition state could not be checked; try again.
+    AcquisitionStateUnavailable,
+    /// Indexer category contradicts the target title.
+    CategoryMismatch,
+    /// Canonical title is ambiguous and no disambiguator was present.
+    AmbiguousIdentity,
+    /// Quality profile blocked this release.
+    QualityBlocked,
+    /// Release score is negative after scoring penalties (no longer emitted).
+    NegativeScore,
+    /// Upgrade policy rejected this release.
+    UpgradeRejected,
+    /// Existing file already meets the configured cutoff.
+    CutoffReached,
+    /// The existing file is too old to be worth replacing with a PROPER.
+    ProperForOldFile,
+    /// Release is already active or covered in the queue.
+    AlreadyActive,
+    /// A release already downloading for this scope is equal or better.
+    QueuedBetterOrEqual,
+    /// A worse release is still downloading for this scope; this one waits until it leaves the queue.
+    QueuedItemBlocksUpgrade,
+    /// This release is already held for another quality profile of this title.
+    HeldForOtherProfile,
+    /// Release is blocklisted from prior failures.
+    DbBlocklisted,
+    /// Release is eligible but held by a delay profile.
+    PendingDelay,
+    /// Release has not reached the configured usenet minimum age.
+    MinimumAge,
+    /// Release age is unavailable for an active age gate.
+    ReleaseAgeUnknown,
+    /// Release protocol is disabled by the delay profile.
+    ProtocolDisabled,
+    /// Matching download clients are unavailable.
+    DownloadClientUnavailable,
+    /// The indexer no longer serves this release's download.
+    DownloadSourceGone,
+    /// Repack group does not match the existing file.
+    RepackGroupMismatch,
+    /// Too few seeders for this indexer's seeding profile.
+    MinimumSeeders,
+    /// Movie has not reached its configured availability.
+    MovieAvailabilityBlocked,
+    /// Series pack does not meet the missing-episode threshold.
+    PackBelowMissingThreshold,
+    /// Release carries subtitles only and no video.
+    SubtitlesOnly,
+    /// Release numbering has several equally-good readings for this anime.
+    AnimeNumberingAmbiguous,
+    /// Release is a season, pack or multi-episode release, not a movie.
+    EpisodicReleaseForMovie,
+    /// Release year is more than a year away from the movie's.
+    TitleYearMismatch,
+    /// An automatic single-episode search does not take a season or multi-episode pack.
+    PackForSingleEpisode,
+    /// Recorded by earlier versions: accepted with nothing in the way.
+    AcceptInitial,
+    /// Recorded by earlier versions: accepted as an upgrade.
+    AcceptUpgrade,
+    /// Recorded by earlier versions: not enough better than the existing file.
+    RejectInsufficientDelta,
+    /// Recorded by earlier versions: too soon after the last grab.
+    RejectCooldown,
+    /// Recorded by earlier versions: the quality profile does not allow it.
+    RejectNotAllowed,
+    /// A held release was dropped because nothing wants it any more.
+    WantedItemMissing,
+    /// A held release was refused when its wait ended.
+    PendingReleaseRejected,
+    /// A held release failed when its wait ended.
+    PendingReleaseProcessingError,
+    /// A held release was dropped because another grab covers it.
+    GrabbedOverlapRetired,
+}
+
 #[derive(SimpleObject, Clone)]
 #[graphql(complex)]
 /// A scored release decision associated with a wanted scope.
@@ -1958,6 +2056,9 @@ pub struct ReleaseDecisionPayload {
     pub release_size_bytes: Option<Long>,
     /// Machine-readable decision code.
     pub decision_code: String,
+    /// `decisionCode` as a closed set, or null for a code this version does not
+    /// know.
+    pub decision: Option<ReleaseDecisionCodeValue>,
     /// Candidate score assigned by the scoring rules.
     pub candidate_score: i32,
     /// The bar this decision was measured against: the re-derived canonical
@@ -2024,6 +2125,9 @@ pub struct PendingReleasePayload {
     pub delay_until: DateTime<Utc>,
     /// Current machine-readable reason this release is held, or null when none was recorded.
     pub last_decision_code: Option<String>,
+    /// `lastDecisionCode` as a closed set, or null when none was recorded or the
+    /// code is one this version does not know.
+    pub last_decision: Option<ReleaseDecisionCodeValue>,
     /// Arbitration role independent of the release lifecycle state.
     pub role: PendingReleaseRoleValue,
     /// Lifecycle state of the pending release.
