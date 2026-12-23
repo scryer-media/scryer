@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
 import * as React from "react";
 import { useClient } from "urql";
@@ -321,7 +322,7 @@ export function SubtitleSearchModal({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           id="subtitle-search-dialog"
-          className="flex h-[min(92dvh,58rem)] !w-[calc(100vw-1.5rem)] !max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden sm:!w-[min(98vw,96rem)] sm:!max-w-[min(98vw,96rem)]"
+          className="flex h-[min(92dvh,58rem)] max-sm:h-auto max-sm:overflow-y-auto !w-[calc(100vw-1.5rem)] !max-w-[calc(100vw-1.5rem)] flex-col sm:overflow-hidden sm:!w-[min(98vw,96rem)] sm:!max-w-[min(98vw,96rem)]"
         >
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -451,7 +452,9 @@ export function SubtitleSearchModal({
             </div>
           </div>
 
-          <div className={`min-h-0 flex-1 overflow-auto ${TABLE_FRAME_CLASS}`}>
+          <div
+            className={`min-h-0 flex-1 overflow-auto max-sm:flex-none max-sm:overflow-visible ${TABLE_FRAME_CLASS}`}
+          >
             {results.length > 0 ? (
               <Table stacked className="w-full min-w-[760px] table-fixed">
                 <TableHeader>
@@ -505,7 +508,14 @@ export function SubtitleSearchModal({
                       </TableCell>
                       <TableCell
                         data-label={t("subtitle.flags")}
-                        className="text-center"
+                        className={cn(
+                          "text-center",
+                          !r.hearingImpaired &&
+                            !r.forced &&
+                            !r.aiTranslated &&
+                            !r.machineTranslated &&
+                            "max-sm:hidden",
+                        )}
                       >
                         <div className="flex justify-center gap-1">
                           {r.hearingImpaired ? (
