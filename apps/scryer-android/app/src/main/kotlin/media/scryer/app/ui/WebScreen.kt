@@ -73,11 +73,16 @@ class WebScreen(
         view.isFocusableInTouchMode = true
     }
 
-    /** Goes one page back. False when there is none, and the screen should close. */
-    fun back(): Boolean {
-        if (!view.canGoBack()) return false
-        view.goBack()
-        return true
+    /**
+     * The remote's Back. The page is asked first, so a dialog or menu that is
+     * open closes and the page stays. Otherwise goes one page back, and calls
+     * [onNone] when there is none and the screen should close.
+     */
+    fun back(onNone: () -> Unit) {
+        view.evaluateJavascript(ASK_PAGE_BACK) { used ->
+            if (lost || used == "true") return@evaluateJavascript
+            if (view.canGoBack()) view.goBack() else onNone()
+        }
     }
 
     fun destroy() {
@@ -135,5 +140,11 @@ class WebScreen(
         } catch (_: ActivityNotFoundException) {
             Toast.makeText(context, R.string.link_no_app, Toast.LENGTH_LONG).show()
         }
+    }
+
+    private companion object {
+        /** True when the page used the press; a page without the hook says no. */
+        const val ASK_PAGE_BACK =
+            "(function(){try{return window.scryerRemoteBack?window.scryerRemoteBack()===true:false}catch(e){return false}})()"
     }
 }

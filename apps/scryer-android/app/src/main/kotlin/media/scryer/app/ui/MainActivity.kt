@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
     }
     private val leaveWeb = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
-            if (web?.back() != true) closeWeb()
+            web?.back(::closeWeb) ?: closeWeb()
         }
     }
 
