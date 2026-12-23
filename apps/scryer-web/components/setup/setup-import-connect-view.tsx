@@ -129,28 +129,30 @@ export function SetupImportConnectView({
       ) : null}
       <div
         data-r="conngrid"
-        className="grid items-start gap-4"
-        style={{
-          marginTop: 26,
-          gridTemplateColumns: `repeat(${shownColumns.length}, minmax(0, 1fr))`,
-        }}
+        className="grid items-start gap-4 max-sm:gap-6 sm:[grid-template-columns:repeat(var(--import-columns),minmax(0,1fr))]"
+        style={
+          {
+            marginTop: 26,
+            "--import-columns": shownColumns.length,
+          } as CSSProperties
+        }
       >
         {shownColumns.map((column) => {
           const instances = instancesByKind(column.kind);
           return (
             <div
               key={column.kind}
-              className="flex flex-col gap-3"
+              className="flex min-w-0 flex-col gap-3"
               data-slot="import-connect-column"
               data-kind={column.kind}
             >
               {/* Column header — product logo + name. */}
-              <div className="flex flex-col items-center gap-2.5 text-center">
+              <div className="flex items-center gap-2.5 text-center sm:flex-col">
                 <img
                   src={productLogoUrl(column.kind) ?? undefined}
                   alt=""
                   aria-hidden
-                  style={{ width: 64, height: 64, objectFit: "contain" }}
+                  className="size-10 object-contain sm:size-16"
                 />
                 <span
                   style={{

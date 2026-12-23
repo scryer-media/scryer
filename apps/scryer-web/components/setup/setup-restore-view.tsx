@@ -572,7 +572,7 @@ export function SetupRestoreView({
                   <p className="text-xs uppercase tracking-wide text-[var(--scry-faint)]">
                     {t("setup.restoreMigrationKey")}
                   </p>
-                  <p className="mt-1 font-[family-name:var(--font-code)] text-sm text-[var(--scry-ink2)]">
+                  <p className="mt-1 font-[family-name:var(--font-code)] text-sm text-[var(--scry-ink2)] max-sm:[overflow-wrap:anywhere]">
                     {summary.sourceMigrationKey ?? "-"}
                   </p>
                 </div>
