@@ -1284,6 +1284,20 @@ pub(crate) fn dvd_streams(title: &DiscTitle) -> Result<DiscStreamTable, DiscHold
     Ok(table)
 }
 
+/// Where a DVD cell's pictures and sound end. A cell's own end time can
+/// fall short of the next cell's start while the stream runs on between
+/// them: the pictures shown there are coded with the next cell. When the
+/// next cell follows seamlessly on the same clock, this cell runs to its
+/// start, so nothing between the two is left out.
+fn dvd_cell_end(end_90k: u32, next: Option<&scryer_media_types::DvdCell>) -> u32 {
+    next.filter(|next| next.seamless && !next.stc_discontinuity)
+        .and_then(|next| next.start_90k)
+        .filter(|start| {
+            (1..=super::disc_files::DVD_CELL_RUN_ON_90K).contains(&start.saturating_sub(end_90k))
+        })
+        .unwrap_or(end_90k)
+}
+
 /// The copy of a DVD title: per run of its cells that play on from one
 /// another ([`plays_on`]), one play item that reads the run's sectors from
 /// the title set's video object files, in order, across files. A title cut
@@ -1385,6 +1399,8 @@ fn dvd_remux(
         let (Some(start), Some(end)) = (cell.start_90k, cell.end_90k) else {
             return Err(unaligned());
         };
+        let next = film.segments.get(at + 1).and_then(|next| next.dvd_cell);
+        let end = dvd_cell_end(end, next.as_ref());
         if end <= start || cell.last_sector < cell.first_sector {
             return Err(unaligned());
         }
@@ -1593,6 +1609,50 @@ fn streams<'a>(disc: &DiscMetadata, title: &'a DiscTitle) -> Result<&'a DiscStre
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dvd_cell_runs_to_a_seamless_next_cell_on_the_same_clock() {
+        let next =
+            |seamless: bool, stc_discontinuity: bool, start: u32| scryer_media_types::DvdCell {
+                first_sector: 0,
+                last_sector: 1,
+                last_unit_sector: 1,
+                vob_id: 1,
+                cell_id: 2,
+                seamless,
+                stc_discontinuity,
+                start_90k: Some(start),
+                end_90k: Some(start + 90_000),
+            };
+        // 108 ms on: the next cell's first pictures are shown there.
+        assert_eq!(
+            dvd_cell_end(900_000, Some(&next(true, false, 909_756))),
+            909_756
+        );
+        // No next cell, one on another clock, one not seamless, one that
+        // starts no later, and one too far on: the cell's own end.
+        assert_eq!(dvd_cell_end(900_000, None), 900_000);
+        assert_eq!(
+            dvd_cell_end(900_000, Some(&next(true, true, 909_756))),
+            900_000
+        );
+        assert_eq!(
+            dvd_cell_end(900_000, Some(&next(false, false, 909_756))),
+            900_000
+        );
+        assert_eq!(
+            dvd_cell_end(900_000, Some(&next(true, false, 900_000))),
+            900_000
+        );
+        assert_eq!(
+            dvd_cell_end(900_000, Some(&next(true, false, 890_000))),
+            900_000
+        );
+        assert_eq!(
+            dvd_cell_end(900_000, Some(&next(true, false, 990_001))),
+            900_000
+        );
+    }
     use scryer_media_types::{
         DiscClip, DiscClipProgram, DiscClipStream, DiscIndexEntry, DiscMovieObject, DiscPlayItem,
         DiscSegment, ProbeReport, ProbeWarning,

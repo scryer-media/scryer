@@ -149,7 +149,19 @@ fn cells_join_only_within_one_video_object_on_one_clock() {
     };
     assert!(!but(|cell| cell.stc_discontinuity = true));
     assert!(!but(|cell| cell.first_sector += 1));
-    assert!(!but(|cell| cell.start_90k = cell.start_90k.map(|at| at + 1)));
+    // A start a little after the cell before ends is still its clock; one
+    // before that end, or more than a second after it, is not.
+    assert!(but(
+        |cell| cell.start_90k = cell.start_90k.map(|at| at + 9_756)
+    ));
+    assert!(but(
+        |cell| cell.start_90k = cell.start_90k.map(|at| at + 90_000)
+    ));
+    assert!(!but(
+        |cell| cell.start_90k = cell.start_90k.map(|at| at + 90_001)
+    ));
+    assert!(!but(|cell| cell.start_90k = cell.start_90k.map(|at| at - 1)));
+    assert!(!but(|cell| cell.start_90k = None));
     // With no video object ids only the seamless flag says cells belong
     // together.
     let mut unnamed = [cells[16], cells[17]];

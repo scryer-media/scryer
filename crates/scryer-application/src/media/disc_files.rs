@@ -237,15 +237,31 @@ pub(crate) fn dvd_title_set(path: &str) -> Option<u8> {
         .flatten()
 }
 
+/// The longest a cell is taken to run on past its own end time: one
+/// second, several times the longest group of pictures a DVD holds. A
+/// longer stretch is the disc's own gap.
+pub(crate) const DVD_CELL_RUN_ON_90K: u32 = 90_000;
+
 /// Whether `cell` plays on from `before` as one stretch of one video object:
 /// the next sectors, on an unbroken clock (as far as its times were read).
 /// The disc need not mark the join seamless; without a video object id
 /// nothing else says the two belong together.
+///
+/// A cell's end time can fall a little short of the next cell's start
+/// while the stream runs on between them: the pictures shown there are
+/// coded with the next cell. That is still one clock.
 pub(crate) fn plays_on(before: &DvdCell, cell: &DvdCell) -> bool {
+    let one_clock = match (before.end_90k, cell.start_90k) {
+        (Some(end), Some(start)) => start
+            .checked_sub(end)
+            .is_some_and(|on| on <= DVD_CELL_RUN_ON_90K),
+        (None, None) => true,
+        (Some(_), None) | (None, Some(_)) => false,
+    };
     before.vob_id == cell.vob_id
         && (cell.vob_id != 0 || cell.seamless)
         && before.last_sector.checked_add(1) == Some(cell.first_sector)
-        && before.end_90k == cell.start_90k
+        && one_clock
         && !cell.stc_discontinuity
 }
 
