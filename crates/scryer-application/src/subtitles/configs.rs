@@ -130,7 +130,17 @@ impl AppUseCase {
             }
         }
         if let Some(enabled_facets) = update.enabled_facets.take() {
-            update.enabled_facets = Some(normalize_subtitle_provider_facets(enabled_facets));
+            let submitted = normalize_subtitle_provider_facets(enabled_facets);
+            // Clients are not shown the entries this build cannot read, so
+            // they stay unless the submission names other facets.
+            let stored = self
+                .subtitle_provider_configs_repo()?
+                .get_by_id(&update.id)
+                .await?;
+            update.enabled_facets = Some(match stored {
+                Some(stored) => stored.enabled_facets.updated_with(submitted),
+                None => submitted,
+            });
         }
         let providers_asked_may_change = update.is_enabled.is_some()
             || update.enabled_facets.is_some()
