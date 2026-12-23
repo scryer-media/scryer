@@ -120,6 +120,24 @@ function appleStartupImages(): Plugin {
   };
 }
 
+/**
+ * Turns dependency prebundling off for servers the tests create. They render
+ * on the server only, which never reads the browser bundles, and test files
+ * run at once: writing those bundles into one shared folder made them delete
+ * each other's. A plugin, listed last, because other plugins add dependencies
+ * of their own to the list, and one entry is enough to start a prebundle.
+ */
+function skipPrebundleInTests(): Plugin {
+  return {
+    name: "scryer-skip-prebundle-in-tests",
+    apply: () => !startedByViteCommand(),
+    enforce: "post",
+    config(config) {
+      config.optimizeDeps = { noDiscovery: true, include: [] };
+    },
+  };
+}
+
 export default defineConfig(({ command, mode }) => ({
   base: command === "serve" ? "/" : "./",
   // Each dev server prebundles into its own folder. Servers sharing one
@@ -150,6 +168,7 @@ export default defineConfig(({ command, mode }) => ({
       ],
       skipIfLargerOrEqual: false,
     }),
+    skipPrebundleInTests(),
   ],
   resolve: {
     alias: {
