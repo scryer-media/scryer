@@ -1536,6 +1536,7 @@ pub(super) fn affinity_profile(
         theme_labels: theme_labels.iter().map(|label| label.to_string()).collect(),
         owned_title_count: mix.total(),
         medium_mix: mix,
+        title_mediums: Arc::default(),
         language_profile: DiscoveryLibraryLanguageProfile::default(),
     }
 }
@@ -3303,13 +3304,16 @@ fn lgbtq_rail_composes_from_gateway_shaped_pool_items() {
 #[test]
 fn a_label_that_cannot_name_a_rail_never_spends_the_label_budget() {
     let candidates = HashMap::new();
+    let viewer = DiscoveryViewerTaste::default();
     let context = DiscoveryRailContext {
         candidates_by_id: &candidates,
         settings: DiscoveryRailCompositionSettings::default(),
         medium_mix: balanced_library_mix(),
+        viewer_mediums: DiscoveryViewerMediumMix::default(),
         language_profile: &DiscoveryLibraryLanguageProfile::default(),
         median_base_rank: None,
         limit: 10,
+        viewer: &viewer,
     };
     let items = extend_with_fillers(
         vec![affinity_test_item(
@@ -4163,6 +4167,7 @@ fn discovery_home_composition_timing() {
         let mut samples = Vec::with_capacity(ROUNDS);
         let mut rails = 0;
         let candidates_by_id = HashMap::new();
+        let viewer = DiscoveryViewerTaste::default();
         for _ in 0..ROUNDS {
             let started = Instant::now();
             // The same steps the home runs: visibility, the shared rail
@@ -4174,6 +4179,7 @@ fn discovery_home_composition_timing() {
                 &profile,
                 &visible_items,
                 18,
+                &viewer,
             );
             let sections = personalized_section_results_in_context(
                 visible_items,
@@ -4693,6 +4699,7 @@ fn public_hero_comes_from_the_titles_a_rail_leads_with() {
             &[],
             &HashMap::new(),
             window,
+            None,
         )
         .map(|item| item.target_key)
     };

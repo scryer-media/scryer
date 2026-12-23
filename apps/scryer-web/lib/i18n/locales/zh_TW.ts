@@ -1800,7 +1800,7 @@ const zh_TW: LocaleDictionary = {
   "discovery.studio": "製片商",
   "discovery.section.newOnStreaming": "串流新上架",
   "discovery.section.newOnPhysical": "藍光新發行",
-  "discovery.section.allTimeFavorites": "歷年最愛",
+  "discovery.section.streamingFavorites": "串流最愛",
   "discovery.section.rightNow": "當前熱門",
   "discovery.section.fromYourTaste": "依您的喜好推薦",
   "discovery.section.becauseYouWatched": "因為您看過《{{title}}》",

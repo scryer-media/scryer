@@ -5455,3 +5455,20 @@ kind = "sql"
 file = "postgres/migrations/0418_watched_identities.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 419
+description = "viewer title history index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0419_viewer_title_history_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0419_viewer_title_history_index.sql"
+engine = "postgres"
+scope = "all"

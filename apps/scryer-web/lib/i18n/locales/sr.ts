@@ -5296,7 +5296,7 @@ const sr: LocaleDictionary = {
   "discovery.studio": "Студио",
   "discovery.section.newOnStreaming": "Ново на стримингу",
   "discovery.section.newOnPhysical": "Ново на Blu-ray-у",
-  "discovery.section.allTimeFavorites": "Омиљено свих времена",
+  "discovery.section.streamingFavorites": "Омиљено на стримингу",
   "discovery.section.rightNow": "Тренутно",
   "discovery.section.fromYourTaste": "По вашем укусу",
   "discovery.section.becauseYouWatched": "Зато што сте гледали „{{title}}“",

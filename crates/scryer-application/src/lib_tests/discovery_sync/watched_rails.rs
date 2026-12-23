@@ -2,7 +2,7 @@
 //! use cases the API calls.
 
 use super::*;
-use crate::ports::{MediaServerSignalRepository, RecentlyPlayedTitle, SignalRosterLink};
+use crate::ports::{MediaServerSignalRepository, SignalRosterLink, ViewerTitleHistory};
 use scryer_domain::{
     LibraryPermission, MediaServerSignalSyncState, NewUserMediaSignal, User, UserMediaSignal,
 };
@@ -101,12 +101,12 @@ impl MediaServerSignalRepository for WatchHistory {
         Err(AppError::Repository("not used here".into()))
     }
 
-    async fn recently_played_titles(
+    async fn viewer_title_history(
         &self,
         scryer_user_id: &str,
         since: DateTime<Utc>,
         limit: usize,
-    ) -> AppResult<Vec<RecentlyPlayedTitle>> {
+    ) -> AppResult<Vec<ViewerTitleHistory>> {
         self.reads.fetch_add(1, Ordering::SeqCst);
         if self.unreadable.load(Ordering::SeqCst) {
             return Err(AppError::Repository("synthetic store failure".into()));
@@ -117,9 +117,12 @@ impl MediaServerSignalRepository for WatchHistory {
             .await
             .iter()
             .filter(|play| play.user_id == scryer_user_id && play.played_at >= since)
-            .map(|play| RecentlyPlayedTitle {
+            .map(|play| ViewerTitleHistory {
                 title_id: play.title_id.clone(),
-                last_played_at: play.played_at,
+                last_played_at: Some(play.played_at),
+                finished_episodes: 0,
+                movie_play_count: 1,
+                is_favorite: false,
             })
             .collect::<Vec<_>>();
         titles.sort_by_key(|title| std::cmp::Reverse(title.last_played_at));
@@ -525,4 +528,151 @@ async fn a_watched_page_still_opens_after_two_newer_plays() {
             .map(|seed| seed.title_id),
         Some(WATCHED_TITLE_ID.to_string())
     );
+}
+
+/// Gives the fixture's cards a relevance score each, best first, close enough
+/// together that a watched lift can move them.
+async fn score_items(fixture: &DiscoverySectionFixture) {
+    for (index, item) in fixture.discovery.items.lock().await.iter_mut().enumerate() {
+        item.recommendation_score = Some(100.0 - index as f64 * 0.1);
+    }
+}
+
+fn for_you_keys(home: &crate::ports::DiscoveryHomeResult) -> Vec<String> {
+    home.personalized_sections
+        .iter()
+        .find(|section| section.section_id == "for_you")
+        .expect("the home has a For You rail")
+        .items
+        .iter()
+        .map(|item| item.target_key.clone())
+        .collect()
+}
+
+fn item_keys(indexes: impl IntoIterator<Item = usize>) -> Vec<String> {
+    indexes
+        .into_iter()
+        .map(|index| format!("tmdb:movie:{}", 20_000 + index))
+        .collect()
+}
+
+#[tokio::test]
+async fn what_a_viewer_watched_leads_their_rail_and_its_page_and_nobody_elses() {
+    let (fixture, history) = watched_fixture("watched-weight", 60).await;
+    score_items(&fixture).await;
+    add_seed(&fixture, "older", &fixture.movie_library_id, |index| {
+        index % 10 == 9
+    })
+    .await;
+    let other = movie_viewer(&fixture, "watched-weight-other");
+    let unweighted = item_keys(0..25);
+    assert_eq!(
+        for_you_keys(&home_for(&fixture, &fixture.viewer).await),
+        unweighted
+    );
+
+    // Too long ago to name a rail, and still a reason to prefer its cards.
+    history
+        .play(&fixture.viewer, "older", chrono::Duration::days(120))
+        .await;
+    let home = home_for(&fixture, &fixture.viewer).await;
+    assert_eq!(watched_rail_ids(&home), Vec::<&str>::new());
+    let related = [9, 19, 29, 39, 49, 59];
+    let whole_order = item_keys(
+        related
+            .into_iter()
+            .chain((0..60).filter(|index| !related.contains(index))),
+    );
+    assert_eq!(for_you_keys(&home), whole_order[..25]);
+
+    let (pages, total_count) = discovery_section_pages(&fixture, |offset| {
+        discovery_section_items_query("for_you", 25, offset, 25)
+    })
+    .await;
+    assert_eq!(pages.into_iter().flatten().collect::<Vec<_>>(), whole_order);
+    assert_eq!(total_count, 60);
+
+    assert_eq!(for_you_keys(&home_for(&fixture, &other).await), unweighted);
+
+    store_setting(&fixture, "discovery.viewer_weighting", "false").await;
+    assert_eq!(
+        for_you_keys(&home_for(&fixture, &fixture.viewer).await),
+        unweighted
+    );
+}
+
+#[tokio::test]
+async fn for_you_and_its_page_follow_the_medium_a_viewer_watches() {
+    let (fixture, history) = watched_fixture("watched-medium", 120).await;
+    score_items(&fixture).await;
+    for item in fixture.discovery.items.lock().await.iter_mut().skip(60) {
+        item.content_type = Some("anime".to_string());
+    }
+    // Thirty more live-action titles and ten anime, so the library alone asks
+    // for a rail of live action.
+    for index in 0..40 {
+        let facet = if index < 30 {
+            MediaFacet::Movie
+        } else {
+            MediaFacet::Anime
+        };
+        let title_id = format!("owned-{index}");
+        let mut title = test_title(&title_id, &format!("Owned {index}"), facet, Vec::new());
+        title.library_id = fixture.movie_library_id.clone();
+        fixture
+            .app
+            .services
+            .catalog
+            .titles
+            .create(title)
+            .await
+            .expect("add a library title");
+        add_seed(&fixture, &title_id, &fixture.movie_library_id, |_| false).await;
+    }
+    let other = movie_viewer(&fixture, "watched-medium-other");
+    let by_score = item_keys(0..25);
+    assert_eq!(
+        for_you_keys(&home_for(&fixture, &fixture.viewer).await),
+        by_score
+    );
+
+    // Too long ago to name a rail.
+    for index in 30..40 {
+        history
+            .play(
+                &fixture.viewer,
+                &format!("owned-{index}"),
+                chrono::Duration::days(120),
+            )
+            .await;
+    }
+    let home = home_for(&fixture, &fixture.viewer).await;
+    assert_eq!(for_you_keys(&home), item_keys((0..10).chain(60..75)));
+
+    let (pages, total_count) = discovery_section_pages(&fixture, |offset| {
+        discovery_section_items_query("for_you", 25, offset, 25)
+    })
+    .await;
+    assert_eq!(pages[0], for_you_keys(&home));
+    assert_eq!(total_count, 120);
+    let mut listed = pages.into_iter().flatten().collect::<Vec<_>>();
+    listed.sort();
+    assert_eq!(listed, item_keys(0..120));
+
+    assert_eq!(for_you_keys(&home_for(&fixture, &other).await), by_score);
+}
+
+#[tokio::test]
+async fn one_home_reads_the_watch_history_once() {
+    let (fixture, history) = watched_fixture("watched-one-read", 60).await;
+    history
+        .play(
+            &fixture.viewer,
+            WATCHED_TITLE_ID,
+            chrono::Duration::hours(1),
+        )
+        .await;
+    let home = home_for(&fixture, &fixture.viewer).await;
+    assert_eq!(watched_rail_ids(&home), [WATCHED_RAIL_ID]);
+    assert_eq!(history.reads.load(Ordering::SeqCst), 1);
 }

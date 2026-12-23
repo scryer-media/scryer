@@ -5296,7 +5296,7 @@ const uk: LocaleDictionary = {
   "discovery.studio": "Студія",
   "discovery.section.newOnStreaming": "Нове на стримінгу",
   "discovery.section.newOnPhysical": "Нове на Blu-ray",
-  "discovery.section.allTimeFavorites": "Улюблене всіх часів",
+  "discovery.section.streamingFavorites": "Улюблене на стримінгу",
   "discovery.section.rightNow": "Просто зараз",
   "discovery.section.fromYourTaste": "За вашим смаком",
   "discovery.section.becauseYouWatched": "Бо ви переглянули «{{title}}»",

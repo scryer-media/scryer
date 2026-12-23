@@ -15,14 +15,15 @@ use crate::ports::{
     DiscoveryHomeSectionCandidatesRecord, DiscoveryItemDetailQuery,
     DiscoveryItemLibraryProvenanceRecord, DiscoveryItemRecord, DiscoveryItemTargetRecord,
     DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery,
-    DiscoveryPendingContextChangeRecord, DiscoverySectionItemsRecord, DiscoverySectionRecord,
-    DiscoverySectionResult, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
-    DiscoverySyncStatus, TitleExternalIdLookup,
+    DiscoveryPendingContextChangeRecord, DiscoveryProgrammeType, DiscoveryRelationKind,
+    DiscoveryRelationSubtype, DiscoveryReleaseState, DiscoverySectionItemsRecord,
+    DiscoverySectionRecord, DiscoverySectionResult, DiscoverySourceTagRecord,
+    DiscoverySubmittedSubjectRecord, DiscoverySyncStatus, TitleExternalIdLookup,
 };
 use crate::settings::keys::{
     DISCOVERY_GENRE_RAIL_CORROBORATION_KEY, DISCOVERY_GENRE_RAIL_CREDIBILITY_GATE_KEY,
     DISCOVERY_MEDIUM_AFFINITY_GATE_KEY, DISCOVERY_RAIL_ORDER_KEY, DISCOVERY_RAIL_ORDER_LEGACY,
-    SETTINGS_SCOPE_SYSTEM,
+    DISCOVERY_RATING_FLOOR_KEY, DISCOVERY_VIEWER_WEIGHTING_KEY, SETTINGS_SCOPE_SYSTEM,
 };
 use crate::{AppError, AppResult, AppUseCase};
 use chrono::{DateTime, Utc};
@@ -33,6 +34,7 @@ use scryer_domain::{
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 use std::time::Instant;
 use tracing::{debug, warn};
 
@@ -86,6 +88,9 @@ const DISCOVERY_LIBRARY_GROWTH_RESNAPSHOT_SHARE: f64 = 0.25;
 /// say the system knows little yet. Padding to `limit` from the evidence-less
 /// tail is what produced the alphabetical junk this floor exists to stop.
 const DISCOVERY_RAIL_MIN_ITEMS: usize = 8;
+/// A personalized rail and Top Rated leave out a title whose rating is known
+/// and below this, out of ten.
+const DISCOVERY_RAIL_RATING_FLOOR: f64 = 6.0;
 /// `rank_score` at or below this is the evidence-less band: SMG's semantic
 /// floor (~1.0) and the affiliation-key-only 0. Anything above it was reached
 /// by a real relation edge.
@@ -257,15 +262,19 @@ mod catalog;
 pub(crate) use catalog::canonical_genre_tag_is_corroborated;
 mod context;
 mod dismissals;
+mod franchise;
 mod home;
 mod language;
 mod library_graph;
 mod medium;
 mod neighbors;
 mod presentation;
+mod public_rails;
 mod rail_labels;
 mod records;
+mod screening;
 mod section;
+mod viewer_taste;
 mod watched;
 mod watchlist;
 pub(crate) use watchlist::discovery_watchlist_source_matches;
@@ -273,16 +282,22 @@ pub(crate) use watchlist::discovery_watchlist_source_matches;
 use catalog::*;
 use context::*;
 use dismissals::DiscoveryViewerExclusions;
+use franchise::*;
 use home::*;
 use language::*;
 use medium::*;
 use presentation::*;
+use public_rails::*;
 use rail_labels::*;
 use records::*;
+use screening::*;
 pub(crate) use section::DiscoverySectionCache;
-use section::fill_discovery_public_rails;
 #[cfg(test)]
 use section::*;
+use section::{
+    discovery_presented_item_key, discovery_shown_item_keys, fill_discovery_public_rails,
+};
+use viewer_taste::*;
 use watched::*;
 use watchlist::*;
 
@@ -643,13 +658,14 @@ impl AppUseCase {
             discovery_home_started_at,
         )
         .await
-        .map(|(result, _, _)| result)
+        .map(|(result, _, _, _)| result)
     }
 
     /// The home for a viewer whose visibility, personalized switch and sync
     /// status the caller already read for this request, with the owned
     /// visibility it computed for the viewer's owned libraries and that status,
-    /// and the pending requests its watchlist read (`None` when it read none).
+    /// the pending requests its watchlist read (`None` when it read none), and
+    /// the viewer's taste its rails were ordered by.
     #[allow(clippy::too_many_arguments)]
     async fn discovery_home_projected_for(
         &self,
@@ -665,6 +681,7 @@ impl AppUseCase {
         DiscoveryHomeResult,
         CatalogOwnedVisibility,
         Option<Vec<scryer_domain::MediaRequest>>,
+        DiscoveryViewerTaste,
     )> {
         query.filters.anime_films_as_movies = visibility.presentation.anime_films_as_movies();
         let readable_library_ids = &visibility.readable_library_ids;
@@ -681,6 +698,7 @@ impl AppUseCase {
         let dismissed_identity_keys = exclusions.dismissed_keys();
         let suggestion_identity_keys = exclusions.suggestion_keys();
         let candidate_load_started_at = Instant::now();
+        let composed_at = Utc::now();
         let mut candidates_by_id = HashMap::<String, DiscoveryHomeCandidate>::new();
         let mut home_submitted_subjects = Vec::new();
         let mut home_subject_run_id = None;
@@ -696,7 +714,7 @@ impl AppUseCase {
             .flatten();
         let library_profile_needed = !readable_library_ids.is_empty()
             && (query.include_public || personalized_context_run_id.is_some());
-        let rail_settings = if library_profile_needed {
+        let rail_settings = if library_profile_needed || query.include_public {
             self.discovery_rail_composition_settings().await
         } else {
             DiscoveryRailCompositionSettings::default()
@@ -743,7 +761,12 @@ impl AppUseCase {
                     })
                     .collect::<Vec<_>>();
                 public_sections = visible_unowned_discovery_sections(
-                    public_section_results,
+                    screen_discovery_public_sections(
+                        public_section_results,
+                        &candidates_by_id,
+                        rail_settings.rating_floor,
+                        composed_at,
+                    ),
                     &owned_visibility,
                     visibility,
                 );
@@ -770,7 +793,11 @@ impl AppUseCase {
         };
 
         let mut personalized_sections = Vec::new();
+        let mut viewer_taste = DiscoveryViewerTaste::default();
+        let mut watched_seeds = Vec::new();
+        let mut median_base_rank = None;
         let mut complete_collection = None;
+        let mut resolved_pool_items = Vec::new();
         let mut facets = Vec::new();
         if can_view_personalized
             && query.include_personalized
@@ -832,8 +859,29 @@ impl AppUseCase {
                 &mut complete_collection_items,
                 &home_submitted_subjects,
             )?;
-            complete_collection =
-                complete_collection_section(&complete_collection_items, include_unresolved, limit);
+            let now = Utc::now();
+            let viewer_history = self
+                .discovery_viewer_history(actor, &home_submitted_subjects, now)
+                .await;
+            viewer_taste = DiscoveryViewerTaste::for_items(
+                personalized_items.iter().chain(&complete_collection_items),
+                &candidates_by_id,
+                &self
+                    .discovery_viewer_taste_inputs(
+                        &viewer_history,
+                        &home_submitted_subjects,
+                        rail_settings,
+                        now,
+                    )
+                    .await,
+            );
+            complete_collection = complete_collection_section(
+                &complete_collection_items,
+                &candidates_by_id,
+                include_unresolved,
+                limit,
+                &viewer_taste,
+            );
             let visible_items =
                 discovery_home_visible_items(&personalized_items, include_unresolved);
             let rail_context = DiscoveryRailContext::new(
@@ -842,15 +890,16 @@ impl AppUseCase {
                 &library_profile,
                 &visible_items,
                 limit,
+                &viewer_taste,
+            )
+            .following_history(&viewer_history, &library_profile, now);
+            median_base_rank = rail_context.median_base_rank;
+            watched_seeds = self.discovery_watched_seeds(
+                &viewer_history,
+                &home_submitted_subjects,
+                &visibility.presentation,
+                now,
             );
-            let watched_seeds = self
-                .discovery_watched_seeds(
-                    actor,
-                    &home_submitted_subjects,
-                    &visibility.presentation,
-                    Utc::now(),
-                )
-                .await?;
             personalized_sections = personalized_section_results_in_context(
                 visible_items,
                 &watched_seeds,
@@ -858,6 +907,7 @@ impl AppUseCase {
                 &rail_context,
                 &watchlist.claimed_item_keys,
             );
+            resolved_pool_items = personalized_items;
             if projection.facets {
                 facets = self
                     .services
@@ -930,6 +980,7 @@ impl AppUseCase {
             home_selection_items_from_candidates(top_rated_candidates, &mut candidates_by_id);
         top_rated_items
             .retain(|item| visibility.allows_item(item) && !owned_visibility.item_is_owned(item));
+        adopt_resolved_matched_subjects(&mut top_rated_items, &resolved_pool_items);
 
         debug!(
             operation = "discovery_home",
@@ -950,8 +1001,25 @@ impl AppUseCase {
             &[],
             &candidates_by_id,
             include_unresolved,
+            DiscoveryTopRatedAdmission {
+                rating_floor: rail_settings.rating_floor,
+                now: composed_at,
+            },
             public_candidate_limit,
         ) {
+            // Top Rated is composed last, so it takes what the rails before it
+            // left. A public one is filled with the other public rails below.
+            let shown_above = discovery_shown_item_keys(
+                watchlist
+                    .section
+                    .iter()
+                    .chain(&personalized_sections)
+                    .chain(&complete_collection),
+            );
+            top_rated_section
+                .items
+                .retain(|item| !shown_above.contains(&discovery_presented_item_key(item)));
+            top_rated_section.total_count = top_rated_section.items.len() as i64;
             if top_rated_section
                 .items
                 .iter()
@@ -964,7 +1032,7 @@ impl AppUseCase {
                     &library_profile.language_profile,
                 );
                 personalized_sections.push(top_rated_section);
-            } else {
+            } else if !top_rated_section.items.is_empty() {
                 // A public rail is never refilled with a title found through
                 // the viewer's library.
                 top_rated_section
@@ -975,11 +1043,21 @@ impl AppUseCase {
         }
 
         let hero_item = if projection.hero {
+            let hero_preference = rail_settings
+                .viewer_weighting
+                .then(|| DiscoveryHeroPreference {
+                    shown_seeds: shown_watched_seeds(&watched_seeds, &personalized_sections),
+                    viewer: &viewer_taste,
+                    evidence_gate: rail_settings.evidence_gate,
+                    median_base_rank,
+                    language_profile: &library_profile.language_profile,
+                });
             select_discovery_home_hero_with_candidates(
                 &exclusions.sections_without_watched(&public_sections),
                 &personalized_sections,
                 &candidates_by_id,
                 limit,
+                hero_preference.as_ref(),
             )
         } else {
             None
@@ -1059,7 +1137,12 @@ impl AppUseCase {
             elapsed_ms = discovery_home_elapsed_ms(discovery_home_started_at),
             "discovery home loaded"
         );
-        Ok((result, owned_visibility, watchlist.pending_requests))
+        Ok((
+            result,
+            owned_visibility,
+            watchlist.pending_requests,
+            viewer_taste,
+        ))
     }
 
     async fn hydrate_discovery_home_result(
@@ -1885,7 +1968,7 @@ impl AppUseCase {
         ))
     }
 
-    /// Reads the four rail-quality rollback levers. They are unseeded, so an
+    /// Reads the six rail-quality rollback levers. They are unseeded, so an
     /// absent row is the default and a fresh install needs no data change.
     pub(crate) async fn discovery_rail_composition_settings(
         &self,
@@ -1927,6 +2010,15 @@ impl AppUseCase {
                 )
                 .await,
             rail_order,
+            viewer_weighting: self
+                .read_discovery_rail_switch(
+                    DISCOVERY_VIEWER_WEIGHTING_KEY,
+                    defaults.viewer_weighting,
+                )
+                .await,
+            rating_floor: self
+                .read_discovery_rail_switch(DISCOVERY_RATING_FLOOR_KEY, defaults.rating_floor)
+                .await,
         }
     }
 
@@ -1964,6 +2056,20 @@ fn discovery_library_affinity_profile_from_projection(
     genre_rail_corroboration: bool,
 ) -> DiscoveryLibraryAffinityProfile {
     let support_floor = discovery_rail_label_support_floor(titles.len());
+    let mut medium_mix = DiscoveryLibraryMediumMix::default();
+    let mut title_mediums = HashMap::with_capacity(titles.len());
+    for title in titles {
+        let medium = discovery_medium_from_genres(
+            &title.facet,
+            title
+                .canonical_tags
+                .iter()
+                .filter(|tag| tag.category.eq_ignore_ascii_case("genre"))
+                .map(|tag| tag.name.as_str()),
+        );
+        medium_mix.add(medium);
+        title_mediums.insert(title.id.clone(), medium);
+    }
     DiscoveryLibraryAffinityProfile {
         genre_labels: top_owned_title_labels(
             titles,
@@ -1986,20 +2092,8 @@ fn discovery_library_affinity_profile_from_projection(
             DISCOVERY_RAIL_LADDER_LABELS,
             support_floor,
         ),
-        medium_mix: {
-            let mut mix = DiscoveryLibraryMediumMix::default();
-            for title in titles {
-                mix.add(discovery_medium_from_genres(
-                    &title.facet,
-                    title
-                        .canonical_tags
-                        .iter()
-                        .filter(|tag| tag.category.eq_ignore_ascii_case("genre"))
-                        .map(|tag| tag.name.as_str()),
-                ));
-            }
-            mix
-        },
+        medium_mix,
+        title_mediums: Arc::new(title_mediums),
         language_profile: DiscoveryLibraryLanguageProfile::from_affinity_titles(titles),
         owned_title_count: titles.len(),
     }

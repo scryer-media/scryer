@@ -5051,7 +5051,7 @@ const pt_BR: LocaleDictionary = {
   "discovery.studio": "Estúdio",
   "discovery.section.newOnStreaming": "Novidades no streaming",
   "discovery.section.newOnPhysical": "Novidades em Blu-ray",
-  "discovery.section.allTimeFavorites": "Favoritos de todos os tempos",
+  "discovery.section.streamingFavorites": "Favoritos do streaming",
   "discovery.section.rightNow": "Em alta agora",
   "discovery.section.fromYourTaste": "Do seu gosto",
   "settings.profile": "Perfil",

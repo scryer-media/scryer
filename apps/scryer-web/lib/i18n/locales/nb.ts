@@ -5297,7 +5297,7 @@ const nb: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nytt på strømming",
   "discovery.section.newOnPhysical": "Nytt på Blu-ray",
-  "discovery.section.allTimeFavorites": "Tidenes favoritter",
+  "discovery.section.streamingFavorites": "Favoritter på strømming",
   "discovery.section.rightNow": "Akkurat nå",
   "discovery.section.fromYourTaste": "Etter din smak",
   "discovery.section.becauseYouWatched": "Fordi du har sett {{title}}",

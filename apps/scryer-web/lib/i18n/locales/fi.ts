@@ -5293,7 +5293,7 @@ const fi: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Uutta suoratoistossa",
   "discovery.section.newOnPhysical": "Uutta Blu-raylla",
-  "discovery.section.allTimeFavorites": "Kaikkien aikojen suosikit",
+  "discovery.section.streamingFavorites": "Suoratoiston suosikit",
   "discovery.section.rightNow": "Juuri nyt",
   "discovery.section.fromYourTaste": "Makusi mukaan",
   "discovery.section.becauseYouWatched": "Koska katsoit nimikkeen {{title}}",

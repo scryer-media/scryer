@@ -298,12 +298,22 @@ fn discovery_section_item_rating(
 /// The window of a section's members one page shows, with the section's
 /// total before paging.
 /// The key the dashboard dedupes rails by: media kind and target key.
-fn discovery_presented_item_key(item: &DiscoveryItemRecord) -> String {
+pub(super) fn discovery_presented_item_key(item: &DiscoveryItemRecord) -> String {
     format!(
         "{}:{}",
         item.target_kind.trim().to_ascii_uppercase(),
         item.target_key
     )
+}
+
+/// The presented keys of every title `sections` show.
+pub(super) fn discovery_shown_item_keys<'a>(
+    sections: impl Iterator<Item = &'a DiscoverySectionResult>,
+) -> HashSet<String> {
+    sections
+        .flat_map(|section| section.items.iter())
+        .map(discovery_presented_item_key)
+        .collect()
 }
 
 fn discovery_section_type_key(section: &DiscoverySectionResult) -> String {
@@ -1241,6 +1251,7 @@ impl AppUseCase {
         DiscoveryHomeResult,
         Option<CatalogOwnedVisibility>,
         Option<Vec<scryer_domain::MediaRequest>>,
+        DiscoveryViewerTaste,
     )> {
         let started_at = std::time::Instant::now();
         let personalized_discovery_enabled = self.personalized_discovery_enabled().await?;
@@ -1253,7 +1264,7 @@ impl AppUseCase {
             self.load_discovery_sync_status_for_visibility(home_can_view_personalized)
                 .await?
         };
-        let (home, owned_visibility, pending_requests) = self
+        let (home, owned_visibility, pending_requests, viewer_taste) = self
             .discovery_home_projected_for(
                 actor,
                 DiscoveryHomeQuery {
@@ -1284,6 +1295,7 @@ impl AppUseCase {
             home,
             reuses_status.then_some(owned_visibility),
             pending_requests,
+            viewer_taste,
         ))
     }
 
@@ -1390,14 +1402,16 @@ impl AppUseCase {
                     )
                     .await?;
                 resolve_discovery_matched_subjects(&mut items, &submitted_subjects)?;
-                let watched_seeds = self
-                    .discovery_watched_seeds(
-                        actor,
-                        &submitted_subjects,
-                        &visibility.presentation,
-                        chrono::Utc::now(),
-                    )
-                    .await?;
+                let now = chrono::Utc::now();
+                let viewer_history = self
+                    .discovery_viewer_history(actor, &submitted_subjects, now)
+                    .await;
+                let watched_seeds = self.discovery_watched_seeds(
+                    &viewer_history,
+                    &submitted_subjects,
+                    &visibility.presentation,
+                    now,
+                );
                 let rail_settings = self.discovery_rail_composition_settings().await;
                 let library_profile = self
                     .discovery_library_affinity_profile(
@@ -1406,6 +1420,18 @@ impl AppUseCase {
                         rail_settings.genre_rail_corroboration,
                     )
                     .await?;
+                let viewer_taste = DiscoveryViewerTaste::for_items(
+                    &items,
+                    &candidates_by_id,
+                    &self
+                        .discovery_viewer_taste_inputs(
+                            &viewer_history,
+                            &submitted_subjects,
+                            rail_settings,
+                            now,
+                        )
+                        .await,
+                );
                 let home_items = items
                     .iter()
                     .filter(|item| home_item_ids.contains(&item.id))
@@ -1428,7 +1454,9 @@ impl AppUseCase {
                     &library_profile,
                     &home_visible_items,
                     rail_limit,
-                );
+                    &viewer_taste,
+                )
+                .following_history(&viewer_history, &library_profile, now);
                 // The home's own watchlist claims, so page one is the
                 // home rail and later pages never offer a title the
                 // watchlist holds.
@@ -1482,7 +1510,7 @@ impl AppUseCase {
                 )
             }
             DiscoverySectionTarget::TopRated => {
-                let (home, home_owned_visibility, home_pending_requests) = self
+                let (home, home_owned_visibility, home_pending_requests, _) = self
                     .discovery_section_home(
                         actor,
                         visibility,
@@ -1531,6 +1559,13 @@ impl AppUseCase {
                     &candidates_by_id,
                     include_unresolved,
                     include_owned,
+                    DiscoveryTopRatedAdmission {
+                        rating_floor: self
+                            .discovery_rail_composition_settings()
+                            .await
+                            .rating_floor,
+                        now: Utc::now(),
+                    },
                 );
                 let full = (!items.is_empty()).then(|| DiscoverySectionResult {
                     section_id: DISCOVERY_TOP_RATED_SECTION_ID.to_string(),
@@ -1548,7 +1583,9 @@ impl AppUseCase {
                 let Some(context_run_id) = context_run_id else {
                     return Ok(DiscoverySectionMembers::default());
                 };
-                let (home, _, home_pending_requests) = self
+                // The taste comes with the home: its pool holds the same
+                // collection titles this page lists.
+                let (home, _, home_pending_requests, viewer_taste) = self
                     .discovery_section_home(
                         actor,
                         visibility,
@@ -1589,7 +1626,13 @@ impl AppUseCase {
                 resolve_discovery_matched_subjects(&mut items, &submitted_subjects)?;
                 continue_discovery_rendered_window(
                     window,
-                    complete_collection_section(&items, include_unresolved, usize::MAX),
+                    complete_collection_section(
+                        &items,
+                        &candidates_by_id,
+                        include_unresolved,
+                        usize::MAX,
+                        &viewer_taste,
+                    ),
                 )
             }
             DiscoverySectionTarget::Public => {
@@ -1606,7 +1649,7 @@ impl AppUseCase {
                 if source_ids.is_empty() {
                     return Ok(DiscoverySectionMembers::default());
                 }
-                let (home, home_owned_visibility, home_pending_requests) = self
+                let (home, home_owned_visibility, home_pending_requests, _) = self
                     .discovery_section_home(
                         actor,
                         visibility,
@@ -1658,6 +1701,14 @@ impl AppUseCase {
                         record
                     })
                     .collect::<Vec<_>>();
+                let records = screen_discovery_public_sections(
+                    records,
+                    &candidates_by_id,
+                    self.discovery_rail_composition_settings()
+                        .await
+                        .rating_floor,
+                    Utc::now(),
+                );
                 continue_discovery_rendered_window(
                     window,
                     fold_discovery_public_section(section_id, records),
@@ -1881,6 +1932,10 @@ mod cache_tests {
             discovery_title_id: "title-1".to_string(),
             matched_subject_keys: Vec::new(),
             affinity_terms: Vec::new(),
+            relation_kinds: Vec::new(),
+            relation_subtypes: Vec::new(),
+            release_states: Vec::new(),
+            programme_types: Vec::new(),
             has_hero_backdrop: false,
             rating_source_count: 0,
             best_external_rating: None,

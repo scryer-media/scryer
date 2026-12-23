@@ -5160,12 +5160,12 @@ impl crate::ports::MediaServerSignalRepository for NullMediaServerSignalReposito
         Ok(std::collections::HashMap::new())
     }
 
-    async fn recently_played_titles(
+    async fn viewer_title_history(
         &self,
         _: &str,
         _: chrono::DateTime<chrono::Utc>,
         _: usize,
-    ) -> AppResult<Vec<crate::ports::RecentlyPlayedTitle>> {
+    ) -> AppResult<Vec<crate::ports::ViewerTitleHistory>> {
         Ok(Vec::new())
     }
 

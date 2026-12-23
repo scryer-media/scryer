@@ -5042,7 +5042,7 @@ const it: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nuovi in streaming",
   "discovery.section.newOnPhysical": "Nuovi in Blu-ray",
-  "discovery.section.allTimeFavorites": "Preferiti di sempre",
+  "discovery.section.streamingFavorites": "Preferiti in streaming",
   "discovery.section.rightNow": "Adesso",
   "discovery.section.fromYourTaste": "Dai tuoi gusti",
   "settings.profile": "Profilo",

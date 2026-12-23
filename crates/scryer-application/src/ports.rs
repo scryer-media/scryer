@@ -1157,10 +1157,176 @@ pub struct DiscoveryHomeCandidate {
     pub discovery_title_id: String,
     pub matched_subject_keys: Vec<String>,
     pub affinity_terms: Vec<String>,
+    /// How the gateway related this title to the titles it matched, merged
+    /// over all of them: which relation belongs to which title is not known.
+    pub relation_kinds: Vec<DiscoveryRelationKind>,
+    /// The same relations in more detail, merged the same way.
+    pub relation_subtypes: Vec<DiscoveryRelationSubtype>,
+    /// Every release state stored for this title. Sources disagree, so more
+    /// than one may be named.
+    pub release_states: Vec<DiscoveryReleaseState>,
+    /// The kinds of broadcast programme its genres name; empty for a film or a
+    /// scripted series.
+    pub programme_types: Vec<DiscoveryProgrammeType>,
     pub has_hero_backdrop: bool,
     pub rating_source_count: i32,
     pub best_external_rating: Option<f64>,
     pub best_external_rating_votes: i32,
+}
+
+/// How a recommended title relates to a library title, seen from the
+/// recommended one: a `Sequel` follows the library title.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiscoveryRelationKind {
+    /// Both belong to one movie collection.
+    Collection,
+    Franchise,
+    Sequel,
+    Prequel,
+    SideStory,
+    SpinOff,
+    Adaptation,
+    SharedUniverse,
+    Alternative,
+    /// Any other relation, including ones that only say the titles are alike.
+    Unknown,
+}
+
+impl DiscoveryRelationKind {
+    /// The kind a stored relation type or subtype names.
+    pub fn from_wire(value: &str) -> Self {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "collection" | "tmdb.collection" => Self::Collection,
+            "franchise" => Self::Franchise,
+            "sequel" => Self::Sequel,
+            "prequel" => Self::Prequel,
+            "side_story" => Self::SideStory,
+            "spin_off" => Self::SpinOff,
+            "adaptation" => Self::Adaptation,
+            "shared_universe" => Self::SharedUniverse,
+            "alternative" => Self::Alternative,
+            _ => Self::Unknown,
+        }
+    }
+}
+
+/// How far along its release a stored status tag says a title is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiscoveryReleaseState {
+    /// Announced, in production or not yet aired.
+    Upcoming,
+    /// A series still running.
+    Continuing,
+    /// A series that has finished.
+    Ended,
+    /// Out, with nothing more said.
+    Released,
+}
+
+impl DiscoveryReleaseState {
+    /// The state a stored status tag names, or `None` for a tag that names
+    /// none. Tags are either the gateway's own words or a provider's.
+    pub fn from_wire(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "upcoming"
+            | "announced"
+            | "planned"
+            | "rumored"
+            | "in production"
+            | "post production"
+            | "filming / post-production"
+            | "pre-production"
+            | "not yet aired"
+            | "not yet released" => Some(Self::Upcoming),
+            "continuing" | "returning series" | "airing" | "currently airing" => {
+                Some(Self::Continuing)
+            }
+            "ended" | "finished" | "finished airing" | "canceled" | "cancelled" => {
+                Some(Self::Ended)
+            }
+            "released" | "available" => Some(Self::Released),
+            _ => None,
+        }
+    }
+}
+
+/// A kind of television that a genre names and that is no film or scripted
+/// series to look for in a library.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiscoveryProgrammeType {
+    TalkShow,
+    News,
+    Soap,
+    Reality,
+}
+
+impl DiscoveryProgrammeType {
+    /// Every stored genre facet term that names one.
+    pub const FACET_TERMS: [&'static str; 7] = [
+        "canonical:genre:talk",
+        "canonical:genre:talk-show",
+        "canonical:genre:news",
+        "canonical:genre:soap",
+        "canonical:genre:soap-opera",
+        "canonical:genre:reality",
+        "canonical:genre:reality-tv",
+    ];
+
+    /// The kind a stored facet term names, or `None` for any other term.
+    pub fn from_facet_term(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "canonical:genre:talk" | "canonical:genre:talk-show" => Some(Self::TalkShow),
+            "canonical:genre:news" => Some(Self::News),
+            "canonical:genre:soap" | "canonical:genre:soap-opera" => Some(Self::Soap),
+            "canonical:genre:reality" | "canonical:genre:reality-tv" => Some(Self::Reality),
+            _ => None,
+        }
+    }
+}
+
+/// What a relation subtype adds to its [`DiscoveryRelationKind`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DiscoveryRelationSubtype {
+    /// Both belong to the TMDB collection with this id. The gateway names it
+    /// only when a library title it was sent is in that same collection.
+    SharedTmdbCollection(String),
+    /// The same story told again, as another adaptation or a remake.
+    AlternativeVersion,
+    /// A recap or compilation of the library title.
+    Summary,
+    /// Any other subtype.
+    Unknown,
+}
+
+impl DiscoveryRelationSubtype {
+    const TMDB_COLLECTION_PREFIX: &'static str = "collection:tmdb:";
+
+    /// The subtype a stored relation subtype names.
+    pub fn from_wire(value: &str) -> Self {
+        match Self::tmdb_collection_id(value) {
+            Some(id) => Self::SharedTmdbCollection(id.to_string()),
+            None => match value.trim().to_ascii_lowercase().as_str() {
+                "alternative version" | "alternative_version" => Self::AlternativeVersion,
+                "summary" => Self::Summary,
+                _ => Self::Unknown,
+            },
+        }
+    }
+
+    /// The collection id a stored subtype names, when it names one.
+    pub fn tmdb_collection_id(value: &str) -> Option<&str> {
+        value
+            .trim()
+            .strip_prefix(Self::TMDB_COLLECTION_PREFIX)
+            .filter(|id| !id.is_empty())
+    }
+
+    pub fn shared_tmdb_collection(&self) -> Option<&str> {
+        match self {
+            Self::SharedTmdbCollection(id) => Some(id),
+            Self::AlternativeVersion | Self::Summary | Self::Unknown => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -3306,6 +3472,19 @@ pub trait TitleRepository: Send + Sync {
     ) -> AppResult<Vec<(String, TitleEpisodeShape)>> {
         Err(AppError::Repository(
             "this store does not read episode shapes".into(),
+        ))
+    }
+    /// How many regular episodes of each listed show have aired as of `today`,
+    /// counted as [`TitleEpisodeShape::aired_episode_count`] counts them but
+    /// without looking at files. A title with no regular episode is left out.
+    /// A store that cannot answer it refuses.
+    async fn list_title_aired_episode_counts(
+        &self,
+        _title_ids: &[String],
+        _today: chrono::NaiveDate,
+    ) -> AppResult<Vec<(String, i64)>> {
+        Err(AppError::Repository(
+            "this store does not count aired episodes".into(),
         ))
     }
     /// Every episode of each listed title as the RSS title decision reads it
@@ -18481,11 +18660,20 @@ pub struct ProviderItemRecheck {
     pub parent_item_ids: Vec<String>,
 }
 
-/// One title a user played, with the latest play of it or of its episodes.
+/// What one user's own watch signals say about one title.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RecentlyPlayedTitle {
+pub struct ViewerTitleHistory {
     pub title_id: String,
-    pub last_played_at: DateTime<Utc>,
+    /// The latest play of the title or of one of its episodes inside the
+    /// window asked for. `None` for a favourite with no play in it.
+    pub last_played_at: Option<DateTime<Utc>>,
+    /// Distinct episodes finished, whenever that was.
+    pub finished_episodes: i64,
+    /// How often the title was watched as a movie: the highest count one
+    /// media server reports, so one viewing two servers know of counts once.
+    pub movie_play_count: i64,
+    /// The user marked the title, or a part of it, as a favourite.
+    pub is_favorite: bool,
 }
 
 /// Durable storage for normalized media-server watch signals.
@@ -18582,14 +18770,15 @@ pub trait MediaServerSignalRepository: Send + Sync {
     ) -> AppResult<HashMap<String, Vec<scryer_domain::UserMediaSignal>>>;
 
     /// The titles this user played at or after `since`, latest play first and
-    /// at most `limit` of them. An episode counts as a play of its series.
-    /// Only the given user's own signals are read.
-    async fn recently_played_titles(
+    /// at most `limit` of them, then a bounded number of the user's favourites
+    /// with no play since. An episode counts as a play of its series. Only the
+    /// given user's own signals are read.
+    async fn viewer_title_history(
         &self,
         scryer_user_id: &str,
         since: DateTime<Utc>,
         limit: usize,
-    ) -> AppResult<Vec<RecentlyPlayedTitle>>;
+    ) -> AppResult<Vec<ViewerTitleHistory>>;
 
     /// Every favourite row (`is_favorite`, any kind: movie, series, season or
     /// episode) grouped by the owning title id. A title nobody favourited is

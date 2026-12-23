@@ -5289,7 +5289,7 @@ const sv: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nytt på streaming",
   "discovery.section.newOnPhysical": "Nytt på Blu-ray",
-  "discovery.section.allTimeFavorites": "Favoriter genom tiderna",
+  "discovery.section.streamingFavorites": "Streamingfavoriter",
   "discovery.section.rightNow": "Just nu",
   "discovery.section.fromYourTaste": "Efter din smak",
   "discovery.section.becauseYouWatched": "Eftersom du har sett {{title}}",

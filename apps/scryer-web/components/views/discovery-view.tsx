@@ -373,7 +373,7 @@ function normalizedPublicHomeSections(
 const SECTION_DISPLAY_NAME_KEYS: Record<string, string> = {
   [NEW_ON_STREAMING_SECTION_TYPE]: "discovery.section.newOnStreaming",
   [NEW_ON_PHYSICAL_SECTION_TYPE]: "discovery.section.newOnPhysical",
-  EVERGREEN_POPULAR: "discovery.section.allTimeFavorites",
+  EVERGREEN_POPULAR: "discovery.section.streamingFavorites",
   // Merged into a single rail; the surviving half carries the same name whichever
   // one the gateway sent.
   POPULAR_RIGHT_NOW: "discovery.section.rightNow",
