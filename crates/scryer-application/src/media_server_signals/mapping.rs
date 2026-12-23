@@ -86,14 +86,15 @@ pub type EpisodeExternalIdIndex = HashMap<(String, String, String), Vec<String>>
 /// This is identity-mapping rule 3's "and facet". Jellyfin will happily report a movie and a
 /// series that share a TVDB id; only one of them can be what was watched.
 fn facet_accepts(kind: MediaServerSignalKind, facet: &MediaFacet) -> bool {
+    let entity = crate::facet_definition(facet).metadata_entity;
     match kind {
-        MediaServerSignalKind::Movie => *facet == MediaFacet::Movie,
+        MediaServerSignalKind::Movie => entity == crate::MetadataEntity::Movie,
         // Anime is a distinct facet in Scryer but the same thing to a provider:
         // an episode signal must be allowed to land on either.
         // A favourite series or season answers for the series as a whole.
         MediaServerSignalKind::Episode
         | MediaServerSignalKind::Series
-        | MediaServerSignalKind::Season => matches!(facet, MediaFacet::Series | MediaFacet::Anime),
+        | MediaServerSignalKind::Season => entity == crate::MetadataEntity::Series,
     }
 }
 
@@ -328,5 +329,27 @@ pub fn resolve_subject_with_episode_ids(
             title_id: Some(title_id),
             episode_id: None,
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_signal_lands_only_on_a_facet_of_its_own_kind() {
+        for (kind, accepted) in [
+            (MediaServerSignalKind::Movie, [true, false, false]),
+            (MediaServerSignalKind::Episode, [false, true, true]),
+            (MediaServerSignalKind::Series, [false, true, true]),
+            (MediaServerSignalKind::Season, [false, true, true]),
+        ] {
+            assert_eq!(
+                [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+                    .map(|facet| facet_accepts(kind, &facet)),
+                accepted,
+                "{kind:?}"
+            );
+        }
     }
 }
