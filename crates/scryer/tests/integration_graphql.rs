@@ -22,6 +22,8 @@ mod dashboard;
 mod dataloader_enrichment;
 #[path = "integration_graphql/discovery_browse.rs"]
 mod discovery_browse;
+#[path = "integration_graphql/discovery_dismissals.rs"]
+mod discovery_dismissals;
 #[path = "integration_graphql/downloads_housekeeping_system.rs"]
 mod downloads_housekeeping_system;
 #[path = "integration_graphql/emby_contract.rs"]

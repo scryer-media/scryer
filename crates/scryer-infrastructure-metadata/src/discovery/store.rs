@@ -233,6 +233,10 @@ impl DiscoveryStore {
     pub fn new(datastore: StoreDatastore) -> Self {
         Self { datastore }
     }
+
+    pub(super) fn datastore(&self) -> &StoreDatastore {
+        &self.datastore
+    }
 }
 
 #[async_trait]
@@ -1086,6 +1090,7 @@ impl DiscoveryRepository for DiscoveryStore {
         section_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit_per_section: i64,
     ) -> AppResult<Vec<DiscoveryHomeSectionCandidatesRecord>> {
@@ -1096,6 +1101,7 @@ impl DiscoveryRepository for DiscoveryStore {
             section_ids,
             allowed_media_kinds,
             include_unresolved,
+            excluded_identity_keys,
             filters,
             limit_per_section,
         )
@@ -1109,6 +1115,7 @@ impl DiscoveryRepository for DiscoveryStore {
         section_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit_per_section: i64,
     ) -> AppResult<Vec<DiscoveryHomeSectionCandidatesRecord>> {
@@ -1125,6 +1132,7 @@ impl DiscoveryRepository for DiscoveryStore {
             section_ids,
             allowed_media_kinds,
             include_unresolved,
+            excluded_identity_keys,
             filters,
             limit_per_section.clamp(1, 2_500),
         )
@@ -1139,6 +1147,7 @@ impl DiscoveryRepository for DiscoveryStore {
         allowed_media_kinds: &[String],
         include_unresolved: bool,
         include_owned: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>> {
@@ -1149,6 +1158,7 @@ impl DiscoveryRepository for DiscoveryStore {
             allowed_media_kinds,
             include_unresolved,
             include_owned,
+            excluded_identity_keys,
             filters,
             None,
             limit.clamp(1, 5_000),
@@ -1162,6 +1172,7 @@ impl DiscoveryRepository for DiscoveryStore {
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>> {
@@ -1172,6 +1183,7 @@ impl DiscoveryRepository for DiscoveryStore {
             allowed_media_kinds,
             include_unresolved,
             false,
+            excluded_identity_keys,
             filters,
             Some(PersonalizedItemSubset::CompleteCollection),
             limit.clamp(1, 2_000),
@@ -1388,6 +1400,7 @@ impl DiscoveryRepository for DiscoveryStore {
         &self,
         run_id: &str,
         readable_library_ids: &[String],
+        excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
         limit: i64,
@@ -1396,6 +1409,7 @@ impl DiscoveryRepository for DiscoveryStore {
             &self.datastore,
             run_id,
             readable_library_ids,
+            excluded_identity_keys,
             media_kind,
             include_unresolved,
             limit.clamp(1, 1_000),
@@ -2209,6 +2223,11 @@ fn excluded_identity_keys_clause(value_expression: &str) -> String {
     )
 }
 
+/// The identity key of a discovery row `i` with its title row `t`, as the
+/// exclusion lists name it.
+const DISCOVERY_ROW_IDENTITY_KEY: &str =
+    "CASE WHEN TRIM(t.target_key) = '' THEN LOWER(i.id) ELSE LOWER(TRIM(t.target_key)) END";
+
 /// Renders the leading `WITH` fragment (including its trailing comma) for the
 /// exclusion CTE, pushing the JSON argument at the head of `args` so it lines
 /// up with the first `{}` in the rendered statement.
@@ -2852,12 +2871,14 @@ struct DiscoveryItemsSql {
     args: Vec<SqlArg>,
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn fetch_public_section_item_rows(
     datastore: &StoreDatastore,
     run_id: &str,
     section_ids: &[String],
     allowed_media_kinds: &[String],
     include_unresolved: bool,
+    excluded_identity_keys: &[String],
     filters: &DiscoveryHomeFilters,
     limit_per_section: i64,
 ) -> AppResult<Vec<SqlRow>> {
@@ -2890,11 +2911,16 @@ async fn fetch_public_section_item_rows(
         ));
         args.extend(section_ids.iter().cloned().map(SqlArg::Text));
     }
+    if !excluded_identity_keys.is_empty() {
+        home_filter_clauses.push(excluded_identity_keys_clause(DISCOVERY_ROW_IDENTITY_KEY));
+    }
     args.push(SqlArg::I64(limit_per_section));
+    let leading_cte =
+        prepend_excluded_identity_keys_cte(datastore, &mut args, excluded_identity_keys);
     SqlRuntime::fetch_all(
         datastore.read_exec(),
         &format!(
-            "WITH candidates AS (
+            "WITH {leading_cte}candidates AS (
                 SELECT {}, si.section_id AS result_section_id, si.sort_index AS section_sort_index,
                        ROW_NUMBER() OVER (
                            PARTITION BY si.section_id,
@@ -3005,6 +3031,7 @@ async fn fetch_personalized_home_candidates(
     allowed_media_kinds: &[String],
     include_unresolved: bool,
     include_owned: bool,
+    excluded_identity_keys: &[String],
     filters: &DiscoveryHomeFilters,
     subset: Option<PersonalizedItemSubset>,
     limit: i64,
@@ -3020,6 +3047,7 @@ async fn fetch_personalized_home_candidates(
         allowed_media_kinds,
         include_unresolved,
         include_owned,
+        excluded_identity_keys,
         filters,
         subset,
         limit,
@@ -3035,6 +3063,7 @@ fn personalized_home_candidates_query(
     allowed_media_kinds: &[String],
     include_unresolved: bool,
     include_owned: bool,
+    excluded_identity_keys: &[String],
     filters: &DiscoveryHomeFilters,
     subset: Option<PersonalizedItemSubset>,
     limit: i64,
@@ -3068,10 +3097,19 @@ fn personalized_home_candidates_query(
         clauses.push(authoritative_media_kind_clause("t", "movie"));
         clauses.push(collection_signal_clause("i", "t"));
     }
+    if !excluded_identity_keys.is_empty() {
+        clauses.push(excluded_identity_keys_clause(DISCOVERY_ROW_IDENTITY_KEY));
+    }
     args.push(SqlArg::I64(limit));
+    let with_exclusions = if excluded_identity_keys.is_empty() {
+        String::new()
+    } else {
+        args.insert(0, excluded_identity_keys_arg(excluded_identity_keys));
+        format!("WITH {}\n         ", excluded_identity_keys_cte(datastore))
+    };
 
     let sql = format!(
-        "SELECT {}
+        "{with_exclusions}SELECT {}
          FROM discovery_items i
          JOIN discovery_titles t
            ON t.id = i.discovery_title_id
@@ -3668,6 +3706,7 @@ async fn fetch_catalog_personalized_items(
     datastore: &StoreDatastore,
     run_id: &str,
     readable_library_ids: &[String],
+    excluded_identity_keys: &[String],
     media_kind: &str,
     include_unresolved: bool,
     limit: i64,
@@ -3695,10 +3734,15 @@ async fn fetch_catalog_personalized_items(
         readable_library_ids,
         &mut args,
     ));
+    if !excluded_identity_keys.is_empty() {
+        clauses.push(excluded_identity_keys_clause(DISCOVERY_ROW_IDENTITY_KEY));
+    }
     args.push(SqlArg::I64(limit));
+    let leading_cte =
+        prepend_excluded_identity_keys_cte(datastore, &mut args, excluded_identity_keys);
 
     let sql = format!(
-        "WITH candidates AS (
+        "WITH {leading_cte}candidates AS (
             SELECT {},
                    ROW_NUMBER() OVER (
                        PARTITION BY CASE WHEN TRIM(t.target_key) = '' THEN i.id ELSE t.target_key END
@@ -7937,6 +7981,7 @@ mod tests {
             &["movie".to_string()],
             true,
             false,
+            &[],
             &filters,
             None,
             25,
@@ -7962,6 +8007,7 @@ mod tests {
             &["movie".to_string()],
             true,
             false,
+            &[],
             &no_rating_filter,
             None,
             25,
@@ -8054,6 +8100,7 @@ mod tests {
                     &kinds,
                     true,
                     false,
+                    &[],
                     &filters,
                     25,
                 )
@@ -8399,6 +8446,7 @@ mod tests {
                 &[],
                 &["movie".to_string()],
                 true,
+                &[],
                 &DiscoveryHomeFilters::default(),
                 1,
             )
@@ -8412,6 +8460,22 @@ mod tests {
             .map(|candidate| candidate.item.target_key.as_str())
             .collect::<Vec<_>>();
         assert_eq!(target_keys, vec!["tmdb:movie:1"]);
+
+        // An excluded title gives its place to the next one.
+        let sections = store
+            .list_public_discovery_section_items(
+                run_id,
+                &[],
+                &["movie".to_string()],
+                true,
+                &["tmdb:movie:1".to_string()],
+                &DiscoveryHomeFilters::default(),
+                1,
+            )
+            .await
+            .expect("public items should list");
+        assert_eq!(sections[0].total_count, 1);
+        assert_eq!(sections[0].items[0].item.target_key, "tvdb:movie:5");
 
         let catalog_sections = store
             .list_catalog_public_discovery_sections(run_id, &[], &[], "movie", true, 10)
@@ -8964,6 +9028,7 @@ mod tests {
                 &["movie".to_string()],
                 true,
                 false,
+                &[],
                 &filters,
                 None,
                 25,
@@ -10209,6 +10274,7 @@ mod tests {
             .list_catalog_personalized_discovery_items(
                 "run-1",
                 &["series-library-a".to_string()],
+                &[],
                 "movie",
                 false,
                 10,
@@ -10221,6 +10287,7 @@ mod tests {
             .list_catalog_personalized_discovery_items(
                 "run-1",
                 &["series-library-b".to_string()],
+                &[],
                 "movie",
                 false,
                 10,
@@ -12271,6 +12338,7 @@ mod tests {
             &["movie".to_string()],
             true,
             false,
+            &[],
             &DiscoveryHomeFilters::default(),
             None,
             18,
@@ -12283,6 +12351,37 @@ mod tests {
             candidates[0].affinity_terms,
             vec!["canonical:genre:drama".to_string()]
         );
+
+        let excluded = ["tmdb:movie:10".to_string()];
+        let candidates = fetch_personalized_home_candidates(
+            &store.datastore,
+            run_id,
+            &["movie-library".to_string()],
+            &["movie".to_string()],
+            true,
+            false,
+            &excluded,
+            &DiscoveryHomeFilters::default(),
+            None,
+            18,
+        )
+        .await
+        .expect("personalized home candidates should load");
+        assert!(candidates.is_empty(), "an excluded title is not read");
+        for (excluded, expected) in [(&[][..], 1), (&excluded[..], 0)] {
+            let catalog = store
+                .list_catalog_personalized_discovery_items(
+                    run_id,
+                    &["movie-library".to_string()],
+                    excluded,
+                    "movie",
+                    true,
+                    18,
+                )
+                .await
+                .expect("catalog candidates should load");
+            assert_eq!(catalog.total_count, expected);
+        }
 
         let _ = std::fs::remove_file(db);
     }
@@ -12417,6 +12516,7 @@ mod tests {
             &["movie".to_string()],
             true,
             false,
+            &[],
             &DiscoveryHomeFilters::default(),
             None,
             18,
@@ -12451,6 +12551,7 @@ mod tests {
             &["movie".to_string()],
             true,
             false,
+            &[],
             &DiscoveryHomeFilters::default(),
             None,
             18,
@@ -13444,6 +13545,7 @@ mod tests {
                         &["movie".to_string()],
                         true,
                         false,
+                        &[],
                         &DiscoveryHomeFilters::default(),
                         limit,
                     )

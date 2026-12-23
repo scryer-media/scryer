@@ -703,6 +703,47 @@ impl ScopeIndexerCoverageRepository for NullScopeIndexerCoverageRepository {
 pub struct NullDiscoveryRepository;
 
 #[async_trait]
+impl crate::DiscoveryDismissalRepository for NullDiscoveryRepository {
+    async fn dismiss_discovery_titles(
+        &self,
+        _user_id: &str,
+        _dismissals: &[crate::DiscoveryDismissalRecord],
+        _keep: i64,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn restore_discovery_titles(
+        &self,
+        _user_id: &str,
+        _target_keys: &[String],
+    ) -> AppResult<u64> {
+        Ok(0)
+    }
+
+    async fn restore_all_discovery_titles(&self, _user_id: &str) -> AppResult<u64> {
+        Ok(0)
+    }
+
+    async fn list_dismissed_discovery_titles(
+        &self,
+        _user_id: &str,
+        _limit: i64,
+        _offset: i64,
+    ) -> AppResult<crate::DiscoveryDismissalPage> {
+        Ok(crate::DiscoveryDismissalPage::default())
+    }
+
+    async fn dismissed_discovery_target_keys(
+        &self,
+        _user_id: &str,
+        _limit: i64,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+}
+
+#[async_trait]
 impl DiscoveryRepository for NullDiscoveryRepository {
     async fn get_discovery_sync_state(
         &self,
@@ -907,6 +948,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _section_ids: &[String],
         _allowed_media_kinds: &[String],
         _include_unresolved: bool,
+        _excluded_identity_keys: &[String],
         _filters: &DiscoveryHomeFilters,
         _limit_per_section: i64,
     ) -> AppResult<Vec<DiscoveryHomeSectionCandidatesRecord>> {
@@ -920,6 +962,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _allowed_media_kinds: &[String],
         _include_unresolved: bool,
         _include_owned: bool,
+        _excluded_identity_keys: &[String],
         _filters: &DiscoveryHomeFilters,
         _limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>> {
@@ -932,6 +975,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         _readable_library_ids: &[String],
         _allowed_media_kinds: &[String],
         _include_unresolved: bool,
+        _excluded_identity_keys: &[String],
         _filters: &DiscoveryHomeFilters,
         _limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>> {
@@ -1016,6 +1060,7 @@ impl DiscoveryRepository for NullDiscoveryRepository {
         &self,
         _run_id: &str,
         _readable_library_ids: &[String],
+        _excluded_identity_keys: &[String],
         _media_kind: &str,
         _include_unresolved: bool,
         _limit: i64,

@@ -5938,6 +5938,34 @@ enum DiscoveryValueFieldValue {
 }
 
 """
+Titles the signed-in user is not interested in.
+"""
+input DismissMyDiscoveryItemsInput {
+	"""
+	Discovery target keys, at most 200. Each must be a title the user's discovery shows.
+	"""
+	targetKeys: [String!]!
+	"""
+	Leave out the titles that are known and report the rest, instead of refusing the call when one is unknown; omitted is false.
+	"""
+	skipUnknown: Boolean
+}
+
+"""
+What a call to leave titles out of discovery did.
+"""
+type DismissMyDiscoveryItemsPayload {
+	"""
+	Target keys now left out of the user's suggestions, in lower case.
+	"""
+	dismissedTargetKeys: [String!]!
+	"""
+	Target keys the user's discovery does not show, which were skipped; empty unless `skipUnknown` was set.
+	"""
+	unknownTargetKeys: [String!]!
+}
+
+"""
 Identifier of a dismissed pending release.
 """
 type DismissPendingReleasePayload {
@@ -5945,6 +5973,46 @@ type DismissPendingReleasePayload {
 	Pending release ID.
 	"""
 	id: ID!
+}
+
+"""
+A page of the titles the signed-in user left out of discovery, newest first.
+"""
+type DismissedDiscoveryItemPagePayload {
+	"""
+	Titles the user left out.
+	"""
+	totalCount: Int!
+	"""
+	The requested page.
+	"""
+	items: [DismissedDiscoveryItemPayload!]!
+}
+
+"""
+One title the signed-in user left out of discovery.
+"""
+type DismissedDiscoveryItemPayload {
+	"""
+	Discovery target key of the title, in lower case.
+	"""
+	targetKey: String!
+	"""
+	Facet the title was suggested under.
+	"""
+	facet: MediaFacetValue!
+	"""
+	Title as it read when it was left out.
+	"""
+	displayTitle: String!
+	"""
+	Release year, or null when unknown.
+	"""
+	year: Int
+	"""
+	When the user left it out.
+	"""
+	dismissedAt: DateTime!
 }
 
 """
@@ -27202,6 +27270,28 @@ type MutationRoot {
 	Remove every entry from the signed-in user's toast history.
 	"""
 	clearToastHistory: ToastHistory!
+	"""
+	Leave titles out of what discovery suggests to the signed-in user. Other users are not affected.
+	"""
+	dismissMyDiscoveryItems(
+		"""
+		Titles to leave out.
+		"""
+		input: DismissMyDiscoveryItemsInput!
+	): DismissMyDiscoveryItemsPayload!
+	"""
+	Let discovery suggest titles the signed-in user left out again.
+	"""
+	restoreMyDiscoveryItems(
+		"""
+		Discovery target keys to bring back, at most 200; keys that were not left out are ignored.
+		"""
+		targetKeys: [String!]!
+	): RestoreMyDiscoveryItemsPayload!
+	"""
+	Let discovery suggest every title the signed-in user left out again.
+	"""
+	restoreAllMyDiscoveryItems: RestoreMyDiscoveryItemsPayload!
 }
 
 """
@@ -32264,6 +32354,19 @@ type QueryRoot {
 		input: DiscoveryNeighborsInput!
 	): DiscoveryNeighborsPayload!
 	"""
+	Titles the signed-in user left out of discovery, newest first.
+	"""
+	myDismissedDiscoveryItems(
+		"""
+		Titles to return; defaults to 50 and is clamped to 1 through 200.
+		"""
+		limit: Int
+		"""
+		Titles to skip; omitted or negative starts at the newest.
+		"""
+		offset: Int
+	): DismissedDiscoveryItemPagePayload!
+	"""
 	Return a facet's library graph: how the viewer's owned titles relate,
 	limited to titles the viewer can see. Null when personalized discovery
 	is off, the viewer can see none of the requested libraries, or no graph
@@ -35911,6 +36014,16 @@ type RestoreJobPayload {
 	Inspected contents when available; never contains backup secrets.
 	"""
 	summary: RestoreSummaryPayload
+}
+
+"""
+What a call to bring titles back into discovery did.
+"""
+type RestoreMyDiscoveryItemsPayload {
+	"""
+	Titles that were left out and no longer are.
+	"""
+	restoredCount: Int!
 }
 
 """

@@ -846,6 +846,8 @@ struct DiscoverySectionCacheKey {
     include_unresolved: bool,
     hide_requested: bool,
     rail_limit: usize,
+    /// [`DiscoveryViewerExclusions::revision`] the pages were composed with.
+    exclusions_revision: String,
 }
 
 /// Composed section member lists per viewer and section state, so paging
@@ -915,6 +917,7 @@ fn discovery_section_generation_ids(
 }
 
 impl AppUseCase {
+    #[allow(clippy::too_many_arguments)]
     pub(super) async fn discovery_browse_query(
         &self,
         visibility: &DiscoveryVisibility,
@@ -922,6 +925,7 @@ impl AppUseCase {
         can_view_personalized: bool,
         query: &DiscoveryItemsQuery,
         section: &DiscoverySectionItemsQuery,
+        exclusions: &DiscoveryViewerExclusions,
     ) -> AppResult<DiscoveryItemsStorageQuery> {
         let owned = if query.include_owned {
             CatalogOwnedVisibility::default()
@@ -939,10 +943,12 @@ impl AppUseCase {
             query,
             section,
             &owned,
+            exclusions,
         )
         .await
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) async fn discovery_browse_query_with_owned(
         &self,
         visibility: &DiscoveryVisibility,
@@ -951,6 +957,7 @@ impl AppUseCase {
         query: &DiscoveryItemsQuery,
         section: &DiscoverySectionItemsQuery,
         owned: &CatalogOwnedVisibility,
+        exclusions: &DiscoveryViewerExclusions,
     ) -> AppResult<DiscoveryItemsStorageQuery> {
         let requested_keys = if section.hide_requested {
             self.discovery_pending_request_visibility(visibility)
@@ -983,7 +990,8 @@ impl AppUseCase {
             home_filters: section.filters.clone(),
             browse_label,
             sort: Some(section.sort),
-            excluded_identity_keys: owned.excluded_discovery_identity_keys(),
+            excluded_identity_keys: exclusions
+                .dismissed_keys_with(owned.excluded_discovery_identity_keys()),
             excluded_title_ids: owned.excluded_title_ids(),
             requested_keys,
             limit: discovery_items_limit(query.limit),
@@ -1046,6 +1054,7 @@ impl AppUseCase {
             .load_discovery_sync_status_for_visibility(can_view_personalized)
             .await?;
         let generation_ids = discovery_section_generation_ids(&status, can_view_personalized);
+        let exclusions = self.discovery_viewer_exclusions(actor).await?;
         let browse_entry = match discovery_section_target(section_query.section_id.trim()) {
             DiscoverySectionTarget::Browse(entry) => Some(entry),
             _ => None,
@@ -1058,6 +1067,7 @@ impl AppUseCase {
                     can_view_personalized,
                     query,
                     section_query,
+                    &exclusions,
                 )
                 .await?;
             let mut page = self
@@ -1126,6 +1136,7 @@ impl AppUseCase {
             include_unresolved: query.include_unresolved,
             hide_requested: section_query.hide_requested,
             rail_limit: discovery_section_limit(section_query.rail_limit),
+            exclusions_revision: exclusions.revision(),
         };
         let cache = &self.runtime.library.discovery_section_cache;
         let cached = cache.pages_for_offset(&cache_key, query.offset, Instant::now());
@@ -1136,6 +1147,7 @@ impl AppUseCase {
                     .discovery_section_members(
                         actor,
                         &visibility,
+                        &exclusions,
                         can_view_personalized,
                         &status,
                         section_query,
@@ -1209,10 +1221,12 @@ impl AppUseCase {
     /// here gives a different personalized gate. The pending requests the
     /// home's watchlist read come back with it, since they depend only on the
     /// viewer's visibility.
+    #[allow(clippy::too_many_arguments)]
     async fn discovery_section_home(
         &self,
         actor: &User,
         visibility: &DiscoveryVisibility,
+        exclusions: &DiscoveryViewerExclusions,
         can_view_personalized: bool,
         status: &DiscoverySyncStatus,
         section_query: &DiscoverySectionItemsQuery,
@@ -1252,6 +1266,7 @@ impl AppUseCase {
                     ..crate::DiscoveryHomeProjection::default()
                 },
                 visibility,
+                exclusions,
                 personalized_discovery_enabled,
                 home_status,
                 started_at,
@@ -1291,6 +1306,7 @@ impl AppUseCase {
         &self,
         actor: &User,
         visibility: &DiscoveryVisibility,
+        exclusions: &DiscoveryViewerExclusions,
         can_view_personalized: bool,
         status: &DiscoverySyncStatus,
         section_query: &DiscoverySectionItemsQuery,
@@ -1309,6 +1325,7 @@ impl AppUseCase {
         let public_run_id = status.state.last_public_feed_generation_id.as_deref();
         let mut candidates_by_id = HashMap::<String, DiscoveryHomeCandidate>::new();
         let mut pending_requests = None;
+        let dismissed_identity_keys = exclusions.dismissed_keys();
 
         let section = match discovery_section_target(section_id) {
             DiscoverySectionTarget::Watchlist => {
@@ -1343,6 +1360,7 @@ impl AppUseCase {
                         &allowed_media_kinds,
                         include_unresolved,
                         include_owned,
+                        &dismissed_identity_keys,
                         filters,
                         DISCOVERY_PERSONALIZED_SECTION_MAX_CANDIDATES as i64,
                     )
@@ -1463,6 +1481,7 @@ impl AppUseCase {
                     .discovery_section_home(
                         actor,
                         visibility,
+                        exclusions,
                         can_view_personalized,
                         status,
                         section_query,
@@ -1475,11 +1494,11 @@ impl AppUseCase {
                 let owned_visibility = self
                     .discovery_section_owned_visibility(visibility, status, home_owned_visibility)
                     .await?;
-                let excluded_identity_keys = if include_owned {
+                let excluded_identity_keys = exclusions.dismissed_keys_with(if include_owned {
                     Vec::new()
                 } else {
                     owned_visibility.excluded_discovery_identity_keys()
-                };
+                });
                 let candidates = self
                     .services
                     .library
@@ -1528,6 +1547,7 @@ impl AppUseCase {
                     .discovery_section_home(
                         actor,
                         visibility,
+                        exclusions,
                         can_view_personalized,
                         status,
                         section_query,
@@ -1546,6 +1566,7 @@ impl AppUseCase {
                         &readable_library_id_list,
                         &allowed_media_kinds,
                         include_unresolved,
+                        &dismissed_identity_keys,
                         filters,
                         complete_collection_candidate_limit(rail_limit) as i64,
                     )
@@ -1584,6 +1605,7 @@ impl AppUseCase {
                     .discovery_section_home(
                         actor,
                         visibility,
+                        exclusions,
                         can_view_personalized,
                         status,
                         section_query,
@@ -1603,6 +1625,7 @@ impl AppUseCase {
                         &source_ids,
                         &allowed_media_kinds,
                         include_unresolved,
+                        &dismissed_identity_keys,
                         filters,
                         DISCOVERY_PUBLIC_SECTION_MAX_ITEMS as i64,
                     )
@@ -1783,6 +1806,7 @@ mod cache_tests {
             include_unresolved: false,
             hide_requested: false,
             rail_limit: 25,
+            exclusions_revision: String::new(),
         }
     }
 

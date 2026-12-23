@@ -1341,12 +1341,16 @@ pub trait DiscoveryRepository: Send + Sync {
     ) -> AppResult<Vec<DiscoverySectionRecord>>;
     /// Public section candidates, `limit_per_section` deep. `section_ids`
     /// narrows the load to those sections; empty loads every public section.
+    /// `excluded_identity_keys`, lower-case target keys, are left out before
+    /// the limit, so a section fills with what is left.
+    #[allow(clippy::too_many_arguments)]
     async fn list_public_discovery_section_items(
         &self,
         run_id: &str,
         section_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit_per_section: i64,
     ) -> AppResult<Vec<DiscoveryHomeSectionCandidatesRecord>>;
@@ -1361,6 +1365,7 @@ pub trait DiscoveryRepository: Send + Sync {
         section_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit_per_section: i64,
     ) -> AppResult<Vec<DiscoveryHomeSectionCandidatesRecord>> {
@@ -1370,6 +1375,7 @@ pub trait DiscoveryRepository: Send + Sync {
             section_ids,
             allowed_media_kinds,
             include_unresolved,
+            excluded_identity_keys,
             filters,
             limit_per_section,
         )
@@ -1385,15 +1391,18 @@ pub trait DiscoveryRepository: Send + Sync {
         allowed_media_kinds: &[String],
         include_unresolved: bool,
         include_owned: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>>;
+    #[allow(clippy::too_many_arguments)]
     async fn list_personalized_complete_collection_items(
         &self,
         run_id: &str,
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>>;
@@ -1480,6 +1489,7 @@ pub trait DiscoveryRepository: Send + Sync {
         &self,
         run_id: &str,
         readable_library_ids: &[String],
+        excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
         limit: i64,

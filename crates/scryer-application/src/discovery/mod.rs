@@ -255,6 +255,7 @@ mod affinity_cache;
 mod catalog;
 pub(crate) use catalog::canonical_genre_tag_is_corroborated;
 mod context;
+mod dismissals;
 mod home;
 mod language;
 mod library_graph;
@@ -270,6 +271,7 @@ pub(crate) use watchlist::discovery_watchlist_source_matches;
 
 use catalog::*;
 use context::*;
+use dismissals::DiscoveryViewerExclusions;
 use home::*;
 use language::*;
 use medium::*;
@@ -294,6 +296,11 @@ pub(crate) use context::{
     build_projected_discovery_library_context, coalesce_pending_context_change,
     incremental_item_records, pending_context_change_from_domain_event, public_feed_item_records,
     public_feed_section_records, snapshot_item_records,
+};
+pub use dismissals::{
+    DISCOVERY_DISMISSAL_BATCH_LIMIT, DISCOVERY_DISMISSALS_PER_USER, DiscoveryDismissalOutcome,
+    DiscoveryDismissalPage, DiscoveryDismissalRecord, DiscoveryDismissalRefusal,
+    DiscoveryDismissalRepository,
 };
 #[cfg(test)]
 pub(crate) use library_graph::{
@@ -373,6 +380,8 @@ impl AppUseCase {
             item.resolved_title_id = None;
             item.owned_in_input = false;
         }
+        let exclusions = self.discovery_viewer_exclusions(actor).await?;
+        items.retain(|item| !exclusions.item_is_dismissed(item));
         let ownership = self
             .discovery_items_readable_ownership(&items, &readable_library_ids)
             .await?;
@@ -616,11 +625,13 @@ impl AppUseCase {
         let status = self
             .load_discovery_sync_status_for_visibility(can_view_personalized)
             .await?;
+        let exclusions = self.discovery_viewer_exclusions(actor).await?;
         self.discovery_home_projected_for(
             actor,
             query,
             projection,
             &visibility,
+            &exclusions,
             personalized_discovery_enabled,
             status,
             discovery_home_started_at,
@@ -640,6 +651,7 @@ impl AppUseCase {
         mut query: DiscoveryHomeQuery,
         projection: crate::DiscoveryHomeProjection,
         visibility: &DiscoveryVisibility,
+        exclusions: &DiscoveryViewerExclusions,
         personalized_discovery_enabled: bool,
         status: DiscoverySyncStatus,
         discovery_home_started_at: Instant,
@@ -660,6 +672,7 @@ impl AppUseCase {
         let owned_visibility = self
             .discovery_home_owned_visibility(&owned_library_id_list, &status.state)
             .await?;
+        let dismissed_identity_keys = exclusions.dismissed_keys();
         let candidate_load_started_at = Instant::now();
         let mut candidates_by_id = HashMap::<String, DiscoveryHomeCandidate>::new();
         let mut home_submitted_subjects = Vec::new();
@@ -707,6 +720,7 @@ impl AppUseCase {
                         &[],
                         &allowed_media_kinds,
                         include_unresolved,
+                        &dismissed_identity_keys,
                         &query.filters,
                         public_candidate_limit as i64,
                     )
@@ -765,6 +779,7 @@ impl AppUseCase {
                     &allowed_media_kinds,
                     include_unresolved,
                     false,
+                    &dismissed_identity_keys,
                     &query.filters,
                     personalized_home_candidate_limit(limit) as i64,
                 )
@@ -784,6 +799,7 @@ impl AppUseCase {
                     &readable_library_id_list,
                     &allowed_media_kinds,
                     include_unresolved,
+                    &dismissed_identity_keys,
                     &query.filters,
                     complete_collection_candidate_limit(limit) as i64,
                 )
@@ -864,6 +880,7 @@ impl AppUseCase {
                     ..Default::default()
                 },
                 &owned_visibility,
+                exclusions,
             )
             .await?;
         if !query.include_public {
@@ -894,7 +911,8 @@ impl AppUseCase {
                 &readable_library_id_list,
                 &allowed_media_kinds,
                 &readable_library_id_list,
-                &owned_visibility.excluded_discovery_identity_keys(),
+                &exclusions
+                    .dismissed_keys_with(owned_visibility.excluded_discovery_identity_keys()),
                 include_unresolved,
                 &query.filters,
                 top_rated_home_candidate_limit(limit) as i64,
@@ -1315,7 +1333,9 @@ impl AppUseCase {
         let owned_visibility = self
             .owned_discovery_visibility(&owned_library_id_list, &state)
             .await?;
-        let excluded_public_identity_keys = owned_visibility.excluded_discovery_identity_keys();
+        let exclusions = self.discovery_viewer_exclusions(actor).await?;
+        let excluded_public_identity_keys =
+            exclusions.dismissed_keys_with(owned_visibility.excluded_discovery_identity_keys());
 
         let mut public_sections =
             if let Some(public_run_id) = state.last_public_feed_generation_id.as_deref() {
@@ -1353,6 +1373,7 @@ impl AppUseCase {
                 .list_catalog_personalized_discovery_items(
                     context_run_id,
                     &effective_library_id_list,
+                    &exclusions.dismissed_keys(),
                     media_kind,
                     query.include_unresolved,
                     candidate_limit as i64,

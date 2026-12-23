@@ -44,6 +44,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use tokio::sync::{Mutex, Notify};
 
+mod dismissals;
 mod hidden_facets;
 mod watched_rails;
 
@@ -7045,6 +7046,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         section_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit_per_section: i64,
     ) -> AppResult<Vec<DiscoveryHomeSectionCandidatesRecord>> {
@@ -7070,6 +7072,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
                 .filter(|item| !item.owned_in_input)
                 .filter(|item| include_unresolved || item.resolved)
                 .filter(|item| recording_item_is_listed(item, allowed_media_kinds, filters))
+                .filter(|item| !recording_item_is_excluded(item, excluded_identity_keys))
                 .cloned()
                 .collect::<Vec<_>>();
             recording_dedupe_preserving_order(&mut items);
@@ -7093,6 +7096,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         allowed_media_kinds: &[String],
         include_unresolved: bool,
         include_owned: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>> {
@@ -7105,6 +7109,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         .into_iter()
         .filter(|item| include_owned || !item.owned_in_input)
         .filter(|item| recording_item_is_listed(item, allowed_media_kinds, filters))
+        .filter(|item| !recording_item_is_excluded(item, excluded_identity_keys))
         .collect::<Vec<_>>();
         recording_dedupe_and_sort(&mut items);
         items.truncate(limit.max(1) as usize);
@@ -7117,6 +7122,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         readable_library_ids: &[String],
         allowed_media_kinds: &[String],
         include_unresolved: bool,
+        excluded_identity_keys: &[String],
         filters: &DiscoveryHomeFilters,
         limit: i64,
     ) -> AppResult<Vec<DiscoveryHomeCandidate>> {
@@ -7128,6 +7134,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         )
         .into_iter()
         .filter(|item| recording_item_is_listed(item, allowed_media_kinds, filters))
+        .filter(|item| !recording_item_is_excluded(item, excluded_identity_keys))
         .filter(|item| recording_item_media_kind(item) == Some("movie"))
         .filter(|item| !item.owned_in_input)
         .filter(recording_item_has_collection_signal)
@@ -7378,6 +7385,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         &self,
         run_id: &str,
         readable_library_ids: &[String],
+        excluded_identity_keys: &[String],
         media_kind: &str,
         include_unresolved: bool,
         limit: i64,
@@ -7391,6 +7399,7 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         items.retain(|item| {
             recording_discovery_item_media_kind(item).as_deref() == Some(media_kind)
         });
+        items.retain(|item| !recording_item_is_excluded(item, excluded_identity_keys));
         recording_dedupe_and_sort(&mut items);
         let total_count = items.len() as i64;
         let limit = limit.max(0) as usize;
@@ -8038,6 +8047,18 @@ fn recording_item_media_kind(item: &DiscoveryItemRecord) -> Option<&str> {
         }
         _ => recording_normalized_media_kind(Some(item.target_kind.as_str())),
     }
+}
+
+/// Whether a read's exclusion list, which holds lower-case keys, names `item`.
+fn recording_item_is_excluded(
+    item: &DiscoveryItemRecord,
+    excluded_identity_keys: &[String],
+) -> bool {
+    excluded_identity_keys.contains(
+        &recording_item_identity_key(item)
+            .trim()
+            .to_ascii_lowercase(),
+    )
 }
 
 /// [`recording_item_is_allowed`], listing anime films as Movies when the

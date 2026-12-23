@@ -434,6 +434,11 @@ impl AppServicesBuilder {
         library.discovery,
         Arc<dyn DiscoveryRepository>
     );
+    app_services_builder_setter!(
+        with_discovery_dismissal_store,
+        library.discovery_dismissals,
+        Arc<dyn crate::DiscoveryDismissalRepository>
+    );
     app_services_builder_required_setter!(
         with_library_scanner,
         library.library_scanner,

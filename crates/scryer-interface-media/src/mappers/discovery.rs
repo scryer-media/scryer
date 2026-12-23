@@ -863,6 +863,34 @@ pub fn from_discovery_item(app: &AppUseCase, item: DiscoveryItemRecord) -> Disco
     }
 }
 
+pub fn from_discovery_dismissal_outcome(
+    outcome: scryer_application::DiscoveryDismissalOutcome,
+) -> DismissMyDiscoveryItemsPayload {
+    DismissMyDiscoveryItemsPayload {
+        dismissed_target_keys: outcome.dismissed_target_keys,
+        unknown_target_keys: outcome.unknown_target_keys,
+    }
+}
+
+pub fn from_discovery_dismissal_page(
+    page: scryer_application::DiscoveryDismissalPage,
+) -> DismissedDiscoveryItemPagePayload {
+    DismissedDiscoveryItemPagePayload {
+        total_count: graph_int(page.total_count),
+        items: page
+            .items
+            .into_iter()
+            .map(|item| DismissedDiscoveryItemPayload {
+                target_key: item.target_key,
+                facet: MediaFacetValue::from_domain(item.facet),
+                display_title: item.display_title,
+                year: item.year,
+                dismissed_at: item.dismissed_at,
+            })
+            .collect(),
+    }
+}
+
 pub fn from_discovery_neighbors(
     app: &AppUseCase,
     view: scryer_application::DiscoveryNeighborsView,

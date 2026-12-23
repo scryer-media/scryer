@@ -1,0 +1,364 @@
+//! Titles a viewer marked as not interested, and what that leaves out.
+//!
+//! A dismissal is one user's own choice. It is stored here and never leaves
+//! the instance. It hides a title from everything discovery suggests; a title
+//! the viewer asks for by name (its detail, a title search) or put on their
+//! own watchlist still shows.
+
+use super::*;
+
+/// Titles one call may dismiss or restore.
+pub const DISCOVERY_DISMISSAL_BATCH_LIMIT: usize = 200;
+/// Dismissals kept per user; past this the oldest go first.
+pub const DISCOVERY_DISMISSALS_PER_USER: i64 = 5_000;
+const DISCOVERY_DISMISSAL_PAGE_DEFAULT: i64 = 50;
+const DISCOVERY_DISMISSAL_PAGE_MAX: i64 = 200;
+
+/// Why a dismissal call was refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DiscoveryDismissalRefusal {
+    /// A named title is not one the caller's discovery shows.
+    TargetUnknown,
+    /// The call names more titles than one call may.
+    BatchTooLarge,
+}
+
+impl DiscoveryDismissalRefusal {
+    pub const ALL: &'static [Self] = &[Self::TargetUnknown, Self::BatchTooLarge];
+
+    /// The stable code clients read.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::TargetUnknown => "DISCOVERY_DISMISSAL_TARGET_UNKNOWN",
+            Self::BatchTooLarge => "DISCOVERY_DISMISSAL_BATCH_TOO_LARGE",
+        }
+    }
+
+    /// The refusal a code names, or `None` for a code this build does not know.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|refusal| refusal.code() == code)
+    }
+
+    fn into_app_error(self) -> AppError {
+        let message = match self {
+            Self::TargetUnknown => "a title in the request is not in discovery".to_string(),
+            Self::BatchTooLarge => {
+                format!("a request can name at most {DISCOVERY_DISMISSAL_BATCH_LIMIT} titles")
+            }
+        };
+        AppError::validation_refused(self.code(), message)
+    }
+}
+
+/// One title a user dismissed, as it read when they did.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiscoveryDismissalRecord {
+    /// The discovery target key, trimmed and in lower case.
+    pub target_key: String,
+    pub facet: MediaFacet,
+    pub display_title: String,
+    pub year: Option<i32>,
+    pub dismissed_at: chrono::DateTime<Utc>,
+}
+
+/// A page of a user's dismissed titles, newest first.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DiscoveryDismissalPage {
+    pub total_count: i64,
+    pub items: Vec<DiscoveryDismissalRecord>,
+}
+
+/// What a dismissal call did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DiscoveryDismissalOutcome {
+    /// The titles now dismissed, by target key.
+    pub dismissed_target_keys: Vec<String>,
+    /// The titles left alone because the caller's discovery does not show
+    /// them. Empty unless the caller asked to skip those.
+    pub unknown_target_keys: Vec<String>,
+}
+
+/// Storage for dismissed titles. Every method reads or writes one user's rows.
+#[async_trait::async_trait]
+pub trait DiscoveryDismissalRepository: Send + Sync {
+    /// Stores `dismissals` and then keeps only the user's newest `keep`.
+    async fn dismiss_discovery_titles(
+        &self,
+        user_id: &str,
+        dismissals: &[DiscoveryDismissalRecord],
+        keep: i64,
+    ) -> AppResult<()>;
+    /// Removes the named dismissals; returns how many there were.
+    async fn restore_discovery_titles(
+        &self,
+        user_id: &str,
+        target_keys: &[String],
+    ) -> AppResult<u64>;
+    async fn restore_all_discovery_titles(&self, user_id: &str) -> AppResult<u64>;
+    async fn list_dismissed_discovery_titles(
+        &self,
+        user_id: &str,
+        limit: i64,
+        offset: i64,
+    ) -> AppResult<DiscoveryDismissalPage>;
+    /// The newest `limit` dismissed target keys.
+    async fn dismissed_discovery_target_keys(
+        &self,
+        user_id: &str,
+        limit: i64,
+    ) -> AppResult<Vec<String>>;
+}
+
+/// The titles one viewer's suggestions leave out. Kept apart from what the
+/// library owns: asking to see owned titles never brings these back.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct DiscoveryViewerExclusions {
+    /// Lower-case identity keys of dismissed titles.
+    dismissed: BTreeSet<String>,
+}
+
+impl DiscoveryViewerExclusions {
+    pub(super) fn new(dismissed: impl IntoIterator<Item = String>) -> Self {
+        Self {
+            dismissed: dismissed.into_iter().collect(),
+        }
+    }
+
+    /// Identity keys left out of every surface that suggests titles.
+    pub(super) fn dismissed_keys(&self) -> Vec<String> {
+        self.dismissed.iter().cloned().collect()
+    }
+
+    /// `owned` and [`Self::dismissed_keys`] together, for a read that takes
+    /// one exclusion list.
+    pub(super) fn dismissed_keys_with(&self, owned: Vec<String>) -> Vec<String> {
+        merged_identity_keys(owned, &[&self.dismissed])
+    }
+
+    pub(super) fn item_is_dismissed(&self, item: &DiscoveryItemRecord) -> bool {
+        self.key_is_dismissed(discovery_item_identity_key(item))
+    }
+
+    fn key_is_dismissed(&self, target_key: &str) -> bool {
+        !self.dismissed.is_empty()
+            && self
+                .dismissed
+                .contains(&normalized_dismissal_key(target_key))
+    }
+
+    /// A value that changes whenever the exclusions do, for a cache of
+    /// something composed from them.
+    pub(super) fn revision(&self) -> String {
+        let mut hasher = blake3::Hasher::new();
+        for key in &self.dismissed {
+            hasher.update(&(key.len() as u64).to_le_bytes());
+            hasher.update(key.as_bytes());
+        }
+        hasher.finalize().to_hex().to_string()
+    }
+}
+
+/// `keys` and every set, sorted, each key once.
+fn merged_identity_keys(keys: Vec<String>, sets: &[&BTreeSet<String>]) -> Vec<String> {
+    if sets.iter().all(|set| set.is_empty()) {
+        return keys;
+    }
+    keys.into_iter()
+        .chain(sets.iter().flat_map(|set| set.iter().cloned()))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
+
+fn normalized_dismissal_key(target_key: &str) -> String {
+    target_key.trim().to_ascii_lowercase()
+}
+
+/// The request's keys, normalized, each once, in the caller's order.
+fn requested_dismissal_keys(target_keys: &[String]) -> AppResult<Vec<String>> {
+    if target_keys.len() > DISCOVERY_DISMISSAL_BATCH_LIMIT {
+        return Err(DiscoveryDismissalRefusal::BatchTooLarge.into_app_error());
+    }
+    let mut seen = HashSet::new();
+    Ok(target_keys
+        .iter()
+        .map(|key| normalized_dismissal_key(key))
+        .filter(|key| seen.insert(key.clone()))
+        .collect())
+}
+
+impl AppUseCase {
+    /// The titles `actor`'s suggestions leave out, read once per composition.
+    pub(super) async fn discovery_viewer_exclusions(
+        &self,
+        actor: &User,
+    ) -> AppResult<DiscoveryViewerExclusions> {
+        Ok(DiscoveryViewerExclusions::new(
+            self.services
+                .library
+                .discovery_dismissals
+                .dismissed_discovery_target_keys(&actor.id, DISCOVERY_DISMISSALS_PER_USER)
+                .await?,
+        ))
+    }
+
+    /// Marks titles as not interested for `actor`. Each must be one the
+    /// caller's discovery shows. One it does not, whether missing or not
+    /// theirs to see, refuses the call, or is skipped with `skip_unknown`.
+    pub async fn dismiss_my_discovery_items(
+        &self,
+        actor: &User,
+        target_keys: &[String],
+        skip_unknown: bool,
+    ) -> AppResult<DiscoveryDismissalOutcome> {
+        let requested = requested_dismissal_keys(target_keys)?;
+        if requested.is_empty() {
+            return Ok(DiscoveryDismissalOutcome::default());
+        }
+        let mut stored = self.dismissable_discovery_titles(actor, &requested).await?;
+        let mut dismissals = Vec::with_capacity(requested.len());
+        let mut unknown_target_keys = Vec::new();
+        for key in requested {
+            match stored.remove(&key) {
+                Some(dismissal) => dismissals.push(dismissal),
+                None => unknown_target_keys.push(key),
+            }
+        }
+        if !skip_unknown && !unknown_target_keys.is_empty() {
+            return Err(DiscoveryDismissalRefusal::TargetUnknown.into_app_error());
+        }
+        if !dismissals.is_empty() {
+            self.services
+                .library
+                .discovery_dismissals
+                .dismiss_discovery_titles(&actor.id, &dismissals, DISCOVERY_DISMISSALS_PER_USER)
+                .await?;
+        }
+        Ok(DiscoveryDismissalOutcome {
+            dismissed_target_keys: dismissals
+                .into_iter()
+                .map(|dismissal| dismissal.target_key)
+                .collect(),
+            unknown_target_keys,
+        })
+    }
+
+    /// The stored titles behind `target_keys` that `actor`'s discovery shows,
+    /// by key, under the same gates as a title's detail.
+    async fn dismissable_discovery_titles(
+        &self,
+        actor: &User,
+        target_keys: &[String],
+    ) -> AppResult<HashMap<String, DiscoveryDismissalRecord>> {
+        let visibility = self.discovery_visibility(actor).await?;
+        let can_view_personalized = !visibility.readable_library_ids.is_empty()
+            && self.personalized_discovery_enabled().await?;
+        let state = self
+            .services
+            .library
+            .discovery
+            .get_discovery_sync_state(DISCOVERY_DEFAULT_SCOPE_KEY)
+            .await?
+            .unwrap_or_default();
+        let items = self
+            .services
+            .library
+            .discovery
+            .query_discovery_items_uncounted(&DiscoveryItemsStorageQuery {
+                context_run_id: can_view_personalized
+                    .then_some(state.last_success_generation_id)
+                    .flatten(),
+                public_run_id: state.last_public_feed_generation_id,
+                readable_library_ids: sorted_discovery_library_ids(
+                    &visibility.readable_library_ids,
+                ),
+                allowed_media_kinds: visibility.sorted_allowed_media_kinds(),
+                filters: DiscoveryItemsQuery {
+                    target_keys: target_keys.to_vec(),
+                    include_owned: true,
+                    include_unresolved: true,
+                    include_public: true,
+                    limit: target_keys.len(),
+                    offset: 0,
+                    ..DiscoveryItemsQuery::default()
+                },
+                limit: target_keys.len(),
+                offset: 0,
+                ..DiscoveryItemsStorageQuery::default()
+            })
+            .await?;
+        let dismissed_at = self.runtime.environment.now();
+        Ok(items
+            .into_iter()
+            .filter(|item| visibility.allows_item(item))
+            .filter_map(|item| {
+                let facet = visibility.presentation.item_facet(&item)?;
+                let target_key = normalized_dismissal_key(&item.target_key);
+                Some((
+                    target_key.clone(),
+                    DiscoveryDismissalRecord {
+                        target_key,
+                        facet,
+                        display_title: item.display_title,
+                        year: item.year,
+                        dismissed_at,
+                    },
+                ))
+            })
+            .collect())
+    }
+
+    /// Shows titles `actor` dismissed again; returns how many were dismissed.
+    /// A key they never dismissed is left alone.
+    pub async fn restore_my_discovery_items(
+        &self,
+        actor: &User,
+        target_keys: &[String],
+    ) -> AppResult<u64> {
+        let requested = requested_dismissal_keys(target_keys)?;
+        if requested.is_empty() {
+            return Ok(0);
+        }
+        self.services
+            .library
+            .discovery_dismissals
+            .restore_discovery_titles(&actor.id, &requested)
+            .await
+    }
+
+    /// Shows everything `actor` dismissed again; returns how many there were.
+    pub async fn restore_all_my_discovery_items(&self, actor: &User) -> AppResult<u64> {
+        self.services
+            .library
+            .discovery_dismissals
+            .restore_all_discovery_titles(&actor.id)
+            .await
+    }
+
+    /// The titles `actor` dismissed, newest first.
+    pub async fn my_dismissed_discovery_items(
+        &self,
+        actor: &User,
+        limit: Option<i64>,
+        offset: Option<i64>,
+    ) -> AppResult<DiscoveryDismissalPage> {
+        self.services
+            .library
+            .discovery_dismissals
+            .list_dismissed_discovery_titles(
+                &actor.id,
+                limit
+                    .unwrap_or(DISCOVERY_DISMISSAL_PAGE_DEFAULT)
+                    .clamp(1, DISCOVERY_DISMISSAL_PAGE_MAX),
+                offset.unwrap_or_default().max(0),
+            )
+            .await
+    }
+}
+
+#[cfg(test)]
+#[path = "dismissals_tests.rs"]
+mod tests;

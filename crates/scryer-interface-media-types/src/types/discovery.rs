@@ -792,6 +792,55 @@ pub struct DiscoveryNeighborsPayload {
 }
 
 #[derive(InputObject, Clone)]
+/// Titles the signed-in user is not interested in.
+pub struct DismissMyDiscoveryItemsInput {
+    /// Discovery target keys, at most 200. Each must be a title the user's discovery shows.
+    pub target_keys: Vec<String>,
+    /// Leave out the titles that are known and report the rest, instead of refusing the call when one is unknown; omitted is false.
+    pub skip_unknown: Option<bool>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What a call to leave titles out of discovery did.
+pub struct DismissMyDiscoveryItemsPayload {
+    /// Target keys now left out of the user's suggestions, in lower case.
+    pub dismissed_target_keys: Vec<String>,
+    /// Target keys the user's discovery does not show, which were skipped; empty unless `skipUnknown` was set.
+    pub unknown_target_keys: Vec<String>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What a call to bring titles back into discovery did.
+pub struct RestoreMyDiscoveryItemsPayload {
+    /// Titles that were left out and no longer are.
+    pub restored_count: i32,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One title the signed-in user left out of discovery.
+pub struct DismissedDiscoveryItemPayload {
+    /// Discovery target key of the title, in lower case.
+    pub target_key: String,
+    /// Facet the title was suggested under.
+    pub facet: MediaFacetValue,
+    /// Title as it read when it was left out.
+    pub display_title: String,
+    /// Release year, or null when unknown.
+    pub year: Option<i32>,
+    /// When the user left it out.
+    pub dismissed_at: DateTime<Utc>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A page of the titles the signed-in user left out of discovery, newest first.
+pub struct DismissedDiscoveryItemPagePayload {
+    /// Titles the user left out.
+    pub total_count: i32,
+    /// The requested page.
+    pub items: Vec<DismissedDiscoveryItemPayload>,
+}
+
+#[derive(InputObject, Clone)]
 /// Selects one facet's library graph and, optionally, the libraries it covers.
 pub struct LibraryGraphInput {
     /// Media facet whose library graph is returned.

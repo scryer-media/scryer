@@ -20,9 +20,12 @@ mod discovery;
 pub mod disk;
 pub use discovery::{
     CatalogOwnershipDecisions, DISCOVERY_CREDIBLE_RATING_MIN_VOTES,
+    DISCOVERY_DISMISSAL_BATCH_LIMIT, DISCOVERY_DISMISSALS_PER_USER,
     DISCOVERY_MIN_CREDIBLE_RATING_SOURCE_COUNT, DISCOVERY_NEIGHBORS_DEFAULT_LIMIT,
-    DiscoveryNeighborsQuery, DiscoveryNeighborsView, LibraryGraphCluster, LibraryGraphEdge,
-    LibraryGraphNode, LibraryGraphQuery, LibraryGraphView, catalog_owned_probe_for_targets,
+    DiscoveryDismissalOutcome, DiscoveryDismissalPage, DiscoveryDismissalRecord,
+    DiscoveryDismissalRefusal, DiscoveryDismissalRepository, DiscoveryNeighborsQuery,
+    DiscoveryNeighborsView, LibraryGraphCluster, LibraryGraphEdge, LibraryGraphNode,
+    LibraryGraphQuery, LibraryGraphView, catalog_owned_probe_for_targets,
     catalog_ownership_decisions,
 };
 #[cfg(test)]
