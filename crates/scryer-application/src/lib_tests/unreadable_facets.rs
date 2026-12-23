@@ -149,3 +149,45 @@ async fn the_leftover_cleanup_removes_nothing_while_a_library_cannot_be_read() {
     assert_eq!(report.removed, vec![leftover.to_string_lossy().to_string()]);
     assert!(own.is_dir() && neighbour.is_dir());
 }
+
+/// Every title recorded at a library root overlaps a folder in that library,
+/// and each is let through by the roots the check already holds.
+#[tokio::test]
+async fn a_folder_check_reads_the_library_roots_once() {
+    let libraries = Arc::new(MockLibraryRepo::default());
+    let (app, user) = bootstrap();
+    let app = app.with_test_overrides(|services| services.with_libraries(libraries.clone()));
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let mut titles = Vec::new();
+    for name in ["Alder Vale", "Birch Hollow", "Cedar Reach", "Dune Field"] {
+        let title = app
+            .create_title_without_hydration_in_library(
+                &user,
+                NewTitle {
+                    name: name.to_string(),
+                    facet: MediaFacet::Movie,
+                    ..Default::default()
+                },
+                library_id.clone(),
+            )
+            .await
+            .unwrap()
+            .title;
+        app.services
+            .catalog
+            .titles
+            .set_folder_path(&title.id, "/data/movies")
+            .await
+            .unwrap();
+        titles.push(title);
+    }
+    libraries.list_reads.store(0, Ordering::SeqCst);
+    crate::folder_ownership::ensure_folder_move_available_to_title(
+        &app,
+        &titles[0],
+        Path::new("/data/movies/Alder Vale"),
+    )
+    .await
+    .expect("a record at the root owns no folder");
+    assert_eq!(libraries.list_reads.load(Ordering::SeqCst), 1);
+}

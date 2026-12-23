@@ -495,14 +495,7 @@ impl AppUseCase {
     /// The path of every library root that must stay protected: the roots
     /// workflows run on, and those of libraries whose facet cannot be read.
     pub(crate) async fn all_library_root_paths(&self) -> AppResult<Vec<String>> {
-        let mut paths = self
-            .all_library_root_folders()
-            .await?
-            .into_iter()
-            .map(|root| root.path)
-            .collect::<Vec<_>>();
-        paths.extend(self.unreadable_library_root_paths().await?);
-        Ok(paths)
+        self.services.catalog.libraries.list_root_paths().await
     }
 
     /// The roots of the libraries whose stored facet cannot be read.

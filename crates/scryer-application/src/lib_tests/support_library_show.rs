@@ -4,6 +4,8 @@ pub(super) struct MockLibraryRepo {
     pub(super) libraries: Arc<Mutex<Vec<Library>>>,
     /// How many `get_by_id` reads reached the store.
     pub(super) get_by_id_reads: AtomicUsize,
+    /// How many `list` reads reached the store.
+    pub(super) list_reads: AtomicUsize,
     /// While set, `get_by_id` fails as an unreadable store would.
     pub(super) get_by_id_fails: std::sync::atomic::AtomicBool,
     /// Stored libraries whose facet cannot be read.
@@ -15,6 +17,7 @@ impl MockLibraryRepo {
         Self {
             libraries: Arc::new(Mutex::new(libraries)),
             get_by_id_reads: AtomicUsize::new(0),
+            list_reads: AtomicUsize::new(0),
             get_by_id_fails: std::sync::atomic::AtomicBool::new(false),
             unreadable: Arc::default(),
         }
@@ -85,6 +88,7 @@ pub(super) fn mock_library_roots(
 #[async_trait]
 impl LibraryRepository for MockLibraryRepo {
     async fn list(&self, facet: Option<MediaFacet>) -> AppResult<Vec<Library>> {
+        self.list_reads.fetch_add(1, Ordering::SeqCst);
         Ok(self
             .libraries
             .lock()

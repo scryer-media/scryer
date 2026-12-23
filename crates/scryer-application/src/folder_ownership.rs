@@ -582,13 +582,18 @@ pub(crate) async fn folder_spans_a_library_root(
         loaded = app.all_library_root_paths().await?;
         &loaded
     };
-    Ok(matches!(
+    Ok(folder_spans_one_of(folder_path, all_roots))
+}
+
+/// [`folder_spans_a_library_root`] against roots the caller already read.
+fn folder_spans_one_of(folder_path: &str, all_roots: &[String]) -> bool {
+    matches!(
         crate::title_folder_rules::title_folder_root_violation(folder_path, all_roots, all_roots),
         Some(
             crate::title_folder_rules::TitleFolderRootViolation::EqualsRoot
                 | crate::title_folder_rules::TitleFolderRootViolation::ContainsRoot
         )
-    ))
+    )
 }
 
 /// Whether `folder_path` lies outside every root of `title`'s own library.
@@ -1199,7 +1204,7 @@ pub(crate) async fn ensure_folder_move_available_to_title(
         };
         let owner = &scan.owners[index];
         let owned_path = owner.folder_path.as_deref().unwrap_or_default();
-        if !folder_spans_a_library_root(app, owned_path).await? {
+        if !folder_spans_one_of(owned_path, &scan.root_paths) {
             return Err(AppError::validation_refused(
                 crate::error_reasons::folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE,
                 format!(

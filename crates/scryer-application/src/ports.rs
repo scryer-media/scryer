@@ -4061,6 +4061,25 @@ pub trait LibraryRepository: Send + Sync {
     async fn list_unreadable(&self) -> AppResult<Vec<UnreadableLibrary>> {
         Ok(Vec::new())
     }
+    /// The path of every library root, those of [`Self::list_unreadable`]
+    /// included, trimmed and never blank. Read by the checks that protect
+    /// roots, so a store answers it with one narrow read.
+    async fn list_root_paths(&self) -> AppResult<Vec<String>> {
+        let mut paths = crate::catalog_workflow::library_root_folders_from_libraries(
+            &self.list(None).await?,
+            None,
+        )
+        .into_iter()
+        .map(|root| root.path)
+        .collect::<Vec<_>>();
+        paths.extend(
+            self.list_unreadable()
+                .await?
+                .into_iter()
+                .flat_map(|library| library.root_paths),
+        );
+        Ok(paths)
+    }
     async fn get_by_id(&self, id: &str) -> AppResult<Option<Library>>;
     async fn default_for_facet(&self, facet: MediaFacet) -> AppResult<Option<Library>>;
     async fn create(&self, library: Library, roots: Vec<LibraryRootDraft>) -> AppResult<Library>;

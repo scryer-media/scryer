@@ -153,6 +153,29 @@ impl LibraryRepository for LibraryStore {
         Ok(libraries)
     }
 
+    async fn list_root_paths(&self) -> AppResult<Vec<String>> {
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT library_roots.path
+               FROM library_roots
+               JOIN libraries ON libraries.id = library_roots.library_id
+              ORDER BY libraries.facet ASC, libraries.is_default DESC,
+                       LOWER(libraries.name) ASC, libraries.id ASC,
+                       library_roots.is_default DESC, library_roots.path ASC",
+            &[],
+        )
+        .await?;
+        let mut paths = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let path = row.text("path")?;
+            let path = path.trim();
+            if !path.is_empty() {
+                paths.push(path.to_string());
+            }
+        }
+        Ok(paths)
+    }
+
     async fn default_for_facet(&self, facet: MediaFacet) -> AppResult<Option<Library>> {
         let expected_id = default_library_id_for_facet(&facet);
         self.get_by_id(&expected_id).await
@@ -1256,6 +1279,14 @@ mod tests {
                 .expect("lookup")
                 .is_none()
         );
+        let protected = store.list_root_paths().await.expect("root paths");
+        for path in ["/mnt/ashen-library", "/mnt/kept-library"] {
+            assert_eq!(
+                protected.iter().filter(|root| *root == path).count(),
+                1,
+                "{path} stays protected: {protected:?}"
+            );
+        }
         assert_eq!(
             store.list_unreadable().await.expect("unreadable"),
             vec![UnreadableLibrary {
