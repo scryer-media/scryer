@@ -106,7 +106,7 @@ const DISCOVERY_HOME_HERO_FIELDS = `${DISCOVERY_HOME_CARD_FIELDS}
 
 export const DISCOVERY_SECTION_FIELDS = `
     sectionId
-    sectionType
+    kind
     title
     labelKey
     seed {
@@ -121,7 +121,7 @@ ${DISCOVERY_ITEM_FIELDS}
 
 const DISCOVERY_HOME_SECTION_FIELDS = `
     sectionId
-    sectionType
+    kind
     title
     labelKey
     seed {

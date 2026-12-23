@@ -9,6 +9,7 @@ import {
   nextFeaturedCard,
   sectionsWithoutHiddenTitles,
 } from "./discovery-dismissals.ts";
+import type { DiscoverySectionKind } from "../types/discovery.ts";
 
 type Call =
   | { kind: "dismiss"; keys: string[]; skipUnknown: boolean }
@@ -194,8 +195,8 @@ test("no old list asks the server nothing", async () => {
 });
 
 test("hidden titles leave every section but the watchlist", () => {
-  const section = (sectionType: string, ...keys: string[]) => ({
-    sectionType,
+  const section = (kind: DiscoverySectionKind, ...keys: string[]) => ({
+    kind,
     items: keys.map((targetKey) => ({ targetKey })),
   });
   const shown = sectionsWithoutHiddenTitles(

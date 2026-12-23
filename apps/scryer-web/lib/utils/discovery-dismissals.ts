@@ -4,10 +4,8 @@
 // covers cards already on the page: a card goes at once, comes back when the
 // server refuses or the user undoes it, and the next load fills the gap.
 
-import {
-  FROM_YOUR_WATCHLIST_SECTION_TYPE,
-  discoverySectionType,
-} from "./discovery-sections.ts";
+import type { DiscoverySectionKind } from "../types/discovery.ts";
+import { FROM_YOUR_WATCHLIST_SECTION_TYPE } from "./discovery-sections.ts";
 
 /** The most titles one call may name. */
 export const DISCOVERY_DISMISSAL_BATCH_SIZE = 200;
@@ -180,7 +178,7 @@ export class DiscoveryDismissals {
 }
 
 type SectionWithItems = {
-  sectionType: string;
+  kind: DiscoverySectionKind | null;
   items: readonly { targetKey: string }[];
 };
 
@@ -209,9 +207,9 @@ export function sectionsWithoutHiddenTitles<T extends SectionWithItems>(
 
 /** Whether a section shows titles the user said they are not interested in. */
 export function discoverySectionKeepsHiddenTitles(section: {
-  sectionType: string;
+  kind: DiscoverySectionKind | null;
 }): boolean {
-  return discoverySectionType(section) === FROM_YOUR_WATCHLIST_SECTION_TYPE;
+  return section.kind === FROM_YOUR_WATCHLIST_SECTION_TYPE;
 }
 
 /**

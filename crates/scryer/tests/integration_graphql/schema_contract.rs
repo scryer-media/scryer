@@ -2268,6 +2268,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // and RequestFallbackValue: 1419.
     // ReleaseDecisionCodeValue: 1420.
     // Discovery dismissals and section seeds, counted from the schema file: 1426.
+    // DiscoverySectionKindValue adds one more: 1530.
     // Optical disc import adds OpticalSettings, OpticalDrive,
     // UpdateOpticalSettingsInput, OpticalDriveState and OpticalDiscFormat:
     // 1431. Reading optical imports adds four objects (OpticalImport,
@@ -2318,7 +2319,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalChapterCut and OpticalSplitStatus: 1529.
     assert_eq!(
         public_types.len(),
-        1529,
+        1530,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2735,7 +2736,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"OpticalPieceOrigin"));
     assert!(public_type_names.contains(&"OpticalChapterCut"));
     assert!(public_type_names.contains(&"OpticalSplitStatus"));
-    assert_eq!(kind_count("ENUM"), 388);
+    // DiscoverySectionKindValue: 388->389.
+    assert!(public_type_names.contains(&"DiscoverySectionKindValue"));
+    assert_eq!(kind_count("ENUM"), 389);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
