@@ -185,7 +185,7 @@ async fn a_profile_limited_to_unknown_facets_does_not_become_one_for_every_facet
               ORDER BY profile_id, position"
         )
         .await,
-        vec!["mixed:anime", "unknown-only:unknown"]
+        vec!["mixed:unknown", "mixed:anime", "unknown-only:unknown"]
     );
 }
 

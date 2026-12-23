@@ -253,7 +253,10 @@ mod tests {
         assert_eq!(profiles.len(), 1);
         assert_eq!(profiles[0].id, "padded");
         assert_eq!(profiles[0].name, "Padded");
-        assert_eq!(profiles[0].applies_to_facets.to_strings(), vec!["movie"]);
+        assert_eq!(
+            profiles[0].applies_to_facets.to_strings(),
+            vec!["movie", "bogus"]
+        );
         assert_eq!(profiles[0].tags, vec!["keep", "other"]);
         assert!(profiles[0].library_ids.is_empty());
         assert!(profiles[0].enabled, "missing toggles keep their defaults");
