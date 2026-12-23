@@ -1816,6 +1816,23 @@ const zh_TW: LocaleDictionary = {
   "discovery.notInterested": "不感興趣",
   "discovery.hiddenTitles": "已隱藏作品",
   "discovery.showHidden": "顯示已隱藏",
+  "discovery.dismissedToast": "不會再向你推薦「{{name}}」。",
+  "discovery.undo": "復原",
+  "discovery.dismissFailed": "無法隱藏該作品。",
+  "discovery.restore": "還原",
+  "discovery.restoreTitle": "還原 {{name}}",
+  "discovery.restoreAll": "全部還原",
+  "discovery.restoreFailed": "無法還原該作品。",
+  "discovery.hiddenTitlesDescription":
+    "你標記為不感興趣的作品。還原後可能會再次推薦。",
+  "discovery.hiddenTitlesEmpty": "你沒有隱藏任何作品。",
+  "discovery.hiddenTitlesFailed": "無法載入已隱藏的作品。",
+  "discovery.hideWatched": "隱藏我看過的內容",
+  "discovery.hideWatchedHelp":
+    "在已連結的媒體伺服器上看完的電影不會出現在你的個人推薦中。",
+  "discovery.refusal.dismissalTargetUnknown": "該作品已不在探索中。",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "一次選取的作品過多，請減少數量。",
   "discovery.updatePending": "等待更新",
   "discovery.updatePendingHint": "新的媒體庫變更將在下次同步後顯示。",
   "settings.profile": "配置",

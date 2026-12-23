@@ -6,6 +6,10 @@ import type {
   DiscoveryHomePayload,
 } from "../types/discovery.ts";
 import {
+  discoveryTitleIsHidden,
+  sectionsWithoutHiddenTitles,
+} from "./discovery-dismissals.ts";
+import {
   browserCacheKey,
   readBrowserCache,
   writeBrowserCache,
@@ -64,4 +68,47 @@ export function writeCachedDiscoveryHome(
   codec: () => Promise<BrowserCacheCodec>,
 ): Promise<void> {
   return writeBrowserCache(store, key, home, codec);
+}
+
+/** The home without the titles its viewer hid, for keeping. */
+export function discoveryHomeWithoutHiddenTitles(
+  home: DiscoveryHomePayload,
+  hidden: ReadonlySet<string>,
+): DiscoveryHomePayload {
+  if (hidden.size === 0) return home;
+  const shown = (sections: DiscoveryHomePayload["publicSections"]) =>
+    sectionsWithoutHiddenTitles(sections, hidden);
+  return {
+    ...home,
+    heroItem:
+      home.heroItem && discoveryTitleIsHidden(hidden, home.heroItem.targetKey)
+        ? null
+        : home.heroItem,
+    publicSections: shown(home.publicSections),
+    personalizedSections: shown(home.personalizedSections),
+    completeCollection: home.completeCollection
+      ? (shown([home.completeCollection])[0] ?? null)
+      : null,
+  };
+}
+
+/**
+ * Takes hidden titles out of the kept home, so the next visit does not draw
+ * them before the server answers.
+ */
+export async function dropHiddenTitlesFromCachedHome(
+  store: BrowserCacheStore,
+  key: string,
+  hidden: ReadonlySet<string>,
+  codec: () => Promise<BrowserCacheCodec>,
+): Promise<void> {
+  if (hidden.size === 0) return;
+  const cached = await readCachedDiscoveryHome(store, key, codec);
+  if (!cached) return;
+  await writeCachedDiscoveryHome(
+    store,
+    key,
+    discoveryHomeWithoutHiddenTitles(cached, hidden),
+    codec,
+  );
 }

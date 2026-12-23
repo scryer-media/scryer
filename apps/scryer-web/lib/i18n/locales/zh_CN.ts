@@ -6148,6 +6148,23 @@ const zh_CN: LocaleDictionary = {
   "discovery.notInterested": "不感兴趣",
   "discovery.hiddenTitles": "已隐藏作品",
   "discovery.showHidden": "显示已隐藏",
+  "discovery.dismissedToast": "不会再向你推荐“{{name}}”。",
+  "discovery.undo": "撤销",
+  "discovery.dismissFailed": "无法隐藏该作品。",
+  "discovery.restore": "恢复",
+  "discovery.restoreTitle": "恢复 {{name}}",
+  "discovery.restoreAll": "全部恢复",
+  "discovery.restoreFailed": "无法恢复该作品。",
+  "discovery.hiddenTitlesDescription":
+    "你标记为不感兴趣的作品。恢复后可能会再次推荐。",
+  "discovery.hiddenTitlesEmpty": "你没有隐藏任何作品。",
+  "discovery.hiddenTitlesFailed": "无法加载已隐藏的作品。",
+  "discovery.hideWatched": "隐藏我看过的内容",
+  "discovery.hideWatchedHelp":
+    "在已关联的媒体服务器上看完的电影不会出现在你的个人推荐中。",
+  "discovery.refusal.dismissalTargetUnknown": "该作品已不在探索中。",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "一次选择的作品过多，请减少数量。",
   "discovery.updatePending": "等待更新",
   "discovery.updatePendingHint": "新的媒体库变更将在下次同步后显示。",
   "discovery.rail.becauseYouLike.action": "因为你喜欢动作",

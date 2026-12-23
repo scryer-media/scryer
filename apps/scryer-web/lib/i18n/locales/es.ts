@@ -6573,6 +6573,24 @@ const es: LocaleDictionary = {
   "discovery.notInterested": "No me interesa",
   "discovery.hiddenTitles": "Títulos ocultos",
   "discovery.showHidden": "Mostrar ocultos",
+  "discovery.dismissedToast": "No se te volverá a sugerir «{{name}}».",
+  "discovery.undo": "Deshacer",
+  "discovery.dismissFailed": "No se pudo ocultar el título.",
+  "discovery.restore": "Restaurar",
+  "discovery.restoreTitle": "Restaurar {{name}}",
+  "discovery.restoreAll": "Restaurar todo",
+  "discovery.restoreFailed": "No se pudo recuperar el título.",
+  "discovery.hiddenTitlesDescription":
+    "Títulos que no te interesan. Si restauras uno, se te podrá volver a sugerir.",
+  "discovery.hiddenTitlesEmpty": "No has ocultado ningún título.",
+  "discovery.hiddenTitlesFailed": "No se pudieron cargar tus títulos ocultos.",
+  "discovery.hideWatched": "Ocultar lo que ya he visto",
+  "discovery.hideWatchedHelp":
+    "Las películas que terminaste en un servidor multimedia vinculado no aparecen en tus sugerencias personales.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Este título ya no está en Descubrir.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Demasiados títulos a la vez. Prueba con menos.",
   "discovery.updatePending": "Actualización pendiente",
   "discovery.updatePendingHint":
     "Los nuevos cambios de la biblioteca aparecerán tras la próxima sincronización.",

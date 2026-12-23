@@ -5303,6 +5303,24 @@ const fi: LocaleDictionary = {
   "discovery.notInterested": "Ei kiinnosta",
   "discovery.hiddenTitles": "Piilotetut nimikkeet",
   "discovery.showHidden": "Näytä piilotetut",
+  "discovery.dismissedToast": "Nimikettä ”{{name}}” ei enää ehdoteta sinulle.",
+  "discovery.undo": "Kumoa",
+  "discovery.dismissFailed": "Nimikettä ei voitu piilottaa.",
+  "discovery.restore": "Palauta",
+  "discovery.restoreTitle": "Palauta {{name}}",
+  "discovery.restoreAll": "Palauta kaikki",
+  "discovery.restoreFailed": "Nimikettä ei voitu palauttaa.",
+  "discovery.hiddenTitlesDescription":
+    "Nimikkeet, jotka eivät kiinnosta sinua. Palautettua nimikettä voidaan taas ehdottaa.",
+  "discovery.hiddenTitlesEmpty": "Et ole piilottanut yhtään nimikettä.",
+  "discovery.hiddenTitlesFailed": "Piilotettuja nimikkeitä ei voitu ladata.",
+  "discovery.hideWatched": "Piilota katsomani",
+  "discovery.hideWatchedHelp":
+    "Linkitetyllä mediapalvelimella loppuun katsomasi elokuvat jätetään pois omista ehdotuksistasi.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Tämä nimike ei ole enää Löydöissä.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Liian monta nimikettä kerralla. Kokeile vähemmällä.",
   "discovery.updatePending": "Päivitys odottaa",
   "discovery.updatePendingHint":
     "Uudet kirjaston muutokset näkyvät seuraavan synkronoinnin jälkeen.",

@@ -6551,6 +6551,25 @@ const de: LocaleDictionary = {
   "discovery.notInterested": "Kein Interesse",
   "discovery.hiddenTitles": "Ausgeblendete Titel",
   "discovery.showHidden": "Ausgeblendete anzeigen",
+  "discovery.dismissedToast": "„{{name}}“ wird dir nicht mehr vorgeschlagen.",
+  "discovery.undo": "Rückgängig",
+  "discovery.dismissFailed": "Der Titel konnte nicht ausgeblendet werden.",
+  "discovery.restore": "Wiederherstellen",
+  "discovery.restoreTitle": "{{name}} wiederherstellen",
+  "discovery.restoreAll": "Alle wiederherstellen",
+  "discovery.restoreFailed": "Der Titel konnte nicht wiederhergestellt werden.",
+  "discovery.hiddenTitlesDescription":
+    "Titel, an denen du kein Interesse hast. Wiederhergestellte Titel können erneut vorgeschlagen werden.",
+  "discovery.hiddenTitlesEmpty": "Du hast keine Titel ausgeblendet.",
+  "discovery.hiddenTitlesFailed":
+    "Deine ausgeblendeten Titel konnten nicht geladen werden.",
+  "discovery.hideWatched": "Gesehenes ausblenden",
+  "discovery.hideWatchedHelp":
+    "Filme, die du auf einem verknüpften Medienserver zu Ende gesehen hast, erscheinen nicht in deinen persönlichen Vorschlägen.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Dieser Titel ist nicht mehr in Entdecken.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Zu viele Titel auf einmal. Versuche es mit weniger.",
   "discovery.updatePending": "Aktualisierung ausstehend",
   "discovery.updatePendingHint":
     "Neue Änderungen an der Bibliothek erscheinen nach der nächsten Synchronisierung.",

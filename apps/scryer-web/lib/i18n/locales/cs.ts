@@ -2175,6 +2175,24 @@ const cs: LocaleDictionary = {
   "discovery.notInterested": "Nemám zájem",
   "discovery.hiddenTitles": "Skryté tituly",
   "discovery.showHidden": "Zobrazit skryté",
+  "discovery.dismissedToast": "„{{name}}“ vám už nebudeme navrhovat.",
+  "discovery.undo": "Zpět",
+  "discovery.dismissFailed": "Titul se nepodařilo skrýt.",
+  "discovery.restore": "Obnovit",
+  "discovery.restoreTitle": "Obnovit {{name}}",
+  "discovery.restoreAll": "Obnovit vše",
+  "discovery.restoreFailed": "Titul se nepodařilo vrátit.",
+  "discovery.hiddenTitlesDescription":
+    "Tituly, o které nemáte zájem. Když některý obnovíte, může být znovu navržen.",
+  "discovery.hiddenTitlesEmpty": "Nemáte žádné skryté tituly.",
+  "discovery.hiddenTitlesFailed": "Skryté tituly se nepodařilo načíst.",
+  "discovery.hideWatched": "Skrýt, co jsem viděl(a)",
+  "discovery.hideWatchedHelp":
+    "Filmy, které jste dokoukali na propojeném mediálním serveru, se v osobních návrzích neobjeví.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Tento titul už v Objevování není.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Příliš mnoho titulů najednou. Zkuste jich méně.",
   "discovery.updatePending": "Aktualizace čeká",
   "discovery.updatePendingHint":
     "Nové změny v knihovně se zobrazí po příští synchronizaci.",

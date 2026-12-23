@@ -5353,6 +5353,24 @@ const pl: LocaleDictionary = {
   "discovery.notInterested": "Nie interesuje mnie",
   "discovery.hiddenTitles": "Ukryte tytuły",
   "discovery.showHidden": "Pokaż ukryte",
+  "discovery.dismissedToast": "Tytuł „{{name}}” nie będzie już proponowany.",
+  "discovery.undo": "Cofnij",
+  "discovery.dismissFailed": "Nie udało się ukryć tytułu.",
+  "discovery.restore": "Przywróć",
+  "discovery.restoreTitle": "Przywróć {{name}}",
+  "discovery.restoreAll": "Przywróć wszystkie",
+  "discovery.restoreFailed": "Nie udało się przywrócić tytułu.",
+  "discovery.hiddenTitlesDescription":
+    "Tytuły, które Cię nie interesują. Przywrócony tytuł może być znów proponowany.",
+  "discovery.hiddenTitlesEmpty": "Nie masz ukrytych tytułów.",
+  "discovery.hiddenTitlesFailed": "Nie udało się wczytać ukrytych tytułów.",
+  "discovery.hideWatched": "Ukryj obejrzane",
+  "discovery.hideWatchedHelp":
+    "Filmy obejrzane do końca na połączonym serwerze multimediów są pomijane w Twoich osobistych propozycjach.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Tego tytułu nie ma już w odkrywaniu.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Za dużo tytułów naraz. Spróbuj z mniejszą liczbą.",
   "discovery.updatePending": "Oczekuje na aktualizację",
   "discovery.updatePendingHint":
     "Nowe zmiany w bibliotece pojawią się po następnej synchronizacji.",

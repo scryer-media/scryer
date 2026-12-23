@@ -5306,6 +5306,24 @@ const sr: LocaleDictionary = {
   "discovery.notInterested": "Не занима ме",
   "discovery.hiddenTitles": "Скривени наслови",
   "discovery.showHidden": "Прикажи скривене",
+  "discovery.dismissedToast": "„{{name}}“ вам се више неће предлагати.",
+  "discovery.undo": "Опозови",
+  "discovery.dismissFailed": "Наслов није могао да се сакрије.",
+  "discovery.restore": "Врати",
+  "discovery.restoreTitle": "Врати {{name}}",
+  "discovery.restoreAll": "Врати све",
+  "discovery.restoreFailed": "Наслов није могао да се врати.",
+  "discovery.hiddenTitlesDescription":
+    "Наслови који вас не занимају. Враћени наслов може поново да се предложи.",
+  "discovery.hiddenTitlesEmpty": "Нисте сакрили ниједан наслов.",
+  "discovery.hiddenTitlesFailed": "Учитавање скривених наслова није успело.",
+  "discovery.hideWatched": "Сакриј оно што сам гледао/ла",
+  "discovery.hideWatchedHelp":
+    "Филмови које сте одгледали до краја на повезаном медијском серверу изостављају се из ваших личних предлога.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Овај наслов више није у откривању.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Превише наслова одједном. Покушајте са мање.",
   "discovery.updatePending": "Ажурирање на чекању",
   "discovery.updatePendingHint":
     "Нове промене библиотеке појавиће се после следеће синхронизације.",

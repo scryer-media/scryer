@@ -6391,6 +6391,24 @@ const ko: LocaleDictionary = {
   "discovery.notInterested": "관심 없음",
   "discovery.hiddenTitles": "숨긴 타이틀",
   "discovery.showHidden": "숨긴 항목 표시",
+  "discovery.dismissedToast": "“{{name}}”은(는) 더 이상 추천되지 않습니다.",
+  "discovery.undo": "실행 취소",
+  "discovery.dismissFailed": "타이틀을 숨기지 못했습니다.",
+  "discovery.restore": "복원",
+  "discovery.restoreTitle": "{{name}} 복원",
+  "discovery.restoreAll": "모두 복원",
+  "discovery.restoreFailed": "타이틀을 되돌리지 못했습니다.",
+  "discovery.hiddenTitlesDescription":
+    "관심 없음으로 표시한 타이틀입니다. 복원하면 다시 추천될 수 있습니다.",
+  "discovery.hiddenTitlesEmpty": "숨긴 타이틀이 없습니다.",
+  "discovery.hiddenTitlesFailed": "숨긴 타이틀을 불러오지 못했습니다.",
+  "discovery.hideWatched": "시청한 항목 숨기기",
+  "discovery.hideWatchedHelp":
+    "연결된 미디어 서버에서 끝까지 본 영화를 개인 추천에서 제외합니다.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "이 타이틀은 더 이상 추천에 없습니다.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "한 번에 선택한 타이틀이 너무 많습니다. 수를 줄여 보세요.",
   "discovery.updatePending": "업데이트 대기 중",
   "discovery.updatePendingHint":
     "새 라이브러리 변경 사항은 다음 동기화 후에 표시됩니다.",

@@ -5250,6 +5250,24 @@ const en: LocaleDictionary = {
   "discovery.notInterested": "Not interested",
   "discovery.hiddenTitles": "Hidden titles",
   "discovery.showHidden": "Show hidden",
+  "discovery.dismissedToast": "“{{name}}” won't be suggested to you again.",
+  "discovery.undo": "Undo",
+  "discovery.dismissFailed": "Couldn't hide the title.",
+  "discovery.restore": "Restore",
+  "discovery.restoreTitle": "Restore {{name}}",
+  "discovery.restoreAll": "Restore all",
+  "discovery.restoreFailed": "Couldn't bring the title back.",
+  "discovery.hiddenTitlesDescription":
+    "Titles you marked as not interested. Restore one and it can be suggested again.",
+  "discovery.hiddenTitlesEmpty": "You haven't hidden any titles.",
+  "discovery.hiddenTitlesFailed": "Couldn't load your hidden titles.",
+  "discovery.hideWatched": "Hide what I have watched",
+  "discovery.hideWatchedHelp":
+    "Leaves movies you finished on a linked media server out of your personal suggestions.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "This title is no longer in Discovery.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Too many titles at once. Try fewer.",
   "discovery.updatePending": "Update pending",
   "discovery.updatePendingHint":
     "New library changes will appear after the next sync.",

@@ -205,6 +205,48 @@ ${DISCOVERY_ITEM_DETAIL_FIELDS}
   }
 }`;
 
+/** What the featured panel shows beyond a card, for a card that takes it over. */
+export const discoveryItemHeroQuery = `query DiscoveryItemHero($input: DiscoveryItemDetailInput!) {
+  discoveryItemDetail(input: $input) {
+    targetKey
+    backgroundUrl
+    overview
+    rating
+    ratingSources
+    externalRatings {
+      source
+      value
+      score
+      normalized
+      votes
+      url
+    }
+    canonicalTags {
+      key
+      category
+      name
+      confidence
+      sources
+      sourceTagKeys
+      isAdult
+      isSpoiler
+    }
+    matchedSubjectCount
+  }
+}`;
+
+export const myDismissedDiscoveryItemsQuery = `query MyDismissedDiscoveryItems($limit: Int, $offset: Int) {
+  myDismissedDiscoveryItems(limit: $limit, offset: $offset) {
+    totalCount
+    items {
+      targetKey
+      facet
+      displayTitle
+      year
+    }
+  }
+}`;
+
 const CATALOG_DISCOVERY_ITEM_FIELDS = `
     id
     targetKey

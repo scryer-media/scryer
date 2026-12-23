@@ -5329,6 +5329,24 @@ const hu: LocaleDictionary = {
   "discovery.notInterested": "Nem érdekel",
   "discovery.hiddenTitles": "Rejtett címek",
   "discovery.showHidden": "Rejtettek megjelenítése",
+  "discovery.dismissedToast": "A(z) „{{name}}” címet többé nem ajánljuk.",
+  "discovery.undo": "Visszavonás",
+  "discovery.dismissFailed": "A címet nem sikerült elrejteni.",
+  "discovery.restore": "Visszaállítás",
+  "discovery.restoreTitle": "{{name}} visszaállítása",
+  "discovery.restoreAll": "Összes visszaállítása",
+  "discovery.restoreFailed": "A címet nem sikerült visszahozni.",
+  "discovery.hiddenTitlesDescription":
+    "Címek, amelyek nem érdeklik. A visszaállított cím újra ajánlható.",
+  "discovery.hiddenTitlesEmpty": "Nincs elrejtett cím.",
+  "discovery.hiddenTitlesFailed": "A rejtett címeket nem sikerült betölteni.",
+  "discovery.hideWatched": "A már megnézettek elrejtése",
+  "discovery.hideWatchedHelp":
+    "A társított médiaszerveren végignézett filmek kimaradnak a személyes ajánlásokból.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Ez a cím már nincs a Felfedezésben.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Túl sok cím egyszerre. Próbálja kevesebbel.",
   "discovery.updatePending": "Frissítés függőben",
   "discovery.updatePendingHint":
     "Az új könyvtári változások a következő szinkronizálás után jelennek meg.",

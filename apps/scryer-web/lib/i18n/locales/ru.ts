@@ -469,6 +469,24 @@ const ru: LocaleDictionary = {
   "discovery.notInterested": "Не интересует",
   "discovery.hiddenTitles": "Скрытые произведения",
   "discovery.showHidden": "Показать скрытые",
+  "discovery.dismissedToast": "«{{name}}» больше не будет вам предлагаться.",
+  "discovery.undo": "Отменить",
+  "discovery.dismissFailed": "Не удалось скрыть произведение.",
+  "discovery.restore": "Восстановить",
+  "discovery.restoreTitle": "Восстановить: {{name}}",
+  "discovery.restoreAll": "Восстановить все",
+  "discovery.restoreFailed": "Не удалось вернуть произведение.",
+  "discovery.hiddenTitlesDescription":
+    "Произведения, которые вас не интересуют. Восстановленное произведение снова может быть предложено.",
+  "discovery.hiddenTitlesEmpty": "Вы не скрыли ни одного произведения.",
+  "discovery.hiddenTitlesFailed": "Не удалось загрузить скрытые произведения.",
+  "discovery.hideWatched": "Скрывать просмотренное",
+  "discovery.hideWatchedHelp":
+    "Фильмы, досмотренные на связанном медиасервере, не попадают в ваши личные рекомендации.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Этого произведения больше нет в рекомендациях.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Слишком много произведений сразу. Попробуйте меньше.",
   "discovery.updatePending": "Ожидается обновление",
   "discovery.updatePendingHint":
     "Изменения в библиотеке появятся после следующей синхронизации.",

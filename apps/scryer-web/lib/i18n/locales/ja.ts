@@ -6520,6 +6520,24 @@ const ja: LocaleDictionary = {
   "discovery.notInterested": "興味なし",
   "discovery.hiddenTitles": "非表示のタイトル",
   "discovery.showHidden": "非表示を表示",
+  "discovery.dismissedToast": "「{{name}}」は今後おすすめされません。",
+  "discovery.undo": "元に戻す",
+  "discovery.dismissFailed": "タイトルを非表示にできませんでした。",
+  "discovery.restore": "復元",
+  "discovery.restoreTitle": "{{name}} を復元",
+  "discovery.restoreAll": "すべて復元",
+  "discovery.restoreFailed": "タイトルを元に戻せませんでした。",
+  "discovery.hiddenTitlesDescription":
+    "興味なしにしたタイトルです。復元すると、またおすすめに表示されるようになります。",
+  "discovery.hiddenTitlesEmpty": "非表示にしたタイトルはありません。",
+  "discovery.hiddenTitlesFailed": "非表示のタイトルを読み込めませんでした。",
+  "discovery.hideWatched": "視聴済みを非表示",
+  "discovery.hideWatchedHelp":
+    "リンクしたメディアサーバーで見終えた映画を、あなたへのおすすめから除きます。",
+  "discovery.refusal.dismissalTargetUnknown":
+    "このタイトルはディスカバリーにありません。",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "一度に指定したタイトルが多すぎます。数を減らしてください。",
   "discovery.updatePending": "更新待ち",
   "discovery.updatePendingHint":
     "ライブラリの新しい変更は次回の同期後に表示されます。",

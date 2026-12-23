@@ -5216,6 +5216,23 @@ const tr: LocaleDictionary = {
   "discovery.notInterested": "İlgilenmiyorum",
   "discovery.hiddenTitles": "Gizlenen yapımlar",
   "discovery.showHidden": "Gizlenenleri göster",
+  "discovery.dismissedToast": "“{{name}}” artık size önerilmeyecek.",
+  "discovery.undo": "Geri al",
+  "discovery.dismissFailed": "Yapım gizlenemedi.",
+  "discovery.restore": "Geri yükle",
+  "discovery.restoreTitle": "{{name}} yapımını geri yükle",
+  "discovery.restoreAll": "Tümünü geri yükle",
+  "discovery.restoreFailed": "Yapım geri getirilemedi.",
+  "discovery.hiddenTitlesDescription":
+    "İlgilenmediğiniz yapımlar. Geri yüklediğiniz yapım yeniden önerilebilir.",
+  "discovery.hiddenTitlesEmpty": "Gizlediğiniz yapım yok.",
+  "discovery.hiddenTitlesFailed": "Gizlenen yapımlar yüklenemedi.",
+  "discovery.hideWatched": "İzlediklerimi gizle",
+  "discovery.hideWatchedHelp":
+    "Bağlı bir medya sunucusunda bitirdiğiniz filmler kişisel önerilerinize alınmaz.",
+  "discovery.refusal.dismissalTargetUnknown": "Bu yapım artık Keşif'te yok.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Tek seferde çok fazla yapım. Daha azını deneyin.",
   "discovery.updatePending": "Güncelleme bekliyor",
   "discovery.updatePendingHint":
     "Yeni kitaplık değişiklikleri sonraki eşitlemeden sonra görünecek.",

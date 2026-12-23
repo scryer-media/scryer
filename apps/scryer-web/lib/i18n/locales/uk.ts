@@ -5306,6 +5306,24 @@ const uk: LocaleDictionary = {
   "discovery.notInterested": "Не цікавить",
   "discovery.hiddenTitles": "Приховані тайтли",
   "discovery.showHidden": "Показати приховані",
+  "discovery.dismissedToast": "«{{name}}» більше не пропонуватиметься вам.",
+  "discovery.undo": "Скасувати",
+  "discovery.dismissFailed": "Не вдалося приховати тайтл.",
+  "discovery.restore": "Відновити",
+  "discovery.restoreTitle": "Відновити: {{name}}",
+  "discovery.restoreAll": "Відновити всі",
+  "discovery.restoreFailed": "Не вдалося повернути тайтл.",
+  "discovery.hiddenTitlesDescription":
+    "Тайтли, які вас не цікавлять. Відновлений тайтл знову може бути запропонований.",
+  "discovery.hiddenTitlesEmpty": "Ви не приховали жодного тайтлу.",
+  "discovery.hiddenTitlesFailed": "Не вдалося завантажити приховані тайтли.",
+  "discovery.hideWatched": "Приховувати переглянуте",
+  "discovery.hideWatchedHelp":
+    "Фільми, додивлені на пов'язаному медіасервері, не потрапляють до ваших особистих рекомендацій.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Цього тайтлу більше немає в рекомендаціях.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Забагато тайтлів за раз. Спробуйте менше.",
   "discovery.updatePending": "Очікує оновлення",
   "discovery.updatePendingHint":
     "Нові зміни бібліотеки з'являться після наступної синхронізації.",

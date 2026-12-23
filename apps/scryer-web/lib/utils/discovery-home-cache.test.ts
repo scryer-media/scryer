@@ -8,6 +8,7 @@ import {
 } from "./browser-cache.ts";
 import {
   discoveryHomeCacheKey,
+  dropHiddenTitlesFromCachedHome,
   readCachedDiscoveryHome,
   writeCachedDiscoveryHome,
 } from "./discovery-home-cache.ts";
@@ -67,4 +68,39 @@ test("a stored home reads back, and another language replaces it", async () => {
   );
   await writeCachedDiscoveryHome(store, german, home, browserCacheZstdCodec);
   assert.deepEqual([...store.items.keys()], [german]);
+});
+
+test("a dismissed title leaves the kept home, except the watchlist rail", async () => {
+  const store = memoryStore();
+  const key = discoveryHomeCacheKey("v", "en", "sig", "MOVIE", {})!;
+  const card = (targetKey: string) => ({ targetKey });
+  const section = (sectionType: string, ...keys: string[]) => ({
+    sectionType,
+    items: keys.map(card),
+  });
+  const kept = {
+    ...home,
+    heroItem: card("tmdb:movie:1"),
+    publicSections: [section("TRENDING", "tmdb:movie:1", "tmdb:movie:2")],
+    personalizedSections: [
+      section("FROM_YOUR_WATCHLIST", "tmdb:movie:1"),
+      section("FOR_YOU", "tmdb:movie:1"),
+    ],
+    completeCollection: section("COMPLETE_COLLECTION", "tmdb:movie:1"),
+  } as unknown as DiscoveryHomePayload;
+  await writeCachedDiscoveryHome(store, key, kept, browserCacheZstdCodec);
+  await dropHiddenTitlesFromCachedHome(
+    store,
+    key,
+    new Set(["tmdb:movie:1"]),
+    browserCacheZstdCodec,
+  );
+  assert.deepEqual(
+    await readCachedDiscoveryHome(store, key, browserCacheZstdCodec),
+    {
+      ...home,
+      publicSections: [section("TRENDING", "tmdb:movie:2")],
+      personalizedSections: [section("FROM_YOUR_WATCHLIST", "tmdb:movie:1")],
+    },
+  );
 });

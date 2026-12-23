@@ -253,6 +253,14 @@ export type DiscoveryHomeHero = DiscoveryHomeCard & {
   matchedSubjectCount: number;
 };
 
+/** One title the viewer said they are not interested in. */
+export type DismissedDiscoveryItem = {
+  targetKey: string;
+  facet: Facet;
+  displayTitle: string;
+  year: number | null;
+};
+
 export type DiscoveryHomeSection = {
   sectionId: string;
   sectionType: string;

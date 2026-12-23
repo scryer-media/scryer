@@ -5298,6 +5298,24 @@ const da: LocaleDictionary = {
   "discovery.notInterested": "Ikke interesseret",
   "discovery.hiddenTitles": "Skjulte titler",
   "discovery.showHidden": "Vis skjulte",
+  "discovery.dismissedToast": "“{{name}}” bliver ikke foreslået dig igen.",
+  "discovery.undo": "Fortryd",
+  "discovery.dismissFailed": "Titlen kunne ikke skjules.",
+  "discovery.restore": "Gendan",
+  "discovery.restoreTitle": "Gendan {{name}}",
+  "discovery.restoreAll": "Gendan alle",
+  "discovery.restoreFailed": "Titlen kunne ikke hentes frem igen.",
+  "discovery.hiddenTitlesDescription":
+    "Titler, du ikke er interesseret i. Gendan en, så kan den blive foreslået igen.",
+  "discovery.hiddenTitlesEmpty": "Du har ikke skjult nogen titler.",
+  "discovery.hiddenTitlesFailed": "Dine skjulte titler kunne ikke indlæses.",
+  "discovery.hideWatched": "Skjul det, jeg har set",
+  "discovery.hideWatchedHelp":
+    "Film, du har set færdig på en tilknyttet medieserver, udelades af dine personlige forslag.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Denne titel findes ikke længere i Opdagelse.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "For mange titler på én gang. Prøv med færre.",
   "discovery.updatePending": "Opdatering venter",
   "discovery.updatePendingHint":
     "Nye ændringer i biblioteket vises efter næste synkronisering.",

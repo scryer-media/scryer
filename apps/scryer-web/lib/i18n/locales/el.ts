@@ -5397,6 +5397,25 @@ const el: LocaleDictionary = {
   "discovery.notInterested": "Δεν με ενδιαφέρει",
   "discovery.hiddenTitles": "Κρυφοί τίτλοι",
   "discovery.showHidden": "Εμφάνιση κρυφών",
+  "discovery.dismissedToast": "Το «{{name}}» δεν θα σας προταθεί ξανά.",
+  "discovery.undo": "Αναίρεση",
+  "discovery.dismissFailed": "Δεν ήταν δυνατή η απόκρυψη του τίτλου.",
+  "discovery.restore": "Επαναφορά",
+  "discovery.restoreTitle": "Επαναφορά: {{name}}",
+  "discovery.restoreAll": "Επαναφορά όλων",
+  "discovery.restoreFailed": "Δεν ήταν δυνατή η επαναφορά του τίτλου.",
+  "discovery.hiddenTitlesDescription":
+    "Τίτλοι που δεν σας ενδιαφέρουν. Αν επαναφέρετε κάποιον, μπορεί να σας προταθεί ξανά.",
+  "discovery.hiddenTitlesEmpty": "Δεν έχετε κρύψει κανέναν τίτλο.",
+  "discovery.hiddenTitlesFailed":
+    "Δεν ήταν δυνατή η φόρτωση των κρυφών τίτλων.",
+  "discovery.hideWatched": "Απόκρυψη όσων έχω δει",
+  "discovery.hideWatchedHelp":
+    "Οι ταινίες που ολοκληρώσατε σε συνδεδεμένο διακομιστή πολυμέσων δεν εμφανίζονται στις προσωπικές σας προτάσεις.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Αυτός ο τίτλος δεν υπάρχει πλέον στην Ανακάλυψη.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Πάρα πολλοί τίτλοι μαζί. Δοκιμάστε με λιγότερους.",
   "discovery.updatePending": "Εκκρεμεί ενημέρωση",
   "discovery.updatePendingHint":
     "Οι νέες αλλαγές της βιβλιοθήκης θα εμφανιστούν μετά τον επόμενο συγχρονισμό.",

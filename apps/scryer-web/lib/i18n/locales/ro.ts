@@ -5377,6 +5377,24 @@ const ro: LocaleDictionary = {
   "discovery.notInterested": "Nu mă interesează",
   "discovery.hiddenTitles": "Titluri ascunse",
   "discovery.showHidden": "Afișează ascunsele",
+  "discovery.dismissedToast": "„{{name}}” nu îți va mai fi sugerat.",
+  "discovery.undo": "Anulează",
+  "discovery.dismissFailed": "Titlul nu a putut fi ascuns.",
+  "discovery.restore": "Restaurează",
+  "discovery.restoreTitle": "Restaurează {{name}}",
+  "discovery.restoreAll": "Restaurează tot",
+  "discovery.restoreFailed": "Titlul nu a putut fi readus.",
+  "discovery.hiddenTitlesDescription":
+    "Titluri care nu te interesează. Un titlu restaurat poate fi sugerat din nou.",
+  "discovery.hiddenTitlesEmpty": "Nu ai ascuns niciun titlu.",
+  "discovery.hiddenTitlesFailed": "Titlurile ascunse nu au putut fi încărcate.",
+  "discovery.hideWatched": "Ascunde ce am văzut",
+  "discovery.hideWatchedHelp":
+    "Filmele terminate pe un server media asociat nu apar în sugestiile tale personale.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Acest titlu nu mai este în Descoperire.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Prea multe titluri deodată. Încearcă mai puține.",
   "discovery.updatePending": "Actualizare în așteptare",
   "discovery.updatePendingHint":
     "Modificările noi din bibliotecă vor apărea după următoarea sincronizare.",

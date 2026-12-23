@@ -5307,6 +5307,24 @@ const nb: LocaleDictionary = {
   "discovery.notInterested": "Ikke interessert",
   "discovery.hiddenTitles": "Skjulte titler",
   "discovery.showHidden": "Vis skjulte",
+  "discovery.dismissedToast": "«{{name}}» blir ikke foreslått for deg igjen.",
+  "discovery.undo": "Angre",
+  "discovery.dismissFailed": "Kunne ikke skjule tittelen.",
+  "discovery.restore": "Gjenopprett",
+  "discovery.restoreTitle": "Gjenopprett {{name}}",
+  "discovery.restoreAll": "Gjenopprett alle",
+  "discovery.restoreFailed": "Kunne ikke hente tittelen tilbake.",
+  "discovery.hiddenTitlesDescription":
+    "Titler du ikke er interessert i. Gjenopprett en, så kan den bli foreslått igjen.",
+  "discovery.hiddenTitlesEmpty": "Du har ikke skjult noen titler.",
+  "discovery.hiddenTitlesFailed": "Kunne ikke laste inn de skjulte titlene.",
+  "discovery.hideWatched": "Skjul det jeg har sett",
+  "discovery.hideWatchedHelp":
+    "Filmer du har sett ferdig på en tilknyttet medieserver, utelates fra dine personlige forslag.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Denne tittelen finnes ikke lenger i Utforsk.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "For mange titler på én gang. Prøv med færre.",
   "discovery.updatePending": "Oppdatering venter",
   "discovery.updatePendingHint":
     "Nye endringer i biblioteket vises etter neste synkronisering.",

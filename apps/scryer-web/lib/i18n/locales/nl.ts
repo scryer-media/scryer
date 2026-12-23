@@ -4960,6 +4960,25 @@ const nl: LocaleDictionary = {
   "discovery.notInterested": "Geen interesse",
   "discovery.hiddenTitles": "Verborgen titels",
   "discovery.showHidden": "Verborgen tonen",
+  "discovery.dismissedToast": "‘{{name}}’ wordt je niet meer voorgesteld.",
+  "discovery.undo": "Ongedaan maken",
+  "discovery.dismissFailed": "De titel kon niet worden verborgen.",
+  "discovery.restore": "Herstellen",
+  "discovery.restoreTitle": "{{name}} herstellen",
+  "discovery.restoreAll": "Alles herstellen",
+  "discovery.restoreFailed": "De titel kon niet worden teruggehaald.",
+  "discovery.hiddenTitlesDescription":
+    "Titels waarin je geen interesse hebt. Een herstelde titel kan weer worden voorgesteld.",
+  "discovery.hiddenTitlesEmpty": "Je hebt geen titels verborgen.",
+  "discovery.hiddenTitlesFailed":
+    "Je verborgen titels konden niet worden geladen.",
+  "discovery.hideWatched": "Verbergen wat ik heb gezien",
+  "discovery.hideWatchedHelp":
+    "Films die je op een gekoppelde mediaserver hebt uitgekeken, worden weggelaten uit je persoonlijke suggesties.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Deze titel staat niet meer in Ontdekken.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Te veel titels tegelijk. Probeer er minder.",
   "discovery.updatePending": "Update in behandeling",
   "discovery.updatePendingHint":
     "Nieuwe bibliotheekwijzigingen verschijnen na de volgende sync.",

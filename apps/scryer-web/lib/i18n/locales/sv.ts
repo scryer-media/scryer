@@ -5299,6 +5299,24 @@ const sv: LocaleDictionary = {
   "discovery.notInterested": "Inte intresserad",
   "discovery.hiddenTitles": "Dolda titlar",
   "discovery.showHidden": "Visa dolda",
+  "discovery.dismissedToast": "”{{name}}” föreslås inte för dig igen.",
+  "discovery.undo": "Ångra",
+  "discovery.dismissFailed": "Titeln kunde inte döljas.",
+  "discovery.restore": "Återställ",
+  "discovery.restoreTitle": "Återställ {{name}}",
+  "discovery.restoreAll": "Återställ alla",
+  "discovery.restoreFailed": "Titeln kunde inte tas tillbaka.",
+  "discovery.hiddenTitlesDescription":
+    "Titlar du inte är intresserad av. Återställ en så kan den föreslås igen.",
+  "discovery.hiddenTitlesEmpty": "Du har inte dolt några titlar.",
+  "discovery.hiddenTitlesFailed": "Dina dolda titlar kunde inte läsas in.",
+  "discovery.hideWatched": "Dölj det jag har sett",
+  "discovery.hideWatchedHelp":
+    "Filmer du har sett klart på en länkad medieserver utelämnas från dina personliga förslag.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Den här titeln finns inte längre i Upptäck.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "För många titlar på en gång. Prova med färre.",
   "discovery.updatePending": "Uppdatering väntar",
   "discovery.updatePendingHint":
     "Nya ändringar i biblioteket visas efter nästa synkronisering.",

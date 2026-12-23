@@ -6552,6 +6552,25 @@ const pt_BR: LocaleDictionary = {
   "discovery.notInterested": "Não tenho interesse",
   "discovery.hiddenTitles": "Títulos ocultos",
   "discovery.showHidden": "Mostrar ocultos",
+  "discovery.dismissedToast": "“{{name}}” não será mais sugerido para você.",
+  "discovery.undo": "Desfazer",
+  "discovery.dismissFailed": "Não foi possível ocultar o título.",
+  "discovery.restore": "Restaurar",
+  "discovery.restoreTitle": "Restaurar {{name}}",
+  "discovery.restoreAll": "Restaurar tudo",
+  "discovery.restoreFailed": "Não foi possível trazer o título de volta.",
+  "discovery.hiddenTitlesDescription":
+    "Títulos que não interessam a você. Ao restaurar um título, ele poderá ser sugerido novamente.",
+  "discovery.hiddenTitlesEmpty": "Você não ocultou nenhum título.",
+  "discovery.hiddenTitlesFailed":
+    "Não foi possível carregar seus títulos ocultos.",
+  "discovery.hideWatched": "Ocultar o que já assisti",
+  "discovery.hideWatchedHelp":
+    "Filmes que você terminou em um servidor de mídia vinculado ficam fora das suas sugestões pessoais.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Este título não está mais na descoberta.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Títulos demais de uma vez. Tente com menos.",
   "discovery.updatePending": "Atualização pendente",
   "discovery.updatePendingHint":
     "As novas alterações da biblioteca aparecerão após a próxima sincronização.",

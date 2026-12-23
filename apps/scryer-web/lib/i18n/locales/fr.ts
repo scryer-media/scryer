@@ -6576,6 +6576,24 @@ const fr: LocaleDictionary = {
   "discovery.notInterested": "Pas intéressé",
   "discovery.hiddenTitles": "Titres masqués",
   "discovery.showHidden": "Afficher les masqués",
+  "discovery.dismissedToast": "« {{name}} » ne vous sera plus suggéré.",
+  "discovery.undo": "Annuler",
+  "discovery.dismissFailed": "Impossible de masquer le titre.",
+  "discovery.restore": "Restaurer",
+  "discovery.restoreTitle": "Restaurer {{name}}",
+  "discovery.restoreAll": "Tout restaurer",
+  "discovery.restoreFailed": "Impossible de rétablir le titre.",
+  "discovery.hiddenTitlesDescription":
+    "Titres qui ne vous intéressent pas. Un titre restauré peut de nouveau être suggéré.",
+  "discovery.hiddenTitlesEmpty": "Vous n'avez masqué aucun titre.",
+  "discovery.hiddenTitlesFailed": "Impossible de charger vos titres masqués.",
+  "discovery.hideWatched": "Masquer ce que j'ai vu",
+  "discovery.hideWatchedHelp":
+    "Les films que vous avez terminés sur un serveur multimédia lié sont exclus de vos suggestions personnelles.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Ce titre n'est plus dans la découverte.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Trop de titres à la fois. Essayez-en moins.",
   "discovery.updatePending": "Mise à jour en attente",
   "discovery.updatePendingHint":
     "Les nouvelles modifications de la bibliothèque apparaîtront après la prochaine synchronisation.",
