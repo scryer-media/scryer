@@ -264,7 +264,7 @@ export function FilteredPluginList({
           >
             {title ?? t("settings.plugins")}
           </h2>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1 pointer-coarse:gap-4">
             {visibleUpgradeCount > 0 ? (
               <IconButton
                 label={updateAllLabel}
