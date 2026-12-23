@@ -107,7 +107,7 @@ export function TvSeasonScreen({
         <h1>
           {number != null
             ? t("title.seasonNumber", { number })
-            : (season.label ?? t("tvApp.specials"))}
+            : season.label?.trim() || t("tvApp.specials")}
         </h1>
         <span>{titleName}</span>
         {expected > 0 ? (

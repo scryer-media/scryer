@@ -3,6 +3,13 @@ import { ArrowUp, Eye, EyeOff, Play, Search } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import { useClient, useQuery } from "urql";
 
+import { useActivityEventStream } from "@/lib/hooks/use-activity-event-stream";
+import {
+  TITLE_OVERVIEW_FILE_ANALYZED_KIND,
+  TITLE_OVERVIEW_HYDRATION_COMPLETED_KIND,
+  TITLE_OVERVIEW_IMPORT_REFRESH_KINDS,
+} from "@/lib/utils/title-overview-refresh-policy";
+
 import { Choice, TvButton, useLanding } from "@/components/setup/tv/tv-kit";
 import { formatRuntimeFromMinutes } from "@/components/views/series-overview/helpers";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -71,6 +78,17 @@ export type TvTitle = {
 };
 
 export type TvTitleData = { title?: TvTitle | null };
+
+/** Sent when a title's own record changes, a new title's details arriving included. */
+const TITLE_UPDATED_KIND = "title_updated";
+
+/** Activity that changes what this screen shows about its title. */
+const TITLE_REFRESH_KINDS: ReadonlySet<string> = new Set([
+  TITLE_UPDATED_KIND,
+  ...TITLE_OVERVIEW_IMPORT_REFRESH_KINDS,
+  TITLE_OVERVIEW_FILE_ANALYZED_KIND,
+  TITLE_OVERVIEW_HYDRATION_COMPLETED_KIND,
+]);
 
 /** The season last opened, so coming back to its show lands on its card. */
 let keptSeason: { titleId: string; seasonId: string } | null = null;
@@ -178,6 +196,15 @@ export function TvTitleScreen({
   const title = result.data?.title ?? null;
   const settled = !result.fetching || title != null;
   useLanding(`${id}:${seasonId ?? ""}:${settled}`);
+
+  // A title just added arrives bare; its seasons and artwork follow, and an
+  // import changes what is on disk. Either one reloads the screen.
+  useActivityEventStream({
+    kinds: TITLE_REFRESH_KINDS,
+    titleId: id,
+    onStart: () => reload({ requestPolicy: "network-only" }),
+    onEvent: () => reload({ requestPolicy: "network-only" }),
+  });
 
   if (!settled) return null;
   if (result.error && !title) {
@@ -388,7 +415,7 @@ export function TvTitleScreen({
                     <span className="tva-season-name">
                       {number != null
                         ? t("title.seasonNumber", { number })
-                        : (season.label ?? t("tvApp.specials"))}
+                        : season.label?.trim() || t("tvApp.specials")}
                       {season.monitored ? null : (
                         <EyeOff size={26} aria-hidden="true" />
                       )}
@@ -401,7 +428,7 @@ export function TvTitleScreen({
                           }}
                         />
                       </i>
-                      {have} / {expected}
+                      {expected > 0 ? `${have} / ${expected}` : null}
                     </span>
                   </Choice>
                 );
