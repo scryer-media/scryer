@@ -2914,12 +2914,11 @@ fn discovery_item_authoritative_media_kind(item: &DiscoveryItemRecord) -> Option
 }
 
 fn normalized_discovery_media_kind(value: Option<&str>) -> Option<&'static str> {
-    match value?.trim().to_ascii_lowercase().as_str() {
-        "anime" => Some("anime"),
-        "movie" => Some("movie"),
-        "series" => Some("series"),
-        _ => None,
-    }
+    let value = value?.trim().to_ascii_lowercase();
+    scryer_application::facet_definitions()
+        .iter()
+        .map(|definition| definition.gateway_kind)
+        .find(|kind| *kind == value)
 }
 
 #[derive(Clone, Copy)]
@@ -7443,6 +7442,21 @@ mod tests {
     use scryer_infrastructure_datastore::{MigrationMode, SqliteServices};
     use serde_json::json;
     use std::assert_matches;
+
+    #[test]
+    fn a_media_kind_is_one_the_gateway_uses_for_a_facet() {
+        for (stored, kind) in [
+            ("movie", Some("movie")),
+            ("series", Some("series")),
+            ("anime", Some("anime")),
+            (" Anime ", Some("anime")),
+            ("tv", None),
+            ("", None),
+        ] {
+            assert_eq!(normalized_discovery_media_kind(Some(stored)), kind);
+        }
+        assert_eq!(normalized_discovery_media_kind(None), None);
+    }
 
     fn canonical_genre_tags(labels: &[&str]) -> Vec<CanonicalMediaTag> {
         labels
