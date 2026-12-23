@@ -694,6 +694,30 @@ mod tests {
         })
     }
 
+    /// Leaving out an item whose facet cannot be read costs a count no table
+    /// read: the facet is in the index that answers it.
+    #[tokio::test]
+    async fn counts_across_facets_are_answered_from_an_index() {
+        let store = test_store().await;
+        for status in [None, Some(PendingImportStatus::Pending)] {
+            let (sql, args) = build_unmatched_count_sql(None, None, status);
+            let plan = SqlRuntime::fetch_all(
+                store.datastore.read_exec(),
+                &format!("EXPLAIN QUERY PLAN {sql}"),
+                &args,
+            )
+            .await
+            .expect("plan should read")
+            .iter()
+            .map(|row| row.text("detail").expect("plan detail"))
+            .collect::<Vec<_>>();
+            assert!(
+                !plan.is_empty() && plan.iter().all(|step| step.contains("COVERING INDEX")),
+                "{plan:?}"
+            );
+        }
+    }
+
     async fn seed_row(
         store: &LibraryScanUnmatchedStore,
         id: &str,
