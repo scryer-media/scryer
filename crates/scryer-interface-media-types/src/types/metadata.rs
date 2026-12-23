@@ -100,6 +100,72 @@ pub struct MetadataSearchMultiPayload {
 }
 
 #[derive(SimpleObject, Clone)]
+/// One cast or crew credit of a title, as the metadata gateway last gave it.
+pub struct TitleCreditPayload {
+    /// Credit kind exactly as the metadata provider spelled it, e.g. `actor`,
+    /// `voice_actor`, `director`, `writer`, `creator`, `composer`. Kept as a
+    /// string so a new provider kind reaches clients without a schema break.
+    pub kind: String,
+    /// Person's display name in the hydration language.
+    pub person_name: String,
+    /// Person's name in their original language, or empty when the provider has none.
+    pub person_original_name: String,
+    /// Proxied portrait for this person, or null when the provider has no image.
+    pub person_image_url: Option<String>,
+    /// Character played, or empty for crew credits.
+    pub character: String,
+    /// Language tag this credit was hydrated in, or empty when the provider has none.
+    pub language: String,
+    /// Provider billing rank; lower sorts closer to top billing.
+    pub billing_order: i32,
+    /// Episodes this person appears in, or null for titles the provider does not count.
+    pub episode_count: Option<i32>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// The video site a trailer is hosted on.
+pub enum TitleTrailerSiteValue {
+    /// YouTube; `key` is the video id.
+    Youtube,
+    /// Vimeo; `key` is the video id.
+    Vimeo,
+    /// Dailymotion; `key` is the video id.
+    Dailymotion,
+    /// Hosted elsewhere; `key` is empty and only `url` is usable.
+    Other,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Whether a video is a full trailer or a teaser.
+pub enum TitleTrailerKindValue {
+    /// A full trailer.
+    Trailer,
+    /// A teaser.
+    Teaser,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One trailer or teaser of a title.
+pub struct TitleTrailerPayload {
+    /// The site hosting the video.
+    pub site: TitleTrailerSiteValue,
+    /// The video id on `site`; empty when the site is `OTHER`.
+    pub key: String,
+    /// Link to the video on its site.
+    pub url: String,
+    /// ISO 639-1 language code, or null when the provider does not state one.
+    pub language: Option<String>,
+    /// The provider's name for the video, or null when it gives none.
+    pub name: Option<String>,
+    /// Trailer or teaser, or null when the provider does not say.
+    pub kind: Option<TitleTrailerKindValue>,
+    /// Whether the provider marks the video official, or null when it does not say.
+    pub official: Option<bool>,
+}
+
+#[derive(SimpleObject, Clone)]
 /// Full metadata gateway movie record.
 pub struct MetadataMoviePayload {
     /// TVDB movie ID.
@@ -138,6 +204,12 @@ pub struct MetadataMoviePayload {
     pub external_ratings: Vec<super::DiscoveryExternalRatingPayload>,
     /// Genre and theme names; empty when none are known.
     pub genres_and_themes: Vec<String>,
+    /// Cast and crew in the gateway's order. Filled only when selected; empty
+    /// when the gateway has none.
+    pub credits: Vec<TitleCreditPayload>,
+    /// Trailers and teasers in the gateway's order. Fetched only when
+    /// selected; empty when the gateway has none.
+    pub trailers: Vec<TitleTrailerPayload>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -185,6 +257,12 @@ pub struct MetadataSeriesPayload {
     pub external_ratings: Vec<super::DiscoveryExternalRatingPayload>,
     /// Genre and theme names; empty when none are known.
     pub genres_and_themes: Vec<String>,
+    /// Cast and crew in the gateway's order. Filled only when selected; empty
+    /// when the gateway has none.
+    pub credits: Vec<TitleCreditPayload>,
+    /// Trailers and teasers in the gateway's order. Fetched only when
+    /// selected; empty when the gateway has none.
+    pub trailers: Vec<TitleTrailerPayload>,
 }
 
 #[derive(SimpleObject, Clone)]

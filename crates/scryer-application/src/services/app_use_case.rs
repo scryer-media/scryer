@@ -1193,6 +1193,29 @@ impl AppUseCase {
         })
     }
 
+    /// The trailers of one title, by its gateway title id. Read only when a
+    /// caller shows them; nothing about a title's own metadata load asks for it.
+    pub async fn get_metadata_title_trailers(
+        &self,
+        actor: &User,
+        smg_title_id: i64,
+        language: &str,
+    ) -> AppResult<Vec<crate::TitleTrailer>> {
+        self.require_any_library_permission_for_service(actor, Self::METADATA_SEARCH_PERMISSIONS)
+            .await?;
+        if smg_title_id <= 0 {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::services::TITLE_IDS_OUT_OF_RANGE,
+                "title ids must be positive",
+            ));
+        }
+        self.services
+            .library
+            .metadata_gateway
+            .title_trailers(smg_title_id, language)
+            .await
+    }
+
     /// Fetch one series by whichever identity the caller holds, in the order
     /// SMG title id, TVDB id, TMDB id, IMDb id. SMG's title surface answers
     /// every series, including a TMDB-primary one with no TVDB id; provider ids

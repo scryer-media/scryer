@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use tokio::sync::mpsc;
 
-use crate::{AppError, AppResult, TitleExternalRating};
+use crate::{AppError, AppResult, TitleExternalRating, TitleTrailer};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LibraryFile {
@@ -1205,6 +1205,19 @@ pub trait MetadataGateway: Send + Sync {
         let _ = input;
         Err(AppError::Repository(
             "metadata gateway titleRecommendations is not implemented".into(),
+        ))
+    }
+
+    /// The trailers of one title by its gateway title id, in the gateway's
+    /// order. A title the gateway does not know has none.
+    async fn title_trailers(
+        &self,
+        smg_title_id: i64,
+        language: &str,
+    ) -> AppResult<Vec<TitleTrailer>> {
+        let _ = (smg_title_id, language);
+        Err(AppError::Repository(
+            "metadata gateway title trailers is not implemented".into(),
         ))
     }
 
