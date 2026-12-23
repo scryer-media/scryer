@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isStandaloneDisplay } from "@/lib/pwa/standalone-display";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -29,11 +30,7 @@ export function useInstallPrompt(): InstallPromptState {
     }
 
     // Check if already running in standalone (installed PWA)
-    const isStandalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      (navigator as unknown as { standalone?: boolean }).standalone === true;
-
-    if (isStandalone) {
+    if (isStandaloneDisplay()) {
       setIsInstalled(true);
       return;
     }

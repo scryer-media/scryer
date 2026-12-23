@@ -58,6 +58,7 @@ import {
   Layers,
   MessagesSquare,
   Palette,
+  RefreshCw,
   Network,
   Puzzle,
   Rss,
@@ -97,6 +98,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Button } from "@/components/ui/button";
+import { isStandaloneDisplay } from "@/lib/pwa/standalone-display";
 import { publicAssetUrl } from "@/lib/runtime-config";
 import { cn } from "@/lib/utils";
 import type { PendingImportCounts } from "@/lib/types";
@@ -2152,6 +2155,20 @@ function RootSidebarContent({
           />
         </div>
         <SidebarFooter className="space-y-1.5 border-t border-[var(--scry-border3)] px-3.5 py-2.5">
+          {/* An installed app has no browser reload button. */}
+          {isMobile && isStandaloneDisplay() ? (
+            <Button
+              id="root-sidebar-reload"
+              type="button"
+              variant="secondary"
+              size="lg"
+              className="w-full"
+              onClick={() => window.location.reload()}
+            >
+              <RefreshCw className="size-4" />
+              {t("label.refresh")}
+            </Button>
+          ) : null}
           <div
             className={cn(
               "grid grid-cols-2 gap-1.5 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center",
