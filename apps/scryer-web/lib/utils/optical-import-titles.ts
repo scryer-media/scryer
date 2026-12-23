@@ -2,8 +2,8 @@ import type { Translate } from "@/components/root/types";
 import type {
   OpticalImport,
   OpticalImportTitle,
-  OpticalImportTitleProgress,
   OpticalImportTitleState,
+  OpticalTitleStage,
 } from "../graphql/optical.ts";
 import {
   OPTICAL_REFUSAL_KEYS,
@@ -11,50 +11,52 @@ import {
   isOpticalRefusalReason,
 } from "./optical-error-message.ts";
 
+/** The i18n key of each title stage's chip. */
+export const OPTICAL_TITLE_STAGE_KEYS: Record<OpticalTitleStage, string> = {
+  WAITING_FOR_DISC: "optical.status.heldForDisc",
+  QUEUED: "optical.status.queued",
+  PAUSED: "jobs.status.paused",
+  COPYING: "optical.title.running",
+  ENCODING: "transcoding.job.phase.encoding",
+  JOINING: "transcoding.job.phase.assembling",
+  PLACING: "transcoding.job.phase.placing",
+  PLACED: "optical.title.placed",
+  HELD: "optical.title.held",
+  FAILED: "optical.title.failed",
+  CANCELLED: "optical.title.cancelled",
+};
+
+/** Whether something is done with a title at this stage now. */
+const STAGE_WORKING: Record<OpticalTitleStage, boolean> = {
+  WAITING_FOR_DISC: false,
+  QUEUED: false,
+  PAUSED: false,
+  COPYING: true,
+  ENCODING: true,
+  JOINING: true,
+  PLACING: true,
+  PLACED: false,
+  HELD: false,
+  FAILED: false,
+  CANCELLED: false,
+};
+
 /**
- * How long to wait between reads of the copying titles' progress. The
- * progress is kept in memory, and a title's start and end ring
- * `opticalImportChanged`, so only the bars between them are read on this
- * slow interval, and only while a title copies and the tab is shown.
+ * What a title's bar shows: nothing while nothing is done with it, else how
+ * far its stage has come as a whole percentage, null while its copy reports
+ * no total.
  */
-export const OPTICAL_TITLE_PROGRESS_DELAY_MS = [10_000];
-
-/** The i18n key of each title state's chip. */
-export const OPTICAL_TITLE_STATE_KEYS: Record<OpticalImportTitleState, string> =
-  {
-    PENDING: "optical.title.pending",
-    RUNNING: "optical.title.running",
-    PLACED: "optical.title.placed",
-    HELD: "optical.title.held",
-    FAILED: "optical.title.failed",
-    CANCELLED: "optical.title.cancelled",
-  };
-
-/** Whether a title copies now, so its progress is read. */
-export function opticalTitlesCopying(
-  titles: readonly Pick<OpticalImportTitle, "state">[],
-): boolean {
-  return titles.some((title) => title.state === "RUNNING");
-}
-
-/**
- * How far each copying title has come, as a percentage by disc title; a
- * title whose copy reports no total yet is left out and shows as copying.
- */
-export function opticalTitlePercents(
-  progress: readonly OpticalImportTitleProgress[],
-): Map<string, number> {
-  const percents = new Map<string, number>();
-  for (const { discTitleId, progress: each } of progress) {
-    const done = Number(each.done);
-    const total = Number(each.total);
-    if (each.done === null || each.total === null) continue;
-    if (!Number.isFinite(done) || !Number.isFinite(total) || total <= 0) {
-      continue;
-    }
-    percents.set(discTitleId, Math.min(100, Math.max(0, (done / total) * 100)));
+export function opticalTitleBar(
+  progress: OpticalImportTitle["progress"],
+): { percent: number | null } | null {
+  if (!STAGE_WORKING[progress.stage]) return null;
+  const { done = null, total = null } = progress.copy ?? {};
+  if (done === null || total === null) return { percent: null };
+  const fraction = Number(done) / Number(total);
+  if (!Number.isFinite(fraction) || Number(total) <= 0) {
+    return { percent: null };
   }
-  return percents;
+  return { percent: Math.round(Math.min(1, Math.max(0, fraction)) * 100) };
 }
 
 /** Whether a title ended without its file and can be tried again. */
@@ -114,29 +116,20 @@ export function opticalTitleUnreadableFiles(
   return named.length > 0 ? named : null;
 }
 
-/** The order the counts of an import's titles are told in. */
-const COUNTED_STATES: readonly OpticalImportTitleState[] = [
-  "PENDING",
-  "RUNNING",
-  "PLACED",
-  "HELD",
-  "FAILED",
-  "CANCELLED",
-];
-
 /**
- * How many of an import's titles are in each state, on one line; null while
- * no title is chosen.
+ * How many of an import's titles stand at each stage, on one line, in the
+ * order a title goes through them; null while no title is chosen.
  */
-export function opticalTitleCountsLine(
-  counts: OpticalImport["titleCounts"],
+export function opticalTitleStagesLine(
+  counts: OpticalImport["progress"]["stageCounts"],
   t: Translate,
 ): string | null {
-  const told = COUNTED_STATES.flatMap((state) => {
-    const count = counts.find((each) => each.state === state)?.count ?? 0;
-    return count > 0 ? [`${t(OPTICAL_TITLE_STATE_KEYS[state])}: ${count}`] : [];
-  });
-  return told.length > 0 ? told.join(" · ") : null;
+  if (counts.length === 0) return null;
+  return counts
+    .map(
+      ({ stage, count }) => `${t(OPTICAL_TITLE_STAGE_KEYS[stage])}: ${count}`,
+    )
+    .join(" · ");
 }
 
 /** How many chosen titles are in the library, and of how many. */

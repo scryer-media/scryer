@@ -5254,6 +5254,23 @@ const hu: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Következő 72 óra",
   "dashboard.recycleBinDueNow": "Esedékes",
   "dashboard.recycleBinDueIn": "{{hours}} óra múlva",
+  "dashboard.panel.transcodingDescription":
+    "Az éppen átkódolt fájlok, hány vár vagy hiúsult meg, és hány feldolgozó van online.",
+  "dashboard.transcodingEmpty":
+    "Semmi sincs átkódolás alatt, és semmi sem vár.",
+  "dashboard.transcodingOff": "Az átkódolás ki van kapcsolva.",
+  "dashboard.transcodingWorkers": "Online feldolgozók: {{online}} / {{total}}",
+  "dashboard.moreRows": "És még {{count}}",
+  "dashboard.discReading": "Lemezolvasás",
+  "dashboard.panel.discReadingDescription":
+    "Az olvasott és importált lemezek, az Önre várók, valamint a vizsgálatra váró lemezek.",
+  "dashboard.discReadingEmpty":
+    "Egyetlen lemez olvasása vagy importálása sincs folyamatban.",
+  "dashboard.discReadingMore":
+    "További importálások az Optikai lemezek alatt láthatók.",
+  "dashboard.discReadingWaiting": "Vizsgálatra vár",
+  "dashboard.discReadingStart": "Importálás indítása",
+  "dashboard.discReadingInsert": "Tegye vissza a lemezt",
   "dashboard.lifecycleUpcoming": "Közelgő életciklus-műveletek",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Az engedélyezett életciklus-szabályok küszöbön álló műveletei, a legközelebbi elöl. Különböző műveletek követéséhez adja hozzá többször is.",
@@ -17359,6 +17376,7 @@ const hu: LocaleDictionary = {
   "optical.status.expired": "Lejárt",
   "optical.status.failed": "Sikertelen",
   "optical.status.attentionUnknown": "Ez az importálás figyelmet igényel.",
+  "optical.progress.needsYou": "Önre vár",
   "optical.progress.starting": "A lemez olvasásának indítása a workeren",
   "optical.progress.workerReadOf":
     "A lemez olvasása a workeren: {{read}} / {{total}}",
@@ -17497,7 +17515,6 @@ const hu: LocaleDictionary = {
     "Egyetlen csatlakoztatott worker sem olvas lemezeket.",
   "optical.workers.unnamed": "Névtelen worker",
   "optical.workers.builtIn": "Beépített",
-  "optical.title.pending": "Várakozik",
   "optical.title.running": "Másolás",
   "optical.title.placed": "A könyvtárban",
   "optical.title.held": "Visszatartva",

@@ -4978,6 +4978,24 @@ const ja: LocaleDictionary = {
   "dashboard.recycleBinWindow": "今後 72 時間",
   "dashboard.recycleBinDueNow": "期限到来",
   "dashboard.recycleBinDueIn": "{{hours}} 時間後",
+  "dashboard.panel.transcodingDescription":
+    "トランスコード中のファイル、待機中や失敗の件数、オンラインのワーカー数を表示します。",
+  "dashboard.transcodingEmpty":
+    "トランスコード中または待機中のものはありません。",
+  "dashboard.transcodingOff": "トランスコードはオフです。",
+  "dashboard.transcodingWorkers":
+    "オンラインのワーカー: {{online}} / {{total}}",
+  "dashboard.moreRows": "ほか {{count}} 件",
+  "dashboard.discReading": "ディスクの読み取り",
+  "dashboard.panel.discReadingDescription":
+    "読み取り中・インポート中のディスク、対応が必要なディスク、検査待ちのディスクを表示します。",
+  "dashboard.discReadingEmpty":
+    "読み取り中またはインポート中のディスクはありません。",
+  "dashboard.discReadingMore":
+    "ほかのインポートは「光ディスク」に表示されます。",
+  "dashboard.discReadingWaiting": "検査待ち",
+  "dashboard.discReadingStart": "インポートを開始",
+  "dashboard.discReadingInsert": "ディスクを戻してください",
   "dashboard.lifecycleUpcoming": "予定されているライフサイクルアクション",
   "dashboard.panel.lifecycleUpcomingDescription":
     "有効なライフサイクルルールがまもなく実行するアクションです。近い順に表示します。別のアクションを追跡するには、このパネルを複数追加してください。",
@@ -17331,6 +17349,7 @@ const ja: LocaleDictionary = {
   "optical.status.expired": "期限切れ",
   "optical.status.failed": "失敗",
   "optical.status.attentionUnknown": "このインポートには対応が必要です。",
+  "optical.progress.needsYou": "対応が必要",
   "optical.progress.starting": "ワーカーでディスクの読み取りを開始しています",
   "optical.progress.workerReadOf": "ワーカーでディスクを読み取り中: {{total}} 中 {{read}}",
   "optical.progress.copyOf": "Scryer へコピー中: {{total}} 中 {{received}}",
@@ -17465,7 +17484,6 @@ const ja: LocaleDictionary = {
   "optical.workers.empty": "ディスクを読み取る接続済みワーカーはありません。",
   "optical.workers.unnamed": "名前のないワーカー",
   "optical.workers.builtIn": "内蔵",
-  "optical.title.pending": "待機中",
   "optical.title.running": "コピー中",
   "optical.title.placed": "ライブラリ内",
   "optical.title.held": "保留",

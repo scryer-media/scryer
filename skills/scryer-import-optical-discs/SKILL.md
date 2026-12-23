@@ -319,11 +319,17 @@ keeps it as it is.
    is open; `answers` on `OpticalImport.graphql` shows them, with who
    accepted an unvouched read and when.
 
-9. **Follow the copies.** `OpticalImportTitles.graphql` gives each chosen
-   title's `state` (`PENDING`, `RUNNING`, `PLACED`, `HELD`, `FAILED`,
-   `CANCELLED`) and `reasonCode`. `OpticalImportTitleProgress.graphql`
-   gives progress of titles copying now. `titleCounts` on
-   `OpticalImport.graphql` counts the titles in each state. An import that ended has `state`
+9. **Follow the import.** `progress` on `OpticalImport.graphql` tells where
+   the whole import stands. Its `state` is `RUNNING` (it goes on by itself),
+   `NEEDS_YOU` (some of it waits for the operator: see `attentionCode` and
+   the titles), `DONE` (every title not cancelled is in the library) or
+   `ENDED`. Its `stageCounts` counts the chosen titles at each stage.
+   `OpticalImportTitles.graphql` gives each title's `state` (`PENDING`,
+   `RUNNING`, `PLACED`, `HELD`, `FAILED`, `CANCELLED`), its `reasonCode`,
+   and `progress`: its `stage` (`WAITING_FOR_DISC`, `QUEUED`, `PAUSED`,
+   `COPYING`, `ENCODING`, `JOINING`, `PLACING`, then `PLACED`, `HELD`,
+   `FAILED` or `CANCELLED`) and, while a copy runs, `copy` with `done` of
+   `total`. An import that ended has `state`
    `COMPLETED`, `CANCELLED`, `EXPIRED` or `FAILED`. A held, failed or cancelled title can
    be tried again with `RetryOpticalTitles.graphql` (`discTitleId: null`
    for all of them). A title held with a `files` fact in `reasonFacts` plays

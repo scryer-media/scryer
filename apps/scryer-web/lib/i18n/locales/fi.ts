@@ -5230,6 +5230,21 @@ const fi: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Seuraavat 72 tuntia",
   "dashboard.recycleBinDueNow": "Erääntyy nyt",
   "dashboard.recycleBinDueIn": "{{hours}} h:n kuluttua",
+  "dashboard.panel.transcodingDescription":
+    "Transkoodattavat tiedostot, montako odottaa tai epäonnistui ja montako työntekijää on linjoilla.",
+  "dashboard.transcodingEmpty": "Mitään ei transkoodata eikä mikään odota.",
+  "dashboard.transcodingOff": "Transkoodaus on poissa käytöstä.",
+  "dashboard.transcodingWorkers":
+    "Työntekijöitä linjoilla: {{online}}/{{total}}",
+  "dashboard.moreRows": "Ja {{count}} muuta",
+  "dashboard.discReading": "Levyjen luku",
+  "dashboard.panel.discReadingDescription":
+    "Luettavat ja tuotavat levyt, sinua odottavat levyt sekä tutkimista odottavat levyt.",
+  "dashboard.discReadingEmpty": "Yhtään levyä ei lueta eikä tuoda.",
+  "dashboard.discReadingMore": "Lisää tuonteja on kohdassa Optiset levyt.",
+  "dashboard.discReadingWaiting": "Odottaa tutkimista",
+  "dashboard.discReadingStart": "Aloita tuonti",
+  "dashboard.discReadingInsert": "Laita levy takaisin",
   "dashboard.lifecycleUpcoming": "Tulevat elinkaaritoiminnot",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Toiminnot, jotka käytössä olevat elinkaarisäännöt ovat tekemässä, lähimmät ensin. Lisää paneeli useammin kuin kerran seurataksesi eri toimintoja.",
@@ -17289,6 +17304,7 @@ const fi: LocaleDictionary = {
   "optical.status.expired": "Vanhentunut",
   "optical.status.failed": "Epäonnistui",
   "optical.status.attentionUnknown": "Tämä tuonti vaatii huomiota.",
+  "optical.progress.needsYou": "Odottaa sinua",
   "optical.progress.starting": "Aloitetaan levyn lukeminen työntekijällä",
   "optical.progress.workerReadOf":
     "Levyä luetaan työntekijällä: {{read}} / {{total}}",
@@ -17425,7 +17441,6 @@ const fi: LocaleDictionary = {
   "optical.workers.empty": "Mikään yhdistetty worker ei lue levyjä.",
   "optical.workers.unnamed": "Nimetön worker",
   "optical.workers.builtIn": "Sisäänrakennettu",
-  "optical.title.pending": "Odottaa",
   "optical.title.running": "Kopioidaan",
   "optical.title.placed": "Kirjastossa",
   "optical.title.held": "Pidätetty",

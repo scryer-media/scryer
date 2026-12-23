@@ -10,6 +10,13 @@ query OpticalImports($first: Int, $after: String, $state: OpticalImportState) {
       readPhase
       selectionPhase
       attentionCode
+      progress {
+        state
+        stageCounts {
+          stage
+          count
+        }
+      }
       titleName
       createdAt
     }

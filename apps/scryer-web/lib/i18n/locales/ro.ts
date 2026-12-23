@@ -5301,6 +5301,22 @@ const ro: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Următoarele 72 de ore",
   "dashboard.recycleBinDueNow": "Acum",
   "dashboard.recycleBinDueIn": "În {{hours}} h",
+  "dashboard.panel.transcodingDescription":
+    "Fișierele în curs de transcodare, câte așteaptă sau au eșuat și câți lucrători sunt online.",
+  "dashboard.transcodingEmpty":
+    "Nimic nu se transcodează și nimic nu așteaptă.",
+  "dashboard.transcodingOff": "Transcodarea este dezactivată.",
+  "dashboard.transcodingWorkers": "Lucrători online: {{online}} din {{total}}",
+  "dashboard.moreRows": "Și încă {{count}}",
+  "dashboard.discReading": "Citirea discurilor",
+  "dashboard.panel.discReadingDescription":
+    "Discurile citite și importate, cele care au nevoie de dumneavoastră și cele care așteaptă inspectarea.",
+  "dashboard.discReadingEmpty": "Niciun disc nu este citit sau importat.",
+  "dashboard.discReadingMore":
+    "Mai multe importuri sunt listate la Discuri optice.",
+  "dashboard.discReadingWaiting": "Așteaptă inspectarea",
+  "dashboard.discReadingStart": "Pornește importul",
+  "dashboard.discReadingInsert": "Puneți discul la loc",
   "dashboard.lifecycleUpcoming": "Acțiuni de ciclu de viață iminente",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Acțiunile pe care regulile de ciclu de viață activate urmează să le facă, cele mai apropiate primele. Adăugați panoul de mai multe ori pentru a urmări acțiuni diferite.",
@@ -17661,6 +17677,7 @@ const ro: LocaleDictionary = {
   "optical.status.expired": "Expirat",
   "optical.status.failed": "Eșuat",
   "optical.status.attentionUnknown": "Acest import necesită atenție.",
+  "optical.progress.needsYou": "Așteaptă acțiunea ta",
   "optical.progress.starting": "Se pornește citirea discului pe worker",
   "optical.progress.workerReadOf":
     "Se citește discul pe worker: {{read}} din {{total}}",
@@ -17799,7 +17816,6 @@ const ro: LocaleDictionary = {
   "optical.workers.empty": "Niciun worker conectat nu citește discuri.",
   "optical.workers.unnamed": "Worker fără nume",
   "optical.workers.builtIn": "Integrat",
-  "optical.title.pending": "În așteptare",
   "optical.title.running": "Se copiază",
   "optical.title.placed": "În bibliotecă",
   "optical.title.held": "Reținut",

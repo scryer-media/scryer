@@ -1112,3 +1112,60 @@ async fn graphql_title_history_reads_legacy_events_without_size_as_null() {
         "library attribution still resolves for legacy events: {body}"
     );
 }
+
+const TRANSCODE_JOB_SUMMARY_QUERY: &str = r#"
+{
+  transcodeSummary {
+    jobs { running queued paused waiting { waitingFor jobs } }
+    runningJobs(limit: 4) { id jobRunId stage progress { done total } subject { titleName } }
+    failedCount
+  }
+}
+"#;
+
+const TRANSCODE_WORKER_SUMMARY_QUERY: &str = "{ transcodeSummary { workers { online offline } } }";
+
+#[tokio::test]
+async fn transcode_summary_checks_the_permission_of_each_field() {
+    let ctx = TestContext::new().await;
+    let actor = |permission| {
+        let mut actor = dashboard_actor(&[], &[]);
+        actor.authorization.app = AppPermissionMask::from_permission(permission);
+        actor
+    };
+    let system = actor(scryer_domain::AppPermission::ManageSystemSettings);
+    let catalog = actor(scryer_domain::AppPermission::ManageCatalogSettings);
+
+    let jobs = schema_exec(&ctx, TRANSCODE_JOB_SUMMARY_QUERY, Some(system.clone())).await;
+    assert_no_errors(&jobs);
+    assert_eq!(
+        jobs["data"]["transcodeSummary"],
+        json!({
+            "jobs": { "running": 0, "queued": 0, "paused": 0, "waiting": [] },
+            "runningJobs": [],
+            "failedCount": 0
+        })
+    );
+    let workers = schema_exec(&ctx, TRANSCODE_WORKER_SUMMARY_QUERY, Some(catalog.clone())).await;
+    assert_no_errors(&workers);
+    assert_eq!(
+        workers["data"]["transcodeSummary"]["workers"]["online"],
+        json!(0)
+    );
+
+    for (query, denied) in [
+        (TRANSCODE_JOB_SUMMARY_QUERY, Some(catalog)),
+        (TRANSCODE_WORKER_SUMMARY_QUERY, Some(system)),
+        (TRANSCODE_JOB_SUMMARY_QUERY, None),
+        (TRANSCODE_WORKER_SUMMARY_QUERY, None),
+    ] {
+        let refused = schema_exec(&ctx, query, denied).await;
+        assert!(
+            refused["errors"]
+                .as_array()
+                .is_some_and(|errors| !errors.is_empty()),
+            "{refused}"
+        );
+        assert!(refused["data"].is_null(), "{refused}");
+    }
+}

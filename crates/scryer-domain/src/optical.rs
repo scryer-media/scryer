@@ -766,6 +766,17 @@ pub struct DiscImportTitle {
     pub updated_at: DateTime<Utc>,
 }
 
+/// How many chosen titles of a disc import are in one state. Titles that run
+/// are counted for each job that copies them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiscImportTitleCount {
+    pub import_id: String,
+    pub state: DiscImportTitleState,
+    /// The job that copies them; `None` in every state but running.
+    pub running_job_id: Option<String>,
+    pub titles: u64,
+}
+
 impl DiscImportTitle {
     pub fn pending(import_id: String, selected: OpticalSelectedTitle, at: DateTime<Utc>) -> Self {
         Self {

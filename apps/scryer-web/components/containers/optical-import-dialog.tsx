@@ -52,6 +52,7 @@ import type { TitleRecord } from "@/lib/types";
 import {
   OpticalFilmTitleList,
   OpticalReadBanner,
+  OpticalStandingLines,
   OpticalTargetSummary,
 } from "@/components/views/optical/optical-film-import";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
@@ -65,7 +66,6 @@ import {
   opticalEpisodeSuggestionsQuery,
   opticalImportChangedSubscription,
   opticalImportQuery,
-  opticalImportTitleProgressQuery,
   opticalImportTitlesQuery,
   retryOpticalTitlesMutation,
   selectOpticalReaderMutation,
@@ -74,7 +74,6 @@ import {
   type OpticalImport,
   type OpticalImportAnswersInput,
   type OpticalImportTitle,
-  type OpticalImportTitleProgress,
   type OpticalReaderKind,
   type OpticalSelectedTitleInput,
 } from "@/lib/graphql/optical";
@@ -109,11 +108,8 @@ import {
 } from "@/lib/utils/optical-error-message";
 import { opticalTitlesOffered } from "@/lib/utils/optical-copy-mode";
 import {
-  OPTICAL_TITLE_PROGRESS_DELAY_MS,
   opticalCanConfirm,
-  opticalTitleCountsLine,
-  opticalTitlePercents,
-  opticalTitlesCopying,
+  opticalTitleStagesLine,
 } from "@/lib/utils/optical-import-titles";
 import {
   opticalAssignmentsFrom,
@@ -165,10 +161,6 @@ type TitlesResult = {
     | null;
 };
 type TitlesStateResult = { opticalImportTitles?: OpticalImportTitle[] | null };
-type TitleProgressResult = {
-  opticalImportTitleProgress?: OpticalImportTitleProgress[] | null;
-};
-
 /** The disc titles one read of `opticalDiscTitles` asks for. */
 const DISC_TITLES_PAGE = 50;
 /** The most titles the server lists in one read. */
@@ -446,9 +438,6 @@ export function OpticalImportDialog({
     [],
   );
   // How far each copying title has come, as a percentage by disc title.
-  const [titlePercents, setTitlePercents] = useState<
-    ReadonlyMap<string, number>
-  >(() => new Map());
   // Whether more of the disc's titles are listed than were read.
   const [titlesPage, setTitlesPage] = useState<{
     endCursor: string | null;
@@ -465,7 +454,6 @@ export function OpticalImportDialog({
   // and a stale answer must not replace a newer one.
   const loadSeq = useRef(0);
   const titlesSeq = useRef(0);
-  const progressSeq = useRef(0);
 
   // Why the import could not be shown at all, and the import on screen: a
   // later read of it that fails leaves it there.
@@ -595,38 +583,15 @@ export function OpticalImportDialog({
       setChangingAnswers(false);
       setChosenProfileId(null);
       setChangingMapping(false);
-      setTitlePercents(new Map());
       setTitlesPage({ endCursor: null, hasNextPage: false });
     }
   }, [importId, setAssignments]);
 
   // The confirmed titles, read with the import and again whenever
   // `opticalImportChanged` rings for it: a title's start and end ring it.
-  // Their progress, kept in memory, is read on the ring too, and on a slow
-  // interval only while a title copies and the tab is shown.
+  // A copy that moves to another stage or comes further rings it too, at a
+  // bounded rate.
   const titlesTarget = row?.titleId ? row.id : null;
-  const readTitleProgress = useCallback(async () => {
-    if (!titlesTarget) return false;
-    const seq = ++progressSeq.current;
-    const { data, error } = await client
-      .query<TitleProgressResult>(
-        opticalImportTitleProgressQuery,
-        { importId: titlesTarget },
-        { requestPolicy: "network-only" },
-      )
-      .toPromise();
-    // A later read answers for the bars.
-    if (seq !== progressSeq.current) return true;
-    // A failed read keeps the bars as they are until the next one.
-    if (error) return true;
-    const progress = data?.opticalImportTitleProgress ?? [];
-    setTitlePercents(opticalTitlePercents(progress));
-    return progress.length > 0;
-  }, [client, titlesTarget]);
-  const progressPoller = useBackoffPoller(
-    OPTICAL_TITLE_PROGRESS_DELAY_MS,
-    readTitleProgress,
-  );
   const readImportTitles = useCallback(async () => {
     if (!titlesTarget) return;
     const seq = ++titlesSeq.current;
@@ -638,25 +603,15 @@ export function OpticalImportDialog({
       )
       .toPromise();
     if (seq !== titlesSeq.current || error) return;
-    const next = data?.opticalImportTitles ?? [];
-    setImportTitles(next);
-    if (opticalTitlesCopying(next)) {
-      await readTitleProgress();
-      progressPoller.restart();
-    } else {
-      progressPoller.stop();
-      setTitlePercents(new Map());
-    }
-  }, [client, titlesTarget, readTitleProgress, progressPoller]);
+    setImportTitles(data?.opticalImportTitles ?? []);
+  }, [client, titlesTarget]);
   useEffect(() => {
     if (!titlesTarget) {
       setImportTitles([]);
-      setTitlePercents(new Map());
-      progressPoller.stop();
       return;
     }
     void readImportTitles();
-  }, [titlesTarget, readImportTitles, progressPoller]);
+  }, [titlesTarget, readImportTitles]);
   // Counts the import's changes: while its disc is copied each may be a file
   // that arrived.
   const [importChanges, setImportChanges] = useState(0);
@@ -1385,14 +1340,16 @@ export function OpticalImportDialog({
   const canReadAgain = row !== null && opticalCanReadAgain(row, importTitles);
   const discRelease = row ? opticalDiscReleaseMessage(row, t) : null;
   // Which attempt the read is on, or that it is paused, beside how many
-  // titles are copied, in the library, held or failed.
-  const titleCounts = row ? opticalTitleCountsLine(row.titleCounts, t) : null;
+  // titles stand at each stage.
+  const titleStages = row
+    ? opticalTitleStagesLine(row.progress.stageCounts, t)
+    : null;
   const standing = row
     ? [
         ...opticalReadAttemptLines(row, t, (at) =>
           formatUiTime(at, dateTimeFormat),
         ),
-        ...(titleCounts ? [titleCounts] : []),
+        ...(titleStages ? [titleStages] : []),
       ]
     : [];
   // An import opened without a library title asks for one here.
@@ -1601,7 +1558,9 @@ export function OpticalImportDialog({
                   <OpticalReadBanner
                     id="optical-import-read"
                     presentation={presentation}
+                    overall={row.progress.state}
                     progress={progress}
+                    lines={standing}
                     needsTitle={choosesTitle && targetId === null}
                     message={
                       titlesMode && titleId !== null
@@ -1665,15 +1624,11 @@ export function OpticalImportDialog({
                   onChooseReader={(reader) => void chooseReader(reader)}
                 />
               ) : null}
-              {standing.length > 0 ? (
-                <div
+              {readFailed ? (
+                <OpticalStandingLines
                   id="optical-import-standing"
-                  className="text-xs text-muted-foreground"
-                >
-                  {standing.map((line) => (
-                    <p key={line}>{line}</p>
-                  ))}
-                </div>
+                  lines={standing}
+                />
               ) : null}
               {discRelease ? (
                 <p
@@ -1694,7 +1649,6 @@ export function OpticalImportDialog({
               <OpticalImportTitles
                 id="optical-import-chosen"
                 titles={importTitles}
-                percents={titlePercents}
                 labelOf={labelOf}
                 canRetry={row.state === "OPEN"}
                 retrying={retrying}

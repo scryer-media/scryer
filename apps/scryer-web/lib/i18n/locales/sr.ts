@@ -5231,6 +5231,21 @@ const sr: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Наредна 72 сата",
   "dashboard.recycleBinDueNow": "Сада",
   "dashboard.recycleBinDueIn": "За {{hours}} ч",
+  "dashboard.panel.transcodingDescription":
+    "Датотеке које се транскодирају, колико их чека или није успело и колико је радника на мрежи.",
+  "dashboard.transcodingEmpty": "Ништа се не транскодира и ништа не чека.",
+  "dashboard.transcodingOff": "Транскодирање је искључено.",
+  "dashboard.transcodingWorkers": "Радници на мрежи: {{online}} од {{total}}",
+  "dashboard.moreRows": "И још {{count}}",
+  "dashboard.discReading": "Читање дискова",
+  "dashboard.panel.discReadingDescription":
+    "Дискови који се читају и увозе, они којима сте потребни и дискови који чекају преглед.",
+  "dashboard.discReadingEmpty": "Ниједан диск се не чита нити увози.",
+  "dashboard.discReadingMore":
+    "Још увоза је наведено у одељку Оптички дискови.",
+  "dashboard.discReadingWaiting": "Чека преглед",
+  "dashboard.discReadingStart": "Покрени увоз",
+  "dashboard.discReadingInsert": "Вратите диск",
   "dashboard.lifecycleUpcoming": "Предстојеће радње животног циклуса",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Радње које укључена правила животног циклуса ускоро предузимају, најближе прве. Додајте панел више пута да бисте пратили различите радње.",
@@ -17328,6 +17343,7 @@ const sr: LocaleDictionary = {
   "optical.status.expired": "Истекло",
   "optical.status.failed": "Није успело",
   "optical.status.attentionUnknown": "Овај увоз захтева пажњу.",
+  "optical.progress.needsYou": "Чека на вас",
   "optical.progress.starting": "Покреће се читање диска на воркеру",
   "optical.progress.workerReadOf":
     "Читање диска на воркеру: {{read}} од {{total}}",
@@ -17464,7 +17480,6 @@ const sr: LocaleDictionary = {
   "optical.workers.empty": "Ниједан повезани воркер не чита дискове.",
   "optical.workers.unnamed": "Воркер без имена",
   "optical.workers.builtIn": "Уграђени",
-  "optical.title.pending": "Чека",
   "optical.title.running": "Копира се",
   "optical.title.placed": "У библиотеци",
   "optical.title.held": "Задржано",

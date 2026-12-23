@@ -7,6 +7,7 @@
 mod read_attempts;
 #[cfg(feature = "runtime-media-analysis")]
 mod resumed_reads;
+mod summary;
 mod worker_schedules;
 
 use std::sync::Mutex as StdMutex;
@@ -8833,26 +8834,24 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
     }
 }
 
-/// A running title's progress is read from its job's run in memory, with
-/// the import's permission, and writes nothing.
+/// A title stands where its copy's job does, from the queue's memory; its
+/// import adds its titles up, and each move of a copy announces the import.
 #[tokio::test]
-async fn a_running_titles_progress_is_read_from_its_job() {
+async fn an_imports_progress_follows_its_titles_copies() {
+    use crate::optical::{OpticalImportOverall, OpticalTitleStage};
     use scryer_domain::{DiscImportTitle, DiscImportTitleState, OpticalImport, OpticalReadPhase};
-    let mut f = fixture();
-    let imports = Arc::new(TrackingImportRepo::default());
-    f.app = f
-        .app
-        .with_test_overrides(|services| services.with_imports(imports.clone()));
-    let worker = queue_disc_read(&f).await;
-    f.pass().await;
+    let mut d = disc_fixture(2).await;
+    d.f.app.services.library.media_analyzer = Arc::new(DiscTitleAnalyzer);
+    let import_id = d.job.subject.import_id().expect("import").to_string();
     let now = Utc::now();
-    imports.optical_rows.lock().await.push(OpticalImport {
+    d.imports.optical_rows.lock().await.push(OpticalImport {
         read_phase: OpticalReadPhase::Ready,
-        import_id: Some("import-progress".into()),
+        selection_phase: scryer_domain::OpticalSelectionPhase::Confirmed,
+        import_id: Some(import_id.clone()),
         ..OpticalImport::navigating(
             "optical-progress".into(),
-            f.admin.id.clone(),
-            worker.clone(),
+            d.f.admin.id.clone(),
+            d.worker.clone(),
             "drive-1".into(),
             now + chrono::Duration::days(1),
         )
@@ -8861,7 +8860,7 @@ async fn a_running_titles_progress_is_read_from_its_job() {
         state,
         job_id: job.map(str::to_string),
         ..DiscImportTitle::pending(
-            "import-progress".into(),
+            import_id.clone(),
             scryer_domain::OpticalSelectedTitle {
                 disc_title_id: id.into(),
                 episode_ids: Vec::new(),
@@ -8869,42 +8868,114 @@ async fn a_running_titles_progress_is_read_from_its_job() {
             now,
         )
     };
-    // The running read stands in for a title's copy job.
-    imports.disc_titles.lock().await.extend([
-        title("00800", DiscImportTitleState::Running, Some("read-job")),
-        title("00801", DiscImportTitleState::Running, Some("no-such-job")),
-        title("00802", DiscImportTitleState::Placed, Some("read-job")),
+    d.imports.disc_titles.lock().await.extend([
+        title("00800", DiscImportTitleState::Running, Some(&d.job.id)),
+        title("00801", DiscImportTitleState::Running, Some("ended-job")),
+        title("00802", DiscImportTitleState::Placed, Some("placed-job")),
     ]);
-    assert!(
-        f.app
-            .record_transcode_piece(
-                &worker,
-                "read-job",
-                TranscodePiece {
-                    run: 1,
-                    segment: Some(0),
-                    path: "/synthetic-scratch/r1-00800.m2ts".into(),
-                    size: 2048,
-                    crc: None,
-                    item: None,
-                    blake3: None,
-                },
-            )
+    let stages = || async {
+        d.f.app
+            .optical_import_titles(&d.f.admin, "optical-progress", true)
             .await
-            .expect("recorded")
+            .expect("read")
+            .into_iter()
+            .map(|(_, progress)| progress.expect("asked for"))
+            .collect::<Vec<_>>()
+    };
+    let mut changed =
+        d.f.app
+            .runtime
+            .events
+            .optical_import_changed_broadcast
+            .subscribe();
+
+    let queued = stages().await;
+    assert_eq!(
+        queued.iter().map(|title| title.stage).collect::<Vec<_>>(),
+        [
+            OpticalTitleStage::Queued,
+            OpticalTitleStage::Queued,
+            OpticalTitleStage::Placed
+        ]
+    );
+    assert_eq!(queued[0].copy, None, "nothing ran yet");
+    assert!(changed.try_recv().is_err(), "reading announces nothing");
+
+    d.f.app
+        .transcode_dispatch_pass()
+        .await
+        .expect("dispatch pass");
+    assert_eq!(
+        changed.try_recv().expect("the copy started").id,
+        "optical-progress"
+    );
+    while changed.try_recv().is_ok() {}
+    let run = d.f.job(&d.job.id).await.run;
+    d.f.app
+        .transcode_job_encoded_progress(&d.worker, &d.job.id, run, 0)
+        .await;
+    assert!(changed.try_recv().is_ok(), "its progress is announced");
+    d.f.app
+        .transcode_job_encoded_progress(&d.worker, &d.job.id, run, 0)
+        .await;
+    assert!(changed.try_recv().is_err(), "at a bounded rate");
+    let copying = stages().await;
+    assert_eq!(copying[0].stage, OpticalTitleStage::Copying);
+    assert_eq!(
+        copying[0].copy.as_ref().map(|copy| (copy.done, copy.total)),
+        Some((Some(0), Some(2)))
     );
 
-    let progress = f
-        .app
-        .optical_import_title_progress(&f.admin, "optical-progress")
-        .await
-        .expect("read");
-    assert_eq!(progress.len(), 1, "{progress:?}");
-    assert_eq!(progress[0].0, "00800");
+    let row = d.imports.optical_rows.lock().await[0].clone();
+    let progress =
+        d.f.app
+            .optical_import_progress(std::slice::from_ref(&row))
+            .await
+            .expect("read");
+    let progress = &progress["optical-progress"];
+    assert_eq!(progress.overall, OpticalImportOverall::Running);
     assert_eq!(
-        (progress[0].1.done, progress[0].1.total),
-        (Some(2048), Some(6144))
+        progress.stages,
+        [
+            (OpticalTitleStage::Queued, 1),
+            (OpticalTitleStage::Copying, 1),
+            (OpticalTitleStage::Placed, 1)
+        ]
     );
+    let plain =
+        d.f.app
+            .optical_import_titles(&d.f.admin, "optical-progress", false)
+            .await
+            .expect("read");
+    assert!(plain.iter().all(|(_, progress)| progress.is_none()));
+}
+
+/// Each play item is copied by a run that counts from the item's start; the
+/// title's progress goes on from the items before it.
+#[tokio::test]
+async fn a_disc_titles_copy_progress_goes_on_from_one_item_to_the_next() {
+    let mut d = disc_fixture(3).await;
+    d.f.app.services.library.media_analyzer = Arc::new(DiscTitleAnalyzer);
+    for item in 0..2 {
+        d.copy_item(&d.f.app, item).await;
+        d.appended(item as u32 + 1).await;
+    }
+    d.f.app
+        .transcode_dispatch_pass()
+        .await
+        .expect("dispatch pass");
+    let run = d.f.job(&d.job.id).await.run;
+    d.f.app
+        .transcode_job_encoded_progress(&d.worker, &d.job.id, run, 0)
+        .await;
+    let standing =
+        d.f.app
+            .transcode_job_standings(&[d.job.id.as_str()])
+            .await
+            .remove(&d.job.id)
+            .expect("open");
+    let progress = standing.progress.expect("runs");
+    assert_eq!((progress.done, progress.total), (Some(2), Some(3)));
 }
 
 /// A cancelled import's copy jobs end in one write, whatever their number,

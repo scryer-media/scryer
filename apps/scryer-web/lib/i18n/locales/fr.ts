@@ -4993,6 +4993,22 @@ const fr: LocaleDictionary = {
   "dashboard.recycleBinWindow": "72 prochaines heures",
   "dashboard.recycleBinDueNow": "Échéance atteinte",
   "dashboard.recycleBinDueIn": "Dans {{hours}} h",
+  "dashboard.panel.transcodingDescription":
+    "Fichiers en cours de transcodage, combien attendent ou ont échoué, et combien de workers sont en ligne.",
+  "dashboard.transcodingEmpty": "Aucun transcodage en cours ni en attente.",
+  "dashboard.transcodingOff": "Le transcodage est désactivé.",
+  "dashboard.transcodingWorkers": "Workers en ligne : {{online}} sur {{total}}",
+  "dashboard.moreRows": "Et {{count}} de plus",
+  "dashboard.discReading": "Lecture de disques",
+  "dashboard.panel.discReadingDescription":
+    "Disques en cours de lecture et d'importation, ceux qui ont besoin de vous et ceux qui attendent d'être inspectés.",
+  "dashboard.discReadingEmpty":
+    "Aucun disque n'est en cours de lecture ou d'importation.",
+  "dashboard.discReadingMore":
+    "D'autres importations figurent dans Disques optiques.",
+  "dashboard.discReadingWaiting": "En attente d'inspection",
+  "dashboard.discReadingStart": "Démarrer l'importation",
+  "dashboard.discReadingInsert": "Remettre le disque",
   "dashboard.lifecycleUpcoming": "Actions de cycle de vie à venir",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Actions que les règles de cycle de vie activées vont bientôt effectuer, les plus proches en premier. Ajoutez ce panneau plusieurs fois pour suivre des actions différentes.",
@@ -17695,6 +17711,7 @@ const fr: LocaleDictionary = {
   "optical.status.failed": "Échec",
   "optical.status.attentionUnknown":
     "Cette importation demande votre attention.",
+  "optical.progress.needsYou": "Attend votre action",
   "optical.progress.starting": "Démarrage de la lecture du disque sur le worker",
   "optical.progress.workerReadOf":
     "Lecture du disque sur le worker : {{read}} sur {{total}}",
@@ -17832,7 +17849,6 @@ const fr: LocaleDictionary = {
   "optical.workers.empty": "Aucun worker connecté ne lit de disques.",
   "optical.workers.unnamed": "Worker sans nom",
   "optical.workers.builtIn": "Intégré",
-  "optical.title.pending": "En attente",
   "optical.title.running": "Copie en cours",
   "optical.title.placed": "Dans la bibliothèque",
   "optical.title.held": "Retenu",

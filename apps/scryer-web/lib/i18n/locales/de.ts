@@ -4995,6 +4995,21 @@ const de: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Nächste 72 Stunden",
   "dashboard.recycleBinDueNow": "Jetzt fällig",
   "dashboard.recycleBinDueIn": "In {{hours}} Std.",
+  "dashboard.panel.transcodingDescription":
+    "Dateien, die gerade transkodiert werden, wie viele warten oder fehlgeschlagen sind und wie viele Worker online sind.",
+  "dashboard.transcodingEmpty":
+    "Es wird nichts transkodiert und nichts wartet.",
+  "dashboard.transcodingOff": "Die Transkodierung ist ausgeschaltet.",
+  "dashboard.transcodingWorkers": "Worker online: {{online}} von {{total}}",
+  "dashboard.moreRows": "Und {{count}} weitere",
+  "dashboard.discReading": "Disc-Lesen",
+  "dashboard.panel.discReadingDescription":
+    "Discs, die gelesen und importiert werden, solche, die dich brauchen, und Discs, die auf die Prüfung warten.",
+  "dashboard.discReadingEmpty": "Es wird keine Disc gelesen oder importiert.",
+  "dashboard.discReadingMore": "Weitere Importe stehen unter Optische Discs.",
+  "dashboard.discReadingWaiting": "Wartet auf die Prüfung",
+  "dashboard.discReadingStart": "Import starten",
+  "dashboard.discReadingInsert": "Disc wieder einlegen",
   "dashboard.lifecycleUpcoming": "Anstehende Lebenszyklus-Aktionen",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Aktionen, die aktivierte Lebenszyklusregeln demnächst ausführen, die nächsten zuerst. Füge das Panel mehrfach hinzu, um verschiedene Aktionen zu verfolgen.",
@@ -17570,6 +17585,7 @@ const de: LocaleDictionary = {
   "optical.status.expired": "Abgelaufen",
   "optical.status.failed": "Fehlgeschlagen",
   "optical.status.attentionUnknown": "Dieser Import erfordert Aufmerksamkeit.",
+  "optical.progress.needsYou": "Wartet auf dich",
   "optical.progress.starting": "Lesen der Disc auf dem Worker wird gestartet",
   "optical.progress.workerReadOf":
     "Disc wird auf dem Worker gelesen: {{read}} von {{total}}",
@@ -17710,7 +17726,6 @@ const de: LocaleDictionary = {
   "optical.workers.empty": "Kein verbundener Worker liest Discs.",
   "optical.workers.unnamed": "Unbenannter Worker",
   "optical.workers.builtIn": "Integriert",
-  "optical.title.pending": "Wartet",
   "optical.title.running": "Wird kopiert",
   "optical.title.placed": "In der Bibliothek",
   "optical.title.held": "Zurückgehalten",

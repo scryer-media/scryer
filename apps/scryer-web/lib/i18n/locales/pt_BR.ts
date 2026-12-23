@@ -4986,6 +4986,21 @@ const pt_BR: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Próximas 72 horas",
   "dashboard.recycleBinDueNow": "Agora",
   "dashboard.recycleBinDueIn": "Em {{hours}} h",
+  "dashboard.panel.transcodingDescription":
+    "Arquivos em transcodificação, quantos aguardam ou falharam e quantos workers estão online.",
+  "dashboard.transcodingEmpty":
+    "Nada está sendo transcodificado nem aguardando.",
+  "dashboard.transcodingOff": "A transcodificação está desativada.",
+  "dashboard.transcodingWorkers": "Workers online: {{online}} de {{total}}",
+  "dashboard.moreRows": "E mais {{count}}",
+  "dashboard.discReading": "Leitura de discos",
+  "dashboard.panel.discReadingDescription":
+    "Discos sendo lidos e importados, os que precisam de você e os que aguardam inspeção.",
+  "dashboard.discReadingEmpty": "Nenhum disco está sendo lido ou importado.",
+  "dashboard.discReadingMore": "Há mais importações em Discos ópticos.",
+  "dashboard.discReadingWaiting": "Aguardando inspeção",
+  "dashboard.discReadingStart": "Iniciar importação",
+  "dashboard.discReadingInsert": "Coloque o disco de volta",
   "dashboard.lifecycleUpcoming": "Próximas ações do ciclo de vida",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Ações que as regras de ciclo de vida ativadas estão prestes a executar, das mais próximas para as mais distantes. Adicione o painel mais de uma vez para acompanhar ações diferentes.",
@@ -17513,6 +17528,7 @@ const pt_BR: LocaleDictionary = {
   "optical.status.expired": "Expirado",
   "optical.status.failed": "Falhou",
   "optical.status.attentionUnknown": "Esta importação precisa de atenção.",
+  "optical.progress.needsYou": "Precisa de você",
   "optical.progress.starting": "Iniciando a leitura do disco no worker",
   "optical.progress.workerReadOf":
     "Lendo o disco no worker: {{read}} de {{total}}",
@@ -17650,7 +17666,6 @@ const pt_BR: LocaleDictionary = {
   "optical.workers.empty": "Nenhum worker conectado lê discos.",
   "optical.workers.unnamed": "Worker sem nome",
   "optical.workers.builtIn": "Integrado",
-  "optical.title.pending": "Aguardando",
   "optical.title.running": "Copiando",
   "optical.title.placed": "Na biblioteca",
   "optical.title.held": "Retido",

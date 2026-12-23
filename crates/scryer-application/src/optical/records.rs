@@ -103,6 +103,31 @@ impl AppUseCase {
         }
     }
 
+    /// Announce the optical import whose import record is `import_id`, as a
+    /// copy of one of its titles moved on. Read only while someone listens;
+    /// a record of another kind of import announces nothing.
+    pub(crate) async fn announce_optical_import_of(&self, import_id: &str) {
+        let events = &self.runtime.events.optical_import_changed_broadcast;
+        if events.receiver_count() == 0 {
+            return;
+        }
+        match self
+            .services
+            .workflow
+            .imports
+            .optical_import_of_record(import_id)
+            .await
+        {
+            Ok(Some(changed)) => {
+                let _ = events.send(changed);
+            }
+            Ok(None) => {}
+            Err(error) => {
+                warn!(import_id, error = %error, "could not read a changed optical import")
+            }
+        }
+    }
+
     /// End the navigations an earlier process, or a worker's earlier
     /// connection, left open, so they no longer hold a drive: every one at
     /// start-up (`worker` `None`), and a worker's own when its control

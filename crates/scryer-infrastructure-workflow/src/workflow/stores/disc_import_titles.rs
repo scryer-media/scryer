@@ -4,8 +4,9 @@
 
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
-    DiscImportTitle, DiscImportTitleChange, DiscImportTitleState, ImportStatus, ImportType,
-    MAX_OPTICAL_SELECTED_TITLES, OpticalAnswersGiven, OpticalExistingFiles,
+    DiscImportTitle, DiscImportTitleChange, DiscImportTitleCount, DiscImportTitleState,
+    ImportStatus, ImportType, MAX_OPTICAL_SELECTED_TITLES, OpticalAnswersGiven,
+    OpticalExistingFiles,
 };
 
 use super::core::import_request_insert_sql;
@@ -231,21 +232,26 @@ const COUNT_CHUNK: usize = 500;
 pub(super) async fn count_states(
     db: &StoreDatastore,
     import_ids: &[String],
-) -> AppResult<Vec<(String, DiscImportTitleState, u64)>> {
+) -> AppResult<Vec<DiscImportTitleCount>> {
     let mut counts = Vec::new();
     for chunk in import_ids.chunks(COUNT_CHUNK) {
         let marks = vec!["{}"; chunk.len()].join(", ");
         let sql = format!(
-            "SELECT import_id, state, CAST(COUNT(*) AS BIGINT) AS titles FROM disc_import_titles
-             WHERE import_id IN ({marks}) GROUP BY import_id, state ORDER BY import_id, state"
+            "SELECT import_id, state, CASE WHEN state = '{running}' THEN job_id END AS running_job_id,
+                    CAST(COUNT(*) AS BIGINT) AS titles
+             FROM disc_import_titles WHERE import_id IN ({marks})
+             GROUP BY 1, 2, 3 ORDER BY 1, 2, 3",
+            running = DiscImportTitleState::Running.as_str(),
         );
         let args: Vec<SqlArg> = chunk.iter().cloned().map(SqlArg::Text).collect();
         for row in SqlRuntime::fetch_all(db.read_exec(), &sql, &args).await? {
-            counts.push((
-                row.text("import_id")?,
-                DiscImportTitleState::parse(&row.text("state")?).ok_or_else(|| invalid("state"))?,
-                u64::try_from(row.i64("titles")?).map_err(|_| invalid("count"))?,
-            ));
+            counts.push(DiscImportTitleCount {
+                import_id: row.text("import_id")?,
+                state: DiscImportTitleState::parse(&row.text("state")?)
+                    .ok_or_else(|| invalid("state"))?,
+                running_job_id: row.opt_text("running_job_id")?,
+                titles: u64::try_from(row.i64("titles")?).map_err(|_| invalid("count"))?,
+            });
         }
     }
     Ok(counts)
@@ -689,6 +695,66 @@ mod tests {
         .expect("bounded");
     }
 
+    /// Running titles are counted for each job, so where each copy stands can
+    /// be told, and every other state is one count whatever its titles' jobs.
+    #[tokio::test]
+    async fn title_counts_name_the_jobs_of_the_running_titles_only() {
+        use DiscImportTitleState::{Placed, Running};
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let (store, pool) = seeded().await;
+            let at = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
+            let row = OpticalImport::navigating(
+                "optical-1".into(),
+                "operator".into(),
+                "worker".into(),
+                "drive".into(),
+                at,
+            );
+            assert!(store.create_optical_import(&row).await.unwrap());
+            let import = store
+                .link_optical_import_record("optical-1", &record("optical-1"))
+                .await
+                .unwrap()
+                .unwrap();
+            for (title, state, job) in [
+                ("00800", "placed", Some("job-0")),
+                ("00801", "placed", Some("job-1")),
+                ("00802", "running", Some("job-2")),
+                ("00803", "running", Some("job-3")),
+            ] {
+                sqlx::query(
+                    "INSERT INTO disc_import_titles
+                     (import_id, disc_title_id, episode_ids_json, job_id, state, created_at, updated_at)
+                     VALUES (?, ?, '[]', ?, ?, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+                )
+                .bind(&import).bind(title).bind(job).bind(state)
+                .execute(&pool).await.unwrap();
+            }
+            let count = |state, job: Option<&str>, titles| DiscImportTitleCount {
+                import_id: import.clone(),
+                state,
+                running_job_id: job.map(str::to_string),
+                titles,
+            };
+            assert_eq!(
+                store
+                    .disc_import_title_counts(std::slice::from_ref(&import))
+                    .await
+                    .unwrap(),
+                [
+                    count(Placed, None, 2),
+                    count(Running, Some("job-2"), 1),
+                    count(Running, Some("job-3"), 1),
+                ]
+            );
+            let changed = store.optical_import_of_record(&import).await.unwrap().unwrap();
+            assert_eq!((changed.id.as_str(), changed.created_by.as_str()), ("optical-1", "operator"));
+            assert_eq!(store.optical_import_of_record("another").await.unwrap(), None);
+        })
+        .await
+        .expect("bounded");
+    }
+
     #[tokio::test]
     async fn an_answer_releases_only_the_titles_held_for_want_of_it() {
         use scryer_application::optical::{ImportReason, ReadReason};
@@ -755,7 +821,12 @@ mod tests {
                         .unwrap(),
                     counts
                         .into_iter()
-                        .map(|(state, count)| (import.clone(), state, count))
+                        .map(|(state, titles)| DiscImportTitleCount {
+                            import_id: import.clone(),
+                            state,
+                            running_job_id: None,
+                            titles,
+                        })
                         .collect::<Vec<_>>()
                 );
             }

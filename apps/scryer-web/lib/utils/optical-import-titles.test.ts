@@ -1,70 +1,58 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import type { OpticalTitleStage } from "../graphql/optical.ts";
 import {
   opticalCanConfirm,
-  opticalTitleCountsLine,
+  opticalTitleBar,
+  opticalTitleStagesLine,
   opticalTitleReadDoubt,
   opticalTitleReasonKey,
   opticalTitleRetryable,
-  opticalTitlePercents,
   opticalTitleUnreadableFiles,
-  opticalTitlesCopying,
   opticalTitlesPlaced,
 } from "./optical-import-titles.ts";
 
-test("an import's titles are counted by state, in one order", () => {
-  const t = (key: string) => key.replace("optical.title.", "");
-  assert.equal(opticalTitleCountsLine([], t), null);
+test("an import's titles are counted by stage, on one line", () => {
+  const t = (key: string) => key.split(".").at(-1) ?? key;
+  assert.equal(opticalTitleStagesLine([], t), null);
   assert.equal(
-    opticalTitleCountsLine(
+    opticalTitleStagesLine(
       [
-        { state: "FAILED", count: 1 },
-        { state: "HELD", count: 0 },
-        { state: "PLACED", count: 3 },
-        { state: "RUNNING", count: 2 },
+        { stage: "WAITING_FOR_DISC", count: 4 },
+        { stage: "ENCODING", count: 1 },
+        { stage: "PLACED", count: 3 },
       ],
       t,
     ),
-    "running: 2 · placed: 3 · failed: 1",
+    "heldForDisc: 4 · encoding: 1 · placed: 3",
   );
 });
 
-test("progress is read only while a title copies", () => {
-  assert.equal(opticalTitlesCopying([]), false);
-  assert.equal(
-    opticalTitlesCopying([{ state: "PLACED" }, { state: "PENDING" }]),
-    false,
-  );
-  assert.equal(
-    opticalTitlesCopying([{ state: "PLACED" }, { state: "RUNNING" }]),
-    true,
-  );
-});
-
-test("a copy's progress is a percentage once it reports a total", () => {
-  const progress = (
-    discTitleId: string,
-    done: number | string | null,
-    total: number | string | null,
-  ) => ({
-    discTitleId,
-    progress: { done, total, unit: "SECONDS", estimatedFinishAt: null },
+test("a title's bar shows only while something is done with it", () => {
+  const bar = (
+    stage: OpticalTitleStage,
+    done: number | string | null = null,
+    total: number | string | null = null,
+  ) => opticalTitleBar({ stage, copy: { done, total } });
+  for (const stage of [
+    "WAITING_FOR_DISC",
+    "QUEUED",
+    "PAUSED",
+    "PLACED",
+    "HELD",
+    "FAILED",
+    "CANCELLED",
+  ] as const) {
+    assert.equal(bar(stage, 1, 2), null, stage);
+  }
+  assert.deepEqual(bar("ENCODING", "1800", "3600"), { percent: 50 });
+  assert.deepEqual(bar("COPYING", 9000, 3600), { percent: 100 });
+  assert.deepEqual(bar("ENCODING", 10, null), { percent: null });
+  assert.deepEqual(bar("JOINING", 5, 0), { percent: null });
+  assert.deepEqual(opticalTitleBar({ stage: "PLACING", copy: null }), {
+    percent: null,
   });
-  assert.deepEqual(
-    [
-      ...opticalTitlePercents([
-        progress("00800", "1800", "3600"),
-        progress("00801", 10, null),
-        progress("00802", 5, 0),
-        progress("00803", 9000, 3600),
-      ]),
-    ],
-    [
-      ["00800", 50],
-      ["00803", 100],
-    ],
-  );
 });
 
 test("a held, failed or cancelled title can be tried again, no other", () => {

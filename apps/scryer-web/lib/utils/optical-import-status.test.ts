@@ -53,7 +53,7 @@ function facts(overrides: Partial<OpticalImportFacts>): OpticalImportFacts {
     readerProgress: null,
     readersTried: [],
     makemkvReady: false,
-    titleStates: [],
+    titleStages: [],
     ...overrides,
   };
 }
@@ -74,12 +74,12 @@ test("every status has an English label", () => {
   const states = ["OPEN", "COMPLETED", "CANCELLED", "EXPIRED", "FAILED"];
   for (const state of states) {
     for (const readPhase of phases) {
-      for (const titleStates of [
+      for (const titleStages of [
         [],
         ["FAILED"],
         ["HELD"],
         ["PLACED"],
-        ["RUNNING"],
+        ["ENCODING"],
         ["CANCELLED"],
       ]) {
         for (const selectionPhase of ["AWAITING", "CONFIRMED"] as const) {
@@ -88,7 +88,7 @@ test("every status has an English label", () => {
               state: state as OpticalImportFacts["state"],
               readPhase,
               selectionPhase,
-              titleStates: titleStates as OpticalImportFacts["titleStates"],
+              titleStages: titleStages as OpticalImportFacts["titleStages"],
             }),
           );
           assert.ok(dictionary[shown.labelKey], shown.labelKey);
@@ -147,28 +147,28 @@ test("a failed FreeMKV read offers MakeMKV only when it is ready and untried", (
 test("after the read, the titles decide the status", () => {
   const ready = facts({ readPhase: "READY", selectionPhase: "CONFIRMED" });
   assert.equal(
-    opticalImportPresentation({ ...ready, titleStates: ["PLACED", "RUNNING"] })
+    opticalImportPresentation({ ...ready, titleStages: ["PLACED", "ENCODING"] })
       .status,
     "importing",
   );
   const failed = opticalImportPresentation({
     ...ready,
-    titleStates: ["PLACED", "FAILED"],
+    titleStages: ["PLACED", "FAILED"],
   });
   assert.equal(failed.status, "titleFailed");
   assert.equal(failed.action, "VIEW");
   const status = (
-    ...titleStates: OpticalImportFacts["titleStates"]
+    ...titleStages: OpticalImportFacts["titleStages"]
   ): ReturnType<typeof opticalImportPresentation>["status"] =>
-    opticalImportPresentation({ ...ready, titleStates }).status;
+    opticalImportPresentation({ ...ready, titleStages }).status;
   assert.equal(status("FAILED"), "titleFailed");
-  assert.equal(status("RUNNING", "FAILED", "HELD"), "titleFailed");
-  assert.equal(status("RUNNING", "HELD"), "titleHeld");
-  assert.equal(status("PENDING", "PLACED"), "importing");
+  assert.equal(status("COPYING", "FAILED", "HELD"), "titleFailed");
+  assert.equal(status("COPYING", "HELD"), "titleHeld");
+  assert.equal(status("WAITING_FOR_DISC", "PLACED"), "importing");
   assert.equal(status("PLACED", "CANCELLED"), "completed");
   assert.equal(status("CANCELLED"), "cancelled");
   assert.equal(
-    opticalImportPresentation({ ...ready, titleStates: ["PLACED", "PLACED"] })
+    opticalImportPresentation({ ...ready, titleStages: ["PLACED", "PLACED"] })
       .status,
     "completed",
   );
@@ -380,7 +380,7 @@ test("an import as the API serves it reads as its facts", () => {
         totalBytes: null,
       },
     ],
-    titleCounts: [],
+    progress: { state: "RUNNING", stageCounts: [] },
   };
   const read = opticalImportFacts(row);
   assert.equal(read.totalBytes, 50_000_000_000);
@@ -413,7 +413,10 @@ test("an import whose titles all failed says so, not that it imports", () => {
     readerTotalBytes: null,
     readerPhase: null,
     readersTried: [],
-    titleCounts: [{ state: "FAILED", count: 6 }],
+    progress: {
+      state: "NEEDS_YOU",
+      stageCounts: [{ stage: "FAILED", count: 6 }],
+    },
   };
   const shown = opticalImportPresentation(opticalImportFacts(row));
   assert.equal(shown.status, "titleFailed");

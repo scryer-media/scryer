@@ -5174,6 +5174,20 @@ const en: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Next 72 hours",
   "dashboard.recycleBinDueNow": "Due now",
   "dashboard.recycleBinDueIn": "In {{hours}}h",
+  "dashboard.panel.transcodingDescription":
+    "Files being transcoded, how many wait or failed, and how many workers are online.",
+  "dashboard.transcodingEmpty": "Nothing is being transcoded or waiting.",
+  "dashboard.transcodingOff": "Transcoding is turned off.",
+  "dashboard.transcodingWorkers": "Workers online: {{online}} of {{total}}",
+  "dashboard.moreRows": "And {{count}} more",
+  "dashboard.discReading": "Disc reading",
+  "dashboard.panel.discReadingDescription":
+    "Discs being read and imported, the ones that need you, and discs waiting to be inspected.",
+  "dashboard.discReadingEmpty": "No disc is being read or imported.",
+  "dashboard.discReadingMore": "More imports are listed under Optical discs.",
+  "dashboard.discReadingWaiting": "Waiting to be inspected",
+  "dashboard.discReadingStart": "Start import",
+  "dashboard.discReadingInsert": "Put the disc back",
   "dashboard.lifecycleUpcoming": "Upcoming lifecycle actions",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Actions enabled lifecycle rules are about to take, soonest first. Add it more than once to follow different actions.",
@@ -17003,6 +17017,7 @@ const en: LocaleDictionary = {
   "optical.status.expired": "Expired",
   "optical.status.failed": "Failed",
   "optical.status.attentionUnknown": "This import needs attention.",
+  "optical.progress.needsYou": "Needs you",
   "optical.progress.starting": "Starting to read the disc on the worker",
   "optical.progress.workerReadOf":
     "Reading the disc on the worker: {{read}} of {{total}}",
@@ -17137,7 +17152,6 @@ const en: LocaleDictionary = {
   "optical.workers.empty": "No connected worker reads discs.",
   "optical.workers.unnamed": "Unnamed worker",
   "optical.workers.builtIn": "Built in",
-  "optical.title.pending": "Waiting",
   "optical.title.running": "Copying",
   "optical.title.placed": "In the library",
   "optical.title.held": "Held",

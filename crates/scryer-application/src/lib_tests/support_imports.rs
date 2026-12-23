@@ -2555,6 +2555,23 @@ impl ImportRepository for TrackingImportRepo {
             .map(|row| (row.id.clone(), row.created_by.clone(), row.read_phase)))
     }
 
+    async fn optical_import_of_record(
+        &self,
+        import_id: &str,
+    ) -> AppResult<Option<crate::optical::OpticalImportChanged>> {
+        Ok(self
+            .optical_rows
+            .lock()
+            .await
+            .iter()
+            .find(|row| row.import_id.as_deref() == Some(import_id))
+            .map(|row| crate::optical::OpticalImportChanged {
+                id: row.id.clone(),
+                library_id: row.library_id.clone(),
+                created_by: row.created_by.clone(),
+            }))
+    }
+
     async fn optical_import_summary(
         &self,
         id: &str,

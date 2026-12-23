@@ -5224,6 +5224,20 @@ const da: LocaleDictionary = {
   "dashboard.recycleBinWindow": "De næste 72 timer",
   "dashboard.recycleBinDueNow": "Forfalden nu",
   "dashboard.recycleBinDueIn": "Om {{hours}} t",
+  "dashboard.panel.transcodingDescription":
+    "Filer, der transkodes, hvor mange der venter eller mislykkedes, og hvor mange arbejdere der er online.",
+  "dashboard.transcodingEmpty": "Intet transkodes eller venter.",
+  "dashboard.transcodingOff": "Transkodning er slået fra.",
+  "dashboard.transcodingWorkers": "Arbejdere online: {{online}} af {{total}}",
+  "dashboard.moreRows": "Og {{count}} mere",
+  "dashboard.discReading": "Disklæsning",
+  "dashboard.panel.discReadingDescription":
+    "Diske, der læses og importeres, dem, der har brug for dig, og diske, der venter på at blive undersøgt.",
+  "dashboard.discReadingEmpty": "Ingen disk læses eller importeres.",
+  "dashboard.discReadingMore": "Flere importer vises under Optiske diske.",
+  "dashboard.discReadingWaiting": "Venter på at blive undersøgt",
+  "dashboard.discReadingStart": "Start import",
+  "dashboard.discReadingInsert": "Læg disken i igen",
   "dashboard.lifecycleUpcoming": "Kommende livscyklushandlinger",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Handlinger, som aktiverede livscyklusregler snart udfører, de nærmeste først. Tilføj panelet mere end én gang for at følge forskellige handlinger.",
@@ -17316,6 +17330,7 @@ const da: LocaleDictionary = {
   "optical.status.expired": "Udløbet",
   "optical.status.failed": "Mislykkedes",
   "optical.status.attentionUnknown": "Denne import kræver opmærksomhed.",
+  "optical.progress.needsYou": "Venter på dig",
   "optical.progress.starting": "Starter læsning af disken på arbejderen",
   "optical.progress.workerReadOf":
     "Læser disken på arbejderen: {{read}} af {{total}}",
@@ -17451,7 +17466,6 @@ const da: LocaleDictionary = {
   "optical.workers.empty": "Ingen tilsluttet worker læser diske.",
   "optical.workers.unnamed": "Unavngiven worker",
   "optical.workers.builtIn": "Indbygget",
-  "optical.title.pending": "Venter",
   "optical.title.running": "Kopierer",
   "optical.title.placed": "I biblioteket",
   "optical.title.held": "Tilbageholdt",

@@ -9724,6 +9724,14 @@ pub trait JobRunRepository: Send + Sync {
         limit: usize,
     ) -> AppResult<Vec<JobRunRecord>>;
 
+    /// How many runs [`Self::list_undismissed_failed_job_runs`] lists with
+    /// no limit.
+    async fn count_undismissed_failed_job_runs(
+        &self,
+        job_keys: &[JobKey],
+        actor_user_id: Option<&str>,
+    ) -> AppResult<u64>;
+
     /// Dismiss the failed runs among `run_ids`, and only those
     /// `actor_user_id` started when given. Returns how many were dismissed;
     /// an id that is not an undismissed failed run changes nothing.
@@ -11040,31 +11048,43 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
-    /// How many chosen titles each of `import_ids` has in each state. An
-    /// import with none has no entry.
+    /// How many chosen titles each of `import_ids` has in each state, the
+    /// running ones for each job that copies them. An import with none has
+    /// no entry.
     async fn disc_import_title_counts(
         &self,
         import_ids: &[String],
-    ) -> AppResult<Vec<(String, scryer_domain::DiscImportTitleState, u64)>> {
-        let mut counts = Vec::new();
+    ) -> AppResult<Vec<scryer_domain::DiscImportTitleCount>> {
+        let mut counts: Vec<scryer_domain::DiscImportTitleCount> = Vec::new();
         for import_id in import_ids {
-            let mut of_import: Vec<(scryer_domain::DiscImportTitleState, u64)> = Vec::new();
+            let first = counts.len();
             for title in self.disc_import_titles(import_id).await? {
-                match of_import
-                    .iter_mut()
-                    .find(|(state, _)| *state == title.state)
-                {
-                    Some((_, count)) => *count += 1,
-                    None => of_import.push((title.state, 1)),
+                let running_job_id = title
+                    .job_id
+                    .filter(|_| title.state == scryer_domain::DiscImportTitleState::Running);
+                match counts[first..].iter_mut().find(|count| {
+                    count.state == title.state && count.running_job_id == running_job_id
+                }) {
+                    Some(count) => count.titles += 1,
+                    None => counts.push(scryer_domain::DiscImportTitleCount {
+                        import_id: import_id.clone(),
+                        state: title.state,
+                        running_job_id,
+                        titles: 1,
+                    }),
                 }
             }
-            counts.extend(
-                of_import
-                    .into_iter()
-                    .map(|(state, count)| (import_id.clone(), state, count)),
-            );
         }
         Ok(counts)
+    }
+
+    /// The optical import whose import record is `import_id`, as its changes
+    /// are announced; `None` for a record of another kind of import.
+    async fn optical_import_of_record(
+        &self,
+        _import_id: &str,
+    ) -> AppResult<Option<crate::optical::OpticalImportChanged>> {
+        Ok(None)
     }
 
     /// The stream files the last read of the optical import `optical_id`

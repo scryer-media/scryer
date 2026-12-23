@@ -4833,6 +4833,80 @@ export const dashboardLifecycleUpcomingQuery = `query DashboardLifecycleUpcoming
   }
 }`;
 
+/** The transcoding panel's jobs: counts, and the few it lists. */
+export const dashboardTranscodeJobsQuery = `query DashboardTranscodeJobs($limit: Int!) {
+  transcodeSummary {
+    jobs {
+      running
+      queued
+      paused
+      waiting { waitingFor jobs }
+    }
+    runningJobs(limit: $limit) {
+      id
+      jobRunId
+      stage
+      progress { done total phase }
+      subject { titleName seasonNumber episodeNumber }
+    }
+    failedCount
+  }
+}`;
+
+/** Whether transcodes may run now, and the workers to run them. */
+export const dashboardTranscodeCapacityQuery = `query DashboardTranscodeCapacity {
+  transcodeSettings {
+    allowedNow
+    blockedBy
+    changesAt
+  }
+  transcodeSummary {
+    workers { online offline }
+  }
+}`;
+
+/** Only what moves a listed transcode job. */
+export const dashboardTranscodeRunEventsSubscription = `subscription DashboardTranscodeRunEvents {
+  jobRunEvents {
+    id
+    jobKey
+    status
+    completedAt
+    progress { done total phase }
+  }
+}`;
+
+/** The disc reading panel: open imports, and the drives of its workers. */
+export const dashboardDiscReadingQuery = `query DashboardDiscReading($first: Int!) {
+  opticalImports(first: $first, state: OPEN) {
+    items {
+      id
+      driveId
+      discLabel
+      state
+      readPhase
+      selectionPhase
+      attentionCode
+      readAttempts { attempt mostAttempts }
+      totalBytes
+      receivedBytes
+      readerReadBytes
+      readerTotalBytes
+      readerPhase
+      titleId
+      titleName
+      progress { state stageCounts { stage count } }
+    }
+    hasNextPage
+  }
+  opticalDrives {
+    id
+    workerName
+    state
+    label
+  }
+}`;
+
 export const recycledItemHistoryQuery = `query RecycledItemHistory($id: ID!) {
   recycledItemHistory(id: $id) {
     items {

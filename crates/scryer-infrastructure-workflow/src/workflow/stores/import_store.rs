@@ -374,8 +374,15 @@ impl ImportRepository for ImportStore {
     async fn disc_import_title_counts(
         &self,
         import_ids: &[String],
-    ) -> AppResult<Vec<(String, scryer_domain::DiscImportTitleState, u64)>> {
+    ) -> AppResult<Vec<scryer_domain::DiscImportTitleCount>> {
         disc_import_titles::count_states(&self.datastore, import_ids).await
+    }
+
+    async fn optical_import_of_record(
+        &self,
+        import_id: &str,
+    ) -> AppResult<Option<scryer_application::optical::OpticalImportChanged>> {
+        optical_import::of_record(&self.datastore, import_id).await
     }
 
     async fn answer_optical_import(

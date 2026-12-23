@@ -48,6 +48,10 @@ mod scratch_start;
 mod scratch_tidy;
 use scratch_tidy::Tidy;
 mod source_watch;
+mod summary;
+pub use summary::{
+    RunningTranscodeJob, TranscodeJobCounts, TranscodeWaitingCount, TranscodeWaitingFor,
+};
 
 use super::disc::DiscStage;
 use super::plan::{self, PlannedEncoder, TranscodePass};
@@ -55,9 +59,9 @@ use super::{
     AssemblyMetadata, AssemblyRequest, DiscAppendFailure, DiscAppendFault, DiscAppendRequest,
     DiscAppended, KeptMappedSource, MAX_OPEN_JOBS, MAX_RUNS, PHASE_APPENDING, PHASE_ASSEMBLING,
     PHASE_ENCODING, SCRATCH_RECHECK, TranscodeExecutorKind, TranscodeJob, TranscodeJobFailure,
-    TranscodeJobFilter, TranscodeJobState, TranscodeLedger, TranscodeMappedChoice, TranscodePiece,
-    TranscodeSource, TranscodeSourceMode, TranscodeSourceUse, TranscodeSubject,
-    inside_transcode_scratch, not_found, refusal,
+    TranscodeJobFilter, TranscodeJobStage, TranscodeJobState, TranscodeLedger,
+    TranscodeMappedChoice, TranscodePiece, TranscodeSource, TranscodeSourceMode,
+    TranscodeSourceUse, TranscodeSubject, inside_transcode_scratch, not_found, refusal,
 };
 use crate::disk::{Disk, Remove};
 use crate::domain_events::DomainEventActor;
@@ -83,6 +87,9 @@ use crate::{
 const MAX_DETAIL_BYTES: usize = 4096;
 /// Least time between two rate readings of a running job.
 const RATE_INTERVAL: StdDuration = StdDuration::from_secs(2);
+/// Least time between two announcements that the copies of a read disc's
+/// titles came further.
+const COPY_PROGRESS_EVERY: StdDuration = StdDuration::from_secs(10);
 /// How long the dispatcher waits before trying again after a pass failed.
 const RETRY_AFTER_ERROR: StdDuration = StdDuration::from_secs(30);
 /// Bound on one read of the scratch volume's free space.
@@ -876,10 +883,41 @@ struct QueueState {
     /// Each running optical read's progress not yet written and when it
     /// last wrote it; one entry per read on a worker.
     optical_noted: HashMap<String, optical_read::OpticalReadNoted>,
+    /// When the progress of each import's copies was last announced, by its
+    /// import record: only imports announced within [`COPY_PROGRESS_EVERY`].
+    copy_progress_told: HashMap<String, Instant>,
     /// The worker of each open read whose refused run was counted from its
     /// pass's report: the notice that refuses the same run may still come,
     /// and names no run.
     refusal_notices_due: HashMap<String, String>,
+}
+
+impl QueueState {
+    /// What the open job `id` does now.
+    fn stage(&self, id: &str) -> Option<TranscodeJobStage> {
+        TranscodeJobStage::of(self.jobs.get(id)?)
+    }
+
+    /// The import of `job` when storing it moves an open copy to another
+    /// stage. The end of a copy is told by the import itself.
+    fn moves_import<'a>(&self, job: &'a TranscodeJob) -> Option<&'a str> {
+        let import_id = job.subject.import_id()?;
+        let stage = TranscodeJobStage::of(job)?;
+        (self.stage(&job.id) != Some(stage)).then_some(import_id)
+    }
+
+    /// Whether the progress of a copy of `import_id` is to be announced at
+    /// `now`: at most once every [`COPY_PROGRESS_EVERY`] for an import,
+    /// however many of its titles copy.
+    fn tells_copy_progress(&mut self, import_id: &str, now: Instant) -> bool {
+        self.copy_progress_told
+            .retain(|_, told| now.saturating_duration_since(*told) < COPY_PROGRESS_EVERY);
+        if self.copy_progress_told.contains_key(import_id) {
+            return false;
+        }
+        self.copy_progress_told.insert(import_id.to_string(), now);
+        true
+    }
 }
 
 /// How many disc copies' ends the queue keeps for imports that write their
@@ -974,6 +1012,15 @@ fn encoded_progress(encoded_us: u64, duration_us: Option<u64>) -> EncodedProgres
             total: None,
         },
     }
+}
+
+/// What the runs before `job`'s current one have done of its source: the
+/// items of a disc title copied already, and nothing of any other source.
+fn done_before_run_us(job: &TranscodeJob) -> u64 {
+    job.disc
+        .as_ref()
+        .filter(|_| in_remux_stage(job))
+        .map_or(0, super::disc::DiscRemux::copied_us)
 }
 
 impl QueueState {
@@ -2726,24 +2773,47 @@ impl AppUseCase {
             .ok_or_else(|| not_found(id))
     }
 
-    /// The progress the active runs of the jobs `job_ids` last reported, by
-    /// job, from the queue's memory under its one lock: a job not running
-    /// now has none.
-    pub(crate) async fn transcode_jobs_progress(
+    /// What each open job of `job_ids` does now, and what its run last
+    /// reported, by job, from the queue's memory under its one lock. A job
+    /// that has ended has none.
+    pub(crate) async fn transcode_job_standings(
         &self,
         job_ids: &[&str],
-    ) -> std::collections::HashMap<String, crate::JobRunProgress> {
+    ) -> HashMap<String, super::TranscodeJobStanding> {
         if job_ids.is_empty() {
-            return Default::default();
+            return HashMap::new();
         }
         let queue = self.transcode_queue();
         let state = queue.state.lock().await;
         job_ids
             .iter()
             .filter_map(|id| {
-                let run = state.runs.get(*id)?;
-                Some((id.to_string(), run.record().activity.progress.clone()))
+                let standing = super::TranscodeJobStanding {
+                    stage: state.stage(id)?,
+                    progress: state
+                        .runs
+                        .get(*id)
+                        .map(|run| run.record().activity.progress.clone()),
+                };
+                Some(((*id).to_string(), standing))
             })
+            .collect()
+    }
+
+    /// What each open job of `job_ids` does now, as
+    /// [`Self::transcode_job_standings`].
+    pub(crate) async fn transcode_job_stages(
+        &self,
+        job_ids: &[&str],
+    ) -> HashMap<String, TranscodeJobStage> {
+        if job_ids.is_empty() {
+            return HashMap::new();
+        }
+        let queue = self.transcode_queue();
+        let state = queue.state.lock().await;
+        job_ids
+            .iter()
+            .filter_map(|id| Some(((*id).to_string(), state.stage(id)?)))
             .collect()
     }
 
@@ -3380,7 +3450,11 @@ impl AppUseCase {
             .transcode_jobs
             .update(&job, run_record)
             .await?;
+        let moved = state.moves_import(&job).map(str::to_string);
         self.put_stored_transcode_job(state, job);
+        if let Some(import_id) = moved {
+            self.announce_optical_import_of(&import_id).await;
+        }
         Ok(())
     }
 
@@ -3408,8 +3482,15 @@ impl AppUseCase {
         if !ended.is_empty() {
             state.order.retain(|id| !ended.contains(id.as_str()));
         }
+        let moved: HashSet<&str> = jobs
+            .iter()
+            .filter_map(|job| state.moves_import(job))
+            .collect();
         for job in &jobs {
             self.put_stored_transcode_job_of(state, job.clone(), false);
+        }
+        for import_id in moved {
+            self.announce_optical_import_of(import_id).await;
         }
         Ok(jobs)
     }
@@ -4760,7 +4841,7 @@ impl AppUseCase {
             mapped,
         };
         let job_id = job.id.clone();
-        let started = encoded_progress(0, job.plan.duration_us);
+        let started = encoded_progress(done_before_run_us(&job), job.plan.duration_us);
         let record = transcode_run_record(
             &job,
             RecordWorker {
@@ -5327,6 +5408,8 @@ impl AppUseCase {
             return;
         }
         let duration_us = job.plan.duration_us;
+        let encoded_us = encoded_us.saturating_add(done_before_run_us(job));
+        let import_id = job.subject.import_id().map(str::to_string);
         let now = Instant::now();
         let mark = next_mark(state.marks.get(job_id).copied(), now, encoded_us);
         state.marks.insert(job_id.to_string(), mark);
@@ -5351,6 +5434,11 @@ impl AppUseCase {
                     phase: Some(PHASE_ENCODING.to_string()),
                 })
                 .await;
+        }
+        if let Some(import_id) = import_id
+            && state.tells_copy_progress(&import_id, now)
+        {
+            self.announce_optical_import_of(&import_id).await;
         }
     }
 
@@ -7396,6 +7484,21 @@ mod tests {
             .expect("measured");
         assert!(free > 0);
         assert!(scratch.is_dir());
+    }
+
+    /// The progress of an import's copies is told at most once an interval,
+    /// apart from every other import's, and an import long told is forgotten.
+    #[test]
+    fn the_progress_of_an_imports_copies_is_told_once_an_interval() {
+        let mut state = super::QueueState::default();
+        let start = std::time::Instant::now();
+        let at = |seconds| start + StdDuration::from_secs(seconds);
+        assert!(state.tells_copy_progress("one", at(0)));
+        assert!(!state.tells_copy_progress("one", at(9)));
+        assert!(state.tells_copy_progress("two", at(9)));
+        assert!(state.tells_copy_progress("one", at(10)));
+        assert!(state.tells_copy_progress("three", at(60)));
+        assert_eq!(state.copy_progress_told.len(), 1);
     }
 
     #[test]

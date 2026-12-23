@@ -5320,6 +5320,22 @@ const el: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Επόμενες 72 ώρες",
   "dashboard.recycleBinDueNow": "Τώρα",
   "dashboard.recycleBinDueIn": "Σε {{hours}} ώρ.",
+  "dashboard.panel.transcodingDescription":
+    "Αρχεία που διακωδικοποιούνται, πόσα περιμένουν ή απέτυχαν και πόσοι εργάτες είναι συνδεδεμένοι.",
+  "dashboard.transcodingEmpty": "Τίποτα δεν διακωδικοποιείται ούτε περιμένει.",
+  "dashboard.transcodingOff": "Η διακωδικοποίηση είναι απενεργοποιημένη.",
+  "dashboard.transcodingWorkers":
+    "Εργάτες σε σύνδεση: {{online}} από {{total}}",
+  "dashboard.moreRows": "Και {{count}} ακόμη",
+  "dashboard.discReading": "Ανάγνωση δίσκων",
+  "dashboard.panel.discReadingDescription":
+    "Δίσκοι που διαβάζονται και εισάγονται, όσοι χρειάζονται εσάς και δίσκοι που περιμένουν επιθεώρηση.",
+  "dashboard.discReadingEmpty": "Κανένας δίσκος δεν διαβάζεται ούτε εισάγεται.",
+  "dashboard.discReadingMore":
+    "Περισσότερες εισαγωγές εμφανίζονται στους Οπτικούς δίσκους.",
+  "dashboard.discReadingWaiting": "Περιμένει επιθεώρηση",
+  "dashboard.discReadingStart": "Έναρξη εισαγωγής",
+  "dashboard.discReadingInsert": "Βάλτε ξανά τον δίσκο",
   "dashboard.lifecycleUpcoming": "Επερχόμενες ενέργειες κύκλου ζωής",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Ενέργειες που πρόκειται να εκτελέσουν οι ενεργοί κανόνες κύκλου ζωής, οι πιο άμεσες πρώτα. Προσθέστε το πάνελ περισσότερες από μία φορές για να παρακολουθείτε διαφορετικές ενέργειες.",
@@ -17714,6 +17730,7 @@ const el: LocaleDictionary = {
   "optical.status.expired": "Έληξε",
   "optical.status.failed": "Απέτυχε",
   "optical.status.attentionUnknown": "Αυτή η εισαγωγή χρειάζεται προσοχή.",
+  "optical.progress.needsYou": "Περιμένει εσάς",
   "optical.progress.starting": "Έναρξη ανάγνωσης του δίσκου στον worker",
   "optical.progress.workerReadOf":
     "Ανάγνωση του δίσκου στον worker: {{read}} από {{total}}",
@@ -17854,7 +17871,6 @@ const el: LocaleDictionary = {
   "optical.workers.empty": "Κανένας συνδεδεμένος worker δεν διαβάζει δίσκους.",
   "optical.workers.unnamed": "Worker χωρίς όνομα",
   "optical.workers.builtIn": "Ενσωματωμένος",
-  "optical.title.pending": "Σε αναμονή",
   "optical.title.running": "Αντιγραφή",
   "optical.title.placed": "Στη βιβλιοθήκη",
   "optical.title.held": "Σε αναμονή ελέγχου",

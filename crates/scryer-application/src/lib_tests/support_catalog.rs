@@ -290,6 +290,17 @@ impl JobRunRepository for RecordingJobRunRepo {
         ))
     }
 
+    async fn count_undismissed_failed_job_runs(
+        &self,
+        job_keys: &[JobKey],
+        actor_user_id: Option<&str>,
+    ) -> AppResult<u64> {
+        let runs = self
+            .list_undismissed_failed_job_runs(job_keys, actor_user_id, usize::MAX)
+            .await?;
+        Ok(runs.len() as u64)
+    }
+
     async fn dismiss_failed_job_runs(
         &self,
         run_ids: &[String],
