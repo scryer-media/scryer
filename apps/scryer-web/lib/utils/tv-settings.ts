@@ -1,4 +1,5 @@
 import { TV_APP_ROOT, TV_SETTINGS_SEGMENT } from "./tv-app.ts";
+import type { StorageLocation } from "./tv-setup.ts";
 
 /** Where the TV's own settings and the server's state are shown. */
 export const TV_SETTINGS_PATH = `${TV_APP_ROOT}/${TV_SETTINGS_SEGMENT}`;
@@ -65,4 +66,33 @@ export function tvStorageRows(roots: readonly TvStorageRoot[]): TvStorageRow[] {
     });
   }
   return [...rows.values()];
+}
+
+/** A library folder as a storage location and the folders below it. */
+export type TvStoragePlace<T> = { location: T; below: string[] };
+
+/**
+ * The storage location a library folder sits in: the deepest one whose path
+ * leads to it, with the folder names from there down. Null when the folder is
+ * in none of them, which is every folder on a device that names no locations.
+ */
+export function tvStoragePlace<T extends Pick<StorageLocation, "path">>(
+  path: string,
+  locations: readonly T[],
+): TvStoragePlace<T> | null {
+  const parts = (value: string) =>
+    value.split("/").filter((part) => part.length > 0);
+  const folder = parts(path);
+  let best: { location: T; depth: number } | null = null;
+  for (const location of locations) {
+    const lead = parts(location.path);
+    if (lead.length === 0 || lead.length > folder.length) continue;
+    if (!lead.every((part, index) => part === folder[index])) continue;
+    if (!best || lead.length > best.depth) {
+      best = { location, depth: lead.length };
+    }
+  }
+  return best
+    ? { location: best.location, below: folder.slice(best.depth) }
+    : null;
 }

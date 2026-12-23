@@ -4,9 +4,14 @@ import { useNavigate } from "react-router";
 import { useQuery } from "urql";
 
 import { Choice, TvButton, useLanding } from "@/components/setup/tv/tv-kit";
+import { useStorageName } from "@/components/setup/tv/tv-setup-library";
 import { useTranslate } from "@/lib/context/translate-context";
 import { networkSharesQuery } from "@/lib/graphql/network-shares";
-import { tvSettingsQuery, tvStorageQuery } from "@/lib/graphql/queries";
+import {
+  storageLocationsQuery,
+  tvSettingsQuery,
+  tvStorageQuery,
+} from "@/lib/graphql/queries";
 import type { AuthUser } from "@/lib/hooks/use-auth";
 import { formatBytes } from "@/lib/utils/activity-utils";
 import {
@@ -15,10 +20,18 @@ import {
   hasAppPermission,
 } from "@/lib/utils/permissions";
 import { TV_SHARE_PATH } from "@/lib/utils/tv-app";
-import { tvStorageRows, type TvStorageRoot } from "@/lib/utils/tv-settings";
+import {
+  tvStoragePlace,
+  tvStorageRows,
+  type TvStorageRoot,
+} from "@/lib/utils/tv-settings";
+import { storageLocations } from "@/lib/utils/tv-setup";
 
 type TvSettingsData = { scryerVersion?: string | null };
 type TvStorageData = { storageRoots?: TvStorageRoot[] | null };
+type TvLocationsData = {
+  browsePath?: Parameters<typeof storageLocations>[0] | null;
+};
 type TvShare = {
   id: string;
   host: string;
@@ -88,6 +101,24 @@ export function TvSettings({
     pause: !seesStorage,
     requestPolicy: "cache-and-network",
   });
+  // What the device calls its storage, so a folder reads as setup named it.
+  // Without an answer the folder keeps its path.
+  const [places] = useQuery<TvLocationsData>({
+    query: storageLocationsQuery,
+    variables: { path: "/" },
+    pause: !seesStorage,
+  });
+  const storageName = useStorageName();
+  const locations = React.useMemo(
+    () => storageLocations(places.data?.browsePath ?? []),
+    [places.data],
+  );
+  const folderName = (path: string) => {
+    const place = tvStoragePlace(path, locations);
+    return place
+      ? [storageName(place.location), ...place.below].join(" / ")
+      : path;
+  };
   const [shares, reloadShares] = useQuery<TvSharesData>({
     query: networkSharesQuery,
     pause: !managesShares,
@@ -148,7 +179,7 @@ export function TvSettings({
               >
                 <HardDrive size={44} aria-hidden="true" />
                 <span className="tva-act-text">
-                  <span className="tva-act-name">{root.path}</span>
+                  <span className="tva-act-name">{folderName(root.path)}</span>
                   {root.libraries.length > 0 ? (
                     <span className="tva-act-sub">
                       {root.libraries.join(" · ")}

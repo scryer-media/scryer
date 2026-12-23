@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { parseTvRoute } from "./tv-app.ts";
-import { TV_SETTINGS_PATH, tvStorageRows } from "./tv-settings.ts";
+import {
+  TV_SETTINGS_PATH,
+  tvStoragePlace,
+  tvStorageRows,
+} from "./tv-settings.ts";
 
 const GIB = 1024 ** 3;
 
@@ -66,4 +70,27 @@ test("settings has its own route", () => {
     parseTvRoute(TV_SETTINGS_PATH, [], () => false),
     { kind: "settings" },
   );
+});
+
+test("a library folder is placed in the deepest storage location that holds it", () => {
+  const internal = { path: "/storage/emulated/0" };
+  const own = { path: "/storage/emulated/0/Android/media/app.example" };
+  const place = tvStoragePlace(
+    "/storage/emulated/0/Android/media/app.example/Movies",
+    [internal, own],
+  );
+  assert.equal(place?.location, own);
+  assert.deepEqual(place?.below, ["Movies"]);
+});
+
+test("a folder name that only starts like a location is not inside it", () => {
+  assert.equal(
+    tvStoragePlace("/storage/drive2/Movies", [{ path: "/storage/drive" }]),
+    null,
+  );
+});
+
+test("a folder outside every storage location has no place", () => {
+  assert.equal(tvStoragePlace("/media/films", []), null);
+  assert.equal(tvStoragePlace("/media/films", [{ path: "/" }]), null);
 });
