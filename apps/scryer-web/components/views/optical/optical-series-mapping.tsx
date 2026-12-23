@@ -521,7 +521,7 @@ export function OpticalMappingTable({
                       id={selectorId(rowId, "suggestion")}
                       className={cn(
                         "mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground",
-                        open === undefined && "invisible",
+                        open === undefined && "hidden",
                       )}
                     >
                       <span className="flex min-w-0 items-center gap-1">
