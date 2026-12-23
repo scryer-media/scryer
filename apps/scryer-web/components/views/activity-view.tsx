@@ -390,6 +390,8 @@ export function ActivityView({
 }) {
   const t = useTranslate();
   const navigate = useNavigate();
+  // The one rule that picks cards or the table, for every list on the page. A
+  // breakpoint class on one of them would leave widths that show neither.
   const isMobile = useIsMobile();
   const itemMenu = useItemMenu();
   const {
@@ -1807,8 +1809,10 @@ export function ActivityView({
                 </PopoverOrSheet>
               </div>
 
-              {activeTab === "activity" && activeImportStreams.length > 0 ? (
-                <div className="space-y-2 sm:hidden">
+              {isMobile &&
+              activeTab === "activity" &&
+              activeImportStreams.length > 0 ? (
+                <div className="space-y-2">
                   {visibleActiveImportStreams.map((stream) => {
                     const progress =
                       stream.totalBytes > 0
