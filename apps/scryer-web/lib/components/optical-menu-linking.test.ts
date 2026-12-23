@@ -254,6 +254,7 @@ test("a preview button without previews works and is tied to the reason", () => 
     "NOT_READ_YET",
     "READ_FAILED",
     "SELECTED_TITLES_ONLY",
+    "DISC_ON_WORKER",
   ]) {
     const html = renderMapping([], { previewsUnavailable: reason });
     const line = element(html, "map-titles-previews-unavailable", "p");
@@ -264,7 +265,7 @@ test("a preview button without previews works and is tied to the reason", () => 
     );
     assert.ok(!/\sdisabled(=|>|\s)/.test(button));
   }
-  assert.equal(sentences.size, 3);
+  assert.equal(sentences.size, 4);
 
   const ready = renderMapping([]);
   assert.ok(!ready.includes("previews-unavailable"));

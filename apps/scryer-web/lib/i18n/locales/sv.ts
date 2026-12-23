@@ -7701,6 +7701,8 @@ const sv: LocaleDictionary = {
     "Väntar på att dess arbetare ska ansluta igen.",
   "transcoding.job.reason.waitingForDisc":
     "Väntar på att dess skiva sätts tillbaka i enheten.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Väntar på arbetaren som har kopian av skivan.",
   "transcoding.job.reason.waitingToReadAgain":
     "Väntar på att läsa sin skiva igen efter ett misslyckat försök.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7761,6 +7763,10 @@ const sv: LocaleDictionary = {
     "En del av skivans film har inte samma spår som resten, så ingen filmfil skapades. Skivan lämnades som den var.",
   "transcoding.job.reason.discSourceChanged":
     "Skivans videofiler ändrades efter att jobbet köades, så ingen filmfil skapades. Importen hålls kvar för granskning.",
+  "transcoding.job.reason.discCopyGone":
+    "Arbetaren har inte längre sin kopia av skivan, så ingen fil skapades. Läs skivan igen.",
+  "transcoding.job.reason.discCopyDamaged":
+    "Arbetarens kopia av skivan är skadad, så ingen fil skapades. Läs skivan igen.",
   "transcoding.job.reason.discAppendFailed":
     "Det gick inte att lägga till en del av skivans film i filmfilen. Skivan lämnades som den var.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -17339,6 +17345,8 @@ const sv: LocaleDictionary = {
     "Skivan kunde inte läsas, så det finns ingen kopia att göra förhandsvisningar av.",
   "optical.preview.selectedTitlesOnly":
     "Förhandsvisningar kräver en kopia av hela skivan. Den här importen kopierar bara titlarna du väljer.",
+  "optical.preview.discOnWorker":
+    "Förhandsvisningar kräver en kopia av skivan i Scryer. Den här skivan stannar på arbetaren som läste den.",
   "optical.preview.waiting": "Väntar på en worker som gör förhandsvisningar…",
   "optical.preview.running": "Förhandsvisningen görs…",
   "optical.preview.failed": "Förhandsvisningen kunde inte göras.",
@@ -17384,6 +17392,20 @@ const sv: LocaleDictionary = {
   "optical.copy.wholeDisc": "Hela skivan",
   "optical.copy.wholeDiscHelp":
     "Kopierar allt på skivan. Du kan välja titlar medan den läses, och senare utan skivan.",
+  "optical.place.worker":
+    "Skivan stannar på arbetaren som läser den. Den kopierar ut titlarna och skickar bara dem till Scryer.",
+  "optical.place.profileEncodes":
+    "Hela skivan skickas till Scryer eftersom kvalitetsprofilen kodar titlarna.",
+  "optical.place.discFormat":
+    "Hela skivan skickas till Scryer eftersom det är en DVD.",
+  "optical.place.titlesNotChosen":
+    "Hela skivan skickas till Scryer eftersom ingen titel valdes före läsningen.",
+  "optical.place.workerTooOld":
+    "Hela skivan skickas till Scryer eftersom arbetarens version inte kan skapa titlar från sin egen kopia.",
+  "optical.place.workerCannotCopy":
+    "Hela skivan skickas till Scryer eftersom arbetaren inte kan kopiera titlarna.",
+  "optical.place.alreadyStarted":
+    "Hela skivan skickas till Scryer eftersom en tidigare läsning redan har skickat en del av den.",
   "optical.copy.selectedTitles": "Bara titlarna jag väljer (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "För Blu-ray och UHD. Du väljer titlarna före läsningen. Skivmenyn, bilder och klipp kräver hela skivan, och att lägga till en titel senare kräver skivan igen.",
@@ -17559,6 +17581,10 @@ const sv: LocaleDictionary = {
     "MakeMKV kunde inte skapa en fil av den här titeln. Läs den igen eller kopiera hela skivan.",
   "optical.refusal.titleNotRead":
     "Den här titeln lästes inte. Sätt in skivan igen och läs den på nytt.",
+  "optical.refusal.workerCopyGone":
+    "Arbetaren har inte längre sin kopia av den här skivan. Sätt in skivan igen och läs den på nytt.",
+  "optical.refusal.workerCopyDamaged":
+    "Arbetarens kopia av den här skivan är skadad. Sätt in skivan igen och läs den på nytt.",
   "optical.read.stoppedTitle": "Läsningen stannade före slutet",
   "optical.read.stoppedUnknown":
     "Läsningen stannade av ett skäl som Scryer inte kunde ange.",

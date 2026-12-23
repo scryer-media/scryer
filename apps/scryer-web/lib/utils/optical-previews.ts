@@ -7,6 +7,7 @@
  */
 
 import type {
+  OpticalDiscPlace,
   OpticalPreviewAvailability,
   OpticalReadPhase,
 } from "@/lib/graphql/optical";
@@ -18,7 +19,9 @@ export type PreviewsUnavailable =
   | "TITLE_NOT_COPIED_YET"
   | "READ_FAILED"
   /** Only chosen titles are copied; previews come from the whole disc. */
-  | "SELECTED_TITLES_ONLY";
+  | "SELECTED_TITLES_ONLY"
+  /** The disc's files stay on the worker that read them. */
+  | "DISC_ON_WORKER";
 
 /**
  * Why no title of the import can be previewed, or null when titles can be:
@@ -28,9 +31,11 @@ export type PreviewsUnavailable =
 export function previewsUnavailable(
   readPhase: OpticalReadPhase,
   selectedTitlesOnly: boolean,
+  discPlace: OpticalDiscPlace,
 ): PreviewsUnavailable | null {
   // First, as waiting for the read or reading again would not help.
   if (selectedTitlesOnly) return "SELECTED_TITLES_ONLY";
+  if (discPlace === "WORKER") return "DISC_ON_WORKER";
   switch (readPhase) {
     case "NONE":
     case "NAVIGATING":
@@ -72,6 +77,8 @@ export function titlePreviewsUnavailable(
       return "READ_FAILED";
     case "SELECTED_TITLES_ONLY":
       return "SELECTED_TITLES_ONLY";
+    case "DISC_ON_WORKER":
+      return "DISC_ON_WORKER";
   }
 }
 
@@ -89,6 +96,7 @@ export const PREVIEWS_UNAVAILABLE_KEYS: Record<PreviewsUnavailable, string> = {
   TITLE_NOT_COPIED_YET: "optical.preview.titleNotCopiedYet",
   READ_FAILED: "optical.preview.readFailed",
   SELECTED_TITLES_ONLY: "optical.preview.selectedTitlesOnly",
+  DISC_ON_WORKER: "optical.preview.discOnWorker",
 };
 
 export type OpticalPreviewView = {

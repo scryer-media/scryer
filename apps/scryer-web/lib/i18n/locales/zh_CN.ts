@@ -7467,6 +7467,8 @@ const zh_CN: LocaleDictionary = {
     "正在等待其工作节点重新连接。",
   "transcoding.job.reason.waitingForDisc":
     "正在等待将其光盘放回驱动器。",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "正在等待拥有其光盘副本的工作节点。",
   "transcoding.job.reason.waitingToReadAgain":
     "尝试失败后，正在等待重新读取其光盘。",
   "transcoding.job.reason.notWorthEncoding":
@@ -7526,6 +7528,10 @@ const zh_CN: LocaleDictionary = {
     "光盘正片的某个部分与其余部分的轨道不同，因此没有生成影片文件。光盘保持不变。",
   "transcoding.job.reason.discSourceChanged":
     "任务加入队列后，光盘的视频文件发生了变化，因此没有生成影片文件。导入已暂停，等待检查。",
+  "transcoding.job.reason.discCopyGone":
+    "工作节点已没有光盘的副本，因此未生成文件。请再次读取光盘。",
+  "transcoding.job.reason.discCopyDamaged":
+    "工作节点上的光盘副本已损坏，因此未生成文件。请再次读取光盘。",
   "transcoding.job.reason.discAppendFailed":
     "将光盘正片的一部分添加到影片文件失败。光盘保持不变。",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -15564,6 +15570,8 @@ const zh_CN: LocaleDictionary = {
   "optical.preview.readFailed": "无法读取光盘，因此没有可用于生成预览的副本。",
   "optical.preview.selectedTitlesOnly":
     "预览需要整张光盘的副本。此次导入仅复制您选择的标题。",
+  "optical.preview.discOnWorker":
+    "预览需要 Scryer 上有光盘的副本。此光盘保留在读取它的工作节点上。",
   "optical.preview.waiting": "正在等待可生成预览的工作节点…",
   "optical.preview.running": "正在生成预览…",
   "optical.preview.failed": "无法生成预览。",
@@ -15608,6 +15616,19 @@ const zh_CN: LocaleDictionary = {
   "optical.copy.wholeDisc": "整张光盘",
   "optical.copy.wholeDiscHelp":
     "复制光盘上的全部内容。可以在读取时选择标题，之后没有光盘也可以选择。",
+  "optical.place.worker":
+    "光盘保留在读取它的工作节点上。该节点复制标题，并且只将标题发送到 Scryer。",
+  "optical.place.profileEncodes":
+    "由于质量配置文件会对标题进行编码，整张光盘将发送到 Scryer。",
+  "optical.place.discFormat": "由于这是 DVD，整张光盘将发送到 Scryer。",
+  "optical.place.titlesNotChosen":
+    "由于读取前未选择标题，整张光盘将发送到 Scryer。",
+  "optical.place.workerTooOld":
+    "由于该工作节点的版本无法从自己的副本制作标题，整张光盘将发送到 Scryer。",
+  "optical.place.workerCannotCopy":
+    "由于该工作节点无法复制标题，整张光盘将发送到 Scryer。",
+  "optical.place.alreadyStarted":
+    "由于先前的读取已发送部分内容，整张光盘将发送到 Scryer。",
   "optical.copy.selectedTitles": "仅我选择的标题 (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "适用于 Blu-ray 和 UHD。需在读取前选择标题。光盘菜单、画面和片段需要整张光盘，之后添加标题需要再次放入光盘。",
@@ -15773,6 +15794,10 @@ const zh_CN: LocaleDictionary = {
   "optical.refusal.titleReadFailed":
     "MakeMKV 无法为此标题生成文件。请重新读取，或复制整张光盘。",
   "optical.refusal.titleNotRead": "此标题未读取。请重新放入光盘并再次读取。",
+  "optical.refusal.workerCopyGone":
+    "工作节点已没有此光盘的副本。请重新放入光盘并再次读取。",
+  "optical.refusal.workerCopyDamaged":
+    "工作节点上此光盘的副本已损坏。请重新放入光盘并再次读取。",
   "optical.read.stoppedTitle": "读取在结束前停止了",
   "optical.read.stoppedUnknown": "读取因 Scryer 无法确定的原因停止。",
   "optical.read.nothingLost":

@@ -8078,6 +8078,8 @@ const es: LocaleDictionary = {
     "Esperando a que su worker se vuelva a conectar.",
   "transcoding.job.reason.waitingForDisc":
     "Esperando a que se vuelva a introducir su disco en la unidad.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Esperando al worker que tiene la copia de su disco.",
   "transcoding.job.reason.waitingToReadAgain":
     "Esperando a leer de nuevo su disco tras un intento fallido.",
   "transcoding.job.reason.notWorthEncoding":
@@ -8138,6 +8140,10 @@ const es: LocaleDictionary = {
     "Una parte de la película del disco no tiene las mismas pistas que el resto, así que no se creó ningún archivo de película. El disco quedó como estaba.",
   "transcoding.job.reason.discSourceChanged":
     "Los archivos de vídeo del disco cambiaron después de poner el trabajo en cola, así que no se creó ningún archivo de película. La importación queda retenida para revisión.",
+  "transcoding.job.reason.discCopyGone":
+    "El worker ya no tiene su copia del disco, así que no se creó ningún archivo. Lee el disco de nuevo.",
+  "transcoding.job.reason.discCopyDamaged":
+    "La copia del disco en el worker está dañada, así que no se creó ningún archivo. Lee el disco de nuevo.",
   "transcoding.job.reason.discAppendFailed":
     "No se pudo añadir una parte de la película del disco al archivo de película. El disco quedó como estaba.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -17594,6 +17600,8 @@ const es: LocaleDictionary = {
     "No se pudo leer el disco, así que no hay ninguna copia de la que generar vistas previas.",
   "optical.preview.selectedTitlesOnly":
     "Las vistas previas necesitan una copia del disco completo. Esta importación copia solo los títulos que eliges.",
+  "optical.preview.discOnWorker":
+    "Las vistas previas necesitan una copia del disco en Scryer. Este disco se queda en el worker que lo leyó.",
   "optical.preview.waiting": "Esperando a un worker que genere vistas previas…",
   "optical.preview.running": "Generando la vista previa…",
   "optical.preview.failed": "No se pudo generar la vista previa.",
@@ -17639,6 +17647,20 @@ const es: LocaleDictionary = {
   "optical.copy.wholeDisc": "El disco completo",
   "optical.copy.wholeDiscHelp":
     "Copia todo lo que hay en el disco. Puedes elegir sus títulos mientras se lee y también después, sin el disco.",
+  "optical.place.worker":
+    "El disco se queda en el worker que lo lee. Este copia los títulos y envía solo esos a Scryer.",
+  "optical.place.profileEncodes":
+    "Se envía el disco completo a Scryer porque el perfil de calidad codifica sus títulos.",
+  "optical.place.discFormat":
+    "Se envía el disco completo a Scryer porque es un DVD.",
+  "optical.place.titlesNotChosen":
+    "Se envía el disco completo a Scryer porque no se eligió ningún título antes de la lectura.",
+  "optical.place.workerTooOld":
+    "Se envía el disco completo a Scryer porque la versión del worker no puede crear títulos desde su propia copia.",
+  "optical.place.workerCannotCopy":
+    "Se envía el disco completo a Scryer porque el worker no puede copiar sus títulos.",
+  "optical.place.alreadyStarted":
+    "Se envía el disco completo a Scryer porque una lectura anterior ya envió una parte.",
   "optical.copy.selectedTitles": "Solo los títulos que elija (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Para Blu-ray y UHD. Eliges los títulos antes de la lectura. El menú del disco, las imágenes y los clips necesitan el disco completo, y añadir un título más tarde requiere el disco de nuevo.",
@@ -17814,6 +17836,10 @@ const es: LocaleDictionary = {
     "MakeMKV no pudo crear un archivo con este título. Léelo de nuevo o copia el disco completo.",
   "optical.refusal.titleNotRead":
     "Este título no se leyó. Vuelve a insertar el disco y léelo de nuevo.",
+  "optical.refusal.workerCopyGone":
+    "El worker ya no tiene su copia de este disco. Vuelve a insertar el disco y léelo de nuevo.",
+  "optical.refusal.workerCopyDamaged":
+    "La copia de este disco en el worker está dañada. Vuelve a insertar el disco y léelo de nuevo.",
   "optical.read.stoppedTitle": "La lectura se detuvo antes del final",
   "optical.read.stoppedUnknown":
     "La lectura se detuvo por un motivo que Scryer no pudo identificar.",

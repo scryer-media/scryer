@@ -7708,6 +7708,8 @@ const sr: LocaleDictionary = {
     "Чекање да се његов радник поново повеже.",
   "transcoding.job.reason.waitingForDisc":
     "Чека да се његов диск врати у уређај.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Чека радника који има копију његовог диска.",
   "transcoding.job.reason.waitingToReadAgain":
     "Чека да поново прочита свој диск после неуспелог покушаја.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7768,6 +7770,10 @@ const sr: LocaleDictionary = {
     "Један део филма са диска нема исте записе као остатак, па датотека филма није направљена. Диск је остао какав је био.",
   "transcoding.job.reason.discSourceChanged":
     "Видео датотеке диска су се промениле након што је посао стављен у ред, па датотека филма није направљена. Увоз је задржан ради прегледа.",
+  "transcoding.job.reason.discCopyGone":
+    "Радник више нема своју копију диска, па датотека није направљена. Прочитајте диск поново.",
+  "transcoding.job.reason.discCopyDamaged":
+    "Копија диска на раднику је оштећена, па датотека није направљена. Прочитајте диск поново.",
   "transcoding.job.reason.discAppendFailed":
     "Додавање дела филма са диска у датотеку филма није успело. Диск је остао какав је био.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -17303,6 +17309,8 @@ const sr: LocaleDictionary = {
     "Диск није могао да се прочита, па нема копије од које би се направили прегледи.",
   "optical.preview.selectedTitlesOnly":
     "Прегледи захтевају копију целог диска. Овај увоз копира само наслове које изаберете.",
+  "optical.preview.discOnWorker":
+    "Прегледи захтевају копију диска у Scryer-у. Овај диск остаје на раднику који га је прочитао.",
   "optical.preview.waiting": "Чека се worker који прави прегледе…",
   "optical.preview.running": "Преглед се прави…",
   "optical.preview.failed": "Преглед није могао да се направи.",
@@ -17348,6 +17356,19 @@ const sr: LocaleDictionary = {
   "optical.copy.wholeDisc": "Цео диск",
   "optical.copy.wholeDiscHelp":
     "Копира све што је на диску. Наслове можете изабрати током читања, а и касније, без диска.",
+  "optical.place.worker":
+    "Диск остаје на раднику који га чита. Он копира наслове и само њих шаље у Scryer.",
+  "optical.place.profileEncodes":
+    "Цео диск се шаље у Scryer јер профил квалитета кодира његове наслове.",
+  "optical.place.discFormat": "Цео диск се шаље у Scryer јер је DVD.",
+  "optical.place.titlesNotChosen":
+    "Цео диск се шаље у Scryer јер пре читања није изабран ниједан наслов.",
+  "optical.place.workerTooOld":
+    "Цео диск се шаље у Scryer јер верзија радника не може да прави наслове из сопствене копије.",
+  "optical.place.workerCannotCopy":
+    "Цео диск се шаље у Scryer јер радник не може да копира његове наслове.",
+  "optical.place.alreadyStarted":
+    "Цео диск се шаље у Scryer јер је раније читање већ послало његов део.",
   "optical.copy.selectedTitles": "Само наслови које изаберем (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "За Blu-ray и UHD. Наслове бирате пре читања. Мени диска, слике и исечци захтевају цео диск, а за касније додавање наслова диск је поново потребан.",
@@ -17523,6 +17544,10 @@ const sr: LocaleDictionary = {
     "MakeMKV није могао да направи датотеку од овог наслова. Прочитајте га поново или копирајте цео диск.",
   "optical.refusal.titleNotRead":
     "Овај наслов није прочитан. Вратите диск и прочитајте га поново.",
+  "optical.refusal.workerCopyGone":
+    "Радник више нема своју копију овог диска. Вратите диск и прочитајте га поново.",
+  "optical.refusal.workerCopyDamaged":
+    "Копија овог диска на раднику је оштећена. Вратите диск и прочитајте га поново.",
   "optical.read.stoppedTitle": "Читање је стало пре краја",
   "optical.read.stoppedUnknown":
     "Читање је стало из разлога који Scryer није могао да утврди.",

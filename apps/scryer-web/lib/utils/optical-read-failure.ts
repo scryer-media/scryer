@@ -4,16 +4,26 @@ import type {
   OpticalReaderKind,
 } from "../graphql/optical.ts";
 import { isOpticalTitleReason } from "./optical-copy-mode.ts";
+import type { OpticalRefusalReason } from "./optical-error-message.ts";
 import { opticalTitleUnreadableFiles } from "./optical-import-titles.ts";
 
-/** Whether a title is held because its own read did not deliver it. */
+/** Why a title is held once its worker lost the copy it is made from. */
+const COPY_LOST: ReadonlySet<string> = new Set<OpticalRefusalReason>([
+  "OPTICAL_WORKER_COPY_GONE",
+  "OPTICAL_WORKER_COPY_DAMAGED",
+]);
+
+/**
+ * Whether a title is held for want of the disc: its own read did not deliver
+ * it, or its worker no longer has a whole copy to make it from.
+ */
 export function opticalTitleNotDelivered(
   title: Pick<OpticalImportTitle, "state" | "reasonCode">,
 ): boolean {
   return (
     title.state === "HELD" &&
     title.reasonCode !== null &&
-    isOpticalTitleReason(title.reasonCode)
+    (isOpticalTitleReason(title.reasonCode) || COPY_LOST.has(title.reasonCode))
   );
 }
 

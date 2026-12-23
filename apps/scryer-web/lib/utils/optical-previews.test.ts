@@ -207,14 +207,22 @@ test("previews say why they cannot be asked for", () => {
     "HELD_FOR_DISC",
     "WAITING_FOR_WORKER",
   ] as const) {
-    assert.equal(previewsUnavailable(phase, false), "NOT_READ_YET", phase);
+    assert.equal(
+      previewsUnavailable(phase, false, "SCRYER"),
+      "NOT_READ_YET",
+      phase,
+    );
   }
   for (const phase of ["NAVIGATION_FAILED", "FAILED"] as const) {
-    assert.equal(previewsUnavailable(phase, false), "READ_FAILED", phase);
+    assert.equal(
+      previewsUnavailable(phase, false, "SCRYER"),
+      "READ_FAILED",
+      phase,
+    );
   }
   // While the disc is copied each title answers for itself.
-  assert.equal(previewsUnavailable("READING", false), null);
-  assert.equal(previewsUnavailable("READY", false), null);
+  assert.equal(previewsUnavailable("READING", false, "SCRYER"), null);
+  assert.equal(previewsUnavailable("READY", false, "SCRYER"), null);
 });
 
 test("while the disc is copied a title waits for its own files", () => {
@@ -223,6 +231,7 @@ test("while the disc is copied a title waits for its own files", () => {
     ["later", "NOT_COPIED_YET"],
     ["failed", "READ_FAILED"],
     ["chosen", "SELECTED_TITLES_ONLY"],
+    ["away", "DISC_ON_WORKER"],
     ["ended", "IMPORT_ENDED"],
   ]);
   for (const [id, expected] of [
@@ -230,6 +239,7 @@ test("while the disc is copied a title waits for its own files", () => {
     ["later", "TITLE_NOT_COPIED_YET"],
     ["failed", "READ_FAILED"],
     ["chosen", "SELECTED_TITLES_ONLY"],
+    ["away", "DISC_ON_WORKER"],
     ["ended", null],
     // Not answered for yet.
     ["unknown", "TITLE_NOT_COPIED_YET"],
@@ -252,8 +262,18 @@ test("while the disc is copied a title waits for its own files", () => {
 test("an import of chosen titles has no previews, read or not", () => {
   for (const phase of ["NONE", "READING", "READY", "FAILED"] as const) {
     assert.equal(
-      previewsUnavailable(phase, true),
+      previewsUnavailable(phase, true, "SCRYER"),
       "SELECTED_TITLES_ONLY",
+      phase,
+    );
+  }
+});
+
+test("a disc that stays on its worker has no previews, read or not", () => {
+  for (const phase of ["QUEUED", "READING", "READY", "PAUSED"] as const) {
+    assert.equal(
+      previewsUnavailable(phase, false, "WORKER"),
+      "DISC_ON_WORKER",
       phase,
     );
   }

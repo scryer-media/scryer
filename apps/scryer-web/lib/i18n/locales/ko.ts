@@ -7830,6 +7830,8 @@ const ko: LocaleDictionary = {
     "담당 워커가 다시 연결되기를 기다리는 중입니다.",
   "transcoding.job.reason.waitingForDisc":
     "디스크가 드라이브에 다시 넣어지기를 기다리는 중입니다.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "디스크 사본이 있는 워커를 기다리는 중입니다.",
   "transcoding.job.reason.waitingToReadAgain":
     "시도가 실패한 뒤 디스크를 다시 읽기를 기다리는 중입니다.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7890,6 +7892,10 @@ const ko: LocaleDictionary = {
     "디스크 본편의 한 부분에 나머지와 같은 트랙이 없어 영화 파일을 만들지 않았습니다. 디스크는 그대로 두었습니다.",
   "transcoding.job.reason.discSourceChanged":
     "작업을 대기열에 넣은 뒤 디스크의 비디오 파일이 바뀌어 영화 파일을 만들지 않았습니다. 가져오기는 검토를 위해 보류되었습니다.",
+  "transcoding.job.reason.discCopyGone":
+    "워커에 디스크 사본이 더 이상 없어 파일을 만들지 못했습니다. 디스크를 다시 읽으세요.",
+  "transcoding.job.reason.discCopyDamaged":
+    "워커에 있는 디스크 사본이 손상되어 파일을 만들지 못했습니다. 디스크를 다시 읽으세요.",
   "transcoding.job.reason.discAppendFailed":
     "디스크 본편의 한 부분을 영화 파일에 추가하지 못했습니다. 디스크는 그대로 두었습니다.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -16890,6 +16896,8 @@ const ko: LocaleDictionary = {
     "디스크를 읽지 못해 미리 보기를 만들 사본이 없습니다.",
   "optical.preview.selectedTitlesOnly":
     "미리 보기에는 디스크 전체의 사본이 필요합니다. 이 가져오기는 선택한 타이틀만 복사합니다.",
+  "optical.preview.discOnWorker":
+    "미리 보기에는 Scryer에 있는 디스크 사본이 필요합니다. 이 디스크는 읽은 워커에 남습니다.",
   "optical.preview.waiting": "미리 보기를 만드는 워커를 기다리는 중…",
   "optical.preview.running": "미리 보기를 만드는 중…",
   "optical.preview.failed": "미리 보기를 만들 수 없습니다.",
@@ -16934,6 +16942,19 @@ const ko: LocaleDictionary = {
   "optical.copy.wholeDisc": "디스크 전체",
   "optical.copy.wholeDiscHelp":
     "디스크의 모든 내용을 복사합니다. 읽는 동안은 물론 나중에 디스크 없이도 타이틀을 선택할 수 있습니다.",
+  "optical.place.worker":
+    "디스크는 읽은 워커에 남습니다. 그 워커가 타이틀을 복사하여 타이틀만 Scryer로 보냅니다.",
+  "optical.place.profileEncodes":
+    "품질 프로필이 타이틀을 인코딩하므로 디스크 전체를 Scryer로 보냅니다.",
+  "optical.place.discFormat": "DVD이므로 디스크 전체를 Scryer로 보냅니다.",
+  "optical.place.titlesNotChosen":
+    "읽기 전에 선택한 타이틀이 없으므로 디스크 전체를 Scryer로 보냅니다.",
+  "optical.place.workerTooOld":
+    "이 워커 버전은 자체 사본에서 타이틀을 만들 수 없으므로 디스크 전체를 Scryer로 보냅니다.",
+  "optical.place.workerCannotCopy":
+    "워커가 타이틀을 복사할 수 없으므로 디스크 전체를 Scryer로 보냅니다.",
+  "optical.place.alreadyStarted":
+    "이전 읽기에서 이미 일부를 보냈으므로 디스크 전체를 Scryer로 보냅니다.",
   "optical.copy.selectedTitles": "선택한 타이틀만(MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Blu-ray 및 UHD용입니다. 읽기 전에 타이틀을 선택합니다. 디스크 메뉴, 이미지, 클립에는 디스크 전체가 필요하며, 나중에 타이틀을 추가하려면 디스크가 다시 필요합니다.",
@@ -17109,6 +17130,10 @@ const ko: LocaleDictionary = {
     "MakeMKV가 이 타이틀로 파일을 만들지 못했습니다. 다시 읽거나 디스크 전체를 복사하세요.",
   "optical.refusal.titleNotRead":
     "이 타이틀을 읽지 않았습니다. 디스크를 다시 넣고 다시 읽으세요.",
+  "optical.refusal.workerCopyGone":
+    "워커에 이 디스크의 사본이 더 이상 없습니다. 디스크를 다시 넣고 다시 읽으세요.",
+  "optical.refusal.workerCopyDamaged":
+    "워커에 있는 이 디스크의 사본이 손상되었습니다. 디스크를 다시 넣고 다시 읽으세요.",
   "optical.read.stoppedTitle": "읽기가 끝나기 전에 멈췄습니다",
   "optical.read.stoppedUnknown":
     "Scryer가 알 수 없는 이유로 읽기가 멈췄습니다.",

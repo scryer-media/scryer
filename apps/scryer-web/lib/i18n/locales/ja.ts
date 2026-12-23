@@ -7992,6 +7992,8 @@ const ja: LocaleDictionary = {
     "担当ワーカーの再接続を待っています。",
   "transcoding.job.reason.waitingForDisc":
     "ディスクがドライブに戻されるのを待っています。",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "ディスクのコピーを持つワーカーを待っています。",
   "transcoding.job.reason.waitingToReadAgain":
     "試行の失敗後、ディスクをもう一度読み取るのを待っています。",
   "transcoding.job.reason.notWorthEncoding":
@@ -8052,6 +8054,10 @@ const ja: LocaleDictionary = {
     "ディスクの本編の一部に他の部分と同じトラックがないため、動画ファイルは作成されませんでした。ディスクはそのままです。",
   "transcoding.job.reason.discSourceChanged":
     "ジョブを登録した後にディスクの動画ファイルが変わったため、動画ファイルは作成されませんでした。インポートは確認待ちで保留されています。",
+  "transcoding.job.reason.discCopyGone":
+    "ワーカーにディスクのコピーがもうないため、ファイルは作成されませんでした。ディスクをもう一度読み取ってください。",
+  "transcoding.job.reason.discCopyDamaged":
+    "ワーカーにあるディスクのコピーが破損しているため、ファイルは作成されませんでした。ディスクをもう一度読み取ってください。",
   "transcoding.job.reason.discAppendFailed":
     "ディスクの本編の一部を動画ファイルに追加できませんでした。ディスクはそのままです。",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -17306,6 +17312,8 @@ const ja: LocaleDictionary = {
     "ディスクを読み取れなかったため、プレビューの作成に使うコピーがありません。",
   "optical.preview.selectedTitlesOnly":
     "プレビューにはディスク全体のコピーが必要です。このインポートでは、選択したタイトルだけがコピーされます。",
+  "optical.preview.discOnWorker":
+    "プレビューには Scryer 上のディスクのコピーが必要です。このディスクは読み取ったワーカーに残ります。",
   "optical.preview.waiting": "プレビューを作成するワーカーを待っています…",
   "optical.preview.running": "プレビューを作成しています…",
   "optical.preview.failed": "プレビューを作成できませんでした。",
@@ -17350,6 +17358,19 @@ const ja: LocaleDictionary = {
   "optical.copy.wholeDisc": "ディスク全体",
   "optical.copy.wholeDiscHelp":
     "ディスクの内容をすべてコピーします。タイトルは読み取り中にも、後からディスクなしでも選択できます。",
+  "optical.place.worker":
+    "ディスクは読み取ったワーカーに残ります。そのワーカーがタイトルをコピーし、タイトルだけを Scryer に送ります。",
+  "optical.place.profileEncodes":
+    "品質プロファイルでタイトルをエンコードするため、ディスク全体を Scryer に送ります。",
+  "optical.place.discFormat": "DVD のため、ディスク全体を Scryer に送ります。",
+  "optical.place.titlesNotChosen":
+    "読み取り前にタイトルが選択されていないため、ディスク全体を Scryer に送ります。",
+  "optical.place.workerTooOld":
+    "このワーカーのバージョンでは自身のコピーからタイトルを作成できないため、ディスク全体を Scryer に送ります。",
+  "optical.place.workerCannotCopy":
+    "ワーカーがタイトルをコピーできないため、ディスク全体を Scryer に送ります。",
+  "optical.place.alreadyStarted":
+    "以前の読み取りですでに一部が送られているため、ディスク全体を Scryer に送ります。",
   "optical.copy.selectedTitles": "選択したタイトルのみ (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Blu-ray と UHD 用です。タイトルは読み取り前に選択します。ディスクメニュー、画像、クリップにはディスク全体が必要で、後からタイトルを追加するにはディスクが再度必要です。",
@@ -17526,6 +17547,10 @@ const ja: LocaleDictionary = {
     "MakeMKV はこのタイトルのファイルを作成できませんでした。もう一度読み取るか、ディスク全体をコピーしてください。",
   "optical.refusal.titleNotRead":
     "このタイトルは読み取られていません。ディスクを入れ直して、もう一度読み取ってください。",
+  "optical.refusal.workerCopyGone":
+    "ワーカーにこのディスクのコピーがもうありません。ディスクを入れ直して、もう一度読み取ってください。",
+  "optical.refusal.workerCopyDamaged":
+    "ワーカーにあるこのディスクのコピーが破損しています。ディスクを入れ直して、もう一度読み取ってください。",
   "optical.read.stoppedTitle": "読み取りが最後まで終わる前に止まりました",
   "optical.read.stoppedUnknown":
     "Scryer が特定できない理由で読み取りが止まりました。",

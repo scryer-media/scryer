@@ -7568,6 +7568,8 @@ const en: LocaleDictionary = {
     "Waiting for its worker to reconnect.",
   "transcoding.job.reason.waitingForDisc":
     "Waiting for its disc to be put back in the drive.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Waiting for the worker that has the copy of its disc.",
   "transcoding.job.reason.waitingToReadAgain":
     "Waiting to read its disc again after a failed attempt.",
   "transcoding.job.reason.notWorthEncoding":
@@ -7628,6 +7630,10 @@ const en: LocaleDictionary = {
     "A part of the disc's film does not have the same tracks as the rest, so no movie file was made. The disc was left as it was.",
   "transcoding.job.reason.discSourceChanged":
     "The disc's video files changed after the job was queued, so no movie file was made. The import is held for review.",
+  "transcoding.job.reason.discCopyGone":
+    "The worker no longer has its copy of the disc, so no file was made. Read the disc again.",
+  "transcoding.job.reason.discCopyDamaged":
+    "The worker's copy of the disc is damaged, so no file was made. Read the disc again.",
   "transcoding.job.reason.discAppendFailed":
     "Adding a part of the disc's film to the movie file failed. The disc was left as it was.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -16978,6 +16984,8 @@ const en: LocaleDictionary = {
     "The disc could not be read, so there is no copy to make previews from.",
   "optical.preview.selectedTitlesOnly":
     "Previews need a copy of the whole disc. This import copies only the titles you choose.",
+  "optical.preview.discOnWorker":
+    "Previews need a copy of the disc on Scryer. This disc stays on the worker that read it.",
   "optical.preview.waiting": "Waiting for a worker that makes previews…",
   "optical.preview.running": "Making the preview…",
   "optical.preview.failed": "The preview could not be made.",
@@ -17023,6 +17031,20 @@ const en: LocaleDictionary = {
   "optical.copy.wholeDisc": "The whole disc",
   "optical.copy.wholeDiscHelp":
     "Copies everything on the disc. You can choose its titles while it is read, and later without the disc.",
+  "optical.place.worker":
+    "The disc stays on the worker that reads it. That worker copies the titles out and sends only them to Scryer.",
+  "optical.place.profileEncodes":
+    "The whole disc is sent to Scryer, because the quality profile encodes its titles.",
+  "optical.place.discFormat":
+    "The whole disc is sent to Scryer, because it is a DVD.",
+  "optical.place.titlesNotChosen":
+    "The whole disc is sent to Scryer, because no title was chosen before the read.",
+  "optical.place.workerTooOld":
+    "The whole disc is sent to Scryer, because the worker's version cannot make titles from its own copy.",
+  "optical.place.workerCannotCopy":
+    "The whole disc is sent to Scryer, because the worker cannot copy its titles.",
+  "optical.place.alreadyStarted":
+    "The whole disc is sent to Scryer, because an earlier read already sent part of it.",
   "optical.copy.selectedTitles": "Only the titles I choose (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "For Blu-ray and UHD. You choose the titles before the read. The disc menu, pictures and clips need the whole disc, and adding a title later needs the disc again.",
@@ -17196,6 +17218,10 @@ const en: LocaleDictionary = {
     "MakeMKV could not make a file of this title. Read it again, or copy the whole disc.",
   "optical.refusal.titleNotRead":
     "This title was not read. Put the disc back in and read it again.",
+  "optical.refusal.workerCopyGone":
+    "The worker no longer has its copy of this disc. Put the disc back in and read it again.",
+  "optical.refusal.workerCopyDamaged":
+    "The worker's copy of this disc is damaged. Put the disc back in and read it again.",
   "optical.read.stoppedTitle": "The read stopped before the end",
   "optical.read.stoppedUnknown":
     "The read stopped for a reason Scryer could not name.",

@@ -5,6 +5,7 @@ import type {
   OpticalImport,
   OpticalTitleNotOffered,
   OpticalTitleReason,
+  OpticalUploadReason,
 } from "../graphql/optical.ts";
 
 /** Why a disc title cannot be, or was not, read alone. */
@@ -28,6 +29,34 @@ const TITLE_REASONS: Readonly<Record<OpticalTitleReason, true>> = {
 /** Whether a code says a title's own read did not deliver it. */
 export function isOpticalTitleReason(code: string): code is OpticalTitleReason {
   return Object.hasOwn(TITLE_REASONS, code);
+}
+
+/** The sentence for each reason a read sends the disc to Scryer. */
+const UPLOAD_REASON_KEYS: Readonly<Record<OpticalUploadReason, string>> = {
+  OPTICAL_UPLOAD_PROFILE_ENCODES: "optical.place.profileEncodes",
+  OPTICAL_UPLOAD_DISC_FORMAT: "optical.place.discFormat",
+  OPTICAL_UPLOAD_TITLES_NOT_CHOSEN: "optical.place.titlesNotChosen",
+  OPTICAL_UPLOAD_WORKER_TOO_OLD: "optical.place.workerTooOld",
+  OPTICAL_UPLOAD_WORKER_CANNOT_COPY: "optical.place.workerCannotCopy",
+  OPTICAL_UPLOAD_ALREADY_STARTED: "optical.place.alreadyStarted",
+};
+
+/**
+ * What to say of where an open import's read leaves the disc's files; null
+ * when there is nothing to say of it.
+ */
+export function opticalDiscPlaceKey(
+  row: Pick<OpticalImport, "state" | "discPlace" | "discUploadReason">,
+): string | null {
+  if (row.state !== "OPEN") return null;
+  switch (row.discPlace) {
+    case "WORKER":
+      return "optical.place.worker";
+    case "SCRYER":
+      return row.discUploadReason === null
+        ? null
+        : (UPLOAD_REASON_KEYS[row.discUploadReason] ?? null);
+  }
 }
 
 /** Whether a read of chosen titles can be picked for the disc now. */

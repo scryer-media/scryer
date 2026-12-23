@@ -6,10 +6,42 @@ import type { ManualDiscFolder } from "./manual-import-video-facts";
 import {
   isOpticalTitleReason,
   opticalCopyModeShown,
+  opticalDiscPlaceKey,
   opticalTitlesModeOffered,
   opticalTitlesOffered,
 } from "./optical-copy-mode.ts";
+import en from "../i18n/locales/en.ts";
 import { OPTICAL_REFUSAL_KEYS } from "./optical-error-message.ts";
+
+test("an open import says where its disc goes, and why it is sent", () => {
+  const row = {
+    state: "OPEN",
+    discPlace: "SCRYER",
+    discUploadReason: null,
+  } as const;
+  assert.equal(opticalDiscPlaceKey(row), null);
+  const keys = [
+    opticalDiscPlaceKey({ ...row, discPlace: "WORKER" }),
+    ...(
+      [
+        "OPTICAL_UPLOAD_PROFILE_ENCODES",
+        "OPTICAL_UPLOAD_DISC_FORMAT",
+        "OPTICAL_UPLOAD_TITLES_NOT_CHOSEN",
+        "OPTICAL_UPLOAD_WORKER_TOO_OLD",
+        "OPTICAL_UPLOAD_WORKER_CANNOT_COPY",
+        "OPTICAL_UPLOAD_ALREADY_STARTED",
+      ] as const
+    ).map((discUploadReason) =>
+      opticalDiscPlaceKey({ ...row, discUploadReason }),
+    ),
+  ];
+  assert.equal(new Set(keys).size, 7);
+  for (const key of keys) assert.ok(key !== null && key in en, String(key));
+  assert.equal(
+    opticalDiscPlaceKey({ ...row, state: "COMPLETED", discPlace: "WORKER" }),
+    null,
+  );
+});
 
 const both = {
   default: "SELECTED_TITLES",

@@ -4508,6 +4508,8 @@ const zh_HK: LocaleDictionary = {
     "正在等待其工作節點重新連線。",
   "transcoding.job.reason.waitingForDisc":
     "正在等候將其光碟放回光碟機。",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "正在等候擁有其光碟副本的工作節點。",
   "transcoding.job.reason.waitingToReadAgain":
     "嘗試失敗後，正在等候重新讀取其光碟。",
   "transcoding.job.reason.notWorthEncoding":
@@ -4567,6 +4569,10 @@ const zh_HK: LocaleDictionary = {
     "光碟正片的某個部分與其餘部分的軌道不同，因此沒有產生影片檔案。光碟保持不變。",
   "transcoding.job.reason.discSourceChanged":
     "任務加入隊列後，光碟的影片檔案有所改變，因此沒有產生影片檔案。導入已暫停，等待檢查。",
+  "transcoding.job.reason.discCopyGone":
+    "工作節點已沒有光碟的副本，因此未有產生檔案。請再次讀取光碟。",
+  "transcoding.job.reason.discCopyDamaged":
+    "工作節點上的光碟副本已損毀，因此未有產生檔案。請再次讀取光碟。",
   "transcoding.job.reason.discAppendFailed":
     "將光碟正片的一部分加入影片檔案失敗。光碟保持不變。",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -15584,6 +15590,8 @@ const zh_HK: LocaleDictionary = {
   "optical.preview.readFailed": "無法讀取光碟，因此沒有可用來製作預覽的副本。",
   "optical.preview.selectedTitlesOnly":
     "預覽需要整張光碟的副本。此次匯入僅複製您選擇的標題。",
+  "optical.preview.discOnWorker":
+    "預覽需要 Scryer 上有光碟的副本。此光碟保留在讀取它的工作節點上。",
   "optical.preview.waiting": "正在等候可製作預覽的工作節點…",
   "optical.preview.running": "正在製作預覽…",
   "optical.preview.failed": "無法製作預覽。",
@@ -15628,6 +15636,19 @@ const zh_HK: LocaleDictionary = {
   "optical.copy.wholeDisc": "整張光碟",
   "optical.copy.wholeDiscHelp":
     "複製光碟上的全部內容。可以在讀取時選擇標題，之後沒有光碟也可以選擇。",
+  "optical.place.worker":
+    "光碟保留在讀取它的工作節點上。該節點複製標題，並只將標題傳送到 Scryer。",
+  "optical.place.profileEncodes":
+    "由於質素設定檔會將標題編碼，整張光碟會傳送到 Scryer。",
+  "optical.place.discFormat": "由於這是 DVD，整張光碟會傳送到 Scryer。",
+  "optical.place.titlesNotChosen":
+    "由於讀取前未選擇標題，整張光碟會傳送到 Scryer。",
+  "optical.place.workerTooOld":
+    "由於該工作節點的版本無法從自己的副本製作標題，整張光碟會傳送到 Scryer。",
+  "optical.place.workerCannotCopy":
+    "由於該工作節點無法複製標題，整張光碟會傳送到 Scryer。",
+  "optical.place.alreadyStarted":
+    "由於先前的讀取已傳送部分內容，整張光碟會傳送到 Scryer。",
   "optical.copy.selectedTitles": "僅我選擇的標題 (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "適用於 Blu-ray 和 UHD。需在讀取前選擇標題。光碟選單、畫面和片段需要整張光碟，之後加入標題需要再次放入光碟。",
@@ -15791,6 +15812,10 @@ const zh_HK: LocaleDictionary = {
   "optical.refusal.titleReadFailed":
     "MakeMKV 無法為此標題產生檔案。請重新讀取，或複製整張光碟。",
   "optical.refusal.titleNotRead": "此標題未讀取。請重新放入光碟並再次讀取。",
+  "optical.refusal.workerCopyGone":
+    "工作節點已沒有此光碟的副本。請重新放入光碟並再次讀取。",
+  "optical.refusal.workerCopyDamaged":
+    "工作節點上此光碟的副本已損毀。請重新放入光碟並再次讀取。",
   "optical.read.stoppedTitle": "讀取在完結前停止了",
   "optical.read.stoppedUnknown": "讀取因 Scryer 無法確定的原因停止。",
   "optical.read.nothingLost":

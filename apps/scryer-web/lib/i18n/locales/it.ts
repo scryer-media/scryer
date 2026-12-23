@@ -8054,6 +8054,8 @@ const it: LocaleDictionary = {
     "In attesa che il suo worker si riconnetta.",
   "transcoding.job.reason.waitingForDisc":
     "In attesa che il suo disco venga reinserito nell'unità.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "In attesa del worker che ha la copia del suo disco.",
   "transcoding.job.reason.waitingToReadAgain":
     "In attesa di leggere di nuovo il suo disco dopo un tentativo fallito.",
   "transcoding.job.reason.notWorthEncoding":
@@ -8114,6 +8116,10 @@ const it: LocaleDictionary = {
     "Una parte del film del disco non ha le stesse tracce del resto, quindi non è stato creato alcun file del film. Il disco è rimasto com'era.",
   "transcoding.job.reason.discSourceChanged":
     "I file video del disco sono cambiati dopo che il lavoro è stato accodato, quindi non è stato creato alcun file del film. L'importazione è in attesa di revisione.",
+  "transcoding.job.reason.discCopyGone":
+    "Il worker non ha più la sua copia del disco, quindi non è stato creato alcun file. Rileggi il disco.",
+  "transcoding.job.reason.discCopyDamaged":
+    "La copia del disco sul worker è danneggiata, quindi non è stato creato alcun file. Rileggi il disco.",
   "transcoding.job.reason.discAppendFailed":
     "L'aggiunta di una parte del film del disco al file del film non è riuscita. Il disco è rimasto com'era.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
@@ -17534,6 +17540,8 @@ const it: LocaleDictionary = {
     "Impossibile leggere il disco, quindi non c’è una copia da cui creare le anteprime.",
   "optical.preview.selectedTitlesOnly":
     "Le anteprime richiedono una copia dell’intero disco. Questa importazione copia solo i titoli che scegli.",
+  "optical.preview.discOnWorker":
+    "Le anteprime richiedono una copia del disco in Scryer. Questo disco resta sul worker che lo ha letto.",
   "optical.preview.waiting": "In attesa di un worker che crei anteprime…",
   "optical.preview.running": "Creazione dell’anteprima…",
   "optical.preview.failed": "Impossibile creare l’anteprima.",
@@ -17579,6 +17587,20 @@ const it: LocaleDictionary = {
   "optical.copy.wholeDisc": "L'intero disco",
   "optical.copy.wholeDiscHelp":
     "Copia tutto il contenuto del disco. Puoi scegliere i titoli durante la lettura e anche dopo, senza il disco.",
+  "optical.place.worker":
+    "Il disco resta sul worker che lo legge. Il worker ne copia i titoli e invia solo quelli a Scryer.",
+  "optical.place.profileEncodes":
+    "L'intero disco viene inviato a Scryer perché il profilo di qualità codifica i suoi titoli.",
+  "optical.place.discFormat":
+    "L'intero disco viene inviato a Scryer perché è un DVD.",
+  "optical.place.titlesNotChosen":
+    "L'intero disco viene inviato a Scryer perché nessun titolo è stato scelto prima della lettura.",
+  "optical.place.workerTooOld":
+    "L'intero disco viene inviato a Scryer perché la versione del worker non può creare titoli dalla propria copia.",
+  "optical.place.workerCannotCopy":
+    "L'intero disco viene inviato a Scryer perché il worker non può copiarne i titoli.",
+  "optical.place.alreadyStarted":
+    "L'intero disco viene inviato a Scryer perché una lettura precedente ne ha già inviato una parte.",
   "optical.copy.selectedTitles": "Solo i titoli che scelgo (MakeMKV)",
   "optical.copy.selectedTitlesHelp":
     "Per Blu-ray e UHD. Scegli i titoli prima della lettura. Il menu del disco, le immagini e le clip richiedono l'intero disco, e aggiungere un titolo in seguito richiede di nuovo il disco.",
@@ -17756,6 +17778,10 @@ const it: LocaleDictionary = {
     "MakeMKV non è riuscito a creare un file da questo titolo. Rileggilo o copia l'intero disco.",
   "optical.refusal.titleNotRead":
     "Questo titolo non è stato letto. Reinserisci il disco e rileggilo.",
+  "optical.refusal.workerCopyGone":
+    "Il worker non ha più la sua copia di questo disco. Reinserisci il disco e rileggilo.",
+  "optical.refusal.workerCopyDamaged":
+    "La copia di questo disco sul worker è danneggiata. Reinserisci il disco e rileggilo.",
   "optical.read.stoppedTitle": "La lettura si è fermata prima della fine",
   "optical.read.stoppedUnknown":
     "La lettura si è fermata per un motivo che Scryer non è riuscito a identificare.",
