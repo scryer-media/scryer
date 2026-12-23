@@ -690,11 +690,15 @@ fn build_facts(context: &RequestInputContext) -> RequestFactsDoc {
 /// unknown and absent rules sit in one place.
 fn series_shape_facts(context: &RequestInputContext) -> RequestFactsDoc {
     let today = context.evaluation_time.date_naive();
-    let is_movie = context.request_facet_is_movie();
+    // The library's facet is written from its definition, so it always has one.
+    // One without would read as a series, whose facts then come out unknown.
+    let facet = context.facet_definition();
+    let has_episodes = facet.is_none_or(|facet| facet.has_episodes);
+    let has_release_windows = facet.is_some_and(|facet| facet.has_release_windows);
     let mut facts = empty_facts();
 
     // ── series shape ──
-    if is_movie {
+    if !has_episodes {
         facts.season_count = Observation::absent_because(fact_reason::NOT_A_SERIES);
         facts.episode_count = Observation::absent_because(fact_reason::NOT_A_SERIES);
         facts.aired_episode_count = Observation::absent_because(fact_reason::NOT_A_SERIES);
@@ -731,7 +735,7 @@ fn series_shape_facts(context: &RequestInputContext) -> RequestFactsDoc {
     }
 
     // ── release dates ──
-    if !is_movie {
+    if !has_release_windows {
         facts.theatrical_release_date = Observation::absent_because(fact_reason::NOT_A_MOVIE);
         facts.digital_release_date = Observation::absent_because(fact_reason::NOT_A_MOVIE);
         facts.physical_release_date = Observation::absent_because(fact_reason::NOT_A_MOVIE);
@@ -926,8 +930,9 @@ fn empty_facts() -> RequestFactsDoc {
 }
 
 impl RequestInputContext {
-    fn request_facet_is_movie(&self) -> bool {
-        self.library.facet == MediaFacet::Movie.as_str()
+    /// The definition of the facet of the library the request is for.
+    fn facet_definition(&self) -> Option<&'static crate::FacetDefinition> {
+        MediaFacet::parse(&self.library.facet).map(|facet| crate::facet_definition(&facet))
     }
 }
 
@@ -1311,10 +1316,10 @@ impl AppUseCase {
                 return RequestWatchlistContext::Unavailable(fact_reason::LIST_STORE_UNREADABLE);
             }
         };
-        let draft_is_movie = draft.facet == MediaFacet::Movie;
+        let entity = crate::facet_definition(&draft.facet).metadata_entity;
         let first_seen_at = rows
             .iter()
-            .filter(|row| (row.kind == MediaFacet::Movie) == draft_is_movie)
+            .filter(|row| crate::facet_definition(&row.kind).metadata_entity == entity)
             .filter(|row| {
                 row.external_ids.iter().any(|listed| {
                     draft

@@ -828,7 +828,7 @@ pub(crate) fn shaped_monitor_type(draft: &RequestDraft, monitor: &str) -> Option
 /// approval must keep the movie it selected. Season numbers the title does
 /// not have are kept; monitoring simply never matches them.
 pub(crate) fn shaped_monitor_seasons(draft: &RequestDraft, seasons: &[i64]) -> Option<Vec<i32>> {
-    if matches!(draft.facet, scryer_domain::MediaFacet::Movie)
+    if !crate::facet_definition(&draft.facet).has_episodes
         || (draft.origin.subscription_id().is_some()
             && draft.identity_fingerprint.starts_with("list-movie:"))
     {
