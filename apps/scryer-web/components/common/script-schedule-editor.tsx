@@ -393,7 +393,7 @@ export function WeekdayToggles({
         type="multiple"
         aria-labelledby={labelId}
         // Sized to its days, like the single-choice groups beside it.
-        className="inline-flex max-w-full flex-wrap gap-1 rounded-md border border-border p-1"
+        className="inline-flex max-w-full flex-wrap gap-1 pointer-coarse:gap-y-3 rounded-md border border-border p-1"
         value={days}
         disabled={disabled}
         onValueChange={(next) => {

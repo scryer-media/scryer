@@ -64,7 +64,7 @@ import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 /// On phones a row is a small form: the first control beside the remove
 /// button, then the comparison and the value on lines of their own.
 const PHONE_ROW_CLASS =
-  "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:py-1";
+  "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:py-1 pointer-coarse:max-sm:gap-y-1";
 const PHONE_LINE_CLASS = "max-sm:not-first:col-span-2 max-sm:empty:hidden";
 const PHONE_REMOVE_CLASS =
   "max-sm:col-start-2 max-sm:row-start-1 max-sm:w-auto";
@@ -1231,7 +1231,10 @@ function ActionRow({
       </tr>
       <tr className="max-sm:block">
         {/* Indented under its action: these narrow this action alone. */}
-        <td colSpan={4} className="px-2 pb-2 pl-8 max-sm:block max-sm:pl-3">
+        <td
+          colSpan={4}
+          className="px-2 pb-2 pl-8 pointer-coarse:pt-2.5 max-sm:block max-sm:pl-3"
+        >
           {row.conditions.length > 0 ? (
             <ConditionList
               schema={schema}
@@ -1336,7 +1339,7 @@ export function RuleBuilder({
   );
 
   return (
-    <div id={prefix} className="space-y-4">
+    <div id={prefix} className="space-y-4 pointer-coarse:space-y-6">
       <ConditionList
         schema={schema}
         fields={ruleBuilderFields(schema, variant)}
