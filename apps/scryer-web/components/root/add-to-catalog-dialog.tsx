@@ -570,7 +570,7 @@ export function AddToCatalogDialog({
             })}
             className="rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 py-2.5 text-[12.5px] leading-5"
           />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {libraries.length >= 1 ? (
               <label className="space-y-1 sm:col-span-2">
                 <span className="block text-xs font-medium text-card-foreground">

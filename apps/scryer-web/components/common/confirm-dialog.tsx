@@ -103,11 +103,11 @@ export function ConfirmDialog({
                 contentClassName,
               )}
             >
-              <DialogPrimitive.Title className="mb-2 shrink-0 text-sm font-semibold">
+              <DialogPrimitive.Title className="mb-2 shrink-0 text-sm font-semibold wrap-break-word">
                 {title}
               </DialogPrimitive.Title>
               {description ? (
-                <DialogPrimitive.Description className="mb-3 shrink-0 text-xs text-muted-foreground">
+                <DialogPrimitive.Description className="mb-3 shrink-0 text-xs text-muted-foreground wrap-break-word">
                   {description}
                 </DialogPrimitive.Description>
               ) : null}
@@ -116,7 +116,7 @@ export function ConfirmDialog({
                   {children}
                 </div>
               ) : null}
-              <div className="flex shrink-0 justify-end gap-2">
+              <div className="flex shrink-0 flex-wrap justify-end gap-2">
                 <Button
                   id={cancelButtonId}
                   type="button"

@@ -430,8 +430,10 @@ function PermissionGroupMembersDialog({
                         removable && RECORD_MENU_CLASS,
                       )}
                     >
-                      <span className="flex items-center gap-2">
-                        <span>{member.username}</span>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="min-w-0 truncate">
+                          {member.username}
+                        </span>
                         {fromSso ? (
                           <span
                             className="inline-flex items-center rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-xs text-[var(--scry-muted2)]"

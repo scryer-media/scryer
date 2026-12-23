@@ -251,7 +251,7 @@ export function TranscodeCompareDialog({
         <p id={field("caveat")} className="text-sm text-muted-foreground">
           {t("transcoding.compare.caveat")}
         </p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="min-w-0 space-y-1.5 lg:col-span-2">
             <Label>{t("transcoding.compare.titleField")}</Label>
             <TitleAutocompletePicker
@@ -356,7 +356,7 @@ export function TranscodeCompareDialog({
               </Select>
             )}
           </div>
-          <div className="flex items-end gap-2 lg:col-span-2">
+          <div className="flex flex-wrap items-end gap-2 lg:col-span-2">
             <Button
               id={field("run")}
               type="button"

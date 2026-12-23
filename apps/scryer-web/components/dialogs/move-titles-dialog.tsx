@@ -638,7 +638,7 @@ export function MoveTitlesDialog({
             heading={t("move.startedHeading")}
           />
         ) : step === "kind" ? (
-          <div className="grid min-h-48 content-center gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 min-h-48 content-center gap-3 sm:grid-cols-2">
             <Button
               variant="outline"
               className="h-auto flex-col gap-3 whitespace-normal p-6 text-base has-[>svg]:px-6"
@@ -798,7 +798,7 @@ export function MoveTitlesDialog({
              size tightens as soon as it holds an icon -- without it the manual
              card, whose icon is an svg, would sit narrower than the managed
              one, whose icon is an img. */
-          <div className="grid min-h-48 content-center gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 min-h-48 content-center gap-3 sm:grid-cols-2">
             <Button
               variant="outline"
               className="h-auto flex-col gap-3 whitespace-normal p-6 text-base has-[>svg]:px-6"
@@ -1033,7 +1033,7 @@ export function MoveTitlesDialog({
 
             {preview ? (
               <>
-                <dl className="grid gap-2 rounded-lg border border-border bg-muted/20 px-3 py-3 text-sm sm:grid-cols-3">
+                <dl className="grid grid-cols-1 gap-2 rounded-lg border border-border bg-muted/20 px-3 py-3 text-sm sm:grid-cols-3">
                   <SummaryCell
                     label={t("move.summaryTitles")}
                     value={String(toCount(preview.counts.titlesTotal))}

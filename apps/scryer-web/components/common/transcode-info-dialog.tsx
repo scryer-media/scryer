@@ -650,7 +650,7 @@ function FieldTable({
               key={`${row.label}-${index}`}
               data-ui="transcode-info-row"
             >
-              <TableCell className="w-56 align-top font-medium text-muted-foreground">
+              <TableCell className="w-28 align-top font-medium text-muted-foreground [overflow-wrap:anywhere] sm:w-56">
                 {row.label}
               </TableCell>
               <TableCell className="break-all">{row.value}</TableCell>
