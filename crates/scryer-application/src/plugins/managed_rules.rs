@@ -163,10 +163,7 @@ fn managed_rule_scope_label(scope: &str) -> &str {
     if scope == "global" {
         return "All";
     }
-    crate::facet_definitions()
-        .iter()
-        .find(|definition| definition.id == scope)
-        .map_or(scope, |definition| definition.label)
+    crate::facet_definition_by_id(scope).map_or(scope, |definition| definition.label)
 }
 
 /// Human-readable name for a managed rule, derived from its managed_key.

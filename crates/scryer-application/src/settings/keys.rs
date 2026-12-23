@@ -170,9 +170,7 @@ pub const VERIFICATION_DEPTH_KEY: &str = "verification.depth";
 pub const FULL_HASH_BACKFILL_CURSOR_KEY: &str = "verification.full_hash_backfill.cursor";
 
 pub(crate) fn default_indexer_routing_categories_for_scope(scope_id: &str) -> Vec<String> {
-    crate::facet_definitions()
-        .iter()
-        .find(|definition| definition.id == scope_id)
+    crate::facet_definition_by_id(scope_id)
         .map_or(&[][..], |definition| definition.default_indexer_categories)
         .iter()
         .map(|value| (*value).to_string())

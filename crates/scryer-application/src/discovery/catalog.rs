@@ -244,23 +244,22 @@ pub(super) fn add_catalog_owned_external_keys(
         value_aliases.insert(canonical_value.to_string());
     }
 
-    // An anime title is known by its series id as well.
-    let definition = crate::facet_definition(&facet);
+    // A title is known by its facet and by the kind of entity providers file it
+    // under, which are the same word except for anime.
+    let facet_id = facet.as_str();
+    let entity = crate::facet_definition(&facet).metadata_entity.as_str();
     for source in source_aliases {
         for value in &value_aliases {
             insert_catalog_owned_key(keys, identity_keys, &source, value);
-            insert_catalog_owned_key(
-                keys,
-                identity_keys,
-                &source,
-                &format!("{}:{value}", facet.as_str()),
-            );
-            insert_catalog_owned_key(
-                keys,
-                identity_keys,
-                &source,
-                &format!("{}:{value}", definition.metadata_entity.as_str()),
-            );
+            insert_catalog_owned_key(keys, identity_keys, &source, &format!("{facet_id}:{value}"));
+            if entity != facet_id {
+                insert_catalog_owned_key(
+                    keys,
+                    identity_keys,
+                    &source,
+                    &format!("{entity}:{value}"),
+                );
+            }
         }
     }
 }

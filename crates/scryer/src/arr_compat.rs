@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 use axum::{
     Json, Router,
     body::Body,
@@ -28,6 +30,14 @@ mod repair;
 enum Flavor {
     Sonarr,
     Radarr,
+}
+
+fn served_by(flavor: Flavor) -> Vec<MediaFacet> {
+    facet_definitions()
+        .iter()
+        .filter(|definition| flavor.serves(&definition.facet))
+        .map(|definition| definition.facet.clone())
+        .collect()
 }
 
 #[derive(Clone)]
@@ -118,12 +128,13 @@ impl Flavor {
         facet_definition(facet).metadata_entity == self.metadata_entity()
     }
 
-    fn facets(self) -> Vec<MediaFacet> {
-        facet_definitions()
-            .iter()
-            .filter(|definition| definition.metadata_entity == self.metadata_entity())
-            .map(|definition| definition.facet.clone())
-            .collect()
+    fn facets(self) -> &'static [MediaFacet] {
+        static SONARR: LazyLock<Vec<MediaFacet>> = LazyLock::new(|| served_by(Flavor::Sonarr));
+        static RADARR: LazyLock<Vec<MediaFacet>> = LazyLock::new(|| served_by(Flavor::Radarr));
+        match self {
+            Self::Sonarr => &SONARR,
+            Self::Radarr => &RADARR,
+        }
     }
 }
 
@@ -618,7 +629,7 @@ async fn push(
         Ok(id) => id,
         Err(error) => return *error,
     };
-    match state.auth.app.submit_arr_compat_release(&actor, input, &state.flavor.facets(), library_id.as_deref()).await {
+    match state.auth.app.submit_arr_compat_release(&actor, input, state.flavor.facets(), library_id.as_deref()).await {
         Ok(outcome) => Json(json!([{
             "approved": outcome.status == ExternalReleaseStatus::Queued,
             "rejected": matches!(outcome.status, ExternalReleaseStatus::Rejected | ExternalReleaseStatus::Duplicate),

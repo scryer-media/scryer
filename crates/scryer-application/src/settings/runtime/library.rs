@@ -437,15 +437,15 @@ impl AppUseCase {
             let canonical_roots = root_folder_entries_from_library_roots(&library.roots);
             let legacy_roots = self.read_legacy_root_folders_for_facet(facet).await?;
             let canonical_is_empty_or_bootstrap = canonical_roots.is_empty()
-                || is_bootstrap_default_root_set(&facet, &canonical_roots);
+                || is_bootstrap_default_root_set(facet, &canonical_roots);
             let legacy_roots_are_non_bootstrap = legacy_roots.as_ref().is_some_and(|roots| {
-                !roots.is_empty() && !is_bootstrap_default_root_set(&facet, roots)
+                !roots.is_empty() && !is_bootstrap_default_root_set(facet, roots)
             });
 
             if canonical_is_empty_or_bootstrap && legacy_roots_are_non_bootstrap {
                 let legacy_roots = legacy_roots.expect("checked legacy root presence");
                 self.update_default_library_roots_from_entries(
-                    &facet,
+                    facet,
                     &legacy_roots,
                     "startup_reconciliation",
                     None,
@@ -460,14 +460,14 @@ impl AppUseCase {
             }
 
             let roots_to_mirror = if canonical_roots.is_empty() {
-                vec![default_root_folder_entry(&facet)]
+                vec![default_root_folder_entry(facet)]
             } else {
                 canonical_roots
             };
 
             if roots_to_mirror != root_folder_entries_from_library_roots(&library.roots) {
                 self.update_default_library_roots_from_entries(
-                    &facet,
+                    facet,
                     &roots_to_mirror,
                     "startup_reconciliation",
                     None,
@@ -479,7 +479,7 @@ impl AppUseCase {
                 );
             } else {
                 self.mirror_default_library_roots_to_legacy_settings(
-                    &facet,
+                    facet,
                     &roots_to_mirror,
                     "startup_reconciliation",
                     None,
