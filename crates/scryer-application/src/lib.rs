@@ -772,10 +772,7 @@ pub use library_scan::{
     SeriesTitleBulkResult, SeriesTitleRef, TitleArtworkUrls, TitleExternalRef,
     TitleRecommendationsInput, TitleResolution,
 };
-pub use library_scan_progress::{
-    LibraryScanMode, LibraryScanPhaseProgress, LibraryScanSession, LibraryScanStatus,
-    LibraryScanTracker,
-};
+pub use library_scan_progress::{LibraryScanPhaseProgress, LibraryScanSession, LibraryScanTracker};
 pub use location::model::VerificationDepth;
 pub use media::analyzer::NativeMediaAnalyzer;
 pub use notifications::dispatcher::start_notification_dispatcher;
@@ -800,6 +797,7 @@ pub use null_repositories::{
     NullTitleImageProcessor, NullTitleImageRepository, NullUpstreamScheduler,
     NullWorkflowOperationRepository,
 };
+pub use scryer_domain::{LibraryScanMode, LibraryScanStatus};
 // ── Lifecycle safety probes ─────────────────────────────────────────────
 pub use null_repositories::NullMediaServerPlaybackProbe;
 // ── Media-server watch signals ──────────────────────────────────────────────

@@ -3686,7 +3686,7 @@ mod tests {
             None,
             DomainEventPayload::LibraryScanProgressed(LibraryScanProgressedEventData {
                 session_id: "scan-1".to_string(),
-                status: "running".to_string(),
+                status: scryer_domain::LibraryScanStatus::Running,
                 found_titles: 1,
                 title_match_completed: 0,
                 title_match_total_known: false,
@@ -3840,7 +3840,7 @@ mod tests {
             stream: scryer_domain::DomainEventStream::Global,
             payload: DomainEventPayload::LibraryScanProgressed(LibraryScanProgressedEventData {
                 session_id: "scan-unsupported".to_string(),
-                status: "running".to_string(),
+                status: scryer_domain::LibraryScanStatus::Running,
                 found_titles: 1,
                 title_match_completed: 0,
                 title_match_total_known: false,

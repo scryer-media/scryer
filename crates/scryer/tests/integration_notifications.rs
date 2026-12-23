@@ -3182,7 +3182,7 @@ async fn notification_dispatcher_replays_notifications_after_operational_burst()
             "movie",
             DomainEventPayload::LibraryScanProgressed(LibraryScanProgressedEventData {
                 session_id: format!("scan-{i}"),
-                status: "running".to_string(),
+                status: scryer_domain::LibraryScanStatus::Running,
                 found_titles: i as i64 + 1,
                 title_match_completed: 0,
                 title_match_total_known: false,
@@ -3279,7 +3279,7 @@ async fn notification_dispatcher_ignores_operational_burst_while_running() {
             "movie",
             DomainEventPayload::LibraryScanProgressed(LibraryScanProgressedEventData {
                 session_id: format!("scan-live-{i}"),
-                status: "running".to_string(),
+                status: scryer_domain::LibraryScanStatus::Running,
                 found_titles: i as i64 + 1,
                 title_match_completed: 0,
                 title_match_total_known: false,

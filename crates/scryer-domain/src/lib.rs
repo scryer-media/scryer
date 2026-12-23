@@ -6727,11 +6727,115 @@ pub struct SubtitleRemovedEventData {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(from = "String", into = "&'static str")]
+pub enum LibraryScanStatus {
+    Discovering,
+    Running,
+    Completed,
+    Canceled,
+    Warning,
+    Failed,
+    /// The scan ended and the outcome stored for it is one this version cannot
+    /// read. It is never taken for a scan that succeeded.
+    Unknown,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(from = "String", into = "&'static str")]
+pub enum LibraryScanMode {
+    Full,
+    Additive,
+    /// The stored mode is one this version cannot read. No scan is started
+    /// under it, and one read back under it is not taken for a full scan.
+    Unknown,
+}
+
+impl LibraryScanStatus {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Discovering => "discovering",
+            Self::Running => "running",
+            Self::Completed => "completed",
+            Self::Canceled => "canceled",
+            Self::Warning => "warning",
+            Self::Failed => "failed",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The status a stored text names, [`LibraryScanStatus::Unknown`] when it
+    /// names none.
+    pub fn from_stored(value: &str) -> Self {
+        match value {
+            "discovering" => Self::Discovering,
+            "running" => Self::Running,
+            "completed" => Self::Completed,
+            "canceled" => Self::Canceled,
+            "warning" => Self::Warning,
+            "failed" => Self::Failed,
+            _ => Self::Unknown,
+        }
+    }
+
+    /// Whether the scan has ended, however it ended.
+    pub fn is_terminal(&self) -> bool {
+        match self {
+            Self::Discovering | Self::Running => false,
+            Self::Completed | Self::Canceled | Self::Warning | Self::Failed | Self::Unknown => true,
+        }
+    }
+}
+
+impl LibraryScanMode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::Additive => "additive",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The mode a stored text names, [`LibraryScanMode::Unknown`] when it
+    /// names none.
+    pub fn from_stored(value: &str) -> Self {
+        match value {
+            "full" => Self::Full,
+            "additive" => Self::Additive,
+            _ => Self::Unknown,
+        }
+    }
+}
+
+impl From<String> for LibraryScanStatus {
+    fn from(value: String) -> Self {
+        Self::from_stored(&value)
+    }
+}
+
+impl From<LibraryScanStatus> for &'static str {
+    fn from(value: LibraryScanStatus) -> Self {
+        value.as_str()
+    }
+}
+
+impl From<String> for LibraryScanMode {
+    fn from(value: String) -> Self {
+        Self::from_stored(&value)
+    }
+}
+
+impl From<LibraryScanMode> for &'static str {
+    fn from(value: LibraryScanMode) -> Self {
+        value.as_str()
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryScanStartedEventData {
     pub session_id: String,
     #[serde(default)]
     pub library_id: Option<String>,
-    pub mode: String,
+    pub mode: LibraryScanMode,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -6778,7 +6882,7 @@ pub struct LibraryScanDeltaRecordedEventData {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryScanProgressedEventData {
     pub session_id: String,
-    pub status: String,
+    pub status: LibraryScanStatus,
     pub found_titles: i64,
     #[serde(default)]
     pub title_match_completed: i64,
@@ -6812,7 +6916,7 @@ pub struct LibraryScanSummaryEventData {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryScanCompletedEventData {
     pub session_id: String,
-    pub status: String,
+    pub status: LibraryScanStatus,
     pub found_titles: i64,
     #[serde(default)]
     pub title_match_completed: i64,
@@ -6831,7 +6935,7 @@ pub struct LibraryScanCompletedEventData {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryScanCanceledEventData {
     pub session_id: String,
-    pub status: String,
+    pub status: LibraryScanStatus,
     pub found_titles: i64,
     #[serde(default)]
     pub title_match_completed: i64,

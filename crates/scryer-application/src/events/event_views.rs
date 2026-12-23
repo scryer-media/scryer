@@ -2523,7 +2523,7 @@ mod tests {
             now + Duration::seconds(5),
             DomainEventPayload::LibraryScanProgressed(LibraryScanProgressedEventData {
                 session_id: run_id.to_string(),
-                status: "running".to_string(),
+                status: LibraryScanStatus::Running,
                 found_titles: 3,
                 title_match_completed: 2,
                 title_match_total_known: false,
@@ -2539,7 +2539,7 @@ mod tests {
             now + Duration::seconds(10),
             DomainEventPayload::LibraryScanCompleted(LibraryScanCompletedEventData {
                 session_id: run_id.to_string(),
-                status: "completed".to_string(),
+                status: LibraryScanStatus::Completed,
                 found_titles: 5,
                 title_match_completed: 5,
                 title_match_total_known: true,
@@ -2582,7 +2582,7 @@ mod tests {
             now,
             DomainEventPayload::LibraryScanCompleted(LibraryScanCompletedEventData {
                 session_id: "session-1".to_string(),
-                status: "completed".to_string(),
+                status: LibraryScanStatus::Completed,
                 found_titles: 3,
                 title_match_completed: 3,
                 title_match_total_known: true,
