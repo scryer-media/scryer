@@ -22,7 +22,8 @@ export type LibraryScanPhaseProgress = {
 
 export type LibraryScanProgress = {
   sessionId: string;
-  facet: Facet;
+  /** Null when the scan names a facet this build does not know. */
+  facet: Facet | null;
   libraryId?: string | null;
   mode: LibraryScanMode;
   status: LibraryScanStatus;

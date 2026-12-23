@@ -10,6 +10,7 @@ import type {
   LibraryScanProgress,
   LibraryScanStatus,
 } from "@/lib/types";
+import { resolveFacetId } from "../facets/visibility.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -18,7 +19,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function normalizeLibraryScanFacet(
   value: unknown,
 ): LibraryScanProgress["facet"] {
-  return value === "ANIME" ? "ANIME" : value === "SERIES" ? "SERIES" : "MOVIE";
+  return typeof value === "string" ? resolveFacetId(value) : null;
 }
 
 function normalizeLibraryScanMode(value: unknown): LibraryScanMode {

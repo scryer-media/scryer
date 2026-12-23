@@ -10,7 +10,7 @@ import { useIsMobile } from "@/lib/hooks/use-mobile";
 import type { Facet, LibraryScanStatus } from "@/lib/types";
 import type { ViewId } from "@/components/root/types";
 import { dispatchNavigationBadgesRefresh } from "@/lib/events/navigation-badges";
-import { facetById } from "@/lib/facets/registry";
+import { viewFromFacet } from "@/lib/facets/helpers";
 import { notificationCenter } from "@/lib/notification-center";
 import { buildViewPath } from "@/lib/utils/routing";
 
@@ -210,8 +210,7 @@ export function LibraryScanProgressProvider({
 
   React.useEffect(() => {
     for (const session of sessions) {
-      const sessionViewId = facetById(session.facet)?.viewId as
-        ViewId | undefined;
+      const sessionViewId = viewFromFacet(session.facet) ?? undefined;
       if (isTerminal(session.status)) {
         if (!refreshedPendingImportSessionsRef.current.has(session.sessionId)) {
           dispatchNavigationBadgesRefresh();

@@ -8,6 +8,7 @@ import {
   longRunningJobs,
   mergeLatestJobRun,
   normalizeJobRun,
+  normalizeLibraryScanProgress,
   preferJobRunSnapshot,
   parseFullHashBackfillFailures,
   runAwaitingScriptOutput,
@@ -479,4 +480,21 @@ test("library deletion runs report their pass while running and their reason whe
     libraryDeletionFailureReason({ ...failed, summaryJson: { reason: null } }),
     null,
   );
+});
+
+test("a library scan of an unknown facet is not reported as a movie scan", () => {
+  for (const facet of ["MOVIE", "SERIES", "ANIME"]) {
+    assert.equal(
+      normalizeLibraryScanProgress({ sessionId: "scan-1", facet })?.facet,
+      facet,
+    );
+  }
+  for (const facet of ["MUSIC", null, undefined, 1]) {
+    const session = normalizeLibraryScanProgress({
+      sessionId: "scan-1",
+      facet,
+    });
+    assert.equal(session?.sessionId, "scan-1");
+    assert.equal(session?.facet, null);
+  }
 });

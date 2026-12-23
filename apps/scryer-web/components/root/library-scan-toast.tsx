@@ -68,13 +68,21 @@ const FACET_CONFIG: Record<Facet, FacetConfig> = {
   },
 };
 
+/** A scan of a facet this build does not know borrows no facet's identity. */
+const NEUTRAL_FACET_CONFIG: FacetConfig = {
+  Icon: ListChecks,
+  rgb: "139,148,168",
+  base: "var(--scry-muted2)",
+  grad: "linear-gradient(90deg,#5b6478,#8b94a8)",
+};
+
 const DEFAULT_AUTO_DISMISS_MS = 5_000;
 
 type ToastVisualState =
   "scanning" | "success" | "issues" | "failed" | "canceled";
 type PhaseStatus = "done" | "active" | "pending";
 
-function facetLabel(facet: Facet, t: Translate): string {
+function facetLabel(facet: Facet | null, t: Translate): string {
   switch (facet) {
     case "MOVIE":
       return t("nav.movies");
@@ -355,12 +363,14 @@ export function LibraryScanToast({
     query: librariesQuery,
     variables: { facet: session.facet },
     requestPolicy: "cache-and-network",
-    pause: !session.libraryId,
+    pause: !session.libraryId || !session.facet,
   });
   const libraryName = libraryData?.libraries.find(
     (library) => library.id === session.libraryId,
   )?.name;
-  const facet = FACET_CONFIG[session.facet] ?? FACET_CONFIG.MOVIE;
+  const facet = session.facet
+    ? FACET_CONFIG[session.facet]
+    : NEUTRAL_FACET_CONFIG;
   const FacetIcon = facet.Icon;
   const terminal = isTerminal(session.status);
   const unmatched = session.summary?.unmatched ?? 0;
