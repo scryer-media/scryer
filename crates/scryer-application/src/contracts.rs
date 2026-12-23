@@ -232,10 +232,10 @@ impl RecordedFacet {
     /// be read is not taken for one.
     pub fn is_movie(&self) -> bool {
         match self {
-            Self::Known(MediaFacet::Movie) => true,
-            Self::Known(MediaFacet::Series | MediaFacet::Anime)
-            | Self::Missing
-            | Self::Unreadable(_) => false,
+            Self::Known(facet) => {
+                crate::facet_definition(facet).metadata_entity == crate::MetadataEntity::Movie
+            }
+            Self::Missing | Self::Unreadable(_) => false,
         }
     }
 }

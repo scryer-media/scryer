@@ -2,16 +2,9 @@ use super::*;
 use std::collections::{HashMap, HashSet};
 use tracing::warn;
 
-fn health_root_label(facet: &MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => "Movies",
-        MediaFacet::Series => "Series",
-        MediaFacet::Anime => "Anime",
-    }
-}
-
 fn health_library_root_label(root: &crate::catalog_workflow::LibraryRootFolder) -> String {
-    format!("{} ({})", root.library_name, health_root_label(&root.facet))
+    let facet = crate::facet_definition(&root.facet).label;
+    format!("{} ({facet})", root.library_name)
 }
 
 fn path_overlaps(left: &str, right: &str) -> bool {
@@ -424,8 +417,11 @@ impl AppUseCase {
         &self,
     ) -> AppResult<Vec<crate::catalog_workflow::LibraryRootFolder>> {
         let mut roots = Vec::new();
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
-            roots.extend(self.all_library_root_folders_for_facet(&facet).await?);
+        for definition in crate::facet_definitions() {
+            roots.extend(
+                self.all_library_root_folders_for_facet(&definition.facet)
+                    .await?,
+            );
         }
         Ok(roots)
     }
